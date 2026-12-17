@@ -7,7 +7,7 @@
 // The room's four buttons as words in the character select's bar, on a build whose character
 // select has none of Brawl's online art (REX 0.5: no textures or rect on ITEM and STAGE, none of
 // the online label textures; variant.h PPON_WORD_BUTTONS, source/variant/word_buttons.cpp).
-// RULES, PUBLIC / FRIENDS / PRIVATE, SIT OUT / PLAY and FFA / TEAMS are printed in windows 4-7 of
+// RULES, PUBLIC / FRIENDS / INVITE / PRIVATE, SIT OUT / PLAY and FFA / TEAMS are printed in windows 4-7 of
 // the rule line's text object, white, yellow under a hand, grey when disabled, at the places of
 // the build's layout (layout.h g_cssTextButtons), and the hand finds them by those rects.
 // rules_button.cpp, which makes the buttons as models everywhere else, asks here first; in a
@@ -29,7 +29,7 @@ namespace WordButtons {
     // enabled, its second word (PLAY), and its counter of times made (the words first shown).
     void button(int word, u8* task, bool show, bool enabled, bool state, u32* made);
     // PUBLIC and FFA as the room has them (online_menu.cpp roomButtons): shown, and which word
-    // (visibility 0 PRIVATE, 1 PUBLIC, 2 FRIENDS; teams 0 FFA, 1 rainbow TEAMS, 2 TEAMS).
+    // (visibility 0 PRIVATE, 1 PUBLIC, 2 FRIENDS, 3 INVITE; teams 0 FFA, 1 rainbow TEAMS, 2 TEAMS).
     void header(bool show, int visibility, int teams);
     // The bar's text object this frame (online_menu.cpp, before the buttons' ticks): the rule
     // line's MuMsg, whether the character select has printed its rule line (the windows can be

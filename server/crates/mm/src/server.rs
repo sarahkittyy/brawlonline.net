@@ -203,6 +203,7 @@ pub fn start_with_ipv6(
         rt.spawn(watch_emissary_release(url, emissary_tx));
     }
     let (rooms_tx, rooms_rx) = std_mpsc::channel::<Option<serde_json::Value>>();
+    let (invites_tx, invites_rx) = std_mpsc::channel::<RoomInvite>();
     rt.spawn(take_saved_rooms(pool.clone(), rooms_tx));
     let fetch_pool = pool.clone();
     rt.spawn(fetch_worker(
@@ -222,7 +223,7 @@ pub fn start_with_ipv6(
             let status_addr = listener.local_addr()?;
             let _guard = rt.enter();
             let listener = tokio::net::TcpListener::from_std(listener)?;
-            let task = rt.spawn(serve_status(listener, status.clone(), live));
+            let task = rt.spawn(serve_status(listener, status.clone(), live, invites_tx));
             tracing::info!("mm status on http://{status_addr}/status");
             (Some(status_addr), Some(task))
         }
@@ -243,6 +244,7 @@ pub fn start_with_ipv6(
             restored: restored_rx,
             saved_rooms: rooms_rx,
             emissary_release: emissary_rx,
+            room_invites: invites_rx,
         };
         event_loop(host, probe6, engine, db, inputs, stop2, keep_rooms2, status)
     })?;
@@ -250,11 +252,39 @@ pub fn start_with_ipv6(
     Ok(MmHandle { addr, addr6, status_addr, stop, keep_rooms, thread: Some(thread), status_task })
 }
 
+/// `POST /room-invite` (accounts): a launcher invite to a P+ room was accepted.
+#[derive(Debug, serde::Deserialize)]
+struct RoomInvite {
+    code: String,
+    uid: uuid::Uuid,
+}
+
 /// `GET /status`: the latest snapshot as JSON ([`MmStatus`]). `GET /live/{stream}`: a live
-/// stream for accounts. Local only: accounts reads them and serves launchers.
-async fn serve_status(listener: tokio::net::TcpListener, status: SharedStatus, live: Arc<LiveStore>) {
-    use axum::routing::get;
+/// stream for accounts. `POST /room-invite {code, uid}`: accounts tells mm that `uid` accepted a
+/// launcher invite to the P+ room `code`, which lets them into it while it is invite only
+/// (`docs/design/rooms.md` §1.5); 204 once the loop has it queued. Local only: accounts reads
+/// them and serves launchers.
+async fn serve_status(
+    listener: tokio::net::TcpListener,
+    status: SharedStatus,
+    live: Arc<LiveStore>,
+    invites: std_mpsc::Sender<RoomInvite>,
+) {
+    use axum::routing::{get, post};
     let app = axum::Router::new()
+        .route(
+            "/room-invite",
+            post(move |axum::Json(invite): axum::Json<RoomInvite>| {
+                let sent = invites.send(invite).is_ok();
+                async move {
+                    if sent {
+                        axum::http::StatusCode::NO_CONTENT
+                    } else {
+                        axum::http::StatusCode::SERVICE_UNAVAILABLE
+                    }
+                }
+            }),
+        )
         .route(
             "/status",
             get(move || {
@@ -874,6 +904,7 @@ struct LoopInputs {
     restored: std_mpsc::Receiver<Vec<db::RecentMatch>>,
     saved_rooms: std_mpsc::Receiver<Option<serde_json::Value>>,
     emissary_release: std_mpsc::Receiver<crate::versions::EmissaryRelease>,
+    room_invites: std_mpsc::Receiver<RoomInvite>,
 }
 
 /// How often EmissaryRecomp's latest release is read, and again after a failure. GitHub allows 60
@@ -960,8 +991,17 @@ fn event_loop(
     keep_rooms: Arc<AtomicBool>,
     status: SharedStatus,
 ) {
-    let LoopInputs { done, rulesets, ruleset_lists, accounts, search_pairs, restored, saved_rooms, emissary_release } =
-        inputs;
+    let LoopInputs {
+        done,
+        rulesets,
+        ruleset_lists,
+        accounts,
+        search_pairs,
+        restored,
+        saved_rooms,
+        emissary_release,
+        room_invites,
+    } = inputs;
     // The last mm's rooms first: their members' games join them again as soon as they connect.
     match saved_rooms.recv_timeout(SAVED_ROOMS_WAIT) {
         Ok(Some(rooms)) => {
@@ -996,6 +1036,11 @@ fn event_loop(
                 Ok(Some(ev)) => {
                     busy = true;
                     let ev = ev.no_ref();
+                    // Accepted invites first: one accepted before this packet was sent (accounts
+                    // answers the invitee only after mm took it) lets its join in.
+                    while let Ok(RoomInvite { code, uid }) = room_invites.try_recv() {
+                        lp.feed(Input::RoomInviteAccepted { code, uid });
+                    }
                     lp.on_event(ev);
                 }
                 Ok(None) => break,
@@ -1039,6 +1084,10 @@ fn event_loop(
         while let Ok(release) = emissary_release.try_recv() {
             busy = true;
             lp.feed(Input::EmissaryRelease(release));
+        }
+        while let Ok(RoomInvite { code, uid }) = room_invites.try_recv() {
+            busy = true;
+            lp.feed(Input::RoomInviteAccepted { code, uid });
         }
         if lp.run_pending_disconnects(Instant::now()) {
             busy = true;

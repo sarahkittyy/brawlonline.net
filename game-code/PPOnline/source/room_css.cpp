@@ -560,8 +560,9 @@ namespace RoomCss {
     // ------------------------------------------------------------------------------------------
     // The room's two settings on the CSS's own ITEM and STAGE buttons (right end of the bar,
     // MenSelchrState0005 / 0006, P+ v3.2's muSelCharTask +0x420 / +0x424; hidden on the other online
-    // CSSs, online_menu.cpp hideHeaderArt): ITEM shows "PUBLIC" / "FRIENDS" / "PRIVATE"
-    // (friends only, docs/design/friends.md: Sarah's board, 2026-11-14), STAGE "FFA" /
+    // CSSs, online_menu.cpp hideHeaderArt): ITEM shows "PUBLIC" / "FRIENDS" / "INVITE" / "PRIVATE"
+    // (friends only, docs/design/friends.md: Sarah's board, 2026-11-14; invite only, rooms.md §1.5:
+    // 2026-12-17), STAGE "FFA" /
     // "TEAMS" in rainbow letters (P+'s rainbow team battle: any costume, a team glow) / "TEAMS"
     // (the teams' costumes; the user's, 2026-10-21) / "RANDOM" in rainbow letters (P+'s random
     // teams in its rainbow team battle, mm deals: Sarah's board, 2026-11-30) / "RANDOM" (random
@@ -582,7 +583,7 @@ namespace RoomCss {
         u8 pixel;              // the states in pixel letters (bits; Labels::renderInBox)
     };
     static const HeaderLabel HEADER[2] = {
-        {Build::CSS_ITEM, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", NULL, NULL}, 0, 0},
+        {Build::CSS_ITEM, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", "INVITE", NULL}, 0, 0},
         // RANDOM in the font ran its O and M together in the 40 texels (2026-11-30: it read
         // "RAMDON").
         {Build::CSS_STAGE, "MenSelchrWifi00Button12", {"FFA", "TEAMS", "TEAMS", "RANDOM", "RANDOM"}, 1 << 1 | 1 << 3,
@@ -674,7 +675,7 @@ namespace RoomCss {
     {
         u8* task = cssTask();
         if (!task) return;
-        showHeaderLabel(task, 0, visibility >= 0 && visibility <= 2 ? visibility : 0);
+        showHeaderLabel(task, 0, visibility >= 0 && visibility <= 3 ? visibility : 0);
         showHeaderLabel(task, 1, teams >= 0 && teams < HEADER_STATES ? teams : 0);
     }
 

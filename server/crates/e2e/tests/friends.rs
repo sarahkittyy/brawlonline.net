@@ -160,7 +160,7 @@ async fn requests_ignores_and_friends_only_rooms() {
     let mut ga = OnlineClient::connect(stack.mm_addr, &creds(&alice), "0.1.0").expect("connect").0;
     ga.send(&RoomRequest::Create { public: true, ruleset: None, remembered: false });
     let code = ga.wait_for(WAIT, |m| m["type"] == "room-state").unwrap()["code"].as_str().unwrap().to_string();
-    ga.send(&RoomRequest::Public { public: false, friends: true });
+    ga.send(&RoomRequest::Public { public: false, friends: true, invite: false });
     let s = ga.wait_for(WAIT, |m| m["type"] == "room-state" && m["friends"] == true).expect("friends only");
     assert_eq!(s["public"], false);
     let body = rooms_until(&stack, &sb, |b| !b["rooms"].as_array().unwrap().is_empty()).await;
@@ -179,7 +179,7 @@ async fn requests_ignores_and_friends_only_rooms() {
     gd.wait_for(WAIT, |m| m["type"] == "room-state").expect("dave in");
     rooms_until(&stack, &sc, |b| room_codes(b) == vec![code.clone()]).await;
     // Private again: nobody's list.
-    ga.send(&RoomRequest::Public { public: false, friends: false });
+    ga.send(&RoomRequest::Public { public: false, friends: false, invite: false });
     rooms_until(&stack, &sb, |b| room_codes(b).is_empty()).await;
     rooms_until(&stack, &sc, |b| room_codes(b).is_empty()).await;
 

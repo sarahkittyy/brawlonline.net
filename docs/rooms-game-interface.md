@@ -84,7 +84,8 @@ enum RoomOp {
     ROOM_LEAVE = 3,    // leave the room (hold B: to the menus)
     ROOM_SLOT = 4,     // host: arg = in-game port 0-3, arg2 = 1 open / 0 close (close occupied = kick)
     ROOM_TEAMS = 5,    // host: arg = 0 off, 1 Teams on (rainbow), 2 Teams on in the teams' costumes
-    ROOM_PUBLIC = 6,   // host: arg = 1 public, 0 private
+    ROOM_PUBLIC = 6,   // host: arg = 1 public, 0 private, 2 friends only, 3 invite only (SESSION
+                       // roomFlags RF_PUBLIC | RF_FRIENDS; docs/design/rooms.md §1.5)
     ROOM_TEAM = 7,     // arg = this player's colour 0 red, 1 blue, 2 green
     ROOM_RULES = 8,    // v6, host: RoomRulesRequest {op, pad[3], Rules} (SESSION's layout);
                        // Dolphin checks every value (FromSessionBytes) and sends room-rules

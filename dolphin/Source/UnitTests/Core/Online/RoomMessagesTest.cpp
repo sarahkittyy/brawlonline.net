@@ -262,6 +262,31 @@ TEST(RoomMessages, FriendsOnlyRooms)
   EXPECT_EQ(RequestJson(r), R"({"friends":true,"public":false,"type":"room-public"})");
 }
 
+TEST(RoomMessages, InviteOnlyRooms)
+{
+  // Invite only (docs/design/rooms.md §1.5): `invite` only without `public`, winning over `friends`,
+  // and false when an older server says nothing.
+  EXPECT_FALSE(Parse(STATE).view->invite);
+  const Message invite = Parse(Replace(STATE, R"("public": true,)", R"("public": false, "invite": true,)"));
+  ASSERT_EQ(invite.kind, Message::Kind::RoomState) << invite.why;
+  EXPECT_FALSE(invite.view->is_public);
+  EXPECT_TRUE(invite.view->invite);
+  EXPECT_FALSE(invite.view->friends);
+  const Message both =
+      Parse(Replace(STATE, R"("public": true,)", R"("public": false, "friends": true, "invite": true,)"));
+  EXPECT_TRUE(both.view->invite);
+  EXPECT_FALSE(both.view->friends);
+  EXPECT_FALSE(Parse(Replace(STATE, R"("public": true,)", R"("public": true, "invite": true,)")).view->invite);
+  Request r;
+  r.op = Op::Public;
+  r.invite = true;
+  EXPECT_EQ(RequestJson(r), R"({"invite":true,"public":false,"type":"room-public"})");
+  r.friends = true;
+  EXPECT_EQ(RequestJson(r), R"({"invite":true,"public":false,"type":"room-public"})");
+  r.flag = true;
+  EXPECT_EQ(RequestJson(r), R"({"public":true,"type":"room-public"})");
+}
+
 TEST(RoomMessages, PickedStocks)
 {
   // Stock control: a ready player's picked stock count (1-99), missing or null when none.

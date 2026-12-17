@@ -270,6 +270,16 @@ struct Room {
     /// (`docs/design/friends.md`). The host's PUBLIC / FRIENDS / PRIVATE button.
     #[serde(default)]
     friends: bool,
+    /// With `public` off: invite only (`docs/design/rooms.md` §1.5, Sarah's board 2026-12-17), never
+    /// listed and joinable only by the players in `allowed`. The button goes PUBLIC, FRIENDS,
+    /// INVITE, PRIVATE.
+    #[serde(default)]
+    invite: bool,
+    /// Who may join it while it is invite only: everyone who has been in it (a player who left
+    /// or dropped comes back, a set that waits gets its player back) and every player whose
+    /// launcher invite to it was accepted ([`RoomBook::allow_invited`]). Kept for the room's life.
+    #[serde(default)]
+    allowed: HashSet<Uuid>,
     teams: bool,
     /// With `teams`: every player in their team's costume (P+'s plain team battle), else P+'s
     /// rainbow team battle (any costume, a team glow). The host's FFA / TEAMS button goes FFA,
@@ -806,6 +816,7 @@ impl Room {
             code: self.code.clone(),
             public: self.public,
             friends: self.friends && !self.public,
+            invite: self.invite && !self.public,
             teams: self.teams,
             team_colors: self.teams && self.team_colors,
             random_teams: self.teams && self.random_teams,
@@ -1129,6 +1140,18 @@ impl RoomBook {
         list.into_iter().take(limit).map(|(_, p)| p).collect()
     }
 
+    /// A launcher invite to `code` was accepted (accounts, `POST /room-invite` on the status
+    /// listener): `uid` may join it while it is invite only (`docs/design/rooms.md` §1.5). Any
+    /// room: one made invite only later still lets them in. False when there is no such room.
+    pub fn allow_invited(&mut self, code: &str, uid: Uuid) -> bool {
+        let Some(code) = rooms::parse_typed_room_code(code) else { return false };
+        let Some(room) = self.rooms.get_mut(&code) else { return false };
+        if room.allowed.insert(uid) {
+            tracing::info!(%code, %uid, "room invite accepted");
+        }
+        true
+    }
+
     /// Friends-only rooms ([`MmStatus::friend_rooms`](common::rooms::MmStatus::friend_rooms)), in
     /// the order of [`Self::public_rooms`]: accounts lists each to the friends of its players.
     pub fn friend_rooms(&self, limit: usize) -> Vec<PublicRoom> {
@@ -1387,6 +1410,8 @@ impl RoomBook {
                 name: who.room_name.clone(),
                 public,
                 friends: false,
+                invite: false,
+                allowed: HashSet::from([who.uid]),
                 teams: false,
                 team_colors: false,
                 random_teams: false,
@@ -1489,6 +1514,11 @@ impl RoomBook {
                 return Err(msg::PARTY_FULL);
             }
         }
+        // Invite only (rooms.md §1.5): its code lets in only who was in it or was invited to it.
+        if room.invite && !room.public && !room.allowed.contains(&who.uid) {
+            tracing::info!(%code, player = %who.connect_code, "room join refused: invite only");
+            return Err(msg::ROOM_INVITE_ONLY);
+        }
         // A set that waits keeps its missing players' slots for them (room-rules.md A).
         let reserved = room.set.as_ref().map(|s| s.reserved()).unwrap_or_default();
         let slot = match reserved.iter().find(|(kept, uid)| *uid == who.uid && room.open[*kept]) {
@@ -1535,6 +1565,7 @@ impl RoomBook {
         // RANDOM teams: the new player goes on the smaller team (Sarah's board, 2026-11-30).
         room.onto_smaller_team(slot);
         tracing::info!(%code, player = %who.connect_code, slot = slot + 1, "joined room");
+        room.allowed.insert(who.uid);
         if let Some(set) = room.set.as_mut() {
             if set.back(who.uid) {
                 tracing::info!(%code, game = set.game, "room set goes on");
@@ -1571,6 +1602,10 @@ impl RoomBook {
         let Some(room) = self.rooms.get_mut(code) else { return };
         let Some(slot) = room.slot_of(conn) else { return };
         let gone = room.slots[slot].take();
+        // The host closed their slot: an invite-only room no longer lets them back in.
+        if let (Some(m), true) = (gone.as_ref(), reason == Some(msg::REMOVED) || reason == Some(msg::BANNED)) {
+            room.allowed.remove(&m.info.uid);
+        }
         if gone.as_ref().is_some_and(|m| m.watch) {
             self.watch_stops.push(conn);
         }
@@ -1993,13 +2028,17 @@ impl RoomBook {
                     }
                 }
             }
-            RoomRequest::Public { public, friends } => {
+            RoomRequest::Public { public, friends, invite } => {
                 if !is_host {
                     return Err(msg::HOST_ONLY);
                 }
-                let friends = friends && !public;
+                let invite = invite && !public;
+                let friends = friends && !public && !invite;
                 room.public = public;
                 room.friends = friends;
+                // A set that waits leaves it as it is: an invite-only room already lets the
+                // player it waits for back, and no one else.
+                room.invite = invite;
                 // The host's choice while a set waits is the one the room goes back to.
                 if room.public_before_pause.is_some() {
                     room.public_before_pause = Some(public);
@@ -3073,9 +3112,9 @@ mod tests {
         let mut t = T::new();
         let a = create(&mut t, 1);
         let b = create(&mut t, 2);
-        t.req(2, RoomRequest::Public { public: false, friends: false });
+        t.req(2, RoomRequest::Public { public: false, friends: false, invite: false });
         assert_eq!(
-            msgs(&t.req(3, RoomRequest::Public { public: false, friends: false }), 3)[0]["error"],
+            msgs(&t.req(3, RoomRequest::Public { public: false, friends: false, invite: false }), 3)[0]["error"],
             msg::NOT_IN_ROOM
         );
         join(&mut t, 3, &a);
@@ -3090,7 +3129,7 @@ mod tests {
         // Private rooms are joinable by code.
         assert_eq!(last_state(&join(&mut t, 4, &b), 4)["public"], false);
         // Joinable rooms come first.
-        t.req(2, RoomRequest::Public { public: true, friends: false });
+        t.req(2, RoomRequest::Public { public: true, friends: false, invite: false });
         t.req(2, RoomRequest::Slot { slot: 3, open: true });
         let list = t.book.public_rooms(100);
         assert_eq!(list.iter().map(|r| r.code.clone()).collect::<Vec<_>>(), vec![b, a]);
@@ -3100,7 +3139,7 @@ mod tests {
     fn friends_only_rooms_are_listed_apart() {
         let mut t = T::new();
         let a = create(&mut t, 1);
-        let out = t.req(1, RoomRequest::Public { public: false, friends: true });
+        let out = t.req(1, RoomRequest::Public { public: false, friends: true, invite: false });
         let s = last_state(&out, 1);
         assert_eq!((s["public"].as_bool(), s["friends"].as_bool()), (Some(false), Some(true)));
         assert!(t.book.public_rooms(100).is_empty(), "not in the public list");
@@ -3113,15 +3152,56 @@ mod tests {
         assert_eq!(s["friends"], true);
         assert_eq!(t.book.friend_rooms(100)[0].uids.len(), 2);
         // Only the host switches it.
-        let refused = t.req(2, RoomRequest::Public { public: true, friends: false });
+        let refused = t.req(2, RoomRequest::Public { public: true, friends: false, invite: false });
         assert_eq!(msgs(&refused, 2)[0]["error"], msg::HOST_ONLY);
         // `friends` means nothing on a public room; private takes it away.
-        t.req(1, RoomRequest::Public { public: true, friends: true });
+        t.req(1, RoomRequest::Public { public: true, friends: true, invite: false });
         assert_eq!(t.book.public_rooms(100).len(), 1);
         assert!(!t.book.public_rooms(100)[0].friends);
         assert!(t.book.friend_rooms(100).is_empty());
-        t.req(1, RoomRequest::Public { public: false, friends: false });
+        t.req(1, RoomRequest::Public { public: false, friends: false, invite: false });
         assert!(t.book.public_rooms(100).is_empty() && t.book.friend_rooms(100).is_empty());
+    }
+
+    /// Invite only (rooms.md §1.5): never listed, and its code lets in only who was in it or
+    /// accepted a launcher invite to it.
+    #[test]
+    fn invite_only_rooms_take_invited_players_only() {
+        let mut t = T::new();
+        let a = create(&mut t, 1);
+        t.req(1, RoomRequest::Slot { slot: 3, open: true });
+        let out = t.req(1, RoomRequest::Public { public: false, friends: false, invite: true });
+        let s = last_state(&out, 1);
+        assert_eq!(
+            (s["public"].as_bool(), s["friends"].as_bool(), s["invite"].as_bool()),
+            (Some(false), Some(false), Some(true))
+        );
+        assert!(t.book.public_rooms(100).is_empty() && t.book.friend_rooms(100).is_empty(), "never listed");
+        // The code alone is not enough.
+        assert_eq!(msgs(&join(&mut t, 2, &a), 2)[0]["error"], msg::ROOM_INVITE_ONLY);
+        // An accepted invite is (also typed in another case, as the launcher may hand it on).
+        assert!(t.book.allow_invited(&a.to_lowercase(), info(2).uid));
+        assert!(!t.book.allow_invited("ZZZZ", info(2).uid), "no such room");
+        assert_eq!(last_state(&join(&mut t, 2, &a), 2)["invite"], true);
+        // Who has been in it comes back by its code.
+        t.req(2, RoomRequest::Leave);
+        assert_eq!(last_state(&join(&mut t, 2, &a), 2)["you"], 2);
+        // Only the host switches it.
+        let refused = t.req(2, RoomRequest::Public { public: false, friends: false, invite: false });
+        assert_eq!(msgs(&refused, 2)[0]["error"], msg::HOST_ONLY);
+        // A player the host removed is not let back in.
+        t.req(1, RoomRequest::Slot { slot: 2, open: false });
+        t.req(1, RoomRequest::Slot { slot: 2, open: true });
+        assert_eq!(msgs(&join(&mut t, 2, &a), 2)[0]["error"], msg::ROOM_INVITE_ONLY);
+        // Invite wins over friends; public over both.
+        t.req(1, RoomRequest::Public { public: false, friends: true, invite: true });
+        assert!(t.book.friend_rooms(100).is_empty());
+        t.req(1, RoomRequest::Public { public: true, friends: false, invite: true });
+        assert_eq!(t.book.public_rooms(100).len(), 1);
+        assert!(last_state(&join(&mut t, 3, &a), 3).get("invite").is_none(), "public: no invite field");
+        // Private again: its code lets anyone in.
+        t.req(1, RoomRequest::Public { public: false, friends: false, invite: false });
+        assert_eq!(last_state(&join(&mut t, 2, &a), 2)["public"], false);
     }
 
     #[test]
@@ -5221,7 +5301,7 @@ mod tests {
         for req in [
             RoomRequest::Teams { on: true, colors: false, random: false },
             RoomRequest::Slot { slot: 3, open: true },
-            RoomRequest::Public { public: true, friends: false },
+            RoomRequest::Public { public: true, friends: false, invite: false },
             RoomRequest::SitOut { slot: 1, sit_out: true },
             RoomRequest::Team { team: 1 },
             RoomRequest::Ruleset { code: None },

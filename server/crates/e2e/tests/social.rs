@@ -172,6 +172,22 @@ async fn presence_dms_and_invites() {
     let (st, _) = stack.post("/v1/social/invite", Some(&sa), json!({"to": bob.uid})).await;
     assert_eq!(st, 429, "one invite to the same player per 5 s");
 
+    // Invite only (docs/design/rooms.md §1.5): bob's game can't join by the code until he accepts.
+    game.send(&RoomRequest::Public { public: false, friends: false, invite: true });
+    game.wait_for(WAIT, |m| m["type"] == "room-state" && m["invite"] == true).expect("invite only");
+    let (mut bob_game, _) = OnlineClient::connect(stack.mm_addr, &creds(&bob), "0.1.0").expect("connect");
+    bob_game.send(&RoomRequest::Join { code: code.clone() });
+    let err = bob_game.wait_for(WAIT, |m| m["type"] == "room-error").expect("refused");
+    assert_eq!(err["error"], "This room is invite only.");
+    let (st, _) = stack.post("/v1/social/invite/answer", Some(&sb), json!({"from": alice.uid, "accept": true})).await;
+    assert_eq!(st, 204);
+    assert_eq!(a.next_of("invite-answer").await["kind"], "room");
+    bob_game.send(&RoomRequest::Join { code: code.clone() });
+    let joined = bob_game.wait_for(WAIT, |m| m["type"] == "room-state").expect("joined");
+    assert_eq!((joined["you"].as_u64(), joined["invite"].as_bool()), (Some(2), Some(true)));
+    bob_game.send(&RoomRequest::Leave);
+    bob_game.wait_for(WAIT, |m| m["type"] == "room-left").expect("left");
+
     // The private room stays private: /v1/rooms lists neither it nor where anyone is.
     let (st, list) = stack.get("/v1/rooms", Some(&sa)).await;
     assert_eq!(st, 200);
@@ -180,7 +196,7 @@ async fn presence_dms_and_invites() {
 
     // Leaving the room reaches alice's launcher; closing her launcher reaches bob's.
     game.send(&RoomRequest::Leave);
-    assert_eq!(a.next_of("room").await["room"], Value::Null);
+    while !a.next_of("room").await["room"].is_null() {}
     drop(a);
     assert_eq!(b.next_of("offline").await["uid"], alice.uid.as_str());
 
@@ -190,6 +206,7 @@ async fn presence_dms_and_invites() {
     assert_eq!(b.next_of("replaced").await["type"], "replaced");
 
     drop(game);
+    drop(bob_game);
     stack.shutdown().await;
 }
 

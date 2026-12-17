@@ -74,7 +74,7 @@ The same checks as a ticket, in the same order: the build (below), the uid and p
 | `{"type": "room-leave"}` | member | any time | Leaves (answered with `room-left`). |
 | `{"type": "room-slot", "slot": 3, "open": true}` | host | between games | Opens or closes slot 1-4. Closing an occupied slot removes its player ("Removed from the room."), who may join again once a slot is open. |
 | `{"type": "room-teams", "on": true, "colors": false, "random": false}` | host | between games | The Teams switch. `colors` (2026-10-21; missing: false): with `on`, every player in their team's costume (P+'s TEAM BATTLE); else P+'s rainbow TEAM BATTLE (any costume, a team glow). `random` (2026-11-30; missing: false): with `on`, RANDOM, teams mm deals ([rooms.md](design/rooms.md) #11), in the kind `colors` says (2026-12-01; until then `colors` was ignored with it: the rainbow TEAM BATTLE only); switching to it deals, from one RANDOM to the other does not. Changing any clears everyone's ready. |
-| `{"type": "room-public", "public": false, "friends": true}` | host | any time | Public, friends only or private (a private room is joinable by code only). `friends` (2026-11-14, optional, only with `public: false`): listed in the launcher to the friends of the room's players (`docs/design/friends.md`), joinable by code like a private room. |
+| `{"type": "room-public", "public": false, "friends": true}` | host | any time | Public, friends only or private (a private room is joinable by code only). `friends` (2026-11-14, optional, only with `public: false`): listed in the launcher to the friends of the room's players (`docs/design/friends.md`), joinable by code like a private room. `invite` (2026-12-17, optional, only with `public: false`, wins over `friends`): invite only (`docs/design/rooms.md` §1.5), never listed, and `room-join` takes only players who have been in the room or accepted a launcher invite to it (accounts tells mm: `POST /room-invite` below). |
 | `{"type": "room-ready", "ready": true, "character": 12, "costume": 0, "stocks": 3}` | member | not during the start, not while still in the last game | START on the CSS (lock-in) or taking it back. `character` and `costume` are optional numbers 0-255 the server only passes on; they are shown to the others, ready or not: with `ready: false` they are the coin the player has put down on the CSS (no `character`: the coin is in the hand), so the others see the pick before START (2026-10-18; withheld from the others in a set's blind game 1). A ready also plays again (clears `sittingOut`); refused for a player outside a set that is on (`Wait for the set to end.`). `stocks` (2026-10-15, optional, 1-99): under the rules' `stockControl`, the stock count the player picked on their panel's STOCKS box (none picked: left out); shown to the others as `character` is (also withheld in a blind pick), and only while the rules have stock control. The match takes each player's count from the game's own lock-in exchange, not from here. `hp` (2026-10-27, optional, 1-999): with the rules' `special.stamina: "stamina"`, the HP the player picked on their panel's box; shown to the others as `stocks` is. |
 | `{"type": "room-team", "team": 1}` | member | not during the start, not while still in the last game | 0 red, 1 blue, 2 green. New members get red, blue, green, red by slot. |
 | `{"type": "room-back", "pickers": 2, "wins": [1, 0, 0, 0]}` | member | after a game | This player is back on the room's CSS. `pickers` (2026-10-18, optional, 0-15): the ports (bits) that pick the next game's stage as this player's game saw it end (the loser; 0 none). The server keeps the last one a player of that game sends, without the ports of players who left meanwhile, and carries it to the next game (`room-state.pickers`). `wins` (2026-11-30, bug report #196, optional, 4 numbers 0-255 by slot): the games each slot won in this player's session of the room's game (several: a set, a runback; a team battle counts for each of the winning team); none from a player who left a 3-4 player match with the pause screen's quit (they did not see it end). The server takes the lowest count per slot of the game's players' reports and adds it to each of them still in their slot when the game is over (`room-state` players' `wins`). |
@@ -93,7 +93,7 @@ A request that is refused changes nothing and is answered with `room-error`. Mal
 
 ```json
 {
-  "type": "room-state", "code": "KFQB", "public": true, "teams": false,
+  "type": "room-state", "code": "KFQB", "public": true, "teams": false,   (+ "friends": true / "invite": true when set)
   "mode": "1v1", "status": "waiting", "you": 2, "host": 1,
   "slots": [
     {"slot": 1, "open": true, "host": true, "player": {"displayName": "alice", "connectCode": "ALIC#4", "ready": true, "team": 0, "character": 12, "costume": 0, "stocks": 3, "inGame": false}},
@@ -176,6 +176,7 @@ A watcher starts with the game being played, its chunks so far first (at most 64
 |---|---|
 | A code that is no live room (or is not 4 letters of the 20) | `Room not found.` |
 | No open, empty slot | `This room is full.` |
+| An invite-only room, from a player never in it and with no accepted launcher invite to it (2026-12-17) | `This room is invite only.` |
 | The host removed this player | `Removed from the room.` |
 | A host-only request from someone else | `Only the host can do that.` |
 | Slots or Teams during a start or a game | `Wait for the game to end.` |
@@ -257,6 +258,8 @@ Session auth (`Authorization: Bearer <sessionToken>`; 401 without it, since the 
 - 503 `{"error": {"code": "mm_unavailable", "message": "The matchmaking server is not answering. Try again later."}}` when mm does not answer within 2 s.
 
 ### `GET /status` (mm, loopback only)
+
+`POST /room-invite {"code": "KFQB", "uid": "<uuid>"}` on the same listener (2026-12-17): accounts tells mm that the player accepted a launcher invite to that P+ room, which lets them join it while it is invite only (`docs/design/rooms.md` §1.5). 204 once mm's loop has it queued; the loop takes it before the next packet it reads.
 
 The same JSON. Only accounts reads it. `MM_STATUS_LISTEN=off` turns it off (then `/v1/rooms` answers 503). Production needs no new proxy rule (nginx already sends `/v1/` to accounts); mm and accounts run on the same machine, and both defaults (`127.0.0.1:43181`) match. If 43181 is taken there, set `MM_STATUS_LISTEN` and `MM_STATUS_URL` together.
 

@@ -267,7 +267,7 @@ namespace WordButtons {
                 if (s_btn[i].made) (*s_btn[i].made)++;
             }
         }
-        static const char* const VIS[3] = {"PRIVATE", "PUBLIC", "FRIENDS"};
+        static const char* const VIS[4] = {"PRIVATE", "PUBLIC", "FRIENDS", "INVITE"};
         static const char* const TEAMS[5] = {"FFA", "TEAMS", "TEAMS", "RANDOM", "RANDOM"};
         const bool menuOpen = *(u32*)(task + TASK_RULES_OPEN) != 0;
         for (int i = 0; i < WORDS; i++) {
@@ -275,7 +275,7 @@ namespace WordButtons {
             bool show = words && !menuOpen && (b >= 0 ? s_btn[b].show && s_btn[b].task == task : s_hdrShow);
             bool enabled = b >= 0 ? s_btn[b].enabled : true;
             const char* word = !show ? "" : i == RULES ? "RULES" : i == SIT_OUT ? (s_btn[1].state ? "PLAY" : "SIT OUT")
-                             : i == PUBLIC ? VIS[s_hdrVis >= 0 && s_hdrVis <= 2 ? s_hdrVis : 0]
+                             : i == PUBLIC ? VIS[s_hdrVis >= 0 && s_hdrVis <= 3 ? s_hdrVis : 0]
                                            : TEAMS[s_hdrTeams >= 0 && s_hdrTeams <= 4 ? s_hdrTeams : 0];
             bool hovered = show && enabled && handOnIt(task, HAND_BUTTON[i]);
             // white; under a hand yellow; disabled grey; rainbow TEAMS / RANDOM (P+'s rainbow letters) pink

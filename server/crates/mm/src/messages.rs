@@ -66,6 +66,9 @@ pub const NO_OPPONENT: &str = "No opponent in range\nTry making a room";
 pub const ROOM_NOT_FOUND: &str = "Room not found.";
 /// Rooms: every open slot is taken.
 pub const ROOM_FULL: &str = "This room is full.";
+/// Rooms: an invite-only room's code from a player who was never in it and has no accepted
+/// launcher invite to it (`docs/design/rooms.md` §1.5).
+pub const ROOM_INVITE_ONLY: &str = "This room is invite only.";
 /// A join from a game of another build than the room's (`crate::games`): P+ and a mod of it,
 /// or two mods.
 pub const ROOM_OTHER_GAME: &str = "That room plays another game.";
@@ -356,6 +359,7 @@ mod tests {
             netcode_differs(&"W".repeat(15), false),
             ROOM_NOT_FOUND.to_string(),
             ROOM_FULL.to_string(),
+            ROOM_INVITE_ONLY.to_string(),
             REMOVED.to_string(),
             HOST_ONLY.to_string(),
             BETWEEN_GAMES.to_string(),

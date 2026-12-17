@@ -355,6 +355,9 @@ impl InviteKind {
 
 struct Pending {
     kind: InviteKind,
+    /// A P+ room invite's room code: accepting it lets the invitee into that room while it is
+    /// invite only (mm `POST /room-invite`, `docs/design/rooms.md` §1.5).
+    room: Option<String>,
     expires: Instant,
 }
 
@@ -630,6 +633,10 @@ impl SocialHub {
             hub.invite_pairs.check(&(from.to_string(), to.to_string()), now).map_err(SocialError::TooFast)?;
             hub.invites.check(&from.to_string(), now).map_err(SocialError::TooFast)?;
         }
+        let room_code = match &room {
+            InviterRoom::Pplus(r) => Some(r.code.clone()),
+            _ => None,
+        };
         let (kind, event) = match room {
             InviterRoom::Pplus(room) => {
                 (InviteKind::Room, json!({"type": "invite", "from": from, "kind": "room", "room": OwnRoom::from(room)}))
@@ -643,8 +650,10 @@ impl SocialHub {
             ),
         };
         hub.pending.retain(|_, p| p.expires > now);
-        hub.pending
-            .insert((from.to_string(), to.to_string()), Pending { kind: kind.clone(), expires: now + INVITE_TTL });
+        hub.pending.insert(
+            (from.to_string(), to.to_string()),
+            Pending { kind: kind.clone(), room: room_code, expires: now + INVITE_TTL },
+        );
         if Self::send_to(&mut hub, to, event.to_string()) {
             Ok(kind)
         } else {
@@ -654,8 +663,14 @@ impl SocialHub {
 
     /// The invitee's answer to `from`'s invite: `invite-answer {by, kind, accept, connectCode}` to
     /// the inviter (for a Direct invite, its game then searches `connectCode`). An invite is
-    /// answered once, within [`INVITE_TTL`].
-    pub fn answer(&self, by: &str, from: &str, accept: bool, now: Instant) -> Result<InviteKind, SocialError> {
+    /// answered once, within [`INVITE_TTL`]. With the kind, a P+ room invite's room code.
+    pub fn answer(
+        &self,
+        by: &str,
+        from: &str,
+        accept: bool,
+        now: Instant,
+    ) -> Result<(InviteKind, Option<String>), SocialError> {
         let mut hub = self.hub.lock().unwrap();
         let code = hub.clients.get(by).ok_or(SocialError::NotConnected)?.member.connect_code.clone();
         let pending = hub.pending.remove(&(from.to_string(), by.to_string())).ok_or(SocialError::NoInvite)?;
@@ -666,7 +681,7 @@ impl SocialHub {
             "type": "invite-answer", "by": by, "kind": pending.kind.as_str(), "accept": accept, "connectCode": code,
         });
         if Self::send_to(&mut hub, from, event.to_string()) {
-            Ok(pending.kind)
+            Ok((pending.kind, pending.room))
         } else {
             Err(SocialError::Offline)
         }
@@ -1147,7 +1162,14 @@ pub async fn answer(
     if !is_uid(&body.from) {
         return Err(ApiError::bad_request("invalid", "Invalid player."));
     }
-    state.social.answer(&user.uid.to_string(), &body.from, body.accept, Instant::now())?;
+    let (_, room) = state.social.answer(&user.uid.to_string(), &body.from, body.accept, Instant::now())?;
+    // An accepted room invite lets the invitee in while the room is invite only (rooms.md §1.5).
+    // Told before the answer, so the invitee's game joins after mm has it.
+    if let (true, Some(code)) = (body.accept, room) {
+        if let Err(e) = state.mm_status.allow_invited(&code, user.uid).await {
+            tracing::warn!(%code, uid = %user.uid, "mm did not take the accepted room invite: {e}");
+        }
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

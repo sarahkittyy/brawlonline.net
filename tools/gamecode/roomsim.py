@@ -51,6 +51,7 @@ DIRECT_RULES = (bytes([1, 1, 4, 8, 10, 1, 1, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 class Room:
     code: str = "KFQB"
     public: bool = True
+    visibility: int = 1   # ROOM_PUBLIC's arg: 0 private, 1 public, 2 friends only, 3 invite only
     teams: bool = False
     teams_kind: int = 0   # ROOM_TEAMS' arg: 1 rainbow, 2 the teams' costumes, 3 rainbow RANDOM, 4 RANDOM
     status: int = 0           # 0 waiting, 1 starting, 2 in game
@@ -191,7 +192,7 @@ class RoomSim:
         self.serial += 1
 
     def create(self, public: bool = True, code: str = "KFQB") -> None:
-        self.room = Room(code=code, public=public)
+        self.room = Room(code=code, public=public, visibility=1 if public else 0)
         self.room.members[0] = Member(self.name, self.code, local=True, team=0)
         self.phase = 2
         self.text, self.error = "", 0
@@ -279,8 +280,10 @@ class RoomSim:
             else:
                 self.set_error("Only the host can do that.")
         elif op == 6 and r:
-            if host:
-                r.public = bool(arg)
+            if host and arg <= 3:
+                r.public, r.visibility = arg == 1, arg
+            elif host:
+                self.set_error("Invalid request.")
             else:
                 self.set_error("Only the host can do that.")
         elif op == 7 and r and arg < 3:
@@ -397,6 +400,9 @@ class RoomSim:
         flags = 0
         if r and self.phase == 2:
             flags = ppom.RF_IN | (ppom.RF_PUBLIC if r.public else 0) | (ppom.RF_TEAMS if r.teams else 0)
+            # Friends only RF_FRIENDS; invite only RF_PUBLIC | RF_FRIENDS (as Dolphin's GameBridge).
+            if not r.public and r.visibility in (2, 3):
+                flags |= ppom.RF_FRIENDS | (ppom.RF_PUBLIC if r.visibility == 3 else 0)
             kind = r.teams_kind if r.teams else 0
             flags |= (ppom.RF_TEAM_COLORS if kind in (2, 4) else 0) | (ppom.RF_RANDOM_TEAMS if kind in (3, 4) else 0)
         se[ppom.S_ROOM_FLAGS] = flags

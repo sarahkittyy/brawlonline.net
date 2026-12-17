@@ -392,6 +392,12 @@ pub enum Input {
     /// [`Engine::set_emissary_release`], and a new version is told to the running recomps older
     /// than it (`emissary-update`).
     EmissaryRelease(crate::versions::EmissaryRelease),
+    /// accounts: a launcher invite to the P+ room `code` was accepted by `uid`, who may now join it
+    /// while it is invite only ([`RoomBook::allow_invited`], `docs/design/rooms.md` §1.5).
+    RoomInviteAccepted {
+        code: String,
+        uid: Uuid,
+    },
     /// The answer to [`Output::FetchRuleset`].
     RulesetFetched(RulesetFetch, Result<Option<(String, common::rules::Ruleset)>, String>),
     /// The answer to [`Output::FetchRulesetList`].
@@ -1628,6 +1634,9 @@ impl Engine {
             }
             Input::MatchesRestored(rows) => self.on_matches_restored(now, rows, &mut out),
             Input::EmissaryRelease(release) => self.on_emissary_release(release, &mut out),
+            Input::RoomInviteAccepted { code, uid } => {
+                self.rooms.allow_invited(&code, uid);
+            }
             Input::RulesetFetched(f, result) => self.rooms.ruleset_fetched(f, result, &mut out),
             Input::RulesetListFetched { conn, result } => match result {
                 Ok(rulesets) => Self::send(

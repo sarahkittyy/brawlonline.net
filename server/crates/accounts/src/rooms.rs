@@ -66,6 +66,20 @@ impl MmStatusSource {
         Ok(tokio::time::timeout(FETCH_TIMEOUT, self.live_http.get(url).send()).await??)
     }
 
+    /// Tells mm that `uid` accepted a launcher invite to the P+ room `code` (`POST /room-invite`
+    /// on its status listener): they may join it while it is invite only (`docs/design/rooms.md`
+    /// §1.5).
+    pub async fn allow_invited(&self, code: &str, uid: uuid::Uuid) -> anyhow::Result<()> {
+        let base = self.url.strip_suffix("/status").unwrap_or(&self.url);
+        self.http
+            .post(format!("{base}/room-invite"))
+            .json(&serde_json::json!({"code": code, "uid": uid}))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
+    }
+
     pub async fn get(&self) -> anyhow::Result<MmStatus> {
         let mut cache = self.cache.lock().await;
         if let Some((at, s)) = cache.as_ref() {

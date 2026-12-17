@@ -95,7 +95,7 @@ An invite from a player in a room is to that room (`kind: room`); from a player 
 
 The launcher hands the game a code the way clicking a public room does (`docs/rooms-protocol.md` §5, `join-room.json`): a running game gets it at once, else the launcher leaves it for the game and starts it like Play.
 
-- **Room invite, accepted:** the invitee's game joins the room by its code. The inviter is told ("bob is joining your room.").
+- **Room invite, accepted:** the invitee's game joins the room by its code. The inviter is told ("bob is joining your room."). Before answering, accounts tells mm (`POST /room-invite`, `docs/rooms-protocol.md`), which lets the invitee into the room when it is invite only (`docs/design/rooms.md` §1.5).
 - **Other Games invite, accepted:** the invitee's launcher opens Other Games and joins the room by its code, as a code typed there (`docs/design/brawl-mods.md`): the player's game of the room's, the SD card and host's-game questions, the "no game" popup; a catalog game the player does not have (or has a release behind) downloads first, as the room list's Join does.
 - **Direct invite, accepted:** both games get a Direct request (`{"kind": "direct", "connectCode": …}`) naming the other player's code: the invitee's from the invite, the inviter's from `invite-answer`. Each goes to Direct 1v1's character select with the code filled in and searches it on START, so mm pairs them as an ordinary Direct match.
 - **No / declined:** the inviter gets a toast. The X answers nothing.

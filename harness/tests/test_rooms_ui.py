@@ -425,6 +425,31 @@ def button_art(g: Game) -> tuple[int, int, int, int] | None:
     return state, task, item, stage
 
 
+def test_the_room_button_goes_public_friends_invite_private(game: Game) -> None:
+    """The host's PUBLIC button (the bar's ITEM button; A on it, as L) goes PUBLIC, FRIENDS,
+    INVITE, PRIVATE and PUBLIC again (docs/design/friends.md, docs/design/rooms.md §1.5); an
+    invite-only room shows no room code in the top window."""
+    g = game
+    c = g.c
+    c.game_bridge_config(enabled=False)
+    g.steps("until muMenuMain 3000", "wait 60")
+    g.sim = sim = roomsim.RoomSim(c)
+    g.wait(60)
+    g.tap("A")
+    g.wait(60)
+    friends_to(g, 0)
+    g.tap("A")
+    sim.service(400, until=lambda: g.scene() == "scSelctCharacter" and sim.room is not None)
+    g.wait(60)
+    g.hand_to(*header_button(g, "public"), tol=0.5)
+    g.shot("01-public")
+    for want, shot in ((2, "02-friends"), (3, "03-invite"), (0, "04-private"), (1, "05-public")):
+        g.tap("A")
+        g.wait(30)
+        assert sim.room.visibility == want and sim.room.public == (want == 1), (sim.room.visibility, want)
+        g.shot(shot)
+
+
 def wait_button_art(g: Game, frames: int = 300) -> None:
     """On a CSS without Brawl's online art (REX) the room's buttons come from the disc, the first
     time about 70 frames after the CSS is up: until they are placed (or cannot be had). Nothing to

@@ -88,6 +88,21 @@ How it works: `PUT /v1/me/room-name {kind, name}` (accounts, `server/README.md`)
 
 How it works (`docs/rooms-protocol.md` §2 `room-watch`, `docs/rooms-game-interface.md` "Watching the room's game"): the players' games upload the game exactly as for spectators (nothing changes on their side, so their games are unaffected); mm sends the kept chunks to the room's watchers on the online connection's watch channel (ENet channel 2), and the watcher's Dolphin plays them as a live replay (`Online/RoomWatch.cpp`, the playback of `spectating.md` §6.2 in the netplay Dolphin). A game nobody streams (`MM_SPECTATE` off, or every player's "Show my games on the Spectate tab" off) is not watched: the watcher stays on the CSS with "Waiting for the game to end", as before.
 
+### 1.5 Invite only (Sarah's board, 2026-12-17)
+
+A fourth kind of room besides public, friends only and private: no code lets anyone in; players get in through the launcher's invites.
+
+| # | Topic | Decision |
+|---|---|---|
+| 42 | The button | The host's ITEM button goes **PUBLIC, FRIENDS, INVITE, PRIVATE**, then PUBLIC again (Sarah's order). |
+| 43 | Who gets in | A player who **accepted a launcher invite to the room** (Invite to game, the envelope; any player in the room can invite, as in every room: **default**), and anyone who **has been in it** (a player who left or dropped comes back; a set that waits gets its player back; mm's restart puts everyone back). A player the host removed (hold A) needs a new invite (**default**). Anyone else's join, by the code on the keypad or in Home's box, is refused: `This room is invite only.` (new text, awaiting review). |
+| 44 | The code | The room keeps its code inside (mm, a dropped link's rejoin, the launcher handing an accepted invite to the game), but **the game shows none**: the top window shows the player's own connect code, as on Direct (**default**). |
+| 45 | Lists | Never listed: not in Home's rooms or the Friends tab (a friend in one is "In the launcher"), no Discord Join button, as a private room. |
+| 46 | Sets | A set that waits for a player leaves an invite-only room as it is (a waiting set makes other rooms private, which would let in anyone with the code). |
+| 47 | Older versions | A Dolphin from before it shows an invite-only room as PRIVATE with its code, and its button skips INVITE; mm still refuses the code to anyone not invited. Invites need the accounts and mm deploy together. |
+
+How it works: mm keeps a room's `invite` flag beside `public` / `friends` (`room-public {public, friends, invite}`, `docs/rooms-protocol.md`) and its `allowed` players (everyone who joined it, plus accepted invites; kept for the room's life, saved with the room across an mm restart). When an invitee accepts an invite to a P+ room, accounts posts `POST /room-invite {code, uid}` to mm's status listener before it answers the invitee's launcher, so the join that follows finds them allowed (mm takes queued invites before each packet it reads). The game gets invite only as `RF_PUBLIC | RF_FRIENDS` in SESSION's room flags (no flag bit was left) and sends `ROOM_PUBLIC` 3 for it. Tests: mm `rooms::tests::invite_only_rooms_take_invited_players_only`, e2e `social::presence_dms_and_invites`, Dolphin `RoomMessages.InviteOnlyRooms`, harness `test_rooms_ui.py::test_the_room_button_goes_public_friends_invite_private`.
+
 ## 2. Defaults (not asked)
 
 | Topic | Default |
