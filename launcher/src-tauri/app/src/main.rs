@@ -30,6 +30,8 @@ mod shell;
 mod shutdown;
 mod single_instance;
 #[cfg(windows)]
+mod webview2_setup;
+#[cfg(windows)]
 mod webview_windows;
 mod window;
 

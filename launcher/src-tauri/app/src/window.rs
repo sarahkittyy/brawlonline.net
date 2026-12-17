@@ -163,6 +163,13 @@ async fn clear_temp_folder_at_start(host: &Host) {
 /// the settings module's settings (the zoom, hardware acceleration, the page storage's marker).
 pub async fn create_window(app: &AppHandle, host: &Arc<Host>) {
     OPENING.store(true, Ordering::SeqCst);
+    // Windows: WebView2, which the window is made with, installed first when the system has none
+    // (webview2_setup.rs). The player closing its box quits the launcher.
+    #[cfg(windows)]
+    if !crate::webview2_setup::ensure(&host.env.app_name()).await {
+        app.exit(0);
+        return;
+    }
     let settings = host.app_settings().await;
     // The page storage of earlier launcher versions is read before the page loads (legacy_storage.rs).
     crate::legacy_storage::start(&host.env.user_data_dir, settings.renderer_storage_moved).await;

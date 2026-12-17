@@ -43,58 +43,71 @@ pub fn error_box(title: &str, content: &str) {
     }
 }
 
+/// commctrl.h TASKDIALOGCONFIG, which is packed to one byte (Windows: the error box here, and
+/// webview2_setup.rs's box while WebView2 installs).
+#[cfg(windows)]
+#[repr(C, packed)]
+pub(crate) struct TaskDialogConfig {
+    pub(crate) size: u32,
+    pub(crate) parent: windows::Win32::Foundation::HWND,
+    pub(crate) instance: windows::Win32::Foundation::HINSTANCE,
+    pub(crate) flags: u32,
+    pub(crate) common_buttons: u32,
+    pub(crate) window_title: windows::core::PCWSTR,
+    pub(crate) main_icon: windows::core::PCWSTR,
+    pub(crate) main_instruction: windows::core::PCWSTR,
+    pub(crate) content: windows::core::PCWSTR,
+    pub(crate) buttons: u32,
+    pub(crate) button_list: *const std::ffi::c_void,
+    pub(crate) default_button: i32,
+    pub(crate) radio_buttons: u32,
+    pub(crate) radio_button_list: *const std::ffi::c_void,
+    pub(crate) default_radio_button: i32,
+    pub(crate) verification_text: windows::core::PCWSTR,
+    pub(crate) expanded_information: windows::core::PCWSTR,
+    pub(crate) expanded_control_text: windows::core::PCWSTR,
+    pub(crate) collapsed_control_text: windows::core::PCWSTR,
+    pub(crate) footer_icon: windows::core::PCWSTR,
+    pub(crate) footer: windows::core::PCWSTR,
+    pub(crate) callback: *const std::ffi::c_void,
+    pub(crate) callback_data: isize,
+    pub(crate) width: u32,
+}
+
+/// comctl32's TaskDialogIndirect, looked up when it is needed: it is in version 6 of the common
+/// controls only, which a test program is not built for.
+#[cfg(windows)]
+pub(crate) fn task_dialog_indirect() -> Option<unsafe extern "system" fn(*const TaskDialogConfig, *mut i32, *mut i32, *mut i32) -> i32> {
+    use windows::core::{s, w};
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+    // SAFETY: the address is TaskDialogIndirect's, whose signature this is.
+    unsafe {
+        let library = LoadLibraryW(w!("comctl32.dll")).ok()?;
+        Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, unsafe extern "system" fn(*const TaskDialogConfig, *mut i32, *mut i32, *mut i32) -> i32>(GetProcAddress(library, s!("TaskDialogIndirect"))?))
+    }
+}
+
 /// Windows: a task dialog titled "Error" with the title as its text and the content under it (the
 /// layout of Chromium's message_box_win.cc `ShowErrorBox`). The call is looked up when it is
 /// needed: it is in version 6 of the common controls only, which a test program is not built for.
 #[cfg(windows)]
 fn windows_error_box(title: &str, content: &str) {
-    use windows::core::{s, w, HSTRING, PCWSTR};
-    use windows::Win32::Foundation::{HINSTANCE, HWND};
-    use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+    use windows::core::{w, HSTRING, PCWSTR};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
-    // commctrl.h TASKDIALOGCONFIG, which is packed to one byte.
-    #[repr(C, packed)]
-    struct TaskDialogConfig {
-        size: u32,
-        parent: HWND,
-        instance: HINSTANCE,
-        flags: u32,
-        common_buttons: u32,
-        window_title: PCWSTR,
-        main_icon: PCWSTR,
-        main_instruction: PCWSTR,
-        content: PCWSTR,
-        buttons: u32,
-        button_list: *const std::ffi::c_void,
-        default_button: i32,
-        radio_buttons: u32,
-        radio_button_list: *const std::ffi::c_void,
-        default_radio_button: i32,
-        verification_text: PCWSTR,
-        expanded_information: PCWSTR,
-        expanded_control_text: PCWSTR,
-        collapsed_control_text: PCWSTR,
-        footer_icon: PCWSTR,
-        footer: PCWSTR,
-        callback: *const std::ffi::c_void,
-        callback_data: isize,
-        width: u32,
-    }
     const TDF_SIZE_TO_CONTENT: u32 = 0x0100_0000;
     // The box closes with Escape, its X button and WM_CLOSE.
     const TDF_ALLOW_DIALOG_CANCELLATION: u32 = 0x0008;
     const TDCBF_OK_BUTTON: u32 = 1;
     // TD_ERROR_ICON: MAKEINTRESOURCEW(-2).
     const TD_ERROR_ICON: PCWSTR = PCWSTR(0xFFFE as *const u16);
-    type TaskDialogIndirect = unsafe extern "system" fn(*const TaskDialogConfig, *mut i32, *mut i32, *mut i32) -> i32;
 
     let (title, content) = (HSTRING::from(title), HSTRING::from(content));
     // SAFETY: the texts outlive the calls; the structure is commctrl.h's, zeroed where unused.
     unsafe {
         let shown = (|| {
-            let library = LoadLibraryW(w!("comctl32.dll")).ok()?;
-            let call: TaskDialogIndirect = std::mem::transmute(GetProcAddress(library, s!("TaskDialogIndirect"))?);
+            let call = task_dialog_indirect()?;
             let mut config: TaskDialogConfig = std::mem::zeroed();
             config.size = std::mem::size_of::<TaskDialogConfig>() as u32;
             config.instance = GetModuleHandleW(None).ok()?.into();
