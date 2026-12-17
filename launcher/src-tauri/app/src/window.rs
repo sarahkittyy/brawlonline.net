@@ -359,14 +359,40 @@ impl Dips<'_> {
         self.0.scale_factor().unwrap_or(1.0)
     }
 
-    fn frame_pixels(&self) -> (f64, f64) {
+    /// The outer size in pixels, as `outer_pixels` makes it.
+    fn outer_size_pixels(&self) -> (f64, f64) {
+        let pair = |size: PhysicalSize<u32>| (f64::from(size.width), f64::from(size.height));
         match (self.0.outer_size(), self.0.inner_size()) {
-            (Ok(outer), Ok(inner)) => (
-                f64::from(outer.width) - f64::from(inner.width),
-                f64::from(outer.height) - f64::from(inner.height),
-            ),
+            (Ok(outer), Ok(inner)) => outer_pixels(pair(outer), pair(inner)),
+            (Ok(outer), Err(_)) => pair(outer),
+            (Err(_), Ok(inner)) => pair(inner),
             _ => (0.0, 0.0),
         }
+    }
+
+    fn frame_pixels(&self) -> (f64, f64) {
+        match self.0.inner_size() {
+            Ok(inner) => {
+                let (width, height) = self.outer_size_pixels();
+                (width - f64::from(inner.width), height - f64::from(inner.height))
+            }
+            Err(_) => (0.0, 0.0),
+        }
+    }
+}
+
+/// A window's outer size from what the window system says of its outer and inner sizes (pixels):
+/// the inner size (no frame) while the outer one is smaller than it. On Linux, tao keeps a
+/// window's outer size as its position (`root_origin`: 0 x 0 for a new window) until the window's
+/// first configure event, which a hidden window doesn't get on Wayland; the main window is made
+/// hidden and sized before it shows, so its frame came out as minus its page, and the window
+/// twice the size asked with a minimum as big (bug reports #792 and #795: on Wayland, the window
+/// at the first start of 0.2.57 went past the bottom of the screen).
+fn outer_pixels(outer: (f64, f64), inner: (f64, f64)) -> (f64, f64) {
+    if outer.0 < inner.0 || outer.1 < inner.1 {
+        inner
+    } else {
+        outer
     }
 }
 
@@ -379,12 +405,12 @@ impl ZoomWindow for Dips<'_> {
     fn bounds(&self) -> Rectangle {
         let scale = self.scale();
         let position = self.0.outer_position().unwrap_or_default();
-        let size = self.0.outer_size().unwrap_or_default();
+        let (width, height) = self.outer_size_pixels();
         Rectangle {
             x: (f64::from(position.x) / scale).round(),
             y: (f64::from(position.y) / scale).round(),
-            width: (f64::from(size.width) / scale).round(),
-            height: (f64::from(size.height) / scale).round(),
+            width: (width / scale).round(),
+            height: (height / scale).round(),
         }
     }
 
@@ -401,7 +427,17 @@ impl ZoomWindow for Dips<'_> {
     }
 
     fn work_area(&self) -> Rectangle {
-        let Ok(Some(monitor)) = self.0.current_monitor() else {
+        // The screen the window is on, else the primary one, else the first. On Wayland GTK knows
+        // neither for a window not shown yet (no surface to place, no primary screen), and the
+        // window's own bounds as its "work area" kept Interface Size from growing it at the start
+        // (bug report #792 at 125 %).
+        let monitor = self
+            .0
+            .current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| self.0.available_monitors().ok().and_then(|monitors| monitors.into_iter().next()));
+        let Some(monitor) = monitor else {
             return self.bounds();
         };
         let scale = monitor.scale_factor();
@@ -613,6 +649,18 @@ pub fn restore_and_focus(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_not_yet_configured_has_no_frame() {
+        // Windows 11 at 100 %: a 16 x 39 frame.
+        assert_eq!(outer_pixels((1280.0, 750.0), (1264.0, 711.0)), (1280.0, 750.0));
+        // tao on Linux before the first configure event: the outer size is the position, 0 x 0.
+        assert_eq!(outer_pixels((0.0, 0.0), (2528.0, 1422.0)), (2528.0, 1422.0));
+        // A position past the page's width but not its height is no size either.
+        assert_eq!(outer_pixels((1920.0, 0.0), (1264.0, 711.0)), (1264.0, 711.0));
+        // No frame (macOS's overlay title bar).
+        assert_eq!(outer_pixels((1264.0, 711.0), (1264.0, 711.0)), (1264.0, 711.0));
+    }
 
     #[test]
     fn the_user_agent_names_the_app_and_chrome_132() {
