@@ -553,7 +553,12 @@ player's own copy) and P+'s `User/Wii/sd.raw`, and writes into them
   none). Each start reads them back; what is right is not written again. With no files it puts the
   card back as it came: Other Games' Play offline does (`launchModsDolphin`), since Cobalt X's
   Code Menu fix rewrites its add-on index (`MECH_HUB/idx.dat`), which its own offline boot reads
-  too. A file is only put back where the card still has what we wrote there.
+  too. A file is only put back where the card still has what we wrote there. Other Games keeps one
+  kind of our files in a lobby and in Play offline alike: the fixed fighter movesets
+  (`fighter_relocs.rs`, taken from the kept online files, `plain_downloaded_card`). The moveset as
+  it came relocates Master Chief's up-tilt hitbox numbers, so his up-tilt KOd at once in an Other
+  Games room of REX or R+ (bug report #772). A room's players all play the host's card, so the
+  card's content is in no build hash.
 - The fixes read the card's own files, so they are made once per launcher from the card as it came
   (`cardOnlineFiles`: ours come off first) and kept in `<card>.online/files/`.
 - An update makes the next release's card beside the card (`sd.raw.next`) and renames it into its

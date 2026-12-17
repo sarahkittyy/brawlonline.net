@@ -16,7 +16,7 @@ use ppo_dolphin_install::pplus_versions::CardOptions;
 use ppo_dolphin_install::sd_card::{assert_not_protected, install_plugin_on_sd_card, load_plugin, PluginBinary, SdFile, SdInstallOptions};
 use ppo_dolphin_install::sd_card_in_place::{card_online_files, prepare_card_in_place, read_in_place_state, CardOnlineFiles, InPlaceOptions, InPlacePrune, InPlaceResult};
 use ppo_dolphin_install::InstallError;
-use ppo_dolphin_mods::fighter_relocs::fighter_reloc_fix;
+use ppo_dolphin_mods::fighter_relocs::{fighter_reloc_fix, is_fighter_file};
 use ppo_dolphin_mods::netplay_menu::{netplay_menu_fix, netplay_menu_fix_with, CardFile};
 use ppo_dolphin_mods::netplay_stages::netplay_stage_switch_fix;
 use ppo_dolphin_mods::one_card::MOD_CARD_COPY_PREFIX;
@@ -42,6 +42,29 @@ fn info_log() -> impl Fn(String) + Send + Sync {
 
 fn sd_files(files: Vec<CardFile>) -> Vec<SdFile> {
     files.into_iter().map(|f| SdFile { sd_path: f.sd_path, data: f.data }).collect()
+}
+
+/// The game's online files, made from the card's own files (card_online_files' `make`): Play writes them all with the
+/// plugin, Other Games keeps the fighter ones.
+/// Add-ons built for data.cmnu on a card whose netplay menu has its lines elsewhere (Cobalt X): pointed at dnet.cmnu.
+/// And a card whose waiting room stage has no files (Raturdays): the room plays on another stage.
+/// And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
+/// And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
+/// And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
+fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> BoxFuture<'static, ManagerResult<Vec<SdFile>>> + Clone + Send + 'static {
+    let (image, folder, id) = (image.to_owned(), card.build.folder.clone(), card.build.id.clone());
+    move || {
+        async move {
+            let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|message: &str| LOG.info(message));
+            let mut files = sd_files(netplay_menu_fix(&image, &folder, Some(log.clone())).await);
+            files.extend(sd_files(room_stage_fix(&image, &folder, Some(log.clone())).await));
+            files.extend(sd_files(netplay_stage_switch_fix(&image, &folder, &id, Some(log.clone())).await));
+            files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
+            files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log)).await));
+            Ok(files)
+        }
+        .boxed()
+    }
 }
 
 impl DolphinManager {
@@ -332,26 +355,9 @@ impl DolphinManager {
         }
         // The one plugin of every build.
         let plugin = self.load_online_plugin().await?;
-        // Add-ons built for data.cmnu on a card whose netplay menu has its lines elsewhere (Cobalt X): pointed at dnet.cmnu.
-        // And a card whose waiting room stage has no files (Raturdays): the room plays on another stage.
-        // And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
-        // And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
-        // And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
         // Made from the card's own files once per launcher, and kept beside the card (cardOnlineFiles).
-        let make_files = {
-            let (image, folder, id) = (source_image.to_owned(), card.build.folder.clone(), card.build.id.clone());
-            move || async move {
-                let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|message: &str| LOG.info(message));
-                let mut files = sd_files(netplay_menu_fix(&image, &folder, Some(log.clone())).await);
-                files.extend(sd_files(room_stage_fix(&image, &folder, Some(log.clone())).await));
-                files.extend(sd_files(netplay_stage_switch_fix(&image, &folder, &id, Some(log.clone())).await));
-                files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
-                files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log)).await));
-                Ok::<_, InstallError>(files)
-            }
-        };
-        let app = &self.0.app;
-        let files_key = format!("{}|{}{}", card.build.id, app.version, if app.packaged { String::new() } else { format!("|dev {}", std::process::id()) });
+        let make_files = online_files_maker(source_image, card);
+        let files_key = self.online_files_key(card);
         if self.games_shared().await {
             let files = make_files().await?;
             return self.copy_plus_family_sd_card(source_image, card, &plugin, files, launch_type, in_use, shown).await;
@@ -444,14 +450,23 @@ impl DolphinManager {
         Ok(result.image)
     }
 
-    /// A mod of P+'s netplay Code Menu fix for playing it alone (netplayMenuFix's activation): none for another game.
-    pub(crate) async fn offline_code_menu_fix(&self, build: &ModBuild) -> Vec<CardFile> {
-        let Some(sd_path) = build.sd_path.as_deref().filter(|s| !s.is_empty()) else {
-            return Vec::new();
-        };
+    /// The key the online files kept beside a card were made for (cardOnlineFiles): the game and this launcher.
+    fn online_files_key(&self, card: &PlusFamilyCard) -> String {
+        let app = &self.0.app;
+        format!("{}|{}{}", card.build.id, app.version, if app.packaged { String::new() } else { format!("|dev {}", std::process::id()) })
+    }
+
+    /// Which mod of P+ a game's card is (plus_family.rs, by its card and boot file): none for another game.
+    pub(crate) async fn plus_family_card_of(&self, build: &ModBuild) -> Option<PlusFamilyCard> {
+        build.sd_path.as_deref().filter(|s| !s.is_empty())?;
         let boot = self.get_installation(DolphinLaunchType::Netplay).netplay_launcher_dol();
         let game = PlusFamilyGame { sd_path: build.sd_path.clone(), launcher_path: build.launcher_path.clone() };
-        let Some(card) = identify_plus_family_card(&game, &boot).await else {
+        identify_plus_family_card(&game, &boot).await
+    }
+
+    /// A mod of P+'s netplay Code Menu fix for playing it alone (netplayMenuFix's activation).
+    pub(crate) async fn offline_code_menu_fix(&self, build: &ModBuild, card: &PlusFamilyCard) -> Vec<CardFile> {
+        let Some(sd_path) = build.sd_path.as_deref().filter(|s| !s.is_empty()) else {
             return Vec::new();
         };
         let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|message: &str| LOG.info(message));
@@ -459,9 +474,11 @@ impl DolphinManager {
     }
 
     /// A downloaded game's card as it came, before Other Games plays it (Play offline, a lobby): our plugin and online
-    /// files off it again (a few small files), but `files`. A card the player added is never written; nor one with
-    /// nothing of ours.
-    pub(crate) async fn plain_downloaded_card(&self, sd_path: Option<&str>, files: Vec<CardFile>) -> ManagerResult<()> {
+    /// files off it again (a few small files), but `files`, and for a mod of P+ (`plus_family`) the fighter files of its
+    /// online files (fighter_relocs.rs): a moveset as it came can relocate a hitbox's number, which the game then reads
+    /// as the moveset's address (bug report #772: REX's Master Chief's up-tilt KOs at once in an Other Games room, as
+    /// offline before 7518f791f). A card the player added is never written; nor one with nothing of ours.
+    pub async fn plain_downloaded_card(&self, sd_path: Option<&str>, files: Vec<CardFile>, plus_family: Option<&PlusFamilyCard>) -> ManagerResult<()> {
         let pplus_card = self.get_installation(DolphinLaunchType::Netplay).sd_card_image();
         let ours = if self.is_downloaded_card(sd_path) {
             !self.games_shared().await
@@ -475,8 +492,12 @@ impl DolphinManager {
             return Ok(());
         }
         self.wait_card_migration().await;
+        // Only a downloaded card has its online files beside it (P+'s own has the plugin alone).
+        let fighters = plus_family
+            .filter(|_| self.is_downloaded_card(Some(sd_path)))
+            .map(|card| (online_files_maker(sd_path, card), self.online_files_key(card), card.build.folder.clone()));
         let state = read_in_place_state(sd_path).await;
-        if state.is_none_or(|s| s.written.is_empty()) && files.is_empty() {
+        if state.is_none_or(|s| s.written.is_empty()) && files.is_empty() && fighters.is_none() {
             return Ok(());
         }
         let files = sd_files(files);
@@ -488,10 +509,18 @@ impl DolphinManager {
                 sd_path,
                 move |_report| async move {
                     let in_use = DolphinManager::from_weak(&weak).is_some_and(|m| m.state().playback_count() > 0);
+                    let log = info_log();
+                    let mut files = files;
+                    if let Some((make_files, files_key, folder)) = fighters {
+                        let online = match &hooks.card_online_files {
+                            Some(hook) => hook(image.clone()).await?,
+                            None => card_online_files(&image, &files_key, make_files, CardOnlineFiles { in_use, log: Some(&log) }).await?,
+                        };
+                        files.extend(online.into_iter().filter(|f| is_fighter_file(&f.sd_path, &folder)));
+                    }
                     if let Some(hook) = &hooks.prepare_card_in_place {
                         return hook(image.clone()).await;
                     }
-                    let log = info_log();
                     prepare_card_in_place(InPlaceOptions { in_use, log: Some(&log), prune: InPlacePrune::Off, ..InPlaceOptions::new(&image, &files) }).await
                 },
                 None,

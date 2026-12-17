@@ -187,6 +187,18 @@ fn is_not_moveset(name: &str) -> bool {
     numbered || name.to_ascii_lowercase().contains("motion")
 }
 
+/// Whether `sd_path` is in `folder`'s fighter folder (`/<folder>/pf/fighter/...`, any case): one of
+/// [`fighter_reloc_fix`]'s files among a card's online files.
+pub fn is_fighter_file(sd_path: &str, folder: &str) -> bool {
+    let Some(rest) = sd_path.strip_prefix('/').and_then(|p| p.strip_prefix(folder)).and_then(|p| p.strip_prefix("/pf/")) else {
+        return false;
+    };
+    match rest.split_once('/') {
+        Some((dir, file)) => dir.eq_ignore_ascii_case("fighter") && !file.is_empty(),
+        None => false,
+    }
+}
+
 /// The fighter files our copy of a mod's card needs in place of its own: each moveset with a relocation entry on a
 /// collision event's number, without it. Nothing on a card that has none; a card it cannot read gets nothing.
 /// (`fighterRelocFix(image, folder, log)`.)

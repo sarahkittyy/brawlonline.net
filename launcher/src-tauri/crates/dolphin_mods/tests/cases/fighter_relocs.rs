@@ -119,3 +119,14 @@ fn gives_nothing_for_a_card_without_fighter_files() {
     make_card(&image, &[("/rex_/info.txt", b"x".to_vec())]);
     assert_eq!(fighter_reloc_fix_sync(&image, "rex_", None), vec![]);
 }
+
+#[test]
+fn tells_the_fighter_files_of_a_card_s_online_files_apart() {
+    assert!(is_fighter_file("/rex_/pf/Fighter/chief/FitChief.pac", "rex_"));
+    assert!(is_fighter_file("/Cobalt/pf/fighter/bayonetta/FitBayonetta.pac", "Cobalt"));
+    assert!(!is_fighter_file("/rex_/pf/stage/switch/SwitchFF.rss", "rex_"));
+    assert!(!is_fighter_file("/rex_/pf/plugins/PPOnline.rel", "rex_"));
+    assert!(!is_fighter_file("/other/pf/Fighter/chief/FitChief.pac", "rex_"));
+    assert!(!is_fighter_file("/rex_x/pf/Fighter/chief/FitChief.pac", "rex_"));
+    assert!(!is_fighter_file("/rex_/pf/Fighter", "rex_"));
+}
