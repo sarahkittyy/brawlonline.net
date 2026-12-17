@@ -33,13 +33,13 @@ export const ipc_multiviewOpen = makeEndpoint.main("multiview_open", <EmptyPaylo
 
 export const ipc_multiviewDragStart = makeEndpoint.main(
   "multiview_dragStart",
-  <{ uid: string; stream: string }>_,
+  <{ uid: string; stream: string; mouse: boolean }>_,
   <{ open: boolean }>_,
 );
 
 export const ipc_multiviewDragEnd = makeEndpoint.main(
   "multiview_dragEnd",
-  <{ drop: boolean }>_,
+  <{ drop: boolean; lost: boolean }>_,
   <{ cell: number | null }>_,
 );
 

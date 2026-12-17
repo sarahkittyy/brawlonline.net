@@ -12,7 +12,9 @@
 //! and when it gets the keyboard ([`Multiview::raise_games`]); this module tells it what to show.
 //!
 //! A drag from Spectate is the page's pointer, not the system's drag and drop: the page says where a drag
-//! starts and ends, and the cell is the one under the pointer as it ends.
+//! starts and ends, and the cell is the one under the pointer as it ends. With the mouse, where the app can
+//! read its button (Windows), the button's release also ends it: the page can lose the pointer before it is
+//! let go (a game's window that opens meanwhile takes the focus), and that drag still drops.
 //!
 //! Every game that ends whole in a cell is copied to `<replays folder>/Multiview Replays/<set>/Game <n>.brep`.
 
@@ -48,10 +50,12 @@ const ZOOMED_RAISE_DELAY: Duration = Duration::from_millis(400);
 
 /// `{}` → `{ success: true }`: opens the window (or brings it forward).
 pub const MULTIVIEW_OPEN: &str = "multiview_open";
-/// `{ uid, stream }` → `{ open: boolean }`: a Spectate row is dragged (nothing when the window is not open).
+/// `{ uid, stream, mouse }` → `{ open: boolean }`: a Spectate row is dragged (nothing when the window is not
+/// open); `mouse`: with the mouse, whose button's release also drops it where the app can read it.
 pub const MULTIVIEW_DRAG_START: &str = "multiview_dragStart";
-/// `{ uid, drop }` → `{ cell: number | null }`: the drag is over; with `drop`, its game goes to the cell under
-/// the pointer (0-3), if any.
+/// `{ drop, lost }` → `{ cell: number | null }`: the drag is over; with `drop`, its game goes to the cell under
+/// the pointer (0-3), if any. `lost`: the page lost the pointer before its release; a mouse drag then drops
+/// at the button's release where the app can read it (and is cancelled where it can't).
 pub const MULTIVIEW_DRAG_END: &str = "multiview_dragEnd";
 /// `{}` → `{ state: MultiviewState }`
 pub const MULTIVIEW_GET_STATE: &str = "multiview_getState";
@@ -82,6 +86,9 @@ pub trait MultiviewWindow: Send + Sync {
     fn open(&self);
     /// The cell (0-3) under the mouse pointer, while the window is open.
     fn cell_at_pointer(&self) -> Option<usize>;
+    /// Whether the mouse's primary button is held now, where the app can read it whatever window has the
+    /// mouse (else None).
+    fn primary_button_down(&self) -> Option<bool>;
     /// Above the games (a row is dragged: its cells show where it goes), or back below them.
     fn set_above_games(&self, above: bool);
     /// What its page shows (the cells, the drag).
@@ -103,6 +110,8 @@ struct Drag {
     uid: Uid,
     stream: Value,
     hover: Option<usize>,
+    /// With the mouse: the button's release drops it (where the app reads the button).
+    mouse: bool,
 }
 
 #[derive(Default)]
@@ -112,6 +121,8 @@ struct State {
     /// Each cell's raise count (its window goes on top when it changes).
     raise: [u64; CELLS],
     drag: Option<Drag>,
+    /// Drags started (each one's pointer watch stops when another starts).
+    drag_count: u64,
     /// Each cell's game's last `multiviewRequest.seq` (0: none since it started).
     request_seq: [u64; CELLS],
     /// Multiview Replays' folder of each stream (set) watched.
@@ -193,7 +204,8 @@ fn register(registry: &mut Registry, multiview: &Multiview) {
         let m = m.clone();
         async move {
             destructure(&payload, "uid")?;
-            let open = m.drag_start(Uid::of(&payload, "uid"), payload.get("stream").cloned().unwrap_or(Value::Null));
+            let mouse = payload.get("mouse").and_then(Value::as_bool).unwrap_or(false);
+            let open = m.drag_start(Uid::of(&payload, "uid"), payload.get("stream").cloned().unwrap_or(Value::Null), mouse);
             Ok(json!({ "open": open }))
         }
     });
@@ -202,7 +214,8 @@ fn register(registry: &mut Registry, multiview: &Multiview) {
         let m = m.clone();
         async move {
             let drop = payload.get("drop").and_then(Value::as_bool).unwrap_or(false);
-            Ok(json!({ "cell": m.drag_end(drop).await }))
+            let lost = payload.get("lost").and_then(Value::as_bool).unwrap_or(false);
+            Ok(json!({ "cell": m.drag_end(drop, lost).await }))
         }
     });
     let m = multiview.clone();
@@ -311,14 +324,14 @@ impl Multiview {
     }
 
     /// Puts the stream `stream` in `cell` (replacing what it showed). A stream already in another cell
-    /// stays there.
+    /// stays there (not one that cell couldn't play: it holds nothing).
     pub async fn watch(&self, cell: usize, uid: Uid, stream: Value) {
         if cell >= CELLS {
             return;
         }
         let elsewhere = self.0.cells.iter().position(|c| {
             let st = c.get_state();
-            st.status != SpectateStatus::Idle && st.stream.as_deref().is_some_and(|s| Some(s) == stream.as_str())
+            !matches!(st.status, SpectateStatus::Idle | SpectateStatus::Error) && st.stream.as_deref().is_some_and(|s| Some(s) == stream.as_str())
         });
         if let Some(other) = elsewhere {
             LOG.info(format!("multiview: {} is already in cell {}", stream.as_str().unwrap_or_default(), other + 1));
@@ -511,29 +524,40 @@ impl Multiview {
         }
     }
 
-    fn drag_start(&self, uid: Uid, stream: Value) -> bool {
-        {
+    fn drag_start(&self, uid: Uid, stream: Value, mouse: bool) -> bool {
+        let id = {
             let mut state = self.0.state.lock().unwrap();
             if state.layout.is_none() {
                 return false;
             }
-            state.drag = Some(Drag { uid, stream, hover: None });
-        }
+            state.drag_count += 1;
+            state.drag = Some(Drag { uid, stream, hover: None, mouse });
+            state.drag_count
+        };
         self.0.window.set_above_games(true);
         self.changed();
-        // The cell under the pointer, while it lasts.
+        // The cell under the pointer, while it lasts; and, with the mouse, the button's release.
         let this = self.clone();
         detach(async move {
             loop {
                 tokio::time::sleep(HOVER_POLL).await;
                 let hover = this.0.window.cell_at_pointer();
-                let changed = {
+                let up = this.0.window.primary_button_down() == Some(false);
+                let (changed, released) = {
                     let mut state = this.0.state.lock().unwrap();
+                    if state.drag_count != id {
+                        return;
+                    }
                     let Some(drag) = state.drag.as_mut() else { return };
                     let changed = drag.hover != hover;
                     drag.hover = hover;
-                    changed
+                    (changed, drag.mouse && up)
                 };
+                if released {
+                    // (the page's own end, if it comes, finds no drag)
+                    this.drag_end(true, false).await;
+                    return;
+                }
                 if changed {
                     this.changed();
                 }
@@ -542,14 +566,30 @@ impl Multiview {
         true
     }
 
-    async fn drag_end(&self, drop: bool) -> Option<usize> {
+    async fn drag_end(&self, drop: bool, lost: bool) -> Option<usize> {
+        let mut drop = drop;
+        let mouse = self.0.state.lock().unwrap().drag.as_ref().is_some_and(|d| d.mouse);
+        if lost && mouse {
+            match self.0.window.primary_button_down() {
+                Some(true) => {
+                    LOG.info("multiview: the page lost the drag's pointer; the button's release drops it");
+                    return None;
+                }
+                // (let go already: here)
+                Some(false) => drop = true,
+                None => {}
+            }
+        }
         let drag = self.0.state.lock().unwrap().drag.take()?;
         let cell = if drop { self.0.window.cell_at_pointer() } else { None };
         self.0.window.set_above_games(false);
         self.changed();
         match cell {
             Some(cell) => self.watch(cell, drag.uid, drag.stream).await,
-            None => self.raise_games(),
+            None => {
+                LOG.info(if drop { "multiview: a drag ended over no cell" } else { "multiview: a drag was cancelled" });
+                self.raise_games();
+            }
         }
         cell
     }
@@ -621,7 +661,8 @@ fn percent(volume: f32) -> String {
 /// A cell as the window's page draws it: empty (with why its last game was refused, if it was), or its
 /// players' names (teams: joined).
 fn cell_view(state: &SpectateState, refused: Option<&str>) -> Value {
-    if state.status == SpectateStatus::Idle {
+    // (a game its engine couldn't start leaves its watch at Error: the cell is empty, with why)
+    if matches!(state.status, SpectateStatus::Idle | SpectateStatus::Error) {
         return match refused.filter(|r| !r.is_empty()) {
             Some(message) => json!({ "filled": false, "message": message }),
             None => json!({ "filled": false }),
@@ -676,6 +717,9 @@ mod tests {
         raised: Vec<Vec<u32>>,
         /// Each process's mixer volume, once its sound started.
         volumes: HashMap<u32, f32>,
+        /// The cell under the pointer, and the mouse button as the app reads it.
+        pointer_cell: Option<usize>,
+        button: Option<bool>,
     }
 
     #[derive(Clone, Default)]
@@ -728,7 +772,10 @@ mod tests {
     impl MultiviewWindow for Stand {
         fn open(&self) {}
         fn cell_at_pointer(&self) -> Option<usize> {
-            None
+            self.0.lock().unwrap().pointer_cell
+        }
+        fn primary_button_down(&self) -> Option<bool> {
+            self.0.lock().unwrap().button
         }
         fn set_above_games(&self, above: bool) {
             self.0.lock().unwrap().above.push(above);
@@ -822,6 +869,81 @@ mod tests {
         assert!(w.windows.values().all(Option::is_none));
     }
 
+    fn dragging(m: &Multiview) -> bool {
+        m.0.state.lock().unwrap().drag.is_some()
+    }
+
+    /// The cells the game was put in (here the test's server refuses it: its message stays in the cell).
+    fn tried(m: &Multiview) -> Vec<usize> {
+        m.0.state.lock().unwrap().refused.iter().enumerate().filter(|(_, r)| r.is_some()).map(|(c, _)| c).collect()
+    }
+
+    #[tokio::test]
+    async fn a_mouse_drag_the_page_lost_drops_at_the_buttons_release() {
+        let stand = Stand::default();
+        let m = multiview(&stand);
+        m.set_cells(Some(layout()));
+        {
+            let mut w = stand.0.lock().unwrap();
+            w.button = Some(true);
+            w.pointer_cell = Some(2);
+        }
+        assert!(m.drag_start(Uid::of(&json!({ "uid": "u1" }), "uid"), json!("s1"), true));
+        // The page lost the pointer (a game's window took the focus) with the button still held: still dragged,
+        // Multiview still above the games.
+        assert_eq!(m.drag_end(false, true).await, None);
+        tokio::time::sleep(HOVER_POLL * 3).await;
+        assert!(dragging(&m));
+        assert_eq!(stand.0.lock().unwrap().above, vec![true]);
+        // Let go over cell 3: the game goes there.
+        stand.0.lock().unwrap().button = Some(false);
+        tokio::time::sleep(HOVER_POLL * 4).await;
+        assert!(!dragging(&m));
+        assert_eq!(stand.0.lock().unwrap().above, vec![true, false]);
+        assert_eq!(tried(&m), vec![2]);
+        // The page's own end after it: nothing more.
+        assert_eq!(m.drag_end(true, false).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_lost_drag_already_let_go_drops_and_one_without_a_button_is_cancelled() {
+        let stand = Stand::default();
+        let m = multiview(&stand);
+        m.set_cells(Some(layout()));
+        let uid = Uid::of(&json!({ "uid": "u1" }), "uid");
+        {
+            let mut w = stand.0.lock().unwrap();
+            w.button = Some(false);
+            w.pointer_cell = Some(1);
+        }
+        assert!(m.drag_start(uid.clone(), json!("s1"), true));
+        assert_eq!(m.drag_end(false, true).await, Some(1));
+        // Where the app can't read the button, a lost pointer cancels the drag.
+        stand.0.lock().unwrap().button = None;
+        assert!(m.drag_start(uid, json!("s2"), true));
+        assert_eq!(m.drag_end(false, true).await, None);
+        assert!(!dragging(&m));
+        assert_eq!(tried(&m), vec![1]);
+    }
+
+    #[tokio::test]
+    async fn a_drag_not_with_the_mouse_waits_for_the_page() {
+        let stand = Stand::default();
+        let m = multiview(&stand);
+        m.set_cells(Some(layout()));
+        {
+            let mut w = stand.0.lock().unwrap();
+            w.button = Some(false);
+            w.pointer_cell = Some(0);
+        }
+        // A pen's drag: the mouse's button is up all along, the drag goes on until the page ends it.
+        assert!(m.drag_start(Uid::of(&json!({ "uid": "u1" }), "uid"), json!("s1"), false));
+        tokio::time::sleep(HOVER_POLL * 3).await;
+        assert!(dragging(&m));
+        assert_eq!(m.drag_end(false, true).await, None);
+        assert!(!dragging(&m));
+    }
+
     #[tokio::test]
     async fn a_game_window_goes_on_top_once_it_shows() {
         let stand = Stand::default();
@@ -907,6 +1029,11 @@ mod tests {
         assert_eq!(cell_view(&idle, None), json!({ "filled": false }));
         assert_eq!(cell_view(&idle, Some("")), json!({ "filled": false }));
         assert_eq!(cell_view(&idle, Some("No.")), json!({ "filled": false, "message": "No." }));
+        // Its engine couldn't start it (no SD card): the watch is left at Error with the stream, still empty.
+        let mut failed = SpectateState::idle();
+        failed.status = SpectateStatus::Error;
+        failed.stream = Some("s1".into());
+        assert_eq!(cell_view(&failed, Some("No card.")), json!({ "filled": false, "message": "No card." }));
     }
 
     #[test]

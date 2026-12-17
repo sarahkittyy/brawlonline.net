@@ -81,6 +81,17 @@ impl MultiviewWindow for AppMultiviewWindow {
         cells.iter().position(|r| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height)
     }
 
+    fn primary_button_down(&self) -> Option<bool> {
+        #[cfg(windows)]
+        {
+            Some(platform::primary_button_down())
+        }
+        #[cfg(not(windows))]
+        {
+            None
+        }
+    }
+
     fn set_above_games(&self, above: bool) {
         if let Some(window) = window() {
             let _ = window.set_always_on_top(above);
@@ -347,6 +358,18 @@ mod platform {
             _ => {}
         }
         DefSubclassProc(hwnd, message, wparam, lparam)
+    }
+
+    /// Whether the mouse's primary button is held now, whatever window has the mouse (the left one, or the
+    /// right one with the buttons swapped: GetAsyncKeyState reads the physical buttons).
+    pub fn primary_button_down() -> bool {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+        // SAFETY: plain reads of the input state.
+        unsafe {
+            let key = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
+            GetAsyncKeyState(i32::from(key.0)) < 0
+        }
     }
 
     struct Found {

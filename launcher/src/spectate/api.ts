@@ -46,12 +46,12 @@ const spectateApi: SpectateApi = {
   async openMultiview() {
     await ipc_multiviewOpen.renderer!.trigger({});
   },
-  async multiviewDragStart(uid, stream) {
-    const { result } = await ipc_multiviewDragStart.renderer!.trigger({ uid, stream });
+  async multiviewDragStart(uid, stream, mouse) {
+    const { result } = await ipc_multiviewDragStart.renderer!.trigger({ uid, stream, mouse });
     return result.open;
   },
-  async multiviewDragEnd(drop) {
-    const { result } = await ipc_multiviewDragEnd.renderer!.trigger({ drop });
+  async multiviewDragEnd(drop, lost) {
+    const { result } = await ipc_multiviewDragEnd.renderer!.trigger({ drop, lost });
     return result.cell;
   },
   async getMultiviewState() {

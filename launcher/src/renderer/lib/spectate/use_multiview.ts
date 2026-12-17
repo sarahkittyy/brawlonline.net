@@ -44,8 +44,23 @@ export const useMultiviewDrag = (uid: string | undefined, open: boolean): Multiv
         return;
       }
       const el = e.currentTarget;
-      const { pointerId, clientX, clientY } = e;
+      const { pointerId, pointerType, clientX, clientY } = e;
       let dragging = false;
+      // The browser's own drag of what was pressed (a row's stage, a character's icon, a flag: pictures drag by
+      // default; selected text) takes the pointer from the page as it starts (pointercancel), before this one's
+      // DRAG_AFTER_PX: the row was never dragged. None while the button is held.
+      const noNativeDrag = (ev: DragEvent) => ev.preventDefault();
+      const done = () => {
+        window.removeEventListener("pointermove", move, true);
+        window.removeEventListener("pointerup", up, true);
+        window.removeEventListener("pointercancel", up, true);
+        window.removeEventListener("dragstart", noNativeDrag, true);
+        el.removeEventListener("lostpointercapture", up);
+        if (dragging) {
+          document.body.style.cursor = "";
+          document.body.style.userSelect = "";
+        }
+      };
       const move = (ev: PointerEvent) => {
         if (dragging || ev.pointerId !== pointerId) {
           return;
@@ -61,28 +76,33 @@ export const useMultiviewDrag = (uid: string | undefined, open: boolean): Multiv
         } catch {
           // (released already: its up ends the drag as it would)
         }
+        el.addEventListener("lostpointercapture", up);
         document.body.style.cursor = "grabbing";
-        void window.launcher.spectate.multiviewDragStart(uid, game.id);
+        document.body.style.userSelect = "none";
+        window.getSelection()?.removeAllRanges();
+        void window.launcher.spectate.multiviewDragStart(uid, game.id, pointerType === "mouse");
       };
       const up = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) {
           return;
         }
-        window.removeEventListener("pointermove", move, true);
-        window.removeEventListener("pointerup", up, true);
-        window.removeEventListener("pointercancel", up, true);
-        if (!dragging) {
+        const wasDragging = dragging;
+        done();
+        if (!wasDragging) {
           return;
         }
-        document.body.style.cursor = "";
         ended.current = true;
         // (the click that follows this up, if one does, comes in this task: after it, no click is skipped)
         setTimeout(() => (ended.current = false), 0);
-        void window.launcher.spectate.multiviewDragEnd(ev.type === "pointerup");
+        // Lost before its release (another window took the focus, a game's opening for one): the app drops it as
+        // the mouse's button is let go, where it can read it.
+        const drop = ev.type === "pointerup";
+        void window.launcher.spectate.multiviewDragEnd(drop, !drop);
       };
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
       window.addEventListener("pointercancel", up, true);
+      window.addEventListener("dragstart", noNativeDrag, true);
     },
     [uid],
   );

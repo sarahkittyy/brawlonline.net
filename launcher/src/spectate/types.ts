@@ -105,9 +105,12 @@ export type SpectateApi = {
   /** Opens Multiview's window (or brings it forward). */
   openMultiview(): Promise<void>;
   /** A row's drag toward Multiview starts: false when its window isn't open. */
-  multiviewDragStart(uid: string, stream: string): Promise<boolean>;
-  /** The drag is over; with `drop`, its game goes to the cell under the pointer (its index, null for none). */
-  multiviewDragEnd(drop: boolean): Promise<number | null>;
+  multiviewDragStart(uid: string, stream: string, mouse: boolean): Promise<boolean>;
+  /**
+   * The drag is over; with `drop`, its game goes to the cell under the pointer (its index, null for none). `lost`: the
+   * page lost the pointer before its release; a mouse drag then drops as its button is let go, where the app can tell.
+   */
+  multiviewDragEnd(drop: boolean, lost: boolean): Promise<number | null>;
   getMultiviewState(): Promise<MultiviewState>;
   onMultiviewStateChange(handle: (state: MultiviewState) => void): () => void;
 };
