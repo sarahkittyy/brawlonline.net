@@ -130,6 +130,12 @@ void HostFileSystem::JournalAbortTransaction(const JournalCheckpoint& checkpoint
 
 void HostFileSystem::UndoJournalEntry(const JournalEntry& entry)
 {
+  if (entry.kind != JournalEntry::Kind::Fst)
+  {
+    NoteWatchedChange(entry.host_path, entry.kind != JournalEntry::Kind::Written);
+    if (entry.kind == JournalEntry::Kind::Renamed)
+      NoteWatchedChange(entry.new_host_path, true);
+  }
   switch (entry.kind)
   {
   case JournalEntry::Kind::Fst:
@@ -205,6 +211,7 @@ void HostFileSystem::JournalFst()
 
 void HostFileSystem::JournalCreated(const std::string& host_path)
 {
+  NoteWatchedChange(host_path, true);
   if (!m_journal_active)
     return;
   JournalEntry& entry = m_journal.emplace_back();
@@ -215,6 +222,7 @@ void HostFileSystem::JournalCreated(const std::string& host_path)
 
 bool HostFileSystem::JournalRemoved(const std::string& host_path)
 {
+  NoteWatchedChange(host_path, true);
   if (!m_journal_active)
     return true;
 
@@ -255,6 +263,7 @@ bool HostFileSystem::JournalRemoved(const std::string& host_path)
 bool HostFileSystem::JournalWritten(const std::string& host_path, File::IOFile& file, u64 offset,
                                     u64 count)
 {
+  NoteWatchedChange(host_path, false);
   if (!m_journal_active)
     return true;
 
@@ -290,6 +299,8 @@ bool HostFileSystem::JournalWritten(const std::string& host_path, File::IOFile& 
 void HostFileSystem::JournalRenamed(const std::string& old_host_path,
                                     const std::string& new_host_path)
 {
+  NoteWatchedChange(old_host_path, true);
+  NoteWatchedChange(new_host_path, true);
   if (!m_journal_active)
     return;
   JournalEntry& entry = m_journal.emplace_back();

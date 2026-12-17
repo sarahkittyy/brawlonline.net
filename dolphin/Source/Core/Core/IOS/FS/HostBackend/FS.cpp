@@ -179,6 +179,74 @@ bool HostFileSystem::FstEntry::CheckPermission(Uid caller_uid, Gid caller_gid,
   return (u8(requested_mode) & u8(file_mode)) == u8(requested_mode);
 }
 
+namespace
+{
+// WatchSaveFolder's (CPU thread; set before a session's emulation starts and cleared after it).
+struct SaveWatch
+{
+  std::string host_root;
+  std::string wii_folder;
+  HostFileSystem::SaveWriteBack write_back;
+  std::set<std::string> changed;
+  bool restructured = false;
+  bool pending = false;
+  std::chrono::steady_clock::time_point last_change{};
+};
+SaveWatch s_save_watch;
+constexpr auto SAVE_WATCH_QUIET = std::chrono::seconds(1);
+}  // namespace
+
+void HostFileSystem::WatchSaveFolder(std::string host_root, std::string wii_folder,
+                                     SaveWriteBack write_back)
+{
+  s_save_watch = {};
+  if (wii_folder.empty() || !write_back)
+    return;
+  while (host_root.ends_with('/'))
+    host_root.pop_back();
+  s_save_watch.host_root = std::move(host_root);
+  s_save_watch.wii_folder = std::move(wii_folder);
+  s_save_watch.write_back = std::move(write_back);
+}
+
+void HostFileSystem::NoteWatchedChange(const std::string& host_path, bool restructured)
+{
+  SaveWatch& w = s_save_watch;
+  if (w.wii_folder.empty() || m_root_path != w.host_root)
+    return;
+  const std::string folder = m_root_path + w.wii_folder;
+  if (!host_path.starts_with(folder) ||
+      (host_path.size() != folder.size() && host_path[folder.size()] != '/'))
+  {
+    return;
+  }
+  if (host_path.size() > folder.size() + 1)
+    w.changed.insert(host_path.substr(folder.size() + 1));
+  w.restructured |= restructured || host_path.size() <= folder.size() + 1;
+  w.pending = true;
+  w.last_change = std::chrono::steady_clock::now();
+}
+
+void HostFileSystem::MaybeWriteBackWatched()
+{
+  SaveWatch& w = s_save_watch;
+  if (!w.pending || m_root_path != w.host_root || std::chrono::steady_clock::now() - w.last_change < SAVE_WATCH_QUIET)
+    return;
+  for (const Handle& handle : m_handles)
+  {
+    if (handle.opened && handle.wii_path.starts_with(w.wii_folder) &&
+        (handle.wii_path.size() == w.wii_folder.size() ||
+         handle.wii_path[w.wii_folder.size()] == '/'))
+    {
+      return;
+    }
+  }
+  const std::set<std::string> changed = std::exchange(w.changed, {});
+  const bool restructured = std::exchange(w.restructured, false);
+  w.pending = false;
+  w.write_back(m_root_path + w.wii_folder, changed, restructured);
+}
+
 HostFileSystem::HostFileSystem(std::string root_path, std::vector<NandRedirect> nand_redirects)
     : m_root_path{std::move(root_path)}, m_nand_redirects(std::move(nand_redirects))
 {
@@ -339,6 +407,11 @@ HostFileSystem::FstEntry* HostFileSystem::GetFstEntryForPath(const std::string& 
 void HostFileSystem::DoState(PointerWrap& p)
 {
   std::lock_guard lock(m_handles_mutex);
+
+  // A whole-machine session's save goes back to its store while the game runs (WatchSaveFolder),
+  // between two frames: a rollback snapshot being saved.
+  if (Rollback::InSnapshotDoState() && p.IsWriteMode())
+    MaybeWriteBackWatched();
 
   // This piece of code is handling four separate problems:
   // 1. Close host handles by calling reset on them, in case DoStateRead needs to modify a file that

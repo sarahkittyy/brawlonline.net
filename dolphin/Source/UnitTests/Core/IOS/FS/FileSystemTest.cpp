@@ -7,16 +7,21 @@
 #include <cstdio>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <gtest/gtest.h>
 
+#include "Common/ChunkFile.h"
 #include "Common/CommonTypes.h"
 #include "Common/FileUtil.h"
 #include "Common/StringUtil.h"
 #include "Core/IOS/FS/FileSystem.h"
+#include "Core/IOS/FS/HostBackend/FS.h"
 #include "Core/IOS/IOS.h"
+#include "Core/Rollback/RollbackManager.h"
 #include "UICommon/UICommon.h"
 
 using namespace IOS::HLE::FS;
@@ -494,3 +499,85 @@ TEST_F(FileSystemTest, SaveFstWaitsForAnotherHandle)
   EXPECT_FALSE(File::Exists(fst + ".xxx"));
 }
 #endif
+
+// Bug report #780: a whole-machine session's save goes back to its store while the game runs. The
+// watched folder's changes reach the write-back at a rollback snapshot, once the folder has been
+// still for a second with none of its files open; changes elsewhere in the NAND do not count.
+TEST_F(FileSystemTest, WatchedSaveFolderWritesBackOnceStill)
+{
+  auto* host = static_cast<HostFileSystem*>(m_fs.get());
+  const std::string folder = "/title/00010000/41424344/data";
+  struct Call
+  {
+    std::string host_folder;
+    std::set<std::string> changed;
+    bool restructured;
+  };
+  std::vector<Call> calls;
+  HostFileSystem::WatchSaveFolder(
+      host->HostRoot() + "/", folder,
+      [&](const std::string& f, const std::set<std::string>& changed, bool restructured) {
+        calls.push_back({f, changed, restructured});
+      });
+  const auto snapshot = [&] {
+    auto& rb = Rollback::RollbackManager::Get();
+    rb.m_in_snapshot_dostate = true;
+    u8* ptr = nullptr;
+    PointerWrap measure(&ptr, 0, PointerWrap::Mode::Measure);
+    m_fs->DoState(measure);
+    std::vector<u8> bytes(reinterpret_cast<size_t>(ptr));
+    ptr = bytes.data();
+    PointerWrap write(&ptr, bytes.size(), PointerWrap::Mode::Write);
+    m_fs->DoState(write);
+    rb.m_in_snapshot_dostate = false;
+  };
+  const auto still = [] { std::this_thread::sleep_for(std::chrono::milliseconds(1100)); };
+
+  ASSERT_EQ(m_fs->CreateFullPath(Uid{0}, Gid{0}, folder + "/", 0, modes), ResultCode::Success);
+  ASSERT_EQ(m_fs->CreateFile(Uid{0}, Gid{0}, folder + "/save.bin", 0, modes), ResultCode::Success);
+  ASSERT_EQ(m_fs->CreateFile(Uid{0}, Gid{0}, "/tmp/other", 0, modes), ResultCode::Success);
+  {
+    const Result<FileHandle> file =
+        m_fs->OpenFile(Uid{0}, Gid{0}, folder + "/save.bin", Mode::ReadWrite);
+    ASSERT_TRUE(file.has_value());
+    const std::array<u8, 4> data{1, 2, 3, 4};
+    ASSERT_TRUE(file->Write(data.data(), data.size()).has_value());
+    snapshot();  // not still yet
+    EXPECT_TRUE(calls.empty());
+    still();
+    snapshot();  // still, but the file is open
+    EXPECT_TRUE(calls.empty());
+  }
+  snapshot();
+  ASSERT_EQ(calls.size(), 1u);
+  EXPECT_EQ(calls[0].host_folder, host->HostRoot() + folder);
+  EXPECT_EQ(calls[0].changed, std::set<std::string>{"save.bin"});
+  EXPECT_TRUE(calls[0].restructured);
+  snapshot();  // nothing new
+  EXPECT_EQ(calls.size(), 1u);
+
+  // A write elsewhere in the NAND: nothing. A write to the save: only it, nothing restructured.
+  {
+    const Result<FileHandle> file = m_fs->OpenFile(Uid{0}, Gid{0}, "/tmp/other", Mode::ReadWrite);
+    ASSERT_TRUE(file.has_value());
+    const std::array<u8, 4> data{5, 6, 7, 8};
+    ASSERT_TRUE(file->Write(data.data(), data.size()).has_value());
+  }
+  still();
+  snapshot();
+  EXPECT_EQ(calls.size(), 1u);
+  {
+    const Result<FileHandle> file =
+        m_fs->OpenFile(Uid{0}, Gid{0}, folder + "/save.bin", Mode::ReadWrite);
+    ASSERT_TRUE(file.has_value());
+    const std::array<u8, 4> data{9, 9, 9, 9};
+    ASSERT_TRUE(file->Write(data.data(), data.size()).has_value());
+  }
+  still();
+  snapshot();
+  ASSERT_EQ(calls.size(), 2u);
+  EXPECT_EQ(calls[1].changed, std::set<std::string>{"save.bin"});
+  EXPECT_FALSE(calls[1].restructured);
+
+  HostFileSystem::WatchSaveFolder({}, {}, {});
+}

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -242,6 +243,120 @@ static std::optional<size_t> CopyHostFilesToNand(const std::string& folder, FS::
   return files;
 }
 
+// A whole-machine session's save goes back to the build's store while the game runs too (bug
+// report #780: it went back only when the session ended, so a crash, a killed Dolphin or a stuck
+// Stop lost it), by the same rules as at the end (CleanUpWiiFileSystemContents): a lobby's Brawl
+// title file by file, its collect.vff left out; any other game's whole data folder, files the
+// game removed removed from the store too. HostFileSystem::WatchSaveFolder calls this on the CPU
+// thread once the session's folder has been still for a second with none of its files open. Only
+// the files the game changed (or any the store lacks) are read; each is written whole, to a
+// .writing file renamed over the store's.
+static void WriteBackSessionSave(const std::string& session_folder,
+                                 const std::set<std::string>& changed, bool restructured)
+{
+  if (s_store_root.empty() || s_store_title == 0)
+    return;
+  const std::string store_folder =
+      s_store_root + Common::GetTitleDataPath(s_store_title).substr(1);
+  const bool whole = !s_store_keeps_vff;
+
+  // The session's files and folders, host names below the folder.
+  std::vector<std::string> files;
+  std::set<std::string> kept;
+  const auto collect = [&](const auto& self, const File::FSTEntry& dir,
+                           const std::string& prefix) -> void {
+    for (const File::FSTEntry& e : dir.children)
+    {
+      const std::string rel = prefix + e.virtualName;
+      if (e.isDirectory)
+      {
+        if (!whole)
+          continue;
+        kept.insert(rel);
+        self(self, e, rel + '/');
+      }
+      else if (whole || e.virtualName != "collect.vff")
+      {
+        kept.insert(rel);
+        files.push_back(rel);
+      }
+    }
+  };
+  collect(collect, File::ScanDirectoryTree(session_folder, whole), "");
+  // No save (or a folder that could not be read): the store stays as it is, as at the end.
+  if (files.empty())
+    return;
+
+  size_t written = 0;
+  bool ok = true;
+  for (const std::string& rel : kept)
+  {
+    const std::string to = store_folder + '/' + rel;
+    if (std::ranges::find(files, rel) == files.end() && !File::IsDirectory(to))
+      ok &= File::CreateFullPath(to + '/');
+  }
+  for (const std::string& rel : files)
+  {
+    const std::string from = session_folder + '/' + rel;
+    const std::string to = store_folder + '/' + rel;
+    if (!changed.contains(rel) && File::Exists(to) && !restructured)
+      continue;
+    std::string bytes;
+    if (!File::ReadFileToString(from, bytes))
+    {
+      ok = false;
+      continue;
+    }
+    std::string old_bytes;
+    if (!changed.contains(rel) && File::ReadFileToString(to, old_bytes) && old_bytes == bytes)
+      continue;
+    File::CreateFullPath(to);
+    const std::string temp = to + ".writing";
+    if (File::WriteStringToFile(temp, bytes) && File::Rename(temp, to))
+    {
+      ++written;
+    }
+    else
+    {
+      File::Delete(temp, File::IfAbsentBehavior::NoConsoleWarning);
+      ok = false;
+    }
+  }
+
+  // Whatever the game removed from its folder (a whole folder's write-back only).
+  size_t removed = 0;
+  if (whole && restructured)
+  {
+    const auto remove = [&](const auto& self, const File::FSTEntry& dir,
+                            const std::string& prefix) -> void {
+      for (const File::FSTEntry& e : dir.children)
+      {
+        const std::string rel = prefix + e.virtualName;
+        if (kept.contains(rel))
+        {
+          if (e.isDirectory)
+            self(self, e, rel + '/');
+          continue;
+        }
+        removed += 1;
+        if (!(e.isDirectory ? File::DeleteDirRecursively(e.physicalName) :
+                              File::Delete(e.physicalName)))
+        {
+          ok = false;
+        }
+      }
+    };
+    remove(remove, File::ScanDirectoryTree(store_folder, true), "");
+  }
+  if (written || removed || !ok)
+  {
+    INFO_LOG_FMT(CORE,
+                 "Wii Save: {0:016x} written back to the build's save while the session runs "
+                 "({1} file(s), {2} removed){3}",
+                 s_store_title, written, removed, ok ? "" : " (incomplete)");
+  }
+}
+
 static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
                                             const BootSessionData& boot_session_data)
 {
@@ -355,6 +470,10 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     {
       WARN_LOG_FMT(CORE, "Failed to copy Mii database to the NAND");
     }
+    if (s_store_write_back && save_title != 0 && !s_store_root.empty())
+      FS::HostFileSystem::WatchSaveFolder(s_temp_wii_root, data, WriteBackSessionSave);
+    else
+      FS::HostFileSystem::WatchSaveFolder({}, {}, {});
     return;
   }
 
@@ -640,6 +759,8 @@ void InitializeWiiFileSystemContents(
 
 void CleanUpWiiFileSystemContents(const BootSessionData& boot_session_data)
 {
+  // The session is over: its save goes back whole below, if at all.
+  FS::HostFileSystem::WatchSaveFolder({}, {}, {});
   // In TAS mode, copy back always.
   // In Netplay, only copy back when we're the host and writing back is enabled.
   const bool wii_root_is_temporary = WiiRootIsTemporary();

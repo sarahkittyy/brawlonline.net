@@ -4,11 +4,14 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <source_location>
 #include <string>
 #include <string_view>
@@ -83,6 +86,17 @@ public:
   // for the handles still open. Loading a keyframe's state reopens them itself.
   void CloseHostFiles();
   void ReopenHostFiles();
+  // Whole-machine session write-back (bug report #780, WiiRoot.cpp): the NAND folder `wii_folder`
+  // (a title's data folder) of the NAND at `host_root` is watched, and `write_back` gets its host path, the paths below it
+  // (host names, '/' between them) whose files changed since its last call, and whether anything
+  // in it was created, removed or renamed (rollback undos too). It is called on the CPU thread,
+  // at a rollback snapshot, once nothing in the folder changed for a second and no file in it is
+  // open (so every one of them is closed and flushed, and nothing else touches them meanwhile).
+  // Nothing of the NAND's state changes for it. An empty folder stops it.
+  using SaveWriteBack = std::function<void(const std::string& host_folder,
+                                           const std::set<std::string>& changed, bool restructured)>;
+  static void WatchSaveFolder(std::string host_root, std::string wii_folder,
+                              SaveWriteBack write_back);
   void ReloadFst()
   {
     ResetFst();
@@ -154,6 +168,10 @@ private:
   bool JournalRemoved(const std::string& host_path);
   bool JournalWritten(const std::string& host_path, File::IOFile& file, u64 offset, u64 count);
   void JournalRenamed(const std::string& old_host_path, const std::string& new_host_path);
+  // WatchSaveFolder: a change at a host path (`restructured`: a creation, removal or rename), and
+  // the write-back once the folder is still.
+  void NoteWatchedChange(const std::string& host_path, bool restructured);
+  void MaybeWriteBackWatched();
 
   Handle* GetHandleFromFd(Fd fd);
   Fd ConvertHandleToFd(const Handle* handle) const;
