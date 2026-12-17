@@ -1904,3 +1904,16 @@ Crashes keep the mark (their handlers report the error first), and so does an ex
 pinned stay pinned, since the file doesn't say why it was written. For one player, choose Vulkan in the Graphics API
 row, or delete `<netplay>/emissary-recomp/UserData/automatic-graphics-api.txt`. Checked: the changed files compile
 with the build's flags. Not built or run. Takes the next EmissaryRecomp release.
+
+## 76. The overlay drawn at half size on a 4K screen (bug report #798, 2026-12-17)
+
+Bug report #798 (ION#370), launcher 0.2.57, Windows 11 on a 4K monitor: in the recomp the ping, the chat and a
+replay's controls were too small to read, while Dolphin drew them fine. `CoreUiDraw` (brawl_online_ui.cpp) drew the
+core's UI at scale 1 in the window's coordinates, taking them for points with the framebuffer scale applied when drawn.
+That is so on a Retina Mac, but on Windows SDL's window coordinates are pixels, so at 200 % the overlay was half the
+size Dolphin gives it (its scale is the screen's DPI scale, `OnScreenUI::SetScale`). Fixed in recomp windows-build
+25f732d: new `aurora_get_display_scale()` (SDL_GetWindowDisplayScale), and the overlay's scale is that over ImGui's
+framebuffer scale, clamped to 1..4: 2 on Windows at 200 %, 1.25 at 125 %, still 1 on a Mac and at 100 %. It goes to
+`SetStyle`, the three `Display` calls, and stands in for `DisplayFramebufferScale` while the overlay draws, as in
+Dolphin. The runtime's own menus already scale with the window's height. Checked: the changed files compile with the
+build's flags. Not run on a HiDPI screen. Takes the next EmissaryRecomp release.
