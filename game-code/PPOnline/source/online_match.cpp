@@ -957,8 +957,9 @@ namespace OnlineMatch {
     static const u32 SET_DAMAGE = 0x8081BDCC;
     // A desynced game played again (setupMatch): every fighter exists by game frame 92 of the
     // countdown, and the rollback session starts at 120 (Gprb DEFAULT_START_FRAME): the restored
-    // damage and the players out of the game are applied between the two, on the same frame on
-    // every machine, before anything can be rolled back.
+    // damage is applied between the two, on the same frame on every machine, before anything can
+    // be rolled back. The players out of the game leave from that frame on as a dropped player
+    // does, which is at GO (canLeaveYet).
     static const u32 RESTORE_FRAME = 100;
     static const u32 STATUS_OUT = 0x10B;
 
@@ -985,6 +986,31 @@ namespace OnlineMatch {
         return isPtr(st) ? *(s32*)(st + 0x34) : -1;
     }
 
+    // Whether a fighter can be taken out of the match yet (bug report #776, R+ in a room of
+    // four: a player who dropped at the barrier was gone from the session's first frame, game
+    // frame 120, and the game crashed in setDead). Brawl never KOs a fighter before GO: until
+    // then the fighters make their entrance (status 0x10E), and ftManager::setDead's dead event
+    // removes the fighter's entrance article (Fighter's module enumeration +0x84, the article
+    // manage module, with the id from a per-kind table at 0x80AD8904: Mario's pipe, the Arwing,
+    // Wario's bike, Peach's article 0, ...) as a wnSimple (__dynamic_cast, sora_melee
+    // text+0x18C9B0), then calls it without a check. R+'s Peach's is no wnSimple: a jump to
+    // address 0. So a fighter leaves from GO on, the moment the game itself could first KO it:
+    // stOperatorReadyGo (scMelee+0x48, the task "OperatorGo"; below, at the pair room) at state 4
+    // (GO!) or 5 (over), and the fighter out of its entrance. A scene without that operator
+    // counts as past GO. The operator and the status are the match's rolled-back state: every
+    // machine and every resimulation takes the fighter out on the same frame.
+    static const s32 STATUS_ENTRY = 0x10E;
+    static bool canLeaveYet(u32 fighter)
+    {
+        if (fighterStatus(fighter) == STATUS_ENTRY) return false;
+        u32 mgr = *(u32*)0x805A0060;
+        u32 scene = isPtr(mgr) ? *(u32*)(mgr + 4) : 0;
+        u32 op = isPtr(scene) ? *(u32*)(scene + 0x48) : 0;
+        u32 name = isPtr(op) ? *(u32*)op : 0;   // gfTask::m_taskName
+        if (!isPtr(name) || strcmp((const char*)name, "OperatorGo") != 0) return true;
+        return ((const u8*)op)[0x40] >= 4;
+    }
+
     // Every frame of an online match (also resimulated ones), at the start of the frame
     // (gfPadSystem::updateSystem, before the frame's game code), from the rolled-back state only,
     // so every machine and every resimulation does the same on the same frame:
@@ -994,7 +1020,7 @@ namespace OnlineMatch {
     //    it so: the stock count, no KO credited to anyone), then the fighter's status 0x10B, which
     //    a fighter out of stocks stays in (setDead alone left it standing on the stage). Its HUD
     //    panel breaks as on any elimination; the game ends by itself once one player or team is
-    //    left (Brawl's own game set).
+    //    left (Brawl's own game set). Not before GO (canLeaveYet): a port gone earlier leaves at GO.
     //    In a match on the clock (time, coin) the fighter is put in status 0x10B and kept there
     //    (no setDead: nothing is counted, and the game would bring it back as after any fall);
     //    its score stays what it was, and the others play on to the time limit.
@@ -1071,7 +1097,12 @@ namespace OnlineMatch {
                 // TEST_GONE_KO_ONLY: the port loses its last stock but is not gone, and only
                 // while it has 2 or more (not again in the sudden death after a double KO).
                 bool tested = ((test >> p) & 1) && (!testKoOnly || *stocks >= 2);
-                if ((se.gone[p] || quit || out || tested) && isPtr(fighter)) {
+                bool leaving = (se.gone[p] || quit || out || tested) && isPtr(fighter);
+                if (leaving && !canLeaveYet(fighter)) {
+                    leaving = false;
+                    dbg.scratch[13] |= 0x10000u << p;   // tests: this port's removal waited for GO
+                }
+                if (leaving) {
                     if (tested && !testKoOnly) se.gone[p] = 1;
                     // Left (dropped or quit) with stocks: a 2v2 leaver's loss (docs/design/2v2.md);
                     // one already out of stocks never gets here.
