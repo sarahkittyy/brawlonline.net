@@ -1,6 +1,8 @@
 import type { BugReportSent } from "@accounts/types";
 import { AccountsError } from "@accounts/types";
 import type { BrawlLink } from "@common/brawl_link";
+import type { GamesTable } from "@common/games_table";
+import { ipc_gamesTableChanged, ipc_gamesTableGet } from "@common/games_table_ipc";
 import { send } from "tauri/bridge/host";
 
 import {
@@ -119,6 +121,18 @@ export default {
   onAppUpdateFailed(handle: () => void) {
     const { destroy } = ipc_launcherUpdateFailedEvent.renderer!.handle(async () => {
       handle();
+    });
+    return destroy;
+  },
+  /** mm's games table the app plays from (its start waits a few seconds for the server's): `ppo_accounts::games_table`. */
+  async getGamesTable(): Promise<GamesTable> {
+    const { result } = await ipc_gamesTableGet.renderer!.trigger({});
+    return result;
+  },
+  /** The app put a new games table in place (the server's changed). */
+  onGamesTableChange(handle: (table: GamesTable) => void) {
+    const { destroy } = ipc_gamesTableChanged.renderer!.handle(async (table) => {
+      handle(table);
     });
     return destroy;
   },

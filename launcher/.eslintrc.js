@@ -126,6 +126,26 @@ module.exports = {
         "@typescript-eslint/no-unused-vars": "off",
       },
     },
+    {
+      // The page reaches the app only through the bridge's window.launcher (src/main/preload.ts). An endpoint or the
+      // bridge's own modules imported here put a second copy of tauri/bridge/host.ts in the page, whose start throws
+      // ("Cannot redefine property: ppoIpc") and leaves the window black.
+      files: ["src/renderer/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ["lodash/chain"],
+            patterns: [
+              {
+                group: ["utils/ipc", "**/utils/ipc", "tauri/bridge/*", "**/tauri/bridge/*", "**/ipc", "**/*_ipc", "@*/ipc", "@*/*_ipc"],
+                message: "The page calls the app through window.launcher (an api.ts exposed in src/main/preload.ts), not an endpoint.",
+              },
+            ],
+          },
+        ],
+      },
+    },
   ],
   ignorePatterns: ["/*.js", "node_modules"],
 };
