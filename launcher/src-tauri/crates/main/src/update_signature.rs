@@ -43,7 +43,10 @@ pub struct ShellAnswer {
 /// Runs a command in cmd (shell: true), as electron-updater does: `(executable, args, timeoutMs)`.
 pub type ShellRunner = dyn Fn(String, Vec<String>, u64) -> BoxFuture<'static, ShellAnswer> + Send + Sync;
 
-/// `execFile(executable, args, { shell: true, timeout })`.
+/// `execFile(executable, args, { shell: true, timeout, windowsHide: true })`. electron-updater
+/// leaves windowsHide off, and a launcher has no console, so cmd.exe opened a console window of its
+/// own over the game for as long as PowerShell took (bug report #786: a blank one for 8 s and
+/// another for 1 s during a Ranked game, when an update finished downloading and its check failed).
 pub fn run_in_shell(executable: String, args: Vec<String>, timeout_ms: u64) -> BoxFuture<'static, ShellAnswer> {
     Box::pin(async move {
         // Node joins the file and its arguments with spaces for the shell.
@@ -53,7 +56,7 @@ pub fn run_in_shell(executable: String, args: Vec<String>, timeout_ms: u64) -> B
             command.push_str(arg);
         }
         // maxBuffer: execFile's own 1 MiB.
-        let outcome = exec_shell(&command, ExecOptions { timeout_ms, max_buffer: 1024 * 1024, windows_hide: false }).await;
+        let outcome = exec_shell(&command, ExecOptions { timeout_ms, max_buffer: 1024 * 1024, windows_hide: true }).await;
         ShellAnswer { error: outcome.error, stdout: outcome.stdout, stderr: outcome.stderr }
     })
 }
