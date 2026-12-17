@@ -68,7 +68,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             last_online_input_delay: None,
             match_offline_split: false,
             enable_music: true,
-            background_audio: false,
+            background_audio: true,
             disable_chat: false,
             quick_chat: DEFAULT_QUICK_CHAT.iter().map(|m| m.to_string()).collect(),
             potato_mode: false,

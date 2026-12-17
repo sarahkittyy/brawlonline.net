@@ -12,7 +12,7 @@ Status (2026-12-16): built (launcher, Dolphin, EmissaryRecomp), not yet in a rel
 - Every game shown in Multiview has its replay **saved automatically**, under **Multiview Replays**.
 - **No automatic rendering.** The caster edits his commentary over the replays later. The existing render (§4) stays available to him by hand.
 - A **zoom** button per cell: that game fills the window while the other games keep running behind it.
-- A **Background Audio** setting, off by default, for Emissary and Dolphin alike (§5).
+- A **Background Audio** setting, on by default, for Emissary and Dolphin alike (§5).
 - **Focus and sound:** the game whose window is in focus is heard; the other cells are silent. A click on a game that isn't in focus only focuses it; a click on the game in focus pauses it, as before.
 - Spectate's own click stays click-to-switch in the one playback window; Multiview is the way to watch several games.
 
@@ -90,7 +90,7 @@ Four games at once must not take the PC over (board card, 2026-12-16: four Emiss
 
 ## 5. Background Audio
 
-Settings > Game > **Background Audio**, off by default, for both engines. Off: the game is silent while its window isn't in focus (Dolphin: `[DSP] BackgroundAudio`, `AudioCommon::SetFocusMuted`; recomp: `[audio] background_audio`, `AudioBackend::SetWindowFocus`, also a checkbox in its own settings). This is new for every player: before it, both played on in the background.
+Settings > Game > **Background Audio**, on by default, for both engines. Off: the game is silent while its window isn't in focus (Dolphin: `[DSP] BackgroundAudio`, `AudioCommon::SetFocusMuted`; recomp: `[audio] background_audio`, `AudioBackend::SetWindowFocus`, also a checkbox in its own settings). On is how both engines played before the setting. It shipped off by default at first (launcher 0.2.57), which silenced every game window that lost focus, and players asked how to get the sound back (board card, 2026-12-17); Multiview doesn't need the off default, since a cell is silent out of focus whatever the setting (§3). The default isn't saved in the settings file, so a player who never touched the toggle gets on; one who switched it off keeps off.
 
 ## 6. Build order (done)
 

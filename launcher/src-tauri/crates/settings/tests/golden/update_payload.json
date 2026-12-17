@@ -55,7 +55,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -147,7 +147,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -237,7 +237,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -327,7 +327,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -419,7 +419,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -511,7 +511,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -603,7 +603,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -698,7 +698,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -793,7 +793,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -888,7 +888,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -989,7 +989,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1087,7 +1087,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": false,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1187,7 +1187,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1285,7 +1285,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1394,7 +1394,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1507,7 +1507,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1619,7 +1619,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1720,7 +1720,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1824,7 +1824,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -1941,7 +1941,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2061,7 +2061,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2170,7 +2170,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2282,7 +2282,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2378,7 +2378,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2490,7 +2490,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2601,7 +2601,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2711,7 +2711,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2827,7 +2827,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -2932,7 +2932,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3040,7 +3040,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3154,7 +3154,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3276,7 +3276,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3396,7 +3396,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3514,7 +3514,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3636,7 +3636,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3759,7 +3759,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3876,7 +3876,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -3999,7 +3999,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -4120,7 +4120,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -4244,7 +4244,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -4340,7 +4340,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
@@ -4447,7 +4447,7 @@
      "lastOnlineInputDelay": null,
      "matchOfflineSplit": true,
      "enableMusic": true,
-     "backgroundAudio": false,
+     "backgroundAudio": true,
      "disableChat": false,
      "quickChat": [
       "ggs",
