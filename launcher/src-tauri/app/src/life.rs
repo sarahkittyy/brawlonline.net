@@ -144,7 +144,8 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
         crate::window::create_window(&app, &host).await;
         // A run from the checkout may show the window-level host services alone (host/try_services.rs).
         crate::host::try_services::run(&host);
-        // The renderer checks once as it starts (initialize_app); a launcher left open keeps checking.
+        // The renderer checks once as it starts (initialize_app); a launcher left open keeps checking,
+        // and checks by itself 30 s in when the page made no check (a page that failed to start).
         if let Some(modules) = host.modules() {
             modules.updater.start_periodic_checks();
         }

@@ -33,6 +33,11 @@ pub struct UpdateState {
 const INSTALL_UPDATE_TIMEOUT_MS: f64 = 5000.0; // 5 seconds
 /// How often a running launcher asks the feed again, so a release reaches a launcher left open.
 pub const UPDATE_CHECK_INTERVAL_MS: f64 = 5.0 * 60.0 * 1000.0; // 5 minutes
+/// How long after the window opens the launcher checks by itself when nothing has checked yet. The
+/// page checks as it starts (initialize_app); a page that never starts (0.2.56's black window, which
+/// threw before React mounted) made the first check wait for UPDATE_CHECK_INTERVAL_MS, so a player who
+/// closed the black window sooner never got the release that fixed it.
+pub const START_CHECK_FALLBACK_MS: f64 = 30.0 * 1000.0; // 30 seconds
 /// A check older than this is redone before Dolphin starts, so a release out since the last one counts.
 const LAUNCH_CHECK_MAX_AGE_MS: f64 = 60.0 * 1000.0; // 1 minute
 /// How long a start waits for that check; past it (offline, feed down) Dolphin starts on what is known.
@@ -555,13 +560,26 @@ impl AppUpdater {
         }
         let this = self.clone();
         state.check_timer = Some(tokio::spawn(async move {
-            loop {
-                tokio::time::sleep(js::timeout_duration(UPDATE_CHECK_INTERVAL_MS)).await;
-                // A failed check (offline) is logged by the engine's "error" event.
+            // The start's check, when the page has made none (START_CHECK_FALLBACK_MS).
+            tokio::time::sleep(js::timeout_duration(START_CHECK_FALLBACK_MS)).await;
+            if this.0.state.lock().unwrap().last_check_at == 0.0 {
+                (this.log().warn)(&format!(
+                    "No launcher update check in the {} s since the window opened (the page did not make its own): checking now",
+                    js::number_to_string(START_CHECK_FALLBACK_MS / 1000.0)
+                ));
                 let this = this.clone();
                 tokio::spawn(async move {
-                    let _ = this.check_for_updates(false).await;
+                    let _ = this.check_for_updates(true).await;
                 });
+            }
+            tokio::time::sleep(js::timeout_duration(UPDATE_CHECK_INTERVAL_MS - START_CHECK_FALLBACK_MS)).await;
+            loop {
+                // A failed check (offline) is logged by the engine's "error" event.
+                let check = this.clone();
+                tokio::spawn(async move {
+                    let _ = check.check_for_updates(false).await;
+                });
+                tokio::time::sleep(js::timeout_duration(UPDATE_CHECK_INTERVAL_MS)).await;
             }
         }));
     }

@@ -9,7 +9,7 @@ use ppo_dolphin_base::node_path;
 use ppo_main::app_updater::{
     describe_installer_log, installer_log_file, AppUpdater, EngineCheck, EngineConfig, EngineDownload, LauncherUpdateRequiredError, ProgressInfo,
     UpdateEngine, UpdateState, UpdateStatus, UpdaterEnv, UpdaterLog, UpdaterSettings, DOWNLOAD_MIN_BYTES_PER_STALL_WINDOW,
-    DOWNLOAD_RETRY_DELAYS_MS, DOWNLOAD_STALL_MS, INSTALL_IDLE_POLL_MS, INSTALL_STARTED_FILE, UPDATE_CHECK_INTERVAL_MS, UPDATE_DIR_ENV,
+    DOWNLOAD_RETRY_DELAYS_MS, DOWNLOAD_STALL_MS, INSTALL_IDLE_POLL_MS, INSTALL_STARTED_FILE, START_CHECK_FALLBACK_MS, UPDATE_CHECK_INTERVAL_MS, UPDATE_DIR_ENV,
 };
 use ppo_main::{MainError, MainResult};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -272,6 +272,39 @@ async fn finds_a_release_from_a_launcher_left_open_with_its_periodic_checks() {
     advance(UPDATE_CHECK_INTERVAL_MS).await;
     assert_eq!(rig.engine.count("check"), 2);
     assert_eq!(rig.updater.required_update().await.as_deref(), Some("0.2.0"));
+    rig.updater.stop();
+}
+
+#[tokio::test(start_paused = true)]
+async fn checks_by_itself_soon_after_the_start_when_the_page_made_no_check() {
+    // 0.2.56's page threw before it mounted, so it never made the start's check: the window stayed
+    // black and the release that fixed it was found only by a launcher left open 5 minutes.
+    let rig = rig();
+    feed_offers(&rig.engine, Some("0.2.0"), None);
+    rig.updater.start_periodic_checks();
+    advance(START_CHECK_FALLBACK_MS - 1000.0).await;
+    assert_eq!(rig.engine.count("check"), 0);
+    advance(1000.0).await;
+    assert_eq!(rig.engine.count("check"), 1);
+    assert_eq!(rig.updater.required_update().await.as_deref(), Some("0.2.0"));
+    assert!(rig.lines.lock().unwrap().iter().any(|l| l.starts_with("warn No launcher update check in the 30 s")));
+    // The periodic checks keep their interval from the start.
+    advance(UPDATE_CHECK_INTERVAL_MS - START_CHECK_FALLBACK_MS - 1000.0).await;
+    assert_eq!(rig.engine.count("check"), 1);
+    advance(1000.0).await;
+    assert_eq!(rig.engine.count("check"), 2);
+    rig.updater.stop();
+}
+
+#[tokio::test(start_paused = true)]
+async fn leaves_the_start_check_to_the_page_when_it_made_one() {
+    let rig = rig();
+    feed_offers(&rig.engine, None, None);
+    rig.updater.start_periodic_checks();
+    rig.updater.check_for_updates(true).await.unwrap();
+    advance(START_CHECK_FALLBACK_MS).await;
+    assert_eq!(rig.engine.count("check"), 1);
+    assert!(!rig.lines.lock().unwrap().iter().any(|l| l.contains("No launcher update check")));
     rig.updater.stop();
 }
 
