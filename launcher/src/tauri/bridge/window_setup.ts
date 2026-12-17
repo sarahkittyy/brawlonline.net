@@ -111,6 +111,10 @@ function permissionsGranted(): void {
       configurable: true,
     });
   }
+  // WebKitGTK has no StorageManager (navigator.storage): nothing to answer there.
+  if (typeof StorageManager === "undefined") {
+    return;
+  }
   const storage = StorageManager.prototype;
   const { persisted, persist } = storage;
   storage.persisted = {
@@ -151,8 +155,8 @@ function gameAssetFetchBasic(): void {
  * is told of each key that may be one of those (src-tauri/app/src/menu.rs `PageKey`).
  */
 function menuKeysAfterThePage(): void {
-  // (Elsewhere the menu takes its keys itself.)
-  if (start.platform !== "win32") {
+  // (macOS's menu takes its keys itself.)
+  if (start.platform !== "win32" && start.platform !== "linux") {
     return;
   }
   const ALT = 18;
@@ -221,11 +225,26 @@ function tellFirstPaint(): void {
   requestAnimationFrame(eachFrame);
 }
 
+/**
+ * Each part on its own: one that throws in an engine (WebKitGTK 2.52 had no StorageManager, so
+ * `permissionsGranted` threw and none after it ran: no menu keys, no first paint told, bug report
+ * #796) leaves the others set up.
+ */
 export function setUpWindow(): void {
-  removeEdgeExtras();
-  windowRectangle();
-  permissionsGranted();
-  gameAssetFetchBasic();
-  menuKeysAfterThePage();
-  tellFirstPaint();
+  // (Named here: the bundle's function names are shortened.)
+  const parts: [string, () => void][] = [
+    ["removeEdgeExtras", removeEdgeExtras],
+    ["windowRectangle", windowRectangle],
+    ["permissionsGranted", permissionsGranted],
+    ["gameAssetFetchBasic", gameAssetFetchBasic],
+    ["menuKeysAfterThePage", menuKeysAfterThePage],
+    ["tellFirstPaint", tellFirstPaint],
+  ];
+  for (const [name, part] of parts) {
+    try {
+      part();
+    } catch (err) {
+      console.error(`The bridge's ${name} failed:`, err);
+    }
+  }
 }

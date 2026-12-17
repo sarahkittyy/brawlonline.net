@@ -39,6 +39,7 @@ pub fn set_hardware_acceleration(on: bool) {
 
 /// Sets up the window's web view. On the GTK thread, after the window is built.
 pub fn attach(window: &WebviewWindow, host: Arc<Host>, kind: Kind) -> anyhow::Result<()> {
+    super::keep_menu_bar_hidden(window);
     window
         .with_webview(move |webview| {
             let webview = webview.inner();

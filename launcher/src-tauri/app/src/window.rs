@@ -8,7 +8,8 @@
 //!   of a move (Windows: `WM_EXITSIZEMOVE`; elsewhere 300 ms after the last move), as another screen
 //!   may not fit the size.
 //! - Shown at the page's first contentful paint (the bridge's `ppo:firstPaint`; at most 5 s after
-//!   the load), never white or empty; minimized instead with START_MINIMIZED.
+//!   the load), never white or empty; on Linux at the load, as WebKitGTK does not paint a window
+//!   that is not shown; minimized instead with START_MINIMIZED.
 //! - Background `#1c1c1c` until the page applies its theme; the title is the app's name ("Brawl
 //!   Online-dev" from a checkout) and the page's `<title>` never changes it.
 //! - The menu bar of Windows and Linux is hidden and shown by Alt (menu.rs); macOS has the app's
@@ -255,6 +256,12 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
             // The zoom is set again on every load.
             apply_zoom();
             DID_FINISH_LOAD.store(true, Ordering::SeqCst);
+            // Linux: WebKitGTK paints nothing in a window that is not shown, so the page's first
+            // paint comes only once the window shows: it shows at the load (with the waiting
+            // below, every start showed the window 5 s late: bug report #796, first contentful
+            // paint 5.9 s after a load at 0.9 s).
+            #[cfg(target_os = "linux")]
+            first_paint();
             // The window shows at the page's first paint with something in it, which the bridge
             // tells (`first_paint`). Should it never come (no bridge), the window is shown all the
             // same a while after the load, rather than never.
@@ -601,13 +608,24 @@ fn tell_window_rect() {
 }
 
 /// A key the page left alone (`ppo:menuKey`): the menu bar opens (Alt alone, Alt with a menu's
-/// letter), or the menu item the key is the accelerator of runs. Windows only: elsewhere the menu
-/// takes its keys itself.
+/// letter), or the menu item the key is the accelerator of runs. Windows and Linux: macOS's menu
+/// takes its keys itself. (On Linux GTK runs a visible menu bar's accelerators before the page sees
+/// the key; hidden, the bar leaves them to the page and this.)
 pub fn menu_key(key: crate::menu::PageKey) {
-    if !cfg!(windows) {
+    if !cfg!(any(windows, target_os = "linux")) {
         return;
     }
     let Some((app, host)) = APP.get() else { return };
+    #[cfg(target_os = "linux")]
+    if let Some(letter) = key.menu_bar() {
+        let on_main = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(window) = main_window(&on_main) {
+                crate::linux::open_menu_bar(&window, letter);
+            }
+        });
+        return;
+    }
     #[cfg(windows)]
     if let Some(letter) = key.menu_bar() {
         if let Some(hwnd) = main_window(app).and_then(|window| window.hwnd().ok()) {

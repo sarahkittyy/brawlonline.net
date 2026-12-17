@@ -89,6 +89,48 @@ pub fn after_gtk_start() {
     unsafe { gtk::gdk::ffi::gdk_set_program_class(c"Brawl Online".as_ptr()) };
 }
 
+/// The window's menu bar (muda's GtkMenuBar, first in the window's box), if it has one.
+fn menu_bar(window: &tauri::WebviewWindow) -> Option<gtk::MenuBar> {
+    use gtk::prelude::*;
+    let vbox = window.default_vbox().ok()?;
+    vbox.children().into_iter().find_map(|child| child.downcast::<gtk::MenuBar>().ok())
+}
+
+/// The menu bar stays hidden until Alt (`open_menu_bar`) and hides again when its menu closes, as
+/// on Windows. `hide_menu` alone did not keep it hidden: the window is made hidden and tao shows it
+/// with `show_all`, which showed the menu bar again, so every window had File, View and Window
+/// across its top for good (bug report #796, Linux, launcher 0.2.57). With `no_show_all` only a
+/// `show` of the bar itself shows it. On the GTK thread, after the window is built.
+pub fn keep_menu_bar_hidden(window: &tauri::WebviewWindow) {
+    use gtk::prelude::*;
+    let Some(bar) = menu_bar(window) else { return };
+    bar.hide();
+    bar.set_no_show_all(true);
+    bar.connect_deactivate(|bar| bar.hide());
+}
+
+/// Alt alone, or Alt with a menu's letter (`menu::MNEMONICS`), that the page left alone: the menu
+/// bar shows with that menu open (the first for Alt alone, as GTK's F10), and hides when the menu
+/// closes (`keep_menu_bar_hidden`). Alt alone while it is open closes it. On the GTK thread.
+pub fn open_menu_bar(window: &tauri::WebviewWindow, letter: Option<char>) {
+    use gtk::prelude::*;
+    let Some(bar) = menu_bar(window) else { return };
+    if bar.is_visible() {
+        if letter.is_none() {
+            bar.deactivate();
+        }
+        return;
+    }
+    let index = letter.and_then(|letter| crate::menu::MNEMONICS.iter().position(|m| *m == letter)).unwrap_or(0);
+    bar.show();
+    // The menu opens under its item once the bar has its place (GTK lays out before idle work).
+    glib::idle_add_local_once(move || {
+        if let Some(item) = bar.children().get(index) {
+            item.mnemonic_activate(false);
+        }
+    });
+}
+
 /// A DRM render node (/dev/dri/renderD*) this user may open for reading and writing: a GPU Mesa or
 /// NVIDIA's driver can draw with.
 pub fn usable_render_node() -> bool {
