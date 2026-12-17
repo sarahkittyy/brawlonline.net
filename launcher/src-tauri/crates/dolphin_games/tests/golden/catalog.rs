@@ -4,7 +4,7 @@
 
 use crate::{golden, Diffs};
 use ppo_dolphin_games::catalog::{
-    catalog_game_name, parse_catalog, parse_catalog_home, parse_catalog_icons, CATALOG_AHEAD_LEVEL, CATALOG_FORMAT,
+    catalog_game_name, parse_catalog_at, parse_catalog_home, parse_catalog_icons, CATALOG_AHEAD_LEVEL, CATALOG_FORMAT,
 };
 use serde_json::Value;
 
@@ -21,7 +21,9 @@ fn catalog_answers_as_recorded() {
 fn run() {
     let g = golden("catalog.json.gz");
     ppo_common::assert_json_eq!(g["CATALOG_FORMAT"], serde_json::json!(CATALOG_FORMAT));
-    assert_eq!(g["CATALOG_AHEAD_LEVEL"].as_f64(), Some(CATALOG_AHEAD_LEVEL));
+    // Recorded by a level 2 launcher: the cases are read as one reads them (catalog_and_pack.rs has this one's level).
+    let level = g["CATALOG_AHEAD_LEVEL"].as_f64().unwrap();
+    assert!(level <= CATALOG_AHEAD_LEVEL, "{level}");
     let mut diffs = Diffs::default();
     for n in g["names"].as_array().unwrap() {
         let id = n["id"].as_str().unwrap();
@@ -40,7 +42,7 @@ fn run() {
             // (The recorded game's name is the function Object.)
             continue;
         }
-        match (parse_catalog(json, base), c.get("games")) {
+        match (parse_catalog_at(json, base, level), c.get("games")) {
             (Ok(games), Some(want)) => diffs.check(name, "games", &serde_json::to_string(&games).unwrap(), &want.to_string()),
             (Err(err), None) => diffs.check(name, "error", &err.message, c["error"].as_str().unwrap()),
             (Ok(games), None) => diffs.check(name, "games", &serde_json::to_string(&games).unwrap(), &format!("error {}", c["error"])),

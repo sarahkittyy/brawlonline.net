@@ -1,5 +1,6 @@
 import type { GameRef } from "./game_stages";
 import { isPPlus } from "./game_stages";
+import { tablesOf } from "./games_table";
 
 /**
  * Each plugin game's Special Versus box (docs/design/special-rules.md), as its own card has it: the box's eight rows
@@ -48,9 +49,10 @@ export function mkStageClause(game: GameRef): boolean {
 
 const MK_STAGE_CLAUSE = new Set(["vbrawl-v4"]);
 /** Cobalt's releases (mm's ids): its OTHER 1 is War. */
-const COBALT = new Set(["cobalt-1.34", "cobalt-1.35", "cobalt-1.35.2"]);
+const COBALT = new Set(["cobalt-1.34", "cobalt-1.35"]);
 
-const tableOf = (game: GameRef) => (game == null || isPPlus(game) ? "pplus" : game);
+// (a release that takes another's tables: its entry's `tables` in mm's table)
+const tableOf = (game: GameRef) => (game == null || isPPlus(game) ? "pplus" : tablesOf(game));
 
 /** Brawl's own words for P+'s values (vBrawl's box). */
 const BRAWL_VALUES: Record<string, string> = {

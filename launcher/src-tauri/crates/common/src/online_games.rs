@@ -3,7 +3,6 @@
 use crate::games_catalog::{self, truthy};
 use crate::product::PRODUCT_NAME;
 use serde::Serialize;
-use std::sync::OnceLock;
 
 /// The games the whole client can switch to (the logo's menu, docs/design/pplus-mods.md §8):
 /// Project+, and the mods of it in mm's games table (server/config/games.json) that have an
@@ -37,8 +36,8 @@ pub const PPLUS_ONLINE_GAME: &str = "pplus";
 
 /// `ONLINE_GAMES`.
 pub fn online_games() -> &'static [OnlineGame] {
-    static GAMES: OnceLock<Vec<OnlineGame>> = OnceLock::new();
-    GAMES.get_or_init(|| {
+    // (made once per games table: games_catalog::install puts the server's in place)
+    games_catalog::table().online.get_or_init(|| {
         let mut games = vec![OnlineGame {
             id: PPLUS_ONLINE_GAME.to_owned(),
             online_name: PRODUCT_NAME.to_owned(),
@@ -72,10 +71,19 @@ pub fn online_games() -> &'static [OnlineGame] {
     })
 }
 
-/// The game with this id, Project+ for an id the menu has not (a setting from another release).
+/// The game with this id; for a release of a mod the table has since retired (the setting from before the server's
+/// table took a newer release: games_catalog), the release of its catalog game the menu has; Project+ for any other id
+/// the menu has not.
 pub fn online_game(id: Option<&str>) -> &'static OnlineGame {
     let games = online_games();
-    id.and_then(|id| games.iter().find(|g| g.id == id)).unwrap_or(&games[0])
+    let Some(id) = id else {
+        return &games[0];
+    };
+    if let Some(g) = games.iter().find(|g| g.id == id) {
+        return g;
+    }
+    let catalog_id = games_catalog::game(id).and_then(|g| truthy(&g.catalog_id));
+    catalog_id.and_then(|c| games.iter().find(|g| g.catalog_id.as_deref() == Some(c))).unwrap_or(&games[0])
 }
 
 /// The `game` the servers take for it (`?game=` on the Ranked endpoints): its ladder (mm's `ladder`, else its id);
@@ -150,13 +158,17 @@ mod tests {
         assert_eq!(ranked_game_param(Some("pplus")), None);
         assert_eq!(ranked_game_param(Some("gone-9.9")), None);
         assert_eq!(ranked_game_param(Some("rex-0.5")), Some("rex-0.5"));
-        // A new release of a mod plays on its first release's ladder; the retired release is not a game to switch to.
+        // A new release of a mod plays on its first release's ladder; a retired release (a setting kept from before the
+        // table took the new one) is read as the release of its mod the menu has.
         assert_eq!(ranked_game_param(Some("cobalt-1.35.2")), Some("cobalt-1.34"));
-        assert_eq!(online_game(Some("cobalt-1.34")).id, "pplus");
-        assert_eq!(online_game(Some("cobalt-1.35")).id, "pplus");
+        assert_eq!(online_game(Some("cobalt-1.34")).id, "cobalt-1.35.2");
+        assert_eq!(online_game(Some("cobalt-1.35")).id, "cobalt-1.35.2");
+        assert_eq!(ranked_game_param(Some("cobalt-1.35")), Some("cobalt-1.34"));
         // R+ (2026-12-10) is REX Raturdays TE renamed: its Ranked is Raturdays'.
         assert_eq!(ranked_game_param(Some("rplus")), Some("rex-raturdays-1.2.0"));
-        assert_eq!(online_game(Some("rex-raturdays-1.2.0")).id, "pplus");
+        assert_eq!(online_game(Some("rex-raturdays-1.2.0")).id, "rplus");
+        // P+ Ex is in the table but in no catalog: Project+.
+        assert_eq!(online_game(Some("pex-1.8")).id, "pplus");
     }
 
     #[test]

@@ -137,6 +137,12 @@ pub struct Game {
     /// ratings, tiers and leaderboard (`mm_matches.ladder`, `ratings.game`). None: its own id.
     #[serde(default)]
     pub ladder: Option<String>,
+    /// The launcher's: the release whose launcher tables it uses (its stage select's names, pages and icons, its
+    /// fighters, its Special Versus words, its netplay stage select's file), by id. A new release of a mod whose card
+    /// kept them names the older one, so the launcher plays it from this table alone, with no launcher release
+    /// (docs/design/mod-releases.md section 11). None: its own id's. mm does not use it.
+    #[serde(default)]
+    pub tables: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -148,6 +154,9 @@ struct GamesFile {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Games {
     games: Vec<Game>,
+    /// The file as it was read: the status listener's `GET /games`, which accounts serves launchers
+    /// (`GET /v1/games`), so a launcher reads the table mm plays.
+    json: std::sync::Arc<str>,
 }
 
 /// A key no entry has: the folder it names (for the log), or the key when it has none.
@@ -215,7 +224,22 @@ impl Games {
             );
             Self::check_stage_select(g)?;
         }
-        Ok(Games { games: file.games })
+        for g in &file.games {
+            if let Some(t) = &g.tables {
+                let to = file.games.iter().find(|o| &o.id == t);
+                anyhow::ensure!(
+                    t != &g.id && t != &file.games[0].id && to.is_some_and(|o| o.tables.is_none()),
+                    "{}: tables {t:?} is not another mod's id (one with its own tables)",
+                    g.id
+                );
+            }
+        }
+        Ok(Games { games: file.games, json: json.into() })
+    }
+
+    /// The table as mm read it (JSON): what launchers get (`GET /games` on the status listener).
+    pub fn json(&self) -> std::sync::Arc<str> {
+        self.json.clone()
     }
 
     /// An entry's `stageSelect` (none: nothing to check): every stage of its own lists is on it,
@@ -590,6 +614,28 @@ mod tests {
                 assert_eq!(sorted(room), sorted(ranked.stages.clone()), "{}: a room's default", game.id);
                 assert_eq!(sorted(game.starters.clone()), sorted(ranked.starters), "{}: starters", game.id);
             }
+        }
+    }
+
+    /// `tables` (the launcher's, docs/design/mod-releases.md section 11) names another entry with tables of its
+    /// own; the table keeps the file as read, for launchers (`GET /games`).
+    #[test]
+    fn a_release_may_take_another_entrys_launcher_tables() {
+        let g = Games::default();
+        assert_eq!(g.get("cobalt-1.35.2").tables.as_deref(), Some("cobalt-1.35"));
+        assert_eq!(g.get("cobalt-1.35").tables, None);
+        assert_eq!(&*g.json(), DEFAULT_GAMES);
+        let with = |tables: &str| {
+            let mut v: serde_json::Value = serde_json::from_str(DEFAULT_GAMES).unwrap();
+            let games = v["games"].as_array_mut().unwrap();
+            let at = games.iter().position(|e| e["id"] == "rplus").unwrap();
+            games[at]["tables"] = serde_json::json!(tables);
+            Games::parse(&v.to_string())
+        };
+        assert!(with("rex-raturdays-1.2.0").is_ok());
+        for bad in ["rplus", "gone-1.0", "cobalt-1.35.2", "", "pplus"] {
+            let err = with(bad).unwrap_err().to_string();
+            assert!(err.contains("tables"), "{bad}: {err}");
         }
     }
 

@@ -25,9 +25,14 @@ export const OnlineGameSync = () => {
     useOnlineGameStore.setState({ id });
   }, [id]);
 
+  // The game the id is: after a new games table (games_table.ts) a retired release's id is its mod's new release,
+  // whose files come down as a switch's do.
+  useOnlineGameStore((s) => s.tables);
+  const gameId = onlineGame(id).id;
+
   useEffect(() => {
     let cancelled = false;
-    const game = onlineGame(id);
+    const game = onlineGame(gameId);
     const atStart = first.current;
     first.current = false;
     void (async () => {
@@ -56,7 +61,7 @@ export const OnlineGameSync = () => {
     return () => {
       cancelled = true;
     };
-  }, [id, dolphinService, modsService]);
+  }, [gameId, dolphinService, modsService]);
 
   return null;
 };

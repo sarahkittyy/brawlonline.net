@@ -25,6 +25,8 @@ use crate::AppState;
 
 /// How long one snapshot from mm is served.
 pub const CACHE_FOR: Duration = Duration::from_secs(1);
+/// How long mm's games table is served before it is read again (it changes only with an mm deploy).
+pub const GAMES_CACHE_FOR: Duration = Duration::from_secs(60);
 /// mm answers from memory; anything slower means it is not there.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -36,6 +38,8 @@ pub struct MmStatusSource {
     /// For live streams: no overall timeout (they last as long as the game).
     live_http: reqwest::Client,
     cache: Mutex<Option<(Instant, MmStatus)>>,
+    /// mm's games table ([`MmStatusSource::games`]): when it was read, and the last good copy.
+    games: Mutex<Option<(Instant, String)>>,
     /// The latest snapshot with the players' flags filled in ([`MmStatusSource::get_with_flags`]),
     /// by its `updated_at`: one profiles query per snapshot, not per launcher.
     flagged: Mutex<Option<(String, MmStatus)>>,
@@ -46,7 +50,14 @@ impl MmStatusSource {
         let http = reqwest::Client::builder().timeout(FETCH_TIMEOUT).build().expect("reqwest client builds");
         let live_http =
             reqwest::Client::builder().connect_timeout(FETCH_TIMEOUT).build().expect("reqwest client builds");
-        MmStatusSource { url: url.to_string(), http, live_http, cache: Mutex::new(None), flagged: Mutex::new(None) }
+        MmStatusSource {
+            url: url.to_string(),
+            http,
+            live_http,
+            cache: Mutex::new(None),
+            games: Mutex::new(None),
+            flagged: Mutex::new(None),
+        }
     }
 
     /// Opens mm's stream of a live game from game `game` (1-based) chunk `chunk` on. The caller
@@ -78,6 +89,39 @@ impl MmStatusSource {
             .await?
             .error_for_status()?;
         Ok(())
+    }
+
+    /// mm's games table (`GET /games` beside `/status`, its file as mm read it), read again after
+    /// [`GAMES_CACHE_FOR`]. When mm does not answer, the last copy it gave is served: the table
+    /// changes only with an mm deploy.
+    pub async fn games(&self) -> anyhow::Result<String> {
+        let mut games = self.games.lock().await;
+        if let Some((at, json)) = games.as_ref() {
+            if at.elapsed() < GAMES_CACHE_FOR {
+                return Ok(json.clone());
+            }
+        }
+        let base = self.url.strip_suffix("/status").unwrap_or(&self.url);
+        let fetched = async {
+            let text = self.http.get(format!("{base}/games")).send().await?.error_for_status()?.text().await?;
+            // Only a JSON object with a `games` list is passed on.
+            let value: serde_json::Value = serde_json::from_str(&text)?;
+            anyhow::ensure!(value.get("games").is_some_and(|g| g.is_array()), "mm's /games has no games list");
+            anyhow::Ok(text)
+        }
+        .await;
+        match (fetched, games.as_mut()) {
+            (Ok(text), _) => {
+                *games = Some((Instant::now(), text.clone()));
+                Ok(text)
+            }
+            (Err(e), Some((at, json))) => {
+                tracing::warn!("mm's games table: {e:#}; serving the last copy");
+                *at = Instant::now();
+                Ok(json.clone())
+            }
+            (Err(e), None) => Err(e),
+        }
     }
 
     pub async fn get(&self) -> anyhow::Result<MmStatus> {

@@ -8,18 +8,17 @@
 //! one the online core sends to mm (BrawlOnline/Online/GameBuild.h) and mm's games table lists
 //! (server/config/games.json): only the releases listed there play, and two releases never meet.
 //!
-//! `games.json` is read at build time from `server/config`.
+//! The table is the one in place (ppo_common::games_catalog): `server/config/games.json` as built, until the server
+//! gives the one mm plays, so a new release's card is known with no new launcher.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
 use ppo_brawl_assets::fat32::FatImage;
 use ppo_dolphin_install::paths::PLUGIN_FILE_NAME;
 use serde::{Deserialize, Serialize};
 
 use crate::hash::sha256_hex;
-
-const GAMES_JSON: &str = include_str!("../../../../../server/config/games.json");
 
 /// A build of mm's games table that plays in the P+ online flow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -76,14 +75,29 @@ struct Catalog {
     games: Vec<CatalogEntry>,
 }
 
-/// `PLUS_FAMILY_BUILDS`: mm's games table itself (server/config/games.json, bundled with the
-/// launcher), without its first entry, Project+, which Play starts. One list for mm and the
-/// launcher: a build is added there (docs/design/pplus-mods.md section 6). What mm alone reads of
-/// an entry (its stage lists, its modes, its layout) is left out.
+/// `PLUS_FAMILY_BUILDS`: mm's games table itself (the one in place: games_catalog), without its
+/// first entry, Project+, which Play starts. One list for mm and the launcher: a build is added
+/// there (docs/design/pplus-mods.md section 6). What mm alone reads of an entry (its stage lists,
+/// its modes, its layout) is left out.
 pub fn plus_family_builds() -> &'static [PlusFamilyBuild] {
-    static BUILDS: OnceLock<Vec<PlusFamilyBuild>> = OnceLock::new();
-    BUILDS.get_or_init(|| {
-        let catalog: Catalog = serde_json::from_str(GAMES_JSON).expect("server/config/games.json");
+    // (made once per table: the list read before a new table stays as it was)
+    static BUILDS: Mutex<Option<(&'static str, &'static [PlusFamilyBuild])>> = Mutex::new(None);
+    let json = ppo_common::games_catalog::current_json();
+    let mut builds = BUILDS.lock().unwrap_or_else(|e| e.into_inner());
+    match *builds {
+        Some((of, list)) if std::ptr::eq(of, json) => list,
+        _ => {
+            let list: &'static [PlusFamilyBuild] = Box::leak(builds_of(json).into_boxed_slice());
+            *builds = Some((json, list));
+            list
+        }
+    }
+}
+
+fn builds_of(json: &str) -> Vec<PlusFamilyBuild> {
+    {
+        // (games_catalog only puts in place a table that reads as one)
+        let catalog: Catalog = serde_json::from_str(json).expect("the games table");
         let mut builds: Vec<PlusFamilyBuild> = catalog
             .games
             .into_iter()
@@ -102,7 +116,7 @@ pub fn plus_family_builds() -> &'static [PlusFamilyBuild] {
         // A retired release may have the codes of the release after it: that one is the card's build.
         builds.sort_by_key(|b| b.retired());
         builds
-    })
+    }
 }
 
 /// The plain names of the catalog's games, by catalog id.

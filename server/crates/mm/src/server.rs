@@ -214,6 +214,7 @@ pub fn start_with_ipv6(
     ));
 
     let status: SharedStatus = Arc::new(RwLock::new(MmStatus::default()));
+    let games_json = engine_cfg.games.json();
     let engine = Engine::new(engine_cfg, secret);
     let live = engine.live_store();
     let (status_addr, status_task) = match status_listen {
@@ -223,7 +224,7 @@ pub fn start_with_ipv6(
             let status_addr = listener.local_addr()?;
             let _guard = rt.enter();
             let listener = tokio::net::TcpListener::from_std(listener)?;
-            let task = rt.spawn(serve_status(listener, status.clone(), live, invites_tx));
+            let task = rt.spawn(serve_status(listener, status.clone(), live, invites_tx, games_json));
             tracing::info!("mm status on http://{status_addr}/status");
             (Some(status_addr), Some(task))
         }
@@ -259,7 +260,8 @@ struct RoomInvite {
     uid: uuid::Uuid,
 }
 
-/// `GET /status`: the latest snapshot as JSON ([`MmStatus`]). `GET /live/{stream}`: a live
+/// `GET /status`: the latest snapshot as JSON ([`MmStatus`]). `GET /games`: the games table mm
+/// plays (its file as read), which accounts serves launchers. `GET /live/{stream}`: a live
 /// stream for accounts. `POST /room-invite {code, uid}`: accounts tells mm that `uid` accepted a
 /// launcher invite to the P+ room `code`, which lets them into it while it is invite only
 /// (`docs/design/rooms.md` §1.5); 204 once the loop has it queued. Local only: accounts reads
@@ -269,9 +271,17 @@ async fn serve_status(
     status: SharedStatus,
     live: Arc<LiveStore>,
     invites: std_mpsc::Sender<RoomInvite>,
+    games_json: Arc<str>,
 ) {
     use axum::routing::{get, post};
     let app = axum::Router::new()
+        .route(
+            "/games",
+            get(move || {
+                let body = games_json.to_string();
+                async move { ([(axum::http::header::CONTENT_TYPE, "application/json")], body) }
+            }),
+        )
         .route(
             "/room-invite",
             post(move |axum::Json(invite): axum::Json<RoomInvite>| {

@@ -501,6 +501,12 @@ pub fn parse_catalog_home(json: &str) -> Option<CatalogHome> {
 
 /// The games of a catalog file read from `base` (its own address). Throws when it is no catalog at all.
 pub fn parse_catalog(json: &str, base: &str) -> GamesResult<Vec<CatalogGame>> {
+    parse_catalog_at(json, base, CATALOG_AHEAD_LEVEL)
+}
+
+/// [`parse_catalog`] as a launcher reading the `ahead` blocks up to `ahead_level` reads it (the golden test's
+/// recorded answers are a level 2 launcher's).
+pub fn parse_catalog_at(json: &str, base: &str, ahead_level: f64) -> GamesResult<Vec<CatalogGame>> {
     let unreadable = || GamesError::error("The list of games could not be read.");
     let value = js_json::parse(json).map_err(|_| unreadable())?;
     let Some(value) = obj(Some(&value)) else {
@@ -521,7 +527,7 @@ pub fn parse_catalog(json: &str, base: &str) -> GamesResult<Vec<CatalogGame>> {
             let Some(block) = obj(Some(block)) else { continue };
             let level = count(get(block, "level"), 1_000_000.0);
             if let (Some(level), Some(list)) = (level, arr(get(block, "games"))) {
-                if level as f64 <= CATALOG_AHEAD_LEVEL {
+                if level as f64 <= ahead_level {
                     blocks.push((level, list));
                 }
             }

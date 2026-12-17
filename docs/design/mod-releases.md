@@ -201,7 +201,8 @@ Cobalt's banned characters (pplus-mods.md). The stage select files, the Code Men
 **In the repo:** games.json `cobalt-1.35.2` (the new keys, `"ladder": "cobalt-1.34"`, `0x5C` added to
 `bannedCharacters`, the rest 1.35's) before `cobalt-1.35`, now `"retired": true, "catalogRelease": "1.35.1"` (1.35
 and 1.35.1 share keys; a replay of either maps to 1.35.1, section 6). The launcher's stage, fighter and Special
-tables and the netplay stage select fix take the id. `CATALOG_AHEAD_LEVEL` goes to 3.
+tables and the netplay stage select fix take the id (since section 11: `"tables": "cobalt-1.35"`).
+`CATALOG_AHEAD_LEVEL` goes to 3.
 
 **Store:** `games.py publish --id cobalt-x --release 1.35.2` on the staging store: 0.11 GB of new pieces from 1.35.1;
 a first install 7.17 GB. 1.35.1 is kept in `releases` (its card.index pack deleted there).
@@ -212,3 +213,44 @@ own folder goes up (launcher, `card.index`, `card.files`, `files.pack.000`, abou
 are on the server. Script: `run/scratch/cobalt-1215/prod/prod_cobalt.py` (`check` is read-only; `files`, `catalog`,
 `all`). It checks the composed catalog with this checkout's parser (a level 3 launcher) and that nothing outside the
 level 3 block changes.
+
+## 11. The launcher reads mm's games table from the server (2026-12-17)
+
+Until now every release of a mod needed a launcher release: the launcher built `server/config/games.json` in (the
+menu, keys, ladders, retired releases) and keyed its own tables by mm's id (stage select pages and lists, the mods'
+fighters past P+'s kinds, Special words, the netplay stage select fix). A launcher that did not know the new id
+could neither recognise the new card nor show its stages.
+
+**The table comes from the server.** mm serves the table it plays at `GET /games` on its status listener; accounts
+gives it to anyone as `GET /v1/games` (cached for 60 s; when mm does not answer, the last copy, else 503). The
+launcher (`ppo_accounts::games_table`) starts on the copy it kept in its profile (`games-table.json`), else the one
+it was built with, asks at start and every 10 minutes, and puts a new table in place for its Rust side
+(`ppo_common::games_catalog::install`: online_games, game_stages, game_special, netplay_stages, plus_family) and the
+page (`gamesTable_get` at start, waiting at most 4 s; the `games_table` event after). A table it can't play from
+(not JSON, Project+ not first, a ruleset it can't read, a bad `tables`) is dropped and the one in place stays. Each
+table put in place is kept for the rest of the run, so what was read from an older one stays valid.
+
+**`tables`: a release on an older release's launcher tables.** A games.json entry may name, by id, the release
+whose launcher tables it plays with (`"tables": "cobalt-1.35"`). Use it when the release leaves the stage select
+files, the Code Menu files the netplay fix reads, `stageslot` and the fighter list as they were (Cobalt 1.35.2,
+section 10). It must name another mod's entry that has no `tables` of its own, never Project+'s; mm refuses to
+start on a table that breaks this, and the launcher drops it.
+
+**A retired release's id** (a switch saved before the table retired it) is read as the release of its catalog game
+the menu has (`online_game`/`onlineGame`), so a player on Cobalt stays on Cobalt, and the new release downloads as
+a switch's does (online_game_sync.tsx).
+
+**A new release of a catalog mod, from now on** (for launchers with this, the first launcher at `ahead` level 3):
+
+1. `games.py publish` of the card, as in section 5.
+2. games.json: the new entry with its keys, `ladder` and `"tables": "<the release whose tables it keeps>"`; the old
+   entry `retired` with its `catalogRelease`. Push: mm learns the keys and the launchers read the table within 10
+   minutes.
+3. Then the store's files and the site catalog: the new release replaces its game's entry in `ahead` level 3 (or
+   in `games` once no launcher older than level 3 plays). Catalog last, so no launcher downloads a card mm does not
+   know.
+
+**What still needs a launcher:** a release whose stage select, Code Menu stage files or fighter list changed (its
+tables are new: add them under its id), a new mod, and anything outside the table (a new rule, menu or file of the
+card the launcher patches). Older launchers (level 2 and below) keep their built-in table: a release for them still
+goes through `ahead` as before.

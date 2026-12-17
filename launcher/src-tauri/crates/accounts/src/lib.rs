@@ -70,6 +70,7 @@ pub mod accounts_manager;
 pub mod client;
 pub mod config;
 pub mod fetch;
+pub mod games_table;
 pub mod ipc;
 pub mod safe_storage;
 pub mod session_store;

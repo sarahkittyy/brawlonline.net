@@ -380,3 +380,16 @@ async fn a_room_takes_only_its_own_build() {
     c.close();
     stack.shutdown().await;
 }
+
+/// `GET /v1/games` (docs/design/mod-releases.md section 11): the games table mm plays, for the launcher, which reads it
+/// in place of the copy it was built with; public.
+#[tokio::test]
+async fn the_launcher_reads_the_games_table_mm_plays() {
+    let stack = Stack::start(StackOptions { engine: engine(), ..Default::default() }).await.unwrap();
+    let (st, body) = stack.get("/v1/games", None).await;
+    assert_eq!(st, 200, "{body}");
+    let file: Value = serde_json::from_str(mm::games::DEFAULT_GAMES).unwrap();
+    assert_eq!(body, file);
+    let cobalt = body["games"].as_array().unwrap().iter().find(|g| g["id"] == "cobalt-1.35.2").unwrap();
+    assert_eq!(cobalt["tables"], "cobalt-1.35");
+}

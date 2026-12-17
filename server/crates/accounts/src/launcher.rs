@@ -22,6 +22,29 @@ pub fn tournaments_url(raw: &str) -> Option<String> {
     (url.len() > scheme.len() && !url.chars().any(char::is_whitespace)).then(|| url.to_string())
 }
 
+/// `GET /v1/games`: mm's games table (`server/config/games.json` as mm plays it), which the launcher
+/// reads at start and every few minutes in place of the copy it was built with, so a new release
+/// of a mod needs no launcher release (docs/design/mod-releases.md section 11). Public, no session.
+pub async fn games(State(state): State<AppState>) -> axum::response::Response {
+    use axum::http::{header, StatusCode};
+    use axum::response::IntoResponse;
+    match state.mm_status.games().await {
+        Ok(json) => {
+            ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-cache")], json).into_response()
+        }
+        Err(e) => {
+            tracing::warn!("GET /v1/games: mm's games table: {e:#}");
+            // (the launcher keeps the table it has; it shows no error)
+            crate::error::ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "mm_unavailable",
+                "The matchmaking server is not answering. Try again later.",
+            )
+            .into_response()
+        }
+    }
+}
+
 /// Public, no session: the trophy shows logged out too.
 pub async fn settings(State(state): State<AppState>) -> Json<LauncherSettings> {
     Json(LauncherSettings { tournaments_url: tournaments_url(&state.cfg.tournaments_url) })

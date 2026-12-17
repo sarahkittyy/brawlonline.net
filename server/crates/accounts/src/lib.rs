@@ -332,6 +332,7 @@ pub fn router(state: AppState) -> Router {
         .route("/reset-password", get(pages::reset_password_page).post(pages::reset_password_submit))
         .route("/healthz", get(api::healthz))
         .route("/v1/launcher", get(launcher::settings))
+        .route("/v1/games", get(launcher::games))
         .route("/v1/bug-reports", post(bug_reports::create))
         .layer(RequestBodyLimitLayer::new(16 * 1024))
         .merge(uploads)

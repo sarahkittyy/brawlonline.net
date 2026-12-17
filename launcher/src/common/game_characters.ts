@@ -1,5 +1,6 @@
 import type { GameRef } from "./game_stages";
 import { isPPlus } from "./game_stages";
+import { tablesOf } from "./games_table";
 
 /**
  * Character IDs in our replays (Brawl's gmCharacterKind, as the replay's INFO and the online
@@ -132,7 +133,6 @@ const COMBO: Record<number, string> = {
 const EX_FIGHTERS: Record<string, Record<number, string>> = {
   "cobalt-1.34": COBALT,
   "cobalt-1.35": COBALT,
-  "cobalt-1.35.2": COBALT,
   "rex-0.5": REX,
   "rex-raturdays-1.2.0": RATURDAYS,
   rplus: RATURDAYS,
@@ -152,5 +152,5 @@ export function gameCharacterStock(game: GameRef, kind: number): string | null {
   if (kind < FIRST_EX_KIND || isPPlus(game)) {
     return characterStockKeys[kind] ?? null;
   }
-  return (game && EX_FIGHTERS[game]?.[kind]) ?? null;
+  return (game && EX_FIGHTERS[tablesOf(game)]?.[kind]) ?? null;
 }

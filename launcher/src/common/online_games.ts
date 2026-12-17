@@ -1,4 +1,4 @@
-import catalog from "../../../server/config/games.json";
+import { catalogGames, onGamesTableChange } from "./games_table";
 import { PRODUCT_NAME } from "./product";
 
 /**
@@ -43,25 +43,43 @@ type CatalogGame = {
   retired?: boolean;
 };
 
-export const ONLINE_GAMES: readonly OnlineGame[] = [
-  { id: PPLUS_ONLINE_GAME, onlineName: PRODUCT_NAME, name: "Project+", twos: true, ranked: true },
-  ...(catalog.games as CatalogGame[])
-    .filter((g) => g.id !== PPLUS_ONLINE_GAME && g.onlineName && !g.retired)
-    .map((g) => ({
-      id: g.id,
-      onlineName: g.onlineName!,
-      name: g.name,
-      themeColor: g.themeColor,
-      catalogId: g.catalogId,
-      twos: g.modes?.includes("twos") ?? false,
-      ranked: g.modes?.includes("ranked") ?? false,
-      ...(g.ladder ? { ladder: g.ladder } : {}),
-    })),
-];
+function onlineGamesOf(games: CatalogGame[]): OnlineGame[] {
+  return [
+    { id: PPLUS_ONLINE_GAME, onlineName: PRODUCT_NAME, name: "Project+", twos: true, ranked: true },
+    ...games
+      .filter((g) => g.id !== PPLUS_ONLINE_GAME && g.onlineName && !g.retired)
+      .map((g) => ({
+        id: g.id,
+        onlineName: g.onlineName!,
+        name: g.name,
+        themeColor: g.themeColor,
+        catalogId: g.catalogId,
+        twos: g.modes?.includes("twos") ?? false,
+        ranked: g.modes?.includes("ranked") ?? false,
+        ...(g.ladder ? { ladder: g.ladder } : {}),
+      })),
+  ];
+}
 
-/** The game with this id, Project+ for an id the menu has not (a setting from another release). */
+const onlineGames: OnlineGame[] = onlineGamesOf(catalogGames<CatalogGame>());
+
+/** The games of the table in place (games_table.ts): the same array, filled again when the table changes. */
+export const ONLINE_GAMES: readonly OnlineGame[] = onlineGames;
+
+onGamesTableChange(() => onlineGames.splice(0, onlineGames.length, ...onlineGamesOf(catalogGames<CatalogGame>())));
+
+/**
+ * The game with this id; for a release of a mod the table has since retired (the setting from before the server's
+ * table took a newer release: games_table.ts), the release of its catalog game the menu has; Project+ for any other id
+ * the menu has not.
+ */
 export function onlineGame(id: string | null | undefined): OnlineGame {
-  return ONLINE_GAMES.find((g) => g.id === id) ?? ONLINE_GAMES[0];
+  const listed = ONLINE_GAMES.find((g) => g.id === id);
+  if (listed) {
+    return listed;
+  }
+  const catalogId = id ? catalogGames<CatalogGame>().find((g) => g.id === id)?.catalogId : undefined;
+  return (catalogId && ONLINE_GAMES.find((g) => g.catalogId === catalogId)) || ONLINE_GAMES[0];
 }
 
 /** The `game` the servers take for it (`?game=` on the Ranked endpoints): its ladder (mm's `ladder`, else its id);
@@ -76,14 +94,14 @@ export function rankedGameParam(id: string | null | undefined): string | undefin
  * is (none: whichever is the catalog's newest). Null for a build the catalog has not (Project+, P+ Ex).
  */
 export function buildCatalogRelease(id: string): { catalogId: string; release: string | null } | null {
-  const g = (catalog.games as (CatalogGame & { catalogRelease?: string })[]).find((x) => x.id === id);
+  const g = catalogGames<CatalogGame & { catalogRelease?: string }>().find((x) => x.id === id);
   return g?.catalogId ? { catalogId: g.catalogId, release: g.catalogRelease ?? null } : null;
 }
 
 /** The name of a build of mm's games table by its id ("Project+ Ex 1.8"), whether or not the client can switch to it;
  * null for an id it has not (a newer server's). */
 export function buildName(id: string): string | null {
-  return (catalog.games as CatalogGame[]).find((g) => g.id === id)?.name ?? null;
+  return catalogGames<CatalogGame>().find((g) => g.id === id)?.name ?? null;
 }
 
 /**
@@ -93,7 +111,9 @@ export function buildName(id: string): string | null {
 export function sameGameIds(id: string): string[] {
   const catalogId = buildCatalogRelease(id)?.catalogId;
   const others = catalogId
-    ? (catalog.games as CatalogGame[]).filter((g) => g.id !== id && g.catalogId === catalogId).map((g) => g.id)
+    ? catalogGames<CatalogGame>()
+        .filter((g) => g.id !== id && g.catalogId === catalogId)
+        .map((g) => g.id)
     : [];
   return [id, ...others];
 }

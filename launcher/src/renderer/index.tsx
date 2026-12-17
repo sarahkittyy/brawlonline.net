@@ -13,12 +13,16 @@ import { createApp } from "./app/create";
 import { ErrorBoundary } from "./components/error_boundary";
 import { LoadingScreen } from "./components/loading_screen/loading_screen";
 import { initializeApp } from "./initialize_app";
+import { loadGamesTable } from "./lib/games_table";
 import { installAppListeners } from "./listeners/install_app_listeners";
 import { installServices } from "./services/install";
 
 // Create a lazy-loaded component that waits for async initialization
 const LazyApp = React.lazy(async () => {
   try {
+    // mm's games table from the server (games_table.ts): in place before anything reads it, and again when it changes.
+    await loadGamesTable();
+
     // Install services and wait for initialization
     const services = await installServices();
 

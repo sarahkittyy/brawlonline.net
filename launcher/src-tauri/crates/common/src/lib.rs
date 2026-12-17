@@ -54,8 +54,9 @@ pub mod is_subdirectory;
 pub mod move_tree;
 pub mod remove_tree;
 
-// mm's games table (server/config/games.json), which online_games and game_stages read.
-mod games_catalog;
+// mm's games table (server/config/games.json, or the one the server gave: `install`), which online_games and
+// game_stages read.
+pub mod games_catalog;
 
 // Node's own behaviour the modules above stand on.
 pub mod node_error;

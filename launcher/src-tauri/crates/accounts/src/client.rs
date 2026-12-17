@@ -233,6 +233,11 @@ impl AccountsHttpClient {
         self.json("GET", "/v1/launcher", Opts::default()).await
     }
 
+    /// mm's games table (`GET /v1/games`), as the server sent it: [`crate::games_table`] checks it.
+    pub async fn games_table(&self) -> Result<Vec<u8>, Thrown> {
+        self.bytes("GET", "/v1/games", Opts { binary: true, ..Opts::default() }).await
+    }
+
     pub async fn leaderboard(&self, query: &LeaderboardQuery) -> Result<Js, Thrown> {
         let q = query_string(&[("limit", &query.limit), ("after", &query.after), ("q", &query.q), ("game", &query.game)]);
         self.json("GET", &format!("/v1/ranked/leaderboard{q}"), Opts::default()).await

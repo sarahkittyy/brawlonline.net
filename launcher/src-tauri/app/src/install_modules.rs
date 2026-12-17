@@ -269,6 +269,16 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     );
     let accounts_manager = accounts.accounts_manager.clone();
     let accounts_api = accounts.service_urls.accounts_api.clone();
+    // mm's games table from the server in place of the built-in one (a new mod release needs no launcher release).
+    ppo_accounts::games_table::setup(
+        registry,
+        events.clone(),
+        ppo_accounts::client::AccountsHttpClient::new(
+            accounts_api.clone(),
+            format!("{}-launcher/{}", ppo_common::product::PRODUCT_SLUG, ppo_common::constants::app_version()),
+        ),
+        app.paths.user_data.clone(),
+    );
     // The page's start waits for the account's record and ranked profile: asked for now, not when it
     // gets there (`AccountsManager::prefetch_at_start`). After ready: Linux decrypts the stored session only then.
     {
