@@ -104,6 +104,17 @@ pub fn register(registry: &mut Registry) {
         }
     });
     registry.on_send("ppo:firstPaint", |_| crate::window::first_paint());
+    // The bridge's own, on macOS: a press on the page's empty space, which drags the window
+    // (src/tauri/bridge/window_drag.ts, mac/window_drag.rs). Elsewhere the window has its title bar.
+    // A double click there is a title bar's.
+    registry.on_send("ppo:windowDrag", |_| {
+        #[cfg(target_os = "macos")]
+        crate::mac::window_drag::start();
+    });
+    registry.on_send("ppo:windowDoubleClick", |_| {
+        #[cfg(target_os = "macos")]
+        crate::mac::window_drag::double_click();
+    });
 
     // The bridge's own: a File on its way to the web view (dropped_files.rs). The call itself does nothing.
     // On Linux and macOS it carries the File's name and size (linux/webview.rs, mac/webview.rs),

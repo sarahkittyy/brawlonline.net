@@ -47,7 +47,8 @@
 /* macOS draws its window buttons over the top left (titleBarStyle hiddenInset): room for them. With no title bar, the
    sidebar's empty space drags the window (GitHub #56): the strip by the window buttons (sidebar.tsx), the logo's row
    around the logo, and the gap between the pages and the bottom group. Its buttons don't (styles.scss: every element
-   is no-drag). */
+   is no-drag). WebKit has no -webkit-app-region: sidebar.tsx marks the same space with data-window-drag, which the
+   launcher's bridge goes by (src/tauri/bridge/window_drag.ts). */
 .mac {
   position: relative;
   padding-top: 34px;

@@ -100,8 +100,10 @@ Translocation is refused with Squirrel's message.
 `app/src/mac/` (the shared files only call into it): the web view's settings (a data store per
 profile on macOS 14 and later, the context menu emptied, dropped files' paths), message boxes
 (NSAlert), notifications (UNUserNotificationCenter: the system asks the player once, and a
-development build run from `target/` has none), files dragged out, the hand-over window, and
-system.txt's values. Each module's docs say what it does and why.
+development build run from `target/` has none), files dragged out, the hand-over window,
+system.txt's values, the window dragged by the page's empty space (`data-window-drag`, as there is
+no title bar and WebKit has no `-webkit-app-region`) and WebKit's typing substitutions off (smart
+quotes and dashes, text replacement, spelling correction: bug report #778). Each module's docs say what it does and why.
 
 ## Checked (2026-12-15, the Mac: M4 Max, macOS 27.2.1)
 
@@ -132,7 +134,8 @@ profile, its HOME (and so its updater and ShipIt caches) in scratch and its feed
 
 - Not seen in a run: the emptied context menu (no right click over SSH), the interface zoom keys
   (Cmd = and Cmd -) while the page has the keyboard, files dragged out and dropped (need a mouse),
-  the hand-over window (needs a game), the message boxes, the screens' values, notifications (the
+  the hand-over window (needs a game), the window dragged by the page and typing without smart
+  quotes (bug report #778; SSH may not post mouse or key events), the message boxes, the screens' values, notifications (the
   permission belongs to the bundle id; asking would change an installed launcher's setting on the
   test Mac), the session against a player's login keychain.
 - Downloads started by the page are not handled on macOS; open and save dialogs are `rfd`'s

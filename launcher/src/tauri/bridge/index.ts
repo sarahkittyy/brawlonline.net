@@ -3,9 +3,10 @@
  * scripts (src-tauri/app/src/window.rs), so that `window.launcher` is there when renderer.js starts.
  * It gives the page its API (main/preload.ts) and the page's log its line to main.log
  * (page_log.ts), routes their calls to the app (host.ts), and sets up the window (window_setup.ts,
- * zoom_wheel.ts).
+ * zoom_wheel.ts, window_drag.ts).
  */
 import { connectPageLog } from "./page_log";
+import { watchWindowDrag } from "./window_drag";
 import { setUpWindow } from "./window_setup";
 import { watchZoomWheel } from "./zoom_wheel";
 
@@ -15,6 +16,7 @@ connectPageLog();
 require("../../main/preload");
 
 watchZoomWheel();
+watchWindowDrag();
 setUpWindow();
 
 // Nothing else of the bridge's is left where a page script could list it: what the app handed over

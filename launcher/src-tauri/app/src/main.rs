@@ -242,6 +242,9 @@ fn main() {
             // The app is ready. The log's preload file is written first.
             life::write_log_preload(&for_setup.env.user_data_dir);
             host::hand_over::note_main_thread();
+            // Before the first web view: WebKit reads its typing settings once.
+            #[cfg(target_os = "macos")]
+            mac::webview::typing_as_typed();
             #[cfg(target_os = "linux")]
             linux::after_gtk_start();
             window::set_app(app.handle(), &for_setup);

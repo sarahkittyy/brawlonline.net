@@ -13,6 +13,10 @@
 //!   (`window.launcher.utils.getFilePath`); the drop's file URLs are kept here so the bridge's
 //!   question can be answered ([`file_posted`], as on Linux).
 //! - A test run's look into the page (`PPO_TEST_PAGE_PROBE`), which has no DevTools protocol here.
+//! - Typing: what is typed stays as typed, as in Chromium ([`typing_as_typed`]); WebKit would
+//!   otherwise follow the system's text settings (smart quotes and dashes, text replacement and
+//!   with it spelling correction) and turn ' into ’, which the launcher's Brawl font draws a whole
+//!   cell wide (bug report #778).
 //!
 //! What WKWebView already does as the launcher wants: it grants the camera and microphone without asking
 //! the player (wry's UI delegate grants media capture when no handler is set; macOS asks once for
@@ -51,6 +55,31 @@ pub fn store_identifier(user_data_dir: &Path) -> [u8; 16] {
     id[6] = (id[6] & 0x0f) | 0x30;
     id[8] = (id[8] & 0x3f) | 0x80;
     id
+}
+
+/// WebKit's typing substitutions off for the app: smart quotes and dashes, text replacement and
+/// spelling correction. WebKit (TextCheckerMac.mm) reads each from the app's own default
+/// (`WebAutomaticQuoteSubstitutionEnabled`...) and, when there is none, from the system's setting
+/// (Keyboard > Text Input, "Use smart quotes and dashes" on by default), once per process. Set as
+/// registered defaults (nothing written to the app's preferences) before the first web view.
+pub fn typing_as_typed() {
+    const KEYS: [&str; 4] = [
+        "WebAutomaticQuoteSubstitutionEnabled",
+        "WebAutomaticDashSubstitutionEnabled",
+        "WebAutomaticTextReplacementEnabled",
+        "WebAutomaticSpellingCorrectionEnabled",
+    ];
+    // SAFETY: Foundation's user defaults and plain objects made here.
+    unsafe {
+        let defaults: Option<Retained<AnyObject>> = msg_send![objc2::class!(NSUserDefaults), standardUserDefaults];
+        let Some(defaults) = defaults else { return };
+        let off: Retained<AnyObject> = msg_send![objc2::class!(NSNumber), numberWithBool: objc2::runtime::Bool::NO];
+        let values: Retained<AnyObject> = msg_send![objc2::class!(NSMutableDictionary), dictionary];
+        for key in KEYS {
+            let _: () = msg_send![&*values, setObject: &*off, forKey: &*NSString::from_str(key)];
+        }
+        let _: () = msg_send![&*defaults, registerDefaults: &*values];
+    }
 }
 
 /// Whether WKWebView can keep a store per profile (macOS 14, `dataStoreForIdentifier`).

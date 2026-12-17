@@ -113,7 +113,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
     >
       <div ref={fit.topRef} className={styles.top} data-cut={fit.cut ? "" : undefined}>
         <div ref={fit.innerRef} className={styles.group}>
-          <div className={styles.logoRow}>
+          <div className={styles.logoRow} data-window-drag={isMac ? "" : undefined}>
             {/* The launcher's version under the logo, at its right (the window's corner holds the chat). */}
             <div className={styles.logoStack}>
               <LogoButton folded={folded} />
@@ -144,7 +144,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
           </nav>
         </div>
       </div>
-      <div className={styles.spacer} />
+      <div className={styles.spacer} data-window-drag={isMac ? "" : undefined} />
       <div ref={fit.bottomRef} className={styles.group}>
         {/* The fold arrows: at the bottom, over the search and the player's card (Sarah's board). */}
         <div className={styles.foldRow}>

@@ -7,12 +7,14 @@
 //! - dialogs.rs, notify.rs, drag.rs, system.rs: message boxes, notifications, files dragged out,
 //!   system.txt's values.
 //! - `place_hand_over`, `show_inactive`: the hand-over window (host/hand_over.rs).
+//! - window_drag.rs: the window moved by dragging the page's empty space (it has no title bar).
 
 pub mod dialogs;
 pub mod drag;
 pub mod notify;
 pub mod system;
 pub mod webview;
+pub mod window_drag;
 
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSWindow;

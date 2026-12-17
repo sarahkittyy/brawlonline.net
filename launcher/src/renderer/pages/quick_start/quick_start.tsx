@@ -88,7 +88,7 @@ export const QuickStart = ({ allSteps: steps, currentStep, onNext, onPrev }: Qui
   }
 
   return (
-    <OuterBox display="flex" flexDirection="column">
+    <OuterBox display="flex" flexDirection="column" data-window-drag="">
       <div
         style={{
           display: "flex",
