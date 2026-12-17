@@ -390,8 +390,9 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
 H_LAYOUT_OFF = 0x1C
 LAYOUT_GROUPS = (("sssLine", 1, 0, 5), ("cardPlates", 2, 5, 3), ("cssBar", 4, 8, 14), ("cssButtons", 8, 22, 28),
                  ("sssCards", 16, 50, 5), ("cssText", 32, 55, 5), ("hazards", 64, 60, 1), ("sssHint", 128, 61, 3),
-                 ("autoLCancel", 256, 64, 1), ("cardRects", 512, 65, 12), ("mkClause", 1024, 77, 1))
-LAYOUT_VALUES = 78
+                 ("autoLCancel", 256, 64, 1), ("cardRects", 512, 65, 12), ("mkClause", 1024, 77, 1),
+                 ("finalSmashGuard", 2048, 78, 1))
+LAYOUT_VALUES = 79
 LAYOUT_MIN_VALUES = 50   # (a plugin before sssCards; each group after it is there when the LAYOUT is big enough)
 
 

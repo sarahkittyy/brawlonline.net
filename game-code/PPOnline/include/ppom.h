@@ -1000,10 +1000,11 @@ namespace PPOM {
     // (layoutSize), and an older core, which knows 0xD0 bytes, writes the first four groups.
     // cssText (2026-12-08) after it, likewise: a core from before it leaves P+'s there; hazards
     // (2026-12-08) after that, sssHint (2026-12-09) after those, autoLCancel (2026-12-10),
-    // cardRects (2026-12-12), then mkClause (2026-12-13) last.
+    // cardRects (2026-12-12), mkClause (2026-12-13), then finalSmashGuard (2026-12-17) last.
     enum { LAYOUT_SSS_LINE = 1, LAYOUT_CARD_PLATES = 2, LAYOUT_CSS_BAR = 4, LAYOUT_CSS_BUTTONS = 8,
            LAYOUT_SSS_CARDS = 16, LAYOUT_CSS_TEXT = 32, LAYOUT_HAZARDS = 64, LAYOUT_SSS_HINT = 128,
-           LAYOUT_AUTO_L_CANCEL = 256, LAYOUT_CARD_RECTS = 512, LAYOUT_MK_CLAUSE = 1024 };
+           LAYOUT_AUTO_L_CANCEL = 256, LAYOUT_CARD_RECTS = 512, LAYOUT_MK_CLAUSE = 1024,
+           LAYOUT_FINAL_SMASH_GUARD = 2048 };
     struct Layout {
         u32 seq;
         u32 set;                  // LAYOUT_* bits
@@ -1018,7 +1019,8 @@ namespace PPOM {
         f32 autoLCancel[1];       // +0x108
         f32 cardRects[3][4];      // +0x10C
         f32 mkClause[1];          // +0x13C
-    };                            // 0x140
+        f32 finalSmashGuard[1];   // +0x140
+    };                            // 0x144
 
     // Offsets are from the header's own address.
     struct Header {

@@ -46,7 +46,8 @@ namespace PPOM {
     static_assert(sizeof(Build) == 0x6C && __builtin_offsetof(Build, charKinds) == 4 &&
                   __builtin_offsetof(Build, stageKinds) == 0x28 && __builtin_offsetof(Build, profile) == 0x48 &&
                   __builtin_offsetof(Header, buildOff) == 0x18 && sizeof(Header) == 0x24, "build");
-    static_assert(sizeof(Layout) == 0x140 && __builtin_offsetof(Layout, mkClause) == 0x13C && __builtin_offsetof(Layout, cssButtons) == 0x60 &&
+    static_assert(sizeof(Layout) == 0x144 && __builtin_offsetof(Layout, mkClause) == 0x13C &&
+                  __builtin_offsetof(Layout, finalSmashGuard) == 0x140 && __builtin_offsetof(Layout, cssButtons) == 0x60 &&
                   __builtin_offsetof(Layout, sssCards) == 0xD0 && __builtin_offsetof(Layout, cssText) == 0xE4 &&
                   __builtin_offsetof(Layout, hazards) == 0xF8 && __builtin_offsetof(Layout, sssHint) == 0xFC &&
                   __builtin_offsetof(Layout, autoLCancel) == 0x108 && __builtin_offsetof(Layout, cardRects) == 0x10C &&

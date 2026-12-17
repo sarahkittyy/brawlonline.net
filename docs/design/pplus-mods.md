@@ -328,6 +328,14 @@ launcher never starts a mod in one (section 4).
     is open, and its closing puts the gauge back. See "The MK stage clause" in
     `docs/design/room-rules.md` §5. LAYOUT grew from 0x13C to 0x140 bytes; with an older Dolphin
     the line stays DAMAGE GAUGE.
+  - `finalSmashGuard` ([1] on; 2026-12-17, Combo Mode): a fighter without a Final Smash (the
+    game's Final work flag 0x12000006 off) is kept from going from a taunt (status 0x10C / 0x10D)
+    to 0x116, its Final Smash status (`final_smash.cpp`, which wraps changeStatusRequest). Combo
+    Mode 1.2.1's Marth's up taunt goes to 0x116 on B. Only on that entry: other movesets use 0x116
+    as an action of their own (bug report #784: Cobalt's Sora lands from his air down special
+    through it; Cloud's air down special and Kazuya's side special go to it as well). LAYOUT grew
+    from 0x140 to 0x144 bytes; with an older Dolphin, or a Dolphin that has not heard from mm, the
+    guard is off.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
   back with its recent matches after a restart) is the id, empty for P+. The match history
   carries it (`game`), the room list carries a mod room's id and name (`game`, `gameName`), and

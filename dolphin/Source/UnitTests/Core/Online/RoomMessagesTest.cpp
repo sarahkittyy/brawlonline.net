@@ -656,6 +656,11 @@ TEST(RoomMessages, OtherMessages)
   EXPECT_FLOAT_EQ(m.layout.values[L::CARD_RECTS_AT + 4], -5.0f);
   EXPECT_FLOAT_EQ(m.layout.values[L::CARD_RECTS_AT + 11], 8.0f);
   EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"cardRects": [-8, 6.5, -9.5, 8.5]}})").layout.set, 0u);
+  // Combo Mode's Final Smash guard (2026-12-17): one number.
+  m = Parse(R"({"type": "hello-resp", "layout": {"finalSmashGuard": [1]}})");
+  EXPECT_EQ(m.layout.set, L::FINAL_SMASH_GUARD);
+  EXPECT_FLOAT_EQ(m.layout.values[L::FINAL_SMASH_GUARD_AT], 1.0f);
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"finalSmashGuard": true}})").layout.set, 0u);
   m = Parse(R"({"type": "hello-resp", "error": "Update to 0.2.1 to play online.", "latestVersion": "0.2.1"})");
   EXPECT_EQ(m.error, "Update to 0.2.1 to play online.");
   EXPECT_EQ(m.latest_version, "0.2.1");

@@ -67,3 +67,7 @@ enum { HAZARDS_PER_STAGE = 0, HAZARDS_NONE = 1 };
 // clause in a room (1: vBrawl's, the rules' mkStageClause, SESSION's Special.mkClause; the gauge
 // is then always on) or the game's own (0, P+'s).
 #define g_mkClauseLine (PPOM::g_block.layout.mkClause[0] != 0.0f)
+// Whether a fighter without a Final Smash is kept from going from a taunt to 0x116, its Final Smash
+// status (1: Combo Mode, whose Marth's up taunt does it on B; final_smash.cpp), or not (0: every
+// other build, whose movesets may use 0x116 as an action of their own).
+#define g_finalSmashGuard (PPOM::g_block.layout.finalSmashGuard[0] != 0.0f)

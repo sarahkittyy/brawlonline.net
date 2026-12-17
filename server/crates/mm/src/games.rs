@@ -499,6 +499,12 @@ mod tests {
         assert!(bad(r#"{"cardRects": [-8, 6.5, -9.5, 8.5]}"#) && bad(r#"{"cardRects": [[1, 0, 0, 1], [0, 1, 0, 1], [0, 1, 0, 1]]}"#));
         assert!(!bad(r#"{"cardRects": [[-8, 6.5, -9.5, 8.5], [-5, 7, -9.3, -6], [-8, -4.3, 4.5, 8]]}"#));
         assert!(g.get("combo-1.2.1").layout.as_ref().and_then(|l| l.card_rects).is_some());
+        // The Final Smash guard (bug report #784): Combo Mode's alone, a 0 or 1
+        assert!(bad(r#"{"finalSmashGuard": [2]}"#) && bad(r#"{"finalSmashGuard": true}"#) && !bad(r#"{"finalSmashGuard": [0]}"#));
+        for game in g.all() {
+            let on = game.layout.as_ref().and_then(|l| l.final_smash_guard) == Some([1.0]);
+            assert_eq!(on, game.folder == "ComboMode+/rsbe", "{}", game.id);
+        }
         assert_eq!(g.get("").id, "pplus");
         assert_eq!(g.get("gone-9.9").id, "pplus");
     }

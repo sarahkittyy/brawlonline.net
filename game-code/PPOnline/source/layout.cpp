@@ -40,6 +40,7 @@ namespace Layout {
             PPOM::g_block.layout.autoLCancel[0] = 0.0f;   // P+'s online default: off
             memcpy(PPOM::g_block.layout.cardRects, PPLUS_CARD_RECTS, sizeof(PPLUS_CARD_RECTS));
             PPOM::g_block.layout.mkClause[0] = 0.0f;      // P+'s: the line is the game's own
+            PPOM::g_block.layout.finalSmashGuard[0] = 0.0f;   // off: only Combo Mode's entry has it
         }
     };
     static Init s_init;

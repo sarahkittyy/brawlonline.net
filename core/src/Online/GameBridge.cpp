@@ -2077,7 +2077,8 @@ void PutLayout(const Core::CPUThreadGuard& guard, const Located& loc)
         {L::CSS_BAR, L::CSS_BAR_AT, 14}, {L::CSS_BUTTONS, L::CSS_BUTTONS_AT, 28},
         {L::SSS_CARDS, L::SSS_CARDS_AT, 5}, {L::CSS_TEXT, L::CSS_TEXT_AT, 5}, {L::HAZARDS, L::HAZARDS_AT, 1},
         {L::SSS_HINT, L::SSS_HINT_AT, 3}, {L::AUTO_L_CANCEL, L::AUTO_L_CANCEL_AT, 1},
-        {L::CARD_RECTS, L::CARD_RECTS_AT, 12}, {L::MK_CLAUSE, L::MK_CLAUSE_AT, 1}})
+        {L::CARD_RECTS, L::CARD_RECTS_AT, 12}, {L::MK_CLAUSE, L::MK_CLAUSE_AT, 1},
+        {L::FINAL_SMASH_GUARD, L::FINAL_SMASH_GUARD_AT, 1}})
   {
     if (!(layout.set & bit) || LAYOUT_VALUES + 4 * (at + count) > loc.layout_size)
       continue;

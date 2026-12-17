@@ -1043,6 +1043,13 @@ pub struct Layout {
     /// `mkStageClause`) or Brawl's damage gauge (0, or without it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mk_clause: Option<[f32; 1]>,
+    /// Whether the game code keeps a fighter without a Final Smash from going from a taunt to its
+    /// Final Smash status (0x116) (1), or leaves the moveset be (0, or without it). Combo Mode's:
+    /// its Marth's up taunt goes to 0x116 on B, Smash Ball or not. Off on every other game, whose
+    /// movesets may use 0x116 as an action of their own (bug report #784: Cobalt's Sora lands
+    /// through it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_smash_guard: Option<[f32; 1]>,
 }
 
 /// [`Layout::hazards`]: P+'s per-stage hazards (its stage select's Z on a stage).
@@ -1080,6 +1087,7 @@ impl Layout {
             && self.auto_l_cancel.map_or(true, |[k]| k == 0.0 || k == 1.0)
             && self.card_rects.as_ref().map_or(true, |rows| rows.iter().all(|r| ok(r) && r[0] < r[1] && r[2] < r[3]))
             && self.mk_clause.map_or(true, |[k]| k == 0.0 || k == 1.0)
+            && self.final_smash_guard.map_or(true, |[k]| k == 0.0 || k == 1.0)
     }
 }
 

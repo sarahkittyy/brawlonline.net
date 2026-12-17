@@ -62,17 +62,19 @@ bool ReadyForHello(bool no_plugin, int wait_seconds = HELLO_WAIT_SECONDS);
 // not in P+'s row (3 x 4: the card, its name plate and its team flag, each x0 x1 y0 y1 from the
 // card's place in its own units; 2026-12-12, Combo Mode, after the 0x10C bytes), whether the
 // rules menu's DAMAGE GAUGE line is the MK stage clause (1: vBrawl's, the rules' mkStageClause;
-// 2026-12-13, after the 0x13C bytes).
+// 2026-12-13, after the 0x13C bytes), whether a fighter without a Final Smash is kept from going
+// from a taunt to its Final Smash status 0x116 (1: Combo Mode's Marth; 2026-12-17, after the 0x140
+// bytes).
 struct Layout
 {
   static constexpr u32 SSS_LINE = 1, CARD_PLATES = 2, CSS_BAR = 4, CSS_BUTTONS = 8, SSS_CARDS = 16,
                        CSS_TEXT = 32, HAZARDS = 64, SSS_HINT = 128, AUTO_L_CANCEL = 256, CARD_RECTS = 512,
-                       MK_CLAUSE = 1024;
+                       MK_CLAUSE = 1024, FINAL_SMASH_GUARD = 2048;
   static constexpr size_t SSS_LINE_AT = 0, CARD_PLATES_AT = 5, CSS_BAR_AT = 8, CSS_BUTTONS_AT = 22,
                           SSS_CARDS_AT = 50, CSS_TEXT_AT = 55, HAZARDS_AT = 60,
                           SSS_HINT_AT = 61, AUTO_L_CANCEL_AT = 64, CARD_RECTS_AT = 65,
-                          MK_CLAUSE_AT = 77;
-  static constexpr size_t VALUES = 78;
+                          MK_CLAUSE_AT = 77, FINAL_SMASH_GUARD_AT = 78;
+  static constexpr size_t VALUES = 79;
   u32 set = 0;
   std::array<float, VALUES> values{};
   bool operator==(const Layout&) const = default;
