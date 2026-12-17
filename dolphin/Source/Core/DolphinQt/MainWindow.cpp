@@ -1728,6 +1728,11 @@ void MainWindow::ShowRenderWidget()
     if (Gprb::Replay::Playback::GetWindowPlacement().multiview)
     {
       m_render_widget->setWindowFlag(Qt::FramelessWindowHint, true);
+      // Shown without taking the keyboard (Windows: SW_SHOWNOACTIVATE). The launcher started this
+      // process from the foreground, so Windows let the new window take it: each game dropped on a
+      // cell was heard at once and silenced the one the player had clicked (board card,
+      // 2026-12-17). A cell is heard only once it is clicked.
+      m_render_widget->setAttribute(Qt::WA_ShowWithoutActivating, true);
       m_render_widget->showNormal();
       ApplyWindowPlacement();
       // Opened without the keyboard: silent until it gets it (no focus event comes before then).

@@ -193,6 +193,9 @@ impl DolphinManager {
             self.write_background_audio(&input.user_data).await;
             if root.starts_with("multiview-") {
                 self.write_multiview_window(&input.user_data, root).await;
+                // Its window opens without taking the keyboard, so the new game is silent until it is clicked
+                // (docs/design/multiview.md §3). Releases before it ignore it.
+                set_env(&mut env, "AURORA_SHOW_INACTIVE", "1".to_owned());
             }
             // Dolphin's Controllers window over the game (its Controls menu), on the same User folder.
             set_env(&mut env, "BRAWL_ONLINE_DOLPHIN", dolphin_exe.to_owned());
