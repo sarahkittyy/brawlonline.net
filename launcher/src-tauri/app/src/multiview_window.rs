@@ -222,6 +222,7 @@ fn build(app: &AppHandle, host: &Arc<Host>) -> anyhow::Result<()> {
     {
         crate::webview_windows::attach_plain(&window, host.clone())?;
         crate::webview_windows::set_window_icon(&window, host);
+        platform::follow_raises(&window);
     }
     #[cfg(target_os = "linux")]
     crate::linux::webview::attach(&window, host.clone(), crate::linux::webview::Kind::HandOver)?;
@@ -302,12 +303,51 @@ fn page_url() -> String {
 
 #[cfg(windows)]
 mod platform {
+    use tauri::WebviewWindow;
     use windows::core::BOOL;
-    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindow, GetWindowThreadProcessId, IsWindowVisible, SetWindowPos, GW_OWNER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE,
+        EnumWindows, GetWindow, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetWindowPos, GW_OWNER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WINDOWPOS, WM_NCDESTROY, WM_WINDOWPOSCHANGED,
     };
+
+    const RAISES_SUBCLASS: usize = 0x6d76;
+
+    /// Each time Windows puts Multiview's window up the z-order, the games go back above it. A click on its
+    /// title bar (to move it) or its edge (to size it) brings it to the front even when it already has the
+    /// keyboard, which no focus event tells: the games were left under it.
+    pub fn follow_raises(window: &WebviewWindow) {
+        let Ok(hwnd) = window.hwnd() else { return };
+        // SAFETY: the window is this thread's; the subclass takes no data and goes at WM_NCDESTROY.
+        unsafe {
+            if !SetWindowSubclass(HWND(hwnd.0 as *mut std::ffi::c_void), Some(raises_proc), RAISES_SUBCLASS, 0).as_bool() {
+                log::warn!("Multiview: its window's raises can't be followed");
+            }
+        }
+    }
+
+    unsafe extern "system" fn raises_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
+        match message {
+            WM_WINDOWPOSCHANGED => {
+                let result = DefSubclassProc(hwnd, message, wparam, lparam);
+                // SAFETY: WM_WINDOWPOSCHANGED's lparam is the WINDOWPOS of the change.
+                let place = &*(lparam.0 as *const WINDOWPOS);
+                if !place.flags.contains(SWP_NOZORDER) && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() {
+                    // (While a Spectate row is dragged, Multiview is on top on purpose and this does nothing.)
+                    if let Some(multiview) = super::MULTIVIEW.get() {
+                        multiview.raise_games();
+                    }
+                }
+                return result;
+            }
+            WM_NCDESTROY => {
+                let _ = RemoveWindowSubclass(hwnd, Some(raises_proc), RAISES_SUBCLASS);
+            }
+            _ => {}
+        }
+        DefSubclassProc(hwnd, message, wparam, lparam)
+    }
 
     struct Found {
         pid: u32,
