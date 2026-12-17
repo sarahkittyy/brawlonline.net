@@ -219,6 +219,8 @@ impl Config {
                 .map(str::to_string),
             rulesets: Rulesets::load(self.rulesets_file.as_deref())?,
             games: Games::load(self.games_file.as_deref())?,
+            published_games: self.games_file.as_deref().is_none_or(str::is_empty),
+            published_games_poll: common::db::GAMES_TABLE_POLL,
             regions: RegionMap::load(self.regions_file.as_deref())?,
             region_widen: Duration::from_secs(self.region_widen_secs),
             ranked_band: self.ranked_band.max(0.0),

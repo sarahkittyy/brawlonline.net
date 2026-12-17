@@ -1,6 +1,7 @@
 //! mm's games table from the server (`GET /v1/games`), in place of the copy the launcher was built with, so a new
 //! release of a mod (its entry, its keys, `tables` naming the release whose launcher tables it keeps) reaches every
-//! launcher with the server's deploy and needs no launcher release (docs/design/mod-releases.md section 11).
+//! launcher once mm plays it (`pp-admin games publish`, no deploy) and needs no launcher release
+//! (docs/design/mod-releases.md section 11).
 //!
 //! - At start, the copy kept from the last answer (`games-table.json` in the profile) is put in place at once
 //!   (`ppo_common::games_catalog::install`), so a launcher started offline plays the table it last saw.
@@ -27,8 +28,8 @@ pub const GAMES_TABLE_GET: &str = "gamesTable_get";
 pub const GAMES_TABLE_EVENT: &str = "games_table";
 /// The file in the profile the last table the server gave is kept in.
 pub const CACHE_FILE: &str = "games-table.json";
-/// How often the server's table is asked for again. A new release is put in the server's table with its deploy and
-/// in Other Games' catalog right after; a launcher left open takes it within this.
+/// How often the server's table is asked for again. A new release is published to mm's table first and to Other
+/// Games' catalog after this; a launcher left open takes it within this.
 pub const REFRESH: Duration = Duration::from_secs(10 * 60);
 /// How long the page's start waits for the server's first answer (the start waits 5 s for the account server too).
 pub const FIRST_ANSWER_WAIT: Duration = Duration::from_secs(4);

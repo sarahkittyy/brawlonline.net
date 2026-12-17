@@ -211,6 +211,11 @@ pub struct EngineConfig {
     pub rulesets: Rulesets,
     /// The builds of the game that may play, each with its modes and stage lists.
     pub games: Games,
+    /// Play a newer table published in the database (`pp-admin games publish`, read by `crate::server`) in place of
+    /// `games`. Off with `MM_GAMES_FILE`: that file is the table.
+    pub published_games: bool,
+    /// How often they are read (`common::db::GAMES_TABLE_POLL`).
+    pub published_games_poll: Duration,
     /// Region of a ticket's source address (Unranked buckets).
     pub regions: RegionMap,
     /// An Unranked or Ranked ticket that has waited this long takes an opponent from any region.
@@ -303,6 +308,8 @@ impl Default for EngineConfig {
             emissary_release_url: None,
             rulesets: Rulesets::default(),
             games: Games::default(),
+            published_games: true,
+            published_games_poll: common::db::GAMES_TABLE_POLL,
             regions: RegionMap::default(),
             region_widen: Duration::from_secs(30),
             ranked_band: 150.0,
@@ -411,6 +418,9 @@ pub enum Input {
     /// Pairs of launcher searches accounts made (`migrations/0057_search_pairs.sql`,
     /// docs/design/every-game.md): each is the two players' reserved pair for a while.
     SearchPairs(Vec<common::db::SearchPair>),
+    /// A games table to play from now on (a table published with `pp-admin games publish`, read by
+    /// `crate::server`): new hellos, tickets and rooms take it; what is under way keeps its game.
+    GamesTable(Box<Games>),
     /// The matches made in the last `LiveConfig::match_ttl`, read back from the database once
     /// when mm starts (`common::db::recent_matches`): the sets under way go on being streamed.
     MatchesRestored(Vec<common::db::RecentMatch>),
@@ -1097,6 +1107,26 @@ pub fn parse_version(v: &str) -> (u64, u64, u64) {
     (it.next().unwrap_or(0), it.next().unwrap_or(0), it.next().unwrap_or(0))
 }
 
+/// Each mod of P+ for rooms: its Direct rules and its default ruleset's stages (`crate::games`).
+fn room_game_defaults(games: &Games, rulesets: &Rulesets) -> HashMap<String, crate::rooms::GameDefaults> {
+    games
+        .mods()
+        .map(|g| {
+            let d = crate::rooms::GameDefaults {
+                name: g.name.clone(),
+                rules: games.rules(g, Mode::Direct, rulesets),
+                starters: g.starters.clone(),
+                counterpicks: g.counterpicks.clone(),
+                casual: games.rules(g, Mode::Unranked, rulesets).stages,
+                hazards: common::rooms::hazards_of(g.layout.as_ref()),
+                stage_select: g.stage_select.clone(),
+                mk_stage_clause: games.rules(g, Mode::Ranked, rulesets).rules.mk_stage_clause,
+            };
+            (g.id.clone(), d)
+        })
+        .collect()
+}
+
 impl Engine {
     pub fn new(cfg: EngineConfig, secret: PlayKeySecret) -> Self {
         let ticket_limiter = RateLimiter::new(&[Window::new(1, cfg.ticket_interval)]);
@@ -1106,24 +1136,7 @@ impl Engine {
         rooms_cfg.rules = cfg.rulesets.for_mode(Mode::Direct);
         // A room on its game's default lists draws its random stages from the casual list (Unranked's).
         rooms_cfg.casual = cfg.rulesets.for_mode(Mode::Unranked).stages;
-        // Each mod of P+: its Direct rules and its default ruleset's stages (`crate::games`).
-        rooms_cfg.games = cfg
-            .games
-            .mods()
-            .map(|g| {
-                let d = crate::rooms::GameDefaults {
-                    name: g.name.clone(),
-                    rules: cfg.games.rules(g, Mode::Direct, &cfg.rulesets),
-                    starters: g.starters.clone(),
-                    counterpicks: g.counterpicks.clone(),
-                    casual: cfg.games.rules(g, Mode::Unranked, &cfg.rulesets).stages,
-                    hazards: common::rooms::hazards_of(g.layout.as_ref()),
-                    stage_select: g.stage_select.clone(),
-                    mk_stage_clause: cfg.games.rules(g, Mode::Ranked, &cfg.rulesets).rules.mk_stage_clause,
-                };
-                (g.id.clone(), d)
-            })
-            .collect();
+        rooms_cfg.games = room_game_defaults(&cfg.games, &cfg.rulesets);
         let chat = ChatBook::new(cfg.chat.clone());
         let mod_rooms_cfg = cfg.mod_rooms.clone();
         let live = LiveBook::new(cfg.live.clone());
@@ -1586,6 +1599,11 @@ impl Engine {
                 for u in users {
                     self.on_account_changed(now, wall, u, &mut out);
                 }
+            }
+            Input::GamesTable(games) => {
+                tracing::info!(version = games.version(), "games table: playing a new one");
+                self.rooms.set_games(room_game_defaults(&games, &self.cfg.rulesets));
+                self.cfg.games = *games;
             }
             Input::SearchPairs(pairs) => {
                 for p in pairs {
@@ -8033,6 +8051,44 @@ mod tests {
         v["game"] = json!({"id": 5});
         let out = h.raw(9, v.to_string().as_bytes());
         assert_eq!(sent(&out, 9), vec![json!({"type": "create-ticket-resp"})]);
+    }
+
+    #[test]
+    fn a_games_table_published_while_mm_runs_plays_at_once() {
+        // `pp-admin games publish` (crate::server reads it): a new release of Cobalt with its own keys, the one before
+        // it retired. Tickets made after it take it; no restart.
+        const NEW: &str = "Cobalt:11111111111111111111111111111111";
+        let mut h = Harness::new(default_rules());
+        let u = h.users(4);
+        for c in 1..=4 {
+            h.connect(c, 41000 + c as u16);
+        }
+        let out = h.ticket_of(1, &u[0], "", 1, NEW);
+        assert_eq!(sent(&out, 1)[0]["error"], "This version of Cobalt\ncan't play online here yet.");
+
+        let mut table: serde_json::Value = serde_json::from_str(crate::games::DEFAULT_GAMES).unwrap();
+        table["version"] = json!(table["version"].as_u64().unwrap() + 1);
+        let games = table["games"].as_array_mut().unwrap();
+        let at = games.iter().position(|g| g["id"] == "cobalt-1.35.2").unwrap();
+        let mut new = games[at].clone();
+        games[at]["retired"] = json!(true);
+        games[at]["catalogRelease"] = json!("1.35.2");
+        new["id"] = json!("cobalt-1.36");
+        new["name"] = json!("Cobalt 1.36");
+        new["codes"] = json!(["11111111111111111111111111111111", "22222222222222222222222222222222"]);
+        games.insert(at, new);
+        let table = crate::games::Games::parse(&table.to_string()).unwrap();
+        assert!(h.input(Input::GamesTable(Box::new(table))).is_empty());
+
+        h.ticket_of(2, &u[0], "", 1, NEW);
+        let out = h.ticket_of(3, &u[1], "", 1, NEW);
+        let m = matches(&out);
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.36"));
+        // Ranked keeps Cobalt's ladder (the entry's).
+        assert_eq!(h.e.cfg.games.ladder("cobalt-1.36"), "cobalt-1.34");
+        // The release it retired no longer plays.
+        let out = h.ticket_of(4, &u[2], "", 1, COBALT);
+        assert_eq!(sent(&out, 4)[0]["error"], "This version of Cobalt\ncan't play online here yet.");
     }
 
     #[test]

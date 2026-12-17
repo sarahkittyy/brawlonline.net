@@ -79,6 +79,10 @@ enum Cmd {
     /// board publishes them.
     #[command(subcommand)]
     Changelog(changelog::ChangelogCmd),
+    /// mm's games table published without a deploy: a new release of a mod (docs/design/mod-releases.md
+    /// section 11).
+    #[command(subcommand)]
+    Games(admin::games::GamesCmd),
     /// Ranked: ranks and placement (docs/design/ranked-tiers.md).
     #[command(subcommand)]
     Ranked(RankedCmd),
@@ -915,6 +919,7 @@ async fn main() -> anyhow::Result<()> {
         Cmd::Filter(cmd) => filter::run(&pool, &actor, cmd).await?,
         Cmd::Icon(cmd) => badges::icon(&pool, &actor, cmd).await?,
         Cmd::Changelog(cmd) => changelog::run(&pool, &actor, cmd).await?,
+        Cmd::Games(cmd) => admin::games::run(&pool, &actor, cmd).await?,
         Cmd::Badge(cmd) => badges::badge(&pool, &actor, cmd).await?,
         Cmd::MainIcon(cmd) => badges::main_icon(&pool, &actor, cmd).await?,
         Cmd::Stats { days, offset, mm_status_url, game } => {

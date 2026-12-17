@@ -994,6 +994,12 @@ fn room_error(out: &mut Vec<Output>, conn: ConnId, op: &str, error: &str) {
 }
 
 impl RoomBook {
+    /// The mods' defaults from a new games table (`Input::GamesTable`): rooms made from now on take them; a room of a
+    /// game the table no longer has keeps P+'s.
+    pub fn set_games(&mut self, games: HashMap<String, GameDefaults>) {
+        self.cfg.games = games;
+    }
+
     pub fn new(cfg: RoomsConfig) -> Self {
         let cfg_party_windows = cfg.party_windows.clone();
         RoomBook {

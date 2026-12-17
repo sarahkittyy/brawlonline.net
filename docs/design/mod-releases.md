@@ -230,6 +230,15 @@ page (`gamesTable_get` at start, waiting at most 4 s; the `games_table` event af
 (not JSON, Project+ not first, a ruleset it can't read, a bad `tables`) is dropped and the one in place stays. Each
 table put in place is kept for the rest of the run, so what was read from an older one stays valid.
 
+**mm's table is published, not deployed.** `pp-admin games publish <games.json>` checks the file as mm reads it and
+stores it in `games_tables` (migration 0063). mm reads that every 30 s and plays the published table of the highest
+`version` when it is higher than the `version` of the `config/games.json` it was built with; it swaps it in while it
+runs (`Input::GamesTable`): new hellos, tickets and rooms take it, nothing under way is cut. So the file's top-level
+`version` goes up with every change: a deploy of a newer file wins over an older published table, and a published
+one wins over an older deployed file. `pp-admin games status` says which one mm plays; `pp-admin games withdraw
+<version>` takes one back (mm plays the next newest within 30 s). With `MM_GAMES_FILE` (staging, the harness) that
+file is the table and nothing published is read.
+
 **`tables`: a release on an older release's launcher tables.** A games.json entry may name, by id, the release
 whose launcher tables it plays with (`"tables": "cobalt-1.35"`). Use it when the release leaves the stage select
 files, the Code Menu files the netplay fix reads, `stageslot` and the fighter list as they were (Cobalt 1.35.2,
@@ -240,14 +249,17 @@ start on a table that breaks this, and the launcher drops it.
 the menu has (`online_game`/`onlineGame`), so a player on Cobalt stays on Cobalt, and the new release downloads as
 a switch's does (online_game_sync.tsx).
 
-**A new release of a catalog mod, from now on** (for launchers with this, the first launcher at `ahead` level 3):
+**A new release of a catalog mod, from now on** (launchers from the first one at `ahead` level 3 on; mm from the
+deploy that has migration 0063 on):
 
-1. `games.py publish` of the card, as in section 5.
-2. games.json: the new entry with its keys, `ladder` and `"tables": "<the release whose tables it keeps>"`; the old
-   entry `retired` with its `catalogRelease`. Push: mm learns the keys and the launchers read the table within 10
-   minutes.
-3. Then the store's files and the site catalog: the new release replaces its game's entry in `ahead` level 3 (or
-   in `games` once no launcher older than level 3 plays). Catalog last, so no launcher downloads a card mm does not
+1. `games.py publish` of the card, as in section 5, and its files to the server.
+2. `server/config/games.json`: raise `version`; the new entry with its keys, `ladder` and `"tables": "<the release
+   whose tables it keeps>"`; the old entry `retired` with its `catalogRelease`. Commit it (the next push deploys the
+   same file).
+3. `ssh ... sudo pp-admin games publish -` with that file on stdin: mm plays it within 30 s, launchers read it
+   within 10 minutes. No push.
+4. After those 10 minutes, the site catalog: the new release replaces its game's entry in `ahead` level 3 (or in
+   `games` once no launcher older than level 3 plays). Catalog last, so no launcher downloads a card mm does not
    know.
 
 **What still needs a launcher:** a release whose stage select, Code Menu stage files or fighter list changed (its

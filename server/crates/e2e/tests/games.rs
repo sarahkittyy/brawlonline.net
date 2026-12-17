@@ -393,3 +393,57 @@ async fn the_launcher_reads_the_games_table_mm_plays() {
     let cobalt = body["games"].as_array().unwrap().iter().find(|g| g["id"] == "cobalt-1.35.2").unwrap();
     assert_eq!(cobalt["tables"], "cobalt-1.35");
 }
+
+/// `pp-admin games publish` while mm runs (migrations/0063_games_tables.sql): mm plays the newer table within its
+/// poll and launchers get it from `GET /v1/games`, with no deploy; withdrawn, mm goes back to its own.
+#[tokio::test]
+async fn a_games_table_published_in_the_database_plays_without_a_deploy() {
+    let mut cfg = engine();
+    cfg.published_games_poll = Duration::from_millis(100);
+    let stack = Stack::start(StackOptions { engine: cfg, ..Default::default() }).await.unwrap();
+    let status = stack.mm.as_ref().unwrap().status_addr.unwrap();
+    let mm_games = || async move {
+        let text = reqwest::get(format!("http://{status}/games")).await.unwrap().text().await.unwrap();
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    let own: Value = serde_json::from_str(mm::games::DEFAULT_GAMES).unwrap();
+    assert_eq!(mm_games().await, own);
+
+    let version = own["version"].as_i64().unwrap();
+    let mut table = own.clone();
+    table["version"] = json!(version + 1);
+    let mut new = table["games"].as_array().unwrap().iter().find(|g| g["id"] == "cobalt-1.35.2").unwrap().clone();
+    new["id"] = json!("cobalt-1.36");
+    new["codes"] = json!(["44444444444444444444444444444444"]);
+    table["games"].as_array_mut().unwrap().insert(1, new);
+    let insert = |version: i64, body: String| {
+        sqlx::query("INSERT INTO games_tables (version, body) VALUES ($1, $2)").bind(version).bind(body)
+    };
+    // An older one than mm's own is not played.
+    insert(version, table.to_string()).execute(&stack.pool).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(mm_games().await, own);
+
+    insert(version + 1, table.to_string()).execute(&stack.pool).await.unwrap();
+    let t0 = std::time::Instant::now();
+    while mm_games().await != table {
+        assert!(t0.elapsed() < WAIT, "mm did not take the published table");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let (st, body) = stack.get("/v1/games", None).await;
+    assert_eq!(st, 200, "{body}");
+    assert_eq!(body, table);
+    // Two players on the new release's card: matched.
+    let u = players(&stack, &["fred", "gina"]).await;
+    const NEW: &str = "Cobalt:44444444444444444444444444444444";
+    let (ra, rb) = tokio::join!(search(unranked(&stack, &u[0].1, NEW, 20)), search(unranked(&stack, &u[1].1, NEW, 20)));
+    assert_eq!(ra.status, Status::Matched, "{ra:?}");
+    assert_eq!(rb.status, Status::Matched, "{rb:?}");
+
+    sqlx::query("DELETE FROM games_tables WHERE version = $1").bind(version + 1).execute(&stack.pool).await.unwrap();
+    let t0 = std::time::Instant::now();
+    while mm_games().await != own {
+        assert!(t0.elapsed() < WAIT, "mm did not go back to its own table");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}

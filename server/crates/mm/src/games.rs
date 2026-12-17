@@ -7,7 +7,8 @@
 //! characters, stages and code differ. So mm pairs tickets and admits to a room only within one
 //! build, and each build has its own stage lists.
 //!
-//! `config/games.json` (or `MM_GAMES_FILE`) lists them. The first entry is the default, P+: a
+//! `config/games.json` (or `MM_GAMES_FILE`; or a newer table published with `pp-admin games publish`, which mm reads
+//! every 30 s and plays from then on: [`crate::server`]) lists them. The first entry is the default, P+: a
 //! game that names no build is P+ (every build before the field), and so is any codeset in P+'s
 //! folder (players' own P+ codesets played before this, at their own risk, and still do). A mod
 //! must be listed with the exact hashes of its release: a new release of a mod plays once its
@@ -148,12 +149,17 @@ pub struct Game {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GamesFile {
+    /// Which table is newer: mm plays a published table (`pp-admin games publish`) only when its version is higher
+    /// than its own file's, so a deploy of a newer file wins over an older published one. Raised with every change.
+    #[serde(default)]
+    version: u64,
     games: Vec<Game>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Games {
     games: Vec<Game>,
+    version: u64,
     /// The file as it was read: the status listener's `GET /games`, which accounts serves launchers
     /// (`GET /v1/games`), so a launcher reads the table mm plays.
     json: std::sync::Arc<str>,
@@ -234,7 +240,12 @@ impl Games {
                 );
             }
         }
-        Ok(Games { games: file.games, json: json.into() })
+        Ok(Games { games: file.games, version: file.version, json: json.into() })
+    }
+
+    /// The table's `version` (0: none).
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
     /// The table as mm read it (JSON): what launchers get (`GET /games` on the status listener).
@@ -619,6 +630,15 @@ mod tests {
 
     /// `tables` (the launcher's, docs/design/mod-releases.md section 11) names another entry with tables of its
     /// own; the table keeps the file as read, for launchers (`GET /games`).
+    #[test]
+    fn the_file_has_a_version_and_a_table_without_one_is_version_0() {
+        assert!(Games::parse(DEFAULT_GAMES).unwrap().version() >= 1);
+        let none = r#"{"games": [{"id": "pplus", "name": "Project+", "folder": "Project+"}]}"#;
+        assert_eq!(Games::parse(none).unwrap().version(), 0);
+        let text = r#"{"version": "2", "games": [{"id": "pplus", "name": "Project+", "folder": "Project+"}]}"#;
+        assert!(Games::parse(text).is_err());
+    }
+
     #[test]
     fn a_release_may_take_another_entrys_launcher_tables() {
         let g = Games::default();

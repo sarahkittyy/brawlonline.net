@@ -121,6 +121,15 @@ pub async fn changed_users(pool: &sqlx::PgPool, since: DateTime<Utc>) -> sqlx::R
     Ok((users, now))
 }
 
+/// How often mm reads the published games tables ([`latest_games_table`]).
+pub const GAMES_TABLE_POLL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The published games table of the highest version (`migrations/0063_games_tables.sql`, `pp-admin games publish`):
+/// its version and the file as published; None when none is.
+pub async fn latest_games_table(pool: &sqlx::PgPool) -> sqlx::Result<Option<(i64, String)>> {
+    sqlx::query_as("SELECT version, body FROM games_tables ORDER BY version DESC LIMIT 1").fetch_optional(pool).await
+}
+
 /// A room's game (`migrations/0007_room_matches.sql`): the room and, in the order of the
 /// match's players, each one's slot and team.
 #[derive(Debug, Clone, PartialEq)]

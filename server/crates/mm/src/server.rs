@@ -45,6 +45,7 @@ use uuid::Uuid;
 
 use crate::chat::{report_row, ChatReportRecord};
 use crate::engine::{ConnId, Engine, EngineConfig, FetchResult, Input, MatchRecord, Output, RTT_EVERY};
+use crate::games::Games;
 use crate::live::{Cursor, LiveStore};
 
 const TICK: Duration = Duration::from_millis(100);
@@ -202,6 +203,13 @@ pub fn start_with_ipv6(
     if let Some(url) = engine_cfg.emissary_release_url.clone() {
         rt.spawn(watch_emissary_release(url, emissary_tx));
     }
+    // The games table mm plays, as the status listener's `GET /games` gives it.
+    let games_json: SharedGamesJson = Arc::new(RwLock::new(engine_cfg.games.json()));
+    let (games_tx, games_rx) = std_mpsc::channel::<Games>();
+    if engine_cfg.published_games {
+        let (built_in, every) = (engine_cfg.games.clone(), engine_cfg.published_games_poll);
+        rt.spawn(watch_published_games(pool.clone(), built_in, every, games_tx, games_json.clone()));
+    }
     let (rooms_tx, rooms_rx) = std_mpsc::channel::<Option<serde_json::Value>>();
     let (invites_tx, invites_rx) = std_mpsc::channel::<RoomInvite>();
     rt.spawn(take_saved_rooms(pool.clone(), rooms_tx));
@@ -214,7 +222,6 @@ pub fn start_with_ipv6(
     ));
 
     let status: SharedStatus = Arc::new(RwLock::new(MmStatus::default()));
-    let games_json = engine_cfg.games.json();
     let engine = Engine::new(engine_cfg, secret);
     let live = engine.live_store();
     let (status_addr, status_task) = match status_listen {
@@ -246,6 +253,7 @@ pub fn start_with_ipv6(
             saved_rooms: rooms_rx,
             emissary_release: emissary_rx,
             room_invites: invites_rx,
+            games: games_rx,
         };
         event_loop(host, probe6, engine, db, inputs, stop2, keep_rooms2, status)
     })?;
@@ -271,14 +279,14 @@ async fn serve_status(
     status: SharedStatus,
     live: Arc<LiveStore>,
     invites: std_mpsc::Sender<RoomInvite>,
-    games_json: Arc<str>,
+    games_json: SharedGamesJson,
 ) {
     use axum::routing::{get, post};
     let app = axum::Router::new()
         .route(
             "/games",
             get(move || {
-                let body = games_json.to_string();
+                let body = games_json.read().unwrap_or_else(|e| e.into_inner()).to_string();
                 async move { ([(axum::http::header::CONTENT_TYPE, "application/json")], body) }
             }),
         )
@@ -517,6 +525,75 @@ async fn watch_accounts(pool: PgPool, changed: std_mpsc::Sender<Vec<db::MmUser>>
             Ok(Err(e)) => tracing::warn!("reading changed accounts failed: {e}"),
             Err(_) => tracing::warn!("reading changed accounts timed out"),
         }
+    }
+}
+
+/// The games table mm plays, as JSON (`GET /games`).
+type SharedGamesJson = Arc<RwLock<Arc<str>>>;
+
+/// Reads the published games tables at once and every `every` ([`db::GAMES_TABLE_POLL`])
+/// (`migrations/0063_games_tables.sql`, `pp-admin games publish`) and hands the loop the table to play when it is not
+/// the one played ([`Input::GamesTable`]), so a new release of a mod plays with no deploy (docs/design/mod-releases.md
+/// section 11). Ends when the loop has gone.
+async fn watch_published_games(
+    pool: PgPool,
+    built_in: Games,
+    every: Duration,
+    send: std_mpsc::Sender<Games>,
+    json: SharedGamesJson,
+) {
+    let mut playing = built_in.json();
+    // The last table refused, by version: warned about once.
+    let mut refused: Option<i64> = None;
+    let mut every = tokio::time::interval(every);
+    every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        every.tick().await;
+        let latest = match tokio::time::timeout(Duration::from_secs(10), db::latest_games_table(&pool)).await {
+            Ok(Ok(latest)) => latest,
+            Ok(Err(e)) => {
+                tracing::warn!("reading the published games tables failed: {e}");
+                continue;
+            }
+            Err(_) => {
+                tracing::warn!("reading the published games tables timed out");
+                continue;
+            }
+        };
+        let version = latest.as_ref().map(|(v, _)| *v);
+        let table = match games_table_to_play(&built_in, latest) {
+            Ok(table) => table,
+            Err(e) => {
+                if refused != version {
+                    tracing::error!("published games table {version:?} refused, the one played stays: {e:#}");
+                    refused = version;
+                }
+                continue;
+            }
+        };
+        if table.json() == playing {
+            continue;
+        }
+        tracing::info!(version = table.version(), "games table: a new one to play");
+        playing = table.json();
+        *json.write().unwrap_or_else(|e| e.into_inner()) = playing.clone();
+        if send.send(table).is_err() {
+            return;
+        }
+    }
+}
+
+/// The table to play: the published one of the highest version (`latest`) when it is newer than the built-in one (a
+/// deploy of a newer `config/games.json` wins), else the built-in one. Err: the published one is newer but mm can't
+/// play it.
+fn games_table_to_play(built_in: &Games, latest: Option<(i64, String)>) -> anyhow::Result<Games> {
+    match latest {
+        Some((version, body)) if version > 0 && version as u64 > built_in.version() => {
+            let table = Games::parse(&body)?;
+            anyhow::ensure!(table.version() == version as u64, "its file says version {}", table.version());
+            Ok(table)
+        }
+        _ => Ok(built_in.clone()),
     }
 }
 
@@ -915,6 +992,7 @@ struct LoopInputs {
     saved_rooms: std_mpsc::Receiver<Option<serde_json::Value>>,
     emissary_release: std_mpsc::Receiver<crate::versions::EmissaryRelease>,
     room_invites: std_mpsc::Receiver<RoomInvite>,
+    games: std_mpsc::Receiver<Games>,
 }
 
 /// How often EmissaryRecomp's latest release is read, and again after a failure. GitHub allows 60
@@ -1011,6 +1089,7 @@ fn event_loop(
         saved_rooms,
         emissary_release,
         room_invites,
+        games,
     } = inputs;
     // The last mm's rooms first: their members' games join them again as soon as they connect.
     match saved_rooms.recv_timeout(SAVED_ROOMS_WAIT) {
@@ -1098,6 +1177,10 @@ fn event_loop(
         while let Ok(RoomInvite { code, uid }) = room_invites.try_recv() {
             busy = true;
             lp.feed(Input::RoomInviteAccepted { code, uid });
+        }
+        while let Ok(table) = games.try_recv() {
+            busy = true;
+            lp.feed(Input::GamesTable(Box::new(table)));
         }
         if lp.run_pending_disconnects(Instant::now()) {
             busy = true;
@@ -1236,6 +1319,39 @@ impl Probe6 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A games table of `version` with one more release of Cobalt (`id`), as `pp-admin games publish` stores it.
+    fn published(version: u64, id: &str) -> String {
+        let mut table: serde_json::Value = serde_json::from_str(crate::games::DEFAULT_GAMES).unwrap();
+        table["version"] = serde_json::json!(version);
+        let games = table["games"].as_array_mut().unwrap();
+        let mut new = games.iter().find(|g| g["id"] == "cobalt-1.35.2").unwrap().clone();
+        new["id"] = serde_json::json!(id);
+        new["codes"] = serde_json::json!(["33333333333333333333333333333333"]);
+        games.push(new);
+        table.to_string()
+    }
+
+    #[test]
+    fn plays_a_published_games_table_only_when_it_is_newer_than_its_own() {
+        let built_in = Games::parse(crate::games::DEFAULT_GAMES).unwrap();
+        let v = built_in.version();
+        assert!(v >= 1);
+        let ids = |g: &Games| g.all().iter().map(|e| e.id.clone()).collect::<Vec<_>>();
+        // None published, or only older ones (a deploy of a newer file came after): its own.
+        assert_eq!(games_table_to_play(&built_in, None).unwrap(), built_in);
+        let old = published(v, "cobalt-old");
+        assert_eq!(games_table_to_play(&built_in, Some((v as i64, old))).unwrap(), built_in);
+        // A newer one: that one.
+        let new = published(v + 1, "cobalt-new");
+        let table = games_table_to_play(&built_in, Some(((v + 1) as i64, new.clone()))).unwrap();
+        assert!(ids(&table).contains(&"cobalt-new".to_string()));
+        assert_eq!(&*table.json(), new);
+        // A newer one mm can't play, or whose file says another version: refused (the loop keeps what it plays).
+        let bad = new.replace("\"cobalt-new\"", "\"pplus\"");
+        assert!(games_table_to_play(&built_in, Some(((v + 1) as i64, bad))).is_err());
+        assert!(games_table_to_play(&built_in, Some(((v + 2) as i64, new))).is_err());
+    }
 
     /// Each pair goes to the engine once as it holds and once as it ends; a pair first read already ended never.
     #[test]
