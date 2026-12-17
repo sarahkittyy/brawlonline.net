@@ -139,6 +139,8 @@ impl SaveServer {
 struct Opts {
     settings: Option<Value>,
     room: Option<Arc<Mutex<Value>>>,
+    /// The room lookup itself, in place of `room`'s.
+    lookup_room: Option<LookupRoomFn>,
     code_database: Option<CodeDatabaseFn>,
     sd_hash: Option<SdHashFn>,
     listings: Option<Arc<dyn SdListingStore>>,
@@ -254,9 +256,11 @@ impl Rig {
         };
         let mut options = ModsManagerOptions::new(Arc::new(|| async { Ok("DolphinTool".to_owned()) }.boxed()));
         let room = opts.room.unwrap_or_else(|| Arc::new(Mutex::new(Value::Null)));
-        options.lookup_room = Some(Arc::new(move |_uid, _code| {
-            let room = room.lock().unwrap().clone();
-            async move { Ok(if room.is_null() { None } else { Some(room) }) }.boxed()
+        options.lookup_room = Some(opts.lookup_room.unwrap_or_else(|| {
+            Arc::new(move |_uid, _code| {
+                let room = room.lock().unwrap().clone();
+                async move { Ok(if room.is_null() { None } else { Some(room) }) }.boxed()
+            })
         }));
         // An SD card's root: every card the same unless a test tells them apart.
         options.sd_hash = Some(opts.sd_hash.unwrap_or_else(|| Arc::new(|_tool, _sd, _user, _progress| async { Ok("card".to_owned()) }.boxed())));
@@ -912,6 +916,32 @@ mod join_by_code {
         let calls = spy(&m);
         assert_eq!(m.mods.join_by_code(by_code("bksd")).await.unwrap(), ModsJoinResult::Joining);
         assert_eq!(*calls.lock().unwrap(), [join_opts("brawl", "BKSD", "u")]);
+    }
+
+    /// Bug report #767: a P+ room's code typed here (the accounts server's 404 `pplus_room`) comes back for the page to
+    /// join as a P+ room, not as "Room not found."; a code no room has is still "Room not found.".
+    #[tokio::test(flavor = "multi_thread")]
+    async fn hands_a_pplus_rooms_code_back_bug_report_767() {
+        let r = Rig::new();
+        let lookup: LookupRoomFn = Arc::new(|_uid, code| {
+            async move {
+                match code.as_str() {
+                    "ZCCS" => Err(ModsError::named(PPLUS_ROOM_ERROR, "Room not found.")),
+                    _ => Ok(None),
+                }
+            }
+            .boxed()
+        });
+        let m = r.manager(vec![unchecked(&r, "brawl", json!({})).await], Opts { lookup_room: Some(lookup), ..Opts::default() });
+        let calls = spy(&m);
+        assert_eq!(m.mods.join_by_code(by_code("zccs")).await.unwrap(), ModsJoinResult::PplusRoom { code: "ZCCS".into() });
+        ppo_common::assert_json_eq!(
+            serde_json::to_value(ModsJoinResult::PplusRoom { code: "ZCCS".into() }).unwrap(),
+            json!({ "outcome": "pplus-room", "code": "ZCCS" })
+        );
+        assert_eq!(m.mods.join_by_code(by_code("JDJN")).await.unwrap_err().message, "Room not found.");
+        assert!(calls.lock().unwrap().is_empty());
+        assert!(m.launches().is_empty());
     }
 
     #[tokio::test(flavor = "multi_thread")]

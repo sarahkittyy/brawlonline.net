@@ -111,8 +111,12 @@ impl ModsManager {
         let Some(code) = normalize_room_code(&options.code) else {
             return Err(ModsError::new("Enter the room's code."));
         };
-        let Some(room_value) = self.lookup_room(&options.uid, &code).await? else {
-            return Err(ModsError::new("Room not found."));
+        let room_value = match self.lookup_room(&options.uid, &code).await {
+            Ok(Some(room)) => room,
+            Ok(None) => return Err(ModsError::new("Room not found.")),
+            // A P+ room's code (bug report #767): the page joins it as Home's room code box does.
+            Err(err) if err.name == PPLUS_ROOM_ERROR => return Ok(ModsJoinResult::PplusRoom { code }),
+            Err(err) => return Err(err),
         };
         let room = PublicModRoom::read(&room_value);
         // The player's game on the room's disc (another SD card is synced before the join), by its

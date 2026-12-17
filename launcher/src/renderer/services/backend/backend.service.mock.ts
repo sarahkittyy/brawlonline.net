@@ -662,6 +662,10 @@ class MockBackendClient implements BackendService {
     return name?.trim() || null;
   }
 
+  async isOtherGamesRoom(_code: string): Promise<boolean> {
+    return false;
+  }
+
   @delayAndMaybeError(SHOULD_ERROR)
   async fetchRuleset(code: string): Promise<RulesetView> {
     const found = this.rulesets.find((r) => r.code === parseRulesetCode(code));

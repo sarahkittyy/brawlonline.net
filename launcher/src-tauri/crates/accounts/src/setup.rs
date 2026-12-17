@@ -43,7 +43,7 @@ fn f(payload: &Value, key: &str) -> Js {
     Js::field(payload, key)
 }
 
-/// Registers the 50 endpoints of ipc.ts. `events` is not used: the accounts send the page nothing.
+/// Registers the 51 endpoints of ipc.ts. `events` is not used: the accounts send the page nothing.
 ///
 /// On Windows this reads the profile's encryption key, and makes it when the profile has none
 /// (see [`crate::safe_storage::windows`]).
@@ -128,6 +128,7 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     endpoint!(ACCOUNTS_ADMIN_UPDATE_USER, Some("uid"), |m, p| m.admin_update_user(&uid(&p), &f(&p, "target"), &f(&p, "update")));
     endpoint!(ACCOUNTS_ADMIN_CODE_OWNER, Some("uid"), |m, p| m.admin_code_owner(&uid(&p), &f(&p, "code")));
     endpoint!(ACCOUNTS_ADMIN_RENAME_ROOM, Some("uid"), |m, p| m.admin_rename_room(&uid(&p), &f(&p, "code"), &f(&p, "name")));
+    endpoint!(ACCOUNTS_MOD_ROOM, Some("uid"), |m, p| m.mod_room(&uid(&p), &f(&p, "code").to_js_string()));
     endpoint!(ACCOUNTS_RULESET, Some("code"), |m, p| m.ruleset(&f(&p, "code")));
     endpoint!(ACCOUNTS_LATEST_CHANGELOG, None, |m, _p| m.latest_changelog());
     endpoint!(ACCOUNTS_CHANGELOGS, Some("limit"), |m, p| m.changelogs(&ChangelogPageQuery {

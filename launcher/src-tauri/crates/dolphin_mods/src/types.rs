@@ -757,6 +757,10 @@ pub enum ModsJoinResult {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         room_name: Option<String>,
     },
+    /// Only from `joinByCode`: the code is a P+ room's, not an Other Games room's (bug report #767:
+    /// a player typed their opponents' P+ room codes here), for the page to join it as a P+ room.
+    #[serde(rename = "pplus-room")]
+    PplusRoom { code: String },
     /// Only from `joinByCode`. `room` is `@accounts/types`' `PublicModRoom`, passed along as JSON.
     /// `discLabel` and `closest` are written `undefined` when the room has no label or no game is
     /// close (the bridge's undefined tag).

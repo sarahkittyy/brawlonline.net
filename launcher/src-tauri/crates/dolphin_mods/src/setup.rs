@@ -14,7 +14,7 @@ use crate::ipc::*;
 use crate::payload as js;
 use ppo_common::js_payload;
 use ppo_common::js_value::JsValue;
-use crate::mods_manager::{ModsDolphin, ModsError, ModsManager, ModsManagerOptions, ModsResult, ModsSettings, Obj};
+use crate::mods_manager::{ModsDolphin, ModsError, ModsManager, ModsManagerOptions, ModsResult, ModsSettings, Obj, PPLUS_ROOM_ERROR};
 use crate::online_release::{catalog_games_first, on_newest_release, CatalogNewest};
 use crate::plus_family::{identify_plus_family_card, PlusFamilyGame};
 use crate::room_save::RoomSaveStore;
@@ -234,6 +234,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
             match call.await {
                 Ok(room) => Ok(Some(room)),
                 Err(err) if err.code == "unknown_room" => Ok(None),
+                Err(err) if err.code == "pplus_room" => Err(ModsError::named(PPLUS_ROOM_ERROR, err.message)),
                 Err(err) => Err(ModsError::new(err.message)),
             }
         }

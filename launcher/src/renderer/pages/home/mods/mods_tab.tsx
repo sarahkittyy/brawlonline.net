@@ -42,6 +42,7 @@ import { settledAccount, useAccount, useIsAdmin } from "@/lib/hooks/use_account"
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
@@ -101,6 +102,8 @@ export const ModsTab = React.memo(function ModsTab() {
   const currentUser = useAccount((store) => store.user);
   const { setActivateOnlineOpen } = usePlayDialogs();
   const play = usePlay();
+  // A P+ room's code typed here is handed to the game as Home's room code box hands it.
+  const handOff = useHandOff();
   const { showError, showSuccess } = useToasts();
   const isoPath = useSettings((store) => store.settings.isoPath);
   const [state, setState] = useState<ModsState | null>(null);
@@ -324,7 +327,11 @@ export const ModsTab = React.memo(function ModsTab() {
         return;
       }
       const result = await modsService.joinByCode({ uid, code });
-      if (result.outcome === "no-game") {
+      if (result.outcome === "pplus-room") {
+        // A P+ room's code (bug report #767: a player typed their opponents' P+ room codes here): joined as Home's
+        // room code box joins it.
+        await handOff(result.code);
+      } else if (result.outcome === "no-game") {
         // A catalog game the player does not have, or has a release behind: its download, then the join, as the room
         // list's Join does.
         // The catalog as main has it now (an invite's join runs as the page opens, maybe before it was read).

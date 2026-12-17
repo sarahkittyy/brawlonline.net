@@ -1847,6 +1847,73 @@
      "log": []
     },
     {
+     "name": "modRoom",
+     "channel": "accounts_modRoom",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": "JDJN"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"code\":\"JDJN\",\"build\":{\"hash\":\"h\",\"name\":\"Project+ v3.2.1\"},\"hostName\":\"tap\",\"players\":1,\"open\":4}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/mod-rooms/JDJN HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "code": "JDJN",
+       "build": {
+        "hash": "h",
+        "name": "Project+ v3.2.1"
+       },
+       "hostName": "tap",
+       "players": 1,
+       "open": 4
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "modRoom, a P+ room's code",
+     "channel": "accounts_modRoom",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": "ZCCS"
+     },
+     "answers": [
+      {
+       "status": 404,
+       "body": "{\"error\":{\"code\":\"pplus_room\",\"message\":\"Room not found.\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/mod-rooms/ZCCS HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "pplus_room",
+       "message": "Room not found.",
+       "status": 404
+      }
+     },
+     "log": []
+    },
+    {
      "name": "ruleset",
      "channel": "accounts_ruleset",
      "payload": {

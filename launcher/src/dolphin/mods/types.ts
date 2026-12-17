@@ -425,6 +425,8 @@ export type ModsRoomCardsOptions = { uid: string; roomRoot: string; buildIds: st
 export type ModsJoinByCodeOptions = { uid: string; code: string };
 export type ModsJoinByCodeResult =
   | ModsJoinResult
+  /** The code is a P+ room's, not an Other Games room's (bug report #767): joined as Home's room code box joins it. */
+  | { outcome: "pplus-room"; code: string }
   /** No game in the list plays the room. `closest`: the player's game of it whose `part` keeps it
    * out (the disc differs, or an SD card is on one side only), to change; none when they have no
    * such game. */

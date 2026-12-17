@@ -39,6 +39,7 @@ pub const ACCOUNTS_ADMIN_SET_BANNED: &str = "accounts_adminSetBanned";
 pub const ACCOUNTS_ADMIN_UPDATE_USER: &str = "accounts_adminUpdateUser";
 pub const ACCOUNTS_ADMIN_CODE_OWNER: &str = "accounts_adminCodeOwner";
 pub const ACCOUNTS_ADMIN_RENAME_ROOM: &str = "accounts_adminRenameRoom";
+pub const ACCOUNTS_MOD_ROOM: &str = "accounts_modRoom";
 pub const ACCOUNTS_RULESET: &str = "accounts_ruleset";
 pub const ACCOUNTS_LATEST_CHANGELOG: &str = "accounts_latestChangelog";
 pub const ACCOUNTS_CHANGELOGS: &str = "accounts_changelogs";
@@ -55,7 +56,7 @@ pub const ACCOUNTS_SET_REMEMBERED_RULESET: &str = "accounts_setRememberedRuleset
 pub const ACCOUNTS_SERVICE_URLS: &str = "accounts_serviceUrls";
 
 /// Every endpoint of this file.
-pub const CHANNELS: [&str; 50] = [
+pub const CHANNELS: [&str; 51] = [
     ACCOUNTS_SIGN_UP,
     ACCOUNTS_LOGIN,
     ACCOUNTS_LOGOUT,
@@ -92,6 +93,7 @@ pub const CHANNELS: [&str; 50] = [
     ACCOUNTS_ADMIN_UPDATE_USER,
     ACCOUNTS_ADMIN_CODE_OWNER,
     ACCOUNTS_ADMIN_RENAME_ROOM,
+    ACCOUNTS_MOD_ROOM,
     ACCOUNTS_RULESET,
     ACCOUNTS_LATEST_CHANGELOG,
     ACCOUNTS_CHANGELOGS,

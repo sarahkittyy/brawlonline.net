@@ -23,6 +23,7 @@ import type {
   TwitchLink,
   TwitchStream,
 } from "@accounts/types";
+import { AccountsError } from "@accounts/types";
 import { Preconditions } from "@common/preconditions";
 import type { DolphinService, PlayKey } from "@dolphin/types";
 import type { LauncherSearchStatus } from "@social/types";
@@ -242,6 +243,18 @@ class AccountsBackendClient implements BackendService {
 
   async adminRenameRoom(code: string, name: string | null): Promise<string | null> {
     return await this._api.adminRenameRoom(this._activeUid(), code, name);
+  }
+
+  async isOtherGamesRoom(code: string): Promise<boolean> {
+    try {
+      await this._api.modRoom(this._activeUid(), code);
+      return true;
+    } catch (err) {
+      if (err instanceof AccountsError && (err.code === "unknown_room" || err.code === "pplus_room")) {
+        return false;
+      }
+      throw err;
+    }
   }
 
   async fetchRuleset(code: string): Promise<RulesetView> {

@@ -1,6 +1,7 @@
 import type { PublicModRoom, PublicRoom } from "@accounts/types";
 import { onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import type { Ruleset } from "@common/rulesets";
+import log from "electron-log";
 import React, { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -22,6 +23,7 @@ import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
 import { roomRulesName, RulesetChip } from "@/pages/play/ruleset_chip";
 import { RulesetPreviewDialog } from "@/pages/rulesets/ruleset_preview_dialog";
+import { useServices } from "@/services";
 
 import { PublicRoomsMessages as Messages } from "./public_rooms.messages";
 import type { PublicRoomsState } from "./public_rooms_view";
@@ -70,6 +72,7 @@ export const PublicRooms = React.memo(function PublicRooms({
   onCreateLobby?: (game: HomeGame) => void;
 } = {}) {
   const navigate = useNavigate();
+  const { backendService } = useServices();
   const { game: clientGame, setGame } = useOnlineGame();
   const gamesState = useGames((store) => store.state);
   const { uid, query } = useRoomList();
@@ -270,6 +273,17 @@ export const PublicRooms = React.memo(function PublicRooms({
         onJoinCode={async (code) => {
           setJoiningByCode(true);
           try {
+            // An Other Games room's code (bug report #767: a player hosted P+ in Other Games and gave out its code)
+            // joins on the Games page, as a click on its lobby does; a lookup that fails leaves the code to the game.
+            const otherGames = await backendService.isOtherGamesRoom(code).catch((err) => {
+              log.warn(`Could not look up room ${code}: ${err}`);
+              return false;
+            });
+            if (otherGames) {
+              const next: OtherGamesLocationState = { join: code };
+              navigate(OTHER_GAMES_PATH, { state: next });
+              return true;
+            }
             return await join(code);
           } finally {
             setJoiningByCode(false);

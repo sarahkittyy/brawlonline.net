@@ -695,6 +695,9 @@ export interface AccountsApi {
   adminCodeOwner(uid: string, code: string): Promise<AdminCodeOwner>;
   /** Renames an open room (P+ or Other Games) as its host would; what was stored comes back. */
   adminRenameRoom(uid: string, code: string, name: string | null): Promise<string | null>;
+  /** The Other Games room with this exact code, private ones too (`GET /v1/mod-rooms/{code}`): 404 `unknown_room`
+   * when no room has it, `pplus_room` when it is a P+ room's (bug report #767). */
+  modRoom(uid: string, code: string): Promise<PublicModRoom>;
   /** A published ruleset by code (public). */
   ruleset(code: string): Promise<RulesetView>;
   /** The newest published launcher changelog (public); null when there is none. */

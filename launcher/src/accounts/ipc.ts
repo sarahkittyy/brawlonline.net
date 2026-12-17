@@ -22,6 +22,7 @@ import type {
   MyRulesets,
   PlayerProfile,
   ProfileUpdate,
+  PublicModRoom,
   PublishRulesetRequest,
   RecentRuleset,
   RoomKind,
@@ -223,6 +224,12 @@ export const ipc_accountsAdminRenameRoom = makeEndpoint.main(
   "accounts_adminRenameRoom",
   <{ uid: string; code: string; name: string | null }>_,
   <R<string | null>>_,
+);
+
+export const ipc_accountsModRoom = makeEndpoint.main(
+  "accounts_modRoom",
+  <{ uid: string; code: string }>_,
+  <R<PublicModRoom>>_,
 );
 
 export const ipc_accountsRuleset = makeEndpoint.main("accounts_ruleset", <{ code: string }>_, <R<RulesetView>>_);

@@ -25,6 +25,7 @@ import {
   ipc_accountsLogout,
   ipc_accountsMatchHistory,
   ipc_accountsMe,
+  ipc_accountsModRoom,
   ipc_accountsMyRulesets,
   ipc_accountsOpponents,
   ipc_accountsProfile,
@@ -170,6 +171,9 @@ const accountsApi: AccountsApi = {
   },
   async adminRenameRoom(uid, code, name) {
     return unwrap(await ipc_accountsAdminRenameRoom.renderer!.trigger({ uid, code, name }));
+  },
+  async modRoom(uid, code) {
+    return unwrap(await ipc_accountsModRoom.renderer!.trigger({ uid, code }));
   },
   async ruleset(code) {
     return unwrap(await ipc_accountsRuleset.renderer!.trigger({ code }));

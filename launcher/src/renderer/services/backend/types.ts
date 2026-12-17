@@ -156,6 +156,9 @@ export interface BackendService {
   adminCodeOwner(code: string): Promise<AdminCodeOwner>;
   /** Renames any open room as its host would; resolves to what was stored. */
   adminRenameRoom(code: string, name: string | null): Promise<string | null>;
+  /** Whether this room code is an Other Games room's, private ones too (bug report #767: P+ and Other Games room codes
+   * typed in each other's room code box); false when no room has it or a P+ room does. */
+  isOtherGamesRoom(code: string): Promise<boolean>;
   /** A published ruleset by code (anyone's; docs/rulesets-protocol.md). */
   fetchRuleset(code: string): Promise<RulesetView>;
   /** A page of the public list, newest first; `q` searches the name, publisher and code. */

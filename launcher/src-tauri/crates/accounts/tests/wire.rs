@@ -347,6 +347,7 @@ fn payload_names(method: &str) -> Option<&'static [&'static str]> {
         "adminUpdateUser" => &["uid", "target", "update"],
         "adminCodeOwner" | "setRememberedRuleset" => &["uid", "code"],
         "adminRenameRoom" => &["uid", "code", "name"],
+        "modRoom" => &["uid", "code"],
         "ruleset" => &["code"],
         "publishRuleset" | "createRulesetDraft" => &["uid", "req"],
         "setRulesetHidden" => &["uid", "code", "hidden"],
@@ -653,11 +654,11 @@ async fn every_endpoint_is_its_method() {
         }
         differ.extend(check(&rig, &golden["seed"], &format!("{} ({method})", case["name"]), &asked, &expected, true).await);
     }
-    assert_eq!(endpoints.len(), 49);
+    assert_eq!(endpoints.len(), 50);
     report(differ, endpoints.len());
 }
 
-/// The endpoints are the 50 of ipc.ts, and `accounts_serviceUrls` answers the URLs as
+/// The endpoints are the 51 of ipc.ts, and `accounts_serviceUrls` answers the URLs as
 /// `resolveServiceUrls` writes them.
 #[tokio::test]
 async fn the_endpoints_are_those_of_ipc_ts() {
@@ -668,7 +669,7 @@ async fn the_endpoints_are_those_of_ipc_ts() {
         .map(str::to_owned)
         .collect();
     theirs.sort();
-    assert_eq!(theirs.len(), 50);
+    assert_eq!(theirs.len(), 51);
 
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire").join(format!("{}-setup", std::process::id()));
     let mut registry = ppo_ipc::Registry::new();

@@ -200,6 +200,9 @@ pub trait ModsDolphin: Send + Sync {
 
 pub type ToolPathFn = Arc<dyn Fn() -> BoxFuture<'static, ModsResult<String>> + Send + Sync>;
 /// `(uid, code) => room | null`: `@accounts/types`' `PublicModRoom`, as JSON.
+/// The [`ModsError::name`] a [`LookupRoomFn`] gives a code that is a P+ room's, not an Other Games room's (the
+/// accounts server's 404 `pplus_room`).
+pub const PPLUS_ROOM_ERROR: &str = "PplusRoom";
 pub type LookupRoomFn = Arc<dyn Fn(String, String) -> BoxFuture<'static, ModsResult<Option<Value>>> + Send + Sync>;
 pub type ListRoomsFn = Arc<dyn Fn(String) -> BoxFuture<'static, ModsResult<Vec<Value>>> + Send + Sync>;
 pub type CodeDatabaseFn = Arc<dyn Fn(String) -> BoxFuture<'static, ModsResult<Option<String>>> + Send + Sync>;
