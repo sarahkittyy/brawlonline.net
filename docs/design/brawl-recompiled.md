@@ -1863,3 +1863,21 @@ start in that folder moves to Direct3D 12 and runs. With the swapchain hook alon
 remembered, and the mark gone after the first picture. A clean folder stays on Vulkan with no mark. Not checked: the
 player's PC or HudSight. Takes the next EmissaryRecomp release; until then `graphics_api = "direct3d12"` under
 `[video]` in `<netplay>/emissary-recomp/UserData/Config.toml` (section 40) gets the player in.
+
+## 74. A 16 s freeze as game 2 started: closing collect.vff waited for the drive (bug report #768, 2026-12-16)
+
+Bug report #768 (REIN#636, launcher 0.2.49, v0.7.24, Windows 10 19045, i5-7500): a Ranked vBrawl set. Game 1 was
+won. After both players locked in for game 2, the window froze. The player closed it while Not responding (launcher:
+exit 0xCFFFFFFF), and the set ended ABANDONED on their side (voided 2026-12-17 with `pp-admin ranked void`). That
+run's console.log has two hang watch stops (section 12) of about 16 s, both with the same window-thread stack. The
+hang dump's game thread returns to `CommitAndCloseFd`+0x2E7, the instruction after its `_commit` (FlushFileBuffers),
+under `NANDClose_HLE`. Both times NANDClose had just closed `collect.vff` after a mode-3 (read/write) open with only
+NANDReads. Brawl's VFF library opens that file read/write for every access: the run had 23 mode-3 opens, most of them
+with no NANDWrite. Each close flushed the file to the drive on the game's thread. On that PC two of those flushes took
+16 s, the second as game 2 loaded.
+
+Fixed in recomp windows-build 1d330a6 (runtime `hle/storage`): `FileHandle::written` is set by NANDWrite (and
+NANDWriteAsync), by the ISFS write and by a NANDOpen that created the file. `CommitAndCloseFd` flushes only safe-open
+shadows (as before) and written handles. A handle that only read closes without a flush, since nothing on disk changed.
+Checked: the changed files compile with the build's flags; the dump's return address was matched to v0.7.24's
+`engine_usa.dll`. Not run in a match or on the player's PC. Takes the next EmissaryRecomp release.
