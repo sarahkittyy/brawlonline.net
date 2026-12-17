@@ -6,6 +6,7 @@
 
 #include "BrawlOnline/Online/Matchmaking.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -128,6 +129,19 @@ constexpr u64 PUNCH_INTERVAL_MS = 1000;
 // Exceeded from hop 2) by dropping the mapping the connect is already using. The gap is the same
 // for every player, so which side's packets leave first stays as d23ec4a80 made it (#734/#735).
 constexpr u64 OPEN_LEAD_MS = 100;
+
+// How long a player whose port a DS-Lite line's carrier NAT changed (m_carrier_changed_port) keeps
+// its connect and punches toward a peer's internet address, waiting for the peer's packets to
+// reach it first. That NAT gives each destination its own port, so our packets reach the peer
+// from a port it never saw, which its router drops; and once ours have gone out, the peer's to the
+// port the server saw are dropped too. A peer's packet that gets there before ours left is let in,
+// and everything we send that peer afterwards leaves from that port. Bug report #800 (DRYX#699,
+// German DS-Lite line, router without an IPv4 address, launcher check "symmetric"): every Direct
+// and room try failed ("Heard: nothing", 0 received) with about 100 ms to mm, and all connected
+// while a video upload filled the line and held our packets back: with 241-252 ms to mm both
+// peers connected, with 192 ms only the nearer one. The peers (an AT&T line in the US, a carrier
+// NAT in Tajikistan) need no update. Hearing the peer ends the wait for it; so does connecting.
+constexpr u64 PEER_FIRST_MS = 1000;
 
 // IPv6 (Online/Ipv6.h): a player reached over IPv6 is used only if IPv4 has not connected to it
 // this long into the connect. Prod's IPv4 connects (1680 in bug reports up to #276): half within
@@ -1278,10 +1292,13 @@ void Matchmaking::HandleMatchmaking()
         const bool same_port =
             parts.size() == 2 && parts[1] == std::to_string(m_host_port.load());
         m_router_changed_port = !same_port;
+        m_carrier_changed_port = false;
         INFO_LOG_FMT(NETPLAY, "[Matchmaking] The server sees us at {} (port {}{}{})",
                      player.ip_address, m_host_port.load(), m_upnp_mapped ? ", UPnP-mapped" : "",
                      same_port ? "" : "; the router changed the port");
 #ifdef USE_UPNP
+        m_carrier_changed_port =
+            !same_port && !m_upnp_mapped && Common::UPnP::RouterHasNoIPv4Address();
         // The router's own internet address, if it answered UPnP. Another one than the server
         // sees means our traffic leaves through something else too (the ISP's NAT, a second
         // router, a VPN), whose ports the router's mapping does not open.
@@ -1627,20 +1644,43 @@ void Matchmaking::HandleConnecting()
       own_token = ConnectToken(match.match_id, p);
   }
 
+  // A peer at its internet address (not a LAN or chosen-network one, nor this machine: the tests).
+  const auto at_internet_address = [&](size_t i, const ENetAddress& addr) {
+    const size_t p = RemotePlayer(match, i);
+    return p < match.players.size() &&
+           match.remotes[i].ToString() == match.players[p].ip_address &&
+           reinterpret_cast<const u8*>(&addr.host)[0] != 127;
+  };
+
   std::vector<ENetPeer*> servers;
   std::vector<ENetAddress> remote_addrs;
-  for (const auto& r : match.remotes)
+  // Our connect to these waits for their packets (PEER_FIRST_MS); servers[i] is null until then.
+  std::vector<bool> held;
+  for (size_t i = 0; i < match.remotes.size(); i++)
   {
+    const auto& r = match.remotes[i];
     ENetAddress addr{};
     enet_address_set_host(&addr, r.ip.c_str());
     addr.port = r.port;
-    ENetPeer* peer = enet_host_connect(client.get(), &addr, MM_CHANNELS, own_token);
-    if (!peer)
+    held.push_back(m_carrier_changed_port && at_internet_address(i, addr));
+    ENetPeer* peer = nullptr;
+    if (!held.back())
     {
-      ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Couldn't create peer for {}", r.ToString());
-      m_state = State::ErrorEncountered;
-      SetError(ErrorSource::Client, "Couldn't create peer.");
-      return;
+      peer = enet_host_connect(client.get(), &addr, MM_CHANNELS, own_token);
+      if (!peer)
+      {
+        ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Couldn't create peer for {}", r.ToString());
+        m_state = State::ErrorEncountered;
+        SetError(ErrorSource::Client, "Couldn't create peer.");
+        return;
+      }
+    }
+    else
+    {
+      INFO_LOG_FMT(NETPLAY,
+                   "[Matchmaking] Our router has no IPv4 address and the carrier's NAT changed our "
+                   "port: our connect to {} waits up to {} ms for theirs to reach us",
+                   r.ToString(), PEER_FIRST_MS);
     }
     servers.push_back(peer);
     remote_addrs.push_back(addr);
@@ -1730,12 +1770,7 @@ void Matchmaking::HandleConnecting()
   // this machine (a server here: the tests).
   std::vector<bool> punch(remote_player_count, false);
   for (size_t i = 0; i < remote_player_count; i++)
-  {
-    const size_t p = RemotePlayer(match, i);
-    punch[i] = p < match.players.size() &&
-               match.remotes[i].ToString() == match.players[p].ip_address &&
-               reinterpret_cast<const u8*>(&remote_addrs[i].host)[0] != 127;
-  }
+    punch[i] = at_internet_address(i, remote_addrs[i]);
 
   // --- SlippiNetplayClient::ThreadFunc, connect phase ---
   const u64 start_time = Common::Timer::NowMs();
@@ -1748,19 +1783,55 @@ void Matchmaking::HandleConnecting()
     if (m_state != State::OpponentConnecting || m_is_mm_terminated)
       return;
 
+    // A held connect leaves once the peer was heard (its packets got in, so ours now leave from
+    // the port it sent to), or PEER_FIRST_MS on without it, as it would have at the start.
+    for (size_t i = 0; i < remote_player_count; i++)
+    {
+      if (!held[i])
+        continue;
+      bool heard = false;
+      for (const Heard& h : s_heard)
+        heard |= h.from.host == remote_addrs[i].host;
+      const u64 waited = Common::Timer::NowMs() - start_time;
+      if (!connections[i] && !heard && waited < PEER_FIRST_MS)
+        continue;
+      held[i] = false;
+      if (connections[i])
+      {
+        INFO_LOG_FMT(NETPLAY, "[Matchmaking] {}:{} connected to us after {} ms; no connect of ours",
+                     IpToString(remote_addrs[i].host), remote_addrs[i].port, waited);
+        continue;
+      }
+      INFO_LOG_FMT(NETPLAY, "[Matchmaking] {} {}:{} after {} ms: our connect leaves now",
+                   heard ? "Heard" : "Nothing yet from", IpToString(remote_addrs[i].host),
+                   remote_addrs[i].port, waited);
+      servers[i] = enet_host_connect(client.get(), &remote_addrs[i], MM_CHANNELS, own_token);
+      if (!servers[i])
+      {
+        ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Couldn't create peer for {}",
+                      match.remotes[i].ToString());
+        m_state = State::ErrorEncountered;
+        SetError(ErrorSource::Client, "Couldn't create peer.");
+        return;
+      }
+      next_punch = Common::Timer::NowMs();
+    }
+
     if (Common::Timer::NowMs() >= next_punch)
     {
       next_punch = Common::Timer::NowMs() + PUNCH_INTERVAL_MS;
       for (size_t i = 0; i < remote_player_count; i++)
       {
-        if (punch[i] && !connections[i])
+        if (punch[i] && !connections[i] && !held[i])
           Common::ENet::PunchLowPorts(client.get(), remote_addrs[i]);
       }
     }
 
     // This will confirm that connection went through successfully
     ENetEvent net_event;
-    const int net = enet_host_service(client.get(), &net_event, dual ? 0 : 500);
+    // A held connect is checked every 20 ms (the peer's connect is answered inside the service).
+    const bool any_held = std::find(held.begin(), held.end(), true) != held.end();
+    const int net = enet_host_service(client.get(), &net_event, dual ? 0 : any_held ? 20 : 500);
     if (net > 0)
     {
       switch (net_event.type)

@@ -479,6 +479,13 @@ std::string Common::UPnP::ExternalAddress()
   return state.have_igd ? state.external : state.natpmp_external;
 }
 
+bool Common::UPnP::RouterHasNoIPv4Address()
+{
+  OnlineState& state = GetOnlineState();
+  std::lock_guard lk(state.mutex);
+  return state.done && state.have_igd && state.external.empty();
+}
+
 void Common::UPnP::UnmapUdpPort(u16 only_port)
 {
   OnlineState& state = GetOnlineState();

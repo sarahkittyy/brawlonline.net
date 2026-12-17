@@ -184,6 +184,10 @@ private:
   // The server saw us at another port than m_host_port: our router picks a port per
   // destination (matchmaking thread only; for the log of a failed connect).
   bool m_router_changed_port = false;
+  // That port was changed past our router, by a DS-Lite line's carrier NAT (the router answered
+  // UPnP without an IPv4 address of its own): the P2P connect waits for the peers' packets first
+  // (PEER_FIRST_MS; matchmaking thread only).
+  bool m_carrier_changed_port = false;
   // The network chosen in the launcher (Config::GetChosenNetwork): Direct and room players whose
   // LAN address is on it are reached there (matchmaking thread only).
   Config::ChosenNetwork m_chosen_network;

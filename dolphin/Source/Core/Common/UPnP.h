@@ -33,6 +33,9 @@ void UnmapUdpPort(u16 only_port = 0);
 // The router's internet address as it reported it over UPnP (or NAT-PMP, without UPnP), once the
 // discovery is done ("" before that, or with no router found).
 std::string ExternalAddress();
+// Whether the router answered UPnP without an IPv4 internet address of its own: a DS-Lite line,
+// whose IPv4 leaves through a tunnel to the ISP's carrier NAT (the AFTR), which picks the ports.
+bool RouterHasNoIPv4Address();
 }  // namespace Common::UPnP
 
 #endif
