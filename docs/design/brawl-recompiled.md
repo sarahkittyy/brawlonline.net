@@ -1881,3 +1881,26 @@ NANDWriteAsync), by the ISFS write and by a NANDOpen that created the file. `Com
 shadows (as before) and written handles. A handle that only read closes without a flush, since nothing on disk changed.
 Checked: the changed files compile with the build's flags; the dump's return address was matched to v0.7.24's
 `engine_usa.dll`. Not run in a match or on the player's PC. Takes the next EmissaryRecomp release.
+
+## 75. A clean close before the first picture pinned Automatic to Direct3D 12 (bug reports #791 and #793, 2026-12-17)
+
+Bug reports #791 (YOI#294) and #793 (VES#853), launcher 0.2.57, v0.7.27, same evening, same pair: the game froze in
+friendly play, and finally both were sent back to character select. The freezes were on YOI#294's side (RTX 3080,
+driver 621.40, Windows 11 26300). Its first v0.7.27 start ended cleanly (exit 0) seven seconds in, before its first
+picture, so section 73's `vulkan-start.txt` stayed. The next start read it as Vulkan taking the game down and wrote
+`automatic-graphics-api.txt` = direct3d12. Seven minutes later the first NVIDIA reset came: `nvlddmkm` 13 "Graphics
+SM Warp Exception ... MMU Fault", DXGI_ERROR_DEVICE_REMOVED. The game lost its device 6 times in two hours. Each rebuild
+(section 20) froze both players for about 4.5 s, and the 4th loss closed the game (VES#853 saw the disconnect). That
+PC's System log shows no driver reset in the 14 days before, on Vulkan. Across prod's last 250 bug zips, repeated
+MMU-fault resets show up only on NVIDIA with the recomp on Direct3D 12 (4 players, 13 of 29 such zips). The 55 NVIDIA
+Vulkan zips have 1 stray event. That doesn't prove Direct3D 12 causes the resets, since pinned PCs are the ones whose
+Vulkan had trouble. But this PC had none.
+
+Cause: the runtime's clean exits never removed the mark. A window close (by the player or the launcher's Stop) ends
+with TerminateProcess in `ExitForAuroraWindowClose`, the netplay restart does too, and `std::exit` never reaches
+aurora's shutdown. Fixed in recomp windows-build ea3003e: `aurora_forget_vulkan_start()` clears this process's own
+mark. It runs in `ExitForAuroraWindowClose`, `RestartProcess`, and `AtExitHandler` when an exit code of 0 was set.
+Crashes keep the mark (their handlers report the error first), and so does an exit with no code set. Players already
+pinned stay pinned, since the file doesn't say why it was written. For one player, choose Vulkan in the Graphics API
+row, or delete `<netplay>/emissary-recomp/UserData/automatic-graphics-api.txt`. Checked: the changed files compile
+with the build's flags. Not built or run. Takes the next EmissaryRecomp release.
