@@ -1835,3 +1835,31 @@ A player on Windows 10 (i5-7500, 32 GB) was dropped from a Ranked game against a
 - Fix, recomp 94812c9 (brawlonline/windows-build). The prefetch reads its own module (the engine) first, then the executable, and logs `executable image: engine_usa.dll 192 MiB, 49303 pages in memory after 438 ms` (a release-layout build here, from an SSD). The pipe readers only queue what they read (up to 16 MiB, more dropped and noted in the file), and a writer thread writes console.log.
 - Still open: the core's Rooms thread services the mm connection and also reads and writes the launcher's files (status, requests, chat, ranked) every tick. When a file call waits for a stalled disk, mm hears nothing and closes the connection after its ENet timeout of 5 s. That happened at 00:55:10, 00:57:02 and 00:58:18 UTC in this set, while the game ran fine the first two times (the client noticed 10-18 s later: `Rooms: connection down`). mm records those as silences on the player's own connection, which count against them in a Ranked set (common::ranked TROUBLE_*). Not changed here.
 - Not checked: a disk that stalls on cue, and a PC short of memory (the engine's pages can still be trimmed).
+
+## 73. Vulkan refused the swapchain, then the start crashed: section 40's mark was already gone (bug report #761, 2026-12-16)
+
+Bug report #761 (HERO#882, launcher 0.2.49, v0.7.24, Windows 10 19045, i9-9900K, RTX 5070 driver 621.14): the launcher
+said exit 0x1 at every EmissaryRecomp start, five times in two minutes, while Dolphin played. Each console.log ends at
+"Failed to claim the window for the GPU device: vkCreateSwapchainKHR VK_ERROR_INITIALIZATION_FAILED", then
+"FATAL native Windows exception, 0xC0000005, read at 0xFB0", at the same instruction each time. No "Graphics device:
+... on direct3d12" line came first. The game's other DLLs were OBS's hook, Overwolf's Vulkan layer and HudSight's
+PlayClaw Vulkan layer (`playclawvk64.dll`). Section 40's #514 had a HudSight layer too, and #425's swapchain was
+refused with Overwolf's layer in the game. The crash's address lies in none of the listed DLLs.
+
+The refused swapchain is section 30's failed start. Automatic cleared section 40's `vulkan-start.txt` mark as soon as
+`gpu::initialize` failed, and only then shut the failed Vulkan device down and started Direct3D 12. The crash came
+there, with no mark left, so the next start went through Vulkan again. Fixed in recomp windows-build 587a110 (aurora
+`aurora.cpp`): a failed start keeps the mark through the device's shutdown and the next backend's start, up to the
+first picture. The mark is cleared when no backend starts at all. A crash anywhere before the first picture, once
+Automatic began Vulkan, now sends the next start to Direct3D 12 (section 40's "Vulkan closed the game before its first
+picture last time"). This player sees one more crash, then plays on Direct3D 12. The FATAL report (runtime
+`main.cpp`) now also gives `module: <file> +0x<offset>`, the program file the instruction is in, so the next report
+of this kind names the DLL.
+
+Test hook `AURORA_TEST_VULKAN_START_CRASHES=2`, with `AURORA_TEST_VULKAN_SWAPCHAIN_FAILS=1`: a write to address 0
+right after the failed Vulkan start. Checked on a private build (RTX 4070, with OBS's, Overwolf's and RivaTuner's
+layers). With both hooks: exit 1, console.log ends as the report's does plus a module line, and the mark stays. The next
+start in that folder moves to Direct3D 12 and runs. With the swapchain hook alone: Direct3D 12 in that run,
+remembered, and the mark gone after the first picture. A clean folder stays on Vulkan with no mark. Not checked: the
+player's PC or HudSight. Takes the next EmissaryRecomp release; until then `graphics_api = "direct3d12"` under
+`[video]` in `<netplay>/emissary-recomp/UserData/Config.toml` (section 40) gets the player in.
