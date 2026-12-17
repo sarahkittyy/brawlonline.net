@@ -488,6 +488,9 @@ struct State
   // Open GekkoBatch scopes and, per peer, the GekkoNet messages they hold (under s.mutex).
   int gekko_batch = 0;
   std::array<std::vector<u8>, MAX_LOBBY_PLAYERS> gekko_bundle;
+  // Per peer, GekkoNet's datagrams sent and received before this match's session was made
+  // (CreateGekko): a wait for its handshake logs those since (WaitText).
+  std::array<u64, MAX_LOBBY_PLAYERS> gekko_tx_at_create{}, gekko_rx_at_create{};
   // The last state message sent, when, and how many more copies of it the 50 ms tick sends in a
   // running match (SendState).
   std::string state_sent;
@@ -4880,6 +4883,14 @@ bool CreateGekko(bool stress, int num_players)
   }
   else
   {
+    {
+      std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+      for (int slot = 0; slot < MAX_LOBBY_PLAYERS; ++slot)
+      {
+        s.gekko_tx_at_create[slot] = s_tx[slot].gekko;
+        s.gekko_rx_at_create[slot] = s.peers[slot].rx_gekko;
+      }
+    }
     s.adapter.send_data = GekkoSend;
     s.adapter.receive_data = GekkoReceive;
     s.adapter.free_data = GekkoFree;
@@ -11346,7 +11357,29 @@ std::string WaitText()
                          p.init_match, p.sync.valid, p.match_ports, p.task_order_valid,
                          p.holds_valid);
     }
+    // GekkoNet's handshake not done (bug reports #763/#764: a pair whose every Direct and room
+    // game stood at the start barrier, each hearing the other's state messages every 20 ms):
+    // whether its datagrams leave and arrive, so the next report shows which way they are lost.
+    if (s.gekko && !s.gekko_started && slot >= 0 && slot < MAX_LOBBY_PLAYERS)
+    {
+      out += fmt::format(", GekkoNet datagrams since its session was made: sent {}, received {} "
+                         "(sends the socket refused, all along: {})",
+                         s_tx[slot].gekko.load() - s.gekko_tx_at_create[slot],
+                         p.rx_gekko - s.gekko_rx_at_create[slot], s_tx[slot].failed.load());
+      if (p.handle >= 0)
+      {
+        GekkoNetworkStats st{};
+        gekko_network_stats(s.gekko, p.handle, &st);
+        out += fmt::format(", GekkoNet received {:.1f} KB, dropped {}", st.kb_received,
+                           st.dropped_packets);
+      }
+    }
   });
+  if (s.gekko && !s.gekko_started && s.foreign_packets > 0)
+  {
+    out += fmt::format("; {} datagrams from elsewhere (the first from {})", s.foreign_packets,
+                       s.first_foreign);
+  }
   return out;
 }
 
