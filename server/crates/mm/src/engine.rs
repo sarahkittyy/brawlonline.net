@@ -8160,7 +8160,7 @@ mod tests {
         assert_eq!(sent(&out, 1)[0]["game"], json!("rex-0.5"));
         assert_eq!(sent(&out, 1)[0]["bannedCharacters"], json!([161]));
         let out = h.hello_of(2, &b, COBALT);
-        let cobalt = json!([71, 73, 74, 75, 76, 84, 90, 92, 94, 96, 97, 106, 113, 122, 123, 124]);
+        let cobalt = json!([71, 73, 74, 75, 76, 84, 90, 92, 94, 95, 96, 97, 106, 113, 122, 123, 124]);
         assert_eq!(sent(&out, 2)[0]["bannedCharacters"], cobalt);
     }
 

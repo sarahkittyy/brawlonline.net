@@ -355,13 +355,18 @@ Cobalt a BrawlEx kind is its CSS id and fighter id (`pf/BrawlEx/FighterXX.dat`, 
 `0x47` royspecial, `0x49` hector, `0x4A` metalsonic, `0x4B` godzilla, `0x4C` falcospecial, `0x54`
 marisa, `0x5A` shulk, `0x5E` daisy, `0x60` knucklesc (its FighterConfig is on the card but its
 fighter folder is not, so it crashes), `0x61` ikeu, `0x6A` swordganon, `0x71` palutena, `0x7A`
-wolfspecial, `0x7B` terry, `0x7C` drmario. Kirby's L-load, Knuckle Joe (`0x5F`), is not on the
-list and still plays (`test_cobalt_l_loads_lock_in_with_l_held`). An old Dolphin or recomp core
-that does not pass the list on to the game plays them as before.
+wolfspecial, `0x7B` terry, `0x7C` drmario. An old Dolphin or recomp core that does not pass the
+list on to the game plays them as before.
 
 Cobalt 1.35.2 (2026-12-17) bans one more, `0x5C` fierce: its card dropped `pf/fighter/fierce/` but
 kept its FighterConfig, and two slots (CSS ids `0x3F` and `0x7D`) still load it with L held
 (`Source/ProjectM/CSS.asm`'s Shield Rewrite Data), so it would crash as knucklesc does.
+
+Bug report #785 (2026-12-17) bans Kirby's L-load as well, `0x5F` kjoe (Knuckle Joe), in both
+Cobalt entries; it had been left playable. With it every L-load in Cobalt's table is banned online
+but Ice Climbers' solo Popo (`0x37`, online on no build): Wario's (`0x35`) is Wario-Man.
+`test_cobalt_l_loads_lock_in_with_l_held` checks that no other L-load is locked in and that
+Kirby, Bowser and Mario with L held play themselves.
 
 ### Cobalt's stages (the user's Ranked list, 2026-12-10)
 
