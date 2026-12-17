@@ -489,11 +489,13 @@ impl DolphinManager {
                 playback_installation.set_chat_key(&chat_key).await?;
             }
         }
-        // A Play Dolphin (a game, a queue, a room) may have the card open: spectating then shares it.
-        let in_use = {
-            let state = self.state();
-            state.netplay_dolphin_instance.is_some() || state.playback_count() > 0
+        // A Play Dolphin (a game, a queue, a room) or another playback Dolphin may have the card open: spectating then
+        // shares it. One on another game's card does not stop this card's update.
+        let source_card = match &mod_card {
+            Some((m, _)) => m.sd_path.clone().unwrap_or_default(),
+            None => netplay_installation.sd_card_image(),
         };
+        let in_use = self.state().card_open(&source_card);
         let sd_card_image: Option<String> = match &mod_card {
             Some((m, card)) => {
                 Some(self.prepare_plus_family_sd_card(m.sd_path.as_deref().unwrap_or_default(), card, DolphinLaunchType::Playback, in_use, true).await?)
@@ -508,7 +510,14 @@ impl DolphinManager {
                 .await?
             }
         };
-        map_set(&mut self.state().playback_releases, id, release.clone());
+        {
+            let mut state = self.state();
+            map_set(&mut state.playback_releases, id, release.clone());
+            // (An older release's replay boots that release's card, never the launcher's own.)
+            let source = Some(source_card.clone()).filter(|_| mod_card.is_some() || release.is_none());
+            let cards = [source, sd_card_image.clone()].into_iter().flatten().filter(|c| !c.is_empty()).collect();
+            map_set(&mut state.playback_cards, id, cards);
+        }
         let boot_file = match &mod_card {
             Some((_, card)) => card.boot_file.clone(),
             None => netplay_installation.netplay_launcher_dol(),
@@ -602,6 +611,7 @@ impl DolphinManager {
                 if map_get(&state.playback_dolphin_instances, &id).is_some_and(|open| open.same(&created)) {
                     map_delete(&mut state.playback_dolphin_instances, &id);
                     map_delete(&mut state.playback_releases, &id);
+                    map_delete(&mut state.playback_cards, &id);
                     map_delete(&mut state.render_settings, &id);
                     map_delete(&mut state.playback_engines, &id);
                 }
@@ -676,6 +686,7 @@ impl DolphinManager {
         let mut state = self.state();
         map_delete(&mut state.playback_dolphin_instances, id);
         map_delete(&mut state.playback_releases, id);
+        map_delete(&mut state.playback_cards, id);
         map_delete(&mut state.render_settings, id);
         map_delete(&mut state.playback_engines, id);
     }

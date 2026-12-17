@@ -68,7 +68,7 @@ use ppo_dolphin_base::types::{
     DolphinEvent, DolphinPlaybackStatusEvent, DolphinRenderProgressEvent, NetplayLaunchResult, PlaybackMark, PlaybackOverlayFile,
     PlusFamilyLaunchResult, RenderJobState, ROOM_WATCH_INSTANCE_ID,
 };
-use ppo_dolphin_install::main_folder::FolderMove;
+use ppo_dolphin_install::main_folder::{same_path, FolderMove};
 use ppo_dolphin_install::pplus_versions::PPlusVersions;
 use ppo_dolphin_install::InstallError;
 use ppo_emissary::emissary::EmissaryRecomp;
@@ -250,6 +250,9 @@ pub(crate) struct State {
     pub playback_dolphin_instances: Vec<(String, PlaybackDolphinInstance)>,
     /// The Project+ release each playback Dolphin's card is on (`None`: the launcher's own).
     pub playback_releases: Vec<(String, Option<String>)>,
+    /// The card each playback Dolphin boots (and, from a shared games folder, the card its copy was made from): a
+    /// card another of them changes must be one none of them has open.
+    pub playback_cards: Vec<(String, Vec<String>)>,
     /// What each playback instance was started to play with: EmissaryRecomp when Play plays with it
     /// (replays, highlights, spectating; never a render or Configure), else the playback Dolphin. An
     /// instance that fell back to Dolphin still says EmissaryRecomp, so it isn't started again for each request.
@@ -343,6 +346,7 @@ impl State {
         State {
             playback_dolphin_instances: Vec::new(),
             playback_releases: Vec::new(),
+            playback_cards: Vec::new(),
             playback_engines: Vec::new(),
             render_settings: Vec::new(),
             playback_windows: Vec::new(),
@@ -396,6 +400,30 @@ impl State {
     pub fn playback_count(&self) -> usize {
         self.playback_dolphin_instances.len()
     }
+
+    /// Whether a playback Dolphin that runs may have `card` open: one booted with it, or one whose card is not
+    /// known (Configure's). Not one on another game's card (board card, 2026-12-17: after a launcher update, a
+    /// Multiview cell could not spectate a REX game while the other cells played other games).
+    pub fn playback_has_card(&self, card: &str) -> bool {
+        self.playback_dolphin_instances.iter().any(|(id, _)| match map_get(&self.playback_cards, id) {
+            Some(cards) => cards.iter().any(|open| same_path(open, card)),
+            None => true,
+        })
+    }
+
+    /// [`State::playback_has_card`], or the Play Dolphin booted with `card` (EmissaryRecomp's, or one without a card
+    /// on its command line, may have any open).
+    pub fn card_open(&self, card: &str) -> bool {
+        let netplay = self.netplay_dolphin_instance.as_ref().is_some_and(|instance| {
+            self.netplay_is_emissary || booted_card(instance).is_none_or(|open| same_path(open, card))
+        });
+        netplay || self.playback_has_card(card)
+    }
+}
+
+/// The SD card a Dolphin was started with (`-C Dolphin.General.WiiSDCardPath=`, build_netplay_dolphin_args).
+fn booted_card(instance: &DolphinInstance) -> Option<&str> {
+    instance.base_params().iter().find_map(|param| param.strip_prefix("Dolphin.General.WiiSDCardPath="))
 }
 
 /// `Map.set`: a key set again keeps its place.
@@ -793,5 +821,60 @@ impl DolphinManager {
             None => false,
         };
         self.input_delay_for_game(interpolates)
+    }
+}
+
+#[cfg(test)]
+mod card_open_tests {
+    use super::*;
+    use crate::instance::SpawnOptions;
+
+    fn playback(state: &mut State, user_data: &str, id: &str, cards: Option<&[&str]>) {
+        let instance = PlaybackDolphinInstance::new(user_data, "Dolphin.exe", Vec::new(), SpawnOptions::default(), None);
+        map_set(&mut state.playback_dolphin_instances, id, instance);
+        if let Some(cards) = cards {
+            map_set(&mut state.playback_cards, id, cards.iter().map(|c| (*c).to_owned()).collect());
+        }
+    }
+
+    #[test]
+    fn only_a_dolphin_on_that_card_has_it_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let user_data = dir.path().to_string_lossy().into_owned();
+        let (pplus, rex) = ("C:/bo/netplay/User/Wii/sd.raw", "C:/bo/netplay/games/rex/sd.raw");
+        let mut state = State::new();
+        assert!(!state.card_open(rex));
+        // Three Multiview cells on Project+'s card: REX's card can still change.
+        for id in ["multiview-1", "multiview-2", "multiview-3"] {
+            playback(&mut state, &user_data, id, Some(&[pplus]));
+        }
+        assert!(state.playback_has_card(pplus));
+        assert!(!state.playback_has_card(rex));
+        assert!(!state.card_open(rex));
+        // A cell on REX's card (or its shared games folder's copy) has it.
+        playback(&mut state, &user_data, "multiview-4", Some(&[rex, "C:/bo/netplay/pponline-sd-rex"]));
+        assert!(state.card_open(rex));
+        map_delete(&mut state.playback_dolphin_instances, "multiview-4");
+        assert!(!state.card_open(rex));
+        // Configure's playback Dolphin: its card is not known.
+        playback(&mut state, &user_data, "configure", None);
+        assert!(state.card_open(rex));
+    }
+
+    #[test]
+    fn the_play_dolphin_has_the_card_on_its_command_line() {
+        let (pplus, rex) = ("C:/bo/netplay/User/Wii/sd.raw", "C:/bo/netplay/games/rex/sd.raw");
+        let mut state = State::new();
+        let params = vec!["-C".to_owned(), format!("Dolphin.General.WiiSDCardPath={pplus}")];
+        state.netplay_dolphin_instance = Some(DolphinInstance::new("Dolphin.exe", params, SpawnOptions::default()));
+        assert!(state.card_open(pplus));
+        assert!(!state.card_open(rex));
+        // EmissaryRecomp's links its card into its own folder.
+        state.netplay_is_emissary = true;
+        assert!(state.card_open(rex));
+        // Configure's (no card on its command line).
+        state.netplay_is_emissary = false;
+        state.netplay_dolphin_instance = Some(DolphinInstance::new("Dolphin.exe", Vec::new(), SpawnOptions::default()));
+        assert!(state.card_open(rex));
     }
 }

@@ -390,9 +390,9 @@ impl DolphinManager {
     /// ahead: a card copy it makes is not shown on the Play button.
     pub async fn online_game_setup(&self, id: &str, shown: bool) -> ManagerResult<Option<OnlineGameSetup>> {
         let installation = self.get_installation(DolphinLaunchType::Netplay);
-        let in_use = self.state().playback_count() > 0;
         if id == PPLUS_ONLINE_GAME {
             let boot = installation.netplay_launcher_dol();
+            let in_use = self.state().playback_has_card(&installation.sd_card_image());
             let card = self.install_online_plugin(&installation, false, in_use, None).await?.filter(|c| !c.is_empty());
             let key = match &card {
                 Some(card) => card_key(card, "Project+", &boot).await.filter(|k| !k.is_empty()),
@@ -419,6 +419,7 @@ impl DolphinManager {
             if let Some(settings) = plus_family_game_settings(&card) {
                 write_with_folder(&node_path::join(&[installation.user_folder(), &settings.file]), &settings.text).await?;
             }
+            let in_use = self.state().playback_has_card(&sd_path);
             let sd_card_image = self.prepare_plus_family_sd_card(&sd_path, &card, DolphinLaunchType::Netplay, in_use, shown).await?;
             return Ok(Some(OnlineGameSetup {
                 key: card.key.clone(),
@@ -540,7 +541,7 @@ impl DolphinManager {
         ensure_netplay_save(&store_dir, installation.user_folder()).await?;
         self.ensure_brawl_save(&installation, &store_dir, false, false).await;
         installation.set_default_iso(&build.disc_path).await?;
-        let in_use = self.state().playback_count() > 0;
+        let in_use = self.state().playback_has_card(&sd_path);
         let sd_card_image = self.prepare_plus_family_sd_card(&sd_path, &card, DolphinLaunchType::Netplay, in_use, true).await?;
         let test_mode = self.test_mode()?;
         // "Play Project+ with: EmissaryRecomp": the mod plays there too, on the same card, with its

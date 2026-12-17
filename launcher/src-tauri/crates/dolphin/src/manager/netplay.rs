@@ -147,7 +147,7 @@ impl DolphinManager {
             self.ensure_brawl_save(&netplay_installation, &store_dir, true, false).await;
         }
         // A playback Dolphin (a replay, a spectated game) may have the card open.
-        let in_use = self.state().playback_count() > 0;
+        let in_use = self.state().playback_has_card(&netplay_installation.sd_card_image());
         let sd_card_image = self
             .with_progress(DolphinLaunchType::Netplay, DolphinSetupPhase::PrepareSdCard, |progress| {
                 self.install_online_plugin(&netplay_installation, launch_game_on_play, in_use, Some(progress))

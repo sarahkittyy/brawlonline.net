@@ -508,7 +508,7 @@ impl DolphinManager {
             .card_job(
                 sd_path,
                 move |_report| async move {
-                    let in_use = DolphinManager::from_weak(&weak).is_some_and(|m| m.state().playback_count() > 0);
+                    let in_use = DolphinManager::from_weak(&weak).is_some_and(|m| m.state().playback_has_card(&image));
                     let log = info_log();
                     let mut files = files;
                     if let Some((make_files, files_key, folder)) = fighters {
