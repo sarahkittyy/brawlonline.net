@@ -17,6 +17,13 @@ presses B during the taunt; the fighter's statuses are read every frame:
     PPHARNESS_MOD_FOLDER=ComboMode+/rsbe python -m pytest harness/tests/test_final_smash_needs_one.py
 
 ``PPHARNESS_PLUGIN=card`` keeps the card's own plugin (the check of a plugin without this).
+
+``test_moveset_0x116_lands``: only a taunt's request is refused. Cobalt 1.35.1's Sora goes from his air
+down special's fall to 0x116 when he is on the ground, his landing (bug report #784): P1 Sora
+jumps, does down B in the air and must be in 0x116 once down, then out of it.
+
+    PPHARNESS_TEMPLATE=<mod_template.py of Cobalt 1.35.1's card> python -m pytest \
+        harness/tests/test_final_smash_needs_one.py -k lands
 """
 
 from __future__ import annotations
@@ -46,6 +53,11 @@ STATUS_APPEAL = 0x10C
 BUILDS = {
     "ComboMode+/rsbe": (("B", "DUP", "DLEFT", "DLEFT", "A", "A"), (0x11, 0x00)),
 }
+# Builds with a moveset that asks for 0x116 outside a taunt: the route, the CSS ids of the fighter
+# (Cobalt: CSSSlot6f.dat, Sora's FighterConfig 0x6f) and of P2.
+LANDS = {
+    "Cobalt": (("B", "DUP", "DLEFT", "DLEFT", "A", "A"), (0x6F, 0x00)),
+}
 
 
 def p1_status(c: Any) -> int:
@@ -53,6 +65,61 @@ def p1_status(c: Any) -> int:
         if p.port == 0 and p.action is not None:
             return int(p.action)
     return -1
+
+
+def start_versus(dolphin: Callable[..., DolphinInstance], gpu_backend: str, name: str, route, p1: int, p2: int,
+                 env: dict | None = None) -> Any:
+    """Offline Versus on Final Destination, P1 ``p1`` against P2 ``p2`` (CSS ids), 1 stock 1 minute."""
+    keep_card_plugin = PLUGIN_ENV == "card"
+    if not keep_card_plugin and not PLUGIN.exists():
+        pytest.skip(f"{PLUGIN} not built (game-code/build.sh)")
+    inst = dolphin(name, config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend),
+                   client_timeout=60.0, env=env or {})
+    d = inst.create()
+    if not keep_card_plugin:
+        patch_sd.patch_image(d / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    inst.launch()
+    inst.connect()
+    c = inst.client
+    c.wait_state("running", timeout=120)
+    B.wait_scene(c, [B.Scene.MAIN_MENU], 60 * 60)
+    B.step(c, 120)
+    for button in route:
+        B.tap(c, 0, [button], hold=4, release=4)
+        B.step(c, 60)
+    B.wait_scene(c, [B.Scene.CSS], 60 * 20)
+    B.step(c, 60)
+    B.write_rules(c, 1, 1)
+    B.wait_css_ready(c, [0, 1])
+    B.css_pick_character(c, 0, p1, timeout_frames=5400)
+    B.css_pick_character(c, 1, p2, timeout_frames=5400)
+    B.css_start(c, 0)
+    B.sss_pick_stage(c, B.STAGE_KIND["final_destination"], 0)
+    return c
+
+
+def test_moveset_0x116_lands(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    folder = os.environ.get("PPHARNESS_MOD_FOLDER") or "Project+"
+    if folder not in LANDS:
+        pytest.skip(f"no moveset known to ask for 0x116 on {folder}")
+    route, (p1, p2) = LANDS[folder]
+    c = start_versus(dolphin, gpu_backend, "fs-lands", route, p1, p2)
+    B.wait_match_start(c)
+    B.step(c, 120)
+    grounded = p1_status(c)
+    assert grounded not in (-1, STATUS_FINAL), hex(grounded)
+
+    # Jump, then down B in the air.
+    B.tap(c, 0, ["X"], hold=3, release=1)
+    B.step(c, 8)
+    B.tap(c, 0, ["B"], hold=3, release=1, main=(128, 0))
+    seen: List[int] = []
+    for _ in range(300):
+        B.step(c, 1)
+        seen.append(p1_status(c))
+    print("P1 statuses:", " ".join(f"{s:#x}" for s in seen))
+    assert STATUS_FINAL in seen, "P1 never landed into 0x116 (stuck in the fall)"
+    assert seen[-1] != STATUS_FINAL and seen.index(STATUS_FINAL) < len(seen) - 1, "P1 stayed in 0x116"
 
 
 @pytest.mark.parametrize("final", ["none", "given"])
