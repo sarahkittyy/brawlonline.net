@@ -85,7 +85,10 @@
 //! unchanged, p99 301 -> 313 s). A match whose P2P connect failed (a search
 //! again within `FAILED_REQUEUE` of it) was never played, so it makes nobody a last opponent: each
 //! of the two goes back to the one before (prod 2026-11-09, one of two who had just played failed to connect to someone
-//! else and was paired with the first again 30 s later). Two Ranked players
+//! else and was paired with the first again 30 s later). A match one of whose players searched again
+//! within `UNPLAYED_SET` (60 s) of it was quit at the start: it holds those two back but does not end
+//! a run with the opponent before (prod 2026-12-17: a third player's 12 s quit let the same two meet
+//! twice more after a minute each). Two Ranked players
 //! whose set ended in its ping check (bug report #226: the real round trip was one the game's
 //! match quality aborts a game for, and either chose not to play it) are not paired again for
 //! `ranked_avoid` (3 h): each game's next search names the other (`search.avoid`, `after`), which
@@ -170,6 +173,13 @@ pub const P2P_CONNECT_WINDOW: Duration = Duration::from_secs(8);
 /// "matched"; a pair whose tickets both came later connected and played (a quick quit, a short
 /// game), so the rematch hold applies to it, not the re-pair backoff (board card 229).
 pub const FAILED_REQUEUE: Duration = Duration::from_secs(12);
+
+/// A match one of whose two players searched again within this long of it was over before a game
+/// could be played (one quit at the start or in the ping check): it does not end a run of matches
+/// in a row with the opponent before (prod 2026-12-17, board card: a third player quit 12 s into a
+/// set and searched again 22 s after it, so two who had played twice in a row met a third and a
+/// fourth time after a minute's hold each, not five).
+pub const UNPLAYED_SET: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
@@ -819,13 +829,16 @@ struct Conn {
 
 /// A player's last Unranked or Ranked opponent, when that match was made and how many matches in a
 /// row the two have had (1: this one only), and the one before it (taken back when that match
-/// turns out not to have connected).
+/// turns out not to have connected). `unplayed`: one of the two searched again within
+/// [`UNPLAYED_SET`] of the match, so it was over before a game could be (a quit at the start): it
+/// still holds those two back, but does not end a run of matches with the one before.
 #[derive(Debug, Clone, Copy)]
 struct LastOpponent {
     opponent: Uuid,
     at: Instant,
     in_a_row: u32,
     before: Option<(Uuid, Instant, u32)>,
+    unplayed: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -3069,7 +3082,7 @@ impl Engine {
             let in_a_row = self.in_a_row(now, ua, ub) + 1;
             for (x, y) in [(ua, ub), (ub, ua)] {
                 let before = self.last_opponent.get(&x).map(|l| (l.opponent, l.at, l.in_a_row));
-                self.last_opponent.insert(x, LastOpponent { opponent: y, at: now, in_a_row, before });
+                self.last_opponent.insert(x, LastOpponent { opponent: y, at: now, in_a_row, before, unplayed: false });
             }
         }
     }
@@ -3256,10 +3269,20 @@ impl Engine {
     /// `uid` searches again within `FAILED_REQUEUE` of its last match (Slippi requeues 8 s after a
     /// failed P2P connect): the two never played, so neither counts the other as their last
     /// opponent; each goes back to the one before. If that was the pair's `max_connect_failures`th
-    /// failed connect in a row, the two are kept apart for `unconnectable_hold`.
+    /// failed connect in a row, the two are kept apart for `unconnectable_hold`. Within
+    /// [`UNPLAYED_SET`]: the two connected but did not play a game; that match stays their last
+    /// (the rematch hold applies to them) but is `unplayed`.
     fn forget_failed_opponent(&mut self, now: Instant, uid: Uuid) {
         let Some(last) = self.last_opponent.get(&uid).copied() else { return };
-        if now.saturating_duration_since(last.at) >= FAILED_REQUEUE {
+        let since = now.saturating_duration_since(last.at);
+        if since >= FAILED_REQUEUE {
+            if since < UNPLAYED_SET {
+                for (x, y) in [(uid, last.opponent), (last.opponent, uid)] {
+                    if let Some(l) = self.last_opponent.get_mut(&x).filter(|l| l.opponent == y && l.at == last.at) {
+                        l.unplayed = true;
+                    }
+                }
+            }
             return;
         }
         let key = pair_key(uid, last.opponent);
@@ -3275,7 +3298,8 @@ impl Engine {
             }
             match l.before {
                 Some((opponent, at, in_a_row)) => {
-                    self.last_opponent.insert(x, LastOpponent { opponent, at, in_a_row, before: None });
+                    self.last_opponent
+                        .insert(x, LastOpponent { opponent, at, in_a_row, before: None, unplayed: false });
                 }
                 None => {
                     self.last_opponent.remove(&x);
@@ -3394,13 +3418,19 @@ impl Engine {
     }
 
     /// How many matches in a row `a` and `b` have just had with each other: 0 unless they were
-    /// each other's last opponent (within `rematch_memory`).
+    /// each other's last opponent (within `rematch_memory`), or the last before an `unplayed` one.
     fn in_a_row(&self, now: Instant, a: Uuid, b: Uuid) -> u32 {
-        let last = |x: Uuid, y: Uuid| {
-            self.last_opponent
-                .get(&x)
-                .filter(|l| l.opponent == y && now.saturating_duration_since(l.at) < self.cfg.rematch_memory)
-                .map_or(0, |l| l.in_a_row)
+        let recent = |at: Instant| now.saturating_duration_since(at) < self.cfg.rematch_memory;
+        let last = |x: Uuid, y: Uuid| match self.last_opponent.get(&x) {
+            Some(l) if l.opponent == y => {
+                if recent(l.at) {
+                    l.in_a_row
+                } else {
+                    0
+                }
+            }
+            Some(LastOpponent { unplayed: true, before: Some((o, at, n)), .. }) if *o == y && recent(*at) => *n,
+            _ => 0,
         };
         last(a, b).min(last(b, a))
     }
@@ -5377,8 +5407,8 @@ mod tests {
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
 
         // u1 still waits. Its last opponent was u0, but once u0 has played u2 (searching again
-        // after that game, not right after the match) u0's is u2: they meet at once.
-        h.now += Duration::from_secs(30);
+        // after that game, not right after the match: `UNPLAYED_SET`) u0's is u2: they meet at once.
+        h.now += Duration::from_secs(90);
         h.advance(Duration::ZERO);
         let m = matches(&search(&mut h, &u[0]));
         assert_eq!(m.len(), 1);
@@ -5504,6 +5534,49 @@ mod tests {
         assert!(matches(&search(&mut h, &u[1])).is_empty());
         assert!(matches(&h.advance(Duration::from_secs(59))).is_empty());
         assert_eq!(matches(&h.advance(Duration::from_secs(1))).len(), 1);
+    }
+
+    /// Prod 2026-12-17: u0 and u1 had played; u1 met u2, who quit 12 s in, and searched again 22 s
+    /// after that match. The set with u2 was never played, so it does not end u0 and u1's run: their
+    /// second match still waits 60 s (it was at once), their third 5 min (it was 60 s).
+    #[test]
+    fn a_set_quit_at_the_start_does_not_end_a_run() {
+        let mut h = Harness::new(EngineConfig::default());
+        let u = h.rated(&[1500.0, 1510.0, 1490.0]);
+        let mut conn = 0;
+        let mut search = |h: &mut Harness, who: &MmUser| -> Vec<Output> {
+            conn += 1;
+            h.connect(conn, 41000);
+            h.ranked(conn, who)
+        };
+        let next_game = |h: &mut Harness| {
+            h.now += Duration::from_secs(300);
+            h.advance(Duration::ZERO);
+        };
+        search(&mut h, &u[0]);
+        assert_eq!(matches(&search(&mut h, &u[1])).len(), 1);
+        // u1 meets u2, who quits; u1 searches again 22 s after that match, u0 is searching.
+        next_game(&mut h);
+        search(&mut h, &u[1]);
+        let m = matches(&search(&mut h, &u[2]));
+        assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[2].uid));
+        search(&mut h, &u[0]);
+        h.now += Duration::from_secs(22);
+        h.advance(Duration::ZERO);
+        assert!(matches(&search(&mut h, &u[1])).is_empty());
+        // u0 has waited 22 s: u1 and u0 are paired when u1 has waited 60 s.
+        assert!(matches(&h.advance(Duration::from_secs(59))).is_empty());
+        let m = matches(&h.advance(Duration::from_secs(1)));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
+        // Their next: the third in a row, 5 min.
+        next_game(&mut h);
+        search(&mut h, &u[0]);
+        assert!(matches(&search(&mut h, &u[1])).is_empty());
+        assert!(matches(&h.advance(Duration::from_secs(299))).is_empty());
+        let m = matches(&h.advance(Duration::from_secs(1)));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
     }
 
     /// `MM_REMATCH_HOLD_SECS=0` (the test harness) turns the 5 min hold off as well.
