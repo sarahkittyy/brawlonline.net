@@ -1615,6 +1615,48 @@ def test_direct_on_a_network_that_drops_marked_packets(backend: OnlineBackend,
         g.c.mm_cancel()
 
 
+def test_direct_on_a_network_that_drops_marked_packets_from_the_countdown(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #770: every game of one player crawled through the countdown at a few frames a
+    second, waiting up to 5.6 s at a time for the host's countdown buttons, though the lobby's
+    messages and pings had come through at once (so the session kept its voice mark). Now a wait
+    of 0.5 s for the countdown's buttons or the match's inputs turns the mark off for the rest of
+    the session. PPR_GPRB_TEST_DROP_MARKED=2 on both games drops what a game sends while it is
+    marked, from the countdown on: the 3 s check passes (each heard the other), the countdown's
+    first wait unmarks both, and the match plays. The wait's line says which way the buttons
+    stalled."""
+    mark = {"PPR_GPRB_TEST_DROP_MARKED": "2"}
+    a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "gameplay-drop-marked-countdown",
+                                   ("vera", "wade"), env=(mark, mark))
+
+    def log(g: Game) -> str:
+        return (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
+
+    try:
+        online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running"
+                                    for g in (a, b)), 120, "the match to run on both")
+    finally:
+        for g in (a, b):
+            st = online_set.gstatus(g.c)
+            print(g.name, st["phase"], st.get("error"), st.get("end_reason"))
+            print("\n".join(re.findall(r".*gprb: (?:countdown input|waited|\d+ ms into the "
+                                       r"session).*", log(g))))
+    a.steps("wait 120")
+    assert all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b))
+    for g in (a, b):
+        text = log(g)
+        assert not re.search(r"gprb: 3000 ms into the session", text), g.name
+        assert re.search(r"gprb: waited \d+ ms for the countdown's buttons for game frame \d+: our "
+                         r"packets go unmarked", text), g.name
+    waits = [m for g in (a, b) for m in re.findall(r"gprb: countdown input for game frame \d+ "
+                                                   r"waited \S+ ms; agreed to frame .*", log(g))]
+    assert waits and all(re.search(r"; P\d \S+(?: \(host\))?: its own to \S+, nothing came for up "
+                                   r"to \d+ ms, from it \d+ GekkoNet datagrams and \d+ others, to "
+                                   r"it \d+ and \d+, round trip", w) for w in waits), waits
+    for g in (a, b):
+        g.c.mm_cancel()
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("preset", ["lan", "bad_wifi"])
 def test_pause_quit_in_a_direct_match(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],

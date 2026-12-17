@@ -2034,13 +2034,18 @@ bool TestPortBlocked(const sf::IpAddress& to, u16 port)
 
 // Tests: PPR_GPRB_TEST_DROP_MARKED=1: nothing the session sends goes out while its packets are
 // marked as voice (CheckMarking), as on a network that drops marked packets (bug report #578).
+// =2: only from the countdown on, as on a network that passes a trickle of marked packets (the
+// lobby's) and not the match's (bug report #770, UnmarkDue).
 bool TestMarkedDropped()
 {
-  static const bool on = [] {
+  static const char mode = [] {
     const char* v = std::getenv("PPR_GPRB_TEST_DROP_MARKED");
-    return v && v[0] == '1';
+    return v && (v[0] == '1' || v[0] == '2') ? v[0] : '\0';
   }();
-  return on && !s.unmarked && !s.state_bulk;
+  if (mode == '\0' || s.unmarked || s.state_bulk)
+    return false;
+  return mode == '1' || s.phase == Phase::Countdown || s.phase == Phase::StartBarrier ||
+         s.phase == Phase::Running;
 }
 
 // A datagram to `to:port` from the socket of its family.
@@ -3692,6 +3697,43 @@ void LogPeerDesync(int slot, s64 frame, const picojson::object& p)
 // nothing when the mark is harmless.
 constexpr std::chrono::milliseconds UNMARK_AFTER{3000};
 
+// The voice mark goes off for the rest of the session also when a wait for the other players'
+// countdown buttons or match inputs lasts this long (UnmarkDue). Bug report #770 (Windows 10,
+// wired, launcher 0.2.49): every Unranked game, against opponents who played everyone else,
+// crawled through the countdown at a few frames a second (waits of 0.3 to 5.6 s for the host's
+// countdown buttons; GekkoNet's handshake took 2 s and 13 s where it takes about 0.3) until the
+// player closed the window, and on EmissaryRecomp too. The lobby's messages and pings came
+// through at once (the peer heard 40-80 ms into the session), so CheckMarking kept the mark; the
+// round trip went from about 100 ms at the connect to 1.4 s once the session's traffic grew. A
+// queue or policer for DSCP 56 (network control's class) that passes a trickle and holds back or
+// drops the rest would do that, and other peer-to-peer games played fine on that line. Not proven
+// to be the mark; the countdown's wait line says which way the buttons stalled. In 261
+// countdowns of 15 other players' logs (bug reports #738-#768), 2 waits reached 0.5 s.
+constexpr double UNMARK_WAIT_MS = 500;
+
+// Our packets go without the voice mark for the rest of the session (under s.mutex).
+void Unmark(std::string_view why)
+{
+  if (s.unmarked)
+    return;
+  s.unmarked = true;
+  if (s.qos4)
+    s.qos4->SetBulk(true);
+  if (s.socket6)
+    s.socket6->SetBulk(true);
+  WARN_LOG_FMT(BRAWLBACK,
+               "gprb: {}: our packets go unmarked from now on (no voice priority mark; some "
+               "routers drop marked packets)",
+               why);
+}
+
+// A wait for the other players, `ms` long so far, turns the mark off (under s.mutex): see
+// UNMARK_WAIT_MS.
+bool UnmarkDue(double ms)
+{
+  return !s.unmarked && s.mode == Mode::Network && ms >= UNMARK_WAIT_MS;
+}
+
 void CheckMarking(Clock::time_point now)
 {
   if (s.marking_checked || s.mode != Mode::Network || now - s.connecting_since < UNMARK_AFTER ||
@@ -3709,15 +3751,7 @@ void CheckMarking(Clock::time_point now)
   });
   if (list.empty())
     return;
-  s.unmarked = true;
-  if (s.qos4)
-    s.qos4->SetBulk(true);
-  if (s.socket6)
-    s.socket6->SetBulk(true);
-  WARN_LOG_FMT(BRAWLBACK,
-               "gprb: {} ms into the session, {}: our packets go unmarked from now on (no voice "
-               "priority mark; some routers drop marked packets)",
-               UNMARK_AFTER.count(), list);
+  Unmark(fmt::format("{} ms into the session, {}", UNMARK_AFTER.count(), list));
 }
 
 // A packet from an address that is not a player's, dropped (under s.mutex).
@@ -8519,6 +8553,16 @@ CountdownWaitResult CountdownWait(Core::System& system, u32 frame)
     return CountdownWaitResult::Went;
   const auto t0 = Clock::now();
   bool gone = false;
+  // Each other player's datagrams both ways when the wait began, and its longest silence in it:
+  // a long wait logs them (bug report #770), so the line says which way the buttons stalled.
+  std::array<u64, MAX_LOBBY_PLAYERS> rx_gekko0{}, rx_other0{}, tx_gekko0{}, tx_other0{};
+  std::array<double, MAX_LOBBY_PLAYERS> silent_ms{};
+  ForEachPeer([&](int slot, const PeerView& p) {
+    rx_gekko0[slot] = p.rx_gekko;
+    rx_other0[slot] = p.rx_other;
+    tx_gekko0[slot] = s_tx[slot].gekko;
+    tx_other0[slot] = s_tx[slot].other;
+  });
   const bool came = HostWait(
       system,
       [&] {
@@ -8530,6 +8574,21 @@ CountdownWaitResult CountdownWait(Core::System& system, u32 frame)
         {
           gone = true;
           return true;
+        }
+        const auto now = Clock::now();
+        ForEachPeer([&](int slot, const PeerView& p) {
+          if (p.last_packet != Clock::time_point{})
+          {
+            silent_ms[slot] = std::max(
+                silent_ms[slot],
+                std::chrono::duration<double, std::milli>(now - p.last_packet).count());
+          }
+        });
+        if (const double waited = std::chrono::duration<double, std::milli>(now - t0).count();
+            UnmarkDue(waited))
+        {
+          Unmark(fmt::format("waited {:.0f} ms for the countdown's buttons for game frame {}",
+                             waited, frame));
         }
         if (s.gekko && s.gekko_started)
         {
@@ -8554,9 +8613,35 @@ CountdownWaitResult CountdownWait(Core::System& system, u32 frame)
   }
   if ((!came && !paused) || ms >= 50)
   {
-    INFO_LOG_FMT(BRAWLBACK, "gprb: countdown input for game frame {} waited {:.1f} ms{}", frame, ms,
+    // A long one: the frames each list reaches (the host fixes a frame once every player's own
+    // buttons for it are in, so a host's own list ahead of the agreed one while ours is too means
+    // ours do not reach it) and each player's datagrams in the wait.
+    std::string detail;
+    if (!paused && ms >= UNMARK_WAIT_MS)
+    {
+      const auto upto = [](size_t n) {
+        return n == 0 ? std::string("none") : std::to_string(s.cd_from + n - 1);
+      };
+      detail = fmt::format("; agreed to frame {}, ours to {}", upto(s.cd_agreed.size()),
+                           upto(s.cd_own.size()));
+      const int host = HostSlot();
+      ForEachPeer([&](int slot, const PeerView& p) {
+        if (p.left)
+          return;
+        detail += fmt::format(
+            "; P{} {}{}: its own to {}, nothing came for up to {:.0f} ms, from it {} GekkoNet "
+            "datagrams and {} others, to it {} and {}, round trip {:.0f} ms",
+            slot + 1, p.name, slot == host ? " (host)" : "", upto(p.cd_own.size()),
+            silent_ms[slot], p.rx_gekko - rx_gekko0[slot], p.rx_other - rx_other0[slot],
+            s_tx[slot].gekko.load() - tx_gekko0[slot], s_tx[slot].other.load() - tx_other0[slot],
+            p.rtt_ms);
+      });
+    }
+    INFO_LOG_FMT(BRAWLBACK, "gprb: countdown input for game frame {} waited {:.1f} ms{}{}", frame,
+                 ms,
                  came ? (gone ? " (a player left)" : "") :
-                        paused ? " (the emulation paused)" : " and never came");
+                        paused ? " (the emulation paused)" : " and never came",
+                 detail);
   }
   return came ? CountdownWaitResult::Went :
                 paused ? CountdownWaitResult::Paused : CountdownWaitResult::NeverCame;
@@ -9517,7 +9602,16 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
             NotePeerSilence(&silent_ms);
             if (!HandleGekkoFrame(system))
               return true;
-            return s.ops.adv_count > 0;
+            if (s.ops.adv_count > 0)
+              return true;
+            if (const double waited =
+                    std::chrono::duration<double, std::milli>(Clock::now() - wait_t0).count();
+                UnmarkDue(waited))
+            {
+              Unmark(fmt::format("waited {:.0f} ms at frame {} for the other players' inputs",
+                                 waited, s.current_frame));
+            }
+            return false;
           },
           std::chrono::milliseconds(2000));
       ct.ResetThrottleToNow();

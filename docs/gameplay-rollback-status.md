@@ -1794,6 +1794,26 @@ more for 12 s from game 1's stage pick. Before: the joiner logs "nothing from P1
 pieces ... unfinished: 1 of 13 pieces" and the host then the report's line; after: both wait and the
 match runs.
 
+**The mark also goes off after a long wait for the other player (bug report #770, 2026-12-16).**
+LG#954 (Windows 10, wired, AT&T, a new account) never finished a game: every Unranked game, against
+opponents on Dolphin and on the recomp who played everyone else, crawled through the countdown at a
+few frames a second (waits of 0.3-5.6 s for the host's countdown buttons, GekkoNet's handshake 2 s
+and 13 s where it takes about 0.3) until the player closed the window; a later try on the recomp also
+ended within half a minute. The lobby's messages and pings came at once (the peer heard 40-80 ms into the session),
+so `CheckMarking` kept the mark; the round trip went from about 100 ms at the connect to 1.4 s by the
+barrier once the session's traffic grew. Other peer-to-peer games played fine on that line. A queue or
+policer for CS7 that passes a trickle and holds back or drops the rest fits; it is not proven. Now a
+wait of 0.5 s (`UNMARK_WAIT_MS`) for the countdown's buttons (`CountdownWait`) or for the match's
+inputs (`RunFrame`'s wait on the peer) unmarks the session's packets for the rest of the session,
+logged "waited 500 ms for the countdown's buttons for game frame N: our packets go unmarked ...".
+Each side unmarks on its own wait, so both directions lose the mark. In 261 countdowns of 15 other
+players' logs (bug reports #738-#768), 2 waits reached 0.5 s. A countdown wait of 0.5 s or more now
+also logs the frames the agreed list and our own reach, and per player its own list's frame, its
+longest silence, the datagrams both ways in the wait and the round trip, so the next report shows
+which way the buttons stalled. Test knob `PPR_GPRB_TEST_DROP_MARKED=2`: marked packets are dropped
+only from the countdown on. Tested: `test_direct_on_a_network_that_drops_marked_packets_from_the_countdown`
+(both games pass the 3 s check, unmark on their first long countdown wait, and the match runs).
+
 ## Display lists are preprocessed once (2026-11-17)
 
 **Why.** With the deterministic GPU thread (gameplay sessions, replays and spectating, whole-machine sessions) the CPU thread preprocesses every command before the GPU thread runs it, so that what the game can see of the GPU (PE tokens, draw done, the GPU's time) happens at the same emulated time on every machine. For a display list that is two jobs: copy the list into the aux FIFO (the GPU thread runs the copy, since guest memory can change before it gets there) and parse every command in it. A P+ pass that draws calls 611 display lists, 320 KiB (Final Destination, Mario and Marth), nearly all the same models and materials as the pass before; hidden re-run passes (above) call none. Before this change (main at 83fc6b35) this preprocessing was ~12% of the CPU thread at rollback distance 2 (perf, FD replay), about 170 us of every pass that draws, and every frame's shown pass draws.
