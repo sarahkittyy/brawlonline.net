@@ -1376,6 +1376,57 @@ def test_room_play_line_as_a_column(play_game: Game) -> None:
     g.shot("21-ruleset-column")
 
 
+MSG_DRAW_CALLBACK = 0x8006B9BC   # Message's draw callback (its vtable +0x1C); its next at +0x18
+CSS_RULE_MODEL = 0x150           # P+'s CSS task: the rule line's MuObject (build.cpp CSS_MODEL_V32)
+
+
+def rule_line_callbacks(g: Game) -> list[int]:
+    """The message windows' draw callbacks in the CSS rule line model's chain (ScnObj +0xD4), in
+    order; a loop raises."""
+    scene = g.u32(g.u32(0x805A0060) + 4)
+    task = g.u32(scene + 0x400)
+    mdl = g.u32(g.u32(task + CSS_RULE_MODEL) + 0x10)
+    ptr = lambda p: 0x80000000 <= p < 0x81800000 or 0x90000000 <= p < 0x94000000  # noqa: E731
+    seen: list[int] = []
+    cb = g.u32(mdl + 0xD4)
+    while ptr(cb) and ptr(g.u32(cb)) and g.u32(g.u32(cb) + 0x1C) == MSG_DRAW_CALLBACK:
+        assert cb not in seen, "the rule line's draw callbacks loop: %s -> %08x" % (["%08x" % x for x in seen], cb)
+        seen.append(cb)
+        cb = g.u32(cb + 0x18)
+    return seen
+
+
+def test_room_bar_places_after_the_css(play_game: Game) -> None:
+    """A build's bar places (LAYOUT cssBar) that come after the room's character select attached
+    its windows (the server's hello late: bug report #812, R+ on EmissaryRecomp) move the windows:
+    each is attached again, and taken out of the rule line model's draw chain first. Attached on
+    top of itself the chain was a loop, and the next draw's message callbacks called each other
+    until the stack ran out."""
+    g = play_game
+    g.c.game_bridge_config(enabled=False)
+    create_room(g)
+    g.wait(60)
+    before = rule_line_callbacks(g)
+    assert len(before) >= 3, before   # window 0 (the CSS's rule line), the room's code and lines
+    sim = g.sim
+    sim.layout = {**sim.layout, "cssBar": ppom.layout_of("rex_")["cssBar"]}
+    assert ppom.write_layout(g.c, sim.b, sim.layout, seq=2)   # as GameBridge writes a late hello's
+    # (Not sim.service, which waits for frames: the game stopped in the loop.)
+    polls = g.c.status().input_polls
+    deadline = time.monotonic() + 20.0
+    while g.c.status().input_polls < polls + 120:
+        if time.monotonic() > deadline:
+            pytest.fail("the game stopped after the bar's places changed (its draw's message "
+                        "callbacks called each other until the stack ran over the heap)")
+        time.sleep(0.2)
+    assert "cssBar" in ppom.read_layout(g.c, sim.b)["set"]
+    after = rule_line_callbacks(g)
+    assert sorted(after) == sorted(before), (before, after)
+    g.wait(60)
+    assert g.scene() == "scSelctCharacter", g.scene()
+    g.shot("22-bar-places-after-the-css")
+
+
 KANA_NAMES = ("にゃwにゃ", "サクラサクラサクラサクラサクラ")
 KANA_RULESET = "ルール"   # 9 bytes as UTF-8
 

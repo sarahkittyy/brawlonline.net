@@ -101,6 +101,40 @@ namespace Online {
         return false;
     }
 
+    // MuMsg::attachScnMdlSimple (0x800B8C90) attaches a window through Message::attachMsgBuf
+    // (0x8006B518): the window's draw callback (its buffer, Message+0x1D8 [window], +0x20) goes at
+    // the head of the model's callback chain (ScnObj +0xD4), with the callback that was there as
+    // its next (+0x18). Nothing takes it out first, so a window attached again to a model that had
+    // it already made the chain a loop, and the next draw's callbacks (Message's 0x8006B9BC, which
+    // calls its next before drawing) called each other until the stack ran out (bug report #812:
+    // R+'s bar places came with the server's hello after the character select had attached the
+    // bar's windows, which re-attached them; EmissaryRecomp closed with a stack overflow). So a
+    // window already in the chain is taken out of it first, and the attach is as the first one.
+    static const u32 MSG_DRAW_CALLBACK = 0x8006B9BC;   // a message callback's vtable +0x1C
+    void attachMsgWindow(MuMsg* msg, u32 window, u32 scnMdl, u32 node, float size)
+    {
+        u8* message = msg ? (u8*)msg->m_message : NULL;
+        u32 bufs = isPtr((u32)message) ? *(u32*)(message + 0x1D8) : 0;
+        u32 buf = isPtr(bufs) ? *(u32*)(bufs + 4 * window) : 0;
+        if (isPtr(buf) && isPtr(scnMdl)) {
+            const u32 own = buf + 0x20;
+            u32* link = (u32*)(scnMdl + 0xD4);
+            // Through the chain's message callbacks (another kind's next is not at +0x18).
+            for (int i = 0; i < 32 && isPtr(*link); i++) {
+                const u32 cb = *link;
+                if (cb == own) {
+                    *link = *(u32*)(own + 0x18);
+                    break;
+                }
+                const u32 vt = *(u32*)cb;
+                if (!isPtr(vt) || *(u32*)(vt + 0x1C) != MSG_DRAW_CALLBACK) break;
+                link = (u32*)(cb + 0x18);
+            }
+        }
+        typedef void (*AttachFn)(MuMsg*, u32, u32 scnMdl, u32 node, float size);
+        ((AttachFn)0x800B8C90)(msg, window, scnMdl, node, size);
+    }
+
     static bool hkPrintIndex(MuMsg* self, u32 window, u32 line, void* msbin)
     {
         PPOM::Debug& dbg = PPOM::g_block.debug;

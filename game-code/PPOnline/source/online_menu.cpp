@@ -2307,8 +2307,8 @@ namespace OnlineMenu {
         u32 bufs = isPtr((u32)message) ? *(u32*)(message + 0x1D8) : 0;
         if (!isPtr(mdl) || !isPtr(bufs) || *(u32*)((u8*)m + 0x10) <= OWN_WINDOW) return;
         float size = *(float*)(*(u32*)bufs + 0x28);   // window 0's (Message::attachMsgBuf)
-        typedef void (*AttachFn)(MuMsg*, u32, u32 scnMdl, u32 node, float size);
-        ((AttachFn)0x800B8C90)(m, OWN_WINDOW, mdl, 0, size);   // MuMsg::attachScnMdlSimple
+        // (Again after the places changed: taken off the model first, bug report #812.)
+        Online::attachMsgWindow(m, OWN_WINDOW, mdl, 0, size);   // MuMsg::attachScnMdlSimple
         WindowSetting* ws = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * OWN_WINDOW);
         const float* place = cssPlace();
         ws->x1 = place[4];
@@ -3238,8 +3238,7 @@ namespace OnlineMenu {
             u32 bufs = isPtr((u32)message) ? *(u32*)(message + 0x1D8) : 0;
             if (!isPtr(mdl) || !isPtr(bufs) || *(u32*)((u8*)m + 0x10) <= GAMES_WINDOW) return;
             float size = *(float*)(*(u32*)bufs + 0x28);
-            typedef void (*AttachFn)(MuMsg*, u32, u32 scnMdl, u32 node, float size);
-            ((AttachFn)0x800B8C90)(m, GAMES_WINDOW, mdl, 0, size);
+            Online::attachMsgWindow(m, GAMES_WINDOW, mdl, 0, size);
             s_gamesLineLook[0] = s_gamesLineLook[1] = -1.0f;
             s.gamesPrinted[0] = 1;   // not printed yet
             s.gamesShown = true;
@@ -4035,8 +4034,7 @@ namespace OnlineMenu {
             u32 bufs = isPtr((u32)message) ? *(u32*)(message + 0x1D8) : 0;
             if (!isPtr(mdl) || !isPtr(bufs) || *(u32*)((u8*)m + 0x10) <= ROOM_PLAY_WINDOW) return;
             float size = *(float*)(*(u32*)bufs + 0x28);
-            typedef void (*AttachFn)(MuMsg*, u32, u32 scnMdl, u32 node, float size);
-            ((AttachFn)0x800B8C90)(m, ROOM_HOST_WINDOW, mdl, 0, size);
+            Online::attachMsgWindow(m, ROOM_HOST_WINDOW, mdl, 0, size);
             WindowSetting* ws = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * ROOM_HOST_WINDOW);
             const float* place = cssPlace();
             ws->x1 = place[7];
@@ -4050,7 +4048,7 @@ namespace OnlineMenu {
             m->setAlignMode(ROOM_HOST_WINDOW, MuMsg::Align_Left);
             m->setFontColor(ROOM_HOST_WINDOW, roomTextColour(0), roomTextColour(1), roomTextColour(2), 0xFF);
             s.roomBtnPrinted[0][0] = 1;   // not printed yet
-            ((AttachFn)0x800B8C90)(m, ROOM_PLAY_WINDOW, mdl, 0, size);
+            Online::attachMsgWindow(m, ROOM_PLAY_WINDOW, mdl, 0, size);
             WindowSetting* wp = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * ROOM_PLAY_WINDOW);
             wp->x1 = place[10];
             wp->x2 = place[11];

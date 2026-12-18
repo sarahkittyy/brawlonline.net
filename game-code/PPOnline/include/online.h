@@ -22,6 +22,10 @@ namespace Online {
     // Message system.
     const char* msbinLine(const void* msbin, int line, int* outLen);
     bool msbinLineContains(const void* msbin, int line, const char* needle);
+    // MuMsg::attachScnMdlSimple (window `window` of `msg` on text node `node` of `scnMdl`), taking
+    // that window's draw callback out of the model's callback chain first when it is there
+    // (online.cpp: attached twice, the chain was a loop).
+    void attachMsgWindow(MuMsg* msg, u32 window, u32 scnMdl, u32 node, float size);
 }
 
 namespace Text {
