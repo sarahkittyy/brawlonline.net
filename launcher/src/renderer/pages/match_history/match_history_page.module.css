@@ -110,7 +110,7 @@
 
 .setRow {
   display: grid;
-  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) 66px auto 72px;
+  grid-template-columns: minmax(70px, 120px) minmax(140px, 1fr) 66px auto 72px;
   align-items: center;
   gap: 12px;
   padding: 10px 10px 10px 16px;
@@ -311,6 +311,10 @@
   min-width: 0;
 }
 
+.gameFighter {
+  display: flex;
+}
+
 .gameButtons {
   display: flex;
   gap: 2px;
@@ -370,7 +374,7 @@
 /* A narrow page: the tiles go under the row. */
 @container (max-width: 700px) {
   .setRow {
-    grid-template-columns: minmax(90px, 130px) minmax(0, 1fr) 60px 72px;
+    grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) 60px 72px;
   }
 
   .tiles {

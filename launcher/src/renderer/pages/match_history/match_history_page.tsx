@@ -861,11 +861,15 @@ const SetGame = ({
         {players.map((p, i) => (
           <React.Fragment key={p.port}>
             {i > 0 && (!game.isTeams || p.teamId !== players[i - 1].teamId) && <span className={styles.dim}>vs</span>}
-            <FighterIcon
-              build={game.gameBuild}
-              player={p}
-              className={p.isWinner || !game.players.some((q) => q.isWinner) ? undefined : styles.tileLoser}
-            />
+            <Tooltip title={p.displayName || p.tag || p.connectCode || ""}>
+              <span className={styles.gameFighter}>
+                <FighterIcon
+                  build={game.gameBuild}
+                  player={p}
+                  className={p.isWinner || !game.players.some((q) => q.isWinner) ? undefined : styles.tileLoser}
+                />
+              </span>
+            </Tooltip>
           </React.Fragment>
         ))}
       </span>
