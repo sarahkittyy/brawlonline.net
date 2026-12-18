@@ -14,15 +14,22 @@ import { customFontFamily, customLauncherFont, launcherFontFamily } from "@/styl
 import { ThemeColorPickerMessages as Messages } from "./theme_color_picker.messages";
 import styles from "./theme_color_picker.module.css";
 
-/** The installed fonts, asked for once (the app reads them once a run too); a failure is asked again next time. */
+/**
+ * The installed fonts, asked for once (the app reads them once a run too). Any failure is an empty list, asked
+ * again at the next open: a call that throws (an app without the endpoint, as a page newer than its app) must not
+ * leave the list loading.
+ */
 let systemFonts: Promise<string[]> | null = null;
-function loadSystemFonts(): Promise<string[]> {
+export function loadSystemFonts(): Promise<string[]> {
   if (!systemFonts) {
-    systemFonts = window.launcher.common.listSystemFonts().catch((err: unknown) => {
-      log.error("Could not list the installed fonts", err);
-      systemFonts = null;
-      return [];
-    });
+    systemFonts = Promise.resolve()
+      .then(() => window.launcher.common.listSystemFonts())
+      .then((families) => (Array.isArray(families) ? families : []))
+      .catch((err: unknown) => {
+        log.error("Could not list the installed fonts", err);
+        systemFonts = null;
+        return [];
+      });
   }
   return systemFonts;
 }
@@ -92,6 +99,7 @@ export const PickYourOwnFont = ({ font, onPick, onOpenChange }: PickYourOwnFontP
       >
         <TextField
           size="small"
+          hiddenLabel={true}
           autoFocus={true}
           placeholder={Messages.search()}
           value={query}
