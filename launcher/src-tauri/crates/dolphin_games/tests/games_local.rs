@@ -419,3 +419,102 @@ async fn refuses_a_launcher_file_that_is_not_the_catalogs() {
     assert!(err.message.contains("launcher file"), "{err}");
     assert!(s.games.installed().await.iter().all(|g| g.partial == Some(true)));
 }
+
+/// A store with two games ("a", then "b", each a launcher and a card) and a Games over it whose Other Games hook
+/// (`on_installed`) waits for `gates[game]` when the list it is given first has that game.
+fn two_games(ctx: &Ctx, gates: [Arc<tokio::sync::Notify>; 2]) -> Games {
+    let mut files = Vec::new();
+    let mut games = Vec::new();
+    for (n, id) in ["a", "b"].into_iter().enumerate() {
+        let card = make_card(8, 11 + n as u32, 0);
+        let launcher = format!("launcher of {id}").into_bytes();
+        let pack = make_pack(&card, 1 << 30);
+        files.push((format!("{BASE}{id}/launcher.bin"), launcher.clone()));
+        files.push((format!("{BASE}{id}/card.index"), pack.index.clone()));
+        files.push((format!("{BASE}{id}/card.pack.000"), pack.parts[0].clone()));
+        games.push(json!({
+            "id": id, "name": id.to_uppercase(), "release": "1", "disc": "RSBE01",
+            "launcher": { "name": "Launcher.elf", "file": format!("{id}/launcher.bin"), "bytes": launcher.len(), "sha256": sha(&launcher) },
+            "card": {
+                "bytes": card.len(),
+                "packedBytes": pack.parts[0].len(),
+                "index": { "file": format!("{id}/card.index"), "bytes": pack.index.len(), "sha256": sha(&pack.index) },
+                "parts": [{ "file": format!("{id}/card.pack.000"), "bytes": pack.parts[0].len() }],
+            },
+        }));
+    }
+    let catalog = json!({ "format": 1, "games": games }).to_string();
+    let store = FakeStore::new(files);
+    let mut options = GamesOptions::new(
+        {
+            let root = ctx.dir.path("games");
+            move || root.clone()
+        },
+        format!("{BASE}catalog.json"),
+    );
+    options.fetch = Some(Arc::new(FnFetch(move |_url: &str, _range: Option<String>| Ok(response(200, vec![], catalog.clone().into_bytes())))));
+    options.fetch_range = Some(store.fetch_range());
+    let waited = Arc::new(Mutex::new(Vec::<String>::new()));
+    options.on_installed = Some(Arc::new(move |list: Vec<InstalledGame>, _removed| {
+        let new = list.iter().map(|g| g.id.clone()).find(|id| !waited.lock().unwrap().contains(id));
+        let gate = new.map(|id| {
+            waited.lock().unwrap().push(id.clone());
+            gates[usize::from(id == "b")].clone()
+        });
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.notified().await;
+            }
+            Ok(())
+        })
+    }));
+    Games::new(options)
+}
+
+/// Polls the state until `done` says so (each download and hook runs on its own task).
+async fn until(games: &Games, done: impl Fn(&ppo_dolphin_games::types::GamesState) -> bool) {
+    for _ in 0..500 {
+        if done(&games.state(false).await.unwrap()) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("the state never got there");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_ask_for_a_game_ends_with_its_download_not_after_the_games_asked_for_between() {
+    // Board card, 2026-12-18: Cobalt X then R+ downloaded, Create room of Cobalt asked for Cobalt again: that ask
+    // waited behind R+'s download, so the room did too.
+    let ctx = Ctx::new();
+    let gates = [Arc::new(tokio::sync::Notify::new()), Arc::new(tokio::sync::Notify::new())];
+    let games = two_games(&ctx, gates.clone());
+    let first = tokio::spawn({
+        let g = games.clone();
+        async move { g.install("a").await }
+    });
+    // A's files are down; Other Games is taking it (the job has ended).
+    until(&games, |s| s.job.is_none() && s.games[0].status == EntryStatus::Installed).await;
+    let b = tokio::spawn({
+        let g = games.clone();
+        async move { g.install("b").await }
+    });
+    until(&games, |s| s.queued.len() == 1).await;
+    let again = tokio::spawn({
+        let g = games.clone();
+        async move { g.install("a").await }
+    });
+    until(&games, |s| s.queued.len() == 2).await;
+    // Not whole for the second ask while Other Games has not got it yet.
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    assert!(!again.is_finished());
+    gates[0].notify_one();
+    first.await.unwrap().unwrap();
+    // B downloads and waits in its hook; the second ask for A has ended all the same.
+    let state = tokio::time::timeout(std::time::Duration::from_secs(5), again).await.expect("the second ask for A waited for B").unwrap().unwrap();
+    assert_eq!(state.games[0].status, EntryStatus::Installed);
+    assert!(!b.is_finished());
+    gates[1].notify_one();
+    b.await.unwrap().unwrap();
+    assert_eq!(games.state(false).await.unwrap().queued, Vec::<Value>::new());
+}

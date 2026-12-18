@@ -144,6 +144,9 @@ struct St {
     queued: Vec<Queued>,
     /// The next [`Queued::token`].
     queued_made: u64,
+    /// The game an install call has the turn for, from before its download to after Other Games has it (the
+    /// job ends before that): until then it is not whole for a call waiting its turn.
+    turn_of: Option<String>,
     error: Option<GamesStateError>,
     last_emit: f64,
 }
@@ -192,6 +195,9 @@ struct Inner {
     options: Mutex<GamesOptions>,
     st: Mutex<St>,
     running: tokio::sync::Mutex<()>,
+    /// Counts the installs that ended: a call waiting its turn looks whether its game is whole now
+    /// (another call for it got it), rather than waiting behind other games' downloads.
+    installs_ended: tokio::sync::watch::Sender<u64>,
 }
 
 /// An `installed.json`, as read (any other keys it has are kept when it is written again).
@@ -416,7 +422,12 @@ pub struct Games(Arc<Inner>);
 
 impl Games {
     pub fn new(options: GamesOptions) -> Self {
-        Games(Arc::new(Inner { options: Mutex::new(options), st: Mutex::new(St::default()), running: tokio::sync::Mutex::new(()) }))
+        Games(Arc::new(Inner {
+            options: Mutex::new(options),
+            st: Mutex::new(St::default()),
+            running: tokio::sync::Mutex::new(()),
+            installs_ended: tokio::sync::watch::Sender::new(0),
+        }))
     }
 
     fn opts(&self) -> GamesOptions {
@@ -756,17 +767,69 @@ impl Games {
                 tokio::task::yield_now().await;
                 self.take_queued(&mine);
                 tokio::spawn(emit);
-                let result = self.do_install(id).await;
+                let result = self.do_install_in_turn(id).await;
                 drop(turn);
                 return result;
             }
             tokio::spawn(emit);
         }
-        let turn = self.0.running.lock().await;
+        let Some(turn) = self.turn_unless_newest(id).await else {
+            // Whole and the catalog's newest already (the download asked for first got it): nothing to wait for.
+            self.take_queued(&mine);
+            self.emit(true).await;
+            return self.state(false).await;
+        };
         self.take_queued(&mine);
-        let result = self.do_install(id).await;
+        let result = self.do_install_in_turn(id).await;
         drop(turn);
         result
+    }
+
+    /// `do_install` with the turn held: tells the calls waiting theirs when it has ended.
+    async fn do_install_in_turn(&self, id: &str) -> GamesResult<GamesState> {
+        self.st().turn_of = Some(id.to_owned());
+        let result = self.do_install(id).await;
+        self.st().turn_of = None;
+        self.0.installs_ended.send_modify(|n| *n += 1);
+        result
+    }
+
+    /// The turn to download game `id`, or `None` once the game is whole at the catalog's newest release before then.
+    /// Board card, 2026-12-18: Create room of Cobalt X while it updated asked for its download a second time; that call
+    /// waited behind R+'s download, asked for after Cobalt's, so the room waited for R+ (Cobalt's chip showed the wait).
+    async fn turn_unless_newest(&self, id: &str) -> Option<tokio::sync::MutexGuard<'_, ()>> {
+        let mut ended = self.0.installs_ended.subscribe();
+        if self.is_newest_here(id).await {
+            return None;
+        }
+        // (The lock's future keeps this call's place in the line while it waits.)
+        let turn = self.0.running.lock();
+        tokio::pin!(turn);
+        loop {
+            tokio::select! {
+                biased;
+                turn = &mut turn => return Some(turn),
+                changed = ended.changed() => {
+                    if changed.is_ok() && self.is_newest_here(id).await {
+                        return None;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Game `id` is on this computer, whole, at the catalog's release, and no install call of it has the turn.
+    async fn is_newest_here(&self, id: &str) -> bool {
+        if self.st().turn_of.as_deref() == Some(id) {
+            return false;
+        }
+        let Some(game) = self.read_catalog(false).await.into_iter().find(|g| g.id == id) else {
+            return false;
+        };
+        match self.record(id).await {
+            Some(record) if record.complete() && record.release() == game.release => self.files_here(id, &record).await,
+            _ => false,
+        }
     }
 
     /// `this.queued.splice(this.queued.indexOf(id), 1)`: the first value `===` this call's id (an
