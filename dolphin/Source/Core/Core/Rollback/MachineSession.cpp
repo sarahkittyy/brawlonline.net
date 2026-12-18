@@ -3691,8 +3691,9 @@ void NetThread()
         }
         if (s.image_tx_sent >= s.image_tx.size())
         {
-          s.image_tx.clear();
-          s.image_tx.shrink_to_fit();
+          // (Given back by swapping it out: shrink_to_fit does nothing in Dolphin's Linux build,
+          // libstdc++ without exceptions, bug report #821.)
+          std::vector<u8>().swap(s.image_tx);
         }
       }
     }

@@ -119,13 +119,16 @@ void Keyframes::Worker()
       if (compress2(packed.data(), &size, key->raw.data(), static_cast<uLong>(key->raw.size()), 1) ==
           Z_OK)
       {
-        packed.resize(size);
-        packed.shrink_to_fit();
+        // A copy of just the packed bytes, and the buffers given back by swapping them out:
+        // shrink_to_fit does nothing in libstdc++ built without exceptions (Dolphin's Linux build,
+        // -fno-exceptions), so there every keyframe kept its whole copy and compressBound's buffer
+        // (bug report #821).
+        std::vector<u8> exact(packed.begin(), packed.begin() + size);
+        std::vector<u8>().swap(packed);
         lk.lock();
-        key->packed = std::move(packed);
+        key->packed = std::move(exact);
         key->packed_raw = static_cast<u32>(key->raw.size());
-        key->raw.clear();
-        key->raw.shrink_to_fit();
+        std::vector<u8>().swap(key->raw);
         key->ready = true;
         m_done_cv.notify_all();
         Trim();
@@ -149,10 +152,11 @@ void Keyframes::Trim()
 {
   // (m_mutex held.) Over the budget: every other keyframe of the older half goes (never the
   // first), so the ones near where the replay is stay dense.
+  // (Counted by capacity: the memory the buffers take, not only what they hold.)
   const auto bytes = [this] {
     u64 n = 0;
     for (const auto& [f, k] : m_keys)
-      n += k->raw.size() + k->packed.size();
+      n += k->raw.capacity() + k->packed.capacity();
     return n;
   };
   while (bytes() > MAX_BYTES && m_keys.size() > 2)
@@ -242,7 +246,7 @@ u64 Keyframes::Bytes() const
   std::lock_guard lk(m_mutex);
   u64 n = 0;
   for (const auto& [f, k] : m_keys)
-    n += k->raw.size() + k->packed.size();
+    n += k->raw.capacity() + k->packed.capacity();
   return n;
 }
 
