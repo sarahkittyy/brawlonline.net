@@ -20,6 +20,7 @@ pub mod logs_archive;
 pub mod netplay_networks;
 pub mod network_diagnostics;
 pub mod network_report;
+pub mod power_info;
 pub mod setup;
 pub mod traceroute;
 pub mod update_engine;

@@ -196,6 +196,9 @@ impl AppForMain for FakeApp {
     fn displays(&self) -> Option<(Vec<DisplayLike>, Option<DisplayLike>)> {
         None
     }
+    fn power_state(&self) -> Option<String> {
+        None
+    }
     fn show_save_dialog(&self, _options: SaveDialogOptions) -> BoxFuture<'static, MainResult<SaveDialogResult>> {
         // The golden's dialog is cancelled.
         async { Ok(SaveDialogResult { canceled: true, file_path: None }) }.boxed()

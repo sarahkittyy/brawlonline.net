@@ -207,6 +207,9 @@ impl AppForMain for FakeApp {
         let display = DisplayLike { id: 1.0, width: 2560.0, height: 1440.0, scale_factor: 1.25, display_frequency: Some(143.9) };
         Some((vec![display.clone()], Some(display)))
     }
+    fn power_state(&self) -> Option<String> {
+        (self.platform == "linux").then(|| "CPU limit 1600 of 4900 MHz; platform profile low-power".to_string())
+    }
     fn show_save_dialog(&self, options: SaveDialogOptions) -> BoxFuture<'static, MainResult<SaveDialogResult>> {
         self.dialogs.lock().unwrap().push(options);
         let chosen = self.save_as.lock().unwrap().clone();
@@ -342,6 +345,7 @@ async fn system_txt_has_its_lines_in_order() {
          Display session: session wayland, desktop -, WAYLAND_DISPLAY unset, DISPLAY unset, --ozone-platform -, --ozone-platform-hint -, \
          ELECTRON_OZONE_PLATFORM_HINT -\n\
          Displays: 2560x1440 at 1.25x 144 Hz (the window's)\n\
+         Power: CPU limit 1600 of 4900 MHz; platform profile low-power\n\
          Interface size: 100 %\n\
          Netplay Dolphin: /dolphins/netplay/Dolphin.exe (0.2.44)\n\
          Playback Dolphin: /dolphins/playback/Dolphin.exe (version unknown)\n\
@@ -350,7 +354,8 @@ async fn system_txt_has_its_lines_in_order() {
          SD card: 2 GB, plugin 0.2.44\n"
     );
     // Only Linux has the session's line.
-    assert!(!system_info(&rig("win32").deps_for_text).await.contains("Display session"));
+    let windows = system_info(&rig("win32").deps_for_text).await;
+    assert!(!windows.contains("Display session") && !windows.contains("Power:"));
 }
 
 #[test]

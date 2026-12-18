@@ -176,6 +176,9 @@ pub trait AppForMain: Send + Sync {
     fn switch_value(&self, name: &str) -> String;
     /// `screen.getAllDisplays()` and the display of the first visible window; `None` when reading them fails.
     fn displays(&self) -> Option<(Vec<DisplayLike>, Option<DisplayLike>)>;
+    /// Linux: the CPU's clocks and limits, the power profile, charger and battery, the AMD GPUs' power caps
+    /// ([`crate::power_info::linux_power_line`]); `None` elsewhere.
+    fn power_state(&self) -> Option<String>;
     fn show_save_dialog(&self, options: SaveDialogOptions) -> BoxFuture<'static, MainResult<SaveDialogResult>>;
     /// `shell.showItemInFolder(path)`.
     fn show_item_in_folder(&self, path: &str);
@@ -564,6 +567,10 @@ pub async fn system_info(deps: &MainSetup) -> String {
         "Displays",
         app.displays().map(|(all, own)| describe_displays(&all, own.as_ref())).unwrap_or_else(|| "unknown".to_string()),
     ));
+    // What held the PC's clocks down (bug report #814: a ROG Ally on SteamOS ran the game at half speed).
+    if let Some(power) = app.power_state() {
+        lines.push(("Power", power));
+    }
     lines.push(("Interface size", format!("{} %", js::number_to_string(settings.interface_zoom().unwrap_or(100.0)))));
     lines.push(("Netplay Dolphin", dolphin_line(DolphinLaunchType::Netplay)));
     lines.push(("Playback Dolphin", dolphin_line(DolphinLaunchType::Playback)));

@@ -294,6 +294,9 @@ impl AppForMain for MainApp {
         let window = self.0.app.get().and_then(|app| app.webview_windows().values().find(|w| w.is_visible().unwrap_or(false)).cloned());
         crate::host::system::displays(window.as_ref().and_then(native_handle))
     }
+    fn power_state(&self) -> Option<String> {
+        (self.platform() == "linux").then(ppo_main::power_info::linux_power_line)
+    }
     fn show_save_dialog(&self, options: SaveDialogOptions) -> BoxFuture<'static, MainResult<SaveDialogResult>> {
         async move { Ok(crate::host::save_dialog::show_save_dialog(options).await) }.boxed()
     }
