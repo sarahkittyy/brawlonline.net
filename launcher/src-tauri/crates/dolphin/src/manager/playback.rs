@@ -588,7 +588,18 @@ impl DolphinManager {
         }
         let weak = self.weak();
         let close_id = id.to_owned();
-        playback_instance.on_close(move |exit_code, _signal| {
+        let what = if render.is_some() { "Render Dolphin" } else { "Playback Dolphin" };
+        playback_instance.on_close(move |exit_code, signal| {
+            // Only an exit that was not a clean one (a crash, or killed: SIGKILL is also what Linux's
+            // out-of-memory killer sends), so the bug report says how it ended (bug report #821);
+            // not one the launcher itself ended for a newer one.
+            if (exit_code != Some(0) || signal.is_some()) && !created.replaced() {
+                LOG.warn(format!(
+                    "{what} exit code: {}, signal: {}",
+                    super::emissary_launch::exit_code_hex(exit_code),
+                    super::emissary_launch::signal_text(signal.as_deref())
+                ));
+            }
             let manager = DolphinManager::from_weak(&weak);
             let emissary = emissary.clone();
             let created = created.clone();
