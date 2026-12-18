@@ -1621,6 +1621,28 @@ void Matchmaking::HandleConnecting()
     SetError(ErrorSource::Client, "Couldn't Create Client");
     return;
   }
+  P2PLink::HostPtr client6;
+  // A way out of here other than the hand-off at the end or connect_failed (the search ended
+  // meanwhile: the game cancelled it, or a new search replaced it) tells the players we reached
+  // that we gave the match up (LEFT_DISCONNECT_DATA), and they give it up at once too
+  // (note_gave_up below). A connect that failed stays as it was: a room's server or mm tells the
+  // others. Until 2026-12-18 the hosts were destroyed without a word
+  // (bug report #831: a player cancelled the search 0.2 s after the match was found, while the
+  // two were connected; the other's connect went on to a session and waited on the CSS for a
+  // player it never heard from, 20 s before it gives up).
+  struct GiveUpOnExit
+  {
+    P2PLink::HostPtr& host;
+    P2PLink::HostPtr& host6;
+    bool tell = true;
+    ~GiveUpOnExit()
+    {
+      // No linger: the disconnect leaves once (a lost one leaves the others their own timeouts),
+      // and none is still being retransmitted when this port is bound again.
+      if (tell && (host || host6))
+        P2PLink(std::move(host), {}, std::move(host6), {}).Release(0, P2PLink::LEFT_DISCONNECT_DATA);
+    }
+  } give_up_on_exit{client, client6};
 
   // The host is bound already, so a peer's early packets wait in its socket instead of meeting a
   // closed port; ours leave OPEN_LEAD_MS after the openers (see there).
@@ -1710,7 +1732,6 @@ void Matchmaking::HandleConnecting()
   // IPv6 (Online/Ipv6.h): a second host on this machine's IPv6 address and the same port, and a
   // connect to every player that has an IPv6 address too, at the same time as the IPv4 ones. The
   // IPv4 connects above and below are as they were; without IPv6 nothing else runs.
-  P2PLink::HostPtr client6;
   std::vector<ENetPeer*> servers6(remote_player_count, nullptr);
   std::vector<ENetAddress> remote_addrs6(remote_player_count);
   std::vector<bool> has6(remote_player_count, false);
@@ -1777,6 +1798,96 @@ void Matchmaking::HandleConnecting()
   u64 next_punch = start_time;
   std::vector<bool> connections(remote_player_count, false);
   bool connected = false;
+
+  // The players (by remote index) whose game gave the match up (GiveUpOnExit): a disconnect with
+  // LEFT_DISCONNECT_DATA on the connection we would hand off (IPv4, else IPv6). Any other
+  // disconnect is not one: a connect that worked releases its link after its settle, which can
+  // come during ours.
+  std::vector<int> gave_up;
+  const auto note_gave_up = [&](const ENetEvent& ev, bool v6) {
+    if (ev.type != ENET_EVENT_TYPE_DISCONNECT || ev.data != P2PLink::LEFT_DISCONNECT_DATA)
+      return;
+    for (size_t i = 0; i < remote_player_count; i++)
+    {
+      const bool ours = v6 ? !connections[i] && connections6[i] && servers6[i] == ev.peer :
+                             connections[i] && servers[i] == ev.peer;
+      if (ours && std::find(gave_up.begin(), gave_up.end(), static_cast<int>(i)) == gave_up.end())
+        gave_up.push_back(static_cast<int>(i));
+    }
+  };
+  const auto log_gave_up = [&](const char* when) {
+    for (const int i : gave_up)
+    {
+      const size_t p = RemotePlayer(match, static_cast<size_t>(i));
+      WARN_LOG_FMT(NETPLAY,
+                   "[Matchmaking] P{} {} gave the match up {} (its search ended), {} ms after the "
+                   "connect began",
+                   p < match.players.size() ? match.players[p].port : 0,
+                   p < match.players.size() ? match.players[p].connect_code : std::string("?"),
+                   when, Common::Timer::NowMs() - start_time);
+    }
+  };
+
+  // The connect failed for the players `failed_connections` (by remote index): it timed out, or
+  // they gave the match up (`gave_up`: not unreachable, so a room does not name them so).
+  const auto connect_failed = [&](const std::vector<int>& failed_connections, bool left) {
+    give_up_on_exit.tell = false;
+    // Which players: by port (a room's slot), for the room's server.
+    for (const int i : failed_connections)
+    {
+      const size_t p = RemotePlayer(match, static_cast<size_t>(i));
+      if (!left && p < match.players.size())
+      {
+        match.unreachable_ports.push_back(match.players[p].port);
+      }
+    }
+    {
+      std::lock_guard lk(m_mutex);
+      m_match = match;
+    }
+
+    if (m_search_settings.mode == Mode::Teams)
+    {
+      // Slippi: "If we failed setting up a connection in teams mode, show a detailed error about
+      // who we had issues connecting to."
+      ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Failed to connect to players");
+      std::string err = "Timed out waiting for other players to connect";
+      if (!failed_connections.empty())
+      {
+        err = "Could not connect to players: ";
+        for (size_t i = 0; i < failed_connections.size(); i++)
+        {
+          const size_t p = RemotePlayer(match, static_cast<size_t>(failed_connections[i]));
+          if (p < match.players.size())
+            err += match.players[p].display_name;
+          if (i < failed_connections.size() - 1)
+            err += ", ";
+        }
+      }
+      m_state = State::ErrorEncountered;
+      SetError(ErrorSource::Connection, err);
+      return;
+    }
+
+    ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Connection attempt failed, looking for someone else.");
+    if (m_search_settings.mode == Mode::Twos)
+    {
+      // 2v2: the players it could not reach are kept out of the next groups (and the others of
+      // this match are told it is off, so their games search again too); the new search goes
+      // first in the queue.
+      m_search_settings.requeue = true;
+      m_search_settings.avoid.clear();
+      for (const int i : failed_connections)
+      {
+        const size_t p = RemotePlayer(match, static_cast<size_t>(i));
+        if (p < match.players.size() && !match.players[p].uid.empty())
+          m_search_settings.avoid.push_back(match.players[p].uid);
+      }
+      m_search_settings.after = match.match_id;
+    }
+    // Return to the start to get a new ticket to find someone else we can hopefully connect with
+    m_state = State::Initializing;
+  };
   while (!connected)
   {
     // Deal with class shut down
@@ -1843,6 +1954,7 @@ void Matchmaking::HandleConnecting()
       case ENET_EVENT_TYPE_DISCONNECT:
         INFO_LOG_FMT(NETPLAY, "[Netplay] got disconnect event with peer addr {}:{}",
                      IpToString(net_event.peer->address.host), net_event.peer->address.port);
+        note_gave_up(net_event, false);
         break;
 
       case ENET_EVENT_TYPE_CONNECT:
@@ -1946,6 +2058,7 @@ void Matchmaking::HandleConnecting()
         }
         if (ev6.type == ENET_EVENT_TYPE_DISCONNECT)
         {
+          note_gave_up(ev6, true);
           for (size_t i = 0; i < remote_player_count; i++)
           {
             if (connections6[i] && servers6[i] == ev6.peer)
@@ -1994,6 +2107,13 @@ void Matchmaking::HandleConnecting()
       }
     }
 
+    if (!gave_up.empty())
+    {
+      log_gave_up("during the connect");
+      connect_failed(gave_up, true);
+      return;
+    }
+
     // IPv4 whenever it connects; IPv6 for a player IPv4 has not reached in IPV4_FIRST_MS.
     const bool ipv4_had_its_time = Common::Timer::NowMs() - start_time >= IPV4_FIRST_MS;
     bool all_connected = true;
@@ -2039,61 +2159,7 @@ void Matchmaking::HandleConnecting()
                                    "none");
       }
 
-      // Which players: by port (a room's slot), for the room's server.
-      for (const int i : failed_connections)
-      {
-        const size_t p = RemotePlayer(match, static_cast<size_t>(i));
-        if (p < match.players.size())
-        {
-          match.unreachable_ports.push_back(match.players[p].port);
-        }
-      }
-      {
-        std::lock_guard lk(m_mutex);
-        m_match = match;
-      }
-
-      if (m_search_settings.mode == Mode::Teams)
-      {
-        // Slippi: "If we failed setting up a connection in teams mode, show a detailed error about
-        // who we had issues connecting to."
-        ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Failed to connect to players");
-        std::string err = "Timed out waiting for other players to connect";
-        if (!failed_connections.empty())
-        {
-          err = "Could not connect to players: ";
-          for (size_t i = 0; i < failed_connections.size(); i++)
-          {
-            const size_t p = RemotePlayer(match, static_cast<size_t>(failed_connections[i]));
-            if (p < match.players.size())
-              err += match.players[p].display_name;
-            if (i < failed_connections.size() - 1)
-              err += ", ";
-          }
-        }
-        m_state = State::ErrorEncountered;
-        SetError(ErrorSource::Connection, err);
-        return;
-      }
-
-      ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Connection attempt failed, looking for someone else.");
-      if (m_search_settings.mode == Mode::Twos)
-      {
-        // 2v2: the players it could not reach are kept out of the next groups (and the others of
-        // this match are told it is off, so their games search again too); the new search goes
-        // first in the queue.
-        m_search_settings.requeue = true;
-        m_search_settings.avoid.clear();
-        for (const int i : failed_connections)
-        {
-          const size_t p = RemotePlayer(match, static_cast<size_t>(i));
-          if (p < match.players.size() && !match.players[p].uid.empty())
-            m_search_settings.avoid.push_back(match.players[p].uid);
-        }
-        m_search_settings.after = match.match_id;
-      }
-      // Return to the start to get a new ticket to find someone else we can hopefully connect with
-      m_state = State::Initializing;
+      connect_failed(failed_connections, false);
       return;
     }
   }
@@ -2107,15 +2173,24 @@ void Matchmaking::HandleConnecting()
     if (m_state != State::OpponentConnecting || m_is_mm_terminated)
       return;
     ENetEvent net_event;
-    if (enet_host_service(client.get(), &net_event, dual ? 10 : 20) > 0 &&
-        net_event.type == ENET_EVENT_TYPE_RECEIVE)
+    if (enet_host_service(client.get(), &net_event, dual ? 10 : 20) > 0)
     {
-      enet_packet_destroy(net_event.packet);
+      if (net_event.type == ENET_EVENT_TYPE_RECEIVE)
+        enet_packet_destroy(net_event.packet);
+      note_gave_up(net_event, false);
     }
-    if (dual && enet_host_service(client6.get(), &net_event, 10) > 0 &&
-        net_event.type == ENET_EVENT_TYPE_RECEIVE)
+    if (dual && enet_host_service(client6.get(), &net_event, 10) > 0)
     {
-      enet_packet_destroy(net_event.packet);
+      if (net_event.type == ENET_EVENT_TYPE_RECEIVE)
+        enet_packet_destroy(net_event.packet);
+      note_gave_up(net_event, true);
+    }
+    // A player gave the match up meanwhile: no session with it (bug report #831).
+    if (!gave_up.empty())
+    {
+      log_gave_up("after the connect");
+      connect_failed(gave_up, true);
+      return;
     }
   }
 

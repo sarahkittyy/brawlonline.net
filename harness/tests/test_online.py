@@ -171,6 +171,38 @@ def test_direct_match(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
         assert f"The server sees us at 127.0.0.1:{port} (port {port})" in log_text
 
 
+def test_direct_match_cancelled_right_after_the_connect(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #831: a player whose search is cancelled just after the P2P connect (in the
+    500 ms settle before the hand-off) tells the other, whose search goes on. Before, the other
+    handed the match to its session, which waited 20 s on the CSS for a player it never heard
+    from."""
+    ua, ub = backend.create_user("dora", "DORA"), backend.create_user("erin", "ERIN")
+    cfg = _online_config(backend)
+    a = _launch(dolphin, "online-cancel-a", cfg, ua)
+    b = _launch(dolphin, "online-cancel-b", cfg, ub)
+    _logged_in(a, ua)
+    _logged_in(b, ub)
+    b_log = b.log_path
+    a.client.mm_search_direct(ub.connect_code, session="none")
+    b.client.mm_search_direct(ua.connect_code, session="none")
+    # B has connected (its settle runs for 500 ms): A cancels now.
+    _wait(lambda: "Online connection successful!" in b_log.read_text(errors="replace"), 60,
+          "B's P2P connect", interval=0.005)
+    st = a.client.mm_cancel()
+    assert st["state"] == "idle" and not st["searching"]
+    text = _wait(lambda: (lambda t: t if "gave the match up" in t else None)(
+        b_log.read_text(errors="replace")), 5, "B to hear that A gave the match up")
+    assert re.search(r"P\d DORA#\d+ gave the match up (during|after) the connect", text), text
+    assert "Connection success!" not in text
+    # B searches for A again (Direct), with a new ticket; nothing was handed off.
+    sb = _wait(lambda: (lambda s: s if s["tickets"] >= 2 else None)(b.client.mm_status()), 10,
+               "B's next ticket")
+    assert sb["state"] in ("initializing", "matchmaking") and sb["searching"], sb
+    assert sb["handoff"] != "kept"
+    b.client.mm_cancel()
+
+
 def _lan_address() -> str:
     """This machine's address toward the internet (no packet is sent)."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:

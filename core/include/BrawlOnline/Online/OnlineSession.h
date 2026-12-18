@@ -165,8 +165,14 @@ public:
   // For backends that keep using this ENet host (Slippi does: SlippiNetplayClient owns it).
   HostPtr TakeHost();
   // Disconnects the peers (waiting up to `linger_ms` for the disconnects to be acknowledged) and
-  // destroys the host, so the local port can be bound again. The IPv6 host too.
-  void Release(u32 linger_ms = 1000);
+  // destroys the host, so the local port can be bound again. The IPv6 host too. `data`: the
+  // disconnect's data (ENet's u32; LEFT_DISCONNECT_DATA for a player who gave the match up).
+  void Release(u32 linger_ms = 1000, u32 data = 0);
+
+  // The data of the disconnect a player sends whose search ended during the connect (cancelled or
+  // replaced), so the others give the match up at once too. A plain disconnect (0) is the release
+  // after a connect that worked, which can come during the other's settle.
+  static constexpr u32 LEFT_DISCONNECT_DATA = 0x4C454654;  // "LEFT"
 
 private:
   HostPtr m_host;

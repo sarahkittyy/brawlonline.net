@@ -73,7 +73,7 @@ P2PLink::HostPtr P2PLink::TakeHost()
   return host;
 }
 
-void P2PLink::Release(u32 linger_ms)
+void P2PLink::Release(u32 linger_ms, u32 data)
 {
   // Both hosts (IPv4, and IPv6 if the connect had one) at once, so neither waits for the other.
   ENetHost* hosts[2] = {m_host.get(), m_host6.get()};
@@ -85,7 +85,7 @@ void P2PLink::Release(u32 linger_ms)
     {
       ENetPeer* peer = &host->peers[i];
       if (peer->state != ENET_PEER_STATE_DISCONNECTED && peer->state != ENET_PEER_STATE_ZOMBIE)
-        enet_peer_disconnect(peer, 0);
+        enet_peer_disconnect(peer, data);
     }
   }
   // Wait for the disconnects to be acknowledged. Both sides release at about the same time and
