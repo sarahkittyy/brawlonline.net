@@ -291,8 +291,8 @@
   text-overflow: ellipsis;
 }
 
-/* Depth (docs/design/depth-and-motion.md): the Play buttons and the rank sit in a tray set into the page. */
+/* Depth (docs/design/depth-and-motion.md): the Play buttons and the rank sit in a card over the backdrop. */
 .panel {
-  background-color: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background-color: var(--card);
+  box-shadow: var(--card-shadow);
 }

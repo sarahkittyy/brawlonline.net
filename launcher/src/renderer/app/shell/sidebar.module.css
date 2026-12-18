@@ -408,21 +408,15 @@
   align-self: flex-end;
 }
 
-/* The logo in the website's style (website/style.css .plate and .wordmark, there in em, so it scales the same): the
-   name on one line, white with a heavy dark outline, on a slanted green frame after Project M's menu buttons. */
+/* The logo: the product name in Brawl's title letters, white with a dark outline and leaning forward like Smash's
+   menus, on one slanted box in the theme's colour across the sidebar. */
 .logo:not(.logoIcon) {
-  --pm-rim: #03190a;
-  --pm-edge: #b9f59a;
-  --pm-hi: #74de55;
-  --pm-mid: #2c9d34;
-  --pm-lo: #0f5f20;
-
   position: relative;
   isolation: isolate;
   justify-content: center;
-  margin: 2px 5px 0;
-  padding: 0.5em 0.62em 0.54em;
-  font-size: 22px;
+  margin: 2px 4px 0;
+  padding: 10px 10px 11px;
+  font-size: 17px;
   border-radius: 0;
   transition: transform var(--dur-hover) var(--ease-standard);
 }
@@ -432,20 +426,13 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  transform: skewX(-11deg);
-  border: 0.16em solid var(--pm-rim);
-  border-radius: 0.5em 0.22em;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 30%) 0%, rgb(255 255 255 / 10%) 46%, rgb(255 255 255 / 0%) 47%)
-      padding-box,
-    linear-gradient(180deg, var(--pm-hi) 0%, var(--pm-mid) 52%, var(--pm-lo) 100%) padding-box,
-    var(--pm-rim);
+  transform: skewX(-8deg);
+  border-radius: 4px;
+  background-color: var(--accent-primary);
   box-shadow:
-    inset 0 0 0 0.06em var(--pm-edge),
-    inset 0 0.14em 0.12em rgb(255 255 255 / 28%),
-    inset 0 -0.22em 0.24em rgb(0 20 6 / 45%),
-    0 0 0 0.04em rgb(150 235 130 / 28%),
-    0 0.3em 1.2em rgb(0 0 0 / 60%);
+    inset 0 0 0 2px rgb(0 0 0 / 35%),
+    inset 0 3px 0 rgb(255 255 255 / 18%),
+    0 4px 14px rgb(0 0 0 / 40%);
   transition: filter var(--dur-hover) var(--ease-standard);
 }
 
@@ -464,21 +451,23 @@
 
 .wordmark {
   display: block;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
-  font-style: italic;
-  font-weight: 900;
-  font-synthesis: none;
-  line-height: 0.86;
-  letter-spacing: 0.015em;
-  text-transform: uppercase;
   white-space: nowrap;
-  text-align: left;
   color: #fff;
+  transform: skewX(-8deg);
   paint-order: stroke fill;
-  -webkit-text-stroke: 0.1em var(--pm-rim);
-  text-shadow:
-    0 0.05em 0 var(--pm-rim),
-    0 0.06em 0.18em rgb(0 0 0 / 45%);
+  -webkit-text-stroke: 5px rgb(0 0 0 / 60%);
+}
+
+/* The sidebars sit over the page's backdrop (docs/design/depth-and-motion.md): their shadow falls on it. */
+.side {
+  position: relative;
+  z-index: 2;
+  box-shadow: var(--shell-shadow);
+}
+
+/* Folded, a page's counts sit on its icon's corner, so the icon stays centred (Spectate's Twitch mark is hidden). */
+.folded .badges {
+  display: contents;
 }
 
 /* The current page's plate, one for the whole list, sliding to the page that opens (sidebar.tsx useNavIndicator). */

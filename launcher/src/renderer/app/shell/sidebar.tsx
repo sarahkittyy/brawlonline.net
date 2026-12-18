@@ -543,10 +543,7 @@ const SoundsToggle = ({ placement }: { placement?: "right" }) => {
   );
 };
 
-/**
- * The product name in the website's logo letters (website/index.html, style.css): Barlow Condensed Black Italic, white
- * with a dark outline, on one line on the slanted green menu-button plate.
- */
+/** The product name as the logo: Brawl's title letters on a slanted box in the theme's colour (sidebar.module.css). */
 const Wordmark = () => (
   <span className={styles.wordmark} aria-hidden="true">
     {PRODUCT_NAME}

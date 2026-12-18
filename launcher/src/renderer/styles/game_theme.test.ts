@@ -13,7 +13,7 @@ import {
   launcherFontOf,
 } from "./game_theme";
 import { createAppTheme, fallbackPalette } from "./theme";
-import { paletteFromThemeColor } from "./theme_color";
+import { harmonyOf, paletteFromThemeColor } from "./theme_color";
 import { SYSTEM_FONT_STACK } from "./with_font";
 
 const texture = (file: string, width: number, height: number, inset: number) => ({
@@ -145,13 +145,15 @@ describe("game theme frames", () => {
     expect(css).toContain(`--accent-primary: ${palette.primary};`);
     expect(css).toContain(`--theme-page-background: ${palette.backgroundDefault};`);
     expect(css).not.toContain("--theme-button-source");
+    const harmony = harmonyOf(palette.primary, palette.backgroundDefault);
     expect(buildPlainThemeCss(palette)).toBe(
       `:root { --accent-primary: ${palette.primary}; --accent-primary-bright: ${palette.primary}; ` +
         `--accent-primary-dark: ${palette.secondary}; --accent-primary-darker: ${palette.secondary}; ` +
         `--accent-secondary: ${palette.secondary}; --surface-0: ${palette.backgroundPaper}; ` +
         `--surface-1: ${palette.backgroundPaper}; --surface-2: ${palette.backgroundDefault}; ` +
         `--surface-3: ${palette.secondary}; --surface-4: ${palette.primary}; ` +
-        `--theme-page-background: ${palette.backgroundDefault}; }`,
+        `--theme-page-background: ${palette.backgroundDefault}; ` +
+        `--accent-alt: ${harmony.alt}; --backdrop: ${harmony.backdrop}; }`,
     );
   });
 

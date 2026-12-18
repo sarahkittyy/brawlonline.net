@@ -1,4 +1,4 @@
-import AlbumIcon from "@mui/icons-material/Album";
+import AlbumOutlinedIcon from "@mui/icons-material/AlbumOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import LiveTvIcon from "@mui/icons-material/LiveTv";
@@ -60,7 +60,7 @@ export function createApp({ services }: { services: Services }): {
       subpath: "other-games",
       title: () => ShellMessages.otherGames(),
       Component: ModsTab,
-      Icon: AlbumIcon,
+      Icon: AlbumOutlinedIcon,
       Badge: OtherGamesBadge,
     },
     {

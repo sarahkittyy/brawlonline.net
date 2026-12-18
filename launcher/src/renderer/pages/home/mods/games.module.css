@@ -297,7 +297,7 @@
   right: 0;
   bottom: 0;
   z-index: 3;
-  background-color: var(--page);
+  background-color: var(--card);
   box-shadow: -10px 0 24px rgb(0 0 0 / 45%);
 }
 
@@ -584,16 +584,16 @@
   flex-direction: column;
 }
 
-/* Depth (docs/design/depth-and-motion.md): a tray set into the page. */
+/* Depth (docs/design/depth-and-motion.md): a card over the backdrop. */
 .panel {
   border-color: transparent;
-  background: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
-/* Depth (docs/design/depth-and-motion.md): the games list is a tray. */
+/* Depth (docs/design/depth-and-motion.md): the games list is a card over the backdrop. */
 .rail {
   border-color: transparent;
-  background-color: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background-color: var(--card);
+  box-shadow: var(--card-shadow);
 }

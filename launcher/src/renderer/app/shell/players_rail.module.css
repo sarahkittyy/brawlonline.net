@@ -99,3 +99,10 @@
   right: -2px;
   filter: drop-shadow(0 0 1px var(--shell)) drop-shadow(0 0 1px var(--shell));
 }
+
+/* The rail sits over the page's backdrop (docs/design/depth-and-motion.md): its shadow falls on it. */
+.rail,
+.folded {
+  z-index: 2;
+  box-shadow: var(--shell-shadow);
+}

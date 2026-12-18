@@ -2,16 +2,6 @@
 @use "scrollbar";
 @use "depth_motion";
 
-// Barlow Condensed Black Italic (SIL Open Font License, fonts/barlow-condensed-OFL.txt), the logo's letters, the same
-// file as the website's (website/assets/fonts): the sidebar's wordmark only.
-@font-face {
-  font-family: "Barlow Condensed";
-  font-style: italic;
-  font-weight: 900;
-  font-display: block;
-  src: url("./fonts/barlow-condensed-900-italic.woff2") format("woff2");
-}
-
 html,
 body,
 #app {
@@ -79,4 +69,8 @@ a {
   --raised-hover: color-mix(in oklab, var(--page) 85%, white);
   --line: color-mix(in oklab, var(--page) 76%, white);
   --line-soft: color-mix(in oklab, var(--page) 88%, white);
+
+  /* Without a theme colour (game_theme.tsx paletteVars sets both from it): the deep behind the cards, a second accent. */
+  --backdrop: color-mix(in oklab, var(--page) 62%, black);
+  --accent-alt: var(--accent-primary);
 }

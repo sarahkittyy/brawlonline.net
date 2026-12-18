@@ -848,18 +848,18 @@
   margin-top: 0;
 }
 
-/* Depth (docs/design/depth-and-motion.md): a tray set into the page. */
+/* Depth (docs/design/depth-and-motion.md): a card over the backdrop. */
 .featured {
   border-color: transparent;
-  background: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
-/* Depth (docs/design/depth-and-motion.md): the live games sit in a tray; a row lights up under the pointer. */
+/* Depth (docs/design/depth-and-motion.md): the live games are a card over the backdrop; a row lights up under the pointer. */
 .body {
   border-radius: 10px;
-  background-color: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background-color: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
 .body .list {

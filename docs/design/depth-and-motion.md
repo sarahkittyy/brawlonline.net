@@ -266,11 +266,10 @@ The prototype's review changed four things before it was built:
   are flat until hovered (`--tile-hover`). Only overlays (popovers, menus) float, with `--overlay-shadow`.
 - **No gradients** on any surface, and **no ledge** under the framed Play buttons (it read as an underline). Buttons
   answer with motion instead: every MUI button and icon button scales to 97 % while pressed; chips to 96 %.
-- **Something of Smash.** The sidebar's product name is in the website's logo style (sidebar.tsx `Wordmark`, after
-  website/style.css `.plate` and `.wordmark`): Barlow Condensed Black Italic (the same font file, bundled with its
-  licence) in white with a heavy dark outline, on the slanted green menu-button plate, on one line (BRAWL ONLINE),
-  the plate as wide as the sidebar's column with the name centred and room above and below it. A first try styled the name afresh (first word outlined, the rest on a theme-coloured
-  tag); the look players already know from the site reads better, gloss and green included. Page
+- **Something of Smash.** The sidebar's product name is the logo (sidebar.tsx `Wordmark`): Brawl's title letters,
+  white with a dark outline and leaning forward, on one slanted box in the theme colour across the sidebar. (Two
+  tries went before it: the name restyled afresh, then the website's green plate with its own font; the theme-coloured
+  box over the whole name stayed.) Page
   titles (`main h1`) lean the same way with an outline and an accent slash under their lower half; section headings
   (`main h2`) get a short accent slash before them. All from the product name and existing strings, no new words.
 - **More motion.** Opening a page plays its entrance (app.tsx `PageEnter`, keyed by sidebar page; Settings too);
@@ -288,3 +287,22 @@ Entrances use `cubic-bezier(0.22, 0.61, 0.36, 1)` over 320 ms and rise 14 px: Ma
 Trays: Play's panel and public rooms list, Other Games' rooms section (head on the panel, rows in the tray) and games
 list, Spectate's live games, Settings' groups and Mod Versions' cards. The queue box, the leaderboard (sticky opaque
 cells) and the players rail keep their look.
+
+## 10. Round 3 (2026-12-18): layers and colour
+
+- **Three layers instead of trays.** The page area is now a *backdrop* (`--backdrop`), darker than the page and its
+  hue turned toward shade. The sidebar and players rail sit over it with a shadow onto it (`--shell-shadow`), and the
+  page's containers are *cards* (`--card`, `--card-shadow`: a step lighter than the page, a lit top edge, a soft
+  shadow under them): Play's queue box and the whole public rooms block (heading and list), Other Games' panels,
+  Spectate's live games, Settings' groups and Mod Versions' cards. Inside the page area `--page` is the backdrop, so
+  what paints itself the page's colour (sticky bars, cut-out rings) still matches what is behind it. This keeps
+  round 2's flat surfaces (no gradients, no ledges); only the stacking order changed.
+- **Colour from the theme colour** (`theme_color.ts` `harmonyOf`, set by `game_theme.tsx` `paletteVars`), by the
+  painters' rule of hue shifting: light turns a colour toward warm yellow, shade toward blue-violet. The second
+  accent `--accent-alt` is the accent turned 40 degrees toward yellow (a hue nearer than that turns away), at the
+  accent's lightness and chroma: PM blue gets violet-magenta, red gets orange, green gets lime. The backdrop is the
+  page turned 25 degrees toward blue-violet at L 0.20: PM blue gets a deeper blue, red a wine. Turning along the
+  wheel never passes through grey as a complementary does; a grey theme keeps grey. The second accent marks the page
+  titles' and section headings' slashes.
+- **Folded sidebar:** a page's counts sit on its icon's corner without moving the icon (Spectate's was pushed left by
+  its hidden Twitch mark), and Games has the outlined disc like the other outlined icons.

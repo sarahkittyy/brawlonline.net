@@ -403,9 +403,9 @@ label.label {
   text-align: right;
 }
 
-/* Depth (docs/design/depth-and-motion.md): a tray set into the page. */
+/* Depth (docs/design/depth-and-motion.md): a card over the backdrop. */
 .panel {
   border-color: transparent;
-  background: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }

@@ -59,16 +59,21 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
     >
       <OnlineGameSync />
       <Sidebar items={menuItems.filter((item) => !item.hidden)} />
-      {/* The page, with the chat bar under it (its windows open over the page, never over the sidebar or rail). */}
+      {/* The page, with the chat bar under it (its windows open over the page, never over the sidebar or rail). It is
+          the backdrop the sidebars and the page's cards sit over (docs/design/depth-and-motion.md): what paints itself
+          the page's colour in it (sticky bars, cut-out rings) takes the backdrop's. */}
       <div
-        style={{
-          position: "relative",
-          flex: 1,
-          minWidth: 0,
-          display: "flex",
-          flexDirection: "column",
-          backgroundColor: "var(--page)",
-        }}
+        style={
+          {
+            position: "relative",
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: "var(--backdrop)",
+            "--page": "var(--backdrop)",
+          } as React.CSSProperties
+        }
       >
         <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "auto", display: "flex" }}>
           <PageEnter>

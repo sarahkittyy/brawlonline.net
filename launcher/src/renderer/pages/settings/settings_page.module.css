@@ -8,7 +8,7 @@
   color: var(--text-primary);
   font-size: 14px;
   background: var(--theme-background, none);
-  background-color: var(--theme-page-background, var(--page));
+  background-color: var(--backdrop);
 }
 
 /* ---- the index ---- */

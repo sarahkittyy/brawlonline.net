@@ -629,11 +629,16 @@
   background-color: var(--line-soft);
 }
 
-/* ---- Depth and motion (docs/design/depth-and-motion.md): the list is a tray set into the page under its heading,
-   the rows scroll under its top edge, and a row lights up under the pointer. ---- */
+/* ---- Depth and motion (docs/design/depth-and-motion.md): the rooms are a card over the backdrop, heading and list,
+   and a row lights up under the pointer. ---- */
+.block {
+  border-color: transparent;
+  background-color: var(--card);
+  box-shadow: var(--card-shadow);
+}
+
 .body {
-  background-color: var(--tray);
-  box-shadow: var(--tray-shadow);
+  border-top: 1px solid var(--line-soft);
 }
 
 .list {

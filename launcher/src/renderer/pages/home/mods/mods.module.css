@@ -1421,18 +1421,18 @@
   white-space: nowrap;
 }
 
-/* Depth (docs/design/depth-and-motion.md): a tray set into the page. */
+/* Depth (docs/design/depth-and-motion.md): a card over the backdrop. */
 .roomPanel {
   border-color: transparent;
-  background: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
-/* Depth (docs/design/depth-and-motion.md): a section's head sits on the panel, its rows in a tray under it. */
+/* Depth (docs/design/depth-and-motion.md): a section's head sits on the panel, its rows on the card under it. */
 .section {
   border-color: transparent;
-  background-color: var(--tray);
-  box-shadow: var(--tray-shadow);
+  background-color: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
 .section .bar {
