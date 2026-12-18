@@ -1917,3 +1917,29 @@ framebuffer scale, clamped to 1..4: 2 on Windows at 200 %, 1.25 at 125 %, still 
 `SetStyle`, the three `Display` calls, and stands in for `DisplayFramebufferScale` while the overlay draws, as in
 Dolphin. The runtime's own menus already scale with the window's height. Checked: the changed files compile with the
 build's flags. Not run on a HiDPI screen. Takes the next EmissaryRecomp release.
+
+## 77. The close after a 4th lost device hung instead of exiting 0x4C (bug report #824, 2026-12-18)
+
+Bug report #824 (KOTA#407, launcher 0.2.58, v0.7.28, Windows 11, i5-1235U with Intel Iris Xe, driver 32.0.101.7085):
+Emissary didn't work. The player's last run was on Direct3D 12 at 1x. Their two runs before it that evening were on
+Vulkan and lost no device. On Direct3D 12 it lost the device (DXGI_ERROR_DEVICE_REMOVED at a present) four times, each
+1-2 s into character select after a match (2nd, 3rd, 4th and 6th game of the room). The first three rebuilds (section
+20) worked. The 4th logged "lost again after 3 new devices: closing the game", but the window then stopped answering
+(hang watch, section 12). The player closed it, exit 0xCFFFFFFF, and the launcher showed "stopped responding" instead
+of the graphics-driver message for 0x4C.
+
+Cause: in the hang dump, the game thread waits in `GXDrawDone` > `gx::worker::sync` > `run_items` >
+`wait_for_frame_worker_sealed`. The frame worker waits in its cycle, right after `seal_frame`, for `stop` or
+`prepareAllowed`. `end_frame` had cleared `sealed`, and only `begin_frame` (past its device-lost returns) or
+`stop_frame_worker` lets the worker prepare the next frame and seal. Once `close_for_lost_device` was set,
+`begin_frame` returned false before that, so the worker waited for good. The game thread never returned to the
+window's events, where the quit `close_for_lost_device` pushed would end the run (the wait's callback runs only guest
+timing). Fixed in recomp windows-build 35fa888: `begin_frame` stops the frame worker whenever the game is closing for
+a lost device, as `recover_lost_device` does before a rebuild. That includes the call whose recovery just gave up.
+Checked: aurora.cpp compiles with the build's flags, and the dump's addresses match v0.7.28's `engine_usa.dll`. v0.7.28
+with `AURORA_TEST_DEVICE_LOST_AFTER_SUBMITS` 600 and 3000 and `AURORA_TEST_DEVICE_LOST_TIMES=4` on Direct3D 12 closed
+with 0x4C both times. There the 4th loss came during boot, before a `GXDrawDone` with queued work, so that run does not
+reach the hang. Not built or run with the change. Takes the next EmissaryRecomp release.
+
+Not found: why that Intel driver removed the device at character select on Direct3D 12 (no Intel GPU here to try).
+Its Vulkan runs played 3 matches each with no loss, so on that PC Vulkan (or Automatic) is the setting to use.
