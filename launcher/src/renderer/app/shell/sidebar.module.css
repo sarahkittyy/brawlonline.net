@@ -397,11 +397,44 @@
 
 /* ---- Depth and motion (docs/design/depth-and-motion.md) ---- */
 
-/* The logo: "Brawl" in the title letters with a dark outline, "Online" on a slanted tag in the theme's colour. */
+/* The logo as on the website (website/style.css .plate and .wordmark, there in em, so it scales the same): "BRAWL"
+   over "ONLINE" set in, white with a heavy dark outline, on a slanted green frame after Project M's menu buttons. */
 .logo:not(.logoIcon) {
-  padding: 4px 8px;
-  font-size: 21px;
+  --pm-rim: #03190a;
+  --pm-edge: #b9f59a;
+  --pm-hi: #74de55;
+  --pm-mid: #2c9d34;
+  --pm-lo: #0f5f20;
+
+  position: relative;
+  isolation: isolate;
+  margin: 2px 0 0 6px;
+  padding: 0.2em 0.62em 0.24em 0.56em;
+  font-size: 24px;
+  border-radius: 0;
   transition: transform var(--dur-hover) var(--ease-standard);
+}
+
+.logo:not(.logoIcon)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-11deg);
+  border: 0.16em solid var(--pm-rim);
+  border-radius: 0.5em 0.22em;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 30%) 0%, rgb(255 255 255 / 10%) 46%, rgb(255 255 255 / 0%) 47%)
+      padding-box,
+    linear-gradient(180deg, var(--pm-hi) 0%, var(--pm-mid) 52%, var(--pm-lo) 100%) padding-box,
+    var(--pm-rim);
+  box-shadow:
+    inset 0 0 0 0.06em var(--pm-edge),
+    inset 0 0.14em 0.12em rgb(255 255 255 / 28%),
+    inset 0 -0.22em 0.24em rgb(0 20 6 / 45%),
+    0 0 0 0.04em rgb(150 235 130 / 28%),
+    0 0.3em 1.2em rgb(0 0 0 / 60%);
+  transition: filter var(--dur-hover) var(--ease-standard);
 }
 
 .logo:not(.logoIcon):hover {
@@ -409,32 +442,40 @@
   transform: scale(1.03);
 }
 
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  transform: skewX(-8deg);
+.logo:not(.logoIcon):hover::before {
+  filter: brightness(1.1);
 }
 
-.wordmarkFirst {
+.logo:not(.logoIcon):focus-visible {
+  outline-offset: 4px;
+}
+
+.wordmark {
+  display: block;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-synthesis: none;
+  line-height: 0.86;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-align: left;
   color: #fff;
   paint-order: stroke fill;
-  -webkit-text-stroke: 5px rgb(0 0 0 / 60%);
+  -webkit-text-stroke: 0.1em var(--pm-rim);
+  text-shadow:
+    0 0.05em 0 var(--pm-rim),
+    0 0.06em 0.18em rgb(0 0 0 / 45%);
 }
 
-.wordmarkTag {
-  padding: 1px 7px 2px;
-  border-radius: 3px;
-  font-size: 15px;
-  color: #fff;
-  background-color: var(--accent-primary);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%);
-  transform: skewX(-8deg);
-  transition: transform var(--dur-hover) var(--ease-standard);
+.wordmarkFirst,
+.wordmarkRest {
+  display: block;
 }
 
-.logo:hover .wordmarkTag {
-  transform: skewX(-8deg) translateX(2px);
+.wordmarkRest {
+  padding-left: 1.55em;
 }
 
 /* The current page's plate, one for the whole list, sliding to the page that opens (sidebar.tsx useNavIndicator). */

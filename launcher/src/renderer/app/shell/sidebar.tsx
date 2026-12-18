@@ -518,7 +518,7 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
         className={clsx(styles.logo, folded && styles.logoIcon)}
         onClick={check}
         disabled={checking}
-        aria-label={folded ? PRODUCT_NAME : undefined}
+        aria-label={PRODUCT_NAME}
         data-testid="sidebar-logo"
       >
         {folded ? <img src={logo} alt="" width={32} height={32} draggable={false} /> : <Wordmark />}
@@ -544,17 +544,17 @@ const SoundsToggle = ({ placement }: { placement?: "right" }) => {
 };
 
 /**
- * The product name as a logo: its first word in Brawl's title letters with a dark outline, the rest on a slanted tag
- * in the theme's colour, both leaning forward like Smash's own menus (docs/design/depth-and-motion.md).
+ * The product name as the website's logo (website/index.html, style.css): two lines in Barlow Condensed Black Italic,
+ * white with a dark outline, the second set in, on the slanted green menu-button plate.
  */
 const Wordmark = () => {
   const space = PRODUCT_NAME.indexOf(" ");
   const first = space > 0 ? PRODUCT_NAME.slice(0, space) : PRODUCT_NAME;
   const rest = space > 0 ? PRODUCT_NAME.slice(space + 1) : "";
   return (
-    <span className={styles.wordmark}>
+    <span className={styles.wordmark} aria-hidden="true">
       <span className={styles.wordmarkFirst}>{first}</span>
-      {rest && <span className={styles.wordmarkTag}>{rest}</span>}
+      {rest && <span className={styles.wordmarkRest}>{rest}</span>}
     </span>
   );
 };
