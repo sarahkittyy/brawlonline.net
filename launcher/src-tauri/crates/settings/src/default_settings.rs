@@ -96,6 +96,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             notification_volume: 15.0,
             interface_zoom: 100.0,
             theme_color: None,
+            launcher_font: "game".into(),
             discord_activity: true,
             discord_show_players: true,
             discord_buttons: false,

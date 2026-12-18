@@ -118,11 +118,18 @@ export function framesFromManifest(manifest: GameAssetManifest, prepared?: Prepa
   };
 }
 
-/** CSS for fonts and asset variables; applied on :root. */
-export function buildThemeCss(manifest: GameAssetManifest, prepared: PreparedTheme | null): string {
+/**
+ * CSS for fonts and asset variables; applied on :root. With `useGameFonts` false (Settings > Appearance > Font:
+ * System) Brawl's fonts are left out and the launcher keeps the system font (with_font.ts) everywhere.
+ */
+export function buildThemeCss(
+  manifest: GameAssetManifest,
+  prepared: PreparedTheme | null,
+  useGameFonts = true,
+): string {
   const lines: string[] = [];
-  const menuFont = manifest.fonts.menuFont;
-  const titleFont = manifest.fonts.titleFont ?? menuFont;
+  const menuFont = useGameFonts ? manifest.fonts.menuFont : undefined;
+  const titleFont = useGameFonts ? manifest.fonts.titleFont ?? menuFont : undefined;
   if (menuFont) {
     lines.push(`@font-face { font-family: "${MENU_FONT_FAMILY}"; src: url("${assetUrl(menuFont.file)}"); }`);
   }

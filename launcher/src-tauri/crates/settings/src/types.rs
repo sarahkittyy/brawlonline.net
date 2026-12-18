@@ -359,6 +359,11 @@ pub struct SettingsSchema {
     /// or P+'s own menu colours once the disc and card are set up). renderer/styles/theme_color.ts derives the rest.
     pub theme_color: Option<String>,
 
+    /// The launcher's font (Settings > Appearance > Font): "game" = Brawl's menu and title fonts from the player's
+    /// disc and card (the system font until they are set up), "system" = the system font everywhere
+    /// (renderer/styles/game_theme.tsx).
+    pub launcher_font: String,
+
     /// Settings > Social: the player's Discord activity (social/discord): shown at all, with the other players'
     /// names, with the Join their room / Watch their game buttons.
     pub discord_activity: bool,
@@ -368,7 +373,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 51] = [
+pub const SETTINGS_KEYS: [&str; 52] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -417,6 +422,7 @@ pub const SETTINGS_KEYS: [&str; 51] = [
     "notificationVolume",
     "interfaceZoom",
     "themeColor",
+    "launcherFont",
     "discordActivity",
     "discordShowPlayers",
     "discordButtons",
@@ -478,6 +484,7 @@ impl SettingsSchema {
             notification_volume: f(s, "notificationVolume", &d.notification_volume),
             interface_zoom: f(s, "interfaceZoom", &d.interface_zoom),
             theme_color: f(s, "themeColor", &d.theme_color),
+            launcher_font: f(s, "launcherFont", &d.launcher_font),
             discord_activity: f(s, "discordActivity", &d.discord_activity),
             discord_show_players: f(s, "discordShowPlayers", &d.discord_show_players),
             discord_buttons: f(s, "discordButtons", &d.discord_buttons),

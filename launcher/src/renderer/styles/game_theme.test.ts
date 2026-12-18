@@ -93,6 +93,23 @@ describe("game theme frames", () => {
     expect(css).toContain('--theme-panel-source: url("data:panel");');
   });
 
+  it("uses Brawl's fonts unless the player chose the system font", () => {
+    const font = (file: string) => ({ file, family: file, sheets: [], metrics: "", origin: "disc" });
+    const withFonts = { ...manifest, fonts: { menuFont: font("fonts/menu.ttf"), titleFont: font("fonts/title.ttf") } };
+    const game = buildThemeCss(withFonts, prepared);
+    expect(game).toContain(
+      '@font-face { font-family: "GameMenuFont"; src: url("game-asset://cache/fonts/menu.ttf"); }',
+    );
+    expect(game).toContain('--font-body: "GameMenuFont", ');
+    expect(game).toContain('--font-title: "GameTitleFont", ');
+    const system = buildThemeCss(withFonts, prepared, false);
+    expect(system).not.toContain("@font-face");
+    expect(system).not.toContain("--font-body");
+    expect(system).not.toContain("--font-title");
+    // Only the fonts change.
+    expect(system).toContain('--theme-buttonHover-source: url("data:buttonHover");');
+  });
+
   it("puts a theme colour's palette on before the frames are tinted, and without a disc", () => {
     const palette = paletteFromThemeColor("#d33c3c");
     const css = buildThemeCss(manifest, { palette, images: {} });

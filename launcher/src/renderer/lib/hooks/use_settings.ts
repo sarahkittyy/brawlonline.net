@@ -122,6 +122,8 @@ export const useInterfaceZoom = () => useSetting("interfaceZoom");
 
 export const useThemeColor = () => useSetting("themeColor");
 
+export const useLauncherFont = () => useSetting("launcherFont");
+
 export const useDiscordActivity = () => useSetting("discordActivity");
 export const useDiscordShowPlayers = () => useSetting("discordShowPlayers");
 export const useDiscordButtons = () => useSetting("discordButtons");
