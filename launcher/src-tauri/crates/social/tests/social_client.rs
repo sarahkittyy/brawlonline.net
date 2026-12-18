@@ -827,6 +827,45 @@ async fn stops_when_another_launcher_takes_over_reconnects_after_a_drop() {
     fx.finish().await;
 }
 
+/// Bug report #835: with a server that holds resumes, a launcher another one took the stream from waits and asks
+/// again as a resume (a launcher's first ask is not one), and a refusal keeps it waiting. A `check` is answered.
+#[tokio::test]
+async fn asks_again_as_a_resume_after_another_launcher_took_over_and_answers_checks() {
+    let fx = Fixture::new().await;
+    let asks = || {
+        let asks = fx.server.requests().into_iter().filter(|r| r.line.starts_with("GET /v1/social/stream "));
+        asks.map(|r| r.headers.iter().any(|h| h.to_ascii_lowercase() == "x-social-resume: 1")).collect::<Vec<_>>()
+    };
+    assert_eq!(asks(), [false]);
+
+    fx.server.send(json!({ "type": "check", "id": 42 })).await;
+    until(|| fx.server.posts().iter().any(|c| c.path == "/v1/social/alive")).await;
+    let alive = fx.server.posts().into_iter().find(|c| c.path == "/v1/social/alive").unwrap();
+    ppo_common::assert_json_eq!(alive.body.unwrap(), json!({ "id": 42 }));
+
+    // The stream drops: the launcher's own reconnect is a resume.
+    fx.server.close();
+    fx.until(|s| s.status == SocialStatus::Reconnecting).await;
+    fx.server.welcome(json!({ "type": "welcome", "you": ME, "online": [], "room": null, "resume": true })).await;
+    fx.until(|s| s.status == SocialStatus::Online).await;
+    assert_eq!(asks(), [false, true]);
+
+    // Another launcher takes over: refused once, then the stream is this launcher's again.
+    let streams = fx.server.streams();
+    let elsewhere = json!({ "error": { "code": "elsewhere", "message": "You're signed in on another launcher." } });
+    fx.server.refuse_stream(409, vec![("Retry-After".into(), "60".into())], &elsewhere.to_string());
+    fx.server.send(json!({ "type": "replaced" })).await;
+    fx.until(|s| s.status == SocialStatus::Off).await;
+    assert_eq!(fx.json()["message"], "You're signed in on another launcher.");
+    ppo_common::assert_json_eq!(fx.events().pop().unwrap(), json!({ "type": "replaced" }));
+    until(|| fx.server.streams() > streams).await;
+    assert_eq!(fx.state().status, SocialStatus::Off, "waiting is not reconnecting");
+    fx.server.welcome(json!({ "type": "welcome", "you": ME, "online": [], "room": null, "resume": true })).await;
+    fx.until(|s| s.status == SocialStatus::Online).await;
+    assert_eq!(asks(), [false, true, true, true]);
+    fx.finish().await;
+}
+
 #[tokio::test]
 async fn keeps_the_players_own_search_and_match_for_the_queue_box_null_once_disconnected() {
     let fx = Fixture::new().await;

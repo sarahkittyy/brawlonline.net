@@ -72,6 +72,10 @@ const MAX_IGNORE_CALLS: usize = 100;
 const MAX_EVENT_BYTES: usize = 4 * 1024 * 1024;
 /// A feed's list goes to the renderer at most this often (the server sends changes every second).
 pub const FEED_EMIT_MS: f64 = 2000.0;
+/// Asking for the stream again while another launcher of the account has it (bug report #835), unless the server
+/// says when.
+pub const ELSEWHERE_RETRY_MS: f64 = 60_000.0;
+const ELSEWHERE_MESSAGE: &str = "You're signed in on another launcher.";
 /// Asking for the feeds again after the server refused (an older server has no feeds: the lists are polled).
 const FEED_RETRY_MS: f64 = 60_000.0;
 /// Messages in a DM report at most (the server's, as mm's `chat-report`).
@@ -148,17 +152,23 @@ pub struct SocialClientDeps {
     pub random: Option<Arc<dyn Fn() -> f64 + Send + Sync>>,
 }
 
-/// Why a stream is over. `fatal`: for good (until the next `connect`).
+/// Why a stream is over. `fatal`: for good (until the next `connect`). `elsewhere`: another launcher of the account
+/// has the stream; this one asks again later, as a resume, which the server holds while that one is there.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StreamEnd {
     pub fatal: bool,
+    pub elsewhere: bool,
     pub message: String,
     pub retry_after_ms: Option<f64>,
 }
 
 impl StreamEnd {
     fn new(fatal: bool, message: impl Into<String>) -> Self {
-        Self { fatal, message: message.into(), retry_after_ms: None }
+        Self { fatal, elsewhere: false, message: message.into(), retry_after_ms: None }
+    }
+
+    fn elsewhere(retry_after_ms: Option<f64>) -> Self {
+        Self { fatal: false, elsewhere: true, message: ELSEWHERE_MESSAGE.into(), retry_after_ms }
     }
 }
 
@@ -760,8 +770,11 @@ impl SocialClient {
 
     async fn run_loop(&self, run: AbortSignal) {
         let mut attempt: usize = 0;
+        // After the first stream (or another launcher's), the stream is asked for as a resume: a launcher started or
+        // logged in takes the account's stream, one that only lost its own does not take it from another launcher.
+        let mut resume = false;
         while !run.aborted() {
-            let ended = self.stream_once(&run, &mut attempt).await;
+            let ended = self.stream_once(&run, &mut attempt, &mut resume).await;
             if run.aborted() {
                 return;
             }
@@ -770,25 +783,37 @@ impl SocialClient {
                     LOG.info("social stream ended; reconnecting");
                     None
                 }
-                Err(err) if err.fatal => {
+                Err(err) if err.fatal || err.elsewhere => {
                     LOG.info(format!("social stream stopped: {}", err.message));
-                    let mut s = self.section();
-                    s.peers.clear();
-                    s.reset_feeds();
-                    s.update(|st| {
-                        st.status = SocialStatus::Off;
-                        st.set_message(Some(err.message.clone().into()));
-                        st.online = Vec::new();
-                        st.room = None;
-                        st.mods_room = None;
-                        st.queue = None;
-                        st.set_feeds(None);
-                    });
-                    s.mark_all_offline();
-                    if let Some(run) = &s.run {
-                        run.abort();
+                    {
+                        let mut s = self.section();
+                        s.peers.clear();
+                        s.reset_feeds();
+                        s.update(|st| {
+                            st.status = SocialStatus::Off;
+                            st.set_message(Some(err.message.clone().into()));
+                            st.online = Vec::new();
+                            st.room = None;
+                            st.mods_room = None;
+                            st.queue = None;
+                            st.set_feeds(None);
+                        });
+                        s.mark_all_offline();
+                        if err.fatal {
+                            if let Some(run) = &s.run {
+                                run.abort();
+                            }
+                            return;
+                        }
                     }
-                    return;
+                    resume = true;
+                    attempt = 0;
+                    let wait = err.retry_after_ms.unwrap_or(ELSEWHERE_RETRY_MS);
+                    match &self.deps().sleep {
+                        Some(sleep) => sleep(wait, run.clone()).await,
+                        None => abortable_sleep(wait, run.clone()).await,
+                    }
+                    continue;
                 }
                 Err(err) => {
                     LOG.info(format!("social stream failed: {}", err.message));
@@ -818,7 +843,7 @@ impl SocialClient {
         }
     }
 
-    async fn stream_once(&self, run: &AbortSignal, attempt: &mut usize) -> Result<(), StreamEnd> {
+    async fn stream_once(&self, run: &AbortSignal, attempt: &mut usize, resume: &mut bool) -> Result<(), StreamEnd> {
         let Some(uid) = self.section().uid.clone() else {
             return Ok(());
         };
@@ -843,7 +868,7 @@ impl SocialClient {
             StreamEnd::new(false, ABORT_MESSAGE)
         };
         let mut idle_at = tokio::time::Instant::now() + Duration::from_millis(IDLE_TIMEOUT_MS);
-        let headers = vec![
+        let mut headers = vec![
             ("Authorization".to_owned(), format!("Bearer {token}")),
             ("Accept".to_owned(), "text/event-stream".to_owned()),
             ("User-Agent".to_owned(), self.deps().user_agent.clone()),
@@ -851,6 +876,9 @@ impl SocialClient {
             ("X-Chat-Kx".to_owned(), to_hex(&kx)),
             ("X-Chat-Kx-Sig".to_owned(), to_hex(&sign_kx(&seed, &session_group(&uid), &kx))),
         ];
+        if *resume {
+            headers.push(("X-Social-Resume".to_owned(), "1".to_owned()));
+        }
         let init = RequestInit { headers: HeadersInit::List(headers), signal: Some(ctl.signal()), ..RequestInit::default() };
         let url = format!("{}/v1/social/stream", self.deps().base_url);
         let mut resp = tokio::select! {
@@ -878,7 +906,10 @@ impl SocialClient {
                 return Err(StreamEnd::new(true, message));
             }
             let retry_after_ms = (retry.is_finite() && retry > 0.0).then_some(retry * 1000.0);
-            return Err(StreamEnd { fatal: false, message, retry_after_ms });
+            if status == 409 && get(&body, "error").and_then(|e| get_str(e, "code")) == Some("elsewhere") {
+                return Err(StreamEnd::elsewhere(retry_after_ms));
+            }
+            return Err(StreamEnd { fatal: false, elsewhere: false, message, retry_after_ms });
         }
         // A 204 or 205 has no body (`resp.body` is null).
         if !resp.has_body() {
@@ -887,6 +918,8 @@ impl SocialClient {
         let mut decoder = Utf8Stream::default();
         let mut buf = String::new();
         let mut welcomed = false;
+        // The server holds resumes for another launcher that is there: being replaced then is not for good.
+        let mut server_resumes = false;
         loop {
             let chunk = tokio::select! {
                 chunk = resp.chunk() => chunk.map_err(|err| StreamEnd::new(false, err.message))?,
@@ -920,8 +953,13 @@ impl SocialClient {
                     }
                     welcomed = true;
                     *attempt = 0;
+                    *resume = true;
+                    server_resumes = get(&ev, "resume") == Some(&Value::Bool(true));
                 }
-                s.handle(&ev)?;
+                s.handle(&ev).map_err(|end| match end.elsewhere && !server_resumes {
+                    true => StreamEnd::new(true, end.message),
+                    false => end,
+                })?;
             }
             // `buf.length`, in UTF-16 units: never more than its bytes.
             let limit = if welcomed { MAX_EVENT_BYTES } else { MAX_WELCOME_BYTES };
@@ -1872,7 +1910,20 @@ impl Section<'_> {
             }
             Some("replaced") => {
                 self.emit(SocialEvent::Replaced);
-                return Err(StreamEnd::new(true, "You're signed in on another launcher."));
+                return Err(StreamEnd::elsewhere(None));
+            }
+            Some("check") => {
+                // Another launcher of the account asked for the stream as a resume: this one is here and keeps it.
+                if let Some(id) = safe_integer(get(ev, "id")) {
+                    let (client, uid) = (self.client(), self.uid.clone());
+                    tokio::spawn(async move {
+                        if let Answer::Refused { message, .. } =
+                            client.call_as(uid, "POST", "/v1/social/alive", Some(json!({ "id": id }))).await
+                        {
+                            LOG.info(format!("social check not answered: {}", string_of(&message)));
+                        }
+                    });
+                }
             }
             Some("account") => self.emit(SocialEvent::Account),
             Some("banned") => {

@@ -313,6 +313,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/ruleset", get(rulesets::remembered).put(rulesets::set_remembered))
         .route("/v1/social/stream", get(social::stream))
         .route("/v1/social/feeds", post(social::feeds))
+        .route("/v1/social/alive", post(social::alive))
         .route("/v1/social/dm", post(social::dm))
         .route("/v1/social/dm/report", post(social::report_dm))
         .route("/v1/social/chat", get(global_chat::history).post(global_chat::send))

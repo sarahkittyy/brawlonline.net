@@ -5,7 +5,10 @@
 //! is the launcher's presence: while it is open the player is listed as online, and every event
 //! for the player arrives on it. Sending is ordinary requests (`POST /v1/social/dm`,
 //! `POST /v1/social/invite`). One stream per account: a second one (another launcher logged in
-//! to the same account) replaces the first, which gets `replaced` and ends.
+//! to the same account) replaces the first, which gets `replaced` and ends. A launcher's own
+//! reconnect (`X-Social-Resume`) takes the stream from another launcher only when that one does
+//! not answer a `check` (bug report #835: a sleeping Mac's reconnects, every time macOS woke it
+//! for a moment, took chat from the PC in use).
 //!
 //! The hub lives in this process's memory, like mm's rooms: accounts runs as one process. A DM is
 //! a box sealed to the recipient's session key (the chat crypto of `docs/chat-protocol.md` §4),
@@ -75,6 +78,16 @@ const FEED_WINDOWS: [Window; 2] =
 pub const HEADER_CHAT_KEY: &str = "x-chat-key";
 pub const HEADER_CHAT_KX: &str = "x-chat-kx";
 pub const HEADER_CHAT_KX_SIG: &str = "x-chat-kx-sig";
+/// `1` on a launcher's reconnect: its stream ended without the player asking (a lost connection,
+/// a sleep, another launcher's `replaced`), so it doesn't take the account's stream from another
+/// launcher that is still there.
+pub const HEADER_SOCIAL_RESUME: &str = "x-social-resume";
+
+/// How long a resume waits for the other launcher to answer its `check` before taking over.
+pub const CHECK_WAIT: Duration = Duration::from_secs(10);
+/// An answer to a `check` keeps the other launcher's stream for this long: resumes in it are
+/// refused at once, and a `check` unanswered this long is sent again (the launcher may be back).
+pub const ALIVE_FOR: Duration = Duration::from_secs(60);
 
 /// The group id a launcher signs its session key under (`docs/social-protocol.md` §2).
 pub fn session_group(uid: &str) -> String {
@@ -287,6 +300,10 @@ struct Client {
     rooms_feed: Feed,
     /// The live games feed.
     live_feed: Feed,
+    /// The `check` sent for another launcher's resume: its id and when.
+    check: Option<(u64, Instant)>,
+    /// When it last answered a `check`.
+    alive_at: Option<Instant>,
 }
 
 /// One launcher's side of a feed (`crate::feeds`).
@@ -374,6 +391,8 @@ pub enum SocialError {
     AlreadyInRoom,
     NoInvite,
     TooManyReports(Duration),
+    /// Another launcher holds the account's stream (a resume was refused); ask again after this.
+    Elsewhere(Duration),
 }
 
 impl From<SocialError> for ApiError {
@@ -392,6 +411,10 @@ impl From<SocialError> for ApiError {
             SocialError::AlreadyInRoom => ApiError::conflict("already_in_room", "That player is already in your room."),
             SocialError::NoInvite => ApiError::new(StatusCode::NOT_FOUND, "no_invite", "That invite has expired."),
             SocialError::TooManyReports(w) => rate(w, "Too many reports. Try later."),
+            SocialError::Elsewhere(w) => ApiError {
+                retry_after: Some(w.as_secs().max(1)),
+                ..ApiError::conflict("elsewhere", "You're signed in on another launcher.")
+            },
         }
     }
 }
@@ -439,7 +462,24 @@ impl SocialHub {
     /// Registers a launcher: replaces the account's earlier stream, queues `welcome` for this
     /// one and tells everyone else. Returns the stream's id and its queue.
     pub fn connect(&self, member: Member, now: Instant) -> Result<(u64, mpsc::Receiver<String>), SocialError> {
+        self.connect_as(member, false, now)
+    }
+
+    /// [`connect`](Self::connect), or for a `resume` (the launcher's own reconnect): when another
+    /// launcher (another identity key) holds the account's stream, that one is sent a `check`
+    /// first, and the resume is refused ([`SocialError::Elsewhere`]) while it answers. One that
+    /// leaves the `check` unanswered for [`CHECK_WAIT`] is replaced as before. Refusals don't
+    /// count as connects.
+    pub fn connect_as(
+        &self,
+        member: Member,
+        resume: bool,
+        now: Instant,
+    ) -> Result<(u64, mpsc::Receiver<String>), SocialError> {
         let mut hub = self.hub.lock().unwrap();
+        if resume {
+            Self::hold_for_other(&mut hub, &member, now)?;
+        }
         if self.limits {
             hub.connects.check(&member.uid, now).map_err(SocialError::TooManyConnects)?;
         }
@@ -464,6 +504,8 @@ impl SocialHub {
             "queue": queue, "chat": hub.chat,
             // The player as the others see them (their own global chat lines show so at once).
             "self": member,
+            // Resumes are held for another launcher that answers its `check` (`connect_as`).
+            "resume": true,
         })
         .to_string();
         tx.try_send(welcome).expect("a new queue has room");
@@ -481,9 +523,54 @@ impl SocialHub {
                 queue,
                 rooms_feed: Feed::default(),
                 live_feed: Feed::default(),
+                check: None,
+                alive_at: None,
             },
         );
         Ok((conn, rx))
+    }
+
+    /// A resume's turn: `Err` while another launcher of the account answers (or may still answer)
+    /// its `check`.
+    fn hold_for_other(hub: &mut Hub, member: &Member, now: Instant) -> Result<(), SocialError> {
+        let Some(other) = hub.clients.get_mut(&member.uid) else { return Ok(()) };
+        if other.member.id_key == member.id_key {
+            // The launcher's own earlier stream, which it has left.
+            return Ok(());
+        }
+        if other.alive_at.is_some_and(|at| now.duration_since(at) < ALIVE_FOR) {
+            return Err(SocialError::Elsewhere(ALIVE_FOR));
+        }
+        if let Some((_, sent)) = other.check {
+            let waited = now.duration_since(sent);
+            if waited < CHECK_WAIT {
+                return Err(SocialError::Elsewhere(CHECK_WAIT - waited));
+            }
+            if waited < ALIVE_FOR {
+                // Not answered: a launcher that isn't reading (asleep, or gone without closing).
+                return Ok(());
+            }
+        }
+        hub.next_conn += 1;
+        let id = hub.next_conn;
+        let other = hub.clients.get_mut(&member.uid).expect("still there");
+        other.check = Some((id, now));
+        if other.tx.try_send(json!({"type": "check", "id": id}).to_string()).is_err() {
+            // Its queue is full: it isn't reading.
+            return Ok(());
+        }
+        Err(SocialError::Elsewhere(CHECK_WAIT))
+    }
+
+    /// `POST /v1/social/alive`: the account's launcher answers the `check` `id`.
+    pub fn alive(&self, uid: &str, id: u64, now: Instant) {
+        let mut hub = self.hub.lock().unwrap();
+        if let Some(c) = hub.clients.get_mut(uid) {
+            if c.check.is_some_and(|(sent, _)| sent == id) {
+                c.check = None;
+                c.alive_at = Some(now);
+            }
+        }
     }
 
     /// A stream ended: forgets the launcher unless a newer stream replaced it.
@@ -992,7 +1079,8 @@ pub async fn stream(State(state): State<AppState>, headers: HeaderMap) -> ApiRes
         kx_sig: hex_lower(&kx_sig),
         tag: crate::profile::name_tags(&state.pool, &[user.uid]).await?.remove(&user.uid).unwrap_or_default(),
     };
-    let (conn, rx) = state.social.connect(member, Instant::now())?;
+    let resume = header(&headers, HEADER_SOCIAL_RESUME) == Some("1");
+    let (conn, rx) = state.social.connect_as(member, resume, Instant::now())?;
     let pool = state.pool.clone();
     let account = user.uid;
     tokio::spawn(async move {
@@ -1199,6 +1287,23 @@ pub async fn feeds(
         }
         e => e.into(),
     })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AliveBody {
+    pub id: u64,
+}
+
+/// `POST /v1/social/alive {id}` → 204: the launcher holding the account's stream answers the
+/// `check` `id` (another launcher of the account asked to resume), so it keeps the stream.
+pub async fn alive(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<AliveBody>,
+) -> ApiResult<StatusCode> {
+    let user = current_user(&state, &headers).await?;
+    state.social.alive(&user.uid.to_string(), body.id, Instant::now());
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1506,6 +1611,57 @@ mod tests {
         assert!(ra.try_recv().is_err());
         hub.disconnect(&b.uid, cb2);
         assert_eq!(next(&mut ra), json!({"type": "offline", "uid": b.uid}));
+        assert_eq!(hub.online_count(), 1);
+    }
+
+    /// Bug report #835: a launcher's reconnect doesn't take the stream from another launcher of
+    /// the account that answers its `check`; one that doesn't answer is replaced.
+    #[test]
+    fn a_resume_takes_over_only_from_a_launcher_that_does_not_answer() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let pc = member(1);
+        let mut mac = member(1);
+        mac.id_key = "11".repeat(32);
+        let (_, mut rpc) = hub.connect(pc.clone(), now).unwrap();
+        assert_eq!(next(&mut rpc)["type"], "welcome");
+
+        // The Mac wakes and reconnects: the PC is asked first.
+        let refused = hub.connect_as(mac.clone(), true, now).unwrap_err();
+        assert_eq!(refused, SocialError::Elsewhere(CHECK_WAIT));
+        let check = next(&mut rpc);
+        assert_eq!(check["type"], "check");
+        let id = check["id"].as_u64().unwrap();
+        let later = now + Duration::from_secs(3);
+        assert_eq!(
+            hub.connect_as(mac.clone(), true, later).unwrap_err(),
+            SocialError::Elsewhere(CHECK_WAIT - Duration::from_secs(3))
+        );
+        assert!(rpc.try_recv().is_err(), "one check at a time");
+        // The PC answers (a wrong id is no answer): the Mac is refused for a minute, without more checks.
+        hub.alive(&pc.uid, id + 1000, later);
+        hub.alive(&pc.uid, id, later);
+        let t = now + CHECK_WAIT + Duration::from_secs(1);
+        assert_eq!(hub.connect_as(mac.clone(), true, t).unwrap_err(), SocialError::Elsewhere(ALIVE_FOR));
+        assert!(rpc.try_recv().is_err());
+        assert_eq!(hub.online_count(), 1);
+
+        // A minute on, it is asked again; this time nothing answers (the PC went to sleep).
+        let t = later + ALIVE_FOR;
+        assert!(hub.connect_as(mac.clone(), true, t).is_err());
+        assert_eq!(next(&mut rpc)["type"], "check");
+        let (_, mut rmac) = hub.connect_as(mac.clone(), true, t + CHECK_WAIT).unwrap();
+        assert_eq!(next(&mut rpc)["type"], "replaced");
+        assert_eq!(next(&mut rmac)["type"], "welcome");
+
+        // The launcher's own earlier stream (same key) is replaced at once, as is any stream by a
+        // fresh connect (a launcher started, a log in).
+        let (_, mut rmac2) = hub.connect_as(mac.clone(), true, t + CHECK_WAIT).unwrap();
+        assert_eq!(next(&mut rmac)["type"], "replaced");
+        assert_eq!(next(&mut rmac2)["type"], "welcome");
+        let (_, mut rpc2) = hub.connect(pc.clone(), t + CHECK_WAIT).unwrap();
+        assert_eq!(next(&mut rmac2)["type"], "replaced");
+        assert_eq!(next(&mut rpc2)["type"], "welcome");
         assert_eq!(hub.online_count(), 1);
     }
 

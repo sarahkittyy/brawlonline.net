@@ -25,13 +25,15 @@ A conversation between uids `a` and `b` is the group `dm-<lo>-<hi>` (the two uid
 
 ## 3. The stream
 
-`GET /v1/social/stream`, session auth (`Authorization: Bearer`), headers `X-Chat-Key` (identity key, 64 hex), `X-Chat-Kx` (64 hex), `X-Chat-Kx-Sig` (128 hex). Refused with 403 `online_required` before online play is set up (a verified email and a connect code, not banned), 400 `invalid_keys` for a malformed or weak identity key or a `kxSig` that doesn't verify, 429 after 10 connects a minute or 60 an hour, 503 `social_full` beyond 5000 launchers. accounts records the identity key in `chat_identity_keys`, like mm does for games.
+`GET /v1/social/stream`, session auth (`Authorization: Bearer`), headers `X-Chat-Key` (identity key, 64 hex), `X-Chat-Kx` (64 hex), `X-Chat-Kx-Sig` (128 hex), and `X-Social-Resume: 1` on a launcher's reconnect (below). Refused with 403 `online_required` before online play is set up (a verified email and a connect code, not banned), 400 `invalid_keys` for a malformed or weak identity key or a `kxSig` that doesn't verify, 429 after 10 connects a minute or 60 an hour, 503 `social_full` beyond 5000 launchers. accounts records the identity key in `chat_identity_keys`, like mm does for games.
 
 The answer is server-sent events: one JSON object per `data:` line, a `: ping` comment every 15 s (nginx's 30 s read timeout and Cloudflare's 100 s pass idle streams; `X-Accel-Buffering: no` makes nginx pass events on at once). A launcher that hears nothing for 45 s reconnects. Each launcher has a queue of 256 events; one that stops reading is dropped (its stream ends) and everyone gets its `offline`. One stream per account: a new one replaces the old, which gets `replaced` and ends.
 
+**Resumes** (2026-12-18, bug report #835: a Mac asleep with its launcher open reconnected every time macOS woke it for a moment, about every 16 minutes, and each reconnect took chat from the PC in use, which stopped with "You're signed in on another launcher."). A launcher's first stream after it starts or logs in takes over as above. Every later one (its own stream was lost, or another launcher took it) carries `X-Social-Resume: 1`. When a launcher with another identity key holds the account's stream, a resume doesn't replace it at once. That launcher gets `check {id}` and answers with `POST /v1/social/alive {id}`. The resume is refused with 409 `elsewhere` and `Retry-After`: 10 s while the answer may still come, 60 s once it came (an answer counts for 60 s). If 10 s pass without one, the next resume replaces the silent stream (asleep, or gone without closing) as before. A `check` unanswered for 60 s is sent again. A resume from the same identity key (the launcher's own stream, which the server has not seen end yet) replaces it at once. Refusals don't count toward the connect limit. A launcher that was replaced or refused shows "You're signed in on another launcher." and asks again after `Retry-After` (60 s without one), so chat comes back by itself once the other launcher closes. It only does this with a server whose `welcome` has `resume: true`; with an older server, `replaced` stops it for good as before.
+
 | Event | Fields |
 |---|---|
-| `welcome` | `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `modsRoom` (the receiver's Other Games room or null; absent from an older server), `queue` (the receiver's search or match or null; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
+| `welcome` | `resume` (true: the server holds resumes, above), `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `modsRoom` (the receiver's Other Games room or null; absent from an older server), `queue` (the receiver's search or match or null; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
 | `online` | `member`: a player came online, or came back with a new session key. |
 | `offline` | `uid` |
 | `dm` | `from`, `kx` (the sender's session key the box was sealed with), `box` (hex) |
@@ -41,6 +43,7 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `mods-room` | `room`: the receiver's Other Games room changed (joined, left, seats) or null |
 | `queue` | `queue`: the receiver's own search or match changed (the sidebar's queue box, `docs/design/launcher-redesign.md` §7), or null: neither |
 | `replaced` | another launcher took over the account |
+| `check` | `id`: another launcher of the account asked to resume; answer with `POST /v1/social/alive {id}` to keep the stream |
 | `account` | an admin renamed the account (`pp-admin user rename`): read `/v1/me` again; the others got its `online` again with the new name |
 | `banned` | the account was banned (`pp-admin user ban`): the stream ends and its session is gone; the others get its `offline` |
 | `friends` | `change`: `request` (`player` asked the receiver to be friends), `accepted` (`player` accepted the receiver's request) or `changed` (a friend or a request is gone); read `GET /v1/friends` again (§7) |
@@ -87,6 +90,7 @@ All session auth, JSON bodies.
 | `DELETE /v1/admin/chat/{id}` | 204 | 403 `not_admin`, 404 `not_found` |
 | `POST /v1/social/chat/{id}/report {reason?}` | 204 | 404 `not_found` (not kept, or only its author saw it), 400 `invalid` (one's own line), 429 over 5 reports an hour |
 | `POST /v1/social/dm/report {from, reason?, messages}` | 204 | 400 `invalid` (oneself, a bad uid, a malformed message list), 429 over 5 reports an hour |
+| `POST /v1/social/alive {id}` | 204 (an `id` that isn't the stream's open `check` changes nothing) | 401 |
 | `POST /v1/social/feeds {rooms?, live?}` | 204 | 409 `not_connected`, 429 over 30 changes a minute or 300 an hour (§3.5) |
 
 An invite from a player in a room is to that room (`kind: room`); from a player in an Other Games room, to that room (`kind: mods`, 2026-12-04, bug report #470; `room_full` and `already_in_room` as for a room); from a player in neither, to a **Direct 1v1** (`kind: direct`). The envelope says "Invite to <the room's game>" then.
