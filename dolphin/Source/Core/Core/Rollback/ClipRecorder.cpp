@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Core/Rollback/ClipRecorder.h"
+#include "VideoCommon/ClipOutlines.h"
 
 #include <algorithm>
 #include <atomic>
@@ -331,6 +332,7 @@ std::optional<std::string> Open(const std::string& path, int height)
 
 std::optional<std::string> Close(bool discard)
 {
+  ClipOutlines::g_state.SetStyle(0);
   std::unique_ptr<Writer> writer;
   {
     std::lock_guard lk(s_mutex);

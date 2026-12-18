@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Core/Rollback/ReplayPlayback.h"
+#include "VideoCommon/ClipOutlines.h"
 
 #include <algorithm>
 #include <atomic>
@@ -78,6 +79,7 @@ struct Request
   Playback::NavView nav;
   // Rendering (`render`): highlights whose clips are written, one after another, to `output`.
   bool render = false;
+  u8 fighter_outlines = 0;
   std::string output;
   // The video's height (Settings > Clips; ClipRecorder.h).
   int height = Clip::DEFAULT_HEIGHT;
@@ -289,6 +291,12 @@ std::optional<Request> ReadComm(const std::string& path)
   if (r.render)
   {
     r.output = str("output");
+    if (const auto it = o.find("fighterOutlines"); it != o.end() && it->second.is<double>())
+    {
+      const double style = it->second.get<double>();
+      if (style == 1 || style == 2)
+        r.fighter_outlines = static_cast<u8>(style);
+    }
     if (const auto h = o.find("height"); h != o.end() && h->second.is<double>())
       r.height = static_cast<int>(h->second.get<double>());
     if (r.output.size() > 4096)
@@ -867,6 +875,7 @@ std::optional<std::string> OpenRender()
   }
   if (auto e = Clip::Open(s_request.output, s_request.height))
     return e;
+  ClipOutlines::g_state.SetStyle(s_request.fighter_outlines);
   s_render_open = true;
   return std::nullopt;
 }
