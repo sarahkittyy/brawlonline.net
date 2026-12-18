@@ -597,6 +597,10 @@ pub(crate) fn random_command_id() -> String {
 }
 
 impl PlaybackDolphinInstance {
+    pub(crate) fn is_emissary(&self) -> bool {
+        self.0.comm_env.as_deref() == Some("BRAWL_ONLINE_REPLAY_COMM")
+    }
+
     /// `commEnv`: the program reads the comm file's path from this environment variable instead of
     /// `-i <comm file>` (EmissaryRecomp: BRAWL_ONLINE_REPLAY_COMM); the rest of the files are the same.
     /// `user_data`: `app.getPath("userData")`.
