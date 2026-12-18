@@ -742,15 +742,16 @@ mod libuv_delete {
     }
 
     #[cfg(windows)]
-    mod sys {
+    pub(super) mod sys {
         use std::io;
         use std::os::windows::ffi::OsStrExt;
         use windows_sys::Win32::Foundation::{
             CloseHandle, SetLastError, ERROR_ACCESS_DENIED, ERROR_SYMLINK_NOT_SUPPORTED, HANDLE, INVALID_HANDLE_VALUE,
         };
         use windows_sys::Win32::Storage::FileSystem::{
-            CreateFileW, FileAttributeTagInfo, FileBasicInfo, FileDispositionInfo, GetFileAttributesExW,
-            GetFileExInfoStandard, GetFileInformationByHandleEx, RemoveDirectoryW, SetFileAttributesW,
+            CreateFileW, FileAttributeTagInfo, FileBasicInfo, FileDispositionInfo, GetFileAttributesExW, GetFileAttributesW,
+            GetFileExInfoStandard, GetFileInformationByHandle, GetFileInformationByHandleEx, RemoveDirectoryW, SetFileAttributesW,
+            BY_HANDLE_FILE_INFORMATION, INVALID_FILE_ATTRIBUTES,
             SetFileInformationByHandle, DELETE, FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_READONLY,
             FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO, FILE_DISPOSITION_INFO,
             FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE,
@@ -797,7 +798,14 @@ mod libuv_delete {
             Ok(Handle(handle))
         }
 
-        fn attributes(handle: &Handle) -> io::Result<u32> {
+        /// The handle's attributes. Some drives' file systems refuse FileAttributeTagInfo with
+        /// ERROR_INVALID_PARAMETER (bug report #803, the launcher's data on an external drive: every
+        /// delete there failed with "EINVAL: invalid argument, lstat '...'", where the Electron
+        /// launcher's libuv, which never asks that, worked). On a refusal (87, 1 or 50, as
+        /// `fs_stat`'s) the answer is GetFileInformationByHandle's (libuv 1.46's `fs__unlink` asks
+        /// that), then FileBasicInfo's, then the path's by name; the first refusal is logged once a
+        /// run, with `fs_stat`'s.
+        fn attributes(handle: &Handle, path: &str) -> io::Result<u32> {
             let mut info = FILE_ATTRIBUTE_TAG_INFO { FileAttributes: 0, ReparseTag: 0 };
             // SAFETY: the buffer is the size given and outlives the call.
             let ok = unsafe {
@@ -808,10 +816,79 @@ mod libuv_delete {
                     std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
                 )
             };
-            if ok == 0 {
+            if ok != 0 && !refusing(1) {
+                return Ok(info.FileAttributes);
+            }
+            let err = if ok == 0 { io::Error::last_os_error() } else { io::Error::from_raw_os_error(87) };
+            if !crate::fs_stat::refused(&err) {
+                return Err(err);
+            }
+            crate::fs_stat::log_first_use(std::path::Path::new(path), &err);
+            // SAFETY: zeroed plain data, filled by the call.
+            let mut by_handle: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+            // SAFETY: the handle is open and the buffer outlives the call.
+            if !refusing(2) && unsafe { GetFileInformationByHandle(handle.0, &mut by_handle) } != 0 {
+                return Ok(by_handle.dwFileAttributes);
+            }
+            // SAFETY: zeroed plain data, filled by the call.
+            let mut basic: FILE_BASIC_INFO = unsafe { std::mem::zeroed() };
+            // SAFETY: the buffer is the size given and outlives the call.
+            let ok = unsafe {
+                GetFileInformationByHandleEx(
+                    handle.0,
+                    FileBasicInfo,
+                    (&mut basic as *mut FILE_BASIC_INFO).cast(),
+                    std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+                )
+            };
+            if ok != 0 && !refusing(2) {
+                return Ok(basic.FileAttributes);
+            }
+            path_attributes(path).map_err(|_| err)
+        }
+
+        /// Tests play a refusing file system: 1 refuses FileAttributeTagInfo, 2 every question
+        /// asked of the handle, 3 the open for a stat too.
+        #[cfg(test)]
+        pub(in super::super) mod refuse {
+            thread_local! {
+                pub static LEVEL: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+            }
+        }
+
+        fn refusing(level: u8) -> bool {
+            #[cfg(test)]
+            return refuse::LEVEL.with(|at| at.get() >= level);
+            #[cfg(not(test))]
+            {
+                let _ = level;
+                false
+            }
+        }
+
+        /// `GetFileAttributesW`: the path's attributes asked by name.
+        fn path_attributes(path: &str) -> io::Result<u32> {
+            let wide = wide(path);
+            // SAFETY: a NUL-terminated UTF-16 path that lives across the call.
+            let attributes = unsafe { GetFileAttributesW(wide.as_ptr()) };
+            if attributes == INVALID_FILE_ATTRIBUTES {
                 return Err(io::Error::last_os_error());
             }
-            Ok(info.FileAttributes)
+            Ok(attributes)
+        }
+
+        /// [`open`] for a stat: when the file system refuses even that open, the path's attributes
+        /// by name answer (`Err`), or their error (a missing path is ENOENT).
+        fn open_for_stat(path: &str, flags: u32) -> Result<Handle, io::Result<u32>> {
+            let opened = if refusing(3) { Err(io::Error::from_raw_os_error(87)) } else { open(path, FILE_READ_ATTRIBUTES, flags) };
+            match opened {
+                Ok(handle) => Ok(handle),
+                Err(err) if crate::fs_stat::refused(&err) => {
+                    crate::fs_stat::log_first_use(std::path::Path::new(path), &err);
+                    Err(path_attributes(path))
+                }
+                Err(err) => Err(Err(err)),
+            }
         }
 
         /// libuv's `fs__readlink_handle` as a check: the reparse point is a link libuv reads (a
@@ -895,8 +972,15 @@ mod libuv_delete {
         /// `fs.lstat(p)`'s `isDirectory()`: libuv's `fs__stat_impl` with `do_lstat`. A reparse
         /// point libuv reads as a link is a link; one it does not is stat'ed again, followed.
         pub(super) fn lstat_is_dir(path: &str) -> io::Result<bool> {
-            let handle = open(path, FILE_READ_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)?;
-            let attributes = attributes(&handle)?;
+            let handle = match open_for_stat(path, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT) {
+                Ok(handle) => handle,
+                // By name: a reparse point (a link or junction) is not a folder here.
+                Err(attributes) => {
+                    let attributes = attributes?;
+                    return Ok(attributes & FILE_ATTRIBUTE_DIRECTORY != 0 && attributes & FILE_ATTRIBUTE_REPARSE_POINT == 0);
+                }
+            };
+            let attributes = attributes(&handle, path)?;
             if attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
                 return match readable_link(&handle) {
                     Ok(()) => Ok(false),
@@ -916,8 +1000,11 @@ mod libuv_delete {
 
         /// `fs.stat(p)`'s `isDirectory()`: libuv's open for attributes, following links.
         pub(super) fn stat_is_dir(path: &str) -> io::Result<bool> {
-            let handle = open(path, FILE_READ_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS)?;
-            Ok(attributes(&handle)? & FILE_ATTRIBUTE_DIRECTORY != 0)
+            let attributes = match open_for_stat(path, FILE_FLAG_BACKUP_SEMANTICS) {
+                Ok(handle) => attributes(&handle, path)?,
+                Err(attributes) => attributes?,
+            };
+            Ok(attributes & FILE_ATTRIBUTE_DIRECTORY != 0)
         }
 
         /// libuv 1.46's `fs__unlink`.
@@ -927,7 +1014,7 @@ mod libuv_delete {
                 FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | DELETE,
                 FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
             )?;
-            let attributes = attributes(&handle)?;
+            let attributes = attributes(&handle, path)?;
             if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
                 // Do not allow deletion of directories, unless it is a symlink. When the
                 // path refers to a non-symlink directory, report EPERM as mandated by
@@ -1360,6 +1447,38 @@ mod tests {
         rm_recursive_force_sync(&root.join("one.bin")).unwrap();
         assert!(!root.join("one.bin").exists());
         fs::remove_dir(&root).unwrap();
+    }
+
+    /// Bug report #803: on a drive whose file system refuses FileAttributeTagInfo (or every
+    /// question asked of a handle, or the open for a stat), `fs.promises.rm` still deletes a file
+    /// (the read-only one too) and a tree, says ENOENT of a missing path, and a folder without
+    /// `recursive` is still ERR_FS_EISDIR.
+    #[cfg(windows)]
+    #[test]
+    fn rm_works_on_a_file_system_that_refuses_the_attribute_question() {
+        for level in 1..=3u8 {
+            libuv_delete::sys::refuse::LEVEL.with(|at| at.set(level));
+            let root = temp_dir("node-fs-refused");
+            let file = root.join("dolphin.json");
+            fs::write(&file, b"{}").unwrap();
+            rm_blocking(&file, RmOptions { force: true, ..Default::default() }).unwrap();
+            assert!(!file.exists(), "level {level}");
+            rm_blocking(&file, RmOptions { force: true, ..Default::default() }).unwrap();
+            assert_eq!(rm_blocking(&file, RmOptions::default()).unwrap_err().code, "ENOENT", "level {level}");
+
+            let cache = root.join("User").join("Cache");
+            fs::create_dir_all(cache.join("Shaders")).unwrap();
+            let read_only = cache.join("Shaders").join("a.cache");
+            fs::write(&read_only, b"x").unwrap();
+            let mut permissions = fs::metadata(&read_only).unwrap().permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&read_only, permissions).unwrap();
+            assert_eq!(rm_blocking(&cache, RmOptions { force: true, ..Default::default() }).unwrap_err().code, "ERR_FS_EISDIR");
+            rm_blocking(&cache, RmOptions { recursive: true, force: true, ..Default::default() }).unwrap();
+            assert!(!cache.exists(), "level {level}");
+            libuv_delete::sys::refuse::LEVEL.with(|at| at.set(0));
+            fs::remove_dir_all(&root).unwrap();
+        }
     }
 
     /// A junction (or a link) in the tree is removed; what it points to is not touched.

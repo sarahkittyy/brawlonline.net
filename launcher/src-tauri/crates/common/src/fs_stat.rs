@@ -160,7 +160,7 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> io::Result<T> + Send + 
 }
 
 /// Whether std's error is a file system refusing the question rather than an answer about the path.
-fn refused(err: &io::Error) -> bool {
+pub(crate) fn refused(err: &io::Error) -> bool {
     cfg!(windows)
         && matches!(
             err.raw_os_error(),
@@ -203,7 +203,7 @@ pub(crate) fn from_listing(path: &Path, follow: bool, err: io::Error) -> io::Res
     Ok(meta)
 }
 
-fn log_first_use(path: &Path, err: &io::Error) {
+pub(crate) fn log_first_use(path: &Path, err: &io::Error) {
     use std::sync::atomic::{AtomicBool, Ordering};
     static LOGGED: AtomicBool = AtomicBool::new(false);
     if !LOGGED.swap(true, Ordering::Relaxed) {
