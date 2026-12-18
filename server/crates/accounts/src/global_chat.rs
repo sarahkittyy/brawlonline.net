@@ -476,8 +476,14 @@ fn bot_line(r: BotRow) -> BotLine {
 
 /// Whether `headers` carry the bot's key (`Authorization: Bearer <BOT_FEED_TOKEN>`).
 pub(crate) fn is_bot(state: &AppState, headers: &HeaderMap) -> bool {
+    bearer_is(state.cfg.bot_feed_token.as_ref(), headers)
+}
+
+/// Whether the request's `Authorization: Bearer <key>` is `key` (compared in constant time); false
+/// when `key` is unset or empty. The bot's key and the tournament API's token (`crate::tournament`).
+pub(crate) fn bearer_is(key: Option<&crate::config::Secret>, headers: &HeaderMap) -> bool {
     use subtle::ConstantTimeEq;
-    let Some(key) = state.cfg.bot_feed_token.as_ref().filter(|k| !k.is_empty()) else {
+    let Some(key) = key.filter(|k| !k.is_empty()) else {
         return false;
     };
     let given = headers

@@ -134,6 +134,8 @@ pub struct StackOptions {
     /// A stand-in for Twitch at this base (`<url>/oauth2`, `<url>/helix`), with test keys and the
     /// shortest poll (10 s); default off.
     pub twitch_url: Option<String>,
+    /// `TOURNAMENT_API_TOKEN` (default: unset, so `/v1/t/*` answers 404).
+    pub tournament_api_token: Option<String>,
 }
 
 /// The Discord bot's key to `GET /v1/bot/chat` in every stack.
@@ -200,6 +202,7 @@ impl Stack {
         if let Some(url) = opts.tournaments_url {
             cfg.tournaments_url = url;
         }
+        cfg.tournament_api_token = opts.tournament_api_token.map(accounts::config::Secret::new);
         if let Some(url) = opts.twitch_url {
             cfg.twitch.twitch_client_id = Some("e2e-client".into());
             cfg.twitch.twitch_client_secret = Some(accounts::config::Secret::new("e2e-secret"));

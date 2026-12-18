@@ -320,6 +320,11 @@ pub struct Config {
     #[arg(long, env = "BOT_FEED_TOKEN", hide_env_values = true)]
     pub bot_feed_token: Option<Secret>,
 
+    /// The tournament API's key (`/v1/t/...`, docs/tournament-api.md): a tournament site reads the
+    /// games its entrants played against each other. Unset or empty: every `/v1/t/` route is 404.
+    #[arg(long, env = "TOURNAMENT_API_TOKEN", hide_env_values = true)]
+    pub tournament_api_token: Option<Secret>,
+
     /// mm's status listener (`MM_STATUS_LISTEN` on mm), read for `GET /v1/rooms`.
     #[arg(long, env = "MM_STATUS_URL", default_value = "http://127.0.0.1:43181/status")]
     pub mm_status_url: String,
@@ -410,6 +415,7 @@ impl Config {
             ranked_stale_secs: 1800,
             ranked_sweep_secs: 30,
             bot_feed_token: None,
+            tournament_api_token: None,
             mm_status_url: "http://127.0.0.1:9/never".into(),
             bug_reports_dir: std::env::temp_dir().join("pp-accounts-test-bug-reports"),
             bug_report_max_logs_bytes: 32 * 1024 * 1024,

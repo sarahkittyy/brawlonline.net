@@ -34,6 +34,7 @@ pub mod slur_filter;
 pub mod social;
 pub mod staging_fake;
 pub mod store;
+pub mod tournament;
 pub mod twitch;
 pub mod twos;
 pub mod unranked;
@@ -49,7 +50,7 @@ use common::ratelimit::{
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
-    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS,
+    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS, TOURNAMENT_BAD_TOKEN_WINDOWS, TOURNAMENT_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -156,6 +157,10 @@ pub struct Limits {
     pub blog_ip: RateLimiter<IpAddr>,
     /// Friend requests sent per account: [`FRIEND_REQUEST_WINDOWS`].
     pub friend_requests: RateLimiter<uuid::Uuid>,
+    /// Tournament API calls with a wrong token, per client IP (IPv6 per /64): [`TOURNAMENT_BAD_TOKEN_WINDOWS`].
+    pub tournament_bad_token: RateLimiter<IpAddr>,
+    /// Tournament API calls with the right token, all together: [`TOURNAMENT_WINDOWS`].
+    pub tournament: RateLimiter<()>,
 }
 
 impl Limits {
@@ -189,6 +194,8 @@ impl Limits {
             room_save_fetch: RateLimiter::new(&ROOM_SAVE_FETCH_WINDOWS),
             blog_ip: RateLimiter::new(&BLOG_IP_WINDOWS),
             friend_requests: RateLimiter::new(&FRIEND_REQUEST_WINDOWS),
+            tournament_bad_token: RateLimiter::new(&TOURNAMENT_BAD_TOKEN_WINDOWS),
+            tournament: RateLimiter::new(&TOURNAMENT_WINDOWS),
         }
     }
 
@@ -323,6 +330,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/twitch/connect", post(twitch::connect))
         .route("/v1/twitch/callback", get(twitch::callback))
         .route("/v1/twitch/streams", get(twitch::streams))
+        .route("/v1/t/games", get(tournament::games))
         .route("/v1/live", get(live::list))
         .route("/v1/live/{id}/watch", get(live::watch))
         .route("/v1/live/{id}/chat", post(live::chat))
