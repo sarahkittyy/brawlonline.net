@@ -28,6 +28,9 @@ pub const CALCULATE_STADIUM_STATS: &str = "calculateStadiumStats";
 pub const DELETE_REPLAYS: &str = "deleteReplays";
 /// `{ matchIds, folders }` → `Record<string, MatchReplay[]>`
 pub const FIND_REPLAYS_FOR_MATCHES: &str = "findReplaysForMatches";
+/// `{ filters, limit }` → `FileResult[]`, newest first (Matches & Replays: a set's games, the games with a player);
+/// unlike `searchGames`, a later call does not cut an earlier one short.
+pub const LIST_GAMES: &str = "listGames";
 /// `{ filePath }` → `ReplayHighlights`
 pub const GET_REPLAY_HIGHLIGHTS: &str = "getReplayHighlights";
 /// `{}` → `{ games, pending, total }`

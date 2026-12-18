@@ -1,28 +1,38 @@
+import { gameOfBuild, gameOfRecording, gameStageInfo } from "@common/game_stages";
 import { buildName } from "@common/online_games";
+import type { ReplayFilter } from "@database/filters/types";
+import DeleteIcon from "@mui/icons-material/Delete";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import FolderIcon from "@mui/icons-material/Folder";
+import PlaylistPlayIcon from "@mui/icons-material/PlaylistPlay";
+import StarIcon from "@mui/icons-material/Star";
 import Button from "@mui/material/Button";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
+import IconButton from "@mui/material/IconButton";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import type { GameEnding, MatchReplay } from "@replays/types";
+import type { FileResult, GameEnding, MatchReplay } from "@replays/types";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { clsx } from "clsx";
 import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { CreateAppMessages } from "@/app/create.messages";
+import { IconMenu } from "@/components/icon_menu";
 import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/infinite_scroll_container";
+import { MainPicture } from "@/components/main_picture/main_picture";
 import { PagedListStatus } from "@/components/paged_list_status/paged_list_status";
+import { useMainPictureUrl } from "@/components/profile/character_icon";
 import { UserName } from "@/components/user_name/user_name";
+import { useAccount } from "@/lib/hooks/use_account";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
-import { useReplayFilter } from "@/lib/hooks/use_replay_filter";
-import { useReplayHighlight } from "@/lib/hooks/use_replay_highlight";
-import { useReplayPresenter } from "@/lib/hooks/use_replays";
+import { useReplayBrowserNavigation } from "@/lib/hooks/use_replay_browser_list";
+import { useReplayPresenter, useReplays } from "@/lib/hooks/use_replays";
 import { useSettings } from "@/lib/hooks/use_settings";
+import { useToasts } from "@/lib/hooks/use_toasts";
 import {
   formatMatchScore,
   formatPlace,
@@ -33,50 +43,115 @@ import {
   matchSides,
   modeLabel,
   playerName,
+  RATING_DOWN_COLOR,
+  RATING_UP_COLOR,
   ratingChangeColor,
   TEAM_COLORS,
   teamName,
 } from "@/lib/ranked_format";
 import { monthDayHourFormat } from "@/lib/time";
+import { FolderButtons } from "@/pages/replays/folder_buttons/folder_buttons";
+import { FileListMessages } from "@/pages/replays/replay_browser/file_list/file_list.messages";
+import { useMatchRenders } from "@/pages/replays/replay_browser/file_list/use_match_renders";
+import { ReplayBrowserMessages } from "@/pages/replays/replay_browser/replay_browser.messages";
+import { ReplayFileContainer } from "@/pages/replays/replay_browser/replay_file/replay_file.container";
+import { HighlightListMessages } from "@/pages/replays/replay_file_stats/highlights/highlight_list.messages";
+import { useReplayListPlayer } from "@/pages/replays/replay_file_stats/highlights/highlight_playlist";
+import { RecordingStockIcon, useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 import { RulesetsPageMessages } from "@/pages/rulesets/rulesets_page.messages";
+import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { useServices } from "@/services";
-import type { AuthUser } from "@/services/auth/types";
 import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer, MatchOpponent } from "@/services/backend/types";
 
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
+import styles from "./match_history_page.module.css";
+import type { MatchSet, Me } from "./match_sets";
+import { gameRecord, gamesByMatch, headToHead, iWon, mergeSets, sessionsOf } from "./match_sets";
 import { PlayerFilter } from "./player_filter";
 import { type MatchHistoryRow, condenseRoomRuns } from "./room_runs";
 
+/** Stage tiles shown on a set's row; the rest are "+N" (all of them show when the row is opened). */
+const MAX_TILES = 4;
+
+/** The games of no server set listed at once (newest first). */
+const LOCAL_GAMES = 400;
+
 /**
- * Match history (docs/design/launcher-redesign.md §10), the sidebar's page above Replays: the logged-in player's matches
- * (docs/design/replays.md §9.2 for the replays column), filtered by mode and by the players they played with.
+ * Matches & Replays (docs/design/match-history-and-replays.md): the player's sets, newest first, each the server's
+ * match with its games on this computer as stage tiles; opened, the games' replays as the Replays list showed them.
+ * Games of no server match (another account's, a friend's folder) are sets of their own among them; logged out, the
+ * page is those alone. Tagging one player puts the record against them on top.
  */
-export const MatchHistoryPage = React.memo(function MatchHistoryPage({ user }: { user: AuthUser }) {
+export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
+  const user = useAccount((store) => store.user);
+  const code = useAccount((store) => store.userData?.playKey?.connectCode ?? null);
+  const me: Me = useMemo(() => ({ uid: user?.uid, code }), [user?.uid, code]);
+  const navigate = useNavigate();
+  const [players, setPlayers] = useState<MatchOpponent[]>([]);
+  const [mode, setMode] = useState<MatchHistoryFilter>("all");
+  const uid = user?.uid;
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, padding: "20px 28px 0" }}>
-      <h1 style={{ margin: "0 0 12px", fontSize: 28, whiteSpace: "nowrap" }}>{Messages.matchHistory()}</h1>
-      <MatchHistory uid={user.uid} compact={true} />
+    <div className={styles.page}>
+      <div className={styles.head}>
+        <h1 className={styles.title}>{CreateAppMessages.matchesAndReplays()}</h1>
+        <span style={{ flex: 1 }} />
+        <Button
+          size="small"
+          variant="outlined"
+          className={styles.highlightsButton}
+          startIcon={<StarIcon />}
+          onClick={() => navigate("/main/replays/highlights")}
+        >
+          {ReplayBrowserMessages.highlightsTab()}
+        </Button>
+        <FolderButtons row={true} />
+      </div>
+      {uid ? (
+        <div className={styles.filters}>
+          <PlayerFilter value={players} onChange={setPlayers} />
+          <span style={{ flex: 1 }} />
+          <ToggleButtonGroup
+            size="small"
+            exclusive={true}
+            sx={{ "& .MuiToggleButton-root": { textTransform: "none", py: "3px", px: "10px", lineHeight: 1.4 } }}
+            value={mode}
+            onChange={(_, value: MatchHistoryFilter | null) => value && setMode(value)}
+          >
+            <ToggleButton value="all">{Messages.all()}</ToggleButton>
+            <ToggleButton value="ranked">{Messages.ranked()}</ToggleButton>
+            <ToggleButton value="unranked">{Messages.unranked()}</ToggleButton>
+            <ToggleButton value="rooms">{Messages.rooms()}</ToggleButton>
+            <ToggleButton value="twos">{Messages.twos()}</ToggleButton>
+          </ToggleButtonGroup>
+        </div>
+      ) : null}
+      {uid ? <MatchHistory uid={uid} me={me} players={players} mode={mode} /> : <LocalSets me={me} />}
     </div>
   );
 });
 
-/**
- * The player's match history: the mode buttons, and the player filter on their left (the matches every tagged player
- * played in).
- */
-export const MatchHistory = ({
+/** The replay folders (Settings > Replays): every one's games are listed. */
+const useReplayFolders = () => {
+  const rootSlpPath = useSettings((store) => store.settings.rootSlpPath);
+  const extraSlpPaths = useSettings((store) => store.settings.extraSlpPaths);
+  return useMemo(() => [rootSlpPath, ...extraSlpPaths].filter(Boolean), [rootSlpPath, extraSlpPaths]);
+};
+
+/** The server's sets, with the games here; the record against a tagged player over them. */
+const MatchHistory = ({
   uid,
-  compact = false,
+  me,
+  players,
+  mode,
 }: {
   uid: string;
-  /** Four columns (beside the sidebar and the players rail): the date under the mode, the player's own rating change
-   * under the score. */
-  compact?: boolean;
+  me: Me;
+  players: MatchOpponent[];
+  mode: MatchHistoryFilter;
 }) => {
-  const [players, setPlayers] = useState<MatchOpponent[]>([]);
   const opponent = players.map((p) => p.uid).join(",");
   const { backendService } = useServices();
-  const [mode, setMode] = useState<MatchHistoryFilter>("all");
   const fetchPage = useCallback(
     async (before: string | undefined) => {
       const page = await backendService.fetchMatchHistory(mode, before, opponent ? { opponent } : undefined);
@@ -91,146 +166,498 @@ export const MatchHistory = ({
     fetchPage,
     refresh: true,
   });
-  const replays = useMatchReplays(pages.items);
+  const found = useSetGames(pages.items);
   // A room's games in a row with the same players are one row (bug report #387); a run cut by a page joins up as the
   // next page loads.
   const rows = useMemo(() => condenseRoomRuns(pages.items), [pages.items]);
-  const rowReplays = useMemo(() => {
-    const data = replays.data;
-    const byRow = new Map<string, MatchReplay[] | null>();
-    for (const r of rows) {
-      byRow.set(
-        r.matchId,
-        !data ? null : r.matchIds.length === 1 ? data[r.matchId] ?? null : r.matchIds.flatMap((id) => data[id] ?? []),
-      );
-    }
-    return byRow;
-  }, [rows, replays.data]);
+  // Games of no server set are listed only in the whole history (a filter's sets are all the server's).
+  const withLocal = mode === "all" && players.length === 0;
+  const local = useLocalOnlyGames(
+    withLocal,
+    pages.items.map((m) => m.matchId),
+  );
+  const sets = useMemo(
+    () =>
+      mergeSets({
+        rows,
+        games: found.games,
+        endings: found.endings,
+        localOnly: withLocal ? local : [],
+        complete: !pages.hasMore,
+      }),
+    [rows, found, local, withLocal, pages.hasMore],
+  );
 
   return (
+    <div style={{ flex: 1, minHeight: 0 }}>
+      <InfiniteScrollContainer
+        onLoadMore={pages.loadMore}
+        hasMore={pages.hasMore && !pages.error}
+        isLoading={pages.isLoading || pages.isLoadingMore}
+        resetKey={`${mode}:${opponent}`}
+      >
+        {players.length === 1 && <HeadToHead player={players[0]} me={me} />}
+        <SetList sets={sets} me={me} myUid={uid} />
+        {!pages.isLoading && !pages.error && sets.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
+            {Messages.noMatches()}
+          </Typography>
+        )}
+        <PagedListStatus pages={pages} />
+      </InfiniteScrollContainer>
+    </div>
+  );
+};
+
+/** Logged out: the sets of the games on this computer alone. */
+const LocalSets = ({ me }: { me: Me }) => {
+  const local = useLocalOnlyGames(true, []);
+  const sets = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: local, complete: true }), [local]);
+  return (
+    <div style={{ flex: 1, minHeight: 0 }}>
+      <InfiniteScrollContainer onLoadMore={() => undefined} hasMore={false} isLoading={false} resetKey="local">
+        <SetList sets={sets} me={me} myUid={undefined} />
+        {sets.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
+            {ReplayBrowserMessages.noSlpFilesFound()}
+          </Typography>
+        )}
+      </InfiniteScrollContainer>
+    </div>
+  );
+};
+
+/** The sets, split into play sessions (a date and the hours over each). */
+const SetList = ({ sets, me, myUid }: { sets: MatchSet[]; me: Me; myUid: string | undefined }) => {
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const toggle = useCallback(
+    (key: string) =>
+      setOpen((s) => {
+        const next = new Set(s);
+        if (!next.delete(key)) {
+          next.add(key);
+        }
+        return next;
+      }),
+    [],
+  );
+  const sessions = useMemo(() => sessionsOf(sets), [sets]);
+  return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8, flexWrap: "wrap" }}>
-        <PlayerFilter value={players} onChange={setPlayers} />
-        <span style={{ flex: 1 }} />
-        <ToggleButtonGroup
-          size="small"
-          exclusive={true}
-          sx={{ "& .MuiToggleButton-root": { textTransform: "none", py: "3px", px: "10px", lineHeight: 1.4 } }}
-          value={mode}
-          onChange={(_, value: MatchHistoryFilter | null) => value && setMode(value)}
-        >
-          <ToggleButton value="all">{Messages.all()}</ToggleButton>
-          <ToggleButton value="ranked">{Messages.ranked()}</ToggleButton>
-          <ToggleButton value="unranked">{Messages.unranked()}</ToggleButton>
-          <ToggleButton value="rooms">{Messages.rooms()}</ToggleButton>
-          <ToggleButton value="twos">{Messages.twos()}</ToggleButton>
-        </ToggleButtonGroup>
-      </div>
-      <div style={{ flex: 1, minHeight: 0 }}>
-        <InfiniteScrollContainer
-          onLoadMore={pages.loadMore}
-          hasMore={pages.hasMore && !pages.error}
-          isLoading={pages.isLoading || pages.isLoadingMore}
-          resetKey={`${mode}:${opponent}`}
-        >
-          {pages.items.length > 0 && (
-            <Table size="small" stickyHeader={true}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{Messages.mode()}</TableCell>
-                  {!compact && <TableCell>{Messages.date()}</TableCell>}
-                  {!compact && <TableCell>{Messages.you()}</TableCell>}
-                  <TableCell align="center">{Messages.score()}</TableCell>
-                  <TableCell>{Messages.opponent()}</TableCell>
-                  <TableCell>{Messages.replays()}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((m) => (
-                  <MatchRow
-                    key={m.matchId}
-                    item={m}
-                    myUid={uid}
-                    replays={rowReplays.get(m.matchId) ?? null}
-                    compact={compact}
-                  />
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {!pages.isLoading && !pages.error && pages.items.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
-              {Messages.noMatches()}
-            </Typography>
-          )}
-          <PagedListStatus pages={pages} />
-        </InfiniteScrollContainer>
-      </div>
+      {sessions.map((session) => (
+        <section key={session[0].key} className={styles.session}>
+          <SessionHead sets={session} />
+          {session.map((set) => (
+            <MatchRow key={set.key} set={set} me={me} myUid={myUid} open={open.has(set.key)} onToggle={toggle} />
+          ))}
+        </section>
+      ))}
     </>
   );
 };
 
-/** The matches whose replays are looked up together: a page of the list (MATCH_HISTORY_PAGE_SIZE). */
-const MATCH_REPLAYS_GROUP = 20;
+/** A session's date, and from when to when it was played. */
+const SessionHead = ({ sets }: { sets: MatchSet[] }) => {
+  const last = new Date(sets[0].time);
+  const first = new Date(sets[sets.length - 1].time);
+  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return (
+    <div className={styles.sessionHead}>
+      <span className={styles.sessionDate}>
+        {last.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+      </span>
+      <span className={styles.sessionHours}>{sets.length > 1 ? `${time(first)} – ${time(last)}` : time(last)}</span>
+      <span className={styles.sessionLine} />
+    </div>
+  );
+};
 
-/** The groups' lookups as one: every match found so far (`undefined` until a group has answered). */
-const combineMatchReplays = (results: UseQueryResult<Record<string, MatchReplay[]>>[]) => {
-  const found = results.filter((r) => r.data != null);
-  return { data: found.length > 0 ? Object.assign({}, ...found.map((r) => r.data)) : undefined } as {
-    data: Record<string, MatchReplay[]> | undefined;
+/** The matches whose games are looked up together: a page of the list (MATCH_HISTORY_PAGE_SIZE). */
+const MATCH_GAMES_GROUP = 20;
+
+type FoundGames = { endings: Record<string, MatchReplay[]>; games: FileResult[] };
+
+/** The groups' lookups as one: every match found so far (`endings` undefined until a group has answered). */
+const combineSetGames = (results: UseQueryResult<FoundGames>[]) => {
+  const found = results.filter((r) => r.data != null).map((r) => r.data!);
+  return {
+    endings:
+      found.length > 0
+        ? (Object.assign({}, ...found.map((f) => f.endings)) as Record<string, MatchReplay[]>)
+        : undefined,
+    games: gamesByMatch(found.flatMap((f) => f.games)),
   };
 };
 
 /**
- * The replays on this computer of each listed match (docs/design/replays.md §9.2): every player's
- * Dolphin saves the games it played, named by match in the file, so the server's match id finds
- * them in the replay folders. Looked up a page of matches at a time, so a page loaded further down
- * looks up its own matches alone; the newest page again when the window regains focus (a set just
- * played), not every page loaded (board card, 2026-12-15); all again when the folders change.
+ * The games on this computer of each listed match (docs/design/replays.md §9.2): every player's Dolphin saves the
+ * games it played, with the match id in the file, so the server's match id finds them in the replay folders. Looked
+ * up a page of matches at a time, so a page loaded further down looks up its own matches alone; the newest page again
+ * when the window regains focus (a set just played), not every page loaded (board card, 2026-12-15); all again when
+ * the folders change.
  */
-const useMatchReplays = (items: MatchHistoryItem[]) => {
+const useSetGames = (items: MatchHistoryItem[]) => {
   const { replayService } = useServices();
-  const rootSlpPath = useSettings((store) => store.settings.rootSlpPath);
-  const extraSlpPaths = useSettings((store) => store.settings.extraSlpPaths);
+  const folders = useReplayFolders();
   const groups = useMemo(() => {
     const ids = items.map((m) => m.matchId);
     const out: string[][] = [];
-    for (let at = 0; at < ids.length; at += MATCH_REPLAYS_GROUP) {
-      out.push(ids.slice(at, at + MATCH_REPLAYS_GROUP));
+    for (let at = 0; at < ids.length; at += MATCH_GAMES_GROUP) {
+      out.push(ids.slice(at, at + MATCH_GAMES_GROUP));
     }
     return out;
   }, [items]);
   return useQueries({
     queries: groups.map((matchIds, i) => ({
-      queryKey: ["matchReplays", matchIds, rootSlpPath, extraSlpPaths],
-      queryFn: () => replayService.findReplaysForMatches(matchIds, [rootSlpPath, ...extraSlpPaths]),
+      queryKey: ["setGames", matchIds, folders],
+      queryFn: async (): Promise<FoundGames> => {
+        // (Indexes the folders first: only files the database has can be found by match.)
+        const endings = await replayService.findReplaysForMatches(matchIds, folders);
+        const found = Object.keys(endings);
+        const games =
+          found.length > 0 ? await replayService.listGames([{ type: "session", sessionIds: found }], 500) : [];
+        return { endings, games };
+      },
       refetchOnWindowFocus: i === 0 ? ("always" as const) : false,
     })),
-    combine: combineMatchReplays,
+    combine: combineSetGames,
   });
 };
 
-const dirname = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")));
-
-/** The replay folder (Settings > Replays: the root or an extra one) that holds `file`, else its own folder. */
-const replayRootOf = (file: string, roots: string[]): string => {
-  const holding = roots.filter((r) => r && window.launcher.utils.isSubdirectory(r, file));
-  return holding.sort((a, b) => b.length - a.length)[0] ?? dirname(file);
+/** The games here of no listed server match (all of them when `known` is empty), newest first. */
+const useLocalOnlyGames = (enabled: boolean, known: string[]): FileResult[] => {
+  const { replayService } = useServices();
+  const folders = useReplayFolders();
+  const { data } = useQuery({
+    queryKey: ["localOnlyGames", known, folders],
+    queryFn: async () => {
+      // (Indexes the folders, as the lookup by match does.)
+      await replayService.findReplaysForMatches([], folders);
+      const filters: ReplayFilter[] = known.length > 0 ? [{ type: "session", sessionIds: known, negate: true }] : [];
+      return replayService.listGames(filters, LOCAL_GAMES);
+    },
+    enabled,
+    refetchOnWindowFocus: "always",
+    placeholderData: (previous) => previous,
+  });
+  return enabled ? data ?? [] : [];
 };
 
-/** A match's replays: the button opens Replays, refreshed, with them pulsing gold (a set's games are one file each). */
-const ReplaysCell = ({ replays }: { replays: MatchReplay[] | null }) => {
-  if (!replays || replays.length === 0) {
-    return (
-      <Tooltip title={Messages.noReplaysHint()}>
-        <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{Messages.noReplays()}</span>
-      </Tooltip>
-    );
+/** The record against one tagged player, from the replays on this computer: sets big, games under. */
+const HeadToHead = ({ player, me }: { player: MatchOpponent; me: Me }) => {
+  const { replayService } = useServices();
+  const { data } = useQuery({
+    queryKey: ["headToHead", player.connectCode, me.uid, me.code],
+    queryFn: async () => {
+      const games = await replayService.listGames([{ type: "player", connectCode: player.connectCode }], 2000);
+      return headToHead(games, me, player.connectCode);
+    },
+  });
+  const picture = useMainPictureUrl(player.main, player.mainIcon);
+  const record = data ?? { sets: [0, 0] as [number, number], games: [0, 0] as [number, number] };
+  const total = record.games[0] + record.games[1];
+  return (
+    <div className={styles.headToHead}>
+      <div className={styles.h2hPlayer}>
+        <MainPicture url={picture ?? null} size={44} />
+        <div style={{ minWidth: 0 }}>
+          <div className={styles.h2hName}>{player.displayName}</div>
+          <div className={styles.code}>{player.connectCode}</div>
+        </div>
+      </div>
+      <div className={styles.h2hRecord}>
+        <div className={styles.h2hSets}>
+          <span style={{ color: RATING_UP_COLOR }}>{record.sets[0]}</span>
+          <span className={styles.dim}> - </span>
+          <span style={{ color: RATING_DOWN_COLOR }}>{record.sets[1]}</span>
+        </div>
+        {total > 0 && (
+          <div className={styles.h2hBar}>
+            <span style={{ flex: record.games[0], background: RATING_UP_COLOR }} />
+            <span style={{ flex: record.games[1], background: RATING_DOWN_COLOR }} />
+          </div>
+        )}
+        <div className={styles.h2hGames}>
+          <span style={{ color: RATING_UP_COLOR }}>{record.games[0]}</span>
+          {" - "}
+          <span style={{ color: RATING_DOWN_COLOR }}>{record.games[1]}</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** Whether the set went the player's way: from the server's score, else from the games here. */
+function setResult(set: MatchSet, me: Me, myUid: string | undefined): "win" | "loss" | "draw" | null {
+  const item = set.item;
+  if (!item) {
+    const [won, lost] = gameRecord(set.games, me);
+    return won + lost === 0 ? null : won > lost ? "win" : won < lost ? "loss" : "draw";
   }
-  return <ShowReplaysButton replays={replays.map((r) => r.path)} />;
+  const [mine, others] = matchSides(item, myUid);
+  const self = mine.find((p) => p.uid === myUid);
+  if (!self) {
+    return null;
+  }
+  if (item.mode === "room" && item.room?.mode === "ffa" && (item.matchIds?.length ?? 1) === 1) {
+    return self.place == null ? null : self.place === 1 ? "win" : "loss";
+  }
+  const theirs =
+    item.mode === "twos" ? Math.max((item.games ?? 0) - self.wins, 0) : Math.max(0, ...others.map((p) => p.wins));
+  return self.wins > theirs ? "win" : self.wins < theirs ? "loss" : "draw";
+}
+
+/**
+ * A set: the mode and time, the other players, the score, a stage tile for each game here, Play (the set's games in
+ * order) and the arrow that lists its games.
+ */
+export const MatchRow = React.memo(function MatchRow({
+  set,
+  me,
+  myUid,
+  open = false,
+  onToggle,
+}: {
+  set: MatchSet;
+  me: Me;
+  myUid: string | undefined;
+  open?: boolean;
+  onToggle?: (key: string) => void;
+}) {
+  const result = setResult(set, me, myUid);
+  const playInList = useReplayListPlayer();
+  const paths = set.games.map((g) => g.fullPath);
+  const toggle = () => onToggle?.(set.key);
+  return (
+    <div className={clsx(styles.set, open && styles.setOpen)} data-result={result ?? undefined}>
+      <div className={styles.setRow} onClick={set.games.length > 0 ? toggle : undefined}>
+        {set.item ? (
+          <ServerSet item={set.item} myUid={myUid} replays={set.replays} />
+        ) : (
+          <LocalSet games={set.games} me={me} time={set.time} />
+        )}
+        <div className={styles.tiles} data-part="tiles">
+          {set.games.length > 0 ? (
+            <>
+              {set.games.slice(0, MAX_TILES).map((game) => (
+                <StageTile key={game.fullPath} game={game} me={me} />
+              ))}
+              {set.games.length > MAX_TILES && <span className={styles.more}>+{set.games.length - MAX_TILES}</span>}
+            </>
+          ) : (
+            <Tooltip title={Messages.noReplaysHint()}>
+              <span className={styles.notHere}>{Messages.noReplays()}</span>
+            </Tooltip>
+          )}
+        </div>
+        <div className={styles.setButtons} onClick={(e) => e.stopPropagation()}>
+          {set.games.length > 0 && (
+            <>
+              <Tooltip title={HighlightListMessages.play()}>
+                <IconButton size="small" onClick={() => void playInList(paths, paths[0])}>
+                  <PlaylistPlayIcon />
+                </IconButton>
+              </Tooltip>
+              <IconButton size="small" onClick={toggle}>
+                {open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+              </IconButton>
+            </>
+          )}
+        </div>
+      </div>
+      {open && <SetGames games={set.games} />}
+    </div>
+  );
+});
+
+/** A server set's mode, time, other players and score. */
+const ServerSet = ({
+  item,
+  myUid,
+  replays,
+}: {
+  item: MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>;
+  myUid: string | undefined;
+  replays: MatchReplay[] | null;
+}) => {
+  // A room's team battle: my teammates on my side. A free-for-all: everyone else's place.
+  const [mine, others] = matchSides(item, myUid);
+  // A room run's free-for-all or team battle: each player's wins, as a 2v2 match's (a 1v1 run's are the score).
+  const runWins = item.mode === "room" && item.room?.mode !== "1v1" && (item.matchIds?.length ?? 1) > 1;
+  const showPlaces = item.room?.mode === "ffa" && !runWins;
+  const note = matchNote(item);
+  return (
+    <>
+      <div className={styles.mode} data-part="mode">
+        {/* A mod's match says which game (docs/design/every-game.md): its characters and stages are that build's. */}
+        <div className={styles.modeName}>
+          {item.game ? `${buildName(item.game) ?? item.game} · ` : null}
+          {modeLabel(item.mode, item.room?.mode)}
+        </div>
+        {note && (
+          <div className={styles.small}>
+            {note}
+            {/* A room's best-of set (its games are this row), as the Rulesets page names its length. */}
+            {item.room?.set?.bestOf ? ` · ${RulesetsPageMessages.summaryBestOf(item.room.set.bestOf)}` : null}
+          </div>
+        )}
+        {item.room?.ruleset && <RulesetLink ruleset={item.room.ruleset} />}
+        <div className={styles.small}>{monthDayHourFormat(new Date(item.createdAt))}</div>
+      </div>
+      <div className={styles.players} data-part="players" onClick={(e) => e.stopPropagation()}>
+        {others.map((p) => (
+          <PlayerCell key={p.uid} player={p} showPlace={showPlaces} showWins={item.mode === "twos" || runWins} />
+        ))}
+      </div>
+      <div className={styles.score} data-part="score">
+        <div className={styles.scoreValue}>{formatMatchScore(item, myUid)}</div>
+        <OwnRatingChange player={mine.find((p) => p.uid === myUid)} />
+        <NoWinGamesNote replays={replays} />
+      </div>
+    </>
+  );
 };
 
-/** Under the score: the games on this computer that added no win, so 0 - 2 beside 3 replays adds up. */
+/** A set of games of no server match: what the files say (the players other than the player, the games' score). */
+const LocalSet = ({ games, me, time }: { games: FileResult[]; me: Me; time: number }) => {
+  const first = games[0];
+  const mine = myPortOf(first, me);
+  const others = first.game.players.filter((p) => p.port !== mine);
+  const [won, lost] = gameRecord(games, me);
+  const recordedOn = gameOfRecording(first.game.gameBuild);
+  return (
+    <>
+      <div className={styles.mode}>
+        {recordedOn.name && <div className={styles.modeName}>{recordedOn.name}</div>}
+        <div className={styles.small}>{monthDayHourFormat(new Date(time))}</div>
+      </div>
+      <div className={styles.players}>
+        {others.map((p) => (
+          <div key={p.port} className={styles.localPlayer}>
+            {p.displayName || p.tag || p.connectCode}
+            {p.connectCode && p.displayName ? <span className={styles.code}> {p.connectCode}</span> : null}
+          </div>
+        ))}
+      </div>
+      <div className={styles.score}>
+        {mine != null && won + lost > 0 ? <div className={styles.scoreValue}>{`${won} - ${lost}`}</div> : null}
+      </div>
+    </>
+  );
+};
+
+const myPortOf = (game: FileResult, me: Me): number | undefined =>
+  game.game.players.find((p) => (me.uid && p.userId === me.uid) || (me.code && p.connectCode === me.code))?.port;
+
+/** A game as a tile: its stage, framed by who won it (the player's side green, red), both sides' characters. */
+const StageTile = ({ game, me }: { game: FileResult; me: Me }) => {
+  const build = game.game.gameBuild;
+  const stageIconOf = useStageIcon(gameOfBuild(build) ?? undefined);
+  const recordedOn = gameOfRecording(build);
+  const stage = game.game.stageId != null ? gameStageInfo(recordedOn.id, game.game.stageId) : undefined;
+  const picture = game.game.stageId != null ? stageIconOf(game.game.stageId) : undefined;
+  const iconOf = useRecordingCharacterIcon(build);
+  const won = iWon(game, me);
+  // The player first, then the others by port.
+  const mine = myPortOf(game, me);
+  const players = [...game.game.players].sort(
+    (a, b) => Number(b.port === mine) - Number(a.port === mine) || a.port - b.port,
+  );
+  return (
+    <Tooltip title={stage?.name ?? ""}>
+      <div className={styles.tile} data-won={won == null ? undefined : String(won)}>
+        {picture ? <img className={styles.tileStage} src={picture} alt="" draggable={false} /> : null}
+        <div className={styles.tileFighters}>
+          {players.map((p) => (
+            <RecordingStockIcon
+              key={p.port}
+              stock={iconOf(p.characterId, p.characterColor)}
+              size={16}
+              className={p.isWinner ? undefined : styles.tileLoser}
+            />
+          ))}
+        </div>
+      </div>
+    </Tooltip>
+  );
+};
+
+/**
+ * An opened set's games as the Replays list showed them (stats, render, play, the "…" menu). Play keeps the set as the
+ * playback's << >>; a game's stats page steps through the set.
+ */
+const SetGames = ({ games }: { games: FileResult[] }) => {
+  const { replayService } = useServices();
+  const presenter = useReplayPresenter();
+  const { goToReplayStatsPage } = useReplayBrowserNavigation();
+  const playInList = useReplayListPlayer();
+  const matchRenders = useMatchRenders();
+  const queryClient = useQueryClient();
+  const { showError, showSuccess } = useToasts();
+  const [menu, setMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
+  const paths = games.map((g) => g.fullPath);
+
+  const onSelect = useCallback(
+    (index: number) => {
+      // The stats page's previous and next are the set's games.
+      useReplays.setState((state) => {
+        state.files = games;
+      });
+      presenter.selectFile(games[index], index, games.length);
+      goToReplayStatsPage(games[index].fullPath);
+    },
+    [games, presenter, goToReplayStatsPage],
+  );
+  const onPlay = useCallback((index: number) => void playInList(paths, paths[index]), [playInList, paths]);
+  const onOpenMenu = useCallback((index: number, anchorEl: HTMLElement) => setMenu({ index, anchorEl }), []);
+  const reveal = () => {
+    if (menu) {
+      window.launcher.shell.showItemInFolder(games[menu.index].fullPath);
+    }
+    setMenu(null);
+  };
+  const remove = () => {
+    if (menu) {
+      const file = games[menu.index];
+      replayService
+        .deleteReplays([file.id])
+        .then(() => {
+          showSuccess(ReplayBrowserMessages.filesDeleted(1));
+          void queryClient.invalidateQueries({ queryKey: ["setGames"] });
+          void queryClient.invalidateQueries({ queryKey: ["localOnlyGames"] });
+        })
+        .catch(showError);
+    }
+    setMenu(null);
+  };
+
+  return (
+    <div className={styles.games} onClick={(e) => e.stopPropagation()}>
+      {games.map((file, index) => (
+        <ReplayFileContainer
+          key={file.fullPath}
+          index={index}
+          onSelect={onSelect}
+          onPlay={onPlay}
+          onOpenMenu={onOpenMenu}
+          matchRender={matchRenders.get(file.fullPath)}
+          {...file}
+        />
+      ))}
+      <IconMenu
+        anchorEl={menu?.anchorEl}
+        open={menu != null}
+        onClose={() => setMenu(null)}
+        items={[
+          { onClick: reveal, icon: <FolderIcon fontSize="small" />, label: FileListMessages.revealLocation() },
+          { onClick: remove, icon: <DeleteIcon fontSize="small" />, label: FileListMessages.delete() },
+        ]}
+      />
+    </div>
+  );
+};
+
+/** Under the score: the games on this computer that added no win, so 0 - 2 beside 3 games adds up. */
 const NoWinGamesNote = ({ replays }: { replays: MatchReplay[] | null }) => {
   const count = (ending: GameEnding) => replays?.filter((r) => r.ending === ending).length ?? 0;
   const text = Messages.noWinGames({
@@ -244,114 +671,24 @@ const NoWinGamesNote = ({ replays }: { replays: MatchReplay[] | null }) => {
   }
   return (
     <Tooltip title={Messages.noWinGamesHint()}>
-      <div style={{ fontSize: 12, fontWeight: "normal", whiteSpace: "normal", color: "var(--text-secondary)" }}>
-        {text}
-      </div>
+      <div className={styles.noWin}>{text}</div>
     </Tooltip>
   );
 };
 
-const ShowReplaysButton = ({ replays }: { replays: string[] }) => {
-  const presenter = useReplayPresenter();
-  const navigate = useNavigate();
-  const setSearchText = useReplayFilter((store) => store.setSearchText);
-  const highlight = useReplayHighlight((store) => store.highlight);
-  const rootSlpPath = useSettings((store) => store.settings.rootSlpPath);
-  const extraSlpPaths = useSettings((store) => store.settings.extraSlpPaths);
-  const show = () => {
-    // All replays (the replay folder with its month folders), newest first, no search hiding them
-    setSearchText("");
-    highlight(replays);
-    void presenter.loadFolder(replayRootOf(replays[0], [rootSlpPath, ...extraSlpPaths]), true).catch(() => undefined);
-    navigate("/main/replays/list");
-  };
-  return (
-    <Tooltip title={Messages.showHint(replays.length)}>
-      <Button size="small" variant="outlined" onClick={show} style={{ whiteSpace: "nowrap" }}>
-        {Messages.show(replays.length)}
-      </Button>
-    </Tooltip>
-  );
-};
-
-export const MatchRow = React.memo(function MatchRow({
-  item,
-  myUid,
-  replays = null,
-  compact = false,
-}: {
-  /** A match, or a room's games in a row with the same players (`matchIds`, room_runs.ts). */
-  item: MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>;
-  myUid: string;
-  replays?: MatchReplay[] | null;
-  compact?: boolean;
-}) {
-  // A room's team battle: my teammates on my side. A free-for-all: everyone else's place.
-  const [mine, others] = matchSides(item, myUid);
-  // A room run's free-for-all or team battle: each player's wins, as a 2v2 match's (a 1v1 run's are the score).
-  const runWins = item.mode === "room" && item.room?.mode !== "1v1" && (item.matchIds?.length ?? 1) > 1;
-  const showPlaces = item.room?.mode === "ffa" && !runWins;
-  const note = matchNote(item);
-  return (
-    <TableRow>
-      <TableCell>
-        {/* A mod's match says which game (docs/design/every-game.md): its characters and stages are that build's. */}
-        <div>
-          {item.game ? `${buildName(item.game) ?? item.game} · ` : null}
-          {modeLabel(item.mode, item.room?.mode)}
-        </div>
-        {note && (
-          <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-            {note}
-            {/* A room's best-of set (its games are this row), as the Rulesets page names its length. */}
-            {item.room?.set?.bestOf ? ` · ${RulesetsPageMessages.summaryBestOf(item.room.set.bestOf)}` : null}
-          </div>
-        )}
-        {item.room?.ruleset && <RulesetLink ruleset={item.room.ruleset} />}
-        {compact && (
-          <div style={{ fontSize: 12, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
-            {monthDayHourFormat(new Date(item.createdAt))}
-          </div>
-        )}
-      </TableCell>
-      {!compact && <TableCell sx={{ whiteSpace: "nowrap" }}>{monthDayHourFormat(new Date(item.createdAt))}</TableCell>}
-      {!compact && (
-        <TableCell>
-          {mine.map((p) => (
-            <PlayerCell key={p.uid} player={p} />
-          ))}
-        </TableCell>
-      )}
-      <TableCell align="center" sx={{ fontWeight: "bold", whiteSpace: "nowrap" }}>
-        {formatMatchScore(item, myUid)}
-        {compact && <OwnRatingChange player={mine.find((p) => p.uid === myUid)} />}
-        <NoWinGamesNote replays={replays} />
-      </TableCell>
-      <TableCell>
-        {others.map((p) => (
-          <PlayerCell key={p.uid} player={p} showPlace={showPlaces} showWins={item.mode === "twos" || runWins} />
-        ))}
-      </TableCell>
-      <TableCell>
-        <ReplaysCell replays={replays} />
-      </TableCell>
-    </TableRow>
-  );
-});
-
-/** The player's own rating change under the score (the compact rows' "You" column). */
+/** The player's own rating change under the score. */
 const OwnRatingChange = ({ player }: { player?: MatchHistoryPlayer }) => {
   if (!player) {
     return null;
   }
   if (player.ratingHidden) {
-    return <div style={{ fontSize: 12, fontWeight: "normal", color: "var(--text-secondary)" }}>{HIDDEN_RATING}</div>;
+    return <div className={styles.small}>{HIDDEN_RATING}</div>;
   }
   if (player.ratingChange == null) {
     return null;
   }
   return (
-    <div style={{ fontSize: 12, fontWeight: "normal", color: ratingChangeColor(player.ratingChange) }}>
+    <div className={styles.small} style={{ color: ratingChangeColor(player.ratingChange) }}>
       {formatRatingChange(player.ratingChange)}
     </div>
   );
@@ -364,9 +701,11 @@ const RulesetLink = ({ ruleset }: { ruleset: { code: string; name: string; versi
     title={Messages.rulesetPage(ruleset.code)}
     onClick={(e) => {
       e.preventDefault();
+      e.stopPropagation();
       window.launcher.shell.openExternal(ruleset.link).catch(() => undefined);
     }}
-    style={{ fontSize: 12, color: "var(--text-secondary)" }}
+    className={styles.small}
+    style={{ display: "block", color: "var(--text-secondary)" }}
   >
     {ruleset.version > 0 ? `${ruleset.name} v${ruleset.version}` : ruleset.name}
   </a>

@@ -193,6 +193,8 @@ async fn the_endpoints_answer_as_recorded() {
     let Wired { registry, recorded, replays, trashed } = wire(&folder, folder.real("userData"), true);
     let mut channels = registry.channels();
     let mut theirs: Vec<String> = file["channels"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+    // (Channels added after the recording: Matches & Replays' listGames.)
+    channels.retain(|c| c != "listGames");
     channels.sort();
     theirs.sort();
     assert_eq!(channels, theirs);

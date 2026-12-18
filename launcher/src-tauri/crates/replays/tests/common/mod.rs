@@ -133,6 +133,27 @@ pub fn without_times(line: &str) -> String {
     out
 }
 
+/// Fields the answers gained after the recordings were made (the TypeScript launcher had none of them): a game's
+/// `sessionId` and `gameNumber` and a player's `userId` (Matches & Replays, docs/design/match-history-and-replays.md).
+/// Left out of ours where the recorded object has no such key; record_mapper.rs's own test covers them.
+const ADDED_SINCE_RECORDING: [&str; 3] = ["sessionId", "gameNumber", "userId"];
+
+/// `ours` without the [`ADDED_SINCE_RECORDING`] keys that `theirs` has not, at every depth both share.
+pub fn without_added_fields(ours: &Value, theirs: &Value) -> Value {
+    match (ours, theirs) {
+        (Value::Object(o), Value::Object(t)) => Value::Object(
+            o.iter()
+                .filter(|(k, _)| !(ADDED_SINCE_RECORDING.contains(&k.as_str()) && !t.contains_key(k.as_str())))
+                .map(|(k, v)| (k.clone(), t.get(k).map_or_else(|| v.clone(), |tv| without_added_fields(v, tv))))
+                .collect(),
+        ),
+        (Value::Array(o), Value::Array(t)) => {
+            Value::Array(o.iter().enumerate().map(|(i, v)| t.get(i).map_or_else(|| v.clone(), |tv| without_added_fields(v, tv))).collect())
+        }
+        _ => ours.clone(),
+    }
+}
+
 /// Compares what the crate computed with the recorded answer, both written as the page's bridge
 /// writes values (`ipc_stringify`: numbers JavaScript's way, `undefined` and NaN tagged), so a
 /// difference in a digit, a key or the order of keys fails. Collects the failures of a file's cases.
@@ -145,7 +166,7 @@ pub struct Diffs {
 impl Diffs {
     pub fn check(&mut self, case: &str, ours: &Value, theirs: &Value) {
         self.cases += 1;
-        let ours = ppo_replays::js::ipc_stringify(ours);
+        let ours = ppo_replays::js::ipc_stringify(&without_added_fields(ours, theirs));
         let theirs = ppo_replays::js::ipc_stringify(theirs);
         if ours != theirs {
             let at = ours.bytes().zip(theirs.bytes()).position(|(a, b)| a != b).unwrap_or(ours.len().min(theirs.len()));
@@ -165,7 +186,7 @@ impl Diffs {
     pub fn check_unless_windows_answer(&mut self, case: &str, ours: &Value, theirs: &Value, windows_answer: bool) {
         if cfg!(not(windows)) && windows_answer {
             self.cases += 1;
-            if ppo_replays::js::ipc_stringify(ours) != ppo_replays::js::ipc_stringify(theirs) {
+            if ppo_replays::js::ipc_stringify(&without_added_fields(ours, theirs)) != ppo_replays::js::ipc_stringify(theirs) {
                 eprintln!("not compared on this system (Windows' answer): {case}");
             }
             return;

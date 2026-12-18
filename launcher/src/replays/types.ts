@@ -29,6 +29,8 @@ export type PlayerInfo = {
   displayName: string | undefined;
   tag: string | undefined;
   startStocks: number | undefined;
+  /** Ours: the player's account; absent when the replay has none. */
+  userId?: string;
 };
 
 export type FileResult = {
@@ -54,6 +56,10 @@ export type GameInfo = {
   /** Ours: the build it was played on ("<folder>:<hash>", common/game_stages.ts gameOfBuild); undefined from
    * recordings before builds were recorded (Project+'s). */
   gameBuild?: string;
+  /** Ours: the online match the game was part of (the server's match history id) and its number in it; absent when
+   * the replay has none. */
+  sessionId?: string;
+  gameNumber?: number;
 };
 
 export type FolderResult = {
@@ -150,6 +156,12 @@ export interface ReplayService {
    * month folders, indexed first). A match without any is left out.
    */
   findReplaysForMatches(matchIds: string[], folders: string[]): Promise<Record<string, MatchReplay[]>>;
+  /**
+   * The indexed games the filters keep, newest first, at most `limit` (1-2000, 200 by default), with their players
+   * (Matches & Replays: a page of sets' games by match id, the games with one player). Indexes nothing first: call
+   * findReplaysForMatches before, which does.
+   */
+  listGames(filters: ReplayFilter[], limit?: number): Promise<FileResult[]>;
   /** A .brep's highlights and L+R+Z clips (found the first time, then cached). */
   getHighlights(filePath: string): Promise<ReplayHighlights>;
   /**

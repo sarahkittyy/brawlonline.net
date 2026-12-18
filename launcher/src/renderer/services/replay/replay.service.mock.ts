@@ -1,3 +1,4 @@
+import type { ReplayFilter } from "@database/filters/types";
 import type { AllHighlightsEvent, GameHighlights, ReplayHighlights } from "@replays/highlights/types";
 import type {
   FileResult,
@@ -71,6 +72,11 @@ class MockReplayClient implements ReplayService {
   @delayAndMaybeError(SHOULD_ERROR)
   async findReplaysForMatches(_matchIds: string[], _folders: string[]): Promise<Record<string, MatchReplay[]>> {
     return {};
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async listGames(_filters: ReplayFilter[], _limit?: number): Promise<FileResult[]> {
+    return [];
   }
 
   @delayAndMaybeError(SHOULD_ERROR)

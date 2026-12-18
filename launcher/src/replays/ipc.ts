@@ -1,3 +1,4 @@
+import type { ReplayFilter } from "@database/filters/types";
 import type { StadiumStatsType, StatsType } from "@slippi/slippi-js/node";
 import type { EmptyPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
@@ -62,6 +63,13 @@ export const ipc_findReplaysForMatches = makeEndpoint.main(
   "findReplaysForMatches",
   <{ matchIds: string[]; folders: string[] }>_,
   <Record<string, MatchReplay[]>>_,
+);
+
+/** `ReplayFilter[]` and a limit → the games, newest first (Matches & Replays; no later call cuts it short). */
+export const ipc_listGames = makeEndpoint.main(
+  "listGames",
+  <{ filters: ReplayFilter[]; limit: number }>_,
+  <FileResult[]>_,
 );
 
 export const ipc_getReplayHighlights = makeEndpoint.main(

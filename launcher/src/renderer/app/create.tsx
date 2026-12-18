@@ -3,7 +3,6 @@ import HistoryIcon from "@mui/icons-material/History";
 import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import LiveTvIcon from "@mui/icons-material/LiveTv";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
-import SlowMotionVideoIcon from "@mui/icons-material/SlowMotionVideo";
 import SportsEsportsOutlinedIcon from "@mui/icons-material/SportsEsportsOutlined";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -22,7 +21,6 @@ import { PlayLinks, useBrawlLinks } from "@/lib/rulesets/use_brawl_links";
 import { ModsTab } from "@/pages/home/mods/mods_tab";
 import { Spectate } from "@/pages/home/spectate/spectate";
 import { LeaderboardPage } from "@/pages/leaderboard/leaderboard_page";
-import { MatchHistoryPage } from "@/pages/match_history/match_history_page";
 import { NotFoundPage } from "@/pages/not_found/not_found_page";
 import { PlayPage } from "@/pages/play/play_page";
 import { createQuickStartPage } from "@/pages/quick_start/create";
@@ -71,17 +69,11 @@ export function createApp({ services }: { services: Services }): {
       Badge: SpectateBadge,
     },
     {
-      subpath: "matches",
-      title: () => Messages.matchHistory(),
-      Component: MatchHistoryPage,
-      Icon: HistoryIcon,
-      private: true,
-    },
-    {
+      // Match history and Replays as one page (docs/design/match-history-and-replays.md); its list is MatchHistoryPage.
       subpath: "replays",
-      title: () => Messages.replays(),
+      title: () => Messages.matchesAndReplays(),
       Component: ReplaysPage,
-      Icon: SlowMotionVideoIcon,
+      Icon: HistoryIcon,
     },
     {
       subpath: "leaderboard",

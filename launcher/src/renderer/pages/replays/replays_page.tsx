@@ -1,87 +1,60 @@
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import React from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 
-import { CreateAppMessages } from "@/app/create.messages";
 import { useReplayBrowserList, useReplayBrowserNavigation } from "@/lib/hooks/use_replay_browser_list";
-import { useReplayPresenter, useReplays } from "@/lib/hooks/use_replays";
-import { useSettings } from "@/lib/hooks/use_settings";
-import { Tabs } from "@/pages/home/tabs/tabs";
+import { useReplays } from "@/lib/hooks/use_replays";
+import { MatchHistoryPage } from "@/pages/match_history/match_history_page";
 import { FolderButtons } from "@/pages/replays/folder_buttons/folder_buttons";
+import { useReplayListPlayer } from "@/pages/replays/replay_file_stats/highlights/highlight_playlist";
 
 import { AllHighlightsPage } from "./all_highlights/all_highlights_page";
-import { usePlayFromReplayList } from "./replay_browser/play_from_list";
-import { ReplayBrowser } from "./replay_browser/replay_browser";
 import { ReplayBrowserMessages } from "./replay_browser/replay_browser.messages";
+import { GameProfileHeaderMessages } from "./replay_file_stats/game_profile_header/game_profile_header.messages";
 import { ReplayFileStats } from "./replay_file_stats/replay_file_stats";
 import { ReplayGameFilter } from "./replay_game_chips";
 import { ReplayGamesProvider } from "./replay_games";
 
+/**
+ * Matches & Replays (docs/design/match-history-and-replays.md): the sets and their games (`list`), every replay's
+ * highlights (`highlights`, opened from the list's title line), and a replay's stats page.
+ */
 export const ReplayBrowserPage = React.memo(() => {
-  const presenter = useReplayPresenter();
-
-  // Opening Replays refreshes it (like its Refresh button) so the last game is listed at once. Stays mounted
-  // between the list and a replay's stats, so going back to the list keeps its place. Skipped while a load is
-  // already running: the app's start-up one, or the one Profile's replays button starts before coming here.
-  React.useEffect(() => {
-    if (useReplays.getState().loading) {
-      return;
-    }
-    const { rootSlpPath, extraSlpPaths } = useSettings.getState().settings;
-    presenter.init(rootSlpPath, extraSlpPaths, true, useReplays.getState().currentFolder).catch(() => undefined);
-  }, [presenter]);
-
   return (
     <ReplayGamesProvider>
       <Routes>
-        <Route element={<ReplaysTabs />}>
-          <Route path="list" element={<ReplayBrowser />} />
-          <Route path="highlights" element={<AllHighlightsPage />} />
-        </Route>
+        <Route path="list" element={<MatchHistoryPage />} />
+        <Route path="highlights" element={<HighlightsView />} />
         <Route path=":filePath" element={<ChildPage />} />
-        {/* (The header's Replays button always opens the Replays tab.) */}
+        {/* (The sidebar's entry always opens the list.) */}
         <Route path="*" element={<Navigate replace={true} to="list" />} />
       </Routes>
     </ReplayGamesProvider>
   );
 });
 
-const REPLAY_TABS = ["list", "highlights"] as const;
-
-/** Replays | Highlights, as Home's tabs. */
-const ReplaysTabs = () => {
+/** Every replay's highlights under their name, the back arrow to the list on its left, the game filter on the right. */
+const HighlightsView = () => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const current = REPLAY_TABS.find((tab) => pathname.endsWith(`/replays/${tab}`)) ?? "list";
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, minWidth: 0 }}>
-      {/* The page's name over its tabs (docs/design/launcher-redesign.md §7). */}
       <div style={{ padding: "20px 28px 6px" }}>
-        {/* The page's name, and the replay and video folders' buttons on its line (they were at a bar's foot). */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", margin: "0 0 6px" }}>
-          <h1 style={{ margin: "0 auto 0 0", fontSize: 28, whiteSpace: "nowrap" }}>{CreateAppMessages.replays()}</h1>
+          <Tooltip title={GameProfileHeaderMessages.backToReplays()}>
+            <IconButton onClick={() => navigate("/main/replays/list")} style={{ marginLeft: -8 }}>
+              <ArrowBackIcon />
+            </IconButton>
+          </Tooltip>
+          <h1 style={{ margin: "0 auto 0 0", fontSize: 28, whiteSpace: "nowrap" }}>
+            {ReplayBrowserMessages.highlightsTab()}
+          </h1>
+          <ReplayGameFilter />
           <FolderButtons row={true} />
         </div>
-        {/* (The first tab's underline from the page's edge, where the bar and the rows start: the tab list's
-            own 10 px padding drawn back.) */}
-        {/* The game filter on the tabs' line, at its right end (Spectate's icons); on its own line under the tabs only
-            when the page is too narrow for both. */}
-        <div
-          style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 12, rowGap: 6, marginLeft: -10 }}
-        >
-          <div style={{ flex: "1 0 auto", minWidth: 0 }}>
-            <Tabs
-              value={current}
-              onChange={(tab) => navigate(`/main/replays/${tab}`)}
-              tabs={[
-                { id: "list", label: ReplayBrowserMessages.replaysTab() },
-                { id: "highlights", label: ReplayBrowserMessages.highlightsTab() },
-              ]}
-            />
-          </div>
-          <ReplayGameFilter />
-        </div>
       </div>
-      <Outlet />
+      <AllHighlightsPage />
     </div>
   );
 };
@@ -93,9 +66,11 @@ const ChildPage = () => {
   const nav = useReplayBrowserList();
   const { goToReplayList } = useReplayBrowserNavigation();
 
-  const playFromList = usePlayFromReplayList();
+  // Play: the set the page was opened from as the playback's << >> (its games are the list's files then).
+  const playInList = useReplayListPlayer();
   const onPlay = () => {
-    void playFromList(decodedFilePath);
+    const paths = useReplays.getState().files.map((f) => f.fullPath);
+    void playInList(paths.includes(decodedFilePath) ? paths : [decodedFilePath], decodedFilePath);
   };
 
   return (

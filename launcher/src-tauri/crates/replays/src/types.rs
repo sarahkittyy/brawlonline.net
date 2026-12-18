@@ -54,6 +54,9 @@ pub struct PlayerInfo {
     pub tag: Option<String>,
     #[serde(serialize_with = "undefined_if_none")]
     pub start_stocks: Option<i64>,
+    /// Ours: the player's account (INFO `players[].uid`); left out when the replay has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -95,6 +98,12 @@ pub struct GameInfo {
     /// recordings before builds were recorded (Project+'s).
     #[serde(serialize_with = "undefined_if_none")]
     pub game_build: Option<String>,
+    /// Ours: the online match the game was part of (INFO `matchId`, game.session_id: the server's match history id),
+    /// and its number in it; left out when the replay has none (Matches & Replays groups a set's games by it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_number: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

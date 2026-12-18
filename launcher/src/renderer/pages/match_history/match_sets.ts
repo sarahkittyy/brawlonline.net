@@ -1,0 +1,187 @@
+// Matches & Replays (docs/design/match-history-and-replays.md): the sets on the page, each the server's match (or a
+// room run, room_runs.ts) with the games on this computer that carry its match id, and the games of no server match
+// grouped by their match id alone.
+import type { FileResult, GameEnding, MatchReplay } from "@replays/types";
+
+import type { MatchHistoryItem } from "@/services/backend/types";
+
+import type { MatchHistoryRow } from "./room_runs";
+
+/** Who the player is in a replay: their account, else their connect code. */
+export type Me = { uid?: string | null; code?: string | null };
+
+/** A row of the page: a server set (`item`) with its games here, or games here with no server set (`item` null). */
+export type MatchSet = {
+  key: string;
+  /** Milliseconds, newest first. */
+  time: number;
+  item: (MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>) | null;
+  /** The games on this computer, oldest first; empty when none are. */
+  games: FileResult[];
+  /** How each game ended (findReplaysForMatches), for the score's note. */
+  replays: MatchReplay[] | null;
+};
+
+const startOf = (game: FileResult): number => {
+  const t = game.game.startTime ? Date.parse(game.game.startTime) : NaN;
+  return Number.isFinite(t) ? t : 0;
+};
+
+/** A set's games in the order they were played: by their number in the match, then by when they started. */
+export function byPlayOrder(a: FileResult, b: FileResult): number {
+  return (a.game.gameNumber ?? 0) - (b.game.gameNumber ?? 0) || startOf(a) - startOf(b);
+}
+
+/** The games by their match id (a game with none is a set of its own, keyed by its file). */
+export function gamesByMatch(games: readonly FileResult[]): Map<string, FileResult[]> {
+  const out = new Map<string, FileResult[]>();
+  for (const game of games) {
+    const key = game.game.sessionId || `file:${game.fullPath}`;
+    const list = out.get(key);
+    if (list) {
+      if (!list.some((g) => g.fullPath === game.fullPath)) {
+        list.push(game);
+      }
+    } else {
+      out.set(key, [game]);
+    }
+  }
+  for (const list of out.values()) {
+    list.sort(byPlayOrder);
+  }
+  return out;
+}
+
+/** The player's port in a game, if they played in it. */
+export function myPort(game: FileResult, me: Me): number | undefined {
+  const players = game.game.players;
+  const mine =
+    (me.uid ? players.find((p) => p.userId === me.uid) : undefined) ??
+    (me.code ? players.find((p) => p.connectCode === me.code) : undefined);
+  return mine?.port;
+}
+
+/** Whether the player won the game (their team, in a team game); undefined when they did not play or nobody won. */
+export function iWon(game: FileResult, me: Me): boolean | undefined {
+  const port = myPort(game, me);
+  if (port == null || !game.game.players.some((p) => p.isWinner)) {
+    return undefined;
+  }
+  const mine = game.game.players.find((p) => p.port === port)!;
+  if (mine.isWinner) {
+    return true;
+  }
+  // A team game: a teammate's win is mine.
+  return game.game.isTeams && mine.teamId != null
+    ? game.game.players.some((p) => p.isWinner && p.teamId === mine.teamId)
+    : false;
+}
+
+/** The games the player won and lost of these (games nobody won, or they did not play, count for neither). */
+export function gameRecord(games: readonly FileResult[], me: Me): [number, number] {
+  let won = 0;
+  let lost = 0;
+  for (const game of games) {
+    const result = iWon(game, me);
+    if (result === true) {
+      won++;
+    } else if (result === false) {
+      lost++;
+    }
+  }
+  return [won, lost];
+}
+
+/**
+ * The page's rows: the server's sets (newest first, as the server gives them) with their games here, and the sets
+ * of games of no server match (`localOnly`) placed among them by time. A local set older than the oldest server set
+ * loaded waits until `complete` (the server has no more pages), as it may be one of the sets not loaded yet.
+ */
+export function mergeSets({
+  rows,
+  games,
+  endings,
+  localOnly,
+  complete,
+}: {
+  rows: readonly (MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>)[];
+  /** The games here by match id (gamesByMatch). */
+  games: ReadonlyMap<string, FileResult[]>;
+  /** How the games ended by match id (findReplaysForMatches); absent until looked up. */
+  endings?: Readonly<Record<string, MatchReplay[]>>;
+  /** Games of no server match. */
+  localOnly: readonly FileResult[];
+  complete: boolean;
+}): MatchSet[] {
+  const out: MatchSet[] = rows.map((item) => {
+    const ids = item.matchIds ?? [item.matchId];
+    return {
+      key: item.matchId,
+      time: Date.parse(item.createdAt) || 0,
+      item,
+      games: ids.flatMap((id) => games.get(id) ?? []),
+      replays: endings ? ids.flatMap((id) => endings[id] ?? []) : null,
+    };
+  });
+  const known = new Set(rows.flatMap((r) => r.matchIds ?? [r.matchId]));
+  const oldest = out.length > 0 ? Math.min(...out.map((s) => s.time)) : -Infinity;
+  for (const [key, list] of gamesByMatch(localOnly.filter((g) => !known.has(g.game.sessionId ?? "")))) {
+    const time = startOf(list[0]);
+    if (complete || time >= oldest) {
+      out.push({ key: `local:${key}`, time, item: null, games: list, replays: localEndings(list) });
+    }
+  }
+  // (The server's sets come newest first already; a tie keeps their order.)
+  return out
+    .map((set, i) => ({ set, i }))
+    .sort((a, b) => b.set.time - a.set.time || a.i - b.i)
+    .map(({ set }) => set);
+}
+
+/** A local set's endings: a game with a winner won; the others are not known without reading the file. */
+const localEndings = (games: readonly FileResult[]): MatchReplay[] =>
+  games.map((g) => ({
+    path: g.fullPath,
+    ending: (g.game.players.some((p) => p.isWinner) ? "won" : "unfinished") as GameEnding,
+  }));
+
+/**
+ * The player's record against one player, from the replays on this computer: the sets (a set is won with more game
+ * wins than losses) and the games.
+ */
+export function headToHead(
+  games: readonly FileResult[],
+  me: Me,
+  opponentCode: string,
+): { sets: [number, number]; games: [number, number] } {
+  const theirs = games.filter(
+    (g) => g.game.players.some((p) => p.connectCode === opponentCode) && myPort(g, me) != null,
+  );
+  const sets: [number, number] = [0, 0];
+  for (const list of gamesByMatch(theirs).values()) {
+    const [won, lost] = gameRecord(list, me);
+    if (won > lost) {
+      sets[0]++;
+    } else if (lost > won) {
+      sets[1]++;
+    }
+  }
+  return { sets, games: gameRecord(theirs, me) };
+}
+
+/** A play session's sets: those less than an hour apart (newest first, as the list). */
+export const SESSION_GAP_MS = 60 * 60 * 1000;
+
+/** The sets split where an hour or more passed between two. */
+export function sessionsOf<T extends { time: number }>(sets: readonly T[]): T[][] {
+  const out: T[][] = [];
+  for (const set of sets) {
+    const last = out[out.length - 1];
+    if (last && last[last.length - 1].time - set.time < SESSION_GAP_MS) {
+      last.push(set);
+    } else {
+      out.push([set]);
+    }
+  }
+  return out;
+}

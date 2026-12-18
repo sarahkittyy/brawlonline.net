@@ -645,6 +645,20 @@ impl DatabaseReplayProvider {
         }
     }
 
+    /// The games the filters keep, newest first, at most `limit` (1..=2000), with their players: Matches & Replays'
+    /// lookups (a page of sets' games by match id, the games with one player). Not a search of the browser's: it
+    /// indexes nothing first and no later call supersedes it.
+    pub async fn list_games(&self, filters: Vec<ReplayFilter>, limit: usize) -> Result<Vec<FileResult>, ProviderError> {
+        let options = SearchGamesOptions {
+            limit: limit.clamp(1, 2000) as f64,
+            order_by: OrderBy { field: OrderField::StartTime, direction: Direction::Desc },
+            continuation_value: None,
+            next_id_inclusive: None,
+        };
+        let records = self.call(move |db| GameRepository::search_games(db, None, &filters, &options)).await?;
+        self.map_game_and_file_records_to_file_result(records).await
+    }
+
     pub async fn search_players(&self, query: &str, limit: f64) -> Result<Vec<ReplayPlayer>, ProviderError> {
         let query = ppo_common::js::trim(query).to_string();
         let rows = self.call(move |db| PlayerRepository::search_players(db, &query, limit)).await?;

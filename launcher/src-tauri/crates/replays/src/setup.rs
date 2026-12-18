@@ -433,6 +433,20 @@ pub fn setup_with_pool(
     });
 
     let provider = replay_provider.clone();
+    registry.handle_wire(LIST_GAMES, move |raw: Value| {
+        let provider = provider.clone();
+        async move {
+            let payload = payload::of(&raw);
+            let filters = filters_arg(&payload::prop(&payload, "filters")).map_err(thrown)?;
+            let limit = payload::to_number(&payload::prop(&payload, "limit"))?;
+            let limit = if limit.is_finite() && limit >= 1.0 { limit as usize } else { 200 };
+            let replay_provider = provider().await?;
+            let games = replay_provider.list_games(filters, limit).await.map_err(thrown)?;
+            payload::hashed(&payload, games)
+        }
+    });
+
+    let provider = replay_provider.clone();
     registry.handle_wire(GET_ALL_FILE_PATHS, move |raw: Value| {
         let provider = provider.clone();
         async move {

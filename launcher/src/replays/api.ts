@@ -1,4 +1,6 @@
 /* eslint-disable import/no-default-export */
+import type { ReplayFilter } from "@database/filters/types";
+
 import type { AllHighlightsEvent } from "./highlights/types";
 import {
   ipc_allHighlightsEvent,
@@ -10,6 +12,7 @@ import {
   ipc_getAllHighlights,
   ipc_getReplayHighlights,
   ipc_initializeFolderTree,
+  ipc_listGames,
   ipc_loadProgressUpdatedEvent,
   ipc_replayVersionCounts,
   ipc_searchGames,
@@ -57,6 +60,10 @@ const replayApi: ReplayService = {
   },
   async findReplaysForMatches(matchIds: string[], folders: string[]) {
     const { result } = await ipc_findReplaysForMatches.renderer!.trigger({ matchIds, folders });
+    return result;
+  },
+  async listGames(filters: ReplayFilter[], limit = 200) {
+    const { result } = await ipc_listGames.renderer!.trigger({ filters, limit });
     return result;
   },
   async getHighlights(filePath: string) {
