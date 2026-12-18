@@ -1943,3 +1943,23 @@ reach the hang. Not built or run with the change. Takes the next EmissaryRecomp 
 
 Not found: why that Intel driver removed the device at character select on Direct3D 12 (no Intel GPU here to try).
 Its Vulkan runs played 3 matches each with no loss, so on that PC Vulkan (or Automatic) is the setting to use.
+
+## 78. Every Wolf blaster shot re-made its textures (bug report #825, 2026-12-18)
+
+Bug report #825 (SK#101, launcher 0.2.58, v0.7.28, Windows 11, Ryzen 9 5950X with a GeForce RTX 2080 SUPER): the game
+stuttered after each Wolf laser. The player played P+ offline on Direct3D 12 (Automatic, pinned there because Vulkan
+had failed on that PC before, section 75) at 2.25x with MSAA 4x. In the match with Wolf, each of the 123 shots logged
+a slow frame with `end_frame` at 35-110 ms (the slow-frame log hit its 30 a minute cap).
+
+Cause: each shot re-created about 22 static textures, the blaster's 256x256, 128x64, 64x64 and smaller images, most
+with mips. The game flushes or stores the cache over their RAM, the runtime's `MarkTexObjsDirtyForRange` marks the
+texture object for upload, and `GXInitTexObjData` bumps its `texDataVersion`, though the bytes are the same.
+`texDataVersion` was part of Aurora's static source cache key, so every shot missed and made new GPU textures. On
+Direct3D 12 each mip upload gets its own transfer buffer and submit, so that cost 30-80 ms on the GX thread; on Vulkan
+here ~7 ms. The missed entries also piled up past the cache's 512 purge, which drops every texture not bound at that
+moment. Fixed in recomp windows-build 33175b4: the static and static palette source caches are keyed without the
+version. An entry keeps the version its bytes were last proved at, and a new version must match the entry's digest
+before the entry is used. Checked with a private build on an RTX 4070 with Direct3D 12 (Wolf against Meta Knight, B
+about once a second): 13 shots after a first stretch of shooting stalled at every shot on v0.7.28 and with the old
+key, none with the change (1 new texture instead of 287). On Vulkan, 12 slow frames in 13 shots became 1, then none.
+Not checked on the player's PC. Takes the next EmissaryRecomp release.
