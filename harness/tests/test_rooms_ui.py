@@ -522,7 +522,8 @@ def test_room_bar(bar_game: Game) -> None:
 def test_online_button_says_brawl_online(bar_game: Game) -> None:
     """The top page's ONLINE button (online_button.cpp; the same card): its label (MenMainFrTop15,
     RGB5A3 on P+, IA4 on Combo Mode) drawn again with the emissary emblem and BRAWL ONLINE, once,
-    and the Wi-Fi arcs (MenMainFrTop06, I4) cleared. Any build's template."""
+    its quad made larger and moved up to the disc's middle, and the Wi-Fi arcs (MenMainFrTop06,
+    I4) cleared. Any build's template."""
     g = bar_game
     g.c.game_bridge_config(enabled=False)
     g.steps("until muMenuMain 3000", "wait 60")
@@ -530,11 +531,12 @@ def test_online_button_says_brawl_online(bar_game: Game) -> None:
     g.wait(30)
     g.tap("B")
     g.wait(150)
-    drawn, fmt, w, h = struct.unpack(">4I", g.c.read_mem(ppom_sym(g, "g_onlineButton"), 16))
+    drawn, fmt, w, h, raised = struct.unpack(">5I", g.c.read_mem(ppom_sym(g, "g_onlineButton"), 20))
     g.shot("10-top-page")
     if fmt not in (2, 5):
         pytest.skip("the build's ONLINE label is format %d (left as it is)" % fmt)
     assert drawn >= 1 and w >= 64 and h >= 48, (drawn, fmt, w, h)
+    assert raised >= 1, "the label's quad not moved up (online_button.cpp raiseLabel)"
     g.wait(60)
     assert struct.unpack(">I", g.c.read_mem(ppom_sym(g, "g_onlineButton"), 4))[0] == drawn, "drawn again"
 

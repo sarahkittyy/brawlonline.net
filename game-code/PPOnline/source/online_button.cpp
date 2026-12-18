@@ -5,7 +5,9 @@
 // arcs (MenMainFrTop06 and 06_01, I4) and the label (MenMainFrTop15: P+'s PLAY ONLINE, RGB5A3
 // 127x96). The label is drawn again where the menu loaded it, as netmenu.cpp draws WITH FRIENDS
 // and WITH ANYONE: the emblem (online_button_art.h) at its top and BRAWL ONLINE over its lower
-// part, white with a black rim; the arcs are cleared. The menu loads its archive again after a
+// part, white with a black rim; the arcs are cleared. The label's quad sits low in the disc, so it
+// is made larger and moved up to the disc's middle (its four vertices, once a load): the emblem
+// at the top of the disc, the words under it. The menu loads its archive again after a
 // match (often at the same place), so a mark in the label's first texel (clear, with colour bits
 // no picture has there) says whether the picture is still ours. Combo Mode's label is IA4 (grey
 // with alpha): the emblem goes there in greys. A label of another format is left as it is.
@@ -22,6 +24,7 @@ extern "C" {
         u32 drawn;
         u32 format;
         u32 w, h;
+        u32 raised;   // labels' quads made larger and moved up
     };
     OnlineButtonDebug g_onlineButton __attribute__((used));
 }
@@ -79,6 +82,87 @@ namespace OnlineButton {
         return fmt == IA4 ? texelIA4(data, w, 0, 0) == MARK_IA4 : texel(data, w, 0, 0) == MARK;
     }
 
+    // The label's quad larger and up (each MDL0 the menu loads: a mark in its vertex block's
+    // unused z). The draw list (the definitions' DrawOpa / DrawXlu: 0x04, material, object, bone,
+    // priority) gives the object drawn with the label's material; its position block (2D floats,
+    // four vertices, its own) is changed in place.
+    static const float GROW = 1.15f;    // the quad's size
+    static const float RAISE = 0.24f;   // its middle up, in its half heights (to the disc's middle)
+    static void raiseLabel(u8* mdl, const char* texName)
+    {
+        const u32 ver = *(u32*)(mdl + 8);
+        const int OBJ = ver >= 10 ? 10 : 8, LINK = ver >= 10 ? 11 : 9, POS = 2, DEFS = 0;
+        u8* sec[12];
+        for (int i = 0; i < 12; i++) {
+            s32 off = *(s32*)(mdl + 0x10 + 4 * i);
+            sec[i] = off > 0 ? mdl + off : NULL;
+        }
+        if (!sec[OBJ] || !sec[LINK] || !sec[POS] || !sec[DEFS]) return;
+        // the label's material
+        int mat = -1;
+        u8* dic = sec[LINK];
+        for (u32 i = 1; i <= *(u32*)(dic + 4) && i < 64; i++) {
+            u8* e = dic + 8 + 16 * i;
+            if (strcmp((const char*)(dic + *(s32*)(e + 8)), texName) != 0) continue;
+            u8* link = dic + *(s32*)(e + 12);
+            if (*(u32*)link != 1) return;   // (one material only)
+            mat = (int)*(u32*)(link + *(s32*)(link + 4) + 0xC);
+        }
+        if (mat < 0) return;
+        // the object drawn with it
+        int obj = -1;
+        dic = sec[DEFS];
+        for (u32 i = 1; i <= *(u32*)(dic + 4) && i < 16 && obj < 0; i++) {
+            u8* p = dic + *(s32*)(dic + 8 + 16 * i + 12);
+            for (int n = 0; n < 64 && p[0] == 0x04; n++, p += 8) {
+                if (((p[1] << 8) | p[2]) == mat) {
+                    obj = (p[3] << 8) | p[4];
+                    break;
+                }
+            }
+        }
+        if (obj < 0) return;
+        int pos = -1;
+        dic = sec[OBJ];
+        for (u32 i = 1; i <= *(u32*)(dic + 4) && i < 64; i++) {
+            u8* o = dic + *(s32*)(dic + 8 + 16 * i + 12);
+            if (*(u32*)(o + 0x3C) == (u32)obj) pos = *(s16*)(o + 0x48);
+        }
+        if (pos < 0) return;
+        // its vertices: no other object's
+        int users = 0;
+        for (u32 i = 1; i <= *(u32*)(dic + 4) && i < 64; i++) {
+            if (*(s16*)(dic + *(s32*)(dic + 8 + 16 * i + 12) + 0x48) == pos) users++;
+        }
+        if (users != 1) return;
+        dic = sec[POS];
+        for (u32 i = 1; i <= *(u32*)(dic + 4) && i < 64; i++) {
+            u8* b = dic + *(s32*)(dic + 8 + 16 * i + 12);
+            if (*(u32*)(b + 0x10) != (u32)pos) continue;
+            // XY, floats, 8 bytes a vertex, 4 of them; z of its minimum: ours once 1
+            if (*(u32*)(b + 0x14) != 0 || *(u32*)(b + 0x18) != 4 || b[0x1D] != 8 || *(u16*)(b + 0x1E) != 4) return;
+            float* mn = (float*)(b + 0x20);
+            float* mx = (float*)(b + 0x2C);
+            if (mn[2] == 1.0f) return;
+            float cx = (mn[0] + mx[0]) * 0.5f, cy = (mn[1] + mx[1]) * 0.5f, hh = (mx[1] - mn[1]) * 0.5f;
+            float ny = cy + RAISE * hh;
+            float* v = (float*)(b + *(s32*)(b + 8));
+            for (int k = 0; k < 4; k++) {
+                v[2 * k] = cx + (v[2 * k] - cx) * GROW;
+                v[2 * k + 1] = ny + (v[2 * k + 1] - cy) * GROW;
+            }
+            DCFlushRange(v, 32);
+            for (int k = 0; k < 2; k++) {
+                float* m = k ? mx : mn;
+                m[0] = cx + (m[0] - cx) * GROW;
+                m[1] = ny + (m[1] - cy) * GROW;
+            }
+            mn[2] = 1.0f;
+            g_onlineButton.raised++;
+            return;
+        }
+    }
+
     static void drawLabel(u8* tex, u32 fmt)
     {
         int w = *(u16*)(tex + 0x1C), h = *(u16*)(tex + 0x1E);
@@ -88,18 +172,19 @@ namespace OnlineButton {
         using namespace OnlineButtonArt;
         // the emblem at the top, across the middle (cut where the label is smaller)
         int ex = (w - EMBLEM_W) / 2;
-        for (int y = 0; y < EMBLEM_H && y < h; y++) {
+        for (int y = 0; y < EMBLEM_H && y + 1 < h; y++) {
             for (int x = 0; x < EMBLEM_W; x++) {
                 int X = ex + x;
                 if (X < 0 || X >= w) continue;
                 u16 c = EMBLEM[y * EMBLEM_W + x];
-                if (fmt == IA4) texelIA4(data, w, X, y) = toIA4(c);
-                else texel(data, w, X, y) = c;
+                if (fmt == IA4) texelIA4(data, w, X, y + 1) = toIA4(c);
+                else texel(data, w, X, y + 1) = c;
             }
         }
         DCFlushRange(data, bytes);
         // BRAWL ONLINE over its lower part (the game's bold font, as the menu's own words)
-        Labels::renderOver(tex, "BRAWL\nONLINE", RIM, h * 56 / 100, w - RIM, h - 1, RIM);
+        // (narrower than the label: the disc is narrower that far down)
+        Labels::renderOver(tex, "BRAWL\nONLINE", w * 11 / 100, h * 61 / 100, w - w * 11 / 100, h - 1, RIM);
         if (fmt == IA4) texelIA4(data, w, 0, 0) = MARK_IA4;
         else texel(data, w, 0, 0) = MARK;
         DCFlushRange(data, bytes);
@@ -138,6 +223,7 @@ namespace OnlineButton {
         const u32 fmt = g_onlineButton.format;
         if ((fmt != RGB5A3 && fmt != IA4) || g_onlineButton.w < 64 || g_onlineButton.h < 48) return;
         if (!marked(label, fmt, (int)g_onlineButton.w)) drawLabel(label, fmt);
+        raiseLabel(mdl, "MenMainFrTop15");
         clear(Labels::boundTexture(mdl, "MenMainFrTop06"));
         clear(Labels::boundTexture(mdl, "MenMainFrTop06_01"));
     }

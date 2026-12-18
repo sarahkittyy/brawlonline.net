@@ -28,7 +28,7 @@ def rgb5a3(r: int, g: int, b: int, a: int) -> int:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--width", type=int, default=116)
+    ap.add_argument("--width", type=int, default=86)
     args = ap.parse_args()
     im = Image.open(SRC).convert("RGBA")
     w = args.width
