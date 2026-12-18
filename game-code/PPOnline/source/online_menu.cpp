@@ -1378,17 +1378,7 @@ namespace OnlineMenu {
     {
         int pad = panelPad(area);
         if (pad < 0 || nobodyPlaysHere()) return;
-        int css = placedForm(area);
-        if (css < 0) {
-            s_coinAlt[slot] = 0;
-            return;
-        }
-        int colour = *(int*)(area + 0x1BC);
-        if (colour < 0 || colour > PPOM::COSTUME_COLOUR) return;
         const PPOM::CssPick& last = PPOM::g_block.local.cssPicks[pad];
-        if (alt >= 0) s_coinAlt[slot] = (u8)alt;
-        else if (last.css != css || (last.costume & PPOM::COSTUME_COLOUR) != colour) s_coinAlt[slot] = 0;
-
         u8 slotColour = last.slotColour;
         u32* line = slotColourLine(slot);
         if (line && line[2] < PPOM::SLOT_COLOURS) {
@@ -1399,6 +1389,24 @@ namespace OnlineMenu {
                 slotColour = line[2] == line[4] ? 0 : (u8)(line[2] + 1);
             }
         }
+
+        int css = placedForm(area);
+        if (css < 0) {
+            // L/R and Z still change the player box with the coin in hand. Keep the
+            // last placed fighter and costume, including any alternate load.
+            if (last.present == 1 && slotColour != last.slotColour) {
+                PPOM::CssPick pick = last;
+                pick.slotColour = slotColour;
+                PPOM::rememberCssPick(pad, pick);
+            }
+            s_coinAlt[slot] = 0;
+            return;
+        }
+        int colour = *(int*)(area + 0x1BC);
+        if (colour < 0 || colour > PPOM::COSTUME_COLOUR) return;
+        if (alt >= 0) s_coinAlt[slot] = (u8)alt;
+        else if (last.css != css || (last.costume & PPOM::COSTUME_COLOUR) != colour) s_coinAlt[slot] = 0;
+
         PPOM::CssPick pick = {1, (u8)css, (u8)(colour | s_coinAlt[slot]), slotColour};
         PPOM::rememberCssPick(pad, pick);
     }
@@ -1468,6 +1476,9 @@ namespace OnlineMenu {
             coin = 0x28;
             return;
         }
+        s_ownSlotColour = (int)pick.slotColour - 1;
+        s_restoredColour = s_ownSlotColour;
+        cssSlotColours();
         // A restricted roster can omit a previous choice. Shield forms share their base icon, and
         // so do L-loads (the panel's initCharKind, which REX's SlotEx hooks, puts a sub-slot's CSS
         // id back as its slot with that sub-slot, as the game's own way back from a match does).
@@ -1497,9 +1508,6 @@ namespace OnlineMenu {
         rec[5] = pick.costume & PPOM::COSTUME_COLOUR;
         s_coinAlt[slot] = pick.costume & PPOM::COSTUME_ALTS;
         s.startAlt = s_coinAlt[slot];
-        s_ownSlotColour = (int)pick.slotColour - 1;
-        s_restoredColour = s_ownSlotColour;
-        cssSlotColours();
         PPOM::g_block.debug.scratch[12] = 0x10000 | ((u32)coin << 8) | rec[5];
     }
 

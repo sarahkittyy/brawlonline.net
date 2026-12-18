@@ -488,11 +488,16 @@ def test_last_pick_follows_the_controller(backend: OnlineBackend,
     assert colour > 0
     B.tap(g.c, 0, ["B"])
     assert not B.read_css_area(g.c.read_mem, 0).placed
+    # Simulate P+'s R on the player box with the coin lifted.
+    line = g.c.read_u32(0x804E02F4)
+    g.c.write_mem(line + 8, struct.pack(">I", 1))
+    B.step(g.c, 12)
     leave(0)
     saved = configparser.ConfigParser()
     saved.read(g.inst.user_dir / "Online" / "css-picks" / "1.ini")
     assert int(saved["Selection"]["Character"], 0) == B.CSS_ID["mario"]
     assert int(saved["Selection"]["Costume"], 0) == colour
+    assert int(saved["Selection"]["SlotColour"], 0) == 2
 
     fox = enter(2)
     assert fox.placed and fox.character == B.CSS_ID["fox"]
@@ -503,6 +508,7 @@ def test_last_pick_follows_the_controller(backend: OnlineBackend,
     mario = enter(0)
     assert mario.placed and mario.character == B.CSS_ID["mario"]
     assert g.c.read_u32(mario.area + 0x1BC) == colour
+    assert g.c.read_u32(g.c.read_u32(0x804E02F4) + 8) == 1
     leave(0)
     assert enter(2).placed
     B.tap(g.c, 2, ["START"])
