@@ -111,16 +111,45 @@ pub fn keep_menu_bar_hidden(window: &tauri::WebviewWindow) {
 
 /// Alt alone, or Alt with a menu's letter (`menu::MNEMONICS`), that the page left alone: the menu
 /// bar shows with that menu open (the first for Alt alone, as GTK's F10), and hides when the menu
-/// closes (`keep_menu_bar_hidden`). Alt alone while it is open closes it. On the GTK thread.
+/// closes (`keep_menu_bar_hidden`). Alt alone while it is open closes it. Only in the window that
+/// has the keyboard. On the GTK thread.
+///
+/// Alt alone opens it `ALT_ALONE_SETTLE` later, if the window still has the keyboard then. Alt+Tab
+/// on KDE (Wayland, the launcher through XWayland): KWin takes the Tab, and when Alt is let go it
+/// gives another window the keyboard. XWayland lets go of the keys it held for the launcher as it
+/// loses the keyboard, so the page can hear Alt go down and up with nothing between while its
+/// window is still the active one. The File menu opened, and stayed open over the window Alt+Tab
+/// went to, with Close in it (bug report #811, launcher 0.2.58).
 pub fn open_menu_bar(window: &tauri::WebviewWindow, letter: Option<char>) {
     use gtk::prelude::*;
     let Some(bar) = menu_bar(window) else { return };
+    // (Open, it closes for Alt alone whatever has the keyboard.)
     if bar.is_visible() {
         if letter.is_none() {
             bar.deactivate();
         }
         return;
     }
+    let Ok(toplevel) = window.gtk_window() else { return };
+    if letter.is_some() {
+        if toplevel.is_active() {
+            show_menu_bar(bar, letter);
+        }
+        return;
+    }
+    glib::timeout_add_local_once(ALT_ALONE_SETTLE, move || {
+        if toplevel.is_active() && !bar.is_visible() {
+            show_menu_bar(bar, None);
+        }
+    });
+}
+
+/// How long the window must keep the keyboard after Alt alone for its menu bar to open. KWin moves
+/// the keyboard at once when Alt+Tab ends; a player pressing Alt does not notice this.
+const ALT_ALONE_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
+
+fn show_menu_bar(bar: gtk::MenuBar, letter: Option<char>) {
+    use gtk::prelude::*;
     let index = letter.and_then(|letter| crate::menu::MNEMONICS.iter().position(|m| *m == letter)).unwrap_or(0);
     bar.show();
     // The menu opens under its item once the bar has its place (GTK lays out before idle work).

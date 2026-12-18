@@ -160,7 +160,7 @@ function menuKeysAfterThePage(): void {
     return;
   }
   const ALT = 18;
-  // Alt went down, left alone, and no other key the page left alone since.
+  // Alt went down, left alone, and no other key the page left alone since, nor a change of focus.
   let altAlone = false;
   const afterThePage = (event: KeyboardEvent): void => {
     setTimeout(() => {
@@ -183,7 +183,10 @@ function menuKeysAfterThePage(): void {
           altAlone = !(event.ctrlKey && event.location === KeyboardEvent.DOM_KEY_LOCATION_RIGHT);
         } else if (altAlone) {
           altAlone = false;
-          tell(true);
+          // (Not after the window lost the keyboard: Alt+Tab's Alt let go as another window takes it.)
+          if (document.hasFocus()) {
+            tell(true);
+          }
         }
         return;
       }
@@ -196,6 +199,14 @@ function menuKeysAfterThePage(): void {
   };
   window.addEventListener("keydown", afterThePage, { capture: true });
   window.addEventListener("keyup", afterThePage, { capture: true });
+  // Alt+Tab: the desktop takes the Tab, so the page hears Alt go down and, maybe much later, up with
+  // nothing between. A window that lost or got the keyboard since is not Alt alone (bug report #811,
+  // KDE on Wayland: Alt+Tab opened the File menu, left open while another window had the keyboard).
+  const forgetAlt = (): void => {
+    altAlone = false;
+  };
+  window.addEventListener("blur", forgetAlt);
+  window.addEventListener("focus", forgetAlt);
 }
 
 /**
