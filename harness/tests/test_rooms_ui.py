@@ -476,7 +476,8 @@ def test_room_bar(bar_game: Game) -> None:
     third round): on and drawn, the room's code and the status line in it, the four buttons in one
     row with the rightmost one's middle inside the hand's reach, the ruleset, the stage choice and
     the host's hints as tags. The hand on each button is on the hand button it stands for (0x30
-    RULES, 0x1A the mode, 0x19 the room's, 0x31 SIT OUT) and the bar names it; A on the room's
+    RULES, 0x1A the mode, 0x19 the room's, 0x31 SIT OUT) and the bar names it; the hand's model is
+    drawn after the bar, the word after the hand (the shots 02-hand-*); A on the room's
     button goes FRIENDS and A on the mode TEAMS, as Brawl's ITEM and STAGE did; those two are
     hidden. Runs on any build's template (PPHARNESS_TEMPLATE; the look by its layout)."""
     g = bar_game
@@ -507,6 +508,12 @@ def test_room_bar(bar_game: Game) -> None:
         g.wait(5)
         assert hand_button(g) == want and room_bar(g)["hovered"] == want, (hex(want), hex(hand_button(g)))
         g.shot(f"02-hand-{want:02x}")
+    # The hand over the bar (room_bar.cpp handsAfterBar): its model draws nothing in the opaque
+    # pass and all of it in the translucent one, at priority 74, right after the bar (73).
+    hand_scn = g.u32(g.u32(g.area(0) + 0x1A8) + 0x44)
+    opa = g.c.read_mem(g.u32(hand_scn + 0x110), 1)[0]
+    xlu = g.c.read_mem(g.u32(hand_scn + 0x114), 1)[0]
+    assert (opa, xlu, g.c.read_mem(hand_scn + 0xD1, 1)[0]) == (0x01, 0x04, 74), (opa, xlu)
     g.hand_to(*header_button(g, "public"), tol=0.4)
     g.tap("A")
     g.wait(30)

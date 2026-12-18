@@ -2,13 +2,22 @@
 //
 // How it is drawn: a model of our own (ITEM's, made again as rules_button.cpp makes RULES, moved
 // off the screen) in the character select's scene group at draw priority 73: over the character
-// grid (22-72) and the build's bar art, under the coins and the hands (74-98), with a
+// grid (22-72) and the build's bar art, under the coins (91-94) and the hand (99), with a
 // draw callback (as page_hints.cpp's) that draws quads at timing C in the character select's own
 // units: its camera looks down z from 142 away, so world units at z 0 are the hand's units (the
 // hand at +0x90 / +0x94 of muSelCharHand). Each quad samples one I4 texture: a white disc (its
 // quarters are the round corners, its middle the solid colour of the bars and boxes), an icon
 // (Labels::iconImage), or a sheet of the game's font (Labels::glyph). The screen's edges come
 // from the camera's projection, as page_hints.cpp's.
+//   The scene draws its opaque pass first, every model's opaque materials by priority, then the
+// translucent pass the same way. Our model has translucent materials alone, so we draw in the
+// second. The hand's model (muSelCharHand +0x44, priority 99) is the hand in the opaque pass and
+// its player tag ("P1") in the translucent one: the bar covered the hand and not its tag. While
+// the bar is on, each hand's model draws its opaque materials in its translucent pass, before
+// its own translucent ones, at translucent priority 74 (handsAfterBar): the whole hand is over the
+// bar, and under what the translucent pass drew over its hand before (a carried coin, 91-94). The
+// word of the button under the hand is drawn by a second model of ours at priority 100, over the
+// hand and its tag. The quads neither test nor write depth.
 #include <OS/OSCache.h>
 #include <string.h>
 
@@ -65,10 +74,12 @@ namespace RoomBar {
                               u8 edge, u32 aniso);
     typedef void (*LoadTexFn)(void* obj, u32 map);
     typedef void (*BeginFn)(u32 prim, u32 fmt, u16 n);
+    typedef void (*ZModeFn)(u8 enable, int func, u8 update);
     static const VoidFn SETUP_2D_TEX = (VoidFn)0x8001A7AC;   // gfDrawSetVtxPosColorTexPrimEnvironment
     static const LoadMtxFn LOAD_POS_MTX = (LoadMtxFn)0x801F51DC;
     static const U32Fn SET_CURRENT_MTX = (U32Fn)0x801F52E4;
     static const U32Fn SET_CULL = (U32Fn)0x801F136C;
+    static const ZModeFn SET_Z_MODE = (ZModeFn)0x801F4774;   // GXSetZMode
     static const InitTexFn INIT_TEX = (InitTexFn)0x801F28F0;
     static const InitLodFn INIT_LOD = (InitLodFn)0x801F2B44;
     static const LoadTexFn LOAD_TEX = (LoadTexFn)0x801F2FB0;
@@ -81,6 +92,7 @@ namespace RoomBar {
 
     static const u32 TASK_RULES_OPEN = 0x630;   // muSelCharTask: P+'s rules menu is open
     static const int PRIORITY = 73;
+    static const int TIP_PRIORITY = 100;   // the hover word: after the hand (99)
     // The hand goes no further right than this (hand units, found live on P+): the rightmost
     // button's middle stays inside it at any width of the screen.
     static const float HAND_RIGHT = 32.0f;
@@ -346,14 +358,15 @@ namespace RoomBar {
     static struct {
         u8* task;
         u8* obj;
+        u8* tip;   // the hover word's model (NULL: drawn with the bar)
         bool on;
         bool covered;
-        u32 frame, drawnFrame;
+        u32 frame, drawnFrame, tipFrame;
         int look;
         float edge[2];
         bool hidden;   // ITEM and STAGE hidden by us
         bool failed;   // no model could be made on this task
-    } s = {NULL, NULL, false, false, 0, 0, 0, {-41.3f, 41.3f}, false};
+    } s = {NULL, NULL, NULL, false, false, 0, 0, 0, 0, {-41.3f, 41.3f}, false};
 
     struct Tag {
         char text[112];   // (a set's line with two 15-kana names is 70 bytes)
@@ -636,14 +649,14 @@ namespace RoomBar {
         return true;
     }
 
-    static void draw(u8* scn)
+    // Each of our models' draws: the camera, the screen's edges and GX's state for the quads.
+    static bool begin(u8* scn)
     {
-        if (!s.on || s.covered || s.drawnFrame == s.frame || !s.task) return;
-        if (*(u32*)(s.task + TASK_RULES_OPEN) != 0) return;
-        s.drawnFrame = s.frame;
+        if (!s.on || s.covered || !s.task) return false;
+        if (*(u32*)(s.task + TASK_RULES_OPEN) != 0) return false;
         // The camera: our model's view matrix over its own world matrix (ours sits off the screen).
         float inv[12], cam[12];
-        if (!inverse(inv, (const float*)(scn + 0x3C))) return;
+        if (!inverse(inv, (const float*)(scn + 0x3C))) return false;
         mul(cam, (const float*)(scn + 0x6C), inv);
         // The screen's edges at z 0 (page_hints.cpp: the perspective camera's half width there is
         // its depth over the projection's first number).
@@ -658,12 +671,20 @@ namespace RoomBar {
                 s.edge[1] = half - cam[3];
             }
         }
-        const Look& look = LOOKS[s.look];
         SETUP_2D_TEX();
         SET_CULL(0);
+        SET_Z_MODE(0, 7 /* GX_ALWAYS */, 0);
         LOAD_POS_MTX(cam, 0);
         SET_CURRENT_MTX(0);
         s_loaded = NULL;
+        return true;
+    }
+
+    static void draw(u8* scn)
+    {
+        if (s.drawnFrame == s.frame || !begin(scn)) return;
+        s.drawnFrame = s.frame;
+        const Look& look = LOOKS[s.look];
         // the bar, the accent line under it, the code and its stroke
         const float ACCENT = 6 * PY, SLANT = 40 * PX;
         box(L.x0, L.y0, L.x1, L.y1, BAR_BG, SLANT);
@@ -689,9 +710,17 @@ namespace RoomBar {
             if (in.show[b]) drawButton(b, look);
         }
         for (int i = 0; i < L.nTags; i++) drawTag(L.tags[i], look);
-        drawHoverTag();
+        if (!s.tip) drawHoverTag();   // (no model of its own: under the hand)
         G3D_INVALIDATE(0x7FF);
         g_roomBar.drawn++;
+    }
+
+    static void drawTip(u8* scn)
+    {
+        if (L.hovered < 0 || s.tipFrame == s.frame || !begin(scn)) return;
+        s.tipFrame = s.frame;
+        drawHoverTag();
+        G3D_INVALIDATE(0x7FF);
     }
 
     struct Callback {
@@ -703,23 +732,125 @@ namespace RoomBar {
     {
         if (timing == 4) draw(scn);
     }
+    static void cbDrawTip(Callback*, u32 timing, u8* scn, u32, void*)
+    {
+        if (timing == 4) drawTip(scn);
+    }
     static void* const VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
                                     (void*)cbDraw, (void*)cbDraw};
+    static void* const TIP_VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
+                                        (void*)cbDrawTip, (void*)cbDrawTip};
     static Callback s_callback = {VTABLE};
+    static Callback s_tipCallback = {TIP_VTABLE};
+
+    // A model's draws to `cb` (once: the model keeps it).
+    static void attach(u8* obj, Callback* cb)
+    {
+        u8* scn = obj ? *(u8**)(obj + 0x10) : NULL;
+        if (isPtr((u32)scn) && *(u32*)(scn + 0xD4) == 0) {
+            *(Callback**)(scn + 0xD4) = cb;
+            scn[0xD8] = 0x04;               // timing C
+            scn[0xD9] = 0;                  // not deleted with the model
+            *(u16*)(scn + 0xDA) = 0x003F;   // every operation (the draws come to the callback)
+        }
+    }
+
+    static void destroy(u8* obj)
+    {
+        typedef void (*DelFn)(u8*, int);
+        ((DelFn)(*(u32*)(*(u32*)(obj + 0x5C) + 8)))(obj, 1);
+    }
+
+    // ---- The hands over the bar ----------------------------------------------------------------------
+    // A hand's model is a ScnMdlSimple: +0xE8 its ResMdl ("MDL0"), +0x110 / +0x114 the byte code its
+    // opaque and translucent passes draw (the ResMdl's DrawOpa / DrawXlu: 8-byte DRAW entries,
+    // 0x04 material shape node priority, then 0x01). While the bar is on, its opaque pass draws
+    // nothing and its translucent pass draws both lists, the opaque one first, in the order the
+    // ResMdl gives them (the scene's translucent pass is drawn unsorted: draw mode 0), at priority
+    // 74 (ScnObj +0xD1) instead of 99: right after the bar, so the models the translucent pass drew
+    // over the hand (the coins, 91-94) still are. Taken back when the bar is off; a hand of a task
+    // that is gone is forgotten with the task.
+    static const u32 SCN_RESMDL = 0xE8, SCN_DRAW_OPA = 0x110, SCN_DRAW_XLU = 0x114, SCN_PRIORITY_XLU = 0xD1;
+    static const u8 HAND_PRIORITY = PRIORITY + 1;
+    static const u32 MDL0 = 0x4D444C30;
+    static const int HAND_CODE = 160;   // (P+'s hand: 4 + 9 entries)
+    static const u8 s_noDraw[4] = {0x01, 0, 0, 0};
+    static struct HandCode {
+        u8* scn;
+        const u8* opa;
+        const u8* xlu;
+        u8 priority;
+        u8 code[HAND_CODE];
+    } s_hands[4];
+
+    // The bytes of a list's DRAW entries (before its 0x01), or -1: not a list of DRAW entries.
+    static int drawLen(const u8* code)
+    {
+        for (int n = 0; n < HAND_CODE; n += 8) {
+            if (code[n] == 0x01) return n;
+            if (code[n] != 0x04) return -1;
+        }
+        return -1;
+    }
+
+    static u8* handModel(u8* task, int i)
+    {
+        if (i >= *(int*)(task + 0x648)) return NULL;   // the task's areas
+        u8* a = *(u8**)(task + 0x44 + 4 * i);
+        u8* hand = isPtr((u32)a) ? *(u8**)(a + 0x1A8) : NULL;
+        u8* scn = isPtr((u32)hand) ? *(u8**)(hand + 0x44) : NULL;
+        if (!isPtr((u32)scn)) return NULL;
+        u8* mdl = *(u8**)(scn + SCN_RESMDL);
+        return isPtr((u32)mdl) && *(u32*)mdl == MDL0 ? scn : NULL;
+    }
+
+    static void handsAfterBar(u8* task, bool on)
+    {
+        for (int i = 0; i < 4; i++) {
+            HandCode& h = s_hands[i];
+            u8* scn = task ? handModel(task, i) : NULL;
+            const u8** opa = scn ? (const u8**)(scn + SCN_DRAW_OPA) : NULL;
+            const u8** xlu = scn ? (const u8**)(scn + SCN_DRAW_XLU) : NULL;
+            const bool ours = scn && h.scn == scn && *opa == s_noDraw && *xlu == h.code;
+            if (!on) {
+                if (ours) {
+                    *opa = h.opa;
+                    *xlu = h.xlu;
+                    scn[SCN_PRIORITY_XLU] = h.priority;
+                }
+                h.scn = NULL;
+                continue;
+            }
+            if (!scn || ours) continue;
+            h.scn = NULL;
+            if (!isPtr((u32)*opa) || !isPtr((u32)*xlu)) continue;
+            int no = drawLen(*opa), nx = drawLen(*xlu);
+            if (no < 0 || nx < 0 || no + nx + 1 > HAND_CODE) continue;
+            memcpy(h.code, *opa, no);
+            memcpy(h.code + no, *xlu, nx);
+            h.code[no + nx] = 0x01;
+            h.scn = scn;
+            h.opa = *opa;
+            h.xlu = *xlu;
+            h.priority = scn[SCN_PRIORITY_XLU];
+            *opa = s_noDraw;
+            *xlu = h.code;
+            scn[SCN_PRIORITY_XLU] = HAND_PRIORITY;
+        }
+    }
 
     // Our model: ITEM's, made again at our priority, its animation stopped, off the screen. On a
     // character select whose own ITEM has no such model (REX), the one made from the disc
     // (button_art.h), once it is there.
-    static u8* make(u8* task)
+    static u8* make(u8* task, int priority)
     {
         if (ButtonArt::pending(task)) return NULL;
         u8* item = Build::cssModel(task, Build::CSS_ITEM);
         if (!isPtr((u32)item)) return NULL;
-        u8* obj = MU_CREATE(item + 4, "MenSelchrState0005_TopN", PRIORITY, NULL, 0x2A);
+        u8* obj = MU_CREATE(item + 4, "MenSelchrState0005_TopN", priority, NULL, 0x2A);
         if (!isPtr((u32)obj)) return NULL;
         if (!isPtr(*(u32*)(obj + 0x10))) {   // (no scene model to draw from)
-            typedef void (*DelFn)(u8*, int);
-            ((DelFn)(*(u32*)(*(u32*)(obj + 0x5C) + 8)))(obj, 1);
+            destroy(obj);
             s.failed = true;
             return NULL;
         }
@@ -768,7 +899,9 @@ namespace RoomBar {
         u8* task = cssTask();
         if (task != s.task) {
             s.task = task;
-            s.obj = NULL;   // (the old one went with its task: taskGone)
+            s.obj = NULL;   // (the old ones went with their task: taskGone)
+            s.tip = NULL;
+            for (int i = 0; i < 4; i++) s_hands[i].scn = NULL;
             s.hidden = false;
             s.failed = false;
         }
@@ -778,7 +911,10 @@ namespace RoomBar {
             makeTextures();
             Labels::Glyph g;
             if (Labels::glyph(Labels::FONT_REGULAR, 'A', &g) && Labels::glyph(Labels::FONT_BOLD, 'A', &g)) {
-                if (!s.obj && !s.failed) s.obj = make(task);
+                if (!s.obj && !s.failed) {
+                    s.obj = make(task, PRIORITY);
+                    if (s.obj) s.tip = make(task, TIP_PRIORITY);   // (none: the word drawn with the bar)
+                }
                 s.on = s.obj != NULL;
             }
         }
@@ -787,17 +923,14 @@ namespace RoomBar {
             showHeader(task, !s.on);
             s.hidden = s.on;
         }
+        // (while the bar is drawn: not under the keypad or P+'s rules menu)
+        if (task) handsAfterBar(task, s.on && !covered && *(u32*)(task + TASK_RULES_OPEN) == 0);
         if (!s.on) return;
         s.covered = covered;
         s.frame++;
         s.look = lookOf(task);
-        u8* scn = *(u8**)(s.obj + 0x10);
-        if (isPtr((u32)scn) && *(u32*)(scn + 0xD4) == 0) {
-            *(Callback**)(scn + 0xD4) = &s_callback;
-            scn[0xD8] = 0x04;               // timing C
-            scn[0xD9] = 0;                  // not deleted with the model
-            *(u16*)(scn + 0xDA) = 0x003F;   // every operation (the draws come to cbDraw)
-        }
+        attach(s.obj, &s_callback);
+        attach(s.tip, &s_tipCallback);
         layout(task);
         // for tests
         g_roomBar.on = 1;
@@ -843,9 +976,11 @@ namespace RoomBar {
     void taskGone(u8* task)
     {
         if (task && task == s.task && s.obj) {
-            typedef void (*DelFn)(u8*, int);
-            ((DelFn)(*(u32*)(*(u32*)(s.obj + 0x5C) + 8)))(s.obj, 1);
+            destroy(s.obj);
+            if (s.tip) destroy(s.tip);
             s.obj = NULL;
+            s.tip = NULL;
+            for (int i = 0; i < 4; i++) s_hands[i].scn = NULL;
             s.task = NULL;
             s.on = false;
             s.hidden = false;
