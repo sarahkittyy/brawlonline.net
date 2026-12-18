@@ -1348,7 +1348,13 @@ impl SpectateClient {
                     drop(chat_held);
                     closing.await
                 }
-                Next::AutoPlay => this.auto_play(&w).await,
+                Next::AutoPlay => {
+                    // Let go first: the next game's watch() waits for its welcome's write, which waits
+                    // for the chat file (chat.flush). Held, nothing more was written to any watched
+                    // game until the launcher restarted (bug report #829).
+                    drop(chat_held);
+                    this.auto_play(&w).await
+                }
             }
         })
     }

@@ -7,6 +7,7 @@ use ppo_spectate::live_game_file::{frms_last_frame, LiveGameFile};
 use futures::future::BoxFuture;
 use ppo_ipc::{IpcError, IpcResult};
 use ppo_spectate::spectate_client::{pick_auto_play, start_place, SpectateClient, SpectateClientDeps};
+use ppo_spectate::spectator_chat::{SpectatorChat, SpectatorChatDeps};
 use ppo_spectate::types::{SpectateStatus, WatchResult};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -199,6 +200,26 @@ fn has(whole: &Value, part: &Value) -> bool {
 }
 
 fn make(server: &Server, close_on_end: Option<bool>, play: Option<Play>) -> Made {
+    make_with_chat(server, close_on_end, play, None)
+}
+
+/// make() with the spectator chat the launcher gives the client (its file written to nowhere).
+fn with_chat(server: &Server) -> Made {
+    let chat = SpectatorChat::new(SpectatorChatDeps {
+        base_url: server.base_url(),
+        user_agent: "test".into(),
+        get_token: Arc::new(|_| Box::pin(async { Some("token".to_owned()) })),
+        write: Arc::new(|_file| Box::pin(async { Ok(true) })),
+        write_list: Arc::new(|_| Box::pin(async { Ok(true) })),
+        read_hidden: Arc::new(|| Ok(Box::pin(async { Ok(Vec::new()) }))),
+        set_hidden: Arc::new(|_, _| Box::pin(async { Ok(()) })),
+        disabled: Arc::new(|| false),
+        http: Some(server.http()),
+    });
+    make_with_chat(server, None, None, Some(chat))
+}
+
+fn make_with_chat(server: &Server, close_on_end: Option<bool>, play: Option<Play>, chat: Option<SpectatorChat>) -> Made {
     let dir = temp_dir("spectate-");
     let comms: Arc<Mutex<Vec<Value>>> = Arc::default();
     let status: Arc<Mutex<Option<Value>>> = Arc::default();
@@ -244,7 +265,7 @@ fn make(server: &Server, close_on_end: Option<bool>, play: Option<Play>) -> Made
             }
         }),
         close_on_end: Arc::new(move || close_on_end.unwrap_or(true)),
-        chat: None,
+        chat,
         http: Some(server.http()),
         sleep: Some(Arc::new(|_, _| Box::pin(async {}))),
         now: None,
@@ -444,6 +465,53 @@ async fn auto_play_picks_only_a_game_of_the_games_the_spectate_filter_picked() {
     t.set_status(json!({ "commandId": t.last_comm().unwrap()["commandId"], "state": "next" }));
     connected(&server, 2).await;
     assert!(server.watch_urls()[1].contains(&format!("/v1/live/{OTHER}/watch")));
+    t.finish().await;
+}
+
+/// Bug report #829: with spectator chat, the game Auto play went on to never got past what came with its welcome
+/// (the chat's file was held while Auto play waited for that welcome's write, which waits for the chat's file), and
+/// every game watched after it buffered for ever too, until the launcher restarted.
+#[tokio::test(flavor = "multi_thread")]
+async fn auto_play_with_spectator_chat_writes_the_next_games_chunks_and_later_watches_go_on_bug_report_829() {
+    let server = Server::start().await;
+    const OTHER: &str = "bbbbbbbbbbbb";
+    let mut list = server.list();
+    list["games"].as_array_mut().unwrap().push(entry(OTHER, "2026-10-14T01:05:00Z"));
+    server.set_list(list);
+    let t = with_chat(&server);
+    let watching = t.watch(ME, STREAM);
+    connected(&server, 1).await;
+    server.send(welcome(&server, 0));
+    assert_eq!(watching.await.unwrap(), WatchResult::Ok);
+    t.client.set_auto_play(Some(json!(true)));
+    server.send(json!({ "type": "over" }));
+    wait_for("the stream over with Auto play", 1000, || t.last_comm_has(json!({ "autoPlay": true, "streamOver": true }))).await;
+    t.set_status(json!({ "commandId": t.last_comm().unwrap()["commandId"], "state": "next" }));
+    connected(&server, 2).await;
+    assert!(server.watch_urls()[1].contains(&format!("/v1/live/{OTHER}/watch")));
+    server.send(welcome(&server, 1));
+    server.send(json!({ "type": "game", "game": 1, "number": 1, "uid": UID }));
+    server.send(json!({ "type": "chunk", "game": 1, "i": 0, "b": base64(&chunk("INFO", b"{}", false)) }));
+    let next = t.brep(OTHER, "1.brep");
+    let size = |path: &str| std::fs::metadata(path).map_or(0, |m| m.len());
+    // (What came in the welcome's read may be written before the welcome's own write: a chunk after it.)
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let had = size(&next);
+    server.send(json!({ "type": "chunk", "game": 1, "i": 1, "b": base64(&frms(0, 60)) }));
+    wait_for("Auto play's game written past its welcome", 3000, || size(&next) > had).await;
+
+    // A game clicked after it is written too.
+    let watching = t.watch(ME, STREAM);
+    connected(&server, 3).await;
+    server.send(welcome(&server, 0));
+    assert_eq!(watching.await.unwrap(), WatchResult::Ok);
+    server.send(json!({ "type": "game", "game": 1, "number": 1, "uid": UID }));
+    server.send(json!({ "type": "chunk", "game": 1, "i": 0, "b": base64(&chunk("INFO", b"{}", false)) }));
+    let clicked = t.brep(STREAM, "1.brep");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let had = size(&clicked);
+    server.send(json!({ "type": "chunk", "game": 1, "i": 1, "b": base64(&frms(0, 60)) }));
+    wait_for("the clicked game written past its welcome", 3000, || size(&clicked) > had).await;
     t.finish().await;
 }
 
