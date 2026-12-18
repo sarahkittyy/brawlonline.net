@@ -36,6 +36,7 @@
 #include "variant.h"
 #include "online_menu.h"
 #include "ppom.h"
+#include "costume_swapper.h"
 
 namespace BootMenu {
 
@@ -138,6 +139,7 @@ namespace BootMenu {
 
     static void hkSetNextSequence(void* mgr, const char* name, int arg)
     {
+        CostumeSwapper::apply();   // Cobalt's netplay Robin swap off (costume_swapper.cpp)
         if (s_toOnline) {
             if (strcmp(name, "sqMenuMain") == 0) {
                 PPOM::g_block.debug.scratch[14] |= ((u32)arg & 0xFF) << 16;
