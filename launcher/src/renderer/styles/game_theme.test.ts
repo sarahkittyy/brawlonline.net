@@ -101,7 +101,7 @@ describe("game theme frames", () => {
     expect(css).toContain('--theme-panel-source: url("data:panel");');
   });
 
-  it("uses the player's font: Brawl's, the system's or Atkinson Hyperlegible Next", () => {
+  it("puts the player's font (Brawl's, the system's or Atkinson Hyperlegible Next) on the body, never the titles", () => {
     const font = (file: string) => ({ file, family: file, sheets: [], metrics: "", origin: "disc" });
     const withFonts = { ...manifest, fonts: { menuFont: font("fonts/menu.ttf"), titleFont: font("fonts/title.ttf") } };
     const menuFace = '@font-face { font-family: "GameMenuFont"; src: url("game-asset://cache/fonts/menu.ttf"); }';
@@ -109,15 +109,16 @@ describe("game theme frames", () => {
     expect(game).toContain(menuFace);
     expect(game).toContain('--font-body: "GameMenuFont", ');
     expect(game).toContain('--font-title: "GameTitleFont", ');
-    // Brawl's fonts stay declared (the picker's Game sample is drawn in the menu font); only the variables go.
+    // Brawl's fonts stay declared (the picker's Game sample is drawn in the menu font), and the titles keep
+    // Brawl's title font: only the body changes.
     const system = buildThemeCss(withFonts, prepared, "system");
     expect(system).toContain(menuFace);
     expect(system).not.toContain("--font-body");
-    expect(system).not.toContain("--font-title");
+    expect(system).toContain('--font-title: "GameTitleFont", ');
     expect(system).toContain('--theme-buttonHover-source: url("data:buttonHover");');
     const atkinson = buildThemeCss(withFonts, prepared, "atkinson");
     expect(atkinson).toContain('--font-body: "Atkinson Hyperlegible Next", ');
-    expect(atkinson).toContain('--font-title: "Atkinson Hyperlegible Next", ');
+    expect(atkinson).toContain('--font-title: "GameTitleFont", ');
     // Without a disc: Game and System are the system font, Atkinson still applies.
     const palette = paletteFromThemeColor("#d33c3c");
     expect(buildPlainThemeCss(palette, "game")).not.toContain("--font-body");

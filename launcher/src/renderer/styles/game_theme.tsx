@@ -135,21 +135,20 @@ export function launcherFontFamily(font: LauncherFont): string {
 }
 
 /**
- * The body and title font variables for the player's font (the theme picker's Aa choices). Game: Brawl's menu and
- * title fonts, when the extraction has them; none (the system font, with_font.ts) otherwise or with System.
+ * The body and title font variables. The body follows the player's font (the theme picker's Aa choices): Game is
+ * Brawl's menu font when the extraction has it, System none (with_font.ts), Atkinson Hyperlegible Next. The titles
+ * (the sidebar's Brawl Online, page names, the changelog's versions: with_font.ts titleFont) are styled on purpose
+ * and keep Brawl's title font whatever the player picks.
  */
 function fontVars(font: LauncherFont, manifest: GameAssetManifest | null): string[] {
-  if (font === "atkinson") {
-    const stack = `"${ATKINSON_FONT_FAMILY}", ${SYSTEM_FONT_STACK}`;
-    return [`--font-body: ${stack};`, `--font-title: ${stack};`];
-  }
-  const menuFont = font === "game" ? manifest?.fonts.menuFont : undefined;
-  const titleFont = font === "game" ? manifest?.fonts.titleFont ?? menuFont : undefined;
   const vars: string[] = [];
-  if (menuFont) {
+  const menuFont = manifest?.fonts.menuFont;
+  if (font === "atkinson") {
+    vars.push(`--font-body: "${ATKINSON_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);
+  } else if (font === "game" && menuFont) {
     vars.push(`--font-body: "${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);
   }
-  if (titleFont) {
+  if (manifest?.fonts.titleFont ?? menuFont) {
     vars.push(`--font-title: "${TITLE_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);
   }
   return vars;
@@ -157,7 +156,7 @@ function fontVars(font: LauncherFont, manifest: GameAssetManifest | null): strin
 
 /**
  * CSS for fonts and asset variables; applied on :root. Brawl's fonts are declared whatever the player's font (the
- * picker's Game sample is drawn in the menu font); `font` decides which font the launcher's text uses.
+ * picker's Game sample is drawn in the menu font); `font` decides the body text's font (fontVars).
  */
 export function buildThemeCss(
   manifest: GameAssetManifest,
