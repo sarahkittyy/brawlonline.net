@@ -1,0 +1,83 @@
+# Match history and Replays as one page (design)
+
+_2026-12-18. Board card: Match history and Replays are two separate pages, both left over from Slippi's launcher, and it makes little sense to keep them apart. This is a design with mockups only; nothing is built._
+
+Mockups: `run/design/history-replays/` (gitignored). `bash render.sh [-w 980] [-q cal=1] a b c` renders them with headless Edge at 1264x711, Sarah's window size, into `out/`. The sidebar and the players rail are crops of the staging launcher (`depth-motion/staging/r3-matches.png`, `r4-play.png`). The page uses the launcher's colours from depth and motion round 3, Brawl's fonts, stock icons and stage pictures from the extraction cache (`%APPDATA%\Brawl Online\game-assets\theme`), and the rank badges from `components/rank_badge/images/small`.
+
+## 1. Today
+
+| | Match history | Replays |
+|---|---|---|
+| Source | The server (`GET /v1/me/matches`), all modes, from any computer | Files on this computer (`.brep` in the replay folders), indexed into `replays.sqlite` |
+| Unit | A match (a set; a room's games in a row with the same players are condensed into one row, `room_runs.ts`) | A game (one file) |
+| Knows | Mode, score, rating change, ruleset, rank at the time, places, the opponents' accounts | Stage, characters, costumes, duration, stocks, highlights, stats, the P+ release, the file |
+| Doesn't know | Stages, characters, how a game went | The score of the set, rating, ruleset, mode label as the server has it |
+| Actions | Player filter, mode filter, "Show N games", which opens Replays with those games pulsing gold | Play, stats and highlights, render, delete, drag the file, search (Slippi's query language), sort, hide short games, folder dropdown |
+
+The link between them is the match id: every recorded game writes the server's `matchId` into the file's `INFO`, the indexer stores it as `game.session_id`, and `findReplaysForMatches` finds a page of matches' games by it (replays.md §9.2). The pages have the same data on both sides of that join, but they show it in two places, and the player has to go back and forth between them to see a set's games.
+
+## 2. The idea
+
+**One page of sets.** The set is what people remember ("I lost 1-2 to zenkraken"), so it's the row. Its games are inside it, shown as what the replay files know: the stage, both characters, who won and with how many stocks, and whether it has highlights. A game is the thing you play, render or open stats for.
+
+- **A set row is the server's match plus the games on this computer with that match id.** The server gives the mode, the score, the rating and the opponents; the files give the stages and characters. A set whose games aren't on this computer (played on another PC, or the folder was cleared) still shows, with its game tiles dashed (tooltip "Not on this computer").
+- **Games with no server match** (an old account on this PC, another account's replays, a friend's folder added in Settings > Replays, a `.brep` from before match ids were written) are grouped by `session_id` from the local database alone and listed by time among the rest. They show what the files know. When nobody is logged in, the page is these alone.
+- **The Replays page's file browser goes.** Its jobs move: Play / stats / render / delete / drag are on a game; the player search covers what the query language was mostly used for; the folder buttons sit on the title line as icons; the folder dropdown becomes unnecessary because every folder in Settings > Replays is included.
+- **Highlights** stays its own view (the all-highlights list, as today), opened from a "Highlights" button on the title line (icon only in a narrow window) with a back arrow, instead of a tab.
+- **The stats page** stays and opens from a game (the star / "Show stats & highlights"); "Previous replay" / "Next replay" step through the set's games first.
+- **Opening a `.brep`** (file association, drag onto the window) still opens its stats page.
+
+The sidebar has one item where it had two. The mockups keep the name **Match history** (an existing string); "Replays" or a new word are the alternatives (open question 1).
+
+## 3. Three concepts
+
+### A. Sessions (`out/a.png`, `out/a-cal.png`, `out/a-980.png`)
+
+The list is the set rows, split into **play sessions**: sets less than an hour apart are one session, under a line with the date, the start and end time, the session's record (`3W-2L`, ProfileMessages.recordValue) and rating change, and a sparkline of the rating through it.
+
+A set row: a strip on its left edge in the result's colour; the mode and time; the opponent's main, rank badge, name, code and rating; the score and rating change; then **a stage tile for each game**: the stage picture, framed green or red by who won it, with both characters' stock icons at its foot (the loser's greyed) and a gold star with a count when it has highlights. Up to 4 tiles fit beside the row at 1264 px ("+4" for more); in a narrow window the tiles move to a line of their own under the row. The row's buttons: **Play** (the playlist icon: plays the set's games in order, the comm file's `queue`) and the arrow that opens the row.
+
+Open, a row lists its games: number, stage, both characters with their stocks left as pips, the duration, the highlights count, and on hover the star (stats & highlights), "…" (render, show in folder, delete, drag) and Play. At its foot: "Render (w/ Music)" for the whole set and Play.
+
+`?cal=1` adds an optional strip over the list: the last 26 weeks, one square a day (green = rating up that day, red = down, grey = unrated games only, brighter = more games), with the current rating, its sparkline and the season record beside it. Clicking a day scrolls the list to it.
+
+### B. Set sheet (`out/b.png`, `out/b-980.png`)
+
+The list on the left is narrow (opponent's main, name, mode, time, score, rating change), by day. The selected set fills the rest as a sheet: both players and their mains, the score, the buttons (Play, Render, the highlights count), and a card per game.
+
+The game card has the stage picture (hover: Play) and **a stock ribbon**: one lane a player, the game's length left to right, each stock a segment, the character's greyed icon where a stock was lost and a gold star where a highlight starts. A click on the ribbon plays from there (the highlights mode's seek, as "Play from here"). Under it, three of the stats page's numbers for both players: Kills, Openings / Kill, L-Cancel Success Rate. In a narrow window the list shrinks to icons and scores.
+
+### C. Rivals (`out/c.png`, `out/c-980.png`)
+
+When the player search has a player tagged, a **head-to-head** card sits over the list: their main, name and code; the set record (14 - 9) with a bar and the game record under it; when you last played. Under it, the **character matchups**: your characters down, theirs across, the game record in each cell, tinted by how it went; and **stages**: every stage you played them on, best to worst, with the record under each. The list under it is concept A's rows, only the sets with them.
+
+## 4. Recommendation
+
+Build **A** as the page, with **C's head-to-head** when one player is tagged (it adds to A, nothing moves). B's ribbon is the most new information, but it needs each game's stats computed first; put it on the stats page and in A's open row later (§5, step 4), not as the page's layout. The calendar strip is optional: it costs a server endpoint and space on a short window.
+
+## 5. What it takes
+
+1. **A merged list** (launcher). Pages of the server's history as today (`useCursorPages`); for each page, the local games in its time range by `session_id` (a new `replayService` query that returns games with stage, characters, costume, winner, duration and `game_number`, not only paths as `findReplaysForMatches` does), plus local sets with no server match in the same range. Room runs stay condensed (`room_runs.ts`). Logged out: local sets only.
+2. **Game tiles and rows.** Everything but the stocks left and the highlights count is in the index already. Stocks left and highlight counts come from the highlight cache (`ReplayHighlights.stocks`, DETECTOR_VERSION 6); for games not analysed yet, the tile shows no star and the row no pips until `all_highlights.ts` gets to them.
+3. **Sessions.** Client-side, from the loaded pages (a gap of an hour splits). The session's rating change is the sum of its sets'. The sparkline is the rating after each set (`ratingAfter`).
+4. **Stock ribbons.** KO frames per player and highlight start frames: the stats pass has them (`brawl_stats`, about 0.2 s a game, not cached). Cache them with the highlights (a field in `highlight_cache`, a DETECTOR_VERSION bump) so a list of ribbons costs nothing.
+5. **Head-to-head.** The set and game records can come from the server (`GET /v1/me/opponents/<uid>/record`, new: counts over `matches`). Characters and stages are only in the replay files, so the matchup grid and the stage records come from the local database (games with that player's code), and so only count games recorded on this computer.
+6. **Calendar.** A new `GET /v1/me/history/days` (per day: games, rated sets, rating change) since the page only loads a few pages of history.
+7. **Remove** the Replays page's browser (folder dropdown, query-language search, sort by length, Hide short games), the separate sidebar item, and the "Show N games" jump with its gold pulse.
+
+Steps 1-3 and 7 are the page; 4-6 add to it one at a time.
+
+## 6. New words
+
+Every label in the mockups is an existing string (`match_history_page.messages.ts`, `replay_file.messages.ts`, `highlight_list.messages.ts`, the stats tables, `folder_buttons.messages.ts`, `profile.messages.ts`) or data, except:
+
+- `G1`, `G2`… for a game's number in a set (the file names already say `G2`).
+- Places in a free-for-all (`2nd`, `3rd`) are `formatPlace`'s.
+
+## 7. Open questions
+
+1. The sidebar item's name: **Match history** (as drawn), **Replays**, or a new one?
+2. Which concept: A (recommended), B, or A with C on top?
+3. Drop the query-language search, "Longest game" / "Shortest game" sorts and "Hide short games"? Nobody would find them on a page of sets; a set's games all show when it is opened.
+4. The calendar strip: in, out, or only when the window is tall enough?
+5. Where should a friend's folder of replays (Settings > Replays > extra folders) show: mixed in by time as drawn, or behind a filter?
