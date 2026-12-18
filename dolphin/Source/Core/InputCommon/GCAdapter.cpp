@@ -183,6 +183,12 @@ static std::unique_ptr<LibusbUtils::Context> s_libusb_context;
 
 static u8 s_endpoint_in = 0;
 static u8 s_endpoint_out = 0;
+
+// The last line CheckDeviceAccess logged for an adapter it could not open. The scan thread tries
+// again every 500 ms, so a failure is logged once until its step, error or address changes, and a
+// success after it is logged again (bug report #819: the log said "Found GC Adapter" 228 times in
+// two minutes and never why the adapter was not opened). Touched under s_init_mutex only.
+static std::string s_last_open_failure;
 #endif
 
 static u64 s_last_init = 0;
@@ -683,20 +689,50 @@ static bool CheckDeviceAccess(libusb_device* device)
   const u8 bus = libusb_get_bus_number(device);
   const u8 port = libusb_get_device_address(device);
 
-  NOTICE_LOG_FMT(BRAWLBACK,
-                 "Found GC Adapter [Bus:{:03d}, Address:{:03d}, VID:"
-                 "{:04X}, PID:{:04X}]",
-                 bus, port, desc.idVendor, desc.idProduct);
+  const std::string found = fmt::format("Found GC Adapter [Bus:{:03d}, Address:{:03d}, VID:"
+                                        "{:04X}, PID:{:04X}]",
+                                        bus, port, desc.idVendor, desc.idProduct);
+  // What failed, for the log: once per step, error and address (s_last_open_failure).
+  const char* failed_step = nullptr;
 
   // In case of failure, capture the libusb error code into the adapter status
-  Common::ScopeGuard status_guard([&ret] {
+  Common::ScopeGuard status_guard([&ret, &found, &failed_step] {
     s_adapter_error = static_cast<libusb_error>(ret);
     s_status = AdapterStatus::Error;
+    if (!failed_step)
+      return;
+    std::string line = fmt::format("{}, but {} failed: {}", found, failed_step,
+                                   LibusbUtils::ErrorWrap(ret));
+    switch (ret)
+    {
+    case LIBUSB_ERROR_ACCESS:
+    case LIBUSB_ERROR_BUSY:
+#ifdef __linux__
+      line += " (no permission to open it, or another program has it)";
+#else
+      line += " (another program has it open)";
+#endif
+      break;
+    case LIBUSB_ERROR_NOT_SUPPORTED:
+#ifdef _WIN32
+      line += " (Windows has no WinUSB driver for it)";
+#endif
+      break;
+    default:
+      break;
+    }
+    if (line != s_last_open_failure)
+    {
+      NOTICE_LOG_FMT(BRAWLBACK, "{}; trying again every 500 ms, logged again if that changes",
+                     line);
+      s_last_open_failure = std::move(line);
+    }
   });
 
   ret = libusb_open(device, &s_handle);
   if (ret != LIBUSB_SUCCESS)
   {
+    failed_step = "opening it";
     ERROR_LOG_FMT(CONTROLLERINTERFACE,
                   "libusb_open failed to open GC Adapter [Bus:{:03d}, Address:{:03d}, VID:"
                   "{:04X}, PID:{:04X}] with error {}",
@@ -750,6 +786,7 @@ static bool CheckDeviceAccess(libusb_device* device)
   // detaching the kernel driver is successful
   if (detach_failed)
   {
+    failed_step = "detaching its kernel driver";
     libusb_close(s_handle);
     s_handle = nullptr;
     return false;
@@ -760,10 +797,14 @@ static bool CheckDeviceAccess(libusb_device* device)
   {
     ERROR_LOG_FMT(CONTROLLERINTERFACE, "libusb_claim_interface failed: {}",
                   LibusbUtils::ErrorWrap(ret));
+    failed_step = "claiming its interface";
     libusb_close(s_handle);
     s_handle = nullptr;
     return false;
   }
+
+  NOTICE_LOG_FMT(BRAWLBACK, "{}", found);
+  s_last_open_failure.clear();
 
   // Updating the adapter status will be done in AddGCAdapter
   status_guard.Dismiss();
