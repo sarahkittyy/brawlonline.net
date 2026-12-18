@@ -1370,7 +1370,7 @@ def test_opponent_leaves_in_the_middle_of_a_game(backend: OnlineBackend,
     assert f1 - f0 < 140 and f2 - f0 < 200, (f0, f1, f2)
 
 
-def _p2p_through_netsim(preset: str | LinkProfile) -> tuple[list[NetSim], tuple[dict[str, Any], dict[str, Any]]]:
+def _p2p_through_netsim(preset: str | LinkProfile | NetProfile) -> tuple[list[NetSim], tuple[dict[str, Any], dict[str, Any]]]:
     """Both games' P2P traffic through one netsim relay (the matchmaking server hands out real
     addresses). Both games are on 127.0.0.1, so each takes the other's LAN address (Slippi's
     rule for the same external IP); they announce loopback aliases instead ([Online] ForceLanIP /
@@ -1655,6 +1655,49 @@ def test_direct_on_a_network_that_drops_marked_packets_from_the_countdown(
                                    r"it \d+ and \d+, round trip", w) for w in waits), waits
     for g in (a, b):
         g.c.mm_cancel()
+
+
+def test_direct_countdown_on_a_line_that_queues_above_a_packet_rate(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #817 (and #770, #797, all three on AT&T): nearly every Unranked game of one
+    player stopped in the countdown, mostly on the "3". The round trip was a normal 46-170 ms at
+    the connect and climbed to 3 s within seconds of the countdown, while the other player's
+    packets kept coming on time: what this player sent queued on the way out. Matches themselves
+    played (about 60 datagrams a second each way), but in a countdown wait the session sent the
+    other player about 143 a second: its countdown buttons again every 10 ms and its unchanged
+    state message, 2 datagrams, every 50 ms. Now the countdown resends every 50 ms and the state
+    goes there as in a match (when it changes, else every 0.5 s). Here game A's datagrams to B
+    pass a line that carries 90 a second whatever their size and queues the rest for up to 4 s:
+    the countdown runs without a wait of a second or more and the match plays."""
+    line = NetProfile(up=LinkProfile(rate_pps=90, queue_ms=4000), name="pps-90-up")
+    sims, inis = _p2p_through_netsim(line)
+
+    def log(g: Game) -> str:
+        return (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
+
+    try:
+        a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "gameplay-pps-line",
+                                       ("rhea", "sami"), dolphin_ini=inis)
+        try:
+            online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running"
+                                        for g in (a, b)), 90, "the match to run on both")
+        finally:
+            print(sims[0].format_stats())
+            for g in (a, b):
+                st = online_set.gstatus(g.c)
+                print(g.name, st["phase"], st.get("error"), st.get("end_reason"))
+                print("\n".join(re.findall(r".*gprb: (?:countdown input|input delay|GekkoNet "
+                                           r"handshake|start barrier passed).*", log(g))))
+        a.steps("wait 120")
+        assert all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b))
+        long_waits = [m.group(0) for g in (a, b) for m in re.finditer(
+            r"gprb: countdown input for game frame \d+ waited (\d{4,}\.\d) ms.*", log(g))]
+        assert not long_waits, long_waits
+        for g in (a, b):
+            g.c.mm_cancel()
+    finally:
+        for sim in sims:
+            sim.stop()
 
 
 @pytest.mark.slow

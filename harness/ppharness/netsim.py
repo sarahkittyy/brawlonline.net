@@ -128,7 +128,8 @@ class LinkProfile:
     reorder: float = 0.0
     reorder_delay_ms: float = 0.0      # 0 = auto (max(2 * jitter, 10 ms))
     rate_kbps: float | None = None     # bandwidth cap, kilobits per second
-    queue_ms: float = 250.0            # max queueing delay before tail drop (with rate_kbps)
+    rate_pps: float | None = None      # packet rate cap, datagrams per second, whatever their size
+    queue_ms: float = 250.0            # max queueing delay before tail drop (with a rate cap)
     order: str = "fifo"                # fifo | none (see module docstring)
     max_datagram: int | None = None    # larger datagrams are dropped (a path that drops fragments)
     train_pass: int | None = None      # of large back-to-back datagrams only the first N pass
@@ -165,6 +166,8 @@ class LinkProfile:
             parts.append(f"reorder {self.reorder:.2%}")
         if self.rate_kbps:
             parts.append(f"{self.rate_kbps:g} kbit/s")
+        if self.rate_pps:
+            parts.append(f"{self.rate_pps:g} datagrams/s")
         if self.max_datagram:
             parts.append(f"drops datagrams over {self.max_datagram} bytes")
         if self.train_pass:
@@ -511,8 +514,11 @@ class LinkModel:
             if left is None:
                 return Decision([], "queue")
             t0 = left
-        elif prof.rate_kbps:
-            tx = size * 8.0 / (prof.rate_kbps * 1000.0)
+        elif prof.rate_kbps or prof.rate_pps:
+            # A line that is slow per byte, per datagram (a gateway that handles only so many
+            # packets a second, bug report #817), or both: the slower of the two.
+            tx = max(size * 8.0 / (prof.rate_kbps * 1000.0) if prof.rate_kbps else 0.0,
+                     1.0 / prof.rate_pps if prof.rate_pps else 0.0)
             start = max(now, self.link_free_at)
             if start - now > prof.queue_ms / 1000.0:
                 return Decision([], "queue")
@@ -1001,6 +1007,7 @@ _LINK_FLAGS: list[tuple[str, str, type, str]] = [
     ("reorder", "reorder", float, "reorder probability (0-1)"),
     ("reorder-delay", "reorder_delay_ms", float, "hold-back for reordered packets, ms"),
     ("rate-kbps", "rate_kbps", float, "bandwidth cap, kbit/s"),
+    ("rate-pps", "rate_pps", float, "packet rate cap, datagrams/s (any size)"),
     ("queue-ms", "queue_ms", float, "max queueing delay before tail drop, ms"),
     ("max-datagram", "max_datagram", int, "drop datagrams over N payload bytes (1472: a path that drops IP fragments)"),
     ("train-pass", "train_pass", int, "of large back-to-back datagrams only the first N pass (a tiny queue)"),

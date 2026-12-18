@@ -3185,7 +3185,12 @@ void MaybeDecideSetup()
 // STATE_REPEATS ticks send it again, as a lost copy was replaced within 50 ms before) or after
 // STATE_KEEPALIVE: it holds the menus' and barriers' steps, which do not change in a match, and
 // GekkoNet carries the match itself. Before 2026-10-13 it went every 50 ms throughout (a joiner's
-// about 430 bytes: 71 kbit/s, nearly half of its upload).
+// about 430 bytes: 71 kbit/s, nearly half of its upload). The countdown and the start barrier
+// send it the same way (their steps, at_start and go, are changes; the countdown's buttons go in
+// "cd" messages): until bug report #817 the host's 822 bytes went as 2 datagrams every 50 ms
+// there, beside the countdown's resends, about 143 datagrams a second to the other player in a
+// countdown wait, and on a line that queues above some 100 a second (AT&T: #770, #797, #817) the
+// wait grew to seconds and the round trip to 3 s.
 constexpr int STATE_REPEATS = 2;
 constexpr auto STATE_KEEPALIVE = std::chrono::milliseconds(500);
 
@@ -3341,8 +3346,10 @@ void SendState(bool tick = false)
   const auto now = Clock::now();
   if (text != s.state_sent)
     s.state_repeats = STATE_REPEATS;
-  else if (tick && s.phase == Phase::Running && s.state_repeats <= 0 &&
-           now - s.state_sent_at < STATE_KEEPALIVE)
+  else if (tick &&
+           (s.phase == Phase::Running || s.phase == Phase::Countdown ||
+            s.phase == Phase::StartBarrier) &&
+           s.state_repeats <= 0 && now - s.state_sent_at < STATE_KEEPALIVE)
     return;
   else if (tick && s.state_repeats > 0)
     --s.state_repeats;
@@ -8308,7 +8315,11 @@ constexpr double CD_UNKNOWN_RTT_MS = 150;
 // The first frame with live buttons is this many frames after cd_ahead: the barrier's own frame
 // and the frame after it are run before a machine's first countdown loop top can sample.
 constexpr u32 CD_FROM_AFTER_AHEAD = 3;
-constexpr auto CD_RESEND = std::chrono::milliseconds(10);
+// A "cd" message goes at once when this player's samples or the host's fixed list grew (each
+// countdown frame), else again after CD_RESEND to replace a lost one. Until bug report #817 that
+// was 10 ms: 100 resends a second in every wait, the most of what filled a slow line's queue.
+// Each carries cd_ahead frames (50 ms or more) of samples before they are needed.
+constexpr auto CD_RESEND = std::chrono::milliseconds(50);
 constexpr auto CD_WAIT_MAX = std::chrono::seconds(10);
 constexpr size_t CD_MAX_FRAMES = 600;  // as a replay's start_frame
 

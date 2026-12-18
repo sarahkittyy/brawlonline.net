@@ -166,6 +166,25 @@ def test_bandwidth_cap_serializes_and_drops():
     assert max((d.deliveries[0] - now) for now, d in sent) <= 0.100 + 0.008 + 1e-9
 
 
+def test_packet_rate_cap_queues_small_datagrams():
+    # 150 datagrams/s of 100 bytes (120 kbit/s) into a line that passes 100 a second whatever
+    # their size (bug report #817): they queue, the delay grows to queue_ms, then tail drop.
+    prof = LinkProfile(rate_pps=100, queue_ms=3000)
+    res = run(prof, n=600, spacing=1 / 150, size=100)  # 4 s offered, 6 s to pass
+    sent = [(now, d) for now, d in res if d.deliveries]
+    t = [d.deliveries[0] for _, d in sent]
+    assert (len(t) - 1) / (t[-1] - t[0]) == pytest.approx(100, rel=0.02)
+    delays = [d.deliveries[0] - now for now, d in sent]
+    assert delays[0] < 0.011 and max(delays) == pytest.approx(2.0, abs=0.05)
+    assert not any(d.dropped for _, d in res)
+    # Under the cap nothing waits; with a byte cap too the slower of the two counts.
+    assert max(d.deliveries[0] - now for now, d in run(prof, n=300, spacing=1 / 90, size=100)) < 0.011
+    both = LinkProfile(rate_pps=100, rate_kbps=400, queue_ms=10000)
+    t = [d.deliveries[0] for _, d in run(both, n=300, spacing=0.001, size=1000)]
+    assert (len(t) - 1) / (t[-1] - t[0]) == pytest.approx(50, rel=0.02)
+    assert "100 datagrams/s" in prof.describe()
+
+
 def test_max_datagram_drops_larger_datagrams_only():
     # A path that drops IP fragments: a 1500-byte MTU carries 1472 bytes of UDP payload unfragmented.
     prof = LinkProfile(max_datagram=1472)
