@@ -28,9 +28,7 @@ import { useNavigate } from "react-router-dom";
 import { CreateAppMessages } from "@/app/create.messages";
 import { IconMenu } from "@/components/icon_menu";
 import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/infinite_scroll_container";
-import { MainPicture } from "@/components/main_picture/main_picture";
 import { PagedListStatus } from "@/components/paged_list_status/paged_list_status";
-import { useMainPictureUrl } from "@/components/profile/character_icon";
 import { RenderVideoIcon } from "@/components/render_video_icon";
 import { UserName } from "@/components/user_name/user_name";
 import { useDolphinActions } from "@/lib/dolphin/use_dolphin_actions";
@@ -69,7 +67,7 @@ import { RecordingStockIcon, useRecordingCharacterIcon } from "@/pages/replays/r
 import { RulesetsPageMessages } from "@/pages/rulesets/rulesets_page.messages";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { useServices } from "@/services";
-import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer, MatchOpponent } from "@/services/backend/types";
+import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer } from "@/services/backend/types";
 
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
 import styles from "./match_history_page.module.css";
@@ -85,7 +83,7 @@ import {
   sessionsOf,
   winsByPlayer,
 } from "./match_sets";
-import { PlayerFilter } from "./player_filter";
+import { type TaggedPlayer, PlayerFilter, TaggedPicture } from "./player_filter";
 import { type MatchHistoryRow, condenseRoomRuns } from "./room_runs";
 
 /** Stage tiles shown on a set's row; the rest are "+N" (all of them show when the row is opened). */
@@ -105,7 +103,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   const code = useAccount((store) => store.userData?.playKey?.connectCode ?? null);
   const me: Me = useMemo(() => ({ uid: user?.uid, code }), [user?.uid, code]);
   const navigate = useNavigate();
-  const [players, setPlayers] = useState<MatchOpponent[]>([]);
+  const [players, setPlayers] = useState<TaggedPlayer[]>([]);
   const [mode, setMode] = useState<MatchHistoryFilter>("all");
   const uid = user?.uid;
 
@@ -165,22 +163,28 @@ const MatchHistory = ({
 }: {
   uid: string;
   me: Me;
-  players: MatchOpponent[];
+  players: TaggedPlayer[];
   mode: MatchHistoryFilter;
 }) => {
   const opponent = players.map((p) => p.uid).join(",");
+  // A player of the replays here alone has no set on the server with the account.
+  const serverless = players.some((p) => p.uid == null);
+  const codes = useMemo(() => players.map((p) => p.connectCode), [players]);
   const { backendService } = useServices();
   const fetchPage = useCallback(
     async (before: string | undefined) => {
+      if (serverless) {
+        return { items: [] as MatchHistoryItem[], next: null };
+      }
       const page = await backendService.fetchMatchHistory(mode, before, opponent ? { opponent } : undefined);
       return { items: page.matches, next: page.next };
     },
-    [backendService, mode, opponent],
+    [backendService, mode, opponent, serverless],
   );
   // Fresh on every visit and when the window regains focus (a set settles while the player is in
   // Dolphin), like the rating above; else a set shows "In progress" until the launcher restarts.
   const pages = useCursorPages<MatchHistoryItem>({
-    queryKey: ["matchHistory", uid, mode, opponent],
+    queryKey: ["matchHistory", uid, mode, opponent, serverless],
     fetchPage,
     refresh: true,
   });
@@ -188,11 +192,13 @@ const MatchHistory = ({
   // A room's games in a row with the same players are one row (bug report #387); a run cut by a page joins up as the
   // next page loads.
   const rows = useMemo(() => condenseRoomRuns(pages.items), [pages.items]);
-  // Games of no server set are listed only in the whole history (a filter's sets are all the server's).
-  const withLocal = mode === "all" && players.length === 0;
+  // Games of no server set are listed in All alone (their mode is only the file's name), with every tagged player in
+  // them: the games the head-to-head counts besides the server's sets, and all a player of the replays alone has.
+  const withLocal = mode === "all";
   const local = useLocalOnlyGames(
     withLocal,
     pages.items.map((m) => m.matchId),
+    codes,
   );
   const sets = useMemo(
     () =>
@@ -342,16 +348,22 @@ const useSetGames = (items: MatchHistoryItem[]) => {
   });
 };
 
-/** The games here of no listed server match (all of them when `known` is empty), newest first. */
-const useLocalOnlyGames = (enabled: boolean, known: string[]): FileResult[] => {
+/**
+ * The games here of no listed server match (all of them when `known` is empty) that every player of `codes` played in,
+ * newest first.
+ */
+const useLocalOnlyGames = (enabled: boolean, known: string[], codes: readonly string[] = []): FileResult[] => {
   const { replayService } = useServices();
   const folders = useReplayFolders();
   const { data } = useQuery({
-    queryKey: ["localOnlyGames", known, folders],
+    queryKey: ["localOnlyGames", known, codes, folders],
     queryFn: async () => {
       // (Indexes the folders, as the lookup by match does.)
       await replayService.findReplaysForMatches([], folders);
-      const filters: ReplayFilter[] = known.length > 0 ? [{ type: "session", sessionIds: known, negate: true }] : [];
+      const filters: ReplayFilter[] = [
+        ...(known.length > 0 ? [{ type: "session" as const, sessionIds: known, negate: true }] : []),
+        ...codes.map((connectCode) => ({ type: "player" as const, connectCode })),
+      ];
       return replayService.listGames(filters, LOCAL_GAMES);
     },
     enabled,
@@ -368,14 +380,15 @@ const HEAD_TO_HEAD_PAGES = 10;
  * The record against one tagged player, sets big, games under: the server's sets with them (every mode), and the games
  * on this computer of no server set.
  */
-const HeadToHead = ({ player, me, myUid }: { player: MatchOpponent; me: Me; myUid: string }) => {
+const HeadToHead = ({ player, me, myUid }: { player: TaggedPlayer; me: Me; myUid: string }) => {
   const { backendService, replayService } = useServices();
   const { data } = useQuery({
     queryKey: ["headToHead", player.uid, player.connectCode, myUid, me.code],
     queryFn: async () => {
       const items: MatchHistoryItem[] = [];
       let before: string | undefined;
-      for (let page = 0; page < HEAD_TO_HEAD_PAGES; page++) {
+      // (A player of the replays here alone has no server sets with the account.)
+      for (let page = 0; player.uid != null && page < HEAD_TO_HEAD_PAGES; page++) {
         const next = await backendService.fetchMatchHistory("all", before, { opponent: player.uid, limit: 50 });
         items.push(...next.matches);
         before = next.next ?? undefined;
@@ -402,13 +415,12 @@ const HeadToHead = ({ player, me, myUid }: { player: MatchOpponent; me: Me; myUi
       return record;
     },
   });
-  const picture = useMainPictureUrl(player.main, player.mainIcon);
   const record = data ?? { sets: [0, 0] as [number, number], games: [0, 0] as [number, number] };
   const total = record.games[0] + record.games[1];
   return (
     <div className={styles.headToHead}>
       <div className={styles.h2hPlayer}>
-        <MainPicture url={picture ?? null} size={44} />
+        <TaggedPicture player={player} size={44} />
         <div style={{ minWidth: 0 }}>
           <div className={styles.h2hName}>{player.displayName}</div>
         </div>
