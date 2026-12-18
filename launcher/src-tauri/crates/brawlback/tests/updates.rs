@@ -173,3 +173,52 @@ async fn has_its_downloads_name_guessed_when_the_release_has_no_sha256sums() {
     let fetch = rate_limited("v1.0.0", None);
     assert_eq!(latest_release(&windows, &fetch).await.unwrap().url, format!("{DOWNLOAD}/v1.0.0/Brawlback-Windows.zip"));
 }
+
+/// GitHub with api.github.com never connecting (bug report #823); `pages` says whether github.com answers.
+struct ApiUnreachable {
+    pages: bool,
+}
+
+impl ApiUnreachable {
+    fn no_answer(host: &str) -> ppo_dolphin_install::error::InstallError {
+        let timeout = JsError::error(format!("Connect Timeout Error (attempted address: {host}:443, timeout: 10000ms)")).with_code("UND_ERR_CONNECT_TIMEOUT");
+        JsError::fetch_failed(timeout).into()
+    }
+}
+
+impl Fetch for ApiUnreachable {
+    fn fetch<'a>(&'a self, request: Request<'a>) -> BoxFuture<'a, InstallResult<Response>> {
+        Box::pin(async move {
+            if request.url.starts_with("https://api.github.com/") {
+                return Err(Self::no_answer("api.github.com"));
+            }
+            if !self.pages {
+                return Err(Self::no_answer("github.com"));
+            }
+            assert_eq!(request.url, format!("{DOWNLOAD}/v1.0.2/SHA256SUMS"));
+            Ok(response(200, Some("967ac2aefb77031a6ad8cfdd42a57ba2103e687b11da6686f19270d1733b8724  Brawlback-1.0.2-windows-x86_64-portable.zip\n"), &[]))
+        })
+    }
+
+    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
+        Box::pin(async move {
+            assert_eq!(url, "https://github.com/Brawlback-Team/brawlback-client/releases/latest");
+            if !self.pages {
+                return Err(Self::no_answer("github.com"));
+            }
+            Ok(response(302, None, &[("location", "https://github.com/Brawlback-Team/brawlback-client/releases/tag/v1.0.2")]))
+        })
+    }
+}
+
+#[tokio::test]
+async fn is_found_on_its_release_page_when_git_hubs_api_cant_be_reached_bug_report_823() {
+    let windows = platform_package("win32", "x64").unwrap();
+    assert_eq!(
+        latest_release(&windows, &ApiUnreachable { pages: true }).await.unwrap(),
+        BrawlbackRelease { version: "v1.0.2".into(), url: format!("{DOWNLOAD}/v1.0.2/Brawlback-1.0.2-windows-x86_64-portable.zip"), size: 0.0 }
+    );
+    // Neither answering: the API's own error, as before.
+    let err = latest_release(&windows, &ApiUnreachable { pages: false }).await.unwrap_err();
+    assert_eq!(err.message, "fetch failed");
+}

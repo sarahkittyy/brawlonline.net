@@ -1043,6 +1043,70 @@ mod emissary_recomp {
         assert_eq!(em.state(false).await.installed.unwrap().version, "v0.7.13");
     }
 
+    /// fetch()'s error when api.github.com never connects (bug report #823's every try).
+    fn api_timeout() -> JsError {
+        JsError::fetch_failed(
+            JsError::error("Connect Timeout Error (attempted address: api.github.com:443, timeout: 10000ms)").with_code("UND_ERR_CONNECT_TIMEOUT"),
+        )
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn installs_from_the_releases_manifest_json_when_githubs_api_cant_be_reached_bug_report_823() {
+        let e = env();
+        *e.engine_answer.lock().unwrap() = Some("engine_usa_v2.dll".into());
+        e.set_latest(split("v0.7.28"));
+        // The pages answer as when the API refuses; the API itself never answers.
+        e.rate_limited.store(true, SeqCst);
+        let api_tries = Arc::new(AtomicUsize::new(0));
+        let mut o = base_options(&e, "win32");
+        let (real, tries) = (e.clone(), api_tries.clone());
+        o.fetch = Some(Arc::new(FnFetch(move |url: String, init: FetchInit| {
+            let answer = if url.starts_with(EMISSARY_API) {
+                tries.fetch_add(1, SeqCst);
+                Err(api_timeout())
+            } else {
+                Ok(real.answer(&url, &init))
+            };
+            Box::pin(async move { answer }) as BoxFuture<'static, _>
+        })));
+        o.extract = Some(fake_extract(&e));
+        let em = EmissaryRecomp::new(o);
+        em.install().await.unwrap();
+        let s = em.state(false).await;
+        assert_eq!(s.installed.unwrap().version, "v0.7.28");
+        assert_eq!(s.latest_error, None);
+        assert_eq!(api_tries.load(SeqCst), 3, "the API is still asked three times");
+        assert!(e.page_reads.load(SeqCst) > 0);
+        assert_eq!(read(&join(&[&version_dir(&em, "v0.7.28"), "engine_usa_v2.dll"])), "v2 v0.7.28");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn says_why_when_neither_githubs_api_nor_its_pages_can_be_reached() {
+        let e = env();
+        e.set_latest(published("v0.7.0", ci("v0.7.0")));
+        let page_tries = Arc::new(AtomicUsize::new(0));
+        let mut o = base_options(&e, "win32");
+        let tries = page_tries.clone();
+        o.fetch = Some(Arc::new(FnFetch(move |url: String, _init: FetchInit| {
+            let err = if url.starts_with(EMISSARY_API) {
+                api_timeout()
+            } else {
+                tries.fetch_add(1, SeqCst);
+                JsError::fetch_failed(JsError::error("Connect Timeout Error (attempted address: github.com:443, timeout: 10000ms)").with_code("UND_ERR_CONNECT_TIMEOUT"))
+            };
+            Box::pin(async move { Err(err) }) as BoxFuture<'static, _>
+        })));
+        let em = EmissaryRecomp::new(o);
+        let err = em.install().await.unwrap_err();
+        assert_eq!(
+            err.message(),
+            "Could not reach GitHub to download Emissary (fetch failed: Connect Timeout Error (attempted address: api.github.com:443, timeout: 10000ms) (UND_ERR_CONNECT_TIMEOUT); \
+             the release page: fetch failed: Connect Timeout Error (attempted address: github.com:443, timeout: 10000ms) (UND_ERR_CONNECT_TIMEOUT))."
+        );
+        // The page is asked once: the API's three tries already waited for an answer.
+        assert_eq!(page_tries.load(SeqCst), 1);
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn says_why_both_refused_when_githubs_pages_dont_answer_either() {
         let e = env();

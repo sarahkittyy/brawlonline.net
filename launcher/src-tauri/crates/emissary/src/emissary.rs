@@ -32,7 +32,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use futures::future::{BoxFuture, FutureExt, Shared};
-use ppo_common::fetch_error::{fetch_retrying, NO_ANSWER_RETRY_MS};
+use ppo_common::fetch_error::{fetch_retrying, NoAnswer, NO_ANSWER_RETRY_MS};
 use ppo_common::js;
 use ppo_common::move_tree::{move_tree_node as move_tree, MoveTreeOptions};
 use ppo_common::node_path::{self, basename, dirname, join};
@@ -971,8 +971,8 @@ impl EmissaryRecomp {
         }
     }
 
-    /// `fetchRetrying(this.fetchImpl, url, init, onRetry)`.
-    async fn fetch_retrying(&self, url: &str, init: FetchInit, log_retries: bool) -> EmissaryResult<Response> {
+    /// `fetchRetrying(this.fetchImpl, url, init, onRetry)`, asked again after `delays_ms` while no answer comes.
+    async fn fetch_retrying(&self, url: &str, init: FetchInit, log_retries: bool, delays_ms: &[f64]) -> EmissaryResult<Response> {
         let fetch = self.fetch_impl();
         let signal = init.signal.clone();
         fetch_retrying(
@@ -986,7 +986,7 @@ impl EmissaryRecomp {
                     self.log(&format!("EmissaryRecomp: no answer from GitHub, asking again ({})", err.fetch_message()));
                 }
             },
-            &NO_ANSWER_RETRY_MS,
+            delays_ms,
         )
         .await
     }
@@ -1003,21 +1003,37 @@ impl EmissaryRecomp {
     }
 
     /// Release `tag` (the latest when None) from GitHub's API, or from github.com's pages when the
-    /// API refuses. The API allows 60 calls an hour per address without a login: behind
-    /// carrier-grade NAT many players share one address, and every launcher there was told
-    /// HTTP 403 for hours and never updated (bug report #500, stuck on v0.7.12).
+    /// API refuses or can't be reached. The API allows 60 calls an hour per address without a
+    /// login: behind carrier-grade NAT many players share one address, and every launcher there
+    /// was told HTTP 403 for hours and never updated (bug report #500, stuck on v0.7.12). And some
+    /// networks never connect to api.github.com at all (bug report #823: every try timed out for
+    /// three weeks while the launcher's own server answered).
     async fn read_release(&self, tag: Option<&str>) -> EmissaryResult<EmissaryRelease> {
         let url = match tag {
             Some(tag) => format!("{EMISSARY_API}/tags/{}", encode_uri_component(tag)),
             None => format!("{EMISSARY_API}/latest"),
         };
         let init = FetchInit { headers: vec![("Accept", "application/vnd.github+json".into()), ("User-Agent", USER_AGENT.into())], ..FetchInit::default() };
-        let mut res = self.fetch_retrying(&url, init, true).await?;
+        let mut res = match self.fetch_retrying(&url, init, true, &NO_ANSWER_RETRY_MS).await {
+            Ok(res) => res,
+            Err(err) if err.is_no_answer() => {
+                // Asked once each: the API's tries already waited for an answer.
+                let unreachable = err.fetch_message();
+                return match self.release_from_pages(tag, &[]).await {
+                    Ok(release) => {
+                        self.log(&format!("EmissaryRecomp: no answer from GitHub's API ({unreachable}); read {} from the release's manifest.json instead", release.version));
+                        Ok(release)
+                    }
+                    Err(page) => Err(EmissaryError::emissary(format!("{unreachable}; the release page: {}", page.fetch_message()))),
+                };
+            }
+            Err(err) => return Err(err),
+        };
         if res.ok() {
             return parse_release(&Self::json_of(&mut res).await?, &self.0.platform, &self.0.arch);
         }
         let refused = format!("GitHub answered HTTP {}", res.status);
-        match self.release_from_pages(tag).await {
+        match self.release_from_pages(tag, &NO_ANSWER_RETRY_MS).await {
             Ok(release) => {
                 self.log(&format!("EmissaryRecomp: {refused} to its API; read {} from the release's manifest.json instead", release.version));
                 Ok(release)
@@ -1029,13 +1045,13 @@ impl EmissaryRecomp {
     /// Release `tag` (the latest when None) without GitHub's API: the latest tag from where
     /// github.com's latest-release page redirects, the downloads from the release's manifest.json
     /// (release_from_manifest). Neither counts against the API's limit.
-    async fn release_from_pages(&self, wanted: Option<&str>) -> EmissaryResult<EmissaryRelease> {
+    async fn release_from_pages(&self, wanted: Option<&str>, delays_ms: &[f64]) -> EmissaryResult<EmissaryRelease> {
         let headers = vec![("User-Agent", USER_AGENT.to_owned())];
         let tag = match wanted {
             Some(tag) => tag.to_owned(),
             None => {
                 let init = FetchInit { method: Some("HEAD"), redirect_manual: true, headers: headers.clone(), signal: None };
-                let res = self.fetch_retrying(EMISSARY_LATEST_PAGE, init, false).await?;
+                let res = self.fetch_retrying(EMISSARY_LATEST_PAGE, init, false, delays_ms).await?;
                 let location = res.header("location");
                 let where_ = location.unwrap_or_else(|| if res.ok() { res.url.clone() } else { String::new() });
                 let to = if where_.is_empty() {
@@ -1055,7 +1071,7 @@ impl EmissaryRecomp {
             }
         };
         let init = FetchInit { headers, ..FetchInit::default() };
-        let mut res = self.fetch_retrying(&format!("{DOWNLOAD_PREFIX}{tag}/manifest.json"), init, false).await?;
+        let mut res = self.fetch_retrying(&format!("{DOWNLOAD_PREFIX}{tag}/manifest.json"), init, false, delays_ms).await?;
         if !res.ok() {
             return Err(EmissaryError::emissary(format!("its manifest.json: HTTP {}", res.status)));
         }
@@ -2160,7 +2176,7 @@ impl EmissaryRecomp {
         let file = join(&[&self.file("download"), &download_name(&release.asset_name)]);
         mkdir_p(&dirname(&file)).await?;
         let init = FetchInit { headers: vec![("User-Agent", USER_AGENT.into())], signal: Some(signal.clone()), ..FetchInit::default() };
-        let mut res = match self.fetch_retrying(&release.url, init, true).await {
+        let mut res = match self.fetch_retrying(&release.url, init, true, &NO_ANSWER_RETRY_MS).await {
             Ok(res) => res,
             Err(err) => {
                 if signal.aborted() {

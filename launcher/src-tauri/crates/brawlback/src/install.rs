@@ -635,38 +635,29 @@ fn cannot_read(value: &JsValue, key: &str) -> InstallError {
     InstallError::of(ErrorKind::Type, format!("Cannot read properties of {what} (reading '{key}')"))
 }
 
-/// GitHub's latest Brawlback release for this platform.
+/// GitHub's latest Brawlback release for this platform: from GitHub's API, or from github.com's
+/// release page when the API refuses (it answers only so many times an hour per address) or
+/// can't be reached at all (bug report #823: some networks never connect to api.github.com).
 pub async fn latest_release(pkg: &PlatformPackage, fetch: &dyn Fetch) -> InstallResult<BrawlbackRelease> {
     let api = format!("https://api.github.com/repos/{BRAWLBACK_REPO}/releases/latest");
     let headers = [("accept", "application/vnd.github+json".to_string())];
-    let response = fetch.fetch(Request { url: &api, headers: &headers, signal: None }).await?;
+    let response = match fetch.fetch(Request { url: &api, headers: &headers, signal: None }).await {
+        Ok(response) => response,
+        Err(err) if is_no_answer(&err) => {
+            return latest_from_pages(pkg, fetch).await.map_err(|page| match page {
+                PageError::NoRelease(status) => InstallError::new(format!("Could not look up Brawlback's latest release: HTTP {status}")),
+                PageError::Failed(_) => err,
+            });
+        }
+        Err(err) => return Err(err),
+    };
     if !response.ok() {
         let status = response.status;
         drop(response);
-        // GitHub's API answers only so many times an hour per address; its release page has no such limit.
-        let page = fetch.fetch_manual(&format!("https://github.com/{BRAWLBACK_REPO}/releases/latest")).await?;
-        let location = page.header("location").unwrap_or_default();
-        drop(page);
-        let tag = location
-            .rfind("/releases/tag/")
-            .map(|at| &location[at + "/releases/tag/".len()..])
-            .filter(|t| !t.is_empty() && !t.contains(['/', '?', '#']));
-        let Some(tag) = tag else {
-            return Err(InstallError::new(format!("Could not look up Brawlback's latest release: HTTP {status}")));
-        };
-        let version = decode_uri_component(tag).map_err(|m| InstallError::new(m).with_code("URIError"))?;
-        let download = format!("https://github.com/{BRAWLBACK_REPO}/releases/download/{}", encode_uri_component(&version));
-        // The release's SHA256SUMS lists its downloads (since v1.0.1); without it, the name is guessed.
-        let sums_url = format!("{download}/SHA256SUMS");
-        let listed = match fetch.fetch(Request { url: &sums_url, headers: &[], signal: None }).await {
-            Ok(sums) => {
-                let text = if sums.ok() { sums.text().await.map(|t| js::slice(&t, 0, Some(64 * 1024))).ok() } else { Some(String::new()) };
-                text.and_then(|text| crate::text::split_lines(&text).into_iter().map(sums_name).find(|name| is_release_asset(pkg, name)))
-            }
-            Err(_) => None,
-        };
-        let name = listed.unwrap_or_else(|| release_asset_name(pkg, &version));
-        return Ok(BrawlbackRelease { version, url: format!("{download}/{}", encode_uri_component(&name)), size: 0.0 });
+        return latest_from_pages(pkg, fetch).await.map_err(|page| match page {
+            PageError::NoRelease(_) => InstallError::new(format!("Could not look up Brawlback's latest release: HTTP {status}")),
+            PageError::Failed(err) => err,
+        });
     }
     let text = response.text().await?;
     let release = js_json::parse(&text).map_err(|m| InstallError::new(m).with_code("SyntaxError"))?;
@@ -699,6 +690,46 @@ pub async fn latest_release(pkg: &PlatformPackage, fetch: &dyn Fetch) -> Install
         (Some(tag), Some(url), Some(size)) if url.starts_with("https://github.com/") => Ok(BrawlbackRelease { version: tag.into(), url: url.into(), size }),
         _ => Err(InstallError::new("Brawlback's latest release has no download for this computer")),
     }
+}
+
+/// fetch()'s "fetch failed": no answer at all, as opposed to an HTTP status.
+fn is_no_answer(err: &InstallError) -> bool {
+    err.kind == ErrorKind::Type && err.message == "fetch failed"
+}
+
+/// Why github.com's release page gave no release.
+enum PageError {
+    /// It answered (with this status) without sending to a release.
+    NoRelease(u16),
+    Failed(InstallError),
+}
+
+/// The latest release without GitHub's API: its tag from where github.com's latest-release page
+/// redirects, its download from the release's SHA256SUMS (since v1.0.1; without it, the name is guessed).
+async fn latest_from_pages(pkg: &PlatformPackage, fetch: &dyn Fetch) -> Result<BrawlbackRelease, PageError> {
+    let page = fetch.fetch_manual(&format!("https://github.com/{BRAWLBACK_REPO}/releases/latest")).await.map_err(PageError::Failed)?;
+    let status = page.status;
+    let location = page.header("location").unwrap_or_default();
+    drop(page);
+    let tag = location
+        .rfind("/releases/tag/")
+        .map(|at| &location[at + "/releases/tag/".len()..])
+        .filter(|t| !t.is_empty() && !t.contains(['/', '?', '#']));
+    let Some(tag) = tag else {
+        return Err(PageError::NoRelease(status));
+    };
+    let version = decode_uri_component(tag).map_err(|m| PageError::Failed(InstallError::new(m).with_code("URIError")))?;
+    let download = format!("https://github.com/{BRAWLBACK_REPO}/releases/download/{}", encode_uri_component(&version));
+    let sums_url = format!("{download}/SHA256SUMS");
+    let listed = match fetch.fetch(Request { url: &sums_url, headers: &[], signal: None }).await {
+        Ok(sums) => {
+            let text = if sums.ok() { sums.text().await.map(|t| js::slice(&t, 0, Some(64 * 1024))).ok() } else { Some(String::new()) };
+            text.and_then(|text| crate::text::split_lines(&text).into_iter().map(sums_name).find(|name| is_release_asset(pkg, name)))
+        }
+        Err(_) => None,
+    };
+    let name = listed.unwrap_or_else(|| release_asset_name(pkg, &version));
+    Ok(BrawlbackRelease { version, url: format!("{download}/{}", encode_uri_component(&name)), size: 0.0 })
 }
 
 /// `/^[0-9a-fA-F]{64}\s+\*?(\S+)\s*$/.exec(line)?.[1] ?? ""`.
