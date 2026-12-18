@@ -97,7 +97,7 @@ int SDHashCommand(const std::vector<std::string>& args)
   {
     // Not a FAT volume this can read: the listing has no files (the sizes still tell).
     std::vector<Machine::SDCard::CardFile> files;
-    if (File::IOFile image(input, "rb"); image)
+    if (File::IOFile image(input, "rb", File::SharedAccess::ReadWrite); image)
     {
       if (auto listed = Machine::SDCard::ListCardFiles(image, image.GetSize()))
         files = std::move(*listed);

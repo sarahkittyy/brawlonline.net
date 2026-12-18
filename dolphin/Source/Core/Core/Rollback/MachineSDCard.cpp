@@ -584,7 +584,7 @@ std::vector<const CardFile*> FilesTouching(const std::vector<CardFile>& files,
 
 std::optional<ImageHashes> CachedImageHashes(const std::string& path)
 {
-  File::IOFile file(path, "rb");
+  File::IOFile file(path, "rb", File::SharedAccess::ReadWrite);
   if (!file)
     return std::nullopt;
   const u64 size = file.GetSize();
@@ -597,7 +597,9 @@ std::optional<ImageHashes> CachedImageHashes(const std::string& path)
 std::optional<ImageHashes> HashImage(const std::string& path, const std::atomic<bool>* cancel,
                                      const HashProgress& progress)
 {
-  File::IOFile file(path, "rb");
+  // Shared, as every read of a card image here: a Dolphin playing the card holds it open for
+  // writing (SDCardFileStorage), and on Windows a plain "rb" (_tfopen_s) is refused while it does.
+  File::IOFile file(path, "rb", File::SharedAccess::ReadWrite);
   if (!file)
     return std::nullopt;
   const u64 size = file.GetSize();
@@ -670,7 +672,7 @@ std::optional<Manifest> BuildManifest(const std::string& path, const std::atomic
 
 std::optional<Manifest> ManifestFromHashes(const std::string& path, const ImageHashes& hashes)
 {
-  File::IOFile file(path, "rb");
+  File::IOFile file(path, "rb", File::SharedAccess::ReadWrite);
   if (!file || file.GetSize() != hashes.size || hashes.zero.size() != hashes.hashes.size())
     return std::nullopt;
   const std::optional<std::vector<bool>> free = FindFreeChunks(file, hashes.size);
@@ -1010,7 +1012,7 @@ MovedChunks FindMovedChunks(const std::string& image_path, const ImageHashes& ow
   const CardDifference diff = CompareWithManifest(manifest, own);
   if (diff.chunks.empty() || files.empty() || own.size == 0)
     return {};
-  File::IOFile image(image_path, "rb");
+  File::IOFile image(image_path, "rb", File::SharedAccess::ReadWrite);
   if (!image || image.GetSize() != own.size)
     return {};
   const std::optional<s64> mtime = ModificationTime(image_path);
@@ -1183,7 +1185,7 @@ MovedChunks FindMovedChunks(const std::string& image_path, const ImageHashes& ow
   u64 done = 0;
   std::atomic<bool> stopped{false};
   auto work = [&](u32 worker) {
-    File::IOFile file(image_path, "rb");
+    File::IOFile file(image_path, "rb", File::SharedAccess::ReadWrite);
     if (!file)
       return;
     std::vector<u8> buffer(CHUNK_SIZE);
