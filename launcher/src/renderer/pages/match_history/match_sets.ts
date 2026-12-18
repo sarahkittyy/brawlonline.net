@@ -1,7 +1,7 @@
 // Matches & Replays (docs/design/match-history-and-replays.md): the sets on the page, each the server's match (or a
 // room run, room_runs.ts) with the games on this computer that carry its match id, and the games of no server match
 // grouped by their match id alone.
-import type { FileResult, GameEnding, MatchReplay } from "@replays/types";
+import type { FileResult, GameEnding, MatchReplay, PlayerInfo } from "@replays/types";
 
 import type { MatchHistoryItem } from "@/services/backend/types";
 
@@ -50,6 +50,80 @@ export function gamesByMatch(games: readonly FileResult[]): Map<string, FileResu
     list.sort(byPlayOrder);
   }
   return out;
+}
+
+/** The mode a replay's file name gives ("2026-12-17 0227 Room G42 - ..."), in the server's names. */
+export function modeOfFile(fileName: string): MatchHistoryItem["mode"] | undefined {
+  const words = /^\d{4}-\d{2}-\d{2} \d{4} (?:Spectated )?(Room|Ranked|Unranked|Direct|2v2) G\d+/.exec(fileName);
+  switch (words?.[1]) {
+    case "Room":
+      return "room";
+    case "Ranked":
+      return "ranked";
+    case "Unranked":
+      return "unranked";
+    case "Direct":
+      return "direct";
+    case "2v2":
+      return "twos";
+    default:
+      return undefined;
+  }
+}
+
+/** Who a player in a replay is from game to game (a room's slots change between games). */
+export const playerKey = (p: PlayerInfo): string =>
+  p.userId || p.connectCode || p.displayName || p.tag || `port:${p.port}`;
+
+const playersOf = (game: FileResult): string => game.game.players.map(playerKey).sort().join("|");
+
+/** A room's games further apart than this are two runs. */
+export const LOCAL_RUN_GAP_MS = 20 * 60 * 1000;
+
+/**
+ * The sets of games of no server match, newest first, each oldest game first: a match id's games, and a room's games
+ * in a row with the same players as one (each room game is a match of its own, as the server's room runs are,
+ * room_runs.ts).
+ */
+export function localSets(games: readonly FileResult[]): FileResult[][] {
+  const groups = [...gamesByMatch(games).values()].sort((a, b) => startOf(a[0]) - startOf(b[0]));
+  const out: FileResult[][] = [];
+  let lastIsRun = false;
+  for (const group of groups) {
+    const roomGame = group.length === 1 && modeOfFile(group[0].fileName) === "room";
+    const last = out[out.length - 1];
+    if (
+      roomGame &&
+      lastIsRun &&
+      playersOf(last[0]) === playersOf(group[0]) &&
+      startOf(group[0]) - startOf(last[last.length - 1]) < LOCAL_RUN_GAP_MS
+    ) {
+      last.push(group[0]);
+    } else {
+      out.push([...group]);
+    }
+    lastIsRun = roomGame;
+  }
+  return out.reverse();
+}
+
+/**
+ * Each player's games won of a set's games (a team game's win is the whole team's), with how they last appear; in the
+ * order they first appear.
+ */
+export function winsByPlayer(games: readonly FileResult[]): { player: PlayerInfo; wins: number }[] {
+  const out = new Map<string, { player: PlayerInfo; wins: number }>();
+  for (const game of games) {
+    const winners = game.game.players.filter((p) => p.isWinner);
+    for (const player of game.game.players) {
+      const won =
+        player.isWinner ||
+        (game.game.isTeams && player.teamId != null && winners.some((w) => w.teamId === player.teamId));
+      const entry = out.get(playerKey(player));
+      out.set(playerKey(player), { player, wins: (entry?.wins ?? 0) + (won ? 1 : 0) });
+    }
+  }
+  return [...out.values()];
 }
 
 /** The player's port in a game, if they played in it. */
@@ -125,9 +199,10 @@ export function mergeSets({
   });
   const known = new Set(rows.flatMap((r) => r.matchIds ?? [r.matchId]));
   const oldest = out.length > 0 ? Math.min(...out.map((s) => s.time)) : -Infinity;
-  for (const [key, list] of gamesByMatch(localOnly.filter((g) => !known.has(g.game.sessionId ?? "")))) {
+  for (const list of localSets(localOnly.filter((g) => !known.has(g.game.sessionId ?? "")))) {
     const time = startOf(list[0]);
     if (complete || time >= oldest) {
+      const key = list[0].game.sessionId || list[0].fullPath;
       out.push({ key: `local:${key}`, time, item: null, games: list, replays: localEndings(list) });
     }
   }
@@ -158,7 +233,7 @@ export function headToHead(
     (g) => g.game.players.some((p) => p.connectCode === opponentCode) && myPort(g, me) != null,
   );
   const sets: [number, number] = [0, 0];
-  for (const list of gamesByMatch(theirs).values()) {
+  for (const list of localSets(theirs)) {
     const [won, lost] = gameRecord(list, me);
     if (won > lost) {
       sets[0]++;

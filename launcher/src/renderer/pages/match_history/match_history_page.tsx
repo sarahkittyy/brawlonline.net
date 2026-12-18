@@ -1,10 +1,15 @@
 import { gameOfBuild, gameOfRecording, gameStageInfo } from "@common/game_stages";
 import { buildName } from "@common/online_games";
 import type { ReplayFilter } from "@database/filters/types";
+import type { RenderJobInfo } from "@dolphin/types";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import FolderIcon from "@mui/icons-material/Folder";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import MusicNoteIcon from "@mui/icons-material/MusicNote";
+import MusicOffIcon from "@mui/icons-material/MusicOff";
+import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
 import PlaylistPlayIcon from "@mui/icons-material/PlaylistPlay";
 import StarIcon from "@mui/icons-material/Star";
 import Button from "@mui/material/Button";
@@ -13,7 +18,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import type { FileResult, GameEnding, MatchReplay } from "@replays/types";
+import type { FileResult, GameEnding, MatchReplay, PlayerInfo } from "@replays/types";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
@@ -26,7 +31,9 @@ import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/
 import { MainPicture } from "@/components/main_picture/main_picture";
 import { PagedListStatus } from "@/components/paged_list_status/paged_list_status";
 import { useMainPictureUrl } from "@/components/profile/character_icon";
+import { RenderVideoIcon } from "@/components/render_video_icon";
 import { UserName } from "@/components/user_name/user_name";
+import { useDolphinActions } from "@/lib/dolphin/use_dolphin_actions";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
 import { useReplayBrowserNavigation } from "@/lib/hooks/use_replay_browser_list";
@@ -49,13 +56,14 @@ import {
   TEAM_COLORS,
   teamName,
 } from "@/lib/ranked_format";
-import { monthDayHourFormat } from "@/lib/time";
+import { convertFrameCountToDurationString } from "@/lib/time";
 import { FolderButtons } from "@/pages/replays/folder_buttons/folder_buttons";
 import { FileListMessages } from "@/pages/replays/replay_browser/file_list/file_list.messages";
 import { useMatchRenders } from "@/pages/replays/replay_browser/file_list/use_match_renders";
 import { ReplayBrowserMessages } from "@/pages/replays/replay_browser/replay_browser.messages";
-import { ReplayFileContainer } from "@/pages/replays/replay_browser/replay_file/replay_file.container";
+import { ReplayFileMessages } from "@/pages/replays/replay_browser/replay_file/replay_file.messages";
 import { HighlightListMessages } from "@/pages/replays/replay_file_stats/highlights/highlight_list.messages";
+import { REPLAY_LIST, usePlaylistStore } from "@/pages/replays/replay_file_stats/highlights/highlight_nav";
 import { useReplayListPlayer } from "@/pages/replays/replay_file_stats/highlights/highlight_playlist";
 import { RecordingStockIcon, useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 import { RulesetsPageMessages } from "@/pages/rulesets/rulesets_page.messages";
@@ -66,7 +74,17 @@ import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer, MatchOpp
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
 import styles from "./match_history_page.module.css";
 import type { MatchSet, Me } from "./match_sets";
-import { gameRecord, gamesByMatch, headToHead, iWon, mergeSets, sessionsOf } from "./match_sets";
+import {
+  gameRecord,
+  gamesByMatch,
+  headToHead,
+  iWon,
+  mergeSets,
+  modeOfFile,
+  playerKey,
+  sessionsOf,
+  winsByPlayer,
+} from "./match_sets";
 import { PlayerFilter } from "./player_filter";
 import { type MatchHistoryRow, condenseRoomRuns } from "./room_runs";
 
@@ -393,7 +411,6 @@ const HeadToHead = ({ player, me, myUid }: { player: MatchOpponent; me: Me; myUi
         <MainPicture url={picture ?? null} size={44} />
         <div style={{ minWidth: 0 }}>
           <div className={styles.h2hName}>{player.displayName}</div>
-          <div className={styles.code}>{player.connectCode}</div>
         </div>
       </div>
       <div className={styles.h2hRecord}>
@@ -479,7 +496,7 @@ export const MatchRow = React.memo(function MatchRow({
     <div className={clsx(styles.set, open && styles.setOpen)} data-result={result ?? undefined}>
       <div className={styles.setRow} onClick={set.games.length > 0 ? toggle : undefined}>
         {set.item ? (
-          <ServerSet item={set.item} myUid={myUid} replays={set.replays} />
+          <ServerSet item={set.item} myUid={myUid} replays={set.replays} games={set.games} />
         ) : (
           <LocalSet games={set.games} me={me} time={set.time} />
         )}
@@ -512,7 +529,7 @@ export const MatchRow = React.memo(function MatchRow({
           )}
         </div>
       </div>
-      {open && <SetGames games={set.games} />}
+      {open && <SetGames games={set.games} me={me} />}
     </div>
   );
 });
@@ -522,10 +539,12 @@ const ServerSet = ({
   item,
   myUid,
   replays,
+  games,
 }: {
   item: MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>;
   myUid: string | undefined;
   replays: MatchReplay[] | null;
+  games: FileResult[];
 }) => {
   // A room's team battle: my teammates on my side. A free-for-all: everyone else's place.
   const [mine, others] = matchSides(item, myUid);
@@ -549,11 +568,17 @@ const ServerSet = ({
           </div>
         )}
         {item.room?.ruleset && <RulesetLink ruleset={item.room.ruleset} />}
-        <div className={styles.small}>{monthDayHourFormat(new Date(item.createdAt))}</div>
+        <div className={styles.small}>{timeOf(Date.parse(item.createdAt))}</div>
       </div>
       <div className={styles.players} data-part="players" onClick={(e) => e.stopPropagation()}>
         {others.map((p) => (
-          <PlayerCell key={p.uid} player={p} showPlace={showPlaces} showWins={item.mode === "twos" || runWins} />
+          <PlayerCell
+            key={p.uid}
+            player={p}
+            fighter={fighterOf(games, p)}
+            showPlace={showPlaces}
+            showWins={item.mode === "twos" || runWins}
+          />
         ))}
       </div>
       <div className={styles.score} data-part="score">
@@ -565,29 +590,44 @@ const ServerSet = ({
   );
 };
 
-/** A set of games of no server match: what the files say (the players other than the player, the games' score). */
+/**
+ * A set of games of no server match, as the files say: its mode (the file's name), the time, the other players (every
+ * player when the account did not play) and the score.
+ */
 const LocalSet = ({ games, me, time }: { games: FileResult[]; me: Me; time: number }) => {
   const first = games[0];
   const mine = myPortOf(first, me);
-  const others = first.game.players.filter((p) => p.port !== mine);
+  const myKey = mine != null ? playerKey(first.game.players.find((p) => p.port === mine)!) : undefined;
+  const sides = winsByPlayer(games);
+  const others = sides.filter((s) => playerKey(s.player) !== myKey).sort((a, b) => b.wins - a.wins);
   const [won, lost] = gameRecord(games, me);
   const recordedOn = gameOfRecording(first.game.gameBuild);
+  const mode = modeOfFile(first.fileName);
+  const count = first.game.players.length;
+  const roomMode = first.game.isTeams ? "teams" : count > 2 ? "ffa" : "1v1";
+  // Not the player's: both sides' wins in the order listed (the winner first); a free-for-all's beside each name.
+  const score =
+    myKey != null ? `${won} - ${lost}` : others.length === 2 ? `${others[0].wins} - ${others[1].wins}` : null;
   return (
     <>
-      <div className={styles.mode}>
-        {recordedOn.name && <div className={styles.modeName}>{recordedOn.name}</div>}
-        <div className={styles.small}>{monthDayHourFormat(new Date(time))}</div>
+      <div className={styles.mode} data-part="mode">
+        <div className={styles.modeName}>
+          {recordedOn.name ? `${recordedOn.name}${mode ? " · " : ""}` : null}
+          {mode ? modeLabel(mode, roomMode) : null}
+        </div>
+        <div className={styles.small}>{timeOf(time)}</div>
       </div>
-      <div className={styles.players}>
-        {others.map((p) => (
-          <div key={p.port} className={styles.localPlayer}>
-            {p.displayName || p.tag || p.connectCode}
-            {p.connectCode && p.displayName ? <span className={styles.code}> {p.connectCode}</span> : null}
+      <div className={styles.players} data-part="players">
+        {others.map(({ player, wins }) => (
+          <div key={playerKey(player)} className={styles.player}>
+            <FighterIcon build={first.game.gameBuild} player={player} />
+            <span className={styles.playerName}>{player.displayName || player.tag || player.connectCode}</span>
+            {score == null && <span className={styles.small}>{Messages.twosWins(wins)}</span>}
           </div>
         ))}
       </div>
-      <div className={styles.score}>
-        {mine != null && won + lost > 0 ? <div className={styles.scoreValue}>{`${won} - ${lost}`}</div> : null}
+      <div className={styles.score} data-part="score">
+        {score && (myKey == null || won + lost > 0) ? <div className={styles.scoreValue}>{score}</div> : null}
       </div>
     </>
   );
@@ -595,6 +635,43 @@ const LocalSet = ({ games, me, time }: { games: FileResult[]; me: Me; time: numb
 
 const myPortOf = (game: FileResult, me: Me): number | undefined =>
   game.game.players.find((p) => (me.uid && p.userId === me.uid) || (me.code && p.connectCode === me.code))?.port;
+
+/** A set's time of day (its date is over its session). */
+const timeOf = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** A server player's character in the set's last game here, if any is. */
+const fighterOf = (
+  games: FileResult[],
+  player: MatchHistoryPlayer,
+): { build?: string; player: PlayerInfo } | undefined => {
+  for (let i = games.length - 1; i >= 0; i--) {
+    const found = games[i].game.players.find(
+      (p) => (p.userId && p.userId === player.uid) || (p.connectCode && p.connectCode === player.connectCode),
+    );
+    if (found) {
+      return { build: games[i].game.gameBuild, player: found };
+    }
+  }
+  return undefined;
+};
+
+/** A player's character icon, as their game's build draws it. */
+const FighterIcon = ({
+  build,
+  player,
+  size = 24,
+  className,
+}: {
+  build: string | undefined;
+  player: PlayerInfo;
+  size?: number;
+  className?: string;
+}) => {
+  const iconOf = useRecordingCharacterIcon(build);
+  return (
+    <RecordingStockIcon stock={iconOf(player.characterId, player.characterColor)} size={size} className={className} />
+  );
+};
 
 /** A game as a tile: its stage, framed by who won it (the player's side green, red), both sides' characters. */
 const StageTile = ({ game, me }: { game: FileResult; me: Me }) => {
@@ -630,11 +707,13 @@ const StageTile = ({ game, me }: { game: FileResult; me: Me }) => {
 };
 
 /**
- * An opened set's games as the Replays list showed them (stats, render, play, the "…" menu). Play keeps the set as the
- * playback's << >>; a game's stats page steps through the set.
+ * An opened set's games, one line each: its number, stage, characters (the player's first, the losers greyed),
+ * length, Render, the "..." menu and Play. Play keeps the set as the playback's << >>; a click opens the game's stats
+ * page, which steps through the set.
  */
-const SetGames = ({ games }: { games: FileResult[] }) => {
-  const { replayService } = useServices();
+const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
+  const { replayService, dolphinService } = useServices();
+  const { renderHighlights } = useDolphinActions(dolphinService);
   const presenter = useReplayPresenter();
   const { goToReplayStatsPage } = useReplayBrowserNavigation();
   const playInList = useReplayListPlayer();
@@ -642,21 +721,17 @@ const SetGames = ({ games }: { games: FileResult[] }) => {
   const queryClient = useQueryClient();
   const { showError, showSuccess } = useToasts();
   const [menu, setMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
+  const [renderMenu, setRenderMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
   const paths = games.map((g) => g.fullPath);
 
-  const onSelect = useCallback(
-    (index: number) => {
-      // The stats page's previous and next are the set's games.
-      useReplays.setState((state) => {
-        state.files = games;
-      });
-      presenter.selectFile(games[index], index, games.length);
-      goToReplayStatsPage(games[index].fullPath);
-    },
-    [games, presenter, goToReplayStatsPage],
-  );
-  const onPlay = useCallback((index: number) => void playInList(paths, paths[index]), [playInList, paths]);
-  const onOpenMenu = useCallback((index: number, anchorEl: HTMLElement) => setMenu({ index, anchorEl }), []);
+  const onSelect = (index: number) => {
+    // The stats page's previous and next are the set's games.
+    useReplays.setState((state) => {
+      state.files = games;
+    });
+    presenter.selectFile(games[index], index, games.length);
+    goToReplayStatsPage(games[index].fullPath);
+  };
   const reveal = () => {
     if (menu) {
       window.launcher.shell.showItemInFolder(games[menu.index].fullPath);
@@ -677,20 +752,41 @@ const SetGames = ({ games }: { games: FileResult[] }) => {
     }
     setMenu(null);
   };
+  // Render to video: the whole game, as the Replays list rendered it (Settings > Clips), named as the replay is.
+  const renderGame = (music: boolean) => {
+    if (renderMenu) {
+      const file = games[renderMenu.index];
+      void renderHighlights({
+        items: [{ path: file.fullPath, startFrame: 0, endFrame: 0 }],
+        names: [file.fileName.replace(/\.brep$/i, "")],
+        music,
+        combo: false,
+        wholeMatch: true,
+      });
+    }
+    setRenderMenu(null);
+  };
 
   return (
     <div className={styles.games} onClick={(e) => e.stopPropagation()}>
-      {games.map((file, index) => (
-        <ReplayFileContainer
-          key={file.fullPath}
-          index={index}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          onOpenMenu={onOpenMenu}
-          matchRender={matchRenders.get(file.fullPath)}
-          {...file}
-        />
-      ))}
+      {games.map((file, index) => {
+        const render = matchRenders.get(file.fullPath);
+        return (
+          <SetGame
+            key={file.fullPath}
+            file={file}
+            number={index + 1}
+            me={me}
+            render={render}
+            onSelect={() => onSelect(index)}
+            onPlay={() => void playInList(paths, paths[index])}
+            onRender={(anchorEl) =>
+              render ? void dolphinService.cancelRender(render.jobId) : setRenderMenu({ index, anchorEl })
+            }
+            onMenu={(anchorEl) => setMenu({ index, anchorEl })}
+          />
+        );
+      })}
       <IconMenu
         anchorEl={menu?.anchorEl}
         open={menu != null}
@@ -700,6 +796,99 @@ const SetGames = ({ games }: { games: FileResult[] }) => {
           { onClick: remove, icon: <DeleteIcon fontSize="small" />, label: FileListMessages.delete() },
         ]}
       />
+      <IconMenu
+        anchorEl={renderMenu?.anchorEl}
+        open={renderMenu != null}
+        onClose={() => setRenderMenu(null)}
+        items={[
+          {
+            onClick: () => renderGame(true),
+            icon: <MusicNoteIcon fontSize="small" />,
+            label: ReplayFileMessages.renderWithMusic(),
+          },
+          {
+            onClick: () => renderGame(false),
+            icon: <MusicOffIcon fontSize="small" />,
+            label: ReplayFileMessages.renderNoMusic(),
+          },
+        ]}
+      />
+    </div>
+  );
+};
+
+/** One game of an opened set. */
+const SetGame = ({
+  file,
+  number,
+  me,
+  render,
+  onSelect,
+  onPlay,
+  onRender,
+  onMenu,
+}: {
+  file: FileResult;
+  number: number;
+  me: Me;
+  render: RenderJobInfo | undefined;
+  onSelect: () => void;
+  onPlay: () => void;
+  onRender: (anchorEl: HTMLElement) => void;
+  onMenu: (anchorEl: HTMLElement) => void;
+}) => {
+  const game = file.game;
+  const stageIconOf = useStageIcon(gameOfBuild(game.gameBuild) ?? undefined);
+  const stage = game.stageId != null ? gameStageInfo(gameOfRecording(game.gameBuild).id, game.stageId) : undefined;
+  const picture = game.stageId != null ? stageIconOf(game.stageId) : undefined;
+  const mine = myPortOf(file, me);
+  const players = [...game.players].sort(
+    (a, b) => Number(b.port === mine) - Number(a.port === mine) || a.port - b.port,
+  );
+  const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
+  const renderLabel =
+    render?.state === "queued"
+      ? ReplayFileMessages.renderWaiting()
+      : render
+      ? ReplayFileMessages.renderingToVideo(Math.round((render.progress ?? 0) * 100))
+      : ReplayFileMessages.renderToVideo();
+  return (
+    <div className={clsx(styles.game, playing && styles.gamePlaying)} onClick={onSelect} data-part="game">
+      <span className={styles.gameNumber}>G{number}</span>
+      {picture ? <img className={styles.gameStage} src={picture} alt="" draggable={false} /> : <span />}
+      <span className={styles.gameStageName}>{stage?.name ?? ReplayFileMessages.unknownStage()}</span>
+      <span className={styles.gameFighters}>
+        {players.map((p, i) => (
+          <React.Fragment key={p.port}>
+            {i > 0 && (!game.isTeams || p.teamId !== players[i - 1].teamId) && <span className={styles.dim}>vs</span>}
+            <FighterIcon
+              build={game.gameBuild}
+              player={p}
+              className={p.isWinner || !game.players.some((q) => q.isWinner) ? undefined : styles.tileLoser}
+            />
+          </React.Fragment>
+        ))}
+      </span>
+      <span className={styles.small}>
+        {game.lastFrame != null ? convertFrameCountToDurationString(game.lastFrame, "long") : null}
+      </span>
+      <span className={styles.gameButtons} onClick={(e) => e.stopPropagation()}>
+        <Tooltip title={renderLabel}>
+          <IconButton size="small" onClick={(e) => onRender(e.currentTarget)}>
+            <RenderVideoIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={ReplayFileMessages.moreOptions()}>
+          <IconButton size="small" onClick={(e) => onMenu(e.currentTarget)}>
+            <MoreHorizIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={ReplayFileMessages.launchReplay()}>
+          <IconButton size="small" onClick={onPlay}>
+            <PlayCircleOutlineIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </span>
     </div>
   );
 };
@@ -758,63 +947,45 @@ const RulesetLink = ({ ruleset }: { ruleset: { code: string; name: string; versi
   </a>
 );
 
+/** A server set's other player: their character here (if a game is), name and rank, and their rating in Ranked. */
 const PlayerCell = ({
   player,
+  fighter,
   showPlace = false,
   showWins = false,
 }: {
   player: MatchHistoryPlayer;
+  fighter?: { build?: string; player: PlayerInfo };
   showPlace?: boolean;
   /** A 2v2 match: the games the player's team won (the teams change every game). */
   showWins?: boolean;
 }) => {
   const team = player.team;
   return (
-    <div>
-      {/* One flex row, centred: an inline dot beside the name's inline-flex box sat on the text's baseline,
-          lower than the name (the rank badge sets that box's baseline). */}
-      <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
-        {team != null && TEAM_COLORS[team] && (
-          <span
-            title={teamName(team)}
-            aria-label={teamName(team)}
-            style={{
-              flexShrink: 0,
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              marginRight: 6,
-              backgroundColor: TEAM_COLORS[team],
-            }}
-          />
-        )}
-        <UserName
-          user={{ ...player, displayName: playerName(player) }}
-          showBadge={true}
-          profileLink={player.displayName !== ""}
+    <div className={styles.player}>
+      {fighter && <FighterIcon build={fighter.build} player={fighter.player} />}
+      {team != null && TEAM_COLORS[team] && (
+        <span
+          title={teamName(team)}
+          aria-label={teamName(team)}
+          className={styles.teamDot}
+          style={{ backgroundColor: TEAM_COLORS[team] }}
         />
-        {showPlace && player.place != null && (
-          <span style={{ marginLeft: 8, fontWeight: "bold", whiteSpace: "nowrap" }}>{formatPlace(player.place)}</span>
-        )}
-        {showWins && (
-          <span style={{ marginLeft: 8, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
-            {Messages.twosWins(player.wins)}
-          </span>
-        )}
-      </div>
+      )}
+      <UserName
+        user={{ ...player, displayName: playerName(player) }}
+        showBadge={true}
+        showCode={false}
+        profileLink={player.displayName !== ""}
+      />
       {player.ratingHidden && (
-        <div style={{ fontSize: 12, color: "var(--text-secondary)" }} title={Messages.ratingHidden()}>
+        <span className={styles.small} title={Messages.ratingHidden()}>
           {HIDDEN_RATING}
-        </div>
+        </span>
       )}
-      {player.ratingBefore != null && player.ratingChange != null && (
-        <div style={{ fontSize: 12 }}>
-          <span style={{ color: "var(--text-secondary)" }}>{formatRating(player.ratingBefore)}</span>{" "}
-          <span style={{ color: ratingChangeColor(player.ratingChange) }}>
-            {formatRatingChange(player.ratingChange)}
-          </span>
-        </div>
-      )}
+      {player.ratingBefore != null && <span className={styles.small}>{formatRating(player.ratingBefore)}</span>}
+      {showPlace && player.place != null && <span className={styles.place}>{formatPlace(player.place)}</span>}
+      {showWins && <span className={styles.small}>{Messages.twosWins(player.wins)}</span>}
     </div>
   );
 };

@@ -24,9 +24,9 @@ vi.mock("@/lib/hooks/use_replays", () => ({
   useReplays: Object.assign(() => undefined, { setState: () => undefined }),
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => () => undefined }));
-// An opened set's games are the Replays list's rows, which reach the app's Dolphin and render queue.
-vi.mock("@/pages/replays/replay_browser/replay_file/replay_file.container", () => ({
-  ReplayFileContainer: () => null,
+// An opened set's games render and play in the app's Dolphin.
+vi.mock("@/lib/dolphin/use_dolphin_actions", () => ({
+  useDolphinActions: () => ({ renderHighlights: () => undefined }),
 }));
 vi.mock("@/pages/replays/replay_browser/file_list/use_match_renders", () => ({ useMatchRenders: () => new Map() }));
 // Play plays the set's games in the playback Dolphin.
@@ -94,17 +94,17 @@ describe("MatchRow", () => {
     expect(parts(container).tiles).toBe("Not on this computer");
   });
 
-  it("shows the mode, both players, the score from my side and each rating change in color", () => {
+  it("shows the mode, the other player with their rating, and my score and rating change in color", () => {
     const { container } = render(<MatchRow set={setOf(rankedSet)} me={ME} myUid="me" />);
     const row = parts(container);
     expect(row.mode.startsWith("Ranked")).toBe(true);
     expect(row.score).toBe("2 - 1+16.0");
-    expect(row.players).toBe("bobBOB#21500.0 -16.0");
-    // Mine under the score, theirs beside their rating.
+    // Their rating beside their name (no connect code); my change under the score.
+    expect(row.players).toBe("bob1500.0");
     const colored = Array.from(container.querySelectorAll<HTMLElement>("[data-part] div, [data-part] span")).filter(
       (s) => /^[+-]\d/.test(s.textContent ?? "") && s.style.color,
     );
-    expect(colored.map((s) => s.style.color)).toEqual([hexToRgb(RATING_DOWN_COLOR), hexToRgb(RATING_UP_COLOR)]);
+    expect(colored.map((s) => s.style.color)).toEqual([hexToRgb(RATING_UP_COLOR)]);
   });
 
   it("puts each player's rank then before their name, and the names open their profiles", () => {
@@ -151,7 +151,7 @@ describe("MatchRow", () => {
     const { container } = render(<MatchRow set={setOf(placing)} me={ME} myUid="me" />);
     const row = parts(container);
     expect(row.score).toBe("2 - 1????");
-    expect(row.players).toBe("bobBOB#21500.0 -16.0");
+    expect(row.players).toBe("bob1500.0");
   });
 
   it("shows Unranked and Direct matches without ratings", () => {
@@ -167,7 +167,7 @@ describe("MatchRow", () => {
     const row = parts(container);
     expect(row.mode.startsWith("Direct")).toBe(true);
     expect(row.score).toBe("2 - 1");
-    expect(row.players).toBe("bobBOB#2");
+    expect(row.players).toBe("bob");
   });
 
   it("says which games on this computer added no win, so the score adds up with the replays", () => {
@@ -244,7 +244,7 @@ describe("MatchRow", () => {
     const row = parts(container);
     expect(row.mode.startsWith("FFARoom KFQB")).toBe(true);
     expect(row.score).toBe("2nd");
-    expect(row.players).toBe("cyCY#31stbobBOB#13rddeeDEE#4");
+    expect(row.players).toBe("cy1stbob3rddee");
   });
 
   it("shows a team battle with my teammate on my side, team colours and the result", () => {
@@ -258,7 +258,7 @@ describe("MatchRow", () => {
     const row = parts(container);
     expect(row.mode.startsWith("TeamsRoom KFQB")).toBe(true);
     expect(row.score).toBe("Won");
-    expect(row.players).toBe("bobBOB#1cyCY#3");
+    expect(row.players).toBe("bobcy");
     const dots = Array.from(container.querySelectorAll("[data-part=players] span[aria-label]")).map((s) =>
       s.getAttribute("aria-label"),
     );
@@ -272,7 +272,7 @@ describe("MatchRow", () => {
     const row = parts(container);
     expect(row.mode.startsWith("1v1Room KFQB")).toBe(true);
     expect(row.score).toBe("0 - 1");
-    expect(row.players).toBe("bobBOB#1");
+    expect(row.players).toBe("bob");
     expect(container.querySelector("[data-result]")?.getAttribute("data-result")).toBe("loss");
   });
 
@@ -290,7 +290,7 @@ describe("MatchRow", () => {
     const { container } = render(<MatchRow set={setOf(ffaRun, replays)} me={ME} myUid="me" />);
     const row = parts(container);
     expect(row.score).toBe("1 - 2");
-    expect(row.players).toBe("bobBOB#10 winscyCY#32 wins");
+    expect(row.players).toBe("bob0 winscy2 wins");
   });
 
   it("names a room set's length beside the room", () => {
