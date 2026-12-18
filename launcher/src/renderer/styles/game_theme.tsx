@@ -1,5 +1,6 @@
 import type { GameAssetManifest, GameAssetsState } from "@game_assets/types";
 import { GAME_ASSET_BASE_URL } from "@game_assets/types";
+import type { LauncherFont } from "@settings/types";
 import log from "electron-log";
 import { create } from "zustand";
 
@@ -118,25 +119,32 @@ export function framesFromManifest(manifest: GameAssetManifest, prepared?: Prepa
   };
 }
 
-/**
- * CSS for fonts and asset variables; applied on :root. With `useGameFonts` false (Settings > Appearance > Font:
- * System) Brawl's fonts are left out and the launcher keeps the system font (with_font.ts) everywhere.
- */
-export function buildThemeCss(
-  manifest: GameAssetManifest,
-  prepared: PreparedTheme | null,
-  useGameFonts = true,
-): string {
-  const lines: string[] = [];
-  const menuFont = useGameFonts ? manifest.fonts.menuFont : undefined;
-  const titleFont = useGameFonts ? manifest.fonts.titleFont ?? menuFont : undefined;
-  if (menuFont) {
-    lines.push(`@font-face { font-family: "${MENU_FONT_FAMILY}"; src: url("${assetUrl(menuFont.file)}"); }`);
-  }
-  if (titleFont) {
-    lines.push(`@font-face { font-family: "${TITLE_FONT_FAMILY}"; src: url("${assetUrl(titleFont.file)}"); }`);
-  }
+/** Atkinson Hyperlegible Next, the theme picker's third font: its @font-face rules are in styles.scss. */
+const ATKINSON_FONT_FAMILY = "Atkinson Hyperlegible Next";
 
+/** The font a theme picker choice shows its sample ("Aa") in. */
+export function launcherFontFamily(font: LauncherFont): string {
+  switch (font) {
+    case "game":
+      return `"${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK}`;
+    case "atkinson":
+      return `"${ATKINSON_FONT_FAMILY}", ${SYSTEM_FONT_STACK}`;
+    default:
+      return SYSTEM_FONT_STACK;
+  }
+}
+
+/**
+ * The body and title font variables for the player's font (the theme picker's Aa choices). Game: Brawl's menu and
+ * title fonts, when the extraction has them; none (the system font, with_font.ts) otherwise or with System.
+ */
+function fontVars(font: LauncherFont, manifest: GameAssetManifest | null): string[] {
+  if (font === "atkinson") {
+    const stack = `"${ATKINSON_FONT_FAMILY}", ${SYSTEM_FONT_STACK}`;
+    return [`--font-body: ${stack};`, `--font-title: ${stack};`];
+  }
+  const menuFont = font === "game" ? manifest?.fonts.menuFont : undefined;
+  const titleFont = font === "game" ? manifest?.fonts.titleFont ?? menuFont : undefined;
   const vars: string[] = [];
   if (menuFont) {
     vars.push(`--font-body: "${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);
@@ -144,6 +152,29 @@ export function buildThemeCss(
   if (titleFont) {
     vars.push(`--font-title: "${TITLE_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);
   }
+  return vars;
+}
+
+/**
+ * CSS for fonts and asset variables; applied on :root. Brawl's fonts are declared whatever the player's font (the
+ * picker's Game sample is drawn in the menu font); `font` decides which font the launcher's text uses.
+ */
+export function buildThemeCss(
+  manifest: GameAssetManifest,
+  prepared: PreparedTheme | null,
+  font: LauncherFont = "game",
+): string {
+  const lines: string[] = [];
+  const menuFont = manifest.fonts.menuFont;
+  const titleFont = manifest.fonts.titleFont ?? menuFont;
+  if (menuFont) {
+    lines.push(`@font-face { font-family: "${MENU_FONT_FAMILY}"; src: url("${assetUrl(menuFont.file)}"); }`);
+  }
+  if (titleFont) {
+    lines.push(`@font-face { font-family: "${TITLE_FONT_FAMILY}"; src: url("${assetUrl(titleFont.file)}"); }`);
+  }
+
+  const vars = fontVars(font, manifest);
 
   if (prepared) {
     // The gradient itself is not drawn (it hid controls at its bright top): the tile goes over the flat page colour.
@@ -192,8 +223,9 @@ export function paletteVars(p: ThemePalette): string[] {
   ];
 }
 
-/** CSS for a theme colour without game assets: the plain look in its colours. */
-export const buildPlainThemeCss = (palette: ThemePalette) => `:root { ${paletteVars(palette).join(" ")} }`;
+/** CSS for a theme colour without game assets: the plain look in its colours (and the player's font). */
+export const buildPlainThemeCss = (palette: ThemePalette, font: LauncherFont = "game") =>
+  `:root { ${[...paletteVars(palette), ...fontVars(font, null)].join(" ")} }`;
 
 export function applyCss(css: string | null) {
   // The sidebar's current page wears the selected-entry frame only when the theme has one (sidebar.module.css).

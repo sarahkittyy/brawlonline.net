@@ -7,7 +7,7 @@ const updateSettings = vi.hoisted(() => {
   const update = vi.fn(async (_updates: { key: string; value: unknown }[]) => undefined);
   (window as any).launcher = {
     settings: {
-      getAppSettingsSync: () => ({ previousVersion: null, settings: { themeColor: null } }),
+      getAppSettingsSync: () => ({ previousVersion: null, settings: { themeColor: null, launcherFont: "game" } }),
       updateSettings: update,
     },
   };
@@ -16,7 +16,7 @@ const updateSettings = vi.hoisted(() => {
 
 import { useSettingsStore } from "@/lib/hooks/use_settings";
 import { ThemeColorSetting } from "@/pages/settings/appearance_settings/theme_color/theme_color";
-import { useShownThemeColor, useThemeColorDraft } from "@/styles/game_theme_provider";
+import { useShownLauncherFont, useShownThemeColor, useThemeColorDraft } from "@/styles/game_theme_provider";
 import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
 import { ThemeColorButton } from "./theme_color_button";
@@ -24,10 +24,12 @@ import { ThemeColorPicker } from "./theme_color_picker";
 import { THEME_COLOR_PICKER_PAGE, THEME_COLOR_SETTINGS_PAGE, useThemeColorPickerOpen } from "./use_theme_color_picker";
 
 let shown = "";
+let shownFont = "";
 let path = "";
 let navigateTo: (to: string) => void = () => undefined;
 const Probe = () => {
   shown = useShownThemeColor();
+  shownFont = useShownLauncherFont();
   path = useLocation().pathname;
   navigateTo = useNavigate();
   return null;
@@ -54,6 +56,8 @@ const renderApp = (at: string) =>
 
 const setThemeColor = (value: string | null) =>
   act(() => useSettingsStore.getState().applyUpdates([{ key: "themeColor", value }]));
+const setLauncherFont = (value: string) =>
+  act(() => useSettingsStore.getState().applyUpdates([{ key: "launcherFont", value }]));
 
 describe("Theme Color", () => {
   afterEach(cleanup);
@@ -61,8 +65,9 @@ describe("Theme Color", () => {
   beforeEach(() => {
     updateSettings.mockClear();
     setThemeColor(null);
+    setLauncherFont("game");
     useThemeColorPickerOpen.setState({ open: false, returnTo: null });
-    useThemeColorDraft.setState({ draft: undefined });
+    useThemeColorDraft.setState({ draft: undefined, font: undefined });
   });
 
   it("shows PM's blue, the default, with no reset while no colour is chosen", () => {
@@ -186,6 +191,52 @@ describe("Theme Color", () => {
     expect(useSettingsStore.getState().settings.themeColor).toBeNull();
     expect(shown).toBe(DEFAULT_THEME_COLOR);
     expect(path).toBe("/main/replays/list");
+  });
+
+  it("shows a picked font at once, puts it back on Cancel and saves it with the colour on Apply", async () => {
+    renderApp(THEME_COLOR_SETTINGS_PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
+    const fonts = screen.getByRole("radiogroup", { name: "Font" });
+    expect(Array.from(fonts.querySelectorAll("button")).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Game",
+      "System",
+      "Atkinson Hyperlegible",
+    ]);
+    expect(Array.from(fonts.querySelectorAll("button")).every((b) => b.textContent === "Aa")).toBe(true);
+    expect(screen.getByRole("radio", { name: "Game" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Atkinson Hyperlegible" }).style.fontFamily).toMatch(/^"?Atkinson/);
+
+    fireEvent.click(screen.getByRole("radio", { name: "System" }));
+    expect(shownFont).toBe("system");
+    expect(screen.getByRole("radio", { name: "System" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(shownFont).toBe("game");
+    expect(updateSettings).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Atkinson Hyperlegible" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(path).toBe(THEME_COLOR_SETTINGS_PAGE));
+    expect(updateSettings).toHaveBeenCalledWith([
+      { key: "themeColor", value: DEFAULT_THEME_COLOR },
+      { key: "launcherFont", value: "atkinson" },
+    ]);
+    expect(useSettingsStore.getState().settings.launcherFont).toBe("atkinson");
+    expect(shownFont).toBe("atkinson");
+  });
+
+  it("offers the reset for a font other than Brawl's, and it puts Brawl's back", async () => {
+    setLauncherFont("system");
+    renderApp("/main/replays/list");
+    fireEvent.click(screen.getByRole("button", { name: "Theme Color" }));
+    expect(screen.getByRole("radio", { name: "System" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
+    await waitFor(() => expect(useThemeColorPickerOpen.getState().open).toBe(false));
+    expect(updateSettings).toHaveBeenCalledWith([
+      { key: "themeColor", value: null },
+      { key: "launcherFont", value: "game" },
+    ]);
+    expect(shownFont).toBe("game");
   });
 
   it("closes without saving on Escape or when the main page is left", async () => {

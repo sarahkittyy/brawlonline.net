@@ -2,6 +2,7 @@ import { ThemeProvider } from "@emotion/react";
 import type { GameAssetManifest } from "@game_assets/types";
 import type { Theme } from "@mui/material/styles";
 import { ThemeProvider as MuiThemeProvider } from "@mui/material/styles";
+import type { LauncherFont } from "@settings/types";
 import log from "electron-log";
 import React from "react";
 import { create } from "zustand";
@@ -20,10 +21,13 @@ import { createAppTheme, fallbackPalette } from "./theme";
 import { DEFAULT_THEME_COLOR, normalizeThemeColor, paletteFromThemeColor } from "./theme_color";
 
 /**
- * The theme colour picker's colour while it is open (components/theme_color_picker): the launcher shows it
- * before it is applied. `undefined` = not open or not touched yet (the current look stays).
+ * The theme colour picker's colour and font while it is open (components/theme_color_picker): the launcher shows
+ * them before they are applied. `undefined` = not open or not touched yet (the current look stays).
  */
-export const useThemeColorDraft = create<{ draft: string | undefined }>(() => ({ draft: undefined }));
+export const useThemeColorDraft = create<{ draft: string | undefined; font: LauncherFont | undefined }>(() => ({
+  draft: undefined,
+  font: undefined,
+}));
 
 /**
  * The colour shown while the player has chosen none: PM's blue, whichever game is picked (a game no longer changes
@@ -39,6 +43,14 @@ export function useShownThemeColor(): string {
   const draft = useThemeColorDraft((s) => s.draft);
   const fallback = useDefaultThemeColor();
   return normalizeThemeColor(draft ?? setting) ?? fallback;
+}
+
+/** The font the launcher shows: the picker's draft, else the setting (Brawl's own by default). */
+export function useShownLauncherFont(): LauncherFont {
+  const [setting] = useLauncherFont();
+  const draft = useThemeColorDraft((s) => s.font);
+  const font = draft ?? setting;
+  return font === "system" || font === "atkinson" ? font : "game";
 }
 
 /** How long the picker's colour rests before the MUI theme takes it (game_theme_provider's second effect). */
@@ -78,8 +90,7 @@ export const GameThemeProvider = ({ children }: React.PropsWithChildren) => {
   }, []);
 
   const manifest = assetsState?.manifest ?? null;
-  const [launcherFont] = useLauncherFont();
-  const useGameFonts = launcherFont !== "system";
+  const font = useShownLauncherFont();
 
   // While the picker's colour moves, only the CSS follows it (palette variables and tinted frames, both cheap);
   // the MUI theme waits until it rests. Each new MUI theme re-renders the whole launcher and adds new emotion
@@ -87,34 +98,34 @@ export const GameThemeProvider = ({ children }: React.PropsWithChildren) => {
   const draftActive = useThemeColorDraft((s) => s.draft !== undefined);
   const settledColor = useSettled(themeColor, draftActive ? DRAFT_SETTLE_MS : 0);
 
-  // Fonts go on once per manifest (and font setting), before the frames are tinted (with a theme colour's
+  // Fonts go on once per manifest and font, before the frames are tinted (with a theme colour's
   // palette, which needs no textures: no grey moment); the rest also follows the theme colour, which the picker
   // changes as it moves.
-  const fontsApplied = React.useRef<{ manifest: GameAssetManifest; useGameFonts: boolean } | null>(null);
+  const fontsApplied = React.useRef<{ manifest: GameAssetManifest; font: LauncherFont } | null>(null);
   React.useEffect(() => {
     let cancelled = false;
     const palette = paletteFromThemeColor(themeColor);
     if (!manifest) {
       fontsApplied.current = null;
-      applyCss(buildPlainThemeCss(palette));
+      applyCss(buildPlainThemeCss(palette, font));
       return;
     }
     const applied = fontsApplied.current;
-    if (applied?.manifest !== manifest || applied.useGameFonts !== useGameFonts) {
-      fontsApplied.current = { manifest, useGameFonts };
-      applyCss(buildThemeCss(manifest, { palette, images: {} }, useGameFonts));
+    if (applied?.manifest !== manifest || applied.font !== font) {
+      fontsApplied.current = { manifest, font };
+      applyCss(buildThemeCss(manifest, { palette, images: {} }, font));
     }
     void prepareTheme(manifest, themeColor)
       .then((prepared) => {
         if (!cancelled) {
-          applyCss(buildThemeCss(manifest, prepared, useGameFonts));
+          applyCss(buildThemeCss(manifest, prepared, font));
         }
       })
       .catch(log.error);
     return () => {
       cancelled = true;
     };
-  }, [manifest, themeColor, useGameFonts]);
+  }, [manifest, themeColor, font]);
 
   React.useEffect(() => {
     let cancelled = false;

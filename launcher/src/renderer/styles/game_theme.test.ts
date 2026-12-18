@@ -1,9 +1,17 @@
 import type { GameAssetManifest } from "@game_assets/types";
 import { describe, expect, it } from "vitest";
 
-import { buildPlainThemeCss, buildThemeCss, FRAME_SCALE, frameCss, framesFromManifest } from "./game_theme";
+import {
+  buildPlainThemeCss,
+  buildThemeCss,
+  FRAME_SCALE,
+  frameCss,
+  framesFromManifest,
+  launcherFontFamily,
+} from "./game_theme";
 import { createAppTheme, fallbackPalette } from "./theme";
 import { paletteFromThemeColor } from "./theme_color";
+import { SYSTEM_FONT_STACK } from "./with_font";
 
 const texture = (file: string, width: number, height: number, inset: number) => ({
   file,
@@ -93,21 +101,29 @@ describe("game theme frames", () => {
     expect(css).toContain('--theme-panel-source: url("data:panel");');
   });
 
-  it("uses Brawl's fonts unless the player chose the system font", () => {
+  it("uses the player's font: Brawl's, the system's or Atkinson Hyperlegible Next", () => {
     const font = (file: string) => ({ file, family: file, sheets: [], metrics: "", origin: "disc" });
     const withFonts = { ...manifest, fonts: { menuFont: font("fonts/menu.ttf"), titleFont: font("fonts/title.ttf") } };
+    const menuFace = '@font-face { font-family: "GameMenuFont"; src: url("game-asset://cache/fonts/menu.ttf"); }';
     const game = buildThemeCss(withFonts, prepared);
-    expect(game).toContain(
-      '@font-face { font-family: "GameMenuFont"; src: url("game-asset://cache/fonts/menu.ttf"); }',
-    );
+    expect(game).toContain(menuFace);
     expect(game).toContain('--font-body: "GameMenuFont", ');
     expect(game).toContain('--font-title: "GameTitleFont", ');
-    const system = buildThemeCss(withFonts, prepared, false);
-    expect(system).not.toContain("@font-face");
+    // Brawl's fonts stay declared (the picker's Game sample is drawn in the menu font); only the variables go.
+    const system = buildThemeCss(withFonts, prepared, "system");
+    expect(system).toContain(menuFace);
     expect(system).not.toContain("--font-body");
     expect(system).not.toContain("--font-title");
-    // Only the fonts change.
     expect(system).toContain('--theme-buttonHover-source: url("data:buttonHover");');
+    const atkinson = buildThemeCss(withFonts, prepared, "atkinson");
+    expect(atkinson).toContain('--font-body: "Atkinson Hyperlegible Next", ');
+    expect(atkinson).toContain('--font-title: "Atkinson Hyperlegible Next", ');
+    // Without a disc: Game and System are the system font, Atkinson still applies.
+    const palette = paletteFromThemeColor("#d33c3c");
+    expect(buildPlainThemeCss(palette, "game")).not.toContain("--font-body");
+    expect(buildPlainThemeCss(palette, "atkinson")).toContain('--font-body: "Atkinson Hyperlegible Next", ');
+    expect(launcherFontFamily("game")).toMatch(/^"GameMenuFont", /);
+    expect(launcherFontFamily("system")).toBe(SYSTEM_FONT_STACK);
   });
 
   it("puts a theme colour's palette on before the frames are tinted, and without a disc", () => {

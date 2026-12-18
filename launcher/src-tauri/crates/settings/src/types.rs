@@ -359,9 +359,9 @@ pub struct SettingsSchema {
     /// or P+'s own menu colours once the disc and card are set up). renderer/styles/theme_color.ts derives the rest.
     pub theme_color: Option<String>,
 
-    /// The launcher's font (Settings > Appearance > Font): "game" = Brawl's menu and title fonts from the player's
-    /// disc and card (the system font until they are set up), "system" = the system font everywhere
-    /// (renderer/styles/game_theme.tsx).
+    /// The launcher's font, chosen in the theme picker (Settings > Appearance > Theme Color): "game" = Brawl's menu
+    /// and title fonts from the player's disc and card (the system font until they are set up), "system" = the system
+    /// font everywhere, "atkinson" = Atkinson Hyperlegible Next everywhere (renderer/styles/game_theme.tsx).
     pub launcher_font: String,
 
     /// Settings > Social: the player's Discord activity (social/discord): shown at all, with the other players'

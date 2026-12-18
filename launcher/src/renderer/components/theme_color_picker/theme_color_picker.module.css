@@ -61,10 +61,61 @@
   color: var(--text-secondary);
 }
 
-/* The hex code field (bug #645), under the slider, as wide as the wheel. */
+/* Under the slider: the hex code field (bug #645), only as wide as a code, and the fonts at the right (bug #802). */
+.hexRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hex {
+  flex: none;
+  width: calc(8ch + 28px);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
 .hex input {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   text-align: center;
+}
+
+.fonts {
+  display: flex;
+  gap: 6px;
+}
+
+/* An "Aa" in its font; the chosen one framed in the accent. */
+.font {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 40px;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 8px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.font:hover:not(.fontOn) {
+  color: var(--text-primary);
+  border-color: rgb(255 255 255 / 30%);
+}
+
+.font:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: 1px;
+}
+
+.fontOn {
+  border: 2px solid var(--accent-primary-bright);
+  background: rgb(255 255 255 / 8%);
+  color: var(--text-primary);
 }
 
 .buttons {
