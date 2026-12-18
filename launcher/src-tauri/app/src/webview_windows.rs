@@ -284,7 +284,7 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
                     name_to_servers(&core, &host, &for_events)?;
                     match kind {
                         Kind::Page => {
-                            serve_schemes(&core, &environment, host.clone())?;
+                            serve_schemes(&core, &environment, host.clone(), for_events.app_handle().clone())?;
                             follow_page_requests(&core, &for_events)?;
                             watch_processes(&core, &for_events)?;
                             tell_dropped_files(&core, host.clone())?;
@@ -802,8 +802,20 @@ unsafe fn apply_settings(core: &ICoreWebView2, host: &Host, kind: Kind) -> Resul
     Ok(())
 }
 
-/// Answers app://launcher/ and game-asset://cache/ (protocols.rs).
-unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environment, host: Arc<Host>) -> Result<()> {
+thread_local! {
+    /// Requests of app:// and game-asset:// whose file is being read, by number (`serve_schemes`).
+    static SERVING: RefCell<HashMap<u64, (ICoreWebView2WebResourceRequestedEventArgs, ICoreWebView2Deferral, ICoreWebView2Environment)>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Answers app://launcher/ and game-asset://cache/ (protocols.rs). The file is read on a blocking
+/// thread and the answer given back on the window's thread: read on the window's thread, a busy
+/// or slow disk held the whole window up for every page file and picture (a staging launcher on a
+/// hard disk that other programs were reading went "Not responding" while pages loaded their
+/// character and stage pictures).
+unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environment, host: Arc<Host>, app: AppHandle) -> Result<()> {
+    use std::sync::atomic::AtomicU64;
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     for scheme in [APP_SCHEME, GAME_ASSET_SCHEME] {
         let filter = HSTRING::from(format!("{scheme}://*"));
         // Workers and frames too, where the web view is new enough to tell them apart.
@@ -826,16 +838,38 @@ unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environ
             let uri = take_pwstr(uri);
             // Not one of the two schemes (Tauri's own http://<name>.localhost/ ones): wry answers.
             let Ok(url) = tauri::Url::parse(&uri) else { return Ok(()) };
-            let Some(served) = protocols::serve(&host, &uri, url.scheme(), url.host_str(), url.path()) else { return Ok(()) };
-            let headers: String = served.headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
-            let body = SHCreateMemStream(Some(&served.body));
-            let response = environment.CreateWebResourceResponse(
-                body.as_ref(),
-                i32::from(served.status),
-                &HSTRING::from(served.reason),
-                &HSTRING::from(headers),
-            )?;
-            args.SetResponse(&response)
+            if url.scheme() != APP_SCHEME && url.scheme() != GAME_ASSET_SCHEME {
+                return Ok(());
+            }
+            let (scheme, request_host, path) = (url.scheme().to_string(), url.host_str().map(str::to_string), url.path().to_string());
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let deferral = args.GetDeferral()?;
+            SERVING.with(|serving| serving.borrow_mut().insert(id, (args.clone(), deferral, environment.clone())));
+            let (host, app) = (host.clone(), app.clone());
+            tauri::async_runtime::spawn_blocking(move || {
+                let served = protocols::serve(&host, &uri, &scheme, request_host.as_deref(), &path);
+                let _ = app.run_on_main_thread(move || {
+                    let Some((args, deferral, environment)) = SERVING.with(|serving| serving.borrow_mut().remove(&id)) else { return };
+                    // SAFETY: the web view's own objects, on its thread.
+                    unsafe {
+                        // No answer (the game assets' handler failed): the request fails.
+                        if let Some(served) = served {
+                            let headers: String = served.headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
+                            let body = SHCreateMemStream(Some(&served.body));
+                            if let Ok(response) = environment.CreateWebResourceResponse(
+                                body.as_ref(),
+                                i32::from(served.status),
+                                &HSTRING::from(served.reason),
+                                &HSTRING::from(headers),
+                            ) {
+                                let _ = args.SetResponse(&response);
+                            }
+                        }
+                        let _ = deferral.Complete();
+                    }
+                });
+            });
+            Ok(())
         })),
         &mut token,
     )?;
