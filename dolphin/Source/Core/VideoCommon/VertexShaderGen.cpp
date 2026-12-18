@@ -700,6 +700,40 @@ ShaderCode GenerateVertexShaderCode(APIType api_type, const ShaderHostConfig& ho
   out.Write("\to.pos = vec4(dot(" I_PROJECTION "[0], vertex_output.position), dot(" I_PROJECTION
             "[1], vertex_output.position), dot(" I_PROJECTION
             "[2], vertex_output.position), dot(" I_PROJECTION "[3], vertex_output.position));\n");
+  if (uid_data->clip_outline)
+  {
+    // Emissary's thin/thick widths as fractions of viewport height. Project normals into
+    // screen space, then push only the depth away from the camera by five game units.
+    out.Write("float rimWidth = {};\n", uid_data->clip_outline == 2 ? "0.007" : "0.0035");
+    // Vary the ink width in bind space, so it follows the mesh through an animation.
+    out.Write("float rimStrength = {};\n", uid_data->clip_outline == 2 ? "0.6" : "0.3");
+    out.Write("float3 rimPoint = vertex_input.position.xyz * 0.15;\n"
+              "float3 rimCell = floor(rimPoint);\n"
+              "float3 rimF = rimPoint - rimCell;\n"
+              "float3 rimU = rimF * rimF * (3.0 - 2.0 * rimF);\n"
+              "float rimNoise = 0.0;\n");
+    for (int i = 0; i < 8; ++i)
+    {
+      out.Write("float3 corner{0} = float3({1}.0, {2}.0, {3}.0);\n"
+                "float hash{0} = sin(dot(rimCell + corner{0}, float3(12.9898, 78.233, 37.719))) "
+                "* 43758.5453;\n"
+                "float3 weight{0} = 1.0 - abs(corner{0} - rimU);\n"
+                "rimNoise += (hash{0} - floor(hash{0})) * weight{0}.x * weight{0}.y * weight{0}.z;\n",
+                i, i & 1, (i >> 1) & 1, i >> 2);
+    }
+    out.Write("rimWidth *= 1.0 + rimStrength * (rimNoise - 0.5) * 0.7;\n");
+    out.Write("float4 rimN = float4(vertex_output.normal, 0.0);\n"
+              "float2 rimScale = max(abs(" I_VIEWPORT_SIZE ".xy), float2(1.0, 1.0));\n"
+              "float2 rimDir = (float2(dot(" I_PROJECTION "[0], rimN), dot(" I_PROJECTION
+              "[1], rimN)) - o.pos.xy * dot(" I_PROJECTION "[3], rimN) / o.pos.w) * rimScale;\n"
+              "float rimZoom = clamp(sqrt(abs(" I_PROJECTION "[1].y / o.pos.w) * 30.0), 0.25, 4.0);\n"
+              "float4 rimBack = vertex_output.position;\n"
+              "rimBack.xyz += normalize(rimBack.xyz) * 5.0;\n"
+              "o.pos.xy += rimDir / max(length(rimDir), 0.000001) * (2.0 * rimWidth * rimZoom * "
+              "rimScale.y * o.pos.w) / rimScale;\n"
+              "o.pos.z = dot(" I_PROJECTION "[2], rimBack) * o.pos.w / dot(" I_PROJECTION
+              "[3], rimBack);\n");
+  }
   for (u32 i = 0; i < uid_data->numTexGens; ++i)
   {
     out.Write("\to.tex{0} = vertex_output.texture_coord_{0};\n", i);

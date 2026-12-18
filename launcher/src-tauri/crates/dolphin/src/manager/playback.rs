@@ -69,6 +69,49 @@ struct RenderHandle {
 
 const RENDER_ID: &str = "render";
 
+fn outline_style(config: &str) -> u8 {
+    ppo_emissary::launch::get_toml_value(config, "video", "outlines")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or_default()
+        .clamp(0, 2) as u8
+}
+
+async fn set_render_outlines(comm: &mut Map<String, Value>, user_data: Option<&str>) {
+    let style = match user_data {
+        Some(user) => tokio::fs::read_to_string(node_path::join(&[user, "Config.toml"])).await
+            .map(|config| outline_style(&config)).unwrap_or_default(),
+        None => 0,
+    };
+    comm.insert("fighterOutlines".into(), Value::from(style));
+}
+
+#[tokio::test]
+async fn clip_outline_changes_between_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let user = dir.path().to_str();
+    let path = dir.path().join("Config.toml");
+    let mut comm = Map::new();
+    set_render_outlines(&mut comm, user).await;
+    assert_eq!(comm["fighterOutlines"], 0);
+    for style in [2, 0, 1, 2] {
+        std::fs::write(&path, format!("[video]\noutlines = {style}\n")).unwrap();
+        set_render_outlines(&mut comm, user).await;
+        assert_eq!(comm["fighterOutlines"], style);
+    }
+    // A Dolphin-only job must ignore the Emissary config even if Thick is saved.
+    set_render_outlines(&mut comm, None).await;
+    assert_eq!(comm["fighterOutlines"], 0);
+}
+
+#[test]
+fn clip_outline_styles() {
+    assert_eq!(outline_style("[video]\noutlines = 2 # thick"), 2);
+    assert_eq!(outline_style("[video]\noutlines=1"), 1);
+    assert_eq!(outline_style("[video]\noutlines=0"), 0);
+    assert_eq!(outline_style("[other]\noutlines=2"), 0);
+    assert_eq!(outline_style("[video]\noutlines=bad"), 0);
+}
+
 impl RenderHandle {
     fn manager(&self) -> DolphinResult<DolphinManager> {
         DolphinManager::from_weak(&self.manager).ok_or_else(|| DolphinError::new("The Dolphin manager is gone"))
@@ -389,6 +432,21 @@ impl DolphinManager {
                 if let Err(err) = playback_instance.write_window(Some(&window)).await {
                     LOG.warn(format!("window: {}", error_text(&err)));
                 }
+            }
+            // The render process is reused. Send the style with each job, including Off.
+            // Replay options are saved separately from Play after the playback folder is seeded.
+            if render.is_some() {
+                let user = if self.0.settings.get().settings.play_project_plus_with == PlayProjectPlusWith::Emissary {
+                    self.emissary().map(|emissary| {
+                        let watching = self.state().playback_engines.iter().any(|(name, engine)| {
+                            !name.starts_with("multiview-") && *engine == PlaybackEngine::Emissary
+                        });
+                        if watching { emissary.playback_user_data() } else { emissary.user_data() }
+                    })
+                } else {
+                    None
+                };
+                set_render_outlines(&mut replay_comm, user.as_deref()).await;
             }
             // (`play` gives a request without one its commandId, in the caller's object.)
             let has_id = matches!(replay_comm.get("commandId"), Some(Value::String(id)) if !id.is_empty());
