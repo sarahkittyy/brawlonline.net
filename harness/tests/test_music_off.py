@@ -6,6 +6,11 @@ float is the music's share of Brawl's Sound Balance in the sound system (g_sndSy
 sndSystem::setBGMVol multiplies every song's volume by), and GameBridge::ApplyMusicOff writes it
 through g_sndSystem on any build whose plugin it found.
 
+Project Punch's card (bug report #809) has no plugin, and boots P+'s Offline Launcher: neither
+path applied there, so its music played with Music off. Dolphin's Sys/GameSettings has the patch
+for the Offline Launcher now too, and EmissaryRecomp writes the float for it as for the Netplay
+Launcher (test_music_off_without_plugin).
+
 Boots the template's build offline with the built plugin on its card and `[Online] Music` as the
 parameter says, waits 4 s at the main menu, and checks the share (0.0 off, 1.0 on) and the engine's
 audio dump over those seconds: the menu's song with Music on, silence with it off (the idle menu
@@ -81,3 +86,41 @@ def test_music_setting(dolphin: Callable[..., DolphinInstance], gpu_backend: str
     else:
         assert share == 0.0, f"Music off: the music's share is still {share}"
         assert median < 50, f"Music off: the main menu's song still plays (median RMS {median:.1f})"
+
+
+def test_music_off_without_plugin(dolphin: Callable[..., DolphinInstance], gpu_backend: str,
+                                tmp_path: Path) -> None:
+    """Project Punch's boot (bug report #809): P+'s Offline Launcher with no plugin on the card, Music
+    off. Only P+'s patch can act (no plugin, so GameBridge never finds g_sndSystem's build): the
+    float at 0x90E60F34 is 0 and the menu is silent."""
+    if os.environ.get("PPHARNESS_OFFLINE_LAUNCHER"):
+        pytest.skip("P+'s Offline Launcher only (Project Punch's boot)")
+    ini = {"DSP": {"DumpAudio": True, "DumpAudioSilent": True}, "Online": {"Music": False}}
+    inst = dolphin("music-off-no-plugin",
+                   config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend, dolphin_ini=ini),
+                   client_timeout=60.0)
+    d = inst.create()
+    patch_sd.patch_image(d / "Wii" / "sd.raw", [], [f"{patch_sd.PLUGIN_DIR}/PPOnline.rel"])
+    # (Some templates carry the patch in their User folder's game settings; a player's has none.)
+    (d / "GameSettings" / "ID-Project+ Offline Launcher.ini").unlink(missing_ok=True)
+    if isinstance(inst, RecompInstance):
+        inst.env["WIICOMPILED_AUDIO_DUMP"] = str(tmp_path / "audio.raw")
+    inst.launch()
+    inst.connect()
+    c = inst.client
+    c.wait_state("running", timeout=120)
+    B.wait_scene(c, [B.Scene.MAIN_MENU, B.Scene.CSS], 60 * 90)  # (P+ alone boots to the CSS)
+    B.step(c, 120)
+    dump = _dump(inst)
+    assert dump is not None, "no audio dump"
+    a = dump.stat().st_size
+    time.sleep(4)
+    b = dump.stat().st_size
+    volume = struct.unpack(">f", c.read_mem(0x90E60F34, 4))[0]
+    inst.stop()
+    rms = sorted(_rms(dump, a, b))
+    assert len(rms) >= 20, f"the dump grew by {b - a} bytes in 4 s"
+    median = rms[len(rms) // 2]
+    print(f"no plugin, music off: 0x90E60F34 = {volume}, median 100 ms RMS {median:.1f}")
+    assert volume == 0.0, f"Music off: P+'s music volume is still {volume}"
+    assert median < 50, f"Music off: the menu's song still plays (median RMS {median:.1f})"
