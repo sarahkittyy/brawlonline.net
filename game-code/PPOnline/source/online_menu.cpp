@@ -26,6 +26,7 @@
 #include "stage_switch.h"
 #include "room_rules.h"
 #include "rules_button.h"
+#include "room_bar.h"
 #include "rules_rebuild.h"
 #include "word_buttons.h"
 #include "labels.h"
@@ -2277,7 +2278,10 @@ namespace OnlineMenu {
             s.roomBtnsShown = false;
             printCssStatus();
         }
-        const char* text = ownText();
+        const char* ownTextNow = ownText();
+        RoomBar::code(roomCss() ? ownTextNow : "");
+        // (the room's bar shows the code: the window has nothing)
+        const char* text = RoomBar::on() && ownTextNow[0] ? " " : ownTextNow;
         if (!s.cssMsg) return;
         if (!text[0]) {
             // The room became invite only: its code goes (other empty texts keep what is shown).
@@ -2369,7 +2373,8 @@ namespace OnlineMenu {
         // tests: the layout << 24 | the text's width in font units
         PPOM::g_block.debug.scratch[14] = ((u32)layout << 24) |
                                           ((u32)statusWidths(s.status, (int)strlen(s.status), NULL) & 0xFFFFFF);
-        s.cssMsg->printf(s.cssWindow, "%s", text);
+        RoomBar::status(s.status, s.statusRed);
+        s.cssMsg->printf(s.cssWindow, "%s", RoomBar::on() ? " " : text);   // (the room's bar shows it)
     }
 
     // ----------------------------------------------------------------------------------------
@@ -4018,12 +4023,38 @@ namespace OnlineMenu {
         return colours ? 2 : 1;
     }
 
+    // The ruleset's and the host's lines for the room's bar's tags (room_bar.h), as roomButtons has
+    // them for its windows.
+    static void roomBarText(bool in, bool host)
+    {
+        const PPOM::Session& se = PPOM::g_block.session;
+        char play[192];
+        play[0] = 0;
+        char hostName[RoomCss::NAME_SIZE];
+        hostName[0] = 0;
+        if (in) {
+            char side[2][RoomCss::NAME_SIZE];
+            for (int i = 0; i < 2; i++) {
+                u8 port = se.play.sides[i];
+                side[i][0] = 0;
+                if (port < PPOM::SESSION_PLAYERS) u16Name(side[i], se.players[port].name);
+                if (!side[i][0]) strcpy(side[i], i ? "P2" : "P1");
+            }
+            RoomPlay::cssLine(play, sizeof(play), side[0], side[1]);
+            if (se.roomHost < PPOM::SESSION_PLAYERS) u16Name(hostName, se.players[se.roomHost].name);
+        }
+        RoomBar::play(play);
+        RoomBar::host(host, hostName);
+    }
+
     static void roomButtons(bool in, bool host)
     {
         const PPOM::Session& se = PPOM::g_block.session;
+        roomBarText(in, host);
         RoomCss::headerButtons(in ? roomVisibility(se) : 0, in ? roomTeamsKind(se) : 0);
         WordButtons::header(in, in ? roomVisibility(se) : 0, in ? roomTeamsKind(se) : 0);   // (a CSS without the art)
         ButtonArt::header(in);
+        RoomBar::header(in, in ? roomVisibility(se) : 0, in ? roomTeamsKind(se) : 0, host);
         MuMsg* m = s.cssMsg;
         if (!m || !s.haveWindow) return;
         if (!s.roomBtnsShown) {
@@ -4073,6 +4104,7 @@ namespace OnlineMenu {
             }
             RoomPlay::cssLine(play, sizeof(play), side[0], side[1]);
         }
+        if (RoomBar::on()) play[0] = 0;   // (the room's bar's tags show it: roomBarText)
         // One line ("Ruleset: X   Bo3: a 1 - 0 b") when it fits, else two.
         char* nl = NULL;   // (the DOL has no strchr)
         for (char* q = play; *q && !nl; q++) if (*q == '\n') nl = q;
@@ -4145,6 +4177,7 @@ namespace OnlineMenu {
             if (se.roomHost < PPOM::SESSION_PLAYERS) u16Name(hostName, se.players[se.roomHost].name);
             if (host) strcpy(text, "A: open/close\nHold A: kick");
             else sprintf(text, "Host:\n%s", hostName);
+            if (RoomBar::on()) text[0] = 0;   // (the room's bar's tags show it: roomBarText)
         }
         if (strcmp(text, s.roomBtnPrinted[0]) == 0) return;
         m->printf(ROOM_HOST_WINDOW, "%s", text);
@@ -4314,6 +4347,7 @@ namespace OnlineMenu {
         const bool party = twosParty();
         RoomCss::setTwos(party);
         if (party) {
+            RoomBar::tick(false, false);   // (the 2V2 CSS: its own lines)
             tickTwosParty(pressed, held, in);
             return;
         }
@@ -4343,6 +4377,18 @@ namespace OnlineMenu {
         const bool maySitOut = in && me >= 0 && se.roomStatus != 1 && !meInGame && !g_onlineMatchGame && !setOn &&
                                !ownGame;
         SitOutButton::tick(in, maySitOut, sitting);
+        // The room's own bar and tags (room_bar.h) instead of the build's bar's lines and buttons;
+        // the windows those were printed in are printed again (blank, or back) when it comes or goes.
+        RoomBar::tick(in, CodeEntry::active());
+        static bool s_barOn = false;
+        if (RoomBar::on() != s_barOn) {
+            s_barOn = RoomBar::on();
+            if (s.cssMsg && s.haveWindow) {
+                s.ownShown = false;
+                s.roomBtnsShown = false;
+                printCssStatus();
+            }
+        }
         // The ruleset and the set on the RULES page's RULESET / SET lines (room_play.cpp).
         RoomPlay::tick(in, host);
         // rules.md #5: a change of the rules or of the ruleset (its set length) took back every ready

@@ -41,8 +41,10 @@ namespace Labels {
         u8 cellW, cellH;
         u16 alt;           // the glyph for unknown characters
         u32 cwdh, cmap;    // first CWDH / CMAP blocks (absolute)
+        u8 baseline;       // the baseline, texels from a cell's top
     };
     static Font s_font;
+    static Font s_regular;   // the heap's first font (Brawl's regular one; the bold one where it has no other)
     static bool s_fontTried = false;
 
     // g_HeapInfos (0x80494958): {name, pool, size, arena} x 0x48; MeleeFont is heap 0x30.
@@ -85,7 +87,9 @@ namespace Labels {
             f.alt = *(u16*)(finf + 0xA);
             f.cwdh = *(u32*)(finf + 0x14);
             f.cmap = *(u32*)(finf + 0x18);
+            f.baseline = tglp[0xA];
             if (!isPtr((u32)f.sheets) || !isPtr(f.cwdh) || !isPtr(f.cmap) || !f.rows || !f.lines) continue;
+            if (!s_regular.rfnt) s_regular = f;
             // (a plugin not built for a build with other fonts takes the bold 32-pixel one alone)
             if (!OtherFonts::ANY_CELL && (f.cellW != 32 || f.cellH != 32)) continue;
             last = f;
@@ -93,26 +97,27 @@ namespace Labels {
         }
         if (!last.rfnt) return false;
         s_font = last;
+        if (!s_regular.rfnt) s_regular = last;
         return true;
     }
 
     // The glyph for `code` in the font's code maps, or 0xFFFF (a table map's 0xFFFF: none).
-    static int findGlyph(u16 code)
+    static int findGlyph(u16 code, const Font& font = s_font)
     {
-        const int g = FontCmap::index(s_font.cmap, code);
+        const int g = FontCmap::index(font.cmap, code);
         return g >= 0 ? g : 0xFFFF;
     }
 
     // A character the font lacks (font_hira has no _ # $ ( ) ...) as the game now draws it
     // (Text::fallbackChar, online.cpp), else the font's glyph for unknown characters (a white cell).
-    static int glyphIndex(u16 code)
+    static int glyphIndex(u16 code, const Font& font = s_font)
     {
-        int g = findGlyph(code);
+        int g = findGlyph(code, font);
         for (int k = 0; g == 0xFFFF && k < 2; k++) {
             const u16 f = Text::fallbackChar(code, k);
-            if (f) g = findGlyph(f);
+            if (f) g = findGlyph(f, font);
         }
-        return g == 0xFFFF ? s_font.alt : g;
+        return g == 0xFFFF ? font.alt : g;
     }
 
     struct Width {
@@ -121,9 +126,9 @@ namespace Labels {
         s8 advance;
     };
 
-    static Width glyphWidth(int idx)
+    static Width glyphWidth(int idx, const Font& font = s_font)
     {
-        u32 p = s_font.cwdh;
+        u32 p = font.cwdh;
         for (int guard = 0; isPtr(p) && guard < 64; guard++) {
             u8* b = (u8*)p;
             u16 lo = *(u16*)b, hi = *(u16*)(b + 2);
@@ -134,8 +139,30 @@ namespace Labels {
             }
             p = *(u32*)(b + 4);
         }
-        Width w = {(s8)s_font.finf[0xC], s_font.finf[0xD], (s8)s_font.finf[0xE]};
+        Width w = {(s8)font.finf[0xC], font.finf[0xD], (s8)font.finf[0xE]};
         return w;
+    }
+
+    bool glyph(int which, u16 code, Glyph* out)
+    {
+        if (!findFont()) return false;
+        const Font& f = which == FONT_REGULAR ? s_regular : s_font;
+        int g = glyphIndex(code, f);
+        int perSheet = f.rows * f.lines;
+        if (g < 0 || g >= perSheet * f.sheetNum) return false;
+        int sheet = g / perSheet, cell = g % perSheet;
+        Width w = glyphWidth(g, f);
+        out->sheet = f.sheets + sheet * f.sheetSize;
+        out->sheetW = f.sheetW;
+        out->sheetH = f.sheetH;
+        out->x = (u16)((cell % f.rows) * (f.cellW + 1));
+        out->y = (u16)((cell / f.rows) * (f.cellH + 1));
+        out->cellH = f.cellH;
+        out->baseline = f.baseline;
+        out->left = w.left;
+        out->width = w.glyph;
+        out->advance = w.advance;
+        return true;
     }
 
     // An I4 sheet's texel (0-255) at (x, y): 8x8 blocks, two texels a byte, high nibble first.
@@ -258,7 +285,7 @@ namespace Labels {
     }
 
     static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
-                           bool pixel, bool darkIA4 = false, int icon = -1);
+                           bool pixel, bool darkIA4 = false, bool over = false);
 
     static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -284,8 +311,14 @@ namespace Labels {
         return renderImpl(tex0, text, x0, y0, x1, y1, rim, 1, pixel);
     }
 
+    bool renderOver(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim)
+    {
+        u32 fmt = *(u32*)(tex0 + 0x20);
+        return (fmt == 5 || fmt == 2) && renderImpl(tex0, text, x0, y0, x1, y1, rim, 0, false, false, true);
+    }
 
-    // ---- Icons (iconInBox) ---------------------------------------------------------------------
+
+    // ---- Icons (iconImage: the room's bar, room_bar.cpp) ---------------------------------------
     // Each icon is a list of shapes in quarter texels, drawn in order into its width x 16 texels
     // (added, or cut out: a cut becomes the black outline where it is narrow), 4x4 samples a texel.
     // Shapes are the ones a 16-pixel icon is made of: boxes, discs, thick lines (segments with
@@ -369,36 +402,6 @@ namespace Labels {
         }
     }
 
-    // The icon centred in the box, into mask[w*h] (the mask's own coordinates); false for none.
-    static bool iconLayout(u8* mask, int w, int h, int icon, int bx0, int by0, int bx1, int by1)
-    {
-        if (icon < 0 || icon >= ICON_COUNT) return false;
-        const IconDef& d = ICON_DEFS[icon];
-        int ox = bx0 + (bx1 - bx0 - d.width) / 2, oy = by0 + (by1 - by0 - ICON_H) / 2;
-        for (int ty = 0; ty < ICON_H; ty++) {
-            for (int tx = 0; tx < d.width; tx++) {
-                int X = ox + tx, Y = oy + ty;
-                if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-                int n = 0;
-                for (int sy = 0; sy < 4; sy++) {
-                    for (int sx = 0; sx < 4; sx++) {
-                        int x = tx * 8 + sx * 2 + 1, y = ty * 8 + sy * 2 + 1;
-                        bool on = false;
-                        for (int k = 0; k < d.count; k++)
-                            if (inShape(d.shapes[k], x, y)) on = !(d.shapes[k].kind & SH_CUT);
-                        n += on;
-                    }
-                }
-                mask[Y * w + X] = (u8)(n * 255 / 16);
-            }
-        }
-        return true;
-    }
-
-    bool iconInBox(u8* tex0, int icon, int x0, int y0, int x1, int y1, int rim)
-    {
-        return renderImpl(tex0, NULL, x0, y0, x1, y1, rim, 1, false, false, icon);
-    }
 
     // Pixel letters for a word the font cannot fit (the room's RANDOM in 40 texels: its O and M
     // ran together): 11 rows, bit 7 the leftmost texel, 2-texel strokes as the game's own labels.
@@ -479,10 +482,10 @@ namespace Labels {
     }
 
     static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
-                           bool pixel, bool darkIA4, int icon)
+                           bool pixel, bool darkIA4, bool over)
     {
         if (!isPtr((u32)tex0) || *(u32*)tex0 != 0x54455830 /* TEX0 */) return false;
-        if (icon < 0 && !findFont()) return false;
+        if (!findFont()) return false;
         int w = *(u16*)(tex0 + 0x1C), h = *(u16*)(tex0 + 0x1E);
         u32 fmt = *(u32*)(tex0 + 0x20);
         u8* data = tex0 + *(u32*)(tex0 + 0x10);
@@ -506,12 +509,7 @@ namespace Labels {
         if (!buf) return false;
         u8* rimBuf = buf + n;
         memset(buf, 0, n);
-        if (icon >= 0) {
-            if (!iconLayout(buf, mw, mh, icon, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0)) {
-                free(buf);
-                return false;
-            }
-        } else if (!pixel) {
+        if (!pixel) {
             layout(buf, mw, mh, text, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0);
         } else if (!pixelLayout(buf, mw, mh, text, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0)) {
             free(buf);
@@ -526,6 +524,24 @@ namespace Labels {
                 for (int x = 0; x < w; x++) {
                     int m = mask.at(x, y), o = rimMask.at(x, y) * 2;
                     if (o > 255) o = 255;
+                    if (over) {
+                        // White letters with a black rim over what is there (renderOver).
+                        if (!m && !o) continue;
+                        u16& t = out[(u32)((y >> 2) * bpr + (x >> 2)) * 16 + (y & 3) * 4 + (x & 3)];
+                        int r, g, b, a;
+                        if (t & 0x8000) {
+                            r = ((t >> 10) & 31) * 255 / 31, g = ((t >> 5) & 31) * 255 / 31, b = (t & 31) * 255 / 31, a = 255;
+                        } else {
+                            a = ((t >> 12) & 7) * 255 / 7, r = ((t >> 8) & 15) * 17, g = ((t >> 4) & 15) * 17, b = (t & 15) * 17;
+                        }
+                        r = r * (255 - o) / 255, g = g * (255 - o) / 255, b = b * (255 - o) / 255;   // the rim
+                        a = a + (255 - a) * o / 255;
+                        r += (255 - r) * m / 255, g += (255 - g) * m / 255, b += (255 - b) * m / 255;   // the letters
+                        a = a + (255 - a) * m / 255;
+                        t = a >= 0xF0 ? (u16)(0x8000 | ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3))
+                                      : (u16)(((a >> 5) << 12) | ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+                        continue;
+                    }
                     int a = m > o ? m : o;
                     int c = 255 - m;            // black letters on a white rim
                     u16 v;
@@ -597,7 +613,16 @@ namespace Labels {
                     int i = a ? m * 255 / a : 0;   // the letter's share of the coverage: white
                     if (darkIA4) i = 255 - m;
                     u32 blk = (u32)((y >> 2) * bpr + (x >> 3));
-                    data[blk * 32 + (y & 3) * 8 + (x & 7)] = (u8)(((a >> 4) << 4) | (i >> 4));
+                    u8& t = data[blk * 32 + (y & 3) * 8 + (x & 7)];
+                    if (over) {
+                        // (renderOver: the letters over what is there)
+                        if (!a) continue;
+                        int ea = (t >> 4) * 17 * (255 - a) / 255, ei = (t & 15) * 17;
+                        int ra = a + ea;
+                        i = ra ? (i * a + ei * ea) / ra : 0;
+                        a = ra > 255 ? 255 : ra;
+                    }
+                    t = (u8)(((a >> 4) << 4) | (i >> 4));
                 }
             }
             DCFlushRange(data, (u32)(bpr * ((h + bh - 1) / bh) * 32));
@@ -651,6 +676,37 @@ namespace Labels {
         int bpr = (w + 7) / 8;
         u8* b = &data[((y >> 3) * bpr + (x >> 3)) * 32 + (y & 7) * 4 + ((x & 7) >> 1)];
         *b = (x & 1) ? (u8)((*b & 0xF0) | v) : (u8)((*b & 0x0F) | (v << 4));
+    }
+
+    int iconWidth(int icon) { return icon >= 0 && icon < ICON_COUNT ? ICON_DEFS[icon].width : 0; }
+
+    bool iconImage(u8* image, int icon, int w, int h)
+    {
+        if (icon < 0 || icon >= ICON_COUNT || (w & 7) || (h & 7)) return false;
+        const IconDef& d = ICON_DEFS[icon];
+        // As large as fits, centred: `k` texels of the image to one of the icon's.
+        float k = (float)w / d.width, kh = (float)h / ICON_H;
+        if (kh < k) k = kh;
+        float ox = (w - d.width * k) * 0.5f, oy = (h - ICON_H * k) * 0.5f;
+        memset(image, 0, (u32)(w * h / 2));
+        for (int Y = 0; Y < h; Y++) {
+            for (int X = 0; X < w; X++) {
+                int n = 0;
+                for (int sy = 0; sy < 4; sy++) {
+                    for (int sx = 0; sx < 4; sx++) {
+                        // (the sample in eighths of the icon's texel, as inShape takes it)
+                        int x = (int)(((X + (sx + 0.5f) * 0.25f) - ox) / k * 8.0f);
+                        int y = (int)(((Y + (sy + 0.5f) * 0.25f) - oy) / k * 8.0f);
+                        bool on = false;
+                        for (int i = 0; i < d.count; i++)
+                            if (inShape(d.shapes[i], x, y)) on = !(d.shapes[i].kind & SH_CUT);
+                        n += on;
+                    }
+                }
+                i4Set(image, w, X, Y, n * 15 / 16);
+            }
+        }
+        return true;
     }
 
     // An RGB565 colour of hue `h` (0-359), fairly saturated so the letters stay readable.
@@ -805,7 +861,7 @@ namespace Labels {
     // split the room the freed copies left from the rest (1,048,320 bytes the largest, measured).
     // A spacer over the top of the largest free block while the copy is made puts the copy at
     // its bottom; the spacer is freed at once.
-    static void* s_copies[64];
+    static void* s_copies[48];
     static int s_numCopies = 0;
 
     static void* allocLow(u32 size)

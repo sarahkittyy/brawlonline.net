@@ -16,11 +16,30 @@ namespace Labels {
     // in pixel letters drawn by hand (11 texels tall, as the game's own "STAGE"), for a word too
     // long for the font at this size (RANDOM); false if one of its letters has none.
     bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool pixel = false);
-    // The room's buttons' icons (16 texels tall: a padlock shut and open, two people, an envelope, a
-    // chair, someone sitting on one, an open book), drawn as renderInBox draws a word: white with a
-    // black outline, centred in the box. CMPR or IA4 (or any format renderInBox takes).
+    // RGB5A3 and IA4 only: white letters with a black rim of `rim` pixels over what the texture has, the
+    // text (one or two lines) fitted into the box as render() fits it.
+    bool renderOver(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim);
+    // The room's bar's icons (room_bar.cpp): a padlock shut and open, two people, an envelope, a
+    // chair, someone sitting on one, an open book; each a few shapes, 16 texels tall.
     enum Icon { ICON_LOCK, ICON_UNLOCK, ICON_FRIENDS, ICON_MAIL, ICON_CHAIR, ICON_SEATED, ICON_BOOK, ICON_COUNT };
-    bool iconInBox(u8* tex0, int icon, int x0, int y0, int x1, int y1, int rim);
+    // The icon as an I4 image (w x h texels, multiples of 8; the image only, no TEX0 header):
+    // white where it is, as large as fits, centred. iconWidth: its width in texels to 16 tall.
+    bool iconImage(u8* image, int icon, int w, int h);
+    int iconWidth(int icon);
+    // A glyph of the game's bold font (FONT_BOLD, the one render() draws with) or its regular one
+    // (FONT_REGULAR: the heap's first font, the bold one where there is no other), for text drawn
+    // as quads from the font's own sheets (room_bar.cpp). False: no such font yet.
+    enum { FONT_BOLD, FONT_REGULAR };
+    struct Glyph {
+        const u8* sheet;     // its I4 sheet
+        u16 sheetW, sheetH;
+        u16 x, y;            // its cell's top left in the sheet
+        u8 cellH, baseline;  // the cell's height and its baseline from the cell's top
+        s8 left;             // the glyph's start from the pen, its width and the pen's advance
+        u8 width;
+        s8 advance;
+    };
+    bool glyph(int font, u16 code, Glyph* out);
     // After renderInBox: the letters in the box in rainbow colours, red at x0 to violet at x1, a
     // colour per 4-texel column, the black outline kept (the room's rainbow TEAMS, as P+'s own
     // rainbow TEAM BATTLE button).

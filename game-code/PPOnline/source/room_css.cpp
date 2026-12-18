@@ -574,11 +574,6 @@ namespace RoomCss {
     // button's colour is its material) are copied, once per label, with the new word drawn in
     // the border (texels 4..44 x 4..20, the border kept), and the button is pointed at the copy
     // for its state, as the state labels are (labelModel / labelWords).
-    //
-    // ITEM shows an icon for each (Sarah's board, 2026-12-18: an open padlock PUBLIC, two people
-    // FRIENDS, an envelope INVITE, a shut padlock PRIVATE; Labels::iconInBox) and its word while a
-    // hand is on it (Brawl's hit test: the hand's +0xAC is ITEM's 0x19), so the icon's meaning is
-    // one hover away.
     static const int HEADER_STATES = 5;
     struct HeaderLabel {
         int obj;          // the model (Build::cssModel)
@@ -586,41 +581,20 @@ namespace RoomCss {
         const char* text[HEADER_STATES];   // NULL: no such state
         u8 rainbow;            // the states whose letters are rainbow (bits)
         u8 pixel;              // the states in pixel letters (bits; Labels::renderInBox)
-        s8 icon[HEADER_STATES];   // the state's icon (Labels::Icon), its word under a hand; -1: the word
-        int handButton;        // Brawl's hand button for it (muSelCharHand +0xAC)
     };
     static const HeaderLabel HEADER[2] = {
-        {Build::CSS_ITEM, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", "INVITE", NULL}, 0, 0,
-         {Labels::ICON_LOCK, Labels::ICON_UNLOCK, Labels::ICON_FRIENDS, Labels::ICON_MAIL, -1}, 0x19},
+        {Build::CSS_ITEM, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", "INVITE", NULL}, 0, 0},
         // RANDOM in the font ran its O and M together in the 40 texels (2026-11-30: it read
         // "RAMDON").
         {Build::CSS_STAGE, "MenSelchrWifi00Button12", {"FFA", "TEAMS", "TEAMS", "RANDOM", "RANDOM"}, 1 << 1 | 1 << 3,
-         1 << 3 | 1 << 4, {-1, -1, -1, -1, -1}, 0x1A},
+         1 << 3 | 1 << 4},
     };
-    // For tests: frames ITEM / STAGE showed a state's word in place of its icon (a hand on it), and
-    // frames they showed an icon.
-    extern "C" __attribute__((used)) u32 g_headerWorded[2] = {0, 0};
-    extern "C" __attribute__((used)) u32 g_headerIconed[2] = {0, 0};
-    // [b][k]: state k's label; [b][HEADER_STATES + k]: its word, for a state shown as an icon
-    static u8* s_hdrCopy[2][HEADER_STATES * 2];
+    static u8* s_hdrCopy[2][HEADER_STATES];
     static u32 s_hdrOrig[2];      // the game's image word of each
-
-    // Is a hand on this hand button (Brawl's hit test leaves it in muSelCharHand +0xAC)?
-    static bool handOnButton(u8* task, int button)
-    {
-        int n = *(int*)(task + 0x648);   // the task's areas
-        for (int i = 0; i < n && i < 4; i++) {
-            u8* a = *(u8**)(task + 0x44 + 4 * i);
-            if (!isPtr((u32)a)) continue;
-            u8* hand = *(u8**)(a + 0x1A8);
-            if (isPtr((u32)hand) && *(int*)(hand + 0xAC) == button) return true;
-        }
-        return false;
-    }
 
     static u32 imageWord(const u8* tex) { return ((u32)(tex + 0x40) & 0x1FFFFFFF) >> 5; }
 
-    static void showHeaderLabel(u8* task, int b, int which, bool hovered)
+    static void showHeaderLabel(u8* task, int b, int which)
     {
         const HeaderLabel& H = HEADER[b];
         u8* obj = Build::cssModel(task, H.obj);
@@ -630,33 +604,24 @@ namespace RoomCss {
         u8* cur = Labels::boundTexture(mdl, H.tex);
         if (!cur) return;
         bool ours = false;
-        for (int k = 0; k < HEADER_STATES * 2; k++)
+        for (int k = 0; k < HEADER_STATES; k++)
             if (s_hdrCopy[b][k] && cur == s_hdrCopy[b][k]) ours = true;
         if (!ours) {
             u32 bytes = texBytes(cur);
             if (!bytes || *(u32*)(cur + 0x10) != 0x40) return;
             s_hdrOrig[b] = imageWord(cur);
-            for (int j = 0; j < HEADER_STATES * 2; j++) {
-                const int k = j % HEADER_STATES;
-                const bool word = j >= HEADER_STATES;   // (the word of a state shown as an icon)
-                if (s_hdrCopy[b][j] || !H.text[k] || (word && H.icon[k] < 0)) continue;
-                s_hdrCopy[b][j] = Labels::copyBlock(0x40 + bytes);
-                if (!s_hdrCopy[b][j]) return;
-                memcpy(s_hdrCopy[b][j], cur, 0x40 + bytes);
-                if (!word && H.icon[k] >= 0) {
-                    Labels::iconInBox(s_hdrCopy[b][j], H.icon[k], 4, 4, 44, 20, 1);
-                    continue;
-                }
-                if (!(H.pixel & (1 << k)) || !Labels::renderInBox(s_hdrCopy[b][j], H.text[k], 4, 4, 44, 20, 1, true))
-                    Labels::renderInBox(s_hdrCopy[b][j], H.text[k], 4, 4, 44, 20, 1);
-                if (H.rainbow & (1 << k)) Labels::rainbowInBox(s_hdrCopy[b][j], 4, 4, 44, 20);
+            for (int k = 0; k < HEADER_STATES; k++) {
+                if (s_hdrCopy[b][k] || !H.text[k]) continue;
+                s_hdrCopy[b][k] = Labels::copyBlock(0x40 + bytes);
+                if (!s_hdrCopy[b][k]) return;
+                memcpy(s_hdrCopy[b][k], cur, 0x40 + bytes);
+                if (!(H.pixel & (1 << k)) || !Labels::renderInBox(s_hdrCopy[b][k], H.text[k], 4, 4, 44, 20, 1, true))
+                    Labels::renderInBox(s_hdrCopy[b][k], H.text[k], 4, 4, 44, 20, 1);
+                if (H.rainbow & (1 << k)) Labels::rainbowInBox(s_hdrCopy[b][k], 4, 4, 44, 20);
             }
         }
         u8* want = s_hdrCopy[b][which];
-        if (hovered && s_hdrCopy[b][HEADER_STATES + which]) want = s_hdrCopy[b][HEADER_STATES + which];
         if (!want) return;
-        if (want == s_hdrCopy[b][HEADER_STATES + which]) g_headerWorded[b]++;
-        else if (H.icon[which] >= 0) g_headerIconed[b]++;
         if (cur != want) {
             Labels::rebindTexture(mdl, H.tex, want);
             u32 size = *(u32*)(mdl + 4);
@@ -669,8 +634,8 @@ namespace RoomCss {
         u8* scn = *(u8**)(obj + 0xC);
         if (!isPtr((u32)scn)) return;
         u32 to = imageWord(want);
-        u32 from[1 + HEADER_STATES * 2] = {s_hdrOrig[b]};
-        for (int k = 0; k < HEADER_STATES * 2; k++)
+        u32 from[1 + HEADER_STATES] = {s_hdrOrig[b]};
+        for (int k = 0; k < HEADER_STATES; k++)
             from[1 + k] = s_hdrCopy[b][k] ? imageWord(s_hdrCopy[b][k]) : 0;
         u8* bufs[3] = {scn, *(u8**)(scn + 0x14C), *(u8**)(scn + 0x140)};
         for (int i = 0; i < 3; i++) {
@@ -683,7 +648,7 @@ namespace RoomCss {
                 if (!((r >= 0x94 && r <= 0x97) || (r >= 0xB4 && r <= 0xB7))) continue;
                 u32 a = w & 0xFFFFFF;
                 if (a == to || !a) continue;
-                for (int k = 0; k < 1 + HEADER_STATES * 2; k++) {
+                for (int k = 0; k < 1 + HEADER_STATES; k++) {
                     if (a == from[k]) {
                         *(u32*)(p + off) = (w & 0xFF000000u) | to;
                         break;
@@ -701,7 +666,7 @@ namespace RoomCss {
             s_labelFrom[k] = s_labelTo[k] = 0;
         }
         for (int b = 0; b < 2; b++) {
-            for (int k = 0; k < HEADER_STATES * 2; k++) s_hdrCopy[b][k] = NULL;
+            for (int k = 0; k < HEADER_STATES; k++) s_hdrCopy[b][k] = NULL;
             s_hdrOrig[b] = 0;
         }
     }
@@ -710,11 +675,8 @@ namespace RoomCss {
     {
         u8* task = cssTask();
         if (!task) return;
-        for (int b = 0; b < 2; b++) {
-            int which = b == 0 ? (visibility >= 0 && visibility <= 3 ? visibility : 0)
-                               : (teams >= 0 && teams < HEADER_STATES ? teams : 0);
-            showHeaderLabel(task, b, which, handOnButton(task, HEADER[b].handButton));
-        }
+        showHeaderLabel(task, 0, visibility >= 0 && visibility <= 3 ? visibility : 0);
+        showHeaderLabel(task, 1, teams >= 0 && teams < HEADER_STATES ? teams : 0);
     }
 
     // ---- The state boxes on a character select without Brawl's online art ---------------------

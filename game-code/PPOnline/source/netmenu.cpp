@@ -12,6 +12,7 @@
 #include <sy_core.h>
 #include "labels.h"
 #include "netmenu.h"
+#include "online_button.h"
 #include "online_menu.h"
 #include "ppom.h"
 #include "restore_online.h"
@@ -555,6 +556,7 @@ namespace NetMenu {
     {
         OnlineMenu::topPageRunning(page);
         RestoreOnline::fix(page);   // (a main menu that took PLAY ONLINE off: restore_online.h)
+        OnlineButton::tick(page);   // (BRAWL ONLINE over the emblem: online_button.h)
         return s_origTopUpdate(page);
     }
 

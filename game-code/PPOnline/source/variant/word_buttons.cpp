@@ -16,6 +16,7 @@
 #include "labels.h"
 #include "layout.h"
 #include "rules_button.h"
+#include "room_bar.h"
 #include "word_buttons.h"
 
 namespace WordButtons {
@@ -143,6 +144,7 @@ namespace WordButtons {
         if (over) {
             u8* task = cssTask();
             const float* pos = (const float*)(hand + 0x90);
+            if (task && RoomBar::at(task, pos, NULL) > 0) return 0;   // (the room's bar's buttons)
             if (task && artlessCss(task) &&
                 ((on(task) && at(task, pos, NULL)) || ButtonArt::at(task, pos, NULL) || RulesButton::under(task, pos)))
                 return 0;
@@ -237,7 +239,7 @@ namespace WordButtons {
         u8* task = cssTask();
         if (!task || !artlessCss(task) || !s_bar.msg || !s_bar.haveWindow) return;
         // (Brawl's buttons instead, or on their way: the words are blank)
-        const bool words = on(task);
+        const bool words = on(task) && !RoomBar::on();   // (the room's bar draws them)
         float want[WORDS * 3 + 3];
         for (int i = 0; i < WORDS; i++) {
             for (int k = 0; k < 3; k++) want[i * 3 + k] = place(i)[k];
