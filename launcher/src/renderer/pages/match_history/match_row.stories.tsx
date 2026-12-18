@@ -116,6 +116,15 @@ export const AllModes = () => (
   </div>
 );
 
+/** A narrow page (the container query under 700 px): the tiles go under the row and the names have the room. */
+export const Narrow = () => (
+  <div style={{ width: 420, containerType: "inline-size" }}>
+    {rows.map((m) => (
+      <MatchRow key={m.matchId} set={setOf(m)} me={{ uid: ME }} myUid={ME} />
+    ))}
+  </div>
+);
+
 /** A room's games in a row with the same players, as one row each (bug report #387): a 1v1 run and a free-for-all run. */
 const runs = condenseRoomRuns(
   [5, 4, 3, 2, 1]

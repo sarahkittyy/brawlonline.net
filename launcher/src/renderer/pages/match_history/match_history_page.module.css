@@ -371,10 +371,22 @@
   font-size: 12px;
 }
 
-/* A narrow page: the tiles go under the row. */
+/*
+ * A narrow page: the tiles go under the row, and the mode and score columns are only as wide as they need to be
+ * (the mode's name wraps rather than holding the names off), so the names have the room.
+ */
 @container (max-width: 700px) {
   .setRow {
-    grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) 60px 72px;
+    grid-template-columns: 72px minmax(0, 1fr) fit-content(72px) 72px;
+    gap: 8px;
+  }
+
+  .modeName {
+    white-space: normal;
+  }
+
+  .score {
+    min-width: 48px;
   }
 
   .tiles {
