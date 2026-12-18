@@ -11,7 +11,8 @@ use ppo_main::gpu_driver_events::{
     kernel_gpu_events_text_with,
 };
 use ppo_main::hang_watch::{
-    page_stack, watch_child_processes, watch_main_loop, watch_window, GoneDetails, Log, MainLoopOptions, Now, WatchedWindow,
+    page_stack, watch_child_processes, watch_main_loop, watch_window, watch_window_thread, GoneDetails, Log, MainLoopOptions, Now,
+    PostToWindowThread, WatchedWindow, WindowThreadOptions,
 };
 use ppo_main::logs_archive::local_fields;
 use ppo_main::node_exec::{exec_file, ExecOptions, ExecOutcome};
@@ -312,6 +313,81 @@ async fn logs_the_main_process_running_nothing_for_a_while() {
     advance(1000).await;
     stop.stop();
     assert_eq!(*lines.lock().unwrap(), vec!["The launcher's main process ran nothing for 7.0 s (busy, or the computer slept)"]);
+}
+
+// watch_window_thread (bug report #807)
+
+type Queued = Arc<Mutex<Vec<Box<dyn FnOnce() + Send>>>>;
+
+/// A window thread that runs what was posted to it only when the test says so.
+fn window_thread() -> (PostToWindowThread, Queued) {
+    let queued: Queued = Arc::default();
+    let posted = queued.clone();
+    (
+        Arc::new(move |work| {
+            posted.lock().unwrap().push(work);
+            true
+        }),
+        queued,
+    )
+}
+
+fn run_queued(queued: &Queued) {
+    let work: Vec<_> = queued.lock().unwrap().drain(..).collect();
+    for work in work {
+        work();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn logs_the_window_thread_running_nothing_for_a_while() {
+    let (log, lines) = collector();
+    let (post, queued) = window_thread();
+    let stop = watch_window_thread(log, post, WindowThreadOptions { every_ms: 2000, log_over_ms: 5000, stuck_ms: 30_000 });
+    let advance = |ms: u64| async move {
+        tokio::time::sleep(Duration::from_millis(ms)).await;
+        flush().await;
+    };
+    // Asked at 2 s and answered at once, then at 4 s and answered 3 s later: nothing.
+    advance(2000).await;
+    run_queued(&queued);
+    advance(2000).await;
+    advance(3000).await;
+    run_queued(&queued);
+    // Asked at 9 s, answered 12 s later.
+    advance(2000).await;
+    advance(12_000).await;
+    run_queued(&queued);
+    // Asked at 23 s: still nothing at 53 s, the answer at 141 s.
+    advance(2000).await;
+    advance(30_000).await;
+    advance(88_000).await;
+    run_queued(&queued);
+    flush().await;
+    stop.stop();
+    assert_eq!(
+        *lines.lock().unwrap(),
+        vec![
+            "The launcher's window thread ran nothing for 12.0 s (the window and every call from its page waited; or the computer slept)",
+            "The launcher's window thread has run nothing for 30.0 s: the window and every call from its page wait for it",
+            "The launcher's window thread ran nothing for 118.0 s (the window and every call from its page waited; or the computer slept)",
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_window_thread_watch_ends_with_the_app() {
+    let (log, lines) = collector();
+    let (post, queued) = window_thread();
+    let _stop = watch_window_thread(log, post, WindowThreadOptions::default());
+    tokio::time::sleep(Duration::from_millis(2000)).await;
+    flush().await;
+    // The app quit: what was posted is dropped unrun, and nothing more is asked or logged.
+    queued.lock().unwrap().clear();
+    tokio::time::sleep(Duration::from_millis(60_000)).await;
+    flush().await;
+    assert!(queued.lock().unwrap().is_empty());
+    assert!(lines.lock().unwrap().is_empty());
 }
 
 // tests/golden/watchers.json

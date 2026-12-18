@@ -205,3 +205,64 @@ pub fn watch_main_loop(log: Log, options: MainLoopOptions) -> StopMainLoopWatch 
         }
     }))
 }
+
+/// [`watch_window_thread`]'s options: how often the window thread is asked (2 s), how late an answer is logged (5 s),
+/// and how long an answer is waited for before a line says the thread is still busy (30 s).
+#[derive(Clone)]
+pub struct WindowThreadOptions {
+    pub every_ms: u64,
+    pub log_over_ms: u64,
+    pub stuck_ms: u64,
+}
+
+impl Default for WindowThreadOptions {
+    fn default() -> Self {
+        Self { every_ms: 2000, log_over_ms: 5000, stuck_ms: 30_000 }
+    }
+}
+
+/// Runs the work on the app's window thread (Tauri's `run_on_main_thread`); false when it can't (the app is quitting).
+pub type PostToWindowThread = Arc<dyn Fn(Box<dyn FnOnce() + Send>) -> bool + Send + Sync>;
+
+/// Logs the app's window thread (its main thread: the windows' event loop) running nothing for `log_over_ms` or more.
+/// [`watch_main_loop`] sees only the runtime's tasks, which go on meanwhile; but every call from the page reaches the
+/// app through this thread and every event goes to the page through it, so the page waits on all of them while the
+/// window still shows, its spinners turning (bug report #807, launcher 0.2.58, Windows 10: Play and Create room stayed
+/// on their spinner for minutes, then started at once, and main.log said nothing). A line comes after `stuck_ms`
+/// without an answer, and another when the answer comes.
+pub fn watch_window_thread(log: Log, post: PostToWindowThread, options: WindowThreadOptions) -> StopMainLoopWatch {
+    let WindowThreadOptions { every_ms, log_over_ms, stuck_ms } = options;
+    StopMainLoopWatch(tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(every_ms)).await;
+            let (tx, mut rx) = tokio::sync::oneshot::channel::<()>();
+            let asked = tokio::time::Instant::now();
+            if !post(Box::new(move || {
+                let _ = tx.send(());
+            })) {
+                return;
+            }
+            let answered = match tokio::time::timeout(Duration::from_millis(stuck_ms), &mut rx).await {
+                Ok(answer) => answer.is_ok(),
+                Err(_) => {
+                    log(&format!(
+                        "The launcher's window thread has run nothing for {} s: the window and every call from its page wait for it",
+                        js::to_fixed(stuck_ms as f64 / 1000.0, 1)
+                    ));
+                    rx.await.is_ok()
+                }
+            };
+            // The work was dropped unrun: the app is quitting.
+            if !answered {
+                return;
+            }
+            let took = asked.elapsed().as_millis() as f64;
+            if took >= log_over_ms as f64 {
+                log(&format!(
+                    "The launcher's window thread ran nothing for {} s (the window and every call from its page waited; or the computer slept)",
+                    js::to_fixed(took / 1000.0, 1)
+                ));
+            }
+        }
+    }))
+}

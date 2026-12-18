@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
+import { startStep, watchStart } from "@/lib/dolphin/start_watch";
 import { useEmissary } from "@/lib/emissary/use_emissary";
 import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame } from "@/lib/home_games/use_home_games";
@@ -130,14 +131,18 @@ export const PlayButtons = React.memo(function PlayButtons({
           return [g.caps.online!.id, { ...(art ? { art } : {}), ...(g.color ? { color: g.color } : {}) }];
         }),
       );
-      await dolphinService.prepareSearchGames(
-        list.map((g) => g.caps.online!.id),
-        looks,
-      );
-      if (training.caps.online!.id !== game.id) {
-        await setGame(training.caps.online!.id);
-      }
-      await handOff(queue);
+      await watchStart(`Play ${queue === QUEUE_RANKED ? "Ranked" : "Unranked"} of ${list.length} games`, async () => {
+        startStep("the games' cards and pictures (prepareSearchGames)");
+        await dolphinService.prepareSearchGames(
+          list.map((g) => g.caps.online!.id),
+          looks,
+        );
+        if (training.caps.online!.id !== game.id) {
+          startStep(`the switch to ${training.caps.online!.id} (setGame)`);
+          await setGame(training.caps.online!.id);
+        }
+        await handOff(queue);
+      });
     } catch (e) {
       showError(e);
     } finally {

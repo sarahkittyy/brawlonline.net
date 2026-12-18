@@ -3,6 +3,7 @@ import log from "electron-log";
 import { useCallback, useRef } from "react";
 
 import { SocialMessages as Messages } from "@/components/social/social.messages";
+import { startStep, watchStart } from "@/lib/dolphin/start_watch";
 import { usePlay } from "@/lib/dolphin/use_play";
 import type { EmissaryResume } from "@/lib/emissary/use_emissary_dialog";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -50,40 +51,45 @@ export const useHandOff = () => {
           room: Messages.startingForRoom(),
         },
       };
-      try {
-        const result = await dolphinService.joinRoomInGame(code, ruleset, isPrivate);
-        switch (result.outcome) {
-          case "accepted":
-            showInfo(text.accepted[kind]);
-            return true;
-          case "busy":
-            showWarning(Messages.finishGameFirst());
-            break;
-          case "refused":
-            showWarning(result.message || Messages.gameRefused());
-            break;
-          case "no-response":
-            showWarning(text.noResponse[kind]);
-            break;
-          case "other-game":
-            showWarning(Messages.closeOtherGameFirst(result.game));
-            break;
-          case "not-running": {
-            const { id } = await dolphinService.prepareRoomLaunch(code, ruleset, isPrivate);
-            const again = resume ?? (() => handOffRef.current(code, ruleset, isPrivate));
-            if (await play({ bootGame: true, resume: again })) {
-              showInfo(text.starting[kind]);
+      // Its steps are named for the line a slow start logs (start_watch.ts).
+      return await watchStart(`Sending the game to ${kind === "queue" ? queue : kind}`, async () => {
+        try {
+          startStep("the running game's answer (joinRoomInGame)");
+          const result = await dolphinService.joinRoomInGame(code, ruleset, isPrivate);
+          switch (result.outcome) {
+            case "accepted":
+              showInfo(text.accepted[kind]);
               return true;
+            case "busy":
+              showWarning(Messages.finishGameFirst());
+              break;
+            case "refused":
+              showWarning(result.message || Messages.gameRefused());
+              break;
+            case "no-response":
+              showWarning(text.noResponse[kind]);
+              break;
+            case "other-game":
+              showWarning(Messages.closeOtherGameFirst(result.game));
+              break;
+            case "not-running": {
+              startStep("the request for the game's start (prepareRoomLaunch)");
+              const { id } = await dolphinService.prepareRoomLaunch(code, ruleset, isPrivate);
+              const again = resume ?? (() => handOffRef.current(code, ruleset, isPrivate));
+              if (await play({ bootGame: true, resume: again })) {
+                showInfo(text.starting[kind]);
+                return true;
+              }
+              await dolphinService.cancelRoomLaunch(id);
+              break;
             }
-            await dolphinService.cancelRoomLaunch(id);
-            break;
           }
+        } catch (err) {
+          log.error(err);
+          showError(err);
         }
-      } catch (err) {
-        log.error(err);
-        showError(err);
-      }
-      return false;
+        return false;
+      });
     },
     [dolphinService, play, showError, showInfo, showWarning],
   );

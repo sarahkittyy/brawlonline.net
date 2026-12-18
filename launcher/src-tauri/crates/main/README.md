@@ -26,7 +26,9 @@ the app's too.
   `js::date_now`). The app calls `unresponsive()`, `responsive()` and `render_process_gone(details)`
   as the web view reports them, the answer of `watch_child_processes(log)` for every other process
   of the web view that ended, and `watch_main_loop(log, MainLoopOptions::default())` once, inside the
-  runtime whose being held up should be seen. What the web views give:
+  runtime whose being held up should be seen, and `watch_window_thread(log, post, WindowThreadOptions::default())`
+  once beside it (`post` runs the work on the window thread: Tauri's `run_on_main_thread`, false once the app
+  quits; every call from the page and every event to it go through that thread). What the web views give:
   - WebView2 (Windows): `ProcessFailed` (page process exited with a reason and exit code, page
     unresponsive, GPU and utility processes ending). No event for the page answering again (it needs
     a message from the page) and no call for a frozen page's JavaScript stack: the stack is `None`

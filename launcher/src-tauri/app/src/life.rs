@@ -120,10 +120,16 @@ pub fn end_when_idle(runtime: tokio::runtime::Handle, log: Arc<ppo_platform::log
 /// The launcher from the moment the app is ready. `argv`: this start's command line. `second`: the
 /// command lines of later starts (single_instance.rs), each with what to tell once it is handled.
 pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut second: tokio::sync::mpsc::UnboundedReceiver<(SecondInstance, std::sync::mpsc::Sender<()>)>) {
-    // main.log says when this process's runtime ran nothing for seconds.
+    // main.log says when this process's runtime ran nothing for seconds, and when its window thread didn't.
     {
         let _runtime = tauri::async_runtime::handle().inner().enter();
         let _ = ppo_main::hang_watch::watch_main_loop(Arc::new(|message: &str| LOG.warn(message)), Default::default());
+        let window_thread = app.clone();
+        let _ = ppo_main::hang_watch::watch_window_thread(
+            Arc::new(|message: &str| LOG.warn(message)),
+            Arc::new(move |work| window_thread.run_on_main_thread(work).is_ok()),
+            Default::default(),
+        );
     }
     tauri::async_runtime::spawn(async move {
         // The pending update's check, then the launch version (for the changelog), before the window.

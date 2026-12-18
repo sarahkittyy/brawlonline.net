@@ -12,6 +12,7 @@ import { showWrongPPlusBuild } from "@/lib/pplus/pplus_build_dialog";
 import { withRenderVersion, withReplayVersion } from "@/lib/pplus/with_replay_version";
 
 import { DolphinMessages as Messages } from "./dolphin.messages";
+import { startStep } from "./start_watch";
 import { DolphinStatus, setDolphinOpened, useDolphinStore } from "./use_dolphin_store";
 
 export const useDolphinActions = (dolphinService: DolphinService) => {
@@ -119,11 +120,13 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
         showError(Messages.dolphinIsUpdating());
         return false;
       }
+      startStep("the launcher update check (requiredAppUpdate)");
       if (!(await launcherIsUpToDate())) {
         return false;
       }
 
       try {
+        startStep("the game's start (launchNetplayDolphin)");
         const result = await dolphinService.launchNetplayDolphin({ bootGame });
         if (result.status === "wrongPPlusBuild") {
           // The SD card is on another Project+ release: the popup offers the right one.
