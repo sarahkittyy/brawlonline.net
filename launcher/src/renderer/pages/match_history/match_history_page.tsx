@@ -196,7 +196,7 @@ const MatchHistory = ({
         isLoading={pages.isLoading || pages.isLoadingMore}
         resetKey={`${mode}:${opponent}`}
       >
-        {players.length === 1 && <HeadToHead player={players[0]} me={me} />}
+        {players.length === 1 && <HeadToHead player={players[0]} me={me} myUid={uid} />}
         <SetList sets={sets} me={me} myUid={uid} />
         {!pages.isLoading && !pages.error && sets.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
@@ -343,14 +343,45 @@ const useLocalOnlyGames = (enabled: boolean, known: string[]): FileResult[] => {
   return enabled ? data ?? [] : [];
 };
 
-/** The record against one tagged player, from the replays on this computer: sets big, games under. */
-const HeadToHead = ({ player, me }: { player: MatchOpponent; me: Me }) => {
-  const { replayService } = useServices();
+/** The head-to-head's server pages (50 sets each): the record covers the newest 500 sets with the player. */
+const HEAD_TO_HEAD_PAGES = 10;
+
+/**
+ * The record against one tagged player, sets big, games under: the server's sets with them (every mode), and the games
+ * on this computer of no server set.
+ */
+const HeadToHead = ({ player, me, myUid }: { player: MatchOpponent; me: Me; myUid: string }) => {
+  const { backendService, replayService } = useServices();
   const { data } = useQuery({
-    queryKey: ["headToHead", player.connectCode, me.uid, me.code],
+    queryKey: ["headToHead", player.uid, player.connectCode, myUid, me.code],
     queryFn: async () => {
+      const items: MatchHistoryItem[] = [];
+      let before: string | undefined;
+      for (let page = 0; page < HEAD_TO_HEAD_PAGES; page++) {
+        const next = await backendService.fetchMatchHistory("all", before, { opponent: player.uid, limit: 50 });
+        items.push(...next.matches);
+        before = next.next ?? undefined;
+        if (!before) {
+          break;
+        }
+      }
+      const known = new Set(items.map((m) => m.matchId));
       const games = await replayService.listGames([{ type: "player", connectCode: player.connectCode }], 2000);
-      return headToHead(games, me, player.connectCode);
+      const record = headToHead(
+        games.filter((g) => !known.has(g.game.sessionId ?? "")),
+        me,
+        player.connectCode,
+      );
+      for (const row of condenseRoomRuns(items)) {
+        const score = setScore(row, myUid);
+        if (score) {
+          record.sets[0] += score[0] > score[1] ? 1 : 0;
+          record.sets[1] += score[1] > score[0] ? 1 : 0;
+          record.games[0] += score[0];
+          record.games[1] += score[1];
+        }
+      }
+      return record;
     },
   });
   const picture = useMainPictureUrl(player.main, player.mainIcon);
@@ -394,17 +425,33 @@ function setResult(set: MatchSet, me: Me, myUid: string | undefined): "win" | "l
     const [won, lost] = gameRecord(set.games, me);
     return won + lost === 0 ? null : won > lost ? "win" : won < lost ? "loss" : "draw";
   }
+  const score = setScore(item, myUid);
+  if (!score) {
+    return null;
+  }
+  const [mine, theirs] = score;
+  return mine > theirs ? "win" : mine < theirs ? "loss" : "draw";
+}
+
+/**
+ * A server set's games for the player and against them (the most any other side won; a free-for-all room game is 1 - 0
+ * for first place, else 0 - 1). Null when the player is not in it or has no place yet.
+ */
+function setScore(
+  item: MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>,
+  myUid: string | undefined,
+): [number, number] | null {
   const [mine, others] = matchSides(item, myUid);
   const self = mine.find((p) => p.uid === myUid);
   if (!self) {
     return null;
   }
   if (item.mode === "room" && item.room?.mode === "ffa" && (item.matchIds?.length ?? 1) === 1) {
-    return self.place == null ? null : self.place === 1 ? "win" : "loss";
+    return self.place == null ? null : self.place === 1 ? [1, 0] : [0, 1];
   }
   const theirs =
     item.mode === "twos" ? Math.max((item.games ?? 0) - self.wins, 0) : Math.max(0, ...others.map((p) => p.wins));
-  return self.wins > theirs ? "win" : self.wins < theirs ? "loss" : "draw";
+  return [self.wins, theirs];
 }
 
 /**

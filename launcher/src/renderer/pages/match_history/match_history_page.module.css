@@ -12,7 +12,8 @@
 .head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   margin: 0 0 12px;
   min-width: 0;
 }
