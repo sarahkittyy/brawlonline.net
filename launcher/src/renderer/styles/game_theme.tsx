@@ -119,32 +119,55 @@ export function framesFromManifest(manifest: GameAssetManifest, prepared?: Prepa
   };
 }
 
-/** Atkinson Hyperlegible Next, the theme picker's third font: its @font-face rules are in styles.scss. */
-const ATKINSON_FONT_FAMILY = "Atkinson Hyperlegible Next";
+const FAMILY_PREFIX = "family:";
+
+/** The stored font as one of the three kinds (anything else is Brawl's own). */
+export function launcherFontOf(value: unknown): LauncherFont {
+  if (value === "system") {
+    return "system";
+  }
+  if (typeof value === "string" && value.startsWith(FAMILY_PREFIX) && customFontFamily(value as LauncherFont)) {
+    return value as LauncherFont;
+  }
+  return "game";
+}
+
+/** The setting for an installed font the player picked (Pick Your Own). */
+export const customLauncherFont = (family: string): LauncherFont => `${FAMILY_PREFIX}${family}`;
+
+/** The installed font's family name of a Pick Your Own choice, else null. */
+export function customFontFamily(font: LauncherFont): string | null {
+  return font.startsWith(FAMILY_PREFIX) ? font.slice(FAMILY_PREFIX.length).trim() || null : null;
+}
+
+/** A family name as a CSS string: quoted, its quotes and backslashes escaped, control characters dropped. */
+const cssFamily = (family: string) =>
+  `"${family
+    .replace(/\p{Cc}/gu, "")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')}"`;
 
 /** The font a theme picker choice shows its sample ("Aa") in. */
 export function launcherFontFamily(font: LauncherFont): string {
-  switch (font) {
-    case "game":
-      return `"${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK}`;
-    case "atkinson":
-      return `"${ATKINSON_FONT_FAMILY}", ${SYSTEM_FONT_STACK}`;
-    default:
-      return SYSTEM_FONT_STACK;
+  const custom = customFontFamily(font);
+  if (custom) {
+    return `${cssFamily(custom)}, ${SYSTEM_FONT_STACK}`;
   }
+  return font === "game" ? `"${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK}` : SYSTEM_FONT_STACK;
 }
 
 /**
  * The body and title font variables. The body follows the player's font (the theme picker's Aa choices): Game is
- * Brawl's menu font when the extraction has it, System none (with_font.ts), Atkinson Hyperlegible Next. The titles
- * (the sidebar's Brawl Online, page names, the changelog's versions: with_font.ts titleFont) are styled on purpose
- * and keep Brawl's title font whatever the player picks.
+ * Brawl's menu font when the extraction has it, System none (with_font.ts), Pick Your Own the installed font. The
+ * titles (the sidebar's Brawl Online, page names, the changelog's versions: with_font.ts titleFont) are styled on
+ * purpose and keep Brawl's title font whatever the player picks.
  */
 function fontVars(font: LauncherFont, manifest: GameAssetManifest | null): string[] {
   const vars: string[] = [];
   const menuFont = manifest?.fonts.menuFont;
-  if (font === "atkinson") {
-    vars.push(`--font-body: "${ATKINSON_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);
+  const custom = customFontFamily(font);
+  if (custom) {
+    vars.push(`--font-body: ${launcherFontFamily(font)};`);
   } else if (font === "game" && menuFont) {
     vars.push(`--font-body: "${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);
   }

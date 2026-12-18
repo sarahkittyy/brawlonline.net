@@ -30,6 +30,8 @@ url = "2"
 ppo-http = { path = "../http" }
 sha1 = "0.10"
 sha2 = "0.10"
+# The installed fonts' family names, for the theme picker's Pick Your Own list (system_fonts.rs).
+fontdb = "0.24"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }

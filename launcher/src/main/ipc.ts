@@ -58,6 +58,9 @@ export const ipc_listNetplayNetworks = makeEndpoint.main(
   <{ networks: NetplayNetwork[] }>_,
 );
 
+/** The installed fonts' family names, for the theme picker's Pick Your Own list (src-tauri/crates/main/src/system_fonts.rs). */
+export const ipc_listSystemFonts = makeEndpoint.main("listSystemFonts", <EmptyPayload>_, <{ families: string[] }>_);
+
 // Events
 
 export const ipc_openInNewBrowserWindow = makeEndpoint.main(

@@ -43,6 +43,7 @@ pub const INSTALL_UPDATE: &str = "installUpdate";
 pub const CLEAR_TEMP_FOLDER: &str = "clearTempFolder";
 pub const RUN_NETWORK_DIAGNOSTICS: &str = "runNetworkDiagnostics";
 pub const LIST_NETPLAY_NETWORKS: &str = "listNetplayNetworks";
+pub const LIST_SYSTEM_FONTS: &str = "listSystemFonts";
 pub const LAUNCHER_UPDATE_FOUND_EVENT: &str = "launcherupdate_found";
 pub const LAUNCHER_UPDATE_DOWNLOADING_EVENT: &str = "launcherupdate_download";
 pub const LAUNCHER_UPDATE_READY_EVENT: &str = "launcherupdate_ready";
@@ -428,6 +429,16 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
             networks: Vec<NetplayNetwork>,
         }
         js_payload::hashed(&js_payload::of(&raw), Networks { networks: list_netplay_networks() })
+    });
+
+    // The installed fonts for the theme picker's Pick Your Own list; the first call reads them (off the runtime).
+    registry.handle_wire(LIST_SYSTEM_FONTS, move |raw: Value| async move {
+        #[derive(Serialize)]
+        struct Fonts {
+            families: Vec<String>,
+        }
+        let families = tokio::task::spawn_blocking(crate::system_fonts::system_font_families).await.unwrap_or_default();
+        js_payload::hashed(&js_payload::of(&raw), Fonts { families })
     });
 
     UpdateEvents { events, settings: deps.settings.clone(), app_updater: deps.app_updater.clone() }

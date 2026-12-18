@@ -13,7 +13,7 @@ import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useLauncherFont, useThemeColor } from "@/lib/hooks/use_settings";
-import { launcherFontFamily } from "@/styles/game_theme";
+import { launcherFontFamily, launcherFontOf } from "@/styles/game_theme";
 import { useDefaultThemeColor, useShownLauncherFont, useThemeColorDraft } from "@/styles/game_theme_provider";
 import type { WheelPosition } from "@/styles/theme_color";
 import {
@@ -25,6 +25,7 @@ import {
   wheelPositionOf,
 } from "@/styles/theme_color";
 
+import { PickYourOwnFont } from "./font_picker";
 import { ThemeColorPickerMessages as Messages } from "./theme_color_picker.messages";
 import styles from "./theme_color_picker.module.css";
 import { closeThemeColorPicker, saveThemeColor, useThemeColorPickerOpen } from "./use_theme_color_picker";
@@ -39,12 +40,14 @@ const BRIGHTNESS_SX = {
   "& .MuiSlider-thumb": { background: "var(--brightness-thumb)", border: "2px solid #fff" },
 };
 
-/** The fonts beside the hex code, each an "Aa" drawn in it: Brawl's menu font, the system's, Atkinson Hyperlegible. */
-const FONTS: readonly LauncherFont[] = ["game", "system", "atkinson"];
-const FONT_NAMES: Record<LauncherFont, () => string> = {
+/**
+ * The fonts beside the hex code, each an "Aa" drawn in it: Brawl's menu font, the system's, and Pick Your Own
+ * (font_picker.tsx: any installed font).
+ */
+const FONTS = ["game", "system"] as const;
+const FONT_NAMES: Record<(typeof FONTS)[number], () => string> = {
   game: Messages.fontGame,
   system: Messages.fontSystem,
-  atkinson: Messages.fontAtkinson,
 };
 
 /** Each pixel's place on the wheel, worked out once (the brightness slider redraws the wheel as it moves). */
@@ -244,8 +247,14 @@ const ThemeColorPickerPanel = () => {
 
   // The font, like the colour, shows at once and is saved on Apply (only when it changed).
   const [fontSetting] = useLauncherFont();
-  const savedFont: LauncherFont = fontSetting === "system" || fontSetting === "atkinson" ? fontSetting : "game";
+  const savedFont = launcherFontOf(fontSetting);
   const font = useShownLauncherFont();
+  // Pick Your Own's list is open: Escape closes it, not the picker.
+  const fontMenuOpen = React.useRef(false);
+  const pickFont = React.useCallback((f: LauncherFont) => useThemeColorDraft.setState({ font: f }), []);
+  const setFontMenuOpen = React.useCallback((open: boolean) => {
+    fontMenuOpen.current = open;
+  }, []);
 
   const apply = React.useCallback(() => {
     void saveThemeColor(current, font !== savedFont ? font : undefined)
@@ -264,7 +273,7 @@ const ThemeColorPickerPanel = () => {
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !fontMenuOpen.current) {
         e.stopPropagation();
         back();
       }
@@ -376,12 +385,13 @@ const ThemeColorPickerPanel = () => {
                   aria-label={FONT_NAMES[f]()}
                   className={clsx(styles.font, f === font && styles.fontOn)}
                   style={{ fontFamily: launcherFontFamily(f) }}
-                  onClick={() => useThemeColorDraft.setState({ font: f })}
+                  onClick={() => pickFont(f)}
                 >
                   Aa
                 </button>
               </Tooltip>
             ))}
+            <PickYourOwnFont font={font} onPick={pickFont} onOpenChange={setFontMenuOpen} />
           </div>
         </div>
         <div className={styles.buttons}>

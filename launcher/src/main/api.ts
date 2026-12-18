@@ -18,6 +18,7 @@ import {
   ipc_launcherUpdateFoundEvent,
   ipc_launcherUpdateReadyEvent,
   ipc_listNetplayNetworks,
+  ipc_listSystemFonts,
   ipc_openInNewBrowserWindow,
   ipc_requiredLauncherUpdate,
   ipc_runNetworkDiagnostics,
@@ -77,6 +78,11 @@ export default {
   async listNetplayNetworks() {
     const { result } = await ipc_listNetplayNetworks.renderer!.trigger({});
     return result.networks;
+  },
+  /** The installed fonts' family names, sorted (read once a run). */
+  async listSystemFonts(): Promise<string[]> {
+    const { result } = await ipc_listSystemFonts.renderer!.trigger({});
+    return result.families;
   },
   async openInNewBrowserWindow(url: string): Promise<void> {
     await ipc_openInNewBrowserWindow.renderer!.trigger({ url });

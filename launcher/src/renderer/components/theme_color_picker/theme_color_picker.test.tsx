@@ -10,6 +10,7 @@ const updateSettings = vi.hoisted(() => {
       getAppSettingsSync: () => ({ previousVersion: null, settings: { themeColor: null, launcherFont: "game" } }),
       updateSettings: update,
     },
+    common: { listSystemFonts: async () => ["Arial", "Bahnschrift", "Comic Sans MS", "Segoe UI"] },
   };
   return update;
 });
@@ -200,11 +201,10 @@ describe("Theme Color", () => {
     expect(Array.from(fonts.querySelectorAll("button")).map((b) => b.getAttribute("aria-label"))).toEqual([
       "Game",
       "System",
-      "Atkinson Hyperlegible",
+      "Pick Your Own",
     ]);
     expect(Array.from(fonts.querySelectorAll("button")).every((b) => b.textContent === "Aa")).toBe(true);
     expect(screen.getByRole("radio", { name: "Game" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radio", { name: "Atkinson Hyperlegible" }).style.fontFamily).toMatch(/^"?Atkinson/);
 
     fireEvent.click(screen.getByRole("radio", { name: "System" }));
     expect(shownFont).toBe("system");
@@ -214,15 +214,48 @@ describe("Theme Color", () => {
     expect(updateSettings).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Atkinson Hyperlegible" }));
+    fireEvent.click(screen.getByRole("radio", { name: "System" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(path).toBe(THEME_COLOR_SETTINGS_PAGE));
     expect(updateSettings).toHaveBeenCalledWith([
       { key: "themeColor", value: DEFAULT_THEME_COLOR },
-      { key: "launcherFont", value: "atkinson" },
+      { key: "launcherFont", value: "system" },
     ]);
-    expect(useSettingsStore.getState().settings.launcherFont).toBe("atkinson");
-    expect(shownFont).toBe("atkinson");
+    expect(useSettingsStore.getState().settings.launcherFont).toBe("system");
+    expect(shownFont).toBe("system");
+  });
+
+  it("Pick Your Own lists the installed fonts in their own fonts, finds one by name and saves it on Apply", async () => {
+    renderApp(THEME_COLOR_SETTINGS_PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Pick Your Own" }));
+    const list = await screen.findByRole("listbox", { name: "Pick Your Own" });
+    const options = Array.from(list.querySelectorAll("li"));
+    expect(options.map((o) => o.textContent)).toEqual(["Arial", "Bahnschrift", "Comic Sans MS", "Segoe UI"]);
+    expect(options[2].style.fontFamily).toMatch(/^"Comic Sans MS"/);
+
+    // Escape closes the list only.
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Search" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(useThemeColorPickerOpen.getState().open).toBe(true);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Pick Your Own" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "sans" } });
+    expect(Array.from(screen.getByRole("listbox").querySelectorAll("li")).map((o) => o.textContent)).toEqual([
+      "Comic Sans MS",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "Comic Sans MS" }));
+    expect(shownFont).toBe("family:Comic Sans MS");
+    const own = screen.getByRole("radio", { name: "Pick Your Own" });
+    expect(own.getAttribute("aria-checked")).toBe("true");
+    expect(own.style.fontFamily).toMatch(/^"Comic Sans MS"/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(path).toBe(THEME_COLOR_SETTINGS_PAGE));
+    expect(updateSettings).toHaveBeenCalledWith([
+      { key: "themeColor", value: DEFAULT_THEME_COLOR },
+      { key: "launcherFont", value: "family:Comic Sans MS" },
+    ]);
   });
 
   it("offers the reset for a font other than Brawl's, and it puts Brawl's back", async () => {

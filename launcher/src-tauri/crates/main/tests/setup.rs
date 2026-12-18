@@ -317,6 +317,7 @@ async fn the_modules_endpoints_are_registered_and_the_apps_are_left() {
             "downloadLogs",
             "installUpdate",
             "listNetplayNetworks",
+            "listSystemFonts",
             "requiredLauncherUpdate",
             "runNetworkDiagnostics",
             "sendBugReport"

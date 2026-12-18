@@ -14,6 +14,7 @@ import {
   buildPlainThemeCss,
   buildThemeCss,
   framesFromManifest,
+  launcherFontOf,
   prepareTheme,
   useGameAssets,
 } from "./game_theme";
@@ -49,8 +50,7 @@ export function useShownThemeColor(): string {
 export function useShownLauncherFont(): LauncherFont {
   const [setting] = useLauncherFont();
   const draft = useThemeColorDraft((s) => s.font);
-  const font = draft ?? setting;
-  return font === "system" || font === "atkinson" ? font : "game";
+  return launcherFontOf(draft ?? setting);
 }
 
 /** How long the picker's colour rests before the MUI theme takes it (game_theme_provider's second effect). */

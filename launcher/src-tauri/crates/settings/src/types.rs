@@ -360,8 +360,8 @@ pub struct SettingsSchema {
     pub theme_color: Option<String>,
 
     /// The launcher's font, chosen in the theme picker (Settings > Appearance > Theme Color): "game" = Brawl's menu
-    /// and title fonts from the player's disc and card (the system font until they are set up), "system" = the system
-    /// font, "atkinson" = Atkinson Hyperlegible Next, both for the body text only: titles keep Brawl's title font
+    /// font from the player's disc and card (the system font until they are set up), "system" = the system font,
+    /// "family:<name>" = an installed font the player picked; for the body text only: titles keep Brawl's title font
     /// (renderer/styles/game_theme.tsx).
     pub launcher_font: String,
 
