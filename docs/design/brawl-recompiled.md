@@ -1963,3 +1963,26 @@ before the entry is used. Checked with a private build on an RTX 4070 with Direc
 about once a second): 13 shots after a first stretch of shooting stalled at every shot on v0.7.28 and with the old
 key, none with the change (1 new texture instead of 287). On Vulkan, 12 slow frames in 13 shots became 1, then none.
 Not checked on the player's PC. Takes the next EmissaryRecomp release.
+
+## 79. R+'s Roxas loaded past MEM2, where Dolphin reads 0 (bug report #838, 2026-12-18)
+
+Bug report #838 (KORI#220, launcher 0.2.58, v0.7.28, Windows 11, R+ room): Roxas often crashed the game. The player had
+sat out and watched two games of Black Knight against Roxas. Both times the players' own game ended in a disconnect
+(304 and 1,124 frames in), and the spectator's recomp crashed at the same place: guest pc 0x8072BC74 (lr 0x8018CFE4),
+a translated load through r5 = 0xD53EA989, the same value both times (the report's console.log files, minidumps
+recomp-436 and recomp-23652; #837 is the same player's report of the same crash).
+
+Cause: 0xD53EA989 is in MEM2's uncached view but 85 MiB into it, past MEM2's 80 MiB of banks (`guest_memory_map.h`).
+Dolphin's MMU reads 0 there (`MMU.cpp` `ReadFromHardware`, "Unable to resolve read address", a panic Brawl Online
+never shows). Sections 48 and 63 made the loads that no BAT maps read 0 (0xA, 0xB, 0xE and 0xF past the locked cache,
+below 0x80000000), but the views a BAT maps (0x8, 0x9, 0xC, 0xD) still had three unbacked holes in the lean window:
+0x08000000-0x0C000000 past MEM1's four copies, 0x0E000000-0x10000000 past the MMIO window, and 0x15000000-0x20000000
+past MEM2. A load there ended the process.
+
+Fixed in recomp windows-build f3fe924: `BackLeanHoles` (`memory.cpp`) maps every hole at start-up as read-only views
+of one 8 MiB object of zeros, in the window and each of its aliases: 272 MiB of address space for 8 MiB of memory. The
+loads themselves are unchanged, so no engine gets slower. Stores there still take the checked path. `jit_mem_tests`
+"unmapped loads" covers 0x88000000, 0xCE000000, 0x9F000000 and 0xD53EA988/9 in the interpreter, the JIT and the
+translated helpers. A hand build passed every stage (125,621 cases, also with `BRAWL_LEAN_STORE_VIEW=0` and
+`BRAWL_LEAN_ALIAS=0`); the old `memory.cpp` segfaults in that stage. Not checked in a full game build, on Linux or
+macOS, or with Roxas in a match (no replay of those games). Takes the next EmissaryRecomp release.
