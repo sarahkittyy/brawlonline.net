@@ -397,6 +397,17 @@
 
 /* ---- Depth and motion (docs/design/depth-and-motion.md) ---- */
 
+/* Open, the logo spans the sidebar (its slant's corners just inside the edges, the name centred), the version under
+   its right end. */
+.side:not(.folded) .logoStack {
+  flex: 1;
+  align-items: stretch;
+}
+
+.side:not(.folded) .version {
+  align-self: flex-end;
+}
+
 /* The logo in the website's style (website/style.css .plate and .wordmark, there in em, so it scales the same): the
    name on one line, white with a heavy dark outline, on a slanted green frame after Project M's menu buttons. */
 .logo:not(.logoIcon) {
@@ -408,8 +419,9 @@
 
   position: relative;
   isolation: isolate;
-  margin: 2px 0 0 6px;
-  padding: 0.24em 0.62em 0.28em 0.56em;
+  justify-content: center;
+  margin: 2px 5px 0;
+  padding: 0.5em 0.62em 0.54em;
   font-size: 22px;
   border-radius: 0;
   transition: transform var(--dur-hover) var(--ease-standard);
@@ -439,7 +451,7 @@
 
 .logo:not(.logoIcon):hover {
   background-color: transparent;
-  transform: scale(1.03);
+  transform: scale(1.02);
 }
 
 .logo:not(.logoIcon):hover::before {

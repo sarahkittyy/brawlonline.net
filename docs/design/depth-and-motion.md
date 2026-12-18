@@ -268,8 +268,8 @@ The prototype's review changed four things before it was built:
   answer with motion instead: every MUI button and icon button scales to 97 % while pressed; chips to 96 %.
 - **Something of Smash.** The sidebar's product name is in the website's logo style (sidebar.tsx `Wordmark`, after
   website/style.css `.plate` and `.wordmark`): Barlow Condensed Black Italic (the same font file, bundled with its
-  licence) in white with a heavy dark outline, on the slanted green menu-button plate, on one line (BRAWL ONLINE) so it
-  sits in the sidebar's width. A first try styled the name afresh (first word outlined, the rest on a theme-coloured
+  licence) in white with a heavy dark outline, on the slanted green menu-button plate, on one line (BRAWL ONLINE),
+  the plate as wide as the sidebar's column with the name centred and room above and below it. A first try styled the name afresh (first word outlined, the rest on a theme-coloured
   tag); the look players already know from the site reads better, gloss and green included. Page
   titles (`main h1`) lean the same way with an outline and an accent slash under their lower half; section headings
   (`main h2`) get a short accent slash before them. All from the product name and existing strings, no new words.
