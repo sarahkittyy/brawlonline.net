@@ -290,19 +290,15 @@ cells) and the players rail keep their look.
 
 ## 10. Round 3 (2026-12-18): layers and colour
 
-- **Three layers instead of trays.** The page area is now a *backdrop* (`--backdrop`), darker than the page and its
-  hue turned toward shade. The sidebar and players rail sit over it with a shadow onto it (`--shell-shadow`), and the
+- **Three layers instead of trays.** The page area is now a *backdrop* (`--backdrop`, styles.scss: the page mixed
+  70/30 with black, so a darker shade of the picked colour). The sidebar and players rail sit over it with a shadow onto it (`--shell-shadow`), and the
   page's containers are *cards* (`--card`, `--card-shadow`: a step lighter than the page, a lit top edge, a soft
   shadow under them): Play's queue box and the whole public rooms block (heading and list), Other Games' panels,
   Spectate's live games, Settings' groups and Mod Versions' cards. Inside the page area `--page` is the backdrop, so
   what paints itself the page's colour (sticky bars, cut-out rings) still matches what is behind it. This keeps
   round 2's flat surfaces (no gradients, no ledges); only the stacking order changed.
-- **Colour from the theme colour** (`theme_color.ts` `harmonyOf`, set by `game_theme.tsx` `paletteVars`), by the
-  painters' rule of hue shifting: light turns a colour toward warm yellow, shade toward blue-violet. The second
-  accent `--accent-alt` is the accent turned 40 degrees toward yellow (a hue nearer than that turns away), at the
-  accent's lightness and chroma: PM blue gets violet-magenta, red gets orange, green gets lime. The backdrop is the
-  page turned 25 degrees toward blue-violet at L 0.20: PM blue gets a deeper blue, red a wine. Turning along the
-  wheel never passes through grey as a complementary does; a grey theme keeps grey. The second accent marks the page
-  titles' and section headings' slashes.
+- **One colour.** A second accent and a backdrop turned along the colour wheel (hue shifting: light toward warm
+  yellow, shade toward blue-violet) were tried and taken out the same day: everything stays in shades of the picked
+  colour.
 - **Folded sidebar:** a page's counts sit on its icon's corner without moving the icon (Spectate's was pushed left by
   its hidden Twitch mark), and Games has the outlined disc like the other outlined icons.

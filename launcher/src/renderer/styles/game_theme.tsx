@@ -6,7 +6,7 @@ import { create } from "zustand";
 
 import type { FrameCss, ThemeFrames, ThemePalette } from "./theme";
 import { fallbackPalette } from "./theme";
-import { gradientFromThemeColor, harmonyOf, paletteFromThemeColor } from "./theme_color";
+import { gradientFromThemeColor, paletteFromThemeColor } from "./theme_color";
 import { SYSTEM_FONT_STACK } from "./with_font";
 
 /**
@@ -230,7 +230,6 @@ export function buildThemeCss(
 
 /** The CSS variables a palette sets (over _variables.scss's plain ones). */
 export function paletteVars(p: ThemePalette): string[] {
-  const harmony = harmonyOf(p.primary, p.backgroundDefault);
   return [
     `--accent-primary: ${p.primary};`,
     `--accent-primary-bright: ${p.primary};`,
@@ -243,8 +242,6 @@ export function paletteVars(p: ThemePalette): string[] {
     `--surface-3: ${p.secondary};`,
     `--surface-4: ${p.primary};`,
     `--theme-page-background: ${p.backgroundDefault};`,
-    `--accent-alt: ${harmony.alt};`,
-    `--backdrop: ${harmony.backdrop};`,
   ];
 }
 

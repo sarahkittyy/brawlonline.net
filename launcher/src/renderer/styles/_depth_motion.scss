@@ -1,8 +1,8 @@
 /*
  * Depth and motion (docs/design/depth-and-motion.md): the tokens every surface and animation uses.
  *
- * Depth: light from above, three layers. At the back, the backdrop (--backdrop: darker than the page, its hue turned
- * toward shade, theme_color.ts harmonyOf). Above it, the sidebars and the page's cards (queue box, rooms, settings
+ * Depth: light from above, three layers. At the back, the backdrop (--backdrop, styles.scss: a darker shade of the
+ * page). Above it, the sidebars and the page's cards (queue box, rooms, settings
  * panels): flat, a step lighter, a lit top edge and a soft shadow under them onto the backdrop. What sits in a card
  * (rows) is a tile a step lighter again on hover. Overlays (popovers, menus, dialogs) float highest. No gradients.
  */
@@ -81,7 +81,7 @@ main h1::after {
   height: 0.42em;
   transform: skewX(-18deg);
   border-radius: 2px;
-  background-color: var(--accent-alt);
+  background-color: var(--accent-primary);
   opacity: 0.85;
 }
 
@@ -97,7 +97,7 @@ main h1::after {
   }
 }
 
-/* Section headings on a page: a short slash in the second accent before them, the titles' accent in small. */
+/* Section headings on a page: a short slash in the theme's colour before them, the titles' accent in small. */
 main h2::before {
   content: "";
   display: inline-block;
@@ -107,5 +107,5 @@ main h2::before {
   vertical-align: -0.05em;
   transform: skewX(-18deg);
   border-radius: 1px;
-  background-color: var(--accent-alt);
+  background-color: var(--accent-primary);
 }

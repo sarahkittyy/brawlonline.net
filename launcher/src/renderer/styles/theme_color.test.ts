@@ -4,7 +4,6 @@ import {
   clipColorOf,
   colorAtWheelPosition,
   gradientFromThemeColor,
-  harmonyOf,
   normalizeThemeColor,
   oklchToRgb,
   paletteFromThemeColor,
@@ -136,34 +135,6 @@ describe("theme colour", () => {
       expect(hueGap(c.h, a.h), `${accent} -> ${clip}`).toBeGreaterThanOrEqual(130);
       // Render's white label on it.
       expect(contrast(clip, "#f2f2f2"), `${accent} -> ${clip}`).toBeGreaterThanOrEqual(2.4);
-    }
-  });
-
-  it("gives every theme a second accent turned toward warm light and a backdrop turned toward shade", () => {
-    const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
-    // PM blue: a violet-magenta accent beside it, a deep bluer than its page.
-    const pm = paletteFromThemeColor("#5463c8");
-    const { alt, backdrop } = harmonyOf(pm.primary, pm.backgroundDefault);
-    expect(oklchOf(alt).h).toBeGreaterThan(oklchOf(pm.primary).h + 30);
-    expect(oklchOf(backdrop).l).toBeLessThan(oklchOf(pm.backgroundDefault).l);
-    for (const color of WHEEL_COLORS) {
-      const p = paletteFromThemeColor(color);
-      const h = harmonyOf(p.primary, p.backgroundDefault);
-      const [a, b, page, deep] = [
-        oklchOf(p.primary),
-        oklchOf(h.alt),
-        oklchOf(p.backgroundDefault),
-        oklchOf(h.backdrop),
-      ];
-      // As readable on the page as the accent, and behind the page.
-      expect(contrast(h.alt, p.backgroundDefault), `${color} alt ${h.alt}`).toBeGreaterThanOrEqual(2.4);
-      expect(deep.l, `${color} backdrop ${h.backdrop}`).toBeLessThan(page.l - 0.03);
-      if (a.c < 0.03) {
-        expect(h.alt, `${color} (grey)`).toBe(p.primary);
-        continue;
-      }
-      expect(hueGap(a.h, b.h), `${color} alt ${h.alt}`).toBeGreaterThan(25);
-      expect(hueGap(a.h, b.h), `${color} alt ${h.alt}`).toBeLessThan(55);
     }
   });
 });

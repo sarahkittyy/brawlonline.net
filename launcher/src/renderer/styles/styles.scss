@@ -70,7 +70,6 @@ a {
   --line: color-mix(in oklab, var(--page) 76%, white);
   --line-soft: color-mix(in oklab, var(--page) 88%, white);
 
-  /* Without a theme colour (game_theme.tsx paletteVars sets both from it): the deep behind the cards, a second accent. */
-  --backdrop: color-mix(in oklab, var(--page) 62%, black);
-  --accent-alt: var(--accent-primary);
+  /* The deep behind the sidebars and the page's cards (docs/design/depth-and-motion.md): a darker shade of the page. */
+  --backdrop: color-mix(in oklab, var(--page) 70%, black);
 }

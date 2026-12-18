@@ -237,59 +237,6 @@ export function clipColorOf(accent: string): string {
   return oklchToHex({ l: CLIP_COLOR.l, c: Math.min(CLIP_COLOR.c, maxChroma(CLIP_COLOR.l, h)), h });
 }
 
-/**
- * Colour variation around the theme colour (docs/design/depth-and-motion.md), by the painters' rule of hue shifting:
- * shade turns a colour toward blue-violet, light toward warm yellow. Turned a fixed 20-60 degrees along the wheel's
- * shorter way to those two hues (never through grey, as a complementary would), every theme gets neighbours that sit
- * well with it: blue gets violet-magenta light and a bluer deep; red gets orange light and a wine deep; green gets
- * lime light and a teal deep.
- */
-const HARMONY = {
-  /** Where light turns (OKLCH hue: warm yellow) and how far the second accent turns toward it. */
-  warmHue: 85,
-  accentTurn: 40,
-  /** Where shade turns (blue-violet), how far the backdrop turns toward it, its lightness and chroma. */
-  coolHue: 275,
-  backdropTurn: 25,
-  backdropLightness: 0.2,
-  backdropChroma: { ratio: 1.2, max: 0.055 },
-  /** Below this chroma a colour is a grey: it has no hue to turn. */
-  minChroma: 0.03,
-} as const;
-
-/** The signed turn (degrees) from hue `from` to hue `to` the shorter way round. */
-const hueDelta = (from: number, to: number) => ((to - from + 540) % 360) - 180;
-
-/** `h` turned `by` degrees toward `target`; a hue nearer the target than that turns away from it instead. */
-function turnToward(h: number, target: number, by: number): number {
-  const d = hueDelta(h, target);
-  const sign = d === 0 ? -1 : Math.sign(d);
-  return (h + (Math.abs(d) >= by ? sign : -sign) * by + 360) % 360;
-}
-
-/**
- * The theme's neighbours: `alt`, a second accent the hue-shifted light of the accent (same lightness and chroma as
- * the accent, as readable on the page), and `backdrop`, the deep behind the page's cards and the sidebars (darker than
- * the page, its hue turned toward shade). A grey accent keeps grey ones.
- */
-export function harmonyOf(accent: string, page: string): { alt: string; backdrop: string } {
-  const a = rgbToOklch(parseHexColor(accent) ?? parseHexColor(DEFAULT_THEME_COLOR)!);
-  const p = rgbToOklch(parseHexColor(page) ?? [0, 0, 0]);
-  const grey = a.c < HARMONY.minChroma;
-  const altHue = grey ? a.h : turnToward(a.h, HARMONY.warmHue, HARMONY.accentTurn);
-  const deepHue = grey ? p.h : turnToward(p.h, HARMONY.coolHue, HARMONY.backdropTurn);
-  return {
-    alt: grey
-      ? normalizeThemeColor(accent) ?? DEFAULT_THEME_COLOR
-      : oklchToHex({ l: a.l, c: Math.min(a.c, maxChroma(a.l, altHue)), h: altHue }),
-    backdrop: oklchToHex({
-      l: Math.min(HARMONY.backdropLightness, p.l - 0.04),
-      c: Math.min(p.c * HARMONY.backdropChroma.ratio, HARMONY.backdropChroma.max),
-      h: deepHue,
-    }),
-  };
-}
-
 /** Relative luminance (WCAG) of a colour, 0-1: picks a light or dark pencil over the theme swatch. */
 export function relativeLuminance(color: string): number {
   const [r, g, b] = (parseHexColor(color) ?? [0, 0, 0]).map(toLinear);
