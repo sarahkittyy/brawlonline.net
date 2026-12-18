@@ -450,6 +450,59 @@ def test_the_room_button_goes_public_friends_invite_private(game: Game) -> None:
         g.shot(shot)
 
 
+ICON_ART = ROOT / "run" / "artifacts" / "game-code" / "rooms" / "icons"
+
+
+def icon_counters(g: Game) -> dict:
+    """Frames each of the bar's buttons showed its icon and its word (room_css.cpp g_headerIconed /
+    g_headerWorded for PUBLIC and FFA, rules_button.cpp ButtonDebug +0x28 for RULES and SIT OUT)."""
+    out = {}
+    for i, name in enumerate(("public", "mode")):
+        out[name] = (g.u32(ppom_sym(g, "g_headerIconed") + 4 * i), g.u32(ppom_sym(g, "g_headerWorded") + 4 * i))
+    for name, sym in (("rules", "g_rulesButton"), ("sit_out", "g_sitOutButton")):
+        worded, iconed = struct.unpack(">2I", g.c.read_mem(ppom_sym(g, sym) + 0x28, 8))
+        out[name] = (iconed, worded)
+    return out
+
+
+def test_room_buttons_are_icons_and_words_under_the_hand(game: Game) -> None:
+    """PUBLIC / FRIENDS / INVITE / PRIVATE, RULES and SIT OUT / PLAY are icons (an open padlock,
+    two people, an envelope, a shut padlock; an open book; a chair, someone sitting on it), each
+    its word while a hand is on it; FFA stays a word (Sarah's board, 2026-12-18)."""
+    g = game
+    g.art = ICON_ART
+    ICON_ART.mkdir(parents=True, exist_ok=True)
+    g.c.game_bridge_config(enabled=False)
+    create_room(g)
+    away = (0.0, 0.0)
+    g.hand_to(*away, tol=1.0)
+    g.wait(10)
+    a = icon_counters(g)
+    g.wait(20)
+    b = icon_counters(g)
+    for k in ("public", "rules", "sit_out"):
+        assert b[k][0] > a[k][0] and b[k][1] == a[k][1], (k, a, b)   # the icon, not the word
+    assert b["mode"] == a["mode"] == (0, 0), b   # (FFA: a word, no icon)
+    g.shot("01-icons")
+    for k, pos in (("public", header_button(g, "public")), ("rules", RulesButton(g).centre())):
+        g.hand_to(*pos, tol=0.4)
+        g.wait(5)
+        a = icon_counters(g)
+        g.wait(20)
+        b = icon_counters(g)
+        assert b[k][1] > a[k][1] and b[k][0] == a[k][0], (k, a, b)   # the word under the hand
+        for other in ("public", "rules", "sit_out"):
+            if other != k:
+                assert b[other][0] > a[other][0], (other, a, b)
+        g.shot(f"02-{k}-word")
+    g.hand_to(*away, tol=1.0)
+    g.wait(10)
+    a = icon_counters(g)
+    g.wait(20)
+    b = icon_counters(g)
+    assert b["public"][1] == a["public"][1] and b["rules"][1] == a["rules"][1], (a, b)
+
+
 def wait_button_art(g: Game, frames: int = 300) -> None:
     """On a CSS without Brawl's online art (REX) the room's buttons come from the disc, the first
     time about 70 frames after the CSS is up: until they are placed (or cannot be had). Nothing to

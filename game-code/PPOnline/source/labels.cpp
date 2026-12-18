@@ -258,7 +258,7 @@ namespace Labels {
     }
 
     static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
-                           bool pixel, bool darkIA4 = false);
+                           bool pixel, bool darkIA4 = false, int icon = -1);
 
     static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -282,6 +282,122 @@ namespace Labels {
     bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool pixel)
     {
         return renderImpl(tex0, text, x0, y0, x1, y1, rim, 1, pixel);
+    }
+
+
+    // ---- Icons (iconInBox) ---------------------------------------------------------------------
+    // Each icon is a list of shapes in quarter texels, drawn in order into its width x 16 texels
+    // (added, or cut out: a cut becomes the black outline where it is narrow), 4x4 samples a texel.
+    // Shapes are the ones a 16-pixel icon is made of: boxes, discs, thick lines (segments with
+    // round ends) and convex four-sided shapes (corners clockwise on screen).
+    enum { SH_BOX, SH_DISC, SH_SEG, SH_QUAD, SH_CUT = 0x10 };
+    struct Shape {
+        u8 kind;
+        s8 v[8];
+    };
+    static const int ICON_H = 16;
+    // (box x0 y0 x1 y1, disc cx cy r, segment x0 y0 x1 y1 r, quad x0 y0 .. x3 y3)
+    static const Shape SH_LOCK[] = {   // a closed padlock: the shackle, the body, its keyhole
+        {SH_DISC, {32, 24, 20}}, {SH_DISC | SH_CUT, {32, 24, 12}}, {SH_BOX | SH_CUT, {0, 24, 80, 64}},
+        {SH_BOX, {12, 24, 20, 34}}, {SH_BOX, {44, 24, 52, 34}},
+        {SH_BOX, {8, 30, 56, 60}}, {SH_DISC | SH_CUT, {32, 40, 5}}, {SH_BOX | SH_CUT, {30, 40, 34, 52}},
+    };
+    static const Shape SH_UNLOCK[] = {   // an open one: the shackle up and out on the right
+        {SH_DISC, {44, 16, 17}}, {SH_DISC | SH_CUT, {44, 16, 9}}, {SH_BOX | SH_CUT, {0, 16, 80, 64}},
+        {SH_BOX, {27, 16, 35, 34}}, {SH_BOX, {53, 16, 61, 22}},
+        {SH_BOX, {0, 30, 48, 60}}, {SH_DISC | SH_CUT, {24, 40, 5}}, {SH_BOX | SH_CUT, {22, 40, 26, 52}},
+    };
+    static const Shape SH_FRIENDS[] = {   // two people, one in front of the other
+        {SH_DISC, {50, 16, 9}}, {SH_DISC, {52, 60, 19}},
+        {SH_DISC | SH_CUT, {26, 22, 14}}, {SH_DISC | SH_CUT, {26, 66, 27}},
+        {SH_DISC, {26, 22, 10}}, {SH_DISC, {26, 66, 23}}, {SH_BOX | SH_CUT, {0, 62, 80, 80}},
+    };
+    static const Shape SH_MAIL[] = {   // an envelope and its flap
+        {SH_BOX, {2, 12, 62, 54}}, {SH_SEG | SH_CUT, {6, 18, 32, 36, 3}}, {SH_SEG | SH_CUT, {32, 36, 58, 18, 3}},
+    };
+    static const Shape SH_CHAIR[] = {   // a chair from the front: its back's two rails, the seat
+        {SH_BOX, {14, 2, 22, 62}}, {SH_BOX, {42, 2, 50, 62}}, {SH_BOX, {14, 2, 50, 10}},
+        {SH_BOX, {14, 16, 50, 22}}, {SH_BOX, {6, 30, 58, 40}},
+    };
+    static const Shape SH_SEATED[] = {   // someone sitting on a chair, from the side
+        {SH_QUAD, {6, 6, 14, 6, 18, 36, 10, 36}}, {SH_BOX, {6, 34, 54, 40}}, {SH_BOX, {10, 40, 16, 62}},
+        {SH_BOX, {44, 40, 50, 62}},
+        {SH_DISC | SH_CUT, {30, 10, 12}}, {SH_SEG | SH_CUT, {26, 20, 26, 34, 8}},
+        {SH_SEG | SH_CUT, {26, 30, 52, 30, 8}}, {SH_SEG | SH_CUT, {54, 30, 62, 60, 8}},
+        {SH_DISC, {30, 10, 8}}, {SH_SEG, {26, 20, 26, 30, 5}}, {SH_SEG, {26, 29, 52, 29, 5}},
+        {SH_SEG, {54, 30, 62, 60, 4}},
+    };
+    static const Shape SH_BOOK[] = {   // an open book
+        {SH_QUAD, {2, 12, 30, 16, 30, 56, 2, 52}}, {SH_QUAD, {34, 16, 62, 12, 62, 52, 34, 56}},
+    };
+    struct IconDef {
+        const Shape* shapes;
+        u8 count;
+        u8 width;   // texels
+    };
+#define ICON(a, w) {a, (u8)(sizeof(a) / sizeof(a[0])), w}
+    static const IconDef ICON_DEFS[ICON_COUNT] = {
+        ICON(SH_LOCK, 16), ICON(SH_UNLOCK, 16), ICON(SH_FRIENDS, 20), ICON(SH_MAIL, 16),
+        ICON(SH_CHAIR, 16), ICON(SH_SEATED, 16), ICON(SH_BOOK, 16),
+    };
+#undef ICON
+
+    // Is the point (eighths of a texel) in the shape (quarter texels)?
+    static bool inShape(const Shape& s, int x, int y)
+    {
+        const s8* v = s.v;
+        switch (s.kind & 0x0F) {
+            case SH_BOX: return x >= v[0] * 2 && x < v[2] * 2 && y >= v[1] * 2 && y < v[3] * 2;
+            case SH_DISC: {
+                int dx = x - v[0] * 2, dy = y - v[1] * 2, r = v[2] * 2;
+                return dx * dx + dy * dy < r * r;
+            }
+            case SH_SEG: {
+                float x0 = v[0] * 2, y0 = v[1] * 2, dx = v[2] * 2 - x0, dy = v[3] * 2 - y0, r = v[4] * 2;
+                float len = dx * dx + dy * dy, t = len > 0 ? ((x - x0) * dx + (y - y0) * dy) / len : 0;
+                t = t < 0 ? 0 : t > 1 ? 1 : t;
+                float ex = x - x0 - t * dx, ey = y - y0 - t * dy;
+                return ex * ex + ey * ey < r * r;
+            }
+            default: {   // SH_QUAD
+                for (int i = 0; i < 4; i++) {
+                    int ax = v[2 * i] * 2, ay = v[2 * i + 1] * 2, bx = v[(2 * i + 2) & 7] * 2, by = v[(2 * i + 3) & 7] * 2;
+                    if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0) return false;
+                }
+                return true;
+            }
+        }
+    }
+
+    // The icon centred in the box, into mask[w*h] (the mask's own coordinates); false for none.
+    static bool iconLayout(u8* mask, int w, int h, int icon, int bx0, int by0, int bx1, int by1)
+    {
+        if (icon < 0 || icon >= ICON_COUNT) return false;
+        const IconDef& d = ICON_DEFS[icon];
+        int ox = bx0 + (bx1 - bx0 - d.width) / 2, oy = by0 + (by1 - by0 - ICON_H) / 2;
+        for (int ty = 0; ty < ICON_H; ty++) {
+            for (int tx = 0; tx < d.width; tx++) {
+                int X = ox + tx, Y = oy + ty;
+                if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+                int n = 0;
+                for (int sy = 0; sy < 4; sy++) {
+                    for (int sx = 0; sx < 4; sx++) {
+                        int x = tx * 8 + sx * 2 + 1, y = ty * 8 + sy * 2 + 1;
+                        bool on = false;
+                        for (int k = 0; k < d.count; k++)
+                            if (inShape(d.shapes[k], x, y)) on = !(d.shapes[k].kind & SH_CUT);
+                        n += on;
+                    }
+                }
+                mask[Y * w + X] = (u8)(n * 255 / 16);
+            }
+        }
+        return true;
+    }
+
+    bool iconInBox(u8* tex0, int icon, int x0, int y0, int x1, int y1, int rim)
+    {
+        return renderImpl(tex0, NULL, x0, y0, x1, y1, rim, 1, false, false, icon);
     }
 
     // Pixel letters for a word the font cannot fit (the room's RANDOM in 40 texels: its O and M
@@ -363,10 +479,10 @@ namespace Labels {
     }
 
     static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
-                           bool pixel, bool darkIA4)
+                           bool pixel, bool darkIA4, int icon)
     {
         if (!isPtr((u32)tex0) || *(u32*)tex0 != 0x54455830 /* TEX0 */) return false;
-        if (!findFont()) return false;
+        if (icon < 0 && !findFont()) return false;
         int w = *(u16*)(tex0 + 0x1C), h = *(u16*)(tex0 + 0x1E);
         u32 fmt = *(u32*)(tex0 + 0x20);
         u8* data = tex0 + *(u32*)(tex0 + 0x10);
@@ -390,7 +506,12 @@ namespace Labels {
         if (!buf) return false;
         u8* rimBuf = buf + n;
         memset(buf, 0, n);
-        if (!pixel) {
+        if (icon >= 0) {
+            if (!iconLayout(buf, mw, mh, icon, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0)) {
+                free(buf);
+                return false;
+            }
+        } else if (!pixel) {
             layout(buf, mw, mh, text, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0);
         } else if (!pixelLayout(buf, mw, mh, text, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0)) {
             free(buf);
@@ -684,7 +805,7 @@ namespace Labels {
     // split the room the freed copies left from the rest (1,048,320 bytes the largest, measured).
     // A spacer over the top of the largest free block while the copy is made puts the copy at
     // its bottom; the spacer is freed at once.
-    static void* s_copies[48];
+    static void* s_copies[64];
     static int s_numCopies = 0;
 
     static void* allocLow(u32 size)
