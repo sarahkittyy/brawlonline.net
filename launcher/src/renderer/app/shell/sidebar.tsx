@@ -544,20 +544,14 @@ const SoundsToggle = ({ placement }: { placement?: "right" }) => {
 };
 
 /**
- * The product name as the website's logo (website/index.html, style.css): two lines in Barlow Condensed Black Italic,
- * white with a dark outline, the second set in, on the slanted green menu-button plate.
+ * The product name in the website's logo letters (website/index.html, style.css): Barlow Condensed Black Italic, white
+ * with a dark outline, on one line on the slanted green menu-button plate.
  */
-const Wordmark = () => {
-  const space = PRODUCT_NAME.indexOf(" ");
-  const first = space > 0 ? PRODUCT_NAME.slice(0, space) : PRODUCT_NAME;
-  const rest = space > 0 ? PRODUCT_NAME.slice(space + 1) : "";
-  return (
-    <span className={styles.wordmark} aria-hidden="true">
-      <span className={styles.wordmarkFirst}>{first}</span>
-      {rest && <span className={styles.wordmarkRest}>{rest}</span>}
-    </span>
-  );
-};
+const Wordmark = () => (
+  <span className={styles.wordmark} aria-hidden="true">
+    {PRODUCT_NAME}
+  </span>
+);
 
 /**
  * The current page's highlight is one plate that slides to the page you open (and follows the sidebar folding),

@@ -397,8 +397,8 @@
 
 /* ---- Depth and motion (docs/design/depth-and-motion.md) ---- */
 
-/* The logo as on the website (website/style.css .plate and .wordmark, there in em, so it scales the same): "BRAWL"
-   over "ONLINE" set in, white with a heavy dark outline, on a slanted green frame after Project M's menu buttons. */
+/* The logo in the website's style (website/style.css .plate and .wordmark, there in em, so it scales the same): the
+   name on one line, white with a heavy dark outline, on a slanted green frame after Project M's menu buttons. */
 .logo:not(.logoIcon) {
   --pm-rim: #03190a;
   --pm-edge: #b9f59a;
@@ -409,8 +409,8 @@
   position: relative;
   isolation: isolate;
   margin: 2px 0 0 6px;
-  padding: 0.2em 0.62em 0.24em 0.56em;
-  font-size: 24px;
+  padding: 0.24em 0.62em 0.28em 0.56em;
+  font-size: 22px;
   border-radius: 0;
   transition: transform var(--dur-hover) var(--ease-standard);
 }
@@ -467,15 +467,6 @@
   text-shadow:
     0 0.05em 0 var(--pm-rim),
     0 0.06em 0.18em rgb(0 0 0 / 45%);
-}
-
-.wordmarkFirst,
-.wordmarkRest {
-  display: block;
-}
-
-.wordmarkRest {
-  padding-left: 1.55em;
 }
 
 /* The current page's plate, one for the whole list, sliding to the page that opens (sidebar.tsx useNavIndicator). */
