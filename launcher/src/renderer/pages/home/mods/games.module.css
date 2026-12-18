@@ -583,3 +583,17 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Depth (docs/design/depth-and-motion.md): a tray set into the page. */
+.panel {
+  border-color: transparent;
+  background: var(--tray);
+  box-shadow: var(--tray-shadow);
+}
+
+/* Depth (docs/design/depth-and-motion.md): the games list is a tray. */
+.rail {
+  border-color: transparent;
+  background-color: var(--tray);
+  box-shadow: var(--tray-shadow);
+}

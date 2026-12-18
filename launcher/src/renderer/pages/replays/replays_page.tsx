@@ -58,7 +58,7 @@ const ReplaysTabs = () => {
       <div style={{ padding: "20px 28px 6px" }}>
         {/* The page's name, and the replay and video folders' buttons on its line (they were at a bar's foot). */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", margin: "0 0 6px" }}>
-          <h1 style={{ margin: 0, fontSize: 28, whiteSpace: "nowrap", flex: 1 }}>{CreateAppMessages.replays()}</h1>
+          <h1 style={{ margin: "0 auto 0 0", fontSize: 28, whiteSpace: "nowrap" }}>{CreateAppMessages.replays()}</h1>
           <FolderButtons row={true} />
         </div>
         {/* (The first tab's underline from the page's edge, where the bar and the rows start: the tab list's

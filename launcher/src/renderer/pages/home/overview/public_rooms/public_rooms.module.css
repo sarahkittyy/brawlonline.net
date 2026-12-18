@@ -628,3 +628,40 @@
   margin: 6px 12px;
   background-color: var(--line-soft);
 }
+
+/* ---- Depth and motion (docs/design/depth-and-motion.md): the list is a tray set into the page under its heading,
+   the rows scroll under its top edge, and a row lights up under the pointer. ---- */
+.body {
+  background-color: var(--tray);
+  box-shadow: var(--tray-shadow);
+}
+
+.list {
+  padding: 6px;
+}
+
+.row {
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    transform var(--dur-press) var(--ease-standard);
+}
+
+.row:hover,
+.row.hover {
+  background-color: var(--tile-hover);
+}
+
+.row:active,
+.row.pressed {
+  transform: scale(0.99);
+}
+
+.row.own,
+.row.own:hover,
+.row.own:active {
+  background-color: var(--tile);
+}
+
+.list > li.separator {
+  background-color: rgb(255 255 255 / 6%);
+}

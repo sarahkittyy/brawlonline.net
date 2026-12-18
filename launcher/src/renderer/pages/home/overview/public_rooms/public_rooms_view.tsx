@@ -18,6 +18,7 @@ import { FriendsIcon } from "@/components/social/friend_icons";
 import { SocialMessages } from "@/components/social/social.messages";
 import { SplitButton } from "@/components/split_button/split_button";
 import { UserName } from "@/components/user_name/user_name";
+import { useListMotion } from "@/lib/motion/use_list_motion";
 import type { GamePickItem } from "@/pages/play/game_pick_menu";
 import { GamePickMenu } from "@/pages/play/game_pick_menu";
 import type { PublicRoom, RoomMode, YourRoom } from "@/services/backend/types";
@@ -115,6 +116,7 @@ export const PublicRoomsView = ({
   roomArt,
 }: PublicRoomsViewProps) => {
   const [pickAnchor, setPickAnchor] = useState<HTMLElement | null>(null);
+  const listRef = useListMotion<HTMLUListElement>();
   return (
     <section className={styles.block}>
       <div className={styles.bar}>
@@ -243,7 +245,7 @@ export const PublicRoomsView = ({
         const top = pinOwn(own ? [own, ...state.rooms] : state.rooms, yourRoom?.code);
         const below = own ? others.filter((r) => r !== own) : others;
         return (
-          <ul className={styles.list}>
+          <ul ref={listRef} className={styles.list}>
             {top.map(renderRoom)}
             {top.length > 0 && below.length > 0 && (
               <li className={styles.separator} role="separator" data-testid="other-games-rooms" />

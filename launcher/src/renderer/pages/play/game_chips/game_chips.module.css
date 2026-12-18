@@ -293,3 +293,9 @@
   background: var(--accent-primary);
   box-shadow: 0 0 0 2px var(--page);
 }
+
+/* Pressed: the chip gives a little (docs/design/depth-and-motion.md). */
+.chip:active:not(.dragging) {
+  transform: scale(0.96);
+  transition-duration: var(--dur-press);
+}

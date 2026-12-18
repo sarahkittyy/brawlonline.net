@@ -318,7 +318,9 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
       <div className={styles.listColumn}>
         <div className={styles.header}>
           <div className={styles.titleRow}>
-            <Typography variant="h5">{Messages.rulesets()}</Typography>
+            <Typography variant="h5" component="h1">
+              {Messages.rulesets()}
+            </Typography>
             {/* The page's words behind an icon, as on Other Games: they took a short window's list (Sarah's board). */}
             <Tooltip title={Messages.intro()} placement="bottom-start">
               <span className={styles.info} tabIndex={0} aria-label={Messages.intro()} data-testid="rulesets-intro">

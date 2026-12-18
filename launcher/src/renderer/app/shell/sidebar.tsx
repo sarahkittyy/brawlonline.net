@@ -16,7 +16,7 @@ import { clsx } from "clsx";
 import log from "electron-log";
 import debounce from "lodash/debounce";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useMatch, useResolvedPath } from "react-router-dom";
+import { Link, useLocation, useMatch, useResolvedPath } from "react-router-dom";
 
 import { ActivateOnlineDialog } from "@/app/header/activate_online_dialog";
 import { BugReportButton } from "@/app/header/bug_report/bug_report_button";
@@ -103,6 +103,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const toolTip = folded ? "right" : undefined;
   const foldLabel = folded ? Messages.openSidebar() : Messages.foldSidebar();
   const fit = useFoldedFit(folded);
+  const { navRef, indicatorRef } = useNavIndicator(folded);
 
   return (
     <aside
@@ -123,7 +124,8 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             </div>
           </div>
           <SetupStatus onClick={() => onPlay()} folded={folded} />
-          <nav className={styles.nav}>
+          <nav ref={navRef} className={styles.nav} data-indicator="">
+            <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
             {items.map((item) => (
               <NavLink key={item.subpath} item={item} folded={folded} />
             ))}
@@ -519,7 +521,7 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
         aria-label={folded ? PRODUCT_NAME : undefined}
         data-testid="sidebar-logo"
       >
-        {folded ? <img src={logo} alt="" width={32} height={32} draggable={false} /> : PRODUCT_NAME}
+        {folded ? <img src={logo} alt="" width={32} height={32} draggable={false} /> : <Wordmark />}
       </ButtonBase>
     </Tooltip>
   );
@@ -540,3 +542,56 @@ const SoundsToggle = ({ placement }: { placement?: "right" }) => {
     </Tooltip>
   );
 };
+
+/**
+ * The product name as a logo: its first word in Brawl's title letters with a dark outline, the rest on a slanted tag
+ * in the theme's colour, both leaning forward like Smash's own menus (docs/design/depth-and-motion.md).
+ */
+const Wordmark = () => {
+  const space = PRODUCT_NAME.indexOf(" ");
+  const first = space > 0 ? PRODUCT_NAME.slice(0, space) : PRODUCT_NAME;
+  const rest = space > 0 ? PRODUCT_NAME.slice(space + 1) : "";
+  return (
+    <span className={styles.wordmark}>
+      <span className={styles.wordmarkFirst}>{first}</span>
+      {rest && <span className={styles.wordmarkTag}>{rest}</span>}
+    </span>
+  );
+};
+
+/**
+ * The current page's highlight is one plate that slides to the page you open (and follows the sidebar folding),
+ * instead of jumping from one row to the next.
+ */
+function useNavIndicator(folded: boolean) {
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  const { pathname } = useLocation();
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const plate = indicatorRef.current;
+    if (!nav || !plate) {
+      return;
+    }
+    const place = (animate: boolean) => {
+      const on = nav.querySelector<HTMLElement>("[aria-current=page]");
+      if (!on) {
+        plate.style.opacity = "0";
+        placed.current = false;
+        return;
+      }
+      plate.style.transition = animate && placed.current ? "" : "none";
+      plate.style.opacity = "1";
+      plate.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+      plate.style.width = `${on.offsetWidth}px`;
+      plate.style.height = `${on.offsetHeight}px`;
+      placed.current = true;
+    };
+    place(true);
+    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => place(false)) : null;
+    resize?.observe(nav);
+    return () => resize?.disconnect();
+  }, [pathname, folded]);
+  return { navRef, indicatorRef };
+}

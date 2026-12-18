@@ -394,3 +394,86 @@
 .folded .badges > svg {
   display: none;
 }
+
+/* ---- Depth and motion (docs/design/depth-and-motion.md) ---- */
+
+/* The logo: "Brawl" in the title letters with a dark outline, "Online" on a slanted tag in the theme's colour. */
+.logo:not(.logoIcon) {
+  padding: 4px 8px;
+  font-size: 21px;
+  transition: transform var(--dur-hover) var(--ease-standard);
+}
+
+.logo:not(.logoIcon):hover {
+  background-color: transparent;
+  transform: scale(1.03);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transform: skewX(-8deg);
+}
+
+.wordmarkFirst {
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px rgb(0 0 0 / 60%);
+}
+
+.wordmarkTag {
+  padding: 1px 7px 2px;
+  border-radius: 3px;
+  font-size: 15px;
+  color: #fff;
+  background-color: var(--accent-primary);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%);
+  transform: skewX(-8deg);
+  transition: transform var(--dur-hover) var(--ease-standard);
+}
+
+.logo:hover .wordmarkTag {
+  transform: skewX(-8deg) translateX(2px);
+}
+
+/* The current page's plate, one for the whole list, sliding to the page that opens (sidebar.tsx useNavIndicator). */
+.nav[data-indicator] {
+  position: relative;
+}
+
+.indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background-color: var(--raised-hover);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform var(--dur-small) var(--ease-standard),
+    width var(--dur-small) var(--ease-standard),
+    height var(--dur-small) var(--ease-standard),
+    opacity var(--dur-hover);
+}
+
+:root[data-game-frames] .indicator {
+  background: none;
+  border: 7px solid transparent;
+  border-image: var(--theme-selected-source) 7 7 7 7 fill / 7px stretch;
+}
+
+.nav[data-indicator] .navItem {
+  position: relative;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    color var(--dur-hover) var(--ease-standard);
+}
+
+/* The plate draws the current page; the row itself only keeps its layout (the frame's edges) and its white text. */
+.nav[data-indicator] .on,
+:root[data-game-frames] .nav[data-indicator] .on {
+  background: none;
+  border-image: none;
+}

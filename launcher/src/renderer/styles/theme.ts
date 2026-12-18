@@ -159,6 +159,30 @@ const addOverrides = (theme: Theme, palette: ThemePalette, frames: ThemeFrames) 
           color: "primary",
         },
       },
+      // Overlays float over the page (docs/design/depth-and-motion.md, level 3).
+      MuiPopover: {
+        styleOverrides: {
+          paper: { boxShadow: "var(--overlay-shadow)" },
+        },
+      },
+      MuiMenu: {
+        styleOverrides: {
+          paper: { boxShadow: "var(--overlay-shadow)" },
+        },
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          root: {
+            transition: [
+              "background-color var(--dur-hover) var(--ease-standard)",
+              "color var(--dur-hover) var(--ease-standard)",
+              "transform var(--dur-press) var(--ease-standard)",
+            ].join(", "),
+            // Pressed, it gives a little.
+            "&:active:not(.Mui-disabled)": { transform: "scale(0.97)" },
+          },
+        },
+      },
       MuiPaper: {
         styleOverrides: {
           root: {
@@ -236,6 +260,16 @@ const addOverrides = (theme: Theme, palette: ThemePalette, frames: ThemeFrames) 
         styleOverrides: {
           root: {
             borderRadius: "10px",
+            // Pressed buttons give a little (styles/_depth_motion.scss); MUI's own colour fades keep running.
+            transition: [
+              "background-color var(--dur-hover) var(--ease-standard)",
+              "border-color var(--dur-hover) var(--ease-standard)",
+              "color var(--dur-hover) var(--ease-standard)",
+              "filter var(--dur-hover) var(--ease-standard)",
+              "transform var(--dur-press) var(--ease-standard)",
+            ].join(", "),
+            // Pressed, it gives a little.
+            "&:active:not(.Mui-disabled)": { transform: "scale(0.97)" },
           },
           contained: {
             fontWeight: 700,

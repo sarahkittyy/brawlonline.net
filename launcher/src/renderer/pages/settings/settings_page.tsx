@@ -279,7 +279,7 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
   const isAside = (item: SettingsEntry) => isSettingsAction(item) || item.aside === true;
 
   return (
-    <div className={clsx(styles.window, isMac && styles.mac)}>
+    <div className={clsx(styles.window, isMac && styles.mac, "ppoPageEnter")}>
       <nav className={styles.side} id="settings-view">
         <label className={styles.search}>
           <SearchRoundedIcon />

@@ -402,3 +402,10 @@ label.label {
   width: 38px;
   text-align: right;
 }
+
+/* Depth (docs/design/depth-and-motion.md): a tray set into the page. */
+.panel {
+  border-color: transparent;
+  background: var(--tray);
+  box-shadow: var(--tray-shadow);
+}

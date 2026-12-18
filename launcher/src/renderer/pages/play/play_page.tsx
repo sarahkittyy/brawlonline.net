@@ -78,7 +78,7 @@ export const PlayPage = React.memo(function PlayPage() {
     known && home.tickedGames.length > 0 && home.tickedGames.every((g) => !g.caps.online) ? home.tickedGames : null;
   const hasRanked = !known || home.tickedGames.some((g) => g.caps.ranked);
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-stagger="">
       <div className={styles.head}>
         <h1 className={styles.title}>{PlayButtonMessages.play()}</h1>
         {online != null && (

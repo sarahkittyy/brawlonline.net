@@ -1,5 +1,5 @@
 import React from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { LoginDialog } from "@/app/header/login_dialog";
 import { PlayersRail } from "@/app/shell/players_rail";
@@ -71,21 +71,23 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         }}
       >
         <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "auto", display: "flex" }}>
-          <Routes>
-            {menuItems.map((item) => {
-              const element = item.private ? (
-                <AuthGuard fallback={<LoginNotice />} render={(user) => <item.Component user={user} />} />
-              ) : (
-                <item.Component />
-              );
-              return <Route key={item.subpath} path={`${item.subpath}/*`} element={element} />;
-            })}
-            {/* The Home tabs' old addresses (route memory, links, page requests). */}
-            <Route path="home/spectate/*" element={<Navigate replace={true} to="/main/spectate" />} />
-            <Route path="home/mods/*" element={<Navigate replace={true} to="/main/other-games" />} />
-            <Route path="home/*" element={<Navigate replace={true} to="/main/play" />} />
-            {defaultRoute && <Route path="*" element={<Navigate replace={true} to={`${defaultRoute.subpath}`} />} />}
-          </Routes>
+          <PageEnter>
+            <Routes>
+              {menuItems.map((item) => {
+                const element = item.private ? (
+                  <AuthGuard fallback={<LoginNotice />} render={(user) => <item.Component user={user} />} />
+                ) : (
+                  <item.Component />
+                );
+                return <Route key={item.subpath} path={`${item.subpath}/*`} element={element} />;
+              })}
+              {/* The Home tabs' old addresses (route memory, links, page requests). */}
+              <Route path="home/spectate/*" element={<Navigate replace={true} to="/main/spectate" />} />
+              <Route path="home/mods/*" element={<Navigate replace={true} to="/main/other-games" />} />
+              <Route path="home/*" element={<Navigate replace={true} to="/main/play" />} />
+              {defaultRoute && <Route path="*" element={<Navigate replace={true} to={`${defaultRoute.subpath}`} />} />}
+            </Routes>
+          </PageEnter>
         </main>
         {/* Over the pages' top padding, under the chat's windows (after it, they win). */}
         <WindowDragStrip height={16} />
@@ -104,3 +106,16 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
     </div>
   );
 });
+
+/**
+ * The page, keyed by the sidebar page it belongs to: opening another page plays its entrance (it rises a few pixels as
+ * it fades in, docs/design/depth-and-motion.md); moving inside a page (a tab, a filter) does not.
+ */
+const PageEnter = ({ children }: { children: React.ReactNode }) => {
+  const page = useLocation().pathname.split("/")[2] ?? "";
+  return (
+    <div key={page} className="ppoPageEnter" style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}>
+      {children}
+    </div>
+  );
+};

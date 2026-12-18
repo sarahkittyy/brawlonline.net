@@ -43,6 +43,7 @@ import { RoomNameField } from "@/components/room_name/room_name_field";
 import { UserName } from "@/components/user_name/user_name";
 import { brawlbackConnected } from "@/lib/brawlback/use_brawlback";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import { useListMotion } from "@/lib/motion/use_list_motion";
 import { PublicRoomsMessages } from "@/pages/home/overview/public_rooms/public_rooms.messages";
 
 import type { BrawlbackRoomsViewProps } from "./brawlback_rooms_view";
@@ -817,6 +818,7 @@ const PublicRoomsBlock = ({
   // "Joins with": a game picked for one room only (by its code), each game's card against a
   // room's, and the open menu (`joinAfter`: opened by Join, which joins once a game is picked).
   const [pickedHere, setPickedHere] = useState<Record<string, string>>({});
+  const roomListRef = useListMotion<HTMLUListElement>();
   const [checks, setChecks] = useState<Record<string, CardCheckState>>({});
   const [menu, setMenu] = useState<{
     code: string;
@@ -877,7 +879,7 @@ const PublicRoomsBlock = ({
   } else {
     // As Home > Overview's rooms: the whole row joins.
     content = (
-      <ul className={styles.roomList}>
+      <ul ref={roomListRef} className={styles.roomList}>
         {listed.map((room) => {
           const match = matchOf(room);
           // A game of the catalog the player does not have: Join downloads it first, rather than joining with

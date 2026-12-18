@@ -1,8 +1,8 @@
 # Depth and motion in the launcher
 
-A proposal for giving the launcher depth (surfaces that read as objects in front of or behind each other) and
-motion (changes that move instead of cutting). Board card, 2026-12-17. Nothing here is built yet; the prototype in §6 is
-a style layer over the real Play page components in a scratch Storybook.
+Giving the launcher depth (surfaces that read as objects in front of or behind each other) and motion (changes that
+move instead of cutting). Board card, 2026-12-17. §1-§8 are the research and the first proposal; §9 is what was built
+after the prototype was reviewed, and where it differs from the proposal, §9 holds.
 
 ## 1. Where the launcher is today
 
@@ -255,3 +255,33 @@ style layer (`depth.tsx`) that applies the tokens above, inside the whole-window
 - MDN, [prefers-reduced-motion](https://developer.mozilla.org/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion); Chrome, [Same-document view transitions](https://developer.chrome.com/docs/web-platform/view-transitions/same-document); [Scrollability affordance hints](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-atoms/scrollability-affordance-hints)
 - Neumorphism and contrast: [Axess Lab](https://axesslab.com/neumorphism/); [LogRocket](https://blog.logrocket.com/ux-design/neumorphism-ui-design)
 - Riot, [Under the hood of the League Client's Hextech UI](https://technology.riotgames.com/node/57)
+
+## 9. Built (round 2, 2026-12-18)
+
+The prototype's review changed four things before it was built:
+
+- **Inset, not raised.** Raised panels with drop shadows read as everything pushing forward. Containers are now
+  *trays set into the page* (`--tray`, `--tray-shadow` in `styles/_depth_motion.scss`): darker than the page, their
+  shadow inside the top edge, a 1 px lit lip under them. Lists sit in trays, so rows scroll under the top edge. Rows
+  are flat until hovered (`--tile-hover`). Only overlays (popovers, menus) float, with `--overlay-shadow`.
+- **No gradients** on any surface, and **no ledge** under the framed Play buttons (it read as an underline). Buttons
+  answer with motion instead: every MUI button and icon button scales to 97 % while pressed; chips to 96 %.
+- **Something of Smash.** The sidebar's product name is a wordmark (sidebar.tsx `Wordmark`): the first word in
+  Brawl's title letters with a dark outline, the rest on a slanted tag in the theme colour, both leaning forward. Page
+  titles (`main h1`) lean the same way with an outline and an accent slash under their lower half; section headings
+  (`main h2`) get a short accent slash before them. All from the product name and existing strings, no new words.
+- **More motion.** Opening a page plays its entrance (app.tsx `PageEnter`, keyed by sidebar page; Settings too);
+  Play's parts arrive top to bottom (`data-stagger`); the sidebar's current-page plate is one element that slides to
+  the page opened (`useNavIndicator`); live lists use `lib/motion/use_list_motion.ts` (the Play page's public rooms
+  and Other Games' rooms): the first rows stagger in, a new room drops in with a short glow in the theme colour while
+  the rows under it slide down, a room that goes fades where it was while the rest slide up, a room that moves
+  slides. It reads the DOM (MutationObserver and offsets), so any keyed list can take it with one ref. Spectate's
+  list keeps its own scroll anchoring, so it does not use it.
+
+Entrances use `cubic-bezier(0.22, 0.61, 0.36, 1)` over 320 ms and rise 14 px: Material's emphasized decelerate was
+78 % done 50 ms in, so the entrance was hardly seen. With the OS's reduce-motion setting, nothing travels (`--rise`
+0, the hook only fades) and durations drop to 120 ms.
+
+Trays: Play's panel and public rooms list, Other Games' rooms section (head on the panel, rows in the tray) and games
+list, Spectate's live games, Settings' groups and Mod Versions' cards. The queue box, the leaderboard (sticky opaque
+cells) and the players rail keep their look.
