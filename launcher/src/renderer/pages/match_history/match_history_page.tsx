@@ -123,7 +123,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   return (
     <div className={styles.page}>
       <div className={styles.head}>
-        <h1 className={styles.title}>{CreateAppMessages.matchesAndReplays()}</h1>
+        <h1 className={styles.title}>{CreateAppMessages.replays()}</h1>
         <span style={{ flex: 1 }} />
         <Button
           size="small"
