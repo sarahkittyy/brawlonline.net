@@ -652,8 +652,9 @@ export const MatchRow = React.memo(function MatchRow({
 /**
  * A set with one game here: nothing to open, so the game's line is the row, and it looks like one: flat and lower than
  * a set's card, its stage's picture faded in behind its right side (the stage's name on hover) where a set has its
- * tiles, the game's length (or the render's progress, a click cancels it), then Render (as a set's games have it), Play
- * and the "..." menu (Reveal location, Delete) where a set has Play and the arrow. A click opens the game's stats page.
+ * tiles, the game's length (or the render's progress, a click cancels it), then Render (as a set's games have it),
+ * Practice in Training (a Project+ game's, as a set's games have it), Play and the "..." menu (Reveal location, Delete)
+ * where a set has Play and the arrow. A click opens the game's stats page.
  */
 const OneGameSet = ({
   set,
@@ -668,8 +669,9 @@ const OneGameSet = ({
 }) => {
   const file = set.games[0];
   const game = file.game;
-  // Its buttons column has room for three: Practice in Training is in its "..." menu.
-  const actions = useGameActions(set.games, { practiceInMenu: true });
+  const actions = useGameActions(set.games);
+  const practiceInTraining = usePracticeInTraining();
+  const practicable = isPracticable(file);
   const render = actions.renders.get(file.fullPath);
   const stageIconOf = useStageIcon(gameOfBuild(game.gameBuild) ?? undefined);
   const stage = game.stageId != null ? gameStageInfo(gameOfRecording(game.gameBuild).id, game.stageId) : undefined;
@@ -677,7 +679,12 @@ const OneGameSet = ({
   const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
   return (
     <div
-      className={clsx(styles.set, styles.oneGameSet, playing && styles.setPlaying)}
+      className={clsx(
+        styles.set,
+        styles.oneGameSet,
+        practicable && styles.oneGamePractice,
+        playing && styles.setPlaying,
+      )}
       data-result={result ?? undefined}
     >
       {picture ? <img className={styles.oneGameStage} src={picture} alt="" draggable={false} /> : null}
@@ -715,6 +722,13 @@ const OneGameSet = ({
               <RenderVideoIcon />
             </IconButton>
           </Tooltip>
+          {practicable && (
+            <Tooltip title={ProjectPunchMessages.practice()}>
+              <IconButton size="small" onClick={() => void practiceInTraining(file.fullPath)}>
+                <LabIcon />
+              </IconButton>
+            </Tooltip>
+          )}
           <Tooltip title={ReplayFileMessages.launchReplay()}>
             <IconButton size="small" onClick={() => actions.play(0)}>
               <PlayCircleOutlineIcon />
@@ -922,11 +936,11 @@ const StageTile = ({ game, me, className }: { game: FileResult; me: Me; classNam
   );
 };
 
-/** A render's state, as the Render button's tooltip says it (a click cancels it). */
 /** Practice in Training (P+ Training Mode plays it with takeover): Project+'s own replays, not a mod's. */
 const isPracticable = (file: FileResult) =>
   gameOfRecording(file.game.gameBuild).name == null && /\.brep$/i.test(file.fullPath);
 
+/** A render's state, as the Render button's tooltip says it (a click cancels it). */
 const renderLabelOf = (render: RenderJobInfo | undefined) =>
   render?.state === "queued"
     ? ReplayFileMessages.renderWaiting()
@@ -938,7 +952,7 @@ const renderLabelOf = (render: RenderJobInfo | undefined) =>
  * What a set's games do: open the stats page (its previous and next are the set's games), Play (the set as the
  * playback's << >>), Render (w/ Music / No Music) and the "..." menu (Reveal location, Delete).
  */
-function useGameActions(games: FileResult[], { practiceInMenu = false }: { practiceInMenu?: boolean } = {}) {
+function useGameActions(games: FileResult[]) {
   const { replayService, dolphinService } = useServices();
   const { renderHighlights } = useDolphinActions(dolphinService);
   const presenter = useReplayPresenter();
@@ -970,20 +984,6 @@ function useGameActions(games: FileResult[], { practiceInMenu = false }: { pract
     }
   };
   const openMenu = (index: number, anchorEl: HTMLElement) => setMenu({ index, anchorEl });
-  const practiceInTraining = usePracticeInTraining();
-  const practiceItems = (index: number) =>
-    practiceInMenu && isPracticable(games[index])
-      ? [
-          {
-            onClick: () => {
-              void practiceInTraining(games[index].fullPath);
-              setMenu(null);
-            },
-            icon: <LabIcon fontSize="small" />,
-            label: ProjectPunchMessages.practice(),
-          },
-        ]
-      : [];
   const reveal = () => {
     if (menu) {
       window.launcher.shell.showItemInFolder(games[menu.index].fullPath);
@@ -1058,7 +1058,6 @@ function useGameActions(games: FileResult[], { practiceInMenu = false }: { pract
         onClose={() => setMenu(null)}
         onClick={(e) => e.stopPropagation()}
         items={[
-          ...(menu ? practiceItems(menu.index) : []),
           { onClick: reveal, icon: <FolderIcon fontSize="small" />, label: FileListMessages.revealLocation() },
           { onClick: remove, icon: <DeleteIcon fontSize="small" />, label: FileListMessages.delete() },
         ]}

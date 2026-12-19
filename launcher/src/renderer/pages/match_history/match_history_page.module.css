@@ -233,6 +233,11 @@
   box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 
+/* A Project+ game's: four, Practice in Training before Play (as a set's games have it). */
+.oneGamePractice {
+  --set-buttons: 140px;
+}
+
 .oneGameSet .setRow {
   position: relative;
   padding-top: 5px;
