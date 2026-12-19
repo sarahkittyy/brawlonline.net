@@ -532,7 +532,7 @@ function setScore(
 
 /**
  * A set: the mode and time, the other players, the score, a stage tile for each game here, Play (the set's games in
- * order) and the arrow that lists its games.
+ * order) and the arrow that lists its games. A set of one game here has no arrow (OneGameSet).
  */
 export const MatchRow = React.memo(function MatchRow({
   set,
@@ -553,6 +553,9 @@ export const MatchRow = React.memo(function MatchRow({
   const playInList = useReplayListPlayer();
   const paths = set.games.map((g) => g.fullPath);
   const toggle = () => onToggle?.(set.key);
+  if (set.games.length === 1) {
+    return <OneGameSet set={set} me={me} viewer={viewer} myUid={myUid} result={result} />;
+  }
   return (
     <div className={clsx(styles.set, open && styles.setOpen)} data-result={result ?? undefined}>
       <div
@@ -598,6 +601,82 @@ export const MatchRow = React.memo(function MatchRow({
     </div>
   );
 });
+
+/**
+ * A set with one game here: nothing to open, so the game's line is the row. Beside its tile the stage and the length
+ * (or the render's progress, a click cancels it); Play and the "..." menu (Render, Reveal location, Delete) where a set
+ * has Play and the arrow; a click opens the game's stats page.
+ */
+const OneGameSet = ({
+  set,
+  me,
+  viewer,
+  myUid,
+  result,
+}: {
+  set: MatchSet;
+  me: Me;
+  viewer: Me;
+  myUid: string | undefined;
+  result: ReturnType<typeof setResult>;
+}) => {
+  const file = set.games[0];
+  const game = file.game;
+  const actions = useGameActions(set.games);
+  const render = actions.renders.get(file.fullPath);
+  const stage = game.stageId != null ? gameStageInfo(gameOfRecording(game.gameBuild).id, game.stageId) : undefined;
+  const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
+  return (
+    <div className={clsx(styles.set, playing && styles.setPlaying)} data-result={result ?? undefined}>
+      <div
+        className={styles.setRow}
+        // Only a click on the row itself: the menu and a player's hover card are portals, whose clicks React bubbles.
+        onClick={(e) => e.currentTarget.contains(e.target as Node) && actions.select(0)}
+        data-part="game"
+      >
+        {set.item ? (
+          <ServerSet item={set.item} myUid={myUid} replays={set.replays} games={set.games} />
+        ) : (
+          <LocalSet games={set.games} me={me} time={set.time} />
+        )}
+        <div className={styles.tiles} data-part="tiles">
+          <StageTile game={file} me={viewer} />
+          <div className={styles.oneGame}>
+            <div className={styles.gameStageName}>{stage?.name ?? ReplayFileMessages.unknownStage()}</div>
+            {render ? (
+              <div
+                className={clsx(styles.small, styles.renderNote)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  actions.cancelRender(render);
+                }}
+              >
+                {renderLabelOf(render)}
+              </div>
+            ) : (
+              <div className={styles.small}>
+                {game.lastFrame != null ? convertFrameCountToDurationString(game.lastFrame, "long") : null}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className={styles.setButtons} onClick={(e) => e.stopPropagation()}>
+          <Tooltip title={ReplayFileMessages.launchReplay()}>
+            <IconButton size="small" onClick={() => actions.play(0)}>
+              <PlayCircleOutlineIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={ReplayFileMessages.moreOptions()}>
+            <IconButton size="small" onClick={(e) => actions.openMenu(0, e.currentTarget, true)}>
+              <MoreHorizIcon />
+            </IconButton>
+          </Tooltip>
+        </div>
+      </div>
+      {actions.menus}
+    </div>
+  );
+};
 
 /** A server set's mode, time, other players and score. */
 const ServerSet = ({
@@ -789,25 +868,33 @@ const StageTile = ({ game, me }: { game: FileResult; me: Me }) => {
   );
 };
 
+/** A render's state, as the Render button's tooltip says it (a click cancels it). */
+const renderLabelOf = (render: RenderJobInfo | undefined) =>
+  render?.state === "queued"
+    ? ReplayFileMessages.renderWaiting()
+    : render
+    ? ReplayFileMessages.renderingToVideo(Math.round((render.progress ?? 0) * 100))
+    : ReplayFileMessages.renderToVideo();
+
 /**
- * An opened set's games, one line each: its number, stage, characters (the player's first, the losers greyed),
- * length, Render, the "..." menu and Play. Play keeps the set as the playback's << >>; a click opens the game's stats
- * page, which steps through the set.
+ * What a set's games do: open the stats page (its previous and next are the set's games), Play (the set as the
+ * playback's << >>), Render (w/ Music / No Music) and the "..." menu (Reveal location, Delete; with the Render items
+ * first for a set of one game, which has no Render button).
  */
-const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
+function useGameActions(games: FileResult[]) {
   const { replayService, dolphinService } = useServices();
   const { renderHighlights } = useDolphinActions(dolphinService);
   const presenter = useReplayPresenter();
   const { goToReplayStatsPage } = useReplayBrowserNavigation();
   const playInList = useReplayListPlayer();
-  const matchRenders = useMatchRenders();
+  const renders = useMatchRenders();
   const queryClient = useQueryClient();
   const { showError, showSuccess } = useToasts();
-  const [menu, setMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<{ index: number; anchorEl: HTMLElement; withRender: boolean } | null>(null);
   const [renderMenu, setRenderMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
   const paths = games.map((g) => g.fullPath);
 
-  const onSelect = (index: number) => {
+  const select = (index: number) => {
     // The stats page's previous and next are the set's games.
     useReplays.setState((state) => {
       state.files = games;
@@ -815,6 +902,18 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
     presenter.selectFile(games[index], index, games.length);
     goToReplayStatsPage(games[index].fullPath);
   };
+  const play = (index: number) => void playInList(paths, paths[index]);
+  const cancelRender = (render: RenderJobInfo) => void dolphinService.cancelRender(render.jobId);
+  const openRender = (index: number, anchorEl: HTMLElement) => {
+    const render = renders.get(games[index].fullPath);
+    if (render) {
+      cancelRender(render);
+    } else {
+      setRenderMenu({ index, anchorEl });
+    }
+  };
+  const openMenu = (index: number, anchorEl: HTMLElement, withRender = false) =>
+    setMenu({ index, anchorEl, withRender });
   const reveal = () => {
     if (menu) {
       window.launcher.shell.showItemInFolder(games[menu.index].fullPath);
@@ -837,45 +936,59 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
     setMenu(null);
   };
   // Render to video: the whole game, as the Replays list rendered it (Settings > Clips), named as the replay is.
-  const renderGame = (music: boolean) => {
-    if (renderMenu) {
-      const file = games[renderMenu.index];
-      void renderHighlights({
-        items: [{ path: file.fullPath, startFrame: 0, endFrame: 0 }],
-        names: [file.fileName.replace(/\.brep$/i, "")],
-        music,
-        combo: false,
-        wholeMatch: true,
-      });
+  const renderGame = (index: number, music: boolean) => {
+    const file = games[index];
+    void renderHighlights({
+      items: [{ path: file.fullPath, startFrame: 0, endFrame: 0 }],
+      names: [file.fileName.replace(/\.brep$/i, "")],
+      music,
+      combo: false,
+      wholeMatch: true,
+    });
+  };
+  const renderItems = (index: number, close: () => void) => {
+    const render = renders.get(games[index].fullPath);
+    if (render) {
+      return [
+        {
+          onClick: () => {
+            cancelRender(render);
+            close();
+          },
+          icon: <RenderVideoIcon fontSize="small" />,
+          label: renderLabelOf(render),
+        },
+      ];
     }
-    setRenderMenu(null);
+    return [
+      {
+        onClick: () => {
+          renderGame(index, true);
+          close();
+        },
+        icon: <MusicNoteIcon fontSize="small" />,
+        label: ReplayFileMessages.renderWithMusic(),
+      },
+      {
+        onClick: () => {
+          renderGame(index, false);
+          close();
+        },
+        icon: <MusicOffIcon fontSize="small" />,
+        label: ReplayFileMessages.renderNoMusic(),
+      },
+    ];
   };
 
-  return (
-    <div className={styles.games} onClick={(e) => e.stopPropagation()}>
-      {games.map((file, index) => {
-        const render = matchRenders.get(file.fullPath);
-        return (
-          <SetGame
-            key={file.fullPath}
-            file={file}
-            number={index + 1}
-            me={me}
-            render={render}
-            onSelect={() => onSelect(index)}
-            onPlay={() => void playInList(paths, paths[index])}
-            onRender={(anchorEl) =>
-              render ? void dolphinService.cancelRender(render.jobId) : setRenderMenu({ index, anchorEl })
-            }
-            onMenu={(anchorEl) => setMenu({ index, anchorEl })}
-          />
-        );
-      })}
+  const menus = (
+    <>
       <IconMenu
         anchorEl={menu?.anchorEl}
         open={menu != null}
         onClose={() => setMenu(null)}
+        onClick={(e) => e.stopPropagation()}
         items={[
+          ...(menu?.withRender ? renderItems(menu.index, () => setMenu(null)) : []),
           { onClick: reveal, icon: <FolderIcon fontSize="small" />, label: FileListMessages.revealLocation() },
           { onClick: remove, icon: <DeleteIcon fontSize="small" />, label: FileListMessages.delete() },
         ]}
@@ -884,19 +997,37 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
         anchorEl={renderMenu?.anchorEl}
         open={renderMenu != null}
         onClose={() => setRenderMenu(null)}
-        items={[
-          {
-            onClick: () => renderGame(true),
-            icon: <MusicNoteIcon fontSize="small" />,
-            label: ReplayFileMessages.renderWithMusic(),
-          },
-          {
-            onClick: () => renderGame(false),
-            icon: <MusicOffIcon fontSize="small" />,
-            label: ReplayFileMessages.renderNoMusic(),
-          },
-        ]}
+        onClick={(e) => e.stopPropagation()}
+        items={renderMenu ? renderItems(renderMenu.index, () => setRenderMenu(null)) : []}
       />
+    </>
+  );
+  return { select, play, openMenu, openRender, cancelRender, renders, menus };
+}
+
+/**
+ * An opened set's games, one line each: its number, stage, characters (the player's first, the losers greyed),
+ * length, Render, the "..." menu and Play. Play keeps the set as the playback's << >>; a click opens the game's stats
+ * page, which steps through the set.
+ */
+const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
+  const actions = useGameActions(games);
+  return (
+    <div className={styles.games} onClick={(e) => e.stopPropagation()}>
+      {games.map((file, index) => (
+        <SetGame
+          key={file.fullPath}
+          file={file}
+          number={index + 1}
+          me={me}
+          render={actions.renders.get(file.fullPath)}
+          onSelect={() => actions.select(index)}
+          onPlay={() => actions.play(index)}
+          onRender={(anchorEl) => actions.openRender(index, anchorEl)}
+          onMenu={(anchorEl) => actions.openMenu(index, anchorEl)}
+        />
+      ))}
+      {actions.menus}
     </div>
   );
 };
@@ -930,12 +1061,7 @@ const SetGame = ({
     (a, b) => Number(b.port === mine) - Number(a.port === mine) || a.port - b.port,
   );
   const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
-  const renderLabel =
-    render?.state === "queued"
-      ? ReplayFileMessages.renderWaiting()
-      : render
-      ? ReplayFileMessages.renderingToVideo(Math.round((render.progress ?? 0) * 100))
-      : ReplayFileMessages.renderToVideo();
+  const renderLabel = renderLabelOf(render);
   return (
     <div className={clsx(styles.game, playing && styles.gamePlaying)} onClick={onSelect} data-part="game">
       <span className={styles.gameNumber}>G{number}</span>

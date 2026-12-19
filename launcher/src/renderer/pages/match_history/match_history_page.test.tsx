@@ -1,4 +1,5 @@
 import type { FileResult, MatchReplay, PlayerInfo } from "@replays/types";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -29,6 +30,10 @@ vi.mock("@/lib/dolphin/use_dolphin_actions", () => ({
   useDolphinActions: () => ({ renderHighlights: () => undefined }),
 }));
 vi.mock("@/pages/replays/replay_browser/file_list/use_match_renders", () => ({ useMatchRenders: () => new Map() }));
+// A set's games delete and render through the app's services.
+vi.mock("@/services", () => ({
+  useServices: () => ({ replayService: {}, dolphinService: {}, notificationService: {} }),
+}));
 // Play plays the set's games in the playback Dolphin.
 vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_playlist", () => ({
   useReplayListPlayer: () => async () => true,
@@ -49,6 +54,55 @@ const setOf = (item: MatchHistoryItem & { matchIds?: string[] }, replays: MatchR
   item,
   games: [],
   replays,
+});
+
+/** Game `n` of a set the player won, 3600 frames long (1m 02s), on a stage of no known game. */
+const gameFile = (n: number): FileResult => ({
+  id: `g${n}`,
+  fileName: `2026-12-17 0227 Ranked G${n} - x.brep`,
+  fullPath: `C:/r/g${n}.brep`,
+  game: {
+    players: [
+      {
+        playerIndex: 0,
+        port: 1,
+        type: 0,
+        characterId: 9,
+        characterColor: 0,
+        teamId: undefined,
+        isWinner: true,
+        userId: "me",
+        connectCode: "ANN#1",
+        displayName: "ann",
+        tag: undefined,
+        startStocks: 3,
+      },
+      {
+        playerIndex: 1,
+        port: 2,
+        type: 0,
+        characterId: 9,
+        characterColor: 0,
+        teamId: undefined,
+        isWinner: false,
+        connectCode: "BOB#2",
+        displayName: "bob",
+        tag: undefined,
+        startStocks: 3,
+      },
+    ],
+    isTeams: false,
+    stageId: undefined,
+    startTime: `2026-12-17T22:0${n}:00Z`,
+    platform: undefined,
+    consoleNickname: undefined,
+    mode: undefined,
+    lastFrame: 3600,
+    timerType: undefined,
+    startingTimerSeconds: undefined,
+    sessionId: rankedSet.matchId,
+    gameNumber: n,
+  },
 });
 
 /** The row's parts' text by name: mode, players, score, tiles. */
@@ -92,6 +146,32 @@ describe("MatchRow", () => {
   it("says the games of a set that are not on this computer", () => {
     const { container } = render(<MatchRow set={setOf(rankedSet)} me={ME} myUid="me" />);
     expect(parts(container).tiles).toBe("Not on this computer");
+  });
+
+  it("opens a set of games with its arrow, and a set of one game is its game's line: no arrow, its stage and length", () => {
+    const client = new QueryClient();
+    const withGames = (n: number) => ({
+      ...setOf(rankedSet),
+      games: Array.from({ length: n }, (_, i) => gameFile(i + 1)),
+    });
+    const two = render(
+      <QueryClientProvider client={client}>
+        <MatchRow set={withGames(2)} me={ME} myUid="me" />
+      </QueryClientProvider>,
+    );
+    expect(two.container.querySelector("[data-testid=ExpandMoreIcon]")).not.toBeNull();
+    expect(two.container.querySelector("[data-part=game]")).toBeNull();
+    two.unmount();
+
+    const one = render(
+      <QueryClientProvider client={client}>
+        <MatchRow set={withGames(1)} me={ME} myUid="me" />
+      </QueryClientProvider>,
+    );
+    expect(one.container.querySelector("[data-testid=ExpandMoreIcon]")).toBeNull();
+    expect(one.container.querySelector("[data-testid=PlayCircleOutlineIcon]")).not.toBeNull();
+    expect(one.container.querySelector("[data-part=game]")).not.toBeNull();
+    expect(parts(one.container).tiles).toBe("Unknown stage1m 02s");
   });
 
   it("shows the mode, the other player with their rating, and my score and rating change in color", () => {
