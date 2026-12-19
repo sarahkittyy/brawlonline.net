@@ -1,5 +1,5 @@
 import type { FileResult, MatchReplay, PlayerInfo } from "@replays/types";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -371,6 +371,42 @@ describe("MatchRow", () => {
     const a = container.querySelector("[data-part=mode] a");
     expect(a?.textContent).toBe("NorCal Weekly v3");
     expect(a?.getAttribute("href")).toBe(link);
+  });
+
+  it("opens and closes on a click anywhere on the row, the players' column too, but not on a name", () => {
+    // Board card: the players' column (the row's widest) stopped every click, so most of the row did nothing.
+    const file = (n: number) =>
+      ({
+        id: `g${n}`,
+        fileName: `G${n}.brep`,
+        fullPath: `C:/r/G${n}.brep`,
+        game: {
+          players: [1, 2].map((port) => ({
+            playerIndex: port - 1,
+            port,
+            type: 0,
+            characterId: 9,
+            characterColor: 0,
+            isWinner: port === 1,
+            connectCode: port === 1 ? "ME#1" : "BOB#2",
+            displayName: port === 1 ? "me" : "bob",
+            userId: port === 1 ? "me" : "bob",
+            startStocks: 3,
+          })),
+          isTeams: false,
+          stageId: 1,
+          startTime: "2026-10-08T20:00:00Z",
+          lastFrame: 3600,
+        },
+      } as unknown as FileResult);
+    const onToggle = vi.fn();
+    const set = { ...setOf(rankedSet), games: [file(1), file(2)] };
+    const { container } = render(<MatchRow set={set} me={ME} myUid="me" onToggle={onToggle} />);
+    fireEvent.click(container.querySelector("[data-part=players]")!);
+    expect(onToggle).toHaveBeenCalledWith(set.key);
+    onToggle.mockClear();
+    fireEvent.click(container.querySelector("button[data-profile-link]")!);
+    expect(onToggle).not.toHaveBeenCalled();
   });
 });
 
