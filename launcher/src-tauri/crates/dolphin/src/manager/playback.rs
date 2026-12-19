@@ -592,8 +592,8 @@ impl DolphinManager {
         playback_instance.on_close(move |exit_code, signal| {
             // Only an exit that was not a clean one (a crash, or killed: SIGKILL is also what Linux's
             // out-of-memory killer sends), so the bug report says how it ended (bug report #821);
-            // not one the launcher itself ended for a newer one.
-            if (exit_code != Some(0) || signal.is_some()) && !created.replaced() {
+            // not one the launcher itself closed (stop(): SIGTERM, on Windows too) or ended for a newer one.
+            if (exit_code != Some(0) || signal.is_some()) && !created.replaced() && !created.stopped() {
                 LOG.warn(format!(
                     "{what} exit code: {}, signal: {}",
                     super::emissary_launch::exit_code_hex(exit_code),

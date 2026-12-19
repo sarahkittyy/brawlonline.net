@@ -221,6 +221,11 @@ impl DolphinInstance {
         self.0.process.lock().unwrap().pid
     }
 
+    /// `stop()` ended it (the launcher's own close, not a crash or another program's kill).
+    pub fn stopped(&self) -> bool {
+        self.0.process.lock().unwrap().killed
+    }
+
     /// Ends the Dolphin process (a spectated stream's end, docs/design/spectating.md §6.2).
     pub fn stop(&self) {
         let mut state = self.0.process.lock().unwrap();
@@ -721,6 +726,11 @@ impl PlaybackDolphinInstance {
 
     pub fn stop(&self) {
         self.0.instance.stop();
+    }
+
+    /// `stop()` ended it: the launcher closed it.
+    pub fn stopped(&self) -> bool {
+        self.0.instance.stopped()
     }
 
     pub async fn start(&self, additional_params: Option<Vec<String>>) -> Result<(), StartError> {
