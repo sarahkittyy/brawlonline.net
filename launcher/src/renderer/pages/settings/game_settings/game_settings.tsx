@@ -145,7 +145,7 @@ export const GameGroup = React.memo(() => {
         disabled={netplayDolphinOpen}
         tooltip={closeDolphin}
       />
-      {/* Unranked's and 2v2's quit hint (they have no pause): shown by a held START or a press (docs/game-code.md). */}
+      {/* This player's START pauses held 50 frames or on a press, whatever the room's rule (docs/game-code.md). */}
       <SettingRow icon={<PauseCircleOutlineIcon />} label={Messages.pauseBehavior()} tooltip={closeDolphin}>
         <SettingSegmented
           aria-label={Messages.pauseBehavior()}

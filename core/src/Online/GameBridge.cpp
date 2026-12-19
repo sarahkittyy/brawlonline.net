@@ -2037,8 +2037,8 @@ void PutPotato(std::vector<u8>& local, bool playing)
 // machine draws. None under a whole-machine session, which compares all of guest RAM. Disable
 // Screen Shake also in playbacks (clip renders get it off on their command line); the red flash
 // only in the games this machine plays (`playing`): it flashes this player's own fighter. Pause
-// Behavior: Hold (not a Gecko Code, but the same kind of switch: only which quit hint this player
-// sees) also only there.
+// Behavior: Hold (not a Gecko Code, but the same kind of switch: this player's own START held
+// before it pauses) also only there.
 void PutCodes(std::vector<u8>& local, bool playing)
 {
   if (local.size() < L_CODES + 1)

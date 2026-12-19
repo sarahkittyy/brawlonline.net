@@ -1191,6 +1191,19 @@ namespace OnlineMatch {
     // and START is taken out of the game's pads after the quit check. The pad thread reads the
     // word and the timers on its own, but only this machine's controllers before the session
     // takes their input: at worst a START press reaches the inputs a frame late.
+    //
+    // Settings > Game > Pause Behavior: Hold (LOCAL.codes CODE_HOLD_TO_PAUSE) in a match with a real
+    // pause (Direct, Teams, rooms): this player's START pauses only once held 50 frames, whatever the
+    // match's pause rule, and everyone else's as the rule says. That is P+'s own hold above, turned
+    // on for this machine alone: its word set to 2 every match frame. The hook takes START out of
+    // this machine's own controllers' pass only (the session writes every player's inputs over the
+    // pad slots after each pass, and sends the pass's pad), so START reaches the session's inputs
+    // 50 frames late, on every machine at once: with a press pause rule they all pause on it, and
+    // nothing they compute differs. The word only steers that hook (P+'s pause rule read at
+    // 0x800505C8 returns the rule, not the word), and Dolphin's host decode reads it the same way
+    // (HostDecodeHoldsStart). A rule that is already P+'s hold (or pause off: Teams) has the word
+    // at 2 anyway: one hook, one timer, still 50 frames, never 100. Paused, the hook lets START
+    // through (unpausing is a press). Cleared with the rest when the match is left (offMatch).
     static void pairHoldStart();
     static void noPause()
     {
@@ -1205,6 +1218,8 @@ namespace OnlineMatch {
             }
             if (mode == PPOM::MODE_PAIR) pairHoldStart();
             else clientPause();
+        } else if ((PPOM::g_block.local.codes & PPOM::CODE_HOLD_TO_PAUSE) && !OnlineMenu::nobodyPlaysHere()) {
+            *(volatile u32*)PPLUS_PAUSE_OFF = 2;
         }
     }
 

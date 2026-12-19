@@ -75,7 +75,7 @@ pub struct PartialSyncedDolphinSettings {
     pub disable_screen_shake: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub red_flash_l_cancel: Option<bool>,
-    /// Pause Behavior: Hold (`[Online] HoldToPause`, docs/game-code.md): Unranked's quit hint on a held START.
+    /// Pause Behavior: Hold (`[Online] HoldToPause`, docs/game-code.md): this player pauses on a held START.
     /// Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hold_to_pause: Option<bool>,
