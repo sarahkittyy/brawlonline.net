@@ -93,6 +93,10 @@ calling thread.
 - A file named with a time that does not exist (`Game_20261301T000000.brep`) and no start time inside
   fails with "RangeError: Invalid time value" after its file row was inserted: in a batch the row stays
   without a game and is never tried again; `load_file` of it then fails on SQLite's UNIQUE constraint.
+- A file is indexed once, except one indexed unfinished: no game, no mode (its header was not readable) or no
+  last frame (no end yet). The sync looks at those alone and indexes one again when its size on disk is no
+  longer the size it was indexed at: a sync as a game starts can see Dolphin's file with its 32-byte header
+  alone, which kept no match id, and the match history never found the game (bug report #854).
 - A search with `limit: -1` and no rows rejects with "TypeError: Cannot read properties of undefined
   (reading 'start_time')"; a limit that is no whole number with SQLite's "datatype mismatch"; the player
   search's limit left out is NaN after `Math.min(Math.max(limit, 1), 20)`, refused the same way.
