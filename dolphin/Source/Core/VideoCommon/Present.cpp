@@ -583,6 +583,12 @@ float Presenter::AdjustAspectRatioForCustomCrop(float input_aspect_ratio) const
   return input_aspect_ratio * (relative_width_difference / relative_height_difference);
 }
 
+float Presenter::CalculateStandardAspectRatio() const
+{
+  const auto& vi = Core::System::GetInstance().GetVideoInterface();
+  return AdjustAspectRatioForCustomCrop(vi.GetAspectRatio());
+}
+
 float Presenter::CalculateDrawAspectRatio(bool allow_stretch) const
 {
   auto aspect_mode = g_ActiveConfig.aspect_mode;
@@ -605,8 +611,11 @@ float Presenter::CalculateDrawAspectRatio(bool allow_stretch) const
     const float source_aspect_ratio = AdjustAspectRatioForCustomCrop(vi_aspect_ratio);
 
     // This will scale up the source ~4:3 resolution to its equivalent ~16:9 resolution
+    // (Auto: not while our plugin draws Brawl's Options > Screen > Standard picture, which is 4:3
+    // as offline, docs/game-code.md, Any screen shape)
     if (aspect_mode == AspectMode::ForceWide ||
-        (aspect_mode == AspectMode::Auto && g_widescreen->IsGameWidescreen()))
+        (aspect_mode == AspectMode::Auto && g_widescreen->IsGameWidescreen() &&
+         !Online::GameBridge::DrawsStandard()))
     {
       resulting_aspect_ratio = SourceAspectRatioToWidescreen(source_aspect_ratio);
     }
@@ -791,7 +800,9 @@ std::tuple<float, float> Presenter::ApplyStandardAspectCrop(float width, float h
   {
   default:
   case AspectMode::Auto:
-    expected_aspect = g_widescreen->IsGameWidescreen() ? (16.0f / 9.0f) : (4.0f / 3.0f);
+    expected_aspect = g_widescreen->IsGameWidescreen() && !Online::GameBridge::DrawsStandard() ?
+                          (16.0f / 9.0f) :
+                          (4.0f / 3.0f);
     break;
   case AspectMode::ForceWide:
     expected_aspect = 16.0f / 9.0f;

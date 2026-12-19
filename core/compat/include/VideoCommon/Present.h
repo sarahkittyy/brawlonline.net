@@ -17,6 +17,9 @@ public:
   {
     return BrawlOnline::GetHost().DrawAspectRatio();
   }
+  // Brawl's Options > Screen > Standard picture (GameBridge's PutAspect): 4:3, as the host's own
+  // 4:3 picture (EmissaryRecomp's DisplaySettings::PictureAspect).
+  float CalculateStandardAspectRatio() const { return 4.0f / 3.0f; }
   void RedrawLastFrame() {}
 };
 }  // namespace VideoCommon

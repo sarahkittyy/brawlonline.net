@@ -106,6 +106,10 @@ bool DrawsForWindow();
 // Aspect Ratio): Dolphin's Widescreen Hack is then left out, or it would widen the picture twice.
 // Any thread.
 bool DrawsForScreen();
+// True while the game draws Brawl's Options > Screen > Standard 4:3 picture as this player chose
+// it (Config::ONLINE_SCREEN_STANDARD, told to a v12 plugin every frame): Graphics > Aspect Ratio
+// is then only the box it is shown in, and Auto's box is 4:3, as offline. Any thread.
+bool DrawsStandard();
 // A new boot: forget the block.
 void Reset();
 // Another build was loaded into the running machine from a state (Online/GameSwitch.h): forget

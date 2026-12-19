@@ -49,6 +49,7 @@ const Info<std::string> ONLINE_SESSION_BACKEND{{System::Main, "Online", "Session
 const Info<int> ONLINE_INPUT_DELAY{{System::Main, "Online", "InputDelay"}, 0};
 const Info<int> ONLINE_OFFLINE_INPUT_DELAY{{System::Main, "Online", "OfflineInputDelay"}, 0};
 const Info<bool> ONLINE_MUSIC{{System::Main, "Online", "Music"}, true};
+const Info<bool> ONLINE_SCREEN_STANDARD{{System::Main, "Online", "ScreenStandard"}, false};
 const Info<bool> ONLINE_POTATO_MODE{{System::Main, "Online", "PotatoMode"}, false};
 const Info<bool> ONLINE_DISABLE_SCREEN_SHAKE{{System::Main, "Online", "DisableScreenShake"}, false};
 const Info<bool> ONLINE_RED_FLASH_L_CANCEL{{System::Main, "Online", "RedFlashLCancel"}, false};
