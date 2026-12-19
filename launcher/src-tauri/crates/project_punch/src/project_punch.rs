@@ -599,6 +599,34 @@ impl ProjectPunch {
         }
     }
 
+    /// Before a play (the lab button's Play, Practice in Training): a card behind the build the catalog
+    /// pins (or still Project Punch's, or from another Project+ release) is updated first, as Update
+    /// would, so a play never boots an older build. False when that update was cancelled. When it fails
+    /// and the card there still plays (the site can't be reached, say), that card plays.
+    pub async fn update_for_play(&self) -> PpResult<bool> {
+        let s = self.state(true).await;
+        let (Some(installed), Some(latest)) = (&s.installed, &s.latest) else {
+            return Ok(true);
+        };
+        if s.up_to_date || s.running || s.job.is_some() {
+            return Ok(true);
+        }
+        self.log(format!("{NAME}: updating {} to {} before playing", installed.version, latest.version));
+        match self.install().await {
+            Ok(_) => Ok(true),
+            Err(err) if err.is_cancelled() => Ok(false),
+            Err(err) => {
+                let after = self.state(false).await;
+                let plays = !after.needs_card && after.installed.as_ref().is_some_and(|i| i.pack.as_str() == Some(TRAINING_PACK));
+                if !plays {
+                    return Err(err);
+                }
+                self.log(format!("{NAME}: its update failed, playing {} ({})", after.installed.map(|i| i.version).unwrap_or_default(), err.message));
+                Ok(true)
+            }
+        }
+    }
+
     /// The card to boot, or an error when there is none, it must be made again first, or it is still
     /// Project Punch's. Its codesets are brought up to date first (patch_codesets). With `practice` (a
     /// .brep on this computer), the replay goes into TMM's replays folder and auto-play's request

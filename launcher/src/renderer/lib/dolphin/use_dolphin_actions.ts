@@ -160,6 +160,10 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
       }
       try {
         const result = await window.launcher.projectPunch.play(replay);
+        if (result.cancelled) {
+          // Its update before playing was cancelled (its popup's Cancel).
+          return false;
+        }
         setDolphinOpened(DolphinLaunchType.NETPLAY);
         if (result.emissaryFallback) {
           // "Play Project+ with: EmissaryRecomp", but Dolphin plays it: never silently, as Play.

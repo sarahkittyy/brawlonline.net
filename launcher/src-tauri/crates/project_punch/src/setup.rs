@@ -195,6 +195,10 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
                 },
                 _ => None,
             };
+            // A card behind the pinned build is updated first (its popup shows how far); Cancel plays nothing.
+            if !pp.update_for_play().await? {
+                return hashed(&payload_of(&raw), json!({ "cancelled": true }));
+            }
             let card = pp.card_for_play(replay).await?;
             pp.set_running(true);
             let closed = pp.clone();

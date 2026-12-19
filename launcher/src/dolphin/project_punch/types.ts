@@ -65,7 +65,8 @@ export interface ProjectPunchService {
   cancel(): Promise<void>;
   remove(): Promise<void>;
   /** Starts it where Play plays; `emissaryFallback`: EmissaryRecomp is chosen but Dolphin plays it (why).
-   * `replay`: a .brep on this computer, played at once with takeover (Practice in Training). */
-  play(replay?: string): Promise<{ emissaryFallback?: EmissaryFallback }>;
+   * `replay`: a .brep on this computer, played at once with takeover (Practice in Training). A card behind
+   * the pinned build is updated first; `cancelled`: that update was cancelled and nothing started. */
+  play(replay?: string): Promise<{ emissaryFallback?: EmissaryFallback; cancelled?: boolean }>;
   onState(handle: (state: ProjectPunchState) => void): () => void;
 }

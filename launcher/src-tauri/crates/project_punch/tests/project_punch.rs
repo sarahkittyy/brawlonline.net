@@ -619,6 +619,43 @@ mod project_punch {
         assert!(!own.up_to_date);
     }
 
+    /// Practice in Training and the lab button's Play went straight to card_for_play: a card a build
+    /// behind the catalog's pin played the older build until Update was pressed in the popup.
+    #[tokio::test]
+    async fn updates_a_card_behind_the_pin_before_a_play_and_plays_the_old_one_when_that_fails() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        // Up to date: nothing is downloaded.
+        assert!(pp.update_for_play().await.unwrap());
+        assert_eq!(pp.state(false).await.installed.unwrap().version, "v1.0.1-pre4");
+        c.set_release("v1.0.1-bo2", zip_of(&[("Project+/pf/plugins/TrainingMode.rel", pattern(5100, 30))]), None);
+        assert!(pp.update_for_play().await.unwrap());
+        let s = pp.state(false).await;
+        assert_eq!(s.installed.unwrap().version, "v1.0.1-bo2");
+        assert!(s.up_to_date);
+        assert_eq!(read_on_card(&pp.card_image(), "/Project+/pf/plugins/TrainingMode.rel"), Some(pattern(5100, 30)));
+        // A newer pin whose download fails (its sha256 is not the zip's): the card there plays.
+        c.set_release("v1.0.1-bo3", v1(), Some("a".repeat(64)));
+        assert!(pp.update_for_play().await.unwrap());
+        assert_eq!(pp.state(false).await.installed.unwrap().version, "v1.0.1-bo2");
+        assert_eq!(pp.card_for_play(None).await.unwrap(), pp.card_image());
+    }
+
+    #[tokio::test]
+    async fn updates_a_project_punch_card_before_a_play() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let manifest = format!("{}\\project-punch\\manifest.json", c.dir);
+        let mut m: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+        m.as_object_mut().unwrap().remove("pack");
+        std::fs::write(&manifest, serde_json::to_vec(&m).unwrap()).unwrap();
+        assert!(pp.card_for_play(None).await.is_err());
+        assert!(pp.update_for_play().await.unwrap());
+        assert_eq!(pp.card_for_play(None).await.unwrap(), pp.card_image());
+    }
+
     #[tokio::test]
     async fn turns_a_project_punch_card_into_training_mode_s_at_its_update() {
         let c = ctx();

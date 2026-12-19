@@ -139,7 +139,8 @@ export const ProjectPunchDialogView = ({
                   onClick={onPlay}
                   data-testid="project-punch-play"
                 >
-                  {Messages.play(installed.version)}
+                  {/* Play updates it first (main): it plays the pinned build. */}
+                  {Messages.play(get === "update" && state?.latest ? state.latest.version : installed.version)}
                 </Button>
               )}
             </>

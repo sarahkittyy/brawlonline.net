@@ -34,8 +34,14 @@ As Project Punch's (`crates/project_punch`, the crate kept its name): a copy of 
   (`restore_boot_to_versus`).
 - **Controllers.** The Gecko codes of bugs #613, #727 and #749 (`MENU_PAD_CODES`) stay: Training to the first port
   with a controller, any port pressing a button takes Training's character select, Wii pads 4-7 too.
-- **Manifest.** `pack: "tmm"`. A manifest without it is Project Punch's: never up to date, and Play refuses it
-  ("replaces Project Punch. Update it first."), so the popup shows Update.
+- **Manifest.** `pack: "tmm"`. A manifest without it is Project Punch's: never up to date, so a play updates it
+  first (below).
+- **Update before a play.** `projectPunch_play` (the popup's Play, Practice in Training) runs `update_for_play`
+  first: a card that is not up to date (behind the pin, Project Punch's, or from another P+ release) is updated as
+  Update would, its popup showing how far (Practice opens it while it runs; Cancel there plays nothing, the answer
+  is `{ cancelled: true }`). Should the update fail and the card there still plays (no network), that one plays.
+  Before this, only the popup's Update installed a newer pin and Practice skipped the popup, so a staging test
+  played the card's v1.0.1-bo1 when the catalog pinned bo2. The popup's Play names the build it will play.
 
 ## The pinned build (catalog `training`)
 
