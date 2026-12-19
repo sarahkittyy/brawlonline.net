@@ -124,6 +124,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
     <div className={styles.page}>
       <div className={styles.head}>
         <h1 className={styles.title}>{CreateAppMessages.replays()}</h1>
+        <ReplayCount />
         <span style={{ flex: 1 }} />
         <Button
           size="small"
@@ -165,6 +166,32 @@ const useReplayFolders = () => {
   const rootSlpPath = useSettings((store) => store.settings.rootSlpPath);
   const extraSlpPaths = useSettings((store) => store.settings.extraSlpPaths);
   return useMemo(() => [rootSlpPath, ...extraSlpPaths].filter(Boolean), [rootSlpPath, extraSlpPaths]);
+};
+
+/**
+ * How many replays the launcher has from the replay folders, as the Replays page said over its list: every indexed
+ * game, the ones this page lists its sets' games and the rest from. Counted again once the folders are indexed, when
+ * the window regains focus (a game just played) and after a delete.
+ */
+const ReplayCount = () => {
+  const { replayService } = useServices();
+  const folders = useReplayFolders();
+  const { data } = useQuery({
+    queryKey: ["replayCount", folders],
+    queryFn: async () => {
+      // (Indexes the folders first, as the lookup by match does.)
+      await replayService.findReplaysForMatches([], folders);
+      const counts = await replayService.versionCounts();
+      return counts.reduce((sum, c) => sum + c.count, 0);
+    },
+    refetchOnWindowFocus: "always",
+    placeholderData: (previous) => previous,
+  });
+  return data ? (
+    <span className={styles.replayCount} data-testid="replay-count">
+      {ReplayBrowserMessages.totalReplayCount(data)}
+    </span>
+  ) : null;
 };
 
 /** The server's sets, with the games here; the record against a tagged player over them. */
@@ -798,6 +825,7 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
           showSuccess(ReplayBrowserMessages.filesDeleted(1));
           void queryClient.invalidateQueries({ queryKey: ["setGames"] });
           void queryClient.invalidateQueries({ queryKey: ["localOnlyGames"] });
+          void queryClient.invalidateQueries({ queryKey: ["replayCount"] });
         })
         .catch(showError);
     }

@@ -24,6 +24,13 @@
   white-space: nowrap;
 }
 
+/* The replays' count beside the title, as the Replays page had it over its list. */
+.replayCount {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .highlightsButton {
   flex: none;
   text-transform: none;
