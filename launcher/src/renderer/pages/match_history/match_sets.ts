@@ -1,6 +1,7 @@
 // Matches & Replays (docs/design/match-history-and-replays.md): the sets on the page, each the server's match (or a
 // room run, room_runs.ts) with the games on this computer that carry its match id, and the games of no server match
 // grouped by their match id alone.
+import type { ReplayFilter } from "@database/filters/types";
 import type { FileResult, GameEnding, MatchReplay, PlayerInfo } from "@replays/types";
 
 import type { MatchHistoryItem } from "@/services/backend/types";
@@ -50,6 +51,32 @@ export function gamesByMatch(games: readonly FileResult[]): Map<string, FileResu
     list.sort(byPlayOrder);
   }
   return out;
+}
+
+/**
+ * A spectated game's file name as a LIKE pattern (the launcher keeps a clipped spectated game's copy in
+ * <Root Replay Folder>/Spectated as "2026-12-17 0227 Spectated Ranked G2 - Alice vs Bob", manual_clips.rs
+ * spectated_name): the date's end and the time before the word, so a player named Spectated doesn't make one.
+ */
+const SPECTATED_NAME = "-__ ____ Spectated ";
+
+/**
+ * The filters of the games here listed besides the server's sets (bug report #855): of no match in `known`, with every
+ * player of `codes`, and spectated games alone (`spectated` true: the Spectated tab), none of them (false: the player's
+ * own tabs) or both (undefined: logged out, the page is every game here).
+ */
+export function localGamesFilters(
+  known: readonly string[],
+  codes: readonly string[],
+  spectated: boolean | undefined,
+): ReplayFilter[] {
+  return [
+    ...(known.length > 0 ? [{ type: "session" as const, sessionIds: [...known], negate: true }] : []),
+    ...codes.map((connectCode) => ({ type: "player" as const, connectCode })),
+    ...(spectated === undefined
+      ? []
+      : [{ type: "textSearch" as const, query: SPECTATED_NAME, searchFileNameOnly: true, negate: !spectated }]),
+  ];
 }
 
 /** The mode a replay's file name gives ("2026-12-17 0227 Room G42 - ..."), in the server's names. */
