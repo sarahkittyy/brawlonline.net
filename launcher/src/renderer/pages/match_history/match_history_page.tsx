@@ -605,8 +605,8 @@ export const MatchRow = React.memo(function MatchRow({
 /**
  * A set with one game here: nothing to open, so the game's line is the row, and it looks like one: flat and lower than
  * a set's card, its stage's picture faded in behind its right side (the stage's name on hover) where a set has its
- * tiles, the game's length (or the render's progress, a click cancels it), Play and the "..." menu (Render, Reveal
- * location, Delete) where a set has Play and the arrow. A click opens the game's stats page.
+ * tiles, the game's length (or the render's progress, a click cancels it), then Render (as a set's games have it), Play
+ * and the "..." menu (Reveal location, Delete) where a set has Play and the arrow. A click opens the game's stats page.
  */
 const OneGameSet = ({
   set,
@@ -662,13 +662,18 @@ const OneGameSet = ({
           </div>
         </Tooltip>
         <div className={styles.setButtons} onClick={(e) => e.stopPropagation()}>
+          <Tooltip title={renderLabelOf(render)}>
+            <IconButton size="small" onClick={(e) => actions.openRender(0, e.currentTarget)}>
+              <RenderVideoIcon />
+            </IconButton>
+          </Tooltip>
           <Tooltip title={ReplayFileMessages.launchReplay()}>
             <IconButton size="small" onClick={() => actions.play(0)}>
               <PlayCircleOutlineIcon />
             </IconButton>
           </Tooltip>
           <Tooltip title={ReplayFileMessages.moreOptions()}>
-            <IconButton size="small" onClick={(e) => actions.openMenu(0, e.currentTarget, true)}>
+            <IconButton size="small" onClick={(e) => actions.openMenu(0, e.currentTarget)}>
               <MoreHorizIcon />
             </IconButton>
           </Tooltip>
@@ -879,8 +884,7 @@ const renderLabelOf = (render: RenderJobInfo | undefined) =>
 
 /**
  * What a set's games do: open the stats page (its previous and next are the set's games), Play (the set as the
- * playback's << >>), Render (w/ Music / No Music) and the "..." menu (Reveal location, Delete; with the Render items
- * first for a set of one game, which has no Render button).
+ * playback's << >>), Render (w/ Music / No Music) and the "..." menu (Reveal location, Delete).
  */
 function useGameActions(games: FileResult[]) {
   const { replayService, dolphinService } = useServices();
@@ -891,7 +895,7 @@ function useGameActions(games: FileResult[]) {
   const renders = useMatchRenders();
   const queryClient = useQueryClient();
   const { showError, showSuccess } = useToasts();
-  const [menu, setMenu] = useState<{ index: number; anchorEl: HTMLElement; withRender: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
   const [renderMenu, setRenderMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
   const paths = games.map((g) => g.fullPath);
 
@@ -913,8 +917,7 @@ function useGameActions(games: FileResult[]) {
       setRenderMenu({ index, anchorEl });
     }
   };
-  const openMenu = (index: number, anchorEl: HTMLElement, withRender = false) =>
-    setMenu({ index, anchorEl, withRender });
+  const openMenu = (index: number, anchorEl: HTMLElement) => setMenu({ index, anchorEl });
   const reveal = () => {
     if (menu) {
       window.launcher.shell.showItemInFolder(games[menu.index].fullPath);
@@ -989,7 +992,6 @@ function useGameActions(games: FileResult[]) {
         onClose={() => setMenu(null)}
         onClick={(e) => e.stopPropagation()}
         items={[
-          ...(menu?.withRender ? renderItems(menu.index, () => setMenu(null)) : []),
           { onClick: reveal, icon: <FolderIcon fontSize="small" />, label: FileListMessages.revealLocation() },
           { onClick: remove, icon: <DeleteIcon fontSize="small" />, label: FileListMessages.delete() },
         ]}
