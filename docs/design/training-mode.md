@@ -43,7 +43,7 @@ As Project Punch's (`crates/project_punch`, the crate kept its name): a copy of 
 "training": { "version": "v1.0.1-bo1", "file": "training/TrainingMode-SD-card-files.zip", "size": 1011087, "sha256": "…" }
 ```
 
-`file` (beside the catalog) or `url` (https). Read with the catalog (`dolphin_games/src/catalog.rs`
+`file` (beside the catalog) or `url` (http or https, as the games' files; staging's store is http). Read with the catalog (`dolphin_games/src/catalog.rs`
 `parse_catalog_training`, `Games::training`), also from the copy kept for when the site can't be reached. The
 download must match `size` and `sha256`; a zip of at most 16 MiB. Set it with
 `tools/games/games.py training --store <dir> --version <v> --zip <file>` (or `--url --size --sha256`, `--clear`).

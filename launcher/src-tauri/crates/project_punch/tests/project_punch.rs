@@ -282,7 +282,8 @@ mod helpers {
         let sha = "a".repeat(64);
         let r = pinned_release("v1.0.1-pre4", "https://example.test/t/TrainingMode.zip", 1000.0, &sha).unwrap();
         assert_eq!((r.version.as_str(), r.asset_name.as_str(), r.size, r.sha256.as_deref()), ("v1.0.1-pre4", "TrainingMode.zip", 1000.0, Some(sha.as_str())));
-        assert!(pinned_release("v1", "http://example.test/t.zip", 1000.0, &sha).is_none());
+        assert!(pinned_release("v1", "http://192.168.0.2:18095/training/t.zip", 1000.0, &sha).is_some());
+        assert!(pinned_release("v1", "file:///C:/t.zip", 1000.0, &sha).is_none());
         assert!(pinned_release("v 1", "https://example.test/t.zip", 1000.0, &sha).is_none());
         assert!(pinned_release("v1", "https://example.test/t.zip", 0.0, &sha).is_none());
         assert!(pinned_release("v1", "https://example.test/t.zip", 17.0 * 1024.0 * 1024.0, &sha).is_none());

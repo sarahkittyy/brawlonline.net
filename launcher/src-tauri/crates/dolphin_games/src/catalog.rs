@@ -502,12 +502,13 @@ pub fn parse_catalog_home(json: &str) -> Option<CatalogHome> {
 const MAX_TRAINING_BYTES: f64 = 64.0 * 1024.0 * 1024.0;
 
 /// The training pack's pinned build (`training`: `version`, `file` or `url`, `size`, `sha256`), or None
-/// when the catalog has none or it can't be read: the launcher's own pin then. Only https.
+/// when the catalog has none or it can't be read: the launcher's own pin then. http or https, as the games'
+/// files (the download must match its sha256); a local store (staging, tests) is http.
 pub fn parse_catalog_training(json: &str, base: &str) -> Option<CatalogTraining> {
     let value = js_json::parse(json).ok()?;
     let t = obj(obj(Some(&value)).and_then(|v| get(v, "training")))?;
     let version = text(get(t, "version"), 40).filter(|v| v.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.+-".contains(&b)))?;
-    let url = file_url(t, base).filter(|u| u.starts_with("https:"))?;
+    let url = file_url(t, base)?;
     let size = count(get(t, "size"), MAX_TRAINING_BYTES).filter(|s| *s > 0)?;
     let sha256 = hex(get(t, "sha256"), 64)?;
     Some(CatalogTraining { version, url, size, sha256 })

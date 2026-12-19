@@ -414,7 +414,7 @@ mod the_catalog {
     }
 
     #[test]
-    fn reads_the_training_packs_pinned_build_an_https_zip_with_its_size_and_sha256() {
+    fn reads_the_training_packs_pinned_build_a_zip_with_its_size_and_sha256() {
         let base = "https://host/games/catalog.json";
         let training = |value: Value| {
             let mut c = json!({ "format": 1, "games": [] });
@@ -430,7 +430,11 @@ mod the_catalog {
             training(json!({ "version": "v1", "url": "https://github.com/a/b/x.zip", "size": 5, "sha256": sha }))["url"],
             json!("https://github.com/a/b/x.zip")
         );
-        ppo_common::assert_json_eq!(training(json!({ "version": "v1", "url": "http://x/y.zip", "size": 5, "sha256": sha })), Value::Null);
+        ppo_common::assert_json_eq!(
+            training(json!({ "version": "v1", "url": "http://x/y.zip", "size": 5, "sha256": sha }))["url"],
+            json!("http://x/y.zip")
+        );
+        ppo_common::assert_json_eq!(training(json!({ "version": "v1", "url": "file:///y.zip", "size": 5, "sha256": sha })), Value::Null);
         ppo_common::assert_json_eq!(training(json!({ "version": "v 1", "file": "t.zip", "size": 5, "sha256": sha })), Value::Null);
         ppo_common::assert_json_eq!(training(json!({ "version": "v1", "file": "t.zip", "size": 0, "sha256": sha })), Value::Null);
         ppo_common::assert_json_eq!(training(json!({ "version": "v1", "file": "t.zip", "size": 5, "sha256": "A".repeat(64) })), Value::Null);

@@ -247,11 +247,12 @@ fn is_tag(tag: &str) -> bool {
     !tag.is_empty() && tag.len() <= 40 && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.+-".contains(&b))
 }
 
-/// A pinned build (the catalog's `training`): its version (`/^[\w.+-]{1,40}$/`), an https zip of at
-/// most 16 MiB and its sha256 (64 lowercase hex digits). None when any of it is wrong.
+/// A pinned build (the catalog's `training`): its version (`/^[\w.+-]{1,40}$/`), an http(s) zip of at
+/// most 16 MiB (http as the games' files: a local store; the sha256 checks it) and its sha256 (64
+/// lowercase hex digits). None when any of it is wrong.
 pub fn pinned_release(version: &str, url: &str, size: f64, sha256: &str) -> Option<ProjectPunchRelease> {
     let ok = is_tag(version)
-        && url.starts_with("https://")
+        && (url.starts_with("https://") || url.starts_with("http://"))
         && size > 0.0
         && size <= MAX_ZIP
         && size.fract() == 0.0
