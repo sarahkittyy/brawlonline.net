@@ -21,7 +21,7 @@ off when the netplay codeset is in use.
 | Online | None. Training Mode is an offline tool. |
 | EmissaryRecomp | Plays it as it played Project Punch (`launchProjectPunch`). Takeover needed a recomp fix (below). |
 | Music toggle | Respected: P+TMM never touches the music volume (0x90E60F34 stays 0 with Music off, in the menu and in a replay). |
-| Our fork | `D:\code\pplus-training-mode`, branch `brawlonline` (auto-play). Sarah opens the PR upstream herself. |
+| Our branch | `brawlonline` on skierrz/pplus-training-mode itself (collaborator access; checkout `D:\code\pplus-training-mode`). His `main` and `dev` are never touched; Sarah opens PRs upstream herself. |
 
 ## The card
 
@@ -58,6 +58,25 @@ Publishing the catalog is a production change.
 Until our fork's build is hosted, the launcher's own pin is upstream's v1.0.1-pre4, which has no auto-play:
 Practice in Training then writes the replay and boots Training Mode, and the replay is in its SD Replays list
 (Replays, then Y), and Replays is Brawl's Vault there.
+
+## Shipping a build
+
+`tools/games/training_release.py` (also the board's Builds > Training Mode, Publish per side):
+
+- `build [REF]`: compiles REF (default: the local `brawlonline`) in a throwaway worktree of the checkout, runs
+  `make check-host`, and zips `Project+/pf/plugins/TrainingMode.rel` and LICENSE into `run/training/` (about 25 s
+  here; CodeWarrior 4.2 and elf2rel are Windows programs, msys make drives them). The build is byte-identical for the
+  same commit (the bo5 and bo6 plugins of c95c3cde, built in different folders, are the same bytes), so a commit is
+  built once (`run/training/builds.json`) and named the next `-boN` of the upstream release it is on (v1.0.1-bo6).
+- `staging [REF]`: the build pinned in staging's games store (the catalog entry also names the `commit`; launchers
+  read only version, file, size and sha256).
+- `prod [REF] --yes`: only a commit on origin/brawlonline (its source is public) that staging pins (it was tested):
+  the zip into the site's `training/` (sudo install), the live catalog backed up to /var/backups/pp-games/, its
+  `training` set, both read back over HTTPS. Without `--yes` it says what it would do.
+- `status [--json]`: the branch's tip, staging's pin, production's.
+
+Nothing builds on the server: its tools are Windows-only, and building there would run whatever a push to the repo
+puts in its Makefile on production. No CI is needed either; the pin's sha256 is what launchers trust.
 
 ## Practice in Training
 
@@ -151,8 +170,8 @@ as in Dolphin. It needs an EmissaryRecomp release before this ships.
 
 ## Not done
 
-- Hosting our fork's build and the catalog's `training` (production), before the launcher with this is pushed:
-  without it, the launcher's own pin (upstream v1.0.1-pre4) has neither auto-play nor the list.
+- Production's `training` pin (`training_release.py prod`, after pushing `brawlonline`), before the launcher with
+  this is pushed: without it, the launcher's own pin (upstream v1.0.1-pre4) has neither auto-play nor the list.
 - An EmissaryRecomp release with 78de925 (merged into `brawlonline/windows-build` as 3670b2a).
 - The launcher was not run end to end; the store, endpoint and page pieces are tested apart.
 - Seeking in a replay is P+TMM's: keyframes every 3 s, back to the last one only, forward by fast-forward.
