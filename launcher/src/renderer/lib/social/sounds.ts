@@ -28,6 +28,11 @@ export function playSound(role: SoundRole, opts: { preview?: boolean; volume?: n
   if (volume === 0) {
     return;
   }
+  // No Audio in the page: Linux without GStreamer's autoaudiosink, where playing one crashes the web view's page
+  // process (src-tauri app/src/linux/webview.rs NO_AUDIO_SHIM).
+  if (typeof Audio !== "function") {
+    return;
+  }
   const url = assetUrl(entry.file);
   let audio = players.get(url);
   if (!audio) {

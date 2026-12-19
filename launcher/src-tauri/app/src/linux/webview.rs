@@ -81,6 +81,19 @@ fn apply_settings(webview: &webkit2gtk::WebView, host: &Host, kind: Kind) {
         // The page drawn on the CPU.
         settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
     }
+    // No sounds or videos where GStreamer has no autoaudiosink: WebKit's page process crashes or
+    // freezes setting one up (`super::audio_sink_installed`). The page's <video> elements are then
+    // inert (HTMLUnknownElement); `new Audio()` still works with media off, so the page has no
+    // Audio either (`NO_AUDIO_SHIM`).
+    if !super::audio_sink_installed() {
+        static SAID: std::sync::Once = std::sync::Once::new();
+        SAID.call_once(|| {
+            log::warn!(
+                "GStreamer's autoaudiosink is not installed (gst-plugins-good): the launcher's sounds and videos are off, as WebKit's page process crashes setting one up without it"
+            )
+        });
+        settings.set_enable_media(false);
+    }
 }
 
 /// The page's process watched (`ppo_main::hang_watch`, as webview_windows.rs's `watch_processes`):
@@ -267,6 +280,12 @@ pub fn file_posted(args: &[serde_json::Value], host: &Host) {
         .unwrap_or_default();
     host.dropped_files.put(id.to_string(), path);
 }
+
+/// The page's `Audio` taken away where GStreamer has no autoaudiosink (`super::audio_sink_installed`):
+/// turning the web view's media off leaves `new Audio(url).play()` working, and that crashes the
+/// page's process there as a video does (seen in WebKitGTK 2.52.6). The chat and invite sounds
+/// (renderer lib/social/sounds.ts) play nothing without it.
+pub const NO_AUDIO_SHIM: &str = "try { delete window.Audio; } catch (err) {}\n";
 
 /// What the page needs before the bridge so that a dropped File can be handed over as on Windows:
 /// the line the page's bridge (src/tauri/bridge/host.ts, `sendWithObjects`) looks for (WebView2's

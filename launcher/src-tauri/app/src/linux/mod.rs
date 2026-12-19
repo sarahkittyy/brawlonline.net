@@ -175,6 +175,60 @@ pub fn usable_render_node() -> bool {
     })
 }
 
+/// GStreamer's autoaudiosink (gst-plugins-good's autodetect plugin) is where the web view's GStreamer
+/// looks for its plugins. Without it WebKitGTK's page process crashes or freezes as it sets up a
+/// sound or a video ("GStreamer element autoaudiosink not found", then a NULL instance passed to
+/// g_signal_connect_data): the launcher never got past its Home page's placeholders on Arch without
+/// gst-plugins-good once 0.2.59's patch notes held a video (board card). `webview::apply_settings`
+/// turns the page's media off then. Read once a run. Where no plugin folder is found at all (a
+/// layout this does not know), it is taken as there: media stays on.
+pub fn audio_sink_installed() -> bool {
+    static INSTALLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *INSTALLED.get_or_init(|| {
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        audio_sink_in(|name| std::env::var_os(name), GST_PLUGIN_DIRS, home.as_deref(), |dir| dir.is_dir(), |file| file.is_file())
+            .unwrap_or(true)
+    })
+}
+
+/// Where distributions put GStreamer 1.0's plugins (Arch, Fedora/openSUSE, Debian/Ubuntu, a local build).
+const GST_PLUGIN_DIRS: &[&str] = &[
+    "/usr/lib/gstreamer-1.0",
+    "/usr/lib64/gstreamer-1.0",
+    "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
+    "/usr/lib/aarch64-linux-gnu/gstreamer-1.0",
+    "/usr/local/lib/gstreamer-1.0",
+    "/usr/local/lib64/gstreamer-1.0",
+];
+
+/// [`audio_sink_installed`] for the given environment and file system: the folders GStreamer reads
+/// (GST_PLUGIN_SYSTEM_PATH_1_0 or GST_PLUGIN_SYSTEM_PATH in place of the system's folders and the
+/// user's own, GST_PLUGIN_PATH_1_0 or GST_PLUGIN_PATH besides them) hold libgstautodetect.so;
+/// `None` when none of those folders exists.
+fn audio_sink_in(
+    env: impl Fn(&str) -> Option<std::ffi::OsString>,
+    defaults: &[&str],
+    home: Option<&std::path::Path>,
+    is_dir: impl Fn(&std::path::Path) -> bool,
+    is_file: impl Fn(&std::path::Path) -> bool,
+) -> Option<bool> {
+    use std::path::PathBuf;
+    let list = |names: [&str; 2]| -> Option<Vec<PathBuf>> {
+        names.iter().find_map(|name| env(name).filter(|v| !v.is_empty())).map(|v| std::env::split_paths(&v).collect())
+    };
+    let mut dirs = list(["GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SYSTEM_PATH"]).unwrap_or_else(|| {
+        let mut dirs: Vec<PathBuf> = defaults.iter().map(PathBuf::from).collect();
+        dirs.extend(home.map(|home| home.join(".local/share/gstreamer-1.0/plugins")));
+        dirs
+    });
+    dirs.extend(list(["GST_PLUGIN_PATH_1_0", "GST_PLUGIN_PATH"]).unwrap_or_default());
+    let found: Vec<PathBuf> = dirs.into_iter().filter(|dir| is_dir(dir)).collect();
+    if found.is_empty() {
+        return None;
+    }
+    Some(found.iter().any(|dir| is_file(&dir.join("libgstautodetect.so"))))
+}
+
 /// NVIDIA's own kernel driver is loaded (not nouveau).
 pub fn nvidia_driver() -> bool {
     std::path::Path::new("/proc/driver/nvidia/version").exists() || std::path::Path::new("/sys/module/nvidia_drm").exists()
@@ -283,5 +337,45 @@ mod tests {
         );
         assert_eq!(without_bundle("/tmp/.mount_Brawl1/usr/lib/x86_64-linux-gnu", bundle), None);
         assert_eq!(without_bundle("", bundle), None);
+    }
+
+    /// The folders that exist and the autodetect plugin's, as `audio_sink_in` asks for them.
+    fn fs<'a>(dirs: &'a [&'a str], plugins: &'a [&'a str]) -> (impl Fn(&std::path::Path) -> bool + 'a, impl Fn(&std::path::Path) -> bool + 'a) {
+        (move |p: &std::path::Path| dirs.iter().any(|d| p == std::path::Path::new(d)), move |p: &std::path::Path| plugins.iter().any(|f| p == std::path::Path::new(f)))
+    }
+
+    #[test]
+    fn the_audio_sink_is_found_in_the_system_s_plugin_folders() {
+        let no_env = |_: &str| None;
+        let defaults = &["/usr/lib/gstreamer-1.0", "/usr/lib/x86_64-linux-gnu/gstreamer-1.0"];
+        // Arch with gst-plugins-good; then without it (the board card's PC).
+        let (is_dir, is_file) = fs(&["/usr/lib/gstreamer-1.0"], &["/usr/lib/gstreamer-1.0/libgstautodetect.so"]);
+        assert_eq!(audio_sink_in(no_env, defaults, None, is_dir, is_file), Some(true));
+        let (is_dir, is_file) = fs(&["/usr/lib/gstreamer-1.0"], &[]);
+        assert_eq!(audio_sink_in(no_env, defaults, None, is_dir, is_file), Some(false));
+        // Debian's folder holds it while a stray one doesn't.
+        let (is_dir, is_file) = fs(defaults, &["/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstautodetect.so"]);
+        assert_eq!(audio_sink_in(no_env, defaults, None, is_dir, is_file), Some(true));
+        // The user's own plugin folder.
+        let (is_dir, is_file) = fs(&["/usr/lib/gstreamer-1.0", "/home/p/.local/share/gstreamer-1.0/plugins"], &["/home/p/.local/share/gstreamer-1.0/plugins/libgstautodetect.so"]);
+        assert_eq!(audio_sink_in(no_env, defaults, Some(std::path::Path::new("/home/p")), is_dir, is_file), Some(true));
+        // No plugin folder known: not known.
+        let (is_dir, is_file) = fs(&[], &[]);
+        assert_eq!(audio_sink_in(no_env, defaults, None, is_dir, is_file), None);
+    }
+
+    #[test]
+    fn gstreamer_s_variables_choose_the_folders() {
+        let defaults = &["/usr/lib/gstreamer-1.0"];
+        // The AppImage's own copy (packaging/linux/package.mjs sets GST_PLUGIN_SYSTEM_PATH_1_0): the system's folders are not read.
+        let env = |name: &str| (name == "GST_PLUGIN_SYSTEM_PATH_1_0").then(|| "/tmp/.mount_B/gstreamer-1.0".into());
+        let (is_dir, is_file) = fs(&["/usr/lib/gstreamer-1.0", "/tmp/.mount_B/gstreamer-1.0"], &["/usr/lib/gstreamer-1.0/libgstautodetect.so"]);
+        assert_eq!(audio_sink_in(env, defaults, None, is_dir, is_file), Some(false));
+        let (is_dir, is_file) = fs(&["/tmp/.mount_B/gstreamer-1.0"], &["/tmp/.mount_B/gstreamer-1.0/libgstautodetect.so"]);
+        assert_eq!(audio_sink_in(env, defaults, None, is_dir, is_file), Some(true));
+        // GST_PLUGIN_PATH adds to the system's folders.
+        let env = |name: &str| (name == "GST_PLUGIN_PATH").then(|| "/opt/a:/opt/gst".into());
+        let (is_dir, is_file) = fs(&["/usr/lib/gstreamer-1.0", "/opt/gst"], &["/opt/gst/libgstautodetect.so"]);
+        assert_eq!(audio_sink_in(env, defaults, None, is_dir, is_file), Some(true));
     }
 }

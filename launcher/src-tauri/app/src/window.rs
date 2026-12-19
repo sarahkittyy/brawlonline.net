@@ -85,6 +85,9 @@ fn initialization_script(app: &AppHandle, host: &Host) -> Result<String> {
     // Linux: the web view's line for a dropped File's path, which WebView2 has (linux/webview.rs).
     #[cfg(target_os = "linux")]
     let bridge = format!("{}{bridge}", crate::linux::webview::DROPPED_FILE_SHIM);
+    // Linux without GStreamer's autoaudiosink: no Audio for the page to play a sound with (linux/webview.rs).
+    #[cfg(target_os = "linux")]
+    let bridge = if crate::linux::audio_sink_installed() { bridge } else { format!("{}{bridge}", crate::linux::webview::NO_AUDIO_SHIM) };
     // macOS: the same line for WKWebView (mac/webview.rs).
     #[cfg(target_os = "macos")]
     let bridge = format!("{}{bridge}", crate::mac::webview::DROPPED_FILE_SHIM);
