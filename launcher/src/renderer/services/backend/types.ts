@@ -14,6 +14,7 @@ import type {
   ProfileUpdate,
   PublishRulesetRequest,
   Rank,
+  RankCounts,
   RecentRuleset,
   RoomKind,
   RoomList,
@@ -49,6 +50,8 @@ export type {
   PublicRoom,
   PublishRulesetRequest,
   Rank,
+  RankCount,
+  RankCounts,
   RankTier,
   RecentRuleset,
   RoomKind,
@@ -133,6 +136,8 @@ export interface BackendService {
   fetchOpponents(q: string): Promise<MatchOpponent[]>;
   /** The logged-in player's and their friends' leaderboard rows (the leaderboard's Friends filter). */
   fetchFriendsLeaderboard(game?: string): Promise<LeaderboardPage>;
+  /** Every rank of a game's Ranked (Project+'s without `game`) with its floor and the placed players holding it. */
+  fetchRankCounts(game?: string): Promise<RankCounts>;
   /** Players online and the public rooms (Home > Overview); needs a login. */
   fetchRooms(): Promise<RoomList>;
   /** Names the rooms of this kind the player hosts, the one they host now too (null: no name;

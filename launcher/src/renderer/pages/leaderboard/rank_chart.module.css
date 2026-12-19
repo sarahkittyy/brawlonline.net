@@ -1,0 +1,119 @@
+/* The rank chart (rank_chart.tsx): the "?" by the leaderboard's Rank head, and its popup of tier columns rising like
+   steps. */
+
+/* Out of the flow where it sits (after the word), so the head's word stays centred over the badges. */
+.help {
+  all: unset;
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin: 5px 0 0 5px;
+  border-radius: 50%;
+  border: 1px solid var(--text-very-dim);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.help:hover {
+  border-color: var(--text-dim);
+  color: var(--text-primary);
+}
+
+.help:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.box {
+  position: relative;
+  padding: 18px 24px 24px;
+}
+
+.close {
+  position: absolute !important;
+  top: 12px;
+  right: 12px;
+}
+
+.title {
+  margin: 0 40px 18px 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Each tier a step higher than the one before: the same badges on top, a taller riser under them. */
+.column {
+  width: 84px;
+}
+
+.pillar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(214px + var(--step) * 18px);
+  padding: 12px 0 10px;
+  box-sizing: border-box;
+  border-radius: 12px 12px 6px 6px;
+  border-top: 2px solid color-mix(in srgb, var(--tier) 70%, transparent);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--tier) 26%, transparent),
+    color-mix(in srgb, var(--tier) 5%, transparent)
+  );
+}
+
+.division {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Legendary's one badge, between the small ones and Home's large one. */
+.legendary {
+  --rank-badge-size: 64px;
+}
+
+.range {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.riser {
+  flex: 1;
+}
+
+.top {
+  min-height: 18px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--tier) 55%, white);
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.top[data-shown] {
+  background-color: color-mix(in srgb, var(--tier) 22%, transparent);
+  opacity: 1;
+}

@@ -296,6 +296,15 @@ export type LeaderboardPage = {
   total: number;
 };
 
+/** One rank of {@link RankCounts}: its floor (the lowest rating reaching it; null for Bronze 3) and its players. */
+export type RankCount = { rank: Rank; floor: number | null; players: number };
+
+/**
+ * `GET /v1/ranked/ranks?game=`: every rank, Bronze 3 first, with the placed players holding it (the rank they see,
+ * demotion buffer included), and those players in all.
+ */
+export type RankCounts = { ranks: RankCount[]; total: number };
+
 /** The `mode` filter of `GET /v1/me/matches`. `unranked` is Unranked and Direct; `rooms` is rooms' games. */
 export type MatchHistoryFilter = "all" | "ranked" | "unranked" | "rooms" | "twos";
 
@@ -668,6 +677,8 @@ export interface AccountsApi {
   opponents(uid: string, q: string): Promise<MatchOpponent[]>;
   /** The leaderboard rows of this account and its friends (positions on the whole leaderboard), best first. */
   friendsLeaderboard(uid: string, game?: string): Promise<LeaderboardPage>;
+  /** Every rank of a game's Ranked with its floor and the placed players holding it (public). */
+  rankCounts(game?: string): Promise<RankCounts>;
   /** One page of this account's match history; `opponent` (comma-separated uids): only the matches all of them played
    * in. */
   matchHistory(

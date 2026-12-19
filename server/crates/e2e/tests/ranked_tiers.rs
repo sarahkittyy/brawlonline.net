@@ -101,6 +101,28 @@ async fn sets_place_players_and_the_settle_matches_the_replay() {
         }
     }
 
+    // The rank chart's counts: every rank with its floor, the two placed players each counted under
+    // the rank they hold.
+    let (st, body) = stack.get("/v1/ranked/ranks", None).await;
+    assert_eq!(st, 200, "{body}");
+    let ranks = body["ranks"].as_array().unwrap();
+    assert_eq!(ranks.len(), ranked::RANK_FLOORS.len());
+    assert_eq!(ranks[0]["floor"], Value::Null);
+    assert_eq!(ranks[0]["rank"], json!({ "tier": "bronze", "division": 3 }));
+    assert_eq!(ranks[18]["rank"], json!({ "tier": "legendary", "division": null }));
+    for (i, r) in ranks.iter().enumerate().skip(1) {
+        assert_eq!(r["floor"].as_f64(), Some(ranked::RANK_FLOORS[i]), "{r}");
+    }
+    assert_eq!(body["total"], 2);
+    for u in [&a, &b] {
+        let held = user_rank(&stack, u).await["tier"].clone();
+        let row = ranks.iter().find(|r| r["rank"] == held).unwrap();
+        assert!(row["players"].as_u64().unwrap() >= 1, "{held}: {body}");
+    }
+    let (st, body) = stack.get("/v1/ranked/ranks?game=nobody.plays", None).await;
+    assert_eq!(st, 200, "{body}");
+    assert_eq!(body["total"], 0);
+
     // Stored: every rating change has its ranks and RD; ratings has the player's.
     let (rank, rd): (Option<i16>, Option<f64>) = sqlx::query_as("SELECT rank, rd FROM ratings WHERE uid = $1")
         .bind(uuid(&a))

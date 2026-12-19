@@ -295,6 +295,11 @@ impl AccountsManager {
         self.with_session(uid, |token| async move { self.0.client.friends_leaderboard(&token, game).await }).await
     }
 
+    /// The placed players per rank of `game`'s Ranked (public), for the leaderboard's rank chart.
+    pub async fn rank_counts(&self, game: &Js) -> Answer {
+        wrap(self.0.client.rank_counts(game)).await
+    }
+
     pub async fn rooms(&self, uid: &str) -> Answer {
         self.with_session(uid, |token| async move { self.0.client.rooms(&token).await }).await
     }

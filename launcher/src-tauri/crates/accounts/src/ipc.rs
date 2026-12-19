@@ -26,6 +26,7 @@ pub const ACCOUNTS_LAUNCHER_SETTINGS: &str = "accounts_launcherSettings";
 pub const ACCOUNTS_LEADERBOARD: &str = "accounts_leaderboard";
 pub const ACCOUNTS_OPPONENTS: &str = "accounts_opponents";
 pub const ACCOUNTS_FRIENDS_LEADERBOARD: &str = "accounts_friendsLeaderboard";
+pub const ACCOUNTS_RANK_COUNTS: &str = "accounts_rankCounts";
 pub const ACCOUNTS_MATCH_HISTORY: &str = "accounts_matchHistory";
 pub const ACCOUNTS_ROOMS: &str = "accounts_rooms";
 pub const ACCOUNTS_START_SEARCH: &str = "accounts_startSearch";
@@ -56,7 +57,7 @@ pub const ACCOUNTS_SET_REMEMBERED_RULESET: &str = "accounts_setRememberedRuleset
 pub const ACCOUNTS_SERVICE_URLS: &str = "accounts_serviceUrls";
 
 /// Every endpoint of this file.
-pub const CHANNELS: [&str; 51] = [
+pub const CHANNELS: [&str; 52] = [
     ACCOUNTS_SIGN_UP,
     ACCOUNTS_LOGIN,
     ACCOUNTS_LOGOUT,
@@ -80,6 +81,7 @@ pub const CHANNELS: [&str; 51] = [
     ACCOUNTS_LEADERBOARD,
     ACCOUNTS_OPPONENTS,
     ACCOUNTS_FRIENDS_LEADERBOARD,
+    ACCOUNTS_RANK_COUNTS,
     ACCOUNTS_MATCH_HISTORY,
     ACCOUNTS_ROOMS,
     ACCOUNTS_START_SEARCH,

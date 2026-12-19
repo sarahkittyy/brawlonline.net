@@ -31,6 +31,7 @@ import {
   ipc_accountsProfile,
   ipc_accountsPublicUser,
   ipc_accountsPublishRuleset,
+  ipc_accountsRankCounts,
   ipc_accountsRecentRulesets,
   ipc_accountsRememberedRuleset,
   ipc_accountsRename,
@@ -132,6 +133,9 @@ const accountsApi: AccountsApi = {
   },
   async friendsLeaderboard(uid, game) {
     return unwrap(await ipc_accountsFriendsLeaderboard.renderer!.trigger({ uid, game }));
+  },
+  async rankCounts(game) {
+    return unwrap(await ipc_accountsRankCounts.renderer!.trigger({ game }));
   },
   async matchHistory(uid, query) {
     return unwrap(await ipc_accountsMatchHistory.renderer!.trigger({ uid, ...query }));

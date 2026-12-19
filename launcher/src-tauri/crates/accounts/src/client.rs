@@ -259,6 +259,11 @@ impl AccountsHttpClient {
         self.json("GET", &format!("/v1/me/friends/leaderboard{}", query_string(&[("game", game)])), Opts { token: Some(token), ..Opts::default() }).await
     }
 
+    /// `GET /v1/ranked/ranks?game=`: every rank with its floor and the placed players holding it.
+    pub async fn rank_counts(&self, game: &Js) -> Result<Js, Thrown> {
+        self.json("GET", &format!("/v1/ranked/ranks{}", query_string(&[("game", game)])), Opts::default()).await
+    }
+
     pub async fn rooms(&self, token: &str) -> Result<Js, Thrown> {
         self.json("GET", "/v1/rooms", Opts { token: Some(token), ..Opts::default() }).await
     }

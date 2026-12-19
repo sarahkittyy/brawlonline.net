@@ -4,6 +4,8 @@ import { defaultRuleset, normalizeRuleset, parseRulesetCode, rulesetProblem } fr
 import type { PlayKey } from "@dolphin/types";
 import type { LauncherSearchStatus } from "@social/types";
 
+import { RANK_FLOORS } from "@/lib/ranked_format";
+
 import type { AuthService } from "../auth/types";
 import { delayAndMaybeError } from "../utils";
 import type {
@@ -23,6 +25,7 @@ import type {
   ProfileUpdate,
   PublishRulesetRequest,
   Rank,
+  RankCounts,
   RankedProfile,
   RankTier,
   RecentRuleset,
@@ -66,29 +69,8 @@ const savedMessages = [
   "bad connection",
 ];
 
-// The server's cutoffs (common::ranked::RANK_FLOORS): each division's lowest rating, Bronze 3 first.
 // The server holds the real rank (with its demotion buffer); the mock derives it from the rating.
-const MOCK_RANK_FLOORS = [
-  -Infinity,
-  1050,
-  1100,
-  1150,
-  1200,
-  1250,
-  1300,
-  1350,
-  1400,
-  1450,
-  1510,
-  1570,
-  1625,
-  1750,
-  1875,
-  2000,
-  2085,
-  2170,
-  2250,
-];
+const MOCK_RANK_FLOORS = RANK_FLOORS;
 const MOCK_TIERS: RankTier[] = ["bronze", "silver", "gold", "emerald", "diamond", "master", "legendary"];
 
 function mockRank(rating: number): Rank {
@@ -572,6 +554,16 @@ class MockBackendClient implements BackendService {
   async fetchFriendsLeaderboard(): Promise<LeaderboardPage> {
     const entries = mockLeaderboard.slice(0, 6);
     return { entries, next: null, total: entries.length };
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async fetchRankCounts(): Promise<RankCounts> {
+    const ranks = MOCK_RANK_FLOORS.map((floor, i) => ({
+      rank: mockRank(Number.isFinite(floor) ? floor : 0),
+      floor: Number.isFinite(floor) ? floor : null,
+      players: mockLeaderboard.filter((e) => MOCK_RANK_FLOORS.filter((f) => e.rating >= f).length - 1 === i).length,
+    }));
+    return { ranks, total: mockLeaderboard.length };
   }
 
   async fetchMatchHistory(

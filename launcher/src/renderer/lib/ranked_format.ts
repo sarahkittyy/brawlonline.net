@@ -2,6 +2,32 @@ import type { MatchHistoryItem, MatchHistoryPlayer, RankedProfile, RoomMode } fr
 
 import { RankedFormatMessages as Messages } from "./ranked_format.messages";
 
+/**
+ * Each rank's lowest rating, Bronze 3 first: the server's cutoffs (common::ranked::RANK_FLOORS). The server sends its
+ * own with the rank counts; this copy is for the mock, and for the rank chart until (or when) they don't come.
+ */
+export const RANK_FLOORS: readonly number[] = [
+  -Infinity,
+  1050,
+  1100,
+  1150,
+  1200,
+  1250,
+  1300,
+  1350,
+  1400,
+  1450,
+  1510,
+  1570,
+  1625,
+  1750,
+  1875,
+  2000,
+  2085,
+  2170,
+  2250,
+];
+
 /** A rating as the launcher shows it everywhere: one decimal. */
 export function formatRating(rating: number): string {
   return rating.toFixed(1);

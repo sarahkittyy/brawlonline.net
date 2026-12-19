@@ -39,6 +39,7 @@ import type { LeaderboardEntry } from "@/services/backend/types";
 
 import { LeaderboardPageMessages as Messages } from "./leaderboard_page.messages";
 import styles from "./leaderboard_page.module.css";
+import { RankChartButton } from "./rank_chart";
 
 type LeaderboardPageData = CursorPage<LeaderboardEntry> & { total: number };
 
@@ -273,7 +274,7 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
                 style={{ opacity: scope === "all" && pages.isPrevious ? 0.5 : 1, transition: "opacity 150ms" }}
               >
                 <LeaderboardColumns />
-                <LeaderboardHead />
+                <LeaderboardHead game={game} />
                 <TableBody>
                   {rows.map((e) => (
                     <LeaderboardRow
@@ -331,14 +332,18 @@ export const LeaderboardColumns = React.memo(function LeaderboardColumns() {
   );
 });
 
-export const LeaderboardHead = React.memo(function LeaderboardHead() {
+export const LeaderboardHead = React.memo(function LeaderboardHead({ game }: { game?: string }) {
   return (
     <TableHead>
       <TableRow>
         <TableCell>
           <span style={positionStyle}>{Messages.position()}</span>
         </TableCell>
-        <TableCell align="center">{Messages.rank()}</TableCell>
+        <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
+          {Messages.rank()}
+          {/* The cutoffs and how rare each tier is (Sarah's board). */}
+          <RankChartButton game={game} />
+        </TableCell>
         <TableCell>{Messages.player()}</TableCell>
         <TableCell>{Messages.main()}</TableCell>
         <TableCell align="right">{Messages.rating()}</TableCell>

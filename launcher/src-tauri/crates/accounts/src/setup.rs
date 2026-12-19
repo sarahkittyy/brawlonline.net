@@ -43,7 +43,7 @@ fn f(payload: &Value, key: &str) -> Js {
     Js::field(payload, key)
 }
 
-/// Registers the 51 endpoints of ipc.ts. `events` is not used: the accounts send the page nothing.
+/// Registers the 52 endpoints of ipc.ts. `events` is not used: the accounts send the page nothing.
 ///
 /// On Windows this reads the profile's encryption key, and makes it when the profile has none
 /// (see [`crate::safe_storage::windows`]).
@@ -115,6 +115,7 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
         &MatchHistoryQuery { mode: f(&p, "mode"), limit: f(&p, "limit"), before: f(&p, "before"), opponent: f(&p, "opponent") }
     ));
     endpoint!(ACCOUNTS_FRIENDS_LEADERBOARD, Some("uid"), |m, p| m.friends_leaderboard(&uid(&p), &f(&p, "game")));
+    endpoint!(ACCOUNTS_RANK_COUNTS, Some("game"), |m, p| m.rank_counts(&f(&p, "game")));
     endpoint!(ACCOUNTS_OPPONENTS, Some("uid"), |m, p| m.opponents(&uid(&p), &f(&p, "q")));
     endpoint!(ACCOUNTS_ROOMS, Some("uid"), |m, p| m.rooms(&uid(&p)));
     endpoint!(ACCOUNTS_SET_ROOM_NAME, Some("uid"), |m, p| m.set_room_name(&uid(&p), &f(&p, "kind"), &f(&p, "name")));
