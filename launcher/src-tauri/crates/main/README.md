@@ -36,7 +36,8 @@ the app's too.
     only a Chromium-based view that has such a call.
   - WKWebView (macOS): `webViewWebContentProcessDidTerminate` only (no reason, no exit code).
   - WebKitGTK (Linux): `is-web-process-responsive` both ways and `web-process-terminated` with a
-    reason, no exit code.
+    reason, no exit code (app/src/linux/webview.rs `watch_process`, which also loads the page again
+    after its process ended, three times a run at most: else the window stays grey).
 - system.txt's drawing lines (`drawing_info.rs`): `describe_gpu_status` takes Chromium's GPU feature
   status as JSON or `None` ("unknown"); `describe_display_session` takes the environment and a
   command line switch's value ("" when there is none); `describe_displays` takes the screens and the

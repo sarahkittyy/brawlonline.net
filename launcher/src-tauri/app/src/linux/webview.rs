@@ -2,7 +2,8 @@
 //! platform (webview_windows.rs is the Windows side). What Tauri and wry leave at WebKit's defaults
 //! is set here: the context menu, developer tools, what the page may do (permissions, sound
 //! without a click, the clipboard), downloads (asked where with a save dialog), the zoom keys and
-//! pinch, and the paths of files dropped on the page.
+//! pinch, the paths of files dropped on the page, and the page's process watched (main.log; the
+//! page loaded again after its process ended).
 
 use crate::host::Host;
 use crate::interface_zoom::{interface_zoom_key, KeyInput};
@@ -40,6 +41,7 @@ pub fn set_hardware_acceleration(on: bool) {
 /// Sets up the window's web view. On the GTK thread, after the window is built.
 pub fn attach(window: &WebviewWindow, host: Arc<Host>, kind: Kind) -> anyhow::Result<()> {
     super::keep_menu_bar_hidden(window);
+    let window_for_watch = window.clone();
     window
         .with_webview(move |webview| {
             let webview = webview.inner();
@@ -54,6 +56,7 @@ pub fn attach(window: &WebviewWindow, host: Arc<Host>, kind: Kind) -> anyhow::Re
             if kind == Kind::Page {
                 follow_keys(&webview);
                 follow_drops(&webview);
+                watch_process(&webview, window_for_watch.clone());
                 super::drag::follow_presses(&webview);
                 page_probe(&webview, &host);
             }
@@ -78,6 +81,66 @@ fn apply_settings(webview: &webkit2gtk::WebView, host: &Host, kind: Kind) {
         // The page drawn on the CPU.
         settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
     }
+}
+
+/// The page's process watched (`ppo_main::hang_watch`, as webview_windows.rs's `watch_processes`):
+/// main.log says when the page stops answering, answers again, and when its process ends and why.
+/// A page whose process ended leaves the window empty: the GTK window's grey, for good, with
+/// nothing in main.log (board card, launcher 0.2.59 on Arch: the Home page's placeholders for about
+/// a minute, then a grey window). It is loaded again, so the launcher comes back by itself; at most
+/// `RELOADS_AT_MOST` times a run, so a page that ends every time is not loaded for ever.
+fn watch_process(webview: &webkit2gtk::WebView, window: WebviewWindow) {
+    use ppo_main::hang_watch::{watch_window, GoneDetails, WatchedWindow, STACK_WAIT_MS};
+    use webkit2gtk::WebProcessTerminationReason;
+
+    const LOG: ppo_core::Scope = ppo_core::Scope::new("");
+    const RELOADS_AT_MOST: u32 = 3;
+    struct Watched(WebviewWindow);
+    impl WatchedWindow for Watched {
+        fn is_visible(&self) -> bool {
+            self.0.is_visible().unwrap_or(false)
+        }
+        fn is_minimized(&self) -> bool {
+            self.0.is_minimized().unwrap_or(false)
+        }
+        fn is_focused(&self) -> bool {
+            self.0.is_focused().unwrap_or(false)
+        }
+        // (A frozen page's JavaScript stack is not read here.)
+        fn collect_javascript_call_stack(&self) -> Option<futures::future::BoxFuture<'static, Result<Option<String>, ()>>> {
+            None
+        }
+    }
+    let log: ppo_main::hang_watch::Log = Arc::new(|message: &str| LOG.warn(message));
+    let watch = Arc::new(watch_window(Arc::new(Watched(window)), log.clone(), Arc::new(ppo_common::js::date_now), STACK_WAIT_MS));
+    let answering = watch.clone();
+    webview.connect_is_web_process_responsive_notify(move |webview| {
+        if webview.is_web_process_responsive() {
+            answering.responsive();
+        } else {
+            // (The watch reads the page's stack in a task.)
+            let _runtime = tauri::async_runtime::handle().inner().enter();
+            answering.unresponsive();
+        }
+    });
+    let reloads = std::cell::Cell::new(0u32);
+    webview.connect_web_process_terminated(move |webview, reason| {
+        let reason = match reason {
+            WebProcessTerminationReason::Crashed => "crashed",
+            WebProcessTerminationReason::ExceededMemoryLimit => "oom",
+            WebProcessTerminationReason::TerminatedByApi => "killed",
+            _ => "abnormal-exit",
+        };
+        // (WebKitGTK gives no exit code.)
+        watch.render_process_gone(&GoneDetails { reason: reason.to_string(), exit_code: f64::NAN, process_type: None, name: None });
+        if reloads.get() >= RELOADS_AT_MOST {
+            log(&format!("The launcher's page is not loaded again: its process ended {} times", RELOADS_AT_MOST + 1));
+            return;
+        }
+        reloads.set(reloads.get() + 1);
+        log("The launcher's page is loaded again");
+        webview.reload();
+    });
 }
 
 /// No menu on a right click, except in development ("Inspect element").
