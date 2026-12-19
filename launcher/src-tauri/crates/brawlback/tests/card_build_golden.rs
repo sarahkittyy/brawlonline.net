@@ -153,6 +153,7 @@ async fn run(s: &Value, root: &Path) -> Value {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn builds_as_recorded() {
     let root = tempfile::Builder::new().prefix("bb-card-golden-").tempdir().unwrap();
     for case in golden()["builds"].as_array().unwrap() {

@@ -345,6 +345,7 @@ impl Page {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_endpoints_do_what_was_recorded() {
     again_when_held_up("the_endpoints_do_what_was_recorded", || async {
         // The answers depend on the platform and arch (paths; no Brawlback release off Windows and x64

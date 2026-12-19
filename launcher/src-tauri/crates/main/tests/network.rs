@@ -269,6 +269,7 @@ async fn ssdp(answers: Vec<String>) -> (SocketAddr, tokio::task::JoinHandle<Vec<
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn golden_upnp() {
     let golden = common::golden("network");
     let cases = golden["upnp"].as_array().unwrap();

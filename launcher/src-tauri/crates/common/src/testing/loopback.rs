@@ -14,7 +14,8 @@
 //! test that only needs "a server the code talks to" is better behind one (ppo-http's `socketPath`). Where
 //! TCP itself is what is tested, or the product itself listens on TCP, a test is made dependable here:
 //!
-//! * a watcher in the test process tries a connection to a listener of its own every 200 ms (0.5 s each;
+//! * a watcher in the test process tries a connection to a listener of its own every 200 ms (0.5 s each; a
+//!   new listener after a try that did not get through;
 //!   one that gets through is made in well under a millisecond), and notes when one did not get through;
 //! * [`again_when_held_up`] runs a test case, and when it fails runs it again only if the watcher saw a
 //!   connection not get through while it ran (or one does not get through right after), once connections
@@ -44,30 +45,49 @@ pub const WAIT: Duration = Duration::from_secs(600);
 const SETTLED: Duration = Duration::from_secs(30);
 
 struct Watch {
-    address: SocketAddr,
+    /// The watcher's listener's address (a new listener after a try that did not get through).
+    address: Mutex<SocketAddr>,
     /// When a try did not get through (when it was started).
     failed: Mutex<Vec<Instant>>,
     /// When the last try that got through was started.
     through: Mutex<Option<Instant>>,
 }
 
+/// A listener on 127.0.0.1 whose connections the watcher takes itself (`drain`), no thread of its own.
+fn watcher_listener() -> (TcpListener, SocketAddr) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("the loopback watcher's listener");
+    listener.set_nonblocking(true).expect("the loopback watcher's listener, not blocking");
+    let address = listener.local_addr().unwrap();
+    (listener, address)
+}
+
+/// Takes and closes the connections waiting on `listener`.
+fn drain(listener: &TcpListener) {
+    while let Ok((connection, _)) = listener.accept() {
+        drop(connection);
+    }
+}
+
 fn watch() -> &'static Watch {
     static WATCH: OnceLock<&'static Watch> = OnceLock::new();
     WATCH.get_or_init(|| {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("the loopback watcher's listener");
-        let address = listener.local_addr().unwrap();
-        let watch: &'static Watch = Box::leak(Box::new(Watch { address, failed: Mutex::default(), through: Mutex::default() }));
-        std::thread::spawn(move || {
-            for connection in listener.incoming() {
-                drop(connection);
-            }
-        });
+        let (mut listener, address) = watcher_listener();
+        let watch: &'static Watch =
+            Box::leak(Box::new(Watch { address: Mutex::new(address), failed: Mutex::default(), through: Mutex::default() }));
         std::thread::spawn(move || loop {
             let started = Instant::now();
+            let address = *watch.address.lock().unwrap();
             if gets_through(address, LIMIT) {
                 *watch.through.lock().unwrap() = Some(started);
+                drain(&listener);
             } else {
                 watch.failed.lock().unwrap().push(started);
+                // A listener that a stretch held connections to keeps them half open, and on Windows every
+                // later connection to it failed too, for as long as the test ran (2026-12-19: 8 tests of
+                // ppo-brawlback waited for connections to get through until nextest stopped them at 10
+                // minutes, each with a dozen half-open connections to its listener, while a new process'
+                // connections got through). The next try goes to a new listener.
+                (listener, *watch.address.lock().unwrap()) = watcher_listener();
             }
             std::thread::sleep(EVERY.saturating_sub(started.elapsed()));
         });
@@ -91,7 +111,8 @@ pub fn start() -> Instant {
 pub fn held_up_since(since: Instant) -> bool {
     let watch = watch();
     let seen = watch.failed.lock().unwrap().iter().any(|at| *at + LIMIT >= since);
-    seen || !gets_through(watch.address, LIMIT)
+    let address = *watch.address.lock().unwrap();
+    seen || !gets_through(address, LIMIT)
 }
 
 /// Waits until connections have got through for [`SETTLED`] (at most `max`). Whether they did.

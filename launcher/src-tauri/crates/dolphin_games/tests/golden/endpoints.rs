@@ -262,6 +262,7 @@ fn settled(events: &Value, moving: Option<&str>) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_endpoints_answer_as_recorded() {
     let captured = ppo_core::log::capture();
     let g = golden("endpoints.json.gz");

@@ -62,6 +62,7 @@ fn strings(list: &Value) -> Vec<String> {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_chat_of_a_whole_run_is_the_typescripts() {
     let golden = golden("chat.json");
     let captured = ppo_core::log::capture();

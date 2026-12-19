@@ -399,6 +399,7 @@ fn state_json(state: Option<InPlaceState>) -> Value {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn sd_cards_as_recorded() {
     let expected = golden("sd_cards.json");
     let _clock = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());

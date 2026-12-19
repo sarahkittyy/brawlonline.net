@@ -638,6 +638,7 @@ async fn scenario(sc: &Value, captured: Arc<ppo_core::log::Captured>) -> Result<
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_client_of_whole_runs_is_the_typescripts() {
     let golden = golden("client.json");
     let captured = ppo_core::log::capture();

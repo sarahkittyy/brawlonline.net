@@ -249,6 +249,7 @@ fn regex_lite_port(text: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn web_socket_as_recorded() {
     for case in golden()["ws"].as_array().unwrap() {
         let mut wanted = case.clone();

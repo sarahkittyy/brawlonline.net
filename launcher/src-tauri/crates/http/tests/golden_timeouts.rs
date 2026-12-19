@@ -346,6 +346,7 @@ async fn compare(factor: f64, real_limits: bool, tolerance: u64) {
 /// wake late by a share of the system's timer tick each (on Windows the 300 s limits end at 304 s), which does not
 /// scale with the rest; so the seconds are compared within 6 (the cases are 120 s and more apart).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn timeouts_scaled() {
     compare(0.02, false, 6).await;
 }

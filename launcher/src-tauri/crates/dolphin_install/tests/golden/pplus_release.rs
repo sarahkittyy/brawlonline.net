@@ -327,6 +327,7 @@ struct Install {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn pplus_release_as_recorded() {
     let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let expected = golden_gz("pplus_release.json.gz");

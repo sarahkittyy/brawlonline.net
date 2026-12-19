@@ -185,7 +185,8 @@ says so when they did not. Tests count as builds there: one at a time, never bes
 a test that fails does so before the push instead of in CI. Every step runs even after another
 failed; the failed tests are named at the end, and each result is kept in
 `run/staging/tests/<linux|win>.json` (what the board shows). `--ref` as for builds (default `main`,
-committed work only).
+committed work only). The slow launcher tests are `#[ignore]` and left out, as on CI; `--all` runs
+them too (docs/ci.md, "Launcher tests").
 
 - **Linux** (`linux test`): the `linux` job's steps, in the WSL distro `linux_distro` in
   `config.json` names (default `BrawlTauriLinux`: Ubuntu 24.04 with Node 24 in `~/node`, rustup and

@@ -1063,6 +1063,7 @@ fn val<T: serde::Serialize>(r: Result<T, ppo_dolphin_install::InstallError>) -> 
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_launch_paths_are_as_recorded() {
     // One step's Project+ download reaches its server over TCP (the release's URL comes from the
     // environment and goes to the crate's own fetch, which has no socketPath): run again only when

@@ -273,6 +273,7 @@ fn states_json(s: &[PPlusVersionState]) -> Value {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn pplus_versions_as_recorded() {
     let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let expected = golden("pplus_versions.json");

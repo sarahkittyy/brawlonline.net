@@ -871,6 +871,7 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
 // classes, and nothing recorded them.
 #[cfg(windows)]
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn the_engine_does_what_was_recorded() {
     // The engine reaches the feed over TCP (Chromium's net, which has no socketPath): run again only when
     // connections of this computer to itself did not get through while it ran (ppo_common::testing::loopback).

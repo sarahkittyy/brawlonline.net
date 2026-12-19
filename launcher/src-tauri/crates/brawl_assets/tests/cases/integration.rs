@@ -190,6 +190,7 @@ fn produces_every_role_and_the_p_roster() {
 // describe.skipIf(!hasDisc || !hasSd): "the look's files kept from the card (keepSdFiles)"
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn extracts_the_same_look_from_the_kept_files_as_from_the_card() {
     if skipped(!has_disc() || !has_sd(), "the look's files kept from the card (keepSdFiles)") {
         return;
@@ -225,6 +226,7 @@ fn extracts_the_same_look_from_the_kept_files_as_from_the_card() {
 }
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn keeps_the_card_s_files_without_a_disc_too_all_but_the_sound_effects() {
     if skipped(!has_disc() || !has_sd(), "the look's files kept from the card (keepSdFiles)") {
         return;

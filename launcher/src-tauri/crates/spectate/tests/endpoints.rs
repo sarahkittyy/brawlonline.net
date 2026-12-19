@@ -335,6 +335,7 @@ fn check(diffs: &mut Vec<String>, what: &str, ours: &Value, theirs: &Value) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_endpoints_answer_as_the_typescripts_do() {
     let captured = ppo_core::log::capture();
     let file = golden("endpoints.json");

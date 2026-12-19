@@ -195,6 +195,7 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
 }
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn formats_give_what_was_recorded() {
     common::run_cases("formats.json", run);
 }

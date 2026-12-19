@@ -265,6 +265,7 @@ impl Run {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn every_channel_answers_as_recorded() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("endpoints.json"))).unwrap()).unwrap();
     let tmp = common::TempDir::new("mods-endpoints-");

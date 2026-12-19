@@ -63,6 +63,7 @@ fn every_case_as_recorded() {
 }
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn the_pieces_handed_back_as_recorded() {
     let golden = golden();
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/deflate64.bin");

@@ -564,6 +564,7 @@ async fn every_call_sends_what_was_recorded() {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn every_answer_is_read_as_recorded() {
     let golden = golden();
     let rig = Rig::new().await;
@@ -596,6 +597,7 @@ async fn every_failure_ends_as_recorded() {
 
 /// The cases that wait for the client's 15 s, beside each other.
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_15_seconds_end_as_recorded() {
     let golden = golden();
     let rigs = [Rig::new().await, Rig::new().await, Rig::new().await, Rig::new().await];

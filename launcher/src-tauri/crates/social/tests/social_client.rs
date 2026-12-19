@@ -361,6 +361,7 @@ fn room(code: &str) -> Value {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn feeds_asks_for_the_room_list_after_the_welcome_and_follows_its_changes() {
     let fx = Fixture::new().await;
     until(|| feed_posts(&fx).len() == 1).await;

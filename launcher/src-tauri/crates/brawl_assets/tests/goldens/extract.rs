@@ -579,6 +579,7 @@ fn origin(v: &Value) -> Origin {
 }
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn the_look_is_extracted_as_recorded() {
     let sources = Scratch::new();
     let mut made = false;

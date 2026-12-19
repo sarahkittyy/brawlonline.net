@@ -78,6 +78,7 @@ fn as_bundled(text: &str) -> String {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn odd_payloads_reach_discord_as_recorded() {
     let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/discord_payload.json")).unwrap();
     let golden: Value = serde_json::from_str(&text).unwrap();

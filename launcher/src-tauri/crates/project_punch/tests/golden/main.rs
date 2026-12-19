@@ -330,6 +330,7 @@ fn kinds(dir: &str, events: &Value) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_endpoints_answer_as_setup_ts_does() {
     let captured = ppo_core::log::capture();
     let g = golden();

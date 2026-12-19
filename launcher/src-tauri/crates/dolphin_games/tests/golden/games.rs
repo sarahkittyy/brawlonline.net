@@ -222,6 +222,7 @@ async fn call(ctx: &Ctx, games: &Games, method: &str, args: &[Value]) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn games_scenarios_as_recorded() {
     let g = golden("games.json.gz");
     let blobs = Arc::new(blobs_of(g["blobs"].as_object().unwrap()));

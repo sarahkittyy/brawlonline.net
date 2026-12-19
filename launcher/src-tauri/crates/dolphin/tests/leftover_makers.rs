@@ -192,6 +192,7 @@ mod golden_cases {
 /// endLeftoverMakers with the stand-in as a leftover maker (the list given, as the test's own
 /// `list` parameter allows): it is killed, the line logged, and the answer is how many there were.
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn a_leftover_maker_is_killed_and_logged() {
     let dir = tempfile::Builder::new().prefix("leftover-makers-").tempdir().unwrap();
     let folder = node_path::join(&[&dir.path().to_string_lossy(), "snapshot-maker"]);

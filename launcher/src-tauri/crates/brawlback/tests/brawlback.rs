@@ -866,6 +866,7 @@ impl SlowClose {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn starts_brawlbacks_dolphin_while_our_game_still_closes_unless_the_controller_is_one_our_game_holds() {
     again_when_held_up("starts_brawlbacks_dolphin_while_our_game_still_closes_unless_the_controller_is_one_our_game_holds", || async {
         let t = T::new().await;
@@ -1017,6 +1018,7 @@ fn ping_of(ping_ms: f64) -> PeerPingFn {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn declines_a_candidate_whose_ping_is_above_the_players_max_ping() {
     again_when_held_up("declines_a_candidate_whose_ping_is_above_the_players_max_ping", || async {
         let t = T::new().await;
@@ -1321,6 +1323,7 @@ async fn names_a_test_player_after_stagings_account_again_after_a_disconnect() {
 // ---- rooms ----
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn lists_brawlbacks_rooms_while_a_page_shows_them_and_says_which_it_can_play() {
     again_when_held_up("lists_brawlbacks_rooms_while_a_page_shows_them_and_says_which_it_can_play", || async {
         let t = T::new().await;

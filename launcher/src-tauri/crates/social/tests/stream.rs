@@ -45,6 +45,7 @@ fn bytes(hex: &str) -> Vec<u8> {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn a_stream_is_taken_as_recorded() {
     let golden: Value = serde_json::from_str(
         &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/stream.json")).unwrap(),

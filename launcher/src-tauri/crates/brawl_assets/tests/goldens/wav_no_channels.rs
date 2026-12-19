@@ -32,6 +32,7 @@ fn hex(text: &str) -> Vec<u8> {
 }
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn a_wav_of_no_channels_decodes_as_recorded() {
     common::run_cases("wav_no_channels.json", |_, case| {
         let got = decode_on_a_thread(hex(case["hex"].as_str().unwrap()));

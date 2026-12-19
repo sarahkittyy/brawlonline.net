@@ -4,6 +4,7 @@ use crate::common;
 use ppo_brawl_assets::deflate::deflate_sync_level9;
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn deflate_gives_the_bytes_of_nodes_zlib() {
     let golden = common::golden("deflate.json");
     let cases = golden["cases"].as_array().unwrap();

@@ -1051,6 +1051,7 @@ mod emissary_recomp {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
     async fn installs_from_the_releases_manifest_json_when_githubs_api_cant_be_reached_bug_report_823() {
         let e = env();
         *e.engine_answer.lock().unwrap() = Some("engine_usa_v2.dll".into());
@@ -1081,6 +1082,7 @@ mod emissary_recomp {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
     async fn says_why_when_neither_githubs_api_nor_its_pages_can_be_reached() {
         let e = env();
         e.set_latest(published("v0.7.0", ci("v0.7.0")));

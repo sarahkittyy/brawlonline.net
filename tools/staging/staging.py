@@ -2168,6 +2168,10 @@ def split_stalled(lines: list[str], failed: list[str]) -> tuple[list[str], list[
     return [f for f in failed if f not in stalled], [f for f in failed if f in stalled]
 
 
+# `--all`: the slow tests too, which are #[ignore] (docs/ci.md, "Launcher tests").
+IGNORED = ["--run-ignored", "all"]
+
+
 def nextest_pin(sha: str, triple: str) -> tuple[str, str]:
     """cargo-nextest's version and its `triple` archive's sha256, as the commit's client.yml pins them."""
     yml = git("show", f"{sha}:.github/workflows/client.yml")
@@ -2325,7 +2329,7 @@ def linux_test(args: argparse.Namespace) -> None:
     tr.step("Rust tests (nextest)", sh(
         f'cd "$W/src/launcher/src-tauri" && TZ=America/New_York CARGO_TARGET_DIR="$W/target" nice -n 19 '
         f'"$W/nextest-{version}/cargo-nextest" nextest run --workspace --locked --profile ci --color never '
-        '-j "$(nproc)"'), "nextest")
+        f'-j "$(nproc)" {" ".join(IGNORED) if args.all else ""}'), "nextest")
     tr.finish()
 
 
@@ -2359,7 +2363,8 @@ def win_test(args: argparse.Namespace) -> None:
     env = dict(os.environ, CARGO_TARGET_DIR=str(TEST_TARGET), CARGO_INCREMENTAL="0", CARGO_PROFILE_DEV_DEBUG="0",
                CARGO_TERM_COLOR="never", NO_COLOR="1")
     tr.step("Rust tests (nextest)", [str(exe), "nextest", "run", "--workspace", "--locked", "--profile", "ci",
-                                     "--color", "never"], "nextest", cwd=launcher / "src-tauri", env=env)
+                                     "--color", "never", *(IGNORED if args.all else [])], "nextest",
+            cwd=launcher / "src-tauri", env=env)
     tr.finish()
 
 
@@ -2491,15 +2496,18 @@ def main() -> None:
         else:
             p = cs.add_parser("test", help="the tests CI's windows-tests job runs, on a commit")
             p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
+            p.add_argument("--all", action="store_true", help="the slow tests too (#[ignore]; docs/ci.md)")
             p.set_defaults(func=win_test)
 
     c = sub.add_parser("linux", help="CI's Linux tests in WSL")
     cs = c.add_subparsers(dest="cmd", required=True)
     p = cs.add_parser("test", help="the tests CI's linux job runs (typecheck, page build, vitest, nextest), on a commit")
     p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
+    p.add_argument("--all", action="store_true", help="the slow tests too (#[ignore]; docs/ci.md)")
     p.set_defaults(func=linux_test)
     p = sub.add_parser("test", help="CI's tests on a commit: `linux test`, then `win test`")
     p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
+    p.add_argument("--all", action="store_true", help="the slow tests too (#[ignore]; docs/ci.md)")
     p.set_defaults(func=test_both)
 
     c = sub.add_parser("emissary", help="EmissaryRecomp for this stage's launchers")

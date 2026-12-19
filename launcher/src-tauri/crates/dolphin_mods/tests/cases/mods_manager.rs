@@ -2099,6 +2099,7 @@ mod plays_search_room {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
     async fn finds_another_searchs_room_of_its_game_in_the_public_rooms_by_itself_and_the_later_code_moves() {
         let r = Rig::new();
         let other = shared(other_room());

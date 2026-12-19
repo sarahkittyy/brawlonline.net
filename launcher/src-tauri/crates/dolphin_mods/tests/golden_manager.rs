@@ -220,6 +220,7 @@ fn val<T: serde::Serialize>(r: ModsResult<T>) -> ModsResult<Value> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_manager_does_what_was_recorded() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let tmp = common::TempDir::new("mods-golden-");

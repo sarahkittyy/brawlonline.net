@@ -199,6 +199,7 @@ async fn run(c: &Path, case: &Value, logged: &Mutex<Vec<String>>, root: &str) ->
 
 #[cfg(windows)]
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn golden_the_writers_other_crates_call_fail_as_nodes() {
     let g = golden("save_errors");
     let tmp = TempDir::new("save-errors-");

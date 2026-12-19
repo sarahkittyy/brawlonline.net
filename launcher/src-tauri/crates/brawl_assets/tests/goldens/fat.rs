@@ -315,6 +315,7 @@ fn opens<T>(r: Result<T>) -> Value {
 }
 
 #[test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 fn fat_images_are_built_read_and_written_as_recorded() {
     let tmp = TempDir::new("fat-golden-");
     let image_file = tmp.join("image.raw");

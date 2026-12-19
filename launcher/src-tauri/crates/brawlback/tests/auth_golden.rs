@@ -107,6 +107,7 @@ async fn exchange(port: u16, request: &str) -> (String, bool) {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_listener_answers_as_nodes_server() {
     again_when_held_up("the_listener_answers_as_nodes_server", || async {
         let listener = SignInListener::new(None);
@@ -272,6 +273,7 @@ async fn ping_scenario(name: &'static str) -> Value {
 }
 
 #[tokio::test]
+#[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn peer_pings_as_recorded() {
     let g = golden();
     for case in g["pingFailures"].as_array().unwrap() {
