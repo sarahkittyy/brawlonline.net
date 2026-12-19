@@ -293,7 +293,7 @@ describe("MatchRow", () => {
     ]);
     const { container } = render(<MatchRow set={setOf(ffa)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("FFARoom KFQB")).toBe(true);
+    expect(row.mode.startsWith("FFARoom")).toBe(true);
     expect(row.score).toBe("2nd");
     expect(row.players).toBe("cy1stbob3rddee");
   });
@@ -307,7 +307,7 @@ describe("MatchRow", () => {
     ]);
     const { container } = render(<MatchRow set={setOf(teams)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("TeamsRoom KFQB")).toBe(true);
+    expect(row.mode.startsWith("TeamsRoom")).toBe(true);
     expect(row.score).toBe("Won");
     expect(row.players).toBe("bobcy");
     const dots = Array.from(container.querySelectorAll("[data-part=players] span[aria-label]")).map((s) =>
@@ -321,7 +321,7 @@ describe("MatchRow", () => {
     const duel = roomGame("1v1", [roomPlayer("b", "bob", 1, 1), roomPlayer("me", "ann", 2, 3)]);
     const { container } = render(<MatchRow set={setOf(duel)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("1v1Room KFQB")).toBe(true);
+    expect(row.mode.startsWith("1v1Room")).toBe(true);
     expect(row.score).toBe("0 - 1");
     expect(row.players).toBe("bob");
     expect(container.querySelector("[data-result]")?.getAttribute("data-result")).toBe("loss");
@@ -359,7 +359,7 @@ describe("MatchRow", () => {
     const [run] = condenseRoomRuns([set(game("g3", 1)), set(game("g2", 1)), set(game("g1", 0))]);
     const { container } = render(<MatchRow set={setOf(run)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("1v1Room KFQB · Bo5")).toBe(true);
+    expect(row.mode.startsWith("1v1Room · Bo5")).toBe(true);
     expect(row.score).toBe("2 - 1");
   });
 
