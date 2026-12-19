@@ -83,6 +83,7 @@ import {
   mergeSets,
   modeOfFile,
   playerKey,
+  roomRunsOf,
   sessionsOf,
   viewerOf,
   winsByPlayer,
@@ -254,23 +255,29 @@ const MatchHistory = ({
   // Games of no server set are listed in All alone (their mode is only the file's name), with every tagged player in
   // them: the games the head-to-head counts besides the server's sets, and all a player of the replays alone has.
   // Spectated games are in their own tab.
+  // The Rooms tab takes a room game the server has no match for into its room run, as All does (roomRunsOf).
   const withLocal = mode === "all";
   const local = useLocalOnlyGames(
-    withLocal,
+    withLocal || mode === "rooms",
     pages.items.map((m) => m.matchId),
     codes,
     false,
   );
+  const joined = useMemo(() => {
+    const runs = roomRunsOf(rows, found.games, local);
+    return local.filter((g) => runs.has(g.fullPath));
+  }, [rows, found.games, local]);
+  const joinedEndings = useJoinedEndings(joined);
   const sets = useMemo(
     () =>
       mergeSets({
         rows,
         games: found.games,
-        endings: found.endings,
-        localOnly: withLocal ? local : [],
+        endings: found.endings && { ...joinedEndings, ...found.endings },
+        localOnly: withLocal ? local : joined,
         complete: !pages.hasMore,
       }),
-    [rows, found, local, withLocal, pages.hasMore],
+    [rows, found, local, joined, joinedEndings, withLocal, pages.hasMore],
   );
 
   return (
@@ -455,6 +462,20 @@ const useLocalOnlyGames = (
     placeholderData: (previous) => previous,
   });
   return enabled ? data ?? [] : [];
+};
+
+/** How the room games joined to a room run here ended (roomRunsOf): a quit, mostly, which the score's note names. */
+const useJoinedEndings = (games: FileResult[]): Record<string, MatchReplay[]> | undefined => {
+  const { replayService } = useServices();
+  const folders = useReplayFolders();
+  const ids = useMemo(() => [...new Set(games.map((g) => g.game.sessionId ?? ""))].filter(Boolean).sort(), [games]);
+  const { data } = useQuery({
+    queryKey: ["joinedEndings", ids, folders],
+    queryFn: () => replayService.findReplaysForMatches(ids, folders),
+    enabled: ids.length > 0,
+    placeholderData: (previous) => previous,
+  });
+  return ids.length > 0 ? data : undefined;
 };
 
 /** The head-to-head's server pages (50 sets each): the record covers the newest 500 sets with the player. */
@@ -1197,11 +1218,7 @@ const NoWinGamesNote = ({ replays }: { replays: MatchReplay[] | null }) => {
   if (!text) {
     return null;
   }
-  return (
-    <Tooltip title={Messages.noWinGamesHint()}>
-      <div className={styles.noWin}>{text}</div>
-    </Tooltip>
-  );
+  return <div className={styles.noWin}>{text}</div>;
 };
 
 /** The player's own rating change under the score. */

@@ -43,12 +43,13 @@ const game = (
   time: string,
   them = "BOB#2",
   mine: Partial<PlayerInfo> = { userId: "me" },
+  theirs: Partial<PlayerInfo> = {},
 ): FileResult => ({
   id: `${match}-${n}`,
   fileName: `${match} G${n}.brep`,
   fullPath: `C:/r/${match} G${n}.brep`,
   game: {
-    players: [player(1, "ME#1", iWin === true, mine), player(2, them, iWin === false)],
+    players: [player(1, "ME#1", iWin === true, mine), player(2, them, iWin === false, theirs)],
     isTeams: false,
     stageId: 1,
     startTime: time,
@@ -145,6 +146,63 @@ describe("match sets", () => {
     });
     expect(set.games.map((g) => g.game.sessionId)).toEqual(["g1", "g2", "g3"]);
     expect(set.replays!.map((r) => r.path)).toEqual(["1", "2", "3"]);
+  });
+
+  it("takes a room game the server has no match for (quit, nobody reported it) into the room run it was played in", () => {
+    const id = (n: number) => `mode.room-LJGN-2026-12-19T15:${10 + n}:00.000Z-${n}`;
+    const at = (minute: number) => `2026-12-19T15:${String(minute).padStart(2, "0")}:20Z`;
+    const roomGame = (match: string, time: string, iWin: boolean | null, bob = "bob") =>
+      game(match, 1, iWin, time, "BOB#2", { userId: "me" }, { userId: bob });
+    const seat = (uid: string, wins: number) => ({
+      uid,
+      displayName: uid,
+      connectCode: "",
+      wins,
+      ratingBefore: null,
+      ratingAfter: null,
+      ratingChange: null,
+    });
+    const run: MatchHistoryItem & { matchIds: string[] } = {
+      ...server(id(3), "2026-12-19T15:11:00Z"),
+      mode: "room",
+      players: [seat("me", 1), seat("bob", 1)],
+      room: { code: "LJGN", mode: "1v1", set: null },
+      matchIds: [id(3), id(1)],
+    };
+    const [first, quit, last] = [
+      roomGame(id(1), at(11), true),
+      roomGame(id(2), at(12), null),
+      roomGame(id(3), at(13), false),
+    ];
+    const sets = mergeSets({
+      rows: [run],
+      games: gamesByMatch([first, last]),
+      endings: {
+        [id(1)]: [{ path: first.fullPath, ending: "won" }],
+        [id(3)]: [{ path: last.fullPath, ending: "won" }],
+      },
+      localOnly: [
+        quit,
+        // Another room's, another opponent's and one well after the run: sets of their own.
+        roomGame("mode.room-QQQQ-2026-12-19T15:12:30.000Z-9", at(12), null),
+        roomGame(id(4), at(14), null, "carol"),
+        roomGame(id(50), "2026-12-19T16:00:00Z", null),
+      ],
+      complete: true,
+    });
+    expect(sets.map((s) => s.key)).toEqual([
+      `local:${id(50)}`,
+      `local:${id(4)}`,
+      "local:mode.room-QQQQ-2026-12-19T15:12:30.000Z-9",
+      id(3),
+    ]);
+    expect(sets[3].games.map((g) => g.game.sessionId)).toEqual([id(1), id(2), id(3)]);
+    // Its ending from the file, until the lookup by match id says it was quit.
+    expect(sets[3].replays).toEqual([
+      { path: first.fullPath, ending: "won" },
+      { path: quit.fullPath, ending: "unfinished" },
+      { path: last.fullPath, ending: "won" },
+    ]);
   });
 
   it("counts the sets and games against one player from the replays here", () => {

@@ -6,7 +6,7 @@ import type { FileResult, GameEnding, MatchReplay, PlayerInfo } from "@replays/t
 
 import type { MatchHistoryItem } from "@/services/backend/types";
 
-import type { MatchHistoryRow } from "./room_runs";
+import { type MatchHistoryRow, ROOM_RUN_GAP_MS } from "./room_runs";
 
 /** Who the player is in a replay: their account, else their connect code. */
 export type Me = { uid?: string | null; code?: string | null };
@@ -210,6 +210,62 @@ export function gameRecord(games: readonly FileResult[], me: Me): [number, numbe
   return [won, lost];
 }
 
+/** A room game's match id ("mode.room-LJGN-2026-12-19T15:34:05.143Z-166"): the room's code. */
+const ROOM_MATCH_ID = /^mode\.room-([^-]+)-/;
+
+/**
+ * The server row (its match id) each of these games here of no server match was played in, by its file's path: a room
+ * game nobody reported (quit before anybody won, so the server lists no match for it: board card, 2026-12-19) is a game
+ * of the room run (room_runs.ts) of the same room and players that it was played among, or within ROOM_RUN_GAP_MS of.
+ */
+export function roomRunsOf(
+  rows: readonly (MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>)[],
+  games: ReadonlyMap<string, FileResult[]>,
+  loose: readonly FileResult[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  const runs = rows
+    .filter((r) => r.mode === "room" && r.room && !r.room.set)
+    .map((row) => {
+      const times = (row.matchIds ?? [row.matchId])
+        .flatMap((id) => games.get(id) ?? [])
+        .map(startOf)
+        .filter((t) => t > 0);
+      const created = Date.parse(row.createdAt) || 0;
+      return {
+        row,
+        players: row.players
+          .map((p) => p.uid)
+          .sort()
+          .join(","),
+        first: Math.min(created, ...times),
+        last: Math.max(created, ...times),
+      };
+    });
+  for (const game of loose) {
+    const code = ROOM_MATCH_ID.exec(game.game.sessionId ?? "")?.[1];
+    const at = startOf(game);
+    if (!code || !at) {
+      continue;
+    }
+    const players = game.game.players
+      .map((p) => p.userId ?? "")
+      .sort()
+      .join(",");
+    const run = runs.find(
+      (r) =>
+        r.row.room!.code === code &&
+        r.players === players &&
+        at >= r.first - ROOM_RUN_GAP_MS &&
+        at <= r.last + ROOM_RUN_GAP_MS,
+    );
+    if (run) {
+      out.set(game.fullPath, run.row.matchId);
+    }
+  }
+  return out;
+}
+
 /**
  * The page's rows: the server's sets (newest first, as the server gives them) with their games here, and the sets
  * of games of no server match (`localOnly`) placed among them by time. A local set older than the oldest server set
@@ -243,8 +299,23 @@ export function mergeSets({
     };
   });
   const known = new Set(rows.flatMap((r) => r.matchIds ?? [r.matchId]));
+  const loose = localOnly.filter((g) => !known.has(g.game.sessionId ?? ""));
+  // A room game the server has no match for, in a run of its: one of the run's games, in the order they were played.
+  const joined = roomRunsOf(rows, games, loose);
+  for (const game of loose) {
+    const set = out.find((s) => s.key === joined.get(game.fullPath));
+    if (set) {
+      set.games = [...set.games, game].sort((a, b) => startOf(a) - startOf(b));
+      if (set.replays) {
+        const at = new Map(set.games.map((g, i) => [g.fullPath, i]));
+        set.replays = [...set.replays, ...(endings?.[game.game.sessionId ?? ""] ?? localEndings([game]))].sort(
+          (a, b) => (at.get(a.path) ?? Infinity) - (at.get(b.path) ?? Infinity),
+        );
+      }
+    }
+  }
   const oldest = out.length > 0 ? Math.min(...out.map((s) => s.time)) : -Infinity;
-  for (const list of localSets(localOnly.filter((g) => !known.has(g.game.sessionId ?? "")))) {
+  for (const list of localSets(loose.filter((g) => !joined.has(g.fullPath)))) {
     const time = startOf(list[0]);
     if (complete || time >= oldest) {
       const key = list[0].game.sessionId || list[0].fullPath;

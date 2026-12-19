@@ -31,8 +31,6 @@ export const MatchHistoryPageMessages = {
     ]
       .filter(Boolean)
       .join(" · "),
-  noWinGamesHint: () =>
-    "From the replays on this computer: a game that was quit or desynced did not count, and a draw adds no win.",
   noMatches: () => "No matches yet.",
   rulesetPage: (code: string) => `Ruleset ${code} on the website`,
 };
