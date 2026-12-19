@@ -93,7 +93,35 @@ With the launcher's card, that is one list instead:
 
 A card without the marker (a player's own SD card) keeps upstream's Vault and SD Replays.
 
-The menu module's budget went from 140 to 148 KiB (auto-play, then the list).
+The menu module's budget went from 140 to 148 KiB (auto-play, then the list), then 152 KiB (takeover controls).
+
+## Takeover controls
+
+A takeover used to play with the replayed player's controls (their tag's layout, recorded in the replay's port
+values), so taking over a friend meant their controls, and Sarah took over her own G&W with tap jump on (the
+replay's layout had the 0x80 flag byte her own "No Tap" tags don't). Sarah's choice (board card): her own name tag,
+synced with the CSS's, picked once and used for every takeover.
+
+- **Where.** The list's footer has `Y Controls: <tag>` (X too; C on a Nunchuk, the B trigger on a sideways Wii
+  Remote, whose A is Takeover). It opens "Controls" in the same panel: CREATE NEW, "Replay's" (each player's
+  recorded controls, as before), then the save's name tags, the one in use in gold. A selects, B goes back.
+- **The tags** are Brawl's own, the list the CSS's name button shows (fork `shared/game/name_tags.h`:
+  g_GameGlobal+0x28, 120 records of 0x124 from +0xE0, name at +0, 45-byte layout at +0x14, the same records our
+  online plugin reads). Brawl keeps them as fullwidth characters ("ＮｏＴａｐ"); the list draws them as ASCII.
+- **CREATE NEW** goes to Training's character select (the list's Back), where the name button makes a tag and sets
+  its controls. Lifting the CSS's own name panel into the list was ruled out: it is part of the CSS's player area
+  (its module and models are loaded only on the CSS, driven by its hand cursor), and the replay heap has ~170 KB
+  to spare.
+- **Kept** by the tag's name (not its slot) in `<MOD_PATCH_DIR>tm/takeover-controls.bin` (10 bytes, UTF-16BE);
+  a tag no longer in the save is "Replay's".
+- **Applied.** At launch the vault puts the tag's layout (checked as a replay's: `sanitizePortLayout`) in the SD
+  .brep handoff (`hasTakeoverLayout`, `takeoverLayout`). At a takeover (`applyWiiTakeover`, every takeover and
+  retry) `applyTakeoverControls` saves the controllers' layouts (g_PadConfig +0..+0xB4) and gives the controller
+  that takes over the tag's (`ipPadConfig::setPlayer`, then the takeover's port maps again). Only that controller
+  changes: the replayed players' inputs are converted with their own recorded layouts. Return to Watch and the
+  replay's end put the layouts back (`restorePadConfigIfSaved`). Checked in Dolphin: controller 1's layout went
+  from the replay's `...0202 80` to NTap2's `...0202 70` on takeover.
+- **New text** (for review): "Controls", "Controls: %s", "CREATE NEW", "Replay's". "Select" and "Back" were there.
 
 ## Replays on Pokemon Stadium
 
