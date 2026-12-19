@@ -9,6 +9,7 @@
 //! (README.md, "What the app must feed").
 
 use futures::future::BoxFuture;
+use std::future::Future;
 use ppo_common::js;
 use regex::Regex;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -235,6 +236,37 @@ pub type PostToWindowThread = Arc<dyn Fn(Box<dyn FnOnce() + Send>) -> bool + Sen
 /// on their spinner for minutes, then started at once, and main.log said nothing). A line comes after `stuck_ms`
 /// without an answer, and another when the answer comes.
 pub fn watch_window_thread(log: Log, post: PostToWindowThread, options: WindowThreadOptions) -> StopMainLoopWatch {
+    watch_round_trips(
+        log,
+        post,
+        options,
+        "The launcher's window thread has run nothing for {} s: the window and every call from its page wait for it",
+        "The launcher's window thread ran nothing for {} s (the window and every call from its page waited; or the computer slept)",
+    )
+}
+
+/// Logs the runtime's blocking threads (`spawn_blocking`, which every file call and every name lookup of an HTTP
+/// request goes through) taking `log_over_ms` or more to start a no-op: they are all held or queued behind others.
+/// The runtime's timers and the window thread go on meanwhile, so neither watch above sees it, but every call from
+/// the page that touches a file or the network waits (card of 2026-12-19, launcher 0.2.62, Windows 11: after the
+/// update, two Play Unranked presses stayed on their spinner at setGame and prepareRoomLaunch, the page's Twitch
+/// poll stopped too, the page's log lines still came, and main.log named neither thread; as in bug report #807).
+pub fn watch_blocking_pool(log: Log, options: WindowThreadOptions) -> StopMainLoopWatch {
+    watch_round_trips(
+        log,
+        Arc::new(|work| {
+            drop(tokio::task::spawn_blocking(work));
+            true
+        }),
+        options,
+        "The launcher's blocking threads have started nothing for {} s: every file and network call waits for them",
+        "The launcher's blocking threads started nothing for {} s (every file and network call waited; or the computer slept)",
+    )
+}
+
+/// Posts a no-op with `post` every `every_ms`: logs `stuck` (its `{}` the seconds) when it has not run after
+/// `stuck_ms`, and `late` when it ran `log_over_ms` or more after it was posted. Ends when the work is dropped unrun.
+fn watch_round_trips(log: Log, post: PostToWindowThread, options: WindowThreadOptions, stuck: &'static str, late: &'static str) -> StopMainLoopWatch {
     let WindowThreadOptions { every_ms, log_over_ms, stuck_ms } = options;
     StopMainLoopWatch(tokio::spawn(async move {
         loop {
@@ -249,10 +281,7 @@ pub fn watch_window_thread(log: Log, post: PostToWindowThread, options: WindowTh
             let answered = match tokio::time::timeout(Duration::from_millis(stuck_ms), &mut rx).await {
                 Ok(answer) => answer.is_ok(),
                 Err(_) => {
-                    log(&format!(
-                        "The launcher's window thread has run nothing for {} s: the window and every call from its page wait for it",
-                        js::to_fixed(stuck_ms as f64 / 1000.0, 1)
-                    ));
+                    log(&stuck.replace("{}", &js::to_fixed(stuck_ms as f64 / 1000.0, 1)));
                     rx.await.is_ok()
                 }
             };
@@ -262,11 +291,27 @@ pub fn watch_window_thread(log: Log, post: PostToWindowThread, options: WindowTh
             }
             let took = asked.elapsed().as_millis() as f64;
             if took >= log_over_ms as f64 {
-                log(&format!(
-                    "The launcher's window thread ran nothing for {} s (the window and every call from its page waited; or the computer slept)",
-                    js::to_fixed(took / 1000.0, 1)
-                ));
+                log(&late.replace("{}", &js::to_fixed(took / 1000.0, 1)));
             }
         }
     }))
+}
+
+/// How long a call from the page may take before main.log names it.
+pub const SLOW_CALL_MS: u64 = 20_000;
+
+/// Awaits `call`, the page's call on `channel`: once it has taken `slow_ms`, a line names it, and another when it
+/// ends. The page's start_watch.ts names the step of a slow Play; this names the call under it, whatever the page did.
+pub async fn watch_call<T>(log: impl Fn(&str), channel: &str, slow_ms: u64, call: impl Future<Output = T>) -> T {
+    let asked = tokio::time::Instant::now();
+    let mut call = std::pin::pin!(call);
+    match tokio::time::timeout(Duration::from_millis(slow_ms), &mut call).await {
+        Ok(answer) => answer,
+        Err(_) => {
+            log(&format!("The page's call {channel} has no answer after {} s", js::to_fixed(slow_ms as f64 / 1000.0, 1)));
+            let answer = call.await;
+            log(&format!("The page's call {channel} answered after {} s", js::to_fixed(asked.elapsed().as_millis() as f64 / 1000.0, 1)));
+            answer
+        }
+    }
 }

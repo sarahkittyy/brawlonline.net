@@ -11,7 +11,8 @@ use ppo_main::gpu_driver_events::{
     kernel_gpu_events_text_with,
 };
 use ppo_main::hang_watch::{
-    page_stack, watch_child_processes, watch_main_loop, watch_window, watch_window_thread, GoneDetails, Log, MainLoopOptions, Now,
+    page_stack, watch_blocking_pool, watch_call, watch_child_processes, watch_main_loop, watch_window, watch_window_thread, GoneDetails,
+    Log, MainLoopOptions, Now,
     PostToWindowThread, WatchedWindow, WindowThreadOptions,
 };
 use ppo_main::logs_archive::local_fields;
@@ -381,6 +382,62 @@ async fn logs_the_window_thread_running_nothing_for_a_while() {
             "The launcher's window thread ran nothing for 12.0 s (the window and every call from its page waited; or the computer slept)",
             "The launcher's window thread has run nothing for 30.0 s: the window and every call from its page wait for it",
             "The launcher's window thread ran nothing for 118.0 s (the window and every call from its page waited; or the computer slept)",
+        ]
+    );
+}
+
+// watch_blocking_pool (card of 2026-12-19)
+
+#[test]
+fn logs_the_blocking_threads_starting_nothing_for_a_while() {
+    // One blocking thread, held by a file call that does not end until the test says so: the runtime's own tasks
+    // (the watch's timer) go on meanwhile. Real time, in milliseconds.
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(1).build().unwrap();
+    let lines = runtime.block_on(async {
+        let (log, lines) = collector();
+        let stop = watch_blocking_pool(log, WindowThreadOptions { every_ms: 20, log_over_ms: 150, stuck_ms: 400 });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(lines.lock().unwrap().is_empty(), "a free blocking thread logs nothing");
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let call = tokio::task::spawn_blocking(move || held.recv());
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        release.send(()).unwrap();
+        let _ = call.await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        stop.stop();
+        let lines = lines.lock().unwrap().clone();
+        lines
+    });
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0], "The launcher's blocking threads have started nothing for 0.4 s: every file and network call waits for them");
+    assert!(lines[1].starts_with("The launcher's blocking threads started nothing for 0."), "{}", lines[1]);
+    assert!(lines[1].ends_with(" s (every file and network call waited; or the computer slept)"), "{}", lines[1]);
+}
+
+// watch_call
+
+#[tokio::test(start_paused = true)]
+async fn names_a_call_from_the_page_that_takes_over_20_s() {
+    let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+    let log = |line: &str| lines.lock().unwrap().push(line.to_string());
+    let quick = watch_call(log, "getSettings", 20_000, async {
+        tokio::time::sleep(Duration::from_millis(5000)).await;
+        1
+    })
+    .await;
+    assert_eq!(quick, 1);
+    assert!(lines.lock().unwrap().is_empty());
+    let slow = watch_call(log, "prepareRoomLaunch", 20_000, async {
+        tokio::time::sleep(Duration::from_millis(131_500)).await;
+        2
+    })
+    .await;
+    assert_eq!(slow, 2);
+    assert_eq!(
+        *lines.lock().unwrap(),
+        vec![
+            "The page's call prepareRoomLaunch has no answer after 20.0 s",
+            "The page's call prepareRoomLaunch answered after 131.5 s",
         ]
     );
 }

@@ -181,7 +181,8 @@ impl Host {
         // (electron-log's channel is not an endpoint: its answer goes back as it is.)
         let endpoint = channel != ppo_platform::log::renderer::CHANNEL;
         match self.registry.invoke(channel, payload) {
-            Some(answer) => match answer.await {
+            // (A slow one is named in main.log: hang_watch::watch_call.)
+            Some(answer) => match ppo_main::hang_watch::watch_call(|line| IPC_LOG.warn(line), channel, ppo_main::hang_watch::SLOW_CALL_MS, answer).await {
                 Ok(value) => Ok(json!({ "native": endpoint, "value": value })),
                 Err(err) => {
                     // Every endpoint's failure is logged on the "ipc" scope before the page gets it.
