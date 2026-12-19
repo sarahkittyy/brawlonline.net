@@ -3,6 +3,7 @@ import { countryName } from "@common/profile";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 import { useQuery } from "@tanstack/react-query";
+import { clsx } from "clsx";
 import React, { useContext } from "react";
 
 import { Flag } from "@/components/flag/flag";
@@ -30,10 +31,12 @@ const CARD_MAINS = 8;
  * picture, in a circle, is at the bottom right of the profile part (the mains' row, else the rank's), above the stream. The profile is fetched the first time and kept a few minutes, as
  * the profile dialog's.
  *
- * The card stays while the cursor moves onto it, so its stream can be clicked (2026-12-03: it went away as the mouse
- * moved onto it); a short leave delay forgives a cursor that cuts
- * the corner. The card is drawn in the body but sits in the name's React tree, so its clicks would reach the name's
- * row (a Spectate row watches the game, a profile link opens the profile): they stop at the card.
+ * A card with a live stream stays while the cursor moves onto it, so the stream can be clicked (2026-12-03: it went
+ * away as the mouse moved onto it); a short leave delay forgives a cursor that cuts the corner. Any other card lets
+ * the pointer through (profile.module.css .miniPopper): it opens over the next names of a list (the leaderboard's
+ * rows are half its height), and a click on a name under it did nothing. The card is drawn in the body but sits in
+ * the name's React tree, so its clicks would reach the name's row (a Spectate row watches the game, a profile link
+ * opens the profile): they stop at the card.
  */
 export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: React.ReactElement }) => {
   const game = useContext(ProfileGameContext);
@@ -48,7 +51,7 @@ export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: R
       enterNextDelay={450}
       leaveDelay={120}
       placement="bottom-start"
-      slotProps={{ tooltip: { className: styles.miniTooltip } }}
+      slotProps={{ popper: { className: styles.miniPopper }, tooltip: { className: styles.miniTooltip } }}
     >
       {children}
     </Tooltip>
@@ -85,7 +88,11 @@ export const MiniProfile = ({ uid, game = null }: { uid: string; game?: string |
   const hasMains = mains.length > 0 || mainIcon != null;
   return (
     // With a stream, wide enough for its picture and two lines of title beside it.
-    <div className={styles.mini} data-testid="mini-profile" style={stream ? { minWidth: 260 } : undefined}>
+    <div
+      className={clsx(styles.mini, stream && styles.miniLive)}
+      data-testid="mini-profile"
+      style={stream ? { minWidth: 260 } : undefined}
+    >
       <div className={styles.miniTop}>
         {(r.rank || placing) && <RankBadge rank={r.rank} setsToPlace={placing ? r.setsToPlace : 0} size="small" />}
         <div className={styles.names}>

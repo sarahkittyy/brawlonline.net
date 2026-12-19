@@ -670,6 +670,18 @@
   color: var(--text-primary) !important;
 }
 
+/* The card lets the pointer through to what it covers: it opens under the name, over the next names of a list, and
+   it held them (a click on it did nothing). Only a card with a live stream catches the pointer, so the stream can be
+   clicked (the whole card where :has works, else the card's content). */
+.miniPopper {
+  pointer-events: none !important;
+}
+
+.miniTooltip:has(.miniLive),
+.miniLive {
+  pointer-events: auto;
+}
+
 .mini {
   display: flex;
   flex-direction: column;
