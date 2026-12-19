@@ -271,6 +271,27 @@
   white-space: nowrap;
 }
 
+/* The "+N" past one fewer tile, on a page of 700-900 px (below). */
+.moreNarrow {
+  display: none;
+}
+
+/*
+ * A page of 700-900 px: one stage tile fewer, so the names have the room (with four, the names column was at its
+ * narrowest just above the 700 px break). Under 700 px the tiles have a line of their own, so all four show.
+ */
+@container (700px < width <= 900px) {
+  .lastTile,
+  .moreWide {
+    display: none;
+  }
+
+  .moreNarrow {
+    display: inline;
+  }
+}
+
+
 /* A game: the stage's icon framed by the player's result, both sides' stock icons at its foot. */
 .tile {
   position: relative;

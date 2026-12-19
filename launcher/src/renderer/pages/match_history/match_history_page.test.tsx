@@ -176,6 +176,23 @@ describe("MatchRow", () => {
     expect(parts(one.container).tiles).toBe("1m 02s");
   });
 
+  it("shows four stage tiles and +N, and the narrow +N past three (a 700-900 px page hides the fourth tile)", () => {
+    const set = { ...setOf(rankedSet), games: Array.from({ length: 6 }, (_, i) => gameFile(i + 1)) };
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MatchRow set={set} me={ME} myUid="me" />
+      </QueryClientProvider>,
+    );
+    const tiles = container.querySelector("[data-part=tiles]")!;
+    const shown = Array.from(tiles.querySelectorAll("[class*=tile_]")).filter((t) =>
+      t.querySelector("[class*=tileFighters]"),
+    );
+    expect(shown).toHaveLength(4);
+    expect(shown.map((t) => t.className.includes("lastTile"))).toEqual([false, false, false, true]);
+    expect(tiles.querySelector("[class*=moreWide]")?.textContent).toBe("+2");
+    expect(tiles.querySelector("[class*=moreNarrow]")?.textContent).toBe("+3");
+  });
+
   it("shows the mode, the other player with their rating, and my score and rating change in color", () => {
     const { container } = render(<MatchRow set={setOf(rankedSet)} me={ME} myUid="me" />);
     const row = parts(container);

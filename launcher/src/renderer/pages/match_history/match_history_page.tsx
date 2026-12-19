@@ -87,7 +87,10 @@ import {
 import { type TaggedPlayer, PlayerFilter, TaggedPicture } from "./player_filter";
 import { type MatchHistoryRow, condenseRoomRuns } from "./room_runs";
 
-/** Stage tiles shown on a set's row; the rest are "+N" (all of them show when the row is opened). */
+/**
+ * Stage tiles shown on a set's row; the rest are "+N" (all of them show when the row is opened). A page under 900 px
+ * shows one fewer (the last tile and the wide "+N" hide, the narrow "+N" shows), so the names have the room.
+ */
 const MAX_TILES = 4;
 
 /** The games of no server set listed at once (newest first). */
@@ -571,10 +574,20 @@ export const MatchRow = React.memo(function MatchRow({
         <div className={styles.tiles} data-part="tiles">
           {set.games.length > 0 ? (
             <>
-              {set.games.slice(0, MAX_TILES).map((game) => (
-                <StageTile key={game.fullPath} game={game} me={viewer} />
+              {set.games.slice(0, MAX_TILES).map((game, i) => (
+                <StageTile
+                  key={game.fullPath}
+                  game={game}
+                  me={viewer}
+                  className={i === MAX_TILES - 1 ? styles.lastTile : undefined}
+                />
               ))}
-              {set.games.length > MAX_TILES && <span className={styles.more}>+{set.games.length - MAX_TILES}</span>}
+              {set.games.length > MAX_TILES && (
+                <span className={clsx(styles.more, styles.moreWide)}>+{set.games.length - MAX_TILES}</span>
+              )}
+              {set.games.length > MAX_TILES - 1 && (
+                <span className={clsx(styles.more, styles.moreNarrow)}>+{set.games.length - MAX_TILES + 1}</span>
+              )}
             </>
           ) : (
             <Tooltip title={Messages.noReplaysHint()}>
@@ -842,7 +855,7 @@ const FighterIcon = ({
 };
 
 /** A game as a tile: its stage, framed by who won it (the player's side green, red), both sides' characters. */
-const StageTile = ({ game, me }: { game: FileResult; me: Me }) => {
+const StageTile = ({ game, me, className }: { game: FileResult; me: Me; className?: string }) => {
   const build = game.game.gameBuild;
   const stageIconOf = useStageIcon(gameOfBuild(build) ?? undefined);
   const recordedOn = gameOfRecording(build);
@@ -857,7 +870,7 @@ const StageTile = ({ game, me }: { game: FileResult; me: Me }) => {
   );
   return (
     <Tooltip title={stage?.name ?? ""}>
-      <div className={styles.tile} data-won={won == null ? undefined : String(won)}>
+      <div className={clsx(styles.tile, className)} data-won={won == null ? undefined : String(won)}>
         {picture ? <img className={styles.tileStage} src={picture} alt="" draggable={false} /> : null}
         <div className={styles.tileFighters}>
           {players.map((p) => (
