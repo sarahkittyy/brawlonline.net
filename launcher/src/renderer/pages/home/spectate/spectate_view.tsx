@@ -22,7 +22,6 @@ import InputBase from "@mui/material/InputBase";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
-import type { TooltipProps } from "@mui/material/Tooltip";
 import Tooltip from "@mui/material/Tooltip";
 import type { LiveGameEntry, LiveMode, LivePlayer, SpectateState } from "@spectate/types";
 import { liveGameOf } from "@spectate/types";
@@ -32,6 +31,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { ShellMessages } from "@/app/shell/shell.messages";
 import { Flag } from "@/components/flag/flag";
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
+import { RowTooltip } from "@/components/row_tooltip";
 import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { useRowsShown } from "@/lib/hooks/use_rows_shown";
@@ -625,25 +625,6 @@ function watchingStatus(watching: SpectateViewProps["watching"]): string | null 
     default:
       return null;
   }
-}
-
-/**
- * A row's tooltip, closed when anything scrolls (bug reports #179/#180): the tooltip lives in the body and follows its
- * row, so a wheel over the list carried it over the header and past the window's edge, where it scrolled the whole
- * page. Hovering again after the scroll opens it for the row under the cursor.
- */
-function RowTooltip(props: Omit<TooltipProps, "open" | "onOpen" | "onClose">) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    // Scroll events don't bubble: caught on the way down, any scrolled element (the list's or the page's) closes it.
-    const close = () => setOpen(false);
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [open]);
-  return <Tooltip {...props} open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} />;
 }
 
 /** A live game's player: their hover card, and the player menu on a right click; Twitch's logo after it while they're

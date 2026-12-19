@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicRoom } from "@/services/backend/types";
@@ -205,6 +205,36 @@ describe("PublicRoomsView", () => {
     }
     expect(onJoin.mock.calls.map((c) => c[0].code)).toEqual(["KFQB", "PLNX"]);
     expect(container.querySelector('[data-room="HBPL"]')!.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("closes a row's tooltip when the list scrolls or the mouse moves off it without a mouseleave", async () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = view({ kind: "ready", online: 1, rooms });
+      const settle = () =>
+        act(async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+      const full = container.querySelector('[data-room="HBPL"]')!;
+      fireEvent.mouseOver(full);
+      await settle();
+      expect(screen.getByRole("tooltip").textContent).toBe(Messages.fullTooltip());
+      fireEvent.scroll(container.querySelector("ul")!);
+      await settle();
+      expect(screen.queryByRole("tooltip")).toBeNull();
+
+      fireEvent.mouseOver(full);
+      await settle();
+      expect(screen.getByRole("tooltip").textContent).toBe(Messages.fullTooltip());
+      fireEvent.pointerMove(full);
+      await settle();
+      expect(screen.getByRole("tooltip").textContent).toBe(Messages.fullTooltip());
+      fireEvent.pointerMove(container.querySelector('[data-room="KFQB"]')!);
+      await settle();
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("waits for one join at a time", () => {
