@@ -1,5 +1,4 @@
 export const MatchHistoryPageMessages = {
-  ratingHidden: () => "Still placing: the rating shows after their placement sets",
   matchHistory: () => "Match history",
   all: () => "All",
   ranked: () => "Ranked",

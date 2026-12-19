@@ -24,6 +24,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { create } from "zustand";
 
 import { CreateAppMessages } from "@/app/create.messages";
 import { IconMenu } from "@/components/icon_menu";
@@ -43,7 +44,6 @@ import {
   formatPlace,
   formatRating,
   formatRatingChange,
-  HIDDEN_RATING,
   matchNote,
   matchSides,
   modeLabel,
@@ -81,6 +81,7 @@ import {
   modeOfFile,
   playerKey,
   sessionsOf,
+  viewerOf,
   winsByPlayer,
 } from "./match_sets";
 import { type TaggedPlayer, PlayerFilter, TaggedPicture } from "./player_filter";
@@ -93,6 +94,18 @@ const MAX_TILES = 4;
 const LOCAL_GAMES = 400;
 
 /**
+ * The list as the player left it, for the launcher's run: its filters and opened sets (and its scroll, the list's
+ * persistScrollId), so back from a game's stats page they are where they were, not the list's top.
+ */
+const useListView = create<{ players: TaggedPlayer[]; mode: MatchHistoryFilter; open: ReadonlySet<string> }>(() => ({
+  players: [],
+  mode: "all",
+  open: new Set(),
+}));
+const setPlayers = (players: TaggedPlayer[]) => useListView.setState({ players });
+const setMode = (mode: MatchHistoryFilter) => useListView.setState({ mode });
+
+/**
  * Matches & Replays (docs/design/match-history-and-replays.md): the player's sets, newest first, each the server's
  * match with its games on this computer as stage tiles; opened, the games' replays as the Replays list showed them.
  * Games of no server match (another account's, a friend's folder) are sets of their own among them; logged out, the
@@ -103,8 +116,8 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   const code = useAccount((store) => store.userData?.playKey?.connectCode ?? null);
   const me: Me = useMemo(() => ({ uid: user?.uid, code }), [user?.uid, code]);
   const navigate = useNavigate();
-  const [players, setPlayers] = useState<TaggedPlayer[]>([]);
-  const [mode, setMode] = useState<MatchHistoryFilter>("all");
+  const players = useListView((store) => store.players);
+  const mode = useListView((store) => store.mode);
   const uid = user?.uid;
 
   return (
@@ -219,6 +232,7 @@ const MatchHistory = ({
         hasMore={pages.hasMore && !pages.error}
         isLoading={pages.isLoading || pages.isLoadingMore}
         resetKey={`${mode}:${opponent}`}
+        persistScrollId={`matchHistory:${uid}:${mode}:${opponent}`}
       >
         {players.length === 1 && <HeadToHead player={players[0]} me={me} myUid={uid} />}
         <SetList sets={sets} me={me} myUid={uid} />
@@ -239,7 +253,13 @@ const LocalSets = ({ me }: { me: Me }) => {
   const sets = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: local, complete: true }), [local]);
   return (
     <div style={{ flex: 1, minHeight: 0 }}>
-      <InfiniteScrollContainer onLoadMore={() => undefined} hasMore={false} isLoading={false} resetKey="local">
+      <InfiniteScrollContainer
+        onLoadMore={() => undefined}
+        hasMore={false}
+        isLoading={false}
+        resetKey="local"
+        persistScrollId="matchHistory:local"
+      >
         <SetList sets={sets} me={me} myUid={undefined} />
         {sets.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
@@ -253,15 +273,15 @@ const LocalSets = ({ me }: { me: Me }) => {
 
 /** The sets, split into play sessions (a date and the hours over each). */
 const SetList = ({ sets, me, myUid }: { sets: MatchSet[]; me: Me; myUid: string | undefined }) => {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const open = useListView((store) => store.open);
   const toggle = useCallback(
     (key: string) =>
-      setOpen((s) => {
-        const next = new Set(s);
+      useListView.setState((s) => {
+        const next = new Set(s.open);
         if (!next.delete(key)) {
           next.add(key);
         }
-        return next;
+        return { open: next };
       }),
     [],
   );
@@ -501,6 +521,8 @@ export const MatchRow = React.memo(function MatchRow({
   onToggle?: (key: string) => void;
 }) {
   const result = setResult(set, me, myUid);
+  // The tiles' frames: the player's games won and lost, else the side of a set of two others that won it.
+  const viewer = useMemo(() => (set.item ? me : viewerOf(set.games, me)), [set.item, set.games, me]);
   const playInList = useReplayListPlayer();
   const paths = set.games.map((g) => g.fullPath);
   const toggle = () => onToggle?.(set.key);
@@ -516,7 +538,7 @@ export const MatchRow = React.memo(function MatchRow({
           {set.games.length > 0 ? (
             <>
               {set.games.slice(0, MAX_TILES).map((game) => (
-                <StageTile key={game.fullPath} game={game} me={me} />
+                <StageTile key={game.fullPath} game={game} me={viewer} />
               ))}
               {set.games.length > MAX_TILES && <span className={styles.more}>+{set.games.length - MAX_TILES}</span>}
             </>
@@ -617,9 +639,14 @@ const LocalSet = ({ games, me, time }: { games: FileResult[]; me: Me; time: numb
   const mode = modeOfFile(first.fileName);
   const count = first.game.players.length;
   const roomMode = first.game.isTeams ? "teams" : count > 2 ? "ffa" : "1v1";
-  // Not the player's: both sides' wins in the order listed (the winner first); a free-for-all's beside each name.
+  // Not the player's: both sides' wins in the order listed (the winner first, green; the other red); a
+  // free-for-all's beside each name.
   const score =
-    myKey != null ? `${won} - ${lost}` : others.length === 2 ? `${others[0].wins} - ${others[1].wins}` : null;
+    myKey != null ? (
+      `${won} - ${lost}`
+    ) : others.length === 2 ? (
+      <WinnerFirstScore wins={[others[0].wins, others[1].wins]} />
+    ) : null;
   return (
     <>
       <div className={styles.mode} data-part="mode">
@@ -641,6 +668,18 @@ const LocalSet = ({ games, me, time }: { games: FileResult[]; me: Me; time: numb
       <div className={styles.score} data-part="score">
         {score && (myKey == null || won + lost > 0) ? <div className={styles.scoreValue}>{score}</div> : null}
       </div>
+    </>
+  );
+};
+
+/** Two other players' score, the winner's games first: green and red, as the player's own score shows. */
+const WinnerFirstScore = ({ wins: [first, second] }: { wins: [number, number] }) => {
+  const decided = first !== second;
+  return (
+    <>
+      <span style={decided ? { color: RATING_UP_COLOR } : undefined}>{first}</span>
+      {" - "}
+      <span style={decided ? { color: RATING_DOWN_COLOR } : undefined}>{second}</span>
     </>
   );
 };
@@ -933,9 +972,7 @@ const OwnRatingChange = ({ player }: { player?: MatchHistoryPlayer }) => {
   if (!player) {
     return null;
   }
-  if (player.ratingHidden) {
-    return <div className={styles.small}>{HIDDEN_RATING}</div>;
-  }
+  // (A player still placing has no change shown, as a set that changed no rating.)
   if (player.ratingChange == null) {
     return null;
   }
@@ -994,11 +1031,6 @@ const PlayerCell = ({
         showCode={false}
         profileLink={player.displayName !== ""}
       />
-      {player.ratingHidden && (
-        <span className={styles.small} title={Messages.ratingHidden()}>
-          {HIDDEN_RATING}
-        </span>
-      )}
       {player.ratingBefore != null && <span className={styles.small}>{formatRating(player.ratingBefore)}</span>}
       {showPlace && player.place != null && <span className={styles.place}>{formatPlace(player.place)}</span>}
       {showWins && <span className={styles.small}>{Messages.twosWins(player.wins)}</span>}

@@ -151,6 +151,23 @@ export function iWon(game: FileResult, me: Me): boolean | undefined {
     : false;
 }
 
+/**
+ * Whose side a set's games are seen from: the player's when they played in them; else, when two players played them
+ * (a spectated set, a friend's folder), the one who won more (the first listed), so its score and stage tiles still
+ * show who won and lost.
+ */
+export function viewerOf(games: readonly FileResult[], me: Me): Me {
+  if (games.some((g) => myPort(g, me) != null)) {
+    return me;
+  }
+  const sides = winsByPlayer(games);
+  if (sides.length !== 2) {
+    return me;
+  }
+  const top = sides[1].wins > sides[0].wins ? sides[1].player : sides[0].player;
+  return top.userId || top.connectCode ? { uid: top.userId || null, code: top.connectCode || null } : me;
+}
+
 /** The games the player won and lost of these (games nobody won, or they did not play, count for neither). */
 export function gameRecord(games: readonly FileResult[], me: Me): [number, number] {
   let won = 0;

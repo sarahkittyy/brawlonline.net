@@ -13,6 +13,7 @@ import {
   modeOfFile,
   myPort,
   sessionsOf,
+  viewerOf,
   winsByPlayer,
 } from "./match_sets";
 
@@ -187,6 +188,21 @@ describe("local sets", () => {
       ["AL#1", 2],
       ["BO#2", 1],
     ]);
+  });
+
+  it("sees a set from the player's side, else from the side of two others that won more of it", () => {
+    const games = [
+      game("m1", 1, true, "2026-12-17T22:00:00Z"),
+      game("m1", 2, false, "2026-12-17T22:05:00Z"),
+      game("m1", 3, true, "2026-12-17T22:10:00Z"),
+    ];
+    expect(viewerOf(games, ME)).toBe(ME);
+    // Another's set (spectated): ME#1 won two of three.
+    const other = { uid: "x", code: "X#9" };
+    const viewer = viewerOf(games, other);
+    expect(viewer).toEqual({ uid: "me", code: "ME#1" });
+    expect(games.map((g) => iWon(g, viewer))).toEqual([true, false, true]);
+    expect(viewerOf(games.slice(1, 2), other)).toEqual({ uid: null, code: "BOB#2" });
   });
 
   it("keeps a ranked set's games together and apart from the room games around it", () => {

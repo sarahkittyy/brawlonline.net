@@ -1,4 +1,4 @@
-import type { MatchReplay } from "@replays/types";
+import type { FileResult, MatchReplay, PlayerInfo } from "@replays/types";
 import { render } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -140,18 +140,69 @@ describe("MatchRow", () => {
     expect(row.score).toBe("0 - 0");
   });
 
-  it("shows ???? for a player still placing", () => {
+  it("shows no rating for players still placing, nor ????", () => {
     const placing: MatchHistoryItem = {
       ...rankedSet,
-      players: [
-        rankedSet.players[0],
-        { ...rankedSet.players[1], ratingBefore: null, ratingAfter: null, ratingChange: null, ratingHidden: true },
-      ],
+      players: rankedSet.players.map((p) => ({
+        ...p,
+        ratingBefore: null,
+        ratingAfter: null,
+        ratingChange: null,
+        ratingHidden: true,
+      })),
     };
     const { container } = render(<MatchRow set={setOf(placing)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.score).toBe("2 - 1????");
-    expect(row.players).toBe("bob1500.0");
+    expect(row.score).toBe("2 - 1");
+    expect(row.players).toBe("bob");
+  });
+
+  it("shows two other players' set (spectated) with both names and the winner's score first, green, then red", () => {
+    const player = (port: number, code: string, won: boolean): PlayerInfo => ({
+      playerIndex: port - 1,
+      port,
+      type: 0,
+      characterId: 9,
+      characterColor: 0,
+      teamId: undefined,
+      isWinner: won,
+      connectCode: code,
+      displayName: code.split("#")[0],
+      tag: undefined,
+      startStocks: 3,
+    });
+    const game = (n: number, alWins: boolean): FileResult => ({
+      id: `g${n}`,
+      fileName: `2026-12-17 0227 Spectated Unranked G${n} - x.brep`,
+      fullPath: `C:/r/g${n}.brep`,
+      game: {
+        players: [player(1, "AL#1", alWins), player(2, "BO#2", !alWins)],
+        isTeams: false,
+        stageId: undefined,
+        startTime: `2026-12-17T22:0${n}:00Z`,
+        platform: undefined,
+        consoleNickname: undefined,
+        mode: undefined,
+        lastFrame: 3600,
+        timerType: undefined,
+        startingTimerSeconds: undefined,
+        sessionId: "m1",
+        gameNumber: n,
+      },
+    });
+    const games = [game(1, false), game(2, true), game(3, true)];
+    const set: MatchSet = { key: "local:m1", time: Date.parse("2026-12-17T22:01:00Z"), item: null, games, replays: [] };
+    const { container } = render(<MatchRow set={set} me={ME} myUid="me" />);
+    const row = parts(container);
+    expect(row.players).toBe("ALBO");
+    expect(row.score).toBe("2 - 1");
+    const digits = Array.from(container.querySelectorAll<HTMLElement>("[data-part=score] span"));
+    expect(digits.map((s) => [s.textContent, s.style.color])).toEqual([
+      ["2", hexToRgb(RATING_UP_COLOR)],
+      ["1", hexToRgb(RATING_DOWN_COLOR)],
+    ]);
+    // Not the player's set: no result strip of their own.
+    expect(container.firstElementChild?.getAttribute("data-result")).toBeNull();
   });
 
   it("shows Unranked and Direct matches without ratings", () => {
