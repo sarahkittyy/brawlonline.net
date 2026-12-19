@@ -1,6 +1,5 @@
 import { gameOfBuild, gameOfRecording, gameStageInfo } from "@common/game_stages";
 import { buildName } from "@common/online_games";
-import type { ReplayFilter } from "@database/filters/types";
 import type { RenderJobInfo } from "@dolphin/types";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
@@ -77,6 +76,7 @@ import {
   gamesByMatch,
   headToHead,
   iWon,
+  localGamesFilters,
   mergeSets,
   modeOfFile,
   playerKey,
@@ -100,13 +100,19 @@ const LOCAL_GAMES = 400;
  * The list as the player left it, for the launcher's run: its filters and opened sets (and its scroll, the list's
  * persistScrollId), so back from a game's stats page they are where they were, not the list's top.
  */
-const useListView = create<{ players: TaggedPlayer[]; mode: MatchHistoryFilter; open: ReadonlySet<string> }>(() => ({
+const useListView = create<{ players: TaggedPlayer[]; mode: ListMode; open: ReadonlySet<string> }>(() => ({
   players: [],
   mode: "all",
   open: new Set(),
 }));
 const setPlayers = (players: TaggedPlayer[]) => useListView.setState({ players });
-const setMode = (mode: MatchHistoryFilter) => useListView.setState({ mode });
+const setMode = (mode: ListMode) => useListView.setState({ mode });
+
+/**
+ * The list's tab: the server's sets of a mode, or the spectated games kept here (bug report #855: the Replays page's
+ * folder list had them apart; a clipped spectated game's copy is in <Root Replay Folder>/Spectated).
+ */
+type ListMode = MatchHistoryFilter | "spectated";
 
 /**
  * Matches & Replays (docs/design/match-history-and-replays.md): the player's sets, newest first, each the server's
@@ -149,17 +155,24 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
             exclusive={true}
             sx={{ "& .MuiToggleButton-root": { textTransform: "none", py: "3px", px: "10px", lineHeight: 1.4 } }}
             value={mode}
-            onChange={(_, value: MatchHistoryFilter | null) => value && setMode(value)}
+            onChange={(_, value: ListMode | null) => value && setMode(value)}
           >
             <ToggleButton value="all">{Messages.all()}</ToggleButton>
             <ToggleButton value="ranked">{Messages.ranked()}</ToggleButton>
             <ToggleButton value="unranked">{Messages.unranked()}</ToggleButton>
             <ToggleButton value="rooms">{Messages.rooms()}</ToggleButton>
             <ToggleButton value="twos">{Messages.twos()}</ToggleButton>
+            <ToggleButton value="spectated">{Messages.spectated()}</ToggleButton>
           </ToggleButtonGroup>
         </div>
       ) : null}
-      {uid ? <MatchHistory uid={uid} me={me} players={players} mode={mode} /> : <LocalSets me={me} />}
+      {!uid ? (
+        <LocalSets me={me} />
+      ) : mode === "spectated" ? (
+        <LocalSets me={me} myUid={uid} players={players} spectated={true} />
+      ) : (
+        <MatchHistory uid={uid} me={me} players={players} mode={mode} />
+      )}
     </div>
   );
 });
@@ -237,11 +250,13 @@ const MatchHistory = ({
   const rows = useMemo(() => condenseRoomRuns(pages.items), [pages.items]);
   // Games of no server set are listed in All alone (their mode is only the file's name), with every tagged player in
   // them: the games the head-to-head counts besides the server's sets, and all a player of the replays alone has.
+  // Spectated games are in their own tab.
   const withLocal = mode === "all";
   const local = useLocalOnlyGames(
     withLocal,
     pages.items.map((m) => m.matchId),
     codes,
+    false,
   );
   const sets = useMemo(
     () =>
@@ -277,20 +292,35 @@ const MatchHistory = ({
   );
 };
 
-/** Logged out: the sets of the games on this computer alone. */
-const LocalSets = ({ me }: { me: Me }) => {
-  const local = useLocalOnlyGames(true, []);
+/**
+ * The sets of the games on this computer alone: logged out, every one; in the Spectated tab, the spectated ones (with
+ * every tagged player).
+ */
+const LocalSets = ({
+  me,
+  myUid,
+  players = [],
+  spectated,
+}: {
+  me: Me;
+  myUid?: string;
+  players?: TaggedPlayer[];
+  spectated?: boolean;
+}) => {
+  const codes = useMemo(() => players.map((p) => p.connectCode), [players]);
+  const local = useLocalOnlyGames(true, [], codes, spectated);
   const sets = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: local, complete: true }), [local]);
+  const listId = spectated ? `spectated:${codes.join(",")}` : "local";
   return (
     <div style={{ flex: 1, minHeight: 0 }}>
       <InfiniteScrollContainer
         onLoadMore={() => undefined}
         hasMore={false}
         isLoading={false}
-        resetKey="local"
-        persistScrollId="matchHistory:local"
+        resetKey={listId}
+        persistScrollId={`matchHistory:${listId}`}
       >
-        <SetList sets={sets} me={me} myUid={undefined} />
+        <SetList sets={sets} me={me} myUid={myUid} />
         {sets.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
             {ReplayBrowserMessages.noSlpFilesFound()}
@@ -400,21 +430,22 @@ const useSetGames = (items: MatchHistoryItem[]) => {
 
 /**
  * The games here of no listed server match (all of them when `known` is empty) that every player of `codes` played in,
- * newest first.
+ * newest first: the spectated ones alone, none of them or both (`spectated` true, false, undefined; localGamesFilters).
  */
-const useLocalOnlyGames = (enabled: boolean, known: string[], codes: readonly string[] = []): FileResult[] => {
+const useLocalOnlyGames = (
+  enabled: boolean,
+  known: string[],
+  codes: readonly string[] = [],
+  spectated?: boolean,
+): FileResult[] => {
   const { replayService } = useServices();
   const folders = useReplayFolders();
   const { data } = useQuery({
-    queryKey: ["localOnlyGames", known, codes, folders],
+    queryKey: ["localOnlyGames", known, codes, spectated, folders],
     queryFn: async () => {
       // (Indexes the folders, as the lookup by match does.)
       await replayService.findReplaysForMatches([], folders);
-      const filters: ReplayFilter[] = [
-        ...(known.length > 0 ? [{ type: "session" as const, sessionIds: known, negate: true }] : []),
-        ...codes.map((connectCode) => ({ type: "player" as const, connectCode })),
-      ];
-      return replayService.listGames(filters, LOCAL_GAMES);
+      return replayService.listGames(localGamesFilters(known, codes, spectated), LOCAL_GAMES);
     },
     enabled,
     refetchOnWindowFocus: "always",
