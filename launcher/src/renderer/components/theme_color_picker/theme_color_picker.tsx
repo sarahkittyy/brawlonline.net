@@ -41,13 +41,14 @@ const BRIGHTNESS_SX = {
 };
 
 /**
- * The fonts beside the hex code, each an "Aa" drawn in it: Brawl's menu font, the system's, and Pick Your Own
- * (font_picker.tsx: any installed font).
+ * The fonts beside the hex code, each an "Aa" drawn in it: Brawl's menu font, the system's, TF2 Build, and Pick Your
+ * Own (font_picker.tsx: any installed font).
  */
-const FONTS = ["game", "system"] as const;
+const FONTS = ["game", "system", "tf2"] as const;
 const FONT_NAMES: Record<(typeof FONTS)[number], () => string> = {
   game: Messages.fontGame,
   system: Messages.fontSystem,
+  tf2: Messages.fontTf2,
 };
 
 /** Each pixel's place on the wheel, worked out once (the brightness slider redraws the wheel as it moves). */

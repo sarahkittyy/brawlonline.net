@@ -23,10 +23,10 @@ export interface AccountData {
 }
 
 /**
- * The theme picker's font (Settings > Appearance > Theme Color): Brawl's own, the system's, or "family:<name>", an
- * installed font the player picked (Pick Your Own).
+ * The theme picker's font (Settings > Appearance > Theme Color): Brawl's own, the system's, TF2 Build (carried by the
+ * launcher), or "family:<name>", an installed font the player picked (Pick Your Own).
  */
-export type LauncherFont = "game" | "system" | `family:${string}`;
+export type LauncherFont = "game" | "system" | "tf2" | `family:${string}`;
 
 /**
  * Settings Schema

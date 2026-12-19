@@ -43,7 +43,7 @@ type PickYourOwnFontProps = {
 };
 
 /**
- * The theme picker's third font button, Pick Your Own: an "Aa" in the installed font the player picked, which
+ * The theme picker's last font button, Pick Your Own: an "Aa" in the installed font the player picked, which
  * opens a list of every installed font, each name drawn in its font, with a search box over it.
  */
 export const PickYourOwnFont = ({ font, onPick, onOpenChange }: PickYourOwnFontProps) => {

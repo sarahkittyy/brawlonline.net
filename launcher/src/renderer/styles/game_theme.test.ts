@@ -126,12 +126,19 @@ describe("game theme frames", () => {
     const palette = paletteFromThemeColor("#d33c3c");
     expect(buildPlainThemeCss(palette, "game")).not.toContain("--font-body");
     expect(buildPlainThemeCss(palette, customLauncherFont("Bahnschrift"))).toContain('--font-body: "Bahnschrift", ');
+    // TF2 Build is the launcher's own: with or without a disc, for the body; titles keep Brawl's.
+    expect(buildPlainThemeCss(palette, "tf2")).toContain('--font-body: "TF2 Build", ');
+    const tf2 = buildThemeCss(withFonts, prepared, "tf2");
+    expect(tf2).toContain('--font-body: "TF2 Build", ');
+    expect(tf2).toContain('--font-title: "GameTitleFont", ');
     // A name cannot end the CSS string or rule it is put in.
     expect(launcherFontFamily(customLauncherFont('A"; } body { color: red \\'))).toMatch(
       /^"A\\"; } body { color: red \\\\", system-ui/,
     );
     expect(launcherFontFamily("game")).toMatch(/^"GameMenuFont", /);
     expect(launcherFontFamily("system")).toBe(SYSTEM_FONT_STACK);
+    expect(launcherFontFamily("tf2")).toMatch(/^"TF2 Build", /);
+    expect(launcherFontOf("tf2")).toBe("tf2");
     expect(launcherFontOf("family:Bahnschrift")).toBe("family:Bahnschrift");
     expect(launcherFontOf("family:  ")).toBe("game");
     expect(launcherFontOf("atkinson")).toBe("game");

@@ -121,10 +121,13 @@ export function framesFromManifest(manifest: GameAssetManifest, prepared?: Prepa
 
 const FAMILY_PREFIX = "family:";
 
-/** The stored font as one of the three kinds (anything else is Brawl's own). */
+/** TF2 Build, carried by the launcher (styles/fonts.scss): the theme picker's third font. */
+const TF2_FONT_FAMILY = "TF2 Build";
+
+/** The stored font as one of its kinds (anything else is Brawl's own). */
 export function launcherFontOf(value: unknown): LauncherFont {
-  if (value === "system") {
-    return "system";
+  if (value === "system" || value === "tf2") {
+    return value;
   }
   if (typeof value === "string" && value.startsWith(FAMILY_PREFIX) && customFontFamily(value as LauncherFont)) {
     return value as LauncherFont;
@@ -153,12 +156,16 @@ export function launcherFontFamily(font: LauncherFont): string {
   if (custom) {
     return `${cssFamily(custom)}, ${SYSTEM_FONT_STACK}`;
   }
+  if (font === "tf2") {
+    return `"${TF2_FONT_FAMILY}", ${SYSTEM_FONT_STACK}`;
+  }
   return font === "game" ? `"${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK}` : SYSTEM_FONT_STACK;
 }
 
 /**
  * The body and title font variables. The body follows the player's font (the theme picker's Aa choices): Game is
- * Brawl's menu font when the extraction has it, System none (with_font.ts), Pick Your Own the installed font. The
+ * Brawl's menu font when the extraction has it, System none (with_font.ts), TF2 Build the launcher's copy of it, Pick
+ * Your Own the installed font. The
  * titles (the sidebar's Brawl Online, page names, the changelog's versions: with_font.ts titleFont) are styled on
  * purpose and keep Brawl's title font whatever the player picks.
  */
@@ -166,7 +173,7 @@ function fontVars(font: LauncherFont, manifest: GameAssetManifest | null): strin
   const vars: string[] = [];
   const menuFont = manifest?.fonts.menuFont;
   const custom = customFontFamily(font);
-  if (custom) {
+  if (custom || font === "tf2") {
     vars.push(`--font-body: ${launcherFontFamily(font)};`);
   } else if (font === "game" && menuFont) {
     vars.push(`--font-body: "${MENU_FONT_FAMILY}", ${SYSTEM_FONT_STACK};`);

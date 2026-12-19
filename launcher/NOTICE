@@ -24,6 +24,10 @@ The Discord icon in the header is Font Awesome Free 7.3.1's "discord" brand icon
 (https://fontawesome.com), Copyright 2026 Fonticons, Inc., licensed under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/). Discord's mark is Discord's.
 
+The theme picker's TF2 Build font (src/renderer/styles/fonts/tf2build.ttf) is
+Andrea Wicklund's TF2 Build (https://www.dafont.com/tf2-build.font), a fan font after
+Team Fortress 2's lettering. Team Fortress 2 is Valve's.
+
 Project+ is made by the Project+ Development Team; Super Smash Bros. Brawl is
 Nintendo's. No game data is included in this program or its distributions: the
 launcher reads the user's own disc image and SD card at run time and caches what

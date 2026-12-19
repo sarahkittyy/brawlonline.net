@@ -1,4 +1,5 @@
 import "@/styles/styles.scss";
+import "@/styles/fonts.scss";
 
 import { StyledEngineProvider } from "@mui/material/styles";
 import log from "electron-log";

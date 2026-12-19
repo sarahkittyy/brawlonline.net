@@ -82,19 +82,19 @@
 
 .fonts {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
 
-/* An "Aa" in its font; the chosen one framed in the accent. */
+/* An "Aa" in its font, without a frame; the chosen one framed in the accent. Four fit beside the hex field. */
 .font {
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
+  width: 44px;
   height: 40px;
-  border: 1px solid rgb(255 255 255 / 15%);
+  border: 2px solid transparent;
   border-radius: 8px;
   font-size: 18px;
   line-height: 1;
@@ -104,7 +104,7 @@
 
 .font:hover:not(.fontOn) {
   color: var(--text-primary);
-  border-color: rgb(255 255 255 / 30%);
+  background: rgb(255 255 255 / 6%);
 }
 
 .font:focus-visible {
@@ -113,7 +113,7 @@
 }
 
 .fontOn {
-  border: 2px solid var(--accent-primary-bright);
+  border-color: var(--accent-primary-bright);
   background: rgb(255 255 255 / 8%);
   color: var(--text-primary);
 }

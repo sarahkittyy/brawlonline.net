@@ -6,6 +6,7 @@ export const ThemeColorPickerMessages = {
   font: () => "Font",
   fontGame: () => "Game",
   fontSystem: () => "System",
+  fontTf2: () => "TF2 Build",
   pickYourOwn: () => "Pick Your Own",
   search: () => "Search",
   cancel: () => "Cancel",

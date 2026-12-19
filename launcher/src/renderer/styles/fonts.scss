@@ -1,0 +1,8 @@
+// TF2 Build (Andrea Wicklund, dafont.com/tf2-build.font), the theme picker's TF2 Build font (Settings > Appearance >
+// Theme Color): Latin, Latin-1 and Cyrillic; other characters fall back to the system font.
+@font-face {
+  font-family: "TF2 Build";
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/tf2build.ttf") format("truetype");
+}

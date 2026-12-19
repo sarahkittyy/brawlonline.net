@@ -201,6 +201,7 @@ describe("Theme Color", () => {
     expect(Array.from(fonts.querySelectorAll("button")).map((b) => b.getAttribute("aria-label"))).toEqual([
       "Game",
       "System",
+      "TF2 Build",
       "Pick Your Own",
     ]);
     expect(Array.from(fonts.querySelectorAll("button")).every((b) => b.textContent === "Aa")).toBe(true);
@@ -223,6 +224,22 @@ describe("Theme Color", () => {
     ]);
     expect(useSettingsStore.getState().settings.launcherFont).toBe("system");
     expect(shownFont).toBe("system");
+  });
+
+  it("offers TF2 Build, drawn in it, and saves it on Apply", async () => {
+    renderApp(THEME_COLOR_SETTINGS_PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
+    const tf2 = screen.getByRole("radio", { name: "TF2 Build" });
+    expect(tf2.style.fontFamily).toMatch(/^"TF2 Build", /);
+    fireEvent.click(tf2);
+    expect(shownFont).toBe("tf2");
+    expect(tf2.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(path).toBe(THEME_COLOR_SETTINGS_PAGE));
+    expect(updateSettings).toHaveBeenCalledWith([
+      { key: "themeColor", value: DEFAULT_THEME_COLOR },
+      { key: "launcherFont", value: "tf2" },
+    ]);
   });
 
   it("Pick Your Own lists the installed fonts in their own fonts, finds one by name and saves it on Apply", async () => {
