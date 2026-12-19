@@ -1,0 +1,48 @@
+/* resize_edge.tsx: no width in the shell's row; the grip lies over the column's line, 4 px into the column and 4 px
+   over the page, above both (the columns are z-index 2, docs/design/depth-and-motion.md). */
+.slot {
+  position: relative;
+  flex: none;
+  width: 0;
+  z-index: 3;
+}
+
+.grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.slot[data-side="left"] .grip {
+  left: -4px;
+}
+
+.slot[data-side="right"] .grip {
+  right: -4px;
+}
+
+/* The line it moves: the theme colour once the cursor rests on it, and while dragging. */
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background-color: var(--accent-primary);
+  opacity: 0;
+  transition: opacity var(--dur-hover);
+}
+
+.grip:hover::after {
+  opacity: 0.7;
+  transition-delay: 0.25s;
+}
+
+.grip[data-dragging]::after {
+  opacity: 1;
+  transition-delay: 0s;
+}

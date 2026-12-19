@@ -43,6 +43,14 @@ body {
   outline: none;
 }
 
+// A side column's edge being dragged (app/shell/resize_edge.tsx): the resize cursor over everything it crosses, and
+// no text selected on the way.
+:root[data-col-resize],
+:root[data-col-resize] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
 h1,
 h2,
 h3,

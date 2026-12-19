@@ -50,6 +50,7 @@ import { useServices } from "@/services";
 
 import logo from "./images/logo.png";
 import { QueueBox } from "./queue_box";
+import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
 import styles from "./sidebar.module.css";
 import { LauncherUpdateRing, SetupRing } from "./update_ring";
@@ -60,6 +61,9 @@ const isMac = window.launcher.bootstrap.isMac;
 /** Open, or folded to its icons; remembered on this computer. */
 type SidebarChoice = "open" | "folded";
 const SIDEBAR_KEY = "SIDEBAR";
+/** The open width, dragged on its right edge (resize_edge.tsx): the width it had before is the least. */
+const SIDEBAR_WIDTH_KEY = "SIDEBAR_WIDTH";
+const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61 };
 
 /** The spacer's least height between the pages and the bottom group (sidebar.module.css .spacer). */
 const SPACER_MIN = 12;
@@ -99,6 +103,8 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const tournamentsUrl = useTournamentsUrl();
   const [choice, setChoice] = useLocalStorage<SidebarChoice>(SIDEBAR_KEY, "open");
   const folded = choice === "folded";
+  const [storedWidth, setWidth] = useLocalStorage(SIDEBAR_WIDTH_KEY, SIDEBAR_SIZES.min);
+  const width = clampWidth(storedWidth, SIDEBAR_SIZES);
   // Folded, the tools are a column: their names show beside them, not over the next one.
   const toolTip = folded ? "right" : undefined;
   const foldLabel = folded ? Messages.openSidebar() : Messages.foldSidebar();
@@ -106,109 +112,127 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const { navRef, indicatorRef } = useNavIndicator(folded);
 
   return (
-    <aside
-      ref={fit.asideRef}
-      className={clsx(styles.side, folded && styles.folded, isMac && styles.mac)}
-      data-testid="sidebar"
-      data-folded={folded ? "" : undefined}
-    >
-      <div ref={fit.topRef} className={styles.top} data-cut={fit.cut ? "" : undefined}>
-        <div ref={fit.innerRef} className={styles.group}>
-          <div className={styles.logoRow} data-window-drag={isMac ? "" : undefined}>
-            {/* The launcher's version under the logo, at its right (the window's corner holds the chat). */}
-            <div className={styles.logoStack}>
-              <LogoButton folded={folded} />
-              <span className={styles.version} data-testid="sidebar-version">
-                v{__VERSION__}
-              </span>
+    <>
+      <aside
+        ref={fit.asideRef}
+        className={clsx(styles.side, folded && styles.folded, isMac && styles.mac)}
+        style={folded ? undefined : { width }}
+        data-testid="sidebar"
+        data-folded={folded ? "" : undefined}
+      >
+        <div ref={fit.topRef} className={styles.top} data-cut={fit.cut ? "" : undefined}>
+          <div ref={fit.innerRef} className={styles.group}>
+            <div className={styles.logoRow} data-window-drag={isMac ? "" : undefined}>
+              {/* The launcher's version under the logo, at its right (the window's corner holds the chat). */}
+              <div className={styles.logoStack}>
+                <LogoButton folded={folded} />
+                <span className={styles.version} data-testid="sidebar-version">
+                  v{__VERSION__}
+                </span>
+              </div>
             </div>
-          </div>
-          <SetupStatus onClick={() => onPlay()} folded={folded} />
-          <nav ref={navRef} className={styles.nav} data-indicator="">
-            <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
-            {items.map((item) => (
-              <NavLink key={item.subpath} item={item} folded={folded} />
-            ))}
-            {tournamentsUrl && (
-              <Tooltip title={folded ? HeaderMessages.tournaments() : ""} placement="right" disableInteractive={true}>
-                <a
-                  className={clsx(styles.navItem, styles.trophy)}
-                  href={tournamentsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={folded ? HeaderMessages.tournaments() : undefined}
-                >
-                  <EmojiEventsRoundedIcon className={styles.navIcon} />
-                  {!folded && <span className={styles.navLabel}>{HeaderMessages.tournaments()}</span>}
-                </a>
-              </Tooltip>
-            )}
-          </nav>
-        </div>
-      </div>
-      <div className={styles.spacer} data-window-drag={isMac ? "" : undefined} />
-      <div ref={fit.bottomRef} className={styles.group}>
-        {/* The fold arrows: at the bottom, over the search and the player's card (Sarah's board). */}
-        <div className={styles.foldRow}>
-          {/* A new tooltip on each fold: the button moves out from under the cursor, so the old one never heard the
-              mouse leave and stayed on the screen with the new label (Sarah's board). */}
-          <Tooltip
-            key={folded ? "folded" : "open"}
-            title={foldLabel}
-            placement={folded ? "right" : "top"}
-            disableInteractive={true}
-          >
-            <IconButton
-              size="small"
-              className={styles.foldButton}
-              aria-label={foldLabel}
-              aria-expanded={!folded}
-              data-testid={folded ? "sidebar-open" : "sidebar-fold"}
-              onClick={() => setChoice(folded ? "open" : "folded")}
-            >
-              {folded ? (
-                <KeyboardDoubleArrowRightRoundedIcon fontSize="small" />
-              ) : (
-                <KeyboardDoubleArrowLeftRoundedIcon fontSize="small" />
+            <SetupStatus onClick={() => onPlay()} folded={folded} />
+            <nav ref={navRef} className={styles.nav} data-indicator="">
+              <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
+              {items.map((item) => (
+                <NavLink key={item.subpath} item={item} folded={folded} />
+              ))}
+              {tournamentsUrl && (
+                <Tooltip title={folded ? HeaderMessages.tournaments() : ""} placement="right" disableInteractive={true}>
+                  <a
+                    className={clsx(styles.navItem, styles.trophy)}
+                    href={tournamentsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={folded ? HeaderMessages.tournaments() : undefined}
+                  >
+                    <EmojiEventsRoundedIcon className={styles.navIcon} />
+                    {!folded && <span className={styles.navLabel}>{HeaderMessages.tournaments()}</span>}
+                  </a>
+                </Tooltip>
               )}
-            </IconButton>
-          </Tooltip>
-        </div>
-        <QueueBox folded={folded} />
-        {currentUser ? (
-          <UserMenu user={currentUser} handleError={showError} variant={folded ? "folded" : "sidebar"} />
-        ) : folded ? (
-          <Tooltip title={HeaderMessages.logIn()} placement="right" disableInteractive={true}>
-            <IconButton className={styles.logInIcon} aria-label={HeaderMessages.logIn()} onClick={openLogin}>
-              <LoginRoundedIcon />
-            </IconButton>
-          </Tooltip>
-        ) : (
-          <Button className={styles.logIn} variant="contained" onClick={openLogin}>
-            {HeaderMessages.logIn()}
-          </Button>
-        )}
-        {fit.menu ? (
-          <ToolsMenu openSettings={() => openSettings()} />
-        ) : (
-          <div className={styles.tools}>
-            <Tools placement={toolTip} openSettings={() => openSettings()} />
+            </nav>
           </div>
-        )}
-      </div>
-      <StartGameOfflineDialog
-        open={startGameOpen}
-        onCancel={() => setStartGameOpen(false)}
-        onPlayOffline={() => onPlay(true)}
+        </div>
+        <div className={styles.spacer} data-window-drag={isMac ? "" : undefined} />
+        <div ref={fit.bottomRef} className={styles.group}>
+          {/* The fold arrows: at the bottom, over the search and the player's card (Sarah's board). */}
+          <div className={styles.foldRow}>
+            {/* A new tooltip on each fold: the button moves out from under the cursor, so the old one never heard the
+              mouse leave and stayed on the screen with the new label (Sarah's board). */}
+            <Tooltip
+              key={folded ? "folded" : "open"}
+              title={foldLabel}
+              placement={folded ? "right" : "top"}
+              disableInteractive={true}
+            >
+              <IconButton
+                size="small"
+                className={styles.foldButton}
+                aria-label={foldLabel}
+                aria-expanded={!folded}
+                data-testid={folded ? "sidebar-open" : "sidebar-fold"}
+                onClick={() => setChoice(folded ? "open" : "folded")}
+              >
+                {folded ? (
+                  <KeyboardDoubleArrowRightRoundedIcon fontSize="small" />
+                ) : (
+                  <KeyboardDoubleArrowLeftRoundedIcon fontSize="small" />
+                )}
+              </IconButton>
+            </Tooltip>
+          </div>
+          <QueueBox folded={folded} />
+          {currentUser ? (
+            <UserMenu user={currentUser} handleError={showError} variant={folded ? "folded" : "sidebar"} />
+          ) : folded ? (
+            <Tooltip title={HeaderMessages.logIn()} placement="right" disableInteractive={true}>
+              <IconButton className={styles.logInIcon} aria-label={HeaderMessages.logIn()} onClick={openLogin}>
+                <LoginRoundedIcon />
+              </IconButton>
+            </Tooltip>
+          ) : (
+            <Button className={styles.logIn} variant="contained" onClick={openLogin}>
+              {HeaderMessages.logIn()}
+            </Button>
+          )}
+          {fit.menu ? (
+            <ToolsMenu openSettings={() => openSettings()} />
+          ) : (
+            <div className={styles.tools}>
+              <Tools placement={toolTip} openSettings={() => openSettings()} />
+            </div>
+          )}
+        </div>
+        <StartGameOfflineDialog
+          open={startGameOpen}
+          onCancel={() => setStartGameOpen(false)}
+          onPlayOffline={() => onPlay(true)}
+        />
+        <ActivateOnlineDialog
+          open={activateOnlineOpen}
+          onClose={() => setActivateOnlineOpen(false)}
+          onSubmit={() => onPlay()}
+        />
+        {/* The strip by the window buttons (sidebar.module.css .mac). */}
+        <WindowDragStrip height={34} />
+      </aside>
+      <ResizeEdge
+        side="left"
+        width={width}
+        folded={folded}
+        sizes={SIDEBAR_SIZES}
+        testId="sidebar-edge"
+        onChange={(next) => {
+          if (next === null) {
+            setChoice("folded");
+          } else {
+            setChoice("open");
+            setWidth(next);
+          }
+        }}
       />
-      <ActivateOnlineDialog
-        open={activateOnlineOpen}
-        onClose={() => setActivateOnlineOpen(false)}
-        onSubmit={() => onPlay()}
-      />
-      {/* The strip by the window buttons (sidebar.module.css .mac). */}
-      <WindowDragStrip height={34} />
-    </aside>
+    </>
   );
 };
 
