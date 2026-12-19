@@ -573,7 +573,8 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     empty clip is refused; each is a star on the seek bar at once.
 
     End lines (2026-10-24): clip mode's end pauses playing there, and Play then goes past it; a
-    highlight's end pauses again after a seek back to before it, never after a seek past it.
+    highlight's end pauses again after a seek back within the highlight, never after a seek past
+    it, nor (2026-12-18) after a seek to before its start.
 
     The launcher's list (section 3): a highlights request with `marks` and `nav` marks the list's
     stars with their places (a saved clip among them is the list's), shows "2/5" and both replay
@@ -640,14 +641,18 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     v.c.call("replay_control", action="play")
     wait_past(stop + 60, "playing on past clip mode's end")
     v.c.call("replay_control", action="stop", arg=-1)
-    # A star: its highlight plays and pauses at its end; again after a seek back to before it;
-    # not after a seek past it.
+    # A star: its highlight plays and pauses at its end; again after a seek back within it; not
+    # after a seek to before its start, nor after a seek past it.
     v.c.call("replay_control", action="highlight", arg=0)
     st = wait_paused_at(a[1], "the star's end")
     assert st["clip_done"] and not st["clip_armed"], st
+    v.c.call("replay_control", action="seek", arg=a[1] - 120)
+    v.c.call("replay_control", action="play")
+    wait_paused_at(a[1], "the star's end, after a seek back within it")
     v.c.call("replay_control", action="seek", arg=a[0] - 60)
     v.c.call("replay_control", action="play")
-    wait_paused_at(a[1], "the star's end, after a seek back")
+    wait_past(a[1] + 60, "playing on through the star's end after a seek to before it")
+    v.c.call("replay_control", action="pause")
     v.c.call("replay_control", action="seek", arg=a[1] + 120)
     v.c.call("replay_control", action="play")
     wait_past(a[1] + 240, "playing on after a seek past the star's end")

@@ -1034,10 +1034,10 @@ struct State
     s64 clip_start = -1;
     s64 clip_end = -1;
     bool clip_done = false;
-    // Its end pauses when playing gets there: set by StartClip and a seek to before it, cleared once
-    // it is passed (paused there, stepped past) or a seek goes past it.
+    // Its end pauses when playing gets there: set by StartClip and a seek within the clip, cleared
+    // once it is passed (paused there, stepped past) or a seek goes outside it.
     bool clip_armed = false;
-    // The overlay's clip mode (SetPlaybackStop): its end, the same way (-1: none).
+    // The overlay's clip mode (SetPlaybackStop): its end, set by any seek to before it (-1: none).
     s64 stop_end = -1;
     bool stop_armed = false;
     bool clip_ff = false;
@@ -9166,8 +9166,11 @@ void PlaybackSeek(Core::System& system)
   const s64 target = std::clamp(pb.seek_to, first, last);
   pb.seek_to = -1;
   pb.at_end = false;
-  // A clip's end ahead of the frame sought pauses there again; past it, playing goes on.
-  pb.clip_armed = pb.clip_end >= 0 && target <= pb.clip_end;
+  // A seek within a highlight (its start, as a star's click, or back a little while it plays)
+  // pauses at its end again; anywhere else on the bar leaves it for the replay, which plays on
+  // through its end (board card 2026-12-18: after a star had been clicked, a seek back to before
+  // it paused at its end again, which looked like every highlight's end pausing unasked).
+  pb.clip_armed = pb.clip_end >= 0 && target >= pb.clip_start && target <= pb.clip_end;
   pb.stop_armed = pb.stop_end >= 0 && target <= pb.stop_end;
   const s64 next = first + static_cast<s64>(pb.next);
   const auto key = s.pb_keys->AtOrBefore(target);

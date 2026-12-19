@@ -688,8 +688,9 @@ void SetPlaybackBanner(std::string text);
 // behind; while the match is still loading, it runs once frames do), then play, paused at `end`
 // (PlaybackStatus' `clip_done`; a clip past the replay's last frame holds there, `at_end`). `end`
 // is a line:
-// playing pauses each time it reaches it, also after a seek back to before it; a seek past it, or
-// Play once paused there, plays on (until another clip). While
+// playing pauses each time it reaches it, also after a seek back within the clip; a seek outside
+// the clip (before its start or past its end), or Play once paused there, plays on (until another
+// clip, or a seek into this one). While
 // the fast-forward runs the game is muted and every CLIP_SHOW_EVERY-th frame is presented, so the
 // screen visibly moves and the progress line shows. `record`: the clip's frames, from its first
 // to the pause, are a segment of the video being rendered (ClipRecorder.h). false: no replay is

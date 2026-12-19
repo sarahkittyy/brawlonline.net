@@ -114,9 +114,12 @@ for its own `commandId`.
 The playback Dolphin's overlay is the replay one (the same seek bar, buttons and hotkeys): a
 highlight is its replay with a seek to the clip's start and a pause at its end. The end is a line
 (2026-10-24): playing
-pauses each time it gets there, also after a seek back to before it, and the bar shows it as a
-white line while it is ahead; a seek past it, or Play once paused there, plays on (the replay,
-until another highlight). Each highlight of the replay playing is marked on the bar with a gold
+pauses each time it gets there, also after a seek back within the highlight, and the bar shows it
+as a white line while it is ahead; a seek outside the highlight (before its start or past its
+end), or Play once paused there, plays on (the replay, until another highlight or a seek into
+this one). Until 2026-12-18 a seek to anywhere before the end paused there again, so once a star
+had been clicked, watching on from earlier in the replay stopped at that highlight's end (a
+player asked on Discord why replays paused at highlights they had not clicked). Each highlight of the replay playing is marked on the bar with a gold
 line and a star above it (2026-10-24, the user's request); hovering a star shows where its
 highlight ends; a click on the star or the line plays it from its start (`Session::
 SetPlaybackMarks`, `PlaybackCommand::PlayHighlight`). The render Dolphin has no marks.
