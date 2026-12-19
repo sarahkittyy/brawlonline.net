@@ -554,7 +554,7 @@ export const MatchRow = React.memo(function MatchRow({
   const paths = set.games.map((g) => g.fullPath);
   const toggle = () => onToggle?.(set.key);
   if (set.games.length === 1) {
-    return <OneGameSet set={set} me={me} viewer={viewer} myUid={myUid} result={result} />;
+    return <OneGameSet set={set} me={me} myUid={myUid} result={result} />;
   }
   return (
     <div className={clsx(styles.set, open && styles.setOpen)} data-result={result ?? undefined}>
@@ -603,20 +603,19 @@ export const MatchRow = React.memo(function MatchRow({
 });
 
 /**
- * A set with one game here: nothing to open, so the game's line is the row. Beside its tile the stage and the length
- * (or the render's progress, a click cancels it); Play and the "..." menu (Render, Reveal location, Delete) where a set
- * has Play and the arrow; a click opens the game's stats page.
+ * A set with one game here: nothing to open, so the game's line is the row, and it looks like one: flat and lower than
+ * a set's card, its stage's picture faded in behind its right side (the stage's name on hover) where a set has its
+ * tiles, the game's length (or the render's progress, a click cancels it), Play and the "..." menu (Render, Reveal
+ * location, Delete) where a set has Play and the arrow. A click opens the game's stats page.
  */
 const OneGameSet = ({
   set,
   me,
-  viewer,
   myUid,
   result,
 }: {
   set: MatchSet;
   me: Me;
-  viewer: Me;
   myUid: string | undefined;
   result: ReturnType<typeof setResult>;
 }) => {
@@ -624,10 +623,16 @@ const OneGameSet = ({
   const game = file.game;
   const actions = useGameActions(set.games);
   const render = actions.renders.get(file.fullPath);
+  const stageIconOf = useStageIcon(gameOfBuild(game.gameBuild) ?? undefined);
   const stage = game.stageId != null ? gameStageInfo(gameOfRecording(game.gameBuild).id, game.stageId) : undefined;
+  const picture = game.stageId != null ? stageIconOf(game.stageId) : undefined;
   const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
   return (
-    <div className={clsx(styles.set, playing && styles.setPlaying)} data-result={result ?? undefined}>
+    <div
+      className={clsx(styles.set, styles.oneGameSet, playing && styles.setPlaying)}
+      data-result={result ?? undefined}
+    >
+      {picture ? <img className={styles.oneGameStage} src={picture} alt="" draggable={false} /> : null}
       <div
         className={styles.setRow}
         // Only a click on the row itself: the menu and a player's hover card are portals, whose clicks React bubbles.
@@ -639,27 +644,23 @@ const OneGameSet = ({
         ) : (
           <LocalSet games={set.games} me={me} time={set.time} />
         )}
-        <div className={styles.tiles} data-part="tiles">
-          <StageTile game={file} me={viewer} />
-          <div className={styles.oneGame}>
-            <div className={styles.gameStageName}>{stage?.name ?? ReplayFileMessages.unknownStage()}</div>
+        <Tooltip title={stage?.name ?? ReplayFileMessages.unknownStage()}>
+          <div className={clsx(styles.tiles, styles.oneGame)} data-part="tiles">
             {render ? (
-              <div
-                className={clsx(styles.small, styles.renderNote)}
+              <span
+                className={styles.renderNote}
                 onClick={(e) => {
                   e.stopPropagation();
                   actions.cancelRender(render);
                 }}
               >
                 {renderLabelOf(render)}
-              </div>
-            ) : (
-              <div className={styles.small}>
-                {game.lastFrame != null ? convertFrameCountToDurationString(game.lastFrame, "long") : null}
-              </div>
-            )}
+              </span>
+            ) : game.lastFrame != null ? (
+              convertFrameCountToDurationString(game.lastFrame, "long")
+            ) : null}
           </div>
-        </div>
+        </Tooltip>
         <div className={styles.setButtons} onClick={(e) => e.stopPropagation()}>
           <Tooltip title={ReplayFileMessages.launchReplay()}>
             <IconButton size="small" onClick={() => actions.play(0)}>

@@ -220,11 +220,41 @@
   gap: 7px;
 }
 
-/* A set of one game: its stage and length (or render) beside the tile. */
+/*
+ * A set of one game: a line rather than a card (flat, lower, see-through), its stage's picture faded in behind its
+ * right side where a set has its tiles.
+ */
+.oneGameSet {
+  margin-bottom: 6px;
+  background: color-mix(in oklab, var(--card) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.oneGameSet .setRow {
+  position: relative;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.oneGameStage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(45%, 360px);
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  mask-image: linear-gradient(to right, transparent, #000 75%);
+  pointer-events: none;
+}
+
+/* Its length (or render), where a set has its tiles. */
 .oneGame {
-  max-width: 150px;
-  min-width: 0;
-  line-height: 1.3;
+  justify-content: flex-end;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 }
 
 .renderNote {
@@ -425,5 +455,10 @@
   .tiles {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  /* (A game's length would be a line of its own under the row.) */
+  .oneGame {
+    display: none;
   }
 }

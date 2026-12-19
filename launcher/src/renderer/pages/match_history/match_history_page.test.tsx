@@ -148,7 +148,7 @@ describe("MatchRow", () => {
     expect(parts(container).tiles).toBe("Not on this computer");
   });
 
-  it("opens a set of games with its arrow, and a set of one game is its game's line: no arrow, its stage and length", () => {
+  it("opens a set of games with its arrow, and a set of one game is its game's line: no arrow, its length", () => {
     const client = new QueryClient();
     const withGames = (n: number) => ({
       ...setOf(rankedSet),
@@ -171,7 +171,7 @@ describe("MatchRow", () => {
     expect(one.container.querySelector("[data-testid=ExpandMoreIcon]")).toBeNull();
     expect(one.container.querySelector("[data-testid=PlayCircleOutlineIcon]")).not.toBeNull();
     expect(one.container.querySelector("[data-part=game]")).not.toBeNull();
-    expect(parts(one.container).tiles).toBe("Unknown stage1m 02s");
+    expect(parts(one.container).tiles).toBe("1m 02s");
   });
 
   it("shows the mode, the other player with their rating, and my score and rating change in color", () => {
