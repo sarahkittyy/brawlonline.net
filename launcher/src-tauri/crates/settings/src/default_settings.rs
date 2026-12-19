@@ -74,6 +74,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             potato_mode: false,
             disable_screen_shake: false,
             red_flash_l_cancel: false,
+            hold_to_pause: false,
             enable_stream_games: true,
             netplay_network: String::new(),
             close_dolphin_after_spectating: true,

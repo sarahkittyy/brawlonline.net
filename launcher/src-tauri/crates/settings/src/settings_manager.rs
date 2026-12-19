@@ -386,6 +386,10 @@ impl SettingsManager {
         self.get().settings.red_flash_l_cancel
     }
 
+    pub fn get_hold_to_pause(&self) -> bool {
+        self.get().settings.hold_to_pause
+    }
+
     pub fn get_enable_stream_games(&self) -> bool {
         self.get().settings.enable_stream_games
     }

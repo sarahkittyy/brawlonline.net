@@ -6,6 +6,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import Help from "@mui/icons-material/Help";
 import MusicNoteOutlinedIcon from "@mui/icons-material/MusicNoteOutlined";
+import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutline";
 import SpeedOutlinedIcon from "@mui/icons-material/SpeedOutlined";
 import VolumeUpOutlinedIcon from "@mui/icons-material/VolumeUpOutlined";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -13,12 +14,18 @@ import React from "react";
 
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useIsoVerification, useIsoVerificationFraction } from "@/lib/hooks/use_iso_verification";
-import { useBackgroundAudio, useEnableMusic, useIsoPath, usePotatoMode } from "@/lib/hooks/use_settings";
+import {
+  useBackgroundAudio,
+  useEnableMusic,
+  useHoldToPause,
+  useIsoPath,
+  usePotatoMode,
+} from "@/lib/hooks/use_settings";
 
 import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_step/iso_file";
 import { SettingsCreateMessages } from "../create.messages";
 import { DolphinConfigureRow } from "../dolphin_settings/dolphin_settings";
-import { SettingGroup, SettingPath, SettingRow, SettingToggle } from "../settings_kit";
+import { SettingGroup, SettingPath, SettingRow, SettingSegmented, SettingToggle } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 import { InputDisplaySetting } from "./input_display_setting";
 import { PlayProjectPlusWithSetting } from "./play_project_plus_with_setting";
@@ -66,6 +73,7 @@ export const GameGroup = React.memo(() => {
   const [enableMusic, setEnableMusic] = useEnableMusic();
   const [backgroundAudio, setBackgroundAudio] = useBackgroundAudio();
   const [potatoMode, setPotatoMode] = usePotatoMode();
+  const [holdToPause, setHoldToPause] = useHoldToPause();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
   const playbackDolphinOpen = useDolphinStore((store) => store.playbackOpened);
   const closeDolphin = netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined;
@@ -137,6 +145,20 @@ export const GameGroup = React.memo(() => {
         disabled={netplayDolphinOpen}
         tooltip={closeDolphin}
       />
+      {/* Unranked's and 2v2's quit hint (they have no pause): shown by a held START or a press (docs/game-code.md). */}
+      <SettingRow icon={<PauseCircleOutlineIcon />} label={Messages.pauseBehavior()} tooltip={closeDolphin}>
+        <SettingSegmented
+          aria-label={Messages.pauseBehavior()}
+          value={holdToPause ? "hold" : "press"}
+          disabled={netplayDolphinOpen}
+          onChange={(next) => void setHoldToPause(next === "hold")}
+          options={[
+            { value: "hold", label: Messages.pauseBehaviorHold() },
+            { value: "press", label: Messages.pauseBehaviorPress() },
+          ]}
+          testId="pause-behavior"
+        />
+      </SettingRow>
       <InputDisplaySetting />
     </SettingGroup>
   );

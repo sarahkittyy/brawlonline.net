@@ -286,6 +286,12 @@ pub struct SettingsSchema {
     /// Dolphin.ini `[Online] RedFlashLCancel`.
     pub red_flash_l_cancel: bool,
 
+    /// Game > "Pause Behavior": Hold (true) or Press (false, the default). Unranked and 2v2 have no
+    /// pause, only the quit hint (Quit: L+R+A+START / Back: START) on this player's screen: shown by a
+    /// START press, or with Hold by START held as long as P+'s Hold START pause (docs/game-code.md,
+    /// Gecko Codes). Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
+    pub hold_to_pause: bool,
+
     /// Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game
     /// uploads its games' inputs for spectators (Ranked's always, listed only when a player allows
     /// it). Synced to Dolphin.ini `[Online] StreamGames`.
@@ -378,7 +384,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 53] = [
+pub const SETTINGS_KEYS: [&str; 54] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -405,6 +411,7 @@ pub const SETTINGS_KEYS: [&str; 53] = [
     "potatoMode",
     "disableScreenShake",
     "redFlashLCancel",
+    "holdToPause",
     "enableStreamGames",
     "netplayNetwork",
     "closeDolphinAfterSpectating",
@@ -468,6 +475,7 @@ impl SettingsSchema {
             potato_mode: f(s, "potatoMode", &d.potato_mode),
             disable_screen_shake: f(s, "disableScreenShake", &d.disable_screen_shake),
             red_flash_l_cancel: f(s, "redFlashLCancel", &d.red_flash_l_cancel),
+            hold_to_pause: f(s, "holdToPause", &d.hold_to_pause),
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
             netplay_network: f(s, "netplayNetwork", &d.netplay_network),
             close_dolphin_after_spectating: f(s, "closeDolphinAfterSpectating", &d.close_dolphin_after_spectating),

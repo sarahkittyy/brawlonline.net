@@ -119,6 +119,12 @@ export interface SettingsSchema {
   // Dolphin.ini `[Online] RedFlashLCancel`.
   redFlashLCancel: boolean;
 
+  // Game > "Pause Behavior": Hold (true) or Press (false, the default). Unranked and 2v2 have no
+  // pause, only the quit hint (Quit: L+R+A+START / Back: START) on this player's screen: shown by a
+  // START press, or with Hold by START held as long as P+'s Hold START pause (docs/game-code.md,
+  // Gecko Codes). Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
+  holdToPause: boolean;
+
   // Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game
   // uploads its games' inputs for spectators (Ranked's always, listed only when a player allows
   // it). Synced to Dolphin.ini `[Online] StreamGames`.

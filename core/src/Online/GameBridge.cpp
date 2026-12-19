@@ -169,7 +169,7 @@ constexpr u32 L_READY_SECONDS = 0xF1, L_READY_PORTS = 0xF2;
 // Still v13 (it was padding): the launcher's Gecko Codes that are on, one bit each (ppom.h
 // Local.codes, CODE_*). A plugin without it ignores the byte.
 constexpr u32 L_CODES = 0xF3;
-constexpr u8 CODE_NO_SCREEN_SHAKE = 1 << 0, CODE_RED_FLASH_L_CANCEL = 1 << 1;
+constexpr u8 CODE_NO_SCREEN_SHAKE = 1 << 0, CODE_RED_FLASH_L_CANCEL = 1 << 1, CODE_HOLD_TO_PAUSE = 1 << 2;
 // v12: the shape this machine shows the picture at, width / height (f32, big-endian): 0 = as the
 // game draws it (ppom.h Local.aspect).
 constexpr u32 L_ASPECT = 0xF4;
@@ -2036,7 +2036,9 @@ void PutPotato(std::vector<u8>& local, bool playing)
 // The launcher's Gecko Codes (Settings > Game), in every LOCAL write. Each changes only what this
 // machine draws. None under a whole-machine session, which compares all of guest RAM. Disable
 // Screen Shake also in playbacks (clip renders get it off on their command line); the red flash
-// only in the games this machine plays (`playing`): it flashes this player's own fighter.
+// only in the games this machine plays (`playing`): it flashes this player's own fighter. Pause
+// Behavior: Hold (not a Gecko Code, but the same kind of switch: only which quit hint this player
+// sees) also only there.
 void PutCodes(std::vector<u8>& local, bool playing)
 {
   if (local.size() < L_CODES + 1)
@@ -2048,6 +2050,8 @@ void PutCodes(std::vector<u8>& local, bool playing)
       codes |= CODE_NO_SCREEN_SHAKE;
     if (playing && Config::Get(Config::ONLINE_RED_FLASH_L_CANCEL))
       codes |= CODE_RED_FLASH_L_CANCEL;
+    if (playing && Config::Get(Config::ONLINE_HOLD_TO_PAUSE))
+      codes |= CODE_HOLD_TO_PAUSE;
   }
   local[L_CODES] = codes;
 }

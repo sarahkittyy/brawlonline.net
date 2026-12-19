@@ -34,6 +34,10 @@ export const GameSettingsMessages = {
   backgroundAudio: () => "Background Audio",
   potatoMode: () => "Potato Mode",
   potatoModeDescription: () => "Disables shadows and backgrounds.",
+  // Sarah's words (her board, 2026-12-18).
+  pauseBehavior: () => "Pause Behavior",
+  pauseBehaviorHold: () => "Hold",
+  pauseBehaviorPress: () => "Press",
   geckoCodes: () => "Gecko Codes",
   disableScreenShake: () => "Disable Screen Shake",
   redFlashLCancel: () => "Red Flash on L-Cancel Failure",

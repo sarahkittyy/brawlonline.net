@@ -345,7 +345,7 @@ L_POTATO = 0xF0
 L_READY_SECONDS, L_READY_PORTS = 0xF1, 0xF2
 # (still v13) the launcher's Gecko Codes that are on (docs/game-code.md, Gecko Codes), one bit each.
 L_CODES = 0xF3
-CODE_NO_SCREEN_SHAKE, CODE_RED_FLASH_L_CANCEL = 1 << 0, 1 << 1
+CODE_NO_SCREEN_SHAKE, CODE_RED_FLASH_L_CANCEL, CODE_HOLD_TO_PAUSE = 1 << 0, 1 << 1, 1 << 2
 # v12: any screen shape (LOCAL; docs/game-code.md, Any screen shape): the shape this machine shows
 # the picture at (width / height, f32), Dolphin's every frame; 0 = as the game draws it.
 L_ASPECT = 0xF4

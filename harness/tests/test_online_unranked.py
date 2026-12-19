@@ -35,7 +35,7 @@ from ppharness.instance import DolphinInstance
 from test_online import _make_backend, _wait
 from ppharness.client import PadInput
 from test_online_game import (CMD_GET_MATCH_STATE, Game, _boot, _both, _connected_direct,
-                              _find_logged, _peer_shown, online_set, ppom)
+                              _confirmed_checksums, _find_logged, _peer_shown, online_set, ppom)
 from ppharness import brawl as B
 from test_online_ranked import _paused
 from ppharness import crossplay
@@ -386,6 +386,61 @@ def test_unranked_quits_without_a_pause(backend: OnlineBackend,
     st = _play(v, Path(first_file))
     assert st["phase"] != "error" and st["desync_frame"] == -1, st
     assert not v.debug_scratch()[10] & 0x10000000, hex(v.debug_scratch()[10])
+
+
+@pytest.mark.slow
+def test_unranked_hold_to_pause(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                gpu_backend: str) -> None:
+    """Settings > Game > Pause Behavior: Hold (`[Online] HoldToPause`, LOCAL.codes bit 2) on A only.
+    A's quit hint needs START held P+'s 50 frames (a tap or 30 frames show nothing), stays after
+    the release, and a START press hides it; B (Press) still gets it from a tap. Only what each
+    machine draws differs: the match stays in sync and neither machine pauses."""
+    test = "unranked-hold-to-pause"
+    ua, ub = backend.create_user("hana", "HANA"), backend.create_user("iris", "IRIS")
+    a = _boot(dolphin, "unr-ha", backend, ua, gpu_backend, test, "gameplay",
+              dolphin_ini={"Online": {"HoldToPause": True}})
+    b = _boot(dolphin, "unr-hb", backend, ub, gpu_backend, test, "gameplay")
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
+    for g in (a, b):
+        B.write_rules(g.c, stocks=4, minutes=8, items_off=True)
+        ppom.allow_test_rules(g.c)
+    _search_unranked(a)
+    time.sleep(2.2)  # the server takes one ticket per account per 2 s
+    _search_unranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    players = (a, b)
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in players), 240,
+                    "the match to run on both")
+    assert online_set.local(a.c)["codes"] == ppom.CODE_HOLD_TO_PAUSE
+    assert online_set.local(b.c)["codes"] == 0
+    a.steps("wait 240", "tap START", "wait 60", "hold START 30", "wait 60")
+    assert _pause_art_frames(a) == 0, "a tap or a short hold showed A's hint"
+    a.steps("hold START 70", "wait 20")
+    shown = _pause_art_frames(a)
+    assert shown > 0, "a held START did not show A's hint"
+    a.steps("wait 60")
+    assert _pause_art_frames(a) > shown + 30, "A's hint went away after the release"
+    a.shot("01-held-hint")
+    a.steps("tap START", "wait 20")
+    hidden = _pause_art_frames(a)
+    a.steps("wait 60")
+    assert _pause_art_frames(a) == hidden, "a START press did not hide A's hint"
+    assert _pause_art_frames(b) == 0
+    b.steps("tap START", "wait 30")
+    assert _pause_art_frames(b) > 0, "B (Press) got no hint from a tap"
+    b.shot("02-pressed-hint")
+    for g in players:
+        assert not _paused(g), (g.name, "paused")
+        assert not g.debug_scratch()[10] & 0x40000, (g.name, "a quit")
+        assert online_set.gstatus(g.c)["phase"] == "running", g.name
+    host, join = (a, b) if online_set.local(a.c)["local_port"] == 0 else (b, a)
+    ck = _confirmed_checksums(host, join)
+    assert ck["mismatches"] == 0 and ck["compared"] > 300, ck
+    for g in players:
+        g.c.mm_cancel()
 
 
 def test_unranked_search_ends_with_the_server_error(backend: OnlineBackend,

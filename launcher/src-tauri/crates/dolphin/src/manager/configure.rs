@@ -196,6 +196,8 @@ impl DolphinManager {
             disable_screen_shake: Some(s.get_disable_screen_shake()),
             // Only the games this PC plays: it flashes this player's own fighter.
             red_flash_l_cancel: Some(netplay && s.get_red_flash_l_cancel()),
+            // Only the games this PC plays: which quit hint this player sees.
+            hold_to_pause: Some(netplay && s.get_hold_to_pause()),
             enable_stream_games: Some(s.get_enable_stream_games()),
             netplay_network: Some(s.get_netplay_network()),
             pplus_release: Some(self.pplus_versions()?.current_release().to_owned()),
