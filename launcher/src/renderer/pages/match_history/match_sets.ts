@@ -232,7 +232,8 @@ export function mergeSets({
   complete: boolean;
 }): MatchSet[] {
   const out: MatchSet[] = rows.map((item) => {
-    const ids = item.matchIds ?? [item.matchId];
+    // A room run's matches come newest first (room_runs.ts); its games are listed oldest first, as G1 to Gn.
+    const ids = [...(item.matchIds ?? [item.matchId])].reverse();
     return {
       key: item.matchId,
       time: Date.parse(item.createdAt) || 0,

@@ -127,6 +127,26 @@ describe("match sets", () => {
     expect(all.map((s) => s.key)).toEqual(["local:older"]);
   });
 
+  it("lists a room run's games oldest first, though its matches come newest first", () => {
+    const [set] = mergeSets({
+      rows: [{ ...server("g3", "2026-12-17T22:00:00Z"), matchIds: ["g3", "g2", "g1"] }],
+      games: gamesByMatch([
+        game("g1", 1, true, "2026-12-17T22:00:00Z"),
+        game("g3", 1, false, "2026-12-17T22:10:00Z"),
+        game("g2", 1, true, "2026-12-17T22:05:00Z"),
+      ]),
+      endings: {
+        g1: [{ path: "1", ending: "won" }],
+        g2: [{ path: "2", ending: "won" }],
+        g3: [{ path: "3", ending: "won" }],
+      },
+      localOnly: [],
+      complete: true,
+    });
+    expect(set.games.map((g) => g.game.sessionId)).toEqual(["g1", "g2", "g3"]);
+    expect(set.replays!.map((r) => r.path)).toEqual(["1", "2", "3"]);
+  });
+
   it("counts the sets and games against one player from the replays here", () => {
     const games = [
       game("a", 1, true, "2026-12-17T22:00:00Z"),
