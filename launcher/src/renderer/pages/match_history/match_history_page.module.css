@@ -198,11 +198,14 @@
   color: var(--text-secondary);
 }
 
+/*
+ * No min-width: 0 here: the tiles and "+N" keep their width, so the mode column gives way first. With it the auto
+ * column shrank under them just above the 700 px break and "+12" ran under the Play button.
+ */
 .tiles {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-width: 0;
 }
 
 .more,
