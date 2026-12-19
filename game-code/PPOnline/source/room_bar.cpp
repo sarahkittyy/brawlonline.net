@@ -17,8 +17,8 @@
 // its own translucent ones, at translucent priority 74 (handsAfterBar): the whole hand is over the
 // bar, and under what the translucent pass drew over its hand before (a carried coin, 91-94). The
 // word of the button under the hand is drawn by a second model of ours at priority 100, over the
-// hand and its tag, and the tags' dark bands by a third at priority 21, under the grid's portraits
-// (drawn in the translucent pass too), so a band fades out behind them; the tags' words are drawn
+// hand and its tag, and the tags' soft panel by a third at priority 21, under the grid's portraits
+// (drawn in the translucent pass too), so it fades out behind them; the tags' words are drawn
 // with the bar, and end before the grid (Look::gridLeft). The quads neither test nor write depth.
 #include <OS/OSCache.h>
 #include <string.h>
@@ -123,8 +123,16 @@ namespace RoomBar {
         {-20.0f, 18.70f, 0xC0607EFF, 2.08f, 22 * PX, 0.0f, 0.0f},
         {-33.0f, 21.05f, 0x9A6BFFFF, 0.0f, 20 * PX, -1.03f, 0.0f},
     };
-    static const u32 BAR_BG = 0x08080AFF, TAG_BG = 0x050607C8, SHADOW = 0x00000080, BTN_BG = 0x2A2B30FF, BTN_RIM = 0x5A5C64FF;
-    static const u32 WHITE = 0xFFFFFFFF, STATUS = 0xF4F4F4FF, TAG_TEXT = 0xF2F2F2FF, RED = 0xFF5050FF;
+    static const u32 BAR_BG = 0x08080AFF, BTN_BG = 0x2A2B30FF, BTN_RIM = 0x5A5C64FF;
+    static const u32 WHITE = 0xFFFFFFFF, STATUS = 0xF4F4F4FF, RED = 0xFF5050FF;
+    // The tags' panel, words and the words' rim: white on a dark panel, or (vBrawl's light character
+    // select, whose own lines are dark) dark on a light one.
+    struct TagInk {
+        u32 panel, words, rim;
+    };
+    static const TagInk DARK_TAGS = {0x000000B0, 0xF2F2F2FF, 0x00000070};
+    static const TagInk LIGHT_TAGS = {0xFFFFFFA0, 0x1E1E24FF, 0xFFFFFF80};
+    static const TagInk& tagInk(int look) { return look == 2 ? LIGHT_TAGS : DARK_TAGS; }
     static const u32 GREY = 0x8C8E96FF, BOOK = 0xFFD52EFF, BADGE = 0x2FBF63FF, INK = 0x111111FF;
     static const u32 RAINBOW[5] = {0xFF5A5AFF, 0x6A9BFFFF, 0xFFD84AFF, 0x5AD86AFF, 0xFF5A5AFF};
 
@@ -187,8 +195,9 @@ namespace RoomBar {
     }
 
     // ---- The textures -------------------------------------------------------------------------------
-    static const int DISC = 64, ICON_W = 80, ICON_H = 64;
+    static const int DISC = 64, ICON_W = 80, ICON_H = 64, SOFT = 64;
     static u8 s_disc[DISC * DISC / 2] __attribute__((aligned(32)));
+    static u8 s_soft[SOFT * SOFT] __attribute__((aligned(32)));   // (I8: a smooth fade)
     static u8 s_icons[Labels::ICON_COUNT][ICON_W * ICON_H / 2] __attribute__((aligned(32)));
     static bool s_texMade = false;
 
@@ -216,18 +225,37 @@ namespace RoomBar {
                 i4Set(s_disc, DISC, x, y, n * 15 / 16);
             }
         }
+        // A soft disc: full in its middle, fading to nothing at its rim (smoothstep of the distance).
+        const float sr = SOFT * 0.5f;
+        for (int y = 0; y < SOFT; y++) {
+            for (int x = 0; x < SOFT; x++) {
+                float dx = x + 0.5f - sr, dy = y + 0.5f - sr;
+                float d2 = (dx * dx + dy * dy) / (sr * sr), v = 0.0f;
+                if (d2 < 1.0f) {
+                    float t = 1.0f, lo = 0.0f, hi = 1.0f;   // t = sqrt(d2), by bisection (no sqrt here)
+                    for (int k = 0; k < 12; k++) {
+                        t = (lo + hi) * 0.5f;
+                        if (t * t > d2) hi = t;
+                        else lo = t;
+                    }
+                    v = 1.0f - t * t * (3.0f - 2.0f * t);
+                }
+                s_soft[((y >> 2) * (SOFT / 8) + (x >> 3)) * 32 + (y & 3) * 8 + (x & 7)] = (u8)(v * 255.0f + 0.5f);
+            }
+        }
         for (int i = 0; i < Labels::ICON_COUNT; i++) Labels::iconImage(s_icons[i], i, ICON_W, ICON_H);
+        DCFlushRange(s_soft, sizeof(s_soft));
         DCFlushRange(s_disc, sizeof(s_disc));
         DCFlushRange(s_icons, sizeof(s_icons));
         s_texMade = true;
     }
 
     static const void* s_loaded = NULL;
-    static void loadTexture(const void* image, int w, int h)
+    static void loadTexture(const void* image, int w, int h, u32 format = 0 /* GX_TF_I4 */)
     {
         if (image == s_loaded) return;
         u32 obj[8];
-        INIT_TEX(obj, image, (u16)w, (u16)h, 0 /* GX_TF_I4 */, 0, 0, 0);
+        INIT_TEX(obj, image, (u16)w, (u16)h, format, 0, 0, 0);
         INIT_LOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
         LOAD_TEX(obj, 0);
         s_loaded = image;
@@ -257,42 +285,18 @@ namespace RoomBar {
         float xs[4] = {x0 + slantL, x1, x1 - slantR, x0}, ys[4] = {y1, y1, y0, y0};
         quad4(xs, ys, rgba, 0.5f, 0.5f, 0.5f, 0.5f);
     }
-    // Solid, a colour at each corner (top left, top right, bottom right, bottom left): GX blends
-    // them across the quad.
-    static void shade(const float* xs, const float* ys, const u32* rgba)
+    // A panel with soft edges: solid over (x0, y0) .. (x1, y1), fading to nothing over rx across
+    // and ry down around it, its corners round (the soft disc's quarters, its edges the disc's
+    // middle lines stretched).
+    static void softPanel(float x0, float y0, float x1, float y1, float rx, float ry, u32 rgba)
     {
-        loadTexture(s_disc, DISC, DISC);
-        GX_BEGIN(0x80 /* GX_QUADS */, 1 /* GX_VTXFMT1 */, 4);
-        for (int k = 0; k < 4; k++) {
-            putF(xs[k]);
-            putF(ys[k]);
-            putF(0.0f);
-            putU(rgba[k]);
-            putF(0.5f);
-            putF(0.5f);
-        }
-    }
-    // A box whose right end (fx across) and top and bottom (fy down) fade to nothing.
-    // (`left`: its left end fades instead.)
-    static void feathered(float x0, float y0, float x1, float y1, float fx, float fy, u32 rgba, bool left = false)
-    {
-        const u32 c = rgba, o = rgba & 0xFFFFFF00;
-        const float ya = y1 - fy, yb = y0 + fy;
-        const float rows[3][2] = {{y1, ya}, {ya, yb}, {yb, y0}};
+        loadTexture(s_soft, SOFT, SOFT, 1 /* GX_TF_I8 */);
+        const float xs[4] = {x0 - rx, x0, x1, x1 + rx}, ys[4] = {y1 + ry, y1, y0, y0 - ry};
+        const float us[4] = {0.0f, 0.5f, 0.5f, 1.0f};
         for (int r = 0; r < 3; r++) {
-            const u32 top = r == 0 ? o : c, bottom = r == 2 ? o : c;
-            float ys[4] = {rows[r][0], rows[r][0], rows[r][1], rows[r][1]};
-            u32 solid[4] = {top, top, bottom, bottom};
-            if (left) {
-                float xf[4] = {x0, x0 + fx, x0 + fx, x0}, xs[4] = {x0 + fx, x1, x1, x0 + fx};
-                u32 fade[4] = {o, top, bottom, o};
-                shade(xf, ys, fade);
-                shade(xs, ys, solid);
-            } else {
-                float xs[4] = {x0, x1 - fx, x1 - fx, x0}, xf[4] = {x1 - fx, x1, x1, x1 - fx};
-                u32 fade[4] = {top, o, o, bottom};
-                shade(xs, ys, solid);
-                shade(xf, ys, fade);
+            for (int c = 0; c < 3; c++) {
+                float qx[4] = {xs[c], xs[c + 1], xs[c + 1], xs[c]}, qy[4] = {ys[r], ys[r], ys[r + 1], ys[r + 1]};
+                quad4(qx, qy, rgba, us[c], us[r], us[c + 1], us[r + 1]);
             }
         }
     }
@@ -374,7 +378,9 @@ namespace RoomBar {
             if (ch == '\n') break;
             if (ch == BADGE_CHAR) {
                 float d = cap * 1.6f, dx = d * (PX / PY) * squeeze;
-                if (draw) {
+                if (draw && (rgba & 0xFF) != 0xFF) {
+                    disc(pen + dx * 0.5f, y, dx * 0.5f, d * 0.5f, rgba);   // (a shadow pass: the disc's)
+                } else if (draw) {
                     disc(pen + dx * 0.5f, y, dx * 0.5f, d * 0.5f, BADGE);
                     float aw = text("A", Labels::FONT_BOLD, 0, 0, cap, squeeze, 0, false);
                     text("A", Labels::FONT_BOLD, pen + (dx - aw) * 0.5f, y, cap, squeeze, WHITE, true);
@@ -502,10 +508,12 @@ namespace RoomBar {
         g.book = book;
     }
 
-    // A tag is its words on a dark band that comes in from the screen's edge and fades out past them
-    // (TAG_FADE across, TAG_SOFT at its top and bottom), with no edge or colour of its own.
+    // A tag is a line of words. Each side's tags share one dark panel with soft round edges
+    // (softPanel), PANEL_IN around their words and fading out over PANEL_RX / PANEL_RY past that,
+    // with no edge or colour of its own; it starts half the look's margin in from the screen's edge.
     static const float TAG_H = 60 * PY, TAG_GAP = 10 * PY, TAG_CAP = 28 * PY;
-    static const float TAG_PAD = 18 * PX, TAG_FADE = 90 * PX, TAG_SOFT = 14 * PY, BOOK_H = 40 * PY;
+    static const float TAG_PAD = 18 * PX, BOOK_H = 40 * PY;
+    static const float PANEL_IN = 10 * PX, PANEL_RX = 44 * PX, PANEL_RY = 34 * PY, PANEL_INSET_Y = 10 * PY;
     static const float TAG_MAX = 14.0f;   // a tag's widest (a long ruleset's name is narrowed)
     static const float TAG_MIN = 8.0f;
 
@@ -549,6 +557,9 @@ namespace RoomBar {
         return other + tw;
     }
 
+    // The words' side from the screen's edge: the panel's soft edge fits in the look's margin.
+    static float tagInset(const Look& look) { return look.tagMargin * 0.5f + PANEL_RX + PANEL_IN; }
+
     static void layTags(const Look& look)
     {
         L.nTags = 0;
@@ -584,7 +595,7 @@ namespace RoomBar {
         // fits nowhere (a cut ruleset name) still names the ruleset in the RULES menu.
         float most = TAG_MAX;
         if (look.gridLeft != 0.0f && !split) {
-            most = look.gridLeft - (s.edge[0] + look.tagMargin);
+            most = look.gridLeft - (s.edge[0] + tagInset(look));
             if (most > TAG_MAX) most = TAG_MAX;
             if (most < TAG_MIN) most = TAG_MIN;
         }
@@ -596,10 +607,10 @@ namespace RoomBar {
             const int row = right ? i - playTags : i;
             float top = (split ? look.splitTop : L.y0 - look.tagGap) - row * (TAG_H + TAG_GAP);
             if (right) {
-                g.x1 = s.edge[1] - look.tagMargin;
+                g.x1 = s.edge[1] - tagInset(look);
                 g.x0 = g.x1 - w;
             } else {
-                g.x0 = s.edge[0] + look.tagMargin;
+                g.x0 = s.edge[0] + tagInset(look);
                 g.x1 = g.x0 + w;
             }
             g.y1 = top;
@@ -692,11 +703,6 @@ namespace RoomBar {
         text(w, Labels::FONT_BOLD, x0 + padX, top - h * 0.5f, cap, 1.0f, INK, true);
     }
 
-    static void drawBand(const Tag& g)
-    {
-        if (g.right) feathered(g.x0 - TAG_FADE, g.y0, s.edge[1] + 1.0f, g.y1, TAG_FADE, TAG_SOFT, TAG_BG, true);
-        else feathered(s.edge[0] - 1.0f, g.y0, g.x1 + TAG_FADE, g.y1, TAG_FADE, TAG_SOFT, TAG_BG);
-    }
 
     static void drawWords(const Tag& g)
     {
@@ -706,17 +712,34 @@ namespace RoomBar {
             icon(Labels::ICON_BOOK, x + bw * 0.5f, cy, BOOK_H, BOOK);
             x += bw + 16 * PX;
         }
-        // (a soft shadow under the words, as the game's own lines have)
+        // (a dark rim and a drop shadow, as the game's own lines have)
         const float cap = TAG_CAP * g.size;
-        text(g.shown, Labels::FONT_REGULAR, x + 2 * PX, cy - 2 * PY, cap, g.squeeze, SHADOW, true);
-        text(g.shown, Labels::FONT_REGULAR, x, cy, cap, g.squeeze, TAG_TEXT, true);
+        static const float RIM[5][2] = {{-2, 0}, {2, 0}, {0, 2}, {0, -2}, {3, -3}};
+        for (int k = 0; k < 5; k++)
+            text(g.shown, Labels::FONT_REGULAR, x + RIM[k][0] * PX, cy + RIM[k][1] * PY, cap, g.squeeze, tagInk(s.look).rim, true);
+        text(g.shown, Labels::FONT_REGULAR, x, cy, cap, g.squeeze, tagInk(s.look).words, true);
     }
 
-    // The bands (under the grid when the tags have a model of their own) and the words (with the
+    // The panels (under the grid when the tags have a model of their own) and the words (with the
     // bar: over the grid's lines, and they end before its portraits).
     static void drawBands()
     {
-        for (int i = 0; i < L.nTags; i++) drawBand(L.tags[i]);
+        for (int side = 0; side < 2; side++) {
+            float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            bool any = false;
+            for (int i = 0; i < L.nTags; i++) {
+                const Tag& g = L.tags[i];
+                if (g.right != (side == 1)) continue;
+                float a = g.right ? g.x0 + TAG_PAD : g.x0, b = g.right ? g.x1 : g.x1 - TAG_PAD;
+                if (!any || a < x0) x0 = a;
+                if (!any || b > x1) x1 = b;
+                if (!any || g.y0 < y0) y0 = g.y0;
+                if (!any || g.y1 > y1) y1 = g.y1;
+                any = true;
+            }
+            if (any)
+                softPanel(x0 - PANEL_IN, y0 + PANEL_INSET_Y, x1 + PANEL_IN, y1 - PANEL_INSET_Y, PANEL_RX, PANEL_RY, tagInk(s.look).panel);
+        }
     }
     static void drawAllWords()
     {

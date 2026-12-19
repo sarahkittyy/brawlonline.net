@@ -11,8 +11,8 @@
 //   (an open or shut padlock, two people, an envelope) and SIT OUT (a chair; PLAY: someone sitting
 //   on it). The button under the hand is filled with the accent and a white tag under it says
 //   its word.
-//   The tags: dark bands at the side, one per line, that fade out past their words (no edge or
-//   accent of their own; under the character grid, so a long one never covers a portrait): the ruleset (a yellow book before it), the
+//   The tags: lines of words at the side on a dark panel with soft round edges (no edge or accent
+//   of its own; under the character grid, and the words end before it): the ruleset (a yellow book before it), the
 //   set or the stage choice, and the host's hints (A open/close, Hold A kick) or the host's name.
 //   REX's character select, whose four cards fill its lower half, has them left and right of its
 //   READY banner.
