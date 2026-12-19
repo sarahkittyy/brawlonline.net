@@ -768,6 +768,9 @@ struct State
     // those after which the loop top did not roll back.
     u64 prepaid = 0, lead_unused = 0;
     double prepaid_lead_ms = 0;
+    // Subframe visual corrections: mid-sleep rollback-only corrections presented before F+1.
+    u64 subframe_corrections = 0;
+    double subframe_early_ms_sum = 0, subframe_early_ms_max = 0;
     u64 advances = 0;  // catch-up frames (UpdateTimeSync)
     u64 followed = 0;  // frames run at the speed of a peer that cannot keep full speed
     double peer_fps_sum = 0;  // the peer's frame rate over the followed frames
@@ -793,6 +796,14 @@ struct State
   bool burst_open = false;
   double burst_ms_per_frame = BURST_MS_PER_FRAME_START;  // PacedSleepLead's estimate
   double paced_lead_ms = 0;  // the lead of the paced sleep before the next displayed frame
+  // High-FPS subframe visual corrections: mid-sleep rollback-only burst presenting corrected F
+  // before F+1 is due.
+  bool subframe_correction = false;
+  bool subframe_wake_ready = false;
+  Clock::time_point subframe_wake_target{};
+  s64 subframe_corrected_frame = -1;
+  int subframe_adv_count = 0;
+  u64 subframe_corrections_total = 0;
   // Frame cost profile (Rollback::FrameProfile, docs/gameplay-rollback-status.md "Frame cost
   // profile"): where re-run and presented passes spend their wall-clock time. A pass runs from
   // the end of its loop top (RunFrame) to the next loop top.
@@ -5166,6 +5177,12 @@ void ResetRunStats()
   s.burst_open = false;
   s.burst_ms_per_frame = BURST_MS_PER_FRAME_START;
   s.paced_lead_ms = 0;
+  s.subframe_correction = false;
+  s.subframe_wake_ready = false;
+  s.subframe_wake_target = {};
+  s.subframe_corrected_frame = -1;
+  s.subframe_adv_count = 0;
+  s.subframe_corrections_total = 0;
   s.cost_window = s.cost_total = {};
   s.cost_window_first = -1;
   s.cost_pass_open = false;
@@ -5457,6 +5474,39 @@ bool RerunInSleep()
   return on;
 }
 
+// Subframe visual correction budget: burst_ms_per_frame already includes full rendering on shallow
+// rollbacks (ResimHide only hides passes with i+2 < adv_count), so add a GPU flush margin, extra
+// variance headroom for deeper rollbacks, and minimum early-finish lead before due(F+1) so F+1 is
+// never delayed while corrected F beats F+1's present by ~5.5+ ms.
+constexpr double SUBFRAME_FLUSH_MARGIN_MS = 1.0;
+constexpr double SUBFRAME_DEPTH_MARGIN_MS = 0.5;
+constexpr double SUBFRAME_MIN_EARLY_MS = 3.0;
+
+bool CanSubframeCorrectNow(int frames, Clock::time_point* out_target)
+{
+  if (!s.frame_end || s.subframe_correction || s.subframe_corrected_frame == s.current_frame ||
+      s.current_frame < 0 || s.peer_left)
+    return false;
+  bool anyone_left = false;
+  ForEachPeer([&](int, const PeerView& p) {
+    anyone_left |= p.left || p.drop_requested || p.gekko_dropped;
+  });
+  if (anyone_left)
+    return false;
+  auto& engine = BrawlOnline::GetEngine();
+  if (!engine.SubframeCorrectionAllowed() || Rollback::PresentStats::IsGpuInPresentHold())
+    return false;
+  const auto target = engine.PacedSleepTarget();
+  if (!target)
+    return false;
+  const double remaining_ms =
+      std::chrono::duration<double, std::milli>(*target - Clock::now()).count();
+  if (!SubframeCorrectionWorthwhile(frames, remaining_ms, s.burst_ms_per_frame))
+    return false;
+  *out_target = *target;
+  return true;
+}
+
 DT PacedSleepLead()
 {
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
@@ -5466,6 +5516,14 @@ DT PacedSleepLead()
   const int frames = gekko_rollback_frames(s.gekko);
   if (frames <= 0)
     return {};
+  Clock::time_point target{};
+  if (CanSubframeCorrectNow(frames, &target))
+  {
+    s.subframe_wake_ready = true;
+    s.subframe_wake_target = target;
+    const DT wake_now = target - Clock::now() + std::chrono::milliseconds(1);
+    return wake_now > DT{} ? wake_now : DT{};
+  }
   const double ms = frames * s.burst_ms_per_frame + PACED_LEAD_MARGIN_MS;
   s.paced_lead_ms = std::max(s.paced_lead_ms, ms);
   return std::chrono::duration_cast<DT>(DT_ms(ms));
@@ -5587,7 +5645,10 @@ void EndRunning(Core::System& system, const std::string& reason)
   SetHostPadsScheduled(false);
   auto& ct = BrawlOnline::GetEngine();
   ct.ResetThrottleToNow();  // drops a rollback burst still pending
+  ct.SetSubframeCorrectionPass(false);
   ct.SetRollbackResimulating(false);
+  s.subframe_correction = false;
+  s.subframe_wake_ready = false;
   ct.SetRollbackLoadWait(false);
   ct.SetRollbackAudioWaits(false);
   ct.SetRollbackSpeedAdjustment(1.0);
@@ -6257,7 +6318,8 @@ void InitialSave(Core::System& system, unsigned int* checksum, int frame)
     *checksum = crc;
 }
 
-bool ProcessGekkoUpdate(Core::System& system, GekkoGameEvent** events, int count);
+bool ProcessGekkoUpdate(Core::System& system, GekkoGameEvent** events, int count,
+                        bool rollback_only = false);
 
 // A rollback is about to load: the frames it re-runs must not push the presented frame after them
 // back in wall-clock time (CoreTimingManager::BeginRollbackBurst). PPR_GPRB_OLD_THROTTLE=1 keeps
@@ -6328,6 +6390,13 @@ std::string NetStatsLine(const State::NetStats& w)
                         "one {}",
                         w.prepaid, w.prepaid ? w.prepaid_lead_ms / w.prepaid : 0.0, w.lead_unused);
   }
+  if (w.subframe_corrections)
+  {
+    line += fmt::format(", subframe visual corrections {} (early avg {:.2f} ms, max {:.1f} ms)",
+                        w.subframe_corrections,
+                        w.subframe_early_ms_sum / static_cast<double>(w.subframe_corrections),
+                        w.subframe_early_ms_max);
+  }
   if (w.followed)
   {
     line += fmt::format(", frames at the peer's speed {} (the peer at {:.1f}/s)", w.followed,
@@ -6394,6 +6463,9 @@ void NetStatsFold(State::NetStats& t, const State::NetStats& w)
   t.prepaid += w.prepaid;
   t.lead_unused += w.lead_unused;
   t.prepaid_lead_ms += w.prepaid_lead_ms;
+  t.subframe_corrections += w.subframe_corrections;
+  t.subframe_early_ms_sum += w.subframe_early_ms_sum;
+  t.subframe_early_ms_max = std::max(t.subframe_early_ms_max, w.subframe_early_ms_max);
   t.advances += w.advances;
   t.wall_ms += w.wall_ms;
   t.stall_ms += w.stall_ms;
@@ -7083,7 +7155,8 @@ void LogRngCalls(s64 frame, std::string_view why)
 
 // The session events and game events of one gekko_update_session: fills s.ops, performs the
 // load and the initial save.
-bool ProcessGekkoUpdate(Core::System& system, GekkoGameEvent** events, int count)
+bool ProcessGekkoUpdate(Core::System& system, GekkoGameEvent** events, int count,
+                        bool rollback_only)
 {
   s.ops.Clear();
   int scount = 0;
@@ -7311,9 +7384,11 @@ bool ProcessGekkoUpdate(Core::System& system, GekkoGameEvent** events, int count
     InitialSave(system, initial_checksum, initial_frame);
   }
   s.ops.adv_count = num_adv;
-  if (num_adv == 0)
+  if (num_adv == 0 && !rollback_only)
     ++s.stall_polls;
-  if (num_adv > 1)
+  if (rollback_only)
+    s.frames_resimulated += static_cast<u64>(num_adv);
+  else if (num_adv > 1)
     s.frames_resimulated += static_cast<u64>(num_adv - 1);
   if (num_adv > 0)
     s.current_frame = s.ops.adv_frame[num_adv - 1];
@@ -7715,6 +7790,63 @@ void UpdateMatchQuality()
 
 // Half a VI field (59.94 Hz).
 constexpr auto HALF_FIELD = std::chrono::microseconds(8342);
+
+// Mid-sleep rollback-only correction: runs sync_frame+1..F without advancing GekkoNet to F+1,
+// presenting the corrected frame F before F+1 is due, then returns to PaceAtLoopTop to sleep out
+// the rest of the field.
+bool StartSubframeCorrection(Core::System& system)
+{
+  if (s.mode != Mode::Network || !s.gekko || !s.gekko_started)
+    return false;
+  int count = 0;
+  GekkoGameEvent** events = gekko_update_rollback_only(s.gekko, &count);
+  if (!ProcessGekkoUpdate(system, events, count, true))
+    return false;
+  if (s.ops.adv_count <= 0 || s.last_load_back <= 0)
+  {
+    s.ops.Clear();
+    return false;
+  }
+  s.subframe_correction = true;
+  s.subframe_corrected_frame = s.current_frame;
+  s.subframe_adv_count = s.ops.adv_count;
+  return true;
+}
+
+void FinishSubframeCorrection()
+{
+  s.subframe_correction = false;
+  auto& ct = BrawlOnline::GetEngine();
+  ct.SetSubframeCorrectionPass(false);
+  ct.SetRollbackResimulating(false);
+  const auto now = Clock::now();
+  auto& w = s.net_window;
+  ++w.rollbacks;
+  w.resim += static_cast<u64>(std::max(s.subframe_adv_count, 0));
+  w.max_depth = std::max<u64>(w.max_depth, static_cast<u64>(std::max(s.last_load_back, 0)));
+  if (s.burst_open)
+  {
+    s.burst_open = false;
+    const double ms = std::chrono::duration<double, std::milli>(now - s.burst_t0).count();
+    ++w.bursts;
+    w.burst_ms += ms;
+    w.burst_ms_max = std::max(w.burst_ms_max, ms);
+    if (s.subframe_adv_count > 0)
+    {
+      s.burst_ms_per_frame +=
+          (ms / s.subframe_adv_count - s.burst_ms_per_frame) * BURST_AVERAGE_WEIGHT;
+    }
+  }
+  const double early_ms =
+      std::max(0.0, std::chrono::duration<double, std::milli>(s.subframe_wake_target - now).count());
+  ++w.subframe_corrections;
+  w.subframe_early_ms_sum += early_ms;
+  w.subframe_early_ms_max = std::max(w.subframe_early_ms_max, early_ms);
+  ++s.subframe_corrections_total;
+  s.subframe_adv_count = 0;
+  s.paced_lead_ms = 0.0;
+  s.ops.Clear();
+}
 
 // A frame-end game's pacing wait (Engine::PaceLoopTop), without s.mutex: the network thread takes
 // it for every datagram, and PacedSleepLead for the remote inputs that end the wait early for a
@@ -9498,6 +9630,31 @@ void LogPeerWait(double ms, const std::array<double, MAX_LOBBY_PLAYERS>& silent_
                          "");
 }
 
+// Prepares a network/synctest loop top (finishing any prior subframe correction, pacing to due(F+1),
+// and starting a mid-sleep subframe correction if woken early for one). Returns true when a
+// subframe correction burst is ready to run (skipping CaptureLocalInputs / HandleGekkoFrame).
+bool PrepareLoopTop(Core::System& system)
+{
+  if (s.subframe_correction)
+  {
+    FinishSubframeCorrection();
+  }
+  else
+  {
+    EiReleaseBatch();
+    ApplyPeerDrops();
+    HardTimeSync(system);
+    FlushDeferredLocalInput();
+  }
+  PaceAtLoopTop();
+  if (!std::exchange(s.subframe_wake_ready, false))
+    return false;
+  if (StartSubframeCorrection(system))
+    return true;
+  PaceAtLoopTop();
+  return false;
+}
+
 bool RunFrame(const Core::CPUThreadGuard& guard)
 {
   CostPassEnd();
@@ -9569,13 +9726,12 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
       break;
     }
   }
+  else if (s.iteration == 0 && PrepareLoopTop(system))
+  {
+    // Mid-sleep subframe visual correction burst: s.ops holds sync_frame+1..F.
+  }
   else if (s.iteration == 0)
   {
-    EiReleaseBatch();
-    ApplyPeerDrops();
-    HardTimeSync(system);
-    FlushDeferredLocalInput();
-    PaceAtLoopTop();
     CaptureLocalInputs(system);
     ArmDeferredLocalInput();
     if (s.mode == Mode::Network)
@@ -9666,12 +9822,15 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
   // CATCH_UP_SHOW_EVERY, so the game visibly moves instead of freezing until its target.
   // A highlight's fast-forward, and a replay's long seek forward, show a frame in CLIP_SHOW_EVERY
   // the same way.
-  s.resim_pass = s.mode == Mode::Playback ?
-                     static_cast<s64>(s.ops.adv_frame[i]) < s.pb.ff_until &&
-                         !(s.pb.live && s.ops.adv_frame[i] % CATCH_UP_SHOW_EVERY == 0) &&
-                         !((s.pb.clip_ff || s.pb.seek_ff) &&
-                           s.ops.adv_frame[i] % CLIP_SHOW_EVERY == 0) :
-                     s.ops.adv_count > 1 && i != s.ops.adv_count - 1;
+  s.resim_pass = s.subframe_correction ?
+                     true :
+                     (s.mode == Mode::Playback ?
+                          static_cast<s64>(s.ops.adv_frame[i]) < s.pb.ff_until &&
+                              !(s.pb.live && s.ops.adv_frame[i] % CATCH_UP_SHOW_EVERY == 0) &&
+                              !((s.pb.clip_ff || s.pb.seek_ff) &&
+                                s.ops.adv_frame[i] % CLIP_SHOW_EVERY == 0) :
+                          s.ops.adv_count > 1 && i != s.ops.adv_count - 1);
+  const bool subframe_present = s.subframe_correction && i == s.ops.adv_count - 1;
   // A replay's seek running unseen: the last frame is shown again with the overlay meanwhile
   // (RedrawUnshownFrameDue), so the seek bar follows the mouse and says "Seeking...". Not a
   // render's (its frames go to the video file).
@@ -9834,6 +9993,7 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
     rf.count = 0;
   }
   ct.SetRollbackResimulating(s.resim_pass);
+  ct.SetSubframeCorrectionPass(subframe_present);
   HostPadLogLine("L", i, s.ops.adv_count, s.resim_pass ? 1 : 0);
   ct.SetRollbackAudioWaits(PauseResimAudio());
   {
@@ -9866,6 +10026,11 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
     ++s.frames;
     NetStatsOnDisplayedFrame(system);
   }
+  else if (subframe_present)
+  {
+    Rollback::PresentStats::TagSubframeCorrection(
+        static_cast<s64>(StartFrame()) + s.ops.adv_frame[i], s.trace_confirmed);
+  }
   // The picture this pass draws is the one the next displayed pass copies.
   s.trace_last_pass_frame = static_cast<s64>(StartFrame()) + s.ops.adv_frame[i];
   s.trace_last_pass_confirmed = s.trace_confirmed;
@@ -9874,7 +10039,7 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
   CountdownInputAfter(&s.ops.slots[i], static_cast<s64>(s.ops.adv_frame[i]));
   // The replay: this pass's input (a later pass of the frame overwrites it), once per update the
   // frames no rollback can reach any more.
-  if (i == 0)
+  if (i == 0 && !s.subframe_correction)
     Replay::Advance(s.current_frame);
   Replay::OnPass(static_cast<s64>(s.ops.adv_frame[i]), s.ops.slots[i]);
   PadSlots slots = s.ops.slots[i];
@@ -11224,6 +11389,7 @@ picojson::value Status()
   o["rollbacks"] = picojson::value(static_cast<double>(s.rollbacks));
   o["max_rollback_frames"] = picojson::value(static_cast<double>(s.max_rollback));
   o["frames_resimulated"] = picojson::value(static_cast<double>(s.frames_resimulated));
+  o["subframe_corrections"] = picojson::value(static_cast<double>(s.subframe_corrections_total));
   o["resim_hidden_passes"] = picojson::value(static_cast<double>(ResimHide::s_passes));
   o["snapshots_skipped"] = picojson::value(static_cast<double>(s.snapshots_skipped));
   o["snapshots_taken_late"] = picojson::value(static_cast<double>(s.snapshots_taken_late));
@@ -13959,5 +14125,14 @@ bool DrivesLoop()
 {
   const Phase p = s.phase;
   return p == Phase::Running || p == Phase::Countdown || p == Phase::StartBarrier;
+}
+
+bool SubframeCorrectionWorthwhile(int frames, double remaining_ms, double burst_ms_per_frame)
+{
+  if (frames < 1 || frames > MAX_ROLLBACK_FRAMES)
+    return false;
+  const double est_ms = frames * std::max(burst_ms_per_frame, 0.5) + SUBFRAME_FLUSH_MARGIN_MS +
+                        SUBFRAME_DEPTH_MARGIN_MS * (frames - 1);
+  return remaining_ms >= est_ms + SUBFRAME_MIN_EARLY_MS;
 }
 }  // namespace Gprb::Session

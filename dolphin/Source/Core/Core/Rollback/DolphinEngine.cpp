@@ -218,6 +218,15 @@ public:
   void FlushGpuAtLoopTop() override { Core::System::GetInstance().GetFifo().RunGpuAtLoopTop(); }
   void SetResimRenderSkip(bool on) override { Rollback::PresentStats::SetResimRenderSkip(on); }
   bool PaceLoopTop() override { return Timing().PaceLoopTop(); }
+  std::optional<TimePoint> PacedSleepTarget() const override { return Timing().PacedSleepTarget(); }
+  bool SubframeCorrectionAllowed() const override
+  {
+    return Rollback::PresentStats::SubframeCorrectionAllowed();
+  }
+  void SetSubframeCorrectionPass(bool on) override
+  {
+    Rollback::PresentStats::SetSubframeCorrectionPass(on);
+  }
   // A search of several games (docs/design/game-switch.md §4.3): the switch from a kept snapshot.
   bool SwitchGame(const std::string& key, const std::string& name, const std::string& card,
                   const std::string& boot) override

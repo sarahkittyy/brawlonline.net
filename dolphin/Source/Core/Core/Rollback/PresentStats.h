@@ -92,6 +92,23 @@ void OnDisplayedFrameStart(bool after_resimulation);
 void TagDisplayedFrame(s64 pass_frame, s64 picture_frame, s64 picture_confirmed,
                        bool after_resimulation);
 
+// Subframe visual corrections: mid-sleep rollback-only pass of frame F presented immediately on
+// high-refresh / non-blocking displays without waiting for frame F+1.
+// Display refresh rate of the render window (0 = unknown; updated from Qt on Show/Move/Resize).
+void SetDisplayRefreshHz(double hz);
+// Pure display/VSync/backpressure policy (unit-testable). `env_override`: -1 auto, 0 off, 1 on.
+bool SubframeCorrectionAllowedFor(double display_hz, bool vsync_active, int env_override,
+                                  bool backpressure_active);
+// Whether a subframe visual correction may present now (FrameEndShows, display/VSync gate,
+// no active clip render, and no runtime GPU/swap backoff).
+bool SubframeCorrectionAllowed();
+// CPU thread: mark the final pass of a subframe correction burst so its frame-end token presents
+// immediately without present-hold or 59.94 Hz cadence accounting.
+void SetSubframeCorrectionPass(bool on);
+void TagSubframeCorrection(s64 pass_frame, s64 confirmed);
+// GPU thread: whether the present in progress is a subframe visual correction.
+bool IsCurrentPresentSubframeCorrection();
+
 // Video thread: the presenter showed a frame (`duplicate`: the same XFB as the previous one).
 void OnPresent(bool duplicate);
 
@@ -188,6 +205,9 @@ struct Stats
   u64 duplicate_presents = 0;        // of those, the same XFB as the previous present
   u64 frame_end_presents = 0;        // of those, at the frame's end (FrameEndShows)
   u64 frame_end_fallbacks = 0;       // XFB copies shown at the copy: no frame end since the last
+  u64 subframe_presents = 0;         // mid-sleep subframe visual correction presents
+  u64 subframe_skipped = 0;          // subframe corrections skipped due to GPU backlog
+  u64 subframe_backoffs = 0;         // runtime backpressure trips on slow swaps
   u64 backlog_skipped = 0;           // paced pictures not shown: SkipBackloggedPresent
   u64 displayed_frames = 0;          // displayed frames of the rollback loop
   u64 displayed_frames_after_resim = 0;

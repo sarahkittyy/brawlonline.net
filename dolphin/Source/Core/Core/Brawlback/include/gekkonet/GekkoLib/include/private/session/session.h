@@ -29,6 +29,7 @@ struct GekkoSession {
     virtual i32 ConfirmedFrame() { return -1; }
     virtual i32 RollbackFrames() { return 0; }
     virtual GekkoGameEvent** UpdateSession(i32* count) = 0;
+    virtual GekkoGameEvent** UpdateRollbackOnly(i32* count) { *count = 0; return nullptr; }
     virtual GekkoSessionEvent** Events(i32* count) = 0;
     virtual f32 FramesAhead() { return 0.f; }
     virtual void NetworkStats(i32 player, GekkoNetworkStats* stats) {}
