@@ -1994,10 +1994,114 @@ void PutRoomSpecial(std::vector<u8>& session, const Rooms::Snapshot& room, const
 // sideways). While the game draws for the screen's shape, DrawsForScreen() says so and the
 // presenter leaves the hack out (Presenter::UpdateDrawRectangle); everywhere else (a pre-v12
 // plugin, a whole-machine session, stereoscopy, another game) it works as before.
+//
+// Brawl's Options > Screen > Standard (this player's, WatchScreenSetting): as offline, the game
+// draws a 4:3 picture and Graphics > Aspect Ratio is only the box it is shown in. So the plugin is
+// told Force 4:3's shape (Presenter::CalculateStandardAspectRatio) whatever the box: Stretch to
+// Window stretches that 4:3 picture across the window (the "4:3 stretched" look), P+'s 69:40 and
+// Force 16:9 across a 16:9 box, Custom across its shape, and Force 4:3 and Auto show it as it is
+// with bars at the sides (DrawsStandard(): Auto's box is 4:3 then). Not while a clip is rendered:
+// its video gets the box's own shape, unstretched, as with Wide. The picture then never has the
+// window's shape, so a screenshot is the 4:3 picture as drawn.
 static std::atomic<bool> s_draws_for_window{false};
 static std::atomic<bool> s_draws_for_screen{false};
+static std::atomic<bool> s_draws_standard{false};
 static bool s_told_window = false;  // CPU thread: this frame's PutAspect
 static bool s_told_screen = false;
+static bool s_told_standard = false;
+
+// Brawl's screen setting (Options > Screen) and this player's choice of it (Config::
+// ONLINE_SCREEN_STANDARD). The byte (GameSetup's PinScreenSetting: gmGlobalRecord, GameGlobal
+// +0x24, +0x810 + 0x28; 0xC0 16:9, 0x00 4:3) is the game's: the camera is framed with it, so
+// every match is played at 16:9 (PinScreenSetting at its start) and the game copies the Wii's
+// aspect ratio into it at boot (16:9: the launcher's SYSCONF.IPL.AR). A player picks it only on
+// the main menu (muMenuMain's Options > Screen). So a change seen there between two frames of
+// that scene is the player's choice, and is kept; and when the main menu comes up (after the boot,
+// a match, anything else) the byte is set back to the kept choice, so Options > Screen shows it.
+// Setting the byte does not reframe the camera (only the menu's own change does, through
+// gfCameraManager's aspect setter), and outside the menu the game reads the byte with the camera
+// (a stage's camera is made with it; the plugin's match_hud squeezes its text by it): a Standard
+// byte with the 16:9 camera drew Final Destination's backdrop for 4:3 twice over. So as the main
+// menu closes the byte is put back to the camera's shape (gfCameraManager +0x738): after a restart
+// or a match that is 16:9, and the plugin draws the 4:3 picture from the 16:9 camera as it does
+// online; after the menu's own change to Standard this boot the camera is 4:3 and the game draws
+// it itself, as offline. Not while a session runs (its start pins the byte). Never under a
+// whole-machine session.
+constexpr u32 GG_RECORD = 0x24;
+constexpr u32 RECORD_SCREEN = 0x810 + 0x28;
+constexpr u8 SCREEN_BITS = 0xC0, SCREEN_WIDE = 0xC0;
+constexpr u32 CAMERA_MANAGER_PTR = 0x8059FFC0;  // gfCameraManager*
+constexpr u32 CAMERA_ASPECT = 0x738;            // 16/9 or 4/3 (fn_8001A108)
+static std::atomic<bool> s_screen_standard{false};
+static bool s_screen_loaded = false;      // CPU thread
+static bool s_screen_on_menu = false;     // the last frame was on the main menu
+static u8 s_screen_seen = SCREEN_WIDE;    // the byte as that frame left it
+
+void WatchScreenSetting(const Core::CPUThreadGuard& guard)
+{
+  if (!s_screen_loaded)
+  {
+    s_screen_loaded = true;
+    s_screen_standard.store(Config::Get(Config::ONLINE_SCREEN_STANDARD), std::memory_order_relaxed);
+  }
+  const Gprb::Guest g(guard.GetSystem().GetMemory());
+  const bool on_menu = !Machine::IsArmed() && Gprb::CurrentSceneName(g) == "muMenuMain";
+  const bool was_on_menu = s_screen_on_menu;
+  s_screen_on_menu = false;
+  if (!on_menu && !was_on_menu)
+    return;
+  const auto gg = g.Ptr32(Gprb::Addr::GAME_GLOBAL_PTR);
+  const auto record = gg ? g.Ptr32(*gg + GG_RECORD) : std::nullopt;
+  if (!record || !g.Ptr(*record + RECORD_SCREEN, 1))
+    return;
+  const u32 addr = *record + RECORD_SCREEN;
+  u8 screen = R8(guard, addr);
+  if (!on_menu)
+  {
+    // The main menu closed: the byte as the camera is, for the rest of the game to read.
+    const auto manager = g.Ptr32(CAMERA_MANAGER_PTR);
+    if (!manager || Machine::IsArmed() || Gprb::Session::IsRunning())
+      return;
+    const float aspect = std::bit_cast<float>(R32(guard, *manager + CAMERA_ASPECT));
+    const u8 bits = aspect > 1.5f ? SCREEN_WIDE : 0;
+    if ((screen & SCREEN_BITS) != bits)
+    {
+      const u8 now = static_cast<u8>((screen & ~SCREEN_BITS) | bits);
+      PowerPC::MMU::HostWrite<u8>(guard, now, addr);
+      INFO_LOG_FMT(NETPLAY, "GameBridge: Options > Screen as the camera is ({:02x} -> {:02x})",
+                   screen, now);
+    }
+    return;
+  }
+  s_screen_on_menu = true;
+  const bool standard = s_screen_standard.load(std::memory_order_relaxed);
+  if (!was_on_menu)
+  {
+    // The main menu came up: Options > Screen as this player chose it. Only Standard is put back:
+    // a Standard the game has there on its own (a 4:3 Wii at boot) is left as it is, not kept.
+    if (standard && (screen & SCREEN_BITS) == SCREEN_WIDE)
+    {
+      const u8 now = static_cast<u8>(screen & ~SCREEN_BITS);
+      PowerPC::MMU::HostWrite<u8>(guard, now, addr);
+      INFO_LOG_FMT(NETPLAY, "GameBridge: Options > Screen back to Standard ({:02x} -> {:02x})",
+                   screen, now);
+      screen = now;
+    }
+    s_screen_seen = screen;
+    return;
+  }
+  if (screen == s_screen_seen)
+    return;
+  s_screen_seen = screen;
+  const bool now_standard = (screen & SCREEN_BITS) != SCREEN_WIDE;
+  if (now_standard == standard)
+    return;
+  s_screen_standard.store(now_standard, std::memory_order_relaxed);
+  Config::SetBase(Config::ONLINE_SCREEN_STANDARD, now_standard);
+  Config::Save();
+  NOTICE_LOG_FMT(NETPLAY, "GameBridge: Options > Screen is now {} (kept)",
+                 now_standard ? "Standard" : "Wide");
+}
 
 void PutAspect(std::vector<u8>& local)
 {
@@ -2005,16 +2109,24 @@ void PutAspect(std::vector<u8>& local)
     return;
   float aspect = 0.0f;
   bool window = false;
+  bool standard = false;
   if (g_presenter && !Machine::IsArmed() &&
       Config::Get(Config::GFX_STEREO_MODE) == StereoMode::Off)
   {
     window = !Gprb::Clip::IsOpen();
     aspect = g_presenter->CalculateDrawAspectRatio(window);
+    if (window && s_screen_standard.load(std::memory_order_relaxed))
+    {
+      standard = true;
+      window = false;
+      aspect = g_presenter->CalculateStandardAspectRatio();
+    }
     if (!(aspect >= 0.25f && aspect <= 8.0f))
       aspect = 0.0f;
   }
   s_told_window = window && aspect != 0.0f;
   s_told_screen = aspect != 0.0f;
+  s_told_standard = standard && aspect != 0.0f;
   PutU32(local, L_ASPECT, std::bit_cast<u32>(aspect));
 }
 
@@ -2973,6 +3085,11 @@ bool DrawsForScreen()
   return s_draws_for_screen.load(std::memory_order_relaxed);
 }
 
+bool DrawsStandard()
+{
+  return s_draws_standard.load(std::memory_order_relaxed);
+}
+
 // Quick chat works on the CSS of a room or of a Direct / Unranked / Ranked set, not on the room's
 // rules menu (its pages are moved with the D-pad): muSelCharTask (the CSS scene's +0x400) +0x630
 // is not 0 while that menu is open (game-code room_play.cpp TASK_RULES_OPEN).
@@ -3146,9 +3263,11 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
   // netplay session): not for the window.
   s_told_window = false;
   s_told_screen = false;
+  s_told_standard = false;
   Common::ScopeGuard told([] {
     s_draws_for_window.store(s_told_window, std::memory_order_relaxed);
     s_draws_for_screen.store(s_told_screen, std::memory_order_relaxed);
+    s_draws_standard.store(s_told_standard, std::memory_order_relaxed);
   });
   std::optional<Located> located;
   u64 frame = 0;
@@ -3201,6 +3320,8 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
     s_located = located;
   }
   TakeBuild(guard, *located);
+  // Options > Screen, this player's own choice of it (before this frame's LOCAL write).
+  WatchScreenSetting(guard);
 
   // The scene, twice a second, for the launcher's Discord activity (Rooms::SetScene): only with
   // the plugin's block found, so only in P+ (another game's memory has no Brawl scene).
@@ -3265,6 +3386,8 @@ void Reset()
   QuickChat::SetOnCss(false);
   s_draws_for_window.store(false, std::memory_order_relaxed);
   s_draws_for_screen.store(false, std::memory_order_relaxed);
+  s_draws_standard.store(false, std::memory_order_relaxed);
+  s_screen_on_menu = false;
   // Start watching for user.json at boot, as Slippi does when its EXI device is created: the
   // main menu's first GET_ONLINE_STATUS must already see the login (it comes ~10 s later).
   Client::GetUser();
@@ -3301,6 +3424,8 @@ void OnGameSwitched()
   QuickChat::SetOnCss(false);
   s_draws_for_window.store(false, std::memory_order_relaxed);
   s_draws_for_screen.store(false, std::memory_order_relaxed);
+  s_draws_standard.store(false, std::memory_order_relaxed);
+  s_screen_on_menu = false;
   Rooms::OnBoot();
   {
     std::lock_guard lk(s_mutex);

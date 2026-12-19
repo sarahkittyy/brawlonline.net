@@ -82,6 +82,9 @@ public:
 
   // Returns the target aspect ratio the XFB output should be drawn with.
   float CalculateDrawAspectRatio(bool allow_stretch = true) const;
+  // Force 4:3's aspect ratio, whatever the setting: the shape our plugin draws Brawl's Options >
+  // Screen > Standard picture for (Online::GameBridge::PutAspect).
+  float CalculateStandardAspectRatio() const;
 
   // Crops the target rectangle to the framebuffer dimensions, reducing the size of the source
   // rectangle if it is greater. Works even if the source and target rectangles don't have a

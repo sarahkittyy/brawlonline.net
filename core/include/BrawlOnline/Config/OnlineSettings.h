@@ -65,6 +65,13 @@ extern const Info<int> ONLINE_OFFLINE_INPUT_DELAY;
 // build whose plugin is up the same float through g_sndSystem (GameBridge::ApplyMusicOff: REX).
 extern const Info<bool> ONLINE_MUSIC;
 
+// Brawl's Options > Screen as this player last chose it on the main menu: true = Standard (4:3).
+// Matches are always played at 16:9 (PinScreenSetting); with Standard this machine draws a 4:3
+// picture and Graphics > Aspect Ratio is the box it is shown in, as offline (GameBridge,
+// WatchScreenSetting; docs/game-code.md, Any screen shape). Kept here because the game copies the
+// Wii's aspect ratio (16:9 under the launcher) into its own setting at every boot.
+extern const Info<bool> ONLINE_SCREEN_STANDARD;
+
 // Potato mode (the launcher's setting): matches draw less (no shadows, no stage backgrounds), for a
 // PC that can't hold 60 fps. GameBridge passes it to the game in LOCAL (v11); only this machine's
 // drawing changes (docs/game-code.md, Potato mode).
