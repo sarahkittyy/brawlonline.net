@@ -286,9 +286,8 @@ const WayTile = ({
       <span
         css={css`
           font-size: 15px;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          /* Wraps, never cut off: with a big font "Lowest Recommended Delay" is wider than the tile. */
+          overflow-wrap: break-word;
           color: ${on ? "var(--text-primary)" : "var(--text-secondary)"};
         `}
       >
@@ -297,8 +296,9 @@ const WayTile = ({
       <span
         css={css`
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
-          gap: 8px;
+          gap: 2px 8px;
           font-size: 12px;
           color: var(--text-dim);
         `}
