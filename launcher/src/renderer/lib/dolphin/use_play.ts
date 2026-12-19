@@ -83,6 +83,19 @@ export const usePlay = () => {
           }
         }
 
+        // Every game plays on the Brawl disc set in Settings, the mods too: Other Games lists none of its catalog games
+        // without it (do_refresh_catalog_games), so a mod's Play without it said to add the game in Other Games.
+        if (!isoPath) {
+          showError(Messages.noMeleeIsoFile());
+          return false;
+        }
+
+        // Only the two NTSC-U Brawl images are accepted (every player must run the same data).
+        if (useIsoVerification.getState().validity === IsoValidity.INVALID) {
+          showError(Messages.isoWillNotWork(PRODUCT_NAME));
+          return false;
+        }
+
         // A mod the client is switched to (the logo's menu): the player's game of it in Other Games, with its own
         // disc and card (and EmissaryRecomp when Project+ plays there and a release plays mods). Read now, not at the
         // last render: joining another game's room switches the game and plays at once (public_rooms.tsx), before
@@ -109,17 +122,6 @@ export const usePlay = () => {
           } catch (err) {
             showError(err);
           }
-          return false;
-        }
-
-        if (!isoPath) {
-          showError(Messages.noMeleeIsoFile());
-          return false;
-        }
-
-        // Only the two NTSC-U Brawl images are accepted (every player must run the same data).
-        if (useIsoVerification.getState().validity === IsoValidity.INVALID) {
-          showError(Messages.isoWillNotWork(PRODUCT_NAME));
           return false;
         }
 
