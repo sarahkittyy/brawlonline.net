@@ -348,23 +348,23 @@ namespace Labels {
     static const Shape SH_MAIL[] = {   // an envelope and its flap
         {SH_BOX, {2, 12, 62, 54}}, {SH_SEG | SH_CUT, {6, 18, 32, 36, 3}}, {SH_SEG | SH_CUT, {32, 36, 58, 18, 3}},
     };
-    static const Shape SH_CHAIR[] = {   // a chair seen from 45 degrees: its back, the seat, three legs
-        {SH_QUAD, {4, 8, 30, 1, 30, 30, 4, 37}},                                      // the back
-        {SH_QUAD, {4, 36, 30, 29, 60, 36, 34, 43}},                                   // the seat
-        {SH_QUAD, {4, 36, 34, 43, 34, 48, 4, 41}}, {SH_QUAD, {34, 43, 60, 36, 60, 41, 34, 48}},
-        {SH_BOX, {4, 40, 9, 62}}, {SH_BOX, {31, 46, 36, 64}}, {SH_BOX, {55, 40, 60, 60}},
-        {SH_SEG | SH_CUT, {9, 34, 30, 29, 2}},                                       // back from seat
+    static const Shape SH_CHAIR[] = {   // a chair seen from 45 degrees, facing left: its back, the seat, three legs
+        {SH_QUAD, {34, 1, 60, 8, 60, 37, 34, 30}},                                    // the back
+        {SH_QUAD, {4, 36, 34, 29, 60, 36, 30, 43}},                                   // the seat
+        {SH_QUAD, {30, 43, 60, 36, 60, 41, 30, 48}}, {SH_QUAD, {4, 36, 30, 43, 30, 48, 4, 41}},
+        {SH_BOX, {55, 40, 60, 62}}, {SH_BOX, {28, 46, 33, 64}}, {SH_BOX, {4, 40, 9, 60}},
+        {SH_SEG | SH_CUT, {55, 34, 34, 29, 2}},                                      // back from seat
     };
     static const Shape SH_SEATED[] = {   // someone sitting on that chair: head, back, thighs, shins
-        {SH_QUAD, {4, 8, 30, 1, 30, 30, 4, 37}},
-        {SH_QUAD, {4, 36, 30, 29, 60, 36, 34, 43}},
-        {SH_QUAD, {4, 36, 34, 43, 34, 48, 4, 41}}, {SH_QUAD, {34, 43, 60, 36, 60, 41, 34, 48}},
-        {SH_BOX, {4, 40, 9, 62}}, {SH_BOX, {31, 46, 36, 64}}, {SH_BOX, {55, 40, 60, 60}},
-        {SH_SEG | SH_CUT, {9, 34, 30, 29, 2}},
-        {SH_DISC | SH_CUT, {42, 8, 12}}, {SH_SEG | SH_CUT, {41, 19, 39, 32, 9}},
-        {SH_SEG | SH_CUT, {39, 32, 55, 34, 9}}, {SH_SEG | SH_CUT, {55, 34, 58, 58, 9}},
-        {SH_DISC, {42, 8, 7}}, {SH_SEG, {41, 19, 39, 32, 4}}, {SH_SEG, {39, 32, 55, 34, 4}},
-        {SH_SEG, {55, 34, 58, 58, 4}},
+        {SH_QUAD, {34, 1, 60, 8, 60, 37, 34, 30}},
+        {SH_QUAD, {4, 36, 34, 29, 60, 36, 30, 43}},
+        {SH_QUAD, {30, 43, 60, 36, 60, 41, 30, 48}}, {SH_QUAD, {4, 36, 30, 43, 30, 48, 4, 41}},
+        {SH_BOX, {55, 40, 60, 62}}, {SH_BOX, {28, 46, 33, 64}}, {SH_BOX, {4, 40, 9, 60}},
+        {SH_SEG | SH_CUT, {55, 34, 34, 29, 2}},
+        {SH_DISC | SH_CUT, {22, 8, 12}}, {SH_SEG | SH_CUT, {23, 19, 25, 32, 9}},
+        {SH_SEG | SH_CUT, {25, 32, 9, 34, 9}}, {SH_SEG | SH_CUT, {9, 34, 6, 58, 9}},
+        {SH_DISC, {22, 8, 7}}, {SH_SEG, {23, 19, 25, 32, 4}}, {SH_SEG, {25, 32, 9, 34, 4}},
+        {SH_SEG, {9, 34, 6, 58, 4}},
     };
     static const Shape SH_BOOK[] = {   // an open book
         {SH_QUAD, {2, 12, 30, 16, 30, 56, 2, 52}}, {SH_QUAD, {34, 16, 62, 12, 62, 52, 34, 56}},
