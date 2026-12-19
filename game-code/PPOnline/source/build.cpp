@@ -495,10 +495,8 @@ namespace Build {
         return *(u8**)(task + CSS_MODEL_V32[which]);
     }
 
-    int randomCss()
+    int randomPool(u8* pool)
     {
-        typedef int (*RandiFn)(int);
-        u8 pool[CSS_IDS];
         int n = 0;
         u8* task = cssTask();
         // BrawlEx's own random list where the character select has its roster file (build_parts.h).
@@ -525,6 +523,14 @@ namespace Build {
                 if (drawable(css)) pool[n++] = (u8)css;
             }
         }
+        return n;
+    }
+
+    int randomCss()
+    {
+        typedef int (*RandiFn)(int);
+        u8 pool[CSS_IDS];
+        int n = randomPool(pool);
         if (n == 0) return 0;
         int i = ((RandiFn)0x8003FC7C)(n);
         return pool[(u32)i % (u32)n];
