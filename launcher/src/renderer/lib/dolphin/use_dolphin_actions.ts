@@ -147,28 +147,36 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
     [getInstallStatus, launcherIsUpToDate, dolphinService, showError, showWarning],
   );
 
-  /** Starts P+ on Project Punch's own SD card (dolphin/project_punch); resolves to whether it started. */
-  const launchProjectPunch = useCallback(async (): Promise<boolean> => {
-    if (getInstallStatus(DolphinLaunchType.NETPLAY) !== DolphinStatus.READY) {
-      showError(Messages.dolphinIsUpdating());
-      return false;
-    }
-    if (!(await launcherIsUpToDate())) {
-      return false;
-    }
-    try {
-      const result = await window.launcher.projectPunch.play();
-      setDolphinOpened(DolphinLaunchType.NETPLAY);
-      if (result.emissaryFallback) {
-        // "Play Project+ with: EmissaryRecomp", but Dolphin plays it: never silently, as Play.
-        showWarning(emissaryFallbackText(result.emissaryFallback));
+  /** Starts P+ on the training pack's own SD card (dolphin/project_punch); resolves to whether it started.
+   * `replay`: a .brep it plays at once, with takeover (Practice in Training). */
+  const launchProjectPunch = useCallback(
+    async (replay?: string): Promise<boolean> => {
+      if (getInstallStatus(DolphinLaunchType.NETPLAY) !== DolphinStatus.READY) {
+        showError(Messages.dolphinIsUpdating());
+        return false;
       }
-      return true;
-    } catch (err) {
-      showError(err);
-      return false;
-    }
-  }, [getInstallStatus, launcherIsUpToDate, showError, showWarning]);
+      if (!(await launcherIsUpToDate())) {
+        return false;
+      }
+      try {
+        const result = await window.launcher.projectPunch.play(replay);
+        if (result.cancelled) {
+          // Its update before playing was cancelled (its popup's Cancel).
+          return false;
+        }
+        setDolphinOpened(DolphinLaunchType.NETPLAY);
+        if (result.emissaryFallback) {
+          // "Play Project+ with: EmissaryRecomp", but Dolphin plays it: never silently, as Play.
+          showWarning(emissaryFallbackText(result.emissaryFallback));
+        }
+        return true;
+      } catch (err) {
+        showError(err);
+        return false;
+      }
+    },
+    [getInstallStatus, launcherIsUpToDate, showError, showWarning],
+  );
 
   const viewReplays = useCallback(
     async (...files: ReplayQueueItem[]) => {

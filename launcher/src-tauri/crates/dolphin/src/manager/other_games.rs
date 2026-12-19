@@ -263,7 +263,7 @@ impl DolphinManager {
                 // Its settings on its card, as in Dolphin; its training menu is drawn after Brawl's frame-end token.
                 card_writes: true,
                 present_at_copy: true,
-                name: Some("Project Punch".into()),
+                name: Some("Training Mode".into()),
                 on_close: on_close.clone(),
                 ..Default::default()
             };
@@ -326,7 +326,7 @@ impl DolphinManager {
         let mut state = self.state();
         state.netplay_dolphin_instance = Some(dolphin_instance);
         state.netplay_is_emissary = false;
-        state.netplay_other_game = Some("Project Punch".into());
+        state.netplay_other_game = Some("Training Mode".into());
         Ok(ProjectPunchLaunch { emissary_fallback })
     }
 

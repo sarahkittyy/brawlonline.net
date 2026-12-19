@@ -216,6 +216,17 @@ pub struct CatalogHome {
     pub more: Vec<String>,
 }
 
+/// The training pack the lab button installs, as the catalog pins it (`training`): one build of
+/// Project+ Training Mode Mod, a zip with its `Project+/` files (docs/design/training-mode.md).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogTraining {
+    pub version: String,
+    pub url: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
 /// What the launcher has of a game: its files are in `<games>/<id>/`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

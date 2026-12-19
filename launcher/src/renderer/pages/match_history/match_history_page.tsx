@@ -38,6 +38,9 @@ import { useReplayBrowserNavigation } from "@/lib/hooks/use_replay_browser_list"
 import { useReplayPresenter, useReplays } from "@/lib/hooks/use_replays";
 import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { LabIcon } from "@/lib/project_punch/lab_icon";
+import { ProjectPunchMessages } from "@/lib/project_punch/project_punch.messages";
+import { usePracticeInTraining } from "@/lib/project_punch/use_practice_in_training";
 import {
   formatMatchScore,
   formatPlace,
@@ -649,8 +652,9 @@ export const MatchRow = React.memo(function MatchRow({
 /**
  * A set with one game here: nothing to open, so the game's line is the row, and it looks like one: flat and lower than
  * a set's card, its stage's picture faded in behind its right side (the stage's name on hover) where a set has its
- * tiles, the game's length (or the render's progress, a click cancels it), then Render (as a set's games have it), Play
- * and the "..." menu (Reveal location, Delete) where a set has Play and the arrow. A click opens the game's stats page.
+ * tiles, the game's length (or the render's progress, a click cancels it), then Render (as a set's games have it),
+ * Practice in Training (a Project+ game's, as a set's games have it), Play and the "..." menu (Reveal location, Delete)
+ * where a set has Play and the arrow. A click opens the game's stats page.
  */
 const OneGameSet = ({
   set,
@@ -666,6 +670,8 @@ const OneGameSet = ({
   const file = set.games[0];
   const game = file.game;
   const actions = useGameActions(set.games);
+  const practiceInTraining = usePracticeInTraining();
+  const practicable = isPracticable(file);
   const render = actions.renders.get(file.fullPath);
   const stageIconOf = useStageIcon(gameOfBuild(game.gameBuild) ?? undefined);
   const stage = game.stageId != null ? gameStageInfo(gameOfRecording(game.gameBuild).id, game.stageId) : undefined;
@@ -673,7 +679,12 @@ const OneGameSet = ({
   const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
   return (
     <div
-      className={clsx(styles.set, styles.oneGameSet, playing && styles.setPlaying)}
+      className={clsx(
+        styles.set,
+        styles.oneGameSet,
+        practicable && styles.oneGamePractice,
+        playing && styles.setPlaying,
+      )}
       data-result={result ?? undefined}
     >
       {picture ? <img className={styles.oneGameStage} src={picture} alt="" draggable={false} /> : null}
@@ -711,6 +722,13 @@ const OneGameSet = ({
               <RenderVideoIcon />
             </IconButton>
           </Tooltip>
+          {practicable && (
+            <Tooltip title={ProjectPunchMessages.practice()}>
+              <IconButton size="small" onClick={() => void practiceInTraining(file.fullPath)}>
+                <LabIcon />
+              </IconButton>
+            </Tooltip>
+          )}
           <Tooltip title={ReplayFileMessages.launchReplay()}>
             <IconButton size="small" onClick={() => actions.play(0)}>
               <PlayCircleOutlineIcon />
@@ -918,6 +936,10 @@ const StageTile = ({ game, me, className }: { game: FileResult; me: Me; classNam
   );
 };
 
+/** Practice in Training (P+ Training Mode plays it with takeover): Project+'s own replays, not a mod's. */
+const isPracticable = (file: FileResult) =>
+  gameOfRecording(file.game.gameBuild).name == null && /\.brep$/i.test(file.fullPath);
+
 /** A render's state, as the Render button's tooltip says it (a click cancels it). */
 const renderLabelOf = (render: RenderJobInfo | undefined) =>
   render?.state === "queued"
@@ -1108,6 +1130,8 @@ const SetGame = ({
     (a, b) => Number(b.port === mine) - Number(a.port === mine) || a.port - b.port,
   );
   const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
+  const practiceInTraining = usePracticeInTraining();
+  const practicable = isPracticable(file);
   const renderLabel = renderLabelOf(render);
   return (
     <div className={clsx(styles.game, playing && styles.gamePlaying)} onClick={onSelect} data-part="game">
@@ -1144,6 +1168,13 @@ const SetGame = ({
             <MoreHorizIcon fontSize="small" />
           </IconButton>
         </Tooltip>
+        {practicable && (
+          <Tooltip title={ProjectPunchMessages.practice()}>
+            <IconButton size="small" onClick={() => void practiceInTraining(file.fullPath)}>
+              <LabIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title={ReplayFileMessages.launchReplay()}>
           <IconButton size="small" onClick={onPlay}>
             <PlayCircleOutlineIcon fontSize="small" />

@@ -297,7 +297,7 @@ pub(crate) struct State {
     /// When Play started the open netplay Dolphin, and whether it boots P+ (`None`: Configure's, or none).
     pub netplay_start: Option<NetplayStart>,
     /// The game the open netplay Dolphin plays when it is not Project+: a Brawl Mods build's name, or
-    /// "Project Punch". `None` for Play's P+, Configure's, or none. That game has no P+ online plugin,
+    /// "Training Mode" (the training pack). `None` for Play's P+, Configure's, or none. That game has no P+ online plugin,
     /// so a room click is not handed to it (bug report #281).
     pub netplay_other_game: Option<String>,
     /// The mod of Project+ the netplay instance plays in P+'s online flow (launchPlusFamilyDolphin, in Dolphin
@@ -713,7 +713,7 @@ impl DolphinManager {
     }
 
     /// What the open netplay Dolphin plays instead of Project+ (a Brawl Mods build's name, or
-    /// "Project Punch"), or `None` (P+, Configure's, or none open). P+'s rooms, Direct and queues can't
+    /// "Training Mode"), or `None` (P+, Configure's, or none open). P+'s rooms, Direct and queues can't
     /// be handed to that game: it has no P+ online plugin, so it would hold the request without ever
     /// going there (bug report #281).
     pub fn running_other_game(&self) -> Option<String> {

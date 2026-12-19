@@ -20,11 +20,13 @@ export const ipc_projectPunchCancel = makeEndpoint.main("projectPunch_cancel", <
 
 export const ipc_projectPunchRemove = makeEndpoint.main("projectPunch_remove", <EmptyPayload>_, <SuccessPayload>_);
 
-/** `emissaryFallback`: "Play Project+ with" says EmissaryRecomp, but Dolphin plays it (why). */
+/** `emissaryFallback`: "Play Project+ with" says EmissaryRecomp, but Dolphin plays it (why).
+ * `replay`: a .brep to practice (written on the card and played at once). A card behind the pinned
+ * build is updated first; `cancelled`: that update was cancelled and nothing started. */
 export const ipc_projectPunchPlay = makeEndpoint.main(
   "projectPunch_play",
-  <EmptyPayload>_,
-  <{ emissaryFallback?: EmissaryFallback }>_,
+  <{ replay?: string }>_,
+  <{ emissaryFallback?: EmissaryFallback; cancelled?: boolean }>_,
 );
 
 // Events

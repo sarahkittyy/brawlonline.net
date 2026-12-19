@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use ppo_dolphin_games::catalog::{parse_catalog, parse_catalog_home, parse_catalog_icons};
+use ppo_dolphin_games::catalog::{parse_catalog, parse_catalog_home, parse_catalog_icons, parse_catalog_training};
 use ppo_dolphin_games::pack::{assemble_card, parse_index, plan_runs, AssembleCard};
 use ppo_dolphin_games::types::{game_download_bytes, CatalogGame, StoreFile};
 use serde_json::{json, Value};
@@ -411,5 +411,34 @@ mod the_catalog {
         ppo_common::assert_json_eq!(home(None), Value::Null);
         ppo_common::assert_json_eq!(home(Some(json!({ "more": ["rex"] }))), Value::Null);
         ppo_common::assert_json_eq!(v(&parse_catalog_home("<html>")), Value::Null);
+    }
+
+    #[test]
+    fn reads_the_training_packs_pinned_build_a_zip_with_its_size_and_sha256() {
+        let base = "https://host/games/catalog.json";
+        let training = |value: Value| {
+            let mut c = json!({ "format": 1, "games": [] });
+            c["training"] = value;
+            v(&parse_catalog_training(&c.to_string(), base))
+        };
+        let sha = "a".repeat(64);
+        ppo_common::assert_json_eq!(
+            training(json!({ "version": "v1.0.1-bo1", "file": "training/TM.zip", "size": 1000, "sha256": sha })),
+            json!({ "version": "v1.0.1-bo1", "url": "https://host/games/training/TM.zip", "size": 1000, "sha256": sha })
+        );
+        ppo_common::assert_json_eq!(
+            training(json!({ "version": "v1", "url": "https://github.com/a/b/x.zip", "size": 5, "sha256": sha }))["url"],
+            json!("https://github.com/a/b/x.zip")
+        );
+        ppo_common::assert_json_eq!(
+            training(json!({ "version": "v1", "url": "http://x/y.zip", "size": 5, "sha256": sha }))["url"],
+            json!("http://x/y.zip")
+        );
+        ppo_common::assert_json_eq!(training(json!({ "version": "v1", "url": "file:///y.zip", "size": 5, "sha256": sha })), Value::Null);
+        ppo_common::assert_json_eq!(training(json!({ "version": "v 1", "file": "t.zip", "size": 5, "sha256": sha })), Value::Null);
+        ppo_common::assert_json_eq!(training(json!({ "version": "v1", "file": "t.zip", "size": 0, "sha256": sha })), Value::Null);
+        ppo_common::assert_json_eq!(training(json!({ "version": "v1", "file": "t.zip", "size": 5, "sha256": "A".repeat(64) })), Value::Null);
+        ppo_common::assert_json_eq!(v(&parse_catalog_training(&json!({ "format": 1, "games": [] }).to_string(), base)), Value::Null);
+        ppo_common::assert_json_eq!(v(&parse_catalog_training("<html>", base)), Value::Null);
     }
 }

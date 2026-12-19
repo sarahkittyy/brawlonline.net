@@ -1,5 +1,5 @@
 export const TrainingSettingsMessages = {
-  projectPunch: () => "Project Punch",
+  projectPunch: () => "Training Mode",
   installed: () => "Installed",
   latest: () => "Latest",
   sdCard: () => "SD card",

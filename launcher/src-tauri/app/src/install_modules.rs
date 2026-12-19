@@ -255,12 +255,6 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     }
     // Dolphin's endpoints.
     let dolphin = ppo_dolphin::setup::setup(registry, events.clone(), dolphin, dolphin_host);
-    // Project Punch.
-    ppo_project_punch::setup::setup(
-        registry,
-        events.clone(),
-        ppo_project_punch::setup::PunchSetup { dolphin: Arc::new(dolphin.clone()), env: env.clone(), is_packaged, fetch: None, other_pplus_build: None },
-    );
     // Accounts, and the services' addresses.
     let accounts = ppo_accounts::setup::setup(
         registry,
@@ -395,6 +389,36 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             },
         },
     );
+    // The training pack behind the lab button (P+ Training Mode Mod): the build the games catalog pins.
+    {
+        let games = games.clone();
+        let replay_settings = settings.clone();
+        let pinned: Arc<dyn Fn() -> futures::future::BoxFuture<'static, Option<ppo_project_punch::types::ProjectPunchRelease>> + Send + Sync> = Arc::new(move || {
+            let games = games.games();
+            async move {
+                let t = games.training().await?;
+                ppo_project_punch::project_punch::pinned_release(&t.version, &t.url, t.size as f64, &t.sha256)
+            }
+            .boxed()
+        });
+        ppo_project_punch::setup::setup(
+            registry,
+            events.clone(),
+            ppo_project_punch::setup::PunchSetup {
+                dolphin: Arc::new(dolphin.clone()),
+                env: env.clone(),
+                is_packaged,
+                fetch: None,
+                other_pplus_build: None,
+                pinned: Some(pinned),
+                // The player's newest Project+ replays go on the card for its Replays list.
+                replay_folders: Some(Arc::new(move || {
+                    let settings = replay_settings.get().settings;
+                    std::iter::once(settings.root_slp_path).chain(settings.extra_slp_paths).collect()
+                })),
+            },
+        );
+    }
     {
         let ready = s.ready.wait();
         tokio::spawn(async move {

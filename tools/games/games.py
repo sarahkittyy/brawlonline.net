@@ -39,6 +39,9 @@ catalog: then only card.index (to check the download against) is ours to serve; 
     python tools/games/games.py home --store <dir> --featured pplus,vbrawl,rex --more cobalt-x
                                                                         Home's game chips: featured (on the line by
                                                                         default, in order) and +N more
+    python tools/games/games.py training --store <dir> --version v1.0.1-bo1 --zip TrainingMode-SD-card-files.zip
+                                                                        the training pack's build behind the lab button
+                                                                        (or --url/--size/--sha256; --clear)
     python tools/games/games.py save --store <dir> --id rex <link, archive or folder>
                                                                         the save the game starts from, out of its makers'
                                                                         download (their rules: items off)
@@ -835,6 +838,41 @@ def set_home(args) -> None:
     print(f"featured: {', '.join(featured)}; more: {', '.join(more) or '(none)'}", flush=True)
 
 
+def set_training(args) -> None:
+    """The training pack's build behind the lab button (P+ Training Mode Mod, docs/design/training-mode.md): a zip
+    with its `Project+/` files. `--zip` copies a local build beside the catalog (training/<name>); `--url` names one
+    hosted elsewhere (https, with `--size` and `--sha256`). `--clear`: launchers play their own pin again. Launchers
+    read it again within minutes, without a release; one with the pack installed shows Update."""
+    store = Path(args.store)
+    catalog = read_catalog(store)
+    if args.clear:
+        catalog.pop("training", None)
+        write_catalog(store, catalog)
+        print("training: the launchers' own pin", flush=True)
+        return
+    if not re.fullmatch(r"[\w.+-]{1,40}", args.version or ""):
+        raise SystemExit("--version: letters, digits and . _ + - (at most 40)")
+    if args.zip:
+        src = Path(args.zip)
+        size = src.stat().st_size
+        sha = sha256_file(src)
+        name = re.sub(r"[^\w.+-]", "_", src.name)
+        dest = store / "training" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if src.resolve() != dest.resolve():
+            shutil.copyfile(src, dest)
+        entry = {"version": args.version, "file": f"training/{name}", "size": size, "sha256": sha}
+    else:
+        if not (args.url or "").startswith("https://") or not args.size or not re.fullmatch(r"[0-9a-f]{64}", args.sha256 or ""):
+            raise SystemExit("--zip <file>, or --url https://... with --size and --sha256 (64 lowercase hex digits)")
+        entry = {"version": args.version, "url": args.url, "size": args.size, "sha256": args.sha256}
+    if entry["size"] <= 0 or entry["size"] > 16 * 1024 * 1024:
+        raise SystemExit("the zip is empty or larger than 16 MiB (what launchers take)")
+    catalog["training"] = entry
+    write_catalog(store, catalog)
+    print(f"training: {args.version} ({entry['size']} bytes, {entry['sha256'][:12]})", flush=True)
+
+
 def set_icon(args) -> None:
     """A picture for a mod that players add themselves (it is no game of the catalog, or they have their own copy),
     told by its launcher file (the file itself, or its SHA-256), or by its card (`--card`, the card's root as
@@ -1603,6 +1641,15 @@ def main() -> None:
     h.add_argument("--featured", required=True, help="ids, comma-separated, in order (pplus = Project+)")
     h.add_argument("--more", help="ids, comma-separated: chips that start in +N more")
 
+    t = sub.add_parser("training", help="the training pack's build behind the lab button (P+ Training Mode)")
+    t.add_argument("--store", required=True)
+    t.add_argument("--version", help="its version, as players see it (v1.0.1-pre4)")
+    t.add_argument("--zip", help="a local zip of its Project+/ files: copied beside the catalog")
+    t.add_argument("--url", help="or the zip hosted elsewhere (https)")
+    t.add_argument("--size", type=int, help="with --url: the zip's size in bytes")
+    t.add_argument("--sha256", help="with --url: the zip's sha256")
+    t.add_argument("--clear", action="store_true", help="no pin: launchers play their own")
+
     s = sub.add_parser("serve", help="serve the store with Range requests (tests)")
     s.add_argument("--store", required=True)
     s.add_argument("--port", type=int, default=8787)
@@ -1629,6 +1676,8 @@ def main() -> None:
         set_icon(args)
     elif args.command == "home":
         set_home(args)
+    elif args.command == "training":
+        set_training(args)
     elif args.command == "covers":
         covers(args)
     else:

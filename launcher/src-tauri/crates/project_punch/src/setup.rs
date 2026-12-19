@@ -7,7 +7,6 @@ use crate::project_punch::{ProjectPunch, ProjectPunchOptions, PROJECT_PUNCH_FOLD
 use crate::PpResult;
 use futures::future::BoxFuture;
 use ppo_common::node_path;
-use ppo_common::test_mode::read_test_mode;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry, Success};
 use ppo_common::js_value::JsValue;
@@ -43,6 +42,10 @@ pub struct PunchSetup {
     /// The store's fetch and clone (tests); the rest is set here.
     pub fetch: Option<Arc<dyn ppo_common::download::Transport + Send + Sync>>,
     pub other_pplus_build: Option<Arc<dyn Fn(String, String) -> BoxFuture<'static, Option<String>> + Send + Sync>>,
+    /// The build the games catalog pins (`training`); None: this launcher's own.
+    pub pinned: Option<Arc<dyn Fn() -> BoxFuture<'static, Option<crate::types::ProjectPunchRelease>> + Send + Sync>>,
+    /// The replay folders (the settings' root and extra ones); None: no replays go on the card.
+    pub replay_folders: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
 }
 
 /// `projectPunch()`: the store of the netplay folder now (one per folder).
@@ -63,10 +66,6 @@ impl PunchHandle {
         if let Some(pp) = store.as_ref().filter(|pp| pp.root() == root) {
             return pp.clone();
         }
-        let env = &i.setup.env;
-        let active = read_test_mode(&|k| env(k), i.setup.is_packaged).map(|t| t.active).unwrap_or(false);
-        // Installs an older release, to try updating (`PPO_PROJECT_PUNCH_TAG=v1.3.0`).
-        let tag = if active || !i.setup.is_packaged { env("PPO_PROJECT_PUNCH_TAG").map(|t| ppo_common::js::trim(&t).to_owned()).filter(|t| !t.is_empty()) } else { None };
         let (d1, d2) = (i.setup.dolphin.clone(), i.setup.dolphin.clone());
         let events = i.events.clone();
         let pp = ProjectPunch::new(ProjectPunchOptions {
@@ -76,7 +75,8 @@ impl PunchHandle {
             other_pplus_build: i.setup.other_pplus_build.clone().unwrap_or_else(|| {
                 Arc::new(|card, release| Box::pin(async move { ppo_dolphin_install::pplus_builds::other_project_plus_build(&card, &release, None).await }))
             }),
-            tag,
+            pinned: i.setup.pinned.clone().unwrap_or_else(|| Arc::new(|| Box::pin(async { None }))),
+            replay_folders: i.setup.replay_folders.clone().unwrap_or_else(|| Arc::new(Vec::new)),
             fetch: i.setup.fetch.clone(),
             // warn: main.log keeps warn and up in packaged builds; installs, updates and failures belong in bug reports.
             log: Some(Arc::new(|m| LOG.warn(m))),
@@ -186,7 +186,20 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
         let h = h.clone();
         async move {
             let pp = h.project_punch();
-            let card = pp.card_for_play().await?;
+            // `{ replay }`: a .brep on this computer to practice (Practice in Training), else the lab button.
+            let payload = payload_of(&raw);
+            let replay = match &payload {
+                JsValue::Object(object) => match object.get("replay") {
+                    Some(JsValue::String(path)) if !path.is_empty() => Some(path.clone()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            // A card behind the pinned build is updated first (its popup shows how far); Cancel plays nothing.
+            if !pp.update_for_play().await? {
+                return hashed(&payload_of(&raw), json!({ "cancelled": true }));
+            }
+            let card = pp.card_for_play(replay).await?;
             pp.set_running(true);
             let closed = pp.clone();
             match h.0.setup.dolphin.launch_project_punch(card, Box::new(move || closed.set_running(false))).await {

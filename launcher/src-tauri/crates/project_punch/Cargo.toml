@@ -1,6 +1,6 @@
 [package]
 name = "ppo-project-punch"
-description = "Project Punch, the Training mode plugin for Project+: its release from GitHub, its own SD card made from Project+'s, and the endpoints"
+description = "The training pack behind the lab button (P+ Training Mode Mod, which replaced Project Punch): the build the games catalog pins, its own SD card made from Project+'s, Practice in Training, and the endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ publish.workspace = true
 [dependencies]
 ppo-core.workspace = true
 ppo-ipc.workspace = true
-# fetch_error (fetchRetrying, fetchErrorMessage), copy_file, node_path, node_fetch, test_mode.
+# fetch_error (fetchRetrying, fetchErrorMessage), copy_file, node_path, node_fetch.
 ppo-common = { path = "../common" }
 # js_json::date_to_iso_string (installedAt).
 ppo-settings = { path = "../settings" }
@@ -22,6 +22,8 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 sha2 = "0.11"
+# A replay's INFO chunk (recent_replays).
+flate2 = { version = "1", features = ["zlib-rs"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

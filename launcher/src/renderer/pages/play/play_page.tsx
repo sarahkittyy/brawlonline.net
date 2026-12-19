@@ -59,19 +59,16 @@ import styles from "./play_page.module.css";
 export const PlayPage = React.memo(function PlayPage() {
   const { query } = useRoomList();
   const online = query.data?.online;
-  const switchedToMod = useOnlineGame().ranked != null;
   // The game chips (docs/design/every-game.md §1): the ticked games are what this page is about.
   const home = useHomeGames();
   useFollowFocus(home.focus, home.chips.length > 0);
   const navigate = useNavigate();
   const known = home.chips.length > 0;
-  const focus = home.focus;
   /** Create room or Launch of a machine game: on the Games page, with its download. */
   const playLobbyGame = (g: HomeGame, play: "create" | "offline") => {
     const state: OtherGamesLocationState = { game: g.item.key, play };
     navigate(OTHER_GAMES_PATH, { state });
   };
-  const lobbyFocus = focus && !focus.caps.online ? focus : null;
   // Only machine games ticked: rooms only (Sarah's board, 2026-12-07), a panel with Create room for each instead of
   // the Play rows.
   const lobbyGames =
@@ -92,8 +89,8 @@ export const PlayPage = React.memo(function PlayPage() {
           <LaunchButton home={home} />
           <EmissaryVersion />
         </span>
-        {/* Project Punch is Project+'s own (its Offline Launcher on P+'s card): nothing of it in a mod. */}
-        {!switchedToMod && !lobbyFocus && <ProjectPunchButton />}
+        {/* Training Mode (the lab button) is always there: it plays its own Project+ card, whatever game is picked. */}
+        <ProjectPunchButton />
       </div>
       {known && <GameChips home={home} />}
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}

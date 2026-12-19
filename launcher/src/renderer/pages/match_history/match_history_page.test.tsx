@@ -148,7 +148,7 @@ describe("MatchRow", () => {
     expect(parts(container).tiles).toBe("Not on this computer");
   });
 
-  it("opens a set of games with its arrow, and a set of one game is its game's line: no arrow, its length, Render", () => {
+  it("opens a set of games with its arrow, and a set of one game is its game's line: no arrow, its length, Render, Practice", () => {
     const client = new QueryClient();
     const withGames = (n: number) => ({
       ...setOf(rankedSet),
@@ -172,6 +172,8 @@ describe("MatchRow", () => {
     expect(one.container.querySelector("[data-testid=PlayCircleOutlineIcon]")).not.toBeNull();
     // Its Render button, as a set's games have it.
     expect(one.container.querySelector("mask[id^=render-video]")).not.toBeNull();
+    // A Project+ game's Practice in Training, a button as a set's games have it (not in the "..." menu).
+    expect(one.container.querySelector("[aria-label='Practice in Training']")).not.toBeNull();
     expect(one.container.querySelector("[data-part=game]")).not.toBeNull();
     expect(parts(one.container).tiles).toBe("1m 02s");
   });

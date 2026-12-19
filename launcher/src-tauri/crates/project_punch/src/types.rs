@@ -3,20 +3,20 @@
 
 use serde::Serialize;
 
-pub const PROJECT_PUNCH_REPO_URL: &str = "https://github.com/WispSSBM/ProjectPunch";
-pub const PROJECT_PUNCH_AUTHOR: &str = "WispSSBM";
+pub const PROJECT_PUNCH_REPO_URL: &str = "https://github.com/skierrz/pplus-training-mode";
+pub const PROJECT_PUNCH_AUTHOR: &str = "skierrz";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPunchRelease {
-    /// The release's tag (`v1.3.1`).
+    /// The build's version (`v1.0.1-pre4`).
     pub version: String,
     pub asset_name: String,
     pub url: String,
     /// The zip's size in bytes.
     #[serde(with = "ppo_ipc::js::number")]
     pub size: f64,
-    /// GitHub's sha256 of the zip, when it gives one.
+    /// The zip's sha256 (always given for a pinned build).
     pub sha256: Option<String>,
 }
 
@@ -49,6 +49,8 @@ pub struct ProjectPunchJob {
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPunchInstalled {
     pub version: String,
+    /// `"tmm"` for P+TMM; null on a card an older launcher made for Project Punch.
+    pub pack: serde_json::Value,
     #[serde(with = "ppo_ipc::js::number")]
     pub card_bytes: f64,
     pub pplus_release: serde_json::Value,

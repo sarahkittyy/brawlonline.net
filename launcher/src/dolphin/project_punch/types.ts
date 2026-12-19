@@ -1,18 +1,19 @@
-// Project Punch (src-tauri/crates/project_punch): what Home's lab button, its dialog and Settings > Add-ons show.
+// The training pack, P+ Training Mode Mod (src-tauri/crates/project_punch; it replaced Project Punch): what
+// Home's lab button, its dialog and Settings > Add-ons show.
 
 import type { EmissaryFallback } from "../emissary/types";
 
-export const PROJECT_PUNCH_REPO_URL = "https://github.com/WispSSBM/ProjectPunch";
-export const PROJECT_PUNCH_AUTHOR = "WispSSBM";
+export const PROJECT_PUNCH_REPO_URL = "https://github.com/skierrz/pplus-training-mode";
+export const PROJECT_PUNCH_AUTHOR = "skierrz";
 
 export type ProjectPunchRelease = {
-  /** The release's tag (`v1.3.1`). */
+  /** The build's version (`v1.0.1-pre4`). */
   version: string;
   assetName: string;
   url: string;
   /** The zip's size in bytes. */
   size: number;
-  /** GitHub's sha256 of the zip, when it gives one. */
+  /** The zip's sha256. */
   sha256: string | null;
 };
 
@@ -32,12 +33,14 @@ export type ProjectPunchState = {
   cardPath: string;
   installed: {
     version: string;
+    /** "tmm"; null on a card an older launcher made for Project Punch (the update replaces it). */
+    pack: "tmm" | null;
     cardBytes: number;
     pplusRelease: string;
     bootsToTraining: boolean;
     installedAt: string;
   } | null;
-  /** GitHub's latest release; null while unknown (not asked yet, or offline). */
+  /** The build to install: the games catalog's pin, else the launcher's own; null until read. */
   latest: ProjectPunchRelease | null;
   /** Why the latest release is unknown. */
   latestError: string | null;
@@ -61,7 +64,9 @@ export interface ProjectPunchService {
   install(): Promise<ProjectPunchState>;
   cancel(): Promise<void>;
   remove(): Promise<void>;
-  /** Starts it where Play plays; `emissaryFallback`: EmissaryRecomp is chosen but Dolphin plays it (why). */
-  play(): Promise<{ emissaryFallback?: EmissaryFallback }>;
+  /** Starts it where Play plays; `emissaryFallback`: EmissaryRecomp is chosen but Dolphin plays it (why).
+   * `replay`: a .brep on this computer, played at once with takeover (Practice in Training). A card behind
+   * the pinned build is updated first; `cancelled`: that update was cancelled and nothing started. */
+  play(replay?: string): Promise<{ emissaryFallback?: EmissaryFallback; cancelled?: boolean }>;
   onState(handle: (state: ProjectPunchState) => void): () => void;
 }

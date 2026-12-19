@@ -219,7 +219,7 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
   }
 
   if (game?.netplayOpen && game.otherGame) {
-    if (game.otherGame === "Project Punch") {
+    if (game.otherGame === "Training Mode") {
       return { ...base, details: Messages.projectPunch(), startedAt: input.phaseStartedAt };
     }
     return { ...base, details: game.otherGame, startedAt: input.phaseStartedAt };

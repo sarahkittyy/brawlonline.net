@@ -14,9 +14,9 @@ export default {
 const noop = () => undefined;
 const CARD = 2_097_152_000;
 const latest = {
-  version: "v1.3.1",
+  version: "v1.0.1-pre4",
   assetName: "ProjectPunch-1.3.1.zip",
-  url: "https://github.com/WispSSBM/ProjectPunch/releases/download/v1.3.1/ProjectPunch-1.3.1.zip",
+  url: "https://github.com/WispSSBM/ProjectPunch/releases/download/v1.0.1-pre4/ProjectPunch-1.3.1.zip",
   size: 37_697,
   sha256: null,
 };
@@ -39,6 +39,7 @@ const installed = (version: string) => ({
   pplusRelease: "v3.2.1",
   bootsToTraining: true,
   installedAt: "2026-11-09T21:00:00.000Z",
+  pack: "tmm" as const,
 });
 const notInstalled = base;
 const downloading: ProjectPunchState = {
@@ -47,11 +48,11 @@ const downloading: ProjectPunchState = {
 };
 const old: ProjectPunchState = {
   ...base,
-  installed: installed("v1.3.0"),
+  installed: installed("v1.0.1-pre3"),
   needsCard: false,
   downloadBytes: latest.size,
 };
-const current: ProjectPunchState = { ...old, installed: installed("v1.3.1"), upToDate: true, downloadBytes: 0 };
+const current: ProjectPunchState = { ...old, installed: installed("v1.0.1-pre4"), upToDate: true, downloadBytes: 0 };
 const offline: ProjectPunchState = { ...base, latest: null, latestError: "getaddrinfo ENOTFOUND", downloadBytes: 0 };
 
 const dialog = (state: ProjectPunchState) => () =>
