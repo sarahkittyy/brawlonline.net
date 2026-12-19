@@ -5,13 +5,14 @@
 // after its mockups' third round): drawn by the plugin itself, the same on every build, instead
 // of the lines and buttons the room had in each build's own bar.
 //   The bar: black across the top from beside LEAVE to the screen's right edge, its left end
-//   slanted, a line of the build's accent under it. In it the room's code, a slanted stroke, the
+//   slanted. In it the room's code, a slanted stroke, the
 //   status line, and four buttons of one look (dark, rounded, a light rim): RULES (an open book),
 //   the mode (FFA / TEAMS / RANDOM as a word), the room's PUBLIC / FRIENDS / INVITE / PRIVATE
 //   (an open or shut padlock, two people, an envelope) and SIT OUT (a chair; PLAY: someone sitting
 //   on it). The button under the hand is filled with the accent and a white tag under it says
 //   its word.
-//   The tags: black strips at the side, one per line: the ruleset (a yellow book before it), the
+//   The tags: dark bands at the side, one per line, that fade out past their words (no edge or
+//   accent of their own; under the character grid, so a long one never covers a portrait): the ruleset (a yellow book before it), the
 //   set or the stage choice, and the host's hints (A open/close, Hold A kick) or the host's name.
 //   REX's character select, whose four cards fill its lower half, has them left and right of its
 //   READY banner.

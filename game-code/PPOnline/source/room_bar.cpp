@@ -17,7 +17,9 @@
 // its own translucent ones, at translucent priority 74 (handsAfterBar): the whole hand is over the
 // bar, and under what the translucent pass drew over its hand before (a carried coin, 91-94). The
 // word of the button under the hand is drawn by a second model of ours at priority 100, over the
-// hand and its tag. The quads neither test nor write depth.
+// hand and its tag, and the tags' dark bands by a third at priority 21, under the grid's portraits
+// (drawn in the translucent pass too), so a band fades out behind them; the tags' words are drawn
+// with the bar, and end before the grid (Look::gridLeft). The quads neither test nor write depth.
 #include <OS/OSCache.h>
 #include <string.h>
 
@@ -93,6 +95,7 @@ namespace RoomBar {
     static const u32 TASK_RULES_OPEN = 0x630;   // muSelCharTask: P+'s rules menu is open
     static const int PRIORITY = 73;
     static const int TIP_PRIORITY = 100;   // the hover word: after the hand (99)
+    static const int TAGS_PRIORITY = 21;   // the tags: under the character grid (22-72)
     // The hand goes no further right than this (hand units, found live on P+): the rightmost
     // button's middle stays inside it at any width of the screen.
     static const float HAND_RIGHT = 32.0f;
@@ -110,15 +113,17 @@ namespace RoomBar {
         float tagGap;     // the tags' top under the bar's bottom
         float tagMargin;  // ... their side from the screen's edge
         float splitTop;   // REX's: the tags beside its READY banner, their top (0: a column under the bar)
+        float gridLeft;   // where the character grid starts: the tags' words end before it (0: not known)
     };
     // P+ (and the mods that have its bar), Combo Mode, vBrawl, REX's (REX 0.5, Raturdays, R+).
     static const Look LOOKS[4] = {
-        {-20.0f, 19.15f, 0x3FC7B4FF, 2.50f, 36 * PX, 0.0f},
-        {-20.0f, 19.15f, 0x62D1A4FF, 1.20f, 24 * PX, 0.0f},
-        {-20.0f, 18.70f, 0xC0607EFF, 2.08f, 22 * PX, 0.0f},
-        {-33.0f, 21.05f, 0x9A6BFFFF, 0.0f, 20 * PX, -1.03f},
+        // (P+'s grid: Mario's and Pikachu's diamonds start at x -28.0, Mario's glove at -27.5)
+        {-20.0f, 19.15f, 0x3FC7B4FF, 2.50f, 36 * PX, 0.0f, -28.4f},
+        {-20.0f, 19.15f, 0x62D1A4FF, 1.20f, 24 * PX, 0.0f, 0.0f},
+        {-20.0f, 18.70f, 0xC0607EFF, 2.08f, 22 * PX, 0.0f, 0.0f},
+        {-33.0f, 21.05f, 0x9A6BFFFF, 0.0f, 20 * PX, -1.03f, 0.0f},
     };
-    static const u32 BAR_BG = 0x08080AFF, TAG_BG = 0x08080AE6, BTN_BG = 0x2A2B30FF, BTN_RIM = 0x5A5C64FF;
+    static const u32 BAR_BG = 0x08080AFF, TAG_BG = 0x050607C8, SHADOW = 0x00000080, BTN_BG = 0x2A2B30FF, BTN_RIM = 0x5A5C64FF;
     static const u32 WHITE = 0xFFFFFFFF, STATUS = 0xF4F4F4FF, TAG_TEXT = 0xF2F2F2FF, RED = 0xFF5050FF;
     static const u32 GREY = 0x8C8E96FF, BOOK = 0xFFD52EFF, BADGE = 0x2FBF63FF, INK = 0x111111FF;
     static const u32 RAINBOW[5] = {0xFF5A5AFF, 0x6A9BFFFF, 0xFFD84AFF, 0x5AD86AFF, 0xFF5A5AFF};
@@ -252,6 +257,45 @@ namespace RoomBar {
         float xs[4] = {x0 + slantL, x1, x1 - slantR, x0}, ys[4] = {y1, y1, y0, y0};
         quad4(xs, ys, rgba, 0.5f, 0.5f, 0.5f, 0.5f);
     }
+    // Solid, a colour at each corner (top left, top right, bottom right, bottom left): GX blends
+    // them across the quad.
+    static void shade(const float* xs, const float* ys, const u32* rgba)
+    {
+        loadTexture(s_disc, DISC, DISC);
+        GX_BEGIN(0x80 /* GX_QUADS */, 1 /* GX_VTXFMT1 */, 4);
+        for (int k = 0; k < 4; k++) {
+            putF(xs[k]);
+            putF(ys[k]);
+            putF(0.0f);
+            putU(rgba[k]);
+            putF(0.5f);
+            putF(0.5f);
+        }
+    }
+    // A box whose right end (fx across) and top and bottom (fy down) fade to nothing.
+    // (`left`: its left end fades instead.)
+    static void feathered(float x0, float y0, float x1, float y1, float fx, float fy, u32 rgba, bool left = false)
+    {
+        const u32 c = rgba, o = rgba & 0xFFFFFF00;
+        const float ya = y1 - fy, yb = y0 + fy;
+        const float rows[3][2] = {{y1, ya}, {ya, yb}, {yb, y0}};
+        for (int r = 0; r < 3; r++) {
+            const u32 top = r == 0 ? o : c, bottom = r == 2 ? o : c;
+            float ys[4] = {rows[r][0], rows[r][0], rows[r][1], rows[r][1]};
+            u32 solid[4] = {top, top, bottom, bottom};
+            if (left) {
+                float xf[4] = {x0, x0 + fx, x0 + fx, x0}, xs[4] = {x0 + fx, x1, x1, x0 + fx};
+                u32 fade[4] = {o, top, bottom, o};
+                shade(xf, ys, fade);
+                shade(xs, ys, solid);
+            } else {
+                float xs[4] = {x0, x1 - fx, x1 - fx, x0}, xf[4] = {x1 - fx, x1, x1, x1 - fx};
+                u32 fade[4] = {top, o, o, bottom};
+                shade(xs, ys, solid);
+                shade(xf, ys, fade);
+            }
+        }
+    }
     // A box with round corners (radius rx across, ry down).
     static void rounded(float x0, float y0, float x1, float y1, float rx, float ry, u32 rgba)
     {
@@ -359,25 +403,28 @@ namespace RoomBar {
         u8* task;
         u8* obj;
         u8* tip;   // the hover word's model (NULL: drawn with the bar)
+        u8* tags;  // the tags' model (NULL: drawn with the bar)
         bool on;
         bool covered;
-        u32 frame, drawnFrame, tipFrame;
+        u32 frame, drawnFrame, tipFrame, tagsFrame;
         int look;
         float edge[2];
         bool hidden;   // ITEM and STAGE hidden by us
         bool failed;   // no model could be made on this task
-    } s = {NULL, NULL, NULL, false, false, 0, 0, 0, 0, {-41.3f, 41.3f}, false};
+    } s = {NULL, NULL, NULL, NULL, false, false, 0, 0, 0, 0, 0, {-41.3f, 41.3f}, false};
 
     struct Tag {
         char text[112];   // (a set's line with two 15-kana names is 70 bytes)
         bool book;
         float x0, y0, x1, y1;   // its box
-        float squeeze;
+        char shown[112];   // what is drawn: the text, or its start and "..." (not to the grid)
+        float squeeze, size;   // its letters narrowed, and made smaller (both ways)
+        bool right;   // (REX's host tags: right of its READY banner, at the screen's right)
     };
     static const int MAX_TAGS = 5;
     static struct {
         float x0, y0, x1, y1;   // the bar (x0: its bottom left corner)
-        float mid;              // its content's middle (above the accent line)
+        float mid;              // its content's middle
         float codeX, sepX, statusX;
         char line[2][100];
         int lines;
@@ -455,15 +502,51 @@ namespace RoomBar {
         g.book = book;
     }
 
-    static const float TAG_H = 60 * PY, TAG_GAP = 10 * PY, TAG_CAP = 28 * PY, TAG_BORDER = 8 * PX;
-    static const float TAG_PAD_L = 30 * PX, TAG_PAD_R = 34 * PX, TAG_SLANT = 18 * PX, BOOK_H = 40 * PY;
+    // A tag is its words on a dark band that comes in from the screen's edge and fades out past them
+    // (TAG_FADE across, TAG_SOFT at its top and bottom), with no edge or colour of its own.
+    static const float TAG_H = 60 * PY, TAG_GAP = 10 * PY, TAG_CAP = 28 * PY;
+    static const float TAG_PAD = 18 * PX, TAG_FADE = 90 * PX, TAG_SOFT = 14 * PY, BOOK_H = 40 * PY;
     static const float TAG_MAX = 14.0f;   // a tag's widest (a long ruleset's name is narrowed)
+    static const float TAG_MIN = 8.0f;
 
-    static float tagWidth(const Tag& g, float squeeze)
+    static const float TAG_SQUEEZE = 0.8f, TAG_SMALL = 0.75f;   // the narrowest letters, the smallest
+
+    static float wordsWidth(const char* t, float squeeze, float size)
     {
-        float w = TAG_BORDER + TAG_PAD_L + TAG_PAD_R + text(g.text, Labels::FONT_REGULAR, 0, 0, TAG_CAP, squeeze, 0, false);
-        if (g.book) w += iconWidth(Labels::ICON_BOOK, BOOK_H) + 16 * PX;
-        return w;
+        return text(t, Labels::FONT_REGULAR, 0, 0, TAG_CAP * size, squeeze, 0, false);
+    }
+
+    // The tag's words fitted into `most` across (its pad and book too): narrowed to TAG_SQUEEZE,
+    // then smaller to TAG_SMALL, then cut short with "..."; its width.
+    static float fitTag(Tag& g, float most)
+    {
+        copy(g.shown, g.text, sizeof(g.shown));
+        g.squeeze = g.size = 1.0f;
+        float other = TAG_PAD + (g.book ? iconWidth(Labels::ICON_BOOK, BOOK_H) + 16 * PX : 0.0f);
+        float room = most - other, tw = wordsWidth(g.shown, 1.0f, 1.0f);
+        if (tw <= room || tw <= 0.0f) return other + tw;
+        float r = room / tw;
+        if (r >= TAG_SQUEEZE) {
+            g.squeeze = r;
+            return most;
+        }
+        g.squeeze = TAG_SQUEEZE;
+        if (r >= TAG_SQUEEZE * TAG_SMALL) {
+            g.size = r / TAG_SQUEEZE;
+            return most;
+        }
+        g.size = TAG_SMALL;
+        int len = (int)strlen(g.shown);
+        while (len > 0) {
+            do len--;
+            while (len > 0 && (g.shown[len] & 0xC0) == 0x80);   // (a whole UTF-8 letter)
+            while (len > 0 && g.shown[len - 1] == ' ') len--;
+            if (len + 4 > (int)sizeof(g.shown)) continue;
+            strcpy(g.shown + len, "...");
+            tw = wordsWidth(g.shown, g.squeeze, g.size);
+            if (tw <= room) break;
+        }
+        return other + tw;
     }
 
     static void layTags(const Look& look)
@@ -496,16 +579,20 @@ namespace RoomBar {
         // Where they go: a column under the bar at the screen's left, or (REX's) the ruleset's left
         // of the READY banner and the host's right of it.
         const bool split = look.splitTop != 0.0f;
+        // The widest a tag may be: to the grid (its words stay off the portraits), though never
+        // narrower than TAG_MIN (a 4:3 screen, where the grid nearly meets its edge). A text that
+        // fits nowhere (a cut ruleset name) still names the ruleset in the RULES menu.
+        float most = TAG_MAX;
+        if (look.gridLeft != 0.0f && !split) {
+            most = look.gridLeft - (s.edge[0] + look.tagMargin);
+            if (most > TAG_MAX) most = TAG_MAX;
+            if (most < TAG_MIN) most = TAG_MIN;
+        }
         for (int i = 0; i < L.nTags; i++) {
             Tag& g = L.tags[i];
-            g.squeeze = 1.0f;
-            float w = tagWidth(g, 1.0f);
-            if (w > TAG_MAX) {
-                float w6 = tagWidth(g, 0.6f);
-                g.squeeze = w6 >= TAG_MAX ? 0.6f : 0.6f + 0.4f * (TAG_MAX - w6) / (w - w6);
-                w = tagWidth(g, g.squeeze);
-            }
+            float w = fitTag(g, most);
             const bool right = split && i >= playTags;
+            g.right = right;
             const int row = right ? i - playTags : i;
             float top = (split ? look.splitTop : L.y0 - look.tagGap) - row * (TAG_H + TAG_GAP);
             if (right) {
@@ -525,12 +612,12 @@ namespace RoomBar {
     static void layout(u8* task)
     {
         const Look& look = LOOKS[s.look];
-        const float BAR_H = 112 * PY, ACCENT = 6 * PY;
+        const float BAR_H = 112 * PY;
         L.x0 = look.left;
         L.x1 = s.edge[1] + 1.0f;
         L.y1 = look.mid + BAR_H * 0.5f;
         L.y0 = look.mid - BAR_H * 0.5f;
-        L.mid = (L.y1 + L.y0 + ACCENT) * 0.5f;
+        L.mid = (L.y1 + L.y0) * 0.5f;
         L.codeX = L.x0 + 64 * PX;
         if (in.code[0]) {
             L.sepX = L.codeX + text(in.code, Labels::FONT_BOLD, 0, 0, CODE_CAP, 1.0f, 0, false) + 22 * PX;
@@ -605,17 +692,35 @@ namespace RoomBar {
         text(w, Labels::FONT_BOLD, x0 + padX, top - h * 0.5f, cap, 1.0f, INK, true);
     }
 
-    static void drawTag(const Tag& g, const Look& look)
+    static void drawBand(const Tag& g)
     {
-        box(g.x0, g.y0, g.x1, g.y1, TAG_BG, 0.0f, TAG_SLANT);
-        box(g.x0, g.y0, g.x0 + TAG_BORDER, g.y1, look.accent);
-        float x = g.x0 + TAG_BORDER + TAG_PAD_L, cy = (g.y0 + g.y1) * 0.5f;
+        if (g.right) feathered(g.x0 - TAG_FADE, g.y0, s.edge[1] + 1.0f, g.y1, TAG_FADE, TAG_SOFT, TAG_BG, true);
+        else feathered(s.edge[0] - 1.0f, g.y0, g.x1 + TAG_FADE, g.y1, TAG_FADE, TAG_SOFT, TAG_BG);
+    }
+
+    static void drawWords(const Tag& g)
+    {
+        float x = g.right ? g.x0 + TAG_PAD : g.x0, cy = (g.y0 + g.y1) * 0.5f;
         if (g.book) {
             float bw = iconWidth(Labels::ICON_BOOK, BOOK_H);
             icon(Labels::ICON_BOOK, x + bw * 0.5f, cy, BOOK_H, BOOK);
             x += bw + 16 * PX;
         }
-        text(g.text, Labels::FONT_REGULAR, x, cy, TAG_CAP, g.squeeze, TAG_TEXT, true);
+        // (a soft shadow under the words, as the game's own lines have)
+        const float cap = TAG_CAP * g.size;
+        text(g.shown, Labels::FONT_REGULAR, x + 2 * PX, cy - 2 * PY, cap, g.squeeze, SHADOW, true);
+        text(g.shown, Labels::FONT_REGULAR, x, cy, cap, g.squeeze, TAG_TEXT, true);
+    }
+
+    // The bands (under the grid when the tags have a model of their own) and the words (with the
+    // bar: over the grid's lines, and they end before its portraits).
+    static void drawBands()
+    {
+        for (int i = 0; i < L.nTags; i++) drawBand(L.tags[i]);
+    }
+    static void drawAllWords()
+    {
+        for (int i = 0; i < L.nTags; i++) drawWords(L.tags[i]);
     }
 
     // a = b * c (3x4 affine)
@@ -685,10 +790,9 @@ namespace RoomBar {
         if (s.drawnFrame == s.frame || !begin(scn)) return;
         s.drawnFrame = s.frame;
         const Look& look = LOOKS[s.look];
-        // the bar, the accent line under it, the code and its stroke
-        const float ACCENT = 6 * PY, SLANT = 40 * PX;
+        // the bar, the code and its stroke
+        const float SLANT = 40 * PX;
         box(L.x0, L.y0, L.x1, L.y1, BAR_BG, SLANT);
-        box(L.x0, L.y0, L.x1, L.y0 + ACCENT, look.accent);
         if (in.code[0]) {
             text(in.code, Labels::FONT_BOLD, L.codeX, L.mid, CODE_CAP, 1.0f, WHITE, true);
             const float SH = 84 * PY, SKEW = 84 * 0.364f * PX, SW = 10 * PX;   // (skewed 20 degrees)
@@ -709,7 +813,8 @@ namespace RoomBar {
         for (int b = 0; b < BUTTONS; b++) {
             if (in.show[b]) drawButton(b, look);
         }
-        for (int i = 0; i < L.nTags; i++) drawTag(L.tags[i], look);
+        if (!s.tags) drawBands();   // (no model of their own: over the grid)
+        drawAllWords();
         if (!s.tip) drawHoverTag();   // (no model of its own: under the hand)
         G3D_INVALIDATE(0x7FF);
         g_roomBar.drawn++;
@@ -720,6 +825,14 @@ namespace RoomBar {
         if (L.hovered < 0 || s.tipFrame == s.frame || !begin(scn)) return;
         s.tipFrame = s.frame;
         drawHoverTag();
+        G3D_INVALIDATE(0x7FF);
+    }
+
+    static void drawTagsModel(u8* scn)
+    {
+        if (s.tagsFrame == s.frame || !begin(scn)) return;
+        s.tagsFrame = s.frame;
+        drawBands();
         G3D_INVALIDATE(0x7FF);
     }
 
@@ -736,12 +849,19 @@ namespace RoomBar {
     {
         if (timing == 4) drawTip(scn);
     }
+    static void cbDrawTags(Callback*, u32 timing, u8* scn, u32, void*)
+    {
+        if (timing == 4) drawTagsModel(scn);
+    }
     static void* const VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
                                     (void*)cbDraw, (void*)cbDraw};
     static void* const TIP_VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
                                         (void*)cbDrawTip, (void*)cbDrawTip};
+    static void* const TAGS_VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
+                                         (void*)cbDrawTags, (void*)cbDrawTags};
     static Callback s_callback = {VTABLE};
     static Callback s_tipCallback = {TIP_VTABLE};
+    static Callback s_tagsCallback = {TAGS_VTABLE};
 
     // A model's draws to `cb` (once: the model keeps it).
     static void attach(u8* obj, Callback* cb)
@@ -901,6 +1021,7 @@ namespace RoomBar {
             s.task = task;
             s.obj = NULL;   // (the old ones went with their task: taskGone)
             s.tip = NULL;
+            s.tags = NULL;
             for (int i = 0; i < 4; i++) s_hands[i].scn = NULL;
             s.hidden = false;
             s.failed = false;
@@ -914,6 +1035,8 @@ namespace RoomBar {
                 if (!s.obj && !s.failed) {
                     s.obj = make(task, PRIORITY);
                     if (s.obj) s.tip = make(task, TIP_PRIORITY);   // (none: the word drawn with the bar)
+                    // (none, or REX's tags beside its READY banner: drawn with the bar)
+                    if (s.obj && LOOKS[lookOf(task)].splitTop == 0.0f) s.tags = make(task, TAGS_PRIORITY);
                 }
                 s.on = s.obj != NULL;
             }
@@ -931,6 +1054,7 @@ namespace RoomBar {
         s.look = lookOf(task);
         attach(s.obj, &s_callback);
         attach(s.tip, &s_tipCallback);
+        attach(s.tags, &s_tagsCallback);
         layout(task);
         // for tests
         g_roomBar.on = 1;
@@ -978,8 +1102,10 @@ namespace RoomBar {
         if (task && task == s.task && s.obj) {
             destroy(s.obj);
             if (s.tip) destroy(s.tip);
+            if (s.tags) destroy(s.tags);
             s.obj = NULL;
             s.tip = NULL;
+            s.tags = NULL;
             for (int i = 0; i < 4; i++) s_hands[i].scn = NULL;
             s.task = NULL;
             s.on = false;
