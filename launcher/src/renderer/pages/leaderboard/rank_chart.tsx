@@ -23,6 +23,9 @@ const TIERS: { tier: RankTier; color: string }[] = [
   { tier: "legendary", color: "#f6c448" },
 ];
 
+/** The first tier whose column shows its "Top %" (Emerald): the ones below it show none (Sarah's board). */
+const SHARE_FROM_TIER = 3;
+
 /** How long the counts are shown again without asking (they change a set at a time). */
 const COUNTS_STALE_MS = 5 * 60_000;
 
@@ -92,8 +95,8 @@ function rangeOf(floors: (number | null)[], index: number): string {
 
 /**
  * The rank chart: one column per tier, rising left to right like steps, each with its divisions' badges (1 at the top)
- * and their rating ranges, and at its foot the share of placed players at that tier or higher ("Top 4.12%", once the
- * counts are in; an older server has none). No words but the title (Sarah's board).
+ * and their rating ranges, and, from Emerald up, at its foot the share of placed players at that tier or higher ("Top 4.12%",
+ * once the counts are in; an older server has none). No words but the title (Sarah's board).
  */
 export const RankChartDialog = ({
   open,
@@ -125,7 +128,7 @@ export const RankChartDialog = ({
               tier === "legendary"
                 ? [{ rank: { tier, division: null }, index: lowest }]
                 : ([1, 2, 3] as const).map((division) => ({ rank: { tier, division }, index: lowest + 3 - division }));
-            const top = topShare(counts, lowest);
+            const top = t >= SHARE_FROM_TIER ? topShare(counts, lowest) : null;
             return (
               <div
                 key={tier}

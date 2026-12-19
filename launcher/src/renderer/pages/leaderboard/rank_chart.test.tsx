@@ -56,7 +56,11 @@ describe("RankChartDialog", () => {
       <RankChartDialog open={true} onClose={onClose} counts={counts([90, ...Array.from({ length: 18 }, () => 5)])} />,
     );
     expect(screen.getByTestId("rank-chart-legendary").textContent).toContain("Top 2.78%");
-    expect(screen.getByTestId("rank-chart-bronze").textContent).toContain("Top 100%");
+    expect(screen.getByTestId("rank-chart-emerald").textContent).toContain("Top 27.78%");
+    // Below Emerald, no share.
+    for (const tier of ["bronze", "silver", "gold"]) {
+      expect(screen.getByTestId(`rank-chart-${tier}`).textContent).not.toContain("Top");
+    }
 
     fireEvent.click(screen.getByTestId("rank-chart-close"));
     expect(onClose).toHaveBeenCalled();
