@@ -153,8 +153,9 @@ impl Lines {
 
 async fn run_trace(trace: &TraceCommand, address: &str, timeout_ms: f64) -> Result<Hops, TraceError> {
     let mut hops: HashSet<u64> = HashSet::new();
-    // spawn(trace.command, trace.args(address), { stdio: ["ignore", "pipe", "ignore"] }), as Node starts it.
-    let options = NodeSpawnOptions { stdio: [NodeStdio::Ignore, NodeStdio::Pipe, NodeStdio::Ignore], ..Default::default() };
+    // spawn(trace.command, trace.args(address), { stdio: ["ignore", "pipe", "ignore"], windowsHide: true }): the
+    // launcher has no console, so without it each tracert opened a window of its own (bug report #843).
+    let options = NodeSpawnOptions { stdio: [NodeStdio::Ignore, NodeStdio::Pipe, NodeStdio::Ignore], windows_hide: true, ..Default::default() };
     let mut child = match node_spawn::spawn(&trace.command, &(trace.args)(address), &options) {
         Ok(child) => child,
         // Without this a missing program would be an error of the whole check (spawn ... ENOENT).

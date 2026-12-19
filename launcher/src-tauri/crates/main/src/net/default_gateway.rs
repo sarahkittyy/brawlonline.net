@@ -29,9 +29,10 @@ impl Spawner for NodeSpawner {
     fn spawn(&self, cmds: Vec<String>, input: Option<String>) -> BoxFuture<'_, Result<String, GatewayError>> {
         Box::pin(async move {
             let failed = || GatewayError("Error while parsing node command".into());
-            // spawn(cmds[0], cmds.slice(1), { stdio: ["pipe", "pipe", "ignore"] }), as Node starts it.
-            // (No windowsHide: README.md, "Behaviours to know".)
-            let options = NodeSpawnOptions { stdio: [NodeStdio::Pipe, NodeStdio::Pipe, NodeStdio::Ignore], ..Default::default() };
+            // spawn(cmds[0], cmds.slice(1), { stdio: ["pipe", "pipe", "ignore"], windowsHide: true }): the
+            // launcher has no console, so without it powershell.exe opened a window of its own (bug report #843).
+            let options =
+                NodeSpawnOptions { stdio: [NodeStdio::Pipe, NodeStdio::Pipe, NodeStdio::Ignore], windows_hide: true, ..Default::default() };
             let mut child = node_spawn::spawn(&cmds[0], &cmds[1..], &options).map_err(|_| failed())?;
             let mut stdin = child.stdin.take();
             // Input that is not empty is written and the pipe closed (`end()`); else the pipe stays

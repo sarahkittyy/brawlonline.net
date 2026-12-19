@@ -159,8 +159,7 @@ electron-updater quirks the engine keeps: the download's redirects have no limit
 drops the port; the `minimumSystemVersion` line prints the OS version twice; "Update has already been
 downloaded to <path>)." has a stray parenthesis; a hex `sha512` downloads again at every check; only
 a `null` `fileName` in update-info.json is a damaged entry; a file URL starting with `/` drops the
-feed's path; `installUpdate` answers `{ success: true }` as soon as the installer was asked to run;
-PowerShell (signature check) runs without `windowsHide`.
+feed's path; `installUpdate` answers `{ success: true }` as soon as the installer was asked to run.
 
 ## What packaging must keep
 
@@ -198,8 +197,8 @@ wevtutil, journalctl and dmesg, cmd.exe with PowerShell, the traceroute, the def
 programs and the installer start through ppo-common's `node_exec` and `node_spawn`: libuv's search
 (the current folder, then `PATH`, not System32 first), command line, environment block without the
 Windows-hidden `=` names, handles, flags and job; `maxBuffer` counted and cut as Node does.
-`tracert` and the default gateway's `powershell` start without `windowsHide`, so each shows a console
-window while it runs when the launcher has none.
+Every one of them starts with `windowsHide` (no console window: the launcher has none, so a console
+program would open one of its own; bug reports #786 and #843).
 
 ## Behaviours to know
 
