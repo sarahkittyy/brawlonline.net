@@ -26,6 +26,21 @@
   --overlay-shadow: 0 2px 6px rgb(0 0 0 / 35%), 0 14px 36px rgb(0 0 0 / 45%);
 }
 
+/*
+ * Linux (WebKitGTK, root attribute set by blur_free_shadows.ts): the same layers with shadows that have no blur. WebKitGTK paints on
+ * the CPU there (hardware acceleration off, no GPU, or Skia's CPU path), and a blurred box-shadow costs about the same
+ * whatever its size: anything that changes over a card (a hover, a row coming in) paints the card's blurred shadow
+ * again. Measured in WSLg at 1280 x 750 (bug #847), a full repaint of Play took 33 ms with these tokens blurred (34
+ * frames a second), Other Games 41.5 and Replays 55.5 frames a second; with the tokens below, 60 to 62, the same as
+ * with no shadows at all. Leaderboard and Rulesets, which have no cards, were at 62 either way. Stepped spreads stand
+ * in for the soft edge.
+ */
+:root[data-blur-free-shadows] {
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), 0 1px 0 rgb(0 0 0 / 30%), 0 3px 0 rgb(0 0 0 / 14%);
+  --shell-shadow: 0 0 0 1px rgb(0 0 0 / 30%), 0 0 0 3px rgb(0 0 0 / 14%), 0 0 0 6px rgb(0 0 0 / 7%);
+  --overlay-shadow: 0 0 0 1px rgb(0 0 0 / 35%), 0 2px 0 1px rgb(0 0 0 / 25%), 0 5px 0 2px rgb(0 0 0 / 12%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --rise: 0px;

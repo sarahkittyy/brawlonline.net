@@ -125,6 +125,11 @@ Skia on the GPU path through llvmpipe: without them 59 to 61. With a real GPU th
 page's DOMContentLoaded takes 130 to 200 ms. The numbers were read with the page probe
 (`PPO_TEST_PAGE_PROBE`, test mode: a script run in the page once loaded, its answer on stderr).
 
+Blurred box-shadows are the page's biggest drawing cost here, also with hardware acceleration off
+(bug #847): a full repaint of Play took about 30 ms at 1280 x 750 with the cards' and sidebars'
+blurred shadows and 16 ms without, whatever the blur radius. On Linux the page's shadow tokens
+have no blur (`data-blur-free-shadows`, docs/design/depth-and-motion.md section 11).
+
 ## Building
 
 Ubuntu 24.04 (x64, or arm64 for the arm64 AppImage), with:
