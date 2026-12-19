@@ -1,16 +1,25 @@
 /* The rank chart (rank_chart.tsx): the "?" by the leaderboard's Rank head, and its popup of tier columns rising like
    steps. */
 
-/* Out of the flow where it sits (after the word), so the head's word stays centred over the badges. */
+/* The Rank head's word with the "?" out of the flow after it, so the word stays centred over the badges and the "?"
+   sits on the word's middle, whatever the head's font. */
+.head {
+  position: relative;
+}
+
 .help {
   all: unset;
   position: absolute;
+  top: 50%;
+  left: 100%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 14px;
   height: 14px;
-  margin: 5px 0 0 5px;
+  margin-left: 5px;
+  box-sizing: border-box;
   border-radius: 50%;
   border: 1px solid var(--text-very-dim);
   font-size: 10px;

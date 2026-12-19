@@ -30,10 +30,10 @@ const SHARE_FROM_TIER = 3;
 const COUNTS_STALE_MS = 5 * 60_000;
 
 /**
- * The small grey "?" beside the leaderboard's Rank head: opens the rank chart for the leaderboard's game (`game`, mm's
- * ladder id; Project+'s without it).
+ * The leaderboard's Rank head: the word (`label`) with a small grey "?" just after it that opens the rank chart for the
+ * leaderboard's game (`game`, mm's ladder id; Project+'s without it).
  */
-export const RankChartButton = React.memo(function RankChartButton({ game }: { game?: string }) {
+export const RankChartHead = React.memo(function RankChartHead({ label, game }: { label: string; game?: string }) {
   const [open, setOpen] = useState(false);
   const { backendService } = useServices();
   const counts = useQuery({
@@ -44,7 +44,8 @@ export const RankChartButton = React.memo(function RankChartButton({ game }: { g
     retry: false,
   });
   return (
-    <>
+    <span className={styles.head}>
+      {label}
       <button
         type="button"
         className={styles.help}
@@ -55,7 +56,7 @@ export const RankChartButton = React.memo(function RankChartButton({ game }: { g
         ?
       </button>
       <RankChartDialog open={open} counts={counts.data} onClose={() => setOpen(false)} />
-    </>
+    </span>
   );
 });
 
@@ -83,20 +84,17 @@ export function topShare(counts: RankCounts | undefined, index: number): string 
   return `${pct.toFixed(2)}%`;
 }
 
-/** A rank's rating range: `<1050` (Bronze 3), `1625-1749`, `2250+` (Legendary). */
-function rangeOf(floors: (number | null)[], index: number): string {
+/** The rating that reaches a rank (`1625`); empty for Bronze 3, where every placed player starts. */
+function thresholdOf(floors: (number | null)[], index: number): string {
   const floor = floors[index];
-  const next = floors[index + 1];
-  if (floor == null) {
-    return next != null ? `<${next}` : "";
-  }
-  return next != null ? `${floor}–${next - 1}` : `${floor}+`;
+  return floor != null ? String(floor) : "";
 }
 
 /**
  * The rank chart: one column per tier, rising left to right like steps, each with its divisions' badges (1 at the top)
- * and their rating ranges, and, from Emerald up, at its foot the share of placed players at that tier or higher ("Top 4.12%",
- * once the counts are in; an older server has none). No words but the title (Sarah's board).
+ * and the rating that reaches each (no ranges, Sarah's board), and, from Emerald up, at its foot the share of placed
+ * players at that tier or higher ("Top 4.12%", once the counts are in; an older server has none). No words but the
+ * title (Sarah's board).
  */
 export const RankChartDialog = ({
   open,
@@ -143,7 +141,7 @@ export const RankChartDialog = ({
                       className={tier === "legendary" ? `${styles.division} ${styles.legendary}` : styles.division}
                     >
                       <RankBadge rank={rank} size={tier === "legendary" ? "large" : "small"} />
-                      <span className={styles.range}>{rangeOf(floors, index)}</span>
+                      <span className={styles.range}>{thresholdOf(floors, index) || "\u00a0"}</span>
                     </div>
                   ))}
                   <div className={styles.riser} />

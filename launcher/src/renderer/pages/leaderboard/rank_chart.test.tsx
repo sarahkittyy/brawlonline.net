@@ -47,9 +47,11 @@ describe("RankChartDialog", () => {
     const onClose = vi.fn();
     const { rerender } = render(<RankChartDialog open={true} onClose={onClose} />);
     expect(screen.getByText("Rank ELO Chart")).toBeTruthy();
-    expect(screen.getByText("<1050")).toBeTruthy();
-    expect(screen.getByText("1625–1749")).toBeTruthy();
-    expect(screen.getByText("2250+")).toBeTruthy();
+    // Each rank's threshold alone, no ranges; Bronze 3 (where everyone starts) none.
+    expect(screen.getByText("1050")).toBeTruthy();
+    expect(screen.getByText("1625")).toBeTruthy();
+    expect(screen.getByText("2250")).toBeTruthy();
+    expect(screen.queryByText(/[–<+]/)).toBeNull();
     expect(screen.queryByText(/^Top /)).toBeNull();
 
     rerender(
