@@ -14,6 +14,7 @@ python tools/staging/staging.py server mail          # the sign-up verification 
 python tools/staging/staging.py server seed-fake     # fake players, rooms, live games, history
 python tools/staging/staging.py status
 python tools/staging/staging.py down                 # stop clients and server; the database stays
+python tools/staging/staging.py test                 # CI's tests on main: `linux test`, then `win test`
 ```
 
 ## What it sets up
@@ -171,6 +172,39 @@ controls: the controller while no staging client running on that machine (any st
 the keyboard. Each Run is logged in to its profile's account ("Accounts" above), so Run 2v2 is
 Red, Blue, Yellow and Green. Run 2v2 puts profile a on the controller and b on the keyboard on each machine. The
 engine a client plays with is its profile's Settings > Game "Play Project+ with".
+
+The panel's Tests section runs CI's tests on `main` ("CI's tests before a push" below): Linux,
+Windows, or Test both. Each row shows the last run's commit, passed or failed, how far behind
+`main` it is, and the failed steps with their first failed tests. Ship's Push launcher line says
+whether both passed on the commit it would push, with a Run tests button, and the push's confirm
+says so when they did not. Tests count as builds there: one at a time, never beside a build.
+
+## CI's tests before a push
+
+`linux test` and `win test` run the tests CI runs on a commit (`.github/workflows/client.yml`), so
+a test that fails does so before the push instead of in CI. Every step runs even after another
+failed; the failed tests are named at the end, and each result is kept in
+`run/staging/tests/<linux|win>.json` (what the board shows). `--ref` as for builds (default `main`,
+committed work only).
+
+- **Linux** (`linux test`): the `linux` job's steps, in the WSL distro `linux_distro` in
+  `config.json` names (default `BrawlTauriLinux`: Ubuntu 24.04 with Node 24 in `~/node`, rustup and
+  WebKitGTK's headers). A `git archive` of the commit is copied into `~/brawl-ci-tests/src` there
+  with rsync by checksum, so only changed files get new times and cargo rebuilds only what changed;
+  `src` is a repository of its own with one commit of those files, as the page's build stamps
+  `git rev-parse --short HEAD`. The rank badges are placeholders (no token). Then `npm ci` when
+  `package-lock.json` changed, `npm run typecheck`, `npm run build`, `npm test`, and the launcher
+  crates' `cargo-nextest run --workspace --locked --profile ci` with `TZ=America/New_York`, target
+  folder `~/brawl-ci-tests/target`.
+- **Windows** (`win test`): the `windows-tests` job (CI runs it only when `CLIENT_WINDOWS_TESTS` is
+  `true`, so otherwise this is where they run): the commit in `run/staging/src` (as `win build`),
+  `npm ci` when needed, then `cargo-nextest run --workspace --locked --profile ci` with the dev
+  profile's debug info and incremental files off, target folder `run/staging/test-target`. This
+  PC's time zone should be Eastern, as two tests' reference data are; a test that fails with "a
+  connection of this computer to itself did not get through" met this PC's loopback stalls.
+- cargo-nextest is the version and sha256 the commit's `client.yml` pins, downloaded once into
+  `run/staging/tools`.
+- The macOS job runs no tests: what fails there fails to build (`mac build`).
 
 ## Builds
 

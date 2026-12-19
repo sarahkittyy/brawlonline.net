@@ -9,6 +9,7 @@ macOS clients built from one commit, set up like fresh installs that talk only t
     python tools/staging/staging.py mac run --fresh
     python tools/staging/staging.py server mail          # sign-up verification links
     python tools/staging/staging.py down                 # stop everything (the database stays)
+    python tools/staging/staging.py test                 # CI's tests on main: Linux (WSL), then Windows
 
 A second staging beside the first, for a branch whose server the first's database cannot go back
 from (a new migration): `--stage NAME` before the command, or STAGING_STAGE=NAME. It has its own
@@ -2119,6 +2120,262 @@ def mac_reset(args: argparse.Namespace) -> None:
     say(f"deleted the Mac profile {args.profile} (the next start is a fresh install)")
 
 
+# --------------------------------------------------------------------------- CI's tests, before a push
+#
+# `linux test` and `win test` run on a commit the tests CI runs on it (.github/workflows/client.yml), so a
+# test that fails does so here before a push rather than in CI after it (docs/staging.md "CI's tests before
+# a push"):
+#   linux  the `linux` job's "Launcher checks and tests" (npm typecheck, the page's build, vitest) and its
+#          "Rust tests" (cargo-nextest --profile ci, TZ America/New_York), in the WSL distro config.json
+#          `linux_distro` names (default BrawlTauriLinux: Ubuntu 24.04 with Node 24, rustup and WebKitGTK's
+#          headers), on the commit's files in ~/brawl-ci-tests/src there.
+#   win    the `windows-tests` job (CI runs it only when CLIENT_WINDOWS_TESTS is "true"; otherwise this is
+#          the only place they run): cargo-nextest --profile ci in the staging worktree, target folder
+#          run/staging/test-target.
+# The macOS job runs no tests: what fails there fails to build (`mac build`). Every step runs even after
+# another failed, the failed tests are named at the end, and each result is kept in
+# run/staging/tests/<linux|win>.json for the agent board's Builds panel.
+
+TESTS = STAGE / "tests"
+TEST_TARGET = STAGE / "test-target"
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+# A failed test's line: cargo-nextest's "FAIL [ 0.012s] ppo-main::watchers some_test" (or TIMEOUT, SIGSEGV ...),
+# vitest's "FAIL  src/x.test.ts > suite > test", tsc's "src/x.ts(12,3): error TS2322: ...".
+FAILED_LINE = {
+    "nextest": re.compile(r"^\s*(?:FAIL|TIMEOUT|SIG[A-Z]+|ABORT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\s*\d+\)\s+)?(\S.*?)\s*$"),
+    "vitest": re.compile(r"^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?\b.*?)\s*$"),
+    "tsc": re.compile(r"^(\S.*?\(\d+,\d+\): error TS\d+.*?)\s*$"),
+}
+# nextest's status lines, which end a failed test's output.
+NEXTEST_STATUS = re.compile(r"^\s*(?:PASS|FAIL|TIMEOUT|SLOW|SIG[A-Z]+|ABORT|LEAK|LEAK-FAIL|TERMINATING|START|RETRY|TRY \d+)\b|^\s*(?:Summary|Cancelling|Starting)\b")
+# What ppo-common's testing::loopback says of a test that failed while connections of this PC to itself were held
+# up (this PC's loopback stalls, docs/ci.md "Launcher tests"): not the test's fault, and not something CI meets.
+LOOPBACK_STALL = "a connection of this computer to itself did not get through"
+
+
+def split_stalled(lines: list[str], failed: list[str]) -> tuple[list[str], list[str]]:
+    """nextest's failed tests: (failed, held up by this PC's loopback stalls), by each one's output."""
+    stalled: set[str] = set()
+    current = None
+    for line in lines:
+        m = FAILED_LINE["nextest"].match(line)
+        if m:
+            current = m.group(1)
+        elif NEXTEST_STATUS.match(line):
+            current = None
+        elif current and LOOPBACK_STALL in line:
+            stalled.add(current)
+    return [f for f in failed if f not in stalled], [f for f in failed if f in stalled]
+
+
+def nextest_pin(sha: str, triple: str) -> tuple[str, str]:
+    """cargo-nextest's version and its `triple` archive's sha256, as the commit's client.yml pins them."""
+    yml = git("show", f"{sha}:.github/workflows/client.yml")
+    for chunk in re.split(r"(?m)^(?=\s*NEXTEST_VERSION:)", yml)[1:]:
+        if f"-{triple}.tar.gz" in chunk:
+            v = re.search(r"NEXTEST_VERSION:\s*(\S+)", chunk)
+            h = re.search(r"NEXTEST_SHA256:\s*([0-9a-f]{64})", chunk)
+            if v and h:
+                return v.group(1), h.group(1)
+    die(f"client.yml at {sha[:10]} pins no cargo-nextest for {triple}")
+    raise AssertionError
+
+
+def nextest_archive(sha: str, triple: str) -> tuple[str, Path]:
+    """The pinned cargo-nextest archive, downloaded once into run/staging/tools (sha256 checked)."""
+    version, digest = nextest_pin(sha, triple)
+    f = STAGE / "tools" / f"cargo-nextest-{version}-{triple}.tar.gz"
+    if not f.exists() or hashlib.sha256(f.read_bytes()).hexdigest() != digest:
+        url = (f"https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/"
+               f"cargo-nextest-{version}-{triple}.tar.gz")
+        say(f"downloading cargo-nextest {version} ({triple})")
+        with urllib.request.urlopen(url, timeout=120) as r:
+            data = r.read()
+        if hashlib.sha256(data).hexdigest() != digest:
+            die(f"{url}: sha256 is not client.yml's {digest}")
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+    return version, f
+
+
+def run_shown(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> tuple[int, list[str]]:
+    """Runs a command with its output shown as it comes (the board's task log) and kept, colours taken out."""
+    say("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT)
+    lines = []
+    assert p.stdout
+    for raw in p.stdout:
+        line = ANSI.sub("", raw.decode("utf-8", "replace").rstrip("\r\n"))
+        lines.append(line)
+        sys.stdout.buffer.write((line + "\n").encode("utf-8"))
+        sys.stdout.flush()
+    return p.wait(), lines
+
+
+class TestRun:
+    """One platform's test steps on a commit: each step's outcome and failed tests, saved and summed up."""
+
+    def __init__(self, platform: str, sha: str, ref: str) -> None:
+        self.platform, self.sha, self.ref = platform, sha, ref
+        self.steps: list[dict] = []
+        self.started = time.time()
+        job = "linux" if platform == "linux" else "windows-tests"
+        say(f"testing {sha[:10]} ({git('log', '-1', '--format=%s', sha)[:70]}) as CI's {job} job does")
+
+    def step(self, name: str, cmd: list[str], kind: str | None = None, **kw) -> bool:
+        say(f"== {name}")
+        t = time.time()
+        rc, lines = run_shown(cmd, **kw)
+        pat = FAILED_LINE.get(kind or "")
+        failed = list(dict.fromkeys(m.group(1) for m in map(pat.match, lines) if m)) if pat else []
+        stalled: list[str] = []
+        if kind == "nextest":
+            failed, stalled = split_stalled(lines, failed)
+        # A run whose only failures were held up by loopback stalls passed as far as CI is concerned.
+        ok = rc == 0 or (bool(stalled) and not failed)
+        self.steps.append({"name": name, "ok": ok, "code": rc, "failed": failed[:200], "stalled": stalled[:200],
+                           "seconds": round(time.time() - t)})
+        if stalled:
+            say(f"{name}: {len(stalled)} held up by this PC's loopback stalls (not a fault of theirs; CI doesn't "
+                "meet them)" + "".join(f"\n    {f}" for f in stalled[:30]))
+        if not ok:
+            say(f"{name} failed (exit {rc})" + "".join(f"\n    {f}" for f in failed[:30]))
+        return ok
+
+    def skip(self, name: str, why: str) -> None:
+        say(f"== {name}: not run ({why})")
+        self.steps.append({"name": name, "ok": False, "skipped": why, "failed": []})
+
+    def finish(self) -> None:
+        ok = all(s["ok"] for s in self.steps)
+        TESTS.mkdir(parents=True, exist_ok=True)
+        result = {"platform": self.platform, "sha": self.sha, "ref": self.ref, "ok": ok,
+                  "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "seconds": round(time.time() - self.started),
+                  "steps": self.steps}
+        (TESTS / f"{self.platform}.json").write_text(json.dumps(result, indent=1) + "\n")
+        name = "Linux" if self.platform == "linux" else "Windows"
+        stalled = sum(len(s.get("stalled", [])) for s in self.steps)
+        if ok:
+            say(f"{name}: every step passed on {self.sha[:10]} ({result['seconds'] // 60} min)"
+                + (f", but {stalled} test(s) were held up by loopback stalls" if stalled else ""))
+            return
+
+        def what(s: dict) -> str:
+            if s.get("skipped"):
+                return f"{s['name']} not run"
+            n = len(s["failed"])
+            if not n:
+                return f"{s['name']} failed"
+            return f"{s['name']}: {n} failed ({', '.join(s['failed'][:3])}{', ...' if n > 3 else ''})"
+        die(f"{name}: " + "; ".join(what(s) for s in self.steps if not s["ok"]))
+
+
+def linux_test(args: argparse.Namespace) -> None:
+    if not IS_WINDOWS:
+        die("`linux test` runs on Windows, in WSL")
+    distro = load_config().get("linux_distro") or "BrawlTauriLinux"
+    sha = resolve_ref(args.ref)
+    below_normal_priority()
+    tr = TestRun("linux", sha, args.ref)
+    TESTS.mkdir(parents=True, exist_ok=True)
+    tar = TESTS / "linux-src.tar"
+    run(["git", "archive", "--format=tar", "-o", str(tar), sha])
+    version, nx = nextest_archive(sha, "x86_64-unknown-linux-gnu")
+
+    def wsl_path(p: Path) -> str:
+        p = p.resolve()
+        return f"/mnt/{p.drive[0].lower()}{p.as_posix()[2:]}"
+
+    # Without the Windows folders WSL adds to PATH (/mnt/c/...): as on CI's runner, a program that isn't there is
+    # ENOENT, where those folders made it EACCES (four tests of programs that are not installed failed so).
+    def sh(script: str) -> list[str]:
+        prelude = ('set -eo pipefail; export W="$HOME/brawl-ci-tests" NO_COLOR=1 FORCE_COLOR=0 '
+                   'CARGO_TERM_COLOR=never PATH="$(printf %s "$PATH" | tr : "\\n" | grep -v "^/mnt/" | paste -sd:)"; ')
+        return ["wsl.exe", "-d", distro, "-e", "bash", "-lc", prelude + script]
+
+    # The commit's files into ~/brawl-ci-tests/src, only the changed ones rewritten (rsync by checksum: an archive
+    # gives every file the commit's time, which would rebuild every crate of the workspace); node_modules stays.
+    # The rank badges are placeholders (tools/rank-badges/fetch_badges.sh without a token), as on a fork. The page's
+    # build stamps `git rev-parse --short HEAD`, so src is also a repository of its own with one commit of the files
+    # (its hash is not the commit's; the message names it).
+    if not tr.step("Source and dependencies", sh(
+            f'mkdir -p "$W/in" "$W/src" "$W/nextest-{version}"; rm -rf "$W/in"; mkdir "$W/in"; '
+            f'tar -xf {shlex.quote(wsl_path(tar))} -C "$W/in"; '
+            '(cd "$W/in" && bash tools/rank-badges/fetch_badges.sh); '
+            'rsync -rlc --delete --exclude /launcher/node_modules --exclude /.git "$W/in/" "$W/src/"; rm -rf "$W/in"; '
+            '[ -d "$W/src/.git" ] || git -C "$W/src" init -q; '
+            'git -C "$W/src" add -A && git -C "$W/src" -c user.name=staging -c user.email=staging@localhost '
+            f'commit -q --allow-empty -m "{sha}"; '
+            f'[ -x "$W/nextest-{version}/cargo-nextest" ] || tar -xzf {shlex.quote(wsl_path(nx))} -C "$W/nextest-{version}"; '
+            'cd "$W/src/launcher"; lock=$(sha256sum package-lock.json | cut -c1-64); '
+            'if [ "$(cat node_modules/.ci-tests-lock 2>/dev/null)" != "$lock" ]; then '
+            'npm ci --no-audit --no-fund; echo "$lock" > node_modules/.ci-tests-lock; fi')):
+        for name in ("Typecheck", "Page build", "Launcher tests (vitest)", "Rust tests (nextest)"):
+            tr.skip(name, "no source or dependencies")
+        tr.finish()
+        return
+    tr.step("Typecheck", sh('cd "$W/src/launcher" && npm run typecheck'), "tsc")
+    # (The tests read the built page.)
+    if tr.step("Page build", sh('cd "$W/src/launcher" && nice -n 19 npm run build')):
+        tr.step("Launcher tests (vitest)", sh('cd "$W/src/launcher" && nice -n 19 npm test'), "vitest")
+    else:
+        tr.skip("Launcher tests (vitest)", "they read the built page")
+    # Two tests' recorded reference data hold local times of New York (as the CI job's TZ).
+    tr.step("Rust tests (nextest)", sh(
+        f'cd "$W/src/launcher/src-tauri" && TZ=America/New_York CARGO_TARGET_DIR="$W/target" nice -n 19 '
+        f'"$W/nextest-{version}/cargo-nextest" nextest run --workspace --locked --profile ci --color never '
+        '-j "$(nproc)"'), "nextest")
+    tr.finish()
+
+
+def win_test(args: argparse.Namespace) -> None:
+    if not IS_WINDOWS:
+        die("`win test` runs on Windows")
+    sha = resolve_ref(args.ref)
+    below_normal_priority()
+    tr = TestRun("win", sha, args.ref)
+    prepare_worktree(sha)
+    launcher = SRC / "launcher"
+    version, nx = nextest_archive(sha, "x86_64-pc-windows-msvc")
+    exe = STAGE / "tools" / f"nextest-{version}" / "cargo-nextest.exe"
+    if not exe.exists():
+        with tarfile.open(nx) as t:
+            t.extractall(exe.parent, filter="data")
+    zone = subprocess.run(["tzutil", "/g"], capture_output=True, text=True).stdout.strip()
+    if zone != "Eastern Standard Time":
+        say(f"note: this PC's time zone is {zone!r}, not Eastern (CI's): two tests' recorded local times may differ")
+    # As the CI job: npm ci first (some tests run the launcher's Node scripts), the dev profile without debug info
+    # or incremental files.
+    lock = hashlib.sha256((launcher / "package-lock.json").read_bytes()).hexdigest()
+    marker = launcher / "node_modules" / ".staging-lock"
+    if (not marker.exists() or marker.read_text() != lock) and not tr.step(
+            "Dependencies", ["cmd", "/c", "npm ci --no-audit --no-fund"], cwd=launcher):
+        tr.skip("Rust tests (nextest)", "npm ci failed")
+        tr.finish()
+        return
+    if marker.parent.exists():
+        marker.write_text(lock)
+    env = dict(os.environ, CARGO_TARGET_DIR=str(TEST_TARGET), CARGO_INCREMENTAL="0", CARGO_PROFILE_DEV_DEBUG="0",
+               CARGO_TERM_COLOR="never", NO_COLOR="1")
+    tr.step("Rust tests (nextest)", [str(exe), "nextest", "run", "--workspace", "--locked", "--profile", "ci",
+                                     "--color", "never"], "nextest", cwd=launcher / "src-tauri", env=env)
+    tr.finish()
+
+
+def test_both(args: argparse.Namespace) -> None:
+    """Linux, then Windows; fails if either did."""
+    failed = []
+    for name, fn in (("linux", linux_test), ("win", win_test)):
+        try:
+            fn(args)
+        except SystemExit as e:
+            if e.code:
+                failed.append(name)
+    if failed:
+        die(f"failed on {' and '.join(failed)}: see each one's last line above")
+
+
 # --------------------------------------------------------------------------- whole environment
 
 
@@ -2231,6 +2488,19 @@ def main() -> None:
         if area == "mac":
             cs.add_parser("setup", help="check the Mac's tools (nvm Node 24, Qt) and add the ccache shim"
                           ).set_defaults(func=mac_setup)
+        else:
+            p = cs.add_parser("test", help="the tests CI's windows-tests job runs, on a commit")
+            p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
+            p.set_defaults(func=win_test)
+
+    c = sub.add_parser("linux", help="CI's Linux tests in WSL")
+    cs = c.add_subparsers(dest="cmd", required=True)
+    p = cs.add_parser("test", help="the tests CI's linux job runs (typecheck, page build, vitest, nextest), on a commit")
+    p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
+    p.set_defaults(func=linux_test)
+    p = sub.add_parser("test", help="CI's tests on a commit: `linux test`, then `win test`")
+    p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
+    p.set_defaults(func=test_both)
 
     c = sub.add_parser("emissary", help="EmissaryRecomp for this stage's launchers")
     cs = c.add_subparsers(dest="cmd", required=True)
