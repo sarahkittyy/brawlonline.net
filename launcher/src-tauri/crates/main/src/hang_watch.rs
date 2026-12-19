@@ -121,9 +121,13 @@ impl WindowWatch {
         (self.log)(&format!("The launcher's page responds again after {} s", js::to_fixed(((self.now)() - since) / 1000.0, 1)));
     }
 
-    /// The page's process ended ("render-process-gone").
+    /// The page's process ended ("render-process-gone"). An `exit_code` of NaN: the web view gives none (WebKitGTK).
     pub fn render_process_gone(&self, details: &GoneDetails) {
         *self.since.lock().unwrap() = None;
+        if details.exit_code.is_nan() {
+            (self.log)(&format!("The launcher's page process ended: {}", details.reason));
+            return;
+        }
         (self.log)(&format!(
             "The launcher's page process ended: {}, exit code {}",
             details.reason,

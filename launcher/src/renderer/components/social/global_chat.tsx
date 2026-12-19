@@ -12,6 +12,7 @@ import { MiniProfileTooltip } from "@/components/profile/mini_profile";
 import { useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { scrollBehavior } from "@/lib/motion/animations_off";
 import { useGlobalChatSeen, useGlobalUnread, useNewestGlobalId } from "@/lib/social/global_chat_seen";
 import { useSocial } from "@/lib/social/use_social";
 import { MainSlot } from "@/pages/home/overview/online_players/main_slot";
@@ -300,7 +301,7 @@ const ChatBody = () => {
     stuck.current = true;
     setAtBottom(true);
     if (el?.scrollTo) {
-      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior() });
     } else if (el) {
       el.scrollTop = el.scrollHeight;
     }

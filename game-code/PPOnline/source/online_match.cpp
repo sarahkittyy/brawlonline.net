@@ -132,6 +132,14 @@ namespace OnlineMatch {
     static u16 s_clientQuitFrames = 0;
     static u8 s_hintPorts = 0;        // Unranked: the ports whose START shows the quit hint
     static u8 s_startPorts = 0;       // Unranked: the ports holding START last frame
+    // Unranked's hint as Settings > Game > Pause Behavior: Hold has it (clientPause): the ports whose
+    // held START shows it, the ports whose START went down with it hidden (the press that may become
+    // the hold), and the frames each port has held START. Every machine keeps both this and
+    // s_hintPorts from the session's inputs (rolled back with the plugin's .bss); only which one the
+    // local player sees is this machine's setting (LOCAL.codes CODE_HOLD_TO_PAUSE).
+    static u8 s_holdHintPorts = 0;
+    static u8 s_holdArmed = 0;
+    static u8 s_startFrames[4] = {0, 0, 0, 0};
     // A 2v2 party's pair room (pairHoldStart): the frames each port has held START (rolled back).
     static u8 s_pairStartFrames[4] = {0, 0, 0, 0};
     static u32 s_seen = 0;          // ports seen with stocks in this match (tickPlayers)
@@ -723,8 +731,9 @@ namespace OnlineMatch {
         s_discFrames = -1;
         s_quitOp = NULL;
         s_matchQuitBy = s_matchQuitRunback = s_matchQuitPorts = 0;
-        s_clientQuit = s_hintPorts = s_startPorts = 0;
+        s_clientQuit = s_hintPorts = s_startPorts = s_holdHintPorts = s_holdArmed = 0;
         s_clientQuitFrames = 0;
+        memset(s_startFrames, 0, sizeof(s_startFrames));
         memset(s_pairStartFrames, 0, sizeof(s_pairStartFrames));
         TrainingRoom::pairReset();
         return true;
@@ -1182,6 +1191,19 @@ namespace OnlineMatch {
     // and START is taken out of the game's pads after the quit check. The pad thread reads the
     // word and the timers on its own, but only this machine's controllers before the session
     // takes their input: at worst a START press reaches the inputs a frame late.
+    //
+    // Settings > Game > Pause Behavior: Hold (LOCAL.codes CODE_HOLD_TO_PAUSE) in a match with a real
+    // pause (Direct, Teams, rooms): this player's START pauses only once held 50 frames, whatever the
+    // match's pause rule, and everyone else's as the rule says. That is P+'s own hold above, turned
+    // on for this machine alone: its word set to 2 every match frame. The hook takes START out of
+    // this machine's own controllers' pass only (the session writes every player's inputs over the
+    // pad slots after each pass, and sends the pass's pad), so START reaches the session's inputs
+    // 50 frames late, on every machine at once: with a press pause rule they all pause on it, and
+    // nothing they compute differs. The word only steers that hook (P+'s pause rule read at
+    // 0x800505C8 returns the rule, not the word), and Dolphin's host decode reads it the same way
+    // (HostDecodeHoldsStart). A rule that is already P+'s hold (or pause off: Teams) has the word
+    // at 2 anyway: one hook, one timer, still 50 frames, never 100. Paused, the hook lets START
+    // through (unpausing is a press). Cleared with the rest when the match is left (offMatch).
     static void pairHoldStart();
     static void noPause()
     {
@@ -1196,6 +1218,8 @@ namespace OnlineMatch {
             }
             if (mode == PPOM::MODE_PAIR) pairHoldStart();
             else clientPause();
+        } else if ((PPOM::g_block.local.codes & PPOM::CODE_HOLD_TO_PAUSE) && !OnlineMenu::nobodyPlaysHere()) {
+            *(volatile u32*)PPLUS_PAUSE_OFF = 2;
         }
     }
 
@@ -1594,6 +1618,8 @@ namespace OnlineMatch {
     //    the match.
     //  - a START press switches that port's quit hint (s_hintPorts; MatchHud draws the local
     //    player's), Slippi's client pause screen, drawn only, nothing in the game changes;
+    //    with Pause Behavior: Hold, START held PPLUS_PAUSE_HOLD_FRAMES shows it, as P+'s Hold
+    //    START pauses a room's match, and a START press hides it (s_holdHintPorts);
     //  - START is taken out of every pad the game reads, so nothing pauses.
     static const u32 BTN_START = 0x1000;
     static const u32 PAD_SYSTEM = 0x805A0040;
@@ -1617,8 +1643,25 @@ namespace OnlineMatch {
             const u32 runback = runbackButtons(type);
             u8 bit = (u8)(1u << p);
             // the press from the held buttons (this array's pressed words were never seen set)
-            if ((held & BTN_START) && !(s_startPorts & bit)) s_hintPorts ^= bit;
-            s_startPorts = (u8)((held & BTN_START) ? s_startPorts | bit : s_startPorts & ~bit);
+            const bool start = (held & BTN_START) != 0;
+            if (start && !(s_startPorts & bit)) {
+                s_hintPorts ^= bit;
+                // Hold: a press hides a shown hint; else it may become the hold that shows it.
+                if (s_holdHintPorts & bit) s_holdHintPorts &= (u8)~bit;
+                else s_holdArmed |= bit;
+                s_startFrames[p] = 0;
+            }
+            if (start) {
+                if (s_startFrames[p] < 0xFF) s_startFrames[p]++;
+                if ((s_holdArmed & bit) && s_startFrames[p] >= PPLUS_PAUSE_HOLD_FRAMES) {
+                    s_holdHintPorts |= bit;
+                    s_holdArmed &= (u8)~bit;
+                }
+            } else {
+                s_holdArmed &= (u8)~bit;
+                s_startFrames[p] = 0;
+            }
+            s_startPorts = (u8)(start ? s_startPorts | bit : s_startPorts & ~bit);
             // The quitter's runback buttons a little after the quit (RUNBACK_LATE_FRAMES).
             if (live && s_clientQuit && se.quitBy == p + 1 && !se.quitRunback &&
                 s_clientQuitFrames <= RUNBACK_LATE_FRAMES && (held & runback) == runback) {
@@ -1820,9 +1863,10 @@ namespace OnlineMatch {
     {
         const PPOM::Session& se = PPOM::g_block.session;
         u8 me = PPOM::g_block.local.localPort;
+        const u8 hint = (PPOM::g_block.local.codes & PPOM::CODE_HOLD_TO_PAUSE) ? s_holdHintPorts : s_hintPorts;
         return g_onlineCss && g_onlineMatchGame && (se.mode == PPOM::MODE_UNRANKED || se.mode == PPOM::MODE_TWOS) &&
                !s_clientQuit && !(se.quitPorts & (1u << (me & 3))) &&
-               !OnlineMenu::nobodyPlaysHere() && me < 4 && ((s_hintPorts >> me) & 1);
+               !OnlineMenu::nobodyPlaysHere() && me < 4 && ((hint >> me) & 1);
     }
 
     // ---- Each player's own controls (the design's port values) ----

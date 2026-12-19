@@ -71,7 +71,7 @@ export function createApp({ services }: { services: Services }): {
     {
       // Match history and Replays as one page (docs/design/match-history-and-replays.md); its list is MatchHistoryPage.
       subpath: "replays",
-      title: () => Messages.matchesAndReplays(),
+      title: () => Messages.replays(),
       Component: ReplaysPage,
       Icon: HistoryIcon,
     },

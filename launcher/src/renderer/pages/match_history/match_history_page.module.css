@@ -24,6 +24,13 @@
   white-space: nowrap;
 }
 
+/* The replays' count beside the title, as the Replays page had it over its list. */
+.replayCount {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .highlightsButton {
   flex: none;
   text-transform: none;
@@ -108,9 +115,14 @@
   box-shadow: var(--card-shadow), inset 0 0 0 1px var(--line);
 }
 
+/* A set of one game being played back, as an opened set's game line shows it. */
+.setPlaying {
+  box-shadow: var(--card-shadow), inset 0 0 0 1px var(--accent-primary);
+}
+
 .setRow {
   display: grid;
-  grid-template-columns: minmax(70px, 120px) minmax(140px, 1fr) 66px auto 72px;
+  grid-template-columns: minmax(70px, 120px) minmax(140px, 1fr) 66px auto var(--set-buttons, 72px);
   align-items: center;
   gap: 12px;
   padding: 10px 10px 10px 16px;
@@ -198,11 +210,58 @@
   color: var(--text-secondary);
 }
 
+/*
+ * No min-width: 0 here: the tiles and "+N" keep their width, so the mode column gives way first. With it the auto
+ * column shrank under them just above the 700 px break and "+12" ran under the Play button.
+ */
 .tiles {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-width: 0;
+}
+
+/*
+ * A set of one game: a line rather than a card (flat, lower, see-through), its stage's picture faded in behind its
+ * right side where a set has its tiles.
+ */
+.oneGameSet {
+  /* Its buttons column holds three (Render, Play and the "..." menu) where a set's holds two. */
+  --set-buttons: 106px;
+
+  margin-bottom: 6px;
+  background: color-mix(in oklab, var(--card) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.oneGameSet .setRow {
+  position: relative;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.oneGameStage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(45%, 360px);
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  mask-image: linear-gradient(to right, transparent, #000 75%);
+  pointer-events: none;
+}
+
+/* Its length (or render), where a set has its tiles. */
+.oneGame {
+  justify-content: flex-end;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
+}
+
+.renderNote {
+  cursor: pointer;
 }
 
 .more,
@@ -210,6 +269,26 @@
   font-size: 12px;
   color: var(--text-secondary);
   white-space: nowrap;
+}
+
+/* The "+N" past one fewer tile, on a page of 700-900 px (below). */
+.moreNarrow {
+  display: none;
+}
+
+/*
+ * A page of 700-900 px: one stage tile fewer, so the names have the room (with four, the names column was at its
+ * narrowest just above the 700 px break). Under 700 px the tiles have a line of their own, so all four show.
+ */
+@container (700px < width <= 900px) {
+  .lastTile,
+  .moreWide {
+    display: none;
+  }
+
+  .moreNarrow {
+    display: inline;
+  }
 }
 
 /* A game: the stage's icon framed by the player's result, both sides' stock icons at its foot. */
@@ -379,7 +458,7 @@
  */
 @container (max-width: 700px) {
   .setRow {
-    grid-template-columns: 72px minmax(0, 1fr) fit-content(72px) 72px;
+    grid-template-columns: 72px minmax(0, 1fr) fit-content(72px) var(--set-buttons, 72px);
     gap: 8px;
   }
 
@@ -399,5 +478,10 @@
   .tiles {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  /* (A game's length would be a line of its own under the row.) */
+  .oneGame {
+    display: none;
   }
 }

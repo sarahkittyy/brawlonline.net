@@ -268,6 +268,16 @@ async fn says_when_no_script_runs_and_when_the_stack_cant_be_read() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_process_gone_without_an_exit_code_says_none() {
+    // WebKitGTK says why the page's process ended but gives no exit code (app/src/linux/webview.rs).
+    let (log, lines) = collector();
+    let (now, _) = clock(0.0);
+    let watch = watch_window(FakeWindow::new(Frame::Never, true, false, true), log, now, 5000.0);
+    watch.render_process_gone(&gone("oom", f64::NAN));
+    assert_eq!(*lines.lock().unwrap(), vec!["The launcher's page process ended: oom"]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn reads_no_stack_where_the_web_view_cannot_give_it() {
     let win = FakeWindow::new(Frame::None, true, false, true);
     assert_eq!(page_stack(win.as_ref(), ppo_main::hang_watch::STACK_WAIT_MS).await, None);

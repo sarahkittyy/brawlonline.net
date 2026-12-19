@@ -14,6 +14,7 @@ import { ShellMessages } from "@/app/shell/shell.messages";
 import { CharacterIcon, useHasStockIcons } from "@/components/profile/character_icon";
 import { RoomNameMessages } from "@/components/room_name/room_name.messages";
 import { RoomNameField } from "@/components/room_name/room_name_field";
+import { RowTooltip } from "@/components/row_tooltip";
 import { FriendsIcon } from "@/components/social/friend_icons";
 import { SocialMessages } from "@/components/social/social.messages";
 import { SplitButton } from "@/components/split_button/split_button";
@@ -363,11 +364,11 @@ const RoomPlayers = ({ room }: { room: PublicRoom }) => {
 /** A friends-only room (docs/design/friends.md): the friends icon before its name, in the accent. */
 const FriendsOnlyMark = ({ room }: { room: PublicRoom }) =>
   room.friends ? (
-    <Tooltip title={SocialMessages.friendsOnlyRoom()} placement="top" disableInteractive={true}>
+    <RowTooltip title={SocialMessages.friendsOnlyRoom()} placement="top" disableInteractive={true}>
       <span className={styles.friendsOnly} data-testid={`friends-only-${room.code}`}>
         <FriendsIcon style={{ fontSize: 16 }} />
       </span>
-    </Tooltip>
+    </RowTooltip>
   ) : null;
 
 /** The player's own room: not a button (they are in it), marked, and its host's pencil names it. */
@@ -412,9 +413,9 @@ const OwnRoomRow = ({
         <span className={styles.statusDot} />
         {inGame ? Messages.statusInGame() : Messages.statusWaiting()}
       </span>
-      <Tooltip title={Messages.yoursTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
+      <RowTooltip title={Messages.yoursTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
         <span className={clsx(styles.action, styles.yours)}>{Messages.yours()}</span>
-      </Tooltip>
+      </RowTooltip>
     </div>
   );
 };
@@ -489,7 +490,7 @@ export const RoomRow = React.memo(function RoomRow({
   const tooltip = disabled ? Messages.fullTooltip() : inGame ? Messages.joinInGameTooltip() : Messages.joinTooltip();
 
   return (
-    <Tooltip title={tooltip} placement="top" enterDelay={600} disableInteractive={true}>
+    <RowTooltip title={tooltip} placement="top" enterDelay={600} disableInteractive={true}>
       <button
         type="button"
         className={clsx(
@@ -531,7 +532,7 @@ export const RoomRow = React.memo(function RoomRow({
           )}
         </span>
       </button>
-    </Tooltip>
+    </RowTooltip>
   );
 });
 
@@ -580,8 +581,8 @@ const RulesetCell = ({ room, onShow }: { room: PublicRoom; onShow?: (room: Publi
   }
   const full = Messages.rulesetTooltip(r.name, r.version, r.by);
   return (
-    <Tooltip title={full} placement="top" enterDelay={400} disableInteractive={true}>
+    <RowTooltip title={full} placement="top" enterDelay={400} disableInteractive={true}>
       {cell}
-    </Tooltip>
+    </RowTooltip>
   );
 };

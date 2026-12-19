@@ -1356,7 +1356,7 @@
    "name": "loadPlugin: not json",
    "error": {
     "class": "SdCardError",
-    "message": "The online game plugin's manifest (<root>\\plugin\\not json.json) is missing or unreadable.",
+    "message": "The online game plugin's manifest (<root>\\plugin\\not json.json) is missing or unreadable. Reinstall the launcher.",
     "code": null
    },
    "logs": [],
@@ -1386,7 +1386,7 @@
    "name": "loadPlugin: manifest missing",
    "error": {
     "class": "SdCardError",
-    "message": "The online game plugin's manifest (<root>\\plugin\\none.json) is missing or unreadable.",
+    "message": "The online game plugin's manifest (<root>\\plugin\\none.json) is missing or unreadable. Reinstall the launcher.",
     "code": null
    },
    "logs": [],

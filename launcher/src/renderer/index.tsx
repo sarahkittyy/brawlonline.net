@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 
 import { ToastProvider } from "@/components/toast_provider";
 import { VersionLabel } from "@/components/version_label/version_label";
+import { setBlurFreeShadows } from "@/styles/blur_free_shadows";
 import { GameThemeProvider } from "@/styles/game_theme_provider";
 
 import { createApp } from "./app/create";
@@ -41,6 +42,9 @@ const LazyApp = React.lazy(async () => {
     throw error;
   }
 });
+
+// Before the first paint: on Linux the shadows have no blur (bug #847).
+setBlurFreeShadows(window.launcher.bootstrap.isLinux);
 
 // We only initialize theme providers (fallback look until the game assets load) and toast providers here, before the rest of the
 // the app. We need the toast provider so we can show errors and notify during suspense,

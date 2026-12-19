@@ -409,7 +409,7 @@
     "hidden": 0,
     "startup": {
      "flags": 257,
-     "show": 10,
+     "show": 0,
      "reserved": 31,
      "fds": 3,
      "fdFlags": [
@@ -502,7 +502,7 @@
     "hidden": 0,
     "startup": {
      "flags": 257,
-     "show": 10,
+     "show": 0,
      "reserved": 31,
      "fds": 3,
      "fdFlags": [
@@ -598,7 +598,7 @@
     "hidden": 0,
     "startup": {
      "flags": 257,
-     "show": 10,
+     "show": 0,
      "reserved": 31,
      "fds": 3,
      "fdFlags": [
@@ -777,7 +777,7 @@
     "hidden": 0,
     "startup": {
      "flags": 257,
-     "show": 10,
+     "show": 0,
      "reserved": 31,
      "fds": 3,
      "fdFlags": [
@@ -866,7 +866,7 @@
     "hidden": 0,
     "startup": {
      "flags": 257,
-     "show": 10,
+     "show": 0,
      "reserved": 31,
      "fds": 3,
      "fdFlags": [

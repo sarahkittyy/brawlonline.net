@@ -656,6 +656,12 @@ fn setup_settings_subscriptions(
         ..Default::default()
     });
 
+    // Only the games this PC plays (GameBridge leaves it off in a playback).
+    netplay_option("holdToPause", |hold_to_pause| PartialSyncedDolphinSettings {
+        hold_to_pause: flag_option(hold_to_pause),
+        ..Default::default()
+    });
+
     // The input display: the game and the playback Dolphin draw it (replays and spectated games:
     // every player's), and a running one moves it at once.
     {
@@ -1087,6 +1093,7 @@ mod tests {
                 vec![r#"netplay.updateSettings({"disableScreenShake":true})"#, r#"playback.updateSettings({"disableScreenShake":true})"#],
             ),
             ("redFlashLCancel", json!(true), vec![r#"netplay.updateSettings({"redFlashLCancel":true})"#]),
+            ("holdToPause", json!(true), vec![r#"netplay.updateSettings({"holdToPause":true})"#]),
             (
                 "inputDisplay",
                 json!({ "enabled": true, "x": 30, "y": 40, "width": 200 }),

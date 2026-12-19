@@ -52,6 +52,7 @@ const Info<bool> ONLINE_MUSIC{{System::Main, "Online", "Music"}, true};
 const Info<bool> ONLINE_POTATO_MODE{{System::Main, "Online", "PotatoMode"}, false};
 const Info<bool> ONLINE_DISABLE_SCREEN_SHAKE{{System::Main, "Online", "DisableScreenShake"}, false};
 const Info<bool> ONLINE_RED_FLASH_L_CANCEL{{System::Main, "Online", "RedFlashLCancel"}, false};
+const Info<bool> ONLINE_HOLD_TO_PAUSE{{System::Main, "Online", "HoldToPause"}, false};
 const Info<bool> ONLINE_LOAD_FAST_FORWARD{{System::Main, "Online", "LoadFastForward"}, true};
 const Info<bool> ONLINE_CHAT_IN_MATCHES{{System::Main, "Online", "ChatInMatches"}, true};
 const Info<std::string> ONLINE_CHAT_WINDOW{{System::Main, "Online", "ChatWindow"}, ""};

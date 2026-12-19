@@ -113,6 +113,32 @@ fn norm(v: Value) -> Value {
     }
 }
 
+/// A log line with each duration in whole seconds (" 12 s", "(check and copy 0 s,") as " N s".
+fn seconds_masked(line: &str) -> String {
+    let c: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < c.len() {
+        if c[i].is_ascii_digit() && (i == 0 || c[i - 1] == ' ') {
+            let mut j = i;
+            while j < c.len() && c[j].is_ascii_digit() {
+                j += 1;
+            }
+            let secs = c.get(j) == Some(&' ') && c.get(j + 1) == Some(&'s') && !c.get(j + 2).is_some_and(|x| x.is_alphanumeric());
+            if secs {
+                out.push('N');
+            } else {
+                out.extend(&c[i..j]);
+            }
+            i = j;
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out
+}
+
 struct Ctx {
     dir: String,
     root: String,
@@ -338,7 +364,11 @@ async fn games_scenarios_as_recorded() {
         diffs.check(&name, "last event", &norm(last(&got_events)).to_string(), &norm(last(&step["events"])).to_string());
         diffs.check(&name, "events", &norm(settled(got_events)).to_string(), &norm(settled(step["events"].clone())).to_string());
         check(&mut diffs, "told", ctx.masked(&Value::Array(told)), "told");
-        check(&mut diffs, "log", json!(log.iter().map(|l| ctx.mask(l)).collect::<Vec<_>>()), "log");
+        // How many seconds a step took ("download 0 s") is timing too: with the tests run side by side (cargo-nextest),
+        // a loaded machine takes a second where the recording took none.
+        let got_log = json!(log.iter().map(|l| seconds_masked(&ctx.mask(l))).collect::<Vec<_>>());
+        let want_log = json!(step["log"].as_array().map(|a| a.iter().map(|l| seconds_masked(l.as_str().unwrap_or(""))).collect::<Vec<_>>()));
+        diffs.check(&name, "log", &norm(got_log).to_string(), &norm(want_log).to_string());
         check(&mut diffs, "requests", ctx.masked(&Value::Array(requests)), "requests");
         check(&mut diffs, "tree", Value::Array(tree), "tree");
     }

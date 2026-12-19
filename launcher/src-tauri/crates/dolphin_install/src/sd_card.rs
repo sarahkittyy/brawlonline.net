@@ -200,7 +200,7 @@ pub async fn load_plugin(location: &PluginLocation) -> InstallResult<PluginBinar
     let digest = sha256(&data);
     if let Some(manifest_file) = &location.manifest {
         let Some(manifest) = fsx::read_json(manifest_file).await else {
-            return Err(sd_card_error(format!("The online game plugin's manifest ({manifest_file}) is missing or unreadable.")));
+            return Err(sd_card_error(format!("The online game plugin's manifest ({manifest_file}) is missing or unreadable. Reinstall the launcher.")));
         };
         if manifest.is_null() {
             return Err(InstallError::of(ErrorKind::Type, "Cannot read properties of null (reading 'sha256')"));

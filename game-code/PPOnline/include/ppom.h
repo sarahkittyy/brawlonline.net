@@ -124,6 +124,7 @@ namespace PPOM {
     enum Code {
         CODE_NO_SCREEN_SHAKE = 1 << 0,      // [Online] DisableScreenShake, screen_shake.cpp
         CODE_RED_FLASH_L_CANCEL = 1 << 1,   // [Online] RedFlashLCancel, red_flash.cpp
+        CODE_HOLD_TO_PAUSE = 1 << 2,        // [Online] HoldToPause: this player pauses (Unranked: shows the quit hint) on START held 50 frames
     };
 
     enum Mode { MODE_RANKED = 0, MODE_UNRANKED = 1, MODE_DIRECT = 2, MODE_TEAMS = 3, MODE_TWOS = 5, MODE_PAIR = 6 };

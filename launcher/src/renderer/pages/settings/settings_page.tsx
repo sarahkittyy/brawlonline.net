@@ -18,6 +18,7 @@ import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
 import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useTabMemory } from "@/lib/hooks/use_tab_memory";
+import { animationsOff } from "@/lib/motion/animations_off";
 
 import { flashesBrawlback } from "./addons_settings/paths";
 import { SETTINGS_GROUP, SETTINGS_SECTION, SETTINGS_TARGETS, settingsSectionId } from "./paths";
@@ -155,7 +156,7 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
         heldFor.current = undefined;
         follow();
       }, SCROLL_HOLD_MS);
-      element.scrollIntoView?.({ behavior, block: "start" });
+      element.scrollIntoView?.({ behavior: animationsOff() ? "auto" : behavior, block: "start" });
     },
     [follow, releaseHold],
   );

@@ -9064,6 +9064,15 @@ constexpr s64 CATCH_UP_SHOW_EVERY = 15;
 // ~650 frames a second it runs.
 constexpr s64 CLIP_SHOW_EVERY = 30;
 
+// Whether a playback runs frame f unseen (a resimulation pass): before its fast-forward's end
+// (pb.ff_until), and not one of the frames a catch-up, a highlight's fast-forward or a long seek
+// shows on the way.
+bool PlaybackFrameUnseen(s64 f)
+{
+  return f < s.pb.ff_until && !(s.pb.live && f % CATCH_UP_SHOW_EVERY == 0) &&
+         !((s.pb.clip_ff || s.pb.seek_ff) && f % CLIP_SHOW_EVERY == 0);
+}
+
 // The frame on screen (the last one run), and the next one.
 s64 PlaybackShown()
 {
@@ -9666,12 +9675,8 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
   // CATCH_UP_SHOW_EVERY, so the game visibly moves instead of freezing until its target.
   // A highlight's fast-forward, and a replay's long seek forward, show a frame in CLIP_SHOW_EVERY
   // the same way.
-  s.resim_pass = s.mode == Mode::Playback ?
-                     static_cast<s64>(s.ops.adv_frame[i]) < s.pb.ff_until &&
-                         !(s.pb.live && s.ops.adv_frame[i] % CATCH_UP_SHOW_EVERY == 0) &&
-                         !((s.pb.clip_ff || s.pb.seek_ff) &&
-                           s.ops.adv_frame[i] % CLIP_SHOW_EVERY == 0) :
-                     s.ops.adv_count > 1 && i != s.ops.adv_count - 1;
+  s.resim_pass = s.mode == Mode::Playback ? PlaybackFrameUnseen(s.ops.adv_frame[i]) :
+                                            s.ops.adv_count > 1 && i != s.ops.adv_count - 1;
   // A replay's seek running unseen: the last frame is shown again with the overlay meanwhile
   // (RedrawUnshownFrameDue), so the seek bar follows the mouse and says "Seeking...". Not a
   // render's (its frames go to the video file).
@@ -9951,8 +9956,15 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
     std::this_thread::sleep_for(std::chrono::milliseconds(test_hitch.second));
     s.mutex.lock();
   }
-  // Only another re-run pass follows this one: nobody sees its picture (ResimHide).
-  if (s.mode != Mode::Playback && s.resim_pass && i + 2 < s.ops.adv_count && ResimHide::Enabled())
+  // Only another re-run pass follows this one: nobody sees its picture (ResimHide). A playback
+  // runs one frame an update, so there it is the next frame being unseen too: a catch-up to live,
+  // a seek or a highlight's fast-forward drew every frame it ran, so EmissaryRecomp ran it at its
+  // GX thread's pace (a 4.5-min replay's seek to its end: 2.7x -> 10x at 2.25x resolution, 4x
+  // MSAA and outlines; 9.9x -> 14x at its default settings).
+  const bool next_unseen = s.mode == Mode::Playback ?
+                               PlaybackFrameUnseen(static_cast<s64>(s.ops.adv_frame[i]) + 1) :
+                               i + 2 < s.ops.adv_count;
+  if (s.resim_pass && next_unseen && ResimHide::Enabled())
     ResimHide::Hide(system);
   {
     // PPR_GPRB_RESIM_SKIP_RENDER=1: the same passes draw nothing on the host GPU either

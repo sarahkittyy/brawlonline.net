@@ -119,6 +119,13 @@ export interface SettingsSchema {
   // Dolphin.ini `[Online] RedFlashLCancel`.
   redFlashLCancel: boolean;
 
+  // Game > "Pause Behavior": Hold (true) or Press (false, the default). With Hold this player's START
+  // pauses only once held 50 frames (P+'s Hold START), whatever the room's or mode's pause rule; the
+  // others pause as the rule says. Unranked and 2v2 have no pause, only the quit hint on this
+  // player's screen, which Hold shows the same way (docs/game-code.md, Pause Behavior: Hold).
+  // Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
+  holdToPause: boolean;
+
   // Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game
   // uploads its games' inputs for spectators (Ranked's always, listed only when a player allows
   // it). Synced to Dolphin.ini `[Online] StreamGames`.
@@ -187,6 +194,10 @@ export interface SettingsSchema {
   // "family:<name>" = an installed font the player picked; for the body text only: titles keep Brawl's title font
   // (renderer/styles/game_theme.tsx).
   launcherFont: LauncherFont;
+
+  // Settings > Appearance > Disable Animations: the launcher draws every change at once, with no fades, slides,
+  // pulses or glows (renderer/lib/motion/animations_off.ts; loading spinners still turn).
+  disableAnimations: boolean;
 
   // Settings > Social: the player's Discord activity (social/discord): shown at all, with the other players'
   // names, with the Join their room / Watch their game buttons.

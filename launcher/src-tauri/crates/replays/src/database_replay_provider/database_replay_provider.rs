@@ -14,6 +14,7 @@ use ppo_database::repositories::{ContinuationValue, Direction, GameAndFileRecord
 use ppo_database::schema::{FileRecord, GameRecord, PlayerRecord};
 use ppo_database::sqlite::{self, capture_statements, Param, Statement};
 use ppo_database::utils::{bool_to_int, bool_to_int_or_null};
+use ppo_database::repositories::FileToSync;
 use ppo_database::{Connection, Database, DatabaseError, FileRepository, GameRepository, PlayerRepository};
 use ppo_ipc::IpcError;
 
@@ -979,7 +980,7 @@ impl DatabaseReplayProvider {
 
         // Start fetching existing files from database
         let folder_owned = folder.to_string();
-        let existing_files_promise = self.call(move |db| FileRepository::find_all_files_in_folder(db, &folder_owned));
+        let existing_files_promise = self.call(move |db| FileRepository::find_files_to_sync_in_folder(db, &folder_owned));
 
         // Use streaming to discover .slp files (non-blocking)
         // This avoids blocking the main thread when scanning large directories
@@ -1054,6 +1055,24 @@ impl DatabaseReplayProvider {
             LOG.warn(format!("Error removing deleted replays: {err}"));
         }
 
+        // A replay indexed while Dolphin was still writing it (its header not written yet, or no end yet: a sync
+        // as the game starts) is indexed again once its size changed. Indexed once otherwise, it kept no match id and
+        // the match history never found it (bug report #854: two games of a 2v2 set).
+        let mut changed = self.changed_unfinished_files(folder, &existing_files, &slp_file_names).await;
+        if !changed.is_empty() {
+            LOG.info(format!("Indexing {} replay(s) again: written since they were indexed unfinished", changed.len()));
+            let ids = changed.clone();
+            if let Err(err) = self.call(move |db| FileRepository::delete_file_by_id(db, &ids)).await {
+                LOG.warn(format!("Error removing replays to index again: {err}"));
+                changed.clear();
+            }
+        }
+        let existing_files: Vec<ppo_database::repositories::FileIdAndName> = existing_files
+            .into_iter()
+            .filter(|file| !changed.contains(&file._id))
+            .map(|file| ppo_database::repositories::FileIdAndName { _id: file._id, name: file.name })
+            .collect();
+
         if let Err(err) = self.insert_new_replays(folder, &slp_file_names, &existing_files, on_progress, batch_size, request_id).await {
             return Err(ProviderError::error(format!("Error inserting new replays: {err}")));
         }
@@ -1061,6 +1080,30 @@ impl DatabaseReplayProvider {
         let sync_duration = ms_since(sync_start_time);
         LOG.info(format!("Total sync operation completed in {sync_duration}ms"));
         Ok(())
+    }
+
+    /// The ids of the files of `folder` indexed unfinished ([`FileToSync::unfinished`]) whose size on disk is no longer
+    /// the size they were indexed at. (Only those are looked at: a few crashed games and the game being played.)
+    async fn changed_unfinished_files(&self, folder: &str, files: &[FileToSync], on_disk: &[String]) -> Vec<i64> {
+        let on_disk: HashSet<&String> = on_disk.iter().collect();
+        let unfinished: Vec<(i64, String, i64)> = files
+            .iter()
+            .filter(|file| file.unfinished && on_disk.contains(&file.name))
+            .map(|file| (file._id, node_path::join(&[folder, &file.name]), file.size_bytes))
+            .collect();
+        if unfinished.is_empty() {
+            return Vec::new();
+        }
+        blocking(move || {
+            unfinished
+                .into_iter()
+                .filter(|(_, path, size_bytes)| {
+                    ppo_common::fs_stat::metadata(path).is_ok_and(|info| info.len() as i64 != *size_bytes)
+                })
+                .map(|(id, _, _)| id)
+                .collect()
+        })
+        .await
     }
 
     /// Find all new SLP files that are not yet in the database

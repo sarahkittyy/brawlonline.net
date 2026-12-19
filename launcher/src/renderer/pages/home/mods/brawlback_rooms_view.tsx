@@ -19,12 +19,12 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import LinearProgress from "@mui/material/LinearProgress";
 import TextField from "@mui/material/TextField";
-import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import { useEffect, useState } from "react";
 
 import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
 import { LoginFormMessages } from "@/components/login_form/login_form.messages";
+import { RowTooltip } from "@/components/row_tooltip";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import {
   brawlbackJobPercent,
@@ -345,7 +345,7 @@ export const BrawlbackRoomsView = ({
                 const off = taken || !can;
                 return (
                   <li key={room.id}>
-                    <Tooltip
+                    <RowTooltip
                       title={
                         join === "full"
                           ? PublicRoomsMessages.fullTooltip()
@@ -393,7 +393,7 @@ export const BrawlbackRoomsView = ({
                         </div>
                         <div className={styles.roomGame}>{room.gameName}</div>
                       </button>
-                    </Tooltip>
+                    </RowTooltip>
                   </li>
                 );
               })}

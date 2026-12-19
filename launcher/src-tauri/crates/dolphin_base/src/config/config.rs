@@ -75,6 +75,10 @@ pub struct PartialSyncedDolphinSettings {
     pub disable_screen_shake: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub red_flash_l_cancel: Option<bool>,
+    /// Pause Behavior: Hold (`[Online] HoldToPause`, docs/game-code.md): this player pauses on a held START.
+    /// Written only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold_to_pause: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enable_stream_games: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -151,6 +155,9 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
     }
     if let Some(value) = options.red_flash_l_cancel {
         section.set("RedFlashLCancel", convert_boolean_to_ini_val(value));
+    }
+    if let Some(value) = options.hold_to_pause {
+        section.set("HoldToPause", convert_boolean_to_ini_val(value));
     }
     if let Some(value) = options.enable_stream_games {
         section.set("StreamGames", convert_boolean_to_ini_val(value));

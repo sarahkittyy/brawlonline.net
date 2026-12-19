@@ -50,6 +50,17 @@ pub struct FileIdAndName {
     pub name: String,
 }
 
+/// A file of [`FileRepository::find_files_to_sync_in_folder`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileToSync {
+    pub _id: i64,
+    pub name: String,
+    /// Its size when it was indexed.
+    pub size_bytes: i64,
+    /// Indexed before Dolphin had written it whole: without a readable header or an end.
+    pub unfinished: bool,
+}
+
 pub struct FileRepository;
 
 impl FileRepository {
@@ -82,6 +93,28 @@ impl FileRepository {
         let statement = SelectQueryBuilder::select_from("file").where_(Expr::cmp("folder", "=", folder)).select(&["_id", "name"]);
         sqlite::all(db, &statement, |columns, row| {
             Ok(FileIdAndName { _id: columns.integer(row, "_id")?, name: columns.text(row, "name")? })
+        })
+    }
+
+    /// The files of `folder` as the replay sync compares them with the disk: [`Self::find_all_files_in_folder`]'s, with
+    /// the size each had when it was indexed and whether it was indexed before it was whole (no game, a header that was
+    /// not readable yet: no mode, or no end yet: no last frame). A replay is indexed once, so one indexed while Dolphin
+    /// was still writing it is indexed again once its size changed (bug report #854).
+    pub fn find_files_to_sync_in_folder(db: &Connection, folder: &str) -> Result<Vec<FileToSync>, DatabaseError> {
+        let statement = Statement::new(
+            "select \"file\".\"_id\", \"file\".\"name\", \"file\".\"size_bytes\", \
+             (\"game\".\"_id\" is null or \"game\".\"mode\" is null or \"game\".\"last_frame\" is null) as \"unfinished\" \
+             from \"file\" left join \"game\" on \"game\".\"file_id\" = \"file\".\"_id\" where \"file\".\"folder\" = ?"
+                .to_string(),
+            vec![Param::text(folder)],
+        );
+        sqlite::all(db, &statement, |columns, row| {
+            Ok(FileToSync {
+                _id: columns.integer(row, "_id")?,
+                name: columns.text(row, "name")?,
+                size_bytes: columns.integer(row, "size_bytes")?,
+                unfinished: columns.integer(row, "unfinished")? != 0,
+            })
         })
     }
 

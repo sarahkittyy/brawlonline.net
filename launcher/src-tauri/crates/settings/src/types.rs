@@ -286,6 +286,13 @@ pub struct SettingsSchema {
     /// Dolphin.ini `[Online] RedFlashLCancel`.
     pub red_flash_l_cancel: bool,
 
+    /// Game > "Pause Behavior": Hold (true) or Press (false, the default). With Hold this player's START
+    /// pauses only once held 50 frames (P+'s Hold START), whatever the room's or mode's pause rule; the
+    /// others pause as the rule says. Unranked and 2v2 have no pause, only the quit hint on this
+    /// player's screen, which Hold shows the same way (docs/game-code.md, Pause Behavior: Hold).
+    /// Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
+    pub hold_to_pause: bool,
+
     /// Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game
     /// uploads its games' inputs for spectators (Ranked's always, listed only when a player allows
     /// it). Synced to Dolphin.ini `[Online] StreamGames`.
@@ -365,6 +372,10 @@ pub struct SettingsSchema {
     /// (renderer/styles/game_theme.tsx).
     pub launcher_font: String,
 
+    /// Settings > Appearance > Disable Animations: the launcher draws every change at once, with no fades, slides,
+    /// pulses or glows (renderer/lib/motion/animations_off.ts; loading spinners still turn).
+    pub disable_animations: bool,
+
     /// Settings > Social: the player's Discord activity (social/discord): shown at all, with the other players'
     /// names, with the Join their room / Watch their game buttons.
     pub discord_activity: bool,
@@ -374,7 +385,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 52] = [
+pub const SETTINGS_KEYS: [&str; 54] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -401,6 +412,7 @@ pub const SETTINGS_KEYS: [&str; 52] = [
     "potatoMode",
     "disableScreenShake",
     "redFlashLCancel",
+    "holdToPause",
     "enableStreamGames",
     "netplayNetwork",
     "closeDolphinAfterSpectating",
@@ -424,6 +436,7 @@ pub const SETTINGS_KEYS: [&str; 52] = [
     "interfaceZoom",
     "themeColor",
     "launcherFont",
+    "disableAnimations",
     "discordActivity",
     "discordShowPlayers",
     "discordButtons",
@@ -463,6 +476,7 @@ impl SettingsSchema {
             potato_mode: f(s, "potatoMode", &d.potato_mode),
             disable_screen_shake: f(s, "disableScreenShake", &d.disable_screen_shake),
             red_flash_l_cancel: f(s, "redFlashLCancel", &d.red_flash_l_cancel),
+            hold_to_pause: f(s, "holdToPause", &d.hold_to_pause),
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
             netplay_network: f(s, "netplayNetwork", &d.netplay_network),
             close_dolphin_after_spectating: f(s, "closeDolphinAfterSpectating", &d.close_dolphin_after_spectating),
@@ -486,6 +500,7 @@ impl SettingsSchema {
             interface_zoom: f(s, "interfaceZoom", &d.interface_zoom),
             theme_color: f(s, "themeColor", &d.theme_color),
             launcher_font: f(s, "launcherFont", &d.launcher_font),
+            disable_animations: f(s, "disableAnimations", &d.disable_animations),
             discord_activity: f(s, "discordActivity", &d.discord_activity),
             discord_show_players: f(s, "discordShowPlayers", &d.discord_show_players),
             discord_buttons: f(s, "discordButtons", &d.discord_buttons),

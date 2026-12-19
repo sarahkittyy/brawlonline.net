@@ -1,5 +1,6 @@
 import type { FileResult, MatchReplay, PlayerInfo } from "@replays/types";
-import { render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -29,6 +30,10 @@ vi.mock("@/lib/dolphin/use_dolphin_actions", () => ({
   useDolphinActions: () => ({ renderHighlights: () => undefined }),
 }));
 vi.mock("@/pages/replays/replay_browser/file_list/use_match_renders", () => ({ useMatchRenders: () => new Map() }));
+// A set's games delete and render through the app's services.
+vi.mock("@/services", () => ({
+  useServices: () => ({ replayService: {}, dolphinService: {}, notificationService: {} }),
+}));
 // Play plays the set's games in the playback Dolphin.
 vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_playlist", () => ({
   useReplayListPlayer: () => async () => true,
@@ -49,6 +54,55 @@ const setOf = (item: MatchHistoryItem & { matchIds?: string[] }, replays: MatchR
   item,
   games: [],
   replays,
+});
+
+/** Game `n` of a set the player won, 3600 frames long (1m 02s), on a stage of no known game. */
+const gameFile = (n: number): FileResult => ({
+  id: `g${n}`,
+  fileName: `2026-12-17 0227 Ranked G${n} - x.brep`,
+  fullPath: `C:/r/g${n}.brep`,
+  game: {
+    players: [
+      {
+        playerIndex: 0,
+        port: 1,
+        type: 0,
+        characterId: 9,
+        characterColor: 0,
+        teamId: undefined,
+        isWinner: true,
+        userId: "me",
+        connectCode: "ANN#1",
+        displayName: "ann",
+        tag: undefined,
+        startStocks: 3,
+      },
+      {
+        playerIndex: 1,
+        port: 2,
+        type: 0,
+        characterId: 9,
+        characterColor: 0,
+        teamId: undefined,
+        isWinner: false,
+        connectCode: "BOB#2",
+        displayName: "bob",
+        tag: undefined,
+        startStocks: 3,
+      },
+    ],
+    isTeams: false,
+    stageId: undefined,
+    startTime: `2026-12-17T22:0${n}:00Z`,
+    platform: undefined,
+    consoleNickname: undefined,
+    mode: undefined,
+    lastFrame: 3600,
+    timerType: undefined,
+    startingTimerSeconds: undefined,
+    sessionId: rankedSet.matchId,
+    gameNumber: n,
+  },
 });
 
 /** The row's parts' text by name: mode, players, score, tiles. */
@@ -92,6 +146,51 @@ describe("MatchRow", () => {
   it("says the games of a set that are not on this computer", () => {
     const { container } = render(<MatchRow set={setOf(rankedSet)} me={ME} myUid="me" />);
     expect(parts(container).tiles).toBe("Not on this computer");
+  });
+
+  it("opens a set of games with its arrow, and a set of one game is its game's line: no arrow, its length, Render", () => {
+    const client = new QueryClient();
+    const withGames = (n: number) => ({
+      ...setOf(rankedSet),
+      games: Array.from({ length: n }, (_, i) => gameFile(i + 1)),
+    });
+    const two = render(
+      <QueryClientProvider client={client}>
+        <MatchRow set={withGames(2)} me={ME} myUid="me" />
+      </QueryClientProvider>,
+    );
+    expect(two.container.querySelector("[data-testid=ExpandMoreIcon]")).not.toBeNull();
+    expect(two.container.querySelector("[data-part=game]")).toBeNull();
+    two.unmount();
+
+    const one = render(
+      <QueryClientProvider client={client}>
+        <MatchRow set={withGames(1)} me={ME} myUid="me" />
+      </QueryClientProvider>,
+    );
+    expect(one.container.querySelector("[data-testid=ExpandMoreIcon]")).toBeNull();
+    expect(one.container.querySelector("[data-testid=PlayCircleOutlineIcon]")).not.toBeNull();
+    // Its Render button, as a set's games have it.
+    expect(one.container.querySelector("mask[id^=render-video]")).not.toBeNull();
+    expect(one.container.querySelector("[data-part=game]")).not.toBeNull();
+    expect(parts(one.container).tiles).toBe("1m 02s");
+  });
+
+  it("shows four stage tiles and +N, and the narrow +N past three (a 700-900 px page hides the fourth tile)", () => {
+    const set = { ...setOf(rankedSet), games: Array.from({ length: 6 }, (_, i) => gameFile(i + 1)) };
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MatchRow set={set} me={ME} myUid="me" />
+      </QueryClientProvider>,
+    );
+    const tiles = container.querySelector("[data-part=tiles]")!;
+    const shown = Array.from(tiles.querySelectorAll("[class*=tile_]")).filter((t) =>
+      t.querySelector("[class*=tileFighters]"),
+    );
+    expect(shown).toHaveLength(4);
+    expect(shown.map((t) => t.className.includes("lastTile"))).toEqual([false, false, false, true]);
+    expect(tiles.querySelector("[class*=moreWide]")?.textContent).toBe("+2");
+    expect(tiles.querySelector("[class*=moreNarrow]")?.textContent).toBe("+3");
   });
 
   it("shows the mode, the other player with their rating, and my score and rating change in color", () => {
@@ -293,7 +392,7 @@ describe("MatchRow", () => {
     ]);
     const { container } = render(<MatchRow set={setOf(ffa)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("FFARoom KFQB")).toBe(true);
+    expect(row.mode.startsWith("FFARoom")).toBe(true);
     expect(row.score).toBe("2nd");
     expect(row.players).toBe("cy1stbob3rddee");
   });
@@ -307,7 +406,7 @@ describe("MatchRow", () => {
     ]);
     const { container } = render(<MatchRow set={setOf(teams)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("TeamsRoom KFQB")).toBe(true);
+    expect(row.mode.startsWith("TeamsRoom")).toBe(true);
     expect(row.score).toBe("Won");
     expect(row.players).toBe("bobcy");
     const dots = Array.from(container.querySelectorAll("[data-part=players] span[aria-label]")).map((s) =>
@@ -321,7 +420,7 @@ describe("MatchRow", () => {
     const duel = roomGame("1v1", [roomPlayer("b", "bob", 1, 1), roomPlayer("me", "ann", 2, 3)]);
     const { container } = render(<MatchRow set={setOf(duel)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("1v1Room KFQB")).toBe(true);
+    expect(row.mode.startsWith("1v1Room")).toBe(true);
     expect(row.score).toBe("0 - 1");
     expect(row.players).toBe("bob");
     expect(container.querySelector("[data-result]")?.getAttribute("data-result")).toBe("loss");
@@ -359,7 +458,7 @@ describe("MatchRow", () => {
     const [run] = condenseRoomRuns([set(game("g3", 1)), set(game("g2", 1)), set(game("g1", 0))]);
     const { container } = render(<MatchRow set={setOf(run)} me={ME} myUid="me" />);
     const row = parts(container);
-    expect(row.mode.startsWith("1v1Room KFQB · Bo5")).toBe(true);
+    expect(row.mode.startsWith("1v1Room · Bo5")).toBe(true);
     expect(row.score).toBe("2 - 1");
   });
 
@@ -371,6 +470,42 @@ describe("MatchRow", () => {
     const a = container.querySelector("[data-part=mode] a");
     expect(a?.textContent).toBe("NorCal Weekly v3");
     expect(a?.getAttribute("href")).toBe(link);
+  });
+
+  it("opens and closes on a click anywhere on the row, the players' column too, but not on a name", () => {
+    // Board card: the players' column (the row's widest) stopped every click, so most of the row did nothing.
+    const file = (n: number) =>
+      ({
+        id: `g${n}`,
+        fileName: `G${n}.brep`,
+        fullPath: `C:/r/G${n}.brep`,
+        game: {
+          players: [1, 2].map((port) => ({
+            playerIndex: port - 1,
+            port,
+            type: 0,
+            characterId: 9,
+            characterColor: 0,
+            isWinner: port === 1,
+            connectCode: port === 1 ? "ME#1" : "BOB#2",
+            displayName: port === 1 ? "me" : "bob",
+            userId: port === 1 ? "me" : "bob",
+            startStocks: 3,
+          })),
+          isTeams: false,
+          stageId: 1,
+          startTime: "2026-10-08T20:00:00Z",
+          lastFrame: 3600,
+        },
+      } as unknown as FileResult);
+    const onToggle = vi.fn();
+    const set = { ...setOf(rankedSet), games: [file(1), file(2)] };
+    const { container } = render(<MatchRow set={set} me={ME} myUid="me" onToggle={onToggle} />);
+    fireEvent.click(container.querySelector("[data-part=players]")!);
+    expect(onToggle).toHaveBeenCalledWith(set.key);
+    onToggle.mockClear();
+    fireEvent.click(container.querySelector("button[data-profile-link]")!);
+    expect(onToggle).not.toHaveBeenCalled();
   });
 });
 

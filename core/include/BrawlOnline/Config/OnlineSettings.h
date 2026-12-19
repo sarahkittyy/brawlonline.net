@@ -77,6 +77,10 @@ extern const Info<bool> ONLINE_DISABLE_SCREEN_SHAKE;
 // Gecko Codes > Red Flash on L-Cancel Failure: this player's fighter flashes red on a missed
 // L-cancel, in the games this machine plays (docs/game-code.md, Gecko Codes).
 extern const Info<bool> ONLINE_RED_FLASH_L_CANCEL;
+// Settings > Game > Pause Behavior: Hold. This player's START pauses only once held 50 frames,
+// whatever the match's pause rule (Unranked and 2v2, with no pause: shows the quit hint), in the
+// games this machine plays (docs/game-code.md, Pause Behavior: Hold).
+extern const Info<bool> ONLINE_HOLD_TO_PAUSE;
 
 // A Brawl build's boot runs unthrottled until its first menu (Online/LoadFastForward.h).
 extern const Info<bool> ONLINE_LOAD_FAST_FORWARD;

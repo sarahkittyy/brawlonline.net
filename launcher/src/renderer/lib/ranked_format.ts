@@ -169,14 +169,14 @@ export function formatMatchScore(
 
 /**
  * A short note for a ranked set that did not simply finish: in progress, abandoned (by whom),
- * or void (why); for a room's game, the room. Null for a finished set and for Unranked and
- * Direct matches.
+ * or void (why); for a room's game, "Room" (not its code, which is no use once the room is
+ * over). Null for a finished set and for Unranked and Direct matches.
  */
 export function matchNote(
   item: Pick<MatchHistoryItem, "ranked" | "status" | "endReason" | "players"> & Pick<Partial<MatchHistoryItem>, "room">,
 ): string | null {
   if (item.room) {
-    return Messages.room(item.room.code);
+    return Messages.room();
   }
   if (!item.ranked) {
     return null;

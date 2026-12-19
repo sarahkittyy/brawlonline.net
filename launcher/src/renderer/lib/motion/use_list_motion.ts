@@ -1,5 +1,7 @@
 import React from "react";
 
+import { animationsOff } from "./animations_off";
+
 /*
  * Motion for a live list (docs/design/depth-and-motion.md §3 Motion 5-6): give its element this ref and
  * - the first rows it shows rise in one after another (the first eight, 30 ms apart);
@@ -7,8 +9,8 @@ import React from "react";
  * - a row taken out fades where it was while the rows under it slide up;
  * - a row that changes place slides to its new one.
  * Nothing replays when the list is re-rendered with the same rows. It reads the DOM only (MutationObserver plus each
- * row's offset in the list), so any keyed list works unchanged. With reduced motion, rows only fade; where the engine
- * has no Web Animations (tests), nothing happens.
+ * row's offset in the list), so any keyed list works unchanged. With reduced motion, rows only fade; with Disable
+ * Animations (animations_off.ts), and where the engine has no Web Animations (tests), nothing happens.
  */
 
 const STAGGER_MS = 30;
@@ -60,6 +62,9 @@ export function attachListMotion(list: HTMLElement): () => void {
       return;
     }
     shown = true;
+    if (animationsOff()) {
+      return;
+    }
     const still = reducedMotion();
     rows.forEach((row, i) => {
       row.animate(
@@ -75,6 +80,10 @@ export function attachListMotion(list: HTMLElement): () => void {
   const onChange = (records: MutationRecord[]) => {
     if (!shown) {
       firstShow();
+      measure();
+      return;
+    }
+    if (animationsOff()) {
       measure();
       return;
     }

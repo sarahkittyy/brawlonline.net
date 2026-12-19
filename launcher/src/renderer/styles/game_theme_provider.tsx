@@ -7,7 +7,8 @@ import log from "electron-log";
 import React from "react";
 import { create } from "zustand";
 
-import { useLauncherFont, useThemeColor } from "@/lib/hooks/use_settings";
+import { useDisableAnimations, useLauncherFont, useThemeColor } from "@/lib/hooks/use_settings";
+import { setAnimationsOff } from "@/lib/motion/animations_off";
 
 import {
   applyCss,
@@ -88,6 +89,10 @@ export const GameThemeProvider = ({ children }: React.PropsWithChildren) => {
     void api.getState().then(setState).catch(log.error);
     return api.onStateChange(setState);
   }, []);
+
+  // Disable Animations (lib/motion/animations_off.ts): on the page's root before the first paint, and at once when it changes.
+  const [animationsOff] = useDisableAnimations();
+  React.useLayoutEffect(() => setAnimationsOff(Boolean(animationsOff)), [animationsOff]);
 
   const manifest = assetsState?.manifest ?? null;
   const font = useShownLauncherFont();

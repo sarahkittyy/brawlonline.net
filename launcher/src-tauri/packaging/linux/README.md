@@ -90,6 +90,15 @@ GStreamer (Dolphin does not); app_image_env could drop them too.
 Without a copy (`--no-webkit-bundle`) and without the system's, the wrapper says what to install (a
 zenity or kdialog dialog, else a notification) and ends with 127.
 
+With the system's WebKitGTK, sounds and videos play through the system's GStreamer, which may lack
+gst-plugins-good (Arch does not install it with `webkit2gtk-4.1`). Without its autoaudiosink, WebKit's
+page process crashes or freezes as soon as the page sets up a sound or a video (board card, 0.2.59
+on Arch: the patch notes' video kept the launcher on its Home page's placeholders, then grey). The
+program looks for `libgstautodetect.so` in GStreamer's plugin folders (`linux::audio_sink_installed`)
+and, without it, turns the web view's media off and takes `Audio` away from the page
+(`linux::webview::NO_AUDIO_SHIM`): no chat or invite sounds and no videos in the patch notes, and a
+main.log line that says so.
+
 ## glibc
 
 Built on Ubuntu 24.04, the program needs glibc 2.39 and the bundled Dolphin 2.38. `package.mjs` reads
@@ -124,6 +133,11 @@ The cost is the page's 24 box-shadows (MUI switches' thumbs) and 2 `drop-shadow`
 Skia on the GPU path through llvmpipe: without them 59 to 61. With a real GPU this is untested. The
 page's DOMContentLoaded takes 130 to 200 ms. The numbers were read with the page probe
 (`PPO_TEST_PAGE_PROBE`, test mode: a script run in the page once loaded, its answer on stderr).
+
+Blurred box-shadows are the page's biggest drawing cost here, also with hardware acceleration off
+(bug #847): a full repaint of Play took about 30 ms at 1280 x 750 with the cards' and sidebars'
+blurred shadows and 16 ms without, whatever the blur radius. On Linux the page's shadow tokens
+have no blur (`data-blur-free-shadows`, docs/design/depth-and-motion.md section 11).
 
 ## Building
 

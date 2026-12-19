@@ -150,7 +150,7 @@ describe("room games", () => {
     ]);
     expect(
       matchNote({ ranked: false, status: "ASSIGNED", endReason: null, players: [], room: room("ffa", []).room }),
-    ).toBe("Room KFQB");
+    ).toBe("Room");
     expect([1, 2, 3, 4].map(formatPlace)).toEqual(["1st", "2nd", "3rd", "4th"]);
   });
 

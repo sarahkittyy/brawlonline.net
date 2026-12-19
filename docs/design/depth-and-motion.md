@@ -126,6 +126,10 @@ after the prototype was reviewed, and where it differs from the proposal, §9 ho
    no action waits for one (Play starts at once; the animation follows the state, not the other way round).
 9. **Reduced motion is honoured.** With the OS's reduce-motion setting on, everything that moves becomes a fade of
    120 ms or less, staggers and travel go, counts jump. Live indicators stay, without pulsing.
+10. **Animations can be turned off.** Settings > Appearance > Disable Animations (the `disableAnimations` setting)
+   puts `data-animations-off` on the page's root: every CSS animation and transition ends at once in its end state
+   (`_depth_motion.scss`), and code that animates through Web Animations or smooth scrolling asks
+   `lib/motion/animations_off.ts` first and skips it. MUI's spinners and progress bars still move.
 
 ### Cost
 
@@ -302,3 +306,27 @@ cells) and the players rail keep their look.
   colour.
 - **Folded sidebar:** a page's counts sit on its icon's corner without moving the icon (Spectate's was pushed left by
   its hidden Twitch mark), and Games has the outlined disc like the other outlined icons.
+
+## 11. Linux: shadows without blur (bug #847, 2026-12-19)
+
+On Linux the launcher draws with WebKitGTK, which paints on the CPU when hardware acceleration is off, when there is
+no GPU it may use, or on Skia's CPU path. There a blurred `box-shadow` costs about the same whatever its blur
+(`0 1px 2px` nearly as much as `0 8px 22px`), and anything that changes over a card (a hover, a room coming in)
+paints the card's blurred shadow again. The pages a player on Linux found laggy (Play worst, then Other Games,
+Spectate, Replays and Settings) are the ones with round 3's `--card-shadow` cards; Leaderboard and Rulesets, which
+have none, were smooth.
+
+So on Linux (`data-blur-free-shadows` on the root, set by `styles/blur_free_shadows.ts` before the first paint) the
+three shadow tokens have no blur: the card keeps its lit top edge and has a 1 px and a 3 px drop under it, the
+sidebars a 1, 3 and 6 px stepped spread instead of the 22 px glow, overlays a line and a short drop. Windows and macOS
+keep the blurred ones. Measured with the page probe in WSLg (0.2.59, hardware acceleration off, 1280 x 750), a full
+repaint each frame, frames a second:
+
+| | Play | Other Games | Replays | Leaderboard / Rulesets |
+| --- | --- | --- | --- | --- |
+| blurred tokens (0.2.59) | 34 to 35.5 | 41.5 | 55.5 | 62 / 62 |
+| blur-free tokens | 62 | 62 | 62 | |
+| no box-shadows at all | 62 | 62 | 62 | 62 / 62 |
+
+Turning off filters, `backdrop-filter`, animations or background images changed nothing. New shadows: keep the blur on
+the tokens, so Linux gets the blur-free set, and don't give large or many elements a blurred shadow of their own.
