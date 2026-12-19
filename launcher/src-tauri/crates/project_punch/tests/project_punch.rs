@@ -316,6 +316,8 @@ mod project_punch {
         release: Arc<Mutex<FakeRelease>>,
         pplus_release: Arc<Mutex<String>>,
         states: Arc<Mutex<Vec<ProjectPunchState>>>,
+        /// The replay folder (settings' root): its month folder 2026-12.
+        replays: String,
     }
 
     struct TempDir(std::path::PathBuf);
@@ -353,6 +355,7 @@ mod project_punch {
         );
         Ctx {
             _dir: TempDir(path),
+            replays: format!("{dir}\\Brawl Online"),
             dir,
             source,
             release: Arc::new(Mutex::new(FakeRelease { tag: "v1.0.1-pre4".into(), zip: v1(), digest: None })),
@@ -373,6 +376,10 @@ mod project_punch {
                     let pin = pin_of(&r.lock().unwrap());
                     Box::pin(async move { Some(pin) })
                 }),
+                replay_folders: {
+                    let r = self.replays.clone();
+                    Arc::new(move || vec![r.clone()])
+                },
                 fetch: Some(fetch),
                 log: None,
                 on_change: Some(Arc::new(move |s| st.lock().unwrap().push(s))),
@@ -650,30 +657,107 @@ mod project_punch {
         assert_eq!(pp.card_for_play(None).await.unwrap(), card);
     }
 
+    /// A .brep with an INFO chunk naming its build (`gameBuild`, `pplus`), then `extra` bytes.
+    fn brep(game_build: &str, pplus: &str, extra: usize, deflate: bool) -> Vec<u8> {
+        let info = json!({ "build": { "gameBuild": game_build, "pplus": pplus, "sim": 4 }, "players": [] }).to_string().into_bytes();
+        let stored = if deflate {
+            let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+            z.write_all(&info).unwrap();
+            z.finish().unwrap()
+        } else {
+            info.clone()
+        };
+        let mut out = vec![0x89, b'B', b'R', b'P', 0x0D, 0x0A, 0x1A, 0x0A, 1, 0, 0, 0, 32, 0, 0, 0];
+        out.extend_from_slice(&[0u8; 16]);
+        out.extend_from_slice(b"INFO");
+        for v in [u32::from(deflate), stored.len() as u32, info.len() as u32, 0] {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        out.extend_from_slice(&stored);
+        out.extend(pattern(extra, 9));
+        out
+    }
+
+    #[test]
+    fn reads_a_replays_project_plus_release_and_leaves_out_mods_replays() {
+        let c = ctx();
+        let f = |name: &str, data: Vec<u8>| {
+            let p = format!("{}\\{name}", c.dir);
+            std::fs::write(&p, data).unwrap();
+            p
+        };
+        assert_eq!(replay_pplus_release(&f("a.brep", brep("Project+:bc29", "v3.2.1", 10, true))).as_deref(), Some("v3.2.1"));
+        assert_eq!(replay_pplus_release(&f("b.brep", brep("Project+:bc29", "v3.2.0", 10, false))).as_deref(), Some("v3.2.0"));
+        assert_eq!(replay_pplus_release(&f("c.brep", brep("vBrawl:674a", "v3.2.1", 10, true))), None);
+        assert_eq!(replay_pplus_release(&f("d.brep", b"not a replay at all, just some text".to_vec())), None);
+        assert_eq!(replay_pplus_release(&format!("{}\\missing.brep", c.dir)), None);
+    }
+
+    /// Writes a replay into the replay folder's `sub` folder, a little newer than the last one.
+    fn save_replay(c: &Ctx, sub: &str, name: &str, data: Vec<u8>) -> String {
+        let dir = if sub.is_empty() { c.replays.clone() } else { format!("{}\\{sub}", c.replays) };
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = format!("{dir}\\{name}");
+        std::fs::write(&p, data).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(15));
+        p
+    }
+
+    #[test]
+    fn picks_the_newest_project_plus_replays_of_the_release_from_the_folder_and_its_month_folders() {
+        let c = ctx();
+        save_replay(&c, "2026-11", "old.brep", brep("Project+:x", "v3.2.1", 100, true));
+        save_replay(&c, "2026-12", "mod.brep", brep("Cobalt:x", "v3.2.1", 100, true));
+        save_replay(&c, "2026-12", "other release.brep", brep("Project+:x", "v3.2.0", 100, true));
+        save_replay(&c, "Spectated", "watched.brep", brep("Project+:x", "v3.2.1", 100, true));
+        save_replay(&c, "2026-12", "new.brep", brep("Project+:x", "v3.2.1", 100, true));
+        save_replay(&c, "", "loose.brep", brep("Project+:x", "v3.2.1", 100, true));
+        let names = |v: Vec<(String, u64)>| v.into_iter().map(|(p, _)| node_path_basename(&p)).collect::<Vec<_>>();
+        let folders = vec![c.replays.clone()];
+        assert_eq!(names(recent_replays(&folders, "v3.2.1", 40, 1 << 30)), ["loose.brep", "new.brep", "old.brep"]);
+        assert_eq!(names(recent_replays(&folders, "v3.2.1", 2, 1 << 30)), ["loose.brep", "new.brep"]);
+        let one = std::fs::metadata(format!("{}\\loose.brep", c.replays)).unwrap().len();
+        assert_eq!(names(recent_replays(&folders, "v3.2.1", 40, one)), ["loose.brep"]);
+        assert!(recent_replays(&[format!("{}\\nowhere", c.dir)], "v3.2.1", 40, 1 << 30).is_empty());
+    }
+
+    fn node_path_basename(p: &str) -> String {
+        p.rsplit(['\\', '/']).next().unwrap().to_owned()
+    }
+
     #[tokio::test]
-    async fn puts_a_practiced_replay_on_the_card_with_its_auto_play_request_and_keeps_the_last_20() {
+    async fn keeps_the_newest_replays_and_a_practiced_one_on_the_card_and_deletes_only_its_own() {
         let c = ctx();
         let pp = c.make();
         pp.install().await.unwrap();
         let card = pp.card_image();
-        let local = |n: usize| {
-            let f = format!("{}\\game {n}.brep", c.dir);
-            std::fs::write(&f, pattern(1000 + n, n as u32)).unwrap();
-            f
-        };
-        pp.card_for_play(Some(local(1))).await.unwrap();
-        assert_eq!(read_on_card(&card, "/Project+/replays/game_1.brep"), Some(pattern(1001, 1)));
-        assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(b"/Project+/replays/game_1.brep\n".to_vec()));
-        // The lab button: no request left behind.
+        let a = save_replay(&c, "2026-12", "2026-12-17 0212 Room G1 - a (Lucas) vs b (Roy).brep", brep("Project+:x", "v3.2.1", 3000, true));
+        save_replay(&c, "2026-12", "mod game.brep", brep("vBrawl:x", "v3.2.1", 3000, true));
+        let b = save_replay(&c, "2026-12", "b.brep", brep("Project+:x", "v3.2.1", 2000, true));
+        write_on_card(&card, &[("/Project+/replays/mine.brep", pattern(10, 2))]);
+        pp.card_for_play(None).await.unwrap();
+        let first = "/Project+/replays/2026-12-17_0212_Room_G1_-_a__Lucas__vs_b__Roy_.brep";
+        assert_eq!(read_on_card(&card, first), Some(std::fs::read(&a).unwrap()));
+        assert_eq!(read_on_card(&card, "/Project+/replays/b.brep"), Some(std::fs::read(&b).unwrap()));
+        assert_eq!(read_on_card(&card, "/Project+/replays/mod_game.brep"), None);
+        assert_eq!(read_on_card(&card, LIST_MARKER_PATH), Some(b"1\n".to_vec()));
+        assert!(read_on_card(&card, AUTOPLAY_PATH).unwrap_or_default().is_empty());
+        // Practice: the replay from anywhere, its request; the newest stay.
+        let elsewhere = format!("{}\\game 7.brep", c.dir);
+        std::fs::write(&elsewhere, brep("Project+:x", "v3.2.1", 500, false)).unwrap();
+        pp.card_for_play(Some(elsewhere.clone())).await.unwrap();
+        assert_eq!(read_on_card(&card, "/Project+/replays/game_7.brep"), Some(std::fs::read(&elsewhere).unwrap()));
+        assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(b"/Project+/replays/game_7.brep\n".to_vec()));
+        assert!(read_on_card(&card, "/Project+/replays/b.brep").is_some());
+        // The lab button: no request left behind; a replay gone from the folder goes from the card; the
+        // practiced one (not among the newest) goes too; the player's own file stays.
+        std::fs::remove_file(&b).unwrap();
         pp.card_for_play(None).await.unwrap();
         assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(Vec::new()));
-        for n in 2..=22 {
-            pp.card_for_play(Some(local(n))).await.unwrap();
-        }
-        assert_eq!(read_on_card(&card, "/Project+/replays/game_1.brep"), None);
-        assert_eq!(read_on_card(&card, "/Project+/replays/game_2.brep"), None);
-        assert_eq!(read_on_card(&card, "/Project+/replays/game_3.brep"), Some(pattern(1003, 3)));
-        assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(b"/Project+/replays/game_22.brep\n".to_vec()));
+        assert_eq!(read_on_card(&card, "/Project+/replays/b.brep"), None);
+        assert_eq!(read_on_card(&card, "/Project+/replays/game_7.brep"), None);
+        assert!(read_on_card(&card, first).is_some());
+        assert_eq!(read_on_card(&card, "/Project+/replays/mine.brep"), Some(pattern(10, 2)));
         let bad = format!("{}\\x.bin", c.dir);
         std::fs::write(&bad, b"x").unwrap();
         assert!(pp.card_for_play(Some(bad)).await.unwrap_err().message.contains("not a .brep"));

@@ -44,6 +44,8 @@ pub struct PunchSetup {
     pub other_pplus_build: Option<Arc<dyn Fn(String, String) -> BoxFuture<'static, Option<String>> + Send + Sync>>,
     /// The build the games catalog pins (`training`); None: this launcher's own.
     pub pinned: Option<Arc<dyn Fn() -> BoxFuture<'static, Option<crate::types::ProjectPunchRelease>> + Send + Sync>>,
+    /// The replay folders (the settings' root and extra ones); None: no replays go on the card.
+    pub replay_folders: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
 }
 
 /// `projectPunch()`: the store of the netplay folder now (one per folder).
@@ -74,6 +76,7 @@ impl PunchHandle {
                 Arc::new(|card, release| Box::pin(async move { ppo_dolphin_install::pplus_builds::other_project_plus_build(&card, &release, None).await }))
             }),
             pinned: i.setup.pinned.clone().unwrap_or_else(|| Arc::new(|| Box::pin(async { None }))),
+            replay_folders: i.setup.replay_folders.clone().unwrap_or_else(|| Arc::new(Vec::new)),
             fetch: i.setup.fetch.clone(),
             // warn: main.log keeps warn and up in packaged builds; installs, updates and failures belong in bug reports.
             log: Some(Arc::new(|m| LOG.warn(m))),

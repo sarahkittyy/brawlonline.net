@@ -51,23 +51,50 @@ Publishing the catalog is a production change.
 
 Until our fork's build is hosted, the launcher's own pin is upstream's v1.0.1-pre4, which has no auto-play:
 Practice in Training then writes the replay and boots Training Mode, and the replay is in its SD Replays list
-(Replays, then Y).
+(Replays, then Y), and Replays is Brawl's Vault there.
 
 ## Practice in Training
 
 `projectPunch_play { replay }`: `card_for_play(Some(path))` writes the `.brep` into `/Project+/replays/` (its own
 file name, cleaned: `practice_name`) and its SD path into `/Project+/replays/autoplay.txt`, then the game boots. The
-launcher keeps the last 20 replays it wrote there (`<folder>/practice.json`) and deletes older ones. The lab button
-empties the request, so one a game never took does not play later.
+lab button empties the request, so one a game never took does not play later.
 
 Auto-play (fork commit 0708104b, `src/menu/autoplay.h`): with a request, the boot menu opens Replays as soon as the
 character select runs; the Vault waits until Brawl's own Vault has been idle for 45 frames (earlier, its exit
-fields are reset as it opens and the launch does nothing), opens SD Replays, finds the replay and plays it with
-Takeover as the player set it. The Vault empties the file as it takes the request. The menu module's budget went
-from 140 to 144 KiB (it had 544 B left; 217,664 B are free in OverlayMenu in scReplay).
+fields are reset as it opens and the launch does nothing), opens the replay list, finds the replay and plays it with
+Takeover as the player set it. The Vault empties the file as it takes the request.
 
-Which replays: Project+'s own `.brep` files (not a mod's). P+TMM reads SETP sim versions 1..4 and checks the
-replay's P+ build; a replay from another build says so in its list.
+## The replay list
+
+Training Mode's Replays opened Brawl's own Vault, whose replays are the Wii save's, shared by every game on it
+(vBrawl's, Cobalt's...: a mod's replay with a mod fighter hangs P+), dated by the clock of the emulator that saved
+them (EmissaryRecomp's starts at 2000-01-01), with an "SD Replays" list (Y) of card folders a player can't find.
+
+With the launcher's card, that is one list instead:
+
+- **Which replays.** Every play (lab button or Practice), `card_for_play` puts the newest 40 Project+ replays of
+  the card's P+ release from the replay folders (Settings' folder and the extra ones, with their `YYYY-MM` month
+  folders) in `/Project+/replays/` (`recent_replays`, `replay_pplus_release`: the INFO chunk's `build.gameBuild`
+  starts `Project+:`, `build.pplus` is the release). The practiced replay is always among them. It keeps 32 MiB
+  of the card free (a quarter of what is free, when less); only the practiced replay is refused for room ("Training
+  Mode's SD card is full."). What it wrote is in `<folder>/replays.json`: it deletes only those files.
+- **List mode.** `/Project+/replays/brawlonline.txt` on the card (`LIST_MARKER_PATH`) turns it on (fork
+  `autoplay.h` `listMode`). Replays goes straight to a list of `/Project+/replays` only, without Brawl's Vault strip:
+  each row is the players' Brawl Online names (`players[].displayName`), the length and the date the game started
+  (`startTime` plus `utcOffsetMin`, the player's time zone when it was recorded), the detail line the characters and
+  stage. B goes back to Training's character select with its menu open (`kPendingSeqTraining`).
+- **Text.** Title "Replays", "N replays" (or "1 replay"), "No replays found.".
+
+A card without the marker (a player's own SD card) keeps upstream's Vault and SD Replays.
+
+The menu module's budget went from 140 to 148 KiB (auto-play, then the list).
+
+## Replays on Pokemon Stadium
+
+Brawl's sqReplay puts the replay's extra modules in PokemonResource unless Pokemon are on and assist trophies off.
+Pokemon Stadium (1) preloads its Pokemon into that heap, so P+TMM's replay of a game there ran out of it and hung
+(`PkmKireihanaBrres`). The fork's `load_policy.cpp` puts them in AssistFigureResource whenever assist trophies are
+off (as in every Brawl Online game).
 
 ## EmissaryRecomp: hooks in the pad thread's loop
 
@@ -83,8 +110,10 @@ as in Dolphin. It needs an EmissaryRecomp release before this ships.
 - Dolphin and EmissaryRecomp (harness): a card with the request boots `scBoot -> scReplay -> scMelee` (sqReplay)
   with no input; A held takes P1 (`takeover active (P1 <- port 1)`).
 - A whole replay at uncapped speed in Dolphin: no desync, the match ends normally.
-- `ppo-project-punch` tests (22): fresh card, update, Project Punch card converted, Practice (write, request,
-  pruning to 20, refusals), offline play, the launcher's own pin.
+- `ppo-project-punch` tests (24): fresh card, update, Project Punch card converted, Practice (write, request,
+  refusals), the newest replays of the release from the folders (mods' left out), offline play, the launcher's own pin.
+- The list in Dolphin: the card's replays with names and dates, B back to Training, auto-play from it, a replay on
+  Pokemon Stadium past its load.
 
 ## Not done
 

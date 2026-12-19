@@ -48,11 +48,19 @@ const DEFAULT_URL: &str = "https://github.com/skierrz/pplus-training-mode/releas
 const DEFAULT_SIZE: f64 = 1_011_087.0;
 const DEFAULT_SHA256: &str = "f63692268ce043c4fe51ebb289e04520285eaa797adffc554e226cdce183a104";
 
-/// Where TMM's Vault lists replays, the auto-play request, and how many replays Practice keeps there.
+/// Where TMM lists replays, and the auto-play request.
 pub const REPLAYS_DIR: &str = "/Project+/replays";
 pub const AUTOPLAY_PATH: &str = "/Project+/replays/autoplay.txt";
-const PRACTICE_KEPT: usize = 20;
-const PRACTICE_NAME: &str = "practice.json";
+/// Its presence turns our TMM build's Replays into the list of the replays the launcher puts on the card
+/// (our fork, `src/menu/autoplay.h`): opened at once, newest first, players' names and dates, no Vault.
+pub const LIST_MARKER_PATH: &str = "/Project+/replays/brawlonline.txt";
+/// The replays the launcher keeps on the card for that list: the player's newest Project+ replays of the
+/// card's release, at most this many and bytes, and a reserve the card keeps free.
+pub const RECENT_KEPT: usize = 40;
+const RECENT_BYTES: u64 = 96 * 1024 * 1024;
+const CARD_RESERVE: u64 = 32 * 1024 * 1024;
+/// The card files the launcher wrote there (`<folder>/replays.json`): the ones it may delete again.
+const SYNCED_NAME: &str = "replays.json";
 const MAX_REPLAY: u64 = 16 * 1024 * 1024;
 
 const CARD_NAME: &str = "sd.raw";
@@ -280,6 +288,85 @@ pub fn practice_name(local: &str) -> Option<String> {
     (!clean.is_empty() && clean != "autoplay").then(|| format!("{clean}.brep"))
 }
 
+/// The Project+ release a .brep was recorded on (its INFO's `build.pplus`), when it is Project+'s own
+/// (`build.gameBuild` "Project+:..."); None for a mod's replay, another format or an unreadable file.
+pub fn replay_pplus_release(path: &str) -> Option<String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut head = [0u8; 32];
+    f.read_exact(&mut head).ok()?;
+    if head[..8] != [0x89, b'B', b'R', b'P', 0x0D, 0x0A, 0x1A, 0x0A] {
+        return None;
+    }
+    let hdr = u32::from_le_bytes(head[12..16].try_into().ok()?) as usize;
+    if !(32..=256).contains(&hdr) {
+        return None;
+    }
+    let mut rest = vec![0u8; hdr - 32 + 20];
+    f.read_exact(&mut rest).ok()?;
+    let ch = &rest[hdr - 32..];
+    let flags = u32::from_le_bytes(ch[4..8].try_into().ok()?);
+    let stored = u32::from_le_bytes(ch[8..12].try_into().ok()?) as usize;
+    if &ch[..4] != b"INFO" || stored == 0 || stored > 64 * 1024 {
+        return None;
+    }
+    let mut payload = vec![0u8; stored];
+    f.read_exact(&mut payload).ok()?;
+    let raw = if flags & 1 != 0 {
+        let mut out = Vec::new();
+        flate2::read::ZlibDecoder::new(&payload[..]).take(256 * 1024).read_to_end(&mut out).ok()?;
+        out
+    } else {
+        payload
+    };
+    let info: serde_json::Value = serde_json::from_slice(&raw).ok()?;
+    let build = info.get("build")?;
+    build.get("gameBuild")?.as_str()?.starts_with("Project+:").then_some(())?;
+    Some(build.get("pplus")?.as_str()?.to_owned())
+}
+
+/// The player's newest Project+ replays of `release` in the replay folders (each folder's own .brep files
+/// and those of its month folders, `YYYY-MM`, where the launcher saves games): newest first by their
+/// time, at most `kept` of them and `bytes` together. (path, size).
+pub fn recent_replays(folders: &[String], release: &str, kept: usize, bytes: u64) -> Vec<(String, u64)> {
+    let is_month = |n: &str| n.len() == 7 && n.as_bytes()[4] == b'-' && n.bytes().enumerate().all(|(i, b)| i == 4 || b.is_ascii_digit());
+    let mut found: Vec<(std::time::SystemTime, String, u64)> = Vec::new();
+    let add_dir = |dir: &std::path::Path, found: &mut Vec<(std::time::SystemTime, String, u64)>, months: bool| {
+        let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+        let mut subs = Vec::new();
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let Ok(md) = e.metadata() else { continue };
+            if md.is_dir() {
+                if months && is_month(&name) {
+                    subs.push(e.path());
+                }
+            } else if name.len() > 5 && name[name.len() - 5..].eq_ignore_ascii_case(".brep") && md.len() > 0 && md.len() <= MAX_REPLAY {
+                found.push((md.modified().unwrap_or(std::time::UNIX_EPOCH), e.path().to_string_lossy().to_string(), md.len()));
+            }
+        }
+        subs
+    };
+    for folder in folders.iter().filter(|f| !f.is_empty()) {
+        for sub in add_dir(std::path::Path::new(folder), &mut found, true) {
+            add_dir(&sub, &mut found, false);
+        }
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut out = Vec::new();
+    let mut total = 0u64;
+    for (_, path, size) in found {
+        if out.len() >= kept || total + size > bytes {
+            break;
+        }
+        if replay_pplus_release(&path).as_deref() == Some(release) {
+            total += size;
+            out.push((path, size));
+        }
+    }
+    out
+}
+
 /// The SD path of a zip entry under its `Project+/` folder (`/Project+/...`), or None for anything else.
 pub fn card_path_of(entry_name: &str) -> Option<String> {
     let name = entry_name.replace('\\', "/");
@@ -309,6 +396,8 @@ pub struct ProjectPunchOptions {
     pub other_pplus_build: Arc<dyn Fn(String, String) -> BoxFuture<'static, Option<String>> + Send + Sync>,
     /// The build the games catalog pins (`training`), None when it pins none (default_release then).
     pub pinned: Arc<dyn Fn() -> BoxFuture<'static, Option<ProjectPunchRelease>> + Send + Sync>,
+    /// The replay folders (the root and the extra ones): the newest Project+ replays go on the card.
+    pub replay_folders: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
     /// `None`: Node's fetch.
     pub fetch: Option<Arc<dyn Transport + Send + Sync>>,
     pub log: Option<Arc<dyn Fn(String) + Send + Sync>>,
@@ -527,15 +616,14 @@ impl ProjectPunch {
         if self.st().job.is_some() {
             return Err(PpError::punch(format!("{NAME} is being updated.")));
         }
-        let replay = match &practice {
+        let practiced = match &practice {
             Some(local) => {
                 let name = practice_name(local).ok_or_else(|| PpError::punch("That replay can't be practiced (not a .brep file)."))?;
                 let size = ppo_common::fs_stat::metadata_async(local).await.map_err(|e| io(&e, "stat", local))?.len();
                 if size == 0 || size > MAX_REPLAY {
                     return Err(PpError::punch("That replay can't be practiced (its file is empty or too large)."));
                 }
-                let data = tokio::fs::read(local).await.map_err(|e| io(&e, "open", local))?;
-                Some((format!("{REPLAYS_DIR}/{name}"), data))
+                Some((format!("{REPLAYS_DIR}/{name}"), local.clone()))
             }
             None => None,
         };
@@ -543,45 +631,74 @@ impl ProjectPunch {
             return Err(PpError::punch(format!("{NAME}'s game is open already.")));
         }
         let _lock = self.0.lock.lock().await;
-        let practice_file = node_path::join(&[&self.0.opts.root, PRACTICE_NAME]);
-        let mut kept: Vec<String> = tokio::fs::read(&practice_file).await.ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
-        let mut dropped: Vec<String> = Vec::new();
-        if let Some((path, _)) = &replay {
-            kept.retain(|p| p.to_lowercase() != path.to_lowercase());
-            kept.push(path.clone());
-            while kept.len() > PRACTICE_KEPT {
-                dropped.push(kept.remove(0));
+        // TMM's list: the practiced replay, then the player's newest of this card's release.
+        let folders = (self.0.opts.replay_folders)();
+        let release = installed.pplus_release.as_str().unwrap_or_default().to_owned();
+        let recent = tokio::task::spawn_blocking(move || recent_replays(&folders, &release, RECENT_KEPT, RECENT_BYTES)).await.unwrap_or_default();
+        let mut wanted: Vec<(String, String)> = practiced.iter().cloned().collect();
+        for (local, _) in recent {
+            if let Some(name) = practice_name(&local) {
+                let sd = format!("{REPLAYS_DIR}/{name}");
+                if !wanted.iter().any(|(p, _)| p.eq_ignore_ascii_case(&sd)) {
+                    wanted.push((sd, local));
+                }
             }
         }
-        let request = replay.as_ref().map(|(p, _)| format!("{p}\n")).unwrap_or_default();
-        let (written, logs) = change_card(self.card_image(), move |vol| {
-            let (mut written, _, logs) = patch_codesets(vol)?;
-            for p in &dropped {
+        let synced_file = node_path::join(&[&self.0.opts.root, SYNCED_NAME]);
+        let synced: Vec<String> = tokio::fs::read(&synced_file).await.ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+        let request = practiced.as_ref().map(|(p, _)| format!("{p}\n")).unwrap_or_default();
+        let must = practiced.as_ref().map(|(p, _)| p.clone());
+        let (names, logs, on_card) = change_card(self.card_image(), move |vol| {
+            let (mut written, _, mut logs) = patch_codesets(vol)?;
+            for p in synced.iter().filter(|p| !wanted.iter().any(|(w, _)| w.eq_ignore_ascii_case(p))) {
                 vol.delete(p)?;
             }
-            if let Some((path, data)) = replay {
-                vol.write_file(&path, &data)?;
-                written.push((path, data));
+            let mut on_card = Vec::new();
+            let free_bytes = |vol: &Fat32Volume| u64::from(vol.free_clusters()) * vol.cluster_size().max(0) as u64;
+            // What the card keeps free for the game's own files (a quarter of its free space on a small card).
+            let reserve = CARD_RESERVE.min(free_bytes(vol) / 4);
+            for (sd, local) in &wanted {
+                let size = std::fs::metadata(local).map(|m| m.len()).unwrap_or(0);
+                if size == 0 || size > MAX_REPLAY {
+                    continue;
+                }
+                if vol.lookup(sd)?.is_some_and(|e| !e.is_directory && u64::from(e.size) == size) {
+                    on_card.push(sd.clone());
+                    continue;
+                }
+                let free = free_bytes(vol);
+                if free < size + reserve {
+                    if must.as_deref() == Some(sd.as_str()) {
+                        return Err(PpError::punch(format!("{NAME}'s SD card is full.")));
+                    }
+                    logs.push(format!("{NAME}: the card has no room for more replays ({free} bytes free)"));
+                    break;
+                }
+                let data = std::fs::read(local).map_err(|e| io(&e, "open", local))?;
+                vol.write_file(sd, &data)?;
+                on_card.push(sd.clone());
+                written.push((sd.clone(), data));
             }
-            // Written only when it changes (no file and an empty one are both no request).
-            let had = if vol.lookup(AUTOPLAY_PATH)?.is_some() { vol.read_file(AUTOPLAY_PATH)? } else { Vec::new() };
-            if had != request.as_bytes() {
-                vol.write_file(AUTOPLAY_PATH, request.as_bytes())?;
-                written.push((AUTOPLAY_PATH.to_owned(), request.into_bytes()));
+            for (path, text) in [(LIST_MARKER_PATH, "1\n".to_owned()), (AUTOPLAY_PATH, request)] {
+                // Written only when it changes (for the request, no file and an empty one are both none).
+                let had = if vol.lookup(path)?.is_some() { vol.read_file(path)? } else { Vec::new() };
+                if had != text.as_bytes() {
+                    vol.write_file(path, text.as_bytes())?;
+                    written.push((path.to_owned(), text.into_bytes()));
+                }
             }
-            Ok((written.clone(), (written, logs)))
+            let names: Vec<String> = written.iter().map(|w| w.0.clone()).collect();
+            Ok((written, (names, logs, on_card)))
         })
         .await?;
         for l in logs {
             self.log(l);
         }
-        if practice.is_some() {
-            let text = serde_json::to_string(&kept).unwrap_or_default();
-            tokio::fs::write(&practice_file, text).await.map_err(|e| io(&e, "open", &practice_file))?;
-        }
-        let names: Vec<String> = written.iter().map(|w| w.0.clone()).collect();
-        if !names.is_empty() {
-            self.log(format!("{NAME}: wrote {} on its card", names.join(", ")));
+        let text = serde_json::to_string(&on_card).unwrap_or_default();
+        tokio::fs::write(&synced_file, text).await.map_err(|e| io(&e, "open", &synced_file))?;
+        let (replays, files): (Vec<String>, Vec<String>) = names.into_iter().partition(|n| n.to_lowercase().ends_with(".brep"));
+        if !files.is_empty() || !replays.is_empty() {
+            self.log(format!("{NAME}: wrote {} and {} replays on its card ({} there)", if files.is_empty() { "no file".to_owned() } else { files.join(", ") }, replays.len(), on_card.len()));
         }
         Ok(self.card_image())
     }
