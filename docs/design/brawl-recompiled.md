@@ -1986,3 +1986,13 @@ loads themselves are unchanged, so no engine gets slower. Stores there still tak
 translated helpers. A hand build passed every stage (125,621 cases, also with `BRAWL_LEAN_STORE_VIEW=0` and
 `BRAWL_LEAN_ALIAS=0`); the old `memory.cpp` segfaults in that stage. Not checked in a full game build, on Linux or
 macOS, or with Roxas in a match (no replay of those games). Takes the next EmissaryRecomp release.
+
+## 80. L or R bound to an analog trigger lost the trigger's travel (board card, 2026-12-18)
+
+**Report:** a player on v0.7.28 (Discord #support, no bug report) found the recomp took the analog triggers only when fully pressed, where Dolphin takes a partial press. Which controller and bindings they had is not known.
+
+**Cause** (aurora `lib/dolphin/pad/pad.cpp`, `read_pads`): on a pad that isn't a GameCube controller, anything bound to L or R (an F10 > Controls rebind, the shared `[controller]` lines) made the trigger's analog value follow the binding's digital state: 255 while down, 0 otherwise. That's right for a button (L moved to LB must not leave LT shielding), but pulling a trigger in a rebind binds it as an axis button ("Left trigger (LT / L2)", digital at 50% unless the threshold slider moved). So a bound trigger read nothing below its threshold and a full pull past it, and P+'s light shield never happened.
+
+**Fix** (recomp `brawlonline/windows-build` 3a098de, local, staging not rebuilt): each L / R binding gives its own travel (`binding_trigger_travel`): an axis binding gives its axis on the bound side, a button gives all or nothing. The threshold still sets only the digital L / R. Unbound triggers, GameCube controllers (raw adapter axes) and the NSO GameCube controller read as before.
+
+**Checked:** a test exe with an SDL virtual Xbox pad, linking the changed `pad.cpp` against the recomp build's aurora and SDL libraries. L bound to LT at 50% and R to RT at 80%: a quarter pull reads 62 / 62 with no digital, 73% reads 187 / 187 with digital L only, full pulls read 255 and both digitals, L on LB ignores LT. The old `pad.cpp` in the same test reads 0 / 0 at a quarter pull and 255 / 0 at 73%. Not built into the game and not run with a real controller.
