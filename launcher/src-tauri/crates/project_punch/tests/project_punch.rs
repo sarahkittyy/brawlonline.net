@@ -308,6 +308,8 @@ mod helpers {
 
 mod project_punch {
     use super::*;
+    /// The platform's path separator, as the code under test joins paths (on Linux a backslash is part of a name).
+    const S: char = std::path::MAIN_SEPARATOR;
 
     struct Ctx {
         _dir: TempDir,
@@ -341,7 +343,7 @@ mod project_punch {
         let path = std::env::temp_dir().join(format!("project-punch-{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
         std::fs::create_dir_all(&path).unwrap();
         let dir = path.to_string_lossy().into_owned();
-        let source = format!("{dir}\\sd.raw");
+        let source = format!("{dir}{S}sd.raw");
         make_empty_fat32_image(&source, EmptyFat32 { clusters: 70000, ..EmptyFat32::default() }).unwrap();
         write_on_card(
             &source,
@@ -355,7 +357,7 @@ mod project_punch {
         );
         Ctx {
             _dir: TempDir(path),
-            replays: format!("{dir}\\Brawl Online"),
+            replays: format!("{dir}{S}Brawl Online"),
             dir,
             source,
             release: Arc::new(Mutex::new(FakeRelease { tag: "v1.0.1-pre4".into(), zip: v1(), digest: None })),
@@ -368,7 +370,7 @@ mod project_punch {
         fn options(&self, fetch: Arc<dyn Transport + Send + Sync>) -> ProjectPunchOptions {
             let (s, p, st, r) = (self.source.clone(), self.pplus_release.clone(), self.states.clone(), self.release.clone());
             ProjectPunchOptions {
-                root: format!("{}\\project-punch", self.dir),
+                root: format!("{}{S}project-punch", self.dir),
                 source_card: Arc::new(move || s.clone()),
                 pplus_release: Arc::new(move || p.lock().unwrap().clone()),
                 other_pplus_build: Arc::new(|_, _| Box::pin(async { None })),
@@ -447,7 +449,7 @@ mod project_punch {
         assert!(err.message.starts_with("ENOTEMPTY: directory not empty, rmdir '"), "{}", err.message);
         drop(held);
         pp.remove().await.unwrap();
-        assert!(!std::path::Path::new(&format!("{}\\project-punch", c.dir)).exists());
+        assert!(!std::path::Path::new(&format!("{}{S}project-punch", c.dir)).exists());
     }
 
     #[tokio::test]
@@ -586,7 +588,7 @@ mod project_punch {
         assert!(s.job.is_none());
         assert!(!std::path::Path::new(&pp.card_image()).exists());
         assert!(!std::path::Path::new(&format!("{}.partial", pp.card_image())).exists());
-        assert!(!std::path::Path::new(&format!("{}\\project-punch\\download", c.dir)).exists());
+        assert!(!std::path::Path::new(&format!("{}{S}project-punch{S}download", c.dir)).exists());
     }
 
     struct Offline;
@@ -647,7 +649,7 @@ mod project_punch {
         let c = ctx();
         let pp = c.make();
         pp.install().await.unwrap();
-        let manifest = format!("{}\\project-punch\\manifest.json", c.dir);
+        let manifest = format!("{}{S}project-punch{S}manifest.json", c.dir);
         let mut m: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
         m.as_object_mut().unwrap().remove("pack");
         std::fs::write(&manifest, serde_json::to_vec(&m).unwrap()).unwrap();
@@ -663,7 +665,7 @@ mod project_punch {
         pp.install().await.unwrap();
         let card = pp.card_image();
         // The card and manifest as an older launcher left them for Project Punch v1.3.1.
-        let manifest_path = format!("{}\\project-punch\\manifest.json", c.dir);
+        let manifest_path = format!("{}{S}project-punch{S}manifest.json", c.dir);
         let mut m: Value = serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
         m.as_object_mut().unwrap().remove("pack");
         m["version"] = json!("v1.3.1");
@@ -719,7 +721,7 @@ mod project_punch {
     fn reads_a_replays_project_plus_release_and_leaves_out_mods_replays() {
         let c = ctx();
         let f = |name: &str, data: Vec<u8>| {
-            let p = format!("{}\\{name}", c.dir);
+            let p = format!("{}{S}{name}", c.dir);
             std::fs::write(&p, data).unwrap();
             p
         };
@@ -727,14 +729,14 @@ mod project_punch {
         assert_eq!(replay_pplus_release(&f("b.brep", brep("Project+:bc29", "v3.2.0", 10, false))).as_deref(), Some("v3.2.0"));
         assert_eq!(replay_pplus_release(&f("c.brep", brep("vBrawl:674a", "v3.2.1", 10, true))), None);
         assert_eq!(replay_pplus_release(&f("d.brep", b"not a replay at all, just some text".to_vec())), None);
-        assert_eq!(replay_pplus_release(&format!("{}\\missing.brep", c.dir)), None);
+        assert_eq!(replay_pplus_release(&format!("{}{S}missing.brep", c.dir)), None);
     }
 
     /// Writes a replay into the replay folder's `sub` folder, a little newer than the last one.
     fn save_replay(c: &Ctx, sub: &str, name: &str, data: Vec<u8>) -> String {
-        let dir = if sub.is_empty() { c.replays.clone() } else { format!("{}\\{sub}", c.replays) };
+        let dir = if sub.is_empty() { c.replays.clone() } else { format!("{}{S}{sub}", c.replays) };
         std::fs::create_dir_all(&dir).unwrap();
-        let p = format!("{dir}\\{name}");
+        let p = format!("{dir}{S}{name}");
         std::fs::write(&p, data).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(15));
         p
@@ -753,9 +755,9 @@ mod project_punch {
         let folders = vec![c.replays.clone()];
         assert_eq!(names(recent_replays(&folders, "v3.2.1", 40, 1 << 30)), ["loose.brep", "new.brep", "old.brep"]);
         assert_eq!(names(recent_replays(&folders, "v3.2.1", 2, 1 << 30)), ["loose.brep", "new.brep"]);
-        let one = std::fs::metadata(format!("{}\\loose.brep", c.replays)).unwrap().len();
+        let one = std::fs::metadata(format!("{}{S}loose.brep", c.replays)).unwrap().len();
         assert_eq!(names(recent_replays(&folders, "v3.2.1", 40, one)), ["loose.brep"]);
-        assert!(recent_replays(&[format!("{}\\nowhere", c.dir)], "v3.2.1", 40, 1 << 30).is_empty());
+        assert!(recent_replays(&[format!("{}{S}nowhere", c.dir)], "v3.2.1", 40, 1 << 30).is_empty());
     }
 
     fn node_path_basename(p: &str) -> String {
@@ -780,7 +782,7 @@ mod project_punch {
         assert_eq!(read_on_card(&card, LIST_MARKER_PATH), Some(b"1\n".to_vec()));
         assert!(read_on_card(&card, AUTOPLAY_PATH).unwrap_or_default().is_empty());
         // Practice: the replay from anywhere, its request; the newest stay.
-        let elsewhere = format!("{}\\game 7.brep", c.dir);
+        let elsewhere = format!("{}{S}game 7.brep", c.dir);
         std::fs::write(&elsewhere, brep("Project+:x", "v3.2.1", 500, false)).unwrap();
         pp.card_for_play(Some(elsewhere.clone())).await.unwrap();
         assert_eq!(read_on_card(&card, "/Project+/replays/game_7.brep"), Some(std::fs::read(&elsewhere).unwrap()));
@@ -795,10 +797,10 @@ mod project_punch {
         assert_eq!(read_on_card(&card, "/Project+/replays/game_7.brep"), None);
         assert!(read_on_card(&card, first).is_some());
         assert_eq!(read_on_card(&card, "/Project+/replays/mine.brep"), Some(pattern(10, 2)));
-        let bad = format!("{}\\x.bin", c.dir);
+        let bad = format!("{}{S}x.bin", c.dir);
         std::fs::write(&bad, b"x").unwrap();
         assert!(pp.card_for_play(Some(bad)).await.unwrap_err().message.contains("not a .brep"));
-        let empty = format!("{}\\empty.brep", c.dir);
+        let empty = format!("{}{S}empty.brep", c.dir);
         std::fs::write(&empty, b"").unwrap();
         assert!(pp.card_for_play(Some(empty)).await.unwrap_err().message.contains("empty"));
     }
@@ -852,7 +854,7 @@ mod project_punch {
         assert!(pp.install().await.unwrap_err().message.contains("Close"));
         pp.set_running(false);
         pp.remove().await.unwrap();
-        assert!(!std::path::Path::new(&format!("{}\\project-punch", c.dir)).exists());
+        assert!(!std::path::Path::new(&format!("{}{S}project-punch", c.dir)).exists());
         assert!(pp.state(false).await.installed.is_none());
         let _: Value = json!(null);
     }
