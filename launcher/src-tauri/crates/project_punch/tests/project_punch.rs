@@ -767,6 +767,45 @@ mod project_punch {
     }
 
     #[tokio::test]
+    async fn on_a_full_card_keeps_the_reserve_free_and_newer_replays_push_out_older_ones() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let card = pp.card_image();
+        let free = |card: &str| {
+            let vol = Fat32Volume::open(card).unwrap();
+            u64::from(vol.free_clusters()) * vol.cluster_size() as u64
+        };
+        // Room for two replays of 300 KB past the reserve, not three.
+        let filler = free(&card) - CARD_RESERVE - 750 * 1024;
+        write_on_card(&card, &[("/filler.bin", vec![0u8; filler as usize])]);
+        let r1 = save_replay(&c, "2026-12", "r1.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
+        let r2 = save_replay(&c, "2026-12", "r2.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
+        let r3 = save_replay(&c, "2026-12", "r3.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
+        pp.card_for_play(None).await.unwrap();
+        assert!(read_on_card(&card, "/Project+/replays/r1.brep").is_none());
+        assert_eq!(read_on_card(&card, "/Project+/replays/r2.brep"), Some(std::fs::read(&r2).unwrap()));
+        assert_eq!(read_on_card(&card, "/Project+/replays/r3.brep"), Some(std::fs::read(&r3).unwrap()));
+        assert!(free(&card) >= CARD_RESERVE);
+        // A newer game: it goes on, the oldest of the two gives way; the reserve stays (it no longer shrank
+        // with the free space, filling the card a bit more on each play).
+        let r4 = save_replay(&c, "2026-12", "r4.brep", brep("Project+:x", "v3.2.1", 300 * 1024, false));
+        pp.card_for_play(None).await.unwrap();
+        assert!(read_on_card(&card, "/Project+/replays/r2.brep").is_none());
+        assert!(read_on_card(&card, "/Project+/replays/r3.brep").is_some());
+        assert_eq!(read_on_card(&card, "/Project+/replays/r4.brep"), Some(std::fs::read(&r4).unwrap()));
+        assert!(free(&card) >= CARD_RESERVE);
+        pp.card_for_play(None).await.unwrap();
+        assert!(free(&card) >= CARD_RESERVE);
+        // Practicing the oldest: it goes on first, the newest stays with it.
+        pp.card_for_play(Some(r1.clone())).await.unwrap();
+        assert_eq!(read_on_card(&card, "/Project+/replays/r1.brep"), Some(std::fs::read(&r1).unwrap()));
+        assert!(read_on_card(&card, "/Project+/replays/r4.brep").is_some());
+        assert!(read_on_card(&card, "/Project+/replays/r3.brep").is_none());
+        assert!(free(&card) >= CARD_RESERVE);
+    }
+
+    #[tokio::test]
     async fn refuses_to_update_or_remove_while_its_game_runs_then_removes_everything() {
         let c = ctx();
         let pp = c.make();

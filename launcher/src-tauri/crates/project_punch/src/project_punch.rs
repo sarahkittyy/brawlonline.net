@@ -55,10 +55,11 @@ pub const AUTOPLAY_PATH: &str = "/Project+/replays/autoplay.txt";
 /// (our fork, `src/menu/autoplay.h`): opened at once, newest first, players' names and dates, no Vault.
 pub const LIST_MARKER_PATH: &str = "/Project+/replays/brawlonline.txt";
 /// The replays the launcher keeps on the card for that list: the player's newest Project+ replays of the
-/// card's release, at most this many and bytes, and a reserve the card keeps free.
+/// card's release, at most this many and bytes, and what the card keeps free for the game's own files
+/// (Training Mode's settings and recordings, P+'s): the newest that fit in the rest.
 pub const RECENT_KEPT: usize = 40;
 const RECENT_BYTES: u64 = 96 * 1024 * 1024;
-const CARD_RESERVE: u64 = 32 * 1024 * 1024;
+pub const CARD_RESERVE: u64 = 8 * 1024 * 1024;
 /// The card files the launcher wrote there (`<folder>/replays.json`): the ones it may delete again.
 const SYNCED_NAME: &str = "replays.json";
 const MAX_REPLAY: u64 = 16 * 1024 * 1024;
@@ -650,34 +651,48 @@ impl ProjectPunch {
         let must = practiced.as_ref().map(|(p, _)| p.clone());
         let (names, logs, on_card) = change_card(self.card_image(), move |vol| {
             let (mut written, _, mut logs) = patch_codesets(vol)?;
-            for p in synced.iter().filter(|p| !wanted.iter().any(|(w, _)| w.eq_ignore_ascii_case(p))) {
-                vol.delete(p)?;
+            let cluster = vol.cluster_size().max(1) as u64;
+            let on_disk = |size: u64| size.div_ceil(cluster) * cluster;
+            let free_bytes = |vol: &Fat32Volume| u64::from(vol.free_clusters()) * cluster;
+            // The room for replays: what is free plus what the launcher's own replays there take, less the
+            // reserve. The practiced replay first, then the newest; an older one gives way to a newer one.
+            let mut room = free_bytes(vol).saturating_sub(CARD_RESERVE);
+            for p in &synced {
+                if let Some(e) = vol.lookup(p)?.filter(|e| !e.is_directory) {
+                    room += on_disk(u64::from(e.size));
+                }
             }
-            let mut on_card = Vec::new();
-            let free_bytes = |vol: &Fat32Volume| u64::from(vol.free_clusters()) * vol.cluster_size().max(0) as u64;
-            // What the card keeps free for the game's own files (a quarter of its free space on a small card).
-            let reserve = CARD_RESERVE.min(free_bytes(vol) / 4);
+            let mut kept: Vec<(String, String, u64)> = Vec::new();
             for (sd, local) in &wanted {
                 let size = std::fs::metadata(local).map(|m| m.len()).unwrap_or(0);
                 if size == 0 || size > MAX_REPLAY {
                     continue;
                 }
-                if vol.lookup(sd)?.is_some_and(|e| !e.is_directory && u64::from(e.size) == size) {
-                    on_card.push(sd.clone());
-                    continue;
-                }
-                let free = free_bytes(vol);
-                if free < size + reserve {
+                // A file of that size there already that the launcher didn't write (a player's own) takes no room.
+                let theirs = !synced.iter().any(|p| p.eq_ignore_ascii_case(sd))
+                    && vol.lookup(sd)?.is_some_and(|e| !e.is_directory && u64::from(e.size) == size);
+                let size_on_card = if theirs { 0 } else { on_disk(size) };
+                if size_on_card > room {
                     if must.as_deref() == Some(sd.as_str()) {
                         return Err(PpError::punch(format!("{NAME}'s SD card is full.")));
                     }
-                    logs.push(format!("{NAME}: the card has no room for more replays ({free} bytes free)"));
+                    logs.push(format!("{NAME}: the card has room for {} of {} replays ({} bytes free)", kept.len(), wanted.len(), free_bytes(vol)));
                     break;
                 }
-                let data = std::fs::read(local).map_err(|e| io(&e, "open", local))?;
-                vol.write_file(sd, &data)?;
+                room -= size_on_card;
+                kept.push((sd.clone(), local.clone(), size));
+            }
+            for p in synced.iter().filter(|p| !kept.iter().any(|(k, _, _)| k.eq_ignore_ascii_case(p))) {
+                vol.delete(p)?;
+            }
+            let mut on_card = Vec::new();
+            for (sd, local, size) in &kept {
+                if !vol.lookup(sd)?.is_some_and(|e| !e.is_directory && u64::from(e.size) == *size) {
+                    let data = std::fs::read(local).map_err(|e| io(&e, "open", local))?;
+                    vol.write_file(sd, &data)?;
+                    written.push((sd.clone(), data));
+                }
                 on_card.push(sd.clone());
-                written.push((sd.clone(), data));
             }
             for (path, text) in [(LIST_MARKER_PATH, "1\n".to_owned()), (AUTOPLAY_PATH, request)] {
                 // Written only when it changes (for the request, no file and an empty one are both none).
