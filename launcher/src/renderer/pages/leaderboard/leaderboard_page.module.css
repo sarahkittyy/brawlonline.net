@@ -137,10 +137,11 @@
   max-width: 100%;
 }
 
-.code {
+/* UserName's code, which gives way when the name and it don't fit (user_name.module.css). */
+.player .code {
+  margin-left: 2px;
   font-size: 12px;
   color: var(--text-dim);
-  white-space: nowrap;
 }
 
 .search input {
