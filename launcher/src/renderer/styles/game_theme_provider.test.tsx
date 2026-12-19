@@ -6,13 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.hoisted(() => {
   (window as any).launcher = {
     settings: {
-      getAppSettingsSync: () => ({ previousVersion: null, settings: { themeColor: null } }),
+      getAppSettingsSync: () => ({ previousVersion: null, settings: { themeColor: null, disableAnimations: false } }),
       updateSettings: async () => undefined,
     },
   };
 });
 
 import { useSettingsStore } from "@/lib/hooks/use_settings";
+import { animationsOff } from "@/lib/motion/animations_off";
 
 import { GameThemeProvider, useThemeColorDraft } from "./game_theme_provider";
 import { DEFAULT_THEME_COLOR, paletteFromThemeColor } from "./theme_color";
@@ -85,5 +86,20 @@ describe("GameThemeProvider and the theme colour picker", () => {
     });
     expect(cssPrimary()).toBe(paletteFromThemeColor(RED).primary);
     expect(muiPrimary).toBe(paletteFromThemeColor(RED).primary);
+  });
+
+  it("marks the page's root while Disable Animations is on, from the first render", () => {
+    act(() => useSettingsStore.getState().applyUpdates([{ key: "disableAnimations", value: true }]));
+    render(
+      <GameThemeProvider>
+        <Probe />
+      </GameThemeProvider>,
+    );
+    expect(document.documentElement.hasAttribute("data-animations-off")).toBe(true);
+    expect(animationsOff()).toBe(true);
+
+    act(() => useSettingsStore.getState().applyUpdates([{ key: "disableAnimations", value: false }]));
+    expect(document.documentElement.hasAttribute("data-animations-off")).toBe(false);
+    expect(animationsOff()).toBe(false);
   });
 });

@@ -126,6 +126,10 @@ after the prototype was reviewed, and where it differs from the proposal, §9 ho
    no action waits for one (Play starts at once; the animation follows the state, not the other way round).
 9. **Reduced motion is honoured.** With the OS's reduce-motion setting on, everything that moves becomes a fade of
    120 ms or less, staggers and travel go, counts jump. Live indicators stay, without pulsing.
+10. **Animations can be turned off.** Settings > Appearance > Disable Animations (the `disableAnimations` setting)
+   puts `data-animations-off` on the page's root: every CSS animation and transition ends at once in its end state
+   (`_depth_motion.scss`), and code that animates through Web Animations or smooth scrolling asks
+   `lib/motion/animations_off.ts` first and skips it. MUI's spinners and progress bars still move.
 
 ### Cost
 

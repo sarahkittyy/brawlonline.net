@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setAnimationsOff } from "./animations_off";
 import { attachListMotion } from "./use_list_motion";
 
 // jsdom lays nothing out and has no Web Animations: each row's place is its data-top, and animate() is recorded.
@@ -78,6 +79,28 @@ describe("attachListMotion", () => {
     await tick();
     expect(calls).toEqual([]);
     detach();
+  });
+
+  it("animates nothing with Disable Animations on: rows come, go and move at once", async () => {
+    setAnimationsOff(true);
+    try {
+      const list = document.createElement("ul");
+      const a = row("a", 0);
+      list.append(a);
+      document.body.append(list);
+      const detach = attachListMotion(list);
+      const b = row("b", 0);
+      a.dataset.top = "56";
+      list.prepend(b);
+      await tick();
+      list.removeChild(a);
+      await tick();
+      expect(calls).toEqual([]);
+      expect(list.querySelector("[data-list-ghost]")).toBeNull();
+      detach();
+    } finally {
+      setAnimationsOff(false);
+    }
   });
 
   it("does nothing where the engine has no Web Animations", () => {

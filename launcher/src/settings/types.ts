@@ -188,6 +188,10 @@ export interface SettingsSchema {
   // (renderer/styles/game_theme.tsx).
   launcherFont: LauncherFont;
 
+  // Settings > Appearance > Disable Animations: the launcher draws every change at once, with no fades, slides,
+  // pulses or glows (renderer/lib/motion/animations_off.ts; loading spinners still turn).
+  disableAnimations: boolean;
+
   // Settings > Social: the player's Discord activity (social/discord): shown at all, with the other players'
   // names, with the Join their room / Watch their game buttons.
   discordActivity: boolean;

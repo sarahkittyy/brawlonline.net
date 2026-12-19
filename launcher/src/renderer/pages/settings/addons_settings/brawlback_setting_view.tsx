@@ -31,6 +31,7 @@ import { Dropdown } from "@/components/form/dropdown";
 import { PagedListStatusMessages } from "@/components/paged_list_status/paged_list_status.messages";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { brawlbackInSetUp, brawlbackJobPercent, brawlbackSearchesToo } from "@/lib/brawlback/use_brawlback";
+import { scrollBehavior } from "@/lib/motion/animations_off";
 import { ModsMessages } from "@/pages/home/mods/mods.messages";
 
 import { GameSettingsMessages } from "../game_settings/game_settings.messages";
@@ -163,7 +164,7 @@ export const BrawlbackSettingView = ({
   const shown = state != null && state.status !== "unsupported";
   useEffect(() => {
     if (flash && shown) {
-      cardRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      cardRef.current?.scrollIntoView?.({ block: "nearest", behavior: scrollBehavior() });
     }
   }, [flash, shown]);
   if (!state || state.status === "unsupported") {

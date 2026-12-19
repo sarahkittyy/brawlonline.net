@@ -365,6 +365,10 @@ pub struct SettingsSchema {
     /// (renderer/styles/game_theme.tsx).
     pub launcher_font: String,
 
+    /// Settings > Appearance > Disable Animations: the launcher draws every change at once, with no fades, slides,
+    /// pulses or glows (renderer/lib/motion/animations_off.ts; loading spinners still turn).
+    pub disable_animations: bool,
+
     /// Settings > Social: the player's Discord activity (social/discord): shown at all, with the other players'
     /// names, with the Join their room / Watch their game buttons.
     pub discord_activity: bool,
@@ -374,7 +378,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 52] = [
+pub const SETTINGS_KEYS: [&str; 53] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -424,6 +428,7 @@ pub const SETTINGS_KEYS: [&str; 52] = [
     "interfaceZoom",
     "themeColor",
     "launcherFont",
+    "disableAnimations",
     "discordActivity",
     "discordShowPlayers",
     "discordButtons",
@@ -486,6 +491,7 @@ impl SettingsSchema {
             interface_zoom: f(s, "interfaceZoom", &d.interface_zoom),
             theme_color: f(s, "themeColor", &d.theme_color),
             launcher_font: f(s, "launcherFont", &d.launcher_font),
+            disable_animations: f(s, "disableAnimations", &d.disable_animations),
             discord_activity: f(s, "discordActivity", &d.discord_activity),
             discord_show_players: f(s, "discordShowPlayers", &d.discord_show_players),
             discord_buttons: f(s, "discordButtons", &d.discord_buttons),

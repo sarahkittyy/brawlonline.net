@@ -36,6 +36,34 @@
   }
 }
 
+/*
+ * Settings > Appearance > Disable Animations (lib/motion/animations_off.ts): every CSS animation and transition
+ * (the page's own, MUI's ripples, fades and collapses) ends at once, in the state it would have ended in. Loading
+ * spinners keep turning: a still one looks stuck.
+ */
+:root[data-animations-off] {
+  --rise: 0px;
+  --dur-press: 0ms;
+  --dur-hover: 0ms;
+  --dur-small: 0ms;
+  --dur-enter: 0ms;
+  --dur-exit: 0ms;
+
+  scroll-behavior: auto !important;
+
+  /* (MUI's spinners and bars: every part of one carries its component's class.) */
+  *:not([class*="MuiCircularProgress-"], [class*="MuiLinearProgress-"]),
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @keyframes ppoRise {
   from {
     opacity: 0;

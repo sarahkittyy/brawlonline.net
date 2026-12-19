@@ -124,6 +124,8 @@ export const useThemeColor = () => useSetting("themeColor");
 
 export const useLauncherFont = () => useSetting("launcherFont");
 
+export const useDisableAnimations = () => useSetting("disableAnimations");
+
 export const useDiscordActivity = () => useSetting("discordActivity");
 export const useDiscordShowPlayers = () => useSetting("discordShowPlayers");
 export const useDiscordButtons = () => useSetting("discordButtons");

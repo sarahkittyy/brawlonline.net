@@ -106,6 +106,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -199,6 +200,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -290,6 +292,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -381,6 +384,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -474,6 +478,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -567,6 +572,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -660,6 +666,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -756,6 +763,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -852,6 +860,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -948,6 +957,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1050,6 +1060,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1149,6 +1160,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1250,6 +1262,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1349,6 +1362,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1459,6 +1473,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1573,6 +1588,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1686,6 +1702,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1788,6 +1805,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -1893,6 +1911,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2011,6 +2030,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2132,6 +2152,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2242,6 +2263,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2355,6 +2377,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2452,6 +2475,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2565,6 +2589,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2677,6 +2702,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2788,6 +2814,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -2905,6 +2932,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3011,6 +3039,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3120,6 +3149,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3235,6 +3265,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3358,6 +3389,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3479,6 +3511,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3598,6 +3631,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3721,6 +3755,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3845,6 +3880,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -3966,6 +4002,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -4087,6 +4124,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -4209,6 +4247,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -4334,6 +4373,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -4431,6 +4471,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
@@ -4539,6 +4580,7 @@
      "interfaceZoom": 100,
      "themeColor": null,
      "launcherFont": "game",
+     "disableAnimations": false,
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false

@@ -1,6 +1,8 @@
 import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { animationsOff } from "@/lib/motion/animations_off";
+
 /** How far the pointer goes, held down on a chip, before it is a drag and not a click. */
 const DRAG_START_PX = 5;
 /** The chips that make room for the dragged one slide there in this long. */
@@ -74,7 +76,7 @@ export function useChipDrag(
       for (const el of chipEls(row)) {
         const key = el.dataset.chip as string;
         const was = from.get(key);
-        if (!was || key === drag?.key || typeof el.animate !== "function") {
+        if (!was || key === drag?.key || typeof el.animate !== "function" || animationsOff()) {
           continue;
         }
         slides.current.get(key)?.cancel();
