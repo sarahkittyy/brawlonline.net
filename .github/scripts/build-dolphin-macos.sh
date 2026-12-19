@@ -145,6 +145,12 @@ done < <(find "$app" -type f)
 # reads SystemVersion.plist instead.
 for exe in "$app/Contents/MacOS/"*; do
   while IFS= read -r sym; do
+    # The Intel build can weakly import dispatch_once_f despite its macOS 10.6 availability.
+    # See Apple libdispatch dispatch/once.h: https://github.com/apple-oss-distributions/libdispatch/blob/main/dispatch/once.h
+    # Keep the existing check unchanged on arm64 and still reject every other unexpected symbol.
+    if [ "$arch" = x86_64 ] && [ "$sym" = _dispatch_once_f ]; then
+      continue
+    fi
     echo "::error::${exe#"$app/"} weakly imports $sym from libSystem: it is newer than macOS $min_macos"
     bad=1
   done < <(nm -m "$exe" | awk '/\(undefined\) weak external/ && /\(from libSystem\)/ { print $(NF - 2) }' |

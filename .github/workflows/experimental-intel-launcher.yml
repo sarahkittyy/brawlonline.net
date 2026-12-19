@@ -1,0 +1,352 @@
+name: Intel macOS preview
+
+# Manual offline build for testing on Intel Macs. No publishing, secrets or notarization.
+# Build every component at the selected commit; existing client releases are unchanged.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-macos-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERSION: "0.0.0"
+
+jobs:
+  plugin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the platform-independent game plugin
+        run: |
+          set -euo pipefail
+          git submodule update --init --recursive --depth 1 -- game-code
+          python3 tools/gamecode/setup_toolchain.py
+          sh game-code/build.sh
+          test -s game-code/PPOnline/PPOnline.rel
+      - uses: actions/upload-artifact@v7
+        with:
+          name: intel-preview-plugin
+          path: game-code/PPOnline/PPOnline.rel
+          retention-days: 7
+          if-no-files-found: error
+
+  dolphin:
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    env:
+      JOBS: "3"
+      CCACHE_MAXSIZE: 2G
+      MAC_SIGN_IDENTITY: "-"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Prepare Intel build tools
+        timeout-minutes: 10
+        env:
+          CCACHE_VERSION: "4.14"
+          CCACHE_SHA256: "353a81ea8680d93387102cfde288ebed381a54272cfdc18224f241add6332b39"
+        run: |
+          set -euo pipefail
+          echo "CI_CACHE=$RUNNER_TEMP/intel-ci-cache" >> "$GITHUB_ENV"
+          test "$(uname -m)" = x86_64
+          xcodebuild -version
+          for tool in cmake python3 ninja file lipo codesign ditto unzip; do
+            command -v "$tool"
+          done
+          ninja --version
+          # Exercise the final checks before spending time compiling Dolphin.
+          probe="$RUNNER_TEMP/intel-probe"
+          mkdir -p "$probe"
+          cp /bin/ls "$probe/ls"
+          lipo "$probe/ls" -verify_arch x86_64
+          ditto -c -k --sequesterRsrc --keepParent "$probe" "$probe.zip"
+          unzip -tq "$probe.zip"
+          # The Intel runner already has Ninja, CMake and Python.
+          # Use the same pinned upstream ccache binary as Brawlback-Dolphin's CI;
+          # Homebrew's current Intel formula builds LLVM and Rust from source.
+          archive="$RUNNER_TEMP/ccache-$CCACHE_VERSION-darwin.tar.gz"
+          curl --fail --location --retry 3 --max-time 180 \
+            --output "$archive" \
+            "https://github.com/ccache/ccache/releases/download/v$CCACHE_VERSION/ccache-$CCACHE_VERSION-darwin.tar.gz"
+          echo "$CCACHE_SHA256  $archive" | shasum -a 256 --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/ccache-$CCACHE_VERSION-darwin/install.sh" --prefix "$HOME/.local"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/ccache" --version
+          df -h .
+
+      - name: Stamp experimental offline version
+        run: bash .github/scripts/stamp-version.sh "$VERSION"
+
+      - name: Build and stage Intel Dolphin
+        run: |
+          bash .github/scripts/build-dolphin-macos.sh \
+            "$VERSION" "$RUNNER_TEMP/intel-dolphin" x86_64
+
+      - name: Verify architecture and code signature
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/intel-dolphin/Dolphin.app"
+          test -x "$app/Contents/MacOS/Dolphin"
+          test -x "$app/Contents/MacOS/dolphin-tool"
+          # Check both required executables even if file cannot classify them.
+          for exe in Dolphin dolphin-tool; do
+            lipo "$app/Contents/MacOS/$exe" -verify_arch x86_64
+          done
+          find "$app" -type f -print0 > "$RUNNER_TEMP/intel-files"
+          while IFS= read -r -d '' binary; do
+            kind="$(file -b "$binary")"
+            if [[ "$kind" == Mach-O* ]]; then
+              lipo "$binary" -verify_arch x86_64 || {
+                echo "::error::Intel verification failed for $binary ($kind)"
+                exit 1
+              }
+            fi
+          done < "$RUNNER_TEMP/intel-files"
+          codesign --verify --deep --strict "$app"
+          test -s "$RUNNER_TEMP/intel-dolphin/dolphin.json"
+
+      - name: Package and test offline ZIP
+        run: |
+          set -euo pipefail
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/intel-dolphin" "$RUNNER_TEMP/intel-dolphin.zip"
+          unzip -tq "$RUNNER_TEMP/intel-dolphin.zip"
+
+      - name: Upload offline test artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: intel-preview-dolphin
+          path: ${{ runner.temp }}/intel-dolphin.zip
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload CMake diagnostics if build fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: intel-dolphin-build-diagnostics
+          path: |
+            ${{ runner.temp }}/intel-ci-cache/dolphin-build-macos-x86_64.configure.log
+            ${{ runner.temp }}/intel-ci-cache/dolphin-build-macos-x86_64/CMakeFiles/CMakeConfigureLog.yaml
+          retention-days: 7
+          if-no-files-found: ignore
+
+  launcher:
+    needs: [plugin, dolphin]
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+      MAC_SIGN_IDENTITY: "-"
+      CARGO_BUILD_JOBS: "3"
+      USE_HARD_LINKS: "false"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+      - name: Verify Intel build tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test "$(node -p 'process.arch')" = x64
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -vV | grep 'host: x86_64-apple-darwin'
+          xcodebuild -version
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/tauri-target" >> "$GITHUB_ENV"
+          df -h .
+      - uses: actions/download-artifact@v7
+        with:
+          name: intel-preview-dolphin
+          path: ${{ runner.temp }}/dolphin-download
+      - name: Restore and verify the Intel Dolphin
+        run: |
+          set -euo pipefail
+          ditto -x -k "$RUNNER_TEMP/dolphin-download/intel-dolphin.zip" "$RUNNER_TEMP/dolphin-restored"
+          dolphin="$RUNNER_TEMP/dolphin-restored/intel-dolphin"
+          for exe in Dolphin dolphin-tool; do
+            lipo "$dolphin/Dolphin.app/Contents/MacOS/$exe" -verify_arch x86_64
+          done
+          codesign --verify --deep --strict "$dolphin/Dolphin.app"
+          test "$(node -p 'require(process.argv[1]).version' "$dolphin/dolphin.json")" = "$VERSION"
+          test -f "$dolphin/COPYING"
+      - uses: actions/download-artifact@v7
+        with:
+          name: intel-preview-plugin
+          path: ${{ runner.temp }}/plugin
+      - name: Stamp test version
+        run: bash .github/scripts/stamp-version.sh "$VERSION"
+      - name: Prepare isolated offline identity (checkout only)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          name = "Brawl Online Intel Test"
+          app_id = "net.brawlonline.launcher.inteltest"
+          local = "http://127.0.0.1:1"
+          root = Path("launcher")
+
+          # Modify identifiers only in this disposable build checkout, never the branch.
+          for rel in ("package.json", "release/app/package.json", "electron-builder.json",
+                      "src-tauri/app/tauri.conf.json"):
+              p = root / rel
+              data = json.loads(p.read_text())
+              assert data["productName"] == "Brawl Online", rel
+              data["productName"] = name
+              if rel == "electron-builder.json":
+                  data["appId"] = app_id
+                  data["protocols"] = []
+                  data["fileAssociations"] = []
+                  data["mac"]["fileAssociations"] = []
+                  data["publish"]["url"] = local
+              if rel.endswith("tauri.conf.json"):
+                  data["identifier"] = app_id
+              p.write_text(json.dumps(data, indent=2) + "\n")
+
+          def replace(rel, pairs):
+              p = root / rel
+              s = p.read_text()
+              for old, new in pairs:
+                  assert old in s, (rel, old)
+                  s = s.replace(old, new, 1)
+              p.write_text(s)
+          replace("src/common/product.ts", [
+              ('PRODUCT_NAME = "Brawl Online"', 'PRODUCT_NAME = "' + name + '"'),
+              ('= ["PlusOnline"]', '= []'),
+              ('APP_ID = "net.brawlonline.launcher"', 'APP_ID = "' + app_id + '"'),
+              ('MAC_SELF_UPDATE = true', 'MAC_SELF_UPDATE = false'),
+          ])
+          replace("src-tauri/crates/common/src/product.rs", [
+              ('PRODUCT_NAME: &str = "Brawl Online"', 'PRODUCT_NAME: &str = "' + name + '"'),
+              ('PRODUCT_SLUG: &str = "brawl-online"', 'PRODUCT_SLUG: &str = "brawl-online-intel-test"'),
+              ('= &["PlusOnline"]', '= &[]'),
+              ('APP_ID: &str = "net.brawlonline.launcher"', 'APP_ID: &str = "' + app_id + '"'),
+              ('MAC_SELF_UPDATE: bool = true', 'MAC_SELF_UPDATE: bool = false'),
+          ])
+          replace("src-tauri/app/src/env.rs", [
+              ('PRODUCT_NAME: &str = "Brawl Online"', 'PRODUCT_NAME: &str = "' + name + '"'),
+          ])
+          PY
+          cat > "$RUNNER_TEMP/staging-env.json" <<'JSON'
+          {
+            "PPO_TEST_MODE": "1",
+            "PPO_ACCOUNTS_URL": "http://127.0.0.1:1",
+            "PPO_WEBSITE_URL": "http://127.0.0.1:1",
+            "PPO_MM_HOST": "127.0.0.1",
+            "PPO_UPDATES_URL": "http://127.0.0.1:1"
+          }
+          JSON
+      - name: Install launcher dependencies
+        working-directory: launcher
+        run: npm ci --no-audit --no-fund
+      - name: Generate preview placeholder rank badges
+        # The non-release placeholder path is sufficient for offline testing.
+        run: env -u CI -u RANK_BADGES_TOKEN bash tools/rank-badges/fetch_badges.sh
+      - name: Stage game plugin
+        working-directory: launcher
+        env:
+          PPO_PLUGIN_PATH: ${{ runner.temp }}/plugin/PPOnline.rel
+        run: npm run stage:plugin
+      - name: Build and package the native Intel launcher
+        working-directory: launcher
+        run: |
+          set -euo pipefail
+          if [[ "$(ulimit -Sn)" != unlimited ]] && (( $(ulimit -Sn) < 10240 )); then
+            ulimit -Sn 10240 || echo "::warning::Keeping the runner file limit"
+          fi
+          node src-tauri/packaging/mac/package.mjs --build --app-only \
+            --arch x64 --out "$RUNNER_TEMP/launcher-out" \
+            --dolphin "$RUNNER_TEMP/dolphin-restored/intel-dolphin" \
+            --staging-env "$RUNNER_TEMP/staging-env.json" \
+            --updater-cache-dir brawl-online-intel-test-updater
+      - name: Verify and ZIP the experiment
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/launcher-out/mac/Brawl Online Intel Test.app"
+          res="$app/Contents/Resources"
+          exe="$app/Contents/MacOS/Brawl Online Intel Test"
+          test -x "$exe"
+          lipo "$exe" -verify_arch x86_64
+          for f in LICENSE NOTICE dolphin/COPYING dolphin/dolphin.json \
+            plugins/PPOnline.rel plugins/PPOnline.json dist/renderer/index.html \
+            dist/renderer/i18n/en.json dist/tauri/bridge.js staging-env.json app-update.yml; do
+            test -s "$res/$f"
+          done
+          test "$(node -p 'require(process.argv[1]).version' "$res/dolphin/dolphin.json")" = "$VERSION"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = net.brawlonline.launcher.inteltest
+          grep -qx 'url: http://127.0.0.1:1' "$res/app-update.yml"
+          grep -qx 'updaterCacheDirName: brawl-online-intel-test-updater' "$res/app-update.yml"
+          cmp "$RUNNER_TEMP/staging-env.json" "$res/staging-env.json"
+          find "$app" -type f -print0 > "$RUNNER_TEMP/launcher-files"
+          while IFS= read -r -d '' binary; do
+            if [[ "$(file -b "$binary")" == Mach-O* ]]; then
+              lipo "$binary" -verify_arch x86_64
+            fi
+          done < "$RUNNER_TEMP/launcher-files"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/Brawl-Online-Intel-Test.zip"
+          unzip -tq "$RUNNER_TEMP/Brawl-Online-Intel-Test.zip"
+      - name: Test the extracted ZIP and bundled plugin
+        run: |
+          set -euo pipefail
+          ditto -x -k "$RUNNER_TEMP/Brawl-Online-Intel-Test.zip" "$RUNNER_TEMP/roundtrip"
+          app="$RUNNER_TEMP/roundtrip/Brawl Online Intel Test.app"
+          res="$app/Contents/Resources"
+          codesign --verify --deep --strict "$app"
+          codesign --verify --deep --strict "$res/dolphin/Dolphin.app"
+          test -x "$app/Contents/MacOS/Brawl Online Intel Test"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
+          cmp "$RUNNER_TEMP/plugin/PPOnline.rel" "$res/plugins/PPOnline.rel"
+          python3 - "$res" <<'PY'
+          import hashlib, json, os, sys
+          from pathlib import Path
+          res = Path(sys.argv[1])
+          plugin = (res / "plugins/PPOnline.rel").read_bytes()
+          meta = json.loads((res / "plugins/PPOnline.json").read_text())
+          assert meta["size"] == len(plugin) and meta["sha256"] == hashlib.sha256(plugin).hexdigest(), "Invalid plugin"
+          root = res / "dolphin"
+          manifest = json.loads((root / "dolphin.json").read_text())
+          assert manifest["version"] == os.environ["VERSION"]
+          assert manifest["executable"] == "Dolphin.app/Contents/MacOS/Dolphin"
+          assert os.access(root / manifest["executable"], os.X_OK)
+          # Match the launcher's completeness check, including links as single entries.
+          def files(p):
+              if p.is_symlink() or not p.is_dir():
+                  yield p.stat().st_size
+              else:
+                  for child in p.iterdir():
+                      yield from files(child)
+          sizes = [n for entry in manifest["entries"] for n in files(root / entry)]
+          assert len(sizes) >= manifest["files"] and sum(sizes) >= manifest["size"], "Incomplete bundled Dolphin"
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: intel-preview-launcher
+          path: ${{ runner.temp }}/Brawl-Online-Intel-Test.zip
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
