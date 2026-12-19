@@ -30,6 +30,9 @@ const players: LeaderboardEntry[] = Array.from({ length: 137 }, (_, i) => {
     // Badges and a custom main icon an admin gave (docs/design/profiles.md §10).
     ...(i === 0 && { badges: [DEV_BADGE, TROPHY_BADGE], mainIcon: STORY_ICONS.heart }),
     ...(i === 2 && { badges: [STAR_BADGE] }),
+    // Long names with flags: in a narrow window their codes give way before the names are cut.
+    ...(i === 0 && { displayName: "Player 1 with a long name", country: "us" }),
+    ...(i === 1 && { displayName: "Player 2 longer still", country: "cn" }),
   };
 });
 
