@@ -5,6 +5,8 @@ export const MatchHistoryPageMessages = {
   unranked: () => "Unranked",
   rooms: () => "Rooms",
   twos: () => "2v2",
+  /** The spectated games kept here (bug report #855; the folder's name, <Root Replay Folder>/Spectated). */
+  spectated: () => "Spectated",
   /** A 2v2 match: the games that player's team won (the teams change every game). */
   twosWins: (wins: number) => (wins === 1 ? "1 win" : `${wins} wins`),
   noReplays: () => "Not on this computer",

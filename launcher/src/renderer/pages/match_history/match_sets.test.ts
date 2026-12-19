@@ -8,6 +8,7 @@ import {
   gamesByMatch,
   headToHead,
   iWon,
+  localGamesFilters,
   localSets,
   mergeSets,
   modeOfFile,
@@ -216,5 +217,41 @@ describe("local sets", () => {
       roomGame("r1", "2026-12-17T02:10:00Z", true, "ME#1", "BOB#2"),
     ]);
     expect(sets.map((s) => s.length)).toEqual([1, 2]);
+  });
+});
+
+describe("localGamesFilters", () => {
+  /** Whether SQLite's LIKE (case-insensitive) finds the text search's pattern in a file name, as textSearch asks it. */
+  const nameMatches = (filter: ReturnType<typeof localGamesFilters>[number], fileName: string) => {
+    if (filter.type !== "textSearch") {
+      throw new Error(filter.type);
+    }
+    const like = `%${filter.query}%`
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/%/g, ".*")
+      .replace(/_/g, ".");
+    return new RegExp(`^${like}$`, "is").test(fileName);
+  };
+
+  it("lists spectated games alone in the Spectated tab and none of them in the player's own (bug report #855)", () => {
+    const [only] = localGamesFilters([], [], true);
+    const [none] = localGamesFilters([], [], false);
+    expect(only).toMatchObject({ type: "textSearch", searchFileNameOnly: true, negate: false });
+    expect(none).toMatchObject({ type: "textSearch", searchFileNameOnly: true, negate: true });
+    expect(nameMatches(only, "2026-12-17 2349 Spectated Unranked G6 - epicRAMEN vs noxd.brep")).toBe(true);
+    expect(nameMatches(only, "2026-10-24 1530 Spectated Online G1 - abc.brep")).toBe(true);
+    // The player's own game, a room game with a player named Spectated, an old game of no such name.
+    expect(nameMatches(only, "2026-12-17 0227 Ranked G2 - a vs b.brep")).toBe(false);
+    expect(nameMatches(only, "2026-12-17 0227 Room G4 - x - Spectated (Mario) vs b (Wario).brep")).toBe(false);
+    expect(nameMatches(only, "Game_20231201T120000.brep")).toBe(false);
+  });
+
+  it("logged out lists every game here, and keeps the match and player filters", () => {
+    expect(localGamesFilters([], [], undefined)).toEqual([]);
+    expect(localGamesFilters(["m1"], ["A#1"], undefined)).toEqual([
+      { type: "session", sessionIds: ["m1"], negate: true },
+      { type: "player", connectCode: "A#1" },
+    ]);
+    expect(localGamesFilters(["m1"], ["A#1"], true).map((f) => f.type)).toEqual(["session", "player", "textSearch"]);
   });
 });
