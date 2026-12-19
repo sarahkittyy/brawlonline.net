@@ -1,6 +1,6 @@
 # Training Mode (P+TMM) behind the lab button
 
-Status: built 2026-12-18 on branch `pptmm`, for the patch after the next one. It replaces Project Punch.
+Status: built 2026-12-18 on branch `pptmm`, merged into main 2026-12-19 (96fc2748b). It replaces Project Punch.
 
 [Project+ Training Mode Mod](https://github.com/skierrz/pplus-training-mode) (P+TMM, GPL-3.0, by skierrz, who
 gave his permission) is a Syriinge plugin for Project+ (`/Project+/pf/plugins/TrainingMode.rel`, one packed file
@@ -117,7 +117,8 @@ as in Dolphin. It needs an EmissaryRecomp release before this ships.
 
 ## Not done
 
-- Hosting our fork's build and the catalog's `training` (production).
-- An EmissaryRecomp release with 78de925.
+- Hosting our fork's build and the catalog's `training` (production), before the launcher with this is pushed:
+  without it, the launcher's own pin (upstream v1.0.1-pre4) has neither auto-play nor the list.
+- An EmissaryRecomp release with 78de925 (merged into `brawlonline/windows-build` as 3670b2a).
 - The launcher was not run end to end; the store, endpoint and page pieces are tested apart.
 - Seeking in a replay is P+TMM's: keyframes every 3 s, back to the last one only, forward by fast-forward.
