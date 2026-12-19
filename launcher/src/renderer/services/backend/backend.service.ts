@@ -13,6 +13,7 @@ import type {
   PlayerProfile,
   ProfileUpdate,
   PublishRulesetRequest,
+  RankCounts,
   RecentRuleset,
   RoomKind,
   RoomList,
@@ -195,6 +196,10 @@ class AccountsBackendClient implements BackendService {
 
   async fetchFriendsLeaderboard(game?: string): Promise<LeaderboardPage> {
     return await this._api.friendsLeaderboard(this._activeUid(), game);
+  }
+
+  async fetchRankCounts(game?: string): Promise<RankCounts> {
+    return await this._api.rankCounts(game);
   }
 
   async fetchRooms(): Promise<RoomList> {

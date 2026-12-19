@@ -1646,6 +1646,88 @@
    }
   },
   {
+   "name": "rankCounts",
+   "method": "rankCounts",
+   "args": [],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 86\r\n\r\n{\"ranks\":[{\"rank\":{\"tier\":\"bronze\",\"division\":3},\"floor\":null,\"players\":2}],\"total\":2}"
+    }
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/ranked/ranks HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:<port>",
+      "connection: keep-alive",
+      "accept: application/json",
+      "user-agent: brawl-online-launcher/0.2.44",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ]
+    }
+   ],
+   "result": {
+    "ok": true,
+    "value": {
+     "ranks": [
+      {
+       "rank": {
+        "tier": "bronze",
+        "division": 3
+       },
+       "floor": null,
+       "players": 2
+      }
+     ],
+     "total": 2
+    }
+   }
+  },
+  {
+   "name": "rankCounts of a game",
+   "method": "rankCounts",
+   "args": [
+    "rex-0.5"
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 86\r\n\r\n{\"ranks\":[{\"rank\":{\"tier\":\"bronze\",\"division\":3},\"floor\":null,\"players\":2}],\"total\":2}"
+    }
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/ranked/ranks?game=rex-0.5 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:<port>",
+      "connection: keep-alive",
+      "accept: application/json",
+      "user-agent: brawl-online-launcher/0.2.44",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ]
+    }
+   ],
+   "result": {
+    "ok": true,
+    "value": {
+     "ranks": [
+      {
+       "rank": {
+        "tier": "bronze",
+        "division": 3
+       },
+       "floor": null,
+       "players": 2
+      }
+     ],
+     "total": 2
+    }
+   }
+  },
+  {
    "name": "friendsLeaderboard",
    "method": "friendsLeaderboard",
    "args": [

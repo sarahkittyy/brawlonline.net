@@ -1914,6 +1914,94 @@
      "log": []
     },
     {
+     "name": "rankCounts",
+     "channel": "accounts_rankCounts",
+     "payload": {
+      "game": "rex-0.5"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"ranks\":[{\"rank\":{\"tier\":\"bronze\",\"division\":3},\"floor\":null,\"players\":2},{\"rank\":{\"tier\":\"legendary\",\"division\":null},\"floor\":2250,\"players\":1}],\"total\":3}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/ranked/ranks?game=rex-0.5 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "ranks": [
+        {
+         "rank": {
+          "tier": "bronze",
+          "division": 3
+         },
+         "floor": null,
+         "players": 2
+        },
+        {
+         "rank": {
+          "tier": "legendary",
+          "division": null
+         },
+         "floor": 2250,
+         "players": 1
+        }
+       ],
+       "total": 3
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "rankCounts, Project+",
+     "channel": "accounts_rankCounts",
+     "payload": {},
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"ranks\":[{\"rank\":{\"tier\":\"bronze\",\"division\":3},\"floor\":null,\"players\":2},{\"rank\":{\"tier\":\"legendary\",\"division\":null},\"floor\":2250,\"players\":1}],\"total\":3}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/ranked/ranks HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "ranks": [
+        {
+         "rank": {
+          "tier": "bronze",
+          "division": 3
+         },
+         "floor": null,
+         "players": 2
+        },
+        {
+         "rank": {
+          "tier": "legendary",
+          "division": null
+         },
+         "floor": 2250,
+         "players": 1
+        }
+       ],
+       "total": 3
+      }
+     },
+     "log": []
+    },
+    {
      "name": "ruleset",
      "channel": "accounts_ruleset",
      "payload": {

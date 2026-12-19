@@ -24,6 +24,7 @@ import type {
   ProfileUpdate,
   PublicModRoom,
   PublishRulesetRequest,
+  RankCounts,
   RecentRuleset,
   RoomKind,
   RoomList,
@@ -155,6 +156,8 @@ export const ipc_accountsFriendsLeaderboard = makeEndpoint.main(
   <{ uid: string; game?: string }>_,
   <R<LeaderboardPage>>_,
 );
+
+export const ipc_accountsRankCounts = makeEndpoint.main("accounts_rankCounts", <{ game?: string }>_, <R<RankCounts>>_);
 
 export const ipc_accountsMatchHistory = makeEndpoint.main(
   "accounts_matchHistory",

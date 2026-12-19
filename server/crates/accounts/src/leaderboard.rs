@@ -1,5 +1,5 @@
 //! The ranked leaderboard (`GET /v1/ranked/leaderboard`) and a player's position on it
-//! (`rank.position` of `GET /user/{uid}`).
+//! (`rank.position` of `GET /user/{uid}`), and the players per rank (`GET /v1/ranked/ranks`).
 //!
 //! The leaderboard lists every placed player ([`ranked::PLACEMENT_SETS`] rated sets), by rating
 //! (highest first), ties by uid; a player still placing is not on it and has no position (the
@@ -366,6 +366,70 @@ pub async fn friends_page(pool: &PgPool, game: &str, uids: &[Uuid]) -> sqlx::Res
     page.next = None;
     page.total = page.entries.len() as u64;
     Ok(page)
+}
+
+/// One rank of [`Ranks`]: its floor (the lowest rating that reaches it, null for Bronze 3) and how
+/// many placed players hold it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RankCount {
+    pub rank: RankView,
+    pub floor: Option<f64>,
+    pub players: u64,
+}
+
+/// `GET /v1/ranked/ranks`: every rank, Bronze 3 first, with the placed players holding it (the
+/// stored rank players see, demotion buffer included), and those players in all. The launcher's
+/// rank chart (the leaderboard's "?" by Rank) draws the cutoffs from it and works out each
+/// rank's "top %".
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ranks {
+    pub ranks: Vec<RankCount>,
+    pub total: u64,
+}
+
+/// `GET /v1/ranked/ranks?game=`. Public; counts against the leaderboard's per-IP limit.
+pub async fn ranks(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Query(q): Query<crate::ranked::GameQuery>,
+) -> ApiResult<Json<Ranks>> {
+    let ip = ip_key(client_ip(&state, &headers, peer));
+    limit(&state, |l, now| l.leaderboard_ip.check(&ip, now)).map_err(|wait| {
+        ApiError::rate_limited(wait)
+            .with_message(format!("Too many requests. Try again in {} s.", wait.as_secs().max(1)))
+    })?;
+    let game = crate::ranked::game_param(q.game.as_deref())?;
+    Ok(Json(rank_counts(&state.pool, &game).await?))
+}
+
+/// [`Ranks`] of `game`'s placed players. A placed row without a stored rank (none since the
+/// backfill) is left out of the counts and the total alike.
+pub async fn rank_counts(pool: &PgPool, game: &str) -> sqlx::Result<Ranks> {
+    let rows: Vec<(i16, i64)> = sqlx::query_as(&format!(
+        "SELECT rank, count(*) FROM ratings
+          WHERE sets_played >= {PLACED} AND game = $1 AND rank IS NOT NULL GROUP BY rank"
+    ))
+    .bind(game)
+    .fetch_all(pool)
+    .await?;
+    let mut counts = vec![0u64; ranked::RANK_FLOORS.len()];
+    for (rank, n) in rows {
+        if let Some(r) = ranked::Rank::from_index(rank) {
+            counts[r.index() as usize] += n.max(0) as u64;
+        }
+    }
+    let ranks: Vec<RankCount> = counts
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &players)| {
+            let r = ranked::Rank::from_index(i as i16)?;
+            Some(RankCount { rank: RankView::of(Some(r))?, floor: r.floor().is_finite().then_some(r.floor()), players })
+        })
+        .collect();
+    Ok(Ranks { total: counts.iter().sum(), ranks })
 }
 
 /// The search text taken from `q`: trimmed and cut to [`MAX_QUERY_CHARS`]; `None` when empty.

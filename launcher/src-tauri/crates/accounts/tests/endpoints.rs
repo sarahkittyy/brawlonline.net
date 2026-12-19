@@ -224,7 +224,7 @@ async fn every_channel_answers_as_recorded_once() {
         }
     }
     let _ = std::fs::remove_dir_all(&base);
-    assert_eq!(channels.len(), 51, "every channel of ipc.ts is called");
+    assert_eq!(channels.len(), 52, "every channel of ipc.ts is called");
     if !differ.is_empty() {
         let shown: Vec<&str> = differ.iter().take(15).map(String::as_str).collect();
         panic!("{} differences in {steps} steps:\n{}", differ.len(), shown.join("\n"));

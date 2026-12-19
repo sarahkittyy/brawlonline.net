@@ -274,6 +274,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/ranked/report-leave", post(ranked::report_leave))
         .route("/v1/ranked/result", get(ranked::result))
         .route("/v1/ranked/leaderboard", get(leaderboard::leaderboard))
+        .route("/v1/ranked/ranks", get(leaderboard::ranks))
         .route("/v1/me/friends/leaderboard", get(leaderboard::friends_leaderboard))
         .route("/v1/rooms", get(rooms::rooms))
         .route("/v1/me/search", get(search::status).post(search::start).delete(search::cancel))

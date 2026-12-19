@@ -264,6 +264,7 @@ async fn call(manager: &AccountsManager, client: &AccountsHttpClient, target: Op
         }
         "opponents" => m.opponents(&s(0), &a(1)).await,
         "friendsLeaderboard" => m.friends_leaderboard(&s(0), &a(1)).await,
+        "rankCounts" => m.rank_counts(&a(0)).await,
         "rooms" => m.rooms(&s(0)).await,
         "startSearch" => m.start_search(&s(0), &a(1), &a(2)).await,
         "cancelSearch" => m.cancel_search(&s(0)).await,
@@ -349,6 +350,7 @@ fn payload_names(method: &str) -> Option<&'static [&'static str]> {
         "adminRenameRoom" => &["uid", "code", "name"],
         "modRoom" => &["uid", "code"],
         "ruleset" => &["code"],
+        "rankCounts" => &["game"],
         "publishRuleset" | "createRulesetDraft" => &["uid", "req"],
         "setRulesetHidden" => &["uid", "code", "hidden"],
         "updateRulesetDraft" => &["uid", "id", "req"],
@@ -654,11 +656,11 @@ async fn every_endpoint_is_its_method() {
         }
         differ.extend(check(&rig, &golden["seed"], &format!("{} ({method})", case["name"]), &asked, &expected, true).await);
     }
-    assert_eq!(endpoints.len(), 50);
+    assert_eq!(endpoints.len(), 51);
     report(differ, endpoints.len());
 }
 
-/// The endpoints are the 51 of ipc.ts, and `accounts_serviceUrls` answers the URLs as
+/// The endpoints are the 52 of ipc.ts, and `accounts_serviceUrls` answers the URLs as
 /// `resolveServiceUrls` writes them.
 #[tokio::test]
 async fn the_endpoints_are_those_of_ipc_ts() {
@@ -669,7 +671,7 @@ async fn the_endpoints_are_those_of_ipc_ts() {
         .map(str::to_owned)
         .collect();
     theirs.sort();
-    assert_eq!(theirs.len(), 51);
+    assert_eq!(theirs.len(), 52);
 
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire").join(format!("{}-setup", std::process::id()));
     let mut registry = ppo_ipc::Registry::new();
