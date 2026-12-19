@@ -124,7 +124,6 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
     <div className={styles.page}>
       <div className={styles.head}>
         <h1 className={styles.title}>{CreateAppMessages.replays()}</h1>
-        <ReplayCount />
         <span style={{ flex: 1 }} />
         <Button
           size="small"
@@ -166,32 +165,6 @@ const useReplayFolders = () => {
   const rootSlpPath = useSettings((store) => store.settings.rootSlpPath);
   const extraSlpPaths = useSettings((store) => store.settings.extraSlpPaths);
   return useMemo(() => [rootSlpPath, ...extraSlpPaths].filter(Boolean), [rootSlpPath, extraSlpPaths]);
-};
-
-/**
- * How many replays the launcher has from the replay folders, as the Replays page said over its list: every indexed
- * game, the ones this page lists its sets' games and the rest from. Counted again once the folders are indexed, when
- * the window regains focus (a game just played) and after a delete.
- */
-const ReplayCount = () => {
-  const { replayService } = useServices();
-  const folders = useReplayFolders();
-  const { data } = useQuery({
-    queryKey: ["replayCount", folders],
-    queryFn: async () => {
-      // (Indexes the folders first, as the lookup by match does.)
-      await replayService.findReplaysForMatches([], folders);
-      const counts = await replayService.versionCounts();
-      return counts.reduce((sum, c) => sum + c.count, 0);
-    },
-    refetchOnWindowFocus: "always",
-    placeholderData: (previous) => previous,
-  });
-  return data ? (
-    <span className={styles.replayCount} data-testid="replay-count">
-      {ReplayBrowserMessages.totalReplayCount(data)}
-    </span>
-  ) : null;
 };
 
 /** The server's sets, with the games here; the record against a tagged player over them. */
@@ -555,7 +528,11 @@ export const MatchRow = React.memo(function MatchRow({
   const toggle = () => onToggle?.(set.key);
   return (
     <div className={clsx(styles.set, open && styles.setOpen)} data-result={result ?? undefined}>
-      <div className={styles.setRow} onClick={set.games.length > 0 ? toggle : undefined}>
+      <div
+        className={styles.setRow}
+        // Only a click on the row itself: a player's hover card and menu are portals, whose clicks React bubbles here.
+        onClick={set.games.length > 0 ? (e) => e.currentTarget.contains(e.target as Node) && toggle() : undefined}
+      >
         {set.item ? (
           <ServerSet item={set.item} myUid={myUid} replays={set.replays} games={set.games} />
         ) : (
@@ -631,7 +608,8 @@ const ServerSet = ({
         {item.room?.ruleset && <RulesetLink ruleset={item.room.ruleset} />}
         <div className={styles.small}>{timeOf(Date.parse(item.createdAt))}</div>
       </div>
-      <div className={styles.players} data-part="players" onClick={(e) => e.stopPropagation()}>
+      {/* (Not a stop on the whole column, the row's widest: the names' buttons stop their own clicks.) */}
+      <div className={styles.players} data-part="players">
         {others.map((p) => (
           <PlayerCell
             key={p.uid}
@@ -825,7 +803,6 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
           showSuccess(ReplayBrowserMessages.filesDeleted(1));
           void queryClient.invalidateQueries({ queryKey: ["setGames"] });
           void queryClient.invalidateQueries({ queryKey: ["localOnlyGames"] });
-          void queryClient.invalidateQueries({ queryKey: ["replayCount"] });
         })
         .catch(showError);
     }
