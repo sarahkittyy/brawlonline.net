@@ -119,13 +119,16 @@ export function dolphinCodes(gameId: string, revision?: number | null): IniCodes
   return mergeIni(gameIniNames(gameId, revision).flatMap((n) => (table[n] ? [table[n]] : [])));
 }
 
-/** Brawl Online's recommended codes for the game (recommended_codes.json, by its exact ID), each
- * with whether a game starts with it on. */
+/** Brawl Online's recommended codes for the game (recommended_codes.json, by its exact ID and,
+ * when known, its revision-qualified ID such as `GALE01r2`), each with whether a game starts with
+ * it on. */
 export function recommendedCodes(
   gameId: string,
+  revision?: number | null,
   table: Record<string, unknown> = RECOMMENDED_CODES,
 ): (ModCode & { enabled: boolean })[] {
-  const list = (table[gameId] ?? []) as (ModCode & { on?: boolean })[];
+  const keys = revision != null ? [gameId, `${gameId}r${revision}`] : [gameId];
+  const list = keys.flatMap((k) => (table[k] ?? []) as (ModCode & { on?: boolean })[]);
   return list.map(({ on, name, kind, lines, author, notes }) => ({
     name,
     kind,

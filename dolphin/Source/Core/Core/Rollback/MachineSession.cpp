@@ -191,8 +191,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // (Jit64::mfspr: the second read is a cycle later), 6 since each pass puts its GameCube pads into
 // the SI's channels at its start (RelatchAtPassStart), 7 since a Wii Remote nobody plays does not
 // answer the game's page (WiimoteAnswers), 8 since Sonic Riders Tournament Edition's skinning loop
-// runs in C++ (HLE_RidersSkin). Players of different versions refuse each other's joins.
-constexpr int PROTOCOL_VERSION = 8;
+// runs in C++ (HLE_RidersSkin), 9 since the VI-field boundary triggers on entering the field before
+// the VI retrace interrupt executes (VideoInterfaceManager::Update). Players of different versions
+// refuse each other's joins.
+constexpr int PROTOCOL_VERSION = 9;
 // A session clock (Options::rtc), seconds since 1970: from 2000-01-01, the console's epoch, to
 // 2100-01-01.
 constexpr u64 RTC_MIN = 946684800;

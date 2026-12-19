@@ -206,23 +206,31 @@ describe("recommended codes", () => {
       { name: "All Characters", author: "James", kind: "gecko", on: true, lines: ["043EBA84 FFFFFFFF"] },
       { name: "Optional", kind: "gecko", lines: ["04000010 00000001"] },
     ],
+    GALE01r2: [{ name: "Rev2 Only", kind: "gecko", on: true, lines: ["041A4C24 C0429A7C"] }],
   };
-  const v1 = recommendedCodes("STKE08", table);
-  const v2 = recommendedCodes("STKE08", {
+  const v1 = recommendedCodes("STKE08", null, table);
+  const v2 = recommendedCodes("STKE08", null, {
     STKE08: [...table.STKE08, { name: "Skip Intro", kind: "gecko", on: true, lines: ["04000014 00000001"] }],
   });
   const mine = { ...gecko("Mine"), source: "own" as const };
   const MINE = ["[Gecko]", "+$Mine", "04000000 00000001"].join("\n");
 
-  it("are the launcher's list for the game's exact ID, each on by default or not", () => {
+  it("are the launcher's list for the game's exact ID (and revision), each on by default or not", () => {
     expect(v1).toEqual([
       { name: "All Characters", author: "James", kind: "gecko", lines: ["043EBA84 FFFFFFFF"], enabled: true },
       { name: "Optional", kind: "gecko", lines: ["04000010 00000001"], enabled: false },
     ]);
-    expect(recommendedCodes("STKJ08", table)).toEqual([]);
-    // Tatsunoko vs. Capcom (US) has them in the launcher's own list.
+    expect(recommendedCodes("STKJ08", null, table)).toEqual([]);
+    // Revision-qualified entries match only that revision.
+    expect(recommendedCodes("GALE01", 2, table).map((c) => c.name)).toEqual(["Rev2 Only"]);
+    expect(recommendedCodes("GALE01", 0, table)).toEqual([]);
+    expect(recommendedCodes("GALE01", null, table)).toEqual([]);
+    // Tatsunoko vs. Capcom (US) and Melee (US Rev 2) have them in the launcher's own list.
     expect(recommendedCodes("STKE08").filter((c) => c.enabled).length).toBeGreaterThan(0);
     expect(recommendedCodes("STKE08").every((c) => isRunnable(c))).toBe(true);
+    expect(recommendedCodes("GALE01", 2).filter((c) => c.enabled).length).toBeGreaterThan(0);
+    expect(recommendedCodes("GALE01", 2).every((c) => isRunnable(c))).toBe(true);
+    expect(recommendedCodes("GALE01", 0)).toEqual([]);
     // The key changes only with the ones on by default.
     const offChanged = v1.map((c) => (c.enabled ? c : { ...c, lines: ["04000018 00000001"] }));
     expect(recommendedKey(offChanged)).toBe(recommendedKey(v1));

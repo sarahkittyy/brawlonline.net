@@ -1571,7 +1571,7 @@ export class ModsManager {
     }
     const own = await ownDolphinCodes(this.codeFolders(), build.gameId, build.revision);
     const dolphin = dolphinCodes(build.gameId, build.revision);
-    return { codes, lists: codeLists(own, dolphin, codes.yours, recommendedCodes(build.gameId)) };
+    return { codes, lists: codeLists(own, dolphin, codes.yours, recommendedCodes(build.gameId, build.revision)) };
   }
 
   /** Keeps the game's codes, checked (cleanCodes): its next room runs the ones on. Not while its
@@ -1632,7 +1632,7 @@ export class ModsManager {
     if (build.launcherPath) {
       return { on: [], yours: [] };
     }
-    const recommended = build.gameId ? recommendedCodes(build.gameId) : [];
+    const recommended = build.gameId ? recommendedCodes(build.gameId, build.revision) : [];
     if (build.codes) {
       const codes = updateRecommended(build.codes, recommended);
       if (codes !== build.codes) {
