@@ -25,6 +25,9 @@ import { RenderVideoIcon } from "@/components/render_video_icon";
 import { useDolphinActions } from "@/lib/dolphin/use_dolphin_actions";
 import { useReplayHighlight } from "@/lib/hooks/use_replay_highlight";
 import { usePPlusVersions } from "@/lib/pplus/use_pplus_versions";
+import { LabIcon } from "@/lib/project_punch/lab_icon";
+import { ProjectPunchMessages } from "@/lib/project_punch/project_punch.messages";
+import { usePracticeInTraining } from "@/lib/project_punch/use_practice_in_training";
 import { convertFrameCountToDurationString, monthDayHourFormat } from "@/lib/time";
 import { getStageImage } from "@/lib/utils";
 import { REPLAY_LIST, usePlaylistStore } from "@/pages/replays/replay_file_stats/highlights/highlight_nav";
@@ -112,6 +115,11 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
     [fileDrag, fullPath],
   );
 
+  // Practice in Training (P+ Training Mode plays it with takeover): Project+'s own replays, not a mod's.
+  const practiceInTraining = usePracticeInTraining();
+  const practicable = recordedOn.name == null && /\.brep$/i.test(fullPath);
+  const onPracticeClick = useCallback(() => void practiceInTraining(fullPath), [practiceInTraining, fullPath]);
+
   const actions = useMemo((): ReplayFileAction[] => {
     return [
       {
@@ -136,6 +144,9 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
         label: Messages.showStats(),
         onClick: onShowStats,
       },
+      ...(practicable
+        ? [{ Icon: LabIcon, label: ProjectPunchMessages.practice(), onClick: onPracticeClick, isDolphinAction: true }]
+        : []),
       {
         Icon: PlayCircleOutlineIcon,
         label: Messages.launchReplay(),
@@ -145,7 +156,17 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
         isDolphinAction: true,
       },
     ];
-  }, [index, onOpenMenu, onPlayClick, onShowStats, onRenderClick, renderState, renderProgress]);
+  }, [
+    index,
+    onOpenMenu,
+    onPlayClick,
+    onShowStats,
+    onRenderClick,
+    renderState,
+    renderProgress,
+    practicable,
+    onPracticeClick,
+  ]);
 
   // Recorded on another Project+ release than the launcher's: said on the row (it plays on that
   // release's files, docs/design/pplus-versions.md).

@@ -5,7 +5,8 @@ import type { ProjectPunchState } from "@dolphin/project_punch/types";
 export function projectPunchActions(state: ProjectPunchState | null) {
   const installed = state?.installed ?? null;
   const job = state?.job ?? null;
-  const canPlay = installed != null && state != null && !state.needsCard && job == null;
+  // A card still Project Punch's (an older launcher's) plays after its update only.
+  const canPlay = installed != null && installed.pack === "tmm" && state != null && !state.needsCard && job == null;
   const canGet = state != null && !state.upToDate && (state.latest != null || installed == null);
   return {
     installed,

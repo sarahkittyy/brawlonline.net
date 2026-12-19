@@ -39,6 +39,9 @@ import { useReplayBrowserNavigation } from "@/lib/hooks/use_replay_browser_list"
 import { useReplayPresenter, useReplays } from "@/lib/hooks/use_replays";
 import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { LabIcon } from "@/lib/project_punch/lab_icon";
+import { ProjectPunchMessages } from "@/lib/project_punch/project_punch.messages";
+import { usePracticeInTraining } from "@/lib/project_punch/use_practice_in_training";
 import {
   formatMatchScore,
   formatPlace,
@@ -897,6 +900,9 @@ const SetGame = ({
     (a, b) => Number(b.port === mine) - Number(a.port === mine) || a.port - b.port,
   );
   const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
+  // Practice in Training (P+ Training Mode plays it with takeover): Project+'s own replays, not a mod's.
+  const practiceInTraining = usePracticeInTraining();
+  const practicable = gameOfRecording(game.gameBuild).name == null && /\.brep$/i.test(file.fullPath);
   const renderLabel =
     render?.state === "queued"
       ? ReplayFileMessages.renderWaiting()
@@ -938,6 +944,13 @@ const SetGame = ({
             <MoreHorizIcon fontSize="small" />
           </IconButton>
         </Tooltip>
+        {practicable && (
+          <Tooltip title={ProjectPunchMessages.practice()}>
+            <IconButton size="small" onClick={() => void practiceInTraining(file.fullPath)}>
+              <LabIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title={ReplayFileMessages.launchReplay()}>
           <IconButton size="small" onClick={onPlay}>
             <PlayCircleOutlineIcon fontSize="small" />

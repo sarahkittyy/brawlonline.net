@@ -204,7 +204,7 @@ describe("buildDiscordActivity", () => {
     expect([priv.details, priv.state, priv.buttons]).toEqual(["FFA", "P+ default", undefined]);
   });
 
-  it("shows spectating, replays, Training, Project Punch and Other Games", () => {
+  it("shows spectating, replays, Training, Training Mode and Other Games", () => {
     const spectate: SpectateState = {
       status: "watching",
       stream: "0123456789ab",
@@ -257,8 +257,8 @@ describe("buildDiscordActivity", () => {
     expect([replay.largeImage, replay.smallImage, replay.smallText]).toEqual(["stage_1", "replay", "Replays"]);
 
     expect(buildDiscordActivity(input({ game: gameState({ screen: "single-player" }) })).details).toBe("Training");
-    expect(buildDiscordActivity(input({ game: gameState({ otherGame: "Project Punch" }) })).details).toBe(
-      "Project Punch (Training)",
+    expect(buildDiscordActivity(input({ game: gameState({ otherGame: "Training Mode" }) })).details).toBe(
+      "Training Mode",
     );
     const other = buildDiscordActivity(input({ game: gameState({ otherGame: "Minus" }) }));
     expect([other.details, other.state]).toEqual(["Minus", undefined]);

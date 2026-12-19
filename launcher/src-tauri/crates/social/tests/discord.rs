@@ -438,13 +438,13 @@ async fn the_endpoints_answer_in_the_pages_shapes() {
     {
         let mut d = dolphin.lock().unwrap();
         d.plus_family = None;
-        d.other_game = Some("Project Punch".into());
+        d.other_game = Some("Training Mode".into());
         d.playback = Some(PlaybackStatus { state: "loading".into(), replay: Some("C:/replays/a.brep".into()) });
     }
     assert_eq!(
         invoke("discord_gameState", json!({})).await.unwrap(),
         concat!(
-            r#"{"state":{"netplayOpen":true,"otherGame":"Project Punch","screen":null,"scene":null,"game":null,"onlineGame":null,"#,
+            r#"{"state":{"netplayOpen":true,"otherGame":"Training Mode","screen":null,"scene":null,"game":null,"onlineGame":null,"#,
             r#""onlineGameName":null,"playbackOpen":true,"replay":null}}"#
         )
     );

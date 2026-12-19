@@ -1,15 +1,24 @@
-//! Project Punch (https://github.com/WispSSBM/ProjectPunch, MIT, by
-//! Wisp), a Syriinge plugin for Project+ that adds frame advance, overlays, a ledgedash HUD and more
-//! to Training mode. Offline only.
+//! The training pack behind Home's lab button: Project+ Training Mode Mod (P+TMM,
+//! https://github.com/skierrz/pplus-training-mode, GPL-3.0, by skierrz), a Syriinge plugin for
+//! Project+ with a boot menu of drills and scenarios, the Training Lab, and a Replay Vault that plays
+//! Brawl Online's .brep replays with takeover (take a player over at any moment, retry it, save and
+//! load states). Offline only. It replaced Project Punch (Wisp's plugin): a card made by an older
+//! launcher is updated in place, Project Punch's files deleted from it (docs/design/training-mode.md).
 //!
 //! It cannot run beside our online plugin (both load into P+'s Syringe heap) and it acts in Versus
-//! matches, so it gets an SD card of its own, made once and kept: `<netplay>/project-punch/sd.raw`, a
-//! copy of P+'s plain card with the release's `Project+/` files written on it, booted with P+'s
-//! Offline Launcher. Its BootToCSS code is changed on that card only to boot to Training
-//! (patch_boot_to_training), and Gecko codes there give Training to the first port with a
-//! controller, and to any port that presses a button on its character select (MENU_PAD_CODES). The release comes from GitHub (the repo's latest release, its zip,
-//! checked against GitHub's sha256 digest). An update rewrites only Project Punch's files on the
-//! kept card; a new P+ release makes the card again. Removing it deletes the folder.
+//! matches, so it gets an SD card of its own, made once and kept: `<netplay>/project-punch/sd.raw`
+//! (the folder keeps its old name), a copy of P+'s plain card with the release's `Project+/` files
+//! written on it, booted with P+'s Offline Launcher. TMM boots to Training itself (holding X or Y
+//! picks Versus), so the BootToCSS patch older launchers made is undone there; Gecko codes give
+//! Training to the first port with a controller, and to any port that presses a button on its
+//! character select (MENU_PAD_CODES). The build is the one the games catalog pins (`training`), or
+//! this launcher's own (default_release) when the catalog pins none: a new build needs no launcher
+//! release. An update rewrites only the pack's files on the kept card; a new P+ release makes the
+//! card again. Removing it deletes the folder.
+//!
+//! "Practice in Training" (a replay's button): card_for_play writes the replay into
+//! `/Project+/replays/` and its path into `/Project+/replays/autoplay.txt`, which TMM's boot menu
+//! reads to play it at once (auto-play, in the build we pin).
 
 use crate::error::{io, PpError, PpResult};
 use crate::types::*;
@@ -30,9 +39,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub const PROJECT_PUNCH_FOLDER: &str = "project-punch";
-pub const PROJECT_PUNCH_REPO: &str = "WispSSBM/ProjectPunch";
-pub const PROJECT_PUNCH_API: &str = "https://api.github.com/repos/WispSSBM/ProjectPunch/releases";
-const DOWNLOAD_PREFIX: &str = "https://github.com/WispSSBM/ProjectPunch/releases/download/";
+/// The manifest's `pack` for P+TMM; a manifest without it is Project Punch's (an older launcher's card).
+pub const TRAINING_PACK: &str = "tmm";
+
+/// The build this launcher plays when the catalog pins none: P+TMM v1.0.1-pre4's SD card files.
+const DEFAULT_VERSION: &str = "v1.0.1-pre4";
+const DEFAULT_URL: &str = "https://github.com/skierrz/pplus-training-mode/releases/download/v1.0.1-pre4/TrainingMode-1.0.1-pre4-SD-card-files.zip";
+const DEFAULT_SIZE: f64 = 1_011_087.0;
+const DEFAULT_SHA256: &str = "f63692268ce043c4fe51ebb289e04520285eaa797adffc554e226cdce183a104";
+
+/// Where TMM's Vault lists replays, the auto-play request, and how many replays Practice keeps there.
+pub const REPLAYS_DIR: &str = "/Project+/replays";
+pub const AUTOPLAY_PATH: &str = "/Project+/replays/autoplay.txt";
+const PRACTICE_KEPT: usize = 20;
+const PRACTICE_NAME: &str = "practice.json";
+const MAX_REPLAY: u64 = 16 * 1024 * 1024;
 
 const CARD_NAME: &str = "sd.raw";
 const MANIFEST_NAME: &str = "manifest.json";
@@ -40,9 +61,10 @@ const MAX_ZIP: f64 = 16.0 * 1024.0 * 1024.0;
 const MAX_FILES: usize = 200;
 const MAX_FILE: u64 = 16 * 1024 * 1024;
 const MAX_TOTAL: u64 = 64 * 1024 * 1024;
-const RELEASE_TTL_MS: f64 = 10.0 * 60.0 * 1000.0;
 const CARD_SYNC_BYTES: u64 = 64 * 1024 * 1024;
 const USER_AGENT: &str = "BrawlOnline-Launcher";
+/// What the pack is called in its messages.
+const NAME: &str = "Training Mode";
 
 /// P+'s codesets that hold BootToCSS: the Offline Launcher's (booted here) and the Netplay Launcher's.
 pub const BOOT_CODESETS: [&str; 2] = ["/Project+/BOOST.GCT", "/Project+/NETBOOST.GCT"];
@@ -61,23 +83,35 @@ fn word(data: &[u8], at: usize) -> u32 {
     u32::from_be_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]])
 }
 
-/// `data` (a codeset) with BootToCSS's default case booting to Training instead of Versus, or None
-/// when the code is not there. A codeset patched already (an update of the kept card) is found too.
-pub fn patch_boot_to_training(data: &[u8]) -> Option<Vec<u8>> {
-    let mut off = 0;
-    while off + BOOT_DEFAULT_CASE.len() * 4 <= data.len() {
-        let found = BOOT_DEFAULT_CASE.iter().enumerate().all(|(i, w)| {
+/// Where BootToCSS's default case is in `data` (a codeset), booting to Versus or (patched) Training.
+fn boot_default_case(data: &[u8]) -> Option<usize> {
+    (0..=data.len().checked_sub(BOOT_DEFAULT_CASE.len() * 4)?).step_by(4).find(|&off| {
+        BOOT_DEFAULT_CASE.iter().enumerate().all(|(i, w)| {
             let v = word(data, off + i * 4);
             v == *w || (i == 1 && v == BOOT_TRAINING)
-        });
-        if found {
-            let mut out = data.to_vec();
-            out[off + 4..off + 8].copy_from_slice(&BOOT_TRAINING.to_be_bytes());
-            return Some(out);
-        }
-        off += 4;
-    }
-    None
+        })
+    })
+}
+
+fn with_boot(data: &[u8], name: u32) -> Option<Vec<u8>> {
+    let off = boot_default_case(data)?;
+    let mut out = data.to_vec();
+    out[off + 4..off + 8].copy_from_slice(&name.to_be_bytes());
+    Some(out)
+}
+
+/// `data` (a codeset) with BootToCSS's default case booting to Training instead of Versus, or None
+/// when the code is not there. A codeset patched already is found too. What launchers did for
+/// Project Punch; P+TMM's cards are restored (restore_boot_to_versus).
+pub fn patch_boot_to_training(data: &[u8]) -> Option<Vec<u8>> {
+    with_boot(data, BOOT_TRAINING)
+}
+
+/// `data` (a codeset) with BootToCSS's default case booting to Versus, as P+ has it, where an older
+/// launcher pointed it at Training: TMM picks Training at boot itself, only where P+ picks Versus
+/// (and leaves Versus to a held X or Y). None when the code is not there.
+pub fn restore_boot_to_versus(data: &[u8]) -> Option<Vec<u8>> {
+    with_boot(data, BOOT_DEFAULT_CASE[1])
 }
 
 // The controller that plays Training (bug report #613): Gecko codes, run each frame from the
@@ -213,25 +247,36 @@ fn is_tag(tag: &str) -> bool {
     !tag.is_empty() && tag.len() <= 40 && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.+-".contains(&b))
 }
 
-/// A release as GitHub's API describes it (`/releases/latest`, `/releases/tags/<tag>`).
-pub fn parse_release(v: &Value) -> PpResult<ProjectPunchRelease> {
-    let tag = v.get("tag_name").and_then(Value::as_str).filter(|t| is_tag(t));
-    let assets = v.get("assets").and_then(Value::as_array);
-    let (Some(tag), Some(assets)) = (tag, assets) else {
-        return Err(PpError::punch("GitHub sent no Project Punch release."));
-    };
-    let asset = assets.iter().find(|a| a.get("name").and_then(Value::as_str).is_some_and(|n| n.len() >= 4 && n[n.len() - 4..].eq_ignore_ascii_case(".zip")));
-    let no_zip = || PpError::punch(format!("Project Punch {tag} has no zip to download."));
-    let Some(asset) = asset else { return Err(no_zip()) };
-    let url = asset.get("browser_download_url").and_then(Value::as_str).filter(|u| u.starts_with(DOWNLOAD_PREFIX));
-    let size = asset.get("size").and_then(Value::as_f64).filter(|s| *s > 0.0 && *s <= MAX_ZIP);
-    let (Some(url), Some(size)) = (url, size) else { return Err(no_zip()) };
-    // /^sha256:([0-9a-f]{64})$/i
-    let digest = asset.get("digest").and_then(Value::as_str).and_then(|d| {
-        let hex = d.get(..7).filter(|p| p.eq_ignore_ascii_case("sha256:")).map(|_| &d[7..])?;
-        (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_lowercase())
-    });
-    Ok(ProjectPunchRelease { version: tag.to_owned(), asset_name: asset["name"].as_str().unwrap_or_default().to_owned(), url: url.to_owned(), size, sha256: digest })
+/// A pinned build (the catalog's `training`): its version (`/^[\w.+-]{1,40}$/`), an https zip of at
+/// most 16 MiB and its sha256 (64 lowercase hex digits). None when any of it is wrong.
+pub fn pinned_release(version: &str, url: &str, size: f64, sha256: &str) -> Option<ProjectPunchRelease> {
+    let ok = is_tag(version)
+        && url.starts_with("https://")
+        && size > 0.0
+        && size <= MAX_ZIP
+        && size.fract() == 0.0
+        && sha256.len() == 64
+        && sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    if !ok {
+        return None;
+    }
+    let asset_name = url.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or("training.zip").to_owned();
+    Some(ProjectPunchRelease { version: version.to_owned(), asset_name, url: url.to_owned(), size, sha256: Some(sha256.to_owned()) })
+}
+
+/// The build this launcher plays when the catalog pins none.
+pub fn default_release() -> ProjectPunchRelease {
+    pinned_release(DEFAULT_VERSION, DEFAULT_URL, DEFAULT_SIZE, DEFAULT_SHA256).expect("the built-in pin is valid")
+}
+
+/// The SD name of a replay Practice writes: its file name, letters, digits, `-`, `_` and `.` only, at
+/// most 64 characters, ending in `.brep`. None for anything else.
+pub fn practice_name(local: &str) -> Option<String> {
+    let base = node_path::basename(&local.replace('\\', "/"));
+    let stem = base.len().checked_sub(5).filter(|&n| base[n..].eq_ignore_ascii_case(".brep")).map(|n| &base[..n])?;
+    let clean: String = stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '_' }).take(59).collect();
+    let clean = clean.trim_start_matches('.');
+    (!clean.is_empty() && clean != "autoplay").then(|| format!("{clean}.brep"))
 }
 
 /// The SD path of a zip entry under its `Project+/` folder (`/Project+/...`), or None for anything else.
@@ -245,19 +290,6 @@ pub fn card_path_of(entry_name: &str) -> Option<String> {
     let mut out = vec!["Project+"];
     out.extend_from_slice(&parts[at + 1..]);
     Some(format!("/{}", out.join("/")))
-}
-
-/// `encodeURIComponent(text)`.
-fn encode_uri_component(text: &str) -> String {
-    let mut out = String::new();
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 /// The clone hook of copyFileWithProgress (tests).
@@ -274,8 +306,8 @@ pub struct ProjectPunchOptions {
     pub pplus_release: Arc<dyn Fn() -> String + Send + Sync>,
     /// The release the card is on, when it is not `release` (P+'s build fingerprints), else None.
     pub other_pplus_build: Arc<dyn Fn(String, String) -> BoxFuture<'static, Option<String>> + Send + Sync>,
-    /// Install this tag instead of the latest (`PPO_PROJECT_PUNCH_TAG`, to test updates).
-    pub tag: Option<String>,
+    /// The build the games catalog pins (`training`), None when it pins none (default_release then).
+    pub pinned: Arc<dyn Fn() -> BoxFuture<'static, Option<ProjectPunchRelease>> + Send + Sync>,
     /// `None`: Node's fetch.
     pub fetch: Option<Arc<dyn Transport + Send + Sync>>,
     pub log: Option<Arc<dyn Fn(String) + Send + Sync>>,
@@ -425,64 +457,18 @@ impl ProjectPunch {
         tokio::spawn(async move { me.emit().await });
     }
 
-    /// The latest release (asked again after 10 minutes, or with `refresh`), None when GitHub can't be reached.
-    pub async fn latest(&self, refresh: bool) -> Option<ProjectPunchRelease> {
-        {
-            let st = self.st();
-            if st.release.is_some() && !refresh && js::date_now() - st.release_at < RELEASE_TTL_MS {
-                return st.release.clone();
-            }
-        }
-        let url = match &self.0.opts.tag {
-            Some(tag) => format!("{PROJECT_PUNCH_API}/tags/{}", encode_uri_component(tag)),
-            None => format!("{PROJECT_PUNCH_API}/latest"),
-        };
-        let transport = self.transport();
-        let headers: [(&'static str, String); 2] = [("Accept", "application/vnd.github+json".into()), ("User-Agent", USER_AGENT.into())];
-        let result: Result<ProjectPunchRelease, String> = async {
-            let res = fetch_retrying(
-                || transport.fetch(&url, &headers),
-                || false,
-                |err: &JsError| self.log(format!("Project Punch: no answer from GitHub, asking again ({})", fetch_error_message(err))),
-                &NO_ANSWER_RETRY_MS,
-            )
-            .await
-            .map_err(|e| fetch_error_message(&e))?;
-            if !(200..=299).contains(&res.status) {
-                return Err(format!("GitHub answered HTTP {}", res.status));
-            }
-            let body = match read_body(res, None, |_| Ok(())).await {
-                Ok(body) => body,
-                Err(BodyError::Js(e)) => return Err(fetch_error_message(&e)),
-                Err(_) => return Err("This operation was aborted".into()),
-            };
-            // `await res.json()`: the body as UTF-8 (a BOM dropped, bad bytes replaced) through
-            // JSON.parse, whose SyntaxError's message is the error.
-            let text = String::from_utf8_lossy(&body);
-            let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-            let v: Value = ppo_common::js_json::parse(text)?.to_plain();
-            parse_release(&v).map_err(|e| e.message)
-        }
-        .await;
+    /// The build to install: the catalog's pin, else this launcher's own (always one).
+    pub async fn latest(&self, _refresh: bool) -> Option<ProjectPunchRelease> {
+        let release = (self.0.opts.pinned)().await.unwrap_or_else(default_release);
         let mut st = self.st();
-        match result {
-            Ok(release) => {
-                st.release = Some(release);
-                st.release_at = js::date_now();
-                st.release_error = None;
-            }
-            Err(message) => {
-                st.release_error = Some(message.clone());
-                drop(st);
-                self.log(format!("Project Punch: could not read the latest release ({message})"));
-                return self.st().release.clone();
-            }
-        }
-        st.release.clone()
+        st.release = Some(release.clone());
+        st.release_at = js::date_now();
+        st.release_error = None;
+        Some(release)
     }
 
     pub async fn state(&self, refresh: bool) -> ProjectPunchState {
-        if refresh {
+        if refresh || self.st().release.is_none() {
             self.latest(true).await;
         }
         let manifest = self.read_manifest().await;
@@ -497,12 +483,15 @@ impl ProjectPunch {
         let st = self.st();
         let latest = st.release.clone();
         let version = installed.as_ref().and_then(|m| m["version"].as_str().map(str::to_owned));
-        let up_to_date = installed.is_some() && !needs_card && latest.as_ref().is_none_or(|l| Some(&l.version) == version.as_ref());
+        // Project Punch's card (no `pack`) is never up to date: the update makes it P+TMM's.
+        let is_tmm = installed.as_ref().is_some_and(|m| m.get("pack").and_then(Value::as_str) == Some(TRAINING_PACK));
+        let up_to_date = is_tmm && !needs_card && latest.as_ref().is_none_or(|l| Some(&l.version) == version.as_ref());
         ProjectPunchState {
             folder: self.0.opts.root.clone(),
             card_path: self.card_image(),
             installed: installed.map(|m| ProjectPunchInstalled {
                 version: version.clone().unwrap_or_default(),
+                pack: m.get("pack").cloned().unwrap_or(Value::Null),
                 card_bytes,
                 pplus_release: m.get("pplusRelease").cloned().unwrap_or(Value::Null),
                 boots_to_training: m.get("bootsToTraining").cloned().unwrap_or(Value::Null),
@@ -519,32 +508,79 @@ impl ProjectPunch {
         }
     }
 
-    /// The card to boot, or an error when there is none or it must be made again first. Its
-    /// codesets are brought up to date first (patch_codesets).
-    pub async fn card_for_play(&self) -> PpResult<String> {
+    /// The card to boot, or an error when there is none, it must be made again first, or it is still
+    /// Project Punch's. Its codesets are brought up to date first (patch_codesets). With `practice` (a
+    /// .brep on this computer), the replay goes into TMM's replays folder and auto-play's request
+    /// names it; without, the request is emptied (one a game never took would play otherwise).
+    pub async fn card_for_play(&self, practice: Option<String>) -> PpResult<String> {
         let s = self.state(false).await;
-        if s.installed.is_none() {
-            return Err(PpError::punch("Project Punch is not downloaded."));
-        }
+        let Some(installed) = &s.installed else {
+            return Err(PpError::punch(format!("{NAME} is not downloaded.")));
+        };
         if s.needs_card {
-            return Err(PpError::punch("Project Punch's SD card is from another Project+ version. Update it first."));
+            return Err(PpError::punch(format!("{NAME}'s SD card is from another Project+ version. Update it first.")));
+        }
+        if installed.pack.as_str() != Some(TRAINING_PACK) {
+            return Err(PpError::punch(format!("{NAME} replaces Project Punch. Update it first.")));
         }
         if self.st().job.is_some() {
-            return Err(PpError::punch("Project Punch is being updated."));
+            return Err(PpError::punch(format!("{NAME} is being updated.")));
         }
-        if !self.st().running {
-            let _lock = self.0.lock.lock().await;
-            let (written, logs) = change_card(self.card_image(), |vol| {
-                let (written, _, logs) = patch_codesets(vol)?;
-                Ok((written.clone(), (written, logs)))
-            })
-            .await?;
-            for l in logs {
-                self.log(l);
+        let replay = match &practice {
+            Some(local) => {
+                let name = practice_name(local).ok_or_else(|| PpError::punch("That replay can't be practiced (not a .brep file)."))?;
+                let size = ppo_common::fs_stat::metadata_async(local).await.map_err(|e| io(&e, "stat", local))?.len();
+                if size == 0 || size > MAX_REPLAY {
+                    return Err(PpError::punch("That replay can't be practiced (its file is empty or too large)."));
+                }
+                let data = tokio::fs::read(local).await.map_err(|e| io(&e, "open", local))?;
+                Some((format!("{REPLAYS_DIR}/{name}"), data))
             }
-            if !written.is_empty() {
-                self.log(format!("Project Punch: brought {} up to date on its card", written.iter().map(|w| w.0.clone()).collect::<Vec<_>>().join(", ")));
+            None => None,
+        };
+        if self.st().running {
+            return Err(PpError::punch(format!("{NAME}'s game is open already.")));
+        }
+        let _lock = self.0.lock.lock().await;
+        let practice_file = node_path::join(&[&self.0.opts.root, PRACTICE_NAME]);
+        let mut kept: Vec<String> = tokio::fs::read(&practice_file).await.ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+        let mut dropped: Vec<String> = Vec::new();
+        if let Some((path, _)) = &replay {
+            kept.retain(|p| p.to_lowercase() != path.to_lowercase());
+            kept.push(path.clone());
+            while kept.len() > PRACTICE_KEPT {
+                dropped.push(kept.remove(0));
             }
+        }
+        let request = replay.as_ref().map(|(p, _)| format!("{p}\n")).unwrap_or_default();
+        let (written, logs) = change_card(self.card_image(), move |vol| {
+            let (mut written, _, logs) = patch_codesets(vol)?;
+            for p in &dropped {
+                vol.delete(p)?;
+            }
+            if let Some((path, data)) = replay {
+                vol.write_file(&path, &data)?;
+                written.push((path, data));
+            }
+            // Written only when it changes (no file and an empty one are both no request).
+            let had = if vol.lookup(AUTOPLAY_PATH)?.is_some() { vol.read_file(AUTOPLAY_PATH)? } else { Vec::new() };
+            if had != request.as_bytes() {
+                vol.write_file(AUTOPLAY_PATH, request.as_bytes())?;
+                written.push((AUTOPLAY_PATH.to_owned(), request.into_bytes()));
+            }
+            Ok((written.clone(), (written, logs)))
+        })
+        .await?;
+        for l in logs {
+            self.log(l);
+        }
+        if practice.is_some() {
+            let text = serde_json::to_string(&kept).unwrap_or_default();
+            tokio::fs::write(&practice_file, text).await.map_err(|e| io(&e, "open", &practice_file))?;
+        }
+        let names: Vec<String> = written.iter().map(|w| w.0.clone()).collect();
+        if !names.is_empty() {
+            self.log(format!("{NAME}: wrote {} on its card", names.join(", ")));
         }
         Ok(self.card_image())
     }
@@ -590,10 +626,10 @@ impl ProjectPunch {
     /// P+'s card when there is none or it is from another P+ release, else only its files are rewritten.
     pub async fn install(&self) -> PpResult<ProjectPunchState> {
         if self.st().running {
-            return Err(PpError::punch("Close Project Punch's game first."));
+            return Err(PpError::punch("Close Training Mode's game first."));
         }
         if self.st().job.is_some() {
-            return Err(PpError::punch("Project Punch is already being downloaded."));
+            return Err(PpError::punch("Training Mode is already being downloaded."));
         }
         let abort = Abort::default();
         {
@@ -615,9 +651,9 @@ impl ProjectPunch {
         if let Err(err) = &result {
             if !err.is_cancelled() {
                 self.st().last_error = Some(err.message.clone());
-                self.log(format!("Project Punch: {}", err.message));
+                self.log(format!("Training Mode: {}", err.message));
             } else {
-                self.log("Project Punch: cancelled".into());
+                self.log("Training Mode: cancelled".into());
             }
         }
         // The zip is only needed while its files are written (also after a failure or Cancel).
@@ -634,10 +670,7 @@ impl ProjectPunch {
 
     async fn install_inner(&self, abort: &Abort) -> PpResult<()> {
         let check = || if abort.aborted() { Err(PpError::cancelled()) } else { Ok(()) };
-        let Some(release) = self.latest(true).await else {
-            let why = self.st().release_error.clone().unwrap_or_else(|| "no answer".into());
-            return Err(PpError::punch(format!("Could not reach GitHub to download Project Punch ({why}).")));
-        };
+        let release = self.latest(true).await.unwrap_or_else(default_release);
         check()?;
         let root = self.0.opts.root.clone();
         ppo_common::fs_stat::create_dir_all_async(&root).await.map_err(|e| io(&e, "mkdir", &root))?;
@@ -672,6 +705,7 @@ impl ProjectPunch {
         let manifest = json!({
             "v": 1,
             "version": release.version,
+            "pack": TRAINING_PACK,
             "files": files.iter().map(|(p, d)| json!({ "path": p, "sha256": sha256(d), "size": d.len() })).collect::<Vec<_>>(),
             "pplusRelease": pplus_release,
             "bootsToTraining": boots_to_training,
@@ -684,7 +718,7 @@ impl ProjectPunch {
         ppo_common::node_fs::rename(&tmp, self.manifest_file()).await.map_err(PpError::from)?;
         rm_file(&zip).await?;
         self.log(format!(
-            "Project Punch {} {} on {} ({} files{})",
+            "Training Mode {} {} on {} ({} files{})",
             release.version,
             match &before {
                 Some(b) => format!("replaced {}", b["version"].as_str().unwrap_or_default()),
@@ -720,7 +754,7 @@ impl ProjectPunch {
                     }
                 },
                 || abort.aborted(),
-                |err: &JsError| self.log(format!("Project Punch: no answer from GitHub, asking again ({})", fetch_error_message(err))),
+                |err: &JsError| self.log(format!("Training Mode: no answer from the download's site, asking again ({})", fetch_error_message(err))),
                 &NO_ANSWER_RETRY_MS,
             )
             .await;
@@ -730,19 +764,19 @@ impl ProjectPunch {
                     if abort.aborted() {
                         return Err(PpError::cancelled());
                     }
-                    return Err(PpError::punch(format!("Could not download Project Punch ({})", fetch_error_message(&err))));
+                    return Err(PpError::punch(format!("Could not download Training Mode ({})", fetch_error_message(&err))));
                 }
             }
         };
         if !(200..=299).contains(&res.status) || res.body.is_none() {
-            return Err(PpError::punch(format!("Could not download Project Punch: HTTP {}", res.status)));
+            return Err(PpError::punch(format!("Could not download Training Mode: HTTP {}", res.status)));
         }
         let mut got = 0usize;
         let size = release.size;
         let data = read_body(res, Some(abort), |n| {
             got += n;
             if got as f64 > MAX_ZIP {
-                return Err(PpError::punch("Project Punch's download is larger than expected."));
+                return Err(PpError::punch("Training Mode's download is larger than expected."));
             }
             self.progress(JobPhase::Download, got as f64, size.max(got as f64));
             Ok(())
@@ -755,8 +789,8 @@ impl ProjectPunch {
             Err(BodyError::Js(e)) => return Err(PpError { kind: crate::error::Kind::Error, name: if e.class == ppo_common::fetch_error::ErrorClass::TypeError { "TypeError" } else { "Error" }.into(), message: e.message().to_owned(), install: None }),
             Err(BodyError::Aborted) => return Err(PpError::cancelled()),
         };
-        if data.len() as f64 != release.size || release.sha256.as_ref().is_some_and(|s| sha256(&data) != *s) {
-            return Err(PpError::punch("Project Punch's download is damaged (its size or sha256 does not match). Try again."));
+        if data.len() as f64 != release.size || release.sha256.as_ref().is_none_or(|s| sha256(&data) != *s) {
+            return Err(PpError::punch("Training Mode's download is damaged (its size or sha256 does not match). Try again."));
         }
         write_file_in_three_calls(&file, data).await?;
         Ok(file)
@@ -767,9 +801,9 @@ impl ProjectPunch {
         let partial = format!("{card}.partial");
         rm_file(&card).await?;
         rm_file(&partial).await?;
-        const WHAT: &str = "Project Punch's SD card";
+        const WHAT: &str = "Training Mode's SD card";
         ensure_free_space(&self.0.opts.root, source_size as f64, WHAT, None).await?;
-        self.log(format!("Project Punch: copying Project+'s SD card {source} to {partial}"));
+        self.log(format!("Training Mode: copying Project+'s SD card {source} to {partial}"));
         let result: PpResult<bool> = async {
             let me = self.clone();
             let a = abort.clone();
@@ -815,8 +849,9 @@ impl ProjectPunch {
     }
 
     /// Writes the release's files on `image` (deleting the previous release's that it no longer
-    /// has, and our online plugin should it be there), sets BootToCSS to Training, then checks the
-    /// FAT and reads every file back. True when the boot code was found.
+    /// has, Project Punch's among them, and our online plugin should it be there), brings the
+    /// codesets up to date, then checks the FAT and reads every file back. True when the boot code
+    /// was found (TMM boots to Training through it).
     async fn write_files(&self, image: String, files: Written, previous: Vec<String>) -> PpResult<bool> {
         let (boots, logs) = change_card(image, move |vol| {
             let keep: Vec<String> = files.iter().map(|f| f.0.to_lowercase()).collect();
@@ -843,17 +878,17 @@ impl ProjectPunch {
     /// Deletes the card and everything else in the folder.
     pub async fn remove(&self) -> PpResult<()> {
         if self.st().running {
-            return Err(PpError::punch("Close Project Punch's game first."));
+            return Err(PpError::punch("Close Training Mode's game first."));
         }
         if self.st().job.is_some() {
-            return Err(PpError::punch("Project Punch is being downloaded. Cancel that first."));
+            return Err(PpError::punch("Training Mode is being downloaded. Cancel that first."));
         }
         {
             let _lock = self.0.lock.lock().await;
             ppo_common::node_fs::rm(&self.0.opts.root, RM_RF).await?;
         }
         self.st().last_error = None;
-        self.log(format!("Project Punch: removed {}", self.0.opts.root));
+        self.log(format!("Training Mode: removed {}", self.0.opts.root));
         self.emit().await;
         Ok(())
     }
@@ -920,7 +955,7 @@ async fn read_zip_blocking(file: String, version: String) -> PpResult<Written> {
                 }
                 total += e.size;
                 if files.len() >= MAX_FILES || e.size > MAX_FILE || total > MAX_TOTAL {
-                    return Err(PpError::punch(format!("Project Punch {version}'s zip is larger than expected.")));
+                    return Err(PpError::punch(format!("Training Mode {version}'s zip is larger than expected.")));
                 }
                 let mut stream = zip.stream(&e.name)?;
                 let mut data = Vec::new();
@@ -935,17 +970,17 @@ async fn read_zip_blocking(file: String, version: String) -> PpResult<Written> {
                 l.strip_prefix("/project+/pf/plugins/").is_some_and(|rest| rest.len() > 4 && rest.ends_with(".rel") && !rest.contains('/'))
             };
             if !files.iter().any(|f| is_plugin(&f.0)) {
-                return Err(PpError::punch(format!("Project Punch {version}'s zip has no plugin in Project+/pf/plugins.")));
+                return Err(PpError::punch(format!("Training Mode {version}'s zip has no plugin in Project+/pf/plugins.")));
             }
             Ok(files)
         };
-        read().map_err(|err| if err.is_punch() { err } else { PpError::punch(format!("Project Punch {version}'s zip could not be read: {}", err.message)) })
+        read().map_err(|err| if err.is_punch() { err } else { PpError::punch(format!("Training Mode {version}'s zip could not be read: {}", err.message)) })
     })
     .await
     .unwrap_or_else(|e| Err(PpError::error(e.to_string())))
 }
 
-/// The card's codesets with BootToCSS booting to Training and the Training controller codes; only
+/// The card's codesets with BootToCSS as P+ has it (TMM boots to Training) and the Training controller codes; only
 /// a codeset that changes is written. `(written, boots, log lines)`.
 fn patch_codesets(vol: &mut Fat32Volume) -> PpResult<(Written, Vec<String>, Vec<String>)> {
     let mut written: Written = Vec::new();
@@ -956,16 +991,18 @@ fn patch_codesets(vol: &mut Fat32Volume) -> PpResult<(Written, Vec<String>, Vec<
             continue;
         }
         let before = vol.read_file(codeset)?;
-        let Some(training) = patch_boot_to_training(&before) else {
-            logs.push(format!("Project Punch: no BootToCSS default case in {codeset}; it boots as P+ does"));
+        // BootToCSS boots to Versus (undone where an older launcher pointed it at Training for
+        // Project Punch): TMM turns that into Training at boot.
+        let Some(versus) = restore_boot_to_versus(&before) else {
+            logs.push(format!("Training Mode: no BootToCSS default case in {codeset}; it boots as P+ does"));
             continue;
         };
         boots.push(codeset.to_owned());
-        let data = match add_menu_pad_codes(&training) {
+        let data = match add_menu_pad_codes(&versus) {
             Some(d) => d,
             None => {
-                logs.push(format!("Project Punch: {codeset} took no Training controller codes (no codeset end, or no room); Training plays on port 1 only"));
-                training
+                logs.push(format!("Training Mode: {codeset} took no Training controller codes (no codeset end, or no room); Training plays on port 1 only"));
+                versus
             }
         };
         if data != before {
@@ -993,7 +1030,7 @@ async fn change_card<T: Send + 'static>(image: String, change: impl FnOnce(&mut 
         closed?;
         let added: Vec<String> = after.into_iter().filter(|p| !before.contains(p)).collect();
         if !added.is_empty() {
-            return Err(PpError::punch(format!("Project Punch's SD card failed its check: {}", added.iter().take(3).cloned().collect::<Vec<_>>().join("; "))));
+            return Err(PpError::punch(format!("Training Mode's SD card failed its check: {}", added.iter().take(3).cloned().collect::<Vec<_>>().join("; "))));
         }
         if written.is_empty() {
             return Ok(extra);
@@ -1002,7 +1039,7 @@ async fn change_card<T: Send + 'static>(image: String, change: impl FnOnce(&mut 
         let check = (|| -> PpResult<()> {
             for (p, d) in &written {
                 if sha256(&fat.read_file(p)?) != sha256(d) {
-                    return Err(PpError::punch(format!("{p} does not read back from Project Punch's SD card.")));
+                    return Err(PpError::punch(format!("{p} does not read back from Training Mode's SD card.")));
                 }
             }
             Ok(())

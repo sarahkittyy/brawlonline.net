@@ -7,7 +7,7 @@ use ppo_common::download::{Body, FetchResponse, Transport};
 use ppo_common::fetch_error::JsError;
 use ppo_dolphin_install::paths::PLUGIN_SD_PATH;
 use ppo_project_punch::project_punch::*;
-use ppo_project_punch::types::{JobKind, JobPhase, ProjectPunchState};
+use ppo_project_punch::types::{JobKind, JobPhase, ProjectPunchRelease, ProjectPunchState};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::Write;
@@ -129,34 +129,27 @@ fn answer(status: u16, body: Vec<u8>) -> FetchResponse {
     FetchResponse { status, status_text: String::new(), headers: vec![], body: Some(Box::new(VecBody(Some(body)))) }
 }
 
-struct FakeGitHub {
+const HOST: &str = "https://example.test/training/";
+
+/// The pinned build's host: the zip at `HOST<tag>.zip`.
+struct FakeHost {
     release: Arc<Mutex<FakeRelease>>,
     calls: Mutex<Vec<String>>,
 }
 
-impl Transport for FakeGitHub {
+impl Transport for FakeHost {
     fn fetch<'a>(&'a self, url: &'a str, _headers: &'a [(&'static str, String)]) -> ppo_common::download::BoxFuture<'a, Result<FetchResponse, JsError>> {
         self.calls.lock().unwrap().push(url.to_owned());
         let r = self.release.lock().unwrap().clone();
-        let name = format!("ProjectPunch-{}.zip", &r.tag[1..]);
-        let res = if url.starts_with(PROJECT_PUNCH_API) {
-            let body = json!({
-                "tag_name": r.tag,
-                "assets": [{
-                    "name": name,
-                    "size": r.zip.len(),
-                    "digest": r.digest.clone().unwrap_or_else(|| format!("sha256:{}", sha256(&r.zip))),
-                    "browser_download_url": format!("https://github.com/WispSSBM/ProjectPunch/releases/download/{}/{name}", r.tag),
-                }],
-            });
-            answer(200, body.to_string().into_bytes())
-        } else if url.ends_with(&name) {
-            answer(200, r.zip.clone())
-        } else {
-            answer(404, Vec::new())
-        };
+        let res = if url == format!("{HOST}{}.zip", r.tag) { answer(200, r.zip.clone()) } else { answer(404, Vec::new()) };
         Box::pin(async move { Ok(res) })
     }
+}
+
+/// The catalog's pin of `r`: its sha256 the zip's own unless the test says otherwise.
+fn pin_of(r: &FakeRelease) -> ProjectPunchRelease {
+    let sha = r.digest.clone().unwrap_or_else(|| sha256(&r.zip));
+    pinned_release(&r.tag, &format!("{HOST}{}.zip", r.tag), r.zip.len() as f64, &sha).unwrap()
 }
 
 mod helpers {
@@ -173,6 +166,15 @@ mod helpers {
         assert_eq!(patch_boot_to_training(&pattern(4096, 2)), None);
         // Patched already (an update of the kept card): found, unchanged.
         assert_eq!(patch_boot_to_training(&out), Some(out.clone()));
+    }
+
+    #[test]
+    fn gives_boot_to_css_its_versus_default_back_for_training_mode_to_turn_into_training() {
+        let data = codeset(1);
+        let patched = patch_boot_to_training(&data).unwrap();
+        assert_eq!(restore_boot_to_versus(&patched), Some(data.clone()));
+        assert_eq!(restore_boot_to_versus(&data), Some(data.clone()));
+        assert_eq!(restore_boot_to_versus(&pattern(4096, 2)), None);
     }
 
     #[test]
@@ -268,7 +270,7 @@ mod helpers {
 
     #[test]
     fn maps_zip_entries_under_project_plus_to_the_card() {
-        assert_eq!(card_path_of("Project+/pf/plugins/ProjectPunch.rel").as_deref(), Some("/Project+/pf/plugins/ProjectPunch.rel"));
+        assert_eq!(card_path_of("Project+/pf/plugins/TrainingMode.rel").as_deref(), Some("/Project+/pf/plugins/TrainingMode.rel"));
         assert_eq!(card_path_of("ProjectPunch-1.3.1/Project+/ppunch/actions.bin").as_deref(), Some("/Project+/ppunch/actions.bin"));
         assert_eq!(card_path_of("README.md"), None);
         assert_eq!(card_path_of("Project+/../evil.rel"), None);
@@ -276,19 +278,30 @@ mod helpers {
     }
 
     #[test]
-    fn takes_only_a_zip_from_the_repo_s_own_release_downloads() {
-        let asset = json!({
-            "name": "ProjectPunch-1.3.1.zip",
-            "size": 37697,
-            "digest": format!("sha256:{}", "a".repeat(64)),
-            "browser_download_url": "https://github.com/WispSSBM/ProjectPunch/releases/download/v1.3.1/ProjectPunch-1.3.1.zip",
-        });
-        let r = parse_release(&json!({ "tag_name": "v1.3.1", "assets": [asset.clone()] })).unwrap();
-        assert_eq!((r.version.as_str(), r.size, r.sha256.as_deref()), ("v1.3.1", 37697.0, Some("a".repeat(64).as_str())));
-        let mut evil = asset.clone();
-        evil["browser_download_url"] = json!("https://evil.example/x.zip");
-        assert!(parse_release(&json!({ "tag_name": "v1.3.1", "assets": [evil] })).is_err());
-        assert!(parse_release(&json!({ "message": "Not Found" })).is_err());
+    fn takes_a_pinned_build_only_over_https_with_its_size_and_sha256() {
+        let sha = "a".repeat(64);
+        let r = pinned_release("v1.0.1-pre4", "https://example.test/t/TrainingMode.zip", 1000.0, &sha).unwrap();
+        assert_eq!((r.version.as_str(), r.asset_name.as_str(), r.size, r.sha256.as_deref()), ("v1.0.1-pre4", "TrainingMode.zip", 1000.0, Some(sha.as_str())));
+        assert!(pinned_release("v1", "http://example.test/t.zip", 1000.0, &sha).is_none());
+        assert!(pinned_release("v 1", "https://example.test/t.zip", 1000.0, &sha).is_none());
+        assert!(pinned_release("v1", "https://example.test/t.zip", 0.0, &sha).is_none());
+        assert!(pinned_release("v1", "https://example.test/t.zip", 17.0 * 1024.0 * 1024.0, &sha).is_none());
+        assert!(pinned_release("v1", "https://example.test/t.zip", 1000.0, &"A".repeat(64)).is_none());
+        assert!(pinned_release("v1", "https://example.test/t.zip", 1000.0, "abc").is_none());
+        // The launcher's own pin: P+TMM's SD card files.
+        let own = default_release();
+        assert!(own.url.starts_with("https://github.com/skierrz/pplus-training-mode/releases/download/"));
+        assert!(own.asset_name.ends_with("SD-card-files.zip"));
+    }
+
+    #[test]
+    fn names_a_practiced_replay_on_the_card_by_its_own_file_name() {
+        assert_eq!(practice_name("C:\\replays\\2026-12\\g42 vs Roy.brep").as_deref(), Some("g42_vs_Roy.brep"));
+        assert_eq!(practice_name("/home/a/b/x.BREP").as_deref(), Some("x.brep"));
+        assert_eq!(practice_name("C:\\r\\x.bin"), None);
+        assert_eq!(practice_name("C:\\r\\.brep"), None);
+        assert_eq!(practice_name("C:\\r\\autoplay.brep"), None);
+        assert_eq!(practice_name(&format!("{}.brep", "n".repeat(100))).unwrap().len(), 64);
     }
 }
 
@@ -313,10 +326,10 @@ mod project_punch {
 
     fn v1() -> Vec<u8> {
         zip_of(&[
-            ("Project+/pf/plugins/ProjectPunch.rel", pattern(5000, 11)),
-            ("Project+/ppunch/actions.bin", pattern(300, 12)),
-            ("ProjectPunch.map", pattern(100, 13)),
-            ("README.md", b"readme".to_vec()),
+            ("Project+/pf/plugins/TrainingMode.rel", pattern(5000, 11)),
+            ("Project+/tm/extra.bin", pattern(300, 12)),
+            ("TrainingMode-Brawlback-config.json", pattern(100, 13)),
+            ("README.txt", b"readme".to_vec()),
         ])
     }
 
@@ -341,7 +354,7 @@ mod project_punch {
             _dir: TempDir(path),
             dir,
             source,
-            release: Arc::new(Mutex::new(FakeRelease { tag: "v1.3.0".into(), zip: v1(), digest: None })),
+            release: Arc::new(Mutex::new(FakeRelease { tag: "v1.0.1-pre4".into(), zip: v1(), digest: None })),
             pplus_release: Arc::new(Mutex::new("v3.2.1".into())),
             states: Arc::default(),
         }
@@ -349,13 +362,16 @@ mod project_punch {
 
     impl Ctx {
         fn options(&self, fetch: Arc<dyn Transport + Send + Sync>) -> ProjectPunchOptions {
-            let (s, p, st) = (self.source.clone(), self.pplus_release.clone(), self.states.clone());
+            let (s, p, st, r) = (self.source.clone(), self.pplus_release.clone(), self.states.clone(), self.release.clone());
             ProjectPunchOptions {
                 root: format!("{}\\project-punch", self.dir),
                 source_card: Arc::new(move || s.clone()),
                 pplus_release: Arc::new(move || p.lock().unwrap().clone()),
                 other_pplus_build: Arc::new(|_, _| Box::pin(async { None })),
-                tag: None,
+                pinned: Arc::new(move || {
+                    let pin = pin_of(&r.lock().unwrap());
+                    Box::pin(async move { Some(pin) })
+                }),
                 fetch: Some(fetch),
                 log: None,
                 on_change: Some(Arc::new(move |s| st.lock().unwrap().push(s))),
@@ -363,7 +379,7 @@ mod project_punch {
             }
         }
         fn make(&self) -> ProjectPunch {
-            ProjectPunch::new(self.options(Arc::new(FakeGitHub { release: self.release.clone(), calls: Mutex::default() })))
+            ProjectPunch::new(self.options(Arc::new(FakeHost { release: self.release.clone(), calls: Mutex::default() })))
         }
         fn set_release(&self, tag: &str, zip: Vec<u8>, digest: Option<String>) {
             *self.release.lock().unwrap() = FakeRelease { tag: tag.into(), zip, digest };
@@ -385,25 +401,26 @@ mod project_punch {
         assert!(pp.state(true).await.installed.is_none());
         let s = pp.install().await.unwrap();
         let installed = s.installed.clone().unwrap();
-        assert_eq!(installed.version, "v1.3.0");
+        assert_eq!(installed.version, "v1.0.1-pre4");
+        ppo_common::assert_json_eq!(installed.pack, json!("tmm"));
         assert!(s.up_to_date);
         ppo_common::assert_json_eq!(installed.boots_to_training, json!(true));
         assert_eq!(sha256(&std::fs::read(&c.source).unwrap()), before);
         let card = pp.card_image();
-        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5000, 11)));
-        assert_eq!(read_on_card(&card, "/Project+/ppunch/actions.bin"), Some(pattern(300, 12)));
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/TrainingMode.rel"), Some(pattern(5000, 11)));
+        assert_eq!(read_on_card(&card, "/Project+/tm/extra.bin"), Some(pattern(300, 12)));
         assert_eq!(read_on_card(&card, "/Project+/pf/plugins/AsyncRSP.rel"), Some(pattern(700, 5)));
         assert_eq!(read_on_card(&card, PLUGIN_SD_PATH), None);
-        assert_eq!(read_on_card(&card, "/README.md"), None);
-        assert_eq!(word(&read_on_card(&card, "/Project+/BOOST.GCT").unwrap(), 0x404), 0x38951870);
-        assert_eq!(word(&read_on_card(&card, "/Project+/NETBOOST.GCT").unwrap(), 0x404), 0x38951870);
+        assert_eq!(read_on_card(&card, "/README.txt"), None);
+        assert_eq!(word(&read_on_card(&card, "/Project+/BOOST.GCT").unwrap(), 0x404), 0x38951b54);
+        assert_eq!(word(&read_on_card(&card, "/Project+/NETBOOST.GCT").unwrap(), 0x404), 0x38951b54);
         assert!(has_menu_pad_codes(read_on_card(&card, "/Project+/BOOST.GCT").as_deref()));
         assert!(has_menu_pad_codes(read_on_card(&card, "/Project+/NETBOOST.GCT").as_deref()));
         settle().await;
         let states = c.states();
         assert!(states.iter().any(|x| x.job.as_ref().is_some_and(|j| j.phase == JobPhase::Card)));
         assert!(states.last().unwrap().job.is_none());
-        assert_eq!(pp.card_for_play().await.unwrap(), card);
+        assert_eq!(pp.card_for_play(None).await.unwrap(), card);
     }
 
     /// Remove's `rm(root, { recursive: true, force: true })` is libuv's (ppo-common's `node_fs::rm`): a
@@ -431,9 +448,9 @@ mod project_punch {
         let pp = c.make();
         pp.install().await.unwrap();
         // Something the game wrote on the card (Project Punch's settings) survives an update.
-        write_on_card(&pp.card_image(), &[("/Project+/ppunch/settings.bin", pattern(64, 20))]);
-        let zip = zip_of(&[("Project+/pf/plugins/ProjectPunch.rel", pattern(5200, 21))]);
-        c.set_release("v1.3.1", zip.clone(), None);
+        write_on_card(&pp.card_image(), &[("/Project+/tm/settings.bin", pattern(64, 20))]);
+        let zip = zip_of(&[("Project+/pf/plugins/TrainingMode.rel", pattern(5200, 21))]);
+        c.set_release("v1.0.1-pre5", zip.clone(), None);
         let s1 = pp.state(true).await;
         assert!(!s1.up_to_date);
         assert!(!s1.needs_card);
@@ -442,15 +459,15 @@ mod project_punch {
         c.states.lock().unwrap().clear();
         let s2 = pp.install().await.unwrap();
         let installed = s2.installed.unwrap();
-        assert_eq!(installed.version, "v1.3.1");
+        assert_eq!(installed.version, "v1.0.1-pre5");
         ppo_common::assert_json_eq!(installed.boots_to_training, json!(true));
         assert!(c.states().iter().any(|x| x.job.as_ref().is_some_and(|j| j.kind == JobKind::Update)));
         let card = pp.card_image();
-        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5200, 21)));
-        assert_eq!(read_on_card(&card, "/Project+/ppunch/actions.bin"), None);
-        assert_eq!(read_on_card(&card, "/Project+/ppunch/settings.bin"), Some(pattern(64, 20)));
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/TrainingMode.rel"), Some(pattern(5200, 21)));
+        assert_eq!(read_on_card(&card, "/Project+/tm/extra.bin"), None);
+        assert_eq!(read_on_card(&card, "/Project+/tm/settings.bin"), Some(pattern(64, 20)));
         let boost = read_on_card(&card, "/Project+/BOOST.GCT").unwrap();
-        assert_eq!(word(&boost, 0x404), 0x38951870);
+        assert_eq!(word(&boost, 0x404), 0x38951b54);
         // Added once, not again by the update.
         assert_eq!(boost.len(), codeset(3).len() + menu_pad_codes_bytes().len());
     }
@@ -467,14 +484,14 @@ mod project_punch {
             &[("/Project+/BOOST.GCT", patch_boot_to_training(&codeset(3)).unwrap()), ("/Project+/NETBOOST.GCT", patch_boot_to_training(&codeset(4)).unwrap())],
         );
         assert!(!has_menu_pad_codes(read_on_card(&card, "/Project+/BOOST.GCT").as_deref()));
-        assert_eq!(pp.card_for_play().await.unwrap(), card);
+        assert_eq!(pp.card_for_play(None).await.unwrap(), card);
         let boost = read_on_card(&card, "/Project+/BOOST.GCT").unwrap();
         assert!(has_menu_pad_codes(Some(&boost)));
-        assert_eq!(word(&boost, 0x404), 0x38951870);
+        assert_eq!(word(&boost, 0x404), 0x38951b54);
         assert!(has_menu_pad_codes(read_on_card(&card, "/Project+/NETBOOST.GCT").as_deref()));
-        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5000, 11)));
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/TrainingMode.rel"), Some(pattern(5000, 11)));
         // Up to date: the next Play leaves it as it is.
-        pp.card_for_play().await.unwrap();
+        pp.card_for_play(None).await.unwrap();
         assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some(boost));
     }
 
@@ -488,8 +505,9 @@ mod project_punch {
         let body = &training[..training.len() - 8];
         write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[1], &GCT_END].concat())]);
 
-        pp.card_for_play().await.unwrap();
-        assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([body, menu_pad_codes_bytes(), &GCT_END].concat()));
+        pp.card_for_play(None).await.unwrap();
+        let versus = codeset(3);
+        assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([&versus[..versus.len() - 8], menu_pad_codes_bytes(), &GCT_END].concat()));
     }
 
     #[tokio::test]
@@ -502,8 +520,9 @@ mod project_punch {
         let body = &training[..training.len() - 8];
         write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[0], &GCT_END].concat())]);
 
-        pp.card_for_play().await.unwrap();
-        assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([body, menu_pad_codes_bytes(), &GCT_END].concat()));
+        pp.card_for_play(None).await.unwrap();
+        let versus = codeset(3);
+        assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([&versus[..versus.len() - 8], menu_pad_codes_bytes(), &GCT_END].concat()));
     }
 
     #[tokio::test]
@@ -516,7 +535,7 @@ mod project_punch {
         let s = pp.state(false).await;
         assert!(s.needs_card);
         assert!(!s.up_to_date);
-        let err = pp.card_for_play().await.unwrap_err();
+        let err = pp.card_for_play(None).await.unwrap_err();
         assert!(err.message.contains("another Project+ version"), "{err}");
         assert_eq!(s.download_bytes, c.release.lock().unwrap().zip.len() as f64);
         pp.install().await.unwrap();
@@ -525,9 +544,9 @@ mod project_punch {
     }
 
     #[tokio::test]
-    async fn refuses_a_download_whose_sha256_is_not_github_s() {
+    async fn refuses_a_download_whose_sha256_is_not_the_pinned_one() {
         let c = ctx();
-        c.set_release("v1.3.0", v1(), Some(format!("sha256:{}", "0".repeat(64))));
+        c.set_release("v1.0.1-pre4", v1(), Some("0".repeat(64)));
         let pp = c.make();
         let err = pp.install().await.unwrap_err();
         assert!(err.message.contains("damaged"), "{err}");
@@ -565,13 +584,15 @@ mod project_punch {
     struct Offline;
     impl Transport for Offline {
         fn fetch<'a>(&'a self, _url: &'a str, _h: &'a [(&'static str, String)]) -> ppo_common::download::BoxFuture<'a, Result<FetchResponse, JsError>> {
-            Box::pin(async { Err(JsError::error("getaddrinfo ENOTFOUND api.github.com")) })
+            Box::pin(async { Err(JsError::error("getaddrinfo ENOTFOUND example.test")) })
         }
     }
 
     #[tokio::test]
-    async fn says_when_github_can_t_be_reached_and_plays_what_it_has() {
+    async fn plays_what_it_has_with_no_network_and_takes_the_launcher_s_own_pin_without_a_catalog() {
         let c = ctx();
+        // The catalog pins a build other than the launcher's own.
+        c.set_release("v1.0.2", v1(), None);
         let pp = c.make();
         pp.install().await.unwrap();
         let mut opts = c.options(Arc::new(Offline));
@@ -579,10 +600,85 @@ mod project_punch {
         opts.clone = None;
         let offline = ProjectPunch::new(opts);
         let s = offline.state(true).await;
-        assert!(s.latest.is_none());
-        assert!(s.latest_error.unwrap().contains("ENOTFOUND"));
         assert!(s.up_to_date);
-        assert_eq!(offline.card_for_play().await.unwrap(), pp.card_image());
+        assert_eq!(offline.card_for_play(None).await.unwrap(), pp.card_image());
+        // No catalog pin: the launcher's own build, which this card is not.
+        let mut opts = c.options(Arc::new(Offline));
+        opts.on_change = None;
+        opts.pinned = Arc::new(|| Box::pin(async { None }));
+        let own = ProjectPunch::new(opts).state(true).await;
+        assert_eq!(own.latest, Some(default_release()));
+        assert!(!own.up_to_date);
+    }
+
+    #[tokio::test]
+    async fn turns_a_project_punch_card_into_training_mode_s_at_its_update() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let card = pp.card_image();
+        // The card and manifest as an older launcher left them for Project Punch v1.3.1.
+        let manifest_path = format!("{}\\project-punch\\manifest.json", c.dir);
+        let mut m: Value = serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
+        m.as_object_mut().unwrap().remove("pack");
+        m["version"] = json!("v1.3.1");
+        m["files"] = json!([{ "path": "/Project+/pf/plugins/ProjectPunch.rel" }, { "path": "/Project+/ppunch/actions.bin" }]);
+        std::fs::write(&manifest_path, m.to_string()).unwrap();
+        write_on_card(
+            &card,
+            &[
+                ("/Project+/pf/plugins/ProjectPunch.rel", pattern(4000, 40)),
+                ("/Project+/ppunch/actions.bin", pattern(200, 41)),
+                ("/Project+/BOOST.GCT", add_menu_pad_codes(&patch_boot_to_training(&codeset(3)).unwrap()).unwrap()),
+            ],
+        );
+        let s = pp.state(false).await;
+        ppo_common::assert_json_eq!(s.installed.as_ref().unwrap().pack, json!(null));
+        assert!(!s.up_to_date);
+        assert!(!s.needs_card);
+        let err = pp.card_for_play(None).await.unwrap_err();
+        assert!(err.message.contains("replaces Project Punch"), "{err}");
+        let s = pp.install().await.unwrap();
+        assert!(s.up_to_date);
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), None);
+        assert_eq!(read_on_card(&card, "/Project+/ppunch/actions.bin"), None);
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/TrainingMode.rel"), Some(pattern(5000, 11)));
+        let boost = read_on_card(&card, "/Project+/BOOST.GCT").unwrap();
+        assert_eq!(word(&boost, 0x404), 0x38951b54);
+        assert_eq!(boost.len(), codeset(3).len() + menu_pad_codes_bytes().len());
+        assert_eq!(pp.card_for_play(None).await.unwrap(), card);
+    }
+
+    #[tokio::test]
+    async fn puts_a_practiced_replay_on_the_card_with_its_auto_play_request_and_keeps_the_last_20() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let card = pp.card_image();
+        let local = |n: usize| {
+            let f = format!("{}\\game {n}.brep", c.dir);
+            std::fs::write(&f, pattern(1000 + n, n as u32)).unwrap();
+            f
+        };
+        pp.card_for_play(Some(local(1))).await.unwrap();
+        assert_eq!(read_on_card(&card, "/Project+/replays/game_1.brep"), Some(pattern(1001, 1)));
+        assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(b"/Project+/replays/game_1.brep\n".to_vec()));
+        // The lab button: no request left behind.
+        pp.card_for_play(None).await.unwrap();
+        assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(Vec::new()));
+        for n in 2..=22 {
+            pp.card_for_play(Some(local(n))).await.unwrap();
+        }
+        assert_eq!(read_on_card(&card, "/Project+/replays/game_1.brep"), None);
+        assert_eq!(read_on_card(&card, "/Project+/replays/game_2.brep"), None);
+        assert_eq!(read_on_card(&card, "/Project+/replays/game_3.brep"), Some(pattern(1003, 3)));
+        assert_eq!(read_on_card(&card, AUTOPLAY_PATH), Some(b"/Project+/replays/game_22.brep\n".to_vec()));
+        let bad = format!("{}\\x.bin", c.dir);
+        std::fs::write(&bad, b"x").unwrap();
+        assert!(pp.card_for_play(Some(bad)).await.unwrap_err().message.contains("not a .brep"));
+        let empty = format!("{}\\empty.brep", c.dir);
+        std::fs::write(&empty, b"").unwrap();
+        assert!(pp.card_for_play(Some(empty)).await.unwrap_err().message.contains("empty"));
     }
 
     #[tokio::test]

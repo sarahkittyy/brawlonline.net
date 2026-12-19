@@ -129,7 +129,7 @@ pub struct DiscordReplay {
 pub struct DiscordGameState {
     /// The netplay Dolphin is open.
     pub netplay_open: bool,
-    /// It plays a game without P+'s online plugin (an Other Games build's name, or "Project Punch").
+    /// It plays a game without P+'s online plugin (an Other Games build's name, or "Training Mode", the training pack).
     pub other_game: Option<String>,
     /// game-status.json's `screen` (menus, online-css, room, searching, match, single-player, other), when fresh.
     pub screen: Value,

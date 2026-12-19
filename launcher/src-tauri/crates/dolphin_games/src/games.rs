@@ -14,11 +14,11 @@
 
 use crate::abort::{Controller, Signal};
 use crate::card_files::{assemble_from_files, parse_card_files, AssembleFromFiles, AssembleSource, CardFiles};
-use crate::catalog::{catalog_game_name, is_game_id, parse_catalog, parse_catalog_home, parse_catalog_icons, resolve_url};
+use crate::catalog::{catalog_game_name, is_game_id, parse_catalog, parse_catalog_home, parse_catalog_icons, parse_catalog_training, resolve_url};
 use crate::error::{GamesError, GamesResult};
 use crate::pack::{assemble_card, http_range_fetch, parse_index, plain_card_index, sha256_hex, AssembleCard, PackIndex, PackProgress, ProgressPhase, RangeFetch, STALL_MS};
 use crate::types::{
-    CardCodeset, CatalogGame, CatalogHome, CatalogIcon, CatalogSource, CatalogStatus, EntryStatus, GameEntry, GameJob, GameOnDisk, GamesState, GamesStateError, InstalledGame, JobPhase,
+    CardCodeset, CatalogGame, CatalogHome, CatalogIcon, CatalogSource, CatalogTraining, CatalogStatus, EntryStatus, GameEntry, GameJob, GameOnDisk, GamesState, GamesStateError, InstalledGame, JobPhase,
     KeptRelease, ReleaseOnDisk, StoreFile, StoreFileSha,
 };
 use futures::future::BoxFuture;
@@ -135,6 +135,7 @@ struct St {
     catalog: Option<Vec<CatalogGame>>,
     icons: Vec<CatalogIcon>,
     home: Option<CatalogHome>,
+    training: Option<CatalogTraining>,
     catalog_at: f64,
     catalog_ok: bool,
     /// The last catalog answer's `ETag` and `Last-Modified`, asked with again: an unchanged catalog answers 304.
@@ -526,6 +527,7 @@ impl Games {
                 st.catalog = Some(catalog);
                 st.icons = parse_catalog_icons(&text, &o.catalog_url);
                 st.home = parse_catalog_home(&text);
+                st.training = parse_catalog_training(&text, &o.catalog_url);
                 st.catalog_ok = true;
                 st.catalog_validators = validators;
             }
@@ -551,14 +553,15 @@ impl Games {
                     let text = string_of(k.get("text"))?;
                     let url = string_of(k.get("url"))?;
                     let catalog = parse_catalog(&text, &url).ok()?;
-                    Some((catalog, parse_catalog_icons(&text, &url), parse_catalog_home(&text)))
+                    Some((catalog, parse_catalog_icons(&text, &url), parse_catalog_home(&text), parse_catalog_training(&text, &url)))
                 });
                 let mut st = self.st();
                 match parsed {
-                    Some((catalog, icons, home)) => {
+                    Some((catalog, icons, home, training)) => {
                         st.catalog = Some(catalog);
                         st.icons = icons;
                         st.home = home;
+                        st.training = training;
                     }
                     None => st.catalog = Some(Vec::new()),
                 }
@@ -853,6 +856,13 @@ impl Games {
     pub async fn install_release(&self, id: &str, release: &str, reason: Option<serde_json::Value>) -> GamesResult<GamesState> {
         let _turn = self.0.running.lock().await;
         self.do_install_release(id, release, reason).await
+    }
+
+    /// The training pack build the catalog pins (`training`), from the catalog as last read (the
+    /// kept copy when the site can't be reached). None when it pins none.
+    pub async fn training(&self) -> Option<CatalogTraining> {
+        self.read_catalog(false).await;
+        self.st().training.clone()
     }
 
     /// Catalog game `id`'s newest release and the card roots of its older ones. None when the catalog

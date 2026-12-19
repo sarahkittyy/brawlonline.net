@@ -1,7 +1,7 @@
 export const ProjectPunchMessages = {
-  title: () => "Project Punch Training Pack",
-  buttonTooltip: () => "Project Punch (Training)",
-  descriptionBefore: () => "Project Punch is a mod by",
+  title: () => "P+ Training Mode",
+  buttonTooltip: () => "Training Mode",
+  descriptionBefore: () => "Training Mode is a mod by",
   descriptionAfter: () => "for P+ that adds new functionality to the training mode.",
   offlineOnly: () => "Offline play only.",
   notDownloaded: () => "You do not have it downloaded.",
@@ -15,4 +15,5 @@ export const ProjectPunchMessages = {
   makingCard: () => "Making its SD card",
   offline: () => "Could not reach GitHub.",
   close: () => "Close",
+  practice: () => "Practice in Training",
 };
