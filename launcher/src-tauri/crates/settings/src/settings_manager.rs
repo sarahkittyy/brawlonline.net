@@ -222,13 +222,17 @@ impl SettingsManager {
                     // (Ends when the last handle of the manager is gone.)
                     for job in queue {
                         let mut result = Ok(());
+                        let began = std::time::Instant::now();
                         for (path, value) in job.updates {
                             result = futures::executor::block_on(store.set(path, value));
                             if result.is_err() {
                                 break;
                             }
                         }
-                        saving.fetch_sub(1, Ordering::SeqCst);
+                        let left = saving.fetch_sub(1, Ordering::SeqCst) - 1;
+                        if began.elapsed() >= SLOW_SAVE {
+                            LOG.warn(slow_save_line(began.elapsed(), left));
+                        }
                         let _ = job.done.send(result);
                     }
                 })
@@ -554,6 +558,21 @@ impl SettingsManager {
     }
 }
 
+/// A save of the Settings file this long is logged: the page's `updateSettings` waits for its own save and every one
+/// queued before it (a Play of several games waits for one at its game switch: card of 2026-12-19, launcher 0.2.62,
+/// where that switch still had no answer after 20 s).
+const SLOW_SAVE: std::time::Duration = std::time::Duration::from_secs(5);
+
+const LOG: ppo_core::Scope = ppo_core::Scope::new("");
+
+/// The line of a slow save: how long it took (a whole-file write and its fsync) and how many saves still wait.
+fn slow_save_line(took: std::time::Duration, left: usize) -> String {
+    format!(
+        "A save of the Settings file took {} s (written and flushed to the disk), {left} more waiting",
+        ppo_common::js::to_fixed(took.as_millis() as f64 / 1000.0, 1)
+    )
+}
+
 /// Match Offline is its own setting since 2026-12-10 (common/input_delay.ts `INPUT_DELAY_MATCH_OFFLINE`); before,
 /// its button and "How do you want to play?" stored 2 frames, which Settings showed as Match Offline. A stored 2
 /// becomes Match Offline once (`matchOfflineSplit`), so it keeps showing as that and plays a frame less where
@@ -724,6 +743,14 @@ pub(crate) mod tests {
         disk.finish(0, Ok(()));
         wait(change).unwrap();
         assert!(!manager.is_saving());
+    }
+
+    #[test]
+    fn a_slow_save_says_how_long_and_how_many_wait() {
+        assert_eq!(
+            slow_save_line(std::time::Duration::from_millis(23_400), 3),
+            "A save of the Settings file took 23.4 s (written and flushed to the disk), 3 more waiting"
+        );
     }
 
     #[test]
