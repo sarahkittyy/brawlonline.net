@@ -1,0 +1,25 @@
+[package]
+name = "ppo-mod-pack"
+description = "Mods from anywhere, read and packed (card 2202, docs/design/skins-library.md §10): archives of every common kind (zip, RAR, 7z) read in memory with limits, mods fetched from GameBanana, Brawl Mart or a link, and the small bundles the catalog serves. What a mod is checked for is per kind (costumes in ppo-skins)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# NodeFetch: the launcher's fetch (redirects, gzip), for downloads and pages.
+ppo-common = { path = "../common" }
+serde.workspace = true
+serde_json.workspace = true
+flate2 = { version = "1", features = ["zlib-rs"] }
+crc32fast = "1"
+sha2 = "0.11"
+# RAR 1.5-4.x and RAR 5: a port of libarchive's readers, BSD-2-Clause, no dependencies. Not the
+# unRAR source (its license is not GPL-compatible).
+rar-reader = "0.1"
+# 7z (LZMA, LZMA2, BCJ filters; PPMd and bzip2 as 7-Zip writes them): Apache-2.0. No AES (encrypted
+# packs are refused) and no compressor.
+sevenz-rust2 = { version = "0.29", default-features = false, features = ["ppmd", "bzip2", "deflate"] }
+
+[dev-dependencies]
+tokio.workspace = true
