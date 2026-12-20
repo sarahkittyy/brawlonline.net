@@ -463,6 +463,69 @@ var StartMenuShortcutCheckbox
   !endif
 !macroend
 
+; electron-builder's .onInit quits without a word while another copy of the installer runs: that copy
+; holds the installer's mutex (ALLOW_ONLY_ONE_INSTALLER_INSTANCE only brings the other copy's window
+; to the front, and a silent one has none). It does so before customInit, so the run leaves no line in
+; the update's log, not even "started". Bug report #864 (launcher 0.2.62): the update to 0.2.63, each
+; Install update after it and the website's installer, run three times, all quit before customInit
+; (the 0.2.62 update's log, which customInit deletes, was still there each time), so the update to
+; 0.2.62, whose last line was "starting the new launcher" hours before, had evidently never ended.
+; electron-builder's preInit runs before that check, and the launcher's (src-tauri/packaging/win/
+; installer.nsh) runs endStuckInstallers first. An installer or uninstaller of this user (the product
+; name in its version information, not the launcher's exe) that has run STUCK_INSTALLER_MINUTES or
+; more and shows no window is stuck: an update takes under a minute. It is ended and this run goes
+; on, writing what it ended into its log after "started". A younger copy, or one showing a window, is
+; left running; this run then adds why it quits to the update's log and quits, as before.
+!ifndef BUILD_UNINSTALLER
+  !define /ifndef STUCK_INSTALLER_MINUTES 10
+  ; What endStuckInstallers ended, for customInit to log once the run's new log is started.
+  var EndedInstallers
+
+  !macro endStuckInstallers
+    Push $0
+    Push $1
+    Push $2
+    Push $3
+    Push $R9
+    StrCpy $EndedInstallers ""
+    ; SYNCHRONIZE: it only asks whether the mutex exists.
+    System::Call 'kernel32::OpenMutex(i 0x00100000, i 0, t "${APP_GUID}") p .r0'
+    ${If} $0 != 0
+      System::Call 'kernel32::CloseHandle(p r0)'
+      System::Call 'kernel32::GetCurrentProcessId() i .r2'
+      nsExec::ExecToStack `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$old = (Get-Date).AddMinutes(-${STUCK_INSTALLER_MINUTES}); Get-CimInstance Win32_Process -Filter 'ProcessId <> $2 AND Name <> ''${APP_EXECUTABLE_FILENAME}''' | Where-Object { $$_.ExecutablePath -and (Get-Item -LiteralPath $$_.ExecutablePath -ErrorAction SilentlyContinue).VersionInfo.ProductName -eq '${PRODUCT_NAME}' } | ForEach-Object { $$w = (Get-Process -Id $$_.ProcessId -ErrorAction SilentlyContinue).MainWindowHandle; $$s = '{0} {1}, started {2:MM-dd HH:mm:ss}' -f $$_.ProcessId, $$_.Name, $$_.CreationDate; if ($$w -eq 0 -and $$_.CreationDate -lt $$old) { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue; $$s + ': ended' } else { $$s + ': left running' } }"`
+      Pop $3
+      Pop $1
+      !insertmacro trimLineEnds $1
+      ; The mutex goes with the last process that has it open.
+      StrCpy $2 0
+      ${Do}
+        System::Call 'kernel32::OpenMutex(i 0x00100000, i 0, t "${APP_GUID}") p .r0'
+        ${If} $0 == 0
+          ${ExitDo}
+        ${EndIf}
+        System::Call 'kernel32::CloseHandle(p r0)'
+        IntOp $2 $2 + 1
+        ${If} $2 > 10
+          ${ExitDo}
+        ${EndIf}
+        Sleep 500
+      ${Loop}
+      ${If} $0 == 0
+        StrCpy $EndedInstallers $1
+      ${Else}
+        !insertmacro updateLog "started: $CMDLINE"
+        !insertmacro updateLog "another copy of the installer is running, so this one quits (PowerShell exited with $3): $1"
+      ${EndIf}
+    ${EndIf}
+    Pop $R9
+    Pop $3
+    Pop $2
+    Pop $1
+    Pop $0
+  !macroend
+!endif
+
 !macro customInit
   ; A new log for each run of the installer (its elevated copy adds to it).
   ${IfNot} ${UAC_IsInnerInstance}
@@ -477,6 +540,9 @@ var StartMenuShortcutCheckbox
     StrCpy $R0 "$R0, elevated copy"
   ${EndIf}
   !insertmacro updateLog "started: $CMDLINE (folder $INSTDIR, install mode $installMode, $R0)"
+  ${If} $EndedInstallers != ""
+    !insertmacro updateLog "another copy of the installer had run for ${STUCK_INSTALLER_MINUTES} minutes or more with no window: $EndedInstallers"
+  ${EndIf}
   ; For an install for all users, electron-builder's install section asks Windows for administrator
   ; rights next (UAC) and only the elevated copy goes on: no line from it means the prompt was
   ; refused or never answered.
@@ -664,8 +730,11 @@ var StartMenuShortcutCheckbox
           ${AndIf} $3 == "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
             ; IPersistFile::Save(NULL, TRUE)
             System::Call "$2->6(p 0, i 1) i .r4"
-            ; SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH
-            System::Call "Shell32::SHChangeNotify(i 0x2000, i 0x1005, w '$5\$7', p 0)"
+            ; SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT. SHCNF_FLUSH waits until every window
+            ; registered for the shell's notifications has taken it, so one hung window can keep the
+            ; installer from ever ending, and its mutex then stops every later install (bug report
+            ; #864: an update that never ended after "starting the new launcher", the line before this).
+            System::Call "Shell32::SHChangeNotify(i 0x2000, i 0x3005, w '$5\$7', p 0)"
             !insertmacro updateLog "refreshed the taskbar pin $7 (save: $4)"
           ${EndIf}
         ${EndIf}

@@ -74,11 +74,14 @@
   Pop $R0
 !macroend
 
-; electron-builder's first step in .onInit. Not in the elevated copy of a per-machine install (the
-; outer installer did it), not when the uninstaller is written.
+; electron-builder's first step in .onInit, before its check that no other copy of the installer
+; runs. Not in the elevated copy of a per-machine install (the outer installer did it), not when the
+; uninstaller is written. A stuck copy of the installer is ended first (endStuckInstallers in
+; .erb/scripts/installer.nsh, bug report #864).
 !macro preInit
   !ifndef BUILD_UNINSTALLER
     ${IfNot} ${UAC_IsInnerInstance}
+      !insertmacro endStuckInstallers
       !insertmacro ensureWebView2
     ${EndIf}
   !endif
