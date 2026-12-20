@@ -13,6 +13,7 @@
 #include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
+#include "BrawlOnline/Online/GameBuild.h"
 
 namespace Online::Skins
 {
@@ -35,6 +36,17 @@ bool s_test = false;
 constexpr auto WANT_FOR = std::chrono::minutes(10);
 constexpr size_t MAX_WANTED = 16;
 std::vector<std::pair<u32, Clock::time_point>> s_wanted;  // (under s_mutex)
+
+// The launcher's skins are Project+'s (its card, its fighters' slots): another game (a mod with
+// its own folder, after a game switch) gets none of them. A game not known yet counts as P+.
+bool ThisGame()
+{
+  if (s_test)
+    return true;
+  const std::string key = GameBuild::Key();
+  const std::string folder = key.substr(0, key.find(':'));
+  return folder.empty() || folder == "Project+";
+}
 
 std::string Path()
 {
@@ -148,13 +160,17 @@ std::vector<Own> OwnSlots(u32* serial)
 {
   std::lock_guard lk(s_mutex);
   RefreshLocked();
+  const bool here = ThisGame();
+  // (The top bit tells the map of another game from this one's, so a switch rewrites it.)
   if (serial)
-    *serial = s_serial;
-  return s_own;
+    *serial = here ? s_serial : (s_serial | 0x80000000u);
+  return here ? s_own : std::vector<Own>{};
 }
 
 bool Ready(u32 id, u8 kind, u8 base_slot)
 {
+  if (!ThisGame())
+    return false;
   std::lock_guard lk(s_mutex);
   RefreshLocked();
   for (const Own& r : s_ready)
@@ -167,6 +183,8 @@ bool Ready(u32 id, u8 kind, u8 base_slot)
 
 bool Have(u32 id)
 {
+  if (!ThisGame())
+    return false;
   std::lock_guard lk(s_mutex);
   RefreshLocked();
   for (const Own& r : s_ready)
@@ -179,7 +197,7 @@ bool Have(u32 id)
 
 void Want(u32 id)
 {
-  if (id == 0 || id > MAX_CATALOG_ID)
+  if (id == 0 || id > MAX_CATALOG_ID || !ThisGame())
     return;
   std::lock_guard lk(s_mutex);
   RefreshLocked();
