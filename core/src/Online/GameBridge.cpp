@@ -2541,6 +2541,8 @@ void PutPortSkins(const Core::CPUThreadGuard& guard, const Located& loc,
     W32(guard, skins[i], loc.skins + SK_PORT_SKIN + 4 * i);
     if (skins[i] != 0 && Online::Skins::Have(skins[i]))
       ok |= static_cast<u8>(1u << i);
+    else if (skins[i] != 0)
+      Online::Skins::Want(skins[i]);
   }
   PowerPC::MMU::HostWrite<u8>(guard, ok, loc.skins + SK_PORT_OK);
 }

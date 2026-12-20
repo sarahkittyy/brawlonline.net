@@ -3383,7 +3383,12 @@ void SendState(bool tick = false)
       picojson::object ska;
       ForEachPeer([&](int, const PeerView& p) {
         if (!p.left && p.lock.skin != 0)
-          ska[std::to_string(p.lock.skin)] = picojson::value(Online::Skins::Ready(p.lock.skin, p.lock.char_kind, p.lock.costume & 0x1F));
+        {
+          const bool ready = Online::Skins::Ready(p.lock.skin, p.lock.char_kind, p.lock.costume & 0x1F);
+          if (!ready)
+            Online::Skins::Want(p.lock.skin);
+          ska[std::to_string(p.lock.skin)] = picojson::value(ready);
+        }
       });
       if (!ska.empty())
         o["ska"] = picojson::value(ska);

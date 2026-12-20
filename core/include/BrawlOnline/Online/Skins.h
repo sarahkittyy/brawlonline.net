@@ -48,6 +48,11 @@ std::vector<Own> OwnSlots(u32* serial = nullptr);
 bool Ready(u32 id, u8 kind, u8 base_slot);
 // This machine has catalog skin `id` on its card (for any fighter).
 bool Have(u32 id);
+// Another machine locked in catalog skin `id`: when this one lacks it (and shows others' skins),
+// the launcher is asked for it (game-status.json "skinsWanted"), for the next games.
+void Want(u32 id);
+// The skins asked for in the last 10 minutes, oldest first (at most 16).
+std::vector<u32> Wanted();
 // For tests and the harness: replaces what the file said.
 void SetForTest(const std::vector<Own>& own, const std::vector<Own>& ready, bool show);
 }  // namespace Online::Skins

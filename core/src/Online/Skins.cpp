@@ -31,6 +31,10 @@ u32 s_serial = 0;
 std::string s_text = "\x01";  // the file as last read (never matches at first)
 Clock::time_point s_read_at{};
 bool s_test = false;
+// Catalog skins another machine locked in that this one lacked, and when (Want).
+constexpr auto WANT_FOR = std::chrono::minutes(10);
+constexpr size_t MAX_WANTED = 16;
+std::vector<std::pair<u32, Clock::time_point>> s_wanted;  // (under s_mutex)
 
 std::string Path()
 {
@@ -171,6 +175,39 @@ bool Have(u32 id)
       return true;
   }
   return false;
+}
+
+void Want(u32 id)
+{
+  if (id == 0 || id > MAX_CATALOG_ID)
+    return;
+  std::lock_guard lk(s_mutex);
+  RefreshLocked();
+  if (!s_show)
+    return;
+  for (const Own& r : s_ready)
+  {
+    if (r.catalog_id == id)
+      return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  std::erase_if(s_wanted, [&](const auto& w) { return w.first == id || now - w.second > WANT_FOR; });
+  s_wanted.emplace_back(id, now);
+  if (s_wanted.size() > MAX_WANTED)
+    s_wanted.erase(s_wanted.begin());
+}
+
+std::vector<u32> Wanted()
+{
+  std::lock_guard lk(s_mutex);
+  const auto now = std::chrono::steady_clock::now();
+  std::vector<u32> out;
+  for (const auto& w : s_wanted)
+  {
+    if (now - w.second <= WANT_FOR)
+      out.push_back(w.first);
+  }
+  return out;
 }
 
 void SetForTest(const std::vector<Own>& own, const std::vector<Own>& ready, bool show)
