@@ -837,6 +837,55 @@ def test_ranked_after_a_set_cut_short(backend: OnlineBackend, dolphin: Callable[
 
 
 @pytest.mark.slow
+def test_ranked_result_on_its_way_shows_on_the_css(backend: OnlineBackend,
+                                                   dolphin: Callable[..., DolphinInstance],
+                                                   gpu_backend: str) -> None:
+    """Bug report #890: the opponent's game went silent mid-set and closed. The server waits its
+    report grace (2 minutes) for that game's own report before it counts the set as abandoned, and
+    meanwhile the CSS showed the bare old rating, which read as a set that gave no points. While
+    the result is on its way the rating box says "(...)" after the rating ("???? (...)" while
+    placing), then the change once the set is decided. Screenshots:
+    run/artifacts/game-bridge/ranked-result-on-its-way/."""
+    test = "ranked-result-on-its-way"
+    ua, ub = backend.create_user("oona", "OONA"), backend.create_user("cato", "CATO")
+    no_stream = {"Online": {"StreamGames": False}}
+    a = _boot(dolphin, "rkw-a", backend, ua, gpu_backend, test, "gameplay", dolphin_ini=no_stream)
+    b = _boot(dolphin, "rkw-b", backend, ub, gpu_backend, test, "gameplay", dolphin_ini=no_stream)
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("ranked"), lambda: b.to_css("ranked"))
+    _to_ranked_css(a, b)
+    _search_ranked(a)
+    _search_ranked(b)
+    _paired(a, b)
+    host = a if _ranked(a)["local_port"] == 0 else b
+    join = b if host is a else a
+
+    _strike_to(host, join, 0x01)
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (host, join)), 240,
+                    "game 1 running on both")
+    host.steps("wait 120")
+    # The joiner's process dies (a crash, a PC gone): no report of its own (a game that closes
+    # reports its own leave), gone from mm.
+    join.inst.kill()
+    _wait(lambda: online_set.gstatus(host.c)["disconnected"], 30, "the host sees the drop")
+    _wait(lambda: online_set.scene(host.c) == online_set.CSS, 60, "the host back on the CSS")
+    assert _ranked(host)["peer_gone"], _ranked(host)
+    assert _ranked(host)["result_pending"], _ranked(host)
+    host.inst.wait_for_log(r"GET_RANK -> GET_RANK state=1 rating=1400\.0 sets=0", timeout=30)
+    host.steps("wait 60")
+    host.shot("01-result-on-its-way")
+
+    # After the server's grace the joiner abandoned the set: the host's win shows (an abandon's
+    # swing, not a whole set's).
+    host.inst.wait_for_log(r"GET_RANK state=2 rating=1[45]\d\d\.\d sets=1 change=\+\d+\.\d", timeout=240)
+    r = _ranked(host)
+    assert r["last_status"] == "ABANDONED" and not r["result_pending"] and r["change"] > 0, r
+    host.steps("wait 60")
+    host.shot("02-result-shown")
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("giver", [1, 2], ids=["host-gives-up", "joiner-gives-up"])
 def test_ranked_failed_start_is_a_disconnect(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                              gpu_backend: str, giver: int) -> None:

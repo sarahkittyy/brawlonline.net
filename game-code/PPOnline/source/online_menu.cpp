@@ -3060,6 +3060,9 @@ namespace OnlineMenu {
 
     // Ranked: the rating, rounded ("1523"), and after a set its change ("1523 (+14)"); "????"
     // while placing (fewer than common::ranked::PLACEMENT_SETS rated sets), as the launcher shows it.
+    // While a set's result is on its way (RANK_FETCHING), "1523 (...)": the server can take two
+    // minutes to decide a set whose opponent's game went silent (common::ranked report_grace), and
+    // the bare old rating read as a set that gave no points (bug report #890).
     static const u32 PLACEMENT_SETS = 5;
     static void onRank(const PPOM::RankInfo& r)
     {
@@ -3068,11 +3071,13 @@ namespace OnlineMenu {
             return;
         }
         if (r.setsPlayed < PLACEMENT_SETS) {
-            strcpy(s.rankText, "????");
+            strcpy(s.rankText, r.state == PPOM::RANK_FETCHING ? "???? (...)" : "????");
             return;
         }
         int rating = (int)(r.rating + (r.rating < 0 ? -0.5f : 0.5f));
-        if (r.hasChange && r.change > -100000.0f && r.change < 100000.0f) {
+        if (r.state == PPOM::RANK_FETCHING) {
+            sprintf(s.rankText, "%d (...)", rating);
+        } else if (r.hasChange && r.change > -100000.0f && r.change < 100000.0f) {
             int change = (int)(r.change + (r.change < 0 ? -0.5f : 0.5f));
             sprintf(s.rankText, "%d (%c%d)", rating, change < 0 ? '-' : '+', change < 0 ? -change : change);
         } else {
