@@ -1,10 +1,12 @@
 /* eslint-disable import/no-default-export */
 import {
+  ipc_skinsApprove,
   ipc_skinsHdCancel,
   ipc_skinsHdInstall,
   ipc_skinsHdProgressEvent,
   ipc_skinsHdRemove,
   ipc_skinsHdState,
+  ipc_skinsImportLink,
   ipc_skinsLibrary,
   ipc_skinsLibraryEnable,
   ipc_skinsLibraryImport,
@@ -13,6 +15,9 @@ import {
   ipc_skinsListing,
   ipc_skinsListingInstall,
   ipc_skinsPreview,
+  ipc_skinsRequest,
+  ipc_skinsRequestReject,
+  ipc_skinsRequests,
   ipc_skinsSetCustomTextures,
   ipc_skinsSlotCount,
   ipc_skinsStopPreview,
@@ -75,13 +80,36 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsLibraryPicture.renderer!.trigger({ sha256, kind });
     return result.url;
   },
-  async listing(kind, page, sort) {
-    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, page, sort });
+  async listing(kind, page, sort, source) {
+    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, page, sort, source });
     return result.page;
   },
-  async installListing(id, name) {
-    const { result } = await ipc_skinsListingInstall.renderer!.trigger({ id, name });
+  async installListing(item) {
+    const { result } = await ipc_skinsListingInstall.renderer!.trigger({
+      source: item.source,
+      id: item.id,
+      name: item.name,
+      author: item.author || undefined,
+    });
     return result.result;
+  },
+  async importLink(url) {
+    const { result } = await ipc_skinsImportLink.renderer!.trigger({ url });
+    return result.result;
+  },
+  async requestSkin(url, kind) {
+    await ipc_skinsRequest.renderer!.trigger({ url, kind });
+  },
+  async requests() {
+    const { result } = await ipc_skinsRequests.renderer!.trigger({});
+    return result.requests;
+  },
+  async rejectRequest(id) {
+    await ipc_skinsRequestReject.renderer!.trigger({ id });
+  },
+  async approve(url, id) {
+    const { result } = await ipc_skinsApprove.renderer!.trigger({ url, id });
+    return result;
   },
   async thumbnails(shas) {
     const { result } = await ipc_skinsThumbs.renderer!.trigger({ shas });

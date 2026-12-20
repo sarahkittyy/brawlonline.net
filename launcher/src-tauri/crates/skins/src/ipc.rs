@@ -32,16 +32,25 @@ pub const SKINS_LIBRARY_ENABLE: &str = "skins_libraryEnable";
 pub const SKINS_LIBRARY_REMOVE: &str = "skins_libraryRemove";
 /// `{ sha256, kind: "csp" | "stc" | "bp" }` → `{ url: string | null }` (a data: URL)
 pub const SKINS_LIBRARY_PICTURE: &str = "skins_libraryPicture";
-/// `{ kind, page, sort: "popular" | "new" }` → `{ page: ListingPage }`
+/// `{ kind, page, sort: "popular" | "new", source?: "catalog" | "gamebanana" | "brawlMart" }` →
+/// `{ page: ListingPage }`
 pub const SKINS_LISTING: &str = "skins_listing";
-/// `{ id, name }` → `{ result: ImportResult }`
+/// `{ source?, id, name, author? }` → `{ result: ImportResult }`
 pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
 /// `{ url }`: a link (GameBanana, Brawl Mart, MediaFire, Dropbox, a file) installed as client-side skins.
 pub const SKINS_IMPORT_LINK: &str = "skins_importLink";
-/// `{ shas }`: library skins packed as catalog bundles (admins' Approve), each with its thumbnail.
+/// `{ shas }` → `{ bundles: [{ sha256, name, size, path, verdict }] }`: library skins packed as
+/// catalog bundles in `<userData>/skins/bundles`, each with its thumbnail.
 pub const SKINS_PACK: &str = "skins_pack";
-/// `{ item, costume, csp?, stc?, bp? }`: a Brawl Online catalog skin added to the library.
-pub const SKINS_LIBRARY_ADD_CATALOG: &str = "skins_libraryAddCatalog";
+/// `{ url, kind? }` → `{ success: true }`: asks for an outside skin to be added to the catalog.
+pub const SKINS_REQUEST: &str = "skins_request";
+/// `{}` → `{ requests: SkinRequest[] }` (admins).
+pub const SKINS_REQUESTS: &str = "skins_requests";
+/// `{ id }` → `{ success: true }` (admins).
+pub const SKINS_REQUEST_REJECT: &str = "skins_requestReject";
+/// `{ id?, url }` → `{ published: [{ sha256, name, size, id }], offline: [{ sha256, name, findings }] }`
+/// (admins): the link fetched, its costumes checked and packed, the safe ones published.
+pub const SKINS_APPROVE: &str = "skins_approve";
 /// `{ shas }` → `{ thumbs: { [sha256]: url } }`: the ones made; the rest are made, these first, each
 /// coming as SKINS_THUMB_READY.
 pub const SKINS_THUMBS: &str = "skins_thumbs";

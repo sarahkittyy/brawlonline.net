@@ -228,6 +228,11 @@ pub struct ImportResult {
 }
 
 impl Library {
+    /// The build's stock costumes on `card` (and the disc).
+    pub fn stock(&self, card: &Path) -> CardAndDisc {
+        CardAndDisc::new(card, self.disc.clone())
+    }
+
     /// Checks stock costumes the card lacks against the Brawl disc's (`disc`).
     pub fn with_disc(mut self, disc: Option<DiscRead>) -> Library {
         self.disc = disc;

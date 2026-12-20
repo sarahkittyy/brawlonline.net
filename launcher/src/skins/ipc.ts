@@ -2,14 +2,17 @@ import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
+  ApproveResult,
   HdTexturesProgress,
   HdTexturesState,
   ImportResult,
   Library,
   ListingPage,
   ListingSort,
+  ListingSource,
   SkinPreviewRequest,
   SkinPreviewResult,
+  SkinRequest,
 } from "./types";
 
 export const ipc_skinsSlotCount = makeEndpoint.main("skins_slotCount", <{ kind: number }>_, <{ count: number }>_);
@@ -66,15 +69,33 @@ export const ipc_skinsLibraryPicture = makeEndpoint.main(
 
 export const ipc_skinsListing = makeEndpoint.main(
   "skins_listing",
-  <{ kind: number; page: number; sort: ListingSort }>_,
+  <{ kind: number; page: number; sort: ListingSort; source: ListingSource }>_,
   <{ page: ListingPage }>_,
 );
 
 export const ipc_skinsListingInstall = makeEndpoint.main(
   "skins_listingInstall",
-  <{ id: number; name: string }>_,
+  <{ source: ListingSource; id: string; name: string; author?: string }>_,
   <{ result: ImportResult }>_,
 );
+
+export const ipc_skinsImportLink = makeEndpoint.main(
+  "skins_importLink",
+  <{ url: string }>_,
+  <{ result: ImportResult }>_,
+);
+
+export const ipc_skinsRequest = makeEndpoint.main(
+  "skins_request",
+  <{ url: string; kind?: number }>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_skinsRequests = makeEndpoint.main("skins_requests", <EmptyPayload>_, <{ requests: SkinRequest[] }>_);
+
+export const ipc_skinsRequestReject = makeEndpoint.main("skins_requestReject", <{ id: number }>_, <SuccessPayload>_);
+
+export const ipc_skinsApprove = makeEndpoint.main("skins_approve", <{ id?: number; url: string }>_, <ApproveResult>_);
 
 export const ipc_skinsThumbs = makeEndpoint.main(
   "skins_thumbs",
