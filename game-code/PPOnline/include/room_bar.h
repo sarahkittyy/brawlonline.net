@@ -44,10 +44,11 @@ namespace RoomBar {
     // A button's rect as at() gives it (for the tests' rects, rules_button.cpp), or NULL: the bar
     // is off or the button not shown.
     const float* rect(int handButton);
-    // Every frame of an online character select (online_menu.cpp showOwnCode): the rank badge
-    // beside the Ranked rating (rank_badge_art.h: 1 Bronze 3 .. 19 Legendary; 0 none) and where it
-    // goes (left, bottom, right, top; hand units). Drawn by a model of its own, room or not, until a
-    // frame asks for none (bug report #884).
-    void rankBadge(int badge, const float* box);
+    // Every frame of an online character select (online_menu.cpp showOwnCode): the Ranked rating
+    // `number` on a plate in the build's status bar's look, its rank badge over the plate's left end
+    // (rank_badge_art.h: 1 Bronze 3 .. 19 Legendary; 0 none: nothing), the pair centred in the free
+    // space from spanLeft to spanRight (hand units) on the status bar's middle line. Drawn by a model
+    // of its own until a frame asks for none (bug report #884).
+    void rankPlate(int badge, const char* number, float spanLeft, float spanRight);
     void taskGone(u8* task);
 }

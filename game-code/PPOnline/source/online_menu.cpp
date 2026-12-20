@@ -2241,22 +2241,13 @@ namespace OnlineMenu {
     static float s_ownBaseScale = 0.0f;
     static float s_ownLook[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     static int widestLine(const char* text);
-    // The rank badge left of the Ranked rating (bug report #884; RoomBar::rankBadge draws it, from
-    // rank_badge_art.h): the badge and the number side by side, the pair centred in the own window's
-    // span (LEAVE's right edge to the bar's, the free space P+'s bar has there) a little right of its
-    // middle, and both on the number's own middle line (where it sits alone, about the middle of the
-    // bar's band).
-    // g_rankLook (window units, as the own window's; a table so that tests can try other values):
-    //   [0] the badge's size (about 40 of the screen's 480 lines: its division's numeral reads)
-    //   [1] the gap between the badge and the number
-    //   [2] the pair's middle right of the window's
-    //   [3] the pair moved up by this (the window's y runs down, the hand's up)
-    //   [4] [5] [6] window units to the character select's hand units, which the badge is drawn in:
-    //       hand x = [4] + x / [6]; hand y = [5] - y / [6], [5] the number's middle at the window's own height
-    //       (measured on P+'s bar; the windows hang from the bar's rule model on every build)
-    extern "C" float g_rankLook[7] = {67.0f, 4.0f, 16.0f, 0.0f, 16.69f, 18.97f, 16.16f};
-    static bool s_badgeLaid = false;   // ownLook laid the window out for the badge
-    static float s_badgeAt[2];         // the badge's left edge and the pair's height (window units)
+    // The Ranked rating on a plate in the build's status bar's look, its rank badge over the plate's
+    // left end (bug report #884; RoomBar::rankPlate draws them, the number too: the own window has
+    // nothing meanwhile), the pair in the own window's span (LEAVE's right edge to the bar's, the free
+    // space P+'s bar has there). g_rankLook: window units to the character select's hand units, which
+    // the plate is drawn in: hand x = [0] + x / [1] (measured on P+'s bar; the windows hang from the
+    // bar's rule model on every build).
+    extern "C" float g_rankLook[2] = {16.69f, 16.16f};
     static bool badgeWanted(const char* text)
     {
         return s.mode == PPOM::MODE_RANKED && s.rankBadge != 0 && text == s.rankText && !roomCss() &&
@@ -2278,20 +2269,7 @@ namespace OnlineMenu {
             const int widest = widestLine(text);
             if (widest > 0 && widest * scale > place[5] - x1) scale = (place[5] - x1) / (float)widest;
         }
-        // With the rank badge: the number right-aligned where the pair ends.
-        float x2 = place[5];
-        s_badgeLaid = badgeWanted(text);
-        if (s_badgeLaid) {
-            const int widest = widestLine(text);
-            const float total = g_rankLook[0] + g_rankLook[1] + (widest > 0 ? widest * scale : 0.0f);
-            float right = (place[4] + place[5]) * 0.5f + g_rankLook[2] + total * 0.5f;
-            if (right > place[5]) right = place[5];
-            if (right - total < place[4]) right = place[4] + total;
-            x2 = right;
-            dy -= g_rankLook[3];
-            s_badgeAt[0] = right - total;
-            s_badgeAt[1] = place[6] + dy;
-        }
+        const float x2 = place[5];
         if (scale == s_ownLook[0] && dy == s_ownLook[1] && x1 == s_ownLook[2] && x2 == s_ownLook[3]) return false;
         s_ownLook[0] = scale;
         s_ownLook[1] = dy;
@@ -2309,19 +2287,18 @@ namespace OnlineMenu {
         return (WindowSetting*)(*(u32*)((u8*)s.cssMsg + 0xC) + 0x48 * OWN_WINDOW);
     }
     static void showOwnText();
-    // The own window's text, and the rank badge beside a Ranked rating (g_rankLook).
+    // The own window's text, or a Ranked rating's plate (g_rankLook).
     static void showOwnCode()
     {
         showOwnText();
         const char* text = ownText();
-        if (!s.cssMsg || !s.ownShown || !s_badgeLaid || !badgeWanted(text) || strcmp(s.ownPrinted, text) != 0) {
-            RoomBar::rankBadge(0, NULL);
+        if (!s.cssMsg || !s.ownShown || !badgeWanted(text)) {
+            RoomBar::rankPlate(0, NULL, 0.0f, 0.0f);
             return;
         }
-        const float k = g_rankLook[6], half = g_rankLook[0] / k * 0.5f;
-        const float x0 = g_rankLook[4] + s_badgeAt[0] / k, y = g_rankLook[5] - s_badgeAt[1] / k;
-        const float box[4] = {x0, y - half, x0 + 2.0f * half, y + half};
-        RoomBar::rankBadge(s.rankBadge, box);
+        const float* place = cssPlace();
+        RoomBar::rankPlate(s.rankBadge, text, g_rankLook[0] + place[4] / g_rankLook[1],
+                           g_rankLook[0] + place[5] / g_rankLook[1]);
     }
     static void showOwnText()
     {
@@ -2334,7 +2311,8 @@ namespace OnlineMenu {
         const char* ownTextNow = ownText();
         RoomBar::code(roomCss() ? ownTextNow : "");
         // (the room's bar shows the code: the window has nothing)
-        const char* text = RoomBar::on() && ownTextNow[0] ? " " : ownTextNow;
+        // (a Ranked rating on its plate: rankPlate draws it)
+        const char* text = (RoomBar::on() && ownTextNow[0]) || badgeWanted(ownTextNow) ? " " : ownTextNow;
         if (!s.cssMsg) return;
         if (!text[0]) {
             // The room became invite only: its code goes (other empty texts keep what is shown).
