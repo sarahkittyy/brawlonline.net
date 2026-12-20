@@ -1,0 +1,142 @@
+"""A player's own skins as extra CSS slots (docs/design/skins-library.md §3): the card stays as it
+is, and the Dolphin reads it through an SD card overlay (`[Core] WiiSDCardOverlay`) holding the
+longer Masquerade list, the skin's Fit file at a free file number, and the CSS portrait, battle
+portrait and stock icon of the new slots. The launcher's ppo-skins writes the overlay
+(`cargo run -p ppo-skins --example library_overlay`).
+
+- test_extra_slots_on_the_css: Mario's costumes scroll on past P+'s own to the skins (the CSS shows
+  their portraits), and a match started on the last one loads the skin's file number.
+
+The skins: PPHARNESS_SKIN_PACK (a .zip or .pac of Mario skins, e.g. a GameBanana download), else
+two made from the card itself (P+'s FitMario30 and FitMario33 under new names, with plain CSS
+portraits), so the test needs nothing from outside. Screenshots under
+``run/artifacts/skin_library/``.
+"""
+
+from __future__ import annotations
+
+import os
+import struct
+import subprocess
+import sys
+import zlib
+from pathlib import Path
+from typing import Callable
+
+import pytest
+
+from ppharness import brawl as B
+from ppharness.instance import DolphinInstance, InstanceConfig
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_online_game import ROOT  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "tools" / "sdcard"))
+from fat32 import open_image  # noqa: E402
+
+pytestmark = [pytest.mark.dolphin, pytest.mark.gpu, pytest.mark.slow]
+
+ART = ROOT / "run" / "artifacts" / "skin_library"
+LAUNCHER = ROOT / "launcher" / "src-tauri"
+AREA_COSTUME = 0x1BC    # muSelCharPlayerArea's costume (CSS slot)
+MM_PLAYERS = 0x98       # gmGlobalModeMelee players; +0x05 the costume's file number
+
+
+def _png(w: int, h: int, rgba: tuple[int, int, int, int]) -> bytes:
+    raw = b"".join(b"\0" + bytes(rgba) * w for _ in range(h))
+
+    def chunk(t: bytes, d: bytes) -> bytes:
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def _skins_from_card(card: Path, out: Path) -> list[Path]:
+    """Two Mario 'skins' made of P+'s own costumes, with plain portraits (green, blue)."""
+    import zipfile
+    img = open_image(card)
+    pack = out / "card-skins.zip"
+    with zipfile.ZipFile(pack, "w") as z:
+        for name, src, colour in (("Green", "FitMario30.pac", (40, 200, 60, 255)),
+                                  ("Blue", "FitMario33.pac", (40, 80, 220, 255))):
+            z.writestr(f"FitMario{name}.pac", img.read_file(f"/Project+/pf/fighter/mario/{src}"))
+            z.writestr(f"{name}_CSP.png", _png(128, 160, colour))
+    return [pack]
+
+
+def _overlay(card: Path, out: Path, skins: list[Path]) -> str:
+    """Runs the launcher's overlay writer; its report."""
+    tool = os.environ.get("PPHARNESS_SKIN_OVERLAY_TOOL")
+    cmd = ([tool] if tool else ["cargo", "run", "-q", "-p", "ppo-skins", "--example", "library_overlay", "--"])
+    r = subprocess.run([*cmd, str(card), str(out), *map(str, skins)], cwd=LAUNCHER, capture_output=True, text=True,
+                       timeout=600)
+    assert r.returncode == 0, r.stderr + r.stdout
+    return r.stdout
+
+
+def _masq_count(card: Path) -> int:
+    data = open_image(card).read_file("/Project+/pf/info/costumeslots/00.masq")
+    n = 0
+    while n * 2 < len(data) and data[n * 2] != 0x0C:
+        n += 1
+    return n
+
+
+def test_extra_slots_on_the_css(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    ART.mkdir(parents=True, exist_ok=True)
+    cfg = InstanceConfig(cpu_thread=True, video_backend=gpu_backend, dolphin_ini={"DSP": {"Volume": 0}})
+    inst = dolphin("skinlib", config=cfg, client_timeout=60.0)
+    d = inst.create()
+    card = d / "Wii" / "sd.raw"
+    stock = _masq_count(card)
+    pack = os.environ.get("PPHARNESS_SKIN_PACK")
+    skins = [Path(pack)] if pack else _skins_from_card(card, ART)
+    report = _overlay(card, ART / "skins.overlay", skins)
+    print(report)
+    (ART / "overlay.txt").write_text(report)
+    placed = [line for line in report.splitlines() if " -> slot " in line]
+    assert placed, report
+    last_slot = stock + len(placed) - 1
+    last_file = int(placed[-1].split(" file ")[1].split()[0])
+    inst.config.extra_args = ("-C", f"Dolphin.Core.WiiSDCardOverlay={ART / 'skins.overlay'}")
+    inst.launch()
+    c = inst.connect()
+    st = c.wait_state("running", timeout=120)
+    c.wait_frame(st.frame + 300, timeout_ms=120000)
+    B.boot_to_css(c, 0)
+    B.wait_css_ready(c, [0, 1])
+    B.css_pick_character(c, 0, B.CSS_ID["mario"])
+
+    def costume() -> int:
+        area = B.read_css_area(c.read_mem, 0)
+        assert area is not None
+        return struct.unpack(">I", c.read_mem(area.area + AREA_COSTUME, 4))[0]
+
+    seen = [costume()]
+    # X goes on through the costumes: past P+'s own to the skins, then back to the first.
+    for _ in range(stock + len(placed) + 1):
+        B.tap(c, 0, ["X"], hold=3, release=12)
+        seen.append(costume())
+        if seen[-1] >= stock:
+            c.screenshot(str(ART / f"css-slot-{seen[-1]:02d}.png"))
+    print("CSS costumes seen:", seen)
+    assert set(range(stock, last_slot + 1)) <= set(seen), seen
+    assert seen[-1] < stock, f"the CSS did not wrap around after the last skin: {seen}"
+    # On round to the last skin.
+    for _ in range(last_slot + 1):
+        if costume() == last_slot:
+            break
+        B.tap(c, 0, ["X"], hold=3, release=12)
+    assert costume() == last_slot, (costume(), last_slot)
+    B.css_pick_character(c, 1, B.CSS_ID["fox"])
+    B.css_start(c, 0)
+    B.sss_pick_stage(c, B.STAGE_KIND["battlefield"], 0)
+    B.wait_match_start(c)
+    c.wait_frame(c.status().frame + 120, timeout_ms=60000)
+    c.screenshot(str(ART / "match.png"))
+    mm = struct.unpack(">I", c.read_mem(struct.unpack(">I", c.read_mem(0x805A00E0, 4))[0] + 0x08, 4))[0]
+    file_no = c.read_mem(mm + MM_PLAYERS + 5, 1)[0]
+    print("port 1's costume file number in the match:", file_no)
+    assert file_no == last_file, (file_no, last_file)
+    players = B.read_players(c.read_mem)
+    assert any(p.port == 0 and p.x is not None for p in players), players

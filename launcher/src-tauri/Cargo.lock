@@ -4064,6 +4064,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "futures",
+ "png",
  "ppo-brawl-assets",
  "ppo-common",
  "ppo-core",

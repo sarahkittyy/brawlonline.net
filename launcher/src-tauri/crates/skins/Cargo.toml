@@ -21,6 +21,8 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 sha2 = "0.11"
+# Skins' own portraits and stock icons (PNG of any kind), the thumbnails written.
+png = "0.18"
 flate2 = { version = "1", features = ["zlib-rs"] }
 crc32fast = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
