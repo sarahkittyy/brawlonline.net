@@ -29,6 +29,8 @@ struct PortState {
     dir: Option<&'static str>,
     confirm: bool,
     back: bool,
+    friends: bool,
+    menu: bool,
     #[serde(rename = "prevTab")]
     prev_tab: bool,
     #[serde(rename = "nextTab")]
@@ -172,12 +174,14 @@ fn decode_report(data: &[u8]) -> AdapterState {
             None
         };
 
-        let confirm = (b0 & 0x01) != 0 || (b1 & 0x01) != 0; // A or Start
+        let confirm = (b0 & 0x01) != 0; // A
         let back = (b0 & 0x02) != 0; // B
+        let friends = (b0 & 0x08) != 0; // Y
+        let menu = (b1 & 0x01) != 0; // Start
         let prev_tab = (b1 & 0x08) != 0 || trig_l > TRIGGER_THRESHOLD; // L
         let next_tab = (b1 & 0x04) != 0 || (b1 & 0x02) != 0 || trig_r > TRIGGER_THRESHOLD; // R or Z
 
-        ports.push(PortState { port, connected, dir, confirm, back, prev_tab, next_tab });
+        ports.push(PortState { port, connected, dir, confirm, back, friends, menu, prev_tab, next_tab });
     }
     AdapterState { connected: !ports.is_empty(), ports }
 }

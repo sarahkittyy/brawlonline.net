@@ -1,0 +1,245 @@
+/* Controller-focused & mobile-adaptable game selector submenu (game_chips.tsx). */
+.triggerRow {
+  display: inline-flex;
+  align-items: center;
+}
+
+.trigger {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  background-color: var(--card);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard);
+}
+
+.trigger:hover {
+  background-color: var(--tile-hover);
+  border-color: var(--accent-primary-bright);
+}
+
+.thumbs {
+  display: inline-flex;
+  align-items: center;
+}
+
+.thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid var(--shell);
+  margin-left: -6px;
+  background-color: var(--raised);
+  flex: none;
+}
+
+.thumb:first-child {
+  margin-left: 0;
+}
+
+.count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: var(--raised);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background-color: rgb(0 0 0 / 68%);
+}
+
+.sheet {
+  width: min(560px, 100%);
+  max-height: min(600px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  border-radius: 16px;
+  border: 1px solid var(--line-soft);
+  background-color: var(--shell);
+  box-shadow: var(--overlay-shadow);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sheetSub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  background-color: var(--tile);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard);
+}
+
+.tile:hover {
+  background-color: var(--tile-hover);
+}
+
+.tileOn {
+  background-color: color-mix(in oklab, var(--accent-primary) 24%, var(--tile));
+  border-color: var(--accent-primary-bright);
+}
+
+.tileMain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tileArt {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex: none;
+  background-color: var(--raised);
+}
+
+.tileText {
+  min-width: 0;
+}
+
+.tileName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tileMeta {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
+.check {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--text-dim);
+  color: transparent;
+}
+
+.checkOn {
+  background-color: var(--accent-primary-bright);
+  border-color: var(--accent-primary-bright);
+  color: #161616;
+}
+
+.sheetFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.footBtn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line-soft);
+  background-color: var(--raised);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.footBtnPrimary {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary-bright);
+  color: #fff;
+}
+
+/* Mobile adaptation: bottom-sheet style, single-column touch rows. */
+@media (width <= 640px) {
+  .backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .sheet {
+    width: 100%;
+    max-height: 82vh;
+    border-radius: 18px 18px 0 0;
+    padding: 18px 16px 24px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -51,6 +51,12 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
     installReplayVersionDialogPreview();
     installPPlusBuildDialogPreview();
   }, []);
+  React.useEffect(() => {
+    document.documentElement.toggleAttribute("data-controller-mode", controllerMode);
+    return () => {
+      document.documentElement.removeAttribute("data-controller-mode");
+    };
+  }, [controllerMode]);
   // docs/design/launcher-redesign.md §2: the sidebar, the page, the players rail.
   // In controller-focused mode, the main menu sidebar becomes a centered top pill bar inside the page column.
   return (
@@ -89,7 +95,6 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             minHeight: 0,
             overflow: "auto",
             display: "flex",
-            paddingBottom: controllerMode ? 98 : 0,
           }}
         >
           <PageEnter>
@@ -115,7 +120,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         <WindowDragStrip height={16} />
         <SocialRoot />
       </div>
-      <PlayersRail />
+      {!controllerMode && <PlayersRail />}
       <ProfileDialog />
       <LoginDialog />
       <ReplayVersionDialog />

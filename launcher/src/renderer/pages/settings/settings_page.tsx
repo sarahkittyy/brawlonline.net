@@ -474,7 +474,7 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
           ))}
         </div>
         {gamepad.connected && (
-          <div className={styles.controllerHint}>{Messages.controllerHint(gamepad.kind === "gamecube")}</div>
+          <div className={styles.controllerHint}>{Messages.controllerHint(gamepad.kind !== "standard")}</div>
         )}
       </nav>
       <div

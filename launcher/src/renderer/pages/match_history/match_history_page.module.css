@@ -9,6 +9,10 @@
   container-type: inline-size;
 }
 
+:root[data-controller-mode] .page {
+  padding-bottom: 108px;
+}
+
 .head {
   display: flex;
   align-items: center;

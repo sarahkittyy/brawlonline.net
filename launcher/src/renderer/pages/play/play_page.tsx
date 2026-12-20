@@ -4,6 +4,7 @@ import CachedIcon from "@mui/icons-material/Cached";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -34,6 +35,7 @@ import { useRoomList } from "@/lib/social/use_room_list";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
+import { OnlinePlayers } from "@/pages/home/overview/online_players/online_players";
 import { PublicRooms } from "@/pages/home/overview/public_rooms/public_rooms";
 import { PublicRoomsMessages } from "@/pages/home/overview/public_rooms/public_rooms.messages";
 import { PlayButtons } from "@/pages/home/play_buttons/play_buttons";
@@ -41,6 +43,7 @@ import { ProjectPunchButton } from "@/pages/home/project_punch_button/project_pu
 import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_settings.messages";
 import { ADDONS_SETTINGS_PATH } from "@/pages/settings/addons_settings/paths";
 import { GameSettingsMessages } from "@/pages/settings/game_settings/game_settings.messages";
+import { useSettingsControllerMode } from "@/pages/settings/use_settings_controller_mode";
 import { useServices } from "@/services";
 import type { RankedProfile } from "@/services/backend/types";
 
@@ -59,6 +62,8 @@ import styles from "./play_page.module.css";
 export const PlayPage = React.memo(function PlayPage() {
   const { query } = useRoomList();
   const online = query.data?.online;
+  const [controllerMode] = useSettingsControllerMode();
+  const [playersOpen, setPlayersOpen] = useState(false);
   // The game chips (docs/design/every-game.md §1): the ticked games are what this page is about.
   const home = useHomeGames();
   useFollowFocus(home.focus, home.chips.length > 0);
@@ -78,12 +83,24 @@ export const PlayPage = React.memo(function PlayPage() {
     <div className={styles.page} data-stagger="">
       <div className={styles.head}>
         <h1 className={styles.title}>{PlayButtonMessages.play()}</h1>
-        {online != null && (
-          <span className={styles.inGame} data-testid="players-online">
-            <span className={styles.dot} />
-            {PublicRoomsMessages.playersInGame(online)}
-          </span>
-        )}
+        {online != null &&
+          (controllerMode ? (
+            <button
+              type="button"
+              className={styles.inGameBtn}
+              onClick={() => setPlayersOpen(true)}
+              data-testid="players-online"
+            >
+              <span className={styles.dot} />
+              {PublicRoomsMessages.playersInGame(online)}
+            </button>
+          ) : (
+            <span className={styles.inGame} data-testid="players-online">
+              <span className={styles.dot} />
+              {PublicRoomsMessages.playersInGame(online)}
+            </span>
+          ))}
+        {controllerMode && known && <GameChips home={home} />}
         <span className={styles.grow} />
         <span className={styles.launchSlot}>
           <LaunchButton home={home} />
@@ -92,9 +109,9 @@ export const PlayPage = React.memo(function PlayPage() {
         {/* Training Mode (the lab button) is always there: it plays its own Project+ card, whatever game is picked. */}
         <ProjectPunchButton />
       </div>
-      {known && <GameChips home={home} />}
+      {!controllerMode && known && <GameChips home={home} />}
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}
-      <section className={styles.panel}>
+      <section className={styles.panel} data-controller-queues="">
         {lobbyGames ? (
           <div className={styles.lobbyGames}>
             {lobbyGames.map((g) => (
@@ -122,6 +139,17 @@ export const PlayPage = React.memo(function PlayPage() {
       </section>
       <HowToPlayDialog />
       <PublicRooms home={known ? home : undefined} onCreateLobby={(g) => playLobbyGame(g, "create")} />
+      {controllerMode && (
+        <Dialog
+          open={playersOpen}
+          onClose={() => setPlayersOpen(false)}
+          maxWidth="xs"
+          fullWidth={true}
+          PaperProps={{ className: styles.playersDialog }}
+        >
+          <OnlinePlayers className={styles.playersDialogInner} />
+        </Dialog>
+      )}
     </div>
   );
 });

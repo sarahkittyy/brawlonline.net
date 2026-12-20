@@ -39,6 +39,7 @@ import { useGames } from "@/lib/games/use_games";
 import { findNextInDirection, getActiveOverlay, getSpatialFocusables, getTopFocusable } from "@/lib/hooks/spatial_nav";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useAppUpdate } from "@/lib/hooks/use_app_update";
+import { useControllerFocus } from "@/lib/hooks/use_controller_focus";
 import type { GamepadDirection } from "@/lib/hooks/use_gamepad_nav";
 import { useGamepadNav } from "@/lib/hooks/use_gamepad_nav";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
@@ -52,6 +53,7 @@ import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_
 import { useSettingsControllerMode } from "@/pages/settings/use_settings_controller_mode";
 import { useServices } from "@/services";
 
+import { FriendsToolButton } from "./friends_tool_button";
 import logo from "./images/logo.png";
 import { QueueBox } from "./queue_box";
 import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
@@ -126,18 +128,29 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
 
   const pendingTopFocus = React.useRef(false);
 
+  const getPrimaryMainTarget = React.useCallback((mainEl: Element | null) => {
+    if (!mainEl) {
+      return null;
+    }
+    const queueBtn = mainEl.querySelector<HTMLElement>("[data-controller-queues] button:not(:disabled)");
+    if (queueBtn && queueBtn.offsetParent !== null) {
+      return queueBtn;
+    }
+    return getTopFocusable(mainEl);
+  }, []);
+
   const focusTopOfMain = React.useCallback(() => {
     const mainEl = document.querySelector<HTMLElement>("main");
     if (!mainEl) {
       return;
     }
     mainEl.scrollTop = 0;
-    const target = getTopFocusable(mainEl);
+    const target = getPrimaryMainTarget(mainEl);
     if (target) {
       target.focus({ preventScroll: true });
       target.scrollIntoView?.({ block: "nearest", behavior: "auto" });
     }
-  }, []);
+  }, [getPrimaryMainTarget]);
 
   const stepPage = React.useCallback(
     (delta: number) => {
@@ -167,34 +180,126 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
       }
 
       if (el instanceof HTMLInputElement && (el.type === "text" || el.type === "search" || el.type === "")) {
-        if (dir === "left" || dir === "right") {
-          return;
+        if (el.value.length > 0 && (dir === "left" || dir === "right")) {
+          const atStart = (el.selectionStart ?? 0) === 0;
+          const atEnd = (el.selectionEnd ?? el.value.length) === el.value.length;
+          if ((dir === "left" && !atStart) || (dir === "right" && !atEnd)) {
+            return;
+          }
         }
       }
 
       const overlay = getActiveOverlay();
-      const scope = overlay ?? document;
-      const candidates = getSpatialFocusables(scope);
-      if (candidates.length === 0) {
+      const mainEl = document.querySelector<HTMLElement>("main");
+      const pillEl = document.querySelector<HTMLElement>('[data-testid="sidebar-pill"]');
+      const railEl = document.querySelector<HTMLElement>(
+        '[data-testid="players-rail"], [data-testid="players-rail-folded"], [data-testid="games-rail"]',
+      );
+
+      const focusTarget = (target: HTMLElement | null) => {
+        if (!target) {
+          return false;
+        }
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        return true;
+      };
+
+      // 1. Inside an open dialog/menu/listbox, stay trapped cleanly inside it.
+      if (overlay) {
+        const list = getSpatialFocusables(overlay);
+        if (!el || !overlay.contains(el)) {
+          focusTarget(getTopFocusable(overlay) ?? list[0] ?? null);
+          return;
+        }
+        focusTarget(findNextInDirection(el, list, dir));
         return;
       }
 
-      if (!el || el === document.body || (overlay && !overlay.contains(el))) {
-        const target = overlay ? getTopFocusable(overlay) : getTopFocusable(document.querySelector("main") ?? document);
-        if (target) {
-          target.focus({ preventScroll: true });
-          target.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      // 2. If focus is lost (e.g. after switching views), jump straight to the queues (or top of <main>).
+      if (!el || el === document.body) {
+        focusTarget(getPrimaryMainTarget(mainEl) ?? getTopFocusable(document));
+        return;
+      }
+
+      // 3. Zone-aware navigation: never get trapped in right sidebars or bottom rules.
+      const inRail = railEl?.contains(el) === true;
+      const inMain = !inRail && mainEl?.contains(el) === true;
+      const inPill = pillEl?.contains(el) === true;
+
+      if (inRail && railEl && mainEl) {
+        if (dir === "left") {
+          const nextInMain =
+            findNextInDirection(
+              el,
+              getSpatialFocusables(mainEl).filter((n) => !railEl.contains(n)),
+              "left",
+            ) ?? getPrimaryMainTarget(mainEl);
+          if (focusTarget(nextInMain)) {
+            return;
+          }
+        }
+        const nextInRail = findNextInDirection(el, getSpatialFocusables(railEl), dir);
+        if (focusTarget(nextInRail)) {
+          return;
+        }
+        if (dir === "down" && pillEl) {
+          const activeLink = pillEl.querySelector<HTMLElement>(`[aria-current="page"]`);
+          if (focusTarget(activeLink ?? getTopFocusable(pillEl))) {
+            return;
+          }
         }
         return;
       }
 
-      const next = findNextInDirection(el, candidates, dir);
-      if (next) {
-        next.focus({ preventScroll: true });
-        next.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      if (inMain && mainEl) {
+        // From the bottom rooms/rules toolbar, pressing Up jumps cleanly straight back to the Play queues.
+        if (dir === "up" && el.closest("[data-controller-rooms-bar]")) {
+          const queueTarget = getPrimaryMainTarget(mainEl);
+          if (queueTarget && queueTarget !== el && focusTarget(queueTarget)) {
+            return;
+          }
+        }
+
+        const mainPool = railEl
+          ? getSpatialFocusables(mainEl).filter((n) => !railEl.contains(n))
+          : getSpatialFocusables(mainEl);
+        const nextInMain = findNextInDirection(el, mainPool, dir);
+        if (focusTarget(nextInMain)) {
+          return;
+        }
+        if (dir === "down" && pillEl) {
+          const activeLink = pillEl.querySelector<HTMLElement>(`[aria-current="page"]`);
+          if (focusTarget(activeLink ?? findNextInDirection(el, getSpatialFocusables(pillEl), dir))) {
+            return;
+          }
+        }
+        if (dir === "right" && railEl && !controllerMode) {
+          if (focusTarget(findNextInDirection(el, getSpatialFocusables(railEl), dir))) {
+            return;
+          }
+        }
+        return;
       }
+
+      if (inPill && pillEl) {
+        if (dir === "left" || dir === "right") {
+          focusTarget(findNextInDirection(el, getSpatialFocusables(pillEl), dir));
+          return;
+        }
+        if (dir === "up" && mainEl) {
+          const target = getPrimaryMainTarget(mainEl);
+          if (focusTarget(target)) {
+            return;
+          }
+        }
+        return;
+      }
+
+      // Fallback across the full document for standard sidebar / chat bar.
+      focusTarget(findNextInDirection(el, getSpatialFocusables(document), dir));
     },
-    [navRef],
+    [controllerMode, getPrimaryMainTarget],
   );
 
   const onGamepadConfirm = React.useCallback(() => {
@@ -208,9 +313,9 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
       getSpatialFocusables(overlay)[0]?.focus();
       return;
     }
-    const activeLink = navRef.current?.querySelector<HTMLElement>(`[aria-current="page"]`);
-    activeLink?.focus();
-  }, [navRef]);
+    const mainEl = document.querySelector<HTMLElement>("main");
+    (getPrimaryMainTarget(mainEl) ?? navRef.current?.querySelector<HTMLElement>(`[aria-current="page"]`))?.focus();
+  }, [getPrimaryMainTarget, navRef]);
 
   const onGamepadBack = React.useCallback(() => {
     const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -224,9 +329,22 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       return;
     }
+    const mainEl = document.querySelector<HTMLElement>("main");
+    const railEl = document.querySelector<HTMLElement>(
+      '[data-testid="players-rail"], [data-testid="players-rail-folded"], [data-testid="games-rail"]',
+    );
+    if (el && railEl?.contains(el)) {
+      getPrimaryMainTarget(mainEl)?.focus();
+      return;
+    }
+    const queueBtn = mainEl?.querySelector<HTMLElement>("[data-controller-queues] button:not(:disabled)");
+    if (el && mainEl?.contains(el) && queueBtn && !el.closest("[data-controller-queues]")) {
+      queueBtn.focus();
+      return;
+    }
     const activeLink = navRef.current?.querySelector<HTMLElement>(`[aria-current="page"]`);
     activeLink?.focus();
-  }, [navRef]);
+  }, [getPrimaryMainTarget, navRef]);
 
   const gamepad = useGamepadNav({
     onDirection: onGamepadDirection,
@@ -249,14 +367,23 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
       return;
     }
     pendingTopFocus.current = false;
+    useControllerFocus.getState().show();
     const raf = requestAnimationFrame(() => {
       window.setTimeout(focusTopOfMain, 40);
     });
     return () => cancelAnimationFrame(raf);
   }, [location.pathname, gamepad.connected, focusTopOfMain]);
 
-  const prevLabel = gamepad.kind === "gamecube" ? "L" : "LB";
-  const nextLabel = gamepad.kind === "gamecube" ? "R" : "RB";
+  const prevLabel = gamepad.kind === "standard" ? "LB" : "L";
+  const nextLabel = gamepad.kind === "standard" ? "RB" : "R";
+  const friendsShortcut = !gamepad.connected
+    ? "Y/-"
+    : gamepad.kind === "switch"
+    ? "Y/-"
+    : gamepad.kind === "standard"
+    ? "Y/View"
+    : "Y";
+  const settingsShortcut = !gamepad.connected ? "Start/+" : gamepad.kind === "switch" ? "+" : "Start";
 
   if (controllerMode) {
     return (
@@ -267,11 +394,10 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             <div className={styles.pillQueue}>
               <QueueBox folded={true} />
             </div>
-            {gamepad.connected && (
-              <span className={styles.pillHint}>
-                {prevLabel}/{nextLabel}: Page · A: Select · B: Back
-              </span>
-            )}
+            <span className={styles.pillHint}>
+              {prevLabel}/{nextLabel}: Tab · {friendsShortcut}: Friends · {settingsShortcut}: Settings · A: Select · B:
+              Back
+            </span>
           </div>
           <div className={styles.pillBar}>
             <div className={styles.pillLogo}>
@@ -301,7 +427,13 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             {gamepad.connected && <span className={styles.pillShoulder}>{nextLabel}</span>}
             <span className={styles.pillDivider} />
             <div className={styles.pillTools}>
-              <Tools placement="top" compact={true} openSettings={() => openSettings()} />
+              <Tools
+                placement="top"
+                compact={true}
+                openSettings={() => openSettings()}
+                friendsShortcut={friendsShortcut}
+                settingsShortcut={settingsShortcut}
+              />
             </div>
             <span className={styles.pillDivider} />
             <div className={styles.pillUser}>
@@ -359,9 +491,11 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             <SetupStatus onClick={() => onPlay()} folded={folded} />
             <nav ref={navRef} className={styles.nav} data-indicator="">
               <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
-              {items.map((item) => (
-                <NavLink key={item.subpath} item={item} folded={folded} />
-              ))}
+              {items
+                .filter((item) => item.subpath !== "chat")
+                .map((item) => (
+                  <NavLink key={item.subpath} item={item} folded={folded} />
+                ))}
               {tournamentsUrl && (
                 <Tooltip title={folded ? HeaderMessages.tournaments() : ""} placement="right" disableInteractive={true}>
                   <a
@@ -516,23 +650,46 @@ const Tools = ({
   placement,
   compact = false,
   openSettings,
+  friendsShortcut = "Y",
+  settingsShortcut = "Start/+",
 }: {
   placement?: "right" | "top";
   compact?: boolean;
   openSettings: () => void;
+  friendsShortcut?: string;
+  settingsShortcut?: string;
 }) => {
   // Settings glows until Add-ons has been seen, the first step of EmissaryRecomp's hint (use_emissary_hint.ts).
   const settingsGlows = useEmissaryHintGlows();
   const tools = [
-    <Tooltip key="settings" title={HeaderMessages.settings()} placement={placement}>
-      <IconButton
-        aria-label={HeaderMessages.settings()}
-        onClick={openSettings}
-        className={settingsGlows ? hintStyles.glow : undefined}
-      >
-        <SettingsOutlinedIcon />
-      </IconButton>
-    </Tooltip>,
+    ...(compact
+      ? [<FriendsToolButton key="friends" placement={placement} compactChip={true} shortcutLabel={friendsShortcut} />]
+      : []),
+    compact ? (
+      <Tooltip key="settings" title={`${HeaderMessages.settings()} (${settingsShortcut})`} placement={placement}>
+        <button
+          type="button"
+          className={clsx(styles.pillActionChip, settingsGlows && hintStyles.glow)}
+          aria-label={`${HeaderMessages.settings()} (${settingsShortcut})`}
+          onClick={openSettings}
+          data-testid="pill-settings-button"
+        >
+          <SettingsOutlinedIcon fontSize="small" />
+          <span className={styles.pillActionText}>Settings</span>
+          <kbd className={styles.pillKeycap}>{settingsShortcut}</kbd>
+        </button>
+      </Tooltip>
+    ) : (
+      <Tooltip key="settings" title={HeaderMessages.settings()} placement={placement}>
+        <IconButton
+          aria-label={HeaderMessages.settings()}
+          onClick={openSettings}
+          className={settingsGlows ? hintStyles.glow : undefined}
+        >
+          <SettingsOutlinedIcon />
+        </IconButton>
+      </Tooltip>
+    ),
     ...(!compact ? [<ThemeColorButton key="theme" placement={placement} />] : []),
     <BugReportButton key="bug" placement={placement} />,
     ...(!compact

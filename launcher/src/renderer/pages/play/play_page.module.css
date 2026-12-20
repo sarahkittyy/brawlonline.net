@@ -34,6 +34,43 @@
   white-space: nowrap;
 }
 
+.inGameBtn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  background-color: var(--card);
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-standard), color var(--dur-hover) var(--ease-standard);
+}
+
+.inGameBtn:hover {
+  background-color: var(--tile-hover);
+  color: var(--text-primary);
+}
+
+.playersDialog {
+  background-color: var(--shell) !important;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px !important;
+  max-height: 75vh !important;
+  overflow: hidden;
+}
+
+.playersDialogInner {
+  height: min(520px, 72vh);
+  border: none !important;
+  background: transparent !important;
+}
+
 .dot {
   width: 7px;
   height: 7px;

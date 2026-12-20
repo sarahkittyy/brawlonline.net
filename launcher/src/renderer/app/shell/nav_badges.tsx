@@ -1,4 +1,5 @@
 import { useRoomsFeed } from "@/lib/social/feeds";
+import { useGlobalUnread } from "@/lib/social/global_chat_seen";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useLiveGames } from "@/lib/spectate/use_spectate";
 
@@ -24,4 +25,13 @@ export const SpectateBadge = () => {
     return null;
   }
   return <NavBadge live={true}>{count}</NavBadge>;
+};
+
+/** Unread Global Chat message count for the standalone Chat tab. */
+export const ChatBadge = () => {
+  const unread = useGlobalUnread();
+  if (!unread) {
+    return null;
+  }
+  return <NavBadge>{unread}</NavBadge>;
 };

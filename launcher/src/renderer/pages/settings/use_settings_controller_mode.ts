@@ -4,9 +4,9 @@ const STORAGE_KEY = "SETTINGS_CONTROLLER_MODE";
 
 const loadInitial = (): boolean => {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "true";
+    return localStorage.getItem(STORAGE_KEY) !== "false";
   } catch {
-    return false;
+    return true;
   }
 };
 

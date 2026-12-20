@@ -127,10 +127,12 @@ function useOfflinePlayers(enabled: boolean, needle: string, online: SocialPlaye
 export const OnlinePlayers = React.memo(function OnlinePlayers({
   trailing,
   className,
+  initialTab,
 }: {
   /** After the header's icons: the players rail's fold button (app/shell/players_rail.tsx). */
   trailing?: React.ReactNode;
   className?: string;
+  initialTab?: PanelTab;
 }) {
   const user = useAccount((s) => s.user);
   const hasPlayKey = useAccount((s) => s.userData?.playKey != null);
@@ -143,7 +145,12 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   const friendUids = useFriendUids();
   const hasStockIcons = useHasStockIcons();
   const streamOf = useTwitchStreamMap();
-  const [tab, setTab] = useLocalStorage<PanelTab>(TAB_KEY, "online");
+  const [tab, setTab] = useLocalStorage<PanelTab>(TAB_KEY, initialTab ?? "online");
+  React.useEffect(() => {
+    if (initialTab) {
+      setTab(initialTab);
+    }
+  }, [initialTab, setTab]);
   const [menu, setMenu] = useState<PlayerMenuTarget | null>(null);
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);

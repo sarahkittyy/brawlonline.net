@@ -192,12 +192,12 @@ export const GlobalChat = React.memo(function GlobalChat() {
           </IconButton>
         </Tooltip>
       </div>
-      {!folded && <ChatBody />}
+      {!folded && <GlobalChatBody />}
     </section>
   );
 });
 
-const ChatBody = () => {
+export const GlobalChatBody = () => {
   const chat = useSocial((s) => s.state.globalChat);
   const ignored = useSocial((s) => s.state.ignored);
   const you = useSocial((s) => s.state.you);
@@ -250,6 +250,24 @@ const ChatBody = () => {
     },
     [start, allLines, more, loadingOlder],
   );
+
+  // Always pin to the newest line on initial mount so the Chat tab opens at the bottom like the sidebar chat.
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el) {
+      return;
+    }
+    stuck.current = true;
+    setAtBottom(true);
+    const pin = () => {
+      if (stuck.current && viewRef.current) {
+        viewRef.current.scrollTop = viewRef.current.scrollHeight;
+      }
+    };
+    pin();
+    const raf = requestAnimationFrame(pin);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   // New lines: the view follows them at the bottom; older ones put in above keep what was in view where it was.
   useLayoutEffect(() => {
