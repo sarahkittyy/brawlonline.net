@@ -31,6 +31,7 @@
 #include <fmt/format.h>
 #include <picojson.h>
 
+#include <functional>
 #include <future>
 #include <optional>
 #include <utility>
@@ -261,6 +262,34 @@ static std::vector<std::string> StringListToStdVector(const QStringList& list)
 
   return result;
 }
+
+static void LogStopReason(Core::System& system, std::string_view why);
+
+namespace
+{
+// A quit of the whole app (Cmd-Q, the Dock's Quit, a logout) is QEvent::Quit on the application.
+// QApplication answers it by closing each top-level window, which our eventFilter takes for a
+// player's close: when the game window came first, only the game stopped and Dolphin stayed open
+// with its main window, still holding the GameCube adapter. The next Dolphin the launcher started
+// could not claim it ("another program has it open": bug report #873, macOS, 17 hours later).
+class AppQuitFilter final : public QObject
+{
+public:
+  AppQuitFilter(QObject* parent, std::function<bool(QEvent*)> on_quit)
+      : QObject(parent), m_on_quit(std::move(on_quit))
+  {
+  }
+
+  bool eventFilter(QObject* object, QEvent* event) override
+  {
+    return object == QCoreApplication::instance() && event->type() == QEvent::Quit &&
+           m_on_quit(event);
+  }
+
+private:
+  std::function<bool(QEvent*)> m_on_quit;
+};
+}  // namespace
 
 MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boot_parameters,
                        const std::string& movie_path)
@@ -590,6 +619,20 @@ void MainWindow::InitCoreCallbacks()
   });
   installEventFilter(this);
   m_render_widget->installEventFilter(this);
+
+  // With a game, a quit stops it and then closes Dolphin (or nothing happens when Confirm on Stop
+  // asks and the player says No). Without one, Qt's own quit runs: the main window's close ends
+  // Dolphin, and the --controllers window's QApplication::quit too.
+  qApp->installEventFilter(new AppQuitFilter(this, [this](QEvent* quit) {
+    if (Core::IsUninitialized(m_system))
+      return false;
+    LogStopReason(m_system, "Dolphin was quit");
+    if (RequestStop(true))
+      m_exit_requested = true;
+    else
+      quit->ignore();
+    return true;
+  }));
 
   // Handle file open events
   auto* filter = new FileOpenEventFilter(QGuiApplication::instance());
