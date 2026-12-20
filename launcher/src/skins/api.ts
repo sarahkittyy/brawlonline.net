@@ -5,10 +5,19 @@ import {
   ipc_skinsHdProgressEvent,
   ipc_skinsHdRemove,
   ipc_skinsHdState,
+  ipc_skinsLibrary,
+  ipc_skinsLibraryEnable,
+  ipc_skinsLibraryImport,
+  ipc_skinsLibraryPicture,
+  ipc_skinsLibraryRemove,
+  ipc_skinsListing,
+  ipc_skinsListingInstall,
   ipc_skinsPreview,
   ipc_skinsSetCustomTextures,
   ipc_skinsSlotCount,
   ipc_skinsStopPreview,
+  ipc_skinsThumbReadyEvent,
+  ipc_skinsThumbs,
 } from "./ipc";
 import type { SkinsApi } from "./types";
 
@@ -43,6 +52,44 @@ const skinsApi: SkinsApi = {
   onHdTexturesProgress(handle) {
     const { destroy } = ipc_skinsHdProgressEvent.renderer!.handle(async ({ progress }) => {
       handle(progress);
+    });
+    return destroy;
+  },
+  async library() {
+    const { result } = await ipc_skinsLibrary.renderer!.trigger({});
+    return result;
+  },
+  async importSkins(paths) {
+    const { result } = await ipc_skinsLibraryImport.renderer!.trigger({ paths });
+    return result.result;
+  },
+  async enableSkin(sha256, on) {
+    const { result } = await ipc_skinsLibraryEnable.renderer!.trigger({ sha256, on });
+    return result;
+  },
+  async removeSkin(sha256) {
+    const { result } = await ipc_skinsLibraryRemove.renderer!.trigger({ sha256 });
+    return result;
+  },
+  async skinPicture(sha256, kind) {
+    const { result } = await ipc_skinsLibraryPicture.renderer!.trigger({ sha256, kind });
+    return result.url;
+  },
+  async listing(kind, page, sort) {
+    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, page, sort });
+    return result.page;
+  },
+  async installListing(id, name) {
+    const { result } = await ipc_skinsListingInstall.renderer!.trigger({ id, name });
+    return result.result;
+  },
+  async thumbnails(shas) {
+    const { result } = await ipc_skinsThumbs.renderer!.trigger({ shas });
+    return result.thumbs;
+  },
+  onThumbnail(handle) {
+    const { destroy } = ipc_skinsThumbReadyEvent.renderer!.handle(async ({ sha256, url }) => {
+      handle(sha256, url);
     });
     return destroy;
   },

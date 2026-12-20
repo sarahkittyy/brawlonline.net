@@ -1,4 +1,5 @@
 import { characterStockKeys } from "@common/game_characters";
+import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -14,13 +15,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { CharacterIcon, useHasStockIcons } from "@/components/profile/character_icon";
 
+import { SkinsLibrary } from "./skins_library";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
 /**
- * The Skins tab (docs/design/skins.md): a fighter's costumes as the game shows them, walking on a stage (one preview
- * match in the render Dolphin while the tab is open, its picture live; a pick swaps the fighter in it, ppo-skins
- * preview_service.rs), a costume file tried in a slot, and the Project+ HD textures.
+ * The Skins tab (docs/design/skins.md, docs/design/skins-library.md): the player's skins (Install and Downloaded,
+ * skins_library.tsx); a fighter's costumes as the game shows them, walking on a stage (a preview match in the render
+ * Dolphin, started by a pick and stopped when closed, its picture live; a pick swaps the fighter in it, ppo-skins
+ * preview_service.rs); a costume file tried in a slot; and the Project+ HD textures.
  */
 /** What a pick answers when a newer one came while it waited (ppo-skins preview_service.rs). */
 const SUPERSEDED = "superseded";
@@ -31,6 +34,8 @@ export const SkinsPage = () => {
   const [slot, setSlot] = useState(0);
   const [slots, setSlots] = useState(0);
   const [file, setFile] = useState<string | null>(null);
+  /** The live preview is open (a slot, a file or a library skin picked). */
+  const [previewing, setPreviewing] = useState(false);
   /** The preview's picture (its address), once its match runs. */
   const [view, setView] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -49,6 +54,9 @@ export const SkinsPage = () => {
   // The pick shown: the preview's match starts with the first (or another file tried), then each
   // swaps the fighter in it.
   useEffect(() => {
+    if (!previewing) {
+      return;
+    }
     let live = true;
     setError(null);
     setStarting((was) => was || view === null);
@@ -70,10 +78,17 @@ export const SkinsPage = () => {
     };
     // (Not on `view`: the address changes only when the match starts again.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, slot, file]);
+  }, [kind, slot, file, previewing]);
 
   // The tab closed: its Dolphin goes.
   useEffect(() => () => void window.launcher.skins.stopPreview(), []);
+
+  const closePreview = () => {
+    setPreviewing(false);
+    setView(null);
+    setStarting(false);
+    void window.launcher.skins.stopPreview();
+  };
 
   const pickFighter = (k: number) => {
     setKind(k);
@@ -98,15 +113,20 @@ export const SkinsPage = () => {
         ))}
       </div>
       <div className={styles.main}>
-        <div className={styles.stage}>
-          {/* (The stream ending, its Dolphin gone: the next pick starts the match again.) */}
-          {view && <img src={view} alt="" onError={() => setView(null)} />}
-          {starting && (
-            <div className={styles.busy}>
-              <CircularProgress />
-            </div>
-          )}
-        </div>
+        {previewing && (
+          <div className={styles.stage} data-testid="skins-stage">
+            {/* (The stream ending, its Dolphin gone: the next pick starts the match again.) */}
+            {view && <img src={view} alt="" onError={() => setView(null)} />}
+            {starting && (
+              <div className={styles.busy}>
+                <CircularProgress />
+              </div>
+            )}
+            <IconButton className={styles.closeStage} size="small" aria-label={Messages.close()} onClick={closePreview}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </div>
+        )}
         {error && <Alert severity="error">{error}</Alert>}
         <div className={styles.slots}>
           {Array.from({ length: slots }, (_, i) => (
@@ -118,6 +138,7 @@ export const SkinsPage = () => {
               onClick={() => {
                 setSlot(i);
                 setFile(null);
+                setPreviewing(true);
               }}
             >
               {i + 1}
@@ -138,10 +159,21 @@ export const SkinsPage = () => {
               e.target.value = "";
               if (f) {
                 setFile(window.launcher.utils.getFilePath(f));
+                setPreviewing(true);
               }
             }}
           />
         </div>
+        <SkinsLibrary
+          kind={kind}
+          icons={icons}
+          onPreview={(skin, path) => {
+            setKind(skin.kind);
+            setSlot(skin.baseSlot);
+            setFile(path);
+            setPreviewing(true);
+          }}
+        />
         <HdTextures />
       </div>
     </div>

@@ -114,3 +114,175 @@
 .progress {
   flex: 1 1 200px;
 }
+
+.closeStage {
+  position: absolute !important;
+  top: 6px;
+  right: 6px;
+  background: rgb(0 0 0 / 45%) !important;
+}
+
+/* The library (skins_library.tsx): Install / Downloaded, as tiles or a list. */
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 360px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tabs {
+  min-height: 40px;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.count {
+  margin-left: 4px;
+  opacity: 0.6;
+}
+
+.sortBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.virtual {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 300px;
+  overflow: auto;
+}
+
+.tile,
+.row {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 4%);
+  overflow: hidden;
+}
+
+.tile {
+  flex-direction: column;
+}
+
+.row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding-right: 8px;
+}
+
+.unusable {
+  opacity: 0.6;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.thumb:disabled {
+  cursor: default;
+}
+
+.tile .thumb {
+  width: 100%;
+  height: 168px;
+}
+
+.row .thumb {
+  width: 64px;
+  height: 64px;
+}
+
+.thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.tile .cover {
+  /* (The listing's tiles have a line more: the picture gives way.) */
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 8px 0;
+}
+
+.row .itemText {
+  flex: 1 1 auto;
+  padding: 0;
+}
+
+.itemName {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.itemMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-size: 0.8em;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.downloads {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.itemActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: auto;
+  padding: 0 4px 4px;
+}
+
+.row .itemActions {
+  margin-top: 0;
+  padding: 0;
+}
+
+.pending {
+  opacity: 0.8;
+}

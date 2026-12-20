@@ -198,8 +198,8 @@ pub fn key_frame(frame: &Image) -> Option<Image> {
         for x in 0..bw {
             let i = (y0 + y) * w + x0 + x;
             let o = (y * bw + x) * 4;
-            for c in 0..3 {
-                crop.rgba[o + c] = colour[i][c].round() as u8;
+            for (to, from) in crop.rgba[o..o + 3].iter_mut().zip(colour[i]) {
+                *to = from.round() as u8;
             }
             crop.rgba[o + 3] = (alpha[i] * 255.0).round() as u8;
         }
@@ -218,10 +218,8 @@ pub fn key_frame(frame: &Image) -> Option<Image> {
             if a == 0 {
                 continue;
             }
-            let mut rgb = [0u8; 3];
-            for c in 0..3 {
-                rgb[c] = ((u32::from(scaled.rgba[s + c]) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8;
-            }
+            let rgb = |c: usize| ((u32::from(scaled.rgba[s + c]) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8;
+            let mut rgb = [rgb(0), rgb(1), rgb(2)];
             // An edge keeps none of the key's colour (red and blue both over green, magenta's spill).
             if a < 255 {
                 let spill = rgb[0].min(rgb[2]).saturating_sub(rgb[1]);

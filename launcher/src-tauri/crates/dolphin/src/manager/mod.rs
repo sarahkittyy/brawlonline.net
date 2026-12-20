@@ -200,6 +200,9 @@ pub type GameReleasesFn =
     Arc<dyn Fn() -> BoxFuture<'static, ManagerResult<Vec<ppo_dolphin_games::types::KeptRelease>>> + Send + Sync>;
 /// `launchGate`: runs before a new Dolphin starts and throws to stop it.
 pub type LaunchGateFn = Arc<dyn Fn() -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>;
+/// `playCardOverlay` (ppo-skins' library, card 2202): given Project+'s card, writes the overlay the Play
+/// Dolphin starts with and returns its path, `None` when there is nothing to add.
+pub type PlayCardOverlayFn = Arc<dyn Fn(String) -> BoxFuture<'static, Result<Option<String>, String>> + Send + Sync>;
 /// `replayPathRebaser`: points the replay database's rows at a moved folder.
 pub type ReplayPathRebaserFn = Arc<dyn Fn(FolderMove) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>;
 /// `emissary`: EmissaryRecomp (ppo-emissary).
@@ -325,6 +328,8 @@ pub(crate) struct State {
     /// Runs before a new Dolphin starts and throws to stop it (the launcher's update check). `None`: only
     /// the default's snapshot makers' stop (any launch stops a snapshot maker first, snapshot_makers).
     pub launch_gate: Option<LaunchGateFn>,
+    /// The player's own skins as extra CSS slots of the Play Dolphin's Project+ (set_play_card_overlay).
+    pub play_card_overlay: Option<PlayCardOverlayFn>,
     /// Room watch's clips in the open netplay game (followRoomWatchClips).
     pub room_watch_files: Option<Arc<RoomWatchFiles>>,
     pub render_queue: Option<RenderQueue>,
@@ -379,6 +384,7 @@ impl State {
             replay_path_rebaser: None,
             install_folder_rescue: None,
             launch_gate: None,
+            play_card_overlay: None,
             room_watch_files: None,
             render_queue: None,
             snapshot_makers: None,
@@ -659,6 +665,12 @@ impl DolphinManager {
     /// No new Dolphin (Play, replays, Configure) starts while `gate` throws. A running one is left alone.
     pub fn set_launch_gate(&self, gate: LaunchGateFn) {
         self.state().launch_gate = Some(gate);
+    }
+
+    /// Project+ started by Play reads its card through the overlay `make` writes (the player's own skins,
+    /// ppo-skins' library). The card itself is never written.
+    pub fn set_play_card_overlay(&self, make: PlayCardOverlayFn) {
+        self.state().play_card_overlay = Some(make);
     }
 
     /// `this.launchGate()`: a running snapshot maker stops first, then the gate set (if any).

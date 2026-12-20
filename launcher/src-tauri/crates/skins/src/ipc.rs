@@ -19,3 +19,25 @@ pub const SKINS_HD_REMOVE: &str = "skins_hdRemove";
 pub const SKINS_SET_CUSTOM_TEXTURES: &str = "skins_setCustomTextures";
 /// To the page: `{ progress: HdTexturesProgress }`
 pub const SKINS_HD_PROGRESS: &str = "skins_hdProgress";
+
+// The library (library_setup.rs, docs/design/skins-library.md).
+
+/// `{}` → `{ skins: LibrarySkin[], folder }` (the folder of the skins' files)
+pub const SKINS_LIBRARY: &str = "skins_library";
+/// `{ paths }` (.zip or costume files) → `{ result: ImportResult }`
+pub const SKINS_LIBRARY_IMPORT: &str = "skins_libraryImport";
+/// `{ sha256, on }` → `{ skins, folder }`
+pub const SKINS_LIBRARY_ENABLE: &str = "skins_libraryEnable";
+/// `{ sha256 }` → `{ skins, folder }`
+pub const SKINS_LIBRARY_REMOVE: &str = "skins_libraryRemove";
+/// `{ sha256, kind: "csp" | "stc" | "bp" }` → `{ url: string | null }` (a data: URL)
+pub const SKINS_LIBRARY_PICTURE: &str = "skins_libraryPicture";
+/// `{ kind, page, sort: "popular" | "new" }` → `{ page: ListingPage }`
+pub const SKINS_LISTING: &str = "skins_listing";
+/// `{ id, name }` → `{ result: ImportResult }`
+pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
+/// `{ shas }` → `{ thumbs: { [sha256]: url } }`: the ones made; the rest are made, these first, each
+/// coming as SKINS_THUMB_READY.
+pub const SKINS_THUMBS: &str = "skins_thumbs";
+/// To the page: `{ sha256, url: string | null }` (null: it could not be made).
+pub const SKINS_THUMB_READY: &str = "skins_thumbReady";

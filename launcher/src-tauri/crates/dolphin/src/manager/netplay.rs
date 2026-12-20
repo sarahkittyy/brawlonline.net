@@ -6,7 +6,7 @@ use super::playback::netplay_test_mode;
 use super::{error_text, DolphinManager, ManagerResult, LOG};
 use crate::instance::{DolphinInstance, SpawnOptions};
 use futures::FutureExt;
-use ppo_dolphin_base::netplay_args::{build_netplay_dolphin_args, NetplayArgsInput};
+use ppo_dolphin_base::netplay_args::{build_netplay_dolphin_args, card_overlay_args, NetplayArgsInput};
 use ppo_dolphin_base::repeat_play::{repeats_start, NetplayStart};
 use ppo_dolphin_base::room_handoff::clear_room_request;
 use ppo_dolphin_base::types::{
@@ -167,13 +167,23 @@ impl DolphinManager {
                 }
             }
         }
-        let params = build_netplay_dolphin_args(&NetplayArgsInput {
+        let mut params = build_netplay_dolphin_args(&NetplayArgsInput {
             user_args: netplay_installation.user_args(),
             sd_card_image: sd_card_image.clone(),
             boot_file,
             test_mode: netplay_test_mode(&test_mode),
         })
         .map_err(from_dolphin)?;
+        // The player's own skins (card 2202): extra CSS slots through a read-only overlay of the card. One
+        // that can't be made leaves the game as it is.
+        let overlay = self.state().play_card_overlay.clone();
+        if let (Some(make), Some(sd)) = (overlay, sd_card_image.as_deref().filter(|sd| launch_game_on_play && !sd.is_empty())) {
+            match make(sd.to_owned()).await {
+                Ok(Some(file)) => params.extend(card_overlay_args(&file)),
+                Ok(None) => {}
+                Err(e) => LOG.error(format!("The skins were left out: {e}")),
+            }
+        }
         LOG.info(format!("Launching dolphin at path: {dolphin_path} {}", params.join(" ")));
 
         // Create the Dolphin instance and start it

@@ -305,6 +305,13 @@ impl DolphinManager {
         Arc::new(RenderHandle { manager: self.weak(), key, preview: Some(SkinPreview { overlay }) })
     }
 
+    /// The render Dolphin making library skins' thumbnails (ppo-skins thumbnail_service.rs): a skin
+    /// preview's at twice the game's resolution, reading the card through `overlay`.
+    pub fn launch_skin_thumbs_dolphin(&self, overlay: CardOverlay) -> Arc<dyn RenderDolphin> {
+        let key = RenderKey { release: None, music: false, play_anyway: true, resolution: 960 };
+        Arc::new(RenderHandle { manager: self.weak(), key, preview: Some(SkinPreview { overlay: Some(overlay) }) })
+    }
+
     /// A render of the queue runs (its render Dolphin is the queue's).
     pub fn render_busy(&self) -> bool {
         self.state().render_queue.as_ref().is_some_and(|queue| queue.busy())

@@ -133,7 +133,7 @@ fn main() -> Result<(), String> {
     write_card_overlay(card, &files, out)?;
     println!(
         "overlay {} bytes in {:?}",
-        std::fs::metadata(out).map(|m| m.len()).unwrap_or(0),
+        ppo_common::fs_stat::metadata(out).map(|m| m.len()).unwrap_or(0),
         started.elapsed()
     );
     Ok(())

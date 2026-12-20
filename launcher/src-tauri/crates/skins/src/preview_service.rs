@@ -179,6 +179,11 @@ impl SkinPreviewService {
         Ok(url)
     }
 
+    /// A preview match runs (or a pick is being made): the render Dolphin is the preview's.
+    pub fn is_live(&self) -> bool {
+        self.live.try_lock().map(|l| l.as_ref().is_some_and(|l| l.dolphin.is_open())).unwrap_or(true)
+    }
+
     /// The tab closed: the preview's Dolphin goes.
     pub async fn stop(&self) {
         if let Some(live) = self.live.lock().await.take() {

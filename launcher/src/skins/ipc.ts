@@ -1,7 +1,16 @@
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { HdTexturesProgress, HdTexturesState, SkinPreviewRequest, SkinPreviewResult } from "./types";
+import type {
+  HdTexturesProgress,
+  HdTexturesState,
+  ImportResult,
+  Library,
+  ListingPage,
+  ListingSort,
+  SkinPreviewRequest,
+  SkinPreviewResult,
+} from "./types";
 
 export const ipc_skinsSlotCount = makeEndpoint.main("skins_slotCount", <{ kind: number }>_, <{ count: number }>_);
 
@@ -31,6 +40,53 @@ export const ipc_skinsSetCustomTextures = makeEndpoint.main(
   <SuccessPayload>_,
 );
 
+// The library (ppo-skins library_setup.rs)
+
+export const ipc_skinsLibrary = makeEndpoint.main("skins_library", <EmptyPayload>_, <Library>_);
+
+export const ipc_skinsLibraryImport = makeEndpoint.main(
+  "skins_libraryImport",
+  <{ paths: string[] }>_,
+  <{ result: ImportResult }>_,
+);
+
+export const ipc_skinsLibraryEnable = makeEndpoint.main(
+  "skins_libraryEnable",
+  <{ sha256: string; on: boolean }>_,
+  <Library>_,
+);
+
+export const ipc_skinsLibraryRemove = makeEndpoint.main("skins_libraryRemove", <{ sha256: string }>_, <Library>_);
+
+export const ipc_skinsLibraryPicture = makeEndpoint.main(
+  "skins_libraryPicture",
+  <{ sha256: string; kind: string }>_,
+  <{ url: string | null }>_,
+);
+
+export const ipc_skinsListing = makeEndpoint.main(
+  "skins_listing",
+  <{ kind: number; page: number; sort: ListingSort }>_,
+  <{ page: ListingPage }>_,
+);
+
+export const ipc_skinsListingInstall = makeEndpoint.main(
+  "skins_listingInstall",
+  <{ id: number; name: string }>_,
+  <{ result: ImportResult }>_,
+);
+
+export const ipc_skinsThumbs = makeEndpoint.main(
+  "skins_thumbs",
+  <{ shas: string[] }>_,
+  <{ thumbs: Record<string, string> }>_,
+);
+
 // Events
+
+export const ipc_skinsThumbReadyEvent = makeEndpoint.renderer(
+  "skins_thumbReady",
+  <{ sha256: string; url: string | null }>_,
+);
 
 export const ipc_skinsHdProgressEvent = makeEndpoint.renderer("skins_hdProgress", <{ progress: HdTexturesProgress }>_);

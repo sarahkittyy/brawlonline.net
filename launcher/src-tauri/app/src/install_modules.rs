@@ -248,6 +248,22 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             async move { updater.assert_up_to_date().await.map_err(adapters::launch_gate_error) }.boxed()
         }));
     }
+    // Play's Project+ reads the card through the player's own skins (ppo-skins library, card 2202).
+    {
+        let user_data = std::path::PathBuf::from(&user_data);
+        dolphin.set_play_card_overlay(Arc::new(move |card: String| {
+            let user_data = user_data.clone();
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    ppo_skins::library_setup::play_overlay(&user_data, std::path::Path::new(&card))
+                        .map(|file| file.map(|f| f.to_string_lossy().into_owned()))
+                })
+                .await
+                .map_err(|e| e.to_string())?
+            }
+            .boxed()
+        }));
+    }
     // The updater asks the Dolphin manager whether it is busy.
     {
         let dolphin = dolphin.clone();

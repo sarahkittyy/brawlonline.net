@@ -12,6 +12,7 @@ pub mod hd_textures;
 pub mod import;
 pub mod ipc;
 pub mod library;
+pub mod library_setup;
 pub mod listing;
 pub mod thumbnail_service;
 pub mod thumbnails;

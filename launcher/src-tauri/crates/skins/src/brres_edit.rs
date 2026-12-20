@@ -159,7 +159,13 @@ fn name_at(buf: &[u8], at: usize) -> Result<Vec<u8>, String> {
 }
 
 /// An index group as read: (name, absolute sub-file offset) per entry.
-fn read_group(buf: &[u8], at: usize) -> Result<Vec<(Vec<u8>, usize)>, String> {
+/// A BRRES index group: each entry's name and where its data is.
+type Group = Vec<(Vec<u8>, usize)>;
+
+/// A texture for `new_brres`: its name, TEX0 and PLT0 (for C8).
+type NewSub = (Vec<u8>, Vec<u8>, Option<Vec<u8>>);
+
+fn read_group(buf: &[u8], at: usize) -> Result<Group, String> {
     let count = rd32(buf, at + 4)?;
     if !(0..=100_000).contains(&count) {
         return Err(err("a group"));
@@ -219,7 +225,7 @@ pub fn add_textures(brres: &[u8], adds: &[NewTexture]) -> Result<Vec<u8>, String
         return Err(err("no root"));
     }
     let folders = read_group(brres, root + 8)?;
-    let mut groups: Vec<(Vec<u8>, Vec<(Vec<u8>, usize)>)> = Vec::new();
+    let mut groups: Vec<(Vec<u8>, Group)> = Vec::new();
     for (name, at) in &folders {
         groups.push((name.clone(), read_group(brres, *at)?));
     }
@@ -488,7 +494,7 @@ pub fn add_textures(brres: &[u8], adds: &[NewTexture]) -> Result<Vec<u8>, String
 pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
     // A one-texture seed, then every texture added over it and the seed's left out: add_textures
     // keeps a body, so the seed is built here as the body itself would be.
-    let mut subs: Vec<(Vec<u8>, Vec<u8>, Option<Vec<u8>>)> = Vec::new();
+    let mut subs: Vec<NewSub> = Vec::new();
     for t in textures {
         match &t.source {
             TextureSource::Indexed {
@@ -621,7 +627,9 @@ fn to_rgb5a3(c: [u8; 4]) -> u16 {
 /// RGBA8 as GX C8 with an RGB5A3 palette of at most 256 colours (median cut).
 pub fn encode_indexed(width: usize, height: usize, rgba: &[u8]) -> (Vec<u8>, Vec<u16>) {
     let px: Vec<[u8; 4]> = rgba
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| [c[0], c[1], c[2], if c[3] < 16 { 0 } else { c[3] }])
         .collect();
     // Boxes of pixel colours, split on their widest channel until 256.

@@ -553,9 +553,9 @@ mod tests {
         // Saved and read back.
         let lib2 = Library::open(&dir);
         assert_eq!(lib2.all(), lib.all());
-        assert!(lib2.pac_path(&r.added[1].sha256).is_file());
+        assert!(ppo_common::fs_stat::is_file(lib2.pac_path(&r.added[1].sha256)));
         lib.remove(&r.added[1].sha256).unwrap();
-        assert!(!lib.pac_path(&r.added[1].sha256).exists());
+        assert!(!ppo_common::fs_stat::exists(lib.pac_path(&r.added[1].sha256)));
         assert_eq!(Library::open(&dir).all().len(), 1);
         let none = lib.add(vec![], None, SkinSource::File, "").unwrap();
         assert_eq!(none.refused, vec![ImportRefusal::NoCostume]);
@@ -565,10 +565,10 @@ mod tests {
     #[test]
     fn a_damaged_manifest_is_kept_aside() {
         let dir = tmp("bad");
-        std::fs::create_dir_all(dir.join("skins")).unwrap();
+        ppo_common::fs_stat::create_dir_all(dir.join("skins")).unwrap();
         std::fs::write(dir.join("skins/library.json"), b"{ not json").unwrap();
         assert!(Library::open(&dir).all().is_empty());
-        assert!(dir.join("skins/library.json.bad").is_file());
+        assert!(ppo_common::fs_stat::is_file(dir.join("skins/library.json.bad")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
