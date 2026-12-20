@@ -142,6 +142,15 @@ def psql(cfg: dict, sql: str) -> str:
     return out.stdout
 
 
+def source_key(source) -> str | None:
+    """brawl-pack's report gives a source as {kind, modId, fileId} (or a link / file as a string)."""
+    if isinstance(source, dict):
+        if source.get("kind") == "gamebanana" and source.get("modId"):
+            return f"gb:{source['modId']}"
+        return source.get("url") or source.get("path")
+    return source
+
+
 def gb_url(source: str) -> str:
     return f"https://gamebanana.com/mods/{source[3:]}" if source.startswith("gb:") else source
 
@@ -167,6 +176,8 @@ def main() -> int:
     sources = list(a.sources)
     if a.bundles:
         bundle_dir = Path(a.bundles)
+        if (bundle_dir / "report.json").is_file():
+            report = json.loads((bundle_dir / "report.json").read_text(encoding="utf-8"))
     else:
         if not sources:
             for f in (int(x) for x in a.fighters.split(",") if x.strip()):
@@ -197,8 +208,8 @@ def main() -> int:
         subprocess.run([*staging, "server", "admin", "skins", "import", str(out), "--files", str(seed / "files")],
                        check=True)
     # Sources that gave nothing safe: open requests.
-    packed = {r.get("source") for r in report if r.get("bundle")}
-    unsafe = [s for s in dict.fromkeys(r.get("source") for r in report) if s and s not in packed]
+    packed = {source_key(r.get("source")) for r in report if r.get("bundle")}
+    unsafe = [s for s in dict.fromkeys(source_key(r.get("source")) for r in report) if s and s not in packed]
     if a.requests and unsafe:
         cfg = json.loads((stage / "config.json").read_text())
         rows = ",".join(f"('{gb_url(s)}')" for s in unsafe[:a.requests] if "'" not in s)
