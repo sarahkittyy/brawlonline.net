@@ -730,7 +730,6 @@ mod tests {
             pair_room: false,
             netcode: common::client_engine::NETCODE,
             game: String::new(),
-            skins: vec![],
         }
     }
 

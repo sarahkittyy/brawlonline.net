@@ -44,10 +44,6 @@ pub struct MmUser {
     /// mm's id of it (`ratings.game`, migrations/0056); [`Self::rating`] and
     /// [`Self::ranked_sets`] are P+'s. See [`Self::ranked_standing`].
     pub mod_ratings: sqlx::types::Json<std::collections::BTreeMap<String, (f64, i32)>>,
-    /// The account's shared skins (`account_skins`, migrations/0066_skins.sql), in its order, of
-    /// every build; only files the server holds and has not taken down. mm passes each match's
-    /// players those of the match's build ([`crate::skins::for_game`]).
-    pub shared_skins: sqlx::types::Json<Vec<crate::skins::AccountSkin>>,
 }
 
 impl MmUser {
@@ -82,11 +78,7 @@ const MM_USER_SELECT: &str = "SELECT u.uid, u.display_name, u.connect_code, u.pl
         CASE WHEN c.ends_at IS NOT NULL AND (f.until IS NULL OR c.ends_at >= f.until) THEN c.reason
              WHEN f.until IS NOT NULL THEN 'faults' END AS ranked_cooldown_reason,
         COALESCE((SELECT jsonb_object_agg(g.game, jsonb_build_array(g.rating, g.sets_played))
-                    FROM ratings g WHERE g.uid = u.uid AND g.game <> ''), '{}'::jsonb) AS mod_ratings,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object('sha256', a.sha256, 'game', a.game, 'fighter', a.fighter,
-                                                      'baseSlot', a.base_slot, 'size', s.size) ORDER BY a.position)
-                    FROM account_skins a JOIN skins s ON s.sha256 = a.sha256
-                   WHERE a.uid = u.uid AND s.status = 'ok'), '[]'::jsonb) AS shared_skins
+                    FROM ratings g WHERE g.uid = u.uid AND g.game <> ''), '{}'::jsonb) AS mod_ratings
    FROM users u LEFT JOIN ratings r ON r.uid = u.uid AND r.game = ''
    LEFT JOIN unranked_ratings ur ON ur.uid = u.uid
    LEFT JOIN twos_ratings tr ON tr.uid = u.uid

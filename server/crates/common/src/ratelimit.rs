@@ -102,19 +102,16 @@ pub const SD_LISTING_FETCH_WINDOWS: [Window; 2] = [Window::new(60, HOUR), Window
 /// Brawl game whose save changed) per account: 30 per hour and 100 per day.
 pub const ROOM_SAVE_UPLOAD_WINDOWS: [Window; 2] = [Window::new(30, HOUR), Window::new(100, DAY)];
 
-/// Skins a launcher uploads (`PUT /v1/skins/<sha256>`, when its player shares a new one) per
-/// account: 10 per hour and 20 per day (docs/design/skins-sync.md; 5 are shared at once).
-pub const SKIN_UPLOAD_WINDOWS: [Window; 2] = [Window::new(10, HOUR), Window::new(20, DAY)];
+/// Catalog skin files a launcher fetches (`GET /v1/skins/files/<sha256>`: costumes and pictures,
+/// fetched while the launcher is idle up to its cache size, 250 MB by default, about 400 costumes)
+/// per account: 1500 per hour and 6000 per day.
+pub const SKIN_FETCH_WINDOWS: [Window; 2] = [Window::new(1500, HOUR), Window::new(6000, DAY)];
 
-/// Skins a launcher fetches (`GET /v1/skins/<sha256>`, at most 5 per opponent at match found, and
-/// replays) per account: 300 per hour and 1500 per day.
-pub const SKIN_FETCH_WINDOWS: [Window; 2] = [Window::new(300, HOUR), Window::new(1500, DAY)];
+/// Catalog listings (`GET /v1/skins/catalog`) per account: 300 per hour.
+pub const SKIN_LIST_WINDOWS: [Window; 1] = [Window::new(300, HOUR)];
 
-/// Shared skin lists set (`PUT /v1/me/skins`) per account: 30 per hour.
-pub const SKIN_LIST_WINDOWS: [Window; 1] = [Window::new(30, HOUR)];
-
-/// Skin reports (`POST /v1/skins/<sha256>/report`) per account: 20 per day.
-pub const SKIN_REPORT_WINDOWS: [Window; 1] = [Window::new(20, DAY)];
+/// Skin requests (`POST /v1/skins/requests`) per account: 20 per day.
+pub const SKIN_REQUEST_WINDOWS: [Window; 1] = [Window::new(20, DAY)];
 
 /// Lobby saves a starter's launcher fetches (`GET /v1/room-saves/<key>`, at each join of a lobby)
 /// per account: 120 per hour and 600 per day.

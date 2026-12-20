@@ -86,7 +86,7 @@ enum Cmd {
     /// Ranked: ranks and placement (docs/design/ranked-tiers.md).
     #[command(subcommand)]
     Ranked(RankedCmd),
-    /// Shared skins (docs/design/skins-sync.md): take one down by its SHA-256, the reports.
+    /// The skin catalog (docs/design/skins-sync.md): list, remove, restore, export, import.
     #[command(subcommand)]
     Skins(admin::skins::SkinsCmd),
     /// Cooldowns: a time an account may not search Ranked. The server starts some itself (Ranked

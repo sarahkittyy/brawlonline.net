@@ -2145,10 +2145,6 @@ impl Engine {
                     pair_room: o.pair_room,
                     netcode: o.client.netcode,
                     game: o.client.game.clone(),
-                    skins: common::skins::for_game(
-                        &o.user.shared_skins,
-                        &self.cfg.games.record_id(self.cfg.games.get(&o.client.game)),
-                    ),
                 };
                 // Going to a room ends the match chat (the room's own group comes with the room).
                 if matches!(req, RoomRequest::Create { .. } | RoomRequest::Join { .. }) {
@@ -2170,10 +2166,6 @@ impl Engine {
                     pair_room: o.pair_room,
                     netcode: o.client.netcode,
                     game: o.client.game.clone(),
-                    skins: common::skins::for_game(
-                        &o.user.shared_skins,
-                        &self.cfg.games.record_id(self.cfg.games.get(&o.client.game)),
-                    ),
                 };
                 // One room at a time: a mod room leaves the P+ room.
                 if matches!(req, common::mods::ModsRequest::Create { .. } | common::mods::ModsRequest::Join { .. })
@@ -3625,9 +3617,6 @@ impl Engine {
             self.match_counter
         );
         let host_uid = entrants[0].2.user.uid;
-        // Each player's shared skins of this build (docs/design/skins-sync.md): the files their
-        // lock-in may name, which the other players' launchers fetch now.
-        let skins_game = self.cfg.games.record_id(self.cfg.games.get(&game));
         let players: Vec<Player> = entrants
             .iter()
             .enumerate()
@@ -3652,7 +3641,6 @@ impl Engine {
                     Rank { rating: rating as f32, update_count: sets.max(0) as u32, global_placement: 0, regional_placement: 0 }
                 }),
                 is_bot: false,
-                skins: common::skins::for_game(&w.user.shared_skins, &skins_game),
             })
             .collect();
         let mut regions: Vec<&str> = entrants.iter().map(|(_, _, w)| w.region.as_str()).collect();
@@ -3990,7 +3978,6 @@ mod tests {
             ranked_cooldown_until: None,
             ranked_cooldown_reason: None,
             mod_ratings: Default::default(),
-            shared_skins: Default::default(),
         }
     }
 
