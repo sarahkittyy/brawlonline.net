@@ -654,6 +654,15 @@ game's as before, so two fixed copies load the same file. Only for a stage with 
 variants on the card (REX Raturdays keeps params of stages it took off), never for Brawl's own
 stems with variants on the disc. Of the catalog's cards only Cobalt X's Shadow Moses needs it.
 
+**An alt costume without its Etc file** (`dolphin_mods/src/alt_etc.rs`, bug report #887). P+Ex's Hidden Alt
+Costume Sets plays a slot locked in with Z or R held in costume 62 (AltZ) or 61 (AltR) when the fighter's
+folder has `Fit<Name>AltZ.pac` / `AltR.pac`. A fighter that loads an Etc file per costume (`Fit<Name>Etc04.pac`
+for costume 4) then reads `Fit<Name>EtcAltZ.pac` / `EtcAltR.pac`, and without that file the match's loading
+waits for good: Cobalt X 1.35.2's Zero has `FitZeroAltZ.pac` and Etc files 00-16 but no `FitZeroEtcAltZ.pac`, so
+a Ranked game froze before GO on both machines once Zero's player held Z on the lock-in. `altEtcFix` gives the copy
+the fighter's first Etc file under the missing name. Nothing for a fighter with one `Fit<Name>Etc.pac` for every
+costume, or without the alt costume. Of Cobalt X 1.35.2's fighters only Zero needs it.
+
 With Settings > Game > "Play Project+ with: EmissaryRecomp", Cobalt, Project+ Ex and REX play in
 the recomp instead, as Play does (`_launchEmissary`): the same card copy as its `sd.raw`, the
 folder's `NETPLAY.GCT` and `gc.txt` as its codes (`emissary/src/launch.rs`), and

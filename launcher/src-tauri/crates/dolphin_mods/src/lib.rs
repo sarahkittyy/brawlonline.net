@@ -9,6 +9,7 @@
 pub mod hash;
 pub mod serde_js;
 
+pub mod alt_etc;
 pub mod build_hash;
 pub mod build_hash_text;
 pub mod card_codes;

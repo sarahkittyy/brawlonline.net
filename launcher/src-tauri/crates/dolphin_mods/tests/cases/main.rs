@@ -3,6 +3,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod alt_etc;
 mod build_hash;
 mod card_codes;
 mod code_keys;

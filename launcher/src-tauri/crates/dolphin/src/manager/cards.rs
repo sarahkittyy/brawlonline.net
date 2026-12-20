@@ -16,6 +16,7 @@ use ppo_dolphin_install::pplus_versions::CardOptions;
 use ppo_dolphin_install::sd_card::{assert_not_protected, install_plugin_on_sd_card, load_plugin, PluginBinary, SdFile, SdInstallOptions};
 use ppo_dolphin_install::sd_card_in_place::{card_online_files, prepare_card_in_place, read_in_place_state, CardOnlineFiles, InPlaceOptions, InPlacePrune, InPlaceResult};
 use ppo_dolphin_install::InstallError;
+use ppo_dolphin_mods::alt_etc::alt_etc_fix;
 use ppo_dolphin_mods::fighter_relocs::{fighter_reloc_fix, is_fighter_file};
 use ppo_dolphin_mods::netplay_menu::{netplay_menu_fix, netplay_menu_fix_with, CardFile};
 use ppo_dolphin_mods::netplay_stages::netplay_stage_switch_fix;
@@ -51,6 +52,7 @@ fn sd_files(files: Vec<CardFile>) -> Vec<SdFile> {
 /// And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
 /// And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
 /// And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
+/// And an alt costume whose Etc file the card lacks (Cobalt X's Zero AltZ): the fighter's first Etc as a stand-in.
 fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> BoxFuture<'static, ManagerResult<Vec<SdFile>>> + Clone + Send + 'static {
     let (image, folder, id) = (image.to_owned(), card.build.folder.clone(), card.build.id.clone());
     move || {
@@ -60,7 +62,8 @@ fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> Bo
             files.extend(sd_files(room_stage_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(netplay_stage_switch_fix(&image, &folder, &id, Some(log.clone())).await));
             files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
-            files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log)).await));
+            files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log.clone())).await));
+            files.extend(sd_files(alt_etc_fix(&image, &folder, Some(log)).await));
             Ok(files)
         }
         .boxed()
