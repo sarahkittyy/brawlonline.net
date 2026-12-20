@@ -681,6 +681,15 @@ impl Section<'_> {
                         watch.cut(f.path());
                     }
                 }
+                // A game the set never played won't come either: the next game of a set watched between its games
+                // has a path but no file until it starts. Uncut, Dolphin showed "Game found, waiting for data..."
+                // for ever on the title screen (bug report #909: a set whose players had left).
+                let paths = watch.st().paths.clone();
+                for path in paths {
+                    if !files.values().any(|f| f.path() == path) {
+                        watch.cut(&path);
+                    }
+                }
             }
             this.write_comm(&watch).await;
             Ok(())
