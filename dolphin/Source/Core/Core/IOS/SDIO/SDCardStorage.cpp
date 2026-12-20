@@ -180,12 +180,26 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
     return static_cast<u32>(data[at]) | static_cast<u32>(data[at + 1]) << 8 |
            static_cast<u32>(data[at + 2]) << 16 | static_cast<u32>(data[at + 3]) << 24;
   };
-  if (std::memcmp(data.data(), "BOSDOVL1", 8) != 0)
+  const bool v2 = std::memcmp(data.data(), "BOSDOVL2", 8) == 0;
+  if (!v2 && std::memcmp(data.data(), "BOSDOVL1", 8) != 0)
     return fail("the overlay file is not one");
   const u32 count = u32_at(8);
-  if (count > MAX_RANGES || u32_at(12) != 0)
+  const u32 file_count = u32_at(12);
+  constexpr u32 MAX_FILES = 4096;
+  if (count > MAX_RANGES || (v2 ? file_count > MAX_FILES : file_count != 0))
     return fail("the overlay file is damaged");
   u64 at = 16;
+  for (u32 i = 0; i < file_count; ++i)
+  {
+    if (size - at < 2)
+      return fail("the overlay file is cut short");
+    const u32 length = static_cast<u32>(data[at]) | static_cast<u32>(data[at + 1]) << 8;
+    at += 2;
+    if (length == 0 || size - at < length)
+      return fail("the overlay file is damaged");
+    s->m_files.emplace_back(reinterpret_cast<const char*>(data.data() + at), length);
+    at += length;
+  }
   u64 end_of_last = 0;
   for (u32 i = 0; i < count; ++i)
   {
@@ -193,14 +207,33 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
       return fail("the overlay file is cut short");
     const u64 offset = static_cast<u64>(u32_at(at)) | static_cast<u64>(u32_at(at + 4)) << 32;
     const u32 length = u32_at(at + 8);
-    if (u32_at(at + 12) != 0 || length == 0 || size - at - 16 < length || offset < end_of_last ||
-        offset > card_size || card_size - offset < length)
+    const u32 file = u32_at(at + 12);
+    if (length == 0 || offset < end_of_last || offset > card_size || card_size - offset < length ||
+        (file != LITERAL && (!v2 || file >= s->m_files.size())) || (!v2 && file != 0))
     {
       return fail("the overlay file is damaged");
     }
     at += 16;
-    s->m_ranges.emplace(offset, std::vector<u8>(data.begin() + at, data.begin() + at + length));
-    at += length;
+    Range r;
+    r.length = length;
+    if (file == LITERAL || !v2)
+    {
+      if (size - at < length)
+        return fail("the overlay file is cut short");
+      r.bytes.assign(data.begin() + at, data.begin() + at + length);
+      at += length;
+    }
+    else
+    {
+      if (size - at < 8)
+        return fail("the overlay file is cut short");
+      r.file = file;
+      r.file_offset = static_cast<u64>(u32_at(at)) | static_cast<u64>(u32_at(at + 4)) << 32;
+      at += 8;
+      if (r.file_offset > (1ull << 40))
+        return fail("the overlay file is damaged");
+    }
+    s->m_ranges.emplace(offset, std::move(r));
     end_of_last = offset + length;
   }
   if (at != size)
@@ -227,14 +260,40 @@ bool SDCardOverlayStorage::Read(u64 offset, u8* dst, u64 size)
   auto it = m_ranges.upper_bound(offset);
   if (it != m_ranges.begin())
     --it;
+  // A file's ranges are read with one open of it per call (the game reads a costume in a few
+  // large pieces); the file is not kept open, so the launcher can replace or remove it.
+  ::File::IOFile file;
+  u32 open_file = LITERAL;
   for (; it != m_ranges.end() && it->first < end; ++it)
   {
+    const Range& r = it->second;
     const u64 r_begin = it->first;
-    const u64 r_end = r_begin + it->second.size();
+    const u64 r_end = r_begin + r.length;
     const u64 from = std::max(offset, r_begin);
     const u64 to = std::min(end, r_end);
-    if (from < to)
-      std::memcpy(dst + (from - offset), it->second.data() + (from - r_begin), to - from);
+    if (from >= to)
+      continue;
+    u8* out = dst + (from - offset);
+    if (r.file == LITERAL)
+    {
+      std::memcpy(out, r.bytes.data() + (from - r_begin), to - from);
+      continue;
+    }
+    std::memset(out, 0, to - from);
+    if (open_file != r.file)
+    {
+      file.Open(m_files[r.file], "rb");
+      open_file = r.file;
+    }
+    if (!file.IsOpen())
+      continue;
+    const u64 at = r.file_offset + (from - r_begin);
+    const u64 file_size = file.GetSize();
+    if (at >= file_size)
+      continue;
+    const u64 n = std::min(to - from, file_size - at);
+    if (!file.Seek(static_cast<s64>(at), ::File::SeekOrigin::Begin) || !file.ReadBytes(out, n))
+      std::memset(out, 0, to - from);
   }
   if (!m_written.empty())
   {

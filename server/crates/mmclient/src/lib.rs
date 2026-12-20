@@ -610,7 +610,6 @@ mod tests {
             chat_messages: vec![],
             rank: None,
             is_bot: false,
-            skins: vec![],
         }
     }
 

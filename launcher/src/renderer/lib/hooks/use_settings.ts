@@ -95,6 +95,8 @@ export const useDisableScreenShake = () => useSetting("disableScreenShake");
 export const useRedFlashLCancel = () => useSetting("redFlashLCancel");
 export const useHoldToPause = () => useSetting("holdToPause");
 export const useEnableStreamGames = () => useSetting("enableStreamGames");
+export const useShowOthersSkins = () => useSetting("showOthersSkins");
+export const useSkinsCacheMb = () => useSetting("skinsCacheMb");
 export const useNetplayNetwork = () => useSetting("netplayNetwork");
 export const useCloseDolphinAfterSpectating = () => useSetting("closeDolphinAfterSpectating");
 

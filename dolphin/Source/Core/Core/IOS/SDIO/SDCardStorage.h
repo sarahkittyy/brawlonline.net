@@ -60,8 +60,13 @@ private:
 // touching the player's card, docs/design/skins.md). The overlay file is the launcher's FAT
 // writer's changes to the card, kept apart: "BOSDOVL1", u32 count, u32 0, then `count` ranges of
 // (u64 offset, u32 length, u32 0, `length` bytes), little-endian, in offset order, apart from one
-// another, inside the card. The game's own writes (none unless [Core] WiiSDCardAllowWrites) land
-// in memory and are gone when it closes.
+// another, inside the card. Version 2 ("BOSDOVL2", u32 range count, u32 file count, then the files'
+// paths, each a u16 length and UTF-8, then the ranges) can also take a range's bytes from one of
+// the files: (u64 offset, u32 length, u32 file index, u64 offset in the file); a file index of
+// 0xFFFFFFFF is literal bytes as in version 1. Those files are read when the game reads their
+// range, so they may come later than the overlay (the catalog skins the launcher fetches while
+// Dolphin runs, docs/design/skins-sync.md): a missing or short file reads as zeros. The game's own
+// writes (none unless [Core] WiiSDCardAllowWrites) land in memory and are gone when it closes.
 class SDCardOverlayStorage final : public SDCardStorage
 {
 public:
@@ -82,8 +87,17 @@ private:
 
   static constexpr u64 SECTOR = 512;
   SDCardFileStorage m_base;
-  // offset -> bytes; ranges never overlap.
-  std::map<u64, std::vector<u8>> m_ranges;
+  static constexpr u32 LITERAL = 0xFFFFFFFF;
+  struct Range
+  {
+    u64 length = 0;
+    u32 file = LITERAL;    // index into m_files, or LITERAL: `bytes`
+    u64 file_offset = 0;
+    std::vector<u8> bytes;
+  };
+  // offset -> range; ranges never overlap.
+  std::map<u64, Range> m_ranges;
+  std::vector<std::string> m_files;
   std::map<u64, std::array<u8, SECTOR>> m_written;  // by sector
 };
 

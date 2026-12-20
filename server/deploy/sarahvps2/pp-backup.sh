@@ -11,6 +11,10 @@
 # the first time they host it after a restore; until then a joiner is asked
 # about the card without its sizes. room_saves (Other Games lobbies' saves,
 # room-lobby.md) likewise: each is needed only while its room is open.
+# skin_files (the skin catalog's costume files and pictures, skins-sync.md):
+# the catalog's rows keep each skin's source (GameBanana / Brawl Mart ids, the
+# file and its path in the archive), from which pp-admin skins import puts the
+# files back.
 set -eu
 dir=${PP_BACKUP_DIR:-/var/lib/ppserver/backups}
 keep=${PP_BACKUP_KEEP_DAYS:-14}
@@ -18,7 +22,7 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 tmp="$dir/.pp-$stamp.dump.partial"
 out="$dir/pp-$stamp.dump"
 
-pg_dump --format=custom --dbname=pp --exclude-table-data=sd_card_listings --exclude-table-data=room_saves --exclude-table-data=skins --exclude-table-data=account_skins --exclude-table-data=skin_reports --file="$tmp"
+pg_dump --format=custom --dbname=pp --exclude-table-data=sd_card_listings --exclude-table-data=room_saves --exclude-table-data=skin_files --file="$tmp"
 pg_restore --list "$tmp" >/dev/null
 mv "$tmp" "$out"
 

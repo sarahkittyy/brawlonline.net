@@ -909,6 +909,34 @@ impl Fat32Volume {
         self.add_entry(parent_cluster, &name, ATTR_ARCHIVE, first, data.len() as u32)
     }
 
+    /// Adds or replaces a file of `size` bytes whose clusters are allocated but not written: the
+    /// byte runs `(image offset, length)` where its bytes go, in file order, which together are
+    /// `size` bytes long. A card overlay takes those bytes from a file on the host (card_overlay's
+    /// virtual files). Call flush() or close() after.
+    pub fn allocate_file(&mut self, p: &str, size: u32) -> Result<Vec<(u64, u64)>> {
+        let parts = split_path(p);
+        if parts.len() > 1 {
+            self.mkdir(&format!("/{}", parts[..parts.len() - 1].join("/")))?;
+        }
+        self.delete(p)?;
+        let (parent_cluster, name) = self.parent_of(p)?;
+        let cs = self.cluster_size() as u64;
+        let mut first = 0;
+        let mut out: Vec<(u64, u64)> = Vec::new();
+        if size > 0 {
+            let clusters = self.alloc((size as u64).div_ceil(cs) as usize)?;
+            first = clusters[0];
+            let mut left = size as u64;
+            for r in Fat32Volume::runs(&clusters) {
+                let len = (r.count as u64 * cs).min(left);
+                out.push((self.cluster_offset(r.start) as u64, len));
+                left -= len;
+            }
+        }
+        self.add_entry(parent_cluster, &name, ATTR_ARCHIVE, first, size)?;
+        Ok(out)
+    }
+
     // ------------------------------------------------------------------ checks
 
     /// Consistency check (`patch_sd.py --check`): every reachable chain is valid, file chains match

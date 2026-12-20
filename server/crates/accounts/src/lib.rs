@@ -50,8 +50,7 @@ use common::ratelimit::{
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
-    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS, SKIN_FETCH_WINDOWS, SKIN_LIST_WINDOWS, SKIN_REPORT_WINDOWS,
-    SKIN_UPLOAD_WINDOWS,
+    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS, SKIN_FETCH_WINDOWS, SKIN_LIST_WINDOWS, SKIN_REQUEST_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -154,14 +153,12 @@ pub struct Limits {
     pub room_save_upload: RateLimiter<uuid::Uuid>,
     /// Lobby saves fetched per account: [`ROOM_SAVE_FETCH_WINDOWS`].
     pub room_save_fetch: RateLimiter<uuid::Uuid>,
-    /// Skins uploaded per account: [`SKIN_UPLOAD_WINDOWS`].
-    pub skin_upload: RateLimiter<uuid::Uuid>,
-    /// Skins fetched per account: [`SKIN_FETCH_WINDOWS`].
+    /// Catalog skin files fetched per account: [`SKIN_FETCH_WINDOWS`].
     pub skin_fetch: RateLimiter<uuid::Uuid>,
-    /// Shared skin lists set per account: [`SKIN_LIST_WINDOWS`].
+    /// Catalog listings per account: [`SKIN_LIST_WINDOWS`].
     pub skin_list: RateLimiter<uuid::Uuid>,
-    /// Skin reports per account: [`SKIN_REPORT_WINDOWS`].
-    pub skin_report: RateLimiter<uuid::Uuid>,
+    /// Skin requests per account: [`SKIN_REQUEST_WINDOWS`].
+    pub skin_request: RateLimiter<uuid::Uuid>,
     /// Blog pages per client IP (IPv6 per /64): [`BLOG_IP_WINDOWS`].
     pub blog_ip: RateLimiter<IpAddr>,
     /// Friend requests sent per account: [`FRIEND_REQUEST_WINDOWS`].
@@ -197,10 +194,9 @@ impl Limits {
             sd_listing_fetch: RateLimiter::new(&SD_LISTING_FETCH_WINDOWS),
             room_save_upload: RateLimiter::new(&ROOM_SAVE_UPLOAD_WINDOWS),
             room_save_fetch: RateLimiter::new(&ROOM_SAVE_FETCH_WINDOWS),
-            skin_upload: RateLimiter::new(&SKIN_UPLOAD_WINDOWS),
             skin_fetch: RateLimiter::new(&SKIN_FETCH_WINDOWS),
             skin_list: RateLimiter::new(&SKIN_LIST_WINDOWS),
-            skin_report: RateLimiter::new(&SKIN_REPORT_WINDOWS),
+            skin_request: RateLimiter::new(&SKIN_REQUEST_WINDOWS),
             blog_ip: RateLimiter::new(&BLOG_IP_WINDOWS),
             friend_requests: RateLimiter::new(&FRIEND_REQUEST_WINDOWS),
         }
@@ -231,10 +227,18 @@ pub fn router(state: AppState) -> Router {
     let room_saves = Router::new()
         .route("/v1/room-saves/{key}", get(room_saves::download).put(room_saves::upload))
         .layer(RequestBodyLimitLayer::new(room_saves::MAX_PACK_BYTES + 64 * 1024));
-    // A skin's file (skins.rs): at most skin_check's stored cap, checked in the upload too.
+    // The skin catalog's files (skins.rs): an admin's upload at most skin_check's stored cap,
+    // checked in the upload too. The entry itself (a manifest with the packing tool's report) has
+    // its own limit.
     let skin_files = Router::new()
-        .route("/v1/skins/{sha256}", get(skins::download).put(skins::upload))
-        .layer(RequestBodyLimitLayer::new(skins::MAX_UPLOAD_BYTES + 64 * 1024));
+        .route("/v1/admin/skins/files/{sha256}", put(skins::upload_file))
+        .layer(RequestBodyLimitLayer::new(skins::MAX_UPLOAD_BYTES + 64 * 1024))
+        .merge(
+            Router::new()
+                .route("/v1/admin/skins/catalog", post(skins::publish))
+                .route("/v1/skins/files/{sha256}", get(skins::download))
+                .layer(RequestBodyLimitLayer::new(skins::MAX_MANIFEST_BYTES)),
+        );
     // The blog's editor calls: a post's Markdown (up to 1 MiB) and the image and video uploads
     // (BLOG_MEDIA_MAX_BYTES, checked in the upload; this is a backstop above it).
     let blog_posts = Router::new()
@@ -354,8 +358,12 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/launcher", get(launcher::settings))
         .route("/v1/games", get(launcher::games))
         .route("/v1/bug-reports", post(bug_reports::create))
-        .route("/v1/me/skins", get(skins::get_mine).put(skins::set_mine))
-        .route("/v1/skins/{sha256}/report", post(skins::report))
+        .route("/v1/skins/catalog", get(skins::list))
+        .route("/v1/skins/requests", post(skins::request))
+        .route("/v1/admin/skins/catalog/{id}", delete(skins::remove_entry))
+        .route("/v1/admin/skins/catalog/{id}/restore", post(skins::restore_entry))
+        .route("/v1/admin/skins/requests", get(skins::requests))
+        .route("/v1/admin/skins/requests/{id}/reject", post(skins::reject))
         .layer(RequestBodyLimitLayer::new(16 * 1024))
         .merge(uploads)
         .merge(listings)

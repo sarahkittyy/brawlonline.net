@@ -57,6 +57,7 @@
 #include "BrawlOnline/Online/GameAlive.h"
 #include "BrawlOnline/Online/GameBridge.h"
 #include "BrawlOnline/Online/GameSetup.h"
+#include "BrawlOnline/Online/Skins.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/Rollback/ClipRecorder.h"
@@ -249,6 +250,9 @@ struct PeerView
   bool seen = false;
   picojson::object extra;  // SetLocalExtra of the peer
   LockIn lock;
+  // Its answers ("ska") about the catalog skins of the other players' lock-ins: id -> it has the
+  // file, checked, on its card (Online/Skins.h).
+  std::map<u32, bool> skin_answers;
   // Its cursor on an online stage select (its state's "sc"; off without one), and when heard.
   SssCursor sss_cursor;
   Clock::time_point sss_cursor_at{};
@@ -507,6 +511,10 @@ struct State
   u32 match_index = 0;
   // Lobby (GameplaySession.h): this player's lock-in, the setup of the next game, the last game.
   LockIn local_lock;
+  // The host: since when the setup of game `skin_wait_game` waits for answers about skins
+  // (SKIN_ANSWER_WAIT).
+  u32 skin_wait_game = 0;
+  Clock::time_point skin_wait_since{};
   MatchSetup setup;
   u8 last_winner = 0xFF;
   // The games each in-game port won in this session (WinnerPorts): a room's win stars (bug report
@@ -992,6 +1000,7 @@ struct State
     u32 sim = Replay::SIM_VERSION;
     std::vector<u8> session;
     std::array<u16, MAX_LOBBY_PLAYERS> holds{};  // the countdown's buttons (SETP "holds")
+    std::array<u32, MAX_LOBBY_PLAYERS> skins{};  // catalog skins per port (SETP match_setup "sk")
     // The countdown's live buttons per port from game frame cd_from on (SETP "cd"; none: off).
     u32 cd_from = 0;
     std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> cd;
@@ -2510,6 +2519,9 @@ picojson::value LockJson(const LockIn& l)
   // lock-in is as before.
   if (std::any_of(l.port_extra.begin(), l.port_extra.end(), [](u8 b) { return b != 0; }))
     o["px"] = picojson::value(PortExtraHex(l.port_extra));
+  // A catalog skin (Online/Skins.h), only when there is one.
+  if (l.skin != 0)
+    o["sk"] = picojson::value(static_cast<double>(l.skin));
   return picojson::value(o);
 }
 
@@ -2577,6 +2589,7 @@ LockIn LockFromJson(const picojson::object& o)
   l.team = TeamFromJson(team != o.end() ? &team->second : nullptr);
   const auto px = o.find("px");
   l.port_extra = PortExtraFromHex(px != o.end() ? &px->second : nullptr);
+  l.skin = static_cast<u32>(JsonNum(o, "sk", Online::Skins::MAX_CATALOG_ID, 0));
   // A character, costume or stage the game cannot produce is not a lock-in: the peer is not
   // ready, and nothing of it reaches SESSION (the game would index its tables with it).
   if (!PeerData::ValidCharKind(l.char_kind) || !PeerData::ValidCostume(l.costume))
@@ -2645,6 +2658,16 @@ picojson::value SetupJson(const MatchSetup& st)
   }
   if (!extra.empty())
     o["px"] = picojson::value(extra);
+  // The players' catalog skins, by port, only for those who have one.
+  picojson::object skins;
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    const auto& pl = st.players[port];
+    if (pl.present && pl.skin != 0)
+      skins[std::to_string(port)] = picojson::value(static_cast<double>(pl.skin));
+  }
+  if (!skins.empty())
+    o["sk"] = picojson::value(skins);
   if (st.teams)
     o["teams"] = picojson::value(true);
   if (st.teams && st.team_colors)
@@ -2796,6 +2819,19 @@ std::optional<MatchSetup> SetupFromJson(const picojson::object& o)
       const auto x = xo.find(std::to_string(port));
       if (x != xo.end() && st.players[port].present)
         st.players[port].port_extra = PortExtraFromHex(&x->second);
+    }
+  }
+  // The catalog skins: an id the plugin's marker can hold, else none (the stock slot).
+  if (const auto sk = o.find("sk"); sk != o.end() && sk->second.is<picojson::object>())
+  {
+    const auto& so = sk->second.get<picojson::object>();
+    for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+    {
+      const auto x = so.find(std::to_string(port));
+      if (x == so.end() || !st.players[port].present)
+        continue;
+      st.players[port].skin =
+          static_cast<u32>(PeerData::JsonUInt(&x->second, Online::Skins::MAX_CATALOG_ID).value_or(0));
     }
   }
   return st;
@@ -3033,6 +3069,58 @@ u8 StagePickers()
 // match's stage list (DrawRandomStage). Slippi: Unranked random (every game), Direct random for
 // game 1 and then the loser's pick. A pick is taken as it is: Slippi does not restrict Direct's
 // stage select, so the server's list only feeds the random stages.
+// The host's rule for catalog skins (docs/design/skins-sync.md §3): port P plays its lock-in's
+// skin only when every other machine of the session said it has the file ("ska"), and this one
+// too when P is not its own. A machine that has not answered yet is waited for at most
+// SKIN_ANSWER_WAIT from the moment everything else of the setup is ready (an answer, never a
+// download: a machine without the file says so at once), then counts as not having it. Nothing
+// else waits for a skin: whoever does not have it plays the stock slot (the lock-in's costume).
+// False: wait (called again with every state message).
+constexpr auto SKIN_ANSWER_WAIT = std::chrono::milliseconds(250);
+bool DecideSkins(u32 game, const std::array<const LockIn*, MAX_LOBBY_PLAYERS>& locks,
+                 std::array<u32, MAX_LOBBY_PLAYERS>* out)
+{
+  out->fill(0);
+  bool unanswered = false;
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    const LockIn* l = locks[port];
+    if (!l || l->skin == 0)
+      continue;
+    bool all = port == s.local_slot || Online::Skins::Ready(l->skin, l->char_kind, l->costume & 0x1F);
+    ForEachPeer([&](int slot, const PeerView& p) {
+      if (p.left || slot == port || !locks[slot])
+        return;
+      const auto it = p.skin_answers.find(l->skin);
+      if (it == p.skin_answers.end())
+      {
+        unanswered = true;
+        all = false;
+      }
+      else
+      {
+        all = all && it->second;
+      }
+    });
+    (*out)[port] = all ? l->skin : 0;
+  }
+  if (unanswered)
+  {
+    const auto now = Clock::now();
+    if (s.skin_wait_game != game)
+    {
+      s.skin_wait_game = game;
+      s.skin_wait_since = now;
+    }
+    if (now - s.skin_wait_since < SKIN_ANSWER_WAIT)
+      return false;
+    INFO_LOG_FMT(BRAWLBACK, "gprb lobby: game {}: a machine did not say whether it has a skin "
+                            "within {} ms; those play the stock slot",
+                 game, SKIN_ANSWER_WAIT.count());
+  }
+  return true;
+}
+
 void MaybeDecideSetup()
 {
   const u32 game = NextGame();
@@ -3124,6 +3212,9 @@ void MaybeDecideSetup()
   const int pick_port = Online::GameSetup::StagePickPort(pickers, picks);
   if (!decided.applies && pick_pending && pick_port < 0)
     return;
+  std::array<u32, MAX_LOBBY_PLAYERS> skins{};
+  if (!DecideSkins(game, locks, &skins))
+    return;
   MatchSetup st;
   st.game = game;
   st.num_players = count;
@@ -3132,7 +3223,7 @@ void MaybeDecideSetup()
   for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
   {
     if (const LockIn* l = locks[port])
-      st.players[port] = {true, l->char_kind, l->costume, l->port_values, teams.team[port], l->port_extra};
+      st.players[port] = {true, l->char_kind, l->costume, l->port_values, teams.team[port], l->port_extra, skins[port]};
   }
   const LockIn* pick = pick_port >= 0 ? locks[pick_port] : nullptr;
   if (pick && s.net_opts.pick_from_stages)
@@ -3183,6 +3274,8 @@ void MaybeDecideSetup()
     if (!pl.present)
       continue;
     who += fmt::format(", P{} {:#x}/{}", port + 1, pl.char_kind, pl.costume);
+    if (pl.skin != 0)
+      who += fmt::format(" skin {}", pl.skin);
     if (pl.team != NO_TEAM)
       who += fmt::format(" team {}", pl.team);
   }
@@ -3284,6 +3377,22 @@ void SendState(bool tick = false)
       o["setup_cv"] = picojson::value(static_cast<double>(COUNTDOWN_INPUT_VERSION));
     }
     o["lock"] = LockJson(s.local_lock);
+    // Whether this machine has the catalog skin of each other player's lock-in (the host gives a
+    // port its skin only when every machine has it: MaybeDecideSetup).
+    {
+      picojson::object ska;
+      ForEachPeer([&](int, const PeerView& p) {
+        if (!p.left && p.lock.skin != 0)
+        {
+          const bool ready = Online::Skins::Ready(p.lock.skin, p.lock.char_kind, p.lock.costume & 0x1F);
+          if (!ready)
+            Online::Skins::Want(p.lock.skin);
+          ska[std::to_string(p.lock.skin)] = picojson::value(ready);
+        }
+      });
+      if (!ska.empty())
+        o["ska"] = picojson::value(ska);
+    }
     if (host && s.setup.game != 0)
       o["match_setup"] = SetupJson(s.setup);
     o["winner"] = picojson::value(static_cast<double>(s.last_winner));
@@ -3974,6 +4083,19 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
   }
   if (const auto* x = get("lock"); x && x->is<picojson::object>())
     p.lock = LockFromJson(x->get<picojson::object>());
+  // Its answers about the other players' catalog skins: at most one per player.
+  if (const auto* x = get("ska"); x && x->is<picojson::object>() &&
+                                  x->get<picojson::object>().size() <= MAX_LOBBY_PLAYERS)
+  {
+    p.skin_answers.clear();
+    for (const auto& [k, v] : x->get<picojson::object>())
+    {
+      char* end = nullptr;
+      const unsigned long id = std::strtoul(k.c_str(), &end, 10);
+      if (end && *end == 0 && id != 0 && id <= Online::Skins::MAX_CATALOG_ID && v.is<bool>())
+        p.skin_answers[static_cast<u32>(id)] = v.get<bool>();
+    }
+  }
   // Its stage select cursor: a page and position the stage select can have, else none.
   if (const auto c = PeerData::ParseSssCursor(get("sc"), SSS_PAGES, SSS_CURSOR_RANGE))
   {
@@ -10517,16 +10639,16 @@ void SetLocalLock(const LockIn& lock_in)
                        lock.char_kind != s.local_lock.char_kind ||
                        lock.stage_pick != s.local_lock.stage_pick ||
                        lock.port_values != s.local_lock.port_values || lock.team != s.local_lock.team ||
-                       lock.port_extra != s.local_lock.port_extra;
+                       lock.port_extra != s.local_lock.port_extra || lock.skin != s.local_lock.skin;
   s.local_lock = lock;
   if (changed)
   {
     INFO_LOG_FMT(BRAWLBACK,
                  "gprb lobby: local lock-in {} for game {} (char {:#x}/{}, stage {:#x}, tag {}, "
-                 "controller {})",
+                 "controller {}, skin {})",
                  lock.ready ? "ready" : "not ready", lock.game, lock.char_kind, lock.costume,
                  lock.stage_pick, (lock.port_values[0] & 1) ? "yes" : "no",
-                 PadName(lock.local_pad));
+                 PadName(lock.local_pad), lock.skin);
   }
   MaybeDecideSetup();
 }
@@ -10967,6 +11089,17 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
     pb.sync_task_order = x->get<bool>();
   if (pb.preview)
     pb.sync_task_order = false;
+  // The catalog skins the host agreed for this game (SETP match_setup "sk"); a machine without one
+  // of them shows that port's plain costume (GameBridge PutPortSkins).
+  pb.skins = {};
+  if (const auto* x = get("match_setup"); x && x->is<picojson::object>())
+  {
+    if (const auto st = SetupFromJson(x->get<picojson::object>()))
+    {
+      for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+        pb.skins[port] = st->players[port].present ? st->players[port].skin : 0;
+    }
+  }
   // The countdown's buttons (SIM_VERSION 2); a SIM_VERSION 1 file has none: its countdown ran
   // neutral.
   if (const auto* x = get("holds"); x && x->is<picojson::array>())
@@ -11410,6 +11543,7 @@ PlaybackView GetPlaybackView()
   v.starting = s.phase == Phase::Armed && !s.pb.stopped && !s.await_scene_exit;
   v.stopping = PlaybackStoppingLocked();
   v.buffering = s.pb.buffering;
+  v.skins = s.pb.skins;
   return v;
 }
 

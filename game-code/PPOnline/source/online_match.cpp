@@ -26,6 +26,7 @@
 // gmSelCharData (the players, which we fill from SESSION in in-game port order: the host is P1)
 // and the rules (OnlineMenu::applyRules). Both machines build it from the same SESSION, so the
 // setup the gameplay session compares at its barrier is the same.
+#include "skins.h"
 #include <memory.h>
 #include <string.h>
 
@@ -582,14 +583,24 @@ namespace OnlineMatch {
             const bool replay = OnlineMenu::playsReplay();
             const bool ownSlot = !OnlineMenu::nobodyPlaysHere() && me < 4;
             const u16* names[4] = {NULL, NULL, NULL, NULL};
+            // A skin (Skins, PPOM SKINS) takes the place of the player's tag: a record named with
+            // its marker, so P+'s loader opens the skin's file the launcher put on the card.
+            static u16 skinNames[4][PPOM::TAG_CHARS + 1];
+            bool skinned[4] = {false, false, false, false};
             for (int i = 0; i < se.numPlayers && i < 4; i++) {
-                if (se.players[i].present && (se.players[i].pv.flags & PPOM::PV_TAG) && !(ownSlot && i == me))
+                if (!se.players[i].present) continue;
+                if (Skins::tagName(i, ownSlot && !replay && i == me, skinNames[i])) {
+                    names[i] = skinNames[i];
+                    skinned[i] = true;
+                } else if ((se.players[i].pv.flags & PPOM::PV_TAG) && !(ownSlot && i == me)) {
                     names[i] = se.players[i].pv.tag;
+                }
             }
             u8 tags[4];
             u8 renamed = 0;
             OnlineMenu::tagRecords(names, tags, &renamed);
-            if (ownSlot && me < se.numPlayers && se.players[me].present && (se.players[me].pv.flags & PPOM::PV_TAG))
+            if (ownSlot && me < se.numPlayers && se.players[me].present && !skinned[me] &&
+                (se.players[me].pv.flags & PPOM::PV_TAG))
                 tags[me] = OnlineMenu::lockedTagRecord();
             // The only fighter loaded before an online match is the lock-in's in slot 0 (the
             // online CSS's panel 1, the waiting room's fighter): slot 0 keeps it when its player

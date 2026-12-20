@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "BrawlOnline/Online/GameBridge.h"
+#include "BrawlOnline/Online/Skins.h"
 #include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/GameSwitchKept.h"
 #include "BrawlOnline/Online/SearchGames.h"
@@ -159,6 +160,15 @@ constexpr u32 L_POTATO = 0xF0;
 // before a match's rules (2026-12-10), 0x13C with the hand's rects on a room's own-placed cards
 // (2026-12-12). A group is written only into a LAYOUT that holds it.
 constexpr u32 H_LAYOUT_OFF = 0x1C, H_LAYOUT_SIZE = 0x1E;
+// SKINS (ppom.h Skins, card 2202; the header words were reserved, 0 in a plugin without it): skins
+// in the match (Online/Skins.h). +0 a counter bumped with each write of the map, +4 each port's
+// catalog skin of the next game (written with SESSION, the same on every machine), +0x14 a bit per
+// port whose file this machine has, +0x15 / +0x18 the game's own extra slot / catalog skin of its
+// lock-in, +0x16 the map's entries, +0x20 the map (kind, slot, base slot, pad, catalog id u32).
+constexpr u32 H_SKINS_OFF = 0x20, H_SKINS_SIZE = 0x22;
+constexpr u32 SK_SEQ = 0x00, SK_PORT_SKIN = 0x04, SK_PORT_OK = 0x14, SK_COUNT = 0x16,
+              SK_OWN_SKIN = 0x18, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
+constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
 constexpr u32 LAYOUT_SEQ = 0x00, LAYOUT_SET = 0x04, LAYOUT_VALUES = 0x08;
 constexpr u32 LAYOUT_MIN_SIZE = LAYOUT_VALUES + 4 * static_cast<u32>(GameBuild::Layout::SSS_CARDS_AT);
 static_assert(LAYOUT_MIN_SIZE == 0xD0);
@@ -455,6 +465,7 @@ struct Located
   u32 build_size = 0;
   u32 layout = 0;  // LAYOUT, 0 when the plugin has none
   u32 layout_size = 0;
+  u32 skins = 0;  // SKINS, 0 when the plugin has none
 };
 
 std::mutex s_mutex;
@@ -463,6 +474,7 @@ std::optional<Located> s_located;
 u32 s_build_seq = 0;
 u32 s_banned_serial = 0;  // GameBuild's banned kinds serial last written into the plugin's BUILD
 u32 s_layout_serial = 0;  // GameBuild's layout serial last written into the plugin's LAYOUT
+u32 s_skins_serial = ~0u;  // Online::Skins' serial last written into the plugin's SKINS map
 u64 s_frames = 0;
 u64 s_locate_attempts = 0;
 int s_locate_wait = 0;
@@ -820,9 +832,15 @@ std::optional<Located> Locate(const Core::CPUThreadGuard& guard)
           const u32 la_size = R16(guard, a + H_LAYOUT_SIZE);
           const bool has_layout = la_off >= HEADER_SIZE && la_size >= LAYOUT_MIN_SIZE &&
                                   la_off + la_size <= block_size;
+          // SKINS, likewise.
+          const u32 sk_off = R16(guard, a + H_SKINS_OFF);
+          const u32 sk_size = R16(guard, a + H_SKINS_SIZE);
+          const bool has_skins = sk_off >= HEADER_SIZE && sk_size >= SKINS_SIZE &&
+                                 sk_off + sk_size <= block_size;
           return Located{a, a + mb_off, a + lo_off, a + se_off, module, version,
                          has_build ? a + bu_off : 0, has_build ? bu_size : 0,
-                         has_layout ? a + la_off : 0, has_layout ? la_size : 0};
+                         has_layout ? a + la_off : 0, has_layout ? la_size : 0,
+                         has_skins ? a + sk_off : 0};
         }
       }
       return std::nullopt;
@@ -2512,6 +2530,23 @@ std::vector<u8> PlaybackSession(const std::vector<u8>& rec, u16 version)
   return out;
 }
 
+void PutPortSkins(const Core::CPUThreadGuard& guard, const Located& loc,
+                  const std::array<u32, SESSION_PLAYERS>& skins)
+{
+  if (loc.skins == 0)
+    return;
+  u8 ok = 0;
+  for (int i = 0; i < SESSION_PLAYERS; ++i)
+  {
+    W32(guard, skins[i], loc.skins + SK_PORT_SKIN + 4 * i);
+    if (skins[i] != 0 && Online::Skins::Have(skins[i]))
+      ok |= static_cast<u8>(1u << i);
+    else if (skins[i] != 0)
+      Online::Skins::Want(skins[i]);
+  }
+  PowerPC::MMU::HostWrite<u8>(guard, ok, loc.skins + SK_PORT_OK);
+}
+
 void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
                   const Gprb::Session::PlaybackView& pv)
 {
@@ -2564,6 +2599,7 @@ void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
     s_session_written.clear();
     return;
   }
+  PutPortSkins(guard, loc, pv.skins);
   WriteBlock(guard, loc.session, PlaybackSession(pv.session, loc.version), &s_session_written,
              &s_session_seq);
 }
@@ -2620,8 +2656,33 @@ bool SyncRoomWatch(const Core::CPUThreadGuard& guard, const Located& loc,
     session[S_STATE] = 0;  // SS_NONE
     session[S_ROOM_FLAGS] &= ~RF_WATCH;
   }
+  PutPortSkins(guard, loc, pv.skins);
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
   return true;
+}
+
+// SKINS (Online/Skins.h): this machine's extra CSS slots (the map, whenever the launcher's file
+// changed and no match runs), and with SESSION each port's catalog skin of the next game and
+// whether this machine has its file.
+void PutSkinMap(const Core::CPUThreadGuard& guard, const Located& loc)
+{
+  if (loc.skins == 0)
+    return;
+  u32 serial = 0;
+  const auto own = Online::Skins::OwnSlots(&serial);
+  if (serial == s_skins_serial)
+    return;
+  s_skins_serial = serial;
+  const u32 n = static_cast<u32>(std::min<size_t>(own.size(), SK_MAP_SIZE));
+  for (u32 i = 0; i < SK_MAP_SIZE; ++i)
+  {
+    const Online::Skins::Own o = i < n ? own[i] : Online::Skins::Own{};
+    W32(guard, u32(o.kind) << 24 | u32(o.slot) << 16 | u32(o.base_slot) << 8 | (o.online ? 1u : 0u),
+        loc.skins + SK_MAP + SK_ENTRY * i);
+    W32(guard, o.catalog_id, loc.skins + SK_MAP + SK_ENTRY * i + 4);
+  }
+  PowerPC::MMU::HostWrite<u8>(guard, static_cast<u8>(n), loc.skins + SK_COUNT);
+  W32(guard, R32(guard, loc.skins + SK_SEQ) + 1, loc.skins + SK_SEQ);
 }
 
 // The SESSION and LOCAL blocks (design 5.2): the game's lock-in to the gameplay session, the
@@ -2670,6 +2731,16 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     for (u32 i = 0; i < l.port_values.size(); ++i)
       l.port_values[i] = R8(guard, loc.local + L_OWN + i);
     l.local_pad = R8(guard, loc.local + L_LOCK_PAD);
+    // The catalog skin of the extra slot it locked in with (SKINS, written before the lock-in's
+    // seq), checked against this machine's own map.
+    if (loc.skins && l.ready)
+    {
+      const u32 id = R32(guard, loc.skins + SK_OWN_SKIN);
+      bool mine = false;
+      for (const auto& o : Online::Skins::OwnSlots())
+        mine = mine || (id != 0 && o.catalog_id == id && o.kind == l.char_kind && o.base_slot == (l.costume & 0x1F));
+      l.skin = mine ? id : 0;
+    }
     // Set from the controller itself, whatever the game wrote there.
     l.port_values[PV_CONTROLLER] = l.local_pad >= 4 && l.local_pad < 8 ? PV_WII : 0;
     // v9: the special-mode picks (the stamina HP, the All-Star roster), checked as a peer's are.
@@ -2881,6 +2952,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   PutCodes(local, true);
   PutLayout(guard, loc);
   PutBannedKinds(guard, loc);
+  if (!lobby.in_match)
+    PutSkinMap(guard, loc);
   if (local.size() >= L_READY_PORTS + 1)
   {
     local[L_READY_SECONDS] = lobby.twos ? lobby.ready_seconds : 0;
@@ -3103,6 +3176,11 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   // The next game plays a desynced one again from the state every machine agreed on.
   if (lobby.active && lobby.setup_ready)
     PutRestore(session, lobby.restore);
+  // Each port's catalog skin, before SESSION's seq tells the game its setup is there.
+  std::array<u32, SESSION_PLAYERS> skins{};
+  for (int i = 0; lobby.active && i < SESSION_PLAYERS; ++i)
+    skins[i] = lobby.players[i].present ? lobby.players[i].skin : 0;
+  PutPortSkins(guard, loc, skins);
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
 }
 }  // namespace

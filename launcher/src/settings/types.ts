@@ -131,6 +131,13 @@ export interface SettingsSchema {
   // it). Synced to Dolphin.ini `[Online] StreamGames`.
   enableStreamGames: boolean;
 
+  // Settings > Skins (docs/design/skins-sync.md): catalog skins are fetched, put on Play's card and
+  // shown. Off: none is, so other players' skins show as their base slot here.
+  showOthersSkins: boolean;
+
+  // Settings > Skins: the download cache of catalog skins, MB (50-2000, 250 by default).
+  skinsCacheMb: number;
+
   // Online: "Network for online games": "" = automatic (the way to the internet), else one of the
   // PC's addresses as "a.b.c.d/prefix", a VPN adapter's such as ZeroTier's, which friends in
   // Direct and rooms on the same network reach this PC by. Synced to Dolphin.ini `[Online]

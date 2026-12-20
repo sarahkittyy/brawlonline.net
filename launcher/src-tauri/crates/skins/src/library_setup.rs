@@ -2,7 +2,7 @@
 //! (library.rs), the Install list (listing.rs), thumbnails (thumbnail_service.rs), and the overlay
 //! Play starts Project+ with (`play_overlay`).
 
-use crate::card_overlay::write_card_overlay;
+use crate::card_overlay::write_card_overlay_v2;
 use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::by_kind;
 use crate::import::{find_skins, ArchiveFile};
@@ -34,32 +34,60 @@ pub fn skins_in_game() -> bool {
     std::env::var("PPO_SKINS_IN_GAME").is_ok_and(|v| v == "1")
 }
 
-/// The overlay Play starts Project+ with: the enabled skins in extra slots of `card`, written to
-/// `<userData>/skins/play.overlay`. `None` when no skin is enabled (or skins in game are off).
-pub fn play_overlay(user_data: &Path, card: &Path) -> Result<Option<PathBuf>, String> {
-    if !skins_in_game() {
-        return Ok(None);
-    }
+/// The overlay Play starts Project+ with: the enabled skins in extra slots of `card` (while
+/// [`skins_in_game`]), and every catalog skin this launcher knows plus the player's own extra-slot
+/// skins under the names the game plugin's tag records open (sync::play_files, skins online),
+/// written to `<userData>/skins/play.overlay`; the record of them for `Online/skins.json` in
+/// `<userData>/skins/play-skins.json`. `None` when there is nothing to add. `catalog_skins` false
+/// (Settings > Skins off): no catalog skin goes on the card.
+pub fn play_overlay(user_data: &Path, card: &Path, catalog_skins: bool) -> Result<Option<PathBuf>, String> {
     let mut library = Library::open(user_data);
-    if library.all().iter().all(|s| !s.enabled) {
+    let mut files = Vec::new();
+    let mut placed = Vec::new();
+    if skins_in_game() && library.all().iter().any(|s| s.enabled) {
+        let (fighters, placements) = library.assign(card)?;
+        if !placements.is_empty() {
+            let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+            let mut skins = Vec::new();
+            for p in &placements {
+                let pac = std::fs::read(library.pac_path(&p.sha256)).map_err(|e| e.to_string())?;
+                let [csp, stc, bp] = library.pictures(&p.sha256);
+                skins.push(SkinData { placement: p.clone(), pac, csp, stc, bp });
+            }
+            files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
+            LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
+        }
+        placed = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
+    }
+    // Skins online: the catalog's and the player's own under their marker names.
+    let room = {
+        let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+        let free = u64::from(vol.free_clusters()) * vol.cluster_size() as u64;
+        let extra: u64 = files.iter().map(|f| f.data.len() as u64).sum();
+        free.saturating_sub(extra + crate::sync::play_files::CARD_MARGIN)
+    };
+    let catalog = if catalog_skins { crate::sync::catalog::CatalogIndex::load(user_data).items(crate::sync::PPLUS) } else { Vec::new() };
+    let cache = crate::sync::cache_dir(user_data);
+    let play = crate::sync::play_files::plan(
+        PPLUS_ROOT,
+        &placed,
+        &catalog,
+        &|sha| library.pac_path(sha),
+        &|sha| cache.join(format!("{sha}.pac")),
+        room,
+    );
+    play.record.save(user_data).map_err(|e| e.to_string())?;
+    if files.is_empty() && play.virtual_files.is_empty() {
         return Ok(None);
     }
-    let (fighters, placements) = library.assign(card)?;
-    if placements.is_empty() {
-        return Ok(None);
-    }
-    let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
-    let mut skins = Vec::new();
-    for p in placements {
-        let pac = std::fs::read(library.pac_path(&p.sha256)).map_err(|e| e.to_string())?;
-        let [csp, stc, bp] = library.pictures(&p.sha256);
-        skins.push(SkinData { placement: p, pac, csp, stc, bp });
-    }
-    let files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
-    drop(vol);
     let out = user_data.join("skins").join("play.overlay");
-    write_card_overlay(card, &files, &out)?;
-    LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
+    write_card_overlay_v2(card, &files, &play.virtual_files, &out)?;
+    LOG.info(format!(
+        "Play: {} skin files online ({} catalog skins, {} own slots)",
+        play.virtual_files.len(),
+        play.record.catalog.len(),
+        play.record.own.len()
+    ));
     Ok(Some(out))
 }
 

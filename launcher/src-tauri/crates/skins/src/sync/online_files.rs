@@ -1,72 +1,53 @@
-//! The files between the launcher and the game for skins (docs/design/skins-sync.md §3):
+//! The files between the launcher and the game for skins online (docs/design/skins-sync.md):
 //!
-//! - `<User>/Online/skins.json`, launcher -> game, written whenever it changes (the game reads it
-//!   about twice a second like the other `Online/*.json`):
-//!   `{ "show": bool, "own": [{ fighter, kind, slot, fileNo, baseSlot, sha256, size, path }], "ready": [{ sha256, size, path }] }`.
-//!   `own` maps this machine's CSS slots to its library skins (the lock-in then carries the base slot
-//!   and `sk`); `ready` is the other players' checked files (the core's `skr`).
-//! - `game-status.json` `skins`, game -> launcher: `{ "session": id, "want": [SharedSkin],
-//!   "first": sha256 | null }`: match found's other players' skins, and the one a heard lock-in names.
+//! - `<User>/Online/skins.json`, launcher -> game (the core's Online/Skins.h reads it at most once a
+//!   second): `{ "version": 1, "show": bool, "own": [{ kind, slot, baseSlot, catalogId, online }],
+//!   "ready": [{ catalogId, kind, baseSlot }] }`. `own`: this machine's extra CSS slots of this Play
+//!   start (the lock-in carries their base slot, and a catalog skin's id); `ready`: the catalog
+//!   skins on this Play's card whose file is here now (the game says it has those, and opens one only
+//!   then). `show` false (Settings > Skins off): nothing is ready, so no other player's skin shows.
+//! - `game-status.json` `skinsWanted`, game -> launcher: the catalog skins other players locked in
+//!   that this machine lacked, to fetch for the next games.
 
-use super::{valid_sha256, LibrarySkin, SharedSkin};
+use super::play_files::{OwnSlot, PlayRecord};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OwnSkin {
-    /// Masquerade's cosmetic id.
-    pub fighter: u8,
-    /// gmCharacterKind.
-    pub kind: u8,
-    /// This machine's CSS slot and the costume file number it loads there (the match setup's).
-    pub slot: u8,
-    pub file_no: Option<u8>,
-    pub base_slot: u8,
-    pub sha256: String,
-    pub size: u64,
-    pub path: String,
-}
+pub const VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadySkin {
-    pub sha256: String,
-    pub size: u64,
-    pub path: String,
+    pub catalog_id: u32,
+    pub kind: u32,
+    pub base_slot: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkinsFile {
+    pub version: u32,
     pub show: bool,
-    pub own: Vec<OwnSkin>,
+    pub own: Vec<OwnSlot>,
     pub ready: Vec<ReadySkin>,
 }
 
 impl SkinsFile {
-    /// `own`: every enabled library skin of the build with its file (each extra CSS slot the lock-in
-    /// must carry as its base slot; only the shared ones can play on the other machines, the rest
-    /// fall back there); `ready`: the fetcher's; `show`: the setting (off, `ready` is empty whatever
-    /// was passed).
-    pub fn new(own: &[(LibrarySkin, PathBuf)], ready: &BTreeMap<String, (u64, PathBuf)>, show: bool) -> SkinsFile {
-        SkinsFile {
-            show,
-            own: own
+    /// From this Play start's record: `own` as it is, `ready` the catalog skins whose file is there
+    /// with its size (a file is put in whole, by rename, after its checks).
+    pub fn new(record: &PlayRecord, show: bool) -> SkinsFile {
+        let ready = if show {
+            record
+                .catalog
                 .iter()
-                .filter_map(|(s, path)| {
-                    let slot = s.slot?;
-                    Some(OwnSkin { fighter: s.fighter, kind: s.kind, slot, file_no: s.file_no, base_slot: s.base_slot, sha256: s.sha256.clone(), size: s.size, path: path.to_string_lossy().into_owned() })
-                })
-                .collect(),
-            ready: if show {
-                ready.iter().map(|(sha256, (size, path))| ReadySkin { sha256: sha256.clone(), size: *size, path: path.to_string_lossy().into_owned() }).collect()
-            } else {
-                Vec::new()
-            },
-        }
+                .filter(|c| ppo_common::fs_stat::metadata(&c.host).is_ok_and(|m| m.len() == c.size))
+                .map(|c| ReadySkin { catalog_id: c.catalog_id, kind: c.kind, base_slot: c.base_slot })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        SkinsFile { version: VERSION, show, own: record.own.clone(), ready }
     }
 }
 
@@ -75,7 +56,7 @@ pub fn skins_file_path(online_dir: &Path) -> PathBuf {
 }
 
 /// Writes `Online/skins.json` (beside, then renamed: the game never reads half a file). Unchanged
-/// content is not written again.
+/// content is not written again. Ok(true): written.
 pub fn write_skins_file(online_dir: &Path, file: &SkinsFile) -> std::io::Result<bool> {
     let path = skins_file_path(online_dir);
     let json = serde_json::to_vec_pretty(file).map_err(std::io::Error::other)?;
@@ -89,78 +70,62 @@ pub fn write_skins_file(online_dir: &Path, file: &SkinsFile) -> std::io::Result<
     Ok(true)
 }
 
-/// What the game said of skins in `game-status.json`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SkinsStatus {
-    pub session: String,
-    pub want: Vec<SharedSkin>,
-    pub first: Option<String>,
+/// `skins.json` again from the Play record in `user_data`. Ok(true): it changed.
+pub fn refresh_skins_file(user_data: &Path, online_dir: &Path, show: bool) -> std::io::Result<bool> {
+    write_skins_file(online_dir, &SkinsFile::new(&PlayRecord::load(user_data), show))
 }
 
-/// `game-status.json`'s `skins`, if any. Entries that are not a skin are dropped (the game passes on
-/// what mm sent; the fetcher checks the rest).
-pub fn read_skins_status(status: &Value) -> Option<SkinsStatus> {
-    let skins = status.get("skins")?;
-    let session = skins.get("session").and_then(Value::as_str).unwrap_or_default().to_owned();
-    let want = skins
-        .get("want")
+/// `game-status.json`'s `skinsWanted`: catalog ids (at most 16).
+pub fn read_skins_wanted(status: &Value) -> Vec<u32> {
+    status
+        .get("skinsWanted")
         .and_then(Value::as_array)
-        .map(|list| list.iter().filter_map(|v| serde_json::from_value::<SharedSkin>(v.clone()).ok()).filter(|s| valid_sha256(&s.sha256)).collect())
-        .unwrap_or_default();
-    let first = skins.get("first").and_then(Value::as_str).filter(|s| valid_sha256(s)).map(str::to_owned);
-    Some(SkinsStatus { session, want, first })
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_u64)
+                .filter(|&id| (1..=u64::from(super::catalog::MAX_CATALOG_ID)).contains(&id))
+                .map(|id| id as u32)
+                .take(16)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::play_files::CardSkin;
     use crate::sync::testing::temp_dir;
     use serde_json::json;
 
     #[test]
-    fn the_skins_file_names_own_and_ready_files() {
+    fn ready_is_the_card_skins_whose_file_is_here() {
         let dir = temp_dir("online-file");
-        let own = LibrarySkin {
-            sha256: "a".repeat(64),
-            size: 10,
-            build: "pplus".into(),
-            fighter: 33,
-            kind: 0x25,
-            base_slot: 3,
-            slot: Some(21),
-            file_no: Some(50),
-            enabled: true,
-            name: String::new(),
-            source: Default::default(),
-            added_at: 0,
+        let here = dir.join("a.pac");
+        std::fs::write(&here, b"12345").unwrap();
+        let skin = |id, host: &Path, size| CardSkin { catalog_id: id, kind: 0, base_slot: 1, sha256: "a".repeat(64), size, host: host.to_path_buf() };
+        let record = PlayRecord {
+            own: vec![OwnSlot { kind: 0, slot: 20, base_slot: 1, catalog_id: 7, online: true }],
+            catalog: vec![skin(7, &here, 5), skin(8, &dir.join("missing.pac"), 5), skin(9, &here, 6)],
         };
-        let ready = BTreeMap::from([("b".repeat(64), (20u64, PathBuf::from("d/b.pac")))]);
-        let file = SkinsFile::new(&[(own, PathBuf::from("l/a.pac"))], &ready, true);
-        assert!(write_skins_file(&dir, &file).unwrap());
-        assert!(!write_skins_file(&dir, &file).unwrap());
-        let read: Value = serde_json::from_slice(&std::fs::read(skins_file_path(&dir)).unwrap()).unwrap();
-        assert_eq!(read["own"][0]["baseSlot"], 3);
-        assert_eq!(read["own"][0]["slot"], 21);
-        assert_eq!(read["own"][0]["fileNo"], 50);
-        assert_eq!(read["ready"][0]["size"], 20);
-        assert_eq!(read["show"], true);
-        // Off: never says it has anything.
-        assert!(SkinsFile::new(&[], &ready, false).ready.is_empty());
+        record.save(&dir).unwrap();
+        let online = dir.join("Online");
+        assert!(refresh_skins_file(&dir, &online, true).unwrap());
+        assert!(!refresh_skins_file(&dir, &online, true).unwrap(), "unchanged: not written again");
+        let read: Value = serde_json::from_slice(&std::fs::read(skins_file_path(&online)).unwrap()).unwrap();
+        assert_eq!(read["version"], 1);
+        assert_eq!(read["own"], json!([{ "kind": 0, "slot": 20, "baseSlot": 1, "catalogId": 7, "online": true }]));
+        assert_eq!(read["ready"], json!([{ "catalogId": 7, "kind": 0, "baseSlot": 1 }]), "missing and short files are not ready");
+        // Off: own slots stay (the lock-in still needs their base slot), nothing is ready.
+        let off = SkinsFile::new(&record, false);
+        assert!(off.ready.is_empty() && off.own.len() == 1 && !off.show);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn reads_the_games_want_list() {
-        let a = "a".repeat(64);
-        let status = json!({ "skins": { "session": "m1", "first": a, "want": [
-            { "sha256": a, "fighter": 2, "baseSlot": 1, "size": 5 },
-            { "sha256": "../../x", "fighter": 2, "baseSlot": 1, "size": 5 },
-            { "sha256": a, "fighter": 900, "baseSlot": 1, "size": 5 },
-        ] } });
-        let read = read_skins_status(&status).unwrap();
-        assert_eq!(read.session, "m1");
-        assert_eq!(read.want.len(), 1);
-        assert_eq!(read.first.as_deref(), Some(a.as_str()));
-        assert_eq!(read_skins_status(&json!({})), None);
+    fn reads_the_games_wanted_skins() {
+        let status = json!({ "skinsWanted": [3, 0, 99999999, "x", 12] });
+        assert_eq!(read_skins_wanted(&status), vec![3, 12]);
+        assert!(read_skins_wanted(&json!({})).is_empty());
     }
 }
