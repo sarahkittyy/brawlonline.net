@@ -2244,16 +2244,17 @@ namespace OnlineMenu {
     // The rank badge left of the Ranked rating (bug report #884; RoomBar::rankBadge draws it, from
     // rank_badge_art.h): the badge and the number side by side, the pair centred in the own window's
     // span (LEAVE's right edge to the bar's, the free space P+'s bar has there) a little right of its
-    // middle, and both in the middle of the bar's band, above where the number sits alone.
+    // middle, and both on the number's own middle line (where it sits alone, about the middle of the
+    // bar's band).
     // g_rankLook (window units, as the own window's; a table so that tests can try other values):
     //   [0] the badge's size (about 40 of the screen's 480 lines: its division's numeral reads)
     //   [1] the gap between the badge and the number
     //   [2] the pair's middle right of the window's
-    //   [3] the pair moved up by this (y up)
+    //   [3] the pair moved up by this (the window's y runs down, the hand's up)
     //   [4] [5] [6] window units to the character select's hand units, which the badge is drawn in:
-    //       hand x = [4] + x / [6]; hand y of the number's middle at the window's own height = [5]
+    //       hand x = [4] + x / [6]; hand y = [5] - y / [6], [5] the number's middle at the window's own height
     //       (measured on P+'s bar; the windows hang from the bar's rule model on every build)
-    extern "C" float g_rankLook[7] = {67.0f, 4.0f, 16.0f, 13.5f, 16.69f, 17.28f, 16.16f};
+    extern "C" float g_rankLook[7] = {67.0f, 4.0f, 16.0f, 0.0f, 16.69f, 18.97f, 16.16f};
     static bool s_badgeLaid = false;   // ownLook laid the window out for the badge
     static float s_badgeAt[2];         // the badge's left edge and the pair's height (window units)
     static bool badgeWanted(const char* text)
@@ -2287,7 +2288,7 @@ namespace OnlineMenu {
             if (right > place[5]) right = place[5];
             if (right - total < place[4]) right = place[4] + total;
             x2 = right;
-            dy += g_rankLook[3];
+            dy -= g_rankLook[3];
             s_badgeAt[0] = right - total;
             s_badgeAt[1] = place[6] + dy;
         }
@@ -2318,7 +2319,7 @@ namespace OnlineMenu {
             return;
         }
         const float k = g_rankLook[6], half = g_rankLook[0] / k * 0.5f;
-        const float x0 = g_rankLook[4] + s_badgeAt[0] / k, y = g_rankLook[5] + s_badgeAt[1] / k;
+        const float x0 = g_rankLook[4] + s_badgeAt[0] / k, y = g_rankLook[5] - s_badgeAt[1] / k;
         const float box[4] = {x0, y - half, x0 + 2.0f * half, y + half};
         RoomBar::rankBadge(s.rankBadge, box);
     }
