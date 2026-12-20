@@ -381,6 +381,7 @@ pub async fn connect_db(url: &str) -> anyhow::Result<PgPool> {
 pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow::Result<()> {
     let sweeper = ranked::sweeper(
         state.pool.clone(),
+        state.social.clone(),
         state.cfg.ranked_timing(),
         std::time::Duration::from_secs(state.cfg.ranked_sweep_secs),
     );

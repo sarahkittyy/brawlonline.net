@@ -15,6 +15,7 @@ import { ChangelogDialog } from "@/lib/changelog/changelog_dialog";
 import { CooldownNoticeDialog } from "@/lib/cooldown/cooldown_notice_dialog";
 import { EmissaryDialog } from "@/lib/emissary/emissary_dialog";
 import { OnlineGameSync } from "@/lib/hooks/online_game_sync";
+import { RatingSync } from "@/lib/hooks/rating_sync";
 import { installPPlusBuildDialogPreview, PPlusBuildDialog } from "@/lib/pplus/pplus_build_dialog";
 import { installReplayVersionDialogPreview, ReplayVersionDialog } from "@/lib/pplus/replay_version_dialog";
 import { refreshPPlusVersions } from "@/lib/pplus/use_pplus_versions";
@@ -59,6 +60,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
       }}
     >
       <OnlineGameSync />
+      <RatingSync />
       <Sidebar items={menuItems.filter((item) => !item.hidden)} />
       {/* The page, with the chat bar under it (its windows open over the page, never over the sidebar or rail). It is
           the backdrop the sidebars and the page's cards sit over (docs/design/depth-and-motion.md): what paints itself

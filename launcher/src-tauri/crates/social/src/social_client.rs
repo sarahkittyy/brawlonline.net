@@ -1926,6 +1926,7 @@ impl Section<'_> {
                 }
             }
             Some("account") => self.emit(SocialEvent::Account),
+            Some("rating") => self.emit(SocialEvent::Rating),
             Some("banned") => {
                 self.emit(SocialEvent::Banned);
                 return Err(StreamEnd::new(true, "This account is banned."));

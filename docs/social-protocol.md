@@ -45,6 +45,7 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `replaced` | another launcher took over the account |
 | `check` | `id`: another launcher of the account asked to resume; answer with `POST /v1/social/alive {id}` to keep the stream |
 | `account` | an admin renamed the account (`pp-admin user rename`): read `/v1/me` again; the others got its `online` again with the new name |
+| `rating` | a Ranked set the receiver played settled and changed their rating (won, lost or abandoned; not void): read the rank again (`/user/{uid}`, a mod's with `?game=`). Sent as the set settles, by a report or the sweeper. Home's rank card, the header and the profile update without a restart (bug report #884; `rating_sync.tsx`) |
 | `banned` | the account was banned (`pp-admin user ban`): the stream ends and its session is gone; the others get its `offline` |
 | `friends` | `change`: `request` (`player` asked the receiver to be friends), `accepted` (`player` accepted the receiver's request) or `changed` (a friend or a request is gone); read `GET /v1/friends` again (§7) |
 | `chat` | `line`: a global chat line (§9), to everyone, its author too |

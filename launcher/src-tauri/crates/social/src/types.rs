@@ -498,6 +498,8 @@ pub enum SocialEvent {
     Replaced,
     /// The account changed on the server (an admin rename): read it again.
     Account,
+    /// A Ranked set changed the player's rating (won, lost or abandoned): read it again.
+    Rating,
     /// The account was banned: the stream is over, and the session too.
     Banned,
     /// Someone asked the player to be friends (also in `requestPopups`).
