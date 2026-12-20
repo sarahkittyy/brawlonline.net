@@ -53,7 +53,19 @@ export const RankChartHead = React.memo(function RankChartHead({ label, game }: 
         onClick={() => setOpen(true)}
         data-testid="rank-chart-open"
       >
-        ?
+        <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="6.5" stroke="currentColor" strokeWidth="1" />
+          <g className={styles.helpMark}>
+            <path
+              d="M5.15 5.5a1.85 1.85 0 1 1 2.6 1.7c-.5.22-.75.6-.75 1.1v.35"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="7" cy="10.15" r=".78" fill="currentColor" />
+          </g>
+        </svg>
       </button>
       <RankChartDialog open={open} counts={counts.data} onClose={() => setOpen(false)} />
     </span>
