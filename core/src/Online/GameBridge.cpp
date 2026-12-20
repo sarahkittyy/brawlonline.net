@@ -2012,7 +2012,7 @@ static bool s_told_standard = false;
 
 // Brawl's screen setting (Options > Screen) and this player's choice of it (Config::
 // ONLINE_SCREEN_STANDARD). The byte (GameSetup's PinScreenSetting: gmGlobalRecord, GameGlobal
-// +0x24, +0x810 + 0x28; 0xC0 16:9, 0x00 4:3) is the game's: the camera is framed with it, so
+// +0x24, +0x810 + 0x28; bit 0x80 16:9) is the game's: the camera is framed with it, so
 // every match is played at 16:9 (PinScreenSetting at its start) and the game copies the Wii's
 // aspect ratio into it at boot (16:9: the launcher's SYSCONF.IPL.AR). A player picks it only on
 // the main menu (muMenuMain's Options > Screen). So a change seen there between two frames of
@@ -2027,9 +2027,18 @@ static bool s_told_standard = false;
 // online; after the menu's own change to Standard this boot the camera is 4:3 and the game draws
 // it itself, as offline. Not while a session runs (its start pins the byte). Never under a
 // whole-machine session.
+//
+// Wide is bit 0x80 alone (m_isWidescreen: every read of the byte in the DOL is
+// `rlwinm rX, rX, 25, 31, 31`); 0x40 is another flag, which the boot sets with it and Options >
+// Screen leaves as it is. So only 0x80 is read here, and Standard is put back by clearing 0x80
+// alone. Wide is written as the boot and PinScreenSetting write it, 0xC0: the plugin's match_hud
+// reads both bits for its text's squeeze. Until bug report #896 both bits were read and cleared:
+// once Standard was put back (c0 -> 00), the menu's Wide (00 -> 80) still read as Standard, so it
+// was never kept, the 4:3 picture stayed, and the next main menu showed Standard again.
 constexpr u32 GG_RECORD = 0x24;
 constexpr u32 RECORD_SCREEN = 0x810 + 0x28;
-constexpr u8 SCREEN_BITS = 0xC0, SCREEN_WIDE = 0xC0;
+constexpr u8 SCREEN_WIDE = 0x80;        // the bit the game reads
+constexpr u8 SCREEN_WIDE_BOOT = 0xC0;   // 16:9 as the boot writes it
 constexpr u32 CAMERA_MANAGER_PTR = 0x8059FFC0;  // gfCameraManager*
 constexpr u32 CAMERA_ASPECT = 0x738;            // 16/9 or 4/3 (fn_8001A108)
 static std::atomic<bool> s_screen_standard{false};
@@ -2063,10 +2072,10 @@ void WatchScreenSetting(const Core::CPUThreadGuard& guard)
     if (!manager || Machine::IsArmed() || Gprb::Session::IsRunning())
       return;
     const float aspect = std::bit_cast<float>(R32(guard, *manager + CAMERA_ASPECT));
-    const u8 bits = aspect > 1.5f ? SCREEN_WIDE : 0;
-    if ((screen & SCREEN_BITS) != bits)
+    const u8 now = aspect > 1.5f ? static_cast<u8>(screen | SCREEN_WIDE_BOOT) :
+                                   static_cast<u8>(screen & ~SCREEN_WIDE);
+    if (now != screen)
     {
-      const u8 now = static_cast<u8>((screen & ~SCREEN_BITS) | bits);
       PowerPC::MMU::HostWrite<u8>(guard, now, addr);
       INFO_LOG_FMT(NETPLAY, "GameBridge: Options > Screen as the camera is ({:02x} -> {:02x})",
                    screen, now);
@@ -2079,9 +2088,9 @@ void WatchScreenSetting(const Core::CPUThreadGuard& guard)
   {
     // The main menu came up: Options > Screen as this player chose it. Only Standard is put back:
     // a Standard the game has there on its own (a 4:3 Wii at boot) is left as it is, not kept.
-    if (standard && (screen & SCREEN_BITS) == SCREEN_WIDE)
+    if (standard && (screen & SCREEN_WIDE) != 0)
     {
-      const u8 now = static_cast<u8>(screen & ~SCREEN_BITS);
+      const u8 now = static_cast<u8>(screen & ~SCREEN_WIDE);
       PowerPC::MMU::HostWrite<u8>(guard, now, addr);
       INFO_LOG_FMT(NETPLAY, "GameBridge: Options > Screen back to Standard ({:02x} -> {:02x})",
                    screen, now);
@@ -2093,7 +2102,7 @@ void WatchScreenSetting(const Core::CPUThreadGuard& guard)
   if (screen == s_screen_seen)
     return;
   s_screen_seen = screen;
-  const bool now_standard = (screen & SCREEN_BITS) != SCREEN_WIDE;
+  const bool now_standard = (screen & SCREEN_WIDE) == 0;
   if (now_standard == standard)
     return;
   s_screen_standard.store(now_standard, std::memory_order_relaxed);
