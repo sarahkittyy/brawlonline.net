@@ -48,7 +48,8 @@ pub const MAX_LZ_TRAILING: usize = 32;
 /// Names (resource group entries, bones) at most this long.
 const MAX_NAME: usize = 256;
 /// Sub-file kinds a costume's BRRES may hold.
-const KINDS: [&[u8; 4]; 10] = [b"MDL0", b"TEX0", b"PLT0", b"CHR0", b"CLR0", b"SRT0", b"PAT0", b"VIS0", b"SHP0", b"SCN0"];
+const KINDS: [&[u8; 4]; 10] =
+    [b"MDL0", b"TEX0", b"PLT0", b"CHR0", b"CLR0", b"SRT0", b"PAT0", b"VIS0", b"SHP0", b"SCN0"];
 /// MDL0 version 9 (every stock costume's) has 11 sections; the bones are section 1.
 const MDL0_SECTIONS: usize = 11;
 const BONE_SIZE: usize = 0xD0;
@@ -330,7 +331,10 @@ fn name_at(b: &[u8], off: usize) -> Option<&[u8]> {
 // ---------------------------------------------------------------------------------------------
 // ARC
 
-fn check_arc(arc: &[u8]) -> Result<(Vec<Model>, Vec<(usize, Vec<u8>)>), Refusal> {
+/// Misc data entries: (entry index, bytes).
+type Misc = Vec<(usize, Vec<u8>)>;
+
+fn check_arc(arc: &[u8]) -> Result<(Vec<Model>, Misc), Refusal> {
     if arc.len() < 0x40 || &arc[..4] != b"ARC\0" {
         return Err(Refusal::NotArc);
     }
@@ -373,7 +377,7 @@ fn check_arc(arc: &[u8]) -> Result<(Vec<Model>, Vec<(usize, Vec<u8>)>), Refusal>
 fn group(b: &[u8], g: usize, names: (&[u8], usize)) -> Result<Vec<(String, usize)>, String> {
     let len = u32_at(b, g).ok_or("a group's header is outside")? as usize;
     let count = i32_at(b, g + 4).ok_or("a group's header is outside")?;
-    if count < 0 || count > 4096 {
+    if !(0..=4096).contains(&count) {
         return Err(format!("a group of {count} entries"));
     }
     let count = count as usize;
@@ -620,5 +624,7 @@ fn skeleton(m: &[u8], bones: &[(String, usize)], brres: (&[u8], usize)) -> Resul
     Ok((n, out))
 }
 
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures;
 #[cfg(test)]
 mod tests;

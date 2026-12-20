@@ -7,4 +7,6 @@ license = "GPL-2.0-or-later"
 rust-version = "1.85"
 publish = false
 
-[dependencies]
+[features]
+# fixtures: costume files built from scratch, for other crates' tests.
+fixtures = []

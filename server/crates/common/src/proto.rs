@@ -327,6 +327,11 @@ pub struct Player {
     pub rank: Option<Rank>,
     #[serde(default)]
     pub is_bot: bool,
+    /// The player's shared skins for the match's build (ours, card 2202,
+    /// `docs/design/skins-sync.md`): the files the server holds that their lock-in may name. The
+    /// other players' launchers fetch them at match found. Empty (and left out) without any.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skins: Vec<crate::skins::SharedSkin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -551,6 +556,7 @@ mod tests {
                 chat_messages: crate::DEFAULT_CHAT_MESSAGES.iter().map(|s| s.to_string()).collect(),
                 rank: None,
                 is_bot: false,
+                skins: vec![],
             }]),
             stages: Some(vec![]),
             items: Some(0),

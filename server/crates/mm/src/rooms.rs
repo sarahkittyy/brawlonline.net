@@ -175,6 +175,10 @@ pub struct MemberInfo {
     /// P+): a room takes only members of its own.
     #[serde(default)]
     pub game: String,
+    /// The member's shared skins of that build (docs/design/skins-sync.md), for the room game's
+    /// match found.
+    #[serde(default)]
+    pub skins: Vec<common::skins::SharedSkin>,
 }
 
 fn netcode_before_field() -> u32 {
@@ -1870,6 +1874,7 @@ impl RoomBook {
                     chat_messages: common::DEFAULT_CHAT_MESSAGES.iter().map(|s| s.to_string()).collect(),
                     rank: None,
                     is_bot: false,
+                    skins: m.info.skins.clone(),
                 })
             })
             .collect();
@@ -2700,6 +2705,7 @@ impl RoomBook {
                     chat_messages: common::DEFAULT_CHAT_MESSAGES.iter().map(|s| s.to_string()).collect(),
                     rank: None,
                     is_bot: false,
+                    skins: m.info.skins.clone(),
                 }
             })
             .collect();
@@ -2925,6 +2931,7 @@ mod tests {
             pair_room: true,
             netcode: common::client_engine::NETCODE,
             game: String::new(),
+            skins: vec![],
         }
     }
 

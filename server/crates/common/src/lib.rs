@@ -23,6 +23,7 @@ pub mod ranked;
 pub mod ratelimit;
 pub mod rooms;
 pub mod rules;
+pub mod skins;
 pub mod spectate;
 pub mod speed;
 pub mod twos;

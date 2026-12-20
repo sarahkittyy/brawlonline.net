@@ -168,21 +168,23 @@ runtime overlay of the play card is not safe. The plugin reads the bytes from Do
   base slot; at most 5), `skin_reports`. pp_mm may read `account_skins` and `skins (sha256, size,
   status)`; it reads them inside `common::db`'s account lookup (`MmUser::shared_skins`).
 - accounts (`skins.rs`):
-  - `PUT /v1/skins/{sha256}` (logged in, 2 MB body cap, its own rate limit): the bytes must hash to
-    the key and pass `skin_check`; stored once (201), already there (200), taken down (410). Each
-    account may have stored at most 20 files in 24 hours; all skins together at most 2 GB (507 past
-    it).
+  - `PUT /v1/skins/{sha256}` (logged in with a connect code; body at most the stored cap + 64 KiB,
+    413 past it): the bytes must hash to the key and pass `skin_check` (400 `bad_skin` with the
+    reason); stored once (201), already there (200), taken down (410). Rate limit per account: 10 an
+    hour, 20 a day; all skins together at most 2 GiB (507 past it).
   - `GET /v1/skins/{sha256}` (logged in): the file (immutable, `cache-control: private, max-age=1y`),
-    404 unknown, 410 taken down.
+    404 unknown, 410 taken down. Rate limit 300 an hour, 1,500 a day (a busy evening is a few dozen).
   - `GET /v1/me/skins`, `PUT /v1/me/skins` `{skins: [{sha256, game, fighter, baseSlot}]}` (at most
     5, each a stored file not taken down); bumps `users.updated_at` so mm has it within 3 s.
   - `POST /v1/skins/{sha256}/report` `{reason}` (logged in, one per account per skin).
 - mm: `players[].skins` in every match found (queue, rooms, Direct), only the match build's.
 - `pp-admin skins remove <sha256> [--reason]`, `pp-admin skins restore <sha256>`, `pp-admin skins
   reports`.
-- nginx: `location ^~ /v1/skins/` with `client_max_body_size 2m` in the repo's sarahvps2 file (prod's
+- nginx: `location ~ "^/v1/skins/[0-9a-f]{64}$"` with `client_max_body_size 2m` in the repo's sarahvps2 file (prod's
   64k cap would refuse uploads; installing it on prod is a deploy step, not done).
-- Disk: a skin is at most 1.1 MB, 5 shared per account; 2 GB holds about 4,000 at the median.
+- Disk: a skin is at most 1.1 MB, 5 shared per account; 2 GiB holds about 4,500 at the median
+  (467,709 bytes stored). The nightly backup leaves out the skins tables' rows (`pp-backup.sh`):
+  the files are players' own and re-uploaded by their launchers; a lost table costs one upload each.
 
 ## 8. Launcher (built: the Rust pieces)
 
