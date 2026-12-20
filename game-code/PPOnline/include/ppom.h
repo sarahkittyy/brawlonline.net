@@ -201,12 +201,14 @@ namespace PPOM {
     };                    // 0x1C
 
     // 0xE3 GET_RANK response payload (Slippi's RankInfo, ExiSlippi.h:159-167): this player's
-    // rating, an Elo number (there are no rank tiers), and the change of the last ranked set.
+    // rating, an Elo number, the change of the last ranked set, and the rank badge.
     enum RankState { RANK_UNKNOWN = 0, RANK_FETCHING = 1, RANK_READY = 2 };
     struct RankInfo {
         u8 state;         // RankState: unknown (logged out, not read), a set's result on its way, ready
         u8 hasChange;     // 1: `change` is the last ranked set's
-        u8 _pad[2];
+        u8 rank;          // the rank badge (rank_badge_art.h): 1 Bronze 3 .. 19 Legendary; 0 none
+                          // (placing, or a Dolphin before it: that byte was padding, always 0)
+        u8 _pad;
         float rating;
         u32 setsPlayed;
         float change;

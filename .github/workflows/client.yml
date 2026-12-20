@@ -161,6 +161,10 @@ jobs:
           key: gamecode-toolchain-${{ hashFiles('client/tools/gamecode/setup_toolchain.py') }}
       - name: Build
         working-directory: client
+        env:
+          # build.sh fetches the rank badges (not in git, tools/rank-badges/fetch_badges.sh): the
+          # plugin draws them on the Ranked CSS
+          RANK_BADGES_TOKEN: ${{ secrets.RANK_BADGES_TOKEN }}
         run: |
           git submodule update --init --recursive --depth 1 -- game-code
           cache="${CI_CACHE:-$HOME/ci-cache}"; mkdir -p "$cache/toolchains"

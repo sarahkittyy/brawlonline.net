@@ -110,6 +110,7 @@ struct RankInfo
   float rating = 0;
   u32 sets_played = 0;
   std::optional<float> change;  // the last set's change, once known
+  u8 rank = 0;  // the rank badge (User.h RankBadge): 0 none (placing, or not known)
 };
 RankInfo GetRankInfo();
 // rank-display.json in the launcher's online folder (Settings > Appearance > Show Ranking, changed

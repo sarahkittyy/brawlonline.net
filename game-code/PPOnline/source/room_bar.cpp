@@ -28,6 +28,7 @@
 #include "labels.h"
 #include "layout.h"
 #include "ppom.h"
+#include "rank_badge_art.h"
 #include "room_bar.h"
 #include "word_buttons.h"
 
@@ -51,6 +52,15 @@ extern "C" {
         char tag[5][112];
     };
     RoomBarDebug g_roomBar __attribute__((used));
+    // For tests: the Ranked rating's badge (rankBadge): the badge asked for (0 none), frames drawn,
+    // models made, its box (left, bottom, right, top; hand units).
+    struct RankBadgeDebug {
+        u32 badge;
+        u32 drawn;
+        u32 made;
+        float box[4];
+    };
+    RankBadgeDebug g_rankBadge __attribute__((used));
 }
 
 namespace RoomBar {
@@ -778,10 +788,15 @@ namespace RoomBar {
     }
 
     // Each of our models' draws: the camera, the screen's edges and GX's state for the quads.
+    static bool camera(u8* scn);
     static bool begin(u8* scn)
     {
         if (!s.on || s.covered || !s.task) return false;
         if (*(u32*)(s.task + TASK_RULES_OPEN) != 0) return false;
+        return camera(scn);
+    }
+    static bool camera(u8* scn)
+    {
         // The camera: our model's view matrix over its own world matrix (ours sits off the screen).
         float inv[12], cam[12];
         if (!inverse(inv, (const float*)(scn + 0x3C))) return false;
@@ -886,6 +901,41 @@ namespace RoomBar {
     static Callback s_tipCallback = {TIP_VTABLE};
     static Callback s_tagsCallback = {TAGS_VTABLE};
 
+    // ---- The Ranked rating's badge (rankBadge) -------------------------------------------------------
+    // A model of its own (made as the bar's, at the bar's priority) on any character select that
+    // asks for it, drawing one RGB5A3 quad from rank_badge_art.h. Not under P+'s rules menu.
+    static struct {
+        u8* task;
+        u8* obj;
+        int badge;      // 1..RankBadgeArt::COUNT; 0 none
+        float box[4];   // left, bottom, right, top (hand units)
+        u32 frame, drawnFrame;
+        bool failed;
+    } s_badge;
+
+    static void drawBadge(u8* scn)
+    {
+        u8* task = s_badge.task;
+        if (s_badge.drawnFrame == s_badge.frame || s_badge.badge < 1 || s_badge.badge > RankBadgeArt::COUNT ||
+            !task || *(u32*)(task + TASK_RULES_OPEN) != 0 || !camera(scn))
+            return;
+        s_badge.drawnFrame = s_badge.frame;
+        loadTexture(RankBadgeArt::BADGES[s_badge.badge - 1], RankBadgeArt::SIZE, RankBadgeArt::SIZE,
+                    5 /* GX_TF_RGB5A3 */);
+        const float* b = s_badge.box;
+        float xs[4] = {b[0], b[2], b[2], b[0]}, ys[4] = {b[3], b[3], b[1], b[1]};
+        quad4(xs, ys, WHITE, 0.0f, 0.0f, 1.0f, 1.0f);
+        G3D_INVALIDATE(0x7FF);
+        g_rankBadge.drawn++;
+    }
+    static void cbDrawBadge(Callback*, u32 timing, u8* scn, u32, void*)
+    {
+        if (timing == 4) drawBadge(scn);
+    }
+    static void* const BADGE_VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
+                                          (void*)cbDrawBadge, (void*)cbDrawBadge};
+    static Callback s_badgeCallback = {BADGE_VTABLE};
+
     // A model's draws to `cb` (once: the model keeps it).
     static void attach(u8* obj, Callback* cb)
     {
@@ -985,7 +1035,7 @@ namespace RoomBar {
     // Our model: ITEM's, made again at our priority, its animation stopped, off the screen. On a
     // character select whose own ITEM has no such model (REX), the one made from the disc
     // (button_art.h), once it is there.
-    static u8* make(u8* task, int priority)
+    static u8* make(u8* task, int priority, bool count = true)
     {
         if (ButtonArt::pending(task)) return NULL;
         u8* item = Build::cssModel(task, Build::CSS_ITEM);
@@ -1008,7 +1058,7 @@ namespace RoomBar {
         }
         float far[3] = {500.0f, 500.0f, 0.0f};
         SET_POS(obj, far);
-        g_roomBar.made++;
+        if (count) g_roomBar.made++;
         return obj;
     }
 
@@ -1118,10 +1168,42 @@ namespace RoomBar {
         return pos[0] >= L.x0 && pos[1] >= L.y0 && pos[1] <= L.y1 ? -1 : 0;
     }
 
+    void rankBadge(int badge, const float* box)
+    {
+        u8* task = cssTask();
+        if (task != s_badge.task) {
+            s_badge.task = task;
+            s_badge.obj = NULL;   // (the old one went with its task: taskGone)
+            s_badge.failed = false;
+        }
+        s_badge.badge = task && badge >= 1 && badge <= RankBadgeArt::COUNT ? badge : 0;
+        g_rankBadge.badge = (u32)s_badge.badge;
+        if (!s_badge.badge) return;
+        if (!s_badge.obj && !s_badge.failed) {
+            s_badge.obj = make(task, PRIORITY, false);
+            if (s_badge.obj) {
+                g_rankBadge.made++;
+            } else if (!ButtonArt::pending(task)) {
+                s_badge.failed = true;   // (no model to draw from on this task: no badge)
+            }
+        }
+        if (!s_badge.obj) return;
+        for (int k = 0; k < 4; k++) s_badge.box[k] = box[k];
+        for (int k = 0; k < 4; k++) g_rankBadge.box[k] = box[k];
+        s_badge.frame++;
+        attach(s_badge.obj, &s_badgeCallback);
+    }
+
     // The task's destructor: our model goes with it (rules_button.cpp's hook calls this first; the
     // scene group is already gone, so it is deleted as the task deletes its own).
     void taskGone(u8* task)
     {
+        if (task && task == s_badge.task) {
+            if (s_badge.obj) destroy(s_badge.obj);
+            s_badge.obj = NULL;
+            s_badge.task = NULL;
+            s_badge.badge = 0;
+        }
         if (task && task == s.task && s.obj) {
             destroy(s.obj);
             if (s.tip) destroy(s.tip);

@@ -1982,6 +1982,7 @@ def mac_build(args: argparse.Namespace) -> None:
         say("building the plugin for this commit here first")
         below_normal_priority()
         prepare_worktree(sha)
+        copy_rank_badges(SRC, log)   # the plugin's rank badges are made from them (bug #884)
         run([bash(), "./build.sh"], cwd=SRC / "game-code", log=log)
     # (its three files, one per kind of build: game-code/build.sh; stage-plugin.js takes the
     # mods' two from beside Project+'s own)

@@ -84,8 +84,12 @@ async fn sets_place_players_and_the_settle_matches_the_replay() {
     // counts sets: "N more" drops by one every set and the rank comes with the fifth.
     for n in 0..12i64 {
         let winner = if n % 4 == 3 { &b } else { &a };
-        play_set(&stack, &a, &b, winner, n).await;
+        let id = play_set(&stack, &a, &b, winner, n).await;
         let r = user_rank(&stack, &a).await;
+        // The set's result carries the same rank (the game's badge after a set, bug report #884).
+        let (st, res) = stack.get(&format!("/v1/ranked/result?matchId={id}&uid={}", a.uid), None).await;
+        assert_eq!(st, 200, "{res}");
+        assert_eq!(res["rating"]["rank"], r["tier"], "set {n}: {res}");
         let left = r["setsToPlace"].as_u64().unwrap();
         let played = n as u32 + 1;
         assert_eq!(left, u64::from(ranked::PLACEMENT_SETS.saturating_sub(played)), "set {n}: {r}");

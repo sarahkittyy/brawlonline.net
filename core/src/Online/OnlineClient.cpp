@@ -653,6 +653,7 @@ picojson::object OnlineStatus()
   r["rank_state"] = picojson::value(static_cast<double>(rank.state));
   r["user_rating"] = picojson::value(static_cast<double>(rank.rating));
   r["sets_played"] = picojson::value(static_cast<double>(rank.sets_played));
+  r["rank_badge"] = picojson::value(static_cast<double>(rank.rank));
   o["ranked"] = picojson::value(r);
   return o;
 }

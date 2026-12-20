@@ -71,9 +71,17 @@ struct UserInfo
 
   float ranked_rating = 0;
   int ranked_update_count = 0;
+  // The rank badge (RankBadge): 0 none (placing, or not known), else 1 (Bronze 3) .. 19 (Legendary).
+  u8 ranked_rank = 0;
   int ranked_global_placement = 0;
   int ranked_regional_placement = 0;
 };
+
+// The rank badge of a rank as the accounts service writes it (`{"tier": "gold", "division": 2}`,
+// docs/design/ranked-tiers.md): 1 (Bronze 3) .. 19 (Legendary), common::ranked's rank index + 1;
+// 0 for none or anything else. GET_RANK passes it to the game, which draws that badge (bug report
+// #884).
+u8 RankBadge(const std::string& tier, int division);
 
 // The online status the game shows (Slippi's GET_ONLINE_STATUS app state).
 enum class AppState : u8
@@ -111,8 +119,8 @@ public:
   void LogOut();
   // The mm server sends latestVersion with "out of date" errors.
   void OverwriteLatestVersion(const std::string& version);
-  // A ranked set's result carries the new rating (Online/Ranked.h).
-  void SetRankedRating(float rating, int sets_played);
+  // A ranked set's result carries the new rating and rank badge (Online/Ranked.h).
+  void SetRankedRating(float rating, int sets_played, u8 rank);
   // The game whose Ranked the rank is of: mm's id of the running build (hello-resp `game`;
   // docs/design/pplus-mods.md section 8), "" for P+. A change fetches the rank again (in the
   // background), as `/user/{uid}?game=`.

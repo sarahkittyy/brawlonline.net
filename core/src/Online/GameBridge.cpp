@@ -413,7 +413,7 @@ constexpr u8 PV_WII = 0x01;
 constexpr u32 CSQ_INDEX = 4, CSQ_INPUT = 8;
 // CodeSuggestion response payload: found, len, pad[2], index u32, code u16[9]
 constexpr u32 CS_INDEX = 4, CS_CODE = 8;
-// RankInfo response payload: state, hasChange, pad[2], rating f32, setsPlayed u32, change f32
+// RankInfo response payload: state, hasChange, rank (the badge), pad, rating f32, setsPlayed u32, change f32
 constexpr u32 RK_RATING = 4, RK_SETS = 8, RK_CHANGE = 12;
 // GameStep response payload: active, type, myTurn, count, toSss, mayLock, nKinds, seconds,
 // kinds[40], text u16[64]
@@ -1021,8 +1021,9 @@ void PutU32(std::vector<u8>& buf, u32 off, u32 v)
   buf[off + 3] = static_cast<u8>(v);
 }
 
-// Slippi's GET_RANK (the CSS rank box, RankInfo.c): this player's Elo rating and the change of
-// the last ranked set. There are no rank tiers.
+// Slippi's GET_RANK (the CSS rank box, RankInfo.c): this player's Elo rating, the change of the
+// last ranked set, and the rank badge beside the rating (payload byte 2, ppom.h RankInfo.rank; bug
+// report #884).
 // The launcher's Show Ranking off: no rating (state Unknown), so the CSS shows none.
 Response RankResponse()
 {
@@ -1032,12 +1033,14 @@ Response RankResponse()
   r.cmd = CMD_GET_RANK;
   r.payload[0] = static_cast<u8>(info.state);
   r.payload[1] = info.change ? 1 : 0;
+  r.payload[2] = info.rank;
   PutU32(r.payload, RK_RATING, std::bit_cast<u32>(info.rating));
   PutU32(r.payload, RK_SETS, info.sets_played);
   PutU32(r.payload, RK_CHANGE, std::bit_cast<u32>(info.change.value_or(0.0f)));
-  r.summary = fmt::format("GET_RANK state={} rating={:.1f} sets={}{}", u8(info.state), info.rating,
+  r.summary = fmt::format("GET_RANK state={} rating={:.1f} sets={}{}{}", u8(info.state), info.rating,
                           info.sets_played,
-                          info.change ? fmt::format(" change={:+.1f}", *info.change) : std::string());
+                          info.change ? fmt::format(" change={:+.1f}", *info.change) : std::string(),
+                          info.rank ? fmt::format(" rank={}", info.rank) : std::string());
   return r;
 }
 

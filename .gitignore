@@ -30,3 +30,5 @@ __pycache__/
 # files; tools/rank-badges/fetch_badges.sh puts them here at build time.
 /launcher/src/renderer/components/rank_badge/images/
 /website/assets/ranks/
+# ... and the plugin's copy of them (tools/gamecode/rank_badge_art.py, run by game-code/build.sh).
+/game-code/PPOnline/include/rank_badge_art.h

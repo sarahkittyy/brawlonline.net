@@ -126,6 +126,7 @@ u64 s_reports_failed = 0;
 bool s_result_pending = false;
 std::optional<float> s_rating;  // newer than the user's, once a result arrived
 std::optional<u32> s_sets_played;
+std::optional<u8> s_rank;  // the rank badge a result gave (User.h RankBadge), with s_rating
 std::optional<float> s_change;
 // A set whose result was still on its way when a search started (OnSearch): its change is not
 // shown when it arrives.
@@ -250,6 +251,7 @@ Outcome FetchResult(const std::string& match_id)
 
   std::optional<float> after, change;
   std::optional<u32> sets;
+  u8 rank = 0;
   if (const auto r = o->find("rating"); r != o->end() && r->second.is<picojson::object>())
   {
     const auto& ro = r->second.get<picojson::object>();
@@ -259,6 +261,16 @@ Outcome FetchResult(const std::string& match_id)
       change = static_cast<float>(*v);
     if (const auto v = Number(ro, "setsPlayed"); v && *v >= 0)
       sets = static_cast<u32>(*v);
+    // `rank` (a server before it has none: no badge until the next /user read)
+    if (const auto k = ro.find("rank"); k != ro.end() && k->second.is<picojson::object>())
+    {
+      const auto& ko = k->second.get<picojson::object>();
+      const auto tier = ko.find("tier");
+      const auto division = Number(ko, "division");
+      if (tier != ko.end() && tier->second.is<std::string>())
+        rank = RankBadge(tier->second.get<std::string>(),
+                         division && *division >= 1 && *division <= 3 ? static_cast<int>(*division) : 0);
+    }
   }
   {
     std::lock_guard lk(s_mutex);
@@ -267,12 +279,15 @@ Outcome FetchResult(const std::string& match_id)
     if (match_id != s_change_dropped)
       s_change = change.value_or(0.0f);
     if (after)
+    {
       s_rating = after;
+      s_rank = rank;
+    }
     if (sets)
       s_sets_played = sets;
   }
   if (after && sets)
-    Client::GetUser().SetRankedRating(*after, static_cast<int>(*sets));
+    Client::GetUser().SetRankedRating(*after, static_cast<int>(*sets), rank);
   NOTICE_LOG_FMT(NETPLAY, "Ranked: set {} {}: rating {} ({:+.1f})", match_id, status,
                  after ? fmt::format("{:.1f}", *after) : std::string("unchanged"),
                  change.value_or(0.0f));
@@ -758,6 +773,7 @@ RankInfo GetRankInfo()
   info.rating = s_rating.value_or(ui.ranked_rating);
   info.sets_played = s_sets_played.value_or(static_cast<u32>(std::max(ui.ranked_update_count, 0)));
   info.change = s_change;
+  info.rank = s_rating ? s_rank.value_or(0) : ui.ranked_rank;
   if (s_result_pending || user.GetFetchStatus() == UserFetchStatus::Fetching)
     info.state = RankInfo::State::Fetching;
   else if (s_rating || user.GetFetchStatus() == UserFetchStatus::Fetched)
