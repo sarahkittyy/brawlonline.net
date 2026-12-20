@@ -398,6 +398,10 @@ impl SettingsManager {
         self.get().settings.enable_stream_games
     }
 
+    pub fn get_show_others_skins(&self) -> bool {
+        self.get().settings.show_others_skins
+    }
+
     pub fn get_netplay_network(&self) -> String {
         self.get().settings.netplay_network
     }

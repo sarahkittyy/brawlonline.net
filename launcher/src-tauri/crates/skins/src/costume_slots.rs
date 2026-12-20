@@ -67,6 +67,11 @@ pub fn preview_kinds() -> Vec<u8> {
     FIGHTERS.iter().map(|f| f.0).collect()
 }
 
+/// The gmCharacterKind of Masquerade's cosmetic id `cosmetic` (the skin library's `fighter`).
+pub fn kind_for_cosmetic(cosmetic: u8) -> Option<u32> {
+    FIGHTERS.iter().find(|f| f.1 == cosmetic).map(|f| u32::from(f.0))
+}
+
 pub fn knows_fighter(kind: u32) -> bool {
     fighter(kind).is_some()
 }
@@ -118,6 +123,9 @@ mod tests {
         assert_eq!(costume_file_path("/Project+", 0, 15).unwrap(), "/Project+/pf/fighter/mario/FitMario15.pac");
         assert_eq!(masq_path("/Project+", 0x33).unwrap(), "/Project+/pf/info/costumeslots/40.masq");
         assert_eq!(masq_path("/Project+", 0x11), None);
+        assert_eq!(kind_for_cosmetic(40), Some(0x33));
+        assert_eq!(kind_for_cosmetic(17), Some(0x13));
+        assert_eq!(kind_for_cosmetic(27), None);
     }
 
     #[test]

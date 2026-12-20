@@ -457,6 +457,38 @@ impl AccountsHttpClient {
         self.bytes("GET", &format!("/v1/room-saves/{}", encode_uri_component(key)), opts).await
     }
 
+    /// A skin file (accounts `skins.rs`, docs/design/skins-sync.md §7), keyed by its SHA-256: 201
+    /// stored, 200 already there; a 400 `bad_skin` when the server's checks refuse it, 410 when it was
+    /// taken down.
+    pub async fn upload_skin(&self, token: &str, sha256: &str, file: Vec<u8>) -> Result<(), Thrown> {
+        let opts = Opts { token: Some(token), raw: Some((file, "application/octet-stream")), timeout_ms: Some(UPLOAD_TIMEOUT_MS), ..Opts::default() };
+        self.json("PUT", &format!("/v1/skins/{}", encode_uri_component(sha256)), opts).await?;
+        Ok(())
+    }
+
+    /// The skin file `sha256` (404 unknown, 410 taken down).
+    pub async fn skin(&self, token: &str, sha256: &str) -> Result<Vec<u8>, Thrown> {
+        let opts = Opts { token: Some(token), binary: true, timeout_ms: Some(REQUEST_TIMEOUT_MS), ..Opts::default() };
+        self.bytes("GET", &format!("/v1/skins/{}", encode_uri_component(sha256)), opts).await
+    }
+
+    /// The account's shared skins: `{ skins: [{ sha256, game, fighter, baseSlot, size }] }`.
+    pub async fn my_skins(&self, token: &str) -> Result<Js, Thrown> {
+        self.json("GET", "/v1/me/skins", Opts { token: Some(token), ..Opts::default() }).await
+    }
+
+    /// Replaces the account's shared skins (at most 5, each a file the server stores).
+    pub async fn set_my_skins(&self, token: &str, skins: &Js) -> Result<Js, Thrown> {
+        self.json("PUT", "/v1/me/skins", Opts { token: Some(token), body: object(&[("skins", skins)]), ..Opts::default() }).await
+    }
+
+    /// Reports a skin to the admins (once per account and skin).
+    pub async fn report_skin(&self, token: &str, sha256: &str, reason: &Js) -> Result<(), Thrown> {
+        let path = format!("/v1/skins/{}/report", encode_uri_component(sha256));
+        self.json("POST", &path, Opts { token: Some(token), body: object(&[("reason", reason)]), ..Opts::default() }).await?;
+        Ok(())
+    }
+
     async fn json(&self, method: &str, path: &str, opts: Opts<'_>) -> Result<Js, Thrown> {
         // (each request on the heap: the fetch's future is large, and the manager's futures nest it)
         match Box::pin(self.request(method, path, opts)).await? {

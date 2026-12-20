@@ -9,4 +9,5 @@ pub mod ipc;
 pub mod preview_replay;
 pub mod preview_service;
 pub mod setup;
+pub mod sync;
 pub mod types;

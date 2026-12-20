@@ -24,6 +24,9 @@ sha2 = "0.11"
 flate2 = { version = "1", features = ["zlib-rs"] }
 crc32fast = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+# Skins online: the checks of a skin file, the same source the accounts server runs (docs/design/skins-sync.md §4).
+skin_check = { path = "../../../../server/crates/skin_check" }
 
 [dev-dependencies]
+skin_check = { path = "../../../../server/crates/skin_check", features = ["fixtures"] }
 tokio = { workspace = true, features = ["test-util"] }

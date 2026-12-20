@@ -108,8 +108,9 @@ Measured in a player's log (bug report 225, Unranked, P+ 3.2.1, 139 ms connect):
   3. an ARC whose every entry lies inside the file; at least one entry is a BRRES;
   4. every BRRES: its root and resource groups inside it, every sub-file inside it, only the
      sub-file kinds a costume has (MDL0, TEX0, PLT0, CHR0, CLR0, SRT0, PAT0, VIS0, SHP0, SCN0);
-  5. exactly one MDL0 with a bone group: every bone inside the MDL0, its name inside, parent links
-     pointing at bones of the same group, no cycles, at most 512 bones;
+  5. at least one MDL0 (a costume file may hold several: 1,571 in the card's 570 costumes), each
+     version 9 with its sections inside it, every bone inside the MDL0, its name inside, parent
+     links pointing at bones of the same model, no cycles, at most 512 bones;
   6. the skeleton (each bone's name, parent, flags, billboard mode, scale/rotation/translation and
      its two 3x4 matrices) gives a canonical byte string; the launcher compares it with the stock
      costume of the base slot on its card (the server stores its SHA-256 for the record).
@@ -189,19 +190,30 @@ runtime overlay of the play card is not safe. The plugin reads the bytes from Do
 ## 8. Launcher (built: the Rust pieces)
 
 `crates/skins/src/sync/`:
-- `mod.rs`: the protocol types, `SkinSource` (the library seam, stubbed), `SharedSkin`.
-- `check.rs`: the receiver's checks: `skin_check` plus the card's per-fighter unpacked maximum and
-  the base slot's skeleton (read from the card through `Fat32Volume`, cached per card).
+- `mod.rs`: the protocol types (`SharedSkin`, a stand-in `LibrarySkin`), `SkinSource` (the library
+  seam, stubbed by `NoLibrary`), `SkinServer` (the accounts calls; the app wires
+  `AccountsHttpClient::{upload_skin, skin, my_skins, set_my_skins, report_skin}` to it).
+- `check.rs`: the receiver's checks: size and SHA-256 as listed, `skin_check` within the card's
+  largest stock costume of that fighter, and the base slot's skeleton (`CardStock` reads Masquerade's
+  list and the costume files through `Fat32Volume`, once each).
 - `cache.rs`: the download cache (100 MB, LRU by last use, `index.json`, files named by sha256,
   pinned while a session names them).
-- `fetch.rs`: `SkinFetcher`: a want list in, ready files out; smallest first, the lock-in's first;
-  every file hashed and checked before it counts; at most 2 at once; never anything with the setting
-  off.
+- `fetch.rs`: `SkinFetcher`: `start_session(want, show)`, `lock_in_heard(sha)`, `run()` -> ready
+  files; smallest first, the lock-in's first; cached files re-hashed and re-checked, new ones checked
+  before they are cached; refused, unknown or taken-down files not asked again that session, a
+  network failure retried by the next `run`; at most 2 at once; nothing with the setting off.
 - `decide.rs`: the setup rule (§3) and the clash rule (§1) as pure functions, mirrored by the core.
-- `upload.rs`: what to share (enabled, passes the checks, 5 newest) and the upload calls.
-- `online_files.rs`: `Online/skins.json` (launcher -> game: `own`, `ready`, `show`) and reading
-  `game-status.json` `skins` (game -> launcher: `want`, `match`).
-- Setting `showOthersSkins` (default true) in the settings crate.
+- `upload.rs`: `to_share` (enabled, passes the checks, 5 newest) and `sync_shared` (uploads what the
+  server's list lacks, then sets the list; other builds' entries kept after this build's, 5 in all;
+  a file the server refuses is left out).
+- `online_files.rs`: `Online/skins.json` (launcher -> game: `show`; `own`, every enabled library
+  skin with this machine's slot and file number, so any extra slot becomes its base slot in the
+  lock-in; `ready`, the checked files with size and path) and reading `game-status.json` `skins`
+  (game -> launcher: `session`, `want`, `first`).
+- Setting `showOthersSkins` (default true) in the settings crate; not yet in `src/settings/types.ts`
+  and no row on the Settings page.
+- The wire's `fighter` is Masquerade's cosmetic id (the library's `fighter`);
+  `costume_slots::kind_for_cosmetic` gives the gmCharacterKind for the card's paths.
 
 ## 9. The seam with the library (branch skins-library)
 
@@ -216,14 +228,19 @@ goes over the wire is `{fighter, baseSlot, sha256}`, never the local extra slot.
 - The plugin's marker-path read and Dolphin's copy (§5); the clash rule's skin term in the plugin.
 - The launcher's wiring of `SkinFetcher` to the running Dolphin (the service loop), the upload on
   enable, the Settings row, replays/spectators fetching (§6).
-- Portraits and stock icons of a shown skin (the in-match model only for now).
+- Portraits and stock icons of a shown skin (the in-match model only for now), and companions
+  (Kirby's hats, Zelda/Sheik, Nana): only the one Fit file is sent; the companions stay stock on the
+  other machines.
+- Until the core and plugin side lands, the library's Play overlay (extra CSS slots at file numbers
+  50+) must stay off online: an opponent has no file at that number.
 
 ## 11. Tests
 
 - `cargo test -p skin_check` (server workspace): LZ inflate bounds, ARC/BRRES/MDL0 refusals, skeleton
-  bytes; an ignored test over every costume of a real card (`SKIN_CHECK_CARD=<sd.raw>`).
-- `cargo test -p e2e --test skins`: upload, dedupe, refusals, limits, shared list, report, takedown,
-  mm's match found carrying the skins; `mm_grants.rs` covers pp_mm reading them.
+  bytes; an ignored test over every costume extracted from a real card (`SKIN_CHECK_DIR=<folder>`).
+- `cargo test -p e2e --test skins`: upload, dedupe, refusals, limits, shared list, report, mm's
+  match found carrying the skins; `mm_grants.rs` covers pp_mm reading them; `cargo test -p admin
+  --test skins_remove`: takedown, restore, reports.
 - `cargo test -p ppo-skins sync`: cache eviction and pinning, fetch order and refusals, the setup and
   clash rules, the files' formats.
 

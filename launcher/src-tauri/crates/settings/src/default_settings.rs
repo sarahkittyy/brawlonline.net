@@ -76,6 +76,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             red_flash_l_cancel: false,
             hold_to_pause: false,
             enable_stream_games: true,
+            show_others_skins: true,
             netplay_network: String::new(),
             close_dolphin_after_spectating: true,
             input_display: DEFAULT_INPUT_DISPLAY,
