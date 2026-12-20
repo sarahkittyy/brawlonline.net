@@ -68,7 +68,13 @@ struct Live {
     /// The file tried in it (its overlay's key), if any.
     tried: Option<String>,
     url: String,
+    /// The match's frame when last read at a pick, and since when it has been that (STUCK).
+    frame: Option<(u64, Instant)>,
 }
+
+/// A match whose frame has not moved for this long at a pick is started again (a fighter's file
+/// the game could not open left it waiting for good, and every pick after it went nowhere).
+const STUCK: Duration = if cfg!(test) { Duration::from_millis(300) } else { Duration::from_secs(5) };
 
 pub struct SkinPreviewService {
     deps: PreviewDeps,
@@ -95,8 +101,10 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn fighter(kind: u32, slot: u32) -> Value {
-    json!({ "port": 0, "kind": kind, "costume": slot })
+/// A pick in the match: the costume's number, the slot's in the fighter's Masquerade list (the
+/// game loads Fit<Name><number>.pac: a slot is not its number past the first few).
+fn fighter(kind: u32, costume: u32) -> Value {
+    json!({ "port": 0, "kind": kind, "costume": costume })
 }
 
 impl SkinPreviewService {
@@ -126,6 +134,15 @@ impl SkinPreviewService {
             return Err(SUPERSEDED.into());
         }
         let started = Instant::now();
+        // (A fighter with no list, or a card not read: the slot itself; the start says why.)
+        let card = (self.deps.card)();
+        let kind = req.kind;
+        let costume = match blocking(move || masq_numbers(&card, kind)).await {
+            Ok(numbers) if !numbers.is_empty() => u32::from(
+                *numbers.get(req.slot as usize).ok_or_else(|| "That costume is not on the character select screen.".to_string())?,
+            ),
+            _ => req.slot,
+        };
         let tried = match &req.file {
             Some(file) => Some(self.tried_file(file, req.kind, req.slot).await?),
             None => None,
@@ -133,15 +150,24 @@ impl SkinPreviewService {
         let tried_key = tried.as_ref().map(|t| hex(&Sha256::new().chain_update(t.path.as_bytes()).chain_update(&t.data).finalize())[..24].to_owned());
         // A pick in the match running: the same request with the new fighter.
         if let Some(running) = live.as_mut().filter(|l| l.dolphin.is_open() && l.tried == tried_key) {
-            running.comm.insert("previewFighter".into(), fighter(req.kind, req.slot));
-            running.dolphin.play(running.comm.clone()).await.map_err(|e| e.to_string())?;
-            return Ok(running.url.clone());
+            let status = running.dolphin.read_status().await.ok().flatten();
+            let frame = status.and_then(|s| s.raw_field("frame").as_ref().and_then(Value::as_u64));
+            let stuck = matches!((frame, running.frame), (Some(f), Some((g, since))) if f == g && since.elapsed() > STUCK);
+            if !stuck {
+                if frame.is_some() && frame != running.frame.map(|(f, _)| f) {
+                    running.frame = frame.map(|f| (f, Instant::now()));
+                }
+                running.comm.insert("previewFighter".into(), fighter(req.kind, costume));
+                running.dolphin.play(running.comm.clone()).await.map_err(|e| e.to_string())?;
+                return Ok(running.url.clone());
+            }
+            LOG.warn(format!("Preview: the match has stood at frame {} for over {} s; starting it again", frame.unwrap_or(0), STUCK.as_secs()));
         }
         if let Some(old) = live.take() {
             let _ = old.dolphin.close().await;
         }
         let what = format!("{}/{}{}", req.kind, req.slot, if tried.is_some() { " (a file tried)" } else { "" });
-        let result = self.start(&req, tried, tried_key).await;
+        let result = self.start(&req, costume, tried, tried_key).await;
         LOG.info(format!(
             "Preview {what}: {} in {} ms",
             if result.is_ok() { "started" } else { "failed" },
@@ -178,7 +204,7 @@ impl SkinPreviewService {
         Ok(CardFile { path, data })
     }
 
-    async fn start(&self, req: &SkinPreviewRequest, tried: Option<CardFile>, tried_key: Option<String>) -> Result<Live, String> {
+    async fn start(&self, req: &SkinPreviewRequest, costume: u32, tried: Option<CardFile>, tried_key: Option<String>) -> Result<Live, String> {
         if (self.deps.render_busy)() {
             return Err(RENDER_BUSY.into());
         }
@@ -209,7 +235,7 @@ impl SkinPreviewService {
         comm.insert("preview".into(), json!(true));
         comm.insert("previewLoop".into(), json!(PREVIEW_LOOP_FROM));
         comm.insert("previewView".into(), json!({ "width": VIEW_WIDTH, "height": VIEW_HEIGHT, "fps": VIEW_FPS }));
-        comm.insert("previewFighter".into(), fighter(req.kind, req.slot));
+        comm.insert("previewFighter".into(), fighter(req.kind, costume));
         comm.insert("commandId".into(), json!(command_id));
         let port = async {
             dolphin.play(comm.clone()).await.map_err(|e| e.to_string())?;
@@ -236,7 +262,7 @@ impl SkinPreviewService {
         }
         .await;
         match port {
-            Ok(port) => Ok(Live { dolphin, comm, tried: tried_key, url: format!("http://127.0.0.1:{port}/{command_id}") }),
+            Ok(port) => Ok(Live { dolphin, comm, tried: tried_key, url: format!("http://127.0.0.1:{port}/{command_id}"), frame: None }),
             Err(err) => {
                 let _ = dolphin.close().await;
                 Err(err)
@@ -264,8 +290,10 @@ mod tests {
         card: String,
         overlay: Option<CardOverlay>,
         log: Arc<Mutex<Vec<Played>>>,
-        status: Mutex<Option<ReplayPlaybackStatus>>,
+        status: Mutex<Option<Value>>,
         open: Arc<Mutex<bool>>,
+        /// The match's frame in its status (none: not given).
+        frame: Arc<Mutex<Option<u64>>>,
     }
 
     impl RenderDolphin for Fake {
@@ -276,14 +304,21 @@ mod tests {
                     None => None,
                 };
                 let raw = json!({ "commandId": comm["commandId"], "state": "playing", "viewPort": 4242 });
-                *self.status.lock().unwrap() = Some(ReplayPlaybackStatus::from_raw(raw));
+                *self.status.lock().unwrap() = Some(raw);
                 self.log.lock().unwrap().push(Played { comm, overlay });
                 Ok(())
             }
             .boxed()
         }
         fn read_status(&self) -> BoxFuture<'_, DolphinResult<Option<ReplayPlaybackStatus>>> {
-            async move { Ok(self.status.lock().unwrap().clone()) }.boxed()
+            async move {
+                let mut raw = self.status.lock().unwrap().clone();
+                if let (Some(raw), Some(frame)) = (raw.as_mut(), *self.frame.lock().unwrap()) {
+                    raw["frame"] = json!(frame);
+                }
+                Ok(raw.map(ReplayPlaybackStatus::from_raw))
+            }
+            .boxed()
         }
         fn is_open(&self) -> bool {
             *self.open.lock().unwrap()
@@ -298,6 +333,7 @@ mod tests {
         service: Arc<SkinPreviewService>,
         log: Arc<Mutex<Vec<Played>>>,
         launched: Arc<Mutex<usize>>,
+        frame: Arc<Mutex<Option<u64>>>,
         tmp: std::path::PathBuf,
     }
 
@@ -317,18 +353,19 @@ mod tests {
         let log = Arc::new(Mutex::new(Vec::new()));
         let launched = Arc::new(Mutex::new(0));
         let card = card.to_string_lossy().into_owned();
-        let (c1, c2, l, n) = (card.clone(), card.clone(), log.clone(), launched.clone());
+        let frame = Arc::new(Mutex::new(None));
+        let (c1, c2, l, n, fr) = (card.clone(), card.clone(), log.clone(), launched.clone(), frame.clone());
         let service = SkinPreviewService::new(PreviewDeps {
             folder: tmp.to_string_lossy().into_owned(),
             card: Arc::new(move || c1.clone()),
             launch: Arc::new(move |overlay| {
                 *n.lock().unwrap() += 1;
-                Arc::new(Fake { card: c2.clone(), overlay, log: l.clone(), status: Mutex::new(None), open: Arc::new(Mutex::new(true)) })
+                Arc::new(Fake { card: c2.clone(), overlay, log: l.clone(), status: Mutex::new(None), open: Arc::new(Mutex::new(true)), frame: fr.clone() })
             }),
             render_busy: Arc::new(move || busy),
             poll: Duration::from_millis(1),
         });
-        Rig { service, log, launched, tmp }
+        Rig { service, log, launched, frame, tmp }
     }
 
     fn req(kind: u32, slot: u32, file: Option<&Path>) -> SkinPreviewRequest {
@@ -357,8 +394,9 @@ mod tests {
         assert_eq!(first["preview"], true);
         assert_eq!(first["previewLoop"], PREVIEW_LOOP_FROM);
         assert_eq!(first["previewView"]["height"], VIEW_HEIGHT);
-        assert_eq!(first["previewFighter"], json!({ "port": 0, "kind": 0, "costume": 1 }));
-        // (The pick: the same request, another fighter.)
+        // (Mario's slot 1 is his costume 06: the number goes to the game.)
+        assert_eq!(first["previewFighter"], json!({ "port": 0, "kind": 0, "costume": 6 }));
+        // (The pick: the same request, another fighter; one with no list on the card: the slot.)
         assert_eq!(log[1].comm["commandId"], first["commandId"]);
         assert_eq!(log[1].comm["previewFighter"], json!({ "port": 0, "kind": 7, "costume": 2 }));
         assert!(log[0].overlay.is_none());
@@ -386,6 +424,32 @@ mod tests {
         assert!(overlay.windows(512).any(|w| w == first));
         assert!(log[3].overlay.is_none());
         drop(log);
+        std::fs::remove_dir_all(rig.tmp).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_slot_past_the_fighters_list_is_refused() {
+        let rig = setup("past", false);
+        rig.service.show(req(0, 2, None)).await.unwrap();
+        assert_eq!(rig.service.show(req(0, 3, None)).await.unwrap_err(), "That costume is not on the character select screen.");
+        assert_eq!(rig.log.lock().unwrap().len(), 1);
+        std::fs::remove_dir_all(rig.tmp).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_match_that_stopped_moving_starts_again_at_the_next_pick() {
+        let rig = setup("stuck", false);
+        rig.service.show(req(0, 0, None)).await.unwrap();
+        *rig.frame.lock().unwrap() = Some(900);
+        rig.service.show(req(0, 1, None)).await.unwrap();
+        // (Moving: the same match.)
+        *rig.frame.lock().unwrap() = Some(960);
+        rig.service.show(req(0, 2, None)).await.unwrap();
+        assert_eq!(*rig.launched.lock().unwrap(), 1);
+        tokio::time::sleep(STUCK + Duration::from_millis(50)).await;
+        let url = rig.service.show(req(0, 1, None)).await.unwrap();
+        assert_eq!(url, "http://127.0.0.1:4242/skins-live-2");
+        assert_eq!(*rig.launched.lock().unwrap(), 2);
         std::fs::remove_dir_all(rig.tmp).unwrap();
     }
 

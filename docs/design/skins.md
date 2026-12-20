@@ -98,8 +98,11 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   waits for the match to play and the status' `viewPort`. The page gets
   `http://127.0.0.1:<port>/<commandId>`.
 - Each later pick writes the same request again with another `previewFighter` (Dolphin reads the
-  comm file every 40 ms while a live view runs). A pick that waited while a newer one came answers
-  "superseded" and the page drops it. Another file tried, or none after one, starts the match
+  comm file every 40 ms while a live view runs). Its `costume` is the costume's number, the slot's
+  entry in the fighter's Masquerade list (the game loads `Fit<Name><number>.pac`; a slot past the
+  first few is not its number, and a number with no file left the game waiting on it for good); a
+  slot past the list is refused. A match whose frame has not moved for 5 s at a pick is started
+  again. A pick that waited while a newer one came answers "superseded" and the page drops it. Another file tried, or none after one, starts the match
   again with its overlay (about the boot's time). `skins_stopPreview` (the tab closed) closes the
   Dolphin.
 - It is the render Dolphin (one User folder, `DolphinManager::launch_skin_preview_dolphin`), so a
@@ -144,8 +147,13 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   `+0x05` costume, `+0x06` cleared; P+'s debug switcher, `Project+/Source/Project+/Debug/
   modifiedDebug.asm`, writes the same bytes and nothing else). The game itself takes the fighter
   out and puts the new one in where the match started it: about 25-35 frames, standing or
-  mid-walk (measured: Fox 0.56-0.61 s, Peach 0.73 s from the comm file's write). A pick made
-  before GO! waits for it. The walk starts again from Settle.
+  mid-walk. A pick made before GO! waits for it. The walk starts again from Settle.
+- **A swap is a cut** (`PreviewSwapStart`): with no fighter for those frames the camera pulls back
+  to the stage and comes in again on the new one at the start spot, a jump. So at a pick the
+  picture is held (`LiveView::SetHeld`) and the match runs unthrottled until the new fighter has
+  stood `PREVIEW_SWAP_SETTLE` (20) frames past Settle, then `PREVIEW_DRAWN_BEFORE` (30) at the
+  game's speed, and the picture goes on: about 100 frames, the picture back 0.7 s after the pick
+  (Fox, Peach in the harness). A pick during a swap starts it again.
 - **The picture** (`"previewView"`, `VideoCommon/LiveView.h`): served on a free port of
   127.0.0.1 as `multipart/x-mixed-replace` JPEG frames (an `<img>`'s motion JPEG), any path, at
   most 4 watchers. The frame dumper reads frames back at the view's size (`LiveView::FitSize`,

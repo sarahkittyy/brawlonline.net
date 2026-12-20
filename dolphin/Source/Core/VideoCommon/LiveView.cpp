@@ -62,6 +62,7 @@ std::atomic<int> s_port{0};
 std::atomic<int> s_width{640};
 std::atomic<int> s_height{360};
 std::atomic<int> s_interval_us{1'000'000 / 30};
+std::atomic<bool> s_held{false};
 std::vector<Socket> s_watchers;
 std::atomic<size_t> s_watching{0};
 std::unique_ptr<Common::SocketContext> s_sockets;
@@ -246,6 +247,7 @@ int Start(int width, int height, int fps)
   s_width = std::clamp(width, 64, 1920) & ~1;
   s_height = std::clamp(height, 64, 1080) & ~1;
   s_interval_us = 1'000'000 / std::clamp(fps, 1, 60);
+  s_held = false;
   if (s_run)
     return s_port;
   s_sockets = std::make_unique<Common::SocketContext>();
@@ -300,6 +302,11 @@ int Port()
   return s_port;
 }
 
+void SetHeld(bool held)
+{
+  s_held = held;
+}
+
 bool Watched()
 {
   return s_run && s_watching != 0;
@@ -307,7 +314,7 @@ bool Watched()
 
 bool WantsFrames()
 {
-  if (!s_run || s_watching == 0)
+  if (!s_run || s_watching == 0 || s_held)
     return false;
   // At 60 a second every frame the game shows. (The time is the last frame's arrival from the
   // readback, a few ms after its present: an interval of 16.7 ms, even three quarters of it, let

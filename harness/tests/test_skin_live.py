@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import socket
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -81,6 +82,35 @@ def _frame_rate(port: int, secs: float = 3.0) -> float:
             break
     s.close()
     return count / (time.monotonic() - start)
+
+
+class _Arrivals:
+    """When the view's JPEG frames come, read on a thread until stop()."""
+
+    def __init__(self, port: int) -> None:
+        self.times: list[float] = []
+        self._stop = False
+        self._sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+        self._sock.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        buf = b""
+        while not self._stop:
+            try:
+                buf += self._sock.recv(1 << 20)
+            except OSError:
+                return
+            while (at := buf.find(b"\xff\xd9")) >= 0:
+                buf = buf[at + 2:]
+                self.times.append(time.monotonic())
+
+    def stop(self) -> list[float]:
+        self._stop = True
+        self._sock.close()
+        self._thread.join(5)
+        return list(self.times)
 
 
 def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
@@ -160,6 +190,8 @@ def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) ->
     print("frame sizes:", [len(f) for f in frames])
     for name, costume in (("fox", 2), ("peach", 0)):
         kind = B.CHAR_KIND[name]
+        watch = _Arrivals(port)
+        time.sleep(0.5)
         t0 = time.monotonic()
         request(kind, costume)
         while True:
@@ -172,6 +204,15 @@ def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) ->
         print(f"{name}: in {took:.2f} s")
         # (About 0.6 s; the fighter's files read from a cold disk take longer.)
         assert took < 3.0, f"{name} took {took:.2f} s"
+        # The picture is held while the fighter is swapped in (no fighter, the camera pulling back
+        # and in again), and goes on once the new one stands.
+        time.sleep(2.0)
+        times = watch.stop()
+        gaps = [(b - a, b) for a, b in zip(times, times[1:]) if b > t0]
+        held, back = max(gaps)
+        print(f"{name}: picture held {held:.2f} s, on again {back - t0:.2f} s after the pick")
+        assert held > 0.3, f"the picture was not held ({held:.2f} s)"
+        assert back - t0 < 3.0, f"the picture came back {back - t0:.2f} s after the pick"
 
     # The walk: away and back, many times over, past the file's last frame, never off the stage.
     xs: list[float] = []
@@ -184,8 +225,8 @@ def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) ->
     s = status()
     print(f"x from {xs[0]:.1f}: min {min(xs):.1f}, max {max(xs):.1f}, last {xs[-1]:.1f}; frame {s.get('frame')}")
     assert s.get("state") == "playing" and s.get("frame", 0) > 1000, s
-    assert min(xs) < xs[0] - 30, "it did not walk away"
-    home = max(xs)
+    home = max(xs)  # (where it stands; the samples may start anywhere on its walk)
+    assert min(xs) < home - 30, "it did not walk away"
     late = xs[len(xs) // 2:]
     assert max(late) > home - 10, "it did not come back"
     assert min(xs) > home - 90, "it walked too far"

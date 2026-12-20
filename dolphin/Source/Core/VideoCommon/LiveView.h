@@ -25,6 +25,9 @@ bool WantsFrames();
 // Whether the view is served and watched (the frame dumper keeps running: FrameDumper's
 // IsFrameDumping, which shuts the dumper down at a frame's end when it is false).
 bool Watched();
+// Holds the picture (no frames taken: the watchers keep the last one) or lets it go on (a live
+// preview's fighter being swapped in: core GameplaySession's PreviewSwapStart).
+void SetHeld(bool held);
 // The frame's size for a picture of `src_width` x `src_height` (even sizes).
 void FitSize(int src_width, int src_height, int* width, int* height);
 // The frame dumper's thread: a frame read back (RGBA8, top-down).

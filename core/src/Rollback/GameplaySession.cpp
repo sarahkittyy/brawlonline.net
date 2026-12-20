@@ -73,6 +73,7 @@
 #include "Core/System.h"
 #include "VideoCommon/AsyncRequests.h"
 #include "VideoCommon/Fifo.h"
+#include "VideoCommon/LiveView.h"
 #include "VideoCommon/Present.h"
 #include "VideoCommon/OnScreenDisplay.h"
 
@@ -1004,6 +1005,11 @@ struct State
     // At the console's speed / its first frame shown (PreviewLoopTop).
     bool preview_paced = false;
     bool preview_shown = false;
+    // A pick being swapped in while the picture is held (PreviewSwapStart): 1 unthrottled until the
+    // new fighter stands, 2 at the console's speed until it shows; and the frame that began it.
+    int preview_swap = 0;
+    s64 preview_swap_at = 0;
+    s64 preview_swap_paced = 0;  // (its frames at the console's speed)
     // A room's game watched from the room CSS (ArmPlayback's `room_watch`, Online/RoomWatch.h):
     // the game leaves the room CSS for its match and comes back to it.
     bool room_watch = false;
@@ -9175,10 +9181,48 @@ constexpr s64 PREVIEW_DRAWN_BEFORE = 30;
 // unthrottled, so the boot, the countdown and the unseen frames go by as fast as the PC runs them;
 // PREVIEW_DRAWN_BEFORE frames before the loop's first frame it goes to the console's speed, and at
 // that frame its picture starts (PreviewShown, Dolphin's LiveView).
+// A swap (PreviewSwapStart) shows the new fighter once it has stood this many frames past the
+// walk's Settle (the camera on it again), plus PREVIEW_DRAWN_BEFORE at the console's speed; at most
+// PREVIEW_SWAP_LIMIT frames unthrottled (a fighter that never stands).
+constexpr s64 PREVIEW_SWAP_SETTLE = 20;
+constexpr s64 PREVIEW_SWAP_LIMIT = 600;
+
+// A pick while the picture shows, at frame f: the game takes the fighter out and puts the new one
+// in at the match's start (about 25 frames with no fighter, the camera pulling back to the stage
+// and in again: a jump). The picture is held (LiveView::SetHeld) and the match runs unthrottled
+// until the new fighter stands and the camera is on it, then PREVIEW_DRAWN_BEFORE frames at the
+// console's speed, and the picture goes on from there: a cut from the old fighter to the new.
+void PreviewSwapStart(State::Playback& pb, s64 f)
+{
+  pb.preview_swap = 1;
+  pb.preview_swap_at = f;
+  LiveView::SetHeld(true);
+  if (Config::Get(Config::MAIN_EMULATION_SPEED) != 0.0f)
+    Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 0.0f);
+}
+
 void PreviewLoopTop(State::Playback& pb, s64 first, s64 f)
 {
   if (pb.preview_shown)
+  {
+    using Step = PreviewWalk::Step;
+    const bool stood = s_walk.step != Step::Settle &&
+                       (s_walk.step != Step::StandHome || s_walk.frames >= PREVIEW_SWAP_SETTLE);
+    if (pb.preview_swap == 1 && (stood || f - pb.preview_swap_at > PREVIEW_SWAP_LIMIT))
+    {
+      pb.preview_swap = 2;
+      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 1.0f);
+      BrawlOnline::GetEngine().ResetThrottleToNow();
+    }
+    if (pb.preview_swap == 2 && ++pb.preview_swap_paced >= PREVIEW_DRAWN_BEFORE)
+    {
+      INFO_LOG_FMT(BRAWLBACK, "replay: preview swap shown after {} frames", f - pb.preview_swap_at);
+      pb.preview_swap = 0;
+      pb.preview_swap_paced = 0;
+      LiveView::SetHeld(false);
+    }
     return;
+  }
   if (!pb.preview_paced && f >= first + pb.loop_from - PREVIEW_DRAWN_BEFORE)
   {
     pb.preview_paced = true;
@@ -9538,7 +9582,14 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
   }
   // A preview's fighter picked (SetPreviewFighter), between two frames.
   if (const u32 pick = s_preview_pick.exchange(0); pick != 0)
+  {
     WritePreviewFighter(system, pick);
+    if (pb.preview_shown)
+    {
+      pb.preview_swap_paced = 0;
+      PreviewSwapStart(pb, f);
+    }
+  }
   // Keyframes: the state before frame f (none in a live preview: it is never sought, and it plays
   // on for as long as it is watched).
   if (pb.loop_from < 0 && ((f - first) % KEYFRAME_EVERY == 0 ||
