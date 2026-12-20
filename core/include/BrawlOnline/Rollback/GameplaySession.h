@@ -676,11 +676,20 @@ LinkHealth GetLinkHealth();
 // never a recording. Its setup needs only the SESSION, ports and frames: no setup key, sync block
 // or task lists are compared or applied (the game plays its own boot's state), and no frame's
 // checksum is compared. Only the launcher's comm file asks for it, never a replay file.
+// `preview_loop` (a preview only; -1: none): the Skins tab's live view (docs/design/skins.md §3.5).
+// Past its last frame the file's inputs go on again from its frame `preview_loop` (a frame index,
+// 0 the file's first), so the match never ends; no keyframes are taken (it is never sought).
 constexpr size_t LIVE_JOIN_CATCH_UP_FRAMES = 20 * 60;
 std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file, bool play_anyway,
                                        bool hold_at_end = false, bool live = false,
                                        bool catch_up = false, bool room_watch = false,
-                                       bool preview = false);
+                                       bool preview = false, s64 preview_loop = -1);
+// A preview playing (ArmPlayback's `preview`): port `port`'s fighter becomes `kind` in costume
+// `costume` (gmCharacterKind, the CSS's costume index). Written into the match's setup
+// (gmGlobalModeMelee's player `port`) at the next loop top; the game itself then takes the fighter
+// out and puts the new one in where the match started it (about 25 frames; P+'s debug "On the
+// Fly Character Switcher" writes the same bytes).
+void SetPreviewFighter(int port, u8 kind, u8 costume);
 // A live playback's file as read again: its frames past those already known are added, and its
 // ENDG once there. `hold_at_end` replaces the armed value (a set's next game arrived: the game
 // ends its match and the next one plays). `cut`: the stream says the rest of the game won't come

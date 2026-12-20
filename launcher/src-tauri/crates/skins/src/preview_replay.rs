@@ -2,12 +2,14 @@
 //! with the comm file's `"preview": true` (Dolphin's ReplayPlayback.h). The game itself loads the
 //! fighter, so its props, effects and flat or outlined looks (Game & Watch) are the game's own.
 //!
-//! It is a three-player time match on one stage: port 1 is the previewed fighter, walking along a
-//! tape (stand, walk left, stand, walk right, stand); ports 2 and 3 are Mario and carry the "gone"
-//! marker from the first frame, so the plugin takes them out of the match as it does a player who left (3-4 player
-//! matches only, so three ports), and a time match goes on with one fighter left. A preview has no
-//! recording's state: Dolphin's preview mode plays the local game's own (its init block, task order
-//! and sync block) and never compares checksums, so only SETP's session is read.
+//! It is a three-player time match on one stage: port 1 is the previewed fighter; ports 2 and 3 are
+//! Mario and carry the "gone" marker from the first frame, so the plugin takes them out of the match
+//! as it does a player who left (3-4 player matches only, so three ports), and a time match goes on
+//! with one fighter left. Its timer is 99 minutes: the live view (§3.5) plays its frames over and
+//! over from PREVIEW_LOOP_FROM (`previewLoop`), and Dolphin walks port 1 itself there, by where the
+//! fighter stands (port 1's pads in the file are left neutral). A preview has no recording's state:
+//! Dolphin's preview mode plays the local game's own (its init block, task order and sync block)
+//! and never compares checksums, so only SETP's session is read.
 
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
@@ -29,8 +31,8 @@ const SP_COSTUME: usize = 2;
 const SP_TEAM: usize = 3;
 const S_TEAMS: usize = 0x210;
 const S_RULES: usize = 0x220;
-/// valid, style (0 time), stocks, time (minutes), damage ratio, team attack, pause.
-const RULES: [u8; 7] = [1, 0, 3, 5, 10, 1, 1];
+/// valid, style (0 time), stocks, time (minutes: the longest), damage ratio, team attack, pause.
+const RULES: [u8; 7] = [1, 0, 3, 99, 10, 1, 1];
 const NO_TEAM: u8 = 0xff;
 /// The fighter of the ports taken out (Mario). Not the previewed one: a match of three Peaches hangs
 /// at its first frame (the game jumps to 0x20), with two Marios beside her it plays.
@@ -38,7 +40,6 @@ const GONE_KIND: u8 = 0x00;
 const MODE_DIRECT: u8 = 2;
 
 const PAD_SIZE: usize = 0x40;
-const PAD_STICK_X: usize = 0x30;
 /// gfPadStatus +0x39: "GON", the player left (Session::GONE_MARKER).
 const PAD_GONE: usize = 0x39;
 const PLAYERS: usize = 3;
@@ -50,17 +51,12 @@ const MAGIC: [u8; 8] = [0x89, 0x42, 0x52, 0x50, 0x0d, 0x0a, 0x1a, 0x0a];
 const FLAG_DEFLATE: u32 = 1;
 const FLAG_CRITICAL: u32 = 2;
 
-/// Where the tape walks: (first frame, last frame + 1, stick X). Port 1 of a three-player match
-/// starts at the right of the stages a preview plays on (PREVIEW_STAGES), facing the middle: it walks
-/// left, then back as far, so it ends where it started and never walks off the stage (walking goes
-/// over an edge), then turns to face left again, as it started, so that the video loops.
-const WALK: [(u32, u32, i32); 3] = [(165, 245, -0x50), (275, 355, 0x50), (381, 384, -0x30)];
-/// The tape's length (frames).
+/// The file's length (frames).
 pub const PREVIEW_FRAMES: u32 = 400;
-/// The part a preview video shows: from after GO! (the others are gone by frame 155) to the end.
-pub const PREVIEW_CLIP_START: u32 = 155;
-pub const PREVIEW_CLIP_END: u32 = PREVIEW_FRAMES - 2;
-/// The stages a preview plays on (P+ ids): port 1 starts on the right of each, on the ground.
+/// Where the live view's frames go on from past the last (after GO!: the others are gone by then).
+pub const PREVIEW_LOOP_FROM: u32 = 155;
+/// The stages a preview plays on (P+ ids): port 1 starts on the right of each, on the ground, with
+/// room to its left for Dolphin's walk.
 pub const PREVIEW_STAGES: [u16; 1] = [0x21];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,23 +67,6 @@ pub struct PreviewSetup {
     pub costume: u8,
     /// The game's stage id.
     pub stage: u16,
-}
-
-/// P1's stick on tape frame `f`: a short ramp into each walk, so it starts as a walk, not a dash.
-pub fn walk_stick_x(f: u32) -> i32 {
-    for (from, to, x) in WALK {
-        if f >= from && f < to {
-            let ramp = x.abs().min((f - from + 1) as i32 * 0x10);
-            return if x < 0 { -ramp } else { ramp };
-        }
-    }
-    0
-}
-
-fn walk_pad(f: u32) -> [u8; PAD_SIZE] {
-    let mut pad = [0u8; PAD_SIZE];
-    pad[PAD_STICK_X] = walk_stick_x(f) as i8 as u8;
-    pad
 }
 
 fn gone_pad() -> [u8; PAD_SIZE] {
@@ -173,7 +152,7 @@ pub fn build_preview_replay(setup: PreviewSetup) -> Vec<u8> {
     out.extend_from_slice(&1u16.to_le_bytes()); // format 1.0
     out.extend_from_slice(&0u16.to_le_bytes());
     out.extend_from_slice(&32u32.to_le_bytes());
-    // (The uid: the same setup makes the same file, so a cached video's key is the file's bytes.)
+    // (The uid: the same setup makes the same file.)
     let mut uid = format!("skin{}.{}.{}", setup.kind, setup.costume, setup.stage).into_bytes();
     uid.resize(16, b'.');
     out.extend_from_slice(&uid[..16]);
@@ -201,7 +180,7 @@ pub fn build_preview_replay(setup: PreviewSetup) -> Vec<u8> {
     let mut first = 0;
     while first < PREVIEW_FRAMES {
         let count = FRAMES_PER_CHUNK.min(PREVIEW_FRAMES - first);
-        out.extend(frames_chunk(first, count, |port, f| if port == 0 { walk_pad(f) } else { gone }));
+        out.extend(frames_chunk(first, count, |port, _| if port == 0 { [0u8; PAD_SIZE] } else { gone }));
         first += FRAMES_PER_CHUNK;
     }
     out
@@ -278,7 +257,7 @@ mod tests {
         assert_eq!([s[0x0d], s[0x0e]], [0x14, 2]);
         assert_eq!([s[0x0c + 0x80 + 1], s[0x0c + 0x100 + 1]], [GONE_KIND, GONE_KIND]);
         assert_eq!(s[0x0c + 3 * 0x80], 0);
-        assert_eq!([s[0x220], s[0x221]], [1, 0]);
+        assert_eq!([s[0x220], s[0x221], s[0x223]], [1, 0, 99]);
         let list = chunks(&build_preview_replay(SETUP));
         let first = &list[2].raw;
         let count = u16::from_le_bytes([first[4], first[5]]) as usize;
@@ -287,16 +266,8 @@ mod tests {
         assert_eq!(&port(2, 0)[0x39..0x3c], b"GON");
         // (Later frames are XORed with the one before: the marker stays, so they're zero.)
         assert!(port(1, 1).iter().all(|&b| b == 0));
-    }
-
-    #[test]
-    fn walks_there_and_back_as_far() {
-        let sum: i32 = (0..PREVIEW_FRAMES).map(walk_stick_x).sum();
-        assert!(sum.abs() <= 0x30 * 3);
-        assert_eq!(walk_stick_x(0), 0);
-        assert_eq!(walk_stick_x(PREVIEW_CLIP_START), 0);
-        assert_eq!(walk_stick_x(165), -0x10);
-        assert_eq!(walk_stick_x(200), -0x50);
+        // (Port 1's are neutral: Dolphin walks it.)
+        assert!(port(0, 0).iter().all(|&b| b == 0));
     }
 
     #[test]

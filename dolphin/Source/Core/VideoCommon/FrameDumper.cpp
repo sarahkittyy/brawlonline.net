@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "VideoCommon/FrameDumper.h"
+#include "VideoCommon/LiveView.h"
 
 #include "BrawlOnline/UI/InputDisplayUI.h"
 #include "Common/Assert.h"
@@ -254,6 +255,9 @@ void FrameDumper::FrameDumpThreadFunc()
     // A replay rendered to video (Rollback/ClipRecorder.h): the frame goes to its encoder.
     if (Gprb::Clip::IsOpen())
       Gprb::Clip::AddVideoFrame(frame.data, frame.width, frame.height, frame.stride, frame.state.ticks);
+    // The live view (LiveView.h): to the page that shows the game.
+    else
+      LiveView::AddFrame(frame.data, frame.width, frame.height, frame.stride);
 
     if (Config::Get(Config::MAIN_MOVIE_DUMP_FRAMES))
     {
@@ -376,6 +380,10 @@ bool FrameDumper::IsFrameDumping() const
 
   // A replay's clip being rendered (Rollback/ClipRecorder.h).
   if (Gprb::Clip::WantsFrames())
+    return true;
+
+  // The live view (LiveView.h), at its own rate.
+  if (LiveView::WantsFrames())
     return true;
 
   return false;

@@ -1,5 +1,5 @@
-// The Skins tab (docs/design/skins.md): previews of a fighter's costumes rendered by the game, and
-// the Project+ HD texture pack.
+// The Skins tab (docs/design/skins.md): a fighter's costumes shown live by the game, and the
+// Project+ HD texture pack.
 export type HdTexturesState = {
   installed: boolean;
   /** Dolphin's custom textures are on (they show in game). */
@@ -13,12 +13,10 @@ export type SkinPreviewRequest = {
   slot: number;
   /** A costume file (.pac) to show in that slot instead of the card's (a skin being tried). */
   file?: string;
-  /** Made ahead while the tab is open: no video comes back, and it gives way to a pick. */
-  prefetch?: boolean;
 };
 
-/** A preview's video (its MP4's bytes), or why there is none. */
-export type SkinPreviewResult = { ok: true; video: Uint8Array<ArrayBuffer> } | { ok: false; error: string };
+/** The preview's picture (motion JPEG on 127.0.0.1, the fighter in it now the request's), or why there is none. */
+export type SkinPreviewResult = { ok: true; url: string } | { ok: false; error: string };
 
 export type HdTexturesProgress = {
   state: "idle" | "installing" | "error";
@@ -31,6 +29,8 @@ export type SkinsApi = {
   /** How many costumes `kind` has on the character select screen (0: none, or no card). */
   slotCount(kind: number): Promise<number>;
   preview(req: SkinPreviewRequest): Promise<SkinPreviewResult>;
+  /** The tab closed: the preview's Dolphin goes. */
+  stopPreview(): Promise<void>;
   hdTexturesState(): Promise<HdTexturesState & { progress: HdTexturesProgress }>;
   installHdTextures(): Promise<void>;
   cancelHdTextures(): Promise<void>;

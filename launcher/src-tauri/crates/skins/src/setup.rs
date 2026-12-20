@@ -2,7 +2,7 @@
 
 use crate::hd_textures::{install_hd_textures, installed, remove_hd_textures};
 use crate::ipc::*;
-use crate::preview_service::{PreviewDeps, SkinPreviewService, FAILED_BEFORE, SKIPPED, SUPERSEDED};
+use crate::preview_service::{PreviewDeps, SkinPreviewService, SUPERSEDED};
 use crate::types::{HdTexturesPhase, HdTexturesProgress, HdTexturesState, SkinPreviewRequest};
 use futures::future::BoxFuture;
 use ppo_common::node_path;
@@ -10,7 +10,6 @@ use ppo_core::Scope;
 use ppo_dolphin_base::netplay_args::CardOverlay;
 use ppo_dolphin_base::render_queue::RenderDolphin;
 use ppo_dolphin_install::fetch::AbortController;
-use ppo_ipc::js::JsBytes;
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
 use serde::Deserialize;
 use serde_json::json;
@@ -72,7 +71,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
         card: Arc::new(move || node_path::join(&[&d1.netplay_user_folder(), "Wii", "sd.raw"])),
         launch: Arc::new(move |overlay| d2.launch_skin_preview_dolphin(overlay)),
         render_busy: Arc::new(move || d3.render_busy()),
-        poll: Duration::from_millis(250),
+        poll: Duration::from_millis(100),
     });
 
     let p = previews.clone();
@@ -92,21 +91,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
         let p = p.clone();
         async move {
             let what = format!("{req:?}");
-            let prefetch = req.prefetch;
-            let result = match p.preview(req).await {
-                // (Made ahead: the page shows it when it asks for it.)
-                Ok(_) if prefetch => json!({ "ok": true, "video": JsBytes(Vec::new()) }),
-                Ok(video) => match tokio::fs::read(&video).await {
-                    Ok(bytes) => json!({ "ok": true, "video": JsBytes(bytes) }),
-                    Err(err) => json!({ "ok": false, "error": err.to_string() }),
-                },
-                Err(error) if error == SUPERSEDED || error == SKIPPED || error == FAILED_BEFORE => json!({ "ok": false, "error": error }),
+            let result = match p.show(req).await {
+                Ok(url) => json!({ "ok": true, "url": url }),
+                Err(error) if error == SUPERSEDED => json!({ "ok": false, "error": error }),
                 Err(error) => {
                     LOG.warn(format!("Preview of {what} failed: {error}"));
                     json!({ "ok": false, "error": error })
                 }
             };
             Ok(json!({ "result": result }))
+        }
+    });
+
+    let p = previews.clone();
+    registry.handle(SKINS_STOP_PREVIEW, move |_: Empty| {
+        let p = p.clone();
+        async move {
+            p.stop().await;
+            Ok(Success::OK)
         }
     });
 

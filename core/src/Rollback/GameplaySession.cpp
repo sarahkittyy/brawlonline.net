@@ -999,6 +999,8 @@ struct State
     bool play_anyway = false;
     // A made-up match (ArmPlayback's `preview`): nothing compared with or taken from a recording.
     bool preview = false;
+    // ArmPlayback's `preview_loop` (-1: none): the file's inputs go on again from that index.
+    s64 loop_from = -1;
     // A room's game watched from the room CSS (ArmPlayback's `room_watch`, Online/RoomWatch.h):
     // the game leaves the room CSS for its match and comes back to it.
     bool room_watch = false;
@@ -9055,6 +9057,129 @@ void WriteGoneFlags(Core::System& system, PadSlots* slots, s64 frame)
 constexpr s64 KEYFRAME_EVERY = 300;
 constexpr s64 DENSE_EVERY = 60;
 
+// A live preview's pick (SetPreviewFighter), taken at the next loop top:
+// PREVIEW_PICKED | port << 16 | kind << 8 | costume (0: none).
+constexpr u32 PREVIEW_PICKED = 0x80000000;
+std::atomic<u32> s_preview_pick{0};
+
+// The index of the file's inputs frame `pb.next` runs: past the last, a live preview's go on again
+// from its loop_from (ArmPlayback's `preview_loop`).
+size_t PadIndex(const State::Playback& pb)
+{
+  const size_t n = pb.file->pads.size();
+  if (pb.loop_from < 0 || pb.next < n)
+    return pb.next;
+  const size_t from = static_cast<size_t>(pb.loop_from);
+  return from + (pb.next - from) % (n - from);
+}
+
+// A live preview's walk (docs/design/skins.md §3.5): P1's stick, steered by where the fighter is,
+// so it walks left about WALK_SPAN from where it stood and back there, then turns to face left
+// again, for as long as it is watched. A tape played over and over (the video preview's) drifts a
+// few units each time (the turn on the way back costs some), and walked off the stage within a
+// minute. The other ports keep the file's inputs (their gone marker).
+constexpr float WALK_SPAN = 60.0f;
+struct PreviewWalk
+{
+  enum class Step
+  {
+    Settle,     // waiting for the fighter to stand (the match's start, a swap)
+    StandHome,
+    Left,
+    StandAway,
+    Right,
+    StandBack,
+    Turn,
+  };
+  Step step = Step::Settle;
+  int frames = 0;  // in this step
+  float home = 0;
+};
+PreviewWalk s_walk;
+
+s8 PreviewStick(const Guest& g)
+{
+  using Step = PreviewWalk::Step;
+  auto& w = s_walk;
+  const auto f = ReadFighterFields(g)[0];
+  const float x = std::bit_cast<float>(f[3]);
+  const bool standing_by = f[0] < 4 && std::isfinite(x);
+  if (!standing_by)
+  {
+    w = {};
+    return 0;
+  }
+  const auto next = [&](Step step) {
+    w.step = step;
+    w.frames = 0;
+  };
+  // A walk's stick tilts a little more each frame, as a thumb does: all at once is a dash.
+  const auto walk = [&](int dir) { return static_cast<s8>(dir * std::min(0x50, (w.frames + 1) * 0x10)); };
+  ++w.frames;
+  switch (w.step)
+  {
+  case Step::Settle:
+    // Standing (status 0, Wait) for a moment: home is here.
+    if (f[5] != 0)
+      w.frames = 0;
+    else if (w.frames >= 20)
+    {
+      w.home = x;
+      next(Step::StandHome);
+    }
+    return 0;
+  case Step::StandHome:
+    if (w.frames >= 40)
+      next(Step::Left);
+    return 0;
+  case Step::Left:
+    if (x <= w.home - WALK_SPAN || w.frames > 150)
+    {
+      next(Step::StandAway);
+      return 0;
+    }
+    return walk(-1);
+  case Step::StandAway:
+    if (w.frames >= 30)
+      next(Step::Right);
+    return 0;
+  case Step::Right:
+    if (x >= w.home || w.frames > 200)
+    {
+      next(Step::StandBack);
+      return 0;
+    }
+    return walk(1);
+  case Step::StandBack:
+    if (w.frames >= 25)
+      next(Step::Turn);
+    return 0;
+  case Step::Turn:
+    // A short light tap turns it around without a step.
+    if (w.frames > 3)
+      next(Step::StandHome);
+    return -0x30;
+  }
+  return 0;
+}
+
+// The pick written into the match's setup (gmPlayerInitData: +0x00 the kind, +0x05 the costume,
+// +0x06 cleared as P+'s switcher does); the game swaps the fighter from there.
+void WritePreviewFighter(Core::System& system, u32 pick)
+{
+  const u32 port = (pick >> 16) & 3;
+  const u8 kind = static_cast<u8>(pick >> 8);
+  const u8 costume[2] = {static_cast<u8>(pick), 0};
+  const auto mm = ModeMeleeAddr(Guest(system.GetMemory()));
+  if (!mm)
+    return;
+  const u32 player = *mm + MM_PLAYERS + port * MM_PLAYER_SIZE;
+  system.GetMemory().CopyToEmu(player, &kind, 1);
+  system.GetMemory().CopyToEmu(player + 5, costume, 2);
+  s_walk = {};
+  INFO_LOG_FMT(BRAWLBACK, "replay: preview P{} now kind {:#x}, costume {}", port + 1, kind, costume[0]);
+}
+
 // Spectating (docs/design/spectating.md §6.2): the live edge is the newest frame less 3 s. Live
 // play keeps 2-4 s of frames by nudging the speed 2 %; out of frames, it holds ("Buffering") until
 // 2 s are there again. Catching up to the edge shows one frame in 15, so the game visibly runs.
@@ -9323,7 +9448,7 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
         pb.step = 0;
       }
     }
-    if (f > last && !ff && !waiting)
+    if (f > last && !ff && !waiting && pb.loop_from < 0)
     {
       EndClipSegment(system);
       if (pb.live && pb.cut && pb.file->endg.empty() && !pb.at_end)
@@ -9381,9 +9506,13 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
     Gprb::Clip::BeginSegment(BrawlOnline::GetEngine().GetTicks());
     pb.clip_recording = true;
   }
-  // Keyframes: the state before frame f.
-  if ((f - first) % KEYFRAME_EVERY == 0 ||
-      (ff && pb.ff_until - f <= KEYFRAME_EVERY && (f - first) % DENSE_EVERY == 0))
+  // A preview's fighter picked (SetPreviewFighter), between two frames.
+  if (const u32 pick = s_preview_pick.exchange(0); pick != 0)
+    WritePreviewFighter(system, pick);
+  // Keyframes: the state before frame f (none in a live preview: it is never sought, and it plays
+  // on for as long as it is watched).
+  if (pb.loop_from < 0 && ((f - first) % KEYFRAME_EVERY == 0 ||
+      (ff && pb.ff_until - f <= KEYFRAME_EVERY && (f - first) % DENSE_EVERY == 0)))
   {
     if (!s.pb_keys->Has(f))
     {
@@ -9391,7 +9520,10 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
       s.snd_at_key[f] = AllocatedSounds(Core::CPUThreadGuard(system));
     }
   }
-  PadSlots slots = file.pads[pb.next];
+  PadSlots slots = file.pads[PadIndex(pb)];
+  // A live preview's P1 walks where it stands (PreviewWalk).
+  if (pb.loop_from >= 0)
+    slots[0x30] = static_cast<u8>(PreviewStick(Guest(system.GetMemory())));
   for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
   {
     if ((pb.ports >> port) & 1)
@@ -10610,7 +10742,7 @@ void ReadPlaybackEnd(const std::string& endg, std::string* method, s64* final_fr
 
 std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file, bool play_anyway,
                                        bool hold_at_end, bool live, bool catch_up, bool room_watch,
-                                       bool preview)
+                                       bool preview, s64 preview_loop)
 {
   if (!file)
     return "no replay";
@@ -10630,6 +10762,8 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
   State::Playback pb;
   pb.preview = preview && !live && !room_watch;
   pb.play_anyway = play_anyway || pb.preview;
+  if (pb.preview && preview_loop >= 0 && static_cast<size_t>(preview_loop) < file->pads.size())
+    pb.loop_from = preview_loop;
   pb.hold_at_end = hold_at_end;
   // Who played and what, for the overlay (display only: cleaned and cut to length).
   {
@@ -10803,6 +10937,8 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
   CloseNetwork();
   pb.serial = s.pb.serial + 1;
   s.pb = std::move(pb);
+  s_preview_pick = 0;  // (a pick for the replay before)
+  s_walk = {};
   s.mode = Mode::Playback;
   s.phase = Phase::Armed;
   s.error.clear();
@@ -10922,6 +11058,15 @@ void SetPlaybackMarks(std::vector<PlaybackMark> marks)
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
   if (s.mode == Mode::Playback && s.pb.file)
     s.pb.marks = std::move(marks);
+}
+
+void SetPreviewFighter(int port, u8 kind, u8 costume)
+{
+  std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+  if (s.mode != Mode::Playback || !s.pb.file || !s.pb.preview || port < 0 || port >= MAX_LOBBY_PLAYERS)
+    return;
+  s_preview_pick = PREVIEW_PICKED | static_cast<u32>(port) << 16 | static_cast<u32>(kind) << 8 | costume;
+  s_pb_wake.notify_all();
 }
 
 void SetPlaybackStop(s64 end)

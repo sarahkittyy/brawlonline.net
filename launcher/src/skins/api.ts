@@ -8,6 +8,7 @@ import {
   ipc_skinsPreview,
   ipc_skinsSetCustomTextures,
   ipc_skinsSlotCount,
+  ipc_skinsStopPreview,
 } from "./ipc";
 import type { SkinsApi } from "./types";
 
@@ -19,6 +20,9 @@ const skinsApi: SkinsApi = {
   async preview(req) {
     const { result } = await ipc_skinsPreview.renderer!.trigger({ req });
     return result.result;
+  },
+  async stopPreview() {
+    await ipc_skinsStopPreview.renderer!.trigger({});
   },
   async hdTexturesState() {
     const { result } = await ipc_skinsHdState.renderer!.trigger({});

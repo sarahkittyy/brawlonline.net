@@ -22,6 +22,7 @@
 #include "VideoCommon/AbstractGfx.h"
 #include "VideoCommon/Fifo.h"
 #include "VideoCommon/FrameDumper.h"
+#include "VideoCommon/LiveView.h"
 #include "VideoCommon/FramebufferManager.h"
 #include "VideoCommon/OnScreenUI.h"
 #include "VideoCommon/PostProcessing.h"
@@ -361,6 +362,20 @@ void Presenter::ProcessFrameDumping(u64 ticks) const
       int width = 0, height = 0;
       Gprb::Clip::FitSize(static_cast<int>(float_width + 0.5f), static_cast<int>(float_height + 0.5f),
                           &width, &height);
+      g_frame_dumper->DumpCurrentFrame(m_xfb_entry->texture.get(), m_xfb_rect,
+                                       MathUtil::Rectangle<int>(0, 0, width, height), ticks,
+                                       static_cast<int>(m_frame_count));
+      return;
+    }
+    // The live view (LiveView.h): the picture with its aspect ratio, in the view's size, unless a
+    // screenshot or Dolphin's own frame dump wants this frame.
+    if (LiveView::WantsFrames() && !Config::Get(Config::MAIN_MOVIE_DUMP_FRAMES))
+    {
+      auto [float_width, float_height] =
+          ScaleToDisplayAspectRatio(m_xfb_rect.GetWidth(), m_xfb_rect.GetHeight(), false);
+      int width = 0, height = 0;
+      LiveView::FitSize(static_cast<int>(float_width + 0.5f), static_cast<int>(float_height + 0.5f),
+                        &width, &height);
       g_frame_dumper->DumpCurrentFrame(m_xfb_entry->texture.get(), m_xfb_rect,
                                        MathUtil::Rectangle<int>(0, 0, width, height), ticks,
                                        static_cast<int>(m_frame_count));

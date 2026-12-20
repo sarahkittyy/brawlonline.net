@@ -1,9 +1,10 @@
 """Skin previews (docs/design/skins.md §3): a made-up replay played with the comm file's `"preview":
 true`, and a card read through an SD card overlay (`[Core] WiiSDCardOverlay`).
 
-The replay is the launcher's (ppo-skins preview_replay.rs, the same bytes): three ports on
-Smashville in a time match, port 1 the previewed fighter walking left and back as far, ports 2
-and 3 Mario, carrying the gone marker from the first frame. It has no recording's state (sync block, task
+The replay is the launcher's (ppo-skins preview_replay.rs) with a walking tape in port 1's pads
+(the launcher's live view leaves them neutral and Dolphin walks it: test_skin_live.py): three
+ports on Smashville in a time match, port 1 the previewed fighter walking left and back as far,
+ports 2 and 3 Mario, carrying the gone marker from the first frame. It has no recording's state (sync block, task
 order, init block): preview mode plays the game's own.
 
 - test_preview_walks: the fighter walks left and comes back where it started, the other two are
@@ -49,7 +50,7 @@ def _stick_x(f: int) -> int:
     return 0
 
 
-def _session(kind: int, costume: int, stage: int) -> bytes:
+def _session(kind: int, costume: int, stage: int, minutes: int = 5) -> bytes:
     s = bytearray(0x640)
     s[0x05], s[0x06], s[0x07] = 2, 1, 0xFF          # direct, game 1, no last winner
     s[0x08:0x0A] = struct.pack(">H", stage)
@@ -61,7 +62,7 @@ def _session(kind: int, costume: int, stage: int) -> bytes:
         s[p + 1] = kind if i == 0 else 0x00 if i < 3 else 0xFF
         s[p + 2] = costume if i == 0 else 0
         s[p + 3] = 0xFF
-    s[0x220:0x227] = bytes([1, 0, 3, 5, 10, 1, 1])  # valid, time, 3 stocks, 5 min, 1.0x, TA, pause
+    s[0x220:0x227] = bytes([1, 0, 3, minutes, 10, 1, 1])  # valid, time, 3 stocks, minutes, 1.0x, TA, pause
     return bytes(s)
 
 
@@ -71,12 +72,12 @@ def _chunk(typ: bytes, raw: bytes, deflate: bool, critical: bool) -> bytes:
     return struct.pack("<4sIIII", typ, flags, len(stored), len(raw), zlib.crc32(stored)) + stored
 
 
-def make_preview(dst: Path, kind: int, costume: int = 0, stage: int = SMASHVILLE) -> None:
+def make_preview(dst: Path, kind: int, costume: int = 0, stage: int = SMASHVILLE, minutes: int = 5) -> None:
     out = bytearray(b"\x89BRP\r\n\x1a\n" + struct.pack("<HHI", 1, 0, 32) + b"skinpreview.test")
     info = {"v": 1, "mode": "preview", "stageId": stage,
             "players": [{"port": 1, "displayName": "", "characterId": kind, "costume": costume}]}
     setp = {"v": 1, "start_frame": 120, "match_index": 0, "seed": 0x5EED, "ports": 7, "local_slot": 0,
-            "host_slot": 0, "session": _session(kind, costume, stage).hex(), "sync_task_order": False,
+            "host_slot": 0, "session": _session(kind, costume, stage, minutes).hex(), "sync_task_order": False,
             "holds": [0, 0, 0, 0]}
     out += _chunk(b"INFO", json.dumps(info).encode(), False, False)
     out += _chunk(b"SETP", json.dumps(setp).encode(), False, True)

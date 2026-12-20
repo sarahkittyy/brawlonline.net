@@ -30,6 +30,7 @@
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "BrawlOnline/Rollback/PeerData.h"
 #include "BrawlOnline/Rollback/ReplayFile.h"
+#include "VideoCommon/LiveView.h"
 #include "VideoCommon/OnScreenDisplay.h"
 
 namespace Gprb::Replay::Playback
@@ -50,6 +51,19 @@ struct Request
   // `"preview": true`: the files are matches the launcher made up (skin previews,
   // docs/design/skins.md), never recordings: Session::ArmPlayback's `preview`.
   bool preview = false;
+  // A live preview (the Skins tab's live view, docs/design/skins.md §3.5; a preview only):
+  // `"previewLoop"`, the frame index the file's inputs go on again from past its last (the match
+  // never ends); `"previewFighter": {"port", "kind", "costume"}`, the fighter shown, swapped in the
+  // running match when the same request is written again with another one; `"previewView":
+  // {"width", "height", "fps"}`, the picture served on 127.0.0.1 (VideoCommon/LiveView.h; the port
+  // in the status' "viewPort").
+  s64 preview_loop = -1;
+  int fighter_port = -1;
+  u8 fighter_kind = 0;
+  u8 fighter_costume = 0;
+  int view_width = 0;
+  int view_height = 0;
+  int view_fps = 0;
   // The last replay holds at its last frame (the launcher's), or ends its match (the harness).
   bool hold_at_end = true;
   // Spectating (`mirror`, docs/design/spectating.md §6.2): the files are a live stream's games,
@@ -291,7 +305,45 @@ std::optional<Request> ReadComm(const std::string& path)
   r.highlights = str("mode") == "highlights" || r.render;
   r.preview = !r.mirror && flag("preview");
   if (r.preview)
+  {
     r.play_anyway = true;
+    const auto num = [](const picojson::object& io, const char* k, double lo, double hi) -> std::optional<int> {
+      const auto it = io.find(k);
+      if (it == io.end() || !it->second.is<double>())
+        return std::nullopt;
+      const double d = it->second.get<double>();
+      if (!std::isfinite(d) || d < lo || d > hi)
+        return std::nullopt;
+      return static_cast<int>(d);
+    };
+    if (const auto loop = num(o, "previewLoop", 0, static_cast<double>(MAX_FRAMES)))
+      r.preview_loop = *loop;
+    if (const auto pf = o.find("previewFighter"); pf != o.end() && pf->second.is<picojson::object>())
+    {
+      const auto& fo = pf->second.get<picojson::object>();
+      const auto port = num(fo, "port", 0, 3);
+      const auto kind = num(fo, "kind", 0, 255);
+      const auto costume = num(fo, "costume", 0, 255);
+      if (port && kind && costume)
+      {
+        r.fighter_port = *port;
+        r.fighter_kind = static_cast<u8>(*kind);
+        r.fighter_costume = static_cast<u8>(*costume);
+      }
+    }
+    if (const auto pv = o.find("previewView"); pv != o.end() && pv->second.is<picojson::object>())
+    {
+      const auto& vo = pv->second.get<picojson::object>();
+      const auto w = num(vo, "width", 64, 1920);
+      const auto h = num(vo, "height", 64, 1080);
+      if (w && h)
+      {
+        r.view_width = *w;
+        r.view_height = *h;
+        r.view_fps = num(vo, "fps", 1, 60).value_or(30);
+      }
+    }
+  }
   if (r.render)
   {
     r.output = str("output");
@@ -549,7 +601,8 @@ void ArmCurrent()
       // start. Whether it catches up is decided at its barrier, from the frames there by then.)
       const bool catch_up = s_request.mirror && !s_mirror_started && file->endg.empty();
       if (const auto e = Session::ArmPlayback(file, s_request.play_anyway, hold, s_request.mirror,
-                                              catch_up, false, s_request.preview))
+                                              catch_up, false, s_request.preview,
+                                              s_request.preview_loop))
       {
         error = *e;
         s_needs_play_anyway = !s_request.mirror && (e->find("another version") != std::string::npos ||
@@ -601,6 +654,8 @@ picojson::object StatusLocked()
   o["error"] = picojson::value(s_error);
   o["needsPlayAnyway"] = picojson::value(s_needs_play_anyway);
   o["mirror"] = picojson::value(s_request.mirror);
+  if (const int port = LiveView::Port(); port != 0)
+    o["viewPort"] = picojson::value(static_cast<double>(port));
   if (s_nav_seq > 0)
   {
     picojson::object nav;
@@ -1372,6 +1427,16 @@ void Loop()
             s_request.marks = std::move(r->marks);
             ApplyMarks();
           }
+          // A live preview's fighter picked (another fighter or costume).
+          if (s_request.preview && r->fighter_port >= 0 &&
+              (r->fighter_port != s_request.fighter_port || r->fighter_kind != s_request.fighter_kind ||
+               r->fighter_costume != s_request.fighter_costume))
+          {
+            s_request.fighter_port = r->fighter_port;
+            s_request.fighter_kind = r->fighter_kind;
+            s_request.fighter_costume = r->fighter_costume;
+            Session::SetPreviewFighter(r->fighter_port, r->fighter_kind, r->fighter_costume);
+          }
         }
         else if (r && r->command_id != last_command && r->highlights && !r->paths.empty() &&
                  s_armed && !s_request.mirror && !s_render_open && s_index < s_request.paths.size() &&
@@ -1427,6 +1492,11 @@ void Loop()
           s_pick_seq = 0;
           s_nav_seq = 0;
           s_mirror_started = false;
+          // A live preview's picture (or none for anything else).
+          if (s_request.preview && s_request.view_width > 0)
+            LiveView::Start(s_request.view_width, s_request.view_height, s_request.view_fps);
+          else
+            LiveView::Stop();
           s_wait_index = SIZE_MAX;
           s_error.clear();
           s_state = "loading";
@@ -1479,7 +1549,8 @@ void Loop()
       s_can_save_clip.store(CanSaveClipLocked(), std::memory_order_relaxed);
       UpdateNavView();
     }
-    std::this_thread::sleep_for(POLL);
+    // (A live preview's picks are read sooner: the player waits for them.)
+    std::this_thread::sleep_for(LiveView::Port() != 0 ? std::chrono::milliseconds(40) : POLL);
   }
 }
 
@@ -1701,6 +1772,7 @@ void Shutdown()
     return;
   if (s_thread.joinable())
     s_thread.join();
+  LiveView::Stop();
   // (A render that did not finish: its partial file is deleted.)
   std::lock_guard lk(s_mutex);
   if (s_render_open)

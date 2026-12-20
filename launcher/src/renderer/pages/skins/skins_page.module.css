@@ -47,7 +47,7 @@
   max-width: 900px;
 }
 
-/* The game's 854x480 video, zoomed on the fighter: the HUD (the bottom sixth) is left out. */
+/* The game's 854x480 picture, zoomed on the fighter: the HUD (the bottom sixth) is left out. */
 .stage {
   position: relative;
   width: 100%;
@@ -57,7 +57,7 @@
   background: #000;
 }
 
-.stage video {
+.stage img {
   width: 100%;
   height: 100%;
   object-fit: cover;

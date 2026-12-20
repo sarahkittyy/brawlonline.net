@@ -11,6 +11,8 @@ export const ipc_skinsPreview = makeEndpoint.main(
   <{ result: SkinPreviewResult }>_,
 );
 
+export const ipc_skinsStopPreview = makeEndpoint.main("skins_stopPreview", <EmptyPayload>_, <SuccessPayload>_);
+
 export const ipc_skinsHdState = makeEndpoint.main(
   "skins_hdState",
   <EmptyPayload>_,

@@ -15,9 +15,10 @@ Pikmin) were missing, and fighters drawn by special effects looked wrong. Game &
 clearest case: he is flat black with an outline because of the game's own code and his costume's
 animations, not his model. A previewer that is not the game will keep finding these.
 
-So the preview *is* the game: the render Dolphin (docs/design/highlights.md §5) plays a short
-replay the launcher makes up, and writes it to video. Every effect, prop, shader and costume rule
-is the game's.
+So the preview *is* the game: the render Dolphin (docs/design/highlights.md §5) plays a match the
+launcher makes up, and the page shows its picture live (§3.5). Every effect, prop, shader and
+costume rule is the game's. A pick swaps the fighter in that match, the way P+'s debug "On the
+Fly Character Switcher" does, in about 0.6 s.
 
 ## 2. Costume files (Project+)
 
@@ -39,19 +40,17 @@ The CSS slot index is what SESSION and the replay carry as the costume.
 
 A .brep (format 1.0) with INFO, a SETP whose SESSION is built from scratch, and FRMS chunks:
 
-- Three ports in a time match (5 minutes, team attack on), on Smashville. Port 1 is the
+- Three ports in a time match (99 minutes, team attack on), on Smashville. Port 1 is the
   previewed fighter and costume. Ports 2 and 3 are Mario (a match of three Peaches hangs at its
   first frame; with two Marios she plays), and their pads carry the gone
   marker ("GON" at +0x39) from the first frame, so the plugin takes them out as it does a player
   who left. Gone ports only exist in 3-4 player matches, hence three. A time match goes on with
   one fighter left; a stock match would end.
-- Port 1 starts at the right edge of Smashville facing the middle. The tape stands until frame
-  165, walks left 80 frames (stick X -0x50, ramped in by 0x10 a frame so it is a walk, not a
-  dash), stands, walks right 80 frames back to the start, stands, and turns left again at frame
-  381, so the video loops. Walking goes off edges in Brawl. On Battlefield the fighter starts on a
-  side platform and walked off, so the walk only goes towards the middle and back.
-- The video is frames 155-398. GO! is gone by 155; the countdown and the song's name are before
-  it.
+- Port 1 starts at the right edge of Smashville facing the middle. Its pads in the file are
+  neutral: Dolphin walks it (§3.5). Walking goes off edges in Brawl. On Battlefield the fighter
+  starts on a side platform and walked off, so the walk only goes towards the middle and back.
+- 400 frames; the live view goes on from frame 155 (`PREVIEW_LOOP_FROM`) past the last. GO! is
+  gone by 155.
 - Checksums are zero; there is no sync block, task order or init block.
 
 ### 3.2 Dolphin's preview mode
@@ -92,23 +91,58 @@ calls it through `window.launcher.skins` (`launcher/src/skins/api.ts`, `ipc.ts`,
 needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 `crates/dolphin/src/for_others.rs`.
 
-- `SkinPreviewService` (`crates/skins/src/preview_service.rs`) writes the replay, and an overlay
-  when a file is tried, then asks the render Dolphin for one clip (`mode: "render"`, 480 lines,
-  silent, `preview: true`). Videos are kept in `<userData>/skins/previews/<key>.mp4` (key: the
-  replay's bytes, the tried file's hash and slot path, the card's size and time), so a costume
-  seen once shows at once. At most 200 are kept. One preview at a time.
+- `SkinPreviewService` (`crates/skins/src/preview_service.rs`) starts one preview match when the
+  tab shows its first pick: it writes the replay (`<userData>/skins/previews/live.brep`), and an
+  overlay when a file is tried, then asks the render Dolphin for it (`mode: "normal"`,
+  `preview: true`, `previewLoop`, `previewView` 854x480 at 30 a second, `previewFighter`) and
+  waits for the match to play and the status' `viewPort`. The page gets
+  `http://127.0.0.1:<port>/<commandId>`.
+- Each later pick writes the same request again with another `previewFighter` (Dolphin reads the
+  comm file every 40 ms while a live view runs). A pick that waited while a newer one came answers
+  "superseded" and the page drops it. Another file tried, or none after one, starts the match
+  again with its overlay (about the boot's time). `skins_stopPreview` (the tab closed) closes the
+  Dolphin.
 - It is the render Dolphin (one User folder, `DolphinManager::launch_skin_preview_dolphin`), so a
-  preview is refused while a render (Replays' videos) runs. The Dolphin stays open for 2 minutes
-  for the next costume. One started with another overlay, or none, starts again (the overlay's key
-  is in its render settings, `render_text`). The overlay (`ppo_dolphin_base::netplay_args::CardOverlay`:
-  a key and a writer) is written in `start_playback_instance` after the card is prepared, against
-  the card as that Dolphin boots it.
-- The Skins tab (`launcher/src/renderer/pages/skins/`) has a fighter grid (stock icons), the
-  looping muted video, the CSS slots as numbered buttons, a "try a costume file" button (.pac),
-  and the HD textures row. The video is zoomed 1.5x on the fighter so the HUD (three damage
+  preview is refused while a render (Replays' videos) runs, and a render asked for while the tab is
+  open takes the Dolphin over (the page's picture ends; the next pick starts the match again). A
+  preview's Dolphin runs at the game's own speed (`EmulationSpeed=1`; renders run unthrottled),
+  silent, without the input display. One started with another overlay, or none, starts again (the
+  overlay's key is in its render settings, `render_text`). The overlay
+  (`ppo_dolphin_base::netplay_args::CardOverlay`: a key and a writer) is written in
+  `start_playback_instance` after the card is prepared, against the card as that Dolphin boots it.
+- The Skins tab (`launcher/src/renderer/pages/skins/`) has a fighter grid (stock icons), the live
+  picture (an `<img>`), the CSS slots as numbered buttons, a "try a costume file" button (.pac),
+  and the HD textures row. The picture is zoomed 1.5x on the fighter so the HUD (three damage
   panels, the bottom sixth of the picture) is left out.
-- On a recent PC a preview takes about 4 s to render once the Dolphin is up; booting it adds the
-  game's start (10-20 s) for the first one.
+- The first pick waits for the Dolphin's boot and the match's load (about 5-20 s); every pick after
+  it shows in about 0.6 s (the fighter's files read from the card), nothing kept on disk.
+
+### 3.5 The live view (Dolphin)
+
+- **The match never ends** (`"previewLoop"`, `Session::ArmPlayback`'s `preview_loop`): past the
+  file's last frame its inputs go on from that frame index (`PadIndex`), the end check is skipped,
+  and no keyframes are taken (the match is never sought, and it plays for as long as it is
+  watched). The timer is 99 minutes.
+- **Dolphin walks the fighter** (`PreviewWalk`, core `GameplaySession.cpp`): P1's stick is steered
+  by where the fighter stands (`ReadFighterFields`): once it stands (status 0) for 20 frames that
+  is home; it stands 40 frames, walks left (stick -0x50, ramped in by 0x10 a frame) until 60 units
+  from home, stands 30, walks back until home, stands 25, then a light tap left (-0x30, 3 frames)
+  turns it around. A tape played over and over drifted a few units each time (the turn on the way
+  back costs some) and walked off the stage within a minute.
+- **A pick** (`"previewFighter"`, `Session::SetPreviewFighter`): at the next loop top Dolphin writes
+  the kind and costume into the match's setup (gmGlobalModeMelee's player `port`: `+0x00` kind,
+  `+0x05` costume, `+0x06` cleared; P+'s debug switcher, `Project+/Source/Project+/Debug/
+  modifiedDebug.asm`, writes the same bytes and nothing else). The game itself takes the fighter
+  out and puts the new one in where the match started it: about 25-35 frames, standing or
+  mid-walk (measured: Fox 0.56-0.61 s, Peach 0.73 s from the comm file's write). A pick made
+  before GO! waits for it. The walk starts again from Settle.
+- **The picture** (`"previewView"`, `VideoCommon/LiveView.h`): served on a free port of
+  127.0.0.1 as `multipart/x-mixed-replace` JPEG frames (an `<img>`'s motion JPEG), any path, at
+  most 4 watchers. The frame dumper reads frames back at the view's size (`LiveView::FitSize`,
+  the picture's aspect in 854x480), at most `fps` a second and only while someone watches; JPEG
+  quality 80 by tinygltf's `stb_image_write` (already in VideoCommon), on its own thread. A frame
+  that comes while the last one is still being encoded or sent is dropped: the game never waits
+  for the view. About 49 KB a frame, 1.5 MB/s at 30 a second. The status has `"viewPort"`.
 
 ## 4. Project+ HD textures
 
@@ -141,10 +175,14 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 
 ## 6. Tests
 
-- `harness/tests/test_skin_preview.py`: the preview replay (made in Python, the same bytes as the
-  launcher's) walks left and back to where it started with the other two fighters taken out; the
+- `harness/tests/test_skin_preview.py`: a preview replay with a walking tape (preview mode without
+  the loop) walks left and back to where it started with the other two fighters taken out; the
   plugin taken off the card and given back only through an overlay plays the preview (Dolphin
   read the overlay).
+- `harness/tests/test_skin_live.py`: the live view: JPEG frames that change, the match playing
+  past the file's last frame, Mario swapped to Fox (costume 2) then Peach (each in about 0.6 s),
+  and the walk away and back over and over without drifting.
 - `cargo test -p ppo-skins`: the replay's chunks and SESSION, costume paths, the overlay
   (applied to the card, the FAT reads the new file and checks clean, the card is unchanged), the
-  service (cache, overlay, refusals), the HD pack's file filter and list hash.
+  service (one match, picks in it, a tried file's restart, superseded picks, refusals, stop), the
+  HD pack's file filter and list hash.

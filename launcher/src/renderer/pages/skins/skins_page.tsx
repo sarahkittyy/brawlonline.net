@@ -18,13 +18,12 @@ import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
 /**
- * The Skins tab (docs/design/skins.md): a fighter's costumes as the game shows them, walking on a stage (a video the
- * render Dolphin makes, ppo-skins preview_service.rs), a costume file tried in a slot, and the Project+ HD textures.
+ * The Skins tab (docs/design/skins.md): a fighter's costumes as the game shows them, walking on a stage (one preview
+ * match in the render Dolphin while the tab is open, its picture live; a pick swaps the fighter in it, ppo-skins
+ * preview_service.rs), a costume file tried in a slot, and the Project+ HD textures.
  */
-/** What a preview answers when it was passed over for a newer pick (ppo-skins preview_service.rs). */
-const PASSED_OVER = new Set(["superseded", "skipped", "failed before"]);
-/** The answer while a render of the Replays page runs (preview_service.rs). */
-const RENDER_BUSY = "A video is being made. Try again once it's done.";
+/** What a pick answers when a newer one came while it waited (ppo-skins preview_service.rs). */
+const SUPERSEDED = "superseded";
 
 export const SkinsPage = () => {
   const icons = useHasStockIcons();
@@ -32,8 +31,9 @@ export const SkinsPage = () => {
   const [slot, setSlot] = useState(0);
   const [slots, setSlots] = useState(0);
   const [file, setFile] = useState<string | null>(null);
-  const [video, setVideo] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** The preview's picture (its address), once its match runs. */
+  const [view, setView] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -43,14 +43,15 @@ export const SkinsPage = () => {
     return () => {
       live = false;
     };
-    // (Again once a video came: the first one sets the card up.)
-  }, [kind, video]);
+    // (Again once the preview showed: its start sets the card up.)
+  }, [kind, view]);
 
+  // The pick shown: the preview's match starts with the first (or another file tried), then each
+  // swaps the fighter in it.
   useEffect(() => {
     let live = true;
-    let url: string | null = null;
-    setBusy(true);
     setError(null);
+    setStarting((was) => was || view === null);
     void window.launcher.skins
       .preview({ kind, slot, file: file ?? undefined })
       .then((result) => {
@@ -58,49 +59,21 @@ export const SkinsPage = () => {
           return;
         }
         if (result.ok) {
-          url = URL.createObjectURL(new Blob([result.video], { type: "video/mp4" }));
-          setVideo(url);
-        } else if (!PASSED_OVER.has(result.error)) {
+          setView(result.url);
+        } else if (result.error !== SUPERSEDED) {
           setError(result.error);
         }
       })
-      .finally(() => live && setBusy(false));
+      .finally(() => live && setStarting(false));
     return () => {
       live = false;
-      if (url) {
-        URL.revokeObjectURL(url);
-      }
     };
+    // (Not on `view`: the address changes only when the match starts again.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, slot, file]);
 
-  // Videos made ahead while the tab is open and nothing else is being made: every fighter's first
-  // costume, then this fighter's others, so a pick shows at once. Each gives way to a pick.
-  useEffect(() => {
-    if (busy || file) {
-      return;
-    }
-    let live = true;
-    const order = [
-      ...PREVIEW_KINDS.map((k) => ({ kind: k, slot: 0 })),
-      ...Array.from({ length: slots }, (_, i) => ({ kind, slot: i })),
-    ];
-    void (async () => {
-      for (const req of order) {
-        if (!live) {
-          return;
-        }
-        const result = await window.launcher.skins.preview({ ...req, prefetch: true });
-        // (Given way to a pick, or no video can be made now: a render runs. One that failed is
-        // passed over.)
-        if (!result.ok && (result.error === "skipped" || result.error === RENDER_BUSY)) {
-          return;
-        }
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [busy, file, kind, slots]);
+  // The tab closed: its Dolphin goes.
+  useEffect(() => () => void window.launcher.skins.stopPreview(), []);
 
   const pickFighter = (k: number) => {
     setKind(k);
@@ -126,8 +99,9 @@ export const SkinsPage = () => {
       </div>
       <div className={styles.main}>
         <div className={styles.stage}>
-          {video && <video src={video} autoPlay={true} loop={true} muted={true} playsInline={true} />}
-          {busy && (
+          {/* (The stream ending, its Dolphin gone: the next pick starts the match again.) */}
+          {view && <img src={view} alt="" onError={() => setView(null)} />}
+          {starting && (
             <div className={styles.busy}>
               <CircularProgress />
             </div>
