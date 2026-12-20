@@ -97,6 +97,19 @@ impl DolphinManager {
         write_by_rename(&file, json_stringify_value(&json!({ "version": 1, "shown": shown }))).await
     }
 
+    /// Ranked Opponent changed: rank-display.json's "opponent" (Full / NameOnly / Blind), which a
+    /// running game takes within a second (Ranked::PollLauncherFile) from its next stage select.
+    pub async fn send_ranked_opponent_to_game(&self, view: &str) -> ManagerResult<()> {
+        if !self.is_netplay_running() {
+            return Ok(());
+        }
+        let dir = self.netplay_online_dir();
+        mkdir_p(&dir).await?;
+        let file = node_path::join(&[&dir, "rank-display.json"]);
+        let request = json!({ "version": 1, "opponent": ppo_dolphin_base::config::config::ranked_opponent_ini(view) });
+        write_by_rename(&file, json_stringify_value(&request)).await
+    }
+
     /// Manual Clip Hotkey changed while the game runs: its "Clip Saved" goes by it from the next game.
     pub async fn send_clip_hotkey_to_game(&self, buttons: u32) -> ManagerResult<()> {
         if !self.is_netplay_running() {

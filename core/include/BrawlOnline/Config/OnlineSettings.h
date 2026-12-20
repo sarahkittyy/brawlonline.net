@@ -113,6 +113,11 @@ extern const Info<bool> ONLINE_DISABLE_CHAT;
 // The launcher's "Show Ranking" (Settings > Appearance): off, GET_RANK answers no rating, so the
 // Ranked CSS shows none at the top (the launcher hides it on its home page too).
 extern const Info<bool> ONLINE_SHOW_RANK;
+// The launcher's Ranked Opponent (Settings > Game; card 2177): what a Ranked set shows of the
+// opponent. "Full": their name and their rank badge on the stage select; "NameOnly": the name and
+// no badge (neither theirs nor this player's); "Blind": no badge, their name "????" in the game's
+// lines and on the stage select and "[Hidden]" under their damage. Ranked::GetOpponentView.
+extern const Info<std::string> ONLINE_RANKED_OPPONENT;
 // The launcher's Manual Clip Hotkey (Settings > Clips): its GameCube buttons (PAD_BUTTON_* bits,
 // all held together), 0 when off. A recorded game says "Clip Saved" when the player presses them
 // (ReplayRecorder.cpp ClipWatch); the clip itself is found by the launcher, after the game.

@@ -11,4 +11,7 @@ namespace SssPortraits {
     void tick();   // every frame
     // Ranked's or a room set's last step when it carries the players (GameStep pvCount), else NULL.
     const PPOM::GameStep* previewStep();
+    // Ranked's Blind (card 2177): bit n set, in-game port n's name under its damage is "[Hidden]" (the last
+    // Ranked stage select's GameStep hiddenNames; match_hud.cpp, Ranked sessions only).
+    u8 hiddenNames();
 }

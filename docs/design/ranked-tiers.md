@@ -2,7 +2,7 @@
 
 Status (2026-10-14):
 - **Built, committed locally, not pushed:** the server side (§6) and the badge in the launcher (Home ranked box, Leaderboard) and on the website (top 10).
-- **In game (bug report #884, 2026-12-20):** the player's own badge beside the rating on the Ranked CSS (§5.2).
+- **In game (bug report #884, 2026-12-20):** the player's own badge beside the rating on the Ranked CSS; both players' badges on a Ranked set's stage select, and the Ranked Opponent setting (card 2177, §5.2).
 - **Not started:** the rank-up and rank-down animations (§7).
 - **Cutoffs:** revised the same day, after the user's review (§2). Platinum is called **Emerald** (the user: it looks like emerald).
 
@@ -134,7 +134,9 @@ Layerlab's license allows using and modifying the emblems in the project, but fo
 
 ### 5.2 In game
 
-The Ranked CSS shows the player's own badge left of their rating (bug report #884; `docs/game-code.md` "Rank badge"). The server gives the rank in `/user/{uid}` (`rank.tier`, read at login) and in the set result (`rating.rank`, after each set); Dolphin passes it to the plugin as `GET_RANK`'s `rank` byte. The rating sits on a plate that copies the build's own status bar (P+'s slanted teal bar, vBrawl's white pill, and so on), with the badge over the plate's left end. The size (about 40 of 480 lines), the place (the pair centred in the free space between LEAVE and the status bar, a little right of the middle) and the plate are the user's picks from mockups. Not shown: the opponent's badge, and any badge while placing (the rating is `????` then). The plugin's copy of the art is made at build time from the launcher's PNGs (`tools/gamecode/rank_badge_art.py`, run by `game-code/build.sh` after `fetch_badges.sh`) and is not in git either.
+The Ranked CSS shows the player's own badge left of their rating (bug report #884; `docs/game-code.md` "Rank badge"). The server gives the rank in `/user/{uid}` (`rank.tier`, read at login) and in the set result (`rating.rank`, after each set); Dolphin passes it to the plugin as `GET_RANK`'s `rank` byte. The rating sits on a plate that copies the build's own status bar (P+'s slanted teal bar, vBrawl's white pill, and so on), with the badge over the plate's left end. The size (about 40 of 480 lines), the place (the pair centred in the free space between LEAVE and the status bar, a little right of the middle) and the plate are the user's picks from mockups. Not shown on the CSS: the opponent's badge, and any badge while placing (the rating is `????` then).
+
+A Ranked set's stage select shows both players' badges over the pencil on their card's plate, no number, 40 of 480 lines on P+'s cards (card 2177; `docs/game-code.md` "Rank badges"): mm's ticket carries each player's held rank (`rank.index`, the stored `ratings.rank`, absent while placing), so the opponent's badge comes with the match. Settings > Game > Ranked Opponent picks what the player sees of the opponent in Ranked: Full (name and badge), Name Only (no badges, the player's own included), Blind (no badges, the name `????` on the stage select and the CSS, "[Hidden]" in the match); the launcher's match history and set result still name them. The plugin's copy of the art is made at build time from the launcher's PNGs (`tools/gamecode/rank_badge_art.py`, run by `game-code/build.sh` after `fetch_badges.sh`) and is not in git either.
 
 ## 6. Server (built)
 

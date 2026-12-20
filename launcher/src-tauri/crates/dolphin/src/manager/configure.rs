@@ -213,6 +213,8 @@ impl DolphinManager {
                 }
             }),
             show_rank: Some(s.get().settings.enable_rank_display),
+            // Only the games this PC plays: a replay or a spectated game names everyone.
+            ranked_opponent: Some(if netplay { s.get_ranked_opponent() } else { "full".to_owned() }),
             clip_hotkey: Some(JsNumber(f64::from(s.get_clip_hotkey_buttons()))),
         };
         installation.update_settings(&options).await?;

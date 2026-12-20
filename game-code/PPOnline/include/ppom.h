@@ -239,7 +239,12 @@ namespace PPOM {
         u8 kinds[40];     // the stages still selectable (srStageKind)
         u16 text[64];     // the line to show ("" = the game's own)
         u8 timeUp;        // CSS: lock in now with the character on the CSS (no START needed)
-        u8 _pad[3];
+        // Ranked's stage select badges (card 2177), by pv entry: rank_badge_art.h's 1 Bronze 3 ..
+        // 19 Legendary, 0 none (placing, the player's Ranked Opponent not Full, or an older Dolphin:
+        // these were padding). hiddenNames: bit n set, in-game port n's name under its damage is
+        // "[Hidden]" (Ranked Opponent Blind; match_hud.cpp).
+        u8 pvBadge[2];
+        u8 hiddenNames;
         // A 1v1 set's stage select players (sss_portraits.cpp: Ranked's, a room's), in port
         // order: each player's last lock-in (game 1: the characters locked in before the search;
         // later games the last game's until the character step) and name. A Dolphin without it

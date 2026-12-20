@@ -49,6 +49,7 @@ enum class QualityCause : u8;
 namespace Online
 {
 struct Match;
+struct PlayerInfo;
 
 namespace Ranked
 {
@@ -113,10 +114,32 @@ struct RankInfo
   u8 rank = 0;  // the rank badge (User.h RankBadge): 0 none (placing, or not known)
 };
 RankInfo GetRankInfo();
-// rank-display.json in the launcher's online folder (Settings > Appearance > Show Ranking, changed
-// while the game runs): {"version": 1, "shown": bool}. Taken into [Online] ShowRank (Dolphin.ini,
-// which the launcher writes too) and deleted. Rooms' file poll calls it.
+// rank-display.json in the launcher's online folder (Settings > Appearance > Show Ranking and
+// Settings > Game > Ranked Opponent, changed while the game runs): {"version": 1, "shown": bool,
+// "opponent": "Full" | "NameOnly" | "Blind"}, either key alone. Taken into [Online] ShowRank and
+// RankedOpponent (Dolphin.ini, which the launcher writes too) and deleted. Rooms' file poll calls
+// it.
 void PollLauncherFile(const std::string& online_dir);
+
+// What a Ranked set shows of the opponent (the launcher's Ranked Opponent, [Online]
+// RankedOpponent; card 2177). Only this player's view: SESSION (the names under the damage, the
+// replay's) stays the same on both machines, and the game hides the name there itself.
+enum class OpponentView : u8
+{
+  Full = 0,      // their name, and both players' badges on the stage select
+  NameOnly = 1,  // their name; no badge, neither theirs nor this player's
+  Blind = 2,     // no badge; their name "????" (BLIND_NAME), "[Hidden]" under their damage
+};
+OpponentView GetOpponentView();
+inline constexpr const char* BLIND_NAME = "????";
+// `p`'s name as this player is shown it in the game's lines and on the stage select: BLIND_NAME
+// for the opponent of a Ranked match in Blind, else the account's.
+std::string ShownName(const Match& match, const PlayerInfo& p);
+// The badge (User.h RankBadge, 0 none) the stage select shows for `p`: a Ranked match's held rank
+// in Full; this player's own only with Show Ranking on.
+u8 ShownBadge(const Match& match, const PlayerInfo& p);
+// `p` is a Ranked match's opponent whose name this player does not see (Blind).
+bool NameHidden(const Match& match, const PlayerInfo& p);
 
 // JSON for the harness (online_status "ranked").
 picojson::object Status();

@@ -43,6 +43,10 @@ pub struct SyncedDolphinSettings {
     /// "Show Ranking": off, the Ranked CSS shows no rating at the top (`[Online] ShowRank`). Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_rank: Option<bool>,
+    /// "Ranked Opponent": the launcher's "full", "nameOnly" or "blind" (`[Online] RankedOpponent`, as
+    /// ranked_opponent_ini writes it). Written only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ranked_opponent: Option<String>,
     /// Manual Clip Hotkey (Settings > Clips): its GameCube buttons, 0 when off (`[Online] ClipHotkey`;
     /// a saved game says "Clip Saved" on a press). Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,6 +93,8 @@ pub struct PartialSyncedDolphinSettings {
     pub input_display: Option<InputDisplaySettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_rank: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ranked_opponent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip_hotkey: Option<JsNumber>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -174,6 +180,9 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
     if let Some(value) = options.show_rank {
         section.set("ShowRank", convert_boolean_to_ini_val(value));
     }
+    if let Some(value) = &options.ranked_opponent {
+        section.set("RankedOpponent", ranked_opponent_ini(value));
+    }
     if let Some(clip_hotkey) = options.clip_hotkey {
         section.set("ClipHotkey", &number_to_string(clip_hotkey.0));
     }
@@ -200,6 +209,16 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
 /// (the default replay folder), the answer's `replayPath` when the file has no `ReplayDir`.
 ///
 /// (Takes the file to change it: a file without `[Online]` gets the section.)
+/// The launcher's "Ranked Opponent" ("full", "nameOnly", "blind") as the game reads it (`[Online]
+/// RankedOpponent` and rank-display.json's "opponent": core Ranked::GetOpponentView); anything else is Full.
+pub fn ranked_opponent_ini(value: &str) -> &'static str {
+    match value {
+        "nameOnly" => "NameOnly",
+        "blind" => "Blind",
+        _ => "Full",
+    }
+}
+
 pub fn get_online_settings(ini_file: &mut IniFile, default_root_slp_path: &str) -> SyncedDolphinSettings {
     let section = ini_file.get_or_create_section(DOLPHIN_INI_SECTION);
 
@@ -229,6 +248,7 @@ pub fn get_online_settings(ini_file: &mut IniFile, default_root_slp_path: &str) 
         pplus_release: None,
         input_display: None,
         show_rank: None,
+        ranked_opponent: None,
         clip_hotkey: None,
         offline_input_delay: None,
     }

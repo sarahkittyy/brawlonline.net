@@ -44,18 +44,31 @@
 // the harness): a read that fails is asked once more, into Fighter4Resoruce (the CSS file's,
 // freed once decompressed), and a costume the portrait file has no texture for shows the
 // character's first. Either is written to the log (OSReport, "sss cards: ...").
+//
+// Ranked's rank badges (card 2177): each player's badge (the launcher's art, rank_badge_art.h)
+// stands over the pencil at the left end of their plate, no number, 40 of the screen's 480 lines
+// tall on P+'s cards as on the CSS (badgeAt, in the card's units: the card's scale makes it
+// smaller on a build whose cards are). Dolphin says which (GameStep pvBadge): none while placing,
+// none at all unless the player's Ranked Opponent is Full (Name Only and Blind show neither theirs
+// nor this player's), and this player's own only with Show Ranking on. How they are drawn: at
+// "The rank badges" below.
+//
+// Ranked's Blind (GameStep hiddenNames): the opponent's name under their damage is "[Hidden]"
+// (match_hud.cpp reads hiddenNames()); on the plate Dolphin already sends "????".
 #include <OS/OSCache.h>
 #include <OS/OSError.h>
 #include <string.h>
 
 #include <mu/mu_msg.h>
 
+#include "build.h"
 #include "layout.h"
 #include "online.h"
 #include "online_menu.h"
 #include "ppom.h"
 #include "sss_cursors.h"
 #include "sss_strike_hint.h"
+#include "rank_badge_art.h"
 #include "sss_portraits.h"
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -81,9 +94,19 @@ extern "C" struct SssPortraitsDebug {
     u8 retried;          // portrait reads asked again
     u8 fallbacks;        // costumes shown as the character's first
     u8 pad;
+    // Ranked's badges (card 2177), per side: the badge drawn (rank_badge_art.h 1..19, 0 none: from
+    // GameStep pvBadge when the stage select starts, then free to tune), frames
+    // drawn, and the ports whose HUD name is hidden (GameStep hiddenNames).
+    u8 badge[2];
+    u8 hiddenNames;
+    u8 pad2;
+    u32 badgeDrawn[2];
+    float badgeAt[3];    // the badge's centre x, y and its height, in the card's units (set as the
+                         // cards are made, by build; tunable after)
 } g_sssPortraits = {0, 0, 0, 0, 0, 0, {0, 0}, {0xFF, 0xFF}, 0, 0,
                     {{-29.4f, 0.0f, 0.0f}, {30.0f, 0.0f, 0.0f}}, 0.92f,
-                    -1, 0, {{0}, {0}}, 0, 0, 0, 0};
+                    -1, 0, {{0}, {0}}, 0, 0, 0, 0,
+                    {0, 0}, 0, 0, {0, 0}, {-6.2f, -8.1f, 4.65f}};
 
 namespace SssPortraits {
 
@@ -466,9 +489,12 @@ namespace SssPortraits {
         place(side);
     }
 
+    static void deleteBadgeModel();
+
     static void deleteCards()
     {
         deleteNames();
+        deleteBadgeModel();
         for (int side = 0; side < 2; side++) {
             bool any = false;
             for (int i = 0; i < N_PARTS; i++) {
@@ -534,6 +560,208 @@ namespace SssPortraits {
         }
     }
 
+    // ---- The rank badges (card 2177) ---------------------------------------------------------
+    // Drawn as room_bar.cpp draws the CSS's badge: from the draw callback (timing C, translucent
+    // pass) of a model of our own over the cards, each badge in its card's units (the card base's
+    // ScnObj +0x6C: the camera's times the card's matrix), then nw4r's GX state cache dropped
+    // (G3DState::Invalidate) so what is drawn after sets its own again. Found on P+'s stage select
+    // (card 2177's harness runs): GX drawn from the cards' own parts' callbacks broke the parts
+    // drawn after it, and a quad with a texture coordinate in its vertices drew nothing at all
+    // there (flat quads did), so the texture coordinate comes from the position (texQuadSetup).
+    typedef void (*LoadMtxFn)(const float* mtx, u32 id);
+    typedef void (*U32Fn)(u32);
+    typedef void (*VoidFn)();
+    typedef void (*ZModeFn)(u8 enable, u32 func, u8 update);
+    typedef void (*InitTexFn)(void* obj, const void* image, u16 w, u16 h, u32 fmt, u32 s, u32 t, u8 mip);
+    typedef void (*InitLodFn)(void* obj, u32 minF, u32 magF, float minLod, float maxLod, float bias, u8 clamp,
+                              u8 edge, u32 aniso);
+    typedef void (*LoadTexFn)(void* obj, u32 map);
+    typedef void (*BeginFn)(u32 prim, u32 fmt, u16 n);
+    static const LoadMtxFn LOAD_POS_MTX = (LoadMtxFn)0x801F51DC;     // GXLoadPosMtxImm
+    static const U32Fn SET_CURRENT_MTX = (U32Fn)0x801F52E4;          // GXSetCurrentMtx
+    static const U32Fn SET_CULL = (U32Fn)0x801F136C;                 // GXSetCullMode
+    static const ZModeFn SET_Z_MODE = (ZModeFn)0x801F4774;           // GXSetZMode
+    static const InitTexFn INIT_TEX = (InitTexFn)0x801F28F0;         // GXInitTexObj
+    static const InitLodFn INIT_LOD = (InitLodFn)0x801F2B44;         // GXInitTexObjLOD
+    static const LoadTexFn LOAD_TEX = (LoadTexFn)0x801F2FB0;         // GXLoadTexObj
+    static const BeginFn GX_BEGIN = (BeginFn)0x801F1088;             // GXBegin
+    static const U32Fn G3D_INVALIDATE = (U32Fn)0x801A12AC;           // nw4r::g3d::G3DState::Invalidate
+    typedef void (*IntFn)(int);
+    typedef void (*Int2Fn)(int, int);
+    typedef void (*VtxAttrFmtFn)(int fmt, int attr, int cnt, int type, int frac);
+    typedef void (*ChanCtrlFn)(int chan, int enable, int ambSrc, int matSrc, u32 lightMask, int diffFn, int attnFn);
+    typedef void (*TexCoordGenFn)(int dst, int func, int src, int mtx, int normalize, int ptMtx);
+    typedef void (*TevOrderFn)(int stage, int coord, int map, int color);
+    typedef void (*BlendModeFn)(int type, int src, int dst, int logicOp);
+    typedef void (*AlphaCompareFn)(int comp0, u8 ref0, int op, int comp1, u8 ref1);
+    static const VoidFn CLEAR_VTX_DESC = (VoidFn)0x801EFB10;               // GXClearVtxDesc
+    static const Int2Fn SET_VTX_DESC = (Int2Fn)0x801EF280;                 // GXSetVtxDesc
+    static const VtxAttrFmtFn SET_VTX_ATTR_FMT = (VtxAttrFmtFn)0x801EFB44;  // GXSetVtxAttrFmt
+    static const IntFn SET_NUM_CHANS = (IntFn)0x801F2644;                  // GXSetNumChans
+    static const ChanCtrlFn SET_CHAN_CTRL = (ChanCtrlFn)0x801F2668;        // GXSetChanCtrl
+    static const IntFn SET_NUM_TEX_GENS = (IntFn)0x801F0480;               // GXSetNumTexGens
+    static const TexCoordGenFn SET_TEX_COORD_GEN = (TexCoordGenFn)0x801F0258;   // GXSetTexCoordGen2
+    static const IntFn SET_NUM_IND_STAGES = (IntFn)0x801F3ADC;             // GXSetNumIndStages
+    static const IntFn SET_TEV_DIRECT = (IntFn)0x801F3AFC;                 // GXSetTevDirect
+    static const IntFn SET_NUM_TEV_STAGES = (IntFn)0x801F41F8;             // GXSetNumTevStages
+    static const TevOrderFn SET_TEV_ORDER = (TevOrderFn)0x801F409C;        // GXSetTevOrder
+    static const Int2Fn SET_TEV_OP = (Int2Fn)0x801F3B9C;                   // GXSetTevOp
+    static const BlendModeFn SET_BLEND_MODE = (BlendModeFn)0x801F46CC;     // GXSetBlendMode
+    static const AlphaCompareFn SET_ALPHA_COMPARE = (AlphaCompareFn)0x801F3FD8;   // GXSetAlphaCompare
+    static const IntFn SET_COLOR_UPDATE = (IntFn)0x801F471C;               // GXSetColorUpdate
+    static volatile u32* const WGPIPE = (volatile u32*)0xCC008000;
+
+    // GX's state for a textured quad: position and colour in the vertex, the texture coordinate
+    // the position's x and y (the quad is the unit square, put in place by its matrix), the
+    // texture times the colour, alpha blended, no depth, no culling; CharWriter's 2D state under
+    // it (fog off, the TEV swap tables), as match_hud.cpp's quads.
+    static void texQuadSetup()
+    {
+        MatchHud::charWriterGX();
+        CLEAR_VTX_DESC();
+        SET_VTX_DESC(9 /* GX_VA_POS */, 1 /* GX_DIRECT */);
+        SET_VTX_DESC(11 /* GX_VA_CLR0 */, 1);
+        SET_VTX_ATTR_FMT(0, 9, 1 /* GX_POS_XYZ */, 4 /* GX_F32 */, 0);
+        SET_VTX_ATTR_FMT(0, 11, 1 /* GX_CLR_RGBA */, 5 /* GX_RGBA8 */, 0);
+        SET_NUM_CHANS(1);
+        SET_CHAN_CTRL(4 /* GX_COLOR0A0 */, 0, 0 /* GX_SRC_REG */, 1 /* GX_SRC_VTX */, 0, 0, 2 /* GX_AF_NONE */);
+        SET_NUM_TEX_GENS(1);
+        SET_TEX_COORD_GEN(0, 1 /* GX_TG_MTX2x4 */, 0 /* GX_TG_POS */, 60 /* GX_IDENTITY */, 0, 125 /* GX_PTIDENTITY */);
+        SET_NUM_IND_STAGES(0);
+        SET_TEV_DIRECT(0);
+        SET_NUM_TEV_STAGES(1);
+        SET_TEV_ORDER(0, 0 /* GX_TEXCOORD0 */, 0 /* GX_TEXMAP0 */, 4 /* GX_COLOR0A0 */);
+        SET_TEV_OP(0, 0 /* GX_MODULATE */);
+        SET_BLEND_MODE(1 /* GX_BM_BLEND */, 4 /* GX_BL_SRCALPHA */, 5 /* GX_BL_INVSRCALPHA */, 0xF);
+        SET_ALPHA_COMPARE(7 /* GX_ALWAYS */, 0, 0, 7, 0);
+        SET_COLOR_UPDATE(1);
+        SET_Z_MODE(0, 7 /* GX_ALWAYS */, 0);
+        SET_CULL(0);
+    }
+    static inline void putF(float f) { *(volatile float*)WGPIPE = f; }
+    static inline void putU(u32 v) { *WGPIPE = v; }
+
+    static const u32 BADGE_MTX = 27;      // GX_PNMTX9
+    // Where a badge goes on its card (centre x, y and height, card units): 40 of 480 lines tall at
+    // P+'s card scale (0.92), over the pencil (measured on screenshots of each build).
+    static const float PPLUS_BADGE_AT[3] = {-6.2f, -8.1f, 4.65f};
+    static const float COBALT_BADGE_AT[3] = {6.0f, -6.4f, 4.65f};
+    static const u8 BADGE_PRIORITY = 0x16;   // over every part of the cards (Cchareff4's 0x15 the last)
+    static u8 s_hiddenNames = 0;
+    static u8* s_badgeObj = NULL;          // our model, its draws the badges' (off the screen)
+    static bool s_badgesFlushed = false;
+
+    u8 hiddenNames() { return s_hiddenNames; }
+
+    struct Callback {
+        void* const* vtable;
+    };
+
+    // One side's badge on its card: in the card's units (its base's view matrix: the camera's
+    // times the card's matrix).
+    static void drawBadge(int side)
+    {
+        int b = g_sssPortraits.badge[side];
+        if (b < 1 || b > RankBadgeArt::COUNT) return;
+        u8* base = s_obj[side][0] ? *(u8**)(s_obj[side][0] + 0x10) : NULL;
+        if (!isPtr((u32)base)) return;
+        // the unit square (y down: the picture's top row at y 0) to the badge's place on the card:
+        // the view matrix times translate (cx - h, cy + h) and scale (2h, -2h)
+        const float* at = g_sssPortraits.badgeAt;
+        const float h = at[2] * 0.5f, x0 = at[0] - h, y0 = at[1] + h;
+        const float* v = (const float*)(base + 0x6C);
+        float m[12];
+        for (int r = 0; r < 3; r++) {
+            m[r * 4 + 0] = v[r * 4 + 0] * 2.0f * h;
+            m[r * 4 + 1] = v[r * 4 + 1] * -2.0f * h;
+            m[r * 4 + 2] = v[r * 4 + 2];
+            m[r * 4 + 3] = v[r * 4 + 0] * x0 + v[r * 4 + 1] * y0 + v[r * 4 + 3];
+        }
+        LOAD_POS_MTX(m, BADGE_MTX);
+        SET_CURRENT_MTX(BADGE_MTX);
+        u32 obj[8];
+        INIT_TEX(obj, RankBadgeArt::BADGES[b - 1], RankBadgeArt::SIZE, RankBadgeArt::SIZE, 5 /* GX_TF_RGB5A3 */,
+                 0, 0, 0);
+        INIT_LOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
+        LOAD_TEX(obj, 0);
+        static const float px[4] = {0, 1, 1, 0}, py[4] = {0, 0, 1, 1};
+        GX_BEGIN(0x80 /* GX_QUADS */, 0 /* GX_VTXFMT0 */, 4);
+        for (int i = 0; i < 4; i++) {
+            putF(px[i]);
+            putF(py[i]);
+            putF(0.0f);
+            putU(0xFFFFFFFFu);
+        }
+        g_sssPortraits.badgeDrawn[side]++;
+    }
+
+    static void drawBadges()
+    {
+        if (!g_sssPortraits.badge[0] && !g_sssPortraits.badge[1]) return;
+        if (!s_badgesFlushed) {   // (GX reads the pictures from memory)
+            DCFlushRange((void*)RankBadgeArt::BADGES, sizeof(RankBadgeArt::BADGES));
+            s_badgesFlushed = true;
+        }
+        texQuadSetup();
+        drawBadge(0);
+        drawBadge(1);
+        SET_CURRENT_MTX(0);
+        G3D_INVALIDATE(0x7FF);
+    }
+
+    // The callback (nw4r g3d IScnObjCallback): at timing C of the translucent pass, where the
+    // cards' parts are drawn (the opaque pass's draw would be under them).
+    static void cbNop(Callback*, u32, u8*, u32, void*) {}
+    static void cbDtor(Callback*, int) {}
+    static void cbDraw(Callback*, u32 timing, u8*, u32, void*)
+    {
+        if (timing == 4) drawBadges();
+    }
+    static void* const BADGE_VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
+                                          (void*)cbNop, (void*)cbDraw};
+    static Callback s_badgeCallback = {BADGE_VTABLE};
+
+    // Our model (a card's base made again, as room_bar.cpp makes its own) in the stage select's
+    // scene group at a priority over the cards, moved off the screen.
+    static void makeBadgeModel(u8* task)
+    {
+        if (s_badgeObj || !s_cssRes || (!g_sssPortraits.badge[0] && !g_sssPortraits.badge[1])) return;
+        u8* obj = MU_CREATE(&s_cssRes, PARTS[0].model, BADGE_PRIORITY, &s_cssRes, MENU_HEAP);
+        if (!isPtr((u32)obj)) return;
+        u8* scn = *(u8**)(obj + 0x10);
+        u8* group = *(u8**)(task + 0x50);
+        if (!isPtr((u32)scn) || !isPtr((u32)group)) {
+            typedef void (*DelFn)(u8*, int);
+            ((DelFn)(*(u32*)(*(u32*)(obj + 0x5C) + 8)))(obj, 1);
+            return;
+        }
+        float m[12];
+        float sc[3] = {1, 1, 1}, rot[3] = {0, 0, 0}, far[3] = {500.0f, 500.0f, 0.0f};
+        MTX_IDENTITY(m);
+        MTX_SRT(m, sc, rot, far);
+        SET_MTX(*(void**)(obj + 0xC), 0, m);
+        typedef void (*ProcFn)(u8*, int, int);   // (as place())
+        ((ProcFn)(*(u32*)(*(u32*)scn + 0x20)))(scn, 2, 0);
+        ((ProcFn)(*(u32*)(*(u32*)scn + 0x20)))(scn, 5, 0);
+        typedef bool (*InsertFn)(u8*, u32, u8*);
+        ((InsertFn)(*(u32*)(*(u32*)group + 0x34)))(group, *(u32*)(group + 0xE4), scn);
+        *(Callback**)(scn + 0xD4) = &s_badgeCallback;
+        scn[0xD8] = 0x04;               // timing C
+        scn[0xD9] = 0;                  // not deleted with the model
+        *(u16*)(scn + 0xDA) = 0x003F;   // every operation (the draws come to cbDraw, the rest do nothing)
+        s_badgeObj = obj;
+    }
+
+    static void deleteBadgeModel()
+    {
+        if (!s_badgeObj) return;
+        u8* scn = *(u8**)(s_badgeObj + 0x10);
+        if (isPtr((u32)scn) && *(Callback**)(scn + 0xD4) == &s_badgeCallback) *(u32*)(scn + 0xD4) = 0;
+        typedef void (*DelFn)(u8*, int);
+        ((DelFn)(*(u32*)(*(u32*)(s_badgeObj + 0x5C) + 8)))(s_badgeObj, 1);
+        s_badgeObj = NULL;
+    }
+
     static const u32 SLICE = 0x10000;   // compressed bytes decompressed per frame
 
     void tick()
@@ -557,6 +785,15 @@ namespace SssPortraits {
             if (!st) return;
             memcpy(s_pv, st->pv, sizeof(s_pv));
             for (int k = 0; k < 2; k++) s_pvPort[k] = st->pvPortOf(k);
+            // Ranked's badges by side (this player's entry on the left) and the hidden names.
+            g_sssPortraits.badge[0] = g_sssPortraits.badge[1] = 0;
+            for (int k = 0; k < 2; k++) {
+                u8 b = st->pvBadge[k];
+                if (s_pv[k].present == 1 && b >= 1 && b <= RankBadgeArt::COUNT)
+                    g_sssPortraits.badge[s_pv[k].local ? 0 : 1] = b;
+            }
+            s_hiddenNames = st->hiddenNames & 0x0F;
+            g_sssPortraits.hiddenNames = s_hiddenNames;
             s_havePreview = true;
             s_task = NULL;
             start();
@@ -654,6 +891,11 @@ namespace SssPortraits {
                 g_sssPortraits.pos[side][2] = 0.0f;
             }
             g_sssPortraits.scale = g_sssCards[4];
+            // The badges over the plate's pencil: at its left end on P+'s card, its right end on
+            // Cobalt's (whose left end has the controller's icon; of the builds with Ranked, Cobalt
+            // alone has BrawlEx's 0x80 slots, as room_bar.cpp tells it).
+            memcpy(g_sssPortraits.badgeAt, Build::slotCount() == 0x80 ? COBALT_BADGE_AT : PPLUS_BADGE_AT,
+                   sizeof(g_sssPortraits.badgeAt));
             makeCard(task, 0);
             makeCard(task, 1);
             g_sssPortraits.state = 4;
@@ -661,6 +903,7 @@ namespace SssPortraits {
         case 4:
             place(0);
             place(1);
+            makeBadgeModel(s_task);   // (once a badge is set: tests set them here)
             return;
         default:
             return;

@@ -124,6 +124,19 @@ async fn writes_online_show_rank() {
     assert!(online_has(&read(&f.ini_path), "ShowRank = True"));
 }
 
+// online settings: ranked opponent (card 2177)
+
+#[tokio::test]
+async fn writes_online_ranked_opponent() {
+    let f = fixture();
+    let mut ini = IniFile::init(&f.ini_path).await;
+    for (view, written) in [("blind", "Blind"), ("nameOnly", "NameOnly"), ("full", "Full"), ("anything", "Full")] {
+        let options = PartialSyncedDolphinSettings { ranked_opponent: Some(view.to_owned()), ..Default::default() };
+        set_online_settings(&mut ini, &options).await.unwrap();
+        assert!(online_has(&read(&f.ini_path), &format!("RankedOpponent = {written}")), "{view}");
+    }
+}
+
 // online settings: clip hotkey
 
 #[tokio::test]

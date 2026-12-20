@@ -44,6 +44,10 @@ pub struct MmUser {
     /// mm's id of it (`ratings.game`, migrations/0056); [`Self::rating`] and
     /// [`Self::ranked_sets`] are P+'s. See [`Self::ranked_standing`].
     pub mod_ratings: sqlx::types::Json<std::collections::BTreeMap<String, (f64, i32)>>,
+    /// P+'s held rank (`ratings.rank`, [`crate::ranked::Rank::index`]); `None` while placing.
+    pub ranked_rank: Option<i16>,
+    /// The same for each mod of P+, by mm's id of it (placed ones only).
+    pub mod_ranks: sqlx::types::Json<std::collections::BTreeMap<String, i16>>,
 }
 
 impl MmUser {
@@ -60,6 +64,14 @@ impl MmUser {
         self.mod_ratings.get(game).copied().unwrap_or((crate::ranked::DEFAULT_RATING, 0))
     }
 
+    /// The held rank in `game` (`""`: P+) as [`crate::ranked::Rank::index`]; `None` while placing.
+    pub fn ranked_rank(&self, game: &str) -> Option<i16> {
+        if game.is_empty() {
+            return self.ranked_rank;
+        }
+        self.mod_ranks.get(game).copied()
+    }
+
     /// The Ranked cooldown left at `now`, if any.
     pub fn ranked_cooldown(&self, now: DateTime<Utc>) -> Option<chrono::Duration> {
         self.ranked_cooldown_until.map(|t| t - now).filter(|left| *left > chrono::Duration::zero())
@@ -70,7 +82,7 @@ impl MmUser {
 /// faults it takes.
 const MM_USER_SELECT: &str = "SELECT u.uid, u.display_name, u.connect_code, u.play_key_version, u.banned_until,
         u.email_verified_at IS NOT NULL AS email_verified,
-        COALESCE(r.rating, $2) AS rating, COALESCE(r.sets_played, 0) AS ranked_sets,
+        COALESCE(r.rating, $2) AS rating, COALESCE(r.sets_played, 0) AS ranked_sets, r.rank AS ranked_rank,
         COALESCE(ur.rating, r.rating, $2) AS unranked_rating,
         COALESCE(tr.rating, ur.rating, r.rating, $2) AS twos_rating,
         u.chat_muted_at IS NOT NULL AS chat_muted, u.room_name, u.mods_room_name,
@@ -78,7 +90,9 @@ const MM_USER_SELECT: &str = "SELECT u.uid, u.display_name, u.connect_code, u.pl
         CASE WHEN c.ends_at IS NOT NULL AND (f.until IS NULL OR c.ends_at >= f.until) THEN c.reason
              WHEN f.until IS NOT NULL THEN 'faults' END AS ranked_cooldown_reason,
         COALESCE((SELECT jsonb_object_agg(g.game, jsonb_build_array(g.rating, g.sets_played))
-                    FROM ratings g WHERE g.uid = u.uid AND g.game <> ''), '{}'::jsonb) AS mod_ratings
+                    FROM ratings g WHERE g.uid = u.uid AND g.game <> ''), '{}'::jsonb) AS mod_ratings,
+        COALESCE((SELECT jsonb_object_agg(g.game, g.rank)
+                    FROM ratings g WHERE g.uid = u.uid AND g.game <> '' AND g.rank IS NOT NULL), '{}'::jsonb) AS mod_ranks
    FROM users u LEFT JOIN ratings r ON r.uid = u.uid AND r.game = ''
    LEFT JOIN unranked_ratings ur ON ur.uid = u.uid
    LEFT JOIN twos_ratings tr ON tr.uid = u.uid

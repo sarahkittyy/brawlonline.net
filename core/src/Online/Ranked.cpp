@@ -464,9 +464,10 @@ void OnSessionStart(const Match& match)
     }
     GameSetup::Begin(local_port, match.starters, match.stages, mk_clause);
     // Ranked's in-game ports: the host 0, the joiner 1.
+    // (Blind: the opponent's name is "????" in the steps' lines: "Opponent: ???? - Press START".)
     std::array<std::string, GameSetup::MAX_PORTS> names;
     for (const auto& p : match.players)
-      names[p.is_local ? local_port : 1 - local_port] = p.display_name;
+      names[p.is_local ? local_port : 1 - local_port] = ShownName(match, p);
     GameSetup::SetPortNames(names);
   }
   else
@@ -798,14 +799,55 @@ void PollLauncherFile(const std::string& online_dir)
   const auto& o = v.get<picojson::object>();
   const auto version = o.find("version");
   const auto shown = o.find("shown");
+  const auto opponent = o.find("opponent");
+  const bool has_shown = shown != o.end() && shown->second.is<bool>();
+  const bool has_opponent = opponent != o.end() && opponent->second.is<std::string>();
   if (version == o.end() || !version->second.is<double>() || version->second.get<double>() != 1 ||
-      shown == o.end() || !shown->second.is<bool>())
+      (!has_shown && !has_opponent))
   {
-    WARN_LOG_FMT(BRAWLBACK, "rank-display.json: not version 1 with shown: ignored");
+    WARN_LOG_FMT(BRAWLBACK, "rank-display.json: not version 1 with shown or opponent: ignored");
     return;
   }
-  INFO_LOG_FMT(BRAWLBACK, "launcher: rank {}", shown->second.get<bool>() ? "shown" : "hidden");
-  Config::SetBaseOrCurrent(Config::ONLINE_SHOW_RANK, shown->second.get<bool>());
+  if (has_shown)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "launcher: rank {}", shown->second.get<bool>() ? "shown" : "hidden");
+    Config::SetBaseOrCurrent(Config::ONLINE_SHOW_RANK, shown->second.get<bool>());
+  }
+  if (has_opponent)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "launcher: Ranked opponent {}", opponent->second.get<std::string>());
+    Config::SetBaseOrCurrent(Config::ONLINE_RANKED_OPPONENT, opponent->second.get<std::string>());
+  }
+}
+
+OpponentView GetOpponentView()
+{
+  const std::string v = Config::Get(Config::ONLINE_RANKED_OPPONENT);
+  return v == "Blind" ? OpponentView::Blind : v == "NameOnly" ? OpponentView::NameOnly : OpponentView::Full;
+}
+
+static bool IsRankedMatch(const Match& match)
+{
+  return match.mode == static_cast<int>(Matchmaking::Mode::Ranked) && !match.set;
+}
+
+bool NameHidden(const Match& match, const PlayerInfo& p)
+{
+  return IsRankedMatch(match) && !p.is_local && GetOpponentView() == OpponentView::Blind;
+}
+
+std::string ShownName(const Match& match, const PlayerInfo& p)
+{
+  return NameHidden(match, p) ? std::string(BLIND_NAME) : p.display_name;
+}
+
+u8 ShownBadge(const Match& match, const PlayerInfo& p)
+{
+  if (!IsRankedMatch(match) || GetOpponentView() != OpponentView::Full)
+    return 0;
+  if (p.is_local && !Config::Get(Config::ONLINE_SHOW_RANK))
+    return 0;
+  return p.ranked_badge;
 }
 
 picojson::object Status()

@@ -473,6 +473,11 @@ impl DolphinManagerForSettings for DolphinManager {
         async move { DolphinManager::send_rank_display_to_game(self, shown).await.map_err(dolphin_error) }.boxed()
     }
 
+    fn send_ranked_opponent_to_game(&self, view: &str) -> BoxFuture<'_, DolphinResult<()>> {
+        let view = view.to_string();
+        async move { DolphinManager::send_ranked_opponent_to_game(self, &view).await.map_err(dolphin_error) }.boxed()
+    }
+
     fn install_dolphin(&self, dolphin_type: DolphinLaunchType) -> BoxFuture<'_, DolphinResult<()>> {
         async move { DolphinManager::install_dolphin(self, dolphin_type).await.map_err(dolphin_error) }.boxed()
     }

@@ -3635,10 +3635,17 @@ impl Engine {
                     .or_else(|| self.addr6_of(w.ipv6_token.as_deref()))
                     .map(common::probe6::endpoint_text),
                 chat_messages: common::DEFAULT_CHAT_MESSAGES.iter().map(|s| s.to_string()).collect(),
-                // Slippi sends each player's rank with a ranked match; the rating is all we have.
+                // Slippi sends each player's rank with a ranked match: ours is the rating, the sets and the
+                // held rank's index (its badge on the game's stage select; none while placing).
                 rank: (mode == Mode::Ranked).then(|| {
                     let (rating, sets) = w.user.ranked_standing(&w.ladder);
-                    Rank { rating: rating as f32, update_count: sets.max(0) as u32, global_placement: 0, regional_placement: 0 }
+                    Rank {
+                        rating: rating as f32,
+                        update_count: sets.max(0) as u32,
+                        global_placement: 0,
+                        regional_placement: 0,
+                        index: w.user.ranked_rank(&w.ladder).and_then(|r| u8::try_from(r).ok()),
+                    }
                 }),
                 is_bot: false,
             })
@@ -3978,6 +3985,8 @@ mod tests {
             ranked_cooldown_until: None,
             ranked_cooldown_reason: None,
             mod_ratings: Default::default(),
+            ranked_rank: None,
+            mod_ranks: Default::default(),
         }
     }
 
@@ -5930,7 +5939,10 @@ mod tests {
     #[test]
     fn ranked_pairs_close_ratings_and_sends_them() {
         let mut h = Harness::new(default_rules());
-        let u = h.rated(&[1400.0, 1900.0, 1500.0]);
+        let mut u = h.rated(&[1400.0, 1900.0, 1500.0]);
+        // The first holds Gold 1 (index 8); the third is still placing (no rank).
+        u[0].ranked_rank = Some(8);
+        h.add(&u[0]);
         for c in 1..=3 {
             h.connect(c, 41000 + c as u16);
         }
@@ -5953,6 +5965,9 @@ mod tests {
             let me = if p["uid"] == u[0].uid.to_string() { &u[0] } else { &u[2] };
             assert_eq!(p["rank"]["rating"].as_f64().unwrap(), me.rating);
             assert_eq!(p["rank"]["updateCount"], 12);
+            // The held rank's badge (Ranked's stage select), none while placing.
+            let index = if me.uid == u[0].uid { json!(8) } else { Value::Null };
+            assert_eq!(p["rank"]["index"], index, "{p}");
         }
         // The unmatched one keeps waiting, and never meets the Unranked queue.
         let v = h.users(1);
@@ -8173,8 +8188,12 @@ mod tests {
         let mut cob = u.clone();
         for (x, r) in cob.iter_mut().zip([1600.0, 1650.0]) {
             x.mod_ratings.0.insert("cobalt-1.34".into(), (r, 7));
+            x.ranked_rank = Some(3);
             h.add(x);
         }
+        // Cobalt's held rank, not P+'s: the first Emerald 2 (index 10) there, the second placing.
+        cob[0].mod_ranks.0.insert("cobalt-1.34".into(), 10);
+        h.add(&cob[0]);
         h.connect(1, 41001);
         h.connect(2, 41002);
         assert!(matches(&h.ticket_of(1, &cob[0], "", 0, COBALT)).is_empty());
@@ -8187,6 +8206,8 @@ mod tests {
             let want = if p["uid"] == cob[0].uid.to_string() { 1600.0 } else { 1650.0 };
             assert_eq!(p["rank"]["rating"].as_f64().unwrap(), want);
             assert_eq!(p["rank"]["updateCount"], 7);
+            let index = if p["uid"] == cob[0].uid.to_string() { json!(10) } else { Value::Null };
+            assert_eq!(p["rank"]["index"], index, "{p}");
         }
         // A P+ ticket of the same player is held to the P+ rating; a game not played yet to the
         // default.

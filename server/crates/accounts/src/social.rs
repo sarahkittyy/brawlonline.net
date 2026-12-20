@@ -1417,6 +1417,8 @@ mod tests {
             ranked_cooldown_until: None,
             ranked_cooldown_reason: None,
             mod_ratings: Default::default(),
+            ranked_rank: None,
+            mod_ranks: Default::default(),
         }
     }
 

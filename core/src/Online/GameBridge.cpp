@@ -418,6 +418,10 @@ constexpr u32 RK_RATING = 4, RK_SETS = 8, RK_CHANGE = 12;
 // GameStep response payload: active, type, myTurn, count, toSss, mayLock, nKinds, seconds,
 // kinds[40], text u16[64]
 constexpr u32 GS_KINDS = 8, GS_MAX_KINDS = 40, GS_TEXT = 0x30, GS_TEXT_LEN = 64, GS_TIME_UP = 0xB0;
+// ... then the stage select players' badges (ppom.h GameStep pvBadge, by entry: User.h RankBadge,
+// 0 none) and the ports whose name the HUD shows as "[Hidden]" (hiddenNames, bit n = in-game port
+// n; Ranked's Blind). Card 2177; padding before it, so an older Dolphin sends zeros.
+constexpr u32 GS_PREVIEW_BADGES = 0xB1, GS_HIDDEN_NAMES = 0xB3;
 // ... then the stage select players of a 1v1 set (ppom.h GameStep pvCount / pvPort / pv): the
 // count at 0xB4, each entry's in-game port + 1 at 0xB5 (0: the entry's index, an older Dolphin),
 // and per player {present, charKind, costume, local, name u16[16]} from 0xB8.
@@ -501,6 +505,10 @@ u8 s_last_lock_kind = 0xFF;   // the character of the last lock-in (LastLockKind
 // The running session's players' names by in-game port, as SESSION orders them: Ranked's stage
 // select players (GameStepResponse).
 std::array<std::string, 4> s_port_names;
+// ... and as this player sees them (Ranked's Ranked Opponent, Ranked::OpponentView): the stage
+// select's badges by in-game port (0 none) and the ports whose name the HUD hides (bits).
+std::array<u8, 4> s_port_badges{};
+u8 s_hidden_ports = 0;
 bool s_was_disconnected = false;
 // Rooms: this player's colour in the room (kept for a room game whose connection to mm dropped).
 u8 s_room_team = 0xFF;
@@ -894,8 +902,8 @@ Response MatchStateResponse(const Client::MatchState& ms, bool just_started)
     {
       if (!p.is_local)
       {
-        peer_name = p.display_name;
-        peer_code = p.connect_code;
+        peer_name = Ranked::ShownName(*ms.match, p);
+        peer_code = Ranked::NameHidden(*ms.match, p) ? std::string() : p.connect_code;
         break;
       }
     }
@@ -1106,11 +1114,13 @@ Response GameStepResponse()
         r.payload[p + 3] = port == lobby.local_port ? 1 : 0;
         WriteU16Text(r.payload, p + 4, s_port_names[port], NAME_LEN);
         r.payload[GS_PREVIEW_PORTS + k] = static_cast<u8>(port + 1);
+        r.payload[GS_PREVIEW_BADGES + k] = port < 4 ? s_port_badges[port] : 0;
         previewed = static_cast<int>(k) + 1;
       }
     }
   }
   r.payload[GS_PREVIEW] = static_cast<u8>(previewed);
+  r.payload[GS_HIDDEN_NAMES] = v.active ? s_hidden_ports : 0;
   r.payload[GS_PING] = static_cast<u8>(v.ping_ms >> 8);
   r.payload[GS_PING + 1] = static_cast<u8>(v.ping_ms);
   r.payload[GS_PING + 2] = v.my_answer;
@@ -2741,6 +2751,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   std::vector<std::string> names(SESSION_PLAYERS), codes(SESSION_PLAYERS);
   std::string peer_name;
   s_port_names = {};
+  s_port_badges = {};
+  s_hidden_ports = 0;
   // SESSION's rules: the running session's (its ticket's), else on the room CSS the room's
   // (what the RULES screens show and the next game will play).
   std::optional<MatchRules> rules = in_room ? room.view->rules : std::nullopt;
@@ -2813,12 +2825,20 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
       {
         if (!order[i])
           continue;
+        // SESSION keeps every name, the same on both machines (the HUD hides a Blind opponent's
+        // itself, GameStep hiddenNames); the stage select and the lines get them as this player
+        // sees them (Ranked::ShownName: "????").
         names[i] = order[i]->display_name;
         codes[i] = order[i]->connect_code;
         if (i < s_port_names.size())
-          s_port_names[i] = order[i]->display_name;
+        {
+          s_port_names[i] = Ranked::ShownName(*ms.match, *order[i]);
+          s_port_badges[i] = Ranked::ShownBadge(*ms.match, *order[i]);
+          if (Ranked::NameHidden(*ms.match, *order[i]))
+            s_hidden_ports |= static_cast<u8>(1 << i);
+        }
         if (!order[i]->is_local && peer_name.empty())
-          peer_name = order[i]->display_name;
+          peer_name = Ranked::ShownName(*ms.match, *order[i]);
       }
     }
   }

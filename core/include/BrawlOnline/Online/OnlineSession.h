@@ -62,6 +62,9 @@ struct PlayerInfo
   // "[ip]:port" where mm saw the player's IPv6 probe come from (Online/Ipv6.h); empty without.
   std::string ip_address6;
   std::vector<std::string> chat_messages;
+  // Ranked: the held rank's badge (get-ticket-resp rank.index + 1, User.h RankBadge: 1 Bronze 3 ..
+  // 19 Legendary), 0 none (placing, another mode, or a server without it).
+  u8 ranked_badge = 0;
 };
 
 struct Endpoint
