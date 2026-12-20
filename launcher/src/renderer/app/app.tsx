@@ -19,6 +19,7 @@ import { installPPlusBuildDialogPreview, PPlusBuildDialog } from "@/lib/pplus/pp
 import { installReplayVersionDialogPreview, ReplayVersionDialog } from "@/lib/pplus/replay_version_dialog";
 import { refreshPPlusVersions } from "@/lib/pplus/use_pplus_versions";
 import { ProjectPunchDialog } from "@/lib/project_punch/project_punch_dialog";
+import { WatchDownloadDialog } from "@/lib/spectate/watch_download_dialog";
 import type { AuthUser } from "@/services/auth/types";
 
 type MenuItem = NavItem & {
@@ -102,6 +103,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
       <ProfileDialog />
       <LoginDialog />
       <ReplayVersionDialog />
+      <WatchDownloadDialog />
       <PPlusBuildDialog />
       <ProjectPunchDialog />
       <EmissaryDialog />

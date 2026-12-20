@@ -61,6 +61,8 @@ export const ModsMessages = {
   openGameFolder: () => "Open game folder",
   deleteLocally: () => "Delete locally",
   deleteGameTitle: (name: string) => `Delete ${name}?`,
+  // Watching a live game of a mod not on this computer asks first, as Delete does (bug report #886). New wording.
+  downloadGameTitle: (name: string) => `Download ${name}?`,
   yes: () => "Yes",
   no: () => "No",
   orderPlayers: () => "Player count",
