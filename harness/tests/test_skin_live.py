@@ -62,6 +62,27 @@ def _read_frames(port: int, count: int, timeout: float = 15.0) -> list[bytes]:
     return frames
 
 
+def _frame_rate(port: int, secs: float = 3.0) -> float:
+    """The JPEG parts a second the view's stream gives over `secs`."""
+    s = socket.create_connection(("127.0.0.1", port), timeout=10)
+    s.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+    buf = b""
+    count = 0
+    start = None
+    while True:
+        buf += s.recv(1 << 20)
+        while (at := buf.find(b"\xff\xd9")) >= 0:
+            buf = buf[at + 2:]
+            if start is None:
+                start = time.monotonic()  # (from the first whole frame)
+            else:
+                count += 1
+        if start is not None and time.monotonic() - start >= secs:
+            break
+    s.close()
+    return count / (time.monotonic() - start)
+
+
 def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
     out = P.ART / "live"
     out.mkdir(parents=True, exist_ok=True)
@@ -74,11 +95,11 @@ def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) ->
     def request(kind: int, costume: int) -> None:
         comm.write_text(json.dumps({
             "mode": "normal", "replay": str(rep), "commandId": "live", "preview": True,
-            "previewLoop": LOOP_FROM, "previewView": {"width": 640, "height": 360, "fps": 30},
+            "previewLoop": LOOP_FROM, "previewView": {"width": 854, "height": 480, "fps": 60},
             "previewFighter": {"port": 0, "kind": kind, "costume": costume}}))
 
     request(B.CHAR_KIND["mario"], 0)
-    args = ["-C", "Dolphin.Core.EmulationSpeed=0", "-i", str(comm)]
+    args = ["-C", "Dolphin.Core.EmulationSpeed=0", "-C", "Logger.Logs.VIDEO=True", "-i", str(comm)]
     inst = dolphin("live", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
                                                   extra_args=tuple(args)), client_timeout=60.0)
     d = inst.create()
@@ -109,12 +130,16 @@ def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) ->
     first = _read_frames(port, 1)[0]
     (out / "first.jpg").write_bytes(first)
     assert len(first) > 20000, f"the first frame is {len(first)} bytes (black?)"
+    # The game's 60 frames a second, all of them (Dolphin's VIDEO log has the encoder's cost every 10 s).
+    rate = _frame_rate(port)
+    print(f"view: {rate:.1f} frames a second")
+    assert rate >= 50, rate
     # From there the game's own speed (60 frames a second), no longer unthrottled.
-    t0 = time.monotonic()
+    f0, t0 = status().get("frame", 0), time.monotonic()
     time.sleep(2.0)
-    rate = (status().get("frame", 0) - shown_at) / (time.monotonic() - t0)
-    print(f"{rate:.0f} frames a second once shown")
-    assert 40 <= rate <= 75, rate
+    speed = (status().get("frame", 0) - f0) / (time.monotonic() - t0)
+    print(f"{speed:.0f} game frames a second once shown")
+    assert 40 <= speed <= 75, speed
 
     def p1() -> B.PlayerState | None:
         return next((p for p in B.read_players(c.read_mem) if p.port == 0), None)

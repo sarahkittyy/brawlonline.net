@@ -38,7 +38,7 @@ const MAX_FILE: u64 = 32 * 1024 * 1024;
 /// The picture served: the page's preview box, zoomed past the HUD, on a high-DPI screen.
 const VIEW_WIDTH: u32 = 854;
 const VIEW_HEIGHT: u32 = 480;
-const VIEW_FPS: u32 = 30;
+const VIEW_FPS: u32 = 60;
 
 /// What a pick answers when a newer one came while it waited (the page drops it).
 pub const SUPERSEDED: &str = "superseded";

@@ -22,6 +22,9 @@ void Stop();
 int Port();
 // Whether the frame presented now is wanted: the view is served, watched, and a frame is due.
 bool WantsFrames();
+// Whether the view is served and watched (the frame dumper keeps running: FrameDumper's
+// IsFrameDumping, which shuts the dumper down at a frame's end when it is false).
+bool Watched();
 // The frame's size for a picture of `src_width` x `src_height` (even sizes).
 void FitSize(int src_width, int src_height, int* width, int* height);
 // The frame dumper's thread: a frame read back (RGBA8, top-down).

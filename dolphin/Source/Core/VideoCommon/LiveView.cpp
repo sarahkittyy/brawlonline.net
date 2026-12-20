@@ -66,13 +66,23 @@ std::vector<Socket> s_watchers;
 std::atomic<size_t> s_watching{0};
 std::unique_ptr<Common::SocketContext> s_sockets;
 
-// The frame being encoded: AddFrame fills it while `s_frame_busy` is clear.
+// The next frame to encode (`s_frame_ready`), filled by AddFrame; the encoder takes it and encodes
+// its own copy, so the game's next frame can come in meanwhile. (With one buffer, filled only while
+// the encoder was idle, the next frame came about 2 ms after the last one went in, at the end of
+// the game's frame, and was refused: every other frame, 30 a second.) A frame not yet taken when
+// another comes is replaced by it.
 std::mutex s_frame_mutex;
 std::condition_variable s_frame_cv;
 std::vector<u8> s_frame;
 int s_frame_width = 0;
 int s_frame_height = 0;
-std::atomic<bool> s_frame_busy{false};
+bool s_frame_ready = false;
+// The encoder's figures since s_stat_since (its thread only), and frames replaced before taken.
+std::chrono::steady_clock::time_point s_stat_since = std::chrono::steady_clock::now();
+int s_stat_frames = 0;
+std::chrono::steady_clock::duration s_stat_encode{};
+int s_stat_replaced = 0;  // (under s_frame_mutex)
+int s_stat_dropped = 0;
 std::chrono::steady_clock::time_point s_last_frame;
 
 bool SendAll(Socket s, const char* data, size_t size)
@@ -173,17 +183,25 @@ void Encode()
 {
   Common::SetCurrentThreadName("Live view encoder");
   std::vector<u8> jpeg;
+  std::vector<u8> frame;
+  int width = 0, height = 0, replaced = 0;
   while (true)
   {
     {
       std::unique_lock lk(s_frame_mutex);
-      s_frame_cv.wait(lk, [] { return !s_run || s_frame_busy; });
+      s_frame_cv.wait(lk, [] { return !s_run || s_frame_ready; });
       if (!s_run)
         return;
-      jpeg.clear();
-      stbi_write_jpg_to_func(&WriteJpeg, &jpeg, s_frame_width, s_frame_height, 4, s_frame.data(),
-                             JPEG_QUALITY);
+      std::swap(frame, s_frame);
+      width = s_frame_width;
+      height = s_frame_height;
+      s_frame_ready = false;
+      replaced = std::exchange(s_stat_replaced, 0);
     }
+    jpeg.clear();
+    const auto t0 = std::chrono::steady_clock::now();
+    stbi_write_jpg_to_func(&WriteJpeg, &jpeg, width, height, 4, frame.data(), JPEG_QUALITY);
+    s_stat_encode += std::chrono::steady_clock::now() - t0;
     const std::string head = fmt::format("--{}\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
                                          BOUNDARY, jpeg.size());
     {
@@ -203,7 +221,22 @@ void Encode()
       }
       s_watching = s_watchers.size();
     }
-    s_frame_busy = false;
+    // Every 10 s, how many frames went out and what each cost (the game's 60 a second is the aim).
+    ++s_stat_frames;
+    s_stat_dropped += replaced;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - s_stat_since >= std::chrono::seconds(10))
+    {
+      const double secs = std::chrono::duration<double>(now - s_stat_since).count();
+      INFO_LOG_FMT(VIDEO, "Live view: {:.1f} frames a second ({} left out), {} KB and {:.1f} ms to encode each",
+                   s_stat_frames / secs, s_stat_dropped, jpeg.size() / 1024,
+                   std::chrono::duration<double, std::milli>(s_stat_encode).count() /
+                       std::max(1, s_stat_frames));
+      s_stat_since = now;
+      s_stat_frames = 0;
+      s_stat_dropped = 0;
+      s_stat_encode = {};
+    }
   }
 }
 }  // namespace
@@ -254,7 +287,10 @@ void Stop()
   if (s_encoder.joinable())
     s_encoder.join();
   s_port = 0;
-  s_frame_busy = false;
+  {
+    std::lock_guard lk(s_frame_mutex);
+    s_frame_ready = false;
+  }
   s_sockets.reset();
   INFO_LOG_FMT(VIDEO, "Live view stopped");
 }
@@ -264,12 +300,21 @@ int Port()
   return s_port;
 }
 
+bool Watched()
+{
+  return s_run && s_watching != 0;
+}
+
 bool WantsFrames()
 {
-  if (!s_run || s_watching == 0 || s_frame_busy)
+  if (!s_run || s_watching == 0)
     return false;
-  return std::chrono::steady_clock::now() - s_last_frame >=
-         std::chrono::microseconds(s_interval_us.load());
+  // At 60 a second every frame the game shows. (The time is the last frame's arrival from the
+  // readback, a few ms after its present: an interval of 16.7 ms, even three quarters of it, let
+  // only every other one in.)
+  const int interval_us = s_interval_us.load();
+  return interval_us <= 1'000'000 / 60 ||
+         std::chrono::steady_clock::now() - s_last_frame >= std::chrono::microseconds(interval_us * 3 / 4);
 }
 
 void FitSize(int src_width, int src_height, int* width, int* height)
@@ -298,10 +343,12 @@ void FitSize(int src_width, int src_height, int* width, int* height)
 
 void AddFrame(const u8* rgba, int width, int height, int stride)
 {
-  if (!s_run || s_watching == 0 || width <= 0 || height <= 0 || s_frame_busy)
+  if (!s_run || s_watching == 0 || width <= 0 || height <= 0)
     return;
   {
     std::lock_guard lk(s_frame_mutex);
+    if (s_frame_ready)
+      ++s_stat_replaced;
     s_frame.resize(static_cast<size_t>(width) * height * 4);
     for (int y = 0; y < height; ++y)
       std::memcpy(s_frame.data() + static_cast<size_t>(y) * width * 4, rgba + static_cast<size_t>(y) * stride,
@@ -309,7 +356,7 @@ void AddFrame(const u8* rgba, int width, int height, int stride)
     s_frame_width = width;
     s_frame_height = height;
     s_last_frame = std::chrono::steady_clock::now();
-    s_frame_busy = true;
+    s_frame_ready = true;
   }
   s_frame_cv.notify_one();
 }

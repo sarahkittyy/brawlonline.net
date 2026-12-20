@@ -369,8 +369,11 @@ void Presenter::ProcessFrameDumping(u64 ticks) const
     }
     // The live view (LiveView.h): the picture with its aspect ratio, in the view's size, unless a
     // screenshot or Dolphin's own frame dump wants this frame.
-    if (LiveView::WantsFrames() && !Config::Get(Config::MAIN_MOVIE_DUMP_FRAMES))
+    if (LiveView::Watched() && !Config::Get(Config::MAIN_MOVIE_DUMP_FRAMES))
     {
+      // (Below 60 a second, the frames between two are left out.)
+      if (!LiveView::WantsFrames())
+        return;
       auto [float_width, float_height] =
           ScaleToDisplayAspectRatio(m_xfb_rect.GetWidth(), m_xfb_rect.GetHeight(), false);
       int width = 0, height = 0;

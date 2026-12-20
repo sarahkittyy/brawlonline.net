@@ -94,7 +94,7 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 - `SkinPreviewService` (`crates/skins/src/preview_service.rs`) starts one preview match when the
   tab shows its first pick: it writes the replay (`<userData>/skins/previews/live.brep`), and an
   overlay when a file is tried, then asks the render Dolphin for it (`mode: "normal"`,
-  `preview: true`, `previewLoop`, `previewView` 854x480 at 30 a second, `previewFighter`) and
+  `preview: true`, `previewLoop`, `previewView` 854x480 at 60 a second, `previewFighter`) and
   waits for the match to play and the status' `viewPort`. The page gets
   `http://127.0.0.1:<port>/<commandId>`.
 - Each later pick writes the same request again with another `previewFighter` (Dolphin reads the
@@ -149,11 +149,15 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 - **The picture** (`"previewView"`, `VideoCommon/LiveView.h`): served on a free port of
   127.0.0.1 as `multipart/x-mixed-replace` JPEG frames (an `<img>`'s motion JPEG), any path, at
   most 4 watchers. The frame dumper reads frames back at the view's size (`LiveView::FitSize`,
-  the picture's aspect in 854x480), at most `fps` a second and only while someone watches; JPEG
-  quality 80 by tinygltf's `stb_image_write` (already in VideoCommon), on its own thread. A frame
-  that comes while the last one is still being encoded or sent is dropped: the game never waits
-  for the view. About 49 KB a frame, 1.5 MB/s at 30 a second. The status has `"viewPort"` once
-  the picture runs.
+  the picture's aspect in 854x480), every frame the game shows at 60 a second (fewer `fps`: one
+  every 1/fps) and only while someone watches (`LiveView::Watched` keeps the frame dumper
+  running; it shut down between frames otherwise). JPEG quality 80 by tinygltf's
+  `stb_image_write` (already in VideoCommon), about 5 ms a frame on its own thread. The encoder
+  takes each frame from a slot of its own, so the next one comes in while it encodes (one slot,
+  filled only while it was idle, let every other frame through: 30 a second); a frame still in
+  the slot when another comes is replaced: the game never waits for the view. About 74 KB a
+  frame, 4.4 MB/s. Dolphin's VIDEO log has the rate and the cost every 10 s. The status has
+  `"viewPort"` once the picture runs.
 
 ## 4. Project+ HD textures
 

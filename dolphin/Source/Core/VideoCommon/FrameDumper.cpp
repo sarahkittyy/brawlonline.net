@@ -382,8 +382,9 @@ bool FrameDumper::IsFrameDumping() const
   if (Gprb::Clip::WantsFrames())
     return true;
 
-  // The live view (LiveView.h), at its own rate.
-  if (LiveView::WantsFrames())
+  // The live view (LiveView.h), while it is watched (Present's LiveView::WantsFrames picks the
+  // frames).
+  if (LiveView::Watched())
     return true;
 
   return false;
