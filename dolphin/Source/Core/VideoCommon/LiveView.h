@@ -30,6 +30,14 @@ bool Watched();
 void SetHeld(bool held);
 // The frame's size for a picture of `src_width` x `src_height` (even sizes).
 void FitSize(int src_width, int src_height, int* width, int* height);
+// The frames' JPEG quality (1-100, 80 unless set; above 90 without chroma subsampling, which a
+// picture keyed on its background wants: the launcher's skin thumbnails).
+void SetQuality(int quality);
+// The background of a live preview made into a thumbnail (`"previewKey"`): the EFB is cleared to
+// 0xRRGGBB after each copy instead of the game's colour, so whatever the game does not draw over
+// is that colour; -1: the game's own (BPStructs' clear).
+void SetKeyColour(int rgb);
+int KeyColour();
 // The frame dumper's thread: a frame read back (RGBA8, top-down).
 void AddFrame(const u8* rgba, int width, int height, int stride);
 }  // namespace LiveView

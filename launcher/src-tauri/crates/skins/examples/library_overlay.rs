@@ -4,7 +4,8 @@
 //!     cargo run -p ppo-skins --example library_overlay -- <sd.raw> <out.overlay> <skin.zip|.pac>...
 //!
 //! Every skin found goes onto its fighter's first slot as base. Prints each placement and the
-//! bone check against the base slot's costume.
+//! bone check against the base slot's costume. `--blank-stage` adds Smashville drawing nothing (the
+//! thumbnails' stage, thumbnails.rs).
 
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_skins::card_overlay::write_card_overlay;
@@ -18,8 +19,10 @@ use std::path::Path;
 use std::time::Instant;
 
 fn main() -> Result<(), String> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() < 3 {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let blank = args.iter().any(|a| a == "--blank-stage");
+    args.retain(|a| a != "--blank-stage");
+    if args.len() < 2 || (args.len() < 3 && !blank) {
         return Err("usage: library_overlay <sd.raw> <out.overlay> <skin.zip|.pac>...".into());
     }
     let started = Instant::now();
@@ -119,7 +122,10 @@ fn main() -> Result<(), String> {
             bp: f.bp,
         });
     }
-    let files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
+    let mut files = if skins.is_empty() { Vec::new() } else { overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)? };
+    if blank {
+        files.extend(ppo_skins::thumbnails::blank_stage_files(&vol, PPLUS_ROOT)?);
+    }
     drop(vol);
     for f in &files {
         println!("  {} ({} bytes)", f.path, f.data.len());

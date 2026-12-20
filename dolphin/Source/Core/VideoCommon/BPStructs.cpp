@@ -37,6 +37,7 @@
 #include "VideoCommon/PerfQueryBase.h"
 #include "VideoCommon/PixelEngine.h"
 #include "VideoCommon/PixelShaderManager.h"
+#include "VideoCommon/LiveView.h"
 #include "VideoCommon/Present.h"
 #include "VideoCommon/Statistics.h"
 #include "VideoCommon/TMEM.h"
@@ -560,8 +561,15 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
       const bool alpha_enable = bpmem.blendmode.alpha_update != 0;
       const bool z_enable = bpmem.zmode.update_enable != 0;
       const auto pixel_format = bpmem.zcontrol.pixel_format;
-      const auto color_ar = bpmem.clearcolorAR;
-      const auto color_gb = bpmem.clearcolorGB;
+      auto color_ar = bpmem.clearcolorAR;
+      auto color_gb = bpmem.clearcolorGB;
+      // A skin thumbnail's background (LiveView::KeyColour): every clear is to the key (the game
+      // clears again after its copies to textures, not only at the frame's end).
+      if (const int key = LiveView::KeyColour(); key >= 0)
+      {
+        color_ar = 0xFF00 | ((key >> 16) & 0xFF);
+        color_gb = key & 0xFFFF;
+      }
       const auto z_value = bpmem.clearZValue;
       ClearScreen(g_framebuffer_manager.get(), srcRect, color_enable, alpha_enable, z_enable,
                   pixel_format, color_ar, color_gb, z_value);

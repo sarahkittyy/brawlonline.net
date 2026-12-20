@@ -23,6 +23,10 @@ tokio.workspace = true
 sha2 = "0.11"
 # Skins' own portraits and stock icons (PNG of any kind), the thumbnails written.
 png = "0.18"
+# The live view's JPEG frames, keyed into thumbnails (as the app reads JPEG).
+mozjpeg = { version = "0.10", default-features = false }
+# Thumbnails to the page as data: URLs.
+base64 = "0.22"
 flate2 = { version = "1", features = ["zlib-rs"] }
 crc32fast = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }

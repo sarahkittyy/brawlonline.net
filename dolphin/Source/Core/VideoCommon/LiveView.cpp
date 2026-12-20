@@ -52,6 +52,8 @@ namespace
 // The page's <img> and maybe a second look (a reload); more are refused.
 constexpr size_t MAX_WATCHERS = 4;
 constexpr int JPEG_QUALITY = 80;
+std::atomic<int> s_quality{JPEG_QUALITY};
+std::atomic<int> s_key{-1};
 constexpr char BOUNDARY[] = "liveviewframe";
 
 std::mutex s_mutex;  // the fields below but the frame
@@ -201,7 +203,7 @@ void Encode()
     }
     jpeg.clear();
     const auto t0 = std::chrono::steady_clock::now();
-    stbi_write_jpg_to_func(&WriteJpeg, &jpeg, width, height, 4, frame.data(), JPEG_QUALITY);
+    stbi_write_jpg_to_func(&WriteJpeg, &jpeg, width, height, 4, frame.data(), s_quality.load());
     s_stat_encode += std::chrono::steady_clock::now() - t0;
     const std::string head = fmt::format("--{}\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
                                          BOUNDARY, jpeg.size());
@@ -274,6 +276,21 @@ int Start(int width, int height, int fps)
   INFO_LOG_FMT(VIDEO, "Live view on 127.0.0.1:{} ({}x{} at most, {} a second)", s_port.load(),
                s_width.load(), s_height.load(), 1'000'000 / s_interval_us);
   return s_port;
+}
+
+void SetQuality(int quality)
+{
+  s_quality = std::clamp(quality, 1, 100);
+}
+
+void SetKeyColour(int rgb)
+{
+  s_key = rgb < 0 ? -1 : (rgb & 0xFFFFFF);
+}
+
+int KeyColour()
+{
+  return s_key.load();
 }
 
 void Stop()

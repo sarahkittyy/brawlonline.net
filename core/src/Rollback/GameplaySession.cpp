@@ -9105,6 +9105,9 @@ struct PreviewWalk
   float home = 0;
 };
 PreviewWalk s_walk;
+// SetPreviewStill: the walk's steps go on (a swap waits for its stand) with the stick at rest but
+// for a turn at home (the fighter starts on the right facing left, its back half to the camera).
+std::atomic<bool> s_preview_still{false};
 
 s8 PreviewStick(const Guest& g)
 {
@@ -9604,7 +9607,12 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
   PadSlots slots = file.pads[PadIndex(pb)];
   // A live preview's P1 walks where it stands (PreviewWalk).
   if (pb.loop_from >= 0)
-    slots[0x30] = static_cast<u8>(PreviewStick(Guest(system.GetMemory())));
+  {
+    const s8 stick = PreviewStick(Guest(system.GetMemory()));
+    // Still: once home, a light tap to the right turns it to face the camera's way, then rest.
+    const bool turn = s_walk.step == PreviewWalk::Step::StandHome && s_walk.frames >= 1 && s_walk.frames <= 3;
+    slots[0x30] = static_cast<u8>(s_preview_still ? (turn ? 0x30 : 0) : stick);
+  }
   for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
   {
     if ((pb.ports >> port) & 1)
@@ -11162,6 +11170,11 @@ void SetPreviewFighter(int port, u8 kind, u8 costume)
     return;
   s_preview_pick = PREVIEW_PICKED | static_cast<u32>(port) << 16 | static_cast<u32>(kind) << 8 | costume;
   s_pb_wake.notify_all();
+}
+
+void SetPreviewStill(bool still)
+{
+  s_preview_still = still;
 }
 
 void SetPlaybackStop(s64 end)

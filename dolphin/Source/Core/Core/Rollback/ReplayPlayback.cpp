@@ -64,6 +64,12 @@ struct Request
   int view_width = 0;
   int view_height = 0;
   int view_fps = 0;
+  // A preview made into a skin thumbnail (the launcher's library, docs/design/skins-library.md §5):
+  // `"previewView"`'s `"quality"` (JPEG, 1-100), `"previewKey"` (0xRRGGBB, the background:
+  // LiveView::SetKeyColour) and `"previewStill": true` (P1 stands, Session::SetPreviewStill).
+  int view_quality = 80;
+  int key_colour = -1;
+  bool still = false;
   // The last replay holds at its last frame (the launcher's), or ends its match (the harness).
   bool hold_at_end = true;
   // Spectating (`mirror`, docs/design/spectating.md §6.2): the files are a live stream's games,
@@ -318,6 +324,8 @@ std::optional<Request> ReadComm(const std::string& path)
     };
     if (const auto loop = num(o, "previewLoop", 0, static_cast<double>(MAX_FRAMES)))
       r.preview_loop = *loop;
+    r.key_colour = num(o, "previewKey", 0, 0xFFFFFF).value_or(-1);
+    r.still = flag("previewStill");
     if (const auto pf = o.find("previewFighter"); pf != o.end() && pf->second.is<picojson::object>())
     {
       const auto& fo = pf->second.get<picojson::object>();
@@ -341,6 +349,7 @@ std::optional<Request> ReadComm(const std::string& path)
         r.view_width = *w;
         r.view_height = *h;
         r.view_fps = num(vo, "fps", 1, 60).value_or(30);
+        r.view_quality = num(vo, "quality", 1, 100).value_or(80);
       }
     }
   }
@@ -1494,6 +1503,9 @@ void Loop()
           s_mirror_started = false;
           // A live preview's picture starts once its match is presentable (below).
           LiveView::Stop();
+          LiveView::SetQuality(s_request.view_quality);
+          LiveView::SetKeyColour(s_request.preview ? s_request.key_colour : -1);
+          Session::SetPreviewStill(s_request.preview && s_request.still);
           s_wait_index = SIZE_MAX;
           s_error.clear();
           s_state = "loading";

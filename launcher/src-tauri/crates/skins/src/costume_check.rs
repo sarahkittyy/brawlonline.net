@@ -273,7 +273,7 @@ pub(crate) mod testing {
         )
     }
 
-    fn brres_with_model(model: &[u8]) -> Vec<u8> {
+    pub fn brres_with_model(model: &[u8]) -> Vec<u8> {
         // One folder "3DModels(NW4R)" with one entry; the parser reads groups by offset only.
         let mut out = vec![0u8; 0x100];
         out[..4].copy_from_slice(b"bres");

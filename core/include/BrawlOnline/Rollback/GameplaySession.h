@@ -690,6 +690,8 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
 // out and puts the new one in where the match started it (about 25 frames; P+'s debug "On the
 // Fly Character Switcher" writes the same bytes).
 void SetPreviewFighter(int port, u8 kind, u8 costume);
+// A live preview's P1 stands where the match put it instead of walking (a skin thumbnail).
+void SetPreviewStill(bool still);
 // A live preview (ArmPlayback's `preview_loop`) has reached its first shown frame: the frames
 // before it ran unseen and unthrottled, and from it the match runs at the console's speed. Its
 // picture starts from here (the countdown and the fighters' entrance are never shown).
