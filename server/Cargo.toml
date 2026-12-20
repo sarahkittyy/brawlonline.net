@@ -8,6 +8,7 @@ members = [
     "crates/mmclient",
     "crates/e2e",
     "crates/fakesmtp",
+    "crates/skin_check",
 ]
 
 [workspace.package]
