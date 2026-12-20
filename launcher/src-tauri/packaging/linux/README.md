@@ -111,8 +111,11 @@ sees and are not translated.
 ## Drawing
 
 WebKitGTK draws through DMA-BUF buffers since 2.42, which leaves the window blank or crashes on
-NVIDIA's own driver; with that driver loaded the program sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`
-(`linux::prepare`). Without a GPU it may use (no DRM render node it can open: a VM, WSL, a
+NVIDIA's own driver; with that driver loaded the program sets `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`
+from WebKitGTK 2.54 (frames handed over in shared memory, compositing kept: what WebKit's own NVIDIA
+patch does in 2.54) and `WEBKIT_DISABLE_DMABUF_RENDERER=1` before it (`linux::prepare`). Since 2.44
+the latter means no compositing at all, the window painted on the CPU as with Hardware Acceleration
+off (bug report #862). Without a GPU it may use (no DRM render node it can open: a VM, WSL, a
 container) Mesa's llvmpipe paints, and WebKit's Skia GPU painting of the page's shadows through it
 is slow; there the program sets `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`. GTK is asked for X11 first
 (XWayland in a Wayland session, where the hand-over window can be placed and kept above), Wayland

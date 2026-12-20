@@ -27,12 +27,22 @@ pub const PROGRAM_NAME: &str = "brawl-online-launcher";
 ///
 /// The renderer: WebKitGTK draws through DMA-BUF buffers shared with the GPU process since 2.42,
 /// which leaves the window blank or crashes it on NVIDIA's own driver (Tauri's and WebKit's bug
-/// trackers): `WEBKIT_DISABLE_DMABUF_RENDERER=1` there. A
+/// trackers). On 2.42 `WEBKIT_DISABLE_DMABUF_RENDERER=1` fell back to its X11 renderer, still on the
+/// GPU; WebKit removed that renderer in 2.44, and since then the variable means no compositing at
+/// all: the whole window painted on the CPU at every change, as with Settings > Advanced > Hardware
+/// Acceleration off, so on NVIDIA that setting changed nothing (bug report #862, RTX 3060 Ti,
+/// WebKitGTK 2.54.5: as laggy on as off; in WSLg the Play page repainted at 26 frames a second with
+/// the variable against 55 without, and scrolled at 41 against 60). From 2.54 NVIDIA gets
+/// `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` instead: the DMA-BUF renderer kept, with its frames handed
+/// over in shared memory rather than in GPU buffers, which is what WebKit's own NVIDIA patch does
+/// in 2.54 (Debian's, Gentoo's and openSUSE's packages carry it; Arch's does not). Before 2.54
+/// that patch turned the renderer off on NVIDIA, as this did and still does there. A
 /// value the player set is kept. Without a GPU the program may use (no DRM render node it can open:
 /// a virtual machine, a container, WSL), Mesa's llvmpipe draws, and WebKit's Skia painting through
 /// it takes 40 to 70 ms a frame for the page's shadows (Settings scrolled at 14 to 24 frames a
 /// second in WSLg); Skia's CPU painting (`WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`) keeps it near 60. `PPO_WEBKIT_RENDERER` can force a choice for a
-/// test: "default" (nothing set), "no-dmabuf", "no-compositing" (WEBKIT_DISABLE_COMPOSITING_MODE=1),
+/// test: "default" (nothing set), "no-dmabuf", "shm" (WEBKIT_DMABUF_RENDERER_FORCE_SHM=1),
+/// "no-compositing" (WEBKIT_DISABLE_COMPOSITING_MODE=1),
 /// "software" (both, and LIBGL_ALWAYS_SOFTWARE=1), "cpu" (Skia's CPU painting).
 pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
     let set_if_unset = |name: &str, value: &str| {
@@ -47,6 +57,7 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
     match std::env::var("PPO_WEBKIT_RENDERER").ok().filter(|_| test_mode).as_deref() {
         Some("default") => {}
         Some("no-dmabuf") => set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1"),
+        Some("shm") => set_if_unset("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"),
         Some("no-compositing") => set_if_unset("WEBKIT_DISABLE_COMPOSITING_MODE", "1"),
         Some("software") => {
             set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
@@ -56,7 +67,8 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
         Some("cpu") => set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1"),
         _ => {
             if nvidia_driver() {
-                set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+                let (name, value) = nvidia_renderer_switch(webkit_major_minor());
+                set_if_unset(name, value);
             }
             if !usable_render_node() || std::env::var_os("LIBGL_ALWAYS_SOFTWARE").is_some_and(|v| v != "0") {
                 set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
@@ -234,6 +246,21 @@ pub fn nvidia_driver() -> bool {
     std::path::Path::new("/proc/driver/nvidia/version").exists() || std::path::Path::new("/sys/module/nvidia_drm").exists()
 }
 
+/// The WebKitGTK the program runs with, (major, minor). Callable before GTK starts.
+fn webkit_major_minor() -> (u32, u32) {
+    // SAFETY: webkit_get_*_version read constants of the library and may be called from any thread.
+    unsafe { (webkit2gtk::ffi::webkit_get_major_version(), webkit2gtk::ffi::webkit_get_minor_version()) }
+}
+
+/// The renderer's switch under NVIDIA's own driver, for a WebKitGTK version (`prepare`'s comment).
+fn nvidia_renderer_switch((major, minor): (u32, u32)) -> (&'static str, &'static str) {
+    if (major, minor) >= (2, 54) {
+        ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+    } else {
+        ("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+    }
+}
+
 /// Runs `work` on GTK's thread and waits for its answer (at most 10 s). On that thread already, it
 /// runs at once.
 pub fn on_gtk_thread<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> Option<R> {
@@ -327,6 +354,15 @@ pub fn host_command(program: &str) -> std::process::Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nvidia_keeps_compositing_from_webkit_2_54() {
+        assert_eq!(nvidia_renderer_switch((2, 42)), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
+        assert_eq!(nvidia_renderer_switch((2, 52)), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
+        assert_eq!(nvidia_renderer_switch((2, 54)), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+        assert_eq!(nvidia_renderer_switch((2, 56)), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+        assert_eq!(nvidia_renderer_switch((3, 0)), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+    }
 
     #[test]
     fn the_bundle_s_folders_are_left_out_of_a_list() {
