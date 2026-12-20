@@ -2035,6 +2035,18 @@ static bool s_told_standard = false;
 // reads both bits for its text's squeeze. Until bug report #896 both bits were read and cleared:
 // once Standard was put back (c0 -> 00), the menu's Wide (00 -> 80) still read as Standard, so it
 // was never kept, the 4:3 picture stayed, and the next main menu showed Standard again.
+//
+// The game also keeps Options > Screen in its save (gmGlobalRecord is the saved record) and
+// starts with it, over the Wii's 16:9, and the camera is made from it at boot (fn_80019FEC). So a
+// Standard picked in an earlier run of a build (on a build of ours without this watcher, in the
+// recomp before its core, or offline) came back at every start with a 4:3 camera, and Options >
+// Screen showed Standard, but it was never kept: picking Standard again changed nothing, and the
+// plugin drew for the box, a 16:9 picture (bug report #866, REX on EmissaryRecomp: the byte 0x40,
+// the menu's own Standard, and a 4:3 camera on the first main menu after the start). The main
+// menu coming up with a 4:3 camera is that: our writes never change the camera, a match's setup
+// makes it 16:9 (OnlineMatch::setupMatch), and the menu's own change this run is seen anyway. It
+// is kept as Standard; the player gets Wide back by picking Wide on the menu, which the game
+// saves too. ONLINE_SCREEN_STANDARD is one choice for every build, each build has its own save.
 constexpr u32 GG_RECORD = 0x24;
 constexpr u32 RECORD_SCREEN = 0x810 + 0x28;
 constexpr u8 SCREEN_WIDE = 0x80;        // the bit the game reads
@@ -2083,11 +2095,22 @@ void WatchScreenSetting(const Core::CPUThreadGuard& guard)
     return;
   }
   s_screen_on_menu = true;
-  const bool standard = s_screen_standard.load(std::memory_order_relaxed);
+  bool standard = s_screen_standard.load(std::memory_order_relaxed);
   if (!was_on_menu)
   {
-    // The main menu came up: Options > Screen as this player chose it. Only Standard is put back:
-    // a Standard the game has there on its own (a 4:3 Wii at boot) is left as it is, not kept.
+    // The main menu came up with a 4:3 camera: the game is at Standard on its own, from its save
+    // (bug report #866). Kept as this player's choice, as a pick on the menu would be.
+    const auto manager = g.Ptr32(CAMERA_MANAGER_PTR);
+    if (!standard && manager &&
+        std::bit_cast<float>(R32(guard, *manager + CAMERA_ASPECT)) < 1.5f)
+    {
+      standard = true;
+      s_screen_standard.store(true, std::memory_order_relaxed);
+      Config::SetBase(Config::ONLINE_SCREEN_STANDARD, true);
+      Config::Save();
+      NOTICE_LOG_FMT(NETPLAY, "GameBridge: Options > Screen is Standard in the game's save (kept)");
+    }
+    // Options > Screen as this player chose it. Only Standard is put back.
     if (standard && (screen & SCREEN_WIDE) != 0)
     {
       const u8 now = static_cast<u8>(screen & ~SCREEN_WIDE);
