@@ -103,7 +103,7 @@ fn main() {
     // Linux: what GTK and WebKitGTK read as they start (the window's class, the renderer's
     // switches), still before any other thread exists.
     #[cfg(target_os = "linux")]
-    linux::prepare(prepared.test_mode.active, prepared.remote_debugging_port);
+    linux::prepare(prepared.test_mode.active, prepared.remote_debugging_port, linux::stored_hardware_acceleration(&prepared.app.paths.user_data));
     applog::AppLog::install(platform_log.clone());
     let env = env::AppEnv::read(&prepared);
 
