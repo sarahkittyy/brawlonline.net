@@ -36,6 +36,12 @@ pub const SKINS_LIBRARY_PICTURE: &str = "skins_libraryPicture";
 pub const SKINS_LISTING: &str = "skins_listing";
 /// `{ id, name }` → `{ result: ImportResult }`
 pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
+/// `{ url }`: a link (GameBanana, Brawl Mart, MediaFire, Dropbox, a file) installed as client-side skins.
+pub const SKINS_IMPORT_LINK: &str = "skins_importLink";
+/// `{ shas }`: library skins packed as catalog bundles (admins' Approve), each with its thumbnail.
+pub const SKINS_PACK: &str = "skins_pack";
+/// `{ item, costume, csp?, stc?, bp? }`: a Brawl Online catalog skin added to the library.
+pub const SKINS_LIBRARY_ADD_CATALOG: &str = "skins_libraryAddCatalog";
 /// `{ shas }` → `{ thumbs: { [sha256]: url } }`: the ones made; the rest are made, these first, each
 /// coming as SKINS_THUMB_READY.
 pub const SKINS_THUMBS: &str = "skins_thumbs";

@@ -29,6 +29,11 @@ pub trait SkinsDolphin: Send + Sync {
     fn launch_skin_thumbs_dolphin(&self, overlay: CardOverlay) -> Arc<dyn RenderDolphin>;
     /// A render of the queue runs.
     fn render_busy(&self) -> bool;
+    /// Settings' disc image and the DolphinTool that reads it (Project+ leaves some stock costumes
+    /// to the disc).
+    fn disc(&self) -> Option<(String, String)> {
+        None
+    }
     /// GFX.ini's `[Settings] HiresTextures` of the netplay User folder.
     fn custom_textures_on(&self) -> BoxFuture<'static, bool>;
     /// Sets it.
@@ -79,7 +84,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
 
     // The library (library_setup.rs): its thumbnails wait while the live preview shows.
     {
-        let (d4, d5, d6, p) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), previews.clone());
+        let (d4, d5, d6, d7, p) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), previews.clone());
         crate::library_setup::setup(
             registry,
             events.clone(),
@@ -88,6 +93,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
                 card: Arc::new(move || node_path::join(&[&d4.netplay_user_folder(), "Wii", "sd.raw"])),
                 launch_thumbs: Arc::new(move |overlay| d5.launch_skin_thumbs_dolphin(overlay)),
                 render_busy: Arc::new(move || d6.render_busy() || p.is_live()),
+                disc: Arc::new(move || d7.disc()),
             },
         );
     }

@@ -570,6 +570,11 @@ impl ppo_skins::setup::SkinsDolphin for DolphinManager {
         DolphinManager::render_busy(self)
     }
 
+    fn disc(&self) -> Option<(String, String)> {
+        let iso = self.0.settings.get().settings.iso_path.filter(|iso| !iso.is_empty())?;
+        Some((iso, self.dolphin_tool_path()))
+    }
+
     fn custom_textures_on(&self) -> BoxFuture<'static, bool> {
         let user = DolphinManager::netplay_user_folder(self);
         async move { ppo_dolphin_mods::mod_textures::read_hires_textures_setting(&user).await == Some(true) }.boxed()
