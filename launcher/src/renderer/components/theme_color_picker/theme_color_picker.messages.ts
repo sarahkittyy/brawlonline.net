@@ -1,5 +1,5 @@
 export const ThemeColorPickerMessages = {
-  themeColor: () => "Theme Color",
+  themeColor: () => "Customize Launcher",
   colorWheel: () => "Color wheel",
   brightness: () => "Brightness",
   hexCode: () => "Hex code",

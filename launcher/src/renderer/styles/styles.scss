@@ -8,6 +8,8 @@ body,
   height: 100%;
   width: 100%;
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 // The window never scrolls sideways: pages scroll inside their own panels. Without this, anything a
@@ -49,6 +51,19 @@ body {
 :root[data-col-resize] * {
   cursor: col-resize !important;
   user-select: none !important;
+}
+
+// Visible focus ring anywhere in the launcher while a controller / GameCube pad is connected,
+// with scroll margins so focused controls stay clear of the bottom pill fade.
+:root[data-gamepad-active] :is(button, a, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-primary) 28%, transparent);
+}
+
+:root[data-gamepad-active] main :is(button, a, input, select, textarea, [role="button"], [role="tab"]) {
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 120px;
 }
 
 h1,

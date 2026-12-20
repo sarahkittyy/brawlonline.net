@@ -1,9 +1,13 @@
-/* The Settings window (settings_page.tsx): the index at the left, every setting on one scrolling page at the right. */
+/* The Settings window (settings_page.tsx): a centered compact square window over the backdrop. */
 .window {
   position: relative;
   display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
+  padding: 24px;
+  box-sizing: border-box;
   overflow: hidden;
   color: var(--text-primary);
   font-size: 14px;
@@ -11,21 +15,44 @@
   background-color: var(--backdrop);
 }
 
+.backdrop {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  cursor: default;
+}
+
+.frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(820px, 100%);
+  height: min(740px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background-color: var(--backdrop);
+  box-shadow: var(--overlay-shadow);
+}
+
 /* ---- the index ---- */
 .side {
+  position: relative;
+  z-index: 2;
   flex: none;
   display: flex;
   flex-direction: column;
-  width: 184px;
-  padding: 14px 10px 6px;
+  width: 196px;
+  padding: 14px 10px 10px;
   box-sizing: border-box;
+  background-color: var(--shell);
   border-right: 1px solid var(--line-soft);
+  box-shadow: var(--shell-shadow);
   overflow-y: auto;
 }
 
-.mac .side,
-.mac .main {
-  padding-top: 40px;
+.mac .frame {
+  max-height: calc(100% - 20px);
 }
 
 .search {
@@ -39,7 +66,7 @@
   box-sizing: border-box;
   border: 1px solid var(--line-soft);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--page) 80%, black);
+  background: var(--backdrop);
   color: var(--text-dim);
 }
 
@@ -90,17 +117,18 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 6px;
   font-size: 14px;
   color: var(--text-secondary);
   cursor: pointer;
 }
 
 .entry:hover {
+  background-color: var(--raised);
   color: var(--text-primary);
 }
 
@@ -122,8 +150,19 @@
 }
 
 .entryOn {
-  background: var(--raised);
-  color: var(--text-primary);
+  background: var(--raised-hover);
+  color: #fff;
+}
+
+.entryOn svg {
+  color: #fff;
+}
+
+:root[data-game-frames] .entryOn {
+  background: none;
+  border: 7px solid transparent;
+  border-image: var(--theme-selected-source) 7 7 7 7 fill / 7px stretch;
+  padding: 0 5px;
 }
 
 /* The search found nothing in its section. */
@@ -145,34 +184,76 @@
 
 .build {
   flex: none;
-  padding: 6px 10px 4px !important;
+  padding: 6px 0 4px 10px !important;
+}
+
+.footerRow {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 6px;
+}
+
+.footerLink {
+  all: unset;
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.footerLink:hover {
+  color: var(--text-primary);
+  background: var(--raised);
+}
+
+.footerLink:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: -2px;
+}
+
+.controllerHint {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 6px 10px 0;
 }
 
 /* ---- the page ---- */
 .main {
   flex: 1;
   min-width: 0;
-  padding: 16px 58px 0 22px;
+  padding: 24px 32px 0;
   box-sizing: border-box;
   overflow-y: auto;
   container-type: inline-size;
 }
 
 .page {
-  max-width: 1280px;
-  padding-bottom: 24px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding-bottom: 72px;
 }
 
 .section {
-  margin-bottom: 22px;
-  scroll-margin-top: 16px;
+  margin-bottom: 52px;
+  scroll-margin-top: 20px;
 }
 
 .sectionTitle {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 12px;
+  margin: 0 0 22px;
   font-family: var(--font-body, inherit);
   font-size: 24px;
   font-weight: 400;
@@ -193,7 +274,7 @@
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 16px;
+  gap: 0 32px;
   align-items: start;
 }
 
@@ -215,12 +296,12 @@
 
 .close {
   position: absolute !important;
-  top: 8px;
-  right: 12px;
-  z-index: 1;
-  opacity: 0.6;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0.65;
 }
 
-.mac .close {
-  top: 34px;
+.close:hover {
+  opacity: 1;
 }

@@ -19,6 +19,7 @@ import { installPPlusBuildDialogPreview, PPlusBuildDialog } from "@/lib/pplus/pp
 import { installReplayVersionDialogPreview, ReplayVersionDialog } from "@/lib/pplus/replay_version_dialog";
 import { refreshPPlusVersions } from "@/lib/pplus/use_pplus_versions";
 import { ProjectPunchDialog } from "@/lib/project_punch/project_punch_dialog";
+import { useSettingsControllerMode } from "@/pages/settings/use_settings_controller_mode";
 import type { AuthUser } from "@/services/auth/types";
 
 type MenuItem = NavItem & {
@@ -42,6 +43,8 @@ export type MainMenuItem =
 
 export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem[] }) => {
   const defaultRoute = menuItems.find((item) => item.default);
+  const [controllerMode] = useSettingsControllerMode();
+  const visibleItems = React.useMemo(() => menuItems.filter((item) => !item.hidden), [menuItems]);
   // Which Project+ releases' replays can play here (the replay rows' version tags).
   React.useEffect(() => {
     void refreshPPlusVersions();
@@ -49,16 +52,18 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
     installPPlusBuildDialogPreview();
   }, []);
   // docs/design/launcher-redesign.md §2: the sidebar, the page, the players rail.
+  // In controller-focused mode, the main menu sidebar becomes a centered top pill bar inside the page column.
   return (
     <div
       style={{
         display: "flex",
         height: "100%",
         width: "100%",
+        overflow: "hidden",
       }}
     >
       <OnlineGameSync />
-      <Sidebar items={menuItems.filter((item) => !item.hidden)} />
+      {!controllerMode && <Sidebar items={visibleItems} />}
       {/* The page, with the chat bar under it (its windows open over the page, never over the sidebar or rail). It is
           the backdrop the sidebars and the page's cards sit over (docs/design/depth-and-motion.md): what paints itself
           the page's colour in it (sticky bars, cut-out rings) takes the backdrop's. */}
@@ -68,6 +73,8 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             position: "relative",
             flex: 1,
             minWidth: 0,
+            minHeight: 0,
+            overflow: "hidden",
             display: "flex",
             flexDirection: "column",
             backgroundColor: "var(--backdrop)",
@@ -75,7 +82,16 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
           } as React.CSSProperties
         }
       >
-        <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "auto", display: "flex" }}>
+        <main
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            overflow: "auto",
+            display: "flex",
+            paddingBottom: controllerMode ? 98 : 0,
+          }}
+        >
           <PageEnter>
             <Routes>
               {menuItems.map((item) => {
@@ -94,6 +110,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             </Routes>
           </PageEnter>
         </main>
+        {controllerMode && <Sidebar items={visibleItems} />}
         {/* Over the pages' top padding, under the chat's windows (after it, they win). */}
         <WindowDragStrip height={16} />
         <SocialRoot />
