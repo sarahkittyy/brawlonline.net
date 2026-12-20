@@ -93,7 +93,8 @@ impl CatalogClient for SkinsSync {
     fn list(&self, build: &str, fighter: u8, page: u32) -> BoxFuture<'_, Result<page::CatalogPage, String>> {
         let build = build_of(build).to_owned();
         Box::pin(async move {
-            let got = self.server().list(&build, Some(fighter), page.max(1)).await.map_err(shown)?;
+            // The page counts pages from 1, the server from 0.
+            let got = self.server().list(&build, Some(fighter), page.saturating_sub(1)).await.map_err(shown)?;
             let items = got.items.iter().filter(|i| i.usable()).collect::<Vec<_>>();
             let thumbs = futures::future::join_all(items.iter().map(|i| self.thumb_url(i))).await;
             Ok(page::CatalogPage { items: items.iter().zip(thumbs).map(|(i, t)| listed(i, t)).collect(), more: got.more })
@@ -187,6 +188,7 @@ pub fn bundle_parts(bundle: &[u8]) -> Result<BundleParts, String> {
 mod tests {
     use super::*;
     use ppo_mod_pack::bundle::{file_entry, write, BundleFile};
+    use std::sync::Arc;
 
     #[test]
     fn a_bundle_gives_its_manifest_and_files_by_role() {
@@ -201,5 +203,40 @@ mod tests {
 
         let wrong = serde_json::json!({ "files": { "costume": { "name": "costume.pac", "sha256": "00", "size": 3 } } });
         assert!(bundle_parts(&write(&wrong, &[costume])).is_err());
+    }
+
+    /// The Skins page asks for page 1 first; the server's first page is 0 (it was skipped).
+    #[tokio::test]
+    async fn the_pages_first_page_is_the_servers_first() {
+        use crate::sync::catalog::tests::item;
+        use crate::sync::check::tests::skin_file;
+        use crate::sync::prefetch::basic_check;
+        use crate::sync::service::SyncDeps;
+        use crate::sync::testing::{temp_dir, FakeServer};
+        let dir = temp_dir("client-pages");
+        let server = Arc::new(FakeServer::default());
+        for n in 1..=3u8 {
+            let f = skin_file(0, n);
+            server.add(item(u32::from(n), 19, 0, &f), f);
+        }
+        let online = dir.join("Online");
+        let sync = SkinsSync::new(SyncDeps {
+            user_data: dir.clone(),
+            server: server.clone(),
+            game_running: Arc::new(|| false),
+            online_dir: Arc::new(move || online.clone()),
+            show: Arc::new(|| true),
+            cache_mb: Arc::new(|| 250.0),
+            signed_in: Arc::new(|| true),
+            verify: Arc::new(basic_check),
+        })
+        .unwrap();
+        // The fake's pages hold 2.
+        let first = CatalogClient::list(&*sync, "", 19, 1).await.unwrap();
+        assert_eq!(first.items.iter().map(|i| i.id).collect::<Vec<_>>(), [1, 2]);
+        assert!(first.more);
+        let second = CatalogClient::list(&*sync, "", 19, 2).await.unwrap();
+        assert_eq!(second.items.iter().map(|i| i.id).collect::<Vec<_>>(), [3]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
