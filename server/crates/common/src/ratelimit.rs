@@ -106,6 +106,15 @@ pub const ROOM_SAVE_UPLOAD_WINDOWS: [Window; 2] = [Window::new(30, HOUR), Window
 /// per account: 120 per hour and 600 per day.
 pub const ROOM_SAVE_FETCH_WINDOWS: [Window; 2] = [Window::new(120, HOUR), Window::new(600, DAY)];
 
+/// Calls to the tournament API with a wrong token (`/v1/t/*`, docs/tournament-api.md) per client IP
+/// (IPv6 per /64): 5 per minute and 20 per hour, then 429 instead of 401. Only failures count, so
+/// someone else's guesses never lock the real caller out.
+pub const TOURNAMENT_BAD_TOKEN_WINDOWS: [Window; 2] = [Window::new(5, MINUTE), Window::new(20, HOUR)];
+
+/// Calls to the tournament API with the right token, all together (one token, one caller): 120 per
+/// minute and 3,000 per hour.
+pub const TOURNAMENT_WINDOWS: [Window; 2] = [Window::new(120, MINUTE), Window::new(3000, HOUR)];
+
 #[derive(Debug)]
 pub struct RateLimiter<K> {
     windows: Vec<Window>,
