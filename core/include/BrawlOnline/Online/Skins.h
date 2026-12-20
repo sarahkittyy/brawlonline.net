@@ -17,6 +17,9 @@
 // and checked, each for one fighter and stock slot. Only these are said to be had ("ska" in the
 // session's state messages), and the session's host gives a port its catalog skin only when every
 // machine said so (GameplaySession). `show` false: nothing is had.
+//
+// All of it is Project+'s: in another game (GameBuild's key names another folder) there are no
+// extra slots and nothing is had.
 
 #pragma once
 
