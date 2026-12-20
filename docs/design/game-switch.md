@@ -523,6 +523,21 @@ GX state and caches (re-derived from memory), the pads' host state, the window. 
 interpreted (they run what memory holds, only slower). Not from inside a match: a match has threads the character
 select does not (11 against 9), so a CSS snapshot is refused there.
 
+**Ended threads (bug report #879, 2026-12-20).** Only the threads still running are compared. The recomp's fiber table
+keeps a thread that ended until another thread starts at the same OSThread, and REX starts its match threads at new
+addresses each match. After a REX match the table held 11 threads (the guest's own active list still had the same 8),
+13 after a few more, 15 later, so every switch from REX back to Project+ was refused with "the snapshot has 9
+threads, this game 13". The player saw "Opponent found in Project+", nothing switched, the core's fallback asked the
+launcher to start P+ (which it didn't, see below), and they had to cancel. An ended thread has no stack, no register copies and is
+out of the guest's queues, so a load leaves it out of the check and then makes the table's ended threads the snapshot's
+(recomp df05e59, `GuestFiberManager::SetEndedFibers`: this run's extra ones are forgotten and their host contexts freed, the
+snapshot's are added as ended). Snapshot files are unchanged (version 4).
+
+The launcher's fallback (game-status `switchTo`, social_root.tsx) is only polled around a search the social stream has
+shown. An in-game search that is paired in another game within a fraction of a second never shows as searching, so
+the request sat unseen until the player's next search, 73 s later. Then the launcher closed the game in the middle of
+that new search to start P+ for a pair mm no longer held.
+
 ### 6.2 Measured (Sarah's PC, the recomp of windows-build 9cc7233 + this, core 75e059783, plugin of b949ada14)
 
 | What | Result |
