@@ -287,6 +287,16 @@ async fn mm_queries_work_as_pp_mm() {
     .unwrap();
     assert_eq!(engines, vec![("emissary".to_string(), "0.7.0".to_string()); 2]);
 
+    // The published games tables mm plays (0063, granted in 0064): read, never written.
+    assert_eq!(db::latest_games_table(&pool).await.unwrap(), None);
+    sqlx::query("INSERT INTO games_tables (version, body) VALUES (7, '{}'), (9, '{\"version\": 9}')")
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    assert_eq!(db::latest_games_table(&pool).await.unwrap(), Some((9, "{\"version\": 9}".to_string())));
+    let err = sqlx::query("INSERT INTO games_tables (version, body) VALUES (10, '{}')").execute(&pool).await.unwrap_err();
+    assert!(err.to_string().contains("permission denied"), "{err}");
+
     // And nothing else: no password hashes or emails.
     let err = sqlx::query("SELECT email FROM users LIMIT 1").execute(&pool).await.unwrap_err();
     assert!(err.to_string().contains("permission denied"), "{err}");
