@@ -203,6 +203,14 @@ them too (docs/ci.md, "Launcher tests").
   profile's debug info and incremental files off, target folder `run/staging/test-target`. This
   PC's time zone should be Eastern, as two tests' reference data are; a test that fails with "a
   connection of this computer to itself did not get through" met this PC's loopback stalls.
+  Then the server's e2e tests (`server/crates/e2e`), which no CI job runs (`server.yml` deploys
+  without tests): `cargo-nextest run -p e2e` in `run/staging/src/server`, target folder
+  `run/staging/server-test-target`, against a Postgres of its own (cluster
+  `run/staging/test-pgdata` on 127.0.0.1:54349, started for the step and stopped after it, log
+  `run/staging/logs/test-postgres.log`). They catch what only a real database shows, such as a
+  query of mm's its `pp_mm` role is not granted (`mm_grants.rs`; the 2026-12-20 outage). Their
+  bursts of loopback connections set off this PC's loopback stalls, so 4 run at once and a failed
+  test is tried twice more; one that passed on a retry shows as FLAKY in the log.
 - cargo-nextest is the version and sha256 the commit's `client.yml` pins, downloaded once into
   `run/staging/tools`.
 - The macOS job runs no tests: what fails there fails to build (`mac build`).

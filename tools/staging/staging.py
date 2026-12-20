@@ -2132,7 +2132,7 @@ def mac_reset(args: argparse.Namespace) -> None:
 #          headers), on the commit's files in ~/brawl-ci-tests/src there.
 #   win    the `windows-tests` job (CI runs it only when CLIENT_WINDOWS_TESTS is "true"; otherwise this is
 #          the only place they run): cargo-nextest --profile ci in the staging worktree, target folder
-#          run/staging/test-target.
+#          run/staging/test-target; then the server's e2e tests, which no CI job runs (server_e2e).
 # The macOS job runs no tests: what fails there fails to build (`mac build`). Every step runs even after
 # another failed, the failed tests are named at the end, and each result is kept in
 # run/staging/tests/<linux|win>.json for the agent board's Builds panel.
@@ -2140,10 +2140,11 @@ def mac_reset(args: argparse.Namespace) -> None:
 TESTS = STAGE / "tests"
 TEST_TARGET = STAGE / "test-target"
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
-# A failed test's line: cargo-nextest's "FAIL [ 0.012s] ppo-main::watchers some_test" (or TIMEOUT, SIGSEGV ...),
+# A failed test's line: cargo-nextest's "FAIL [ 0.012s] ppo-main::watchers some_test" (or TIMEOUT, SIGSEGV ...; with
+# retries "TRY 3 FAIL [ 0.4s] ( 54/103) e2e::x y" for the last try, the earlier tries' "(───────)" left out),
 # vitest's "FAIL  src/x.test.ts > suite > test", tsc's "src/x.ts(12,3): error TS2322: ...".
 FAILED_LINE = {
-    "nextest": re.compile(r"^\s*(?:FAIL|TIMEOUT|SIG[A-Z]+|ABORT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\s*\d+\)\s+)?(\S.*?)\s*$"),
+    "nextest": re.compile(r"^\s*(?:TRY \d+ )?(?:FAIL|TIMEOUT|SIG[A-Z]+|ABORT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\s*\d+\)\s+)?([^\s(].*?)\s*$"),
     "vitest": re.compile(r"^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?\b.*?)\s*$"),
     "tsc": re.compile(r"^(\S.*?\(\d+,\d+\): error TS\d+.*?)\s*$"),
 }
@@ -2357,6 +2358,7 @@ def win_test(args: argparse.Namespace) -> None:
     if (not marker.exists() or marker.read_text() != lock) and not tr.step(
             "Dependencies", ["cmd", "/c", "npm ci --no-audit --no-fund"], cwd=launcher):
         tr.skip("Rust tests (nextest)", "npm ci failed")
+        server_e2e(tr, exe, SRC / "server")
         tr.finish()
         return
     if marker.parent.exists():
@@ -2366,7 +2368,60 @@ def win_test(args: argparse.Namespace) -> None:
     tr.step("Rust tests (nextest)", [str(exe), "nextest", "run", "--workspace", "--locked", "--profile", "ci",
                                      "--color", "never", *(IGNORED if args.all else [])], "nextest",
             cwd=launcher / "src-tauri", env=env)
+    server_e2e(tr, exe, SRC / "server")
     tr.finish()
+
+
+# The server's e2e tests (server/crates/e2e), which no CI job runs: server.yml deploys without tests. Each test
+# starts its own accounts and mm against a database of its own in a Postgres of this run's own: a cluster in
+# run/staging/test-pgdata on TEST_PG_PORT (not 0x?5??, docs/staging.md), started for the step and stopped
+# after it. They open thousands of loopback connections, which set off this PC's loopback stalls (20-25 s in
+# which every connect to 127.0.0.1 fails), so a few run at once and a failed one is tried again after 30 s,
+# up to 3 times (E2E_NEXTEST, given with --config-file so it holds for any commit's tree).
+TEST_PGDATA = STAGE / "test-pgdata"
+TEST_PG_PORT = 54349
+TEST_PG_PASSWORD = "pp-test"
+SERVER_TEST_TARGET = STAGE / "server-test-target"
+E2E_NEXTEST = """\
+[profile.default]
+test-threads = 4
+fail-fast = false
+retries = { backoff = "fixed", count = 3, delay = "30s" }
+slow-timeout = { period = "60s", terminate-after = 5 }
+"""
+
+
+def server_e2e(tr: TestRun, nextest: Path, server: Path) -> bool:
+    name = "Server tests (e2e)"
+    if not (PG_BIN / f"pg_ctl{EXE}").exists():
+        tr.skip(name, f"no portable Postgres in {PG_BIN}")
+        return False
+    if not (TEST_PGDATA / "PG_VERSION").exists():
+        pw = STAGE / "test-pgpass.tmp"
+        pw.write_text(TEST_PG_PASSWORD)
+        try:
+            run([str(PG_BIN / f"initdb{EXE}"), "-D", str(TEST_PGDATA), "-U", "pp", "-A", "scram-sha-256",
+                 f"--pwfile={pw}", "-E", "UTF8", "--locale=C"], log=LOGS / "test-initdb.log")
+        finally:
+            pw.unlink(missing_ok=True)
+    ctl = [str(PG_BIN / f"pg_ctl{EXE}"), "-D", str(TEST_PGDATA)]
+    # Throwaway databases: no fsync; room for every test's pools at once.
+    if run([*ctl, "-l", str(LOGS / "test-postgres.log"), "-o",
+            f"-p {TEST_PG_PORT} -c listen_addresses=127.0.0.1 -c max_connections=400 -c fsync=off "
+            "-c synchronous_commit=off -c full_page_writes=off", "-w", "start"],
+           log=LOGS / "pg_ctl.log", check=False) != 0:
+        tr.skip(name, f"its Postgres did not start (see {LOGS / 'test-postgres.log'})")
+        return False
+    try:
+        env = dict(os.environ, CARGO_TARGET_DIR=str(SERVER_TEST_TARGET), CARGO_INCREMENTAL="0",
+                   CARGO_PROFILE_DEV_DEBUG="0", CARGO_TERM_COLOR="never", NO_COLOR="1",
+                   TEST_DATABASE_URL=f"postgres://pp:{TEST_PG_PASSWORD}@127.0.0.1:{TEST_PG_PORT}/postgres?sslmode=disable")
+        config = STAGE / "e2e-nextest.toml"
+        config.write_text(E2E_NEXTEST)
+        return tr.step(name, [str(nextest), "nextest", "run", "-p", "e2e", "--locked", "--color", "never",
+                              "--config-file", str(config)], "nextest", cwd=server, env=env)
+    finally:
+        run([*ctl, "-m", "fast", "-w", "stop"], log=LOGS / "pg_ctl.log", check=False)
 
 
 def test_both(args: argparse.Namespace) -> None:
