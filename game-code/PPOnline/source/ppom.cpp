@@ -25,7 +25,7 @@ namespace PPOM {
             (u16)(__builtin_offsetof(Block, debug) - at), (u16)sizeof(Debug),
             (u16)(__builtin_offsetof(Block, build) - at), (u16)sizeof(Build),
             (u16)(__builtin_offsetof(Block, layout) - at), (u16)sizeof(Layout),
-            0,
+            (u16)(__builtin_offsetof(Block, skins) - at), (u16)sizeof(Skins),
         };
     }
     const u32 COMPAT_AT = __builtin_offsetof(Block, compat);
@@ -52,6 +52,9 @@ namespace PPOM {
                   __builtin_offsetof(Layout, hazards) == 0xF8 && __builtin_offsetof(Layout, sssHint) == 0xFC &&
                   __builtin_offsetof(Layout, autoLCancel) == 0x108 && __builtin_offsetof(Layout, cardRects) == 0x10C &&
                   __builtin_offsetof(Header, layoutOff) == 0x1C, "layout");
+    static_assert(sizeof(Skins) == 0x220 && sizeof(SkinSlot) == 8 && __builtin_offsetof(Skins, portOk) == 0x14 &&
+                  __builtin_offsetof(Skins, ownSkin) == 0x18 && __builtin_offsetof(Skins, map) == 0x20 &&
+                  __builtin_offsetof(Header, skinsOff) == 0x20, "skins");
     static_assert(sizeof(LockIn) == 0x0C, "lock-in");
     static_assert(sizeof(PortValues) == 0x3C, "port values");
     static_assert(sizeof(Local) == 0x1A4 && sizeof(CssPick) == 4 && __builtin_offsetof(Local, cssPicks) == 0x180 &&

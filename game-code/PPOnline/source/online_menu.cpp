@@ -32,6 +32,7 @@
 #include "labels.h"
 #include "layout.h"
 #include "stage_legal.h"
+#include "skins.h"
 
 extern "C" {
     extern u8 g_onlineCss;
@@ -145,6 +146,7 @@ namespace OnlineMenu {
         // The choice restored on entry belongs to the physical pad in LOCAL.cssPicks.
         int lastCss;
         int lastCostume;
+        int lastSkinSlot;   // the panel's own CSS slot behind lastCostume (an extra slot: Skins)
         // The name tag on the player's panel (save tag index, -1 none), kept from one online
         // CSS to the next (every mode, every room) and given to each new one (prepareCss). Until
         // the player has been on an online CSS this boot it is the tag of the last lock-in of an
@@ -524,6 +526,14 @@ namespace OnlineMenu {
         return (c >= 0 && c < 0x20) ? c : 0;
     }
 
+    // The panel's costume as a lock-in carries it: an extra CSS slot of the skin library (SKINS'
+    // map) as the stock slot it stands in for, its skin noted for Skins::takeOwn.
+    static int lockCostume(u8 kind)
+    {
+        u8* area = playerArea();
+        return Skins::lockCostume(kind, area ? *(int*)(area + 0x1BC) : -1);
+    }
+
     // The gmCharacterKind of a CSS id (the build's table, through the game's own conversion);
     // Random is drawn here, so that the lock-in Dolphin sends is a real character, as Slippi
     // resolves random before it sends its selections. The draw is from what the build's own RANDOM
@@ -812,7 +822,8 @@ namespace OnlineMenu {
         // with an empty HUD portrait and "?" for each stock, the same look as the other player's
         // Charizard on 00. Done here, not in the match setup: the setup key holds each player's
         // costume file, so a replay from before plays as it was recorded.
-        int costume = OnlineMatch::listedCostume(charKindOf(css), (u8)(picked >= 0 ? selectedCostume() : s.lastCostume));
+        if (picked < 0) Skins::lockCostume(charKindOf(css), s.lastSkinSlot);
+        int costume = OnlineMatch::listedCostume(charKindOf(css), (u8)(picked >= 0 ? lockCostume(charKindOf(css)) : s.lastCostume));
         int tag = picked >= 0 ? selectedTag() : s.lastTag;
         PPOM::PortValues pv;
         portValuesOf(tag, &pv);
@@ -837,6 +848,7 @@ namespace OnlineMenu {
         const bool allStar = roomCss() && allStarOn(se);
         if (allStar) allStarRoster(ex, css, costume);
         saveAllStarTables(allStar);
+        Skins::takeOwn(true);
         PPOM::writeLockIn(true, (u8)coin, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
                           (u8)game, &pv, s.startPad, &ex);
         if (picked >= 0) rememberPanel(playerArea(), LOCAL_PORT, s.startAlt);
@@ -844,6 +856,10 @@ namespace OnlineMenu {
         s.lockStage = stagePick;
         s.lastCss = picked >= 0 ? picked : s.lastCss;
         s.lastCostume = costume;
+        if (picked >= 0) {
+            u8* area = playerArea();
+            s.lastSkinSlot = area ? *(int*)(area + 0x1BC) : -1;
+        }
         s.lastTag = tag;
     }
     static void unlock()
@@ -876,7 +892,9 @@ namespace OnlineMenu {
         int c = selectedChar();
         if (c < 0) return;   // coin in the hand: keep the last lock-in's
         s.lastCss = c;
-        s.lastCostume = selectedCostume();
+        u8* area = playerArea();
+        s.lastSkinSlot = area ? *(int*)(area + 0x1BC) : -1;
+        s.lastCostume = Skins::lockCostume(charKindOf(c), s.lastSkinSlot);
         s.lastTag = selectedTag();
     }
 
@@ -2674,6 +2692,7 @@ namespace OnlineMenu {
         unlock();
         s.lastCss = -1;
         s.lastCostume = 0;
+        s.lastSkinSlot = -1;
         g_onlineMatchGame = 0;
         g_onlinePickStage = 0;
         g_onlineCss = 1;
@@ -4206,7 +4225,7 @@ namespace OnlineMenu {
         }
         int coin = plainCss(c);
         u8 kind = previewKind(coin);
-        PPOM::writeLockIn(false, (u8)coin, kind, (u8)selectedCostume(), 0xFFFF, 0, (u8)roomGame(), NULL, s.startPad);
+        PPOM::writeLockIn(false, (u8)coin, kind, (u8)lockCostume(kind), 0xFFFF, 0, (u8)roomGame(), NULL, s.startPad);
     }
 
     // A 2v2 session's CSS (2026-11-03: as in Ranked, the match goes back to the CSS, where everyone
@@ -4230,7 +4249,7 @@ namespace OnlineMenu {
             } else {
                 int coin = plainCss(c);
                 u8 kind = previewKind(coin);
-                PPOM::writeLockIn(false, (u8)coin, kind, (u8)selectedCostume(), 0xFFFF, 0, (u8)game, NULL, s.startPad);
+                PPOM::writeLockIn(false, (u8)coin, kind, (u8)lockCostume(kind), 0xFFFF, 0, (u8)game, NULL, s.startPad);
             }
         }
         RoomCss::setTwos(true);   // (a player gone: their panel is not shown)

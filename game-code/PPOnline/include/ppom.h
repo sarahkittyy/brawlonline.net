@@ -1023,6 +1023,46 @@ namespace PPOM {
         f32 finalSmashGuard[1];   // +0x140
     };                            // 0x144
 
+    // SKINS (card 2202, docs/design/skins-sync.md §5): skins in the match. Named by the header's
+    // skinsOff / skinsSize, which were reserved, and the block's last section: no version change,
+    // and no size or offset of the other sections changed. A skin reaches the game through P+'s Tag
+    // Based Costumes: the match setup lends a port a tag record whose name is a marker (skinTagName),
+    // and P+'s loader opens Fit<Name>$<the name in hex>.pac, a file the launcher put on the card (a
+    // virtual file of its overlay), or keeps the plain costume when the card has none.
+    //   - map (Dolphin, from the launcher's Online/skins.json): this machine's extra CSS slots, each
+    //     standing in for a slot of the stock list (baseSlot), with the catalog id of a skin from
+    //     our server's catalog (every machine can load it) or 0 for one only this player has. The
+    //     lock-in carries baseSlot as its costume, never the extra slot.
+    //   - ownSkin / ownSlot (game, with the lock-in, its seq covers them): the catalog id of the
+    //     extra slot locked in with, and that slot when it is one only this player has.
+    //   - portSkin (Dolphin, with SESSION, the same on every machine): each port's catalog skin in
+    //     the next game, 0 none. The session's host gives one only when every machine has its file.
+    //   - portOk (Dolphin, with SESSION): bit p, this machine has port p's file on its card.
+    const int SKIN_MAP = 64;
+    const u16 SKIN_MARK_CATALOG = 0xE000;   // name: E000, E000|(id>>12 & 0xFFF), E000|(id & 0xFFF)
+    const u16 SKIN_MARK_LOCAL = 0xE001;     // name: E001, E000|slot (this player's own port only)
+    // A skin only this player has that passed the launcher's online checks (the stock skeleton):
+    // shown on this player's own port online. Without it the port shows the stock slot here too.
+    const u8 SKIN_SHOWN_ONLINE = 1;
+    struct SkinSlot {
+        u8 kind;          // gmCharacterKind
+        u8 slot;          // this machine's CSS slot of it (the costume number the CSS shows)
+        u8 baseSlot;      // the slot of the stock list it stands in for
+        u8 flags;         // SKIN_SHOWN_ONLINE
+        u32 catalogId;    // 0: a skin only this player has
+    };                    // 8
+    struct Skins {
+        u32 seq;              // Dolphin: bumped after each write of the map
+        u32 portSkin[SESSION_PLAYERS];   // +0x04
+        u8 portOk;            // +0x14
+        u8 ownSlot;           // +0x15
+        u8 count;             // +0x16, entries of map
+        u8 _pad;
+        u32 ownSkin;          // +0x18
+        u32 _reserved;
+        SkinSlot map[SKIN_MAP];   // +0x20
+    };                        // 0x220
+
     // Offsets are from the header's own address.
     struct Header {
         u32 magic;
@@ -1034,7 +1074,7 @@ namespace PPOM {
         u16 debugOff, debugSize;
         u16 buildOff, buildSize;   // BUILD (0 in a plugin without it); these were reserved
         u16 layoutOff, layoutSize; // LAYOUT (0 in a plugin without it); these were reserved
-        u32 _reserved;
+        u16 skinsOff, skinsSize;   // SKINS (0 in a plugin without it); these were reserved
     };                        // 0x24
 
     struct Block {
@@ -1048,6 +1088,7 @@ namespace PPOM {
         Debug debug;
         Build build;
         Layout layout;
+        Skins skins;
     };
 
     // The lock-in (LOCAL): write it and bump its sequence.

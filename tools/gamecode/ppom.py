@@ -845,3 +845,29 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# SKINS (card 2202, game-code ppom.h Skins): skins in the match. The header names it at +0x20
+# (offset) / +0x22 (size), words that were reserved: 0 in a plugin from before.
+H_SKINS_OFF = 0x20
+
+
+def read_skins(c: HarnessClient, b: Block) -> dict | None:
+    """{"seq", "port_skin": [catalog id per port], "port_ok": mask, "own_slot", "own_skin",
+    "map": [(kind, slot, base_slot, catalog_id)]}, or None when the plugin has no SKINS."""
+    off, size = struct.unpack(">HH", c.read_mem(b.addr + H_SKINS_OFF, 4))
+    if off < 0x24 or size < 0x220 or off + size > b.size:
+        return None
+    d = c.read_mem(b.addr + off, 0x220)
+    count = min(d[0x16], 64)
+    return {"seq": struct.unpack_from(">I", d, 0)[0],
+            "port_skin": list(struct.unpack_from(">4I", d, 4)),
+            "port_ok": d[0x14], "own_slot": d[0x15],
+            "own_skin": struct.unpack_from(">I", d, 0x18)[0],
+            "map": [struct.unpack_from(">BBBxI", d, 0x20 + 8 * i) for i in range(count)]}
+
+
+def skin_tag_hex(catalog_id: int) -> str:
+    """The `$<hex>` part of a catalog skin's costume path (Fit<Name>$<hex>.pac)."""
+    units = (0xE000, 0xE000 | ((catalog_id >> 12) & 0xFFF), 0xE000 | (catalog_id & 0xFFF))
+    return "".join(f"{u:04X}" for u in units)
