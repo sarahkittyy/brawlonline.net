@@ -1,38 +1,14 @@
-/* The Settings window (settings_page.tsx): a centered compact square window over the backdrop. */
+/* The Settings window (settings_page.tsx): the index at the left, every setting on one scrolling page at the right. */
 .window {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
   width: 100%;
   height: 100%;
-  padding: 24px;
-  box-sizing: border-box;
   overflow: hidden;
   color: var(--text-primary);
   font-size: 14px;
   background: var(--theme-background, none);
   background-color: var(--backdrop);
-}
-
-.backdrop {
-  all: unset;
-  position: absolute;
-  inset: 0;
-  cursor: default;
-}
-
-.frame {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  width: min(820px, 100%);
-  height: min(740px, 100%);
-  overflow: hidden;
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
-  background-color: var(--backdrop);
-  box-shadow: var(--overlay-shadow);
 }
 
 /* ---- the index ---- */
@@ -42,8 +18,8 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  width: 196px;
-  padding: 14px 10px 10px;
+  width: 216px;
+  padding: 14px 12px 10px;
   box-sizing: border-box;
   background-color: var(--shell);
   border-right: 1px solid var(--line-soft);
@@ -51,8 +27,9 @@
   overflow-y: auto;
 }
 
-.mac .frame {
-  max-height: calc(100% - 20px);
+.mac .side,
+.mac .main {
+  padding-top: 40px;
 }
 
 .search {
@@ -231,7 +208,7 @@
 .main {
   flex: 1;
   min-width: 0;
-  padding: 24px 32px 0;
+  padding: 32px 58px 0;
   box-sizing: border-box;
   overflow-y: auto;
   container-type: inline-size;
@@ -239,14 +216,14 @@
 
 .page {
   width: 100%;
-  max-width: 720px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding-bottom: 72px;
+  padding-bottom: 120px;
 }
 
 .section {
-  margin-bottom: 52px;
-  scroll-margin-top: 20px;
+  margin-bottom: 76px;
+  scroll-margin-top: 32px;
 }
 
 .sectionTitle {
@@ -296,12 +273,12 @@
 
 .close {
   position: absolute !important;
-  top: 10px;
-  right: 10px;
-  z-index: 3;
-  opacity: 0.65;
+  top: 8px;
+  right: 12px;
+  z-index: 1;
+  opacity: 0.6;
 }
 
-.close:hover {
-  opacity: 1;
+.mac .close {
+  top: 34px;
 }

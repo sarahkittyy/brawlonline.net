@@ -420,91 +420,88 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
 
   return (
     <div className={clsx(styles.window, isMac && styles.mac, "ppoPageEnter")}>
-      <button type="button" tabIndex={-1} aria-label={Messages.close()} className={styles.backdrop} onClick={close} />
-      <div className={styles.frame}>
-        <nav ref={navBox} className={styles.side} id="settings-view">
-          <label className={styles.search}>
-            <SearchRoundedIcon />
-            <input
-              ref={searchInput}
-              className={styles.searchInput}
-              value={typed}
-              placeholder={Messages.search()}
-              aria-label={Messages.search()}
-              spellCheck={false}
-              onChange={(e) => {
-                touch();
-                setTyped(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  // Esc empties the search first; with nothing typed it leaves the box (and Esc again closes Settings).
-                  e.stopPropagation();
-                  if (typed !== "") {
-                    setTyped("");
-                  } else {
-                    e.currentTarget.blur();
-                  }
-                }
-              }}
-              data-testid="settings-search"
-            />
-            {typed !== "" && (
-              <button
-                type="button"
-                className={styles.searchClear}
-                aria-label={Messages.close()}
-                onClick={() => {
+      <nav ref={navBox} className={styles.side} id="settings-view">
+        <label className={styles.search}>
+          <SearchRoundedIcon />
+          <input
+            ref={searchInput}
+            className={styles.searchInput}
+            value={typed}
+            placeholder={Messages.search()}
+            aria-label={Messages.search()}
+            spellCheck={false}
+            onChange={(e) => {
+              touch();
+              setTyped(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                // Esc empties the search first; with nothing typed it leaves the box (and Esc again closes Settings).
+                e.stopPropagation();
+                if (typed !== "") {
                   setTyped("");
-                  searchInput.current?.focus();
-                }}
-              >
-                <ClearRoundedIcon />
-              </button>
-            )}
-          </label>
-          {entries.filter((item) => !isAside(item)).map(entry)}
-          <div className={styles.fill} />
-          <div className={styles.line} />
-          {entries.filter((item) => !isSettingsAction(item) && item.aside === true).map(entry)}
-          <div className={styles.footerRow}>
-            <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
-            {actions.map((action) => (
-              <button key={action.name()} type="button" className={styles.footerLink} onClick={action.onClick}>
-                {action.name()}
-              </button>
-            ))}
-          </div>
-          {gamepad.connected && (
-            <div className={styles.controllerHint}>{Messages.controllerHint(gamepad.kind === "gamecube")}</div>
+                } else {
+                  e.currentTarget.blur();
+                }
+              }
+            }}
+            data-testid="settings-search"
+          />
+          {typed !== "" && (
+            <button
+              type="button"
+              className={styles.searchClear}
+              aria-label={Messages.close()}
+              onClick={() => {
+                setTyped("");
+                searchInput.current?.focus();
+              }}
+            >
+              <ClearRoundedIcon />
+            </button>
           )}
-        </nav>
-        <div
-          ref={scrollBox}
-          className={styles.main}
-          onWheel={touch}
-          onPointerDown={touch}
-          onKeyDown={touch}
-          data-testid="settings-page"
-        >
-          <div className={styles.page}>
-            {sections.map((section) => (
-              <Section
-                key={section.id}
-                section={section}
-                query={query}
-                hidden={found !== null && !found.has(section.id)}
-              />
-            ))}
-          </div>
+        </label>
+        {entries.filter((item) => !isAside(item)).map(entry)}
+        <div className={styles.fill} />
+        <div className={styles.line} />
+        {entries.filter((item) => !isSettingsAction(item) && item.aside === true).map(entry)}
+        <div className={styles.footerRow}>
+          <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
+          {actions.map((action) => (
+            <button key={action.name()} type="button" className={styles.footerLink} onClick={action.onClick}>
+              {action.name()}
+            </button>
+          ))}
         </div>
-        <Tooltip title={Messages.close()}>
-          <IconButton className={styles.close} onClick={close}>
-            <CloseIcon />
-          </IconButton>
-        </Tooltip>
+        {gamepad.connected && (
+          <div className={styles.controllerHint}>{Messages.controllerHint(gamepad.kind === "gamecube")}</div>
+        )}
+      </nav>
+      <div
+        ref={scrollBox}
+        className={styles.main}
+        onWheel={touch}
+        onPointerDown={touch}
+        onKeyDown={touch}
+        data-testid="settings-page"
+      >
+        <div className={styles.page}>
+          {sections.map((section) => (
+            <Section
+              key={section.id}
+              section={section}
+              query={query}
+              hidden={found !== null && !found.has(section.id)}
+            />
+          ))}
+        </div>
       </div>
-      <WindowDragStrip height={24} />
+      <Tooltip title={Messages.close()}>
+        <IconButton className={styles.close} onClick={close}>
+          <CloseIcon />
+        </IconButton>
+      </Tooltip>
+      <WindowDragStrip height={30} />
     </div>
   );
 });
