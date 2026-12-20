@@ -6,7 +6,9 @@ The replay is test_skin_preview's (the launcher's bytes) with a 99-minute timer;
 `previewLoop` (past the file's last frame its inputs go on from there), `previewView` and
 `previewFighter`. P1's stick is Dolphin's own in a live preview (it walks where the fighter stands).
 
-- test_live_view: the stream gives JPEG frames; the match plays past the file's last frame; a pick
+- test_live_view: the Dolphin starts unthrottled (as the launcher's) and the picture comes only from
+  the loop's first frame, the game then at its own speed; the stream gives JPEG frames; the match
+  plays past the file's last frame; a pick
   swaps the fighter (Mario to Fox in costume 2, then Peach) in about 0.6 s each; the
   fighter walks away and back again and again without drifting off.
 """
@@ -28,7 +30,7 @@ import test_skin_preview as P
 
 pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
 
-LOOP_FROM = 155  # preview_replay.rs PREVIEW_CLIP_START
+LOOP_FROM = 155  # preview_replay.rs PREVIEW_LOOP_FROM
 
 
 def _read_frames(port: int, count: int, timeout: float = 15.0) -> list[bytes]:
@@ -76,11 +78,12 @@ def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) ->
             "previewFighter": {"port": 0, "kind": kind, "costume": costume}}))
 
     request(B.CHAR_KIND["mario"], 0)
-    args = ["-i", str(comm)]
+    args = ["-C", "Dolphin.Core.EmulationSpeed=0", "-i", str(comm)]
     inst = dolphin("live", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
                                                   extra_args=tuple(args)), client_timeout=60.0)
     d = inst.create()
     P._plugin_card(d / "Wii" / "sd.raw")
+    launched = time.monotonic()
     inst.launch()
     inst.connect()
     c = inst.client
@@ -97,6 +100,21 @@ def test_live_view(dolphin: Callable[..., DolphinInstance], gpu_backend: str) ->
         assert time.monotonic() < end, f"the live view never started: {status()}"
         time.sleep(0.2)
     port = int(status()["viewPort"])
+    # Nothing before the loop's first frame (the countdown, the camera still wide).
+    shown_at = status().get("frame", 0)
+    print(f"picture from frame {shown_at}, {time.monotonic() - launched:.1f} s after launch")
+    assert shown_at >= LOOP_FROM, status()  # (the status' frames count from the file's first, 1)
+    # Its first frame is the whole picture (after the unseen frames the stage is black for some
+    # 16 frames: ~5 KB JPEGs; the stage and the fighter ~47 KB).
+    first = _read_frames(port, 1)[0]
+    (out / "first.jpg").write_bytes(first)
+    assert len(first) > 20000, f"the first frame is {len(first)} bytes (black?)"
+    # From there the game's own speed (60 frames a second), no longer unthrottled.
+    t0 = time.monotonic()
+    time.sleep(2.0)
+    rate = (status().get("frame", 0) - shown_at) / (time.monotonic() - t0)
+    print(f"{rate:.0f} frames a second once shown")
+    assert 40 <= rate <= 75, rate
 
     def p1() -> B.PlayerState | None:
         return next((p for p in B.read_players(c.read_mem) if p.port == 0), None)

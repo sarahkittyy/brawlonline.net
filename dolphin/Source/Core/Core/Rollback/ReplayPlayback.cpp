@@ -1492,11 +1492,8 @@ void Loop()
           s_pick_seq = 0;
           s_nav_seq = 0;
           s_mirror_started = false;
-          // A live preview's picture (or none for anything else).
-          if (s_request.preview && s_request.view_width > 0)
-            LiveView::Start(s_request.view_width, s_request.view_height, s_request.view_fps);
-          else
-            LiveView::Stop();
+          // A live preview's picture starts once its match is presentable (below).
+          LiveView::Stop();
           s_wait_index = SIZE_MAX;
           s_error.clear();
           s_state = "loading";
@@ -1534,6 +1531,13 @@ void Loop()
       }
       if (!stopping)
         Step();
+      // A live preview's picture (and its viewPort in the status): from its first shown frame
+      // (Session::PreviewShown), so the launcher shows nothing before that.
+      if (s_request.preview && s_request.view_width > 0 && !s_wait_boot && LiveView::Port() == 0 &&
+          Session::PreviewShown())
+      {
+        LiveView::Start(s_request.view_width, s_request.view_height, s_request.view_fps);
+      }
       // Spectating: the launcher's <comm>.chat.json, and the Spectators window's list.
       if (s_comm_path.empty())
         Online::SpectatorChat::Follow({}, {});
@@ -1550,7 +1554,7 @@ void Loop()
       UpdateNavView();
     }
     // (A live preview's picks are read sooner: the player waits for them.)
-    std::this_thread::sleep_for(LiveView::Port() != 0 ? std::chrono::milliseconds(40) : POLL);
+    std::this_thread::sleep_for(s_request.preview ? std::chrono::milliseconds(40) : POLL);
   }
 }
 

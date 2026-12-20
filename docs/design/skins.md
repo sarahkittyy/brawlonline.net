@@ -105,8 +105,8 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 - It is the render Dolphin (one User folder, `DolphinManager::launch_skin_preview_dolphin`), so a
   preview is refused while a render (Replays' videos) runs, and a render asked for while the tab is
   open takes the Dolphin over (the page's picture ends; the next pick starts the match again). A
-  preview's Dolphin runs at the game's own speed (`EmulationSpeed=1`; renders run unthrottled),
-  silent, without the input display. One started with another overlay, or none, starts again (the
+  preview's Dolphin starts unthrottled as a render does (`EmulationSpeed=0`) and goes to the
+  game's own speed at its first shown frame (§3.5), silent, without the input display. One started with another overlay, or none, starts again (the
   overlay's key is in its render settings, `render_text`). The overlay
   (`ppo_dolphin_base::netplay_args::CardOverlay`: a key and a writer) is written in
   `start_playback_instance` after the card is prepared, against the card as that Dolphin boots it.
@@ -114,8 +114,9 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   picture (an `<img>`), the CSS slots as numbered buttons, a "try a costume file" button (.pac),
   and the HD textures row. The picture is zoomed 1.5x on the fighter so the HUD (three damage
   panels, the bottom sixth of the picture) is left out.
-- The first pick waits for the Dolphin's boot and the match's load (about 5-20 s); every pick after
-  it shows in about 0.6 s (the fighter's files read from the card), nothing kept on disk.
+- The first pick waits for the Dolphin's boot, the match's load and its first frames, all run as
+  fast as the PC can (about 5 s); every pick after it shows in about 0.6 s (the fighter's files
+  read from the card), nothing kept on disk.
 
 ### 3.5 The live view (Dolphin)
 
@@ -123,6 +124,15 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   file's last frame its inputs go on from that frame index (`PadIndex`), the end check is skipped,
   and no keyframes are taken (the match is never sought, and it plays for as long as it is
   watched). The timer is 99 minutes.
+- **Nothing is shown before the loop's first frame** (`PreviewLoopTop`, `Session::PreviewShown`): the
+  frames up to it run unseen, as a seek's fast-forward does, but for the last 30
+  (`PREVIEW_DRAWN_BEFORE`), which run at the game's own speed: after unseen frames, and after
+  unthrottled ones (late frames are skipped on their way to the screen), the stage and the
+  fighters are black for some 16 frames (the HUD alone). The boot, the load and the countdown before them run unthrottled (the
+  launcher starts the Dolphin at `EmulationSpeed=0`). At that frame GO! is gone, the camera is in
+  on the fighter and the walk has started (the core set `EmulationSpeed` to 1 those 30 frames
+  before), and ReplayPlayback starts the picture (so `viewPort` appears in the status only then, and the
+  launcher's first answer waits for it).
 - **Dolphin walks the fighter** (`PreviewWalk`, core `GameplaySession.cpp`): P1's stick is steered
   by where the fighter stands (`ReadFighterFields`): once it stands (status 0) for 20 frames that
   is home; it stands 40 frames, walks left (stick -0x50, ramped in by 0x10 a frame) until 60 units
@@ -142,7 +152,8 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   the picture's aspect in 854x480), at most `fps` a second and only while someone watches; JPEG
   quality 80 by tinygltf's `stb_image_write` (already in VideoCommon), on its own thread. A frame
   that comes while the last one is still being encoded or sent is dropped: the game never waits
-  for the view. About 49 KB a frame, 1.5 MB/s at 30 a second. The status has `"viewPort"`.
+  for the view. About 49 KB a frame, 1.5 MB/s at 30 a second. The status has `"viewPort"` once
+  the picture runs.
 
 ## 4. Project+ HD textures
 

@@ -583,14 +583,9 @@ impl DolphinManager {
         if let Some(render) = &render {
             params.extend(build_render_dolphin_args(*render));
             if preview.is_some() {
-                // (The Skins tab's live view: the game at its own speed, watched as it plays, and
-                // the player's controller is not in it.)
-                params.extend([
-                    "-C".to_owned(),
-                    "Dolphin.Core.EmulationSpeed=1".to_owned(),
-                    "-C".to_owned(),
-                    "Dolphin.Online.InputDisplay=False".to_owned(),
-                ]);
+                // (The Skins tab's live view: unthrottled as a render up to its first shown frame,
+                // where Dolphin goes to the game's own speed; the player's controller is not in it.)
+                params.extend(["-C".to_owned(), "Dolphin.Online.InputDisplay=False".to_owned()]);
             } else {
                 params.extend(build_render_input_display_args(self.0.settings.get_input_display()));
             }

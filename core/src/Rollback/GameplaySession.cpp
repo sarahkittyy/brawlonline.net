@@ -1001,6 +1001,9 @@ struct State
     bool preview = false;
     // ArmPlayback's `preview_loop` (-1: none): the file's inputs go on again from that index.
     s64 loop_from = -1;
+    // At the console's speed / its first frame shown (PreviewLoopTop).
+    bool preview_paced = false;
+    bool preview_shown = false;
     // A room's game watched from the room CSS (ArmPlayback's `room_watch`, Online/RoomWatch.h):
     // the game leaves the room CSS for its match and comes back to it.
     bool room_watch = false;
@@ -9163,6 +9166,33 @@ s8 PreviewStick(const Guest& g)
   return 0;
 }
 
+// A live preview's frames before its first shown one that run at the console's speed: after the
+// unseen frames, and after unthrottled ones (late frames are skipped on their way to the screen),
+// the stage and the fighters are black for some 16 frames, the HUD alone drawn.
+constexpr s64 PREVIEW_DRAWN_BEFORE = 30;
+
+// A live preview (its loop_from set) at frame f, at the loop top: the launcher starts its Dolphin
+// unthrottled, so the boot, the countdown and the unseen frames go by as fast as the PC runs them;
+// PREVIEW_DRAWN_BEFORE frames before the loop's first frame it goes to the console's speed, and at
+// that frame its picture starts (PreviewShown, Dolphin's LiveView).
+void PreviewLoopTop(State::Playback& pb, s64 first, s64 f)
+{
+  if (pb.preview_shown)
+    return;
+  if (!pb.preview_paced && f >= first + pb.loop_from - PREVIEW_DRAWN_BEFORE)
+  {
+    pb.preview_paced = true;
+    if (Config::Get(Config::MAIN_EMULATION_SPEED) != 1.0f)
+      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 1.0f);
+    BrawlOnline::GetEngine().ResetThrottleToNow();
+  }
+  if (f >= first + pb.loop_from)
+  {
+    pb.preview_shown = true;
+    INFO_LOG_FMT(BRAWLBACK, "replay: preview shown from frame {}", f);
+  }
+}
+
 // The pick written into the match's setup (gmPlayerInitData: +0x00 the kind, +0x05 the costume,
 // +0x06 cleared as P+'s switcher does); the game swaps the fighter from there.
 void WritePreviewFighter(Core::System& system, u32 pick)
@@ -9546,6 +9576,8 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
     --pb.step;
   if (!ff && pb.ff_until >= 0 && f >= pb.ff_until)
     pb.ff_until = -1;
+  if (pb.loop_from >= 0)
+    PreviewLoopTop(pb, first, f);
   return PlaybackStep::Run;
 }
 
@@ -10763,7 +10795,13 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
   pb.preview = preview && !live && !room_watch;
   pb.play_anyway = play_anyway || pb.preview;
   if (pb.preview && preview_loop >= 0 && static_cast<size_t>(preview_loop) < file->pads.size())
+  {
     pb.loop_from = preview_loop;
+    // A live preview is shown from its loop's first frame (after GO!, the camera on the fighter):
+    // the frames before it run unseen, as a seek's, but for the last PREVIEW_DRAWN_BEFORE, drawn
+    // at the console's speed so the picture is whole at that frame (PreviewLoopTop).
+    pb.ff_until = file->first_frame + std::max<s64>(0, preview_loop - PREVIEW_DRAWN_BEFORE);
+  }
   pb.hold_at_end = hold_at_end;
   // Who played and what, for the overlay (display only: cleaned and cut to length).
   {
@@ -11058,6 +11096,12 @@ void SetPlaybackMarks(std::vector<PlaybackMark> marks)
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
   if (s.mode == Mode::Playback && s.pb.file)
     s.pb.marks = std::move(marks);
+}
+
+bool PreviewShown()
+{
+  std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+  return s.mode == Mode::Playback && s.pb.file && s.pb.preview && s.pb.preview_shown;
 }
 
 void SetPreviewFighter(int port, u8 kind, u8 costume)
