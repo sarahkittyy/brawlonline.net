@@ -109,4 +109,10 @@ export type SkinsApi = {
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */
   thumbnails(shas: string[]): Promise<Record<string, string>>;
   onThumbnail(handle: (sha256: string, url: string | null) => void): () => void;
+  /** Settings > Skins: bytes of catalog skins downloaded, and the cache's size. */
+  cacheState(): Promise<SkinsCacheState>;
+  /** Settings > Skins' Clear; `cleared` false while the game is open (nothing deleted). */
+  clearCache(): Promise<SkinsCacheState & { cleared: boolean }>;
 };
+
+export type SkinsCacheState = { used: number; cap: number };

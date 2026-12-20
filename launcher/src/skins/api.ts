@@ -1,5 +1,7 @@
 /* eslint-disable import/no-default-export */
 import {
+  ipc_skinsCacheClear,
+  ipc_skinsCacheState,
   ipc_skinsHdCancel,
   ipc_skinsHdInstall,
   ipc_skinsHdProgressEvent,
@@ -92,6 +94,14 @@ const skinsApi: SkinsApi = {
       handle(sha256, url);
     });
     return destroy;
+  },
+  async cacheState() {
+    const { result } = await ipc_skinsCacheState.renderer!.trigger({});
+    return result;
+  },
+  async clearCache() {
+    const { result } = await ipc_skinsCacheClear.renderer!.trigger({});
+    return result;
   },
 };
 

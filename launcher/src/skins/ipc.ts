@@ -10,6 +10,7 @@ import type {
   ListingSort,
   SkinPreviewRequest,
   SkinPreviewResult,
+  SkinsCacheState,
 } from "./types";
 
 export const ipc_skinsSlotCount = makeEndpoint.main("skins_slotCount", <{ kind: number }>_, <{ count: number }>_);
@@ -90,3 +91,12 @@ export const ipc_skinsThumbReadyEvent = makeEndpoint.renderer(
 );
 
 export const ipc_skinsHdProgressEvent = makeEndpoint.renderer("skins_hdProgress", <{ progress: HdTexturesProgress }>_);
+
+// Settings > Skins (skins online, docs/design/skins-sync.md).
+export const ipc_skinsCacheState = makeEndpoint.main("skins_cacheState", <EmptyPayload>_, <SkinsCacheState>_);
+
+export const ipc_skinsCacheClear = makeEndpoint.main(
+  "skins_cacheClear",
+  <EmptyPayload>_,
+  <SkinsCacheState & { cleared: boolean }>_,
+);
