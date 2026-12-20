@@ -86,7 +86,10 @@ pub fn verify_costume(pac: &[u8], path: &str, fighter: &Fighter, base_slot: u32,
             return r;
         }
         Err(e) => {
-            r.find(Finding::new("structure", e.to_string(), Verdict::Refused));
+            // What the online checks refuse but the game reads (a model's lists past its declared
+            // size, as some tools write them) is the player's to play offline.
+            let offline = read_costume(pac).is_ok_and(|c| fits(c.unpacked.len() as u64, 0));
+            r.find(Finding::new("structure", e.to_string(), if offline { Verdict::OfflineOnly } else { Verdict::Refused }));
             return r;
         }
     };

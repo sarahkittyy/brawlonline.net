@@ -261,7 +261,8 @@ textures). A damaged entry is listed as skipped.
   the slot it stands in for.
 - **Offline only**: the game loads it, but it is too large for online play or for the fighter, or
   has another skeleton. No card to compare with also gives this verdict.
-- **Refused**: the file is damaged.
+- **Refused**: the game can't read the file. A file that the online checks refuse but the game reads, such as
+  a model whose lists sit past its declared size, is offline only (finding `structure`).
 
 Findings carry codes (`tooLarge`, `skeleton`, `noCard`, `structure`, `aligned`). A client-side
 skin plays online only when it is Safe. It shows on its owner's machine while the other machine
@@ -315,7 +316,22 @@ Measured with brawl-pack against the run/template-user P+ card and the NTSC disc
 | Zero Suit Fox | 7z | 8 | offline only (other face bones) | - | 3.1 s for 8 |
 | Cuphead, Mafio | RAR | 1 each | offline only (3 models where stock has 2) | - | <1 s |
 
-Most of the time goes to LZ77 packing (about 1 s per 1.3 MB plain ARC). Several costumes are packed
+A live sample on 2026-12-20 took the 6 most downloaded GameBanana mods of Mario, Sheik, Ike, Marth, Falco and
+Wolf (36 mods, fetched by `gb:<id>`). One download broke off mid-way. The other 35 mods held 176
+costumes:
+
+- **51 safe**: 40 of them only after alignment. 12 of the 33 mods with a costume have at least one
+  safe costume.
+- **10 refused** by the old rule: Ike's sword model lists sit past its declared size. They are now
+  offline only.
+- **115 offline only**:
+  - **tooLarge (96)**: mostly against the fighter's largest stock costume on the card (Marth
+    1,140,896 bytes unpacked, Sheik 1,363,616) and not online play's global caps. That rule alone
+    keeps all 45 Marth costumes offline.
+  - **skeleton (19)**: a moved face bone, or another model count. Skins made for vBrawl or PM have 3
+    models where P+'s Mario has 2.
+
+The 51 bundles are 93.5-852.0 KB (median 535.2 KB), 28.5 MB in all. Most of the time goes to LZ77 packing (about 1 s per 1.3 MB plain ARC). Several costumes are packed
 side by side.
 
 ### 10.5 Catalog, requests, Approve
