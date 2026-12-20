@@ -13,6 +13,8 @@ export type SkinPreviewRequest = {
   slot: number;
   /** A costume file (.pac) to show in that slot instead of the card's (a skin being tried). */
   file?: string;
+  /** Made ahead while the tab is open: no video comes back, and it gives way to a pick. */
+  prefetch?: boolean;
 };
 
 /** A preview's video (its MP4's bytes), or why there is none. */

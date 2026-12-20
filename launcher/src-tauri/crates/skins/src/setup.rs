@@ -2,7 +2,7 @@
 
 use crate::hd_textures::{install_hd_textures, installed, remove_hd_textures};
 use crate::ipc::*;
-use crate::preview_service::{PreviewDeps, SkinPreviewService};
+use crate::preview_service::{PreviewDeps, SkinPreviewService, SKIPPED, SUPERSEDED};
 use crate::types::{HdTexturesPhase, HdTexturesProgress, HdTexturesState, SkinPreviewRequest};
 use futures::future::BoxFuture;
 use ppo_common::node_path;
@@ -92,11 +92,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
         let p = p.clone();
         async move {
             let what = format!("{req:?}");
+            let prefetch = req.prefetch;
             let result = match p.preview(req).await {
+                // (Made ahead: the page shows it when it asks for it.)
+                Ok(_) if prefetch => json!({ "ok": true, "video": JsBytes(Vec::new()) }),
                 Ok(video) => match tokio::fs::read(&video).await {
                     Ok(bytes) => json!({ "ok": true, "video": JsBytes(bytes) }),
                     Err(err) => json!({ "ok": false, "error": err.to_string() }),
                 },
+                Err(error) if error == SUPERSEDED || error == SKIPPED => json!({ "ok": false, "error": error }),
                 Err(error) => {
                     LOG.warn(format!("Preview of {what} failed: {error}"));
                     json!({ "ok": false, "error": error })

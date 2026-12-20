@@ -21,6 +21,9 @@ import styles from "./skins_page.module.css";
  * The Skins tab (docs/design/skins.md): a fighter's costumes as the game shows them, walking on a stage (a video the
  * render Dolphin makes, ppo-skins preview_service.rs), a costume file tried in a slot, and the Project+ HD textures.
  */
+/** What a preview answers when it was passed over for a newer pick (ppo-skins preview_service.rs). */
+const PASSED_OVER = new Set(["superseded", "skipped"]);
+
 export const SkinsPage = () => {
   const icons = useHasStockIcons();
   const [kind, setKind] = useState(PREVIEW_KINDS[0]);
@@ -38,7 +41,8 @@ export const SkinsPage = () => {
     return () => {
       live = false;
     };
-  }, [kind]);
+    // (Again once a video came: the first one sets the card up.)
+  }, [kind, video]);
 
   useEffect(() => {
     let live = true;
@@ -54,7 +58,7 @@ export const SkinsPage = () => {
         if (result.ok) {
           url = URL.createObjectURL(new Blob([result.video], { type: "video/mp4" }));
           setVideo(url);
-        } else {
+        } else if (!PASSED_OVER.has(result.error)) {
           setError(result.error);
         }
       })
@@ -66,6 +70,34 @@ export const SkinsPage = () => {
       }
     };
   }, [kind, slot, file]);
+
+  // Videos made ahead while the tab is open and nothing else is being made: every fighter's first
+  // costume, then this fighter's others, so a pick shows at once. Each gives way to a pick.
+  useEffect(() => {
+    if (busy || file) {
+      return;
+    }
+    let live = true;
+    const order = [
+      ...PREVIEW_KINDS.map((k) => ({ kind: k, slot: 0 })),
+      ...Array.from({ length: slots }, (_, i) => ({ kind, slot: i })),
+    ];
+    void (async () => {
+      for (const req of order) {
+        if (!live) {
+          return;
+        }
+        const result = await window.launcher.skins.preview({ ...req, prefetch: true });
+        if (!result.ok) {
+          // (Given way to a pick, or no video can be made now: a render runs, no card yet.)
+          return;
+        }
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [busy, file, kind, slots]);
 
   const pickFighter = (k: number) => {
     setKind(k);

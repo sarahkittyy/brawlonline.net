@@ -12,6 +12,10 @@ pub struct SkinPreviewRequest {
     /// A costume file (.pac) to show in that slot instead of the card's (a skin being tried).
     #[serde(default)]
     pub file: Option<String>,
+    /// Made ahead while the tab is open (the video's bytes are not sent back); gives way to the
+    /// player's own requests.
+    #[serde(default)]
+    pub prefetch: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

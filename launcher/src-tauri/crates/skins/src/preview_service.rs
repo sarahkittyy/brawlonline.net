@@ -20,6 +20,7 @@ use ppo_dolphin_base::types::ReplayPlaybackState;
 use serde_json::{json, Map};
 use sha2::{Digest, Sha256};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
@@ -51,6 +52,43 @@ pub struct PreviewDeps {
     pub poll: Duration,
 }
 
+/// What a player's request answers when a newer one came while it waited.
+pub const SUPERSEDED: &str = "superseded";
+/// What a prefetch answers when a player's request is waiting.
+pub const SKIPPED: &str = "skipped";
+
+struct Prepared {
+    replay: Vec<u8>,
+    tried: Option<CardFile>,
+    key: String,
+    video: String,
+    cached: bool,
+}
+
+/// A player's request counted as waiting (prefetches give way) until it is dropped.
+struct Waiting<'a> {
+    service: &'a SkinPreviewService,
+    number: u64,
+}
+
+impl<'a> Waiting<'a> {
+    fn new(service: &'a SkinPreviewService) -> Self {
+        service.waiting.fetch_add(1, Ordering::SeqCst);
+        let number = service.latest.fetch_add(1, Ordering::SeqCst) + 1;
+        Waiting { service, number }
+    }
+
+    fn newest(&self) -> bool {
+        self.service.latest.load(Ordering::SeqCst) == self.number
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.service.waiting.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 #[derive(Default)]
 struct State {
     dolphin: Option<Arc<dyn RenderDolphin>>,
@@ -63,6 +101,10 @@ pub struct SkinPreviewService {
     /// One preview at a time: a second request waits for the first.
     turn: tokio::sync::Mutex<()>,
     state: Mutex<State>,
+    /// The players' requests not yet at their turn.
+    waiting: AtomicUsize,
+    /// The number of the newest player's request.
+    latest: AtomicU64,
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
@@ -83,7 +125,13 @@ fn hex(bytes: &[u8]) -> String {
 
 impl SkinPreviewService {
     pub fn new(deps: PreviewDeps) -> Arc<Self> {
-        Arc::new(SkinPreviewService { deps, turn: tokio::sync::Mutex::new(()), state: Mutex::new(State::default()) })
+        Arc::new(SkinPreviewService {
+            deps,
+            turn: tokio::sync::Mutex::new(()),
+            state: Mutex::new(State::default()),
+            waiting: AtomicUsize::new(0),
+            latest: AtomicU64::new(0),
+        })
     }
 
     fn previews(&self) -> String {
@@ -96,13 +144,41 @@ impl SkinPreviewService {
         blocking(move || masq_numbers(&card, kind).map(|n| n.len())).await
     }
 
-    /// The preview video of `req` (a path), rendered now unless it was before.
+    /// The preview video of `req` (a path), rendered now unless it was before. One render at a
+    /// time; a video made before answers at once, also while another is being made.
+    ///
+    /// A request the player made (not `prefetch`) that is no longer the newest by the time its turn
+    /// comes answers [`SUPERSEDED`] without rendering: the player has picked something else since.
+    /// A `prefetch` (the page making videos ahead while the tab is open) answers [`SKIPPED`] when a
+    /// player's request is waiting, so it never holds one up by more than the render it is in.
     pub async fn preview(self: &Arc<Self>, req: SkinPreviewRequest) -> Result<String, String> {
+        let started = Instant::now();
+        let ticket = (!req.prefetch).then(|| Waiting::new(self));
+        let prepared = self.prepare(&req).await?;
+        if prepared.cached {
+            return Ok(prepared.video);
+        }
         let _turn = self.turn.lock().await;
-        self.render(req).await
+        match &ticket {
+            Some(t) if !t.newest() => return Err(SUPERSEDED.into()),
+            None if self.waiting.load(Ordering::SeqCst) > 0 => return Err(SKIPPED.into()),
+            _ => {}
+        }
+        drop(ticket);
+        let waited = started.elapsed();
+        let what = format!("{}/{}{}{}", req.kind, req.slot, if req.file.is_some() { " (a file tried)" } else { "" }, if req.prefetch { " ahead" } else { "" });
+        let result = self.render(prepared).await;
+        LOG.info(format!(
+            "Preview {what}: {} in {} ms (waited {} ms for its turn)",
+            if result.is_ok() { "made" } else { "failed" },
+            started.elapsed().as_millis(),
+            waited.as_millis()
+        ));
+        result
     }
 
-    async fn render(self: &Arc<Self>, req: SkinPreviewRequest) -> Result<String, String> {
+    /// The request's replay, the file tried, its key and video; `cached` when the video is there.
+    async fn prepare(&self, req: &SkinPreviewRequest) -> Result<Prepared, String> {
         if !knows_fighter(req.kind) || req.slot > 255 {
             return Err("Unknown fighter or costume.".into());
         }
@@ -132,11 +208,18 @@ impl SkinPreviewService {
         // (The card's plugin and files: a preview of another card's costumes is made again.)
         hash.update(format!("{}:{}", card_meta.len(), mtime).as_bytes());
         let key = hex(&hash.finalize())[..24].to_owned();
-        let folder = self.previews();
-        let video = node_path::join(&[&folder, &format!("{key}.mp4")]);
+        let video = node_path::join(&[&self.previews(), &format!("{key}.mp4")]);
+        let cached = ppo_common::fs_stat::metadata_async(&video).await.is_ok_and(|m| m.len() > 0);
+        Ok(Prepared { replay, tried, key, video, cached })
+    }
+
+    async fn render(self: &Arc<Self>, prepared: Prepared) -> Result<String, String> {
+        let Prepared { replay, tried, key, video, .. } = prepared;
+        // (Made while this one waited for its turn.)
         if ppo_common::fs_stat::metadata_async(&video).await.is_ok_and(|m| m.len() > 0) {
             return Ok(video);
         }
+        let folder = self.previews();
         if (self.deps.render_busy)() {
             return Err("A video is being made. Try again once it's done.".into());
         }
@@ -358,7 +441,7 @@ mod tests {
     #[tokio::test]
     async fn renders_a_stock_costume_once_then_gives_the_kept_video() {
         let (service, log, tmp) = setup("stock", false);
-        let req = SkinPreviewRequest { kind: 0, slot: 1, file: None };
+        let req = SkinPreviewRequest { kind: 0, slot: 1, file: None, prefetch: false };
         let a = service.preview(req.clone()).await.unwrap();
         let b = service.preview(req).await.unwrap();
         assert_eq!(a, b);
@@ -379,7 +462,7 @@ mod tests {
         let (service, log, tmp) = setup("tried", false);
         let skin = tmp.join("skin.pac");
         std::fs::write(&skin, pattern(9000, 7)).unwrap();
-        service.preview(SkinPreviewRequest { kind: 0, slot: 1, file: Some(skin.to_string_lossy().into_owned()) }).await.unwrap();
+        service.preview(SkinPreviewRequest { kind: 0, slot: 1, file: Some(skin.to_string_lossy().into_owned()), prefetch: false }).await.unwrap();
         let log = log.lock().unwrap();
         assert_eq!(log.len(), 1);
         let overlay = log[0].overlay.as_ref().unwrap();
@@ -392,12 +475,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_prefetch_makes_the_video_a_request_then_gets_at_once() {
+        let (service, log, tmp) = setup("ahead", false);
+        service.preview(SkinPreviewRequest { kind: 0, slot: 2, file: None, prefetch: true }).await.unwrap();
+        service.preview(SkinPreviewRequest { kind: 0, slot: 2, file: None, prefetch: false }).await.unwrap();
+        assert_eq!(log.lock().unwrap().len(), 1);
+        std::fs::remove_dir_all(tmp).unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_older_request_gives_way_to_a_newer_one_and_a_prefetch_to_both() {
+        let (service, log, tmp) = setup("newest", false);
+        let turn = service.turn.lock().await;
+        let (s1, s2, s3) = (service.clone(), service.clone(), service.clone());
+        let ahead = tokio::spawn(async move { s3.preview(SkinPreviewRequest { kind: 0, slot: 0, file: None, prefetch: true }).await });
+        tokio::task::yield_now().await;
+        let older = tokio::spawn(async move { s1.preview(SkinPreviewRequest { kind: 0, slot: 1, file: None, prefetch: false }).await });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let newer = tokio::spawn(async move { s2.preview(SkinPreviewRequest { kind: 0, slot: 2, file: None, prefetch: false }).await });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        drop(turn);
+        assert_eq!(older.await.unwrap().unwrap_err(), SUPERSEDED);
+        assert!(newer.await.unwrap().is_ok());
+        assert_eq!(ahead.await.unwrap().unwrap_err(), SKIPPED);
+        assert_eq!(log.lock().unwrap().len(), 1);
+        std::fs::remove_dir_all(tmp).unwrap();
+    }
+
+    #[tokio::test]
     async fn refuses_while_a_render_runs_and_slots_past_the_list() {
         let (service, _, tmp) = setup("busy", true);
-        assert!(service.preview(SkinPreviewRequest { kind: 0, slot: 2, file: None }).await.is_err());
+        assert!(service.preview(SkinPreviewRequest { kind: 0, slot: 2, file: None, prefetch: false }).await.is_err());
         let skin = tmp.join("skin.pac");
         std::fs::write(&skin, pattern(100, 7)).unwrap();
-        let err = service.preview(SkinPreviewRequest { kind: 0, slot: 7, file: Some(skin.to_string_lossy().into_owned()) }).await.unwrap_err();
+        let err = service.preview(SkinPreviewRequest { kind: 0, slot: 7, file: Some(skin.to_string_lossy().into_owned()), prefetch: false }).await.unwrap_err();
         assert_eq!(err, "That costume is not on the character select screen.");
         std::fs::remove_dir_all(tmp).unwrap();
     }
