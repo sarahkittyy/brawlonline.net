@@ -1,112 +1,59 @@
-//! Skins online (docs/design/skins-sync.md): a player's custom skins offered to their opponents
-//! through our server, and the opponents' skins fetched, checked and handed to the game.
+//! Skins online (docs/design/skins-sync.md): the skin catalog admins curate on our server, fetched
+//! while the launcher is idle, put on the game's card, and shown on every machine of a match.
 //!
-//! - [`check`]: the receiver's checks (the server's `skin_check` plus this card's stock costumes).
-//! - [`cache`]: the download cache, 100 MB, oldest last use out.
-//! - [`fetch`]: match found's want list in, checked files out.
-//! - [`decide`]: the host's setup rule and the clash rule, as pure functions the core mirrors.
-//! - [`upload`]: which library skins are shared, and keeping the server's copy of that list.
-//! - [`online_files`]: `Online/skins.json` (launcher -> game) and `game-status.json`'s `skins`.
+//! - [`catalog`]: the catalog's entries and calls ([`CatalogServer`]), and the local copy of the list.
+//! - [`cache`]: the downloaded catalog files, 250 MB by default, oldest last use out.
+//! - [`prefetch`]: fetching catalog skins into the cache while nothing else runs.
+//! - [`check`]: a downloaded costume's checks (the server's `skin_check` plus this card's stock).
+//! - [`play_files`]: the files Play's card gets for skins (overlay v2's virtual files, marker names).
+//! - [`online_files`]: `Online/skins.json` (launcher -> game).
+//! - [`service`]: the running loop, and what the Skins page calls for the catalog.
 //!
-//! The library (branch skins-library, its `Library`) is reached through [`SkinSource`] only.
+//! In a match the lock-in carries the catalog id; the game's host gives a port its skin only when
+//! every machine has the file (the core's GameplaySession), so nothing here is ever waited for.
 
 pub mod cache;
+pub mod catalog;
 pub mod check;
-pub mod decide;
-pub mod fetch;
 pub mod online_files;
-pub mod upload;
+pub mod play_files;
+pub mod prefetch;
+pub mod service;
 
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use serde_json::Value;
 
-/// The most skins an account shares (the server's `common::skins::MAX_SHARED`).
-pub const MAX_SHARED: usize = 5;
-/// The download cache's size (§1).
-pub const CACHE_BYTES: u64 = 100 * 1024 * 1024;
+pub use catalog::{CatalogItem, CatalogPage, SkinRequest};
 
-/// One skin of a player's shared list as mm sends it with a match (`players[].skins`) and the
-/// accounts server lists it: the file's SHA-256 (hex), the fighter (Masquerade's cosmetic id, the
-/// library's `fighter`: `costume_slots::kind_for_cosmetic` gives its gmCharacterKind), the stock CSS
-/// slot it stands in for, and the stored file's size.
+/// The download cache's size unless Settings > Skins says otherwise.
+pub const CACHE_DEFAULT_MB: u32 = 250;
+/// The cache size slider's ends.
+pub const CACHE_MIN_MB: u32 = 50;
+pub const CACHE_MAX_MB: u32 = 2000;
+
+/// The download cache's folder.
+pub fn cache_dir(user_data: &std::path::Path) -> std::path::PathBuf {
+    user_data.join("skins").join("catalog-cache")
+}
+
+/// The catalog's build id of Project+.
+pub const PPLUS: &str = crate::library::PPLUS;
+
+pub fn cache_bytes(mb: Option<u32>) -> u64 {
+    u64::from(mb.unwrap_or(CACHE_DEFAULT_MB).clamp(CACHE_MIN_MB, CACHE_MAX_MB)) * 1024 * 1024
+}
+
+/// A skin file to check: its SHA-256 (hex), the fighter (Masquerade's cosmetic id:
+/// `costume_slots::kind_for_cosmetic` gives its gmCharacterKind), the stock CSS slot it stands in
+/// for, and the file's size.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SharedSkin {
+pub struct SkinRef {
     pub sha256: String,
     pub fighter: u8,
     pub base_slot: u8,
     pub size: u64,
-}
-
-/// A library skin, the fields SYNC reads of `<userData>/skins/library.json`'s entries (branch
-/// skins-library's `library::LibrarySkin`, which replaces this one at the merge). `fighter` is
-/// Masquerade's cosmetic id, `kind` its gmCharacterKind. `slot` and `file_no` are this machine's CSS
-/// slot and costume file number for it while enabled: they never leave the machine. `build` is the
-/// catalog's build id, "" or "pplus" for Project+.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LibrarySkin {
-    pub sha256: String,
-    pub size: u64,
-    #[serde(default)]
-    pub build: String,
-    pub fighter: u8,
-    #[serde(default)]
-    pub kind: u8,
-    pub base_slot: u8,
-    #[serde(default)]
-    pub slot: Option<u8>,
-    #[serde(default)]
-    pub file_no: Option<u8>,
-    pub enabled: bool,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub source: serde_json::Value,
-    /// Milliseconds since 1970 (the library's `addedAt`).
-    #[serde(default)]
-    pub added_at: u64,
-}
-
-impl LibrarySkin {
-    pub fn shared(&self) -> SharedSkin {
-        SharedSkin { sha256: self.sha256.clone(), fighter: self.fighter, base_slot: self.base_slot, size: self.size }
-    }
-}
-
-/// What SYNC needs of the skin library: the library's `Library` implements it after the merge.
-pub trait SkinSource: Send + Sync {
-    /// The enabled skins of a build.
-    fn enabled(&self, build: &str) -> Vec<LibrarySkin>;
-    /// The skin this machine's CSS slot `css_slot` of `fighter` is, if it is one.
-    fn skin_for_slot(&self, build: &str, fighter: u8, css_slot: u8) -> Option<LibrarySkin>;
-}
-
-/// Until the library is merged: no skins.
-pub struct NoLibrary;
-
-impl SkinSource for NoLibrary {
-    fn enabled(&self, _build: &str) -> Vec<LibrarySkin> {
-        Vec::new()
-    }
-    fn skin_for_slot(&self, _build: &str, _fighter: u8, _css_slot: u8) -> Option<LibrarySkin> {
-        None
-    }
-}
-
-/// A library skin's file: `<userData>/skins/library/<sha256>.pac`.
-pub fn library_file(user_data: &Path, sha256: &str) -> PathBuf {
-    user_data.join("skins").join("library").join(format!("{sha256}.pac"))
-}
-
-/// The server's key of a build: mm's record id, "" for Project+.
-pub fn server_game(build: &str) -> &str {
-    if build == "pplus" {
-        ""
-    } else {
-        build
-    }
 }
 
 /// 64 lowercase hex digits.
@@ -122,79 +69,123 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// An error of the server, as the sync needs to tell them apart.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServerError {
-    /// 404: the server has no such file.
+    /// 401: not signed in.
+    SignedOut,
+    /// 404: the server has no such file or entry.
     Unknown,
-    /// 410: taken down.
+    /// 410: off the catalog.
     Removed,
-    /// 400 `bad_skin`: the server's checks refused the file.
+    /// 400/409: the server refused it (the reason).
     Refused(String),
     /// Anything else (network, 429, 5xx): worth another try later.
     Other(String),
 }
 
-/// The accounts server's skin calls (the app wires `AccountsHttpClient` with the session token).
-pub trait SkinServer: Send + Sync {
-    fn download(&self, sha256: &str) -> BoxFuture<'_, Result<Vec<u8>, ServerError>>;
-    fn upload(&self, sha256: &str, file: Vec<u8>) -> BoxFuture<'_, Result<(), ServerError>>;
-    /// The account's shared list, every build's: `(game, skin)`.
-    fn shared(&self) -> BoxFuture<'_, Result<Vec<(String, SharedSkin)>, ServerError>>;
-    fn set_shared(&self, skins: Vec<(String, SharedSkin)>) -> BoxFuture<'_, Result<(), ServerError>>;
+impl std::fmt::Display for ServerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServerError::SignedOut => f.write_str("not signed in"),
+            ServerError::Unknown => f.write_str("the server has no such skin"),
+            ServerError::Removed => f.write_str("the skin is off the catalog"),
+            ServerError::Refused(why) | ServerError::Other(why) => f.write_str(why),
+        }
+    }
+}
+
+/// The accounts server's catalog calls (the app wires `AccountsHttpClient` with the session token).
+pub trait CatalogServer: Send + Sync {
+    /// A page of the catalog of `build` (Project+ "pplus"), every fighter's or one's.
+    fn list(&self, build: &str, fighter: Option<u8>, page: u32) -> BoxFuture<'_, Result<CatalogPage, ServerError>>;
+    /// A catalog file (costume or picture) by its SHA-256.
+    fn file(&self, sha256: &str) -> BoxFuture<'_, Result<Vec<u8>, ServerError>>;
+    /// Asks the admins for the skin of a page: the request's id.
+    fn request(&self, url: &str, fighter: Option<u8>) -> BoxFuture<'_, Result<i64, ServerError>>;
+    // Admins (the launcher's Requests view):
+    fn upload_file(&self, sha256: &str, kind: &str, bytes: Vec<u8>) -> BoxFuture<'_, Result<(), ServerError>>;
+    fn publish(&self, manifest: Value, request_id: Option<i64>) -> BoxFuture<'_, Result<CatalogItem, ServerError>>;
+    fn remove(&self, id: u32, reason: &str) -> BoxFuture<'_, Result<CatalogItem, ServerError>>;
+    fn restore(&self, id: u32) -> BoxFuture<'_, Result<CatalogItem, ServerError>>;
+    fn requests(&self, status: &str) -> BoxFuture<'_, Result<Vec<SkinRequest>, ServerError>>;
+    fn reject(&self, id: i64) -> BoxFuture<'_, Result<(), ServerError>>;
 }
 
 #[cfg(test)]
 pub(crate) mod testing {
     use super::*;
     use std::collections::HashMap;
+    use std::path::PathBuf;
     use std::sync::Mutex;
 
-    /// An accounts server in memory.
+    /// An accounts server in memory: its catalog and files.
     #[derive(Default)]
     pub struct FakeServer {
+        pub items: Mutex<Vec<CatalogItem>>,
         pub files: Mutex<HashMap<String, Vec<u8>>>,
-        pub removed: Mutex<Vec<String>>,
-        pub shared: Mutex<Vec<(String, SharedSkin)>>,
-        pub downloads: Mutex<Vec<String>>,
-        pub uploads: Mutex<Vec<String>>,
+        pub fetched: Mutex<Vec<String>>,
         pub fail: Mutex<bool>,
     }
 
-    impl SkinServer for FakeServer {
-        fn download(&self, sha256: &str) -> BoxFuture<'_, Result<Vec<u8>, ServerError>> {
-            let sha256 = sha256.to_owned();
+    impl FakeServer {
+        pub fn add(&self, item: CatalogItem, costume: Vec<u8>) {
+            self.files.lock().unwrap().insert(item.costume.sha256.clone(), costume);
+            self.items.lock().unwrap().push(item);
+        }
+    }
+
+    impl CatalogServer for FakeServer {
+        fn list(&self, build: &str, fighter: Option<u8>, page: u32) -> BoxFuture<'_, Result<CatalogPage, ServerError>> {
+            let build = build.to_owned();
             Box::pin(async move {
-                self.downloads.lock().unwrap().push(sha256.clone());
                 if *self.fail.lock().unwrap() {
                     return Err(ServerError::Other("network".into()));
                 }
-                if self.removed.lock().unwrap().contains(&sha256) {
-                    return Err(ServerError::Removed);
+                let all: Vec<CatalogItem> = self
+                    .items
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .filter(|i| i.build == build && fighter.is_none_or(|f| f == i.fighter))
+                    .cloned()
+                    .collect();
+                // Pages of 2, so tests see more than one.
+                let items: Vec<CatalogItem> = all.iter().skip(page as usize * 2).take(2).cloned().collect();
+                Ok(CatalogPage { more: all.len() > (page as usize + 1) * 2, items })
+            })
+        }
+        fn file(&self, sha256: &str) -> BoxFuture<'_, Result<Vec<u8>, ServerError>> {
+            let sha256 = sha256.to_owned();
+            Box::pin(async move {
+                self.fetched.lock().unwrap().push(sha256.clone());
+                if *self.fail.lock().unwrap() {
+                    return Err(ServerError::Other("network".into()));
                 }
                 self.files.lock().unwrap().get(&sha256).cloned().ok_or(ServerError::Unknown)
             })
         }
-        fn upload(&self, sha256: &str, file: Vec<u8>) -> BoxFuture<'_, Result<(), ServerError>> {
+        fn request(&self, _url: &str, _fighter: Option<u8>) -> BoxFuture<'_, Result<i64, ServerError>> {
+            Box::pin(async { Ok(1) })
+        }
+        fn upload_file(&self, sha256: &str, _kind: &str, bytes: Vec<u8>) -> BoxFuture<'_, Result<(), ServerError>> {
             let sha256 = sha256.to_owned();
             Box::pin(async move {
-                self.uploads.lock().unwrap().push(sha256.clone());
-                if sha256_hex(&file) != sha256 {
-                    return Err(ServerError::Refused("the file is not the key's".into()));
-                }
-                self.files.lock().unwrap().insert(sha256, file);
+                self.files.lock().unwrap().insert(sha256, bytes);
                 Ok(())
             })
         }
-        fn shared(&self) -> BoxFuture<'_, Result<Vec<(String, SharedSkin)>, ServerError>> {
-            Box::pin(async move { Ok(self.shared.lock().unwrap().clone()) })
+        fn publish(&self, _manifest: Value, _request_id: Option<i64>) -> BoxFuture<'_, Result<CatalogItem, ServerError>> {
+            Box::pin(async { Err(ServerError::Refused("not in the fake".into())) })
         }
-        fn set_shared(&self, skins: Vec<(String, SharedSkin)>) -> BoxFuture<'_, Result<(), ServerError>> {
-            Box::pin(async move {
-                let files = self.files.lock().unwrap();
-                if skins.iter().any(|(_, s)| !files.contains_key(&s.sha256)) {
-                    return Err(ServerError::Refused("unknown_skin".into()));
-                }
-                *self.shared.lock().unwrap() = skins;
-                Ok(())
-            })
+        fn remove(&self, _id: u32, _reason: &str) -> BoxFuture<'_, Result<CatalogItem, ServerError>> {
+            Box::pin(async { Err(ServerError::Unknown) })
+        }
+        fn restore(&self, _id: u32) -> BoxFuture<'_, Result<CatalogItem, ServerError>> {
+            Box::pin(async { Err(ServerError::Unknown) })
+        }
+        fn requests(&self, _status: &str) -> BoxFuture<'_, Result<Vec<SkinRequest>, ServerError>> {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+        fn reject(&self, _id: i64) -> BoxFuture<'_, Result<(), ServerError>> {
+            Box::pin(async { Ok(()) })
         }
     }
 

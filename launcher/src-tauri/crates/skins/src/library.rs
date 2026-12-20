@@ -37,6 +37,8 @@ pub enum SkinSource {
         file_id: u64,
         page: String,
     },
+    /// Added from our server's skin catalog (skins-sync): the entry's id, which the lock-in carries.
+    Catalog { id: u32 },
 }
 
 /// What the import checks found (costume_check.rs).

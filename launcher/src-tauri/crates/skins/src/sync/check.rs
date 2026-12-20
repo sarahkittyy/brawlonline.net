@@ -1,8 +1,8 @@
-//! The receiver's checks of another player's skin (docs/design/skins-sync.md §4): the file is the one
+//! The checks of a downloaded catalog skin (docs/design/skins-sync.md §4): the file is the one
 //! asked for, passes the server's `skin_check` within this card's largest stock costume of that
 //! fighter, and has exactly the skeleton of the stock costume it stands in for on this card.
 
-use super::{sha256_hex, SharedSkin};
+use super::{sha256_hex, SkinRef};
 use crate::costume_slots::{costume_file_path, kind_for_cosmetic, masq_path, parse_masq};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use skin_check::Costume;
@@ -20,7 +20,7 @@ pub trait Stock: Send + Sync {
 }
 
 /// `bytes` received for `skin`: Ok when this machine may load it in place of the base slot.
-pub fn check_received(bytes: &[u8], skin: &SharedSkin, stock: &dyn Stock) -> Result<(), String> {
+pub fn check_received(bytes: &[u8], skin: &SkinRef, stock: &dyn Stock) -> Result<(), String> {
     if bytes.len() as u64 != skin.size {
         return Err(format!("{} bytes where the server listed {}", bytes.len(), skin.size));
     }
@@ -130,8 +130,8 @@ pub(crate) mod tests {
         lz11_literals(&costume(&b, fill))
     }
 
-    pub fn shared(file: &[u8], base_slot: u8) -> SharedSkin {
-        SharedSkin { sha256: sha256_hex(file), fighter: 0, base_slot, size: file.len() as u64 }
+    pub fn shared(file: &[u8], base_slot: u8) -> SkinRef {
+        SkinRef { sha256: sha256_hex(file), fighter: 0, base_slot, size: file.len() as u64 }
     }
 
     impl Stock for FakeStock {

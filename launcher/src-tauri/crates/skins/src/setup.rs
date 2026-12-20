@@ -92,6 +92,20 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
         );
     }
 
+    // Settings > Skins (sync::service, started by the app).
+    registry.handle(SKINS_CACHE_STATE, move |_: Empty| async move {
+        let (used, cap) = crate::sync::service::instance().map(|s| s.cache_state()).unwrap_or((0, 0));
+        Ok(json!({ "used": used, "cap": cap }))
+    });
+    registry.handle(SKINS_CACHE_CLEAR, move |_: Empty| async move {
+        let Some(s) = crate::sync::service::instance() else {
+            return Ok(json!({ "cleared": false, "used": 0, "cap": 0 }));
+        };
+        let cleared = s.clear_cache();
+        let (used, cap) = s.cache_state();
+        Ok(json!({ "cleared": cleared, "used": used, "cap": cap }))
+    });
+
     let p = previews.clone();
     registry.handle(SKINS_SLOT_COUNT, move |KindPayload { kind }| {
         let p = p.clone();

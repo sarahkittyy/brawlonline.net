@@ -402,6 +402,11 @@ impl SettingsManager {
         self.get().settings.show_others_skins
     }
 
+    /// Settings > Skins' cache size, MB.
+    pub fn get_skins_cache_mb(&self) -> f64 {
+        self.get().settings.skins_cache_mb
+    }
+
     pub fn get_netplay_network(&self) -> String {
         self.get().settings.netplay_network
     }

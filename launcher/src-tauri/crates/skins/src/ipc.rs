@@ -41,3 +41,10 @@ pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
 pub const SKINS_THUMBS: &str = "skins_thumbs";
 /// To the page: `{ sha256, url: string | null }` (null: it could not be made).
 pub const SKINS_THUMB_READY: &str = "skins_thumbReady";
+
+// Skins online (sync/, docs/design/skins-sync.md): Settings > Skins.
+
+/// `{}` → `{ used, cap }`: bytes of catalog skins downloaded, and the cache's size.
+pub const SKINS_CACHE_STATE: &str = "skins_cacheState";
+/// `{}` → `{ cleared, used, cap }`: `cleared` false while the game is open (nothing deleted).
+pub const SKINS_CACHE_CLEAR: &str = "skins_cacheClear";
