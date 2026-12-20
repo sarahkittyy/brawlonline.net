@@ -7,7 +7,7 @@
 //!   every [`LIST_EVERY`], and fetches catalog skins a few at a time ([`super::prefetch`]).
 //!
 //! [`SkinsSync`] is also what the Skins page's endpoints call for the catalog (browse, add, request;
-//! the admins' Requests view): [`instance`] once [`start`] ran.
+//! the admins' Requests view, through [`super::client`]); [`instance`] once [`start`] ran.
 
 use super::cache::DownloadCache;
 use super::catalog::{CatalogIndex, CatalogItem};
@@ -81,6 +81,10 @@ impl SkinsSync {
 
     pub fn user_data(&self) -> &Path {
         &self.deps.user_data
+    }
+
+    pub(super) fn server(&self) -> &dyn CatalogServer {
+        self.deps.server.as_ref()
     }
 
     /// The last listing of the catalog (Project+'s).
@@ -243,17 +247,11 @@ impl SkinsSync {
     }
 }
 
-/// Starts the loop (once).
-pub fn start(deps: SyncDeps) -> Option<Arc<SkinsSync>> {
-    let sync = match SkinsSync::new(deps) {
-        Ok(s) => s,
-        Err(e) => {
-            LOG.error(format!("Skins sync not started: {e}"));
-            return None;
-        }
-    };
+/// Starts the loop (once). `sync` is made at the launcher's start ([`SkinsSync::new`], the Skins
+/// page's catalog calls), its loop once the session is readable.
+pub fn start(sync: Arc<SkinsSync>) -> Arc<SkinsSync> {
     if INSTANCE.set(sync.clone()).is_err() {
-        return instance();
+        return instance().unwrap_or(sync);
     }
     let s = sync.clone();
     tokio::spawn(async move {
@@ -262,7 +260,7 @@ pub fn start(deps: SyncDeps) -> Option<Arc<SkinsSync>> {
             tokio::time::sleep(TICK).await;
         }
     });
-    Some(sync)
+    sync
 }
 
 #[cfg(test)]

@@ -438,11 +438,9 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         );
     }
     // The Skins tab (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures.
-    ppo_skins::setup::setup(registry, events.clone(), ppo_skins::setup::SkinsSetup { dolphin: Arc::new(dolphin.clone()), user_data: user_data.clone() });
     // Skins online (docs/design/skins-sync.md): the catalog's list and files fetched while idle, the
     // game's skins.json while Play's game runs. After ready, as the session is then readable.
-    {
-        let ready = s.ready.wait();
+    let skins_sync = {
         let token: crate::skins_catalog::TokenFn = {
             let (settings, accounts_manager) = (settings.clone(), accounts_manager.clone());
             Arc::new(move || {
@@ -460,9 +458,6 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         });
         let online = PathBuf::from(dolphin.netplay_online_dir());
         let card = online.parent().map(|u| u.join("Wii").join("sd.raw")).unwrap_or_default();
-        let stock: Arc<dyn ppo_skins::sync::check::Stock> =
-            Arc::new(ppo_skins::sync::check::CardStock::new(&card, ppo_skins::extra_slots::PPLUS_ROOT));
-        let card_check = ppo_skins::sync::prefetch::card_check(stock);
         let deps = ppo_skins::sync::service::SyncDeps {
             user_data: PathBuf::from(&user_data),
             server,
@@ -483,19 +478,25 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
                 let settings = settings.clone();
                 Arc::new(move || settings.get().accounts.active_id.is_some_and(|uid| !uid.is_empty()))
             },
-            // Checked against the card's stock costume of its base slot (the same skeleton), or
-            // without a card only by the server's checks.
-            verify: Arc::new(move |item, bytes| {
-                if ppo_common::fs_stat::exists(&card) {
-                    card_check(item, bytes)
-                } else {
-                    ppo_skins::sync::prefetch::basic_check(item, bytes)
-                }
-            }),
+            // Checked against the card's stock costume of its base slot (the same skeleton; the
+            // disc's where the card has none), or without a card only by the server's checks.
+            verify: {
+                let dolphin = dolphin.clone();
+                ppo_skins::sync::prefetch::card_and_disc_check(card, Arc::new(move || ppo_skins::setup::SkinsDolphin::disc(&dolphin)))
+            },
         };
+        ppo_skins::sync::service::SkinsSync::new(deps).inspect_err(|e| LOG.error(format!("Skins sync not made: {e}"))).ok()
+    };
+    let catalog: Arc<dyn ppo_skins::catalog::CatalogClient> = match &skins_sync {
+        Some(sync) => sync.clone(),
+        None => Arc::new(ppo_skins::catalog::NoCatalog),
+    };
+    ppo_skins::setup::setup(registry, events.clone(), ppo_skins::setup::SkinsSetup { dolphin: Arc::new(dolphin.clone()), user_data: user_data.clone(), catalog });
+    if let Some(sync) = skins_sync {
+        let ready = s.ready.wait();
         tokio::spawn(async move {
             ready.await;
-            ppo_skins::sync::service::start(deps);
+            ppo_skins::sync::service::start(sync);
         });
     }
     {

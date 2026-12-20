@@ -33,6 +33,36 @@ pub fn card_check(stock: Arc<dyn Stock>) -> Verify {
     Arc::new(move |item: &CatalogItem, bytes: &[u8]| check_received(bytes, &item.skin_ref(), stock.as_ref()))
 }
 
+/// Settings' disc image and its DolphinTool, when there is one.
+pub type DiscOf = Arc<dyn Fn() -> Option<(String, String)> + Send + Sync>;
+type MadeStock = Option<(Option<(String, String)>, Arc<crate::pack::CardAndDisc>)>;
+
+/// The launcher's check: [`card_check`] against the card's stock costumes and the disc's for the
+/// slots the card leaves to it (made again when Settings' disc changes), or [`basic_check`] while
+/// there is no card yet.
+pub fn card_and_disc_check(card: PathBuf, disc_of: DiscOf) -> Verify {
+    let made: Mutex<MadeStock> = Mutex::default();
+    Arc::new(move |item: &CatalogItem, bytes: &[u8]| {
+        if !ppo_common::fs_stat::exists(&card) {
+            return basic_check(item, bytes);
+        }
+        let disc = disc_of();
+        let stock = {
+            let mut made = made.lock().unwrap();
+            match &*made {
+                Some((d, stock)) if *d == disc => stock.clone(),
+                _ => {
+                    let reader = disc.as_ref().map(|(iso, tool)| crate::pack::disc_reader(iso, Some(tool)));
+                    let stock = Arc::new(crate::pack::CardAndDisc::new(&card, reader));
+                    *made = Some((disc, stock.clone()));
+                    stock
+                }
+            }
+        };
+        check_received(bytes, &item.skin_ref(), stock.as_ref())
+    })
+}
+
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Prefetched {
     pub fetched: Vec<u32>,

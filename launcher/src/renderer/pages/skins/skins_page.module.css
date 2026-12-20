@@ -286,3 +286,40 @@
 .pending {
   opacity: 0.8;
 }
+
+.mark {
+  opacity: 0.7;
+}
+
+.sources {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.linkField {
+  flex: 0 1 240px;
+  min-width: 120px;
+}
+
+.requests {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.requestRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 4%);
+}
+
+.requestLink {
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

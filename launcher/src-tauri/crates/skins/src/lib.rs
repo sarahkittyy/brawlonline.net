@@ -2,7 +2,9 @@
 //! itself (a made-up replay the render Dolphin plays with `"preview": true`), a costume file tried
 //! in a slot through an SD card overlay (the card is never written), and the Project+ HD textures.
 
+pub mod align;
 pub mod brres_edit;
+pub mod catalog;
 pub mod card_overlay;
 pub mod costume_check;
 pub mod costume_slots;
@@ -14,6 +16,7 @@ pub mod ipc;
 pub mod library;
 pub mod library_setup;
 pub mod listing;
+pub mod pack;
 pub mod thumbnail_service;
 pub mod thumbnails;
 pub mod preview_replay;

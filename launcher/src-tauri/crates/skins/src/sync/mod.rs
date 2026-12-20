@@ -7,7 +7,7 @@
 //! - [`check`]: a downloaded costume's checks (the server's `skin_check` plus this card's stock).
 //! - [`play_files`]: the files Play's card gets for skins (overlay v2's virtual files, marker names).
 //! - [`online_files`]: `Online/skins.json` (launcher -> game).
-//! - [`service`]: the running loop, and what the Skins page calls for the catalog.
+//! - [`service`]: the running loop; [`client`]: the Skins page's catalog calls on it.
 //!
 //! In a match the lock-in carries the catalog id; the game's host gives a port its skin only when
 //! every machine has the file (the core's GameplaySession), so nothing here is ever waited for.
@@ -15,6 +15,7 @@
 pub mod cache;
 pub mod catalog;
 pub mod check;
+pub mod client;
 pub mod online_files;
 pub mod play_files;
 pub mod prefetch;
@@ -54,6 +55,15 @@ pub struct SkinRef {
     pub fighter: u8,
     pub base_slot: u8,
     pub size: u64,
+}
+
+/// A build as the catalog's page calls name it: "" for Project+ (the catalog's build "pplus").
+pub fn server_game(build: &str) -> &str {
+    if build == PPLUS {
+        ""
+    } else {
+        build
+    }
 }
 
 /// 64 lowercase hex digits.

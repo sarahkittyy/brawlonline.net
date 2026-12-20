@@ -1,12 +1,17 @@
 import { characterStockKeys } from "@common/game_characters";
+import { PRODUCT_NAME } from "@common/product";
 import BlockIcon from "@mui/icons-material/Block";
+import CheckIcon from "@mui/icons-material/Check";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
 import GridViewIcon from "@mui/icons-material/GridView";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import PublicIcon from "@mui/icons-material/Public";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import ViewListIcon from "@mui/icons-material/ViewList";
+import WifiOffIcon from "@mui/icons-material/WifiOff";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -14,20 +19,31 @@ import IconButton from "@mui/material/IconButton";
 import Switch from "@mui/material/Switch";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
+import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
-import type { ImportResult, LibrarySkin, ListingItem, ListingSort } from "@skins/types";
-import { skinUsable } from "@skins/types";
+import type {
+  ApproveResult,
+  ImportResult,
+  LibrarySkin,
+  ListingItem,
+  ListingSort,
+  ListingSource,
+  SkinRequest,
+} from "@skins/types";
+import { skinOnline, skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CharacterIcon } from "@/components/profile/character_icon";
+import { useIsAdmin } from "@/lib/hooks/use_account";
 
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { VirtualGrid } from "./virtual_grid";
 
-export type LibraryTab = "install" | "downloaded";
+export type LibraryTab = "install" | "downloaded" | "requests";
 export type LibraryView = "tiles" | "list";
 
 /** A tile, and a row of the list. */
@@ -44,6 +60,38 @@ type Props = {
   icons: boolean;
 };
 
+/** The Install list's sources: the catalog first (everyone in a match sees its skins), then the outside sites (only
+ * this machine shows theirs). The sites' own names. */
+const SOURCES: { source: ListingSource; label: string }[] = [
+  { source: "catalog", label: PRODUCT_NAME },
+  { source: "gamebanana", label: "GameBanana" },
+  { source: "brawlMart", label: "Brawl Mart" },
+];
+
+/** The library's key of what a listing item installs. */
+const sourceKey = (source: string, id: string | number) => `${source}:${id}`;
+
+const skinSourceKey = (skin: LibrarySkin) => {
+  const s = skin.source;
+  switch (s.kind) {
+    case "catalog":
+      return sourceKey("catalog", s.id);
+    case "gamebanana":
+      return sourceKey("gamebanana", s.modId);
+    case "brawlMart":
+      return sourceKey("brawlMart", `${s.id}/${s.share}`);
+    default:
+      return null;
+  }
+};
+
+/** Only this machine shows it (it isn't the catalog's). */
+const ClientSideMark = () => (
+  <Tooltip title={Messages.clientSide()}>
+    <PersonOutlineIcon fontSize="small" className={styles.mark} data-testid="skin-client-side" />
+  </Tooltip>
+);
+
 /** Why an import added nothing, in a line. */
 const refusalText = (result: ImportResult) => {
   const r = result.refused[0];
@@ -57,6 +105,7 @@ const refusalText = (result: ImportResult) => {
  * pictures of the skins, made as their tiles come into view.
  */
 export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
+  const isAdmin = useIsAdmin();
   const [tab, setTab] = useState<LibraryTab>("downloaded");
   const [view, setView] = useState<LibraryView>("tiles");
   const [skins, setSkins] = useState<LibrarySkin[]>([]);
@@ -118,8 +167,8 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
       .catch((e: Error) => setError(e.message));
 
   const ordered = useMemo(() => [...skins].sort((a, b) => a.kind - b.kind || a.addedAt - b.addedAt), [skins]);
-  const installedMods = useMemo(
-    () => new Set(skins.flatMap((s) => (s.source.kind === "gamebanana" ? [s.source.modId] : []))),
+  const installedItems = useMemo(
+    () => new Set(skins.flatMap((s) => (skinSourceKey(s) ? [skinSourceKey(s)!] : []))),
     [skins],
   );
 
@@ -137,6 +186,7 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
               </span>
             }
           />
+          {isAdmin && <Tab value="requests" label={Messages.requests()} data-testid="skins-tab-requests" />}
         </Tabs>
         <span className={styles.spacer} />
         <IconButton
@@ -167,7 +217,7 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
         <input
           ref={fileInput}
           type="file"
-          accept=".zip,.pac,.pcs"
+          accept=".zip,.rar,.7z,.pac,.pcs"
           multiple={true}
           hidden={true}
           data-testid="skins-import-input"
@@ -195,12 +245,14 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
           onRemove={remove}
           onPreview={(s) => onPreview(s, `${folder}/${s.sha256}.pac`)}
         />
+      ) : tab === "requests" && isAdmin ? (
+        <Requests onApproved={() => window.launcher.skins.library().then(apply)} />
       ) : (
         <Install
           key={kind}
           kind={kind}
           view={view}
-          installed={installedMods}
+          installed={installedItems}
           onInstalled={added}
           onError={(e) => setError(e)}
         />
@@ -280,6 +332,18 @@ const Downloaded = ({ skins, view, changed, icons, onToggle, onRemove, onPreview
     );
     const actions = (
       <>
+        {skin.source.kind === "catalog" ? (
+          <Tooltip title={PRODUCT_NAME}>
+            <PublicIcon fontSize="small" className={styles.mark} data-testid="skin-catalog" />
+          </Tooltip>
+        ) : (
+          <ClientSideMark />
+        )}
+        {ok && skin.checks.verdict && !skinOnline(skin) && (
+          <Tooltip title={Messages.offlineOnly()}>
+            <WifiOffIcon fontSize="small" className={styles.mark} data-testid="skin-offline-only" />
+          </Tooltip>
+        )}
         {changed.has(skin.sha256) && (
           <Tooltip title={Messages.nextStart(skin.name)}>
             <RestartAltIcon fontSize="small" className={styles.pending} data-testid="skin-next-start" />
@@ -336,26 +400,34 @@ const Downloaded = ({ skins, view, changed, icons, onToggle, onRemove, onPreview
 type InstallProps = {
   kind: number;
   view: LibraryView;
-  /** GameBanana mods some of whose skins are in the library. */
-  installed: Set<number>;
+  /** What the library has, by `sourceKey`. */
+  installed: Set<string>;
   onInstalled: (result: ImportResult) => Promise<void>;
   onError: (message: string) => void;
 };
 
-/** GameBanana's skins of a fighter, the next page fetched as the list's end comes into view. */
+/**
+ * A fighter's skins to install: the catalog's, GameBanana's or Brawl Mart's, the next page fetched as the list's end
+ * comes into view. An outside skin shows on this machine only; any can be asked for in the catalog (Request). A link
+ * from anywhere else is installed the same way.
+ */
 const Install = ({ kind, view, installed, onInstalled, onError }: InstallProps) => {
+  const [source, setSource] = useState<ListingSource>("catalog");
   const [sort, setSort] = useState<ListingSort>("popular");
   const [items, setItems] = useState<ListingItem[]>([]);
   const [page, setPage] = useState(0);
   const [more, setMore] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+  const [requested, setRequested] = useState<Set<string>>(new Set());
+  const [link, setLink] = useState("");
+  const outside = source !== "catalog";
 
   const load = useCallback(
-    (next: number, s: ListingSort) => {
+    (next: number, s: ListingSort, src: ListingSource) => {
       setLoading(true);
       window.launcher.skins
-        .listing(kind, next, s)
+        .listing(kind, next, s, src)
         .then((p) => {
           setItems((was) =>
             next === 1 ? p.items : [...was, ...p.items.filter((i) => !was.some((w) => w.id === i.id))],
@@ -372,88 +444,251 @@ const Install = ({ kind, view, installed, onInstalled, onError }: InstallProps) 
     [kind, onError],
   );
 
-  useEffect(() => load(1, sort), [load, sort]);
+  useEffect(() => {
+    setItems([]);
+    setPage(0);
+    load(1, sort, source);
+  }, [load, sort, source]);
 
   const shown = useCallback(
     (_first: number, end: number) => {
       if (end >= items.length && more && !loading && page > 0) {
-        load(page + 1, sort);
+        load(page + 1, sort, source);
       }
     },
-    [items.length, more, loading, page, load, sort],
+    [items.length, more, loading, page, load, sort, source],
   );
 
-  const install = (item: ListingItem) => {
-    setBusy((was) => new Set(was).add(item.id));
-    window.launcher.skins
-      .installListing(item.id, item.name)
-      .then(onInstalled)
+  const working = (key: string, run: () => Promise<void>) => {
+    setBusy((was) => new Set(was).add(key));
+    run()
       .catch((e: Error) => onError(e.message))
       .finally(() =>
         setBusy((was) => {
           const next = new Set(was);
-          next.delete(item.id);
+          next.delete(key);
           return next;
         }),
       );
   };
 
-  const tile = (item: ListingItem) => (
-    <div className={view === "tiles" ? styles.tile : styles.row} data-testid="listing-item">
-      <div className={clsx(styles.thumb, styles.cover)}>
-        {item.thumb && <img src={item.thumb} alt="" loading="lazy" draggable={false} />}
-      </div>
-      <div className={styles.itemText}>
-        <span className={styles.itemName} title={item.name}>
-          {item.name}
-        </span>
-        <span className={styles.itemMeta}>
-          {item.author}
-          <span className={styles.downloads}>
-            <DownloadIcon fontSize="inherit" />
-            {item.downloads.toLocaleString()}
+  const install = (item: ListingItem) =>
+    working(sourceKey(item.source, item.id), () => window.launcher.skins.installListing(item).then(onInstalled));
+
+  const request = (item: ListingItem) => {
+    const key = sourceKey(item.source, item.id);
+    working(`request:${key}`, () =>
+      window.launcher.skins.requestSkin(item.page, kind).then(() => setRequested((was) => new Set(was).add(key))),
+    );
+  };
+
+  const installLink = () => {
+    const url = link.trim();
+    if (url) {
+      working("link", () =>
+        window.launcher.skins
+          .importLink(url)
+          .then(onInstalled)
+          .then(() => setLink("")),
+      );
+    }
+  };
+
+  const tile = (item: ListingItem) => {
+    const key = sourceKey(item.source, item.id);
+    return (
+      <div className={view === "tiles" ? styles.tile : styles.row} data-testid="listing-item">
+        <div className={clsx(styles.thumb, styles.cover)}>
+          {item.thumb && <img src={item.thumb} alt="" loading="lazy" draggable={false} />}
+        </div>
+        <div className={styles.itemText}>
+          <span className={styles.itemName} title={item.name}>
+            {item.name}
           </span>
-        </span>
+          <span className={styles.itemMeta}>
+            {item.author}
+            {item.downloads > 0 && (
+              <span className={styles.downloads}>
+                <DownloadIcon fontSize="inherit" />
+                {item.downloads.toLocaleString()}
+              </span>
+            )}
+          </span>
+        </div>
+        <div className={styles.itemActions}>
+          {item.page && (
+            <Tooltip title={Messages.openInBrowser()}>
+              <IconButton size="small" onClick={() => void window.launcher.shell.openExternal(item.page)}>
+                <OpenInNewIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {outside &&
+            (requested.has(key) ? (
+              <CheckIcon fontSize="small" color="success" data-testid="listing-requested" />
+            ) : (
+              <Tooltip title={Messages.request()}>
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label={Messages.request()}
+                    disabled={busy.has(`request:${key}`)}
+                    onClick={() => request(item)}
+                  >
+                    <PublicIcon fontSize="small" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            ))}
+          {installed.has(key) ? (
+            <span className={styles.itemMeta}>{Messages.installed()}</span>
+          ) : (
+            <Button size="small" variant="contained" disabled={busy.has(key)} onClick={() => install(item)}>
+              {busy.has(key) ? <CircularProgress size={16} /> : Messages.install()}
+            </Button>
+          )}
+        </div>
       </div>
-      <div className={styles.itemActions}>
-        <Tooltip title={Messages.openInBrowser()}>
-          <IconButton size="small" onClick={() => void window.launcher.shell.openExternal(item.page)}>
-            <OpenInNewIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        {installed.has(item.id) ? (
-          <span className={styles.itemMeta}>{Messages.installed()}</span>
-        ) : (
-          <Button size="small" variant="contained" disabled={busy.has(item.id)} onClick={() => install(item)}>
-            {busy.has(item.id) ? <CircularProgress size={16} /> : Messages.install()}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <>
       <div className={styles.sortBar}>
-        <ToggleButton
+        <ToggleButtonGroup
           size="small"
-          value="new"
-          selected={sort === "new"}
-          onChange={() => setSort((s) => (s === "new" ? "popular" : "new"))}
+          className={styles.sources}
+          exclusive={true}
+          value={source}
+          onChange={(_, v: ListingSource | null) => v && setSource(v)}
         >
-          {Messages.newest()}
-        </ToggleButton>
+          {SOURCES.map(({ source: s, label }) => (
+            <ToggleButton key={s} value={s} data-testid={`skins-source-${s}`}>
+              {label}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        {outside && <ClientSideMark />}
+        {outside && (
+          <ToggleButton
+            size="small"
+            value="new"
+            selected={sort === "new"}
+            onChange={() => setSort((s) => (s === "new" ? "popular" : "new"))}
+          >
+            {Messages.newest()}
+          </ToggleButton>
+        )}
         {loading && <CircularProgress size={16} />}
+        <span className={styles.spacer} />
+        {outside && (
+          <>
+            <TextField
+              size="small"
+              variant="outlined"
+              placeholder={Messages.link()}
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && installLink()}
+              className={styles.linkField}
+              inputProps={{ "data-testid": "skins-link-input" }}
+            />
+            <Button size="small" variant="outlined" disabled={!link.trim() || busy.has("link")} onClick={installLink}>
+              {busy.has("link") ? <CircularProgress size={16} /> : Messages.install()}
+            </Button>
+          </>
+        )}
       </div>
       <VirtualGrid
         items={items}
         width={view === "tiles" ? TILE.width : 0}
         height={view === "tiles" ? TILE.height : ROW.height}
         gap={GAP}
-        itemKey={(i) => i.id}
+        itemKey={(i) => sourceKey(i.source, i.id)}
         render={tile}
         onShown={shown}
       />
     </>
   );
+};
+
+/**
+ * Admins: players' requests for outside skins. Accept fetches the link here, checks and packs every costume in it
+ * (the checks every receiver runs), renders the safe ones' pictures and publishes them; the counts show what was
+ * published and what can't be played online.
+ */
+const Requests = ({ onApproved }: { onApproved: () => void }) => {
+  const [requests, setRequests] = useState<SkinRequest[] | null>(null);
+  const [busy, setBusy] = useState<Set<number>>(new Set());
+  const [results, setResults] = useState<Record<number, ApproveResult | string>>({});
+
+  const reload = useCallback(() => {
+    window.launcher.skins
+      .requests()
+      .then(setRequests)
+      .catch(() => setRequests([]));
+  }, []);
+
+  useEffect(reload, [reload]);
+
+  const run = (r: SkinRequest, approve: boolean) => {
+    setBusy((was) => new Set(was).add(r.id));
+    const done = approve
+      ? window.launcher.skins.approve(r.url, r.id).then((res) => {
+          setResults((was) => ({ ...was, [r.id]: res }));
+          onApproved();
+        })
+      : window.launcher.skins.rejectRequest(r.id).then(reload);
+    done
+      .catch((e: Error) => setResults((was) => ({ ...was, [r.id]: e.message })))
+      .finally(() =>
+        setBusy((was) => {
+          const next = new Set(was);
+          next.delete(r.id);
+          return next;
+        }),
+      );
+  };
+
+  if (requests === null) {
+    return <CircularProgress size={20} />;
+  }
+  return (
+    <div className={styles.requests} data-testid="skins-requests">
+      {requests.map((r) => {
+        const res = results[r.id];
+        return (
+          <div key={r.id} className={styles.requestRow} data-testid="skins-request">
+            {r.kind !== undefined && <CharacterIcon character={characterStockKeys[r.kind] ?? ""} size={24} />}
+            <a className={styles.requestLink} href={r.url} onClick={(e) => openLink(e, r.url)} title={r.url}>
+              {r.url}
+            </a>
+            {r.count > 1 && <span className={styles.count}>{r.count}</span>}
+            <span className={styles.spacer} />
+            {typeof res === "string" && <span className={styles.itemMeta}>{res}</span>}
+            {res && typeof res !== "string" ? (
+              <span className={styles.itemMeta} data-testid="skins-approved">
+                <PublicIcon fontSize="inherit" /> {res.published.length}
+                <WifiOffIcon fontSize="inherit" /> {res.offline.length}
+              </span>
+            ) : (
+              <>
+                <Button size="small" variant="contained" disabled={busy.has(r.id)} onClick={() => run(r, true)}>
+                  {busy.has(r.id) ? <CircularProgress size={16} /> : Messages.accept()}
+                </Button>
+                <Button size="small" disabled={busy.has(r.id)} onClick={() => run(r, false)}>
+                  {Messages.decline()}
+                </Button>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const openLink = (e: React.MouseEvent, url: string) => {
+  e.preventDefault();
+  void window.launcher.shell.openExternal(url);
 };

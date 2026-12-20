@@ -13,7 +13,7 @@ needs from this one.
 | Question | Decision |
 | --- | --- |
 | Where skins come from | A file the player picks (.zip, .pac, .pcs), or the Install tab's listing. The listing is GameBanana's key-less `apiv11`, behind a trait (`listing.rs` `SkinListing`), so another source or our own curated directory can replace it. |
-| What is stored | The costume file exactly as imported, named by its SHA-256, plus the CSS portrait, stock icon and battle portrait PNGs the pack had. |
+| What is stored | The costume file LZ77-packed (a plain ARC is packed like the game's own) and, when only float noise kept its skeleton off the stock one's, aligned with it (§10.3); named by the SHA-256 of what is stored, plus the CSS portrait, stock icon and battle portrait PNGs the pack had. |
 | How the game gets them | An SD card overlay (`Dolphin.Core.WiiSDCardOverlay`) that the Play Dolphin boots with. The player's card is never written. |
 | Which slots | New slots appended after the card's own slots in Masquerade's list. Each one loads a file number the card does not use (§3). |
 | When changes apply | The next time the game starts. The overlay is read at boot. |
@@ -223,3 +223,135 @@ button stops it, so the 700 MB Dolphin runs only while someone is looking.
   - installing from the listing
   - an import that added nothing The Storybook story
   `pages/Skins/Library` renders the page.
+
+## 10. Phase 2: packaging, verification, catalog (card 2202)
+
+### 10.1 Crates and tool
+
+- `crates/mod_pack` (`ppo-mod-pack`): archives, the verifier's report, bundles and sources. No
+  game knowledge; it is meant to grow to music, stages, menus and Dolphin texture packs
+  (`verify::Kind`).
+- `crates/skins/src/pack.rs`: the costume checks and bundles, `align.rs` the skeleton alignment.
+- `brawl-pack` (`crates/skins/src/bin/brawl-pack.rs`): the same code on the command line, for
+  seeding a catalog and scripts:
+  `brawl-pack <gb:ID | GameBanana / Brawl Mart / MediaFire / Dropbox / Drive link | file>... --card
+  <sd.raw> [--disc <image or extracted folder> [--dolphin-tool <exe>]] [--out <dir>] [--name] [--author] [--json]`.
+  It writes `<fighter>-<name>-<sha8>.bundle` for each safe costume and `report.json`.
+
+### 10.2 Archives and licences
+
+The launcher is GPL-3.0. Archive readers:
+
+| Format | Reader | Licence | Notes |
+| --- | --- | --- | --- |
+| zip | own (`archive.rs`) | ours | zip64, CRC checked, encrypted refused |
+| RAR 4 and 5 | `rar-reader` 0.1 | BSD-2-Clause | a port of libarchive's readers. It has no unRAR code: unRAR's licence forbids re-creating RAR compression from it, which the GPL doesn't allow. It can't read RAR 1.5-2.x compression |
+| 7z | `sevenz-rust2` 0.29 | Apache-2.0 | LZMA/LZMA2, PPMd, BZip2, Deflate (default features off) |
+
+Limits: 256 MB archive, 32 MB per entry, 256 MB in total, 20,000 entries, and one nested archive
+deep. Only wanted entries are unpacked (.pac, .pcs, and .png pictures that aren't Dolphin
+textures). A damaged entry is listed as skipped.
+
+### 10.3 What makes a costume safe online
+
+`pack::prepare_costume` gives each costume one of three verdicts:
+
+- **Safe**: it passes `skin_check`, the same source the server and every receiver run (sizes within
+  online play's, structure in bounds). Its skeleton is also byte for byte the stock costume's for
+  the slot it stands in for.
+- **Offline only**: the game loads it, but it is too large for online play or for the fighter, or
+  has another skeleton. No card to compare with also gives this verdict.
+- **Refused**: the file is damaged.
+
+Findings carry codes (`tooLarge`, `skeleton`, `noCard`, `structure`, `aligned`). A client-side
+skin plays online only when it is Safe. It shows on its owner's machine while the other machine
+plays the base slot, so the two simulations must be the same.
+
+**Alignment** (`align.rs`). Most skins re-export the stock model from a 3D tool, which writes the
+same bones with float noise:
+
+- 1e-6 in the matrices, and up to a few thousandths in a translation
+- -0.0 for 0.0
+- 360 for 0, and -180 for 180 degrees
+- the 0x1F "fixed transform" flags recomputed
+
+Strict equality made almost every real skin offline only: Metal Mario had 182 -0/0 floats, a
+360-degree rotation and 5 bones with other flags. Alignment writes the stock costume's bone
+records (flags, SRT, matrices) into such a skin, and the strict check then runs again. It applies
+only when all of these hold:
+
+- the models, bone names, parents and billboard modes are the stock's
+- no flags other than 0x1F differ
+- every value is within 0.01 + 0.1 % (translation and scale) and 0.1 degree (rotation)
+
+A moved face bone or another model count stays offline only. `skin_check` is unchanged (strict):
+what is stored, shared and bundled is the aligned file.
+
+**Stock from the disc** (`pack::CardAndDisc`). The P+ card holds only files that differ from the
+disc. Fox's slots 0-5 load the disc's FitFox00-05, which are plain ARCs larger than any Fox file
+on the card. Those costumes are read from Settings' disc image through DolphinTool (or an
+extracted disc), both for the skeleton and for the fighter's largest size.
+
+### 10.4 Bundle
+
+A stored zip written byte for byte the same every time:
+
+- `bundle.json`: `v` 1, `type` "costume", `build` "pplus", `fighter` (cosmetic id), `baseSlot`,
+  `name`, `author`, `source` (`{kind: gamebanana|brawlMart|url|file, ...}`, the provenance a backup
+  keeps instead of the files), `path`, `files` (role: name, sha256, size) and `check` (tool
+  version and the full report)
+- `costume.pac` (as the game loads it)
+- `csp.png` (at most 128x160), `stc.png` (32x32) and `bp.png` (96x112) when the mod had them
+- `thumb.png`: the game's own render, made at Approve
+
+`bundle::read` checks every hash and size, and that no file is unlisted.
+
+Measured with brawl-pack against the run/template-user P+ card and the NTSC disc:
+
+| Mod | Format | Costumes | Verdict | Bundle | Time |
+| --- | --- | --- | --- | --- | --- |
+| Metal Mario | zip | 1 | Safe after alignment (63 bones) | 556.6 KB | 1.0 s |
+| Adventure Fox | RAR | 1 | Safe after alignment (68 bones) | 530.5 KB | 2.1 s |
+| Zero Suit Fox | 7z | 8 | offline only (other face bones) | - | 3.1 s for 8 |
+| Cuphead, Mafio | RAR | 1 each | offline only (3 models where stock has 2) | - | <1 s |
+
+Most of the time goes to LZ77 packing (about 1 s per 1.3 MB plain ARC). Several costumes are packed
+side by side.
+
+### 10.5 Catalog, requests, Approve
+
+`catalog.rs` `CatalogClient` is the seam to the accounts server's catalog, which the SYNC side
+wires. Until then it is `NoCatalog`, which lists nothing and errors on everything else. The calls:
+
+- `list(build, fighter, page)`
+- `item(id)`: the item and its costume and pictures
+- `request(url, fighter)`
+- `requests()` and `reject(id)`: admins
+- `publish(bundle, request)`: admins
+
+Endpoints:
+
+- `skins_listing` and `skins_listingInstall` take `source` (`catalog`, `gamebanana`, `brawlMart`).
+  A catalog install goes through `Library::add_catalog`, which checks the costume again.
+- `skins_importLink` installs a link.
+- `skins_request` asks for a skin to be added.
+- `skins_requests` and `skins_requestReject` list and reject requests.
+- `skins_approve` handles Approve. It fetches the link into the admin's library (aligned and
+  checked like any import), renders each safe costume's thumbnail (at most a minute), packs it,
+  publishes it, and answers with what was published and what is offline only.
+- `skins_pack` writes bundles to `<userData>/skins/bundles` without publishing.
+
+Thumbnails for catalog skins are rendered once, at Approve, and shipped in the bundle (decision:
+render and ship a picture, so no player's launcher renders catalog skins).
+
+### 10.6 The page
+
+- Install has a source switch: Brawl Online (the catalog, first), GameBanana and Brawl Mart. The
+  outside sources show the client-side mark (a person icon, "Only you see it."). They also have a
+  Request button on each entry (a globe icon) and a link field with Install.
+- Downloaded marks catalog skins with a globe and others with the person icon. A usable skin that
+  isn't safe online gets a no-Wi-Fi icon ("Offline play only.", reused).
+- Admins get a Requests tab. Each row shows the fighter, the link and how many asked, with Accept
+  (Approve) and Decline. After Accept, the row shows the counts published and offline only.
+- New strings: "Only you see it." and "Request". The others are reused: Link, Requests, Accept,
+  Decline, Offline play only., Install, Installed, Newest.
