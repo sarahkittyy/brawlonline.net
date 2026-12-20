@@ -1,16 +1,44 @@
 --- a/launcher/src/renderer/pages/home/overview/online_players/online_players.module.css
 +++ b/launcher/src/renderer/pages/home/overview/online_players/online_players.module.css
-@@ -230,6 +230,26 @@
+@@ -230,6 +230,55 @@
  
  .afterFlag {
    margin-left: 8px !important;
  }
 +
-+/* Hide the invite envelope until its row is hovered or keyboard-focused. */
++/* Stack the flag and invite button in the same slot so hover swaps them without shifting rows. */
++.flagSlot {
++  position: relative;
++  display: inline-flex;
++  flex-shrink: 0;
++  align-items: center;
++  justify-content: flex-end;
++  width: 24px;
++  height: 22px;
++  margin-left: auto;
++}
++
++.flagSlot .flag {
++  margin-left: 0;
++  transition: opacity var(--dur-hover) var(--ease-standard);
++}
++
 +.rowInvite {
++  position: absolute;
++  inset: 0;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  margin-left: 0 !important;
 +  opacity: 0;
 +  pointer-events: none;
 +  transition: opacity var(--dur-hover) var(--ease-standard);
++}
++
++.row:hover .flagSlot .flag,
++.row:focus-visible .flagSlot .flag,
++.row:focus-within .flagSlot .flag {
++  opacity: 0;
 +}
 +
 +.row:hover .rowInvite,
@@ -21,6 +49,7 @@
 +}
 +
 +@media (prefers-reduced-motion: reduce) {
++  .flagSlot .flag,
 +  .rowInvite {
 +    transition: none;
 +  }
@@ -30,27 +59,47 @@
 
 --- a/launcher/src/renderer/pages/home/overview/online_players/online_players.tsx
 +++ b/launcher/src/renderer/pages/home/overview/online_players/online_players.tsx
-@@ -441,7 +441,7 @@
-           <Flag code={player.country} height={12} title={countryName(player.country)} />
-         </span>
-       )}
+@@ -438,10 +438,12 @@
+       <TwitchLiveMark stream={stream} className={styles.twitch} />
+-      {player.country && (
+-        <span className={styles.flag}>
+-          <Flag code={player.country} height={12} title={countryName(player.country)} />
+-        </span>
+-      )}
 -      <InviteButton player={player} className={player.country || stream ? styles.afterFlag : undefined} />
-+      <InviteButton player={player} className={clsx(styles.rowInvite, (player.country || stream) && styles.afterFlag)} />
++      <span className={clsx(styles.flagSlot, stream && styles.afterFlag)}>
++        {player.country && (
++          <span className={styles.flag}>
++            <Flag code={player.country} height={12} title={countryName(player.country)} />
++          </span>
++        )}
++        <InviteButton player={player} className={styles.rowInvite} />
++      </span>
      </div>
    );
  });
 
 --- a/launcher/src/renderer/pages/home/overview/online_players/friends_list.tsx
 +++ b/launcher/src/renderer/pages/home/overview/online_players/friends_list.tsx
-@@ -235,8 +235,8 @@
-                 <Flag code={player.country} height={12} title={countryName(player.country)} />
-               </span>
-             )}
-             <InviteButton
-               player={player}
+@@ -232,11 +232,10 @@
+             <TwitchLiveMark stream={streamOf.get(player.uid)} className={styles.twitch} />
+-            {player.country && (
+-              <span className={styles.flag}>
+-                <Flag code={player.country} height={12} title={countryName(player.country)} />
+-              </span>
+-            )}
+-            <InviteButton
+-              player={player}
 -              className={player.country || streamOf.has(player.uid) ? styles.afterFlag : undefined}
-+              className={clsx(styles.rowInvite, (player.country || streamOf.has(player.uid)) && styles.afterFlag)}
-             />
+-            />
++            <span className={clsx(styles.flagSlot, streamOf.has(player.uid) && styles.afterFlag)}>
++              {player.country && (
++                <span className={styles.flag}>
++                  <Flag code={player.country} height={12} title={countryName(player.country)} />
++                </span>
++              )}
++              <InviteButton player={player} className={styles.rowInvite} />
++            </span>
            </div>
 
 --- a/launcher/src/renderer/pages/settings/settings_page.module.css
