@@ -266,7 +266,8 @@ mod launch_config {
         assert!(out.contains("[paths]\ndvd_root = \"C:/x/game/DATA\""), "{out}");
         assert!(out.contains("resolution_multiplier = 2.25"));
         assert!(out.contains("widescreen = true"));
-        assert!(out.contains("aspect_mode = 1"));
+        // 4:3 is the player's too (bug report #896): the core boots the game widescreen whatever it says.
+        assert!(out.contains("aspect_mode = 0"), "{out}");
         assert!(out.contains("[audio]\nvolume = 0.5"));
     }
 
@@ -304,8 +305,11 @@ mod launch_config {
     }
 
     #[test]
-    fn keeps_a_wide_aspect_the_player_chose() {
-        assert!(emissary_config("[video]\naspect_mode = 2\n", "/g").contains("aspect_mode = 2"));
+    fn keeps_the_aspect_the_player_chose() {
+        for mode in ["0", "1", "2", "3"] {
+            let out = emissary_config(&format!("[video]\naspect_mode = {mode}\n"), "/g");
+            assert!(out.contains(&format!("aspect_mode = {mode}\n")), "{out}");
+        }
     }
 }
 

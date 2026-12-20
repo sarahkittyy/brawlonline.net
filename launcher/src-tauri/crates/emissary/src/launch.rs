@@ -26,9 +26,10 @@
 //!   sessions run on a temporary NAND), and nothing online reads the save beyond what the session
 //!   syncs (docs/game-code.md, "Online determinism"). Without a save P+ boots with there, the
 //!   template's own copy plays, as before;
-//! - Config.toml: the game (the extracted disc, or the disc image itself), and the game's own
-//!   16:9 mode (Dolphin pins SYSCONF IPL.AR on; the game frames its camera, and screen KOs, by it),
-//!   whatever the player chose in F10;
+//! - Config.toml: the game (the extracted disc, or the disc image itself) and `widescreen = true`;
+//!   the picture's shape (`aspect_mode`) is the player's, as chosen in F10 (the core boots the game
+//!   at 16:9 whatever it is: Dolphin pins SYSCONF IPL.AR on; the game frames its camera, and screen
+//!   KOs, by it);
 //! - BRAWL_ONLINE_CORE: the netplay Dolphin's User folder (Config/Dolphin.ini with the [Online]
 //!   settings, Online/ with the account and the room hand-off files, Logs/, the replays), which the
 //!   recomp's in-process Brawl Online core reads as Dolphin does (docs/design/brawl-online-core.md
@@ -359,16 +360,10 @@ pub fn emissary_config(existing: &str, game_folder: &str) -> String {
     let mut text = without_nul.trim_start_matches(is_white_space).to_owned();
     text = set_toml_value(&text, "paths", "dvd_root", &toml_string(&game_folder.replace('\\', "/")));
     text = set_toml_value(&text, "video", "widescreen", "true");
-    // 0 is the game's own 4:3, which turns the game's widescreen mode off; any other shows 16:9 or more.
-    // /^\s*aspect_mode\s*=\s*0\s*$/m (JavaScript's `\s` spans lines, `^` and `$` are at any line terminator).
-    static ASPECT: OnceLock<Regex> = OnceLock::new();
-    let re = ASPECT.get_or_init(|| {
-        let s = r"[\t\n\x0B\x0C\r    -     　﻿]";
-        Regex::new(&format!(r"(?:^|[\n\r  ]){s}*aspect_mode{s}*={s}*0{s}*(?:$|[\n\r  ])")).unwrap()
-    });
-    if re.is_match(&text) {
-        text = set_toml_value(&text, "video", "aspect_mode", "1");
-    }
+    // `aspect_mode` is the player's own (F10), 4:3 (0) included: the recomp's core boots the game widescreen
+    // whatever it says (EmissaryRecomp v0.7.0+, DisplaySettings::Initialize), so 4:3 is only the box the picture
+    // is drawn for, as Dolphin's Graphics > Aspect Ratio. Until bug report #896 a 0 was rewritten to 1 at every
+    // start, from before the core drew any screen shape, and a player's 4:3 never lasted past one run.
     if text.ends_with('\n') {
         text
     } else {
