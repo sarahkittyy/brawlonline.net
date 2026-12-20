@@ -278,6 +278,7 @@ struct Segment
 };
 Segment s_seg;
 std::atomic<bool> s_segment_open{false};
+std::atomic<FrameOverlay> s_overlay{nullptr};
 // Where the file's timeline is (100 ns units): the segments before the open one.
 s64 s_offset = 0;
 
@@ -410,6 +411,11 @@ bool EndSegment()
   return true;
 }
 
+void SetFrameOverlay(FrameOverlay overlay)
+{
+  s_overlay = overlay;
+}
+
 bool WantsFrames()
 {
   return s_segment_open.load(std::memory_order_relaxed);
@@ -463,6 +469,8 @@ void AddVideoFrame(const u8* rgba, int width, int height, int stride, u64 ticks)
       dst[3] = 255;
     }
   }
+  if (const FrameOverlay overlay = s_overlay.load(std::memory_order_relaxed))
+    overlay(job.video.data(), out_w, out_h, x0, y0, w, h, ticks);
   job.pts = pts;
   // (Outside s_mutex: this may wait for the encoder.)
   Writer* writer;

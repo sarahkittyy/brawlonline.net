@@ -49,6 +49,7 @@ export const GameSettingsMessages = {
   closeDolphinAfterSpectating: () => "Close Dolphin after a spectated game ends",
   inputDisplay: () => "Input Display",
   inputDisplayCustomize: () => "Customize",
+  inputDisplayInReplays: () => "Show in replays",
   inputDisplayConfirm: () => "Confirm",
   inputDisplayCancel: () => "Cancel",
   chatKey: () => "Chat Key",

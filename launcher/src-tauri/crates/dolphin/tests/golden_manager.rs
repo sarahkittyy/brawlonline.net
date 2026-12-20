@@ -384,7 +384,7 @@ async fn closing(r: &mut Run) {
         m.send_input_delay_to_game(InputDelayChange { input_delay: Some(3.0), offline_delay: None }).await?;
         m.send_rank_display_to_game(true).await?;
         m.send_clip_hotkey_to_game(5).await?;
-        let display = ppo_common::input_display::InputDisplaySettings { enabled: true, x: 1, y: 2, width: 3 };
+        let display = ppo_common::input_display::InputDisplaySettings { enabled: true, x: 1, y: 2, width: 3, replays: None };
         m.send_input_display_to_game(display).await?;
         let v = json!({
             "ifIdle": if_idle, "otherGame": other_game, "quit": null, "switch": null, "brawlback": null,
@@ -400,7 +400,7 @@ async fn closing(r: &mut Run) {
     r.record("configure: the netplay Dolphin starts", o);
     let o: Outcome = async {
         m.send_input_delay_to_game(InputDelayChange { input_delay: Some(4.0), offline_delay: Some(2.0) }).await?;
-        m.send_input_display_to_game(ppo_common::input_display::InputDisplaySettings { enabled: true, x: 10, y: 20, width: 300 }).await?;
+        m.send_input_display_to_game(ppo_common::input_display::InputDisplaySettings { enabled: true, x: 10, y: 20, width: 300, replays: None }).await?;
         m.send_rank_display_to_game(false).await?;
         m.send_clip_hotkey_to_game(96).await?;
         m.send_chat_settings_to_game(true).await?;

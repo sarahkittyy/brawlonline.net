@@ -10,6 +10,7 @@ add_library(brawl_online_ui STATIC
   include/BrawlOnline/UI/OnlineChatUI.h
   include/BrawlOnline/UI/QuickChatUI.h
   include/BrawlOnline/UI/ReplayOverlayUI.h
+  include/BrawlOnline/UI/SoftwareDraw.h
   include/BrawlOnline/UI/Style.h
   src/Hooks.cpp
   src/InputDisplayUI.cpp
@@ -17,6 +18,7 @@ add_library(brawl_online_ui STATIC
   src/OnlineChatUI.cpp
   src/QuickChatUI.cpp
   src/ReplayOverlayUI.cpp
+  src/SoftwareDraw.cpp
   src/Style.cpp
 )
 target_include_directories(brawl_online_ui PUBLIC include)

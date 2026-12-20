@@ -58,6 +58,12 @@ void FitSize(int src_width, int src_height, int* width, int* height);
 // The frame dumper's thread: a frame read back (RGBA8), presented at `ticks`. Blocks while the
 // encoder's queue is full.
 void AddVideoFrame(const u8* rgba, int width, int height, int stride, u64 ticks);
+// What is drawn over the game in each frame before it is encoded (VideoCommon/FrameDumper.cpp
+// sets the input display's, core/ui InputDisplayUI.h DrawOnFrame): `bgra` the video's `width` x
+// `height` (top-down), the game's picture at `x`, `y`, `w` x `h` in it, shown at `ticks`. On the
+// frame dumper's thread; nullptr draws nothing.
+using FrameOverlay = void (*)(u8* bgra, int width, int height, int x, int y, int w, int h, u64 ticks);
+void SetFrameOverlay(FrameOverlay overlay);
 // The mixer (CPU thread): the DSP's samples as pushed (big-endian, right then left), at
 // `ticks`, before the output volume.
 void AddAudioSamples(const s16* samples, size_t num_samples, u32 sample_rate_divisor,

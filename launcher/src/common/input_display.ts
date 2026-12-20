@@ -5,7 +5,8 @@
  * Dolphin.ini `[Online] InputDisplay`, `InputDisplayX`, `InputDisplayY`, `InputDisplayWidth`: the
  * box's top-left corner and width in per mille of the game's picture; its height is half its
  * width. Online games show the player's own controller; replays and spectated games every
- * player's. (Dolphin.ini's `InputDisplayEveryone`, not set by the launcher, shows every player's
+ * player's, and so do the videos rendered from replays, when Show in replays is on (`replays`; not
+ * set: as `enabled`). (Dolphin.ini's `InputDisplayEveryone`, not set by the launcher, shows every player's
  * online too: the harness's.) The game draws it with core/ui InputDisplayUI.cpp, whose layouts the preview below draws
  * too (the same 200 x 100 canvas and numbers): change both together.
  */
@@ -18,7 +19,12 @@ export type InputDisplaySettings = {
   y: number;
   /** The box's width, per mille of the game's width. */
   width: number;
+  /** Show in replays: replays, spectated games and rendered videos show it. Not set: as `enabled`. */
+  replays?: boolean;
 };
+
+/** Whether replays, spectated games and rendered videos show it. */
+export const inputDisplayInReplays = (s: InputDisplaySettings) => s.replays ?? s.enabled;
 
 /** core/ui's defaults (OnlineSettings.cpp): bottom left, a little over a fifth of the width. */
 export const DEFAULT_INPUT_DISPLAY: InputDisplaySettings = {
@@ -46,7 +52,8 @@ export function normalizeInputDisplay(s: Partial<InputDisplaySettings> | null | 
   const x = Math.min(1000 - width, Math.max(0, num(s?.x, d.x)));
   const y = Math.min(Math.max(0, 1000 - height), Math.max(0, num(s?.y, d.y)));
   const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
-  return { enabled: bool(s?.enabled, d.enabled), x, y, width };
+  const replays = typeof s?.replays === "boolean" ? { replays: s.replays } : {};
+  return { enabled: bool(s?.enabled, d.enabled), x, y, width, ...replays };
 }
 
 /** The controllers the display draws (gfPadType). */

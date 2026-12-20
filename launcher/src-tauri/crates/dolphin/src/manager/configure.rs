@@ -202,7 +202,9 @@ impl DolphinManager {
             netplay_network: Some(s.get_netplay_network()),
             pplus_release: Some(self.pplus_versions()?.current_release().to_owned()),
             input_display: Some({
+                // The playback Dolphin's: Show in replays.
                 let display = s.get_input_display();
+                let display = if launch_type == Some(DolphinLaunchType::Playback) { display.for_replays() } else { display.for_play() };
                 InputDisplaySettings {
                     enabled: display.enabled,
                     x: JsNumber(f64::from(display.x)),

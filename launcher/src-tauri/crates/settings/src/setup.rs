@@ -662,8 +662,8 @@ fn setup_settings_subscriptions(
         ..Default::default()
     });
 
-    // The input display: the game and the playback Dolphin draw it (replays and spectated games:
-    // every player's), and a running one moves it at once.
+    // The input display: the game and the playback Dolphin draw it (replays, spectated games and
+    // rendered videos: every player's, when Show in replays is on), and a running one moves it at once.
     {
         let (settings, dolphin) = (settings_manager.clone(), dolphin_manager.clone());
         subscribe(
@@ -672,7 +672,10 @@ fn setup_settings_subscriptions(
                 let (settings, dolphin) = (settings.clone(), dolphin.clone());
                 async move {
                     let input_display = settings.get_input_display();
-                    all(update_each(&dolphin, &BOTH, &input_display_option(input_display))).await?;
+                    // The playback Dolphin's is Show in replays.
+                    let mut updates = update_each(&dolphin, &[DolphinLaunchType::Netplay], &input_display_option(input_display.for_play()));
+                    updates.extend(update_each(&dolphin, &[DolphinLaunchType::Playback], &input_display_option(input_display.for_replays())));
+                    all(updates).await?;
                     dolphin.send_input_display_to_game(input_display).await?;
                     Ok(())
                 }

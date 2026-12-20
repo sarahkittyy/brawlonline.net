@@ -9,7 +9,7 @@ use ppo_common::file_exists::file_exists;
 use ppo_common::node_path;
 use ppo_common::test_mode::TestModeOptions;
 use ppo_dolphin_base::error::{DolphinError, DolphinResult};
-use ppo_dolphin_base::netplay_args::{build_playback_dolphin_args, build_render_dolphin_args, NetplayArgsInput, NetplayTestMode, PlaybackArgsInput, RenderDolphinSettings};
+use ppo_dolphin_base::netplay_args::{build_playback_dolphin_args, build_render_dolphin_args, build_render_input_display_args, NetplayArgsInput, NetplayTestMode, PlaybackArgsInput, RenderDolphinSettings};
 use ppo_dolphin_base::playback_textures::{find_playback_textures, GfxTextureSettings, PlaybackTextures};
 use ppo_dolphin_base::render_queue::{RenderDolphin, RenderKey};
 use ppo_dolphin_base::types::{
@@ -468,13 +468,13 @@ impl DolphinManager {
         if render.is_none() {
             // And chat as in the game (spectator chat): Disable Chat, and the key that opens the box.
             let s = &self.0.settings;
-            let display = s.get_input_display();
+            let display = s.get_input_display().for_replays();
             playback_installation
                 .update_settings(&PartialSyncedDolphinSettings {
                     enable_music: Some(s.get_enable_music()),
                     background_audio: Some(s.get_background_audio()),
                     disable_chat: Some(s.get_disable_chat()),
-                    // Replays and spectated games show every player's controller.
+                    // Replays and spectated games show every player's controller (Show in replays).
                     input_display: Some(InputDisplaySettings {
                         enabled: display.enabled,
                         x: JsNumber(f64::from(display.x)),
@@ -547,6 +547,7 @@ impl DolphinManager {
         }
         if let Some(render) = &render {
             params.extend(build_render_dolphin_args(*render));
+            params.extend(build_render_input_display_args(self.0.settings.get_input_display()));
             map_set(&mut self.state().render_settings, id, render_text(render));
         }
         // The playback NAND must have a Brawl save, or P+ asks to create one before every first replay

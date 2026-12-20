@@ -3,6 +3,7 @@
 
 #include "BrawlOnline/Online/InputView.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <mutex>
 #include <optional>
@@ -10,6 +11,7 @@
 #include <picojson.h>
 
 #include "BrawlOnline/Config/OnlineSettings.h"
+#include "BrawlOnline/Engine.h"
 #include "BrawlOnline/Rollback/GameplayRollback.h"
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
@@ -32,6 +34,17 @@ std::array<Pad, PADS> s_hardware{};
 std::array<u64, PADS> s_hardware_field{};
 // Fields left for which the game's own pads (OnFrameEnd) stand over the hardware's.
 u32 s_guest_fields = 0;
+// The last views with the emulated time each was published at, oldest first (GetAt: a rendered
+// video's frame, read back well after the CPU thread went on).
+struct Stamped
+{
+  u64 ticks = 0;
+  View view;
+};
+constexpr size_t HISTORY = 64;
+std::array<Stamped, HISTORY> s_history{};
+size_t s_history_count = 0;
+size_t s_history_next = 0;
 constexpr u32 GUEST_HOLD_FIELDS = 30;
 // A pad the game has not read for this long has no controller (a GameCube port nothing reads, a
 // Wii Remote that disconnected): a game polls its controllers at least once a frame.
@@ -74,10 +87,28 @@ bool Decode(const u8* r, Pad* out)
 
 namespace
 {
+// The view of the frame published at `ticks` (under s_mutex). An emulated time not after the
+// newest kept one (a seek's savestate, a new game) ends the timeline those were of.
+void Store(const View& v, u64 ticks)
+{
+  s_view = v;
+  while (s_history_count > 0)
+  {
+    const size_t last = (s_history_next + HISTORY - 1) % HISTORY;
+    if (s_history[last].ticks < ticks)
+      break;
+    s_history_next = last;
+    --s_history_count;
+  }
+  s_history[s_history_next] = Stamped{ticks, v};
+  s_history_next = (s_history_next + 1) % HISTORY;
+  s_history_count = std::min(s_history_count + 1, HISTORY);
+}
+
 // The pads of a frame (GameCube 0-3, Wii Remotes 4-7) into the view: `show` a bit for each pad to
 // show (as its in-game port: pad % 4), 0: this machine's controller, the pad pressed last.
 // Under s_mutex.
-void Publish(std::array<Pad, PADS>& decoded, const std::array<bool, PADS>& has, u32 show)
+void Publish(std::array<Pad, PADS>& decoded, const std::array<bool, PADS>& has, u32 show, u64 ticks)
 {
   View v;
   for (u32 i = 0; i < PADS; ++i)
@@ -127,11 +158,11 @@ void Publish(std::array<Pad, PADS>& decoded, const std::array<bool, PADS>& has, 
       v.pads[v.count++] = decoded[shown];
   }
   v.frames = s_view.frames + 1;
-  s_view = v;
+  Store(v, ticks);
 }
 }  // namespace
 
-void OnFrameEnd(const u8* pads, u32 ports)
+void OnFrameEnd(const u8* pads, u32 ports, u64 ticks)
 {
   std::array<Pad, PADS> decoded{};
   std::array<bool, PADS> has{};
@@ -149,12 +180,12 @@ void OnFrameEnd(const u8* pads, u32 ports)
   if (ports != 0 && show == 0)
   {
     // None of the ports has a controller this frame: nothing to show.
-    const u32 frames = s_view.frames + 1;
-    s_view = View{};
-    s_view.frames = frames;
+    View none;
+    none.frames = s_view.frames + 1;
+    Store(none, ticks);
     return;
   }
-  Publish(decoded, has, show);
+  Publish(decoded, has, show, ticks);
 }
 
 void SetHardwarePad(u32 pad, const Pad& p)
@@ -166,7 +197,7 @@ void SetHardwarePad(u32 pad, const Pad& p)
   s_hardware_field[pad] = s_fields;
 }
 
-void OnHardwareField(u32 pads)
+void OnHardwareField(u32 pads, u64 ticks)
 {
   std::lock_guard lk(s_mutex);
   ++s_fields;
@@ -180,7 +211,7 @@ void OnHardwareField(u32 pads)
   std::array<bool, PADS> has{};
   for (u32 i = 0; i < PADS; ++i)
     has[i] = s_hardware_field[i] != 0 && s_fields - s_hardware_field[i] <= HARDWARE_STALE_FIELDS;
-  Publish(decoded, has, pads);
+  Publish(decoded, has, pads, ticks);
 }
 
 void SampleGuest(u32 ports)
@@ -192,7 +223,7 @@ void SampleGuest(u32 ports)
     return;
   const u8* pads = g.Ptr(Gprb::Addr::PAD_STATUS, PADS * PAD_SIZE);
   if (pads)
-    OnFrameEnd(pads, ports);
+    OnFrameEnd(pads, ports, BrawlOnline::GetEngine().GetTicks());
 }
 
 View Get()
@@ -201,10 +232,28 @@ View Get()
   return s_view;
 }
 
+View GetAt(u64 ticks)
+{
+  std::lock_guard lk(s_mutex);
+  if (s_history_count == 0)
+    return View{};
+  const size_t first = (s_history_next + HISTORY - s_history_count) % HISTORY;
+  // Newest first: the last view published at or before `ticks`, else the oldest kept.
+  for (size_t n = s_history_count; n-- > 0;)
+  {
+    const Stamped& e = s_history[(first + n) % HISTORY];
+    if (e.ticks <= ticks)
+      return e.view;
+  }
+  return s_history[first].view;
+}
+
 void Reset()
 {
   std::lock_guard lk(s_mutex);
   s_view = View{};
+  s_history_count = 0;
+  s_history_next = 0;
   s_active_pad = -1;
   s_hardware_field.fill(0);
   s_guest_fields = 0;

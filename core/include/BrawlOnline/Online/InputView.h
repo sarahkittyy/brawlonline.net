@@ -79,8 +79,9 @@ bool Decode(const u8* record, Pad* out);
 
 // CPU thread, at the end of a frame that is shown. `pads`: the eight system pads (PADS * PAD_SIZE
 // bytes, guest order). `ports`: the in-game ports to show (a bit each; their GameCube or Wii Remote
-// pad, whichever has a controller); 0: this machine's controller, the pad pressed last.
-void OnFrameEnd(const u8* pads, u32 ports);
+// pad, whichever has a controller); 0: this machine's controller, the pad pressed last. `ticks`:
+// the emulated time (GetAt's).
+void OnFrameEnd(const u8* pads, u32 ports, u64 ticks = 0);
 // Reads the eight pads from guest memory (when gfPadSystem exists) and calls OnFrameEnd.
 void SampleGuest(u32 ports);
 
@@ -92,10 +93,14 @@ void SetHardwarePad(u32 pad, const Pad& p);
 // CPU thread, at the end of each VI field that is shown. Unless the game's own pads were read in
 // the last half second (OnFrameEnd: Brawl's stand over these), the view becomes the hardware's:
 // `pads` a bit for each pad (0-7) to show (a whole-machine session: this player's, or every
-// player's), 0: this machine's controller, the pad pressed last.
-void OnHardwareField(u32 pads);
+// player's), 0: this machine's controller, the pad pressed last. `ticks`: the emulated time.
+void OnHardwareField(u32 pads, u64 ticks = 0);
 // Any thread: the last frame's view.
 View Get();
+// Any thread: the view of the frame shown at emulated time `ticks`, the last published at or
+// before it (of the last 64 frames' views): a rendered video's frame is read back after the CPU
+// thread went on (Rollback/ClipRecorder.h), so the newest view may be a later frame's.
+View GetAt(u64 ticks);
 // A new game (the core's reset at boot): nothing to show until its first frame.
 void Reset();
 

@@ -3,7 +3,9 @@
 
 #include "VideoCommon/FrameDumper.h"
 
+#include "BrawlOnline/UI/InputDisplayUI.h"
 #include "Common/Assert.h"
+#include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
 #include "Common/Image.h"
 
@@ -32,6 +34,12 @@ FrameDumper::FrameDumper()
 {
   m_frame_end_handle =
       GetVideoEvents().after_frame_event.Register([this](Core::System&) { FlushFrameDump(); });
+  // A rendered replay video shows the input display as the screen does (its own setting, the
+  // launcher's Show in replays), drawn into each frame: the window's OSD is not in the XFB.
+  BrawlOnline::UI::InputDisplay::SetFrameFont(File::GetUserPath(D_LOAD_IDX) + "OSD_Font.ttf",
+                                              File::GetSysDirectory() + DIR_SEP + RESOURCES_DIR +
+                                                  DIR_SEP);
+  Gprb::Clip::SetFrameOverlay(&BrawlOnline::UI::InputDisplay::DrawOnFrame);
 }
 
 FrameDumper::~FrameDumper()

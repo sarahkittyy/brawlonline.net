@@ -18,6 +18,7 @@
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Online/InputView.h"
 #include "BrawlOnline/UI/Hooks.h"
+#include "BrawlOnline/UI/SoftwareDraw.h"
 #include "Common/CommonTypes.h"
 #include "Common/Config/Config.h"
 
@@ -196,10 +197,19 @@ ImVec2 StickAt(const Pad& p, int which)
   return {x, y};
 }
 
+// Set on the thread drawing a video's frame (DrawOnFrame): its labels are drawn there, in software.
+thread_local SoftwareDraw::Canvas* t_canvas = nullptr;
+
 void DrawLabel(ImDrawList* dl, ImVec2 center, float size, const char* text, ImU32 color)
 {
   if (!text || !*text)
     return;
+  if (t_canvas)
+  {
+    const ImVec2 ts = SoftwareDraw::Canvas::TextSize(size, text);
+    t_canvas->Text(ImVec2(center.x - ts.x * 0.5f, center.y - ts.y * 0.5f), size, text, color);
+    return;
+  }
   ImFont* font = ImGui::GetFont();
   const ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
   dl->AddText(font, size, ImVec2(center.x - ts.x * 0.5f, center.y - ts.y * 0.5f), color, text);
@@ -333,6 +343,61 @@ std::string PressedNames(const Pad& p)
   }
   return out;
 }
+
+// The boxes of the view's players in the game's picture `rect`, as the setting puts them.
+std::vector<Box> PlaceBoxes(const Rect& rect, const Online::InputView::View& view)
+{
+  std::vector<Box> boxes;
+  const float gw = static_cast<float>(rect.right - rect.left);
+  const float gh = static_cast<float>(rect.bottom - rect.top);
+  const auto setting = [](const Config::Info<int>& info, int lo, int hi) {
+    return std::clamp(Config::Get(info), lo, hi) / 1000.0f;
+  };
+  float w = gw * setting(Config::ONLINE_INPUT_DISPLAY_WIDTH, Config::INPUT_DISPLAY_MIN_WIDTH,
+                         Config::INPUT_DISPLAY_MAX_WIDTH);
+  // Several players' boxes (a replay, a spectated game) at opposite sides of the picture, in
+  // port order (bug report #407: "spectating in a room for 1v1s shows the input controllers
+  // correctly but right next to one another"): two at the setting's height, left and
+  // right; three or four in the corners, the first two at the top. Each is as far from its
+  // edges as the one box is from its nearer ones, at least GAP widths apart, smaller when they
+  // would not fit.
+  constexpr float GAP = 0.04f;
+  const u32 n = view.count;
+  const bool corners = n > 2;
+  if (n > 1)
+    w = std::min(w, gw / (2 + GAP));
+  if (corners)
+    w = std::min(w, 2 * gh / (2 + GAP));
+  const float h = w / 2;
+  float x = rect.left + gw * setting(Config::ONLINE_INPUT_DISPLAY_X, 0, 1000);
+  float y = rect.top + gh * setting(Config::ONLINE_INPUT_DISPLAY_Y, 0, 1000);
+  x = std::clamp(x, static_cast<float>(rect.left), std::max<float>(rect.left, rect.right - w));
+  y = std::clamp(y, static_cast<float>(rect.top), std::max<float>(rect.top, rect.bottom - h));
+  if (n == 1)
+  {
+    boxes.push_back(Box{ImVec2(x, y), w, view.pads[0]});
+  }
+  else
+  {
+    // The one box's distance from its nearer side (and, in the corners, its nearer top or
+    // bottom), no more than leaves the gap between two boxes.
+    const float inset_x =
+        std::min(std::min(x - rect.left, rect.right - x - w), (gw - w * (2 + GAP)) / 2);
+    const float inset_y =
+        std::min(std::min(y - rect.top, rect.bottom - y - h), (gh - h * (2 + GAP)) / 2);
+    const float left = rect.left + std::max(0.0f, inset_x);
+    const float right = rect.right - std::max(0.0f, inset_x) - w;
+    const float top = rect.top + std::max(0.0f, inset_y);
+    const float bottom = rect.bottom - std::max(0.0f, inset_y) - h;
+    for (u32 i = 0; i < n; ++i)
+    {
+      const float bx = i % 2 == 0 ? left : right;
+      const float by = !corners ? y : i < 2 ? top : bottom;
+      boxes.push_back(Box{ImVec2(bx, by), w, view.pads[i]});
+    }
+  }
+  return boxes;
+}
 }  // namespace
 
 void Display(float scale)
@@ -349,54 +414,7 @@ void Display(float scale)
       rect = game_rect();
     if (rect.right <= rect.left || rect.bottom <= rect.top)
       rect = Rect{0, 0, static_cast<int>(display.x), static_cast<int>(display.y)};
-    const float gw = static_cast<float>(rect.right - rect.left);
-    const float gh = static_cast<float>(rect.bottom - rect.top);
-    const auto setting = [](const Config::Info<int>& info, int lo, int hi) {
-      return std::clamp(Config::Get(info), lo, hi) / 1000.0f;
-    };
-    float w = gw * setting(Config::ONLINE_INPUT_DISPLAY_WIDTH, Config::INPUT_DISPLAY_MIN_WIDTH,
-                           Config::INPUT_DISPLAY_MAX_WIDTH);
-    // Several players' boxes (a replay, a spectated game) at opposite sides of the picture, in
-    // port order (bug report #407: "spectating in a room for 1v1s shows the input controllers
-    // correctly but right next to one another"): two at the setting's height, left and
-    // right; three or four in the corners, the first two at the top. Each is as far from its
-    // edges as the one box is from its nearer ones, at least GAP widths apart, smaller when they
-    // would not fit.
-    constexpr float GAP = 0.04f;
-    const u32 n = view.count;
-    const bool corners = n > 2;
-    if (n > 1)
-      w = std::min(w, gw / (2 + GAP));
-    if (corners)
-      w = std::min(w, 2 * gh / (2 + GAP));
-    const float h = w / 2;
-    float x = rect.left + gw * setting(Config::ONLINE_INPUT_DISPLAY_X, 0, 1000);
-    float y = rect.top + gh * setting(Config::ONLINE_INPUT_DISPLAY_Y, 0, 1000);
-    x = std::clamp(x, static_cast<float>(rect.left), std::max<float>(rect.left, rect.right - w));
-    y = std::clamp(y, static_cast<float>(rect.top), std::max<float>(rect.top, rect.bottom - h));
-    if (n == 1)
-    {
-      boxes.push_back(Box{ImVec2(x, y), w, view.pads[0]});
-    }
-    else
-    {
-      // The one box's distance from its nearer side (and, in the corners, its nearer top or
-      // bottom), no more than leaves the gap between two boxes.
-      const float inset_x =
-          std::min(std::min(x - rect.left, rect.right - x - w), (gw - w * (2 + GAP)) / 2);
-      const float inset_y =
-          std::min(std::min(y - rect.top, rect.bottom - y - h), (gh - h * (2 + GAP)) / 2);
-      const float left = rect.left + std::max(0.0f, inset_x);
-      const float right = rect.right - std::max(0.0f, inset_x) - w;
-      const float top = rect.top + std::max(0.0f, inset_y);
-      const float bottom = rect.bottom - std::max(0.0f, inset_y) - h;
-      for (u32 i = 0; i < n; ++i)
-      {
-        const float bx = i % 2 == 0 ? left : right;
-        const float by = !corners ? y : i < 2 ? top : bottom;
-        boxes.push_back(Box{ImVec2(bx, by), w, view.pads[i]});
-      }
-    }
+    boxes = PlaceBoxes(rect, view);
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     for (const Box& b : boxes)
       DrawBox(dl, b, scale, view.count > 1);
@@ -422,5 +440,52 @@ std::string Status()
 {
   std::lock_guard lk(s_status_mutex);
   return s_status;
+}
+
+namespace
+{
+// SetFrameFont's files, read at the first frame drawn (under s_frame_mutex).
+std::mutex s_frame_mutex;
+std::string s_frame_font_user;
+std::string s_frame_font_resources;
+bool s_frame_font_read = false;
+}  // namespace
+
+void SetFrameFont(const std::string& user_osd_font, const std::string& resources)
+{
+  std::lock_guard lk(s_frame_mutex);
+  s_frame_font_user = user_osd_font;
+  s_frame_font_resources = resources;
+  s_frame_font_read = false;
+}
+
+void DrawOnFrame(u8* bgra, int width, int height, int x, int y, int w, int h, u64 ticks)
+{
+  if (!bgra || w <= 0 || h <= 0 || !Config::Get(Config::ONLINE_INPUT_DISPLAY))
+    return;
+  const Online::InputView::View view = Online::InputView::GetAt(ticks);
+  if (view.frames == 0 || view.count == 0)
+    return;
+  const std::vector<Box> boxes = PlaceBoxes(Rect{x, y, x + w, y + h}, view);
+  std::lock_guard lk(s_frame_mutex);
+  if (!s_frame_font_read)
+  {
+    // ImGui's first font, the labels' on screen (Style.cpp AddFonts): a user supplied one, else Sys's.
+    s_frame_font_read = true;
+    SoftwareDraw::SetFont({s_frame_font_user, s_frame_font_resources + "OSD_Font.ttf",
+                           s_frame_font_resources + "NotoSans-Regular.ttf"});
+  }
+  // (Kept for the process: its buffers are reused frame to frame.)
+  static auto* const s_canvas = new SoftwareDraw::Canvas();
+  ImDrawList* dl = s_canvas->Begin(SoftwareDraw::Target{bgra, width, height},
+                                   ImVec2(static_cast<float>(x), static_cast<float>(y)),
+                                   ImVec2(static_cast<float>(x + w), static_cast<float>(y + h)));
+  // Outlines as thick as on a screen of the video's height (1 up to 1080 lines).
+  const float scale = std::max(1.0f, static_cast<float>(h) / 1080.0f);
+  t_canvas = s_canvas;
+  for (const Box& b : boxes)
+    DrawBox(dl, b, scale, view.count > 1);
+  s_canvas->Flush();
+  t_canvas = nullptr;
 }
 }  // namespace BrawlOnline::UI::InputDisplay

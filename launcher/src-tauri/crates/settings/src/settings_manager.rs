@@ -920,7 +920,7 @@ pub(crate) mod tests {
         let quick_chat = manager.get_quick_chat();
         assert_eq!(quick_chat.len(), 16);
         assert_eq!((quick_chat[0].as_str(), quick_chat[1].as_str()), ("hi", "brb"));
-        assert_eq!(manager.get_input_display(), InputDisplaySettings { enabled: true, x: 20, y: 467, width: 600 });
+        assert_eq!(manager.get_input_display(), InputDisplaySettings { enabled: true, x: 20, y: 467, width: 600, replays: None });
         assert_eq!(manager.get_clip_hotkey_buttons(), 16);
         if cfg!(windows) {
             assert_eq!(manager.get_clips_folder(), "D:\\Replays\\Highlights");

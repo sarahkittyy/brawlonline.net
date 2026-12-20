@@ -1,8 +1,9 @@
 //! `netplay_args`'s cases, and the recorded answers of tests/golden/leaves.json.
 
 use ppo_dolphin_base::netplay_args::{
-    build_netplay_dolphin_args, build_playback_dolphin_args, build_render_dolphin_args, NetplayArgsInput, NetplayTestMode,
-    PlaybackArgsInput, RenderDolphinSettings, LOGGING_CONFIG_ARGS, WII_SETTINGS_CONFIG_ARGS,
+    build_netplay_dolphin_args, build_playback_dolphin_args, build_render_dolphin_args, build_render_input_display_args,
+    NetplayArgsInput, NetplayTestMode, PlaybackArgsInput, RenderDolphinSettings, LOGGING_CONFIG_ARGS,
+    WII_SETTINGS_CONFIG_ARGS,
 };
 use ppo_dolphin_base::node_path;
 use ppo_dolphin_base::playback_textures::PlaybackTextures;
@@ -194,6 +195,28 @@ fn compiles_every_shader_before_its_draw_so_a_video_never_has_draws_left_out() {
     let args = build_render_dolphin_args(RenderDolphinSettings { music: true, resolution: 720 });
     assert!(args.contains(&"Graphics.Settings.ShaderCompilationMode=0".to_string()));
     assert!(args.contains(&"Graphics.Settings.InternalResolution=2".to_string()));
+}
+
+#[test]
+fn renders_the_input_display_when_show_in_replays_is_on() {
+    use ppo_common::input_display::{InputDisplaySettings, DEFAULT_INPUT_DISPLAY};
+    let on = InputDisplaySettings { enabled: true, x: 30, y: 700, width: 250, replays: None };
+    let expected = [
+        "-C",
+        "Dolphin.Online.InputDisplay=True",
+        "-C",
+        "Dolphin.Online.InputDisplayX=30",
+        "-C",
+        "Dolphin.Online.InputDisplayY=700",
+        "-C",
+        "Dolphin.Online.InputDisplayWidth=250",
+    ];
+    assert_eq!(build_render_input_display_args(on), expected);
+    // Show in replays, not the switch.
+    let shown = |display: InputDisplaySettings| build_render_input_display_args(display)[1].clone();
+    assert_eq!(shown(InputDisplaySettings { replays: Some(false), ..on }), "Dolphin.Online.InputDisplay=False");
+    assert_eq!(shown(InputDisplaySettings { replays: Some(true), ..DEFAULT_INPUT_DISPLAY }), "Dolphin.Online.InputDisplay=True");
+    assert_eq!(shown(DEFAULT_INPUT_DISPLAY), "Dolphin.Online.InputDisplay=False");
 }
 
 #[test]

@@ -1,8 +1,9 @@
 import type { InputDisplayController, InputDisplaySettings } from "@common/input_display";
-import { normalizeInputDisplay } from "@common/input_display";
+import { inputDisplayInReplays, normalizeInputDisplay } from "@common/input_display";
 import type { DolphinControllers } from "@dolphin/mods/types";
 import { css } from "@emotion/react";
 import GamepadOutlinedIcon from "@mui/icons-material/GamepadOutlined";
+import SlowMotionVideoIcon from "@mui/icons-material/SlowMotionVideo";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -83,8 +84,9 @@ const CustomizeDialog = ({
 
 /**
  * Settings > Game > Input Display (card 775): its switch, and Customize, which opens the preview of
- * the game's picture with the box to drag and resize (Confirm keeps it). Changes reach a running
- * game at once.
+ * the game's picture with the box to drag and resize (Confirm keeps it). Show in replays: replays,
+ * spectated games and the videos rendered from replays show it, whatever the switch (as the switch
+ * until it is set). Changes reach a running game at once.
  */
 export const InputDisplaySetting = () => {
   const [stored, setStored] = useInputDisplay();
@@ -113,6 +115,13 @@ export const InputDisplaySetting = () => {
         value={value.enabled}
         onChange={(enabled) => void setStored({ ...value, enabled })}
         extra={<SettingButton onClick={() => setCustomizing(true)}>{Messages.inputDisplayCustomize()}</SettingButton>}
+      />
+      <SettingToggle
+        icon={<SlowMotionVideoIcon />}
+        label={Messages.inputDisplayInReplays()}
+        value={inputDisplayInReplays(value)}
+        onChange={(replays) => void setStored({ ...value, replays })}
+        switchTestId="input-display-replays"
       />
       <CustomizeDialog
         open={customizing}

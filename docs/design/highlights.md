@@ -260,7 +260,8 @@ with an earlier frame's time and were left out). While a clip records, a readbac
 for its frame's end goes to the dumper's thread before the next one is taken. Each segment's log
 line counts the frames left out (before it, after it, not newer than the last: the paused frame
 drawn again while the clip's last frames come in, ~20 a clip). The overlay and OSD are drawn on the window, not the XFB: they are not in
-the video.
+the video. The input display is, when Show in replays is on: it is drawn into each frame before it
+is encoded (brawl-online-core.md §11, Input display).
 
 Encoders are the operating system's, so rendering adds nothing to the download:
 

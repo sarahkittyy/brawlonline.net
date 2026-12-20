@@ -140,6 +140,24 @@ pub struct RenderDolphinSettings {
     pub resolution: ClipResolution,
 }
 
+/// What a render Dolphin adds for the input display (Settings > Game > Input Display's Show in
+/// replays, ppo_common::input_display `for_replays`): a video shows it as replays do, drawn into
+/// each frame (core/ui InputDisplayUI.h DrawOnFrame), at the setting's place and size. On the
+/// command line, as the rest of a render's settings.
+pub fn build_render_input_display_args(input_display: ppo_common::input_display::InputDisplaySettings) -> Vec<String> {
+    let d = input_display.for_replays();
+    vec![
+        "-C".to_string(),
+        format!("Dolphin.Online.InputDisplay={}", if d.enabled { "True" } else { "False" }),
+        "-C".to_string(),
+        format!("Dolphin.Online.InputDisplayX={}", d.x),
+        "-C".to_string(),
+        format!("Dolphin.Online.InputDisplayY={}", d.y),
+        "-C".to_string(),
+        format!("Dolphin.Online.InputDisplayWidth={}", d.width),
+    ]
+}
+
 /// The internal resolution a video's height needs: the game's 528 lines scaled to at least it.
 pub fn render_internal_resolution(resolution: ClipResolution) -> u32 {
     resolution.div_ceil(528)

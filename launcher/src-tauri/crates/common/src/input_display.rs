@@ -4,7 +4,9 @@
 //! Dolphin.ini `[Online] InputDisplay`, `InputDisplayX`, `InputDisplayY`, `InputDisplayWidth`: the
 //! box's top-left corner and width in per mille of the game's picture; its height is half its
 //! width. Online games show the player's own controller; replays and spectated games every
-//! player's. (Dolphin.ini's `InputDisplayEveryone`, not set by the launcher, shows every player's
+//! player's, and so do the videos rendered from replays, when Show in replays is on (`replays`;
+//! not set: as `enabled`, as before there was one). The playback Dolphin's Dolphin.ini has that as
+//! its `InputDisplay`. (Dolphin.ini's `InputDisplayEveryone`, not set by the launcher, shows every player's
 //! online too: the harness's.) The game draws it with core/ui InputDisplayUI.cpp, whose layouts the
 //! page's preview draws too (`INPUT_DISPLAY_LAYOUTS`, which only the page uses).
 
@@ -21,10 +23,31 @@ pub struct InputDisplaySettings {
     pub y: i32,
     /// The box's width, per mille of the game's width.
     pub width: i32,
+    /// Show in replays: replays, spectated games and rendered videos show it. `None`: as `enabled`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replays: Option<bool>,
+}
+
+impl InputDisplaySettings {
+    /// Whether replays, spectated games and rendered videos show it.
+    pub fn in_replays(&self) -> bool {
+        self.replays.unwrap_or(self.enabled)
+    }
+
+    /// The setting as the game Play opens takes it (`enabled`).
+    pub fn for_play(&self) -> InputDisplaySettings {
+        InputDisplaySettings { replays: None, ..*self }
+    }
+
+    /// The setting as the playback Dolphin takes it: its `enabled` is Show in replays.
+    pub fn for_replays(&self) -> InputDisplaySettings {
+        InputDisplaySettings { enabled: self.in_replays(), replays: None, ..*self }
+    }
 }
 
 /// core/ui's defaults (OnlineSettings.cpp): bottom left, a little over a fifth of the width.
-pub const DEFAULT_INPUT_DISPLAY: InputDisplaySettings = InputDisplaySettings { enabled: false, x: 20, y: 760, width: 220 };
+pub const DEFAULT_INPUT_DISPLAY: InputDisplaySettings =
+    InputDisplaySettings { enabled: false, x: 20, y: 760, width: 220, replays: None };
 pub const INPUT_DISPLAY_MIN_WIDTH: i32 = 60;
 pub const INPUT_DISPLAY_MAX_WIDTH: i32 = 600;
 
@@ -60,7 +83,11 @@ pub fn normalize_input_display_for(s: &Value, picture_aspect: f64) -> InputDispl
         Some(Value::Bool(v)) => *v,
         _ => d.enabled,
     };
-    InputDisplaySettings { enabled, x: x as i32, y: y as i32, width: width as i32 }
+    let replays = match field("replays") {
+        Some(Value::Bool(v)) => Some(*v),
+        _ => None,
+    };
+    InputDisplaySettings { enabled, x: x as i32, y: y as i32, width: width as i32, replays }
 }
 
 /// `input-display.json` (core: Online/InputView.h PollLauncherFile): the setting, for a running game.
@@ -89,8 +116,27 @@ mod tests {
         assert_eq!((clamped.x, clamped.y, clamped.width), (0, 0, 200));
         assert_eq!(
             normalize_input_display(&json!({ "enabled": true, "x": 10, "y": 20, "width": 250 })),
-            InputDisplaySettings { enabled: true, x: 10, y: 20, width: 250 }
+            InputDisplaySettings { enabled: true, x: 10, y: 20, width: 250, replays: None }
         );
+    }
+
+    #[test]
+    fn show_in_replays_is_as_the_switch_until_it_is_set() {
+        let on = normalize_input_display(&json!({ "enabled": true }));
+        assert_eq!(on.replays, None);
+        assert!(on.in_replays());
+        assert!(!normalize_input_display(&json!({ "enabled": false })).in_replays());
+        // Set: whatever the switch.
+        let replays_only = normalize_input_display(&json!({ "enabled": false, "replays": true, "x": 40 }));
+        assert_eq!(replays_only.replays, Some(true));
+        let at = |enabled| InputDisplaySettings { enabled, x: 40, y: 760, width: 220, replays: None };
+        assert_eq!(replays_only.for_replays(), at(true));
+        assert_eq!(replays_only.for_play(), at(false));
+        assert!(!normalize_input_display(&json!({ "enabled": true, "replays": false })).in_replays());
+        assert_eq!(normalize_input_display(&json!({ "enabled": true, "replays": 1 })).replays, None);
+        // Kept as stored (not written when it was never set).
+        assert_eq!(serde_json::to_value(replays_only).unwrap()["replays"], json!(true));
+        assert!(serde_json::to_value(on).unwrap().get("replays").is_none());
     }
 
     /// tests/golden/input_display.json: normalizeInputDisplay on stored values of every kind, at

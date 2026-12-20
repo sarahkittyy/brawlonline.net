@@ -5,6 +5,7 @@ import {
   INPUT_DISPLAY_LAYOUTS,
   INPUT_DISPLAY_MAX_WIDTH,
   INPUT_DISPLAY_MIN_WIDTH,
+  inputDisplayInReplays,
   normalizeInputDisplay,
 } from "./input_display";
 
@@ -28,6 +29,17 @@ describe("normalizeInputDisplay", () => {
       y: 20,
       width: 250,
     });
+  });
+});
+
+describe("inputDisplayInReplays", () => {
+  it("is the switch until Show in replays is set", () => {
+    expect(inputDisplayInReplays(normalizeInputDisplay({ enabled: true }))).toBe(true);
+    expect(inputDisplayInReplays(normalizeInputDisplay({ enabled: false }))).toBe(false);
+    expect(inputDisplayInReplays(normalizeInputDisplay({ enabled: false, replays: true }))).toBe(true);
+    expect(inputDisplayInReplays(normalizeInputDisplay({ enabled: true, replays: false }))).toBe(false);
+    expect(normalizeInputDisplay({ enabled: true, replays: 1 as unknown as boolean })).not.toHaveProperty("replays");
+    expect(normalizeInputDisplay({ replays: false })).toEqual({ ...DEFAULT_INPUT_DISPLAY, replays: false });
   });
 });
 

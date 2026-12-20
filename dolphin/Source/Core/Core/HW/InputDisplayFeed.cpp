@@ -8,10 +8,12 @@
 #include <variant>
 
 #include "BrawlOnline/Online/InputView.h"
+#include "Core/CoreTiming.h"
 #include "Core/HW/WiimoteEmu/DesiredWiimoteState.h"
 #include "Core/HW/WiimoteEmu/Extension/Classic.h"
 #include "Core/HW/WiimoteEmu/Extension/Nunchuk.h"
 #include "Core/Rollback/MachineSession.h"
+#include "Core/System.h"
 #include "InputCommon/GCPadStatus.h"
 
 namespace InputDisplayFeed
@@ -150,6 +152,7 @@ void OnViField()
 {
   if (Skipped())
     return;
-  Online::InputView::OnHardwareField(Machine::InputDisplayPads());
+  Online::InputView::OnHardwareField(Machine::InputDisplayPads(),
+                                     Core::System::GetInstance().GetCoreTiming().GetTicks());
 }
 }  // namespace InputDisplayFeed

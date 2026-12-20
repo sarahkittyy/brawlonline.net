@@ -46,26 +46,27 @@ impl DolphinManager {
 
     /// The Input Display setting changed (ppo_common::input_display): a running game (Play, a room, a
     /// replay or a spectated game) moves its box at once. Each one's Dolphin.ini has it already.
+    /// The playback Dolphin's is on when Show in replays is.
     pub async fn send_input_display_to_game(&self, input_display: InputDisplaySettings) -> ManagerResult<()> {
-        let mut dirs: Vec<String> = Vec::new();
+        let mut dirs: Vec<(String, InputDisplaySettings)> = Vec::new();
         let (netplay, playback) = {
             let state = self.state();
             (state.netplay_dolphin_instance.is_some(), state.playback_count() > 0)
         };
         if netplay {
-            dirs.push(self.netplay_online_dir());
+            dirs.push((self.netplay_online_dir(), input_display.for_play()));
         }
         if playback {
-            dirs.push(node_path::join(&[self.get_installation(DolphinLaunchType::Playback).user_folder(), DOLPHIN_ONLINE_DIR]));
+            let dir = node_path::join(&[self.get_installation(DolphinLaunchType::Playback).user_folder(), DOLPHIN_ONLINE_DIR]);
+            dirs.push((dir, input_display.for_replays()));
         }
-        // `{ version: 1, ...inputDisplay }`
-        let mut request = json!({ "version": 1 });
-        if let (Some(out), Value::Object(fields)) = (request.as_object_mut(), serde_json::to_value(input_display).unwrap()) {
-            out.extend(fields);
-        }
-        let text = json_stringify_value(&request);
-        futures::future::try_join_all(dirs.into_iter().map(|dir| {
-            let text = text.clone();
+        futures::future::try_join_all(dirs.into_iter().map(|(dir, input_display)| {
+            // `{ version: 1, ...inputDisplay }`
+            let mut request = json!({ "version": 1 });
+            if let (Some(out), Value::Object(fields)) = (request.as_object_mut(), serde_json::to_value(input_display).unwrap()) {
+                out.extend(fields);
+            }
+            let text = json_stringify_value(&request);
             async move {
                 mkdir_p(&dir).await?;
                 let file = node_path::join(&[&dir, INPUT_DISPLAY_REQUEST_FILE]);

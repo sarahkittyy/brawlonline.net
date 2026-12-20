@@ -20,6 +20,8 @@
 
 #include <string>
 
+#include "Common/CommonTypes.h"
+
 namespace BrawlOnline::UI::InputDisplay
 {
 // Under the ImGui lock, once per frame. `scale`: the OSD's (outlines and text are this much
@@ -30,4 +32,14 @@ void Display(float scale);
 // [{"x", "y", "w", "h" (window pixels), "port", "pad", "type" ("gc", "classic", "wiimote",
 // "nunchuk"), "buttons", "stick": [x, y], "sub": [x, y], "triggers": [l, r], "pressed": [names]}]}.
 std::string Status();
+
+// A rendered replay video's frames (Dolphin's Rollback/ClipRecorder.h SetFrameOverlay): the boxes
+// drawn into the frame, in software (SoftwareDraw.h), as the screen shows them: the setting's
+// place and size in the game's picture, at `x`, `y`, `w` x `h` in the `width` x `height` BGRA
+// frame, with what each controller held in the frame shown at emulated time `ticks`
+// (Online::InputView::GetAt). Nothing while [Online] InputDisplay is off. Any thread.
+void DrawOnFrame(u8* bgra, int width, int height, int x, int y, int w, int h, u64 ticks);
+// The labels' font there, as the screen's (Style.cpp AddFonts): `user_osd_font` when it exists,
+// else `resources` OSD_Font.ttf.
+void SetFrameFont(const std::string& user_osd_font, const std::string& resources);
 }  // namespace BrawlOnline::UI::InputDisplay

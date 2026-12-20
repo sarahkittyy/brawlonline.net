@@ -676,7 +676,7 @@ mod tests {
         assert_eq!(read.settings.extra_slp_paths, ["a", "b"]);
         assert_eq!(read.settings.quick_chat, d.settings.quick_chat);
         assert_eq!(read.settings.play_project_plus_with, PlayProjectPlusWith::Emissary);
-        assert_eq!(read.settings.input_display, InputDisplaySettings { enabled: true, x: 1, y: 467, width: 600 });
+        assert_eq!(read.settings.input_display, InputDisplaySettings { enabled: true, x: 1, y: 467, width: 600, replays: None });
         ppo_common::assert_json_eq!(read.settings.clip_hotkeys, vec![json!({ "buttons": 16, "since": 5 }), json!("x")]);
         assert_eq!(read.accounts.active_id, None);
         assert_eq!(read.accounts.list.len(), 1);
