@@ -22,7 +22,9 @@ import styles from "./skins_page.module.css";
  * render Dolphin makes, ppo-skins preview_service.rs), a costume file tried in a slot, and the Project+ HD textures.
  */
 /** What a preview answers when it was passed over for a newer pick (ppo-skins preview_service.rs). */
-const PASSED_OVER = new Set(["superseded", "skipped"]);
+const PASSED_OVER = new Set(["superseded", "skipped", "failed before"]);
+/** The answer while a render of the Replays page runs (preview_service.rs). */
+const RENDER_BUSY = "A video is being made. Try again once it's done.";
 
 export const SkinsPage = () => {
   const icons = useHasStockIcons();
@@ -88,8 +90,9 @@ export const SkinsPage = () => {
           return;
         }
         const result = await window.launcher.skins.preview({ ...req, prefetch: true });
-        if (!result.ok) {
-          // (Given way to a pick, or no video can be made now: a render runs, no card yet.)
+        // (Given way to a pick, or no video can be made now: a render runs. One that failed is
+        // passed over.)
+        if (!result.ok && (result.error === "skipped" || result.error === RENDER_BUSY)) {
           return;
         }
       }

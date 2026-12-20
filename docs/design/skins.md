@@ -40,7 +40,8 @@ The CSS slot index is what SESSION and the replay carry as the costume.
 A .brep (format 1.0) with INFO, a SETP whose SESSION is built from scratch, and FRMS chunks:
 
 - Three ports in a time match (5 minutes, team attack on), on Smashville. Port 1 is the
-  previewed fighter and costume. Ports 2 and 3 are the same fighter, and their pads carry the gone
+  previewed fighter and costume. Ports 2 and 3 are Mario (a match of three Peaches hangs at its
+  first frame; with two Marios she plays), and their pads carry the gone
   marker ("GON" at +0x39) from the first frame, so the plugin takes them out as it does a player
   who left. Gone ports only exist in 3-4 player matches, hence three. A time match goes on with
   one fighter left; a stock match would end.

@@ -3,8 +3,8 @@
 //! fighter, so its props, effects and flat or outlined looks (Game & Watch) are the game's own.
 //!
 //! It is a three-player time match on one stage: port 1 is the previewed fighter, walking along a
-//! tape (stand, walk left, stand, walk right, stand); ports 2 and 3 carry the "gone" marker from the
-//! first frame, so the plugin takes them out of the match as it does a player who left (3-4 player
+//! tape (stand, walk left, stand, walk right, stand); ports 2 and 3 are Mario and carry the "gone"
+//! marker from the first frame, so the plugin takes them out of the match as it does a player who left (3-4 player
 //! matches only, so three ports), and a time match goes on with one fighter left. A preview has no
 //! recording's state: Dolphin's preview mode plays the local game's own (its init block, task order
 //! and sync block) and never compares checksums, so only SETP's session is read.
@@ -32,6 +32,9 @@ const S_RULES: usize = 0x220;
 /// valid, style (0 time), stocks, time (minutes), damage ratio, team attack, pause.
 const RULES: [u8; 7] = [1, 0, 3, 5, 10, 1, 1];
 const NO_TEAM: u8 = 0xff;
+/// The fighter of the ports taken out (Mario). Not the previewed one: a match of three Peaches hangs
+/// at its first frame (the game jumps to 0x20), with two Marios beside her it plays.
+const GONE_KIND: u8 = 0x00;
 const MODE_DIRECT: u8 = 2;
 
 const PAD_SIZE: usize = 0x40;
@@ -105,9 +108,13 @@ pub fn preview_session(setup: PreviewSetup) -> Vec<u8> {
         let p = S_PLAYERS + i * SP_SIZE;
         let playing = i < PLAYERS;
         s[p + SP_PRESENT] = u8::from(playing);
-        // The others are the same fighter: nothing more to load, and they leave before the first frame.
-        s[p + SP_KIND] = if playing { setup.kind } else { 0xff };
-        s[p + SP_COSTUME] = if playing { setup.costume } else { 0 };
+        // The others leave before the first frame.
+        s[p + SP_KIND] = match i {
+            0 => setup.kind,
+            _ if playing => GONE_KIND,
+            _ => 0xff,
+        };
+        s[p + SP_COSTUME] = if i == 0 { setup.costume } else { 0 };
         s[p + SP_TEAM] = NO_TEAM;
     }
     s[S_TEAMS] = 0;
@@ -269,6 +276,7 @@ mod tests {
         assert_eq!(u16::from_be_bytes([s[8], s[9]]), 0x21);
         assert_eq!(s[0x0b], 3);
         assert_eq!([s[0x0d], s[0x0e]], [0x14, 2]);
+        assert_eq!([s[0x0c + 0x80 + 1], s[0x0c + 0x100 + 1]], [GONE_KIND, GONE_KIND]);
         assert_eq!(s[0x0c + 3 * 0x80], 0);
         assert_eq!([s[0x220], s[0x221]], [1, 0]);
         let list = chunks(&build_preview_replay(SETUP));

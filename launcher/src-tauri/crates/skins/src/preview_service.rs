@@ -28,8 +28,9 @@ const LOG: Scope = Scope::new("skins/preview");
 
 /// Project+'s folder on its card.
 const PPLUS_ROOT: &str = "/Project+";
-/// A preview whose Dolphin says nothing new for this long is given up (a boot that hangs).
-const STALL: Duration = Duration::from_secs(90);
+/// A preview whose Dolphin says nothing new for this long is given up (a boot or a game that
+/// hangs). One takes about 2 s once the Dolphin is up, and its status moves all along.
+const STALL: Duration = Duration::from_secs(20);
 /// The preview's Dolphin stays this long for the next costume, then goes.
 const IDLE_CLOSE: Duration = Duration::from_secs(120);
 /// The videos kept (the oldest go).
@@ -56,6 +57,8 @@ pub struct PreviewDeps {
 pub const SUPERSEDED: &str = "superseded";
 /// What a prefetch answers when a player's request is waiting.
 pub const SKIPPED: &str = "skipped";
+/// What a prefetch answers for a preview that failed before in this run.
+pub const FAILED_BEFORE: &str = "failed before";
 
 struct Prepared {
     replay: Vec<u8>,
@@ -105,6 +108,8 @@ pub struct SkinPreviewService {
     waiting: AtomicUsize,
     /// The number of the newest player's request.
     latest: AtomicU64,
+    /// The keys of the previews that failed in this run.
+    failed: Mutex<std::collections::HashSet<String>>,
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
@@ -131,6 +136,7 @@ impl SkinPreviewService {
             state: Mutex::new(State::default()),
             waiting: AtomicUsize::new(0),
             latest: AtomicU64::new(0),
+            failed: Mutex::new(std::collections::HashSet::new()),
         })
     }
 
@@ -158,6 +164,10 @@ impl SkinPreviewService {
         if prepared.cached {
             return Ok(prepared.video);
         }
+        // (One that failed this run is not made ahead again: a hang costs the stall's wait.)
+        if req.prefetch && self.failed.lock().unwrap().contains(&prepared.key) {
+            return Err(FAILED_BEFORE.into());
+        }
         let _turn = self.turn.lock().await;
         match &ticket {
             Some(t) if !t.newest() => return Err(SUPERSEDED.into()),
@@ -167,7 +177,11 @@ impl SkinPreviewService {
         drop(ticket);
         let waited = started.elapsed();
         let what = format!("{}/{}{}{}", req.kind, req.slot, if req.file.is_some() { " (a file tried)" } else { "" }, if req.prefetch { " ahead" } else { "" });
+        let key = prepared.key.clone();
         let result = self.render(prepared).await;
+        if result.is_err() {
+            self.failed.lock().unwrap().insert(key);
+        }
         LOG.info(format!(
             "Preview {what}: {} in {} ms (waited {} ms for its turn)",
             if result.is_ok() { "made" } else { "failed" },

@@ -1,9 +1,9 @@
 """Skin previews (docs/design/skins.md §3): a made-up replay played with the comm file's `"preview":
 true`, and a card read through an SD card overlay (`[Core] WiiSDCardOverlay`).
 
-The replay is the launcher's (launcher/src/skins/preview_replay.ts, the same bytes): three ports
-on Smashville in a time match, port 1 the previewed fighter walking left and back as far, ports 2
-and 3 carrying the gone marker from the first frame. It has no recording's state (sync block, task
+The replay is the launcher's (ppo-skins preview_replay.rs, the same bytes): three ports on
+Smashville in a time match, port 1 the previewed fighter walking left and back as far, ports 2
+and 3 Mario, carrying the gone marker from the first frame. It has no recording's state (sync block, task
 order, init block): preview mode plays the game's own.
 
 - test_preview_walks: the fighter walks left and comes back where it started, the other two are
@@ -37,7 +37,7 @@ pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
 ART = ROOT / "run" / "artifacts" / "skin_preview"
 SMASHVILLE = 0x21
 FRAMES = 400
-# preview_replay.ts WALK: [first, end, stick X]
+# preview_replay.rs WALK: [first, end, stick X]
 WALK = [(165, 245, -0x50), (275, 355, 0x50), (381, 384, -0x30)]
 
 
@@ -57,8 +57,9 @@ def _session(kind: int, costume: int, stage: int) -> bytes:
     for i in range(4):
         p = 0x0C + i * 0x80
         s[p] = 1 if i < 3 else 0
-        s[p + 1] = kind if i < 3 else 0xFF
-        s[p + 2] = costume if i < 3 else 0
+        # The others are Mario (preview_replay.rs GONE_KIND): three Peaches hang at the first frame.
+        s[p + 1] = kind if i == 0 else 0x00 if i < 3 else 0xFF
+        s[p + 2] = costume if i == 0 else 0
         s[p + 3] = 0xFF
     s[0x220:0x227] = bytes([1, 0, 3, 5, 10, 1, 1])  # valid, time, 3 stocks, 5 min, 1.0x, TA, pause
     return bytes(s)
