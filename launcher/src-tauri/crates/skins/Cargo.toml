@@ -1,0 +1,29 @@
+[package]
+name = "ppo-skins"
+description = "The Skins tab (docs/design/skins.md): a fighter's costumes previewed by the game itself in the render Dolphin, a costume file tried through a card overlay, and the Project+ HD textures in one click"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# fat32_writer: Masquerade's lists read, the tried costume written into an overlay.
+ppo-brawl-assets = { path = "../brawl_assets" }
+# RenderDolphin, CardOverlay, ReplayPlaybackStatus.
+ppo-dolphin-base = { path = "../dolphin_base" }
+# remote_zip: the HD pack's textures read out of the GitHub release; AbortController.
+ppo-dolphin-install = { path = "../dolphin_install" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+sha2 = "0.11"
+flate2 = { version = "1", features = ["zlib-rs"] }
+crc32fast = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

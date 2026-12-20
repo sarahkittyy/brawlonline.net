@@ -1,8 +1,10 @@
 // The Skins tab (docs/design/skins.md): previews of a fighter's costumes rendered by the game, and
 // the Project+ HD texture pack.
-import type { HdTexturesState } from "./hd_textures";
-
-export type { HdTexturesState };
+export type HdTexturesState = {
+  installed: boolean;
+  /** Dolphin's custom textures are on (they show in game). */
+  enabled: boolean;
+};
 
 export type SkinPreviewRequest = {
   /** gmCharacterKind. */

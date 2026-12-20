@@ -553,6 +553,40 @@ impl SpectateDolphin for DolphinManager {
     }
 }
 
+impl ppo_skins::setup::SkinsDolphin for DolphinManager {
+    fn netplay_user_folder(&self) -> String {
+        DolphinManager::netplay_user_folder(self)
+    }
+
+    fn launch_skin_preview_dolphin(&self, overlay: Option<ppo_dolphin_base::netplay_args::CardOverlay>) -> Arc<dyn ppo_dolphin_base::render_queue::RenderDolphin> {
+        DolphinManager::launch_skin_preview_dolphin(self, overlay)
+    }
+
+    fn render_busy(&self) -> bool {
+        DolphinManager::render_busy(self)
+    }
+
+    fn custom_textures_on(&self) -> BoxFuture<'static, bool> {
+        let user = DolphinManager::netplay_user_folder(self);
+        async move { ppo_dolphin_mods::mod_textures::read_hires_textures_setting(&user).await == Some(true) }.boxed()
+    }
+
+    /// GFX.ini's other lines are kept (Graphics > Advanced > Load Custom Textures).
+    fn set_custom_textures(&self, on: bool) -> BoxFuture<'static, Result<(), String>> {
+        let file = node_path::join(&[&DolphinManager::netplay_user_folder(self), "Config", "GFX.ini"]);
+        async move {
+            let text = tokio::fs::read_to_string(&file).await.unwrap_or_default();
+            let value = if on { "True" } else { "False" };
+            let next = ppo_brawlback::ini_text::set_ini_values(&text, &[("Settings", &[("HiresTextures", value)])]);
+            ppo_common::fs_stat::create_dir_all_async(node_path::dirname(&file)).await.map_err(|e| e.to_string())?;
+            let tmp = format!("{file}.tmp");
+            tokio::fs::write(&tmp, next).await.map_err(|e| e.to_string())?;
+            tokio::fs::rename(&tmp, &file).await.map_err(|e| e.to_string())
+        }
+        .boxed()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

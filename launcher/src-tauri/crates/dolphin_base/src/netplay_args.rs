@@ -158,6 +158,34 @@ pub fn build_render_input_display_args(input_display: ppo_common::input_display:
     ]
 }
 
+/// Changes to the SD card a render Dolphin reads, kept in a file beside it, never written into the
+/// card (Dolphin's `[Core] WiiSDCardOverlay`, SDCardOverlayStorage): the Skins tab's costume being
+/// tried (ppo-skins). `write` gets the card the Dolphin boots and answers the overlay file it wrote.
+#[derive(Clone)]
+pub struct CardOverlay {
+    /// What the overlay holds: a Dolphin started with another key (or none) starts again.
+    pub key: String,
+    pub write: std::sync::Arc<dyn Fn(String) -> futures::future::BoxFuture<'static, Result<String, String>> + Send + Sync>,
+}
+
+impl std::fmt::Debug for CardOverlay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CardOverlay").field("key", &self.key).finish()
+    }
+}
+
+/// A render Dolphin making the Skins tab's previews (ppo-skins): never the input display, and the
+/// card read through `overlay` when a costume is tried.
+#[derive(Debug, Clone, Default)]
+pub struct SkinPreview {
+    pub overlay: Option<CardOverlay>,
+}
+
+/// The command line's part for an overlay file.
+pub fn card_overlay_args(file: &str) -> Vec<String> {
+    vec!["-C".to_string(), format!("Dolphin.Core.WiiSDCardOverlay={file}")]
+}
+
 /// The internal resolution a video's height needs: the game's 528 lines scaled to at least it.
 pub fn render_internal_resolution(resolution: ClipResolution) -> u32 {
     resolution.div_ceil(528)

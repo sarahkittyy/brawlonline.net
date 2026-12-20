@@ -38,6 +38,7 @@ ppo-dolphin-install = { path = "../crates/dolphin_install" }
 ppo-dolphin-mods = { path = "../crates/dolphin_mods" }
 ppo-dolphin-games = { path = "../crates/dolphin_games" }
 ppo-project-punch = { path = "../crates/project_punch" }
+ppo-skins = { path = "../crates/skins" }
 ppo-emissary = { path = "../crates/emissary" }
 ppo-game-assets = { path = "../crates/game_assets" }
 # Random bytes for the update engine (the version ppo-main uses).

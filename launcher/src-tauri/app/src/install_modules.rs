@@ -419,6 +419,8 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             },
         );
     }
+    // The Skins tab (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures.
+    ppo_skins::setup::setup(registry, events.clone(), ppo_skins::setup::SkinsSetup { dolphin: Arc::new(dolphin.clone()), user_data: user_data.clone() });
     {
         let ready = s.ready.wait();
         tokio::spawn(async move {

@@ -18,6 +18,26 @@ use std::path::Path;
 use ppo_common::node_error::NodeError;
 
 use crate::fat32::{lfn_checksum, read_at, write_at};
+
+/// What a volume reads and writes: positioned reads and writes, and a sync. A file is one; the skin
+/// previews' card overlay (ppo-skins card_overlay.rs) is another, which keeps the writes in memory.
+pub trait VolumeIo: Send + Sync {
+    fn read_at(&self, buf: &mut [u8], position: u64) -> std::io::Result<usize>;
+    fn write_at(&self, buf: &[u8], position: u64) -> std::io::Result<usize>;
+    fn sync(&self) -> std::io::Result<()>;
+}
+
+impl VolumeIo for File {
+    fn read_at(&self, buf: &mut [u8], position: u64) -> std::io::Result<usize> {
+        read_at(self, buf, position)
+    }
+    fn write_at(&self, buf: &[u8], position: u64) -> std::io::Result<usize> {
+        write_at(self, buf, position)
+    }
+    fn sync(&self) -> std::io::Result<()> {
+        self.sync_all()
+    }
+}
 use crate::js::{
     buffer_alloc, copy_into, latin1, latin1_bytes, pad_end, put_u16le, put_u32le, read_u16le, read_u32le, subarray,
     trim_end, utf16_len, Error, Result,
@@ -127,7 +147,7 @@ struct DirSlots {
 }
 
 pub struct Fat32Volume {
-    fh: Option<File>,
+    fh: Option<Box<dyn VolumeIo>>,
     /// The changed FAT sectors, in the order they were first added. `None` is `NaN`: the sector of
     /// `setFat(undefined, ...)` (see `free_slots`).
     dirty_fat_sectors: Vec<Option<i64>>,
@@ -176,7 +196,7 @@ fn open_image(path: &Path, writable: bool) -> Result<File> {
     }
 }
 
-fn read_exactly(fh: Option<&File>, pos: i64, len: i64) -> Result<Vec<u8>> {
+fn read_exactly(fh: Option<&dyn VolumeIo>, pos: i64, len: i64) -> Result<Vec<u8>> {
     let mut buf = buffer_alloc(len)?;
     let mut done = 0usize;
     while done < buf.len() {
@@ -184,7 +204,7 @@ fn read_exactly(fh: Option<&File>, pos: i64, len: i64) -> Result<Vec<u8>> {
             return Err(Error::node(NodeError::with_code("EBADF", "file closed")));
         };
         let bytes_read =
-            read_at(fh, &mut buf[done..], (pos + done as i64) as u64).map_err(|e| Error::io_call(&e, "read"))?;
+            fh.read_at(&mut buf[done..], (pos + done as i64) as u64).map_err(|e| Error::io_call(&e, "read"))?;
         if bytes_read == 0 {
             return Err(Error::fat(format!("short read at 0x{:x}", pos + done as i64)));
         }
@@ -203,11 +223,16 @@ impl Fat32Volume {
     pub fn open_with(image_path: impl AsRef<Path>, writable: bool) -> Result<Fat32Volume> {
         let fh = open_image(image_path.as_ref(), writable)?;
         // An error closes the file (it is dropped).
-        Fat32Volume::from_handle(fh, writable)
+        Fat32Volume::from_handle(Box::new(fh), writable)
     }
 
-    fn from_handle(fh: File, writable: bool) -> Result<Fat32Volume> {
-        let read = |pos: i64, len: i64| read_exactly(Some(&fh), pos, len);
+    /// A volume over `io` instead of a file (an image whose writes go elsewhere).
+    pub fn open_io(io: Box<dyn VolumeIo>, writable: bool) -> Result<Fat32Volume> {
+        Fat32Volume::from_handle(io, writable)
+    }
+
+    fn from_handle(fh: Box<dyn VolumeIo>, writable: bool) -> Result<Fat32Volume> {
+        let read = |pos: i64, len: i64| read_exactly(Some(fh.as_ref()), pos, len);
         let s0 = read(0, 512)?;
         let mut base: i64 = -1;
         if looks_like_fat32_bpb(&s0)? {
@@ -305,7 +330,7 @@ impl Fat32Volume {
     // ------------------------------------------------------------------ low level
 
     fn read(&self, pos: i64, len: i64) -> Result<Vec<u8>> {
-        read_exactly(self.fh.as_ref(), pos, len)
+        read_exactly(self.fh.as_deref(), pos, len)
     }
 
     /// `this.write(NaN, data)`: Node's `fh.write(data, done, length, NaN)` writes where the file is and moves it on.
@@ -319,7 +344,7 @@ impl Fat32Volume {
                 return Err(Error::node(NodeError::with_code("EBADF", "file closed")));
             };
             let bytes_written =
-                write_at(fh, &data[done..], self.cursor as u64).map_err(|e| Error::io_call(&e, "write"))?;
+                fh.write_at(&data[done..], self.cursor as u64).map_err(|e| Error::io_call(&e, "write"))?;
             self.cursor += bytes_written as i64;
             done += bytes_written;
         }
@@ -337,7 +362,7 @@ impl Fat32Volume {
                 return Err(Error::node(NodeError::with_code("EBADF", "file closed")));
             };
             let bytes_written =
-                write_at(fh, &data[done..], (pos + done as i64) as u64).map_err(|e| Error::io_call(&e, "write"))?;
+                fh.write_at(&data[done..], (pos + done as i64) as u64).map_err(|e| Error::io_call(&e, "write"))?;
             done += bytes_written;
         }
         self.unsynced = true;
@@ -628,7 +653,7 @@ impl Fat32Volume {
         }
         if self.unsynced {
             match &self.fh {
-                Some(fh) => fh.sync_all().map_err(|e| Error::io_call(&e, "fsync"))?,
+                Some(fh) => fh.sync().map_err(|e| Error::io_call(&e, "fsync"))?,
                 None => return Err(Error::node(NodeError::with_code("EBADF", "file closed"))),
             }
             self.unsynced = false;

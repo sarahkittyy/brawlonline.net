@@ -7,7 +7,7 @@ import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
-import { PREVIEW_KINDS } from "@skins/costume_slots";
+import { PREVIEW_KINDS } from "@skins/kinds";
 import type { HdTexturesProgress, HdTexturesState } from "@skins/types";
 import { clsx } from "clsx";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +19,7 @@ import styles from "./skins_page.module.css";
 
 /**
  * The Skins tab (docs/design/skins.md): a fighter's costumes as the game shows them, walking on a stage (a video the
- * render Dolphin makes, skins/preview_service.ts), a costume file tried in a slot, and the Project+ HD textures.
+ * render Dolphin makes, ppo-skins preview_service.rs), a costume file tried in a slot, and the Project+ HD textures.
  */
 export const SkinsPage = () => {
   const icons = useHasStockIcons();
@@ -34,7 +34,7 @@ export const SkinsPage = () => {
 
   useEffect(() => {
     let live = true;
-    void window.electron.skins.slotCount(kind).then((n) => live && setSlots(n));
+    void window.launcher.skins.slotCount(kind).then((n) => live && setSlots(n));
     return () => {
       live = false;
     };
@@ -45,7 +45,7 @@ export const SkinsPage = () => {
     let url: string | null = null;
     setBusy(true);
     setError(null);
-    void window.electron.skins
+    void window.launcher.skins
       .preview({ kind, slot, file: file ?? undefined })
       .then((result) => {
         if (!live) {
@@ -128,7 +128,7 @@ export const SkinsPage = () => {
               const f = e.target.files?.[0];
               e.target.value = "";
               if (f) {
-                setFile(window.electron.utils.getFilePath(f));
+                setFile(window.launcher.utils.getFilePath(f));
               }
             }}
           />
@@ -145,14 +145,14 @@ const HdTextures = () => {
   const [progress, setProgress] = useState<HdTexturesProgress>({ state: "idle", current: 0, total: 0 });
 
   const refresh = () =>
-    void window.electron.skins.hdTexturesState().then(({ progress: p, ...s }) => {
+    void window.launcher.skins.hdTexturesState().then(({ progress: p, ...s }) => {
       setState(s);
       setProgress(p);
     });
 
   useEffect(() => {
     refresh();
-    return window.electron.skins.onHdTexturesProgress((p) => {
+    return window.launcher.skins.onHdTexturesProgress((p) => {
       setProgress(p);
       if (p.state !== "installing") {
         refresh();
@@ -174,14 +174,14 @@ const HdTextures = () => {
             variant={progress.total > 0 ? "determinate" : "indeterminate"}
             value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
           />
-          <Button size="small" onClick={() => void window.electron.skins.cancelHdTextures()}>
+          <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
             {Messages.cancel()}
           </Button>
         </>
       )}
       {!installing && progress.state === "error" && <Alert severity="error">{progress.error}</Alert>}
       {!installing && !state.installed && (
-        <Button variant="contained" size="small" onClick={() => void window.electron.skins.installHdTextures()}>
+        <Button variant="contained" size="small" onClick={() => void window.launcher.skins.installHdTextures()}>
           {progress.state === "error" ? Messages.retry() : Messages.install()}
         </Button>
       )}
@@ -189,10 +189,10 @@ const HdTextures = () => {
         <>
           <Switch
             checked={state.enabled}
-            onChange={(_, on) => void window.electron.skins.setCustomTextures(on).then(refresh)}
+            onChange={(_, on) => void window.launcher.skins.setCustomTextures(on).then(refresh)}
             inputProps={{ "aria-label": Messages.hdTextures() }}
           />
-          <Button size="small" onClick={() => void window.electron.skins.removeHdTextures().then(refresh)}>
+          <Button size="small" onClick={() => void window.launcher.skins.removeHdTextures().then(refresh)}>
             {Messages.remove()}
           </Button>
         </>

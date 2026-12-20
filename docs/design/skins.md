@@ -27,14 +27,15 @@ the first slot first, ending at the pair whose colour byte is 0x0C. `<id>` is Ma
 cosmetic id in decimal (Mario 00 ... Game & Watch 18, Ganondorf 20, Mewtwo 40, Roy 41, Knuckles
 42; the card's `_IDs and Info.txt`), not gmCharacterKind. File numbers are decimal in the name
 (0x0F is `FitMario15.pac`). Game & Watch has one model per range of numbers (00-19 file 00,
-20-29 file 01, 30-39 file 02, 40 and up file 03; P+'s `LoadFlags.asm`). `launcher/src/skins/
-costume_slots.ts` has the table for P+'s 42 fighters.
+20-29 file 01, 30-39 file 02, 40 and up file 03; P+'s `LoadFlags.asm`). The launcher's
+`ppo-skins` crate (`launcher/src-tauri/crates/skins/src/costume_slots.rs`) has the table for P+'s 42
+fighters; the page's list of them is `launcher/src/skins/kinds.ts`.
 
 The CSS slot index is what SESSION and the replay carry as the costume.
 
 ## 3. The preview
 
-### 3.1 The replay (`launcher/src/skins/preview_replay.ts`)
+### 3.1 The replay (`crates/skins/src/preview_replay.rs`)
 
 A .brep (format 1.0) with INFO, a SETP whose SESSION is built from scratch, and FRMS chunks:
 
@@ -78,22 +79,29 @@ Ranges are sorted, apart and inside the card; at most 256 MB and 1M ranges, othe
 is refused and the card is read as it is.
 
 The launcher writes overlays with its FAT32 writer on a handle whose writes stay in memory
-(`launcher/src/skins/card_overlay.ts`, `Fat32Volume.openHandle`): `writeFile` the costume at the
+(`crates/skins/src/card_overlay.rs`: `Fat32Volume::open_io` over an `OverlayIo`, ppo-brawl-assets'
+`VolumeIo` trait whose writes stay in memory by sector): `write_file` the costume at the
 slot's path, flush, and the written sectors (file clusters, directory entry, both FATs, FSInfo)
 are the overlay. A 430 KB costume makes a 436 KB overlay in about 0.1 s.
 
 ### 3.4 The launcher side
 
-- `SkinPreviewService` (`launcher/src/skins/preview_service.ts`) writes the replay, and an overlay
+The launcher side is Rust (the crate `ppo-skins`, set up in `app/src/install_modules.rs`); the page
+calls it through `window.launcher.skins` (`launcher/src/skins/api.ts`, `ipc.ts`, `types.ts`). What it
+needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
+`crates/dolphin/src/for_others.rs`.
+
+- `SkinPreviewService` (`crates/skins/src/preview_service.rs`) writes the replay, and an overlay
   when a file is tried, then asks the render Dolphin for one clip (`mode: "render"`, 480 lines,
   silent, `preview: true`). Videos are kept in `<userData>/skins/previews/<key>.mp4` (key: the
   replay's bytes, the tried file's hash and slot path, the card's size and time), so a costume
   seen once shows at once. At most 200 are kept. One preview at a time.
-- It is the render Dolphin (one User folder, `DolphinManager.launchSkinPreviewDolphin`), so a
+- It is the render Dolphin (one User folder, `DolphinManager::launch_skin_preview_dolphin`), so a
   preview is refused while a render (Replays' videos) runs. The Dolphin stays open for 2 minutes
   for the next costume. One started with another overlay, or none, starts again (the overlay's key
-  is in its render settings). The overlay is written after the card is prepared, against the card
-  as that Dolphin boots it.
+  is in its render settings, `render_text`). The overlay (`ppo_dolphin_base::netplay_args::CardOverlay`:
+  a key and a writer) is written in `start_playback_instance` after the card is prepared, against
+  the card as that Dolphin boots it.
 - The Skins tab (`launcher/src/renderer/pages/skins/`) has a fighter grid (stock icons), the
   looping muted video, the CSS slots as numbered buttons, a "try a costume file" button (.pac),
   and the HD textures row. The video is zoomed 1.5x on the fighter so the HUD (three damage
@@ -103,18 +111,18 @@ are the overlay. A 430 KB costume makes a 436 KB overlay in about 0.1 s.
 
 ## 4. Project+ HD textures
 
-`launcher/src/skins/hd_textures.ts`. The P+ team's pack is a release asset of
+`crates/skins/src/hd_textures.rs`. The P+ team's pack is a release asset of
 `Project-Plus-Development-Team/Project-Plus-Dolphin` (v3.2.1b; v3.2.0 and v3.2.1 have the same
 270,342,223-byte archive). It holds 4,756 .dds files (602 MB unpacked) under
 `Project+ v3.2 HD Textures For Dolphin/Load/Textures/RSBE01/`.
 
 - Install reads only the texture entries out of the archive with Range requests
-  (`dolphin/brawlback/remote_zip.ts`), each CRC-checked, into
+  (ppo-dolphin-install's `remote_zip`), each CRC-checked, into
   `<netplay User>/Load/Textures/RSBE01/Project+ HD`; a stopped install goes on where it was. The
   archive's size and the SHA-256 of its file list (sorted "name, CRC, size" lines) are pinned, so
   a changed upload is refused. Names leaving the folder are refused. Then the netplay Dolphin's
   custom textures are turned on (GFX.ini `[Settings] HiresTextures`), and replays and renders use
-  the pack too (playback_textures.ts). Measured: 39 s on this connection.
+  the pack too (playback_textures). Measured: 39 s on this connection.
 - On/off switches that setting; Remove deletes only the pack's folder.
 - EmissaryRecomp is not covered yet: it reads `UserData/texture_replacements`, which the launcher
   would link to the same folder.
@@ -136,6 +144,6 @@ are the overlay. A 430 KB costume makes a 436 KB overlay in about 0.1 s.
   launcher's) walks left and back to where it started with the other two fighters taken out; the
   plugin taken off the card and given back only through an overlay plays the preview (Dolphin
   read the overlay).
-- `launcher/src/skins/*.test.ts`: the replay's chunks and SESSION, costume paths, the overlay
+- `cargo test -p ppo-skins`: the replay's chunks and SESSION, costume paths, the overlay
   (applied to the card, the FAT reads the new file and checks clean, the card is unchanged), the
   service (cache, overlay, refusals), the HD pack's file filter and list hash.

@@ -28,6 +28,8 @@ ppo-replays = { path = "../replays" }
 ppo-brawlback = { path = "../brawlback" }
 ppo-main = { path = "../main" }
 ppo-project-punch = { path = "../project_punch" }
+# SkinsDolphin (the Skins tab's previews and HD textures).
+ppo-skins = { path = "../skins" }
 ppo-spectate = { path = "../spectate" }
 ppo-game-assets = { path = "../game_assets" }
 futures.workspace = true

@@ -505,6 +505,7 @@ dependencies = [
  "ppo-project-punch",
  "ppo-replays",
  "ppo-settings",
+ "ppo-skins",
  "ppo-social",
  "ppo-spectate",
  "rfd",
@@ -3779,6 +3780,7 @@ dependencies = [
  "ppo-project-punch",
  "ppo-replays",
  "ppo-settings",
+ "ppo-skins",
  "ppo-spectate",
  "regex",
  "serde",
@@ -4051,6 +4053,26 @@ dependencies = [
  "ppo-platform",
  "serde",
  "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "ppo-skins"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "crc32fast",
+ "flate2",
+ "futures",
+ "ppo-brawl-assets",
+ "ppo-common",
+ "ppo-core",
+ "ppo-dolphin-base",
+ "ppo-dolphin-install",
+ "ppo-ipc",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
  "tokio",
 ]
 
