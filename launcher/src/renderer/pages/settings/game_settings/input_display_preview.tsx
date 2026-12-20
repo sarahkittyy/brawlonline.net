@@ -14,13 +14,12 @@ const PICTURE_ASPECT = 16 / 9;
 
 const OUTLINE = "rgba(255, 255, 255, 0.78)";
 const BODY = "rgba(255, 255, 255, 0.27)";
-const IDLE = "rgba(0, 0, 0, 0.31)";
+const IDLE = "rgba(16, 18, 36, 0.67)";
 const LABEL = "rgba(255, 255, 255, 0.9)";
 
 /** One controller as the game draws it (core/ui InputDisplayUI.cpp), at rest, on its 200 x 100 canvas. */
 export const InputDisplayDrawing = ({ controller }: { controller: InputDisplayController }) => (
   <svg viewBox="0 0 200 100" width="100%" height="100%" style={{ display: "block" }}>
-    <rect x={0} y={0} width={200} height={100} rx={8} fill="rgba(0, 0, 0, 0.43)" />
     {INPUT_DISPLAY_LAYOUTS[controller].map((e, i) => (
       <Element key={i} e={e} />
     ))}
@@ -44,7 +43,7 @@ const Label = ({ x, y, size, text }: { x: number; y: number; size: number; text:
   ) : null;
 
 const Element = ({ e }: { e: InputDisplayElement }) => {
-  const line = 1.3;
+  const line = 2;
   switch (e.kind) {
     case "body":
       return (

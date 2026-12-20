@@ -158,10 +158,11 @@ const char* TypeName(Type type)
   }
 }
 
-constexpr ImU32 BACKDROP = IM_COL32(0, 0, 0, 110);
 constexpr ImU32 OUTLINE = IM_COL32(255, 255, 255, 200);
 constexpr ImU32 BODY = IM_COL32(255, 255, 255, 70);
-constexpr ImU32 IDLE = IM_COL32(0, 0, 0, 80);
+// No backdrop behind the controller: its parts stand on the game by themselves, so they are
+// filled dark and outlined thick enough to read on a bright stage.
+constexpr ImU32 IDLE = IM_COL32(16, 18, 36, 170);
 constexpr ImU32 LABEL = IM_COL32(255, 255, 255, 230);
 constexpr ImU32 LABEL_PRESSED = IM_COL32(20, 20, 20, 255);
 // Port colours, as the game's (P1 red, P2 blue, P3 yellow, P4 green).
@@ -208,11 +209,10 @@ void DrawBox(ImDrawList* dl, const Box& box, float scale, bool label_port)
 {
   const float k = box.w / CANVAS_W;
   const auto at = [&](float x, float y) { return ImVec2(box.min.x + x * k, box.min.y + y * k); };
-  const float line = std::max(1.0f, 1.3f * scale);
+  const float line = std::max(1.5f, 2.0f * scale);
   const Pad& p = box.pad;
   const auto pressed = [&](u32 mask) { return mask != 0 && (p.buttons & mask) == mask; };
 
-  dl->AddRectFilled(box.min, at(CANVAS_W, CANVAS_W / 2), BACKDROP, 8.0f * k);
   if (label_port && p.port >= 0 && p.port < 4)
     DrawLabel(dl, at(14, 92), 11.0f * k, fmt::format("P{}", p.port + 1).c_str(), PORT_COLORS[p.port]);
 
