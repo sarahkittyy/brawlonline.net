@@ -13,7 +13,7 @@ import React from "react";
 import { useInputDisplay } from "@/lib/hooks/use_settings";
 import { useServices } from "@/services";
 
-import { SettingButton, SettingToggle } from "../settings_kit";
+import { SettingButton, SettingsSearchContext, SettingToggle } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 import { InputDisplayPreview } from "./input_display_preview";
 
@@ -28,7 +28,11 @@ export function detectedController(controllers: DolphinControllers | null): Inpu
   return extension === "nunchuk" ? "nunchuk" : extension === "classic" ? "classic" : "wiimote";
 }
 
-/** The preview of the game's picture: the box is dragged and resized here, kept on Confirm. */
+/** Inside the dialog the page's search hides nothing. */
+const NO_SEARCH = { query: "", showAll: true };
+
+/** The preview of the game's picture: the box is dragged and resized here, and Show in replays switched under it,
+ * both kept on Confirm. */
 const CustomizeDialog = ({
   open,
   value,
@@ -50,7 +54,11 @@ const CustomizeDialog = ({
     // Only as it opens: the setting changing meanwhile does not undo the player's drag.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const changed = draft.x !== value.x || draft.y !== value.y || draft.width !== value.width;
+  const changed =
+    draft.x !== value.x ||
+    draft.y !== value.y ||
+    draft.width !== value.width ||
+    inputDisplayInReplays(draft) !== inputDisplayInReplays(value);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth={true}>
@@ -62,6 +70,21 @@ const CustomizeDialog = ({
         style={{ overflowX: "hidden" }}
       >
         <InputDisplayPreview value={draft} controller={controller} onChange={setDraft} />
+        <SettingsSearchContext.Provider value={NO_SEARCH}>
+          <div
+            css={css`
+              margin-top: 16px;
+            `}
+          >
+            <SettingToggle
+              icon={<SlowMotionVideoIcon />}
+              label={Messages.inputDisplayInReplays()}
+              value={inputDisplayInReplays(draft)}
+              onChange={(replays) => setDraft((d) => ({ ...d, replays }))}
+              switchTestId="input-display-replays"
+            />
+          </div>
+        </SettingsSearchContext.Provider>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} color="secondary">
@@ -84,9 +107,9 @@ const CustomizeDialog = ({
 
 /**
  * Settings > Game > Input Display (card 775): its switch, and Customize, which opens the preview of
- * the game's picture with the box to drag and resize (Confirm keeps it). Show in replays: replays,
- * spectated games and the videos rendered from replays show it, whatever the switch (as the switch
- * until it is set). Changes reach a running game at once.
+ * the game's picture with the box to drag and resize and, under it, Show in replays (Confirm keeps
+ * both). Show in replays: replays, spectated games and the videos rendered from replays show it,
+ * whatever the switch (as the switch until it is set). Changes reach a running game at once.
  */
 export const InputDisplaySetting = () => {
   const [stored, setStored] = useInputDisplay();
@@ -116,19 +139,21 @@ export const InputDisplaySetting = () => {
         onChange={(enabled) => void setStored({ ...value, enabled })}
         extra={<SettingButton onClick={() => setCustomizing(true)}>{Messages.inputDisplayCustomize()}</SettingButton>}
       />
-      <SettingToggle
-        icon={<SlowMotionVideoIcon />}
-        label={Messages.inputDisplayInReplays()}
-        value={inputDisplayInReplays(value)}
-        onChange={(replays) => void setStored({ ...value, replays })}
-        switchTestId="input-display-replays"
-      />
       <CustomizeDialog
         open={customizing}
         value={value}
         controller={controller}
         onClose={() => setCustomizing(false)}
-        onConfirm={(next) => void setStored({ ...value, x: next.x, y: next.y, width: next.width })}
+        onConfirm={(next) =>
+          void setStored({
+            ...value,
+            x: next.x,
+            y: next.y,
+            width: next.width,
+            // Left unset (following the Input Display switch) until the player changes it here.
+            ...(inputDisplayInReplays(next) !== inputDisplayInReplays(value) ? { replays: next.replays } : {}),
+          })
+        }
       />
     </>
   );
