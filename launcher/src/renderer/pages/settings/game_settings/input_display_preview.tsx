@@ -16,6 +16,10 @@ const OUTLINE = "rgba(255, 255, 255, 0.78)";
 const BODY = "rgba(255, 255, 255, 0.27)";
 const IDLE = "rgba(16, 18, 36, 0.67)";
 const LABEL = "rgba(255, 255, 255, 0.9)";
+const LIGHT_PART = "rgb(222, 222, 222)"; // input_display.ts LIGHT
+
+/** A coloured part (A, B, Z, the C-stick, a Wii Remote's A and B) is outlined in its colour, as in game. */
+const rim = (color: string) => (color === LIGHT_PART ? OUTLINE : color);
 
 /** One controller as the game draws it (core/ui InputDisplayUI.cpp), at rest, on its 200 x 100 canvas. */
 export const InputDisplayDrawing = ({ controller }: { controller: InputDisplayController }) => (
@@ -61,7 +65,7 @@ const Element = ({ e }: { e: InputDisplayElement }) => {
     case "circle":
       return (
         <g>
-          <circle cx={e.cx} cy={e.cy} r={e.r} fill={IDLE} stroke={OUTLINE} strokeWidth={line} />
+          <circle cx={e.cx} cy={e.cy} r={e.r} fill={IDLE} stroke={rim(e.color)} strokeWidth={line} />
           <Label x={e.cx} y={e.cy} size={Math.max(e.r * 1.25, 7)} text={e.label} />
         </g>
       );
@@ -76,7 +80,7 @@ const Element = ({ e }: { e: InputDisplayElement }) => {
             height={e.y1 - e.y0}
             rx={r}
             fill={IDLE}
-            stroke={OUTLINE}
+            stroke={rim(e.color)}
             strokeWidth={line}
           />
           <Label x={(e.x0 + e.x1) / 2} y={(e.y0 + e.y1) / 2} size={7.5} text={e.label} />
@@ -132,11 +136,11 @@ const Element = ({ e }: { e: InputDisplayElement }) => {
             return `${e.cx + Math.cos(angle) * e.r},${e.cy + Math.sin(angle) * e.r}`;
           }).join(" ")}
           fill={IDLE}
-          stroke={OUTLINE}
+          stroke={rim(e.color)}
           strokeWidth={line}
         />
       ) : (
-        <circle cx={e.cx} cy={e.cy} r={e.r} fill={IDLE} stroke={OUTLINE} strokeWidth={line} />
+        <circle cx={e.cx} cy={e.cy} r={e.r} fill={IDLE} stroke={rim(e.color)} strokeWidth={line} />
       );
       return (
         <g>

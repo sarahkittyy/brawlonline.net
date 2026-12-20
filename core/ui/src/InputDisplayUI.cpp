@@ -212,6 +212,10 @@ void DrawBox(ImDrawList* dl, const Box& box, float scale, bool label_port)
   const float line = std::max(1.5f, 2.0f * scale);
   const Pad& p = box.pad;
   const auto pressed = [&](u32 mask) { return mask != 0 && (p.buttons & mask) == mask; };
+  // A coloured part (A, B, Z, the C-stick, a Wii Remote's A and B) is outlined in its colour.
+  const auto rim = [](const Element& e) {
+    return e.color != 0 && e.color != LIGHT ? e.color : OUTLINE;
+  };
 
   if (label_port && p.port >= 0 && p.port < 4)
     DrawLabel(dl, at(14, 92), 11.0f * k, fmt::format("P{}", p.port + 1).c_str(), PORT_COLORS[p.port]);
@@ -227,7 +231,7 @@ void DrawBox(ImDrawList* dl, const Box& box, float scale, bool label_port)
     {
       const bool on = pressed(e.mask);
       dl->AddCircleFilled(at(e.a, e.b), e.c * k, on ? e.color : IDLE);
-      dl->AddCircle(at(e.a, e.b), e.c * k, OUTLINE, 0, line);
+      dl->AddCircle(at(e.a, e.b), e.c * k, rim(e), 0, line);
       DrawLabel(dl, at(e.a, e.b), std::max(e.c * 1.25f, 7.0f) * k, e.label, on ? LABEL_PRESSED : LABEL);
       break;
     }
@@ -236,7 +240,7 @@ void DrawBox(ImDrawList* dl, const Box& box, float scale, bool label_port)
       const bool on = pressed(e.mask);
       const float r = std::min(e.c - e.a, e.d - e.b) * 0.5f * k;
       dl->AddRectFilled(at(e.a, e.b), at(e.c, e.d), on ? e.color : IDLE, r);
-      dl->AddRect(at(e.a, e.b), at(e.c, e.d), OUTLINE, r, 0, line);
+      dl->AddRect(at(e.a, e.b), at(e.c, e.d), rim(e), r, 0, line);
       DrawLabel(dl, at((e.a + e.c) / 2, (e.b + e.d) / 2), 7.5f * k, e.label, on ? LABEL_PRESSED : LABEL);
       break;
     }
@@ -268,12 +272,12 @@ void DrawBox(ImDrawList* dl, const Box& box, float scale, bool label_port)
       if (e.octagon)
       {
         dl->AddNgonFilled(c, r, IDLE, 8);
-        dl->AddNgon(c, r, OUTLINE, 8, line);
+        dl->AddNgon(c, r, rim(e), 8, line);
       }
       else
       {
         dl->AddCircleFilled(c, r, IDLE);
-        dl->AddCircle(c, r, OUTLINE, 0, line);
+        dl->AddCircle(c, r, rim(e), 0, line);
       }
       const ImVec2 s = StickAt(p, e.which);
       // The dot travels the gate less its own radius.
