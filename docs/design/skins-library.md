@@ -186,15 +186,13 @@ button stops it, so the 700 MB Dolphin runs only while someone is looking.
 
 ## 8. With SYNC (shared skins)
 
-- **Gate**: the Play overlay is off unless `PPO_SKINS_IN_GAME=1`. With it on, a player who picks
-  an extra slot online puts a local file number (50+) in the match setup. An opponent without that
-  file would load a missing costume and desync.
-- The overlay can be turned on once the plugin does the following:
-  - sends `{fighter, baseSlot, sha256}` for an extra slot, never the slot or file number
-  - plays `baseSlot` for anyone who doesn't have the file
-  - maps a delivered skin to the file number the receiving machine gave it
-- Replays and spectating have the same problem: a replay records file numbers. Its playback needs
-  the same overlay, or the mapping.
+- **Gate**: the Play overlay was off unless `PPO_SKINS_IN_GAME=1`, while a player who picked an
+  extra slot online would have put a local file number (50+) in the match setup. It is on now
+  (`PPO_SKINS_IN_GAME=0` turns it off), as SYNC's plugin does what the overlay waited for (§10.7):
+  - the lock-in carries the stock slot an extra slot stands for, never the slot or file number
+  - the skin goes to the owner's own port through a marker file only that machine has
+  - a catalog skin reaches another machine only when it has the file; otherwise the stock slot
+- Replays and spectating get the stock slot: the match setup only ever has it.
 - `Library` can implement SYNC's `SkinSource`. `enabled(build)`, `skin_for_slot` and
   `skin_for_file_no` give what the match setup needs.
 - There is one overlay per boot. If SYNC adds files of its own to the Play overlay, it adds them
@@ -371,3 +369,16 @@ render and ship a picture, so no player's launcher renders catalog skins).
   (Approve) and Decline. After Accept, the row shows the counts published and offline only.
 - New strings: "Only you see it." and "Request". The others are reused: Link, Requests, Accept,
   Decline, Offline play only., Install, Installed, Newest.
+
+### 10.7 Online with a skin only this player has
+
+- `harness/tests/test_skin_online.py` runs a Direct game between two Dolphins. game-a has a
+  GameBanana Fox skin (Adventure Fox, safe after alignment), set up the way Play does it: the
+  `play_setup` example imports the skin, writes the play overlay and `Online/skins.json`. game-a picks
+  extra slot 15; game-b has no skins.
+- The lock-in carries costume 2 (the base slot). game-a shows the skin on its own Fox and game-b
+  shows the stock costume 2 Fox. The game runs 1,474 confirmed frames with 0 checksum mismatches and
+  no desync. Screenshots: run/artifacts/game-bridge/skin-online/game-a|game-b/g1-frame400.png.
+- `play_overlay` kept no room on P+'s own 2 GB card, which has about 47 MB free against the 128 MB
+  margin. The margin is now at most a quarter of what is free.
+- The in-game gate is on by default since then (§8).

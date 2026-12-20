@@ -26,12 +26,12 @@ const LOG: Scope = Scope::new("skins/library");
 /// The largest file imported (a pack of many costumes is a few MB).
 const MAX_IMPORT: u64 = 64 * 1024 * 1024;
 
-/// Whether Play's Project+ gets the library's skins. Off until the other machine can be told which
-/// stock costume an extra slot stands for (skins-sync: the lock-in carries the base slot): an
-/// online opponent's game would otherwise look for a costume file it doesn't have. Turned on for
-/// trying it with `PPO_SKINS_IN_GAME=1`.
+/// Whether Play's Project+ gets the library's skins. On: the lock-in carries the stock slot an extra
+/// slot stands for, so another machine never looks for a costume it doesn't have, and a skin only
+/// this player has shows on this machine alone (harness test_skin_online.py: 0 desyncs).
+/// `PPO_SKINS_IN_GAME=0` turns it off.
 pub fn skins_in_game() -> bool {
-    std::env::var("PPO_SKINS_IN_GAME").is_ok_and(|v| v == "1")
+    std::env::var("PPO_SKINS_IN_GAME").map_or(true, |v| v != "0")
 }
 
 /// The overlay Play starts Project+ with: the enabled skins in extra slots of `card` (while
@@ -64,7 +64,9 @@ pub fn play_overlay(user_data: &Path, card: &Path, catalog_skins: bool) -> Resul
         let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
         let free = u64::from(vol.free_clusters()) * vol.cluster_size() as u64;
         let extra: u64 = files.iter().map(|f| f.data.len() as u64).sum();
-        free.saturating_sub(extra + crate::sync::play_files::CARD_MARGIN)
+        // P+'s own 2 GB card has about 47 MB free: the whole margin there would leave no room at all,
+        // and the game's writes go to the overlay, which Play drops (a quarter of what is free).
+        free.saturating_sub(extra + crate::sync::play_files::CARD_MARGIN.min(free / 4))
     };
     let catalog = if catalog_skins { crate::sync::catalog::CatalogIndex::load(user_data).items(crate::sync::PPLUS) } else { Vec::new() };
     let cache = crate::sync::cache_dir(user_data);
@@ -100,7 +102,8 @@ pub struct LibrarySetup {
     pub card: Arc<dyn Fn() -> String + Send + Sync>,
     pub launch_thumbs: crate::thumbnail_service::LaunchThumbs,
     /// The render Dolphin is another's (a video being made, the live preview showing).
-    pub render_busy: Arc<dyn Fn() -> bool + Send + Sync>,    /// The Brawl disc and DolphinTool (Settings' disc image), for stock costumes the card leaves to
+    pub render_busy: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// The Brawl disc and DolphinTool (Settings' disc image), for stock costumes the card leaves to
     /// the disc.
     pub disc: DiscSource,
     /// The Brawl Online catalog (catalog.rs).
