@@ -33,6 +33,16 @@
 // prod's 52,129 streamed games in a day froze 20 s or longer for nobody uploading, and 54% of
 // takeovers after a ping pause paused again within 3 s.
 //
+// The same test runs whenever this player sends nothing. Late frames or rollbacks that start while
+// nothing of this player's upload has gone out for the window they look back on (2 s) are not its
+// upload's either: a witness, a standby, a paused primary. Each such burst takes back one pause.
+// Both players' games feel the same hitches on the same link. So in a game with a burst every
+// 15 s or so, the primary paused on each one and the game went back and forth between the two
+// players. Each one's third pause stopped it for good, and mm cut the game for its spectators and
+// for the room members watching it (bug report #881: a room's game cut 106 s in, after 6 pauses
+// in 77 s; prod's mm cut 520 of ~45,000 streamed games that way on 2026-12-19). A burst that comes
+// only while this player uploads still counts each time, and the third such pause still stops it.
+//
 // Once a game is over (its ENDG went in, the session stopped running), what is left of it goes out
 // at once and faster (`end_rate`, larger packets), whatever paused it: no game is there to protect,
 // and the next game's start drops it (mm closes it as unfinished, its watchers skip its end).
@@ -234,6 +244,12 @@ private:
     Clock::time_point paused_at{};
     Clock::time_point clean_since{};
     int pauses = 0;
+    // When this player last sent a data packet of the game (none: never), whether the game's
+    // trouble is there now (the start of each burst is judged once), and the bursts that started
+    // with nothing sent for the window (each took back a pause, if there was one).
+    std::optional<Clock::time_point> last_sent;
+    bool in_trouble = false;
+    int quiet_troubles = 0;
     // A pause found the late frames or the rollbacks not to be the upload's: they are let be
     // until they have been gone for `resume_after` (since `excused_clean`).
     bool excused = false;

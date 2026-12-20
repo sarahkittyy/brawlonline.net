@@ -445,6 +445,9 @@ TEST(Spectate, TheThirdPauseStops)
   t.Learn();  // no late frames
   for (int pause = 1; pause <= 3; ++pause)
   {
+    // Each hitch comes while it uploads (a live game's next second of frames).
+    t.Add(Replay::CHUNK_FRMS, Frames(1320 + 60 * pause, 60), Replay::FLAG_DEFLATE);
+    ASSERT_FALSE(t.Tick().data.empty()) << pause;
     t.health.late_frames += 5;
     auto out = t.Tick();
     ASSERT_EQ(out.json.size(), 1u) << pause;
@@ -459,6 +462,71 @@ TEST(Spectate, TheThirdPauseStops)
     auto out = t.Tick(1s);
     EXPECT_TRUE(out.data.empty() && out.json.empty());
   }
+  EXPECT_EQ(t.up.Status()["quiet_troubles"].get<double>(), 0.0);
+}
+
+// Bug report #881: a room's game had a late-frame burst every 15 s or so, felt by both players.
+// Each burst paused whichever player uploaded and mm handed the game to the other, so both
+// players' uploads reached their third pause and mm cut the game for the room member watching
+// it. A burst that starts while this player has sent nothing for 2 s (here as the standby the
+// game was handed on from) is not its upload's: it takes back a pause, and the game goes on.
+TEST(Spectate, BurstsFeltWhileNothingIsSentTakeBackAPause)
+{
+  Rig t;
+  t.AddGame(4);
+  t.health.running = true;
+  t.Tick();
+  t.Role("primary", 7);
+  t.Learn();  // no late frames
+  u32 frame = 360;
+  u32 slot = 7;
+  for (int burst = 1; burst <= 6; ++burst)
+  {
+    // A live game: its next second of frames goes out.
+    t.Add(Replay::CHUNK_FRMS, Frames(frame, 60), Replay::FLAG_DEFLATE);
+    frame += 60;
+    ASSERT_FALSE(t.Tick(100ms).data.empty()) << burst;
+    // A burst while uploading pauses it; mm hands the game on.
+    t.health.late_frames += 5;
+    auto out = t.Tick();
+    ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-pause"}) << burst;
+    EXPECT_EQ(t.up.Status()["pauses"].get<double>(), 1.0) << burst;
+    t.Role("none", 0);
+    // 8 clean seconds on standby (it says it can upload again after 7).
+    for (int i = 0; i < 80; ++i)
+      t.Tick(100ms);
+    // The next burst pauses the other player's upload and is felt here too, with nothing sent.
+    // Every other time mm's handover comes before this player's next tick has seen it.
+    const bool role_first = burst % 2 == 0;
+    if (role_first)
+      t.Role("primary", ++slot, frame, false);
+    t.health.late_frames += 5;
+    out = t.Tick();
+    EXPECT_TRUE(out.json.empty()) << burst;
+    EXPECT_EQ(t.up.Status()["pauses"].get<double>(), 0.0) << burst;
+    if (!role_first)
+      t.Role("primary", ++slot, frame, false);
+    // The burst passes (it looks back 2 s) before the next one.
+    for (int i = 0; i < 30; ++i)
+      EXPECT_TRUE(t.Tick(100ms).json.empty()) << burst << " " << i;
+  }
+  EXPECT_FALSE(t.up.Status()["stopped"].get<bool>());
+  EXPECT_EQ(t.up.Status()["quiet_troubles"].get<double>(), 6.0);
+
+  // A witness's bursts count too (it sends digests, not the game), but only once each: a burst
+  // that lasts is one burst.
+  Rig w;
+  w.AddGame(4);
+  w.health.running = true;
+  w.Tick();
+  w.Role("witness", 8);
+  w.Learn();
+  for (int i = 0; i < 15; ++i)
+  {
+    w.health.late_frames += 5;
+    w.Tick(100ms);
+  }
+  EXPECT_EQ(w.up.Status()["quiet_troubles"].get<double>(), 1.0);
 }
 
 // Bug report #145: the primary paused, mm handed the game to the witness, which paused too, and
@@ -907,6 +975,9 @@ TEST(Spectate, EveryPlayerReportsTheGamesEndWhateverItsRole)
   s.Learn();
   for (int pause = 1; pause <= 3; ++pause)
   {
+    // Each hitch comes while it uploads.
+    s.Add(Replay::CHUNK_FRMS, Frames(180 + 60 * pause, 60), Replay::FLAG_DEFLATE);
+    s.Tick();
     s.health.late_frames += 5;
     s.Tick();
     s.Tick(11s);

@@ -452,6 +452,7 @@ void Uploader::SendData(Game& g, Clock::time_point now, size_t unacked, double r
     PutU32(p, static_cast<u32>(c.bytes->size()));
     p.insert(p.end(), c.bytes->begin() + g.offset, c.bytes->begin() + g.offset + n);
     out->data.push_back(std::move(p));
+    g.last_sent = now;
     g.tokens -= static_cast<double>(n + DATA_HEADER);
     in_flight += n + DATA_HEADER;
     g.offset += n;
@@ -498,6 +499,29 @@ Outgoing Uploader::Service(Clock::time_point now, bool online, size_t unacked, c
   if (!m_game)
     return out;
   Game& g = *m_game;
+
+  // Trouble that starts while nothing of this upload has gone out for the window it looks back on
+  // is not the upload's: it takes back one pause (the header's comment, bug report #881). Judged
+  // before a takeover's samples start over below: a takeover handed this player for a hitch that
+  // paused the other player's upload has felt that hitch too, with nothing sent.
+  {
+    const bool troubled = Trouble(g, now, health).has_value();
+    const bool quiet = !g.last_sent || now - *g.last_sent >= m_options.window;
+    if (troubled && !g.in_trouble && quiet)
+    {
+      ++g.quiet_troubles;
+      if (g.pauses > 0 && !g.stopped)
+      {
+        --g.pauses;
+        INFO_LOG_FMT(NETPLAY,
+                     "Spectate: game {}: trouble with nothing of this upload sent for {:.0f} s: "
+                     "not the upload's; a pause taken back ({} now)",
+                     g.info.game, std::chrono::duration<double>(m_options.window).count(),
+                     g.pauses);
+      }
+    }
+    g.in_trouble = troubled;
+  }
 
   // A takeover's late frames count from here (Unhealthy).
   if (g.role_start_pending)
@@ -736,6 +760,7 @@ picojson::object Uploader::Status() const
   o["bytes"] = picojson::value(static_cast<double>(g.bytes));
   o["paused"] = picojson::value(g.paused);
   o["pauses"] = picojson::value(static_cast<double>(g.pauses));
+  o["quiet_troubles"] = picojson::value(static_cast<double>(g.quiet_troubles));
   o["excused"] = picojson::value(g.excused);
   o["stopped"] = picojson::value(g.stopped);
   o["ended"] = picojson::value(g.ended);
