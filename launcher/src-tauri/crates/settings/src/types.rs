@@ -298,6 +298,11 @@ pub struct SettingsSchema {
     /// it). Synced to Dolphin.ini `[Online] StreamGames`.
     pub enable_stream_games: bool,
 
+    /// Online: other players' custom skins are fetched and shown (docs/design/skins-sync.md). Off:
+    /// nothing is fetched and this machine never says it has another player's skin, so they play their
+    /// base slot on every machine of the match. This player's own skins are still offered.
+    pub show_others_skins: bool,
+
     /// Online: "Network for online games": "" = automatic (the way to the internet), else one of the
     /// PC's addresses as "a.b.c.d/prefix", a VPN adapter's such as ZeroTier's, which friends in
     /// Direct and rooms on the same network reach this PC by. Synced to Dolphin.ini `[Online]
@@ -385,7 +390,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 54] = [
+pub const SETTINGS_KEYS: [&str; 55] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -414,6 +419,7 @@ pub const SETTINGS_KEYS: [&str; 54] = [
     "redFlashLCancel",
     "holdToPause",
     "enableStreamGames",
+    "showOthersSkins",
     "netplayNetwork",
     "closeDolphinAfterSpectating",
     "inputDisplay",
@@ -478,6 +484,7 @@ impl SettingsSchema {
             red_flash_l_cancel: f(s, "redFlashLCancel", &d.red_flash_l_cancel),
             hold_to_pause: f(s, "holdToPause", &d.hold_to_pause),
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
+            show_others_skins: f(s, "showOthersSkins", &d.show_others_skins),
             netplay_network: f(s, "netplayNetwork", &d.netplay_network),
             close_dolphin_after_spectating: f(s, "closeDolphinAfterSpectating", &d.close_dolphin_after_spectating),
             input_display: f(s, "inputDisplay", &d.input_display),

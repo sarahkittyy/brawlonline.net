@@ -172,6 +172,10 @@ Rules:
   | Bug reports (`POST /v1/bug-reports`) | IP | 5 per hour, 20 per day. Each can carry one zip of up to `BUG_REPORT_MAX_LOGS_BYTES` |
   | SD card listings, upload (`PUT /v1/sd-cards/<root>/listing`) | account | 30 per hour, 100 per day |
   | SD card listings, fetch (`GET /v1/sd-cards/<root>/listing`) | account | 60 per hour, 300 per day |
+  | Skins, upload (`PUT /v1/skins/<sha256>`) | account | 10 per hour, 20 per day |
+  | Skins, fetch (`GET /v1/skins/<sha256>`) | account | 300 per hour, 1500 per day |
+  | Shared skins list (`PUT /v1/me/skins`) | account | 30 per hour |
+  | Skin reports (`POST /v1/skins/<sha256>/report`) | account | 20 per day |
 
   Worst case for one IP: 10 verification emails a day. For one inbox: 1 + 5 verification emails (one account per address) and 5 reset emails a day. The two global shares add up to `MAIL_DAILY_LIMIT`, so accounts never sends more than that per UTC day. Set it below the provider's quota, with room for `admin user reset-password --send-email` (a separate process with its own count).
 - **Email**: an SMTP provider (`MAILER=smtp`), Brevo's HTTP API (`MAILER=brevo`) or Resend's (`MAILER=resend`) in production, with a daily cap per process (`MAIL_DAILY_LIMIT`, default 90, split as above). A `Mailer` trait has SMTP, Brevo, Resend, stdout, file and in-memory implementations, and `mail::from_config` is the one place that picks one: `accounts` and the admin CLI's `reset-password --send-email` build their mailer from the same settings. Tests only use the in-memory and file mailers, plus the SMTP client against a local fake server (`crates/fakesmtp`) and the Brevo and Resend clients against local fake HTTP servers.

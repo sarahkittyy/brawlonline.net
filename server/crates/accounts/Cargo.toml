@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 common.workspace = true
+skin_check.workspace = true
 anyhow.workspace = true
 argon2.workspace = true
 blake2.workspace = true

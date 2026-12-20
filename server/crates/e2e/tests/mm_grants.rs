@@ -81,6 +81,31 @@ async fn mm_queries_work_as_pp_mm() {
     let (changed, _) = db::changed_users(&pool, before).await.unwrap();
     assert_eq!(changed.iter().map(|u| (u.uid, u.chat_muted)).collect::<Vec<_>>(), vec![(b, true)]);
 
+    // Shared skins (0066_skins.sql): mm reads each account's list with the account, only files not
+    // taken down, and never a file's bytes.
+    let sha = "ab".repeat(32);
+    sqlx::query("INSERT INTO skins (sha256, data, size, unpacked, skeleton) VALUES ($1, '\\x00', 1234, 2000, '')")
+        .bind(&sha)
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO account_skins (uid, sha256, game, fighter, base_slot, position) VALUES ($1, $2, '', 9, 3, 0)")
+        .bind(b)
+        .bind(&sha)
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    let skins = db::fetch_mm_user(&pool, b).await.unwrap().unwrap().shared_skins.0;
+    assert_eq!(
+        skins,
+        vec![common::skins::AccountSkin { sha256: sha.clone(), game: String::new(), fighter: 9, base_slot: 3, size: 1234 }]
+    );
+    assert!(db::fetch_mm_user(&pool, a).await.unwrap().unwrap().shared_skins.0.is_empty());
+    sqlx::query("UPDATE skins SET status = 'removed' WHERE sha256 = $1").bind(&sha).execute(&stack.pool).await.unwrap();
+    assert!(db::fetch_mm_user(&pool, b).await.unwrap().unwrap().shared_skins.0.is_empty());
+    let err = sqlx::query("SELECT data FROM skins").execute(&pool).await.unwrap_err();
+    assert!(err.to_string().contains("permission denied"), "{err}");
+
     let id = format!("mode.ranked-grants-{}", Uuid::new_v4());
     db::insert_match(&pool, &id, 0, &[a, b], a, &[1, 2], "test", None).await.unwrap();
     // A second insert of the same match is a no-op (ON CONFLICT needs SELECT (match_id)).

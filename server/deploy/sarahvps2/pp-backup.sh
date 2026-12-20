@@ -18,7 +18,7 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 tmp="$dir/.pp-$stamp.dump.partial"
 out="$dir/pp-$stamp.dump"
 
-pg_dump --format=custom --dbname=pp --exclude-table-data=sd_card_listings --exclude-table-data=room_saves --file="$tmp"
+pg_dump --format=custom --dbname=pp --exclude-table-data=sd_card_listings --exclude-table-data=room_saves --exclude-table-data=skins --exclude-table-data=account_skins --exclude-table-data=skin_reports --file="$tmp"
 pg_restore --list "$tmp" >/dev/null
 mv "$tmp" "$out"
 

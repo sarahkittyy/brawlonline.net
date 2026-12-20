@@ -1,6 +1,7 @@
 //! The parts of the admin CLI that tests call directly.
 
 pub mod games;
+pub mod skins;
 
 use accounts::mail::{self, Mailer};
 use accounts::store::{self, TokenPurpose, UserRow};
