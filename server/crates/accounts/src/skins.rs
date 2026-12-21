@@ -705,6 +705,85 @@ pub async fn list(
     Ok(Json(CatalogPage { items, more }))
 }
 
+// ------------------------------------------------------------------ skins in use
+
+/// Catalog ids one launcher may say it has on.
+pub const MAX_USE_IDS: usize = 64;
+/// How long a launcher's word counts (it says it again every few minutes while it runs).
+pub const USE_HOURS: i32 = 24;
+/// Entries `GET /v1/skins/in-use` answers at most.
+pub const IN_USE_TOP: i64 = 300;
+
+#[derive(Debug, Deserialize)]
+pub struct UseReq {
+    #[serde(default = "pplus")]
+    pub build: String,
+    pub ids: Vec<i64>,
+}
+
+/// `PUT /v1/me/skins {build, ids}`: the catalog skins this account's launcher has turned on (its
+/// players' picks), in place of what it said before. Ids not in the catalog are left out.
+pub async fn put_use(State(state): State<AppState>, headers: HeaderMap, Json(req): Json<UseReq>) -> ApiResult<Json<Value>> {
+    let user = current_user(&state, &headers).await?;
+    limit(&state, |l, now| l.skin_list.check(&user.uid, now)).map_err(ApiError::rate_limited)?;
+    if req.build.is_empty() || req.build.len() > 64 {
+        return Err(ApiError::bad_request("bad_build", "Unknown build"));
+    }
+    if req.ids.len() > MAX_USE_IDS || req.ids.iter().any(|&id| !(1..=0xFF_FFFF).contains(&id)) {
+        return Err(ApiError::bad_request("bad_ids", "Too many skins, or not catalog ids"));
+    }
+    let mut ids: Vec<i32> = req.ids.iter().map(|&id| id as i32).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("DELETE FROM skin_use WHERE uid = $1 AND build = $2").bind(user.uid).bind(&req.build).execute(&mut *tx).await?;
+    let kept = sqlx::query(
+        "INSERT INTO skin_use (uid, build, catalog_id)
+         SELECT $1, $2, c.id FROM skin_catalog c WHERE c.id = ANY($3) AND c.build = $2 AND c.status = 'ok'",
+    )
+    .bind(user.uid)
+    .bind(&req.build)
+    .bind(&ids)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    tx.commit().await?;
+    Ok(Json(json!({ "ok": true, "count": kept })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct InUseQuery {
+    #[serde(default = "pplus")]
+    pub build: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InUse {
+    pub id: i32,
+    /// Accounts that said they have it on in the last [`USE_HOURS`].
+    pub players: i64,
+}
+
+/// `GET /v1/skins/in-use?build=`: the catalog skins accounts said they have on in the last
+/// [`USE_HOURS`], most players first (counts only).
+pub async fn in_use(State(state): State<AppState>, Query(q): Query<InUseQuery>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let user = current_user(&state, &headers).await?;
+    limit(&state, |l, now| l.skin_list.check(&user.uid, now)).map_err(ApiError::rate_limited)?;
+    let rows: Vec<(i32, i64)> = sqlx::query_as(
+        "SELECT u.catalog_id, count(*) FROM skin_use u
+           JOIN skin_catalog c ON c.id = u.catalog_id AND c.status = 'ok'
+          WHERE u.build = $1 AND u.seen_at > now() - make_interval(hours => $2)
+          GROUP BY u.catalog_id ORDER BY count(*) DESC, u.catalog_id DESC LIMIT $3",
+    )
+    .bind(&q.build)
+    .bind(USE_HOURS)
+    .bind(IN_USE_TOP)
+    .fetch_all(&state.pool)
+    .await?;
+    let items: Vec<InUse> = rows.into_iter().map(|(id, players)| InUse { id, players }).collect();
+    Ok(Json(json!({ "items": items })))
+}
+
 // ------------------------------------------------------------------ requests
 
 #[derive(Debug, Deserialize)]

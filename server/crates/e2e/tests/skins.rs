@@ -186,3 +186,50 @@ async fn requests_count_each_account_once_and_are_decided() {
     let (_, open) = s.get("/v1/admin/skins/requests", Some(&admin)).await;
     assert_eq!(open.as_array().unwrap().len(), 0, "{open}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn launchers_say_which_skins_they_have_on_and_read_the_counts() {
+    let s = Stack::start(Default::default()).await.unwrap();
+    let admin = admin(&s).await;
+    let mut ids = Vec::new();
+    for (n, name) in [(1u8, "Red"), (2, "Blue"), (3, "Green")] {
+        let file = skin(n);
+        assert_eq!(put_file(&s, &admin, "costume", file.clone()).await.0, 201);
+        let (st, item) =
+            s.post("/v1/admin/skins/catalog", Some(&admin), json!({ "manifest": manifest(&file, None, 0, name) })).await;
+        assert_eq!(st, 200, "{item}");
+        ids.push(item["id"].as_i64().unwrap());
+    }
+    let (a, _) = s.create_player("a@x.test", "alpha", "ALPH").await;
+    let (b, _) = s.create_player("b@x.test", "bravo", "BRAV").await;
+
+    // Two accounts have the first on, one the second; an id not in the catalog is left out.
+    let (st, body) = s.put("/v1/me/skins", Some(&a), json!({ "build": "pplus", "ids": [ids[0], ids[1], 999_999] })).await;
+    assert_eq!((st, body["count"].as_u64()), (200, Some(2)), "{body}");
+    let (st, _) = s.put("/v1/me/skins", Some(&b), json!({ "build": "pplus", "ids": [ids[0], ids[0]] })).await;
+    assert_eq!(st, 200);
+    let (st, body) = s.get("/v1/skins/in-use?build=pplus", Some(&a)).await;
+    assert_eq!(st, 200, "{body}");
+    assert_eq!(body["items"], json!([{ "id": ids[0], "players": 2 }, { "id": ids[1], "players": 1 }]));
+
+    // Saying it again replaces what was said; a word older than a day no longer counts; a removed
+    // entry is not counted.
+    assert_eq!(s.put("/v1/me/skins", Some(&a), json!({ "build": "pplus", "ids": [ids[2]] })).await.0, 200);
+    sqlx::query("UPDATE skin_use SET seen_at = now() - interval '25 hours' WHERE catalog_id = $1")
+        .bind(ids[2] as i32)
+        .execute(&s.pool)
+        .await
+        .unwrap();
+    let (_, body) = s.get("/v1/skins/in-use?build=pplus", Some(&b)).await;
+    assert_eq!(body["items"], json!([{ "id": ids[0], "players": 1 }]));
+    assert_eq!(s.delete(&format!("/v1/admin/skins/catalog/{}?reason=x", ids[0]), Some(&admin)).await.0, 200);
+    let (_, body) = s.get("/v1/skins/in-use?build=pplus", Some(&b)).await;
+    assert_eq!(body["items"], json!([]));
+
+    // Too many, not ids, no login.
+    let many: Vec<i64> = (1..=65).collect();
+    assert_eq!(s.put("/v1/me/skins", Some(&a), json!({ "ids": many })).await.0, 400);
+    assert_eq!(s.put("/v1/me/skins", Some(&a), json!({ "ids": [0] })).await.0, 400);
+    assert_eq!(s.put("/v1/me/skins", None, json!({ "ids": [] })).await.0, 401);
+    assert_eq!(s.get("/v1/skins/in-use", None).await.0, 401);
+}
