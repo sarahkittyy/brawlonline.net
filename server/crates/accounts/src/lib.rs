@@ -9,6 +9,7 @@ pub mod bug_reports;
 pub mod changelog;
 pub mod config;
 pub mod cursor;
+pub mod discord_link;
 pub mod error;
 pub mod feeds;
 pub mod friends;
@@ -81,6 +82,8 @@ pub struct AppState {
     pub queue_eta: Arc<queue_stats::EtaCache>,
     /// Twitch connects and the live streams (`/v1/twitch/streams`), refreshed by [`twitch::poller`].
     pub twitch: Arc<twitch::TwitchHub>,
+    /// Discord connects waiting for Discord's sign-in (`/v1/me/discord/connect`).
+    pub discord: Arc<discord_link::DiscordHub>,
     /// The launchers' searches of several games (`/v1/me/search`, docs/design/every-game.md).
     pub search: Arc<search::SearchBook>,
 }
@@ -104,6 +107,7 @@ impl AppState {
             slur_filter,
             queue_eta: Arc::new(queue_stats::EtaCache::default()),
             twitch: Arc::new(twitch::TwitchHub::default()),
+            discord: Arc::new(discord_link::DiscordHub::default()),
             search: Arc::new(search::SearchBook::default()),
             cfg: Arc::new(cfg),
         })
@@ -325,6 +329,9 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/twitch/connect", post(twitch::connect))
         .route("/v1/twitch/callback", get(twitch::callback))
         .route("/v1/twitch/streams", get(twitch::streams))
+        .route("/v1/me/discord", get(discord_link::me).delete(discord_link::disconnect))
+        .route("/v1/me/discord/connect", post(discord_link::connect))
+        .route("/v1/discord/callback", get(discord_link::callback))
         .route("/v1/live", get(live::list))
         .route("/v1/live/{id}/watch", get(live::watch))
         .route("/v1/live/{id}/chat", post(live::chat))

@@ -134,6 +134,9 @@ pub struct StackOptions {
     /// A stand-in for Twitch at this base (`<url>/oauth2`, `<url>/helix`), with test keys and the
     /// shortest poll (10 s); default off.
     pub twitch_url: Option<String>,
+    /// A stand-in for Discord at this base (`<url>/oauth2` for the sign-in page, `<url>/api`), with
+    /// test keys; default off.
+    pub discord_url: Option<String>,
 }
 
 /// The Discord bot's key to `GET /v1/bot/chat` in every stack.
@@ -206,6 +209,12 @@ impl Stack {
             cfg.twitch.twitch_auth_url = format!("{url}/oauth2");
             cfg.twitch.twitch_api_url = format!("{url}/helix");
             cfg.twitch.twitch_poll_secs = 10;
+        }
+        if let Some(url) = opts.discord_url {
+            cfg.discord.discord_client_id = Some("e2e-discord".into());
+            cfg.discord.discord_client_secret = Some(accounts::config::Secret::new("e2e-discord-secret"));
+            cfg.discord.discord_auth_url = format!("{url}/oauth2");
+            cfg.discord.discord_api_url = format!("{url}/api");
         }
         let bug_reports_dir = std::env::temp_dir().join(format!("pp-e2e-bug-reports-{db_name}"));
         cfg.bug_reports_dir = bug_reports_dir.clone();
