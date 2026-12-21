@@ -473,6 +473,19 @@ impl AccountsHttpClient {
         self.bytes("GET", &format!("/v1/skins/files/{}", encode_uri_component(sha256)), opts).await
     }
 
+    /// The catalog skins this launcher has turned on, in place of what it said before: `{ ok, count }`.
+    pub async fn say_skins_in_use(&self, token: &str, build: &str, ids: &[u32]) -> Result<Js, Thrown> {
+        let ids: Vec<Value> = ids.iter().map(|&i| Value::from(i)).collect();
+        let body = object(&[("build", &Js::of(build)), ("ids", &Js::of(Value::Array(ids)))]);
+        self.json("PUT", "/v1/me/skins", Opts { token: Some(token), body, ..Opts::default() }).await
+    }
+
+    /// The catalog skins of `build` players have on (the last day's): `{ items: [{ id, players }] }`, most first.
+    pub async fn skins_in_use(&self, token: &str, build: &str) -> Result<Js, Thrown> {
+        let path = format!("/v1/skins/in-use?build={}", encode_uri_component(build));
+        self.json("GET", &path, Opts { token: Some(token), ..Opts::default() }).await
+    }
+
     /// Asks the admins for the skin of a page (one request per link; each account counts once): `{ id, status }`.
     pub async fn request_skin(&self, token: &str, url: &str, fighter: Option<u8>) -> Result<Js, Thrown> {
         let fighter = fighter.map_or(Js::UNDEFINED, Js::of);

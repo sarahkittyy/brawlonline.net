@@ -70,20 +70,21 @@ pub fn play_overlay(user_data: &Path, card: &Path, catalog_skins: bool) -> Resul
         let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
         let free = u64::from(vol.free_clusters()) * vol.cluster_size() as u64;
         let extra: u64 = files.iter().map(|f| f.data.len() as u64).sum();
-        // P+'s own 2 GB card has about 47 MB free: the whole margin there would leave no room at all,
-        // and the game's writes go to the overlay, which Play drops (a quarter of what is free).
+        // P+'s own 2 GB card has about 47 MB free; the game's writes go to the overlay, which Play
+        // drops: CARD_MARGIN (8 MB), or a quarter of what is free on a fuller card.
         free.saturating_sub(extra + crate::sync::play_files::CARD_MARGIN.min(free / 4))
     };
     let catalog = if catalog_skins { crate::sync::catalog::CatalogIndex::load(user_data).items(crate::sync::PPLUS) } else { Vec::new() };
     let cache = crate::sync::cache_dir(user_data);
-    let play = crate::sync::play_files::plan(
-        PPLUS_ROOT,
-        &placed,
-        &catalog,
-        &|sha| library.pac_path(sha),
-        &|sha| cache.join(format!("{sha}.pac")),
-        room,
-    );
+    let pictures = crate::sync::pictures::pictures_dir(user_data);
+    library_pictures(&library, &pictures, &cache);
+    let hosts = crate::sync::play_files::Hosts {
+        library: &|sha| library.pac_path(sha),
+        cache: &|sha| cache.join(format!("{sha}.pac")),
+        pictures: &|sha| crate::sync::pictures::host_path(&pictures, sha),
+    };
+    let ranks = crate::sync::in_use::InUse::load(user_data).ranks();
+    let play = crate::sync::play_files::plan(PPLUS_ROOT, &placed, &catalog, &hosts, &ranks, room);
     play.record.save(user_data).map_err(|e| e.to_string())?;
     if files.is_empty() && play.virtual_files.is_empty() {
         return Ok(None);
@@ -97,6 +98,31 @@ pub fn play_overlay(user_data: &Path, card: &Path, catalog_skins: bool) -> Resul
         play.record.own.len()
     ));
     Ok(Some(out))
+}
+
+/// The pictures files for a match (sync::pictures) of the library's skins that have pictures and
+/// none yet, made at Play's start; those of skins in neither the library nor the download cache go.
+fn library_pictures(library: &Library, dir: &Path, cache: &Path) {
+    let mut keep: std::collections::HashSet<String> = std::fs::read_dir(cache)
+        .map(|r| r.flatten().filter_map(|f| f.file_name().to_string_lossy().strip_suffix(".pac").map(str::to_owned)).collect())
+        .unwrap_or_default();
+    for skin in library.all() {
+        keep.insert(skin.sha256.clone());
+        if !skin.enabled || crate::sync::pictures::has(dir, &skin.sha256) {
+            continue;
+        }
+        let [csp, stc, bp] = library.pictures(&skin.sha256);
+        match crate::sync::pictures::pictures_file(csp.as_ref(), stc.as_ref(), bp.as_ref()) {
+            Ok(Some(file)) => {
+                if let Err(e) = crate::sync::pictures::write(dir, &skin.sha256, &file) {
+                    LOG.warn(format!("Could not write a skin's pictures file: {e}"));
+                }
+            }
+            Ok(None) => {}
+            Err(e) => LOG.warn(format!("No pictures file for a skin: {e}")),
+        }
+    }
+    crate::sync::pictures::prune(dir, &keep);
 }
 
 /// Settings' disc image and DolphinTool, asked when a library is opened.

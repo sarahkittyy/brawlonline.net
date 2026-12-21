@@ -11,6 +11,8 @@
 
 use super::cache::DownloadCache;
 use super::catalog::{CatalogIndex, CatalogItem};
+use super::in_use::{enabled_catalog_ids, InUse};
+use super::play_files::PlayRecord;
 use super::online_files::{read_skins_wanted, refresh_skins_file};
 use super::prefetch::{Fetcher, Prefetched, Verify};
 use super::{cache_bytes, cache_dir, CatalogPage, CatalogServer, ServerError, SkinRequest, PPLUS};
@@ -28,6 +30,8 @@ pub const TICK: Duration = Duration::from_secs(2);
 pub const LIST_EVERY: Duration = Duration::from_secs(30 * 60);
 /// Files the idle prefetch fetches in one tick (then the loop looks again whether a game started).
 pub const PREFETCH_PER_TICK: usize = 4;
+/// How often the launcher says again which catalog skins it has on, and reads which players have.
+pub const IN_USE_EVERY: Duration = Duration::from_secs(10 * 60);
 
 /// What the sync needs of the app.
 pub struct SyncDeps {
@@ -54,6 +58,8 @@ pub struct SkinsSync {
     listed_at: Mutex<Option<Instant>>,
     /// Ids the game asked for that failed, and when (not asked again for a while).
     failed: Mutex<Vec<(u32, Instant)>>,
+    /// What was last said of the skins this launcher has on, and when.
+    said: Mutex<Option<(Vec<u32>, Instant)>>,
 }
 
 static INSTANCE: OnceLock<Arc<SkinsSync>> = OnceLock::new();
@@ -74,9 +80,14 @@ fn mb(v: f64) -> Option<u32> {
 impl SkinsSync {
     pub fn new(deps: SyncDeps) -> std::io::Result<Arc<SkinsSync>> {
         let cache = DownloadCache::open(cache_dir(&deps.user_data), cache_bytes(mb((deps.cache_mb)())))?;
-        let fetcher = Fetcher { server: deps.server.clone(), cache: Arc::new(Mutex::new(cache)), verify: deps.verify.clone() };
+        let fetcher = Fetcher {
+            server: deps.server.clone(),
+            cache: Arc::new(Mutex::new(cache)),
+            verify: deps.verify.clone(),
+            pictures: super::pictures::pictures_dir(&deps.user_data),
+        };
         let index = CatalogIndex::load(&deps.user_data);
-        Ok(Arc::new(SkinsSync { deps, fetcher, index: Mutex::new(index), listed_at: Mutex::new(None), failed: Mutex::default() }))
+        Ok(Arc::new(SkinsSync { deps, fetcher, index: Mutex::new(index), listed_at: Mutex::new(None), failed: Mutex::default(), said: Mutex::new(None) }))
     }
 
     pub fn user_data(&self) -> &Path {
@@ -185,19 +196,35 @@ impl SkinsSync {
             }
         }
         let show = (self.deps.show)();
+        let signed_in = (self.deps.signed_in)();
         if running {
+            // Play's game is open. Outside a match (its menus, a set's character select, Ranked's
+            // stage strikes) the skins this match's players locked in are fetched, then the card's
+            // skins this machine lacks, in the card's order; each is there for the next game.
+            // Nothing is fetched during a match (the game's connection has the line).
             let online = (self.deps.online_dir)();
-            if show {
-                self.fetch_wanted(&online).await;
+            let status = std::fs::read(online.join("game-status.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+            let in_match = status.as_ref().and_then(|s| s.get("game")).is_some_and(|g| !g.is_null());
+            if show && !in_match {
+                if let Some(status) = &status {
+                    self.fetch_wanted(status).await;
+                }
+                if signed_in {
+                    self.fetch_for_card().await;
+                }
             }
             if let Err(e) = refresh_skins_file(&self.deps.user_data, &online, show) {
                 LOG.warn(format!("Could not write skins.json: {e}"));
             }
+            if show && signed_in && !in_match {
+                self.share_in_use().await;
+            }
             return;
         }
-        if !show || !(self.deps.signed_in)() {
+        if !show || !signed_in {
             return;
         }
+        self.share_in_use().await;
         let stale = self.listed_at.lock().unwrap().is_none_or(|t| t.elapsed() >= LIST_EVERY);
         if stale {
             match self.refresh_catalog().await {
@@ -213,35 +240,75 @@ impl SkinsSync {
         let library = crate::library::Library::open(&self.deps.user_data);
         let skip = |i: &CatalogItem| library.get(&i.costume.sha256).is_some();
         let game_running = self.deps.game_running.clone();
-        let got: Prefetched = self.fetcher.prefetch(&items, &skip, &move || game_running(), PREFETCH_PER_TICK).await;
+        let ranks = InUse::load(&self.deps.user_data).ranks();
+        let got: Prefetched = self.fetcher.prefetch(&items, &ranks, &skip, &move || game_running(), PREFETCH_PER_TICK).await;
         if !got.fetched.is_empty() || !got.failed.is_empty() {
             LOG.info(format!("Prefetch: {:?} fetched, {:?} failed", got.fetched, got.failed));
         }
     }
 
-    async fn fetch_wanted(&self, online: &Path) {
-        let Some(status) = std::fs::read(online.join("game-status.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else {
+    /// Says which catalog skins this launcher has on (when that changed, and every
+    /// [`IN_USE_EVERY`]), and reads which skins players have on into in-use.json.
+    async fn share_in_use(&self) {
+        let ids = enabled_catalog_ids(&crate::library::Library::open(&self.deps.user_data));
+        let due = self.said.lock().unwrap().as_ref().is_none_or(|(said, at)| *said != ids || at.elapsed() >= IN_USE_EVERY);
+        if !due {
+            return;
+        }
+        // (a failure is tried again at the next IN_USE_EVERY)
+        *self.said.lock().unwrap() = Some((ids.clone(), Instant::now()));
+        if let Err(e) = self.deps.server.say_in_use(PPLUS, &ids).await {
+            LOG.warn(format!("Could not say which skins are on: {e}"));
+        }
+        match self.deps.server.in_use(PPLUS).await {
+            Ok(items) => {
+                if let Err(e) = (InUse { v: 1, fetched_at: now_ms(), items }).save(&self.deps.user_data) {
+                    LOG.warn(format!("Could not keep the skins in use: {e}"));
+                }
+            }
+            Err(e) => LOG.warn(format!("Could not read the skins in use: {e}")),
+        }
+    }
+
+    /// The first catalog skin on Play's card that this machine lacks (the card's order: the most
+    /// used first), fetched; one a tick.
+    async fn fetch_for_card(&self) {
+        let record = PlayRecord::load(&self.deps.user_data);
+        let Some(card) = record.catalog.iter().find(|c| !ppo_common::fs_stat::exists(&c.host) && !self.failed_lately(c.catalog_id)) else {
             return;
         };
-        let wanted = read_skins_wanted(&status);
+        let Some(item) = self.catalog().into_iter().find(|i| i.id == card.catalog_id) else { return };
+        match self.fetcher.fetch(&item).await {
+            Ok(_) => LOG.info(format!("Fetched catalog skin {} for Play's card", item.id)),
+            Err(e) => self.note_failed(item.id, &e),
+        }
+    }
+
+    fn failed_lately(&self, id: u32) -> bool {
+        self.failed.lock().unwrap().iter().any(|(f, at)| *f == id && at.elapsed() < Duration::from_secs(300))
+    }
+
+    fn note_failed(&self, id: u32, e: &str) {
+        LOG.warn(format!("Could not fetch catalog skin {id}: {e}"));
+        let mut f = self.failed.lock().unwrap();
+        f.retain(|(x, _)| *x != id);
+        f.push((id, Instant::now()));
+    }
+
+    async fn fetch_wanted(&self, status: &Value) {
+        let wanted = read_skins_wanted(status);
         if wanted.is_empty() {
             return;
         }
         let items = self.catalog();
         for id in wanted {
-            let recent_fail = self.failed.lock().unwrap().iter().any(|(f, at)| *f == id && at.elapsed() < Duration::from_secs(300));
             let Some(item) = items.iter().find(|i| i.id == id) else { continue };
-            if recent_fail || self.fetcher.cache.lock().unwrap().contains(&item.costume.sha256) {
+            if self.failed_lately(id) || self.fetcher.cache.lock().unwrap().contains(&item.costume.sha256) {
                 continue;
             }
             match self.fetcher.fetch(item).await {
                 Ok(_) => LOG.info(format!("Fetched catalog skin {id}, which another player locked in")),
-                Err(e) => {
-                    LOG.warn(format!("Could not fetch catalog skin {id}: {e}"));
-                    let mut f = self.failed.lock().unwrap();
-                    f.retain(|(x, _)| *x != id);
-                    f.push((id, Instant::now()));
-                }
+                Err(e) => self.note_failed(id, &e),
             }
         }
     }
@@ -296,34 +363,111 @@ mod tests {
             verify: Arc::new(basic_check),
         })
         .unwrap();
-        // Idle: the list, then 4 a tick, newest first.
+        *server.in_use.lock().unwrap() = vec![(1, 3)];
+        // Idle: what this launcher has on is said (nothing in its library), the skins in use read;
+        // the list, then 4 a tick, the one in use first, then newest first.
         sync.tick().await;
+        assert_eq!(server.said.lock().unwrap().first(), Some(&(PPLUS.to_owned(), vec![])));
+        assert_eq!(InUse::load(&dir).items, vec![(1, 3)]);
         assert_eq!(sync.catalog().len(), 6);
-        assert_eq!(sync.cache_state().0, files[2..].iter().map(|f| f.len() as u64).sum::<u64>());
-        // Play started with skins 1 and 2 on its card; the game asks for 1.
+        let sizes = |ids: &[usize]| ids.iter().map(|&i| files[i - 1].len() as u64).sum::<u64>();
+        assert_eq!(sync.cache_state().0, sizes(&[1, 6, 5, 4]));
+        // Said again only when it changes or after IN_USE_EVERY.
+        sync.tick().await;
+        assert_eq!(server.said.lock().unwrap().len(), 1);
+        sync.clear_cache();
+        // Play started with skins 1, 2 and 3 on its card. In a match nothing is fetched, even what
+        // the game asks for.
         running.store(true, Ordering::SeqCst);
         let cache = cache_dir(&dir);
         let record = PlayRecord {
             own: vec![],
-            catalog: [1u32, 2]
+            catalog: [1u32, 2, 3]
                 .iter()
                 .map(|&id| {
                     let f = &files[id as usize - 1];
-                    CardSkin { catalog_id: id, kind: 0, base_slot: 0, sha256: crate::sync::sha256_hex(f), size: f.len() as u64, host: cache.join(format!("{}.pac", crate::sync::sha256_hex(f))) }
+                    CardSkin {
+                        catalog_id: id,
+                        kind: 0,
+                        base_slot: 0,
+                        sha256: crate::sync::sha256_hex(f),
+                        size: f.len() as u64,
+                        host: cache.join(format!("{}.pac", crate::sync::sha256_hex(f))),
+                        pictures: PathBuf::new(),
+                    }
                 })
                 .collect(),
         };
         record.save(&dir).unwrap();
         ppo_common::fs_stat::create_dir_all(&online).unwrap();
-        std::fs::write(online.join("game-status.json"), r#"{"skinsWanted":[1]}"#).unwrap();
+        std::fs::write(online.join("game-status.json"), r#"{"game":{"mode":"unranked"},"skinsWanted":[2]}"#).unwrap();
         sync.tick().await;
-        let skins: Value = serde_json::from_slice(&std::fs::read(online.join("skins.json")).unwrap()).unwrap();
-        assert_eq!(skins["ready"], serde_json::json!([{ "catalogId": 1, "kind": 0, "baseSlot": 0 }]), "fetched for the next game");
+        let ready = || -> Value { serde_json::from_slice::<Value>(&std::fs::read(online.join("skins.json")).unwrap()).unwrap()["ready"].clone() };
+        let entry = |id: u32| serde_json::json!({ "catalogId": id, "kind": 0, "baseSlot": 0 });
+        assert_eq!(ready(), serde_json::json!([]));
+        // Out of the match: what the game asks for first, then the card's first one missing.
+        std::fs::write(online.join("game-status.json"), r#"{"game":null,"skinsWanted":[2]}"#).unwrap();
+        sync.tick().await;
+        assert_eq!(ready(), serde_json::json!([entry(1), entry(2)]), "fetched for the next game");
+        sync.tick().await;
+        assert_eq!(ready(), serde_json::json!([entry(1), entry(2), entry(3)]));
         assert!(!sync.clear_cache(), "held while the game runs");
         running.store(false, Ordering::SeqCst);
         sync.tick().await;
         assert!(sync.clear_cache());
         assert_eq!(sync.cache_state().0, 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_server_that_is_down_changes_nothing_and_holds_nothing() {
+        let dir = temp_dir("sync-service-down");
+        let online = dir.join("Online");
+        let server = Arc::new(FakeServer::default());
+        let f = skin_file(0, 1);
+        server.add(item(1, 0, 0, &f), f.clone());
+        let o = online.clone();
+        let sync = SkinsSync::new(SyncDeps {
+            user_data: dir.clone(),
+            server: server.clone(),
+            game_running: Arc::new(|| true),
+            online_dir: Arc::new(move || o.clone()),
+            show: Arc::new(|| true),
+            cache_mb: Arc::new(|| 250.0),
+            signed_in: Arc::new(|| true),
+            verify: Arc::new(basic_check),
+        })
+        .unwrap();
+        // Known from an earlier listing, on Play's card, not fetched; the game asks for it.
+        let mut index = CatalogIndex::load(&dir);
+        index.set(PPLUS, vec![item(1, 0, 0, &f)], 1).unwrap();
+        *sync.index.lock().unwrap() = CatalogIndex::load(&dir);
+        let sha = crate::sync::sha256_hex(&f);
+        let record = PlayRecord {
+            own: vec![],
+            catalog: vec![CardSkin {
+                catalog_id: 1,
+                kind: 0,
+                base_slot: 0,
+                sha256: sha.clone(),
+                size: f.len() as u64,
+                host: cache_dir(&dir).join(format!("{sha}.pac")),
+                pictures: PathBuf::new(),
+            }],
+        };
+        record.save(&dir).unwrap();
+        ppo_common::fs_stat::create_dir_all(&online).unwrap();
+        std::fs::write(online.join("game-status.json"), r#"{"game":null,"skinsWanted":[1]}"#).unwrap();
+        *server.fail.lock().unwrap() = true;
+        let started = Instant::now();
+        sync.tick().await;
+        assert!(started.elapsed() < Duration::from_secs(2), "a failing server is not waited for");
+        let skins: Value = serde_json::from_slice(&std::fs::read(online.join("skins.json")).unwrap()).unwrap();
+        assert_eq!(skins["ready"], serde_json::json!([]), "nothing is said to be had: the match plays the base slot");
+        assert!(sync.failed_lately(1), "not asked again at once");
+        let asked = server.fetched.lock().unwrap().len();
+        sync.tick().await;
+        assert_eq!(server.fetched.lock().unwrap().len(), asked, "a failed skin is not asked again within 5 minutes");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

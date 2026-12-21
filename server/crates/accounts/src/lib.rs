@@ -360,6 +360,8 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/bug-reports", post(bug_reports::create))
         .route("/v1/skins/catalog", get(skins::list))
         .route("/v1/skins/requests", post(skins::request))
+        .route("/v1/skins/in-use", get(skins::in_use))
+        .route("/v1/me/skins", put(skins::put_use))
         .route("/v1/admin/skins/catalog/{id}", delete(skins::remove_entry))
         .route("/v1/admin/skins/catalog/{id}/restore", post(skins::restore_entry))
         .route("/v1/admin/skins/requests", get(skins::requests))

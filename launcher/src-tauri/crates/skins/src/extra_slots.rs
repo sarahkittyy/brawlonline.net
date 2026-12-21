@@ -268,7 +268,7 @@ impl Image {
     }
 
     /// As a texture of `w` x `h`: 8-bit indexed, as P+'s own portraits and icons are.
-    fn pixels(&self, w: u32, h: u32) -> TextureSource {
+    pub fn pixels(&self, w: u32, h: u32) -> TextureSource {
         let img = self.resized(w, h);
         let (indices, palette) = encode_indexed(w as usize, h as usize, &img.rgba);
         TextureSource::Indexed {

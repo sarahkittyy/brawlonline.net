@@ -22,7 +22,8 @@ Two kinds of skin:
 | When is it decided | The session's host decides it **with the game's setup** (`MaybeDecideSetup`), per port: the port plays its lock-in's skin only when every other machine said it has the file. A machine that has not answered is waited for at most 250 ms (`SKIN_ANSWER_WAIT`), then counts as no. The setup is what every machine plays, so all load the skin or all load the base slot. |
 | A missed skin | That game plays the base slot everywhere. The machine that lacked it fetches it while the session runs (§3, `skinsWanted`), and the next game has it. |
 | The owner's own view | The owner's machine shows their catalog skin in their own port even when another machine lacked it (that machine plays the base slot; the skeleton is the stock one, so the game is the same). |
-| Getting the files | **Idle prefetch**: while no game runs, the launcher fetches the catalog's skins, newest first, a few every 2 s, until the cache is 90% full. Most matches then need no fetch at all. |
+| Getting the files | **Idle prefetch**: while no game runs, the launcher fetches the catalog's skins, the ones players have on most first (§11), then newest first, a few every 2 s, until the cache is 90% full. While Play's game is open and no match runs (menus, a set's character select, Ranked's strikes) it fetches what this match's players locked in, then the card's skins it lacks, one every 2 s. Nothing is fetched during a match. |
+| Pictures | A port that plays a skin shows its battle portrait and stock icons on every machine that shows the skin (§10). |
 | Cache | `<userData>/skins/catalog-cache`, **250 MB** by default (Settings > Skins, 50-2000 MB), oldest last use out. Nothing is deleted while Play's game runs (its card reads the files). Clear empties it (not while the game is open). |
 | Setting | Settings > Skins: **Show Skins** (`showOthersSkins`, on by default). Off: catalog files are not put on the card and this machine answers no for every skin, so other players play their base slots here. It does not change what this player shows: their skin still plays where every machine has it, and on their own machine. |
 | Fallback | Always the skin's base slot, which is what the lock-in's costume byte already carries (never costume 0). |
@@ -33,22 +34,37 @@ Two kinds of skin:
 ## 2. The timeline
 
 When is the opponent's skin known, and how long until the game's setup? Measured in players' logs
-(`run/bug-reports`, December 2026), match found (`[Matchmaking] Match ID`) to `game 1 setup`:
+(`run/bug-reports`, December 2026: 395 Unranked, 405 Ranked, 50 Direct and 1,002 room games),
+match found (`[Matchmaking] Match ID`) to `game 1 setup`:
 
 | Mode | Match found to game 1 setup | Why |
 |---|---|---|
 | Unranked | 0.70-0.92 s (11 matches) | The stage is random. The host sets up as soon as both lock-ins are in (about 0.7 s, once connected). |
 | Ranked | 12.4-95 s (7 matches, median about 22 s) | Game 1 strikes stages first. |
-| Every game after the first | the whole previous game | |
+| Direct | about 0.7 s | As Unranked. |
+| Rooms | 0.6-0.9 s from the match id | The players sit on the room's CSS before; the match id is made when all have locked in. |
+| Every game after the first | the whole previous game, then the CSS | |
 
-- Both modes lock in on the waiting room's CSS before the search, so the opponent's skin is in the
-  first lock-in heard, about 0.7 s after match found.
-- Ranked: a skin not on the machine yet can be fetched during the strikes (a median costume is
-  467,709 bytes, the largest 1,096,170). Not done: the setup's decision would need a later answer
-  and a fetch path from the lock-in, and the idle prefetch makes it rare (§9).
-- Unranked: there is no time to fetch in game 1, so game 1 shows a skin only when the file is
-  already here (the prefetch). Waiting for it would hold the match, which the card rules out.
-- So the design leans on the idle prefetch, and a miss costs one game of the base slot.
+- Every mode locks in before its match starts: Unranked and Ranked on the waiting room's CSS
+  before the search, Direct and rooms on their CSS. So the opponent's skin is in the first lock-in
+  heard, about 0.7 s before the setup (Ranked: before the strikes).
+- **Ranked**: a skin not here at the lock-in is fetched during the strikes. The game puts it in
+  `skinsWanted`, the launcher fetches it outside a match, and `ready` names it; every state message
+  carries this machine's answers again, so the host's setup after the strikes gives the skin
+  (`test_ranked_skin_fetched_during_the_strikes`). A median costume is 467,709 bytes, the largest
+  1,096,170, so a few seconds of the 12-95 s are enough on most lines.
+- **Unranked, Direct, rooms**: no time to fetch for game 1, so game 1 shows a skin only when the file
+  is already here. Waiting for it would hold the match, which the card rules out. "Already here" is
+  made the usual case by the prefetch: the skins players have on most first (§11), the whole
+  catalog while it fits the cache, and Play's card listing the most used first when the card can't
+  take them all.
+- A skin that is not here in time plays the base slot with the base pictures on every machine for
+  that game; nobody waits (`test_catalog_skin_on_both_machines[only-its-owner]`: no machine sits
+  out `SKIN_ANSWER_WAIT`).
+- **mm sending each player's enabled catalog skins at match found** (evaluated, not built): it would
+  name the skins about 0.7 s before the lock-in names the picked one, which is no time to fetch
+  either; what helps is knowing them minutes before, which §11 gives every launcher for every
+  player at once.
 
 ## 3. The flow
 
@@ -76,15 +92,18 @@ When is the opponent's skin known, and how long until the game's setup? Measured
   (`FitFox$E001E014.pac`). `<Name>` and `<folder>` come from the launcher's `fighters.rs`.
 - **Files on the card.** At Play the launcher writes Play's card overlay (`library_setup::
   play_overlay`) with the library's extra slots, then (`sync::play_files`) the player's own skins and
-  the catalog's skins under their marker names: own first, then those already downloaded, then the
-  newest, within the card's free space less 128 MB. Overlay v2 (Dolphin's `SDCardStorage`) lets such
+  the catalog's skins under their marker names: own first, then the most used (§11), then those
+  already downloaded, then the newest, within the card's free space less 8 MB (`CARD_MARGIN`, or a
+  quarter of what is free on a fuller card; P+'s own card has about 47 MB free, so about 35-80
+  catalog skins fit). Overlay v2 (Dolphin's `SDCardStorage`) lets such
   a file's bytes come from a host file, read when the game reads it and zeros until it exists. So a
   skin fetched while the game runs is there for the next game without restarting Dolphin. The list
   is kept in `<userData>/skins/play-skins.json`.
 - **`Online/skins.json`** (launcher -> game, version 1): `show`; `own`, every extra CSS slot with a
-  skin (`kind`, `slot`, `baseSlot`, `catalogId` or 0, `online`); `ready`, the catalog skins on the
-  card whose file is here with its listed size (`catalogId`, `kind`, `baseSlot`). The core re-reads
-  it every second.
+  skin (`kind`, `slot`, `baseSlot`, `catalogId` or 0, `online`, `pictures`); `ready`, the catalog
+  skins on the card whose file is here with its listed size (`catalogId`, `kind`, `baseSlot`,
+  `pictures`). `pictures` is the skin's pictures file when it is here (§10). The core re-reads it
+  every second.
 - **Lock-in.** The plugin looks the picked CSS slot up in the SKINS map (from `own`). Found: the
   lock-in carries the base slot as its costume and the catalog id as `sk`. An extra slot never
   leaves the machine. A peer without skins support ignores `sk`.
@@ -166,8 +185,12 @@ When is the opponent's skin known, and how long until the game's setup? Measured
   and disc's stock skeleton of its base slot) before it goes in; the idle prefetch.
 - `play_files.rs`: the marker names and what goes on Play's card.
 - `online_files.rs`: `skins.json`, `skinsWanted`.
-- `service.rs`: the loop (every 2 s): while the game runs, `skins.json` and the wanted skins; while
-  idle, the list every 30 min and 4 files a tick.
+- `pictures.rs`: a skin's pictures file (§10), made when a catalog skin is fetched (before its
+  costume goes in the cache) and for the library's skins at Play's start.
+- `in_use.rs`: what this launcher says it has on and what players have on (§11).
+- `service.rs`: the loop (every 2 s). While Play's game is open: `skins.json`; outside a match the
+  wanted skins, then one of the card's skins this machine lacks a tick, and §11. While idle: §11,
+  the list every 30 min and 4 files a tick.
 - `client.rs`: the Skins page's `CatalogClient` on the sync: the list (thumbnails as data: URLs,
   pictures kept in `<userData>/skins/catalog-pictures`), an entry's files, requests, and an admin's
   publish of a bundle (its files uploaded, each checked against `bundle.json`, then the manifest).
@@ -195,29 +218,87 @@ nothing is had and nothing is wanted, and a lock-in there never carries a skin.
 
 ## 9. Not built
 
-- Fetching a missing skin during Ranked's strikes for game 1 (§2).
-- Portraits and stock icons of a shown skin (the in-match model only), and companions (Kirby's
-  hats, Sheik with Zelda, Nana): only the one Fit file is used; the companions stay stock.
+- The CSS portrait of another player's skin (§10), and the stage select's cards, the results screen
+  and the pause's pictures of a skinned port.
+- Companions (Kirby's hats, Sheik with Zelda, Nana): only the one Fit file is used; the companions
+  stay stock.
 - Builds other than P+: the marker path works for every build with Tag Based Costumes (Cobalt, REX,
   Raturdays); vBrawl has none. The catalog has a `build` per entry; only P+ is listed today.
 - EmissaryRecomp: reads the card through its own file layer; the overlay v2 virtual files are
   Dolphin's.
 
-## 10. Tests
+## 10. Pictures in the match
+
+A port that plays a skin shows the skin's **battle portrait** and **stock icons** on every machine
+that shows the skin (and on the owner's own machine for a skin only they show).
+
+- **The file.** One small BRRES per skin (`sync::pictures`): textures by role, `bp` 96x112, `stc`
+  32x32, `csp` 128x160, each 8-bit indexed with an RGB5A3 palette as P+'s own are; 34,464 bytes with
+  all three, at most 64 KB. Made from the catalog bundle's `bp.png`, `stc.png`, `csp.png` (fetched
+  with the costume, before it goes in the cache, so a costume said to be here has its pictures
+  beside it) or the library's pictures, into `<userData>/skins/pictures/<costume sha256>.brres`.
+  `skins.json` names it (`pictures`). Not on the card: it needs no card room.
+- **Into the game.** At the match's setup the plugin writes each port's skin into SKINS `picsWant`
+  (the catalog id, or `0x80000000 |` the own slot for a skin only this player has: the same skin
+  as the port's tag record). Dolphin (`GameBridge SyncSkinPictures`) copies that skin's file into
+  the port's 64 KB buffer at `0x937C0000 + port * 64 KB` and sets `picsHave`. The buffers are in
+  the MEM2 past the plugin's pool that IOS keeps for itself on a Wii and Dolphin's never uses
+  (`PPOnlineLoader pluginHeap`), so no game heap is touched, no file is read through the game (P+'s
+  file patch reads a whole file into a heap block it may not get: "Alloc Buffer failed"), and
+  nothing of it is in a match's saved state. The plugin publishes `picsBase` only when that memory
+  is free (MEM2 end, arena end, its own pool below it).
+- **On screen.** Brawl's HUD sets both pictures through MuObject `0x800B7224(obj, material, name,
+  ResFile*)` (measured with a breakpoint): the portrait `InfFace.<n>` from the port's portrait file,
+  P+'s stock icons (`0x80570D38`) `InfStc.<n>` from StockFaceTex. The plugin hooks it: the
+  portrait's ResFile is part of the port's IfPlayer part (`+0x294`; the port at `+0x24`, the five
+  stock icon objects at `+0x8C..+0x9C`, the portrait's at `+0xB8`), so the port is known, and a
+  port with pictures gets `bp` and its icons `stc` from the skin's file. Base pictures otherwise,
+  and for a role the file lacks.
+- **Only drawing.** A machine without the file shows the stock pictures; the game is the same.
+- **Not yet**: the CSS portrait of another player's skin. On the room CSS and a set's CSS the other
+  players' panels show their pick before the lock-in, which carries the skin only at lock-in; the
+  room's view would need each player's skin while they pick. The CSS sets its portrait through the
+  same function (`setCharPic`), and the file carries `csp`, so it is the same path once the panel
+  knows the skin. The owner's own CSS shows their extra slot's portrait already
+  (`skins-library.md`).
+
+## 11. Skins in use
+
+Which catalog skins players have on, so every launcher gets those first.
+
+- `migrations/0069_skin_use.sql`: `skin_use (uid, build, catalog_id, seen_at)`.
+- `PUT /v1/me/skins {build, ids}` (signed in, at most 64 ids, ids not in the catalog left out):
+  the catalog skins this account's launcher has turned on, in place of what it said before.
+- `GET /v1/skins/in-use?build=` (signed in): `{items: [{id, players}]}`, the accounts that said
+  so in the last 24 hours, most first, at most 300. Counts only. Both under the list's rate limit
+  (300 an hour per account).
+- The launcher says it when its library's catalog skins change and every 10 minutes while it runs
+  (idle, or with Play's game open outside a match), and reads the counts into
+  `<userData>/skins/in-use.json`. The prefetch takes the most used first, then newest first; Play's
+  card lists them first too (§3), and with the game open the card's skins not here yet are fetched
+  in that order.
+- `cargo test -p e2e --test skins launchers_say_which_skins_they_have_on_and_read_the_counts`.
+
+## 12. Tests
 
 - Server: `cargo test -p e2e --test skins` (files, publish, list, remove, restore, requests,
   limits), `cargo test -p admin --test skins_catalog` (export and import into a second database),
   `cargo test -p accounts skins` (manifest checks).
 - Launcher: `cargo test -p ppo-skins --lib sync` and `card_overlay` (overlay v2's host files, cache
   hold and clear, catalog pages, prefetch order and fill, the card's file plan, `skins.json`, the
-  loop, a bundle's parts); `ppo-settings` goldens for `skinsCacheMb`.
+  loop, a bundle's parts, pictures files, skins in use, a server that is down); `ppo-settings`
+  goldens for `skinsCacheMb`.
 - Game: `harness/tests/test_skins_online.py` (slow): two machines in an Unranked match; A locks in a
-  catalog skin. With B having the file both machines open `FitFox$E000E000E005.pac` for A's port;
-  without, B plays the base slot and A still shows it. Checksums agree. A third test plays a P+
+  catalog skin. With B having the file both machines open `FitFox$E000E000E005.pac` for A's port and
+  show its pictures (a test pattern from the launcher's example `skin_pictures`); without (B's
+  launcher could not fetch it: the server down or slow), B plays the base slot with the base
+  pictures, nobody waits for an answer, and A still shows it. Checksums agree.
+  `test_ranked_skin_fetched_during_the_strikes`: B lacks it at the lock-in, gets it during game 1's
+  strikes, and game 1 shows it on both machines. A third test plays a P+
   player with a skin who is paired in Cobalt (needs `PPHARNESS_SG_COBALT` and `_BOOT`, as
   `test_search_games.py`): Cobalt's CSS has no skins and the match plays.
 
-## 11. Open questions for the card
+## 13. Open questions for the card
 
 - **The card's own writes.** Play's card overlay keeps the game's writes to the card in memory for
   that boot only (already so for the library's extra slots, `skins-library.md` §3). With catalog
@@ -225,6 +306,7 @@ nothing is had and nothing is wanted, and a lock-in there never carries a skin.
   stages and its own replays (off online) written in a Play session are lost when it ends. The
   other way is to write the catalog files into the card itself at Play's start, as the plugin is
   (then a skin fetched during a session shows from the next Play, not the next game). Which?
-- Ranked game 1: fetch a missing skin during the strikes (§2)? Today game 1 shows only skins
-  already here.
+- The card's room: virtual files still take card clusters, so P+'s card holds about 35-80 catalog
+  skins whatever the cache holds. A larger card for Play (the launcher's template), or an overlay
+  that presents more free clusters than the card has, would lift that.
 - The catalog's list and files need a signed-in player (rate limits per account). Fine?

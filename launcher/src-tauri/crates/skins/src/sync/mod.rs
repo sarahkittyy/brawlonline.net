@@ -4,9 +4,12 @@
 //! - [`catalog`]: the catalog's entries and calls ([`CatalogServer`]), and the local copy of the list.
 //! - [`cache`]: the downloaded catalog files, 250 MB by default, oldest last use out.
 //! - [`prefetch`]: fetching catalog skins into the cache while nothing else runs.
+//! - [`in_use`]: which catalog skins players have on (said and read back), the card's and the
+//!   prefetch's order.
 //! - [`check`]: a downloaded costume's checks (the server's `skin_check` plus this card's stock).
 //! - [`play_files`]: the files Play's card gets for skins (overlay v2's virtual files, marker names).
 //! - [`online_files`]: `Online/skins.json` (launcher -> game).
+//! - [`pictures`]: a skin's pictures file for the match (battle portrait, stock icon).
 //! - [`service`]: the running loop; [`client`]: the Skins page's catalog calls on it.
 //!
 //! In a match the lock-in carries the catalog id; the game's host gives a port its skin only when
@@ -16,7 +19,9 @@ pub mod cache;
 pub mod catalog;
 pub mod check;
 pub mod client;
+pub mod in_use;
 pub mod online_files;
+pub mod pictures;
 pub mod play_files;
 pub mod prefetch;
 pub mod service;
@@ -110,6 +115,10 @@ pub trait CatalogServer: Send + Sync {
     fn file(&self, sha256: &str) -> BoxFuture<'_, Result<Vec<u8>, ServerError>>;
     /// Asks the admins for the skin of a page: the request's id.
     fn request(&self, url: &str, fighter: Option<u8>) -> BoxFuture<'_, Result<i64, ServerError>>;
+    /// Says which catalog skins of `build` this launcher has turned on (`PUT /v1/me/skins`).
+    fn say_in_use(&self, build: &str, ids: &[u32]) -> BoxFuture<'_, Result<(), ServerError>>;
+    /// The catalog skins of `build` players have on: (id, players), most first.
+    fn in_use(&self, build: &str) -> BoxFuture<'_, Result<Vec<(u32, u32)>, ServerError>>;
     // Admins (the launcher's Requests view):
     fn upload_file(&self, sha256: &str, kind: &str, bytes: Vec<u8>) -> BoxFuture<'_, Result<(), ServerError>>;
     fn publish(&self, manifest: Value, request_id: Option<i64>) -> BoxFuture<'_, Result<CatalogItem, ServerError>>;
@@ -133,6 +142,9 @@ pub(crate) mod testing {
         pub files: Mutex<HashMap<String, Vec<u8>>>,
         pub fetched: Mutex<Vec<String>>,
         pub fail: Mutex<bool>,
+        /// What launchers said they have on: (build, ids), the last first.
+        pub said: Mutex<Vec<(String, Vec<u32>)>>,
+        pub in_use: Mutex<Vec<(u32, u32)>>,
     }
 
     impl FakeServer {
@@ -170,6 +182,24 @@ pub(crate) mod testing {
                     return Err(ServerError::Other("network".into()));
                 }
                 self.files.lock().unwrap().get(&sha256).cloned().ok_or(ServerError::Unknown)
+            })
+        }
+        fn say_in_use(&self, build: &str, ids: &[u32]) -> BoxFuture<'_, Result<(), ServerError>> {
+            let (build, ids) = (build.to_owned(), ids.to_vec());
+            Box::pin(async move {
+                if *self.fail.lock().unwrap() {
+                    return Err(ServerError::Other("network".into()));
+                }
+                self.said.lock().unwrap().insert(0, (build, ids));
+                Ok(())
+            })
+        }
+        fn in_use(&self, _build: &str) -> BoxFuture<'_, Result<Vec<(u32, u32)>, ServerError>> {
+            Box::pin(async move {
+                if *self.fail.lock().unwrap() {
+                    return Err(ServerError::Other("network".into()));
+                }
+                Ok(self.in_use.lock().unwrap().clone())
             })
         }
         fn request(&self, _url: &str, _fighter: Option<u8>) -> BoxFuture<'_, Result<i64, ServerError>> {

@@ -250,7 +250,6 @@ namespace SssPortraits {
 
     // An ARC's entry (Brawl's archive: "ARC\0", u16 count at +6, entries from +0x40, a 0x20
     // header {u16 type, u16 index, u32 size} each, 0x20-aligned) that is a brres holding `model`.
-    static bool bresHas(const u8* b, u32 size, const char* group, const char* name);
     static u32 arcBres(const u8* arc, u32 size, const char* model)
     {
         if (size < 0x40 || *(const u32*)arc != 0x41524300) return 0;
@@ -271,7 +270,7 @@ namespace SssPortraits {
     // The offsets are signed (nw4r adds them): a file can keep its names before the dictionary,
     // as REX Raturdays' sc_selcharacter.pac does (every name offset of its card models'
     // dictionary is negative), so any offset is taken that lands inside the file.
-    static bool bresHas(const u8* b, u32 size, const char* group, const char* name)
+    bool bresHas(const u8* b, u32 size, const char* group, const char* name)
     {
         if (size < 0x40 || *(const u32*)(b + 0x10) != 0x726F6F74 /* root */) return false;
         const u8* end = b + size;

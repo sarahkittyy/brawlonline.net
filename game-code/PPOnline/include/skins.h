@@ -1,4 +1,5 @@
 #pragma once
+#include <sy_core.h>
 #include <types.h>
 
 // Skins in online matches (card 2202, docs/design/skins-sync.md §5; PPOM SKINS in ppom.h).
@@ -14,4 +15,9 @@ namespace Skins {
     // NUL-terminated), or false: its catalog skin (SKINS.portSkin, only when this machine has the
     // file), else for this player's own port (`own`) a skin only they have (ownSlot).
     bool tagName(int port, bool own, u16* out);
+    // The match setup's: port `port` plays the skin of tag record name `name` (tagName's), or
+    // none (NULL). Asks Dolphin for that skin's pictures (SKINS picsWant), for the battle
+    // portrait and stock icons (skins.cpp).
+    void setPictures(int port, const u16* name);
+    void install(CoreApi* api);
 }

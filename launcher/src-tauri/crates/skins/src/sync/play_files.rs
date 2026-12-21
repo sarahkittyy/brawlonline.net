@@ -5,6 +5,9 @@
 //! - catalog skin N: `pf/fighter/<folder>/Fit<Name>$E000E<N>>12>E<N&0xFFF>.pac` (hex, 4 digits each);
 //! - the player's own skin in CSS slot S: `Fit<Name>$E001E0<SS>.pac`.
 //!
+//! Each skin's pictures file ([`super::pictures`]) is not on the card: `Online/skins.json` names it,
+//! and Dolphin copies it into the game's memory for a port that plays the skin.
+//!
 //! They are virtual files of the card overlay (version 2): their bytes come from the library's or
 //! the download cache's file when the game reads them, so a catalog skin fetched while the game runs
 //! is there for the next game. The game opens a catalog skin's file only when this machine said it
@@ -16,11 +19,13 @@ use crate::extra_slots::Placement;
 use crate::fighters::by_kind;
 use crate::library::LibrarySkin;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// Room left free on the card whatever the skins.
-pub const CARD_MARGIN: u64 = 128 * 1024 * 1024;
+/// Room left free on the card whatever the skins, for the game's own writes in a Play session (they
+/// go to the overlay and are dropped with it; P+ writes no replays to the card online). P+'s own
+/// 2 GB card has about 47 MB free, so every MB here is a catalog skin fewer on the card.
+pub const CARD_MARGIN: u64 = 8 * 1024 * 1024;
 /// Files at most (Dolphin's overlay names at most 4096 host files).
 pub const MAX_FILES: usize = 4000;
 
@@ -51,6 +56,9 @@ pub struct OwnSlot {
     pub catalog_id: u32,
     /// It may show on this player's port online.
     pub online: bool,
+    /// Its pictures file, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pictures: Option<PathBuf>,
 }
 
 /// A catalog skin on Play's card: its id, fighter, base slot, and the file the card reads.
@@ -63,6 +71,9 @@ pub struct CardSkin {
     pub sha256: String,
     pub size: u64,
     pub host: PathBuf,
+    /// Where its pictures file is or will be.
+    #[serde(default)]
+    pub pictures: PathBuf,
 }
 
 /// What the running Play's card has, `<userData>/skins/play-skins.json`, written at each Play start.
@@ -100,18 +111,27 @@ pub struct PlayFiles {
     pub record: PlayRecord,
 }
 
+/// Where a skin's files are (or will be) on this machine, by costume SHA-256: in the library, in
+/// the download cache, and its pictures file.
+pub struct Hosts<'a> {
+    pub library: &'a dyn Fn(&str) -> PathBuf,
+    pub cache: &'a dyn Fn(&str) -> PathBuf,
+    pub pictures: &'a dyn Fn(&str) -> PathBuf,
+}
+
 /// The card files for `placed` (the library's skins in extra CSS slots this start, with their
 /// library entries) and every usable entry of `catalog`, within `room` bytes of the card: the
-/// player's own first, then the catalog skins this machine has (library or cache), then the rest,
-/// newest first. `library_file`/`cache_file`: where a costume is (or will be) on this machine.
+/// player's own first, then the catalog skins players have on most (`ranks`, in_use: 0 the most
+/// used), then the catalog skins this machine has (library or cache), then the rest, newest first.
 pub fn plan(
     root: &str,
     placed: &[(Placement, LibrarySkin)],
     catalog: &[CatalogItem],
-    library_file: &dyn Fn(&str) -> PathBuf,
-    cache_file: &dyn Fn(&str) -> PathBuf,
+    hosts: &Hosts,
+    ranks: &HashMap<u32, usize>,
     room: u64,
 ) -> PlayFiles {
+    let (library_file, cache_file, pictures_file) = (hosts.library, hosts.cache, hosts.pictures);
     let mut out = PlayFiles::default();
     let mut used = 0u64;
     let mut ids: HashSet<u32> = HashSet::new();
@@ -133,9 +153,11 @@ pub fn plan(
         } else if !add(&mut out, path, host.clone(), skin.size) {
             continue;
         }
-        out.record.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: p.base_slot, catalog_id, online });
+        let pictures = pictures_file(&skin.sha256);
+        let have_pictures = ppo_common::fs_stat::exists(&pictures).then(|| pictures.clone());
+        out.record.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: p.base_slot, catalog_id, online, pictures: have_pictures });
         if catalog_id != 0 {
-            out.record.catalog.push(CardSkin { catalog_id, kind: p.kind, base_slot: p.base_slot, sha256: skin.sha256.clone(), size: skin.size, host });
+            out.record.catalog.push(CardSkin { catalog_id, kind: p.kind, base_slot: p.base_slot, sha256: skin.sha256.clone(), size: skin.size, host, pictures });
         }
     }
     let mut order: Vec<(bool, &CatalogItem, PathBuf)> = catalog
@@ -151,7 +173,7 @@ pub fn plan(
             }
         })
         .collect();
-    order.sort_by_key(|(have, i, _)| (std::cmp::Reverse(*have), std::cmp::Reverse((i.added_at, i.id))));
+    order.sort_by_key(|(have, i, _)| (ranks.get(&i.id).copied().unwrap_or(usize::MAX), std::cmp::Reverse(*have), std::cmp::Reverse((i.added_at, i.id))));
     for (_, item, host) in order {
         let Some(kind) = item.kind() else { continue };
         let Some(path) = tag_path(root, kind, &catalog_marker(item.id)) else { continue };
@@ -165,6 +187,7 @@ pub fn plan(
             sha256: item.costume.sha256.clone(),
             size: item.costume.size,
             host,
+            pictures: pictures_file(&item.costume.sha256),
         });
     }
     out
@@ -215,7 +238,12 @@ mod tests {
         ];
         let lf = |s: &str| lib.join(format!("{s}.pac"));
         let cf = |s: &str| cache.join(format!("{s}.pac"));
-        let p = plan("/Project+", &placed, &[a.clone(), b.clone(), c.clone()], &lf, &cf, 1000 + 1000 + 1 + 1);
+        let pf = |s: &str| dir.join("pictures").join(format!("{s}.brres"));
+        // The own skin has a pictures file, the others none yet.
+        crate::sync::pictures::write(&dir.join("pictures"), &own_sha, b"bres").unwrap();
+        let none = HashMap::new();
+        let hosts = Hosts { library: &lf, cache: &cf, pictures: &pf };
+        let p = plan("/Project+", &placed, &[a.clone(), b.clone(), c.clone()], &hosts, &none, 1000 + 1000 + 1 + 1);
         let paths: Vec<&str> = p.virtual_files.iter().map(|v| v.path.as_str()).collect();
         assert_eq!(
             paths,
@@ -228,18 +256,23 @@ mod tests {
         );
         assert_eq!(p.virtual_files[2].host, cf(&a.costume.sha256));
         assert_eq!(p.virtual_files[1].host, lf(&cat_sha));
+        assert_eq!(p.record.catalog[1].pictures, pf(&a.costume.sha256), "where it will be");
         assert_eq!(
             p.record.own,
             vec![
-                OwnSlot { kind: 0, slot: 20, base_slot: 2, catalog_id: 0, online: true },
-                OwnSlot { kind: 0, slot: 21, base_slot: 2, catalog_id: 3, online: true },
+                OwnSlot { kind: 0, slot: 20, base_slot: 2, catalog_id: 0, online: true, pictures: Some(pf(&own_sha)) },
+                OwnSlot { kind: 0, slot: 21, base_slot: 2, catalog_id: 3, online: true, pictures: None },
             ]
         );
         let ids: Vec<u32> = p.record.catalog.iter().map(|c| c.catalog_id).collect();
         assert_eq!(ids, vec![3, 1, 2]);
         // No room past the own ones and the one had: the newest not had is left out.
-        let p = plan("/Project+", &placed, &[a, b, c], &lf, &cf, 2001);
+        let p = plan("/Project+", &placed, &[a.clone(), b.clone(), c.clone()], &hosts, &none, 2001);
         assert_eq!(p.record.catalog.iter().map(|c| c.catalog_id).collect::<Vec<_>>(), vec![3, 1]);
+        // Skin 2, which players have on, comes before the one this machine has.
+        let ranks: HashMap<u32, usize> = [(2, 0)].into_iter().collect();
+        let p2 = plan("/Project+", &placed, &[a.clone(), b.clone(), c.clone()], &hosts, &ranks, 2001);
+        assert_eq!(p2.record.catalog.iter().map(|c| c.catalog_id).collect::<Vec<_>>(), vec![3, 2]);
         p.record.save(&dir).unwrap();
         assert_eq!(PlayRecord::load(&dir), p.record);
         let _ = std::fs::remove_dir_all(&dir);

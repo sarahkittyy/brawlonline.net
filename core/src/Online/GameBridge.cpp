@@ -169,6 +169,11 @@ constexpr u32 H_SKINS_OFF = 0x20, H_SKINS_SIZE = 0x22;
 constexpr u32 SK_SEQ = 0x00, SK_PORT_SKIN = 0x04, SK_PORT_OK = 0x14, SK_COUNT = 0x16,
               SK_OWN_SKIN = 0x18, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
 constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
+// SKINS' pictures (a plugin with them has the larger section): picsBase (the plugin's: where its
+// four 64 KB buffers are, 0 none this boot), picsWant[4] (the plugin's: each port's skin key,
+// Online::Skins::PicturesFor), picsHave[4] (ours: the key whose pictures are in that port's buffer).
+constexpr u32 SK_PICS_BASE = 0x220, SK_PICS_WANT = 0x224, SK_PICS_HAVE = 0x234, SKINS_SIZE_PICS = 0x244;
+constexpr u32 PICS_SIZE = 0x10000;
 constexpr u32 LAYOUT_SEQ = 0x00, LAYOUT_SET = 0x04, LAYOUT_VALUES = 0x08;
 constexpr u32 LAYOUT_MIN_SIZE = LAYOUT_VALUES + 4 * static_cast<u32>(GameBuild::Layout::SSS_CARDS_AT);
 static_assert(LAYOUT_MIN_SIZE == 0xD0);
@@ -466,6 +471,7 @@ struct Located
   u32 layout = 0;  // LAYOUT, 0 when the plugin has none
   u32 layout_size = 0;
   u32 skins = 0;  // SKINS, 0 when the plugin has none
+  u32 skins_size = 0;
 };
 
 std::mutex s_mutex;
@@ -840,7 +846,7 @@ std::optional<Located> Locate(const Core::CPUThreadGuard& guard)
           return Located{a, a + mb_off, a + lo_off, a + se_off, module, version,
                          has_build ? a + bu_off : 0, has_build ? bu_size : 0,
                          has_layout ? a + la_off : 0, has_layout ? la_size : 0,
-                         has_skins ? a + sk_off : 0};
+                         has_skins ? a + sk_off : 0, has_skins ? sk_size : 0};
         }
       }
       return std::nullopt;
@@ -2685,6 +2691,46 @@ void PutSkinMap(const Core::CPUThreadGuard& guard, const Located& loc)
   W32(guard, R32(guard, loc.skins + SK_SEQ) + 1, loc.skins + SK_SEQ);
 }
 
+// A skin's pictures (docs/design/skins-sync.md §10): when the plugin asks for a port's (picsWant,
+// at the match's setup), the skin's pictures file goes into that port's buffer and picsHave says
+// so. Only drawing reads them (the plugin's HUD hook), outside every saved region, so a machine
+// without the file only shows the stock pictures. A file not there yet is tried again when the
+// launcher's skins.json changes (each second at most).
+std::array<u32, SESSION_PLAYERS> s_pics_done{};
+std::array<u32, SESSION_PLAYERS> s_pics_have{};  // what we wrote to picsHave (a new boot has 0)
+std::array<std::string, SESSION_PLAYERS> s_pics_path{};
+
+void SyncSkinPictures(const Core::CPUThreadGuard& guard, const Located& loc)
+{
+  if (loc.skins == 0 || loc.skins_size < SKINS_SIZE_PICS)
+    return;
+  const u32 base = R32(guard, loc.skins + SK_PICS_BASE);
+  if (base == 0 || (base & 0x1F) != 0 || !IsRam(guard, base, PICS_SIZE * SESSION_PLAYERS))
+    return;
+  for (u32 p = 0; p < SESSION_PLAYERS; ++p)
+  {
+    const u32 want = R32(guard, loc.skins + SK_PICS_WANT + 4 * p);
+    const std::string path = want ? Online::Skins::PicturesFor(want) : std::string();
+    if (want == s_pics_done[p] && path == s_pics_path[p] &&
+        R32(guard, loc.skins + SK_PICS_HAVE + 4 * p) == s_pics_have[p])
+      continue;
+    s_pics_done[p] = want;
+    s_pics_path[p] = path;
+    std::string bytes;
+    bool ok = !path.empty() && File::ReadFileToString(path, bytes) && bytes.size() >= 0x40 &&
+              bytes.size() <= PICS_SIZE && bytes.compare(0, 4, "bres") == 0;
+    const u32 at = base + p * PICS_SIZE;
+    if (ok)
+      guard.GetSystem().GetMemory().CopyToEmu(at, bytes.data(), bytes.size());
+    else
+      W32(guard, 0, at);
+    s_pics_have[p] = ok ? want : 0;
+    W32(guard, s_pics_have[p], loc.skins + SK_PICS_HAVE + 4 * p);
+    if (want)
+      INFO_LOG_FMT(NETPLAY, "Skins: port {} pictures {} ({} bytes)", p + 1, ok ? "in" : "none", ok ? bytes.size() : 0);
+  }
+}
+
 // The SESSION and LOCAL blocks (design 5.2): the game's lock-in to the gameplay session, the
 // session's lobby and match setup back to the game.
 void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
@@ -3466,6 +3512,7 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
     return;
   FreshSeedsOutsideSessions(guard);
   SyncSession(guard, *located);
+  SyncSkinPictures(guard, *located);
   Service(guard, located->mailbox, located->version);
 }
 

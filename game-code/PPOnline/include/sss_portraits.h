@@ -8,6 +8,8 @@
 // port's colour, the portrait), the name on its plate as the CSS writes a tag (sss_portraits.cpp).
 namespace SssPortraits {
     void install(CoreApi* api);
+    // Whether BRRES `b` (`size` bytes) has a sub-file `name` in group `group` ("Textures(NW4R)").
+    bool bresHas(const u8* b, u32 size, const char* group, const char* name);
     void tick();   // every frame
     // Ranked's or a room set's last step when it carries the players (GameStep pvCount), else NULL.
     const PPOM::GameStep* previewStep();
