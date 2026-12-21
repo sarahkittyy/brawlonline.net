@@ -242,6 +242,30 @@ void IconSkip(ImDrawList* dl, ImVec2 c, float s, ImU32 col, bool left)
   }
 }
 
+// <| (frame back) or |> (frame forward): a triangle and a bar on its flat side, so it reads
+// differently from |< >| (the list's previous / next replay, the bar at the tip).
+void IconFrameStep(ImDrawList* dl, ImVec2 c, float s, ImU32 col, bool forward)
+{
+  const float h = s * 0.5f;
+  const float bar = s * 0.11f;
+  const float w = h * 0.8f;
+  const float gap = s * 0.06f;
+  const float total = w + gap + bar;
+  const float x0 = c.x - total * 0.5f;
+  if (forward)
+  {
+    dl->AddRectFilled(ImVec2(x0, c.y - h * 0.5f), ImVec2(x0 + bar, c.y + h * 0.5f), col, bar * 0.3f);
+    const float tx = x0 + bar + gap;
+    dl->AddTriangleFilled(ImVec2(tx, c.y - h * 0.5f), ImVec2(tx, c.y + h * 0.5f), ImVec2(tx + w, c.y), col);
+  }
+  else
+  {
+    dl->AddTriangleFilled(ImVec2(x0 + w, c.y - h * 0.5f), ImVec2(x0 + w, c.y + h * 0.5f), ImVec2(x0, c.y), col);
+    const float bx = x0 + w + gap;
+    dl->AddRectFilled(ImVec2(bx, c.y - h * 0.5f), ImVec2(bx + bar, c.y + h * 0.5f), col, bar * 0.3f);
+  }
+}
+
 // <* (previous clip) or *> (next clip): a triangle and a small star on the far side.
 void IconClipStep(ImDrawList* dl, ImVec2 c, float s, ImU32 col, bool left)
 {
@@ -1257,6 +1281,21 @@ void Display(float scale)
     {
       Control(Gprb::Session::PlaybackCommand::Jump, JUMP_SECONDS);
     }
+    x += btn + 2.0f * scale;
+    // One frame back / forward, paused (the replay hotkeys' Frame Back / Frame Forward, which the
+    // recomp has no keys for). Nothing before the first frame; a finished replay has nothing after
+    // its last (a live game's next frame comes).
+    if (IconButton("##replayframeback", ImVec2(x, by), btn, shown > info.first, "Frame Back",
+                   [](ImDrawList* d, ImVec2 c, float s, ImU32 col) { IconFrameStep(d, c, s, col, false); }, scale))
+    {
+      Control(Gprb::Session::PlaybackCommand::StepBack);
+    }
+    x += btn + 2.0f * scale;
+    if (IconButton("##replayframefwd", ImVec2(x, by), btn, live || shown < info.last, "Frame Forward",
+                   [](ImDrawList* d, ImVec2 c, float s, ImU32 col) { IconFrameStep(d, c, s, col, true); }, scale))
+    {
+      Control(Gprb::Session::PlaybackCommand::StepForward);
+    }
     x += btn + 10.0f * scale;
 
     // The right side, laid out from the right edge: the fold, the list's buttons, Clip (or clip
@@ -1474,6 +1513,14 @@ void Display(float scale)
       x += ImGui::CalcTextSize(now_s.c_str()).x;
       dl->AddText(ImVec2(x, text_y), TEXT_2, total_s.c_str());
       x += ImGui::CalcTextSize(total_s.c_str()).x + 12.0f * scale;
+      // The frame shown, counted as the time is (0 at the bar's start, 60 a second), in a box as
+      // wide as the bar's last frame's number needs, so what follows does not shift as it counts.
+      {
+        const std::string frame_s = fmt::format("Frame {}", shown - info.first);
+        const std::string widest = fmt::format("Frame {}", std::string(std::to_string(span).size(), '0'));
+        dl->AddText(ImVec2(x, text_y), TEXT_DIM, frame_s.c_str());
+        x += std::max(ImGui::CalcTextSize(widest.c_str()).x, ImGui::CalcTextSize(frame_s.c_str()).x) + 12.0f * scale;
+      }
 
       // Spectating: LIVE (red, playing at the live edge) or GO LIVE with how far behind (End, or
       // a click).

@@ -369,6 +369,7 @@ Dolphin side:
 - The match as played: HUD, stock icons, timer. **No in-game names.** Name tags over fighters are not used online (`docs/game-code.md:441`), and a tag index in `gmSelCharData` selects controls, so writing one would change the match.
 - Names, codes, mode and game number go on a Dolphin overlay (ImGui, like the OSD) and in the window title ("Brawl Online Playback | Alice vs Bob | Direct · Game 2").
 - A seek bar overlay, Slippi's: time "m:ss / m:ss", click or drag to seek, toggled by a hotkey (`ISH/DolphinWX/Frame.cpp:1640-1662`).
+- Next to the time, "Frame N" (the frame shown, 0 at the bar's start, as the time counts), and after -5 / +5 two buttons, Frame Back and Frame Forward, that pause and step one frame as the hotkeys do (core/ui ReplayOverlayUI.cpp; replays and spectating alike, so the recomp, which has no replay keys, gets them too).
 
 ### 6.4 Controls, seeking and rewind
 
