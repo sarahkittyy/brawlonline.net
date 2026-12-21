@@ -73,6 +73,11 @@ pub const PROFILE_IP_WINDOWS: [Window; 2] = [Window::new(60, MINUTE), Window::ne
 /// hour. Each can notify another player; the cap on waiting requests is `accounts::friends`.
 pub const FRIEND_REQUEST_WINDOWS: [Window; 2] = [Window::new(10, MINUTE), Window::new(30, HOUR)];
 
+/// Coin payments from the launcher per account (`POST /v1/me/coins/pay`): 10 per minute and 100 per
+/// hour. Each notifies nobody yet, but each is two ledger rows kept for good. The Discord bot's
+/// payments (`/v1/bot/coins/pay`) are not counted: Discord limits its commands.
+pub const COIN_PAY_WINDOWS: [Window; 2] = [Window::new(10, MINUTE), Window::new(100, HOUR)];
+
 /// Profile changes per account (`PUT /v1/me/profile`): 30 per minute and 300 per hour. Each social
 /// media username asks the slur filter's model.
 pub const PROFILE_EDIT_WINDOWS: [Window; 2] = [Window::new(30, MINUTE), Window::new(300, HOUR)];

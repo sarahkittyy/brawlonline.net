@@ -7,6 +7,7 @@ pub mod api;
 pub mod blog;
 pub mod bug_reports;
 pub mod changelog;
+pub mod coins;
 pub mod config;
 pub mod cursor;
 pub mod discord_link;
@@ -50,7 +51,7 @@ use common::ratelimit::{
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
-    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS,
+    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS, COIN_PAY_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -160,6 +161,8 @@ pub struct Limits {
     pub blog_ip: RateLimiter<IpAddr>,
     /// Friend requests sent per account: [`FRIEND_REQUEST_WINDOWS`].
     pub friend_requests: RateLimiter<uuid::Uuid>,
+    /// Coin payments from the launcher per account: [`COIN_PAY_WINDOWS`].
+    pub coin_pay: RateLimiter<uuid::Uuid>,
 }
 
 impl Limits {
@@ -193,6 +196,7 @@ impl Limits {
             room_save_fetch: RateLimiter::new(&ROOM_SAVE_FETCH_WINDOWS),
             blog_ip: RateLimiter::new(&BLOG_IP_WINDOWS),
             friend_requests: RateLimiter::new(&FRIEND_REQUEST_WINDOWS),
+            coin_pay: RateLimiter::new(&COIN_PAY_WINDOWS),
         }
     }
 
@@ -304,6 +308,11 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/bot/chat", get(global_chat::bot_feed))
         .route("/v1/bot/bug-reports", get(bug_reports::bot_list))
         .route("/v1/bot/bug-reports/{id}/logs", get(bug_reports::bot_logs))
+        .route("/v1/bot/coins/top", get(coins::bot_top))
+        .route("/v1/bot/coins/pay", post(coins::bot_pay))
+        .route("/v1/bot/coins/{discord_id}", get(coins::bot_balance))
+        .route("/v1/me/coins", get(coins::me))
+        .route("/v1/me/coins/pay", post(coins::me_pay))
         .route("/v1/rulesets", get(rulesets::browse).post(rulesets::publish))
         .route("/v1/rulesets/{code}", get(rulesets::lookup))
         .route("/v1/rulesets/{code}/preview", get(rulesets::preview))
