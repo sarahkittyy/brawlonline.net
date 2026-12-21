@@ -30,6 +30,7 @@
 #include "ppom.h"
 #include "sss_cursors.h"
 #include "sss_strike_hint.h"
+#include "skins.h"
 #include "sss_portraits.h"
 #include "stage_legal.h"
 
@@ -319,6 +320,7 @@ namespace Online {
         OnlineMenu::install(api);
         StageLegal::install(api);
         SssPortraits::install(api);
+        Skins::install(api);
         AnyoneMenu::install(api);
         BootMenu::install(api);
         LocalAspect::install(api);

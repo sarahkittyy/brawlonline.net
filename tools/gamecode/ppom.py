@@ -854,17 +854,23 @@ H_SKINS_OFF = 0x20
 
 def read_skins(c: HarnessClient, b: Block) -> dict | None:
     """{"seq", "port_skin": [catalog id per port], "port_ok": mask, "own_slot", "own_skin",
-    "map": [(kind, slot, base_slot, catalog_id)]}, or None when the plugin has no SKINS."""
+    "map": [(kind, slot, base_slot, catalog_id)], and with a plugin that has the pictures
+    "pics_base", "pics_want" [4], "pics_have" [4]}, or None when the plugin has no SKINS."""
     off, size = struct.unpack(">HH", c.read_mem(b.addr + H_SKINS_OFF, 4))
     if off < 0x24 or size < 0x220 or off + size > b.size:
         return None
-    d = c.read_mem(b.addr + off, 0x220)
+    d = c.read_mem(b.addr + off, min(size, 0x244))
     count = min(d[0x16], 64)
-    return {"seq": struct.unpack_from(">I", d, 0)[0],
-            "port_skin": list(struct.unpack_from(">4I", d, 4)),
-            "port_ok": d[0x14], "own_slot": d[0x15],
-            "own_skin": struct.unpack_from(">I", d, 0x18)[0],
-            "map": [struct.unpack_from(">BBBxI", d, 0x20 + 8 * i) for i in range(count)]}
+    out = {"seq": struct.unpack_from(">I", d, 0)[0],
+           "port_skin": list(struct.unpack_from(">4I", d, 4)),
+           "port_ok": d[0x14], "own_slot": d[0x15],
+           "own_skin": struct.unpack_from(">I", d, 0x18)[0],
+           "map": [struct.unpack_from(">BBBxI", d, 0x20 + 8 * i) for i in range(count)]}
+    if len(d) >= 0x244:
+        out["pics_base"] = struct.unpack_from(">I", d, 0x220)[0]
+        out["pics_want"] = list(struct.unpack_from(">4I", d, 0x224))
+        out["pics_have"] = list(struct.unpack_from(">4I", d, 0x234))
+    return out
 
 
 def skin_tag_hex(catalog_id: int) -> str:

@@ -53,6 +53,15 @@ std::string Path()
   return File::GetUserPath(D_ONLINE_IDX) + "skins.json";
 }
 
+// A string under `k` (at most 1024 bytes), else "".
+std::string Str(const picojson::object& o, const char* k)
+{
+  const auto it = o.find(k);
+  if (it == o.end() || !it->second.is<std::string>() || it->second.get<std::string>().size() > 1024)
+    return {};
+  return it->second.get<std::string>();
+}
+
 // A whole number in [0, max] under `k`, else nullopt.
 bool Num(const picojson::object& o, const char* k, u32 max, u32* out)
 {
@@ -95,7 +104,8 @@ void Parse(const std::string& text)
         Num(eo, "catalogId", MAX_CATALOG_ID, &id);
         const auto on = eo.find("online");
         const bool online = on == eo.end() || !on->second.is<bool>() || on->second.get<bool>();
-        own.push_back({static_cast<u8>(kind), static_cast<u8>(slot), static_cast<u8>(base), id, online});
+        own.push_back({static_cast<u8>(kind), static_cast<u8>(slot), static_cast<u8>(base), id, online,
+                       Str(eo, "pictures")});
       }
     }
     if (const auto* a = list("ready"); a && show)
@@ -109,7 +119,7 @@ void Parse(const std::string& text)
         if (!Num(eo, "catalogId", MAX_CATALOG_ID, &id) || id == 0 || !Num(eo, "kind", 0xFF, &kind) ||
             !Num(eo, "baseSlot", 0x1F, &base))
           continue;
-        ready.push_back({static_cast<u8>(kind), 0, static_cast<u8>(base), id});
+        ready.push_back({static_cast<u8>(kind), 0, static_cast<u8>(base), id, true, Str(eo, "pictures")});
       }
     }
   }
@@ -226,6 +236,35 @@ std::vector<u32> Wanted()
       out.push_back(w.first);
   }
   return out;
+}
+
+std::string PicturesFor(u32 key)
+{
+  if (key == 0 || !ThisGame())
+    return {};
+  std::lock_guard lk(s_mutex);
+  RefreshLocked();
+  if (key & OWN_PICTURES)
+  {
+    for (const Own& o : s_own)
+    {
+      if (o.slot == (key & 0xFF) && o.catalog_id == 0)
+        return o.pictures;
+    }
+    return {};
+  }
+  for (const Own& r : s_ready)
+  {
+    if (r.catalog_id == key && !r.pictures.empty())
+      return r.pictures;
+  }
+  // (this player's own catalog skin that not every machine had, ownSkin: its library entry's)
+  for (const Own& o : s_own)
+  {
+    if (o.catalog_id == key && !o.pictures.empty())
+      return o.pictures;
+  }
+  return {};
 }
 
 void SetForTest(const std::vector<Own>& own, const std::vector<Own>& ready, bool show)

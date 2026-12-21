@@ -596,6 +596,7 @@ namespace OnlineMatch {
                     names[i] = se.players[i].pv.tag;
                 }
             }
+            for (int i = 0; i < 4; i++) Skins::setPictures(i, skinned[i] ? skinNames[i] : NULL);
             u8 tags[4];
             u8 renamed = 0;
             OnlineMenu::tagRecords(names, tags, &renamed);
