@@ -46,8 +46,9 @@ recomp): the old flow presents picture N ~1.7 ms after frame N+1's controller re
   ECBs or stage collisions: its renderDebug calls run first in the next frame's tasks, after the token): a guest
   draw between a token and the next display copy (`GX_HLE_NoteGuestDraw`, from `GXBegin`, `GXCallDisplayList` and
   a draw command in the FIFO, on the game thread) presents at the copy until 120 copies came without one
-  (gx_copy.cpp). The launcher still starts Project Punch in it with `BRAWL_EARLY_PRESENT=0` (bug report #614), for
-  the releases before that.
+  (gx_copy.cpp). The launcher started Project Punch, then Training Mode, in it with `BRAWL_EARLY_PRESENT=0` (bug
+  report #614) for the releases before that; Training Mode now plays at the token as online does (Play updates the
+  recomp to the latest release first), which shows its match a frame sooner.
 - **Dolphin's GPU gets the frame before the wait.** With the deterministic GPU thread (every online session) the
   GPU only gets what the CPU thread preprocessed at its sync slots, and the frame's last commands would wait out the
   loop top's sleep. `Engine::FlushGpuAtLoopTop` (`FifoManager::RunGpuAtLoopTop`) runs at every pass's loop top,
