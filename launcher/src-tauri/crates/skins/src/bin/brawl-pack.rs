@@ -110,6 +110,9 @@ async fn fetch(text: &str) -> Result<Vec<Got>, String> {
     }
 }
 
+/// Sources fetched at once.
+const FETCHES: usize = 4;
+
 fn kb(n: usize) -> String {
     format!("{:.1} KB", n as f64 / 1024.0)
 }
@@ -135,9 +138,32 @@ async fn main() {
     let _ = ppo_common::fs_stat::create_dir_all(&a.out);
     let mut report = Vec::new();
     let mut failed = false;
-    for text in &a.sources {
-        let started = Instant::now();
-        let gots = match fetch(text).await {
+    // Fetching takes most of the time (GameBanana's files come at a few hundred KB/s each), so
+    // the next sources download while one is packed, FETCHES at a time, and are packed in order.
+    let mut texts = a.sources.iter().cloned();
+    let mut pending = std::collections::VecDeque::new();
+    loop {
+        while pending.len() < FETCHES {
+            let Some(text) = texts.next() else { break };
+            let job = tokio::spawn({
+                let text = text.clone();
+                async move {
+                    let started = Instant::now();
+                    let mut gots = fetch(&text).await;
+                    // A large file now and then breaks off mid-way (the body shorter than its
+                    // length): once more.
+                    if gots.is_err() && !ppo_common::fs_stat::is_file(&text) {
+                        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                        gots = fetch(&text).await;
+                    }
+                    (gots, started.elapsed().as_millis() as u64)
+                }
+            });
+            pending.push_back((text, job));
+        }
+        let Some((text, job)) = pending.pop_front() else { break };
+        let (gots, fetch_ms) = job.await.unwrap_or_else(|e| (Err(e.to_string()), 0));
+        let gots = match gots {
             Ok(g) => g,
             Err(e) => {
                 println!("{text}: {e}");
@@ -146,7 +172,6 @@ async fn main() {
                 continue;
             }
         };
-        let fetch_ms = started.elapsed().as_millis() as u64;
         for got in gots {
             if !readable_name(&got.name) && ppo_mod_pack::archive::format_of(&got.bytes) == ppo_mod_pack::archive::Format::File {
                 println!("{text}: {} is not an archive or a costume", got.name);

@@ -78,9 +78,10 @@ def brawl_pack_exe(given: str | None) -> Path:
         return Path(given)
     src = ROOT / "launcher" / "src-tauri"
     target = Path(os.environ.get("CARGO_TARGET_DIR") or src / "target")
+    # Release: packing (LZ77) and reading archives take about a third of a debug build's time.
     print("building brawl-pack ...", flush=True)
-    subprocess.run(["cargo", "build", "-p", "ppo-skins", "--bin", "brawl-pack"], cwd=src, check=True)
-    return target / "debug" / f"brawl-pack{EXE}"
+    subprocess.run(["cargo", "build", "--release", "-p", "ppo-skins", "--bin", "brawl-pack"], cwd=src, check=True)
+    return target / "release" / f"brawl-pack{EXE}"
 
 
 def pack(exe: Path, sources: list[str], out: Path, card: Path, disc: str | None, tool: str | None) -> list[dict]:
