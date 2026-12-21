@@ -166,26 +166,85 @@ pub enum PictureKind {
     Portrait,
 }
 
+/// A path's words: lower case, split at everything not a letter or digit ("Fox_06_ST.png" ->
+/// fox, 06, st, png).
+fn tokens(s: &str) -> Vec<String> {
+    s.to_lowercase().split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty()).map(str::to_owned).collect()
+}
+
+/// What a PNG of a skin pack shows, by the words of its name, then of its folders: the names packs
+/// use (`Fox_06_CSP.png`, `Fox_06_ST.png`, `Beta_07_Icon.png`, `Wario_00_BP.png`, the game's own
+/// texture names `MenSelchrFaceB.061`, `InfStc.061`, `InfFace.061`). HD versions are left out.
 fn picture_kind(path: &str) -> Option<PictureKind> {
     let low = path.to_lowercase();
-    if !low.ends_with(".png") || low.contains("/hd/") || low.contains("_hd.") {
+    if !low.ends_with(".png") {
         return None;
     }
-    let name = base_name(&low);
-    let has = |words: &[&str]| {
-        words.iter().any(|w| {
-            name.contains(w) || low.contains(&format!("/{w}/")) || low.starts_with(&format!("{w}/"))
-        })
+    let all = tokens(&low);
+    if all.iter().any(|t| t == "hd") {
+        return None;
+    }
+    let kind = |words: &[String]| {
+        if words.iter().any(|t| matches!(t.as_str(), "stc" | "st" | "stock" | "stocks" | "icon" | "infstc")) {
+            Some(PictureKind::Stock)
+        } else if words.iter().any(|t| matches!(t.as_str(), "csp" | "csps" | "menselchrfaceb")) {
+            Some(PictureKind::Csp)
+        } else if words.iter().any(|t| matches!(t.as_str(), "bp" | "bps" | "portrait" | "battle" | "infface")) {
+            Some(PictureKind::Portrait)
+        } else {
+            None
+        }
     };
-    if has(&["stc", "stock"]) {
-        Some(PictureKind::Stock)
-    } else if has(&["csp"]) {
-        Some(PictureKind::Csp)
-    } else if has(&["bp", "portrait", "battle"]) {
-        Some(PictureKind::Portrait)
+    let name = tokens(base_name(&low).trim_end_matches(".png"));
+    kind(&name).or_else(|| {
+        // A folder's word counts only for a folder of one kind ("CSPs, BPs, and Stocks" has three).
+        let dirs: Vec<String> = all[..all.len().saturating_sub(name.len() + 1)].to_vec();
+        let kinds: Vec<_> = dirs.iter().filter_map(|t| kind(std::slice::from_ref(t))).collect();
+        kinds.first().copied().filter(|k| kinds.iter().all(|x| x == k))
+    })
+}
+
+/// The costume number a picture's name gives: its number word (`Fox_06_CSP` -> 6), or for the
+/// game's texture names (`InfStc.061`) the slot that number stands for (CharNo*10 + slot + 1, or
+/// the cosmetic id*50 + slot + 1 of P+'s longer lists).
+fn picture_number(name: &[String], fighter: &Fighter) -> Option<u32> {
+    let game = name.first().is_some_and(|t| matches!(t.as_str(), "menselchrfaceb" | "infstc" | "infface"));
+    let n: u32 = name.iter().find(|t| t.chars().all(|c| c.is_ascii_digit()) && t.len() <= 4)?.parse().ok()?;
+    if !game {
+        return Some(n);
+    }
+    let (ten, fifty) = (u32::from(fighter.char_no) * 10, u32::from(fighter.cosmetic) * 50);
+    if n > ten && n <= ten + 10 {
+        Some(n - ten - 1)
+    } else if n > fifty && n <= fifty + 50 {
+        Some(n - fifty - 1)
     } else {
         None
     }
+}
+
+/// Whether a picture's name words are about costume `variant` of `fighter`: the same number, or
+/// the variant's own words ("Gold", "MetalS").
+fn picture_matches(name: &[String], fighter: &Fighter, variant: &str) -> bool {
+    let v = variant.trim();
+    if v.is_empty() {
+        return false;
+    }
+    if let Ok(no) = v.parse::<u32>() {
+        return picture_number(name, fighter) == Some(no);
+    }
+    let want = words(v);
+    // The words before the kind word, joined: "MetalS_STC" starts with Metal, "Mario_Gold_CSP" ends
+    // with Gold (the caller takes the longest variant that matches: Metal64 over Metal).
+    let joined: String = name.iter().take_while(|t| !is_kind_word(t)).map(String::as_str).collect();
+    joined.starts_with(&want) || joined.ends_with(&want) || name.contains(&want)
+}
+
+fn is_kind_word(t: &str) -> bool {
+    matches!(
+        t,
+        "stc" | "st" | "stock" | "stocks" | "icon" | "infstc" | "csp" | "csps" | "menselchrfaceb" | "bp" | "bps" | "portrait" | "battle" | "infface"
+    )
 }
 
 /// A skin found in an import.
@@ -307,26 +366,25 @@ pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
     }
     let single = found.len() == 1;
     for (kind, file) in pictures {
-        let name = words(base_name(&file.path).trim_end_matches(".png"));
+        let name = tokens(base_name(&file.path).trim_end_matches(".png"));
         let pick = found
             .iter()
             .enumerate()
-            .filter(|(_, f)| !f.variant.is_empty() && name.starts_with(&words(&f.variant)))
+            .filter(|(_, f)| picture_matches(&name, f.fighter, &f.variant))
             .max_by_key(|(_, f)| f.variant.len())
             .map(|(i, _)| i)
             .or(if single { Some(0) } else { None });
         let Some(i) = pick else { continue };
         let target = &mut found[i];
-        let Ok(img) = decode_png(&file.data) else {
-            continue;
-        };
         let slot = match kind {
             PictureKind::Csp => &mut target.csp,
             PictureKind::Stock => &mut target.stc,
             PictureKind::Portrait => &mut target.bp,
         };
         if slot.is_none() {
-            *slot = Some(img);
+            if let Ok(img) = decode_png(&file.data) {
+                *slot = Some(img);
+            }
         }
     }
     found
@@ -404,6 +462,29 @@ mod tests {
         let metal = &found[1];
         assert!(metal.csp.is_some() && metal.bp.is_some() && metal.stc.is_some());
         assert!(found[2].csp.is_some() && found[2].bp.is_none());
+    }
+
+    #[test]
+    fn pictures_named_by_number_or_by_the_games_texture_names() {
+        let files = vec![
+            file("Smash 3 Fox/FitFox00.pac", vec![1]),
+            file("Smash 3 Fox/FitFox06.pac", vec![2]),
+            file("CSPs/Fox_00_CSP.png", png(128, 160)),
+            file("CSPs/Fox_06_CSP.png", png(127, 160)),
+            file("CSPs/Brawl Style Stocks/Fox_06_ST.png", png(32, 32)),
+            file("CSPs/HD/Fox_06_CSP_HD.png", png(512, 640)),
+            file("CSPs, BPs, and Stocks/InfFace.061.png", png(48, 56)),
+            file("CSPs, BPs, and Stocks/InfStc.067.png", png(31, 32)),
+            file("Textures/FitFoxBody.png", png(64, 64)),
+        ];
+        let found = find_skins(files);
+        let w = |i: Option<&Image>| i.map(|i| i.width);
+        assert_eq!((w(found[0].csp.as_ref()), w(found[0].bp.as_ref()), w(found[0].stc.as_ref())), (Some(128), Some(48), None));
+        assert_eq!((w(found[1].csp.as_ref()), w(found[1].bp.as_ref()), w(found[1].stc.as_ref())), (Some(127), None, Some(32)));
+        assert_eq!(picture_kind("Beta_07_Icon.png"), Some(PictureKind::Stock));
+        assert_eq!(picture_kind("Cosmetics/BP/Metal.png"), Some(PictureKind::Portrait));
+        assert_eq!(picture_kind("CSPs, BPs, and Stocks/Fox.png"), None);
+        assert_eq!(picture_kind("Textures/FitFoxBody.png"), None);
     }
 
     #[test]

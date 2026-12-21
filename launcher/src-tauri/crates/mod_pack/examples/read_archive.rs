@@ -25,8 +25,11 @@ fn main() {
                 for e in &a.entries {
                     println!("  + {} {}", e.path, e.data.len());
                 }
-                for s in a.skipped.iter().filter(|s| s.error.is_some()) {
-                    println!("  ! {} {} {:?}", s.path, s.size, s.error);
+                for s in &a.skipped {
+                    match &s.error {
+                        Some(e) => println!("  ! {} {} {e:?}", s.path, s.size),
+                        None => println!("  - {} {}", s.path, s.size),
+                    }
                 }
             }
             Err(e) => println!("{name}: ERROR {e}"),
