@@ -224,6 +224,19 @@ impl AccountsHttpClient {
         Ok(())
     }
 
+    pub async fn discord_link(&self, token: &str) -> Result<Js, Thrown> {
+        self.json("GET", "/v1/me/discord", Opts { token: Some(token), ..Opts::default() }).await
+    }
+
+    pub async fn discord_connect(&self, token: &str) -> Result<Js, Thrown> {
+        self.json("POST", "/v1/me/discord/connect", Opts { token: Some(token), body: object(&[]), ..Opts::default() }).await
+    }
+
+    pub async fn discord_disconnect(&self, token: &str) -> Result<(), Thrown> {
+        self.json("DELETE", "/v1/me/discord", Opts { token: Some(token), ..Opts::default() }).await?;
+        Ok(())
+    }
+
     pub async fn twitch_streams(&self, token: &str) -> Result<Js, Thrown> {
         let body = self.json("GET", "/v1/twitch/streams", Opts { token: Some(token), ..Opts::default() }).await?;
         Ok(body.get("streams")?)

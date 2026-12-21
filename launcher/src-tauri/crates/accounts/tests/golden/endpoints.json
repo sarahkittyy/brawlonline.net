@@ -830,6 +830,96 @@
      "log": []
     },
     {
+     "name": "discordLink",
+     "channel": "accounts_discordLink",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"available\":true,\"linked\":{\"id\":\"80351110224678912\",\"username\":\"alice\",\"globalName\":null,\"avatar\":null}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/discord HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "available": true,
+       "linked": {
+        "id": "80351110224678912",
+        "username": "alice",
+        "globalName": null,
+        "avatar": null
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "discordConnect",
+     "channel": "accounts_discordConnect",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"url\":\"https://discord.com/x\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/discord/connect HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "url": "https://discord.com/x"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "discordDisconnect",
+     "channel": "accounts_discordDisconnect",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "DELETE /v1/me/discord HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
      "name": "twitchStreams",
      "channel": "accounts_twitchStreams",
      "payload": {

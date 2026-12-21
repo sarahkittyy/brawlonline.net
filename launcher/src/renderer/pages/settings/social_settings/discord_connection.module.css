@@ -1,0 +1,21 @@
+/* Settings > Social > Discord's connection: the connected username and Disconnect, as Twitch's row has them
+   (components/twitch/twitch.module.css .connected). */
+.connected {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connect {
+  flex: none;
+  white-space: nowrap;
+}

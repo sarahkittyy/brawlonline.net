@@ -35,8 +35,8 @@
 //! - A service URL variable of only slashes (`PPO_UPDATES_URL=/`) resolves to `""`: emptiness is
 //!   checked before the slashes are stripped. `PPO_ACCOUNTS_URL=/` gives an accounts API of `""`
 //!   while the website falls back to the default host.
-//! - The `void` endpoints (`dismissCooldownNotice`, `twitchDisconnect`, `startSearch`,
-//!   `cancelSearch`) answer `{ ok: true, value: undefined }`; `resendVerification`,
+//! - The `void` endpoints (`dismissCooldownNotice`, `twitchDisconnect`, `discordDisconnect`,
+//!   `startSearch`, `cancelSearch`) answer `{ ok: true, value: undefined }`; `resendVerification`,
 //!   `setRulesetHidden`, `deleteRulesetDraft`, `logout` and `requestPasswordReset` answer `null`.
 //!   `twitchStreams` answers `undefined` (no list) when the server's body has no `streams`,
 //!   `setRoomName` and `adminRenameRoom` `undefined` when it has no `name`.

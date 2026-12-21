@@ -6,6 +6,7 @@ import type {
   AdminUser,
   AdminUserUpdate,
   CooldownNotice,
+  DiscordLink,
   LeaderboardPage,
   MatchHistoryFilter,
   MatchHistoryPage,
@@ -162,6 +163,18 @@ class AccountsBackendClient implements BackendService {
 
   async disconnectTwitch(): Promise<void> {
     await this._api.twitchDisconnect(this._activeUid());
+  }
+
+  async fetchDiscordLink(): Promise<DiscordLink> {
+    return await this._api.discordLink(this._activeUid());
+  }
+
+  async discordConnectUrl(): Promise<string> {
+    return (await this._api.discordConnect(this._activeUid())).url;
+  }
+
+  async disconnectDiscord(): Promise<void> {
+    await this._api.discordDisconnect(this._activeUid());
   }
 
   async fetchTwitchStreams(): Promise<TwitchStream[]> {

@@ -14,6 +14,7 @@ import type {
   AdminUser,
   AdminUserUpdate,
   BackendService,
+  DiscordLink,
   LeaderboardEntry,
   LeaderboardPage,
   MatchHistoryFilter,
@@ -514,6 +515,27 @@ class MockBackendClient implements BackendService {
   @delayAndMaybeError(SHOULD_ERROR)
   async disconnectTwitch(): Promise<void> {
     this._twitch = { ...this._twitch, linked: null };
+  }
+
+  private _discord: DiscordLink = { available: true, linked: null };
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async fetchDiscordLink(): Promise<DiscordLink> {
+    return this._discord;
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async discordConnectUrl(): Promise<string> {
+    this._discord = {
+      ...this._discord,
+      linked: { id: "80351110224678912", username: "demo", globalName: "Demo", avatar: null },
+    };
+    return "https://discord.com/";
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async disconnectDiscord(): Promise<void> {
+    this._discord = { ...this._discord, linked: null };
   }
 
   @delayAndMaybeError(SHOULD_ERROR)

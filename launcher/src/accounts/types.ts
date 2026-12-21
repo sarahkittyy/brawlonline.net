@@ -226,6 +226,14 @@ export type CooldownNotice = {
   endsAt: string;
 };
 
+/** `GET /v1/me/discord` (docs/design/coins-backend.md). */
+export type DiscordLink = {
+  /** The server can connect Discord accounts (it has Discord's keys). */
+  available: boolean;
+  /** The Discord account connected through Discord's sign-in; null without one. */
+  linked: { id: string; username: string; globalName: string | null; avatar: string | null } | null;
+};
+
 /** `GET /v1/me/twitch` (docs/design/twitch-live.md). */
 export type TwitchLink = {
   /** The server can connect Twitch accounts (it has Twitch's keys). */
@@ -671,6 +679,12 @@ export interface AccountsApi {
   twitchDisconnect(uid: string): Promise<void>;
   /** The live streams of players playing Brawl Online, most viewers first. */
   twitchStreams(uid: string): Promise<TwitchStream[]>;
+  /** This account's Discord connection. */
+  discordLink(uid: string): Promise<DiscordLink>;
+  /** The Discord sign-in address that connects this account (opened in the browser). */
+  discordConnect(uid: string): Promise<{ url: string }>;
+  /** Disconnects this account's Discord account. */
+  discordDisconnect(uid: string): Promise<void>;
   /** One leaderboard page (public); `q` searches names and connect codes. */
   leaderboard(query: { limit?: number; after?: string; q?: string; game?: string }): Promise<LeaderboardPage>;
   /** Players this account has played with whose name or code contains `q` (Match history's player filter). */

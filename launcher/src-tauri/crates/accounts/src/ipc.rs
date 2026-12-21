@@ -22,6 +22,9 @@ pub const ACCOUNTS_TWITCH_LINK: &str = "accounts_twitchLink";
 pub const ACCOUNTS_TWITCH_CONNECT: &str = "accounts_twitchConnect";
 pub const ACCOUNTS_TWITCH_DISCONNECT: &str = "accounts_twitchDisconnect";
 pub const ACCOUNTS_TWITCH_STREAMS: &str = "accounts_twitchStreams";
+pub const ACCOUNTS_DISCORD_LINK: &str = "accounts_discordLink";
+pub const ACCOUNTS_DISCORD_CONNECT: &str = "accounts_discordConnect";
+pub const ACCOUNTS_DISCORD_DISCONNECT: &str = "accounts_discordDisconnect";
 pub const ACCOUNTS_LAUNCHER_SETTINGS: &str = "accounts_launcherSettings";
 pub const ACCOUNTS_LEADERBOARD: &str = "accounts_leaderboard";
 pub const ACCOUNTS_OPPONENTS: &str = "accounts_opponents";
@@ -57,7 +60,7 @@ pub const ACCOUNTS_SET_REMEMBERED_RULESET: &str = "accounts_setRememberedRuleset
 pub const ACCOUNTS_SERVICE_URLS: &str = "accounts_serviceUrls";
 
 /// Every endpoint of this file.
-pub const CHANNELS: [&str; 52] = [
+pub const CHANNELS: [&str; 55] = [
     ACCOUNTS_SIGN_UP,
     ACCOUNTS_LOGIN,
     ACCOUNTS_LOGOUT,
@@ -77,6 +80,9 @@ pub const CHANNELS: [&str; 52] = [
     ACCOUNTS_TWITCH_CONNECT,
     ACCOUNTS_TWITCH_DISCONNECT,
     ACCOUNTS_TWITCH_STREAMS,
+    ACCOUNTS_DISCORD_LINK,
+    ACCOUNTS_DISCORD_CONNECT,
+    ACCOUNTS_DISCORD_DISCONNECT,
     ACCOUNTS_LAUNCHER_SETTINGS,
     ACCOUNTS_LEADERBOARD,
     ACCOUNTS_OPPONENTS,

@@ -13,6 +13,7 @@ import type {
   ChangelogPage,
   ChangelogPageQuery,
   CooldownNotice,
+  DiscordLink,
   LatestChangelog,
   LauncherSettings,
   LeaderboardPage,
@@ -123,6 +124,20 @@ export const ipc_accountsTwitchConnect = makeEndpoint.main(
 
 export const ipc_accountsTwitchDisconnect = makeEndpoint.main(
   "accounts_twitchDisconnect",
+  <{ uid: string }>_,
+  <R<void>>_,
+);
+
+export const ipc_accountsDiscordLink = makeEndpoint.main("accounts_discordLink", <{ uid: string }>_, <R<DiscordLink>>_);
+
+export const ipc_accountsDiscordConnect = makeEndpoint.main(
+  "accounts_discordConnect",
+  <{ uid: string }>_,
+  <R<{ url: string }>>_,
+);
+
+export const ipc_accountsDiscordDisconnect = makeEndpoint.main(
+  "accounts_discordDisconnect",
   <{ uid: string }>_,
   <R<void>>_,
 );

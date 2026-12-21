@@ -35,6 +35,12 @@ The profile's typed Discord username (`profiles.discord`) and how profiles show 
 connection neither fills nor replaces it. (For Twitch the profile shows only the connected account; whether
 Discord does the same is open.) `pp-admin user clear-socials` does not remove a Discord connection.
 
+Launcher: Settings > Social > Discord has a Discord row while the server can connect (`available`): Connect
+account, or the connected username and Disconnect, as Twitch's row and with its words (no new text). Connecting
+opens the address in the browser and reads `GET /v1/me/discord` every 3 s for up to 5 minutes until the account
+shows (`renderer/lib/discord/use_discord_link.ts`, `pages/settings/social_settings/discord_connection.tsx`; IPC
+`accounts_discordLink`, `accounts_discordConnect`, `accounts_discordDisconnect`).
+
 A staging server with `STAGING_FAKE_STATE` and no keys connects without Discord: the typed Discord username (or the
 name) becomes the account, id `staging-<uid>`.
 
