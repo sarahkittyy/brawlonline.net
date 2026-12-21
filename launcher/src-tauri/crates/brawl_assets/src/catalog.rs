@@ -258,7 +258,7 @@ const fn sound_both(sound: &'static str) -> [SoundCandidate; 2] {
     [SoundCandidate { origin: Origin::Sd, sound }, SoundCandidate { origin: Origin::Disc, sound }]
 }
 
-pub const SOUND_ROLES: [SoundRole; 2] = [
+pub const SOUND_ROLES: [SoundRole; 3] = [
     SoundRole {
         role: "chat-message",
         description: concat!(
@@ -276,6 +276,16 @@ pub const SOUND_ROLES: [SoundRole; 2] = [
         ),
         optional: false,
         candidates: sound_both("snd_se_common_Damage_hoshikie"),
+    },
+    SoundRole {
+        role: "match-found",
+        description: concat!(
+            "The siren under Brawl's \"Challenger Approaching\" screen, snd_se_Dispay_challenger_siren in snd_group_menu ",
+            "(ADPCM 16000 Hz, about 4.4 s; P+ keeps it as it is). Played when a search finds a match or a player joins ",
+            "the player's room (bug report #950).",
+        ),
+        optional: false,
+        candidates: sound_both("snd_se_Dispay_challenger_siren"),
     },
 ];
 

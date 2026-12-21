@@ -198,7 +198,16 @@ fn materialise(fx: &Fixtures, tmp: &Scratch, w: &Value, dir: &str) -> (String, O
     (disc_path, Some(sd_path))
 }
 
+thread_local! {
+    /// While re-recording (`record_the_catalog_and_extraction_answers`): every answer given, in order.
+    static RECORDED: RefCell<Option<Vec<Value>>> = const { RefCell::new(None) };
+}
+
 fn compare(got: Value, want: &Value) -> Option<String> {
+    let recording = RECORDED.with(|r| r.borrow_mut().as_mut().map(|answers| answers.push(got.clone())).is_some());
+    if recording {
+        return None;
+    }
     let (got, want) = (canon(&got), canon(want));
     (got != want).then(|| first_difference(&got, &want))
 }
@@ -584,7 +593,62 @@ fn the_look_is_extracted_as_recorded() {
     let sources = Scratch::new();
     let mut made = false;
     let mut number = 0;
-    run_cases("extract.json", |fx, case| match case["fn"].as_str().unwrap() {
+    run_cases("extract.json", |fx, case| run_case(fx, case, &sources, &mut made, &mut number));
+}
+
+/// Writes this machine's answers into tests/golden/extract.json for the catalog's case and the extractions (their
+/// manifests, files, progress and filling in again), after a change to the catalog's roles that changes them (bug
+/// report #950 added the match-found sound). Only with `PPO_GOLDEN_RECORD=1`, and on Windows, where the file was
+/// recorded: `cargo test -p ppo-brawl-assets --test goldens -- --ignored record_the_catalog`. The other cases, and
+/// the hand-changed manifests the extractions are filled in from, stay as recorded from the TypeScript.
+#[test]
+#[ignore = "writes the golden file: PPO_GOLDEN_RECORD=1 after a change to the catalog's roles"]
+fn record_the_catalog_and_extraction_answers() {
+    if std::env::var_os("PPO_GOLDEN_RECORD").is_none() || !cfg!(windows) {
+        return;
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join("extract.json");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut golden: Value = serde_json::from_str(&text).unwrap();
+    let fx = Fixtures { list: golden["fixtures"].as_array().cloned().unwrap_or_default() };
+    let first = lines.iter().position(|l| l.ends_with("\"cases\":[")).unwrap() + 1;
+    let (sources, mut made, mut number) = (Scratch::new(), false, 0);
+    for (i, case) in golden["cases"].as_array_mut().unwrap().iter_mut().enumerate() {
+        RECORDED.with(|r| *r.borrow_mut() = Some(Vec::new()));
+        let why = run_case(&fx, case, &sources, &mut made, &mut number);
+        let answers = RECORDED.with(|r| r.borrow_mut().take()).unwrap();
+        assert!(why.is_none(), "case {i}: {why:?}");
+        let mut answers = answers.into_iter();
+        let mut next = || answers.next().expect("an answer for each comparison");
+        match case["fn"].as_str().unwrap() {
+            "catalog" => case["out"] = next(),
+            "extract" => {
+                case["out"] = next();
+                if case.get("keep").is_some() {
+                    let kept = next();
+                    for field in ["out", "files", "left"] {
+                        case["keep"][field] = kept[field].clone();
+                    }
+                }
+                for step in case["again"].as_array_mut().unwrap() {
+                    let filled = next();
+                    for field in ["outdated", "out", "written", "files"] {
+                        step[field] = filled[field].clone();
+                    }
+                }
+            }
+            _ => continue,
+        }
+        let line = &mut lines[first + i];
+        let comma = if line.ends_with(',') { "," } else { "" };
+        *line = format!("{}{comma}", canon(case));
+    }
+    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+}
+
+fn run_case(fx: &Fixtures, case: &Value, sources: &Scratch, made: &mut bool, number: &mut usize) -> Option<String> {
+    match case["fn"].as_str().unwrap() {
         "catalog" => compare(catalog(), &case["out"]),
         "stockTextureName" => {
             let rows = case["out"].as_array().unwrap();
@@ -616,24 +680,24 @@ fn the_look_is_extracted_as_recorded() {
             compare(json!(got), &case["out"])
         }
         "extract" => {
-            number += 1;
-            extraction(fx, case, number - 1)
+            *number += 1;
+            extraction(fx, case, *number - 1)
         }
         "icons" => icons(fx, case),
         "stageList" => stage_list(fx, case),
         "source" | "iso" => {
-            if !made {
-                source_files(fx, &sources);
+            if !*made {
+                source_files(fx, sources);
                 write(&sources.at("i/game.iso"), b"iso");
                 write(&sources.at("i/DolphinTool.exe"), b"");
                 std::fs::create_dir_all(sources.at("i/folder")).unwrap();
-                made = true;
+                *made = true;
             }
             if case["fn"] == "source" {
                 // The case rules of the file system: a name asked in capitals ("MENU2/A.PAC") is the
                 // file on Windows and macOS, and no file on Linux (packaging/linux/README.md).
                 let other_case = case["in"].to_string().contains("MENU2/A.PAC");
-                source(&sources, case).filter(|_| {
+                source(sources, case).filter(|_| {
                     let windows = cfg!(target_os = "linux") && other_case;
                     if windows {
                         eprintln!("not compared on this system (Windows' answer): source {}", case["in"][1]);
@@ -641,11 +705,11 @@ fn the_look_is_extracted_as_recorded() {
                     !windows
                 })
             } else {
-                iso(&sources, case).filter(|_| !crate::common::windows_answer(case, &case["out"]))
+                iso(sources, case).filter(|_| !crate::common::windows_answer(case, &case["out"]))
             }
         }
         other => Some(format!("a case of no known kind: {other}")),
-    });
+    }
 }
 
 /// What Node says when a file is where the cache folder (or a folder above it) is to be made, as seen on Windows

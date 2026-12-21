@@ -193,6 +193,14 @@ export const SOUND_ROLES: SoundRole[] = [
       "about 1.1 s): the sparkle when a fighter flies into the background, not the voice. Played for an invite.",
     candidates: soundBoth("snd_se_common_Damage_hoshikie"),
   },
+  {
+    role: "match-found",
+    description:
+      'The siren under Brawl\'s "Challenger Approaching" screen, snd_se_Dispay_challenger_siren in snd_group_menu ' +
+      "(ADPCM 16000 Hz, about 4.4 s; P+ keeps it as it is). Played when a search finds a match or a player joins the " +
+      "player's room (bug report #950).",
+    candidates: soundBoth("snd_se_Dispay_challenger_siren"),
+  },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

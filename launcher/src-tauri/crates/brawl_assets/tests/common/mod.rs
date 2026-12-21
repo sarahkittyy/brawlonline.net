@@ -251,7 +251,7 @@ pub fn run_cases(name: &str, mut run: impl FnMut(&Fixtures, &Value) -> Option<St
 }
 
 pub struct Fixtures {
-    list: Vec<Value>,
+    pub list: Vec<Value>,
 }
 
 fn int(v: &Value) -> i64 {
