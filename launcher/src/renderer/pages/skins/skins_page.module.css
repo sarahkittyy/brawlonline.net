@@ -30,6 +30,17 @@
   cursor: pointer;
 }
 
+.tagged {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tagged .fighter {
+  width: auto;
+  min-width: 40px;
+  padding: 0 4px;
+}
+
 .fighter:hover {
   background: rgb(255 255 255 / 6%);
 }
@@ -133,11 +144,15 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
+/* The tabs keep their labels whole; the buttons beside them go to the next line when the page is
+   narrow. */
 .tabs {
+  flex: 0 0 auto;
   min-height: 40px;
 }
 

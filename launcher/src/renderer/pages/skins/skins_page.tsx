@@ -98,7 +98,8 @@ export const SkinsPage = () => {
 
   return (
     <div className={styles.page} data-testid="skins-page">
-      <div className={styles.fighters}>
+      {/* Before the game's stock icons are cached the fighters are name tags, which take their own width. */}
+      <div className={clsx(styles.fighters, !icons && styles.tagged)}>
         {PREVIEW_KINDS.map((k) => (
           <button
             key={k}

@@ -175,7 +175,12 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
   return (
     <div className={styles.library} data-testid="skins-library">
       <div className={styles.toolbar}>
-        <Tabs value={tab} onChange={(_, t: LibraryTab) => setTab(t)} className={styles.tabs}>
+        <Tabs
+          value={tab}
+          onChange={(_, t: LibraryTab) => setTab(t)}
+          className={styles.tabs}
+          sx={{ "& .MuiTab-root": { minWidth: 0, px: 1.5 } }}
+        >
           <Tab value="install" label={Messages.install()} data-testid="skins-tab-install" />
           <Tab
             value="downloaded"
