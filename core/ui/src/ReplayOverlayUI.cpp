@@ -97,8 +97,9 @@ constexpr ImU32 GHOST_HOVER = IM_COL32(255, 255, 255, 56);
 constexpr ImU32 TRACK = IM_COL32(255, 255, 255, 56);
 constexpr ImU32 GOLD = IM_COL32(255, 200, 60, 255);
 constexpr ImU32 GOLD_LIT = IM_COL32(255, 226, 122, 255);
+// (A span past where it has played; the part played is GOLD / GOLD_LIT.)
 constexpr ImU32 GOLD_SPAN = IM_COL32(255, 200, 60, 115);
-constexpr ImU32 GOLD_SPAN_LIT = IM_COL32(255, 200, 60, 217);
+constexpr ImU32 GOLD_SPAN_LIT = IM_COL32(255, 200, 60, 150);
 // Clip mode's colour (the clip on the bar, Render, the star being watched): the launcher's, the
 // colour opposite its own (its complement, so it stands out from the scrubber's), this blue
 // without it.
@@ -1145,8 +1146,12 @@ void Display(float scale)
     const ImVec2 t1(bar_x + bar_w, track_y + th * 0.5f);
     dl->AddRectFilled(t0, t1, TRACK, th * 0.5f);
     const float done = s_dragging ? s_drag_at : bar_frac(shown);
+    const float done_x = bar_x + done * bar_w;
     if (done > 0)
-      dl->AddRectFilled(t0, ImVec2(bar_x + done * bar_w, t1.y), accent, th * 0.5f);
+      dl->AddRectFilled(t0, ImVec2(done_x, t1.y), accent, th * 0.5f);
+    // A highlight's span: solid gold up to where it has played, faint past it, so the span still
+    // shows how far into it the frame shown is (bug report #946: a translucent span over the
+    // played colour, nearly opaque while its highlight played, hid that).
     for (size_t i = 0; i < info.marks.size(); ++i)
     {
       const auto& mark = info.marks[i];
@@ -1154,7 +1159,11 @@ void Display(float scale)
                        (info.clip_end >= 0 && mark.end == info.clip_end && mark.start == info.clip_start);
       const float xs = x_of(mark.start);
       const float xe = std::max(x_of(mark.end), xs + 2.0f * scale);
-      dl->AddRectFilled(ImVec2(xs, t0.y), ImVec2(xe, t1.y), lit ? GOLD_SPAN_LIT : GOLD_SPAN);
+      const float xm = std::clamp(done_x, xs, xe);
+      if (xm > xs)
+        dl->AddRectFilled(ImVec2(xs, t0.y), ImVec2(xm, t1.y), lit ? GOLD_LIT : GOLD);
+      if (xe > xm)
+        dl->AddRectFilled(ImVec2(xm, t0.y), ImVec2(xe, t1.y), lit ? GOLD_SPAN_LIT : GOLD_SPAN);
     }
     if (info.desync_frame >= info.first && info.desync_frame <= end)
     {
@@ -1170,9 +1179,18 @@ void Display(float scale)
       dl->AddRectFilled(ImVec2(x - 1.0f * scale, t0.y - 4.0f * scale), ImVec2(x + 1.0f * scale, t1.y + 4.0f * scale),
                         IM_COL32(255, 255, 255, 230));
     }
+    // The knob: where it is (or would seek to), ringed in the launcher's colour. In clip mode too,
+    // under the grips (bug report #946: without it, nothing on the bar showed where in the clip the
+    // frame shown was).
+    const auto knob = [&] {
+      const ImVec2 k(done_x, track_y);
+      const float kr = (track_lit ? 8.5f : 7.5f) * scale;
+      dl->AddCircleFilled(k, kr + 4.0f * scale, WithAlpha(accent, 90), 24);
+      dl->AddCircleFilled(k, kr, IM_COL32(255, 255, 255, 255), 24);
+    };
     if (s_clip_mode)
     {
-      // The clip: the bar outside it dimmed, a box over it, a grip at each end.
+      // The clip: the bar outside it dimmed, a box over it, the knob, a grip at each end.
       const float xs = x_of(s_clip_start);
       const float xe = x_of(s_clip_end);
       dl->AddRectFilled(ImVec2(bar_x, t0.y), ImVec2(xs, t1.y), IM_COL32(0, 0, 0, 115));
@@ -1186,6 +1204,7 @@ void Display(float scale)
       dl->AddRectFilled(b0, b1, WithAlpha(s_clip_col, 56));
       dl->AddRectFilled(b0, ImVec2(b1.x, b0.y + bt), s_clip_col);
       dl->AddRectFilled(ImVec2(b0.x, b1.y - bt), b1, s_clip_col);
+      knob();
       for (int h = 1; h <= 2; ++h)
       {
         const float x = h == 1 ? xs : xe;
@@ -1221,13 +1240,7 @@ void Display(float scale)
       Star(dl, c, r, lit ? GOLD_LIT : GOLD);
     }
     if (!s_clip_mode)
-    {
-      // The knob: where it is (or would seek to), ringed in the launcher's colour.
-      const ImVec2 k(bar_x + done * bar_w, track_y);
-      const float kr = (track_lit ? 8.5f : 7.5f) * scale;
-      dl->AddCircleFilled(k, kr + 4.0f * scale, WithAlpha(accent, 90), 24);
-      dl->AddCircleFilled(k, kr, IM_COL32(255, 255, 255, 255), 24);
-    }
+      knob();
     const float tip_y = stars_y - mark_r * 1.6f;
     if (s_clip_mode && (handle_hovered || s_clip_handle))
     {
@@ -1493,19 +1506,9 @@ void Display(float scale)
     }
     const float right_edge = rx - 12.0f * scale;
 
-    // Left side after the buttons: the time (or the clip's frames), live, what it is doing, the
-    // title.
-    if (s_clip_mode)
-    {
-      const std::string label =
-          fmt::format("Clip {} - {} ({} s)", Clock60(s_clip_start - info.first), Clock60(s_clip_end - info.first),
-                      (s_clip_end - s_clip_start + 30) / 60);
-      // (Clipped before the buttons in a narrow window.)
-      dl->PushClipRect(ImVec2(x, row_y), ImVec2(std::max(x, right_edge), row_y + ctl_h), true);
-      dl->AddText(ImVec2(x, text_y), TEXT, label.c_str());
-      dl->PopClipRect();
-    }
-    else
+    // Left side after the buttons: the time and the frame shown, then the clip's frames in clip
+    // mode, or live, what it is doing, the title. (Clip mode showed only the clip's frames before,
+    // so the time shown was gone while moving through the clip: bug report #946.)
     {
       const std::string now_s = Clock60(shown - info.first);
       const std::string total_s = fmt::format(" / {}", Clock60(span));
@@ -1515,13 +1518,24 @@ void Display(float scale)
       x += ImGui::CalcTextSize(total_s.c_str()).x + 12.0f * scale;
       // The frame shown, counted as the time is (0 at the bar's start, 60 a second), in a box as
       // wide as the bar's last frame's number needs, so what follows does not shift as it counts.
+      const std::string frame_s = fmt::format("Frame {}", shown - info.first);
+      const std::string widest = fmt::format("Frame {}", std::string(std::to_string(span).size(), '0'));
+      dl->AddText(ImVec2(x, text_y), TEXT_DIM, frame_s.c_str());
+      x += std::max(ImGui::CalcTextSize(widest.c_str()).x, ImGui::CalcTextSize(frame_s.c_str()).x) + 12.0f * scale;
+    }
+    if (s_clip_mode)
+    {
+      // (Clipped before the buttons in a narrow window.)
+      if (x < right_edge)
       {
-        const std::string frame_s = fmt::format("Frame {}", shown - info.first);
-        const std::string widest = fmt::format("Frame {}", std::string(std::to_string(span).size(), '0'));
-        dl->AddText(ImVec2(x, text_y), TEXT_DIM, frame_s.c_str());
-        x += std::max(ImGui::CalcTextSize(widest.c_str()).x, ImGui::CalcTextSize(frame_s.c_str()).x) + 12.0f * scale;
+        const std::string label = ClipLabel(s_clip_start, s_clip_end, info.first);
+        dl->PushClipRect(ImVec2(x, row_y), ImVec2(right_edge, row_y + ctl_h), true);
+        dl->AddText(ImVec2(x, text_y), TEXT, label.c_str());
+        dl->PopClipRect();
       }
-
+    }
+    else
+    {
       // Spectating: LIVE (red, playing at the live edge) or GO LIVE with how far behind (End, or
       // a click).
       if (live)
