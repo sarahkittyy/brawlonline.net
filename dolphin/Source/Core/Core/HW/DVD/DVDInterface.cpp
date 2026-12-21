@@ -388,7 +388,8 @@ static u64 GetDiscEndOffset(const DiscIO::VolumeDisc& disc)
 }
 
 void DVDInterface::SetDisc(std::unique_ptr<DiscIO::VolumeDisc> disc,
-                           std::optional<std::vector<std::string>> auto_disc_change_paths = {})
+                           std::optional<std::vector<std::string>> auto_disc_change_paths,
+                           std::string path)
 {
   bool had_disc = IsDiscInside();
   bool has_disc = static_cast<bool>(disc);
@@ -429,7 +430,7 @@ void DVDInterface::SetDisc(std::unique_ptr<DiscIO::VolumeDisc> disc,
   if (had_disc != has_disc)
     ExpansionInterface::g_rtc_flags[ExpansionInterface::RTCFlag::DiscChanged] = true;
 
-  m_system.GetDVDThread().SetDisc(std::move(disc));
+  m_system.GetDVDThread().SetDisc(std::move(disc), std::move(path));
   SetLidOpen();
 
   ResetDrive(false);
@@ -459,7 +460,7 @@ void DVDInterface::InsertDiscCallback(Core::System& system, u64 userdata, s64 cy
   if (new_disc)
   {
     AchievementManager::GetInstance().ChangeDisc(new_disc.get());
-    di.SetDisc(std::move(new_disc), {});
+    di.SetDisc(std::move(new_disc), {}, di.m_disc_path_to_insert);
   }
   else
   {
