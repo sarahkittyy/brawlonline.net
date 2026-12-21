@@ -145,7 +145,7 @@ mod tests {
         Fetcher {
             server,
             cache: Arc::new(Mutex::new(DownloadCache::open(dir, cap).unwrap())),
-            verify: card_check(Arc::new(FakeStock { max: 1 << 20 })),
+            verify: card_check(Arc::new(FakeStock)),
         }
     }
 

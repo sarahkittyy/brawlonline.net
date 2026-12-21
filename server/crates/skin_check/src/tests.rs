@@ -68,6 +68,19 @@ fn sizes_are_capped() {
 }
 
 #[test]
+fn each_fighter_has_its_own_unpacked_limit() {
+    // Marth (17) has room past his largest stock costume (1,140,896); Fox (7) has none.
+    assert!(max_unpacked(17).unwrap() > 1_800_000);
+    assert_eq!(max_unpacked(7), Some(1_329_088));
+    assert_eq!(max_unpacked(27), None, "Pokémon Trainer");
+    assert_eq!(max_unpacked(43), None);
+    assert_eq!(MAX_UNPACKED, (0..43).filter_map(max_unpacked).max().unwrap());
+    let file = costume(&bones(2), 0);
+    assert!(check_costume_for(&file, 7).is_ok());
+    assert!(matches!(check_costume_for(&file, 27), Err(Refusal::Malformed(_))));
+}
+
+#[test]
 fn archive_problems_are_refused() {
     assert_eq!(
         check_costume(b"PK\x03\x04 not a costume at all, just some bytes that go on for a while...."),

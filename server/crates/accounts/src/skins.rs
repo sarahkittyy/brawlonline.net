@@ -512,6 +512,20 @@ pub async fn publish_entry(
             None => return Err(PublishError::Missing(f.sha256.clone())),
         }
     }
+    // The costume fits its fighter (skin_check's per-fighter limit; store_file checked the global one).
+    let unpacked: Option<i32> = sqlx::query_scalar("SELECT unpacked FROM skin_files WHERE sha256 = $1")
+        .bind(&m.files.costume.sha256)
+        .fetch_one(pool)
+        .await?;
+    match (unpacked, skin_check::max_unpacked(m.fighter)) {
+        (Some(n), Some(max)) if n as usize <= max => {}
+        _ => {
+            return Err(PublishError::Bad(
+                "bad_manifest",
+                "the costume is larger than its fighter's memory holds".into(),
+            ))
+        }
+    }
     if let Some(taken) = sqlx::query_scalar::<_, i32>("SELECT id FROM skin_catalog WHERE build = $1 AND costume = $2")
         .bind(&m.build)
         .bind(&m.files.costume.sha256)

@@ -95,6 +95,11 @@ async fn an_admin_publishes_and_players_fetch() {
     assert_eq!(put_file(&s, &admin, "picture", b"GIF89a.....".to_vec()).await.0, 400);
     assert_eq!(put_file(&s, &admin, "picture", file.clone()).await.0, 409);
 
+    // A fighter whose memory holds no costume of its own (Pokémon Trainer: skin_check::max_unpacked).
+    let (st, body) =
+        s.post("/v1/admin/skins/catalog", Some(&admin), json!({ "manifest": manifest(&file, None, 27, "Trainer") })).await;
+    assert_eq!((st, body["error"]["code"].as_str()), (400, Some("bad_manifest")), "{body}");
+
     let (st, item) = s
         .post("/v1/admin/skins/catalog", Some(&admin), json!({ "manifest": manifest(&file, Some(&thumb), 0, "Red") }))
         .await;

@@ -5,17 +5,17 @@
 //!
 //! A costume is [`Verdict::Safe`] when it passes the checks the catalog's server and every receiving
 //! launcher run (`skin_check`, the same source):
-//! - the file within what online play loads (the Network heap's largest stock costume), unpacked
-//!   within the largest stock costume of that fighter on the card;
+//! - within what the game's memory holds (`skin_check::MAX_STORED` stored, its fighter's
+//!   `skin_check::max_unpacked` unpacked; measured, docs/design/skins-library.md §11);
 //! - LZ77, ARC, BRRES and MDL0 in bounds;
 //! - exactly the skeleton of the stock costume it stands in for: bone names, parents and bind pose
 //!   drive where hitboxes are, so a different skeleton plays differently on this machine alone.
 //!
-//! A costume the game loads but that fails the size or skeleton checks is [`Verdict::OfflineOnly`].
-//! Damaged ones are [`Verdict::Refused`]. A costume shipped unpacked (a plain ARC) is packed with
-//! LZ77 first, as the game's own are: most then fit.
+//! A costume the game loads but that fails the skeleton checks is [`Verdict::OfflineOnly`]. Damaged
+//! ones, and ones larger than the game's memory holds, are [`Verdict::Refused`]. A costume shipped
+//! unpacked (a plain ARC) is packed with LZ77 first, as the game's own are: most then fit.
 
-use crate::costume_check::{fits, read_costume};
+use crate::costume_check::read_costume;
 use crate::costume_slots::costume_file_path;
 use crate::extra_slots::{read_fighter, Image, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, Fighter};
@@ -62,6 +62,11 @@ pub fn base_slot_for(vol: Option<&Fat32Volume>, fighter: &Fighter, variant: &str
         .map_or(0, |s| s as u32)
 }
 
+/// Within what the game's memory holds for a costume of `cosmetic` (skin_check's limits).
+pub fn fits_memory(stored: usize, unpacked: usize, cosmetic: u8) -> bool {
+    stored <= skin_check::MAX_STORED && skin_check::max_unpacked(cosmetic).is_some_and(|max| unpacked <= max)
+}
+
 /// Checks `pac` (as packed by [`packed_costume`]) of `fighter` standing in for `base_slot`.
 /// `stock`: the build's costumes (None: no card here, so not provably safe).
 pub fn verify_costume(pac: &[u8], path: &str, fighter: &Fighter, base_slot: u32, stock: Option<&dyn Stock>) -> Report {
@@ -70,25 +75,20 @@ pub fn verify_costume(pac: &[u8], path: &str, fighter: &Fighter, base_slot: u32,
     r.fact("fighter", fighter.cosmetic);
     r.fact("baseSlot", base_slot);
     let cosmetic = fighter.cosmetic;
-    // Global bounds first: what no machine would load online.
-    let costume = match skin_check::check_costume(pac) {
+    // Sizes first: what the game's memory holds (skin_check's limits, the same online and offline).
+    let costume = match skin_check::check_costume_for(pac, cosmetic) {
         Ok(c) => c,
-        Err(skin_check::Refusal::TooLarge(_) | skin_check::Refusal::UnpackedTooLarge(_)) => {
-            // Too large for online play; offline the game loads what fits the fighter's memory.
-            match read_costume(pac) {
-                Ok(c) if fits(c.unpacked.len() as u64, 0) => {
-                    r.fact("unpacked", c.unpacked.len());
-                    r.find(Finding::new("tooLarge", format!("{} bytes ({} unpacked)", pac.len(), c.unpacked.len()), Verdict::OfflineOnly));
-                }
-                Ok(c) => r.find(Finding::new("tooLarge", format!("{} bytes unpacked", c.unpacked.len()), Verdict::Refused)),
-                Err(e) => r.find(Finding::new("structure", e, Verdict::Refused)),
+        Err(e @ (skin_check::Refusal::TooLarge(_) | skin_check::Refusal::UnpackedTooLarge(_))) => {
+            if let Ok(c) = read_costume(pac) {
+                r.fact("unpacked", c.unpacked.len());
             }
+            r.find(Finding::new("tooLarge", e.to_string(), Verdict::Refused));
             return r;
         }
         Err(e) => {
             // What the online checks refuse but the game reads (a model's lists past its declared
             // size, as some tools write them) is the player's to play offline.
-            let offline = read_costume(pac).is_ok_and(|c| fits(c.unpacked.len() as u64, 0));
+            let offline = read_costume(pac).is_ok_and(|c| fits_memory(pac.len(), c.unpacked.len(), cosmetic));
             r.find(Finding::new("structure", e.to_string(), if offline { Verdict::OfflineOnly } else { Verdict::Refused }));
             return r;
         }
@@ -100,13 +100,6 @@ pub fn verify_costume(pac: &[u8], path: &str, fighter: &Fighter, base_slot: u32,
         r.find(Finding::new("noCard", "no Project+ card to check the skeleton against", Verdict::OfflineOnly));
         return r;
     };
-    match stock.fighter_max_unpacked(cosmetic) {
-        Ok(max) if costume.unpacked > max => {
-            r.find(Finding::new("tooLarge", format!("unpacks to {} bytes, this fighter's largest is {max}", costume.unpacked), Verdict::OfflineOnly))
-        }
-        Ok(_) => {}
-        Err(e) => r.find(Finding::new("noCard", e, Verdict::OfflineOnly)),
-    }
     match stock.base(cosmetic, u8::try_from(base_slot).unwrap_or(0)) {
         Ok(base) => {
             if let Err(e) = skin_check::same_skeletons(&costume, &base) {
@@ -397,29 +390,6 @@ impl Stock for CardAndDisc {
         self.bases.lock().unwrap().insert((fighter, base_slot), costume.clone());
         Ok(costume)
     }
-
-    /// The card's largest, or a disc file's when one of the fighter's slots loads the disc's.
-    fn fighter_max_unpacked(&self, fighter: u8) -> Result<usize, String> {
-        let card = self.card.fighter_max_unpacked(fighter);
-        let (Some(disc), Some(paths)) = (&self.disc, self.disc_paths(fighter)) else {
-            return card;
-        };
-        let Ok(vol) = Fat32Volume::open(&self.card_path) else { return card };
-        let mut max = card.as_ref().map_or(0, |m| *m);
-        let mut seen = std::collections::HashSet::new();
-        for (on_card, on_disc) in paths {
-            if !seen.insert(on_disc.clone()) || vol.read_file(&on_card).is_ok() {
-                continue;
-            }
-            if let Some(bytes) = disc(&on_disc) {
-                max = max.max(skin_check::unpacked_size(&bytes).unwrap_or(bytes.len()));
-            }
-        }
-        if max == 0 {
-            return card;
-        }
-        Ok(max)
-    }
 }
 
 /// The stock costume file of `fighter`'s first slot on the card (tests and the CLI's self-check).
@@ -442,7 +412,7 @@ mod tests {
 
     #[test]
     fn a_recolour_with_the_stock_skeleton_is_safe() {
-        let stock = FakeStock { max: 1 << 20 };
+        let stock = FakeStock;
         let r = verify_costume(&skin_file(0, 9), "FitMarioX.pac", mario(), 0, Some(&stock));
         assert_eq!(r.verdict, Verdict::Safe, "{:?}", r.findings);
         assert!(r.facts["bones"].as_u64().unwrap() > 0);
@@ -450,7 +420,7 @@ mod tests {
 
     #[test]
     fn another_skeleton_is_offline_only() {
-        let stock = FakeStock { max: 1 << 20 };
+        let stock = FakeStock;
         // A skin for slot 1 (its hip moved) checked as standing in for slot 0.
         let r = verify_costume(&skin_file(1, 9), "FitMarioX.pac", mario(), 0, Some(&stock));
         assert_eq!(r.verdict, Verdict::OfflineOnly);
@@ -460,11 +430,16 @@ mod tests {
     }
 
     #[test]
-    fn larger_than_the_fighters_largest_is_offline_only() {
-        let stock = FakeStock { max: 10 };
-        let r = verify_costume(&skin_file(0, 9), "FitMarioX.pac", mario(), 0, Some(&stock));
-        assert_eq!(r.verdict, Verdict::OfflineOnly);
+    fn larger_than_its_fighters_limit_is_refused() {
+        // Kirby's limit is his largest stock costume.
+        let kirby = crate::fighters::by_cosmetic(6).unwrap();
+        let mut f = skin_check::fixtures::costume(&skin_check::fixtures::bones(3), 9);
+        f.resize(skin_check::max_unpacked(6).unwrap() + 1, 0);
+        let r = verify_costume(&f, "FitKirbyX.pac", kirby, 0, Some(&FakeStock));
+        assert_eq!(r.verdict, Verdict::Refused);
         assert_eq!(r.findings[0].code, "tooLarge");
+        assert!(fits_memory(1_000_000, 1_900_000, 17), "Marth past his largest stock costume");
+        assert!(!fits_memory(skin_check::MAX_STORED + 1, 1_000_000, 17));
     }
 
     #[test]
@@ -479,7 +454,7 @@ mod tests {
         let mut f = skin_file(0, 9);
         let n = f.len();
         f.truncate(n / 2);
-        let r = verify_costume(&f, "FitMarioX.pac", mario(), 0, Some(&FakeStock { max: 1 << 20 }));
+        let r = verify_costume(&f, "FitMarioX.pac", mario(), 0, Some(&FakeStock));
         assert_eq!(r.verdict, Verdict::Refused);
         assert!(!stock_file(0).is_empty());
     }
@@ -491,7 +466,7 @@ mod tests {
         let zip = ppo_mod_pack_test_zip(&[("P+/FitMarioGold.pac", &skin), ("P+/FitMarioOdd.pac", &other), ("readme.txt", b"hi")]);
         let src = SourceRef::Gamebanana { mod_id: 7, file_id: Some(8) };
         let info = PackInfo { name: Some("Metal Mario".into()), author: Some("someone".into()), thumb: Some(b"\x89PNG thumb".to_vec()) };
-        let p = pack(&zip, "metal.zip", &src, None, Some(&FakeStock { max: 1 << 20 }), &info).unwrap();
+        let p = pack(&zip, "metal.zip", &src, None, Some(&FakeStock), &info).unwrap();
         assert_eq!(p.formats, vec![Format::Zip]);
         assert_eq!(p.costumes.len(), 2);
         let gold = p.costumes.iter().find(|c| c.variant == "Gold").unwrap();

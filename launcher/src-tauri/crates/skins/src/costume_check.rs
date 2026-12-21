@@ -16,10 +16,6 @@ use ppo_brawl_assets::formats::lz77::{decompress, detect_compression};
 use ppo_brawl_assets::js::{read_f32be, read_i32be, read_u16be, read_u32be};
 use serde::{Deserialize, Serialize};
 
-/// The fighter's resource block (CostumeMemory.cs).
-pub const FIGHTER_BLOCK: u64 = 0x553400;
-/// What is kept free of it.
-pub const HEADROOM: u64 = 240 * 1024;
 /// The largest costume file taken at all (unpacked).
 pub const MAX_COSTUME: u64 = 16 * 1024 * 1024;
 
@@ -205,12 +201,6 @@ pub fn compare_bones(skin: &[Bone], stock: &[Bone]) -> BoneCheck {
     }
 }
 
-/// Whether a costume of `unpacked` bytes fits beside the fighter's resident files
-/// (`resident`: the moveset and MotionEtc, unpacked).
-pub fn fits(unpacked: u64, resident: u64) -> bool {
-    unpacked + resident + HEADROOM <= FIGHTER_BLOCK
-}
-
 #[cfg(test)]
 pub(crate) mod testing {
     use ppo_brawl_assets::formats::arc::{build_arc, ArcBuildFile};
@@ -373,11 +363,5 @@ mod tests {
         .bones;
         assert_eq!(compare_bones(&renamed, &stock), BoneCheck::Different);
         assert_eq!(compare_bones(&stock[..2], &stock), BoneCheck::Different);
-    }
-
-    #[test]
-    fn fits_the_fighter_block() {
-        assert!(fits(700_000, 3_600_000));
-        assert!(!fits(2_000_000, 3_600_000));
     }
 }

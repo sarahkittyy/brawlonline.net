@@ -92,14 +92,18 @@ These run on import, against the stock costume of the base slot on the player's 
 - **Bones**: names, parents, and the bind pose's scale, rotation and translation are compared
   with the stock costume's. The result is `same`, `different` or `unknown` when there is no stock
   costume. A skin whose skeleton is different would animate as a bent mesh.
-- **Size**: `fits` is true when the unpacked costume plus the fighter's resident files (moveset,
-  MotionEtc) fit the fighter's resource block (0x553400) with 240 KB kept free. Costumes above
-  16 MB unpacked are not taken at all.
+- **Size**: `fits` is true when the costume unpacks to at most its fighter's limit,
+  `skin_check::max_unpacked` (§11.1: what the fighter's resource heap leaves beside the fighter's
+  own files, measured). The same limit holds online and offline, on the server and in brawl-pack.
 - A skin that fails either check stays in the library, marked as not usable, and can't be
   enabled. `set_enabled` refuses it, so the overlay only ever carries skins that passed.
-
-The SYNC branch's own check is stricter on size (the fighter's largest stock costume). It can be
-added as a "works online" filter where the two meet.
+- **Checked again** (`Library::recheck`): the checks keep the rules they were made under
+  (`rules`, `CHECK_RULES`) and what the skeleton could be compared with (`basis`: nothing, the
+  card, the card and the disc). Opening the library (the page's list) and Play check again the
+  skins made under older rules and those that waited for a stock costume when the card or the disc
+  is there now. An own skin the stock skeleton now aligns is kept aligned (new sha256, its
+  pictures moved along); a catalog skin keeps its bytes. A skin now refused is turned off. Each
+  skin is checked once per rules and basis.
 
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
@@ -257,10 +261,12 @@ textures). A damaged entry is listed as skipped.
 - **Safe**: it passes `skin_check`, the same source the server and every receiver run (sizes within
   online play's, structure in bounds). Its skeleton is also byte for byte the stock costume's for
   the slot it stands in for.
-- **Offline only**: the game loads it, but it is too large for online play or for the fighter, or
-  has another skeleton. No card to compare with also gives this verdict.
-- **Refused**: the game can't read the file. A file that the online checks refuse but the game reads, such as
-  a model whose lists sit past its declared size, is offline only (finding `structure`).
+- **Offline only**: the game loads it, but it has another skeleton. No card to compare with also
+  gives this verdict.
+- **Refused**: the game can't read the file, or it is larger than the game's memory holds for the
+  fighter (§11.1; one size rule, online and offline). A file that the online checks refuse but the
+  game reads, such as a model whose lists sit past its declared size, is offline only (finding
+  `structure`).
 
 Findings carry codes (`tooLarge`, `skeleton`, `noCard`, `structure`, `aligned`). A client-side
 skin plays online only when it is Safe. It shows on its owner's machine while the other machine
@@ -289,7 +295,7 @@ what is stored, shared and bundled is the aligned file.
 **Stock from the disc** (`pack::CardAndDisc`). The P+ card holds only files that differ from the
 disc. Fox's slots 0-5 load the disc's FitFox00-05, which are plain ARCs larger than any Fox file
 on the card. Those costumes are read from Settings' disc image through DolphinTool (or an
-extracted disc), both for the skeleton and for the fighter's largest size.
+extracted disc) for the skeleton.
 
 ### 10.4 Bundle
 
@@ -325,7 +331,7 @@ costumes:
 - **115 offline only**:
   - **tooLarge (96)**: mostly against the fighter's largest stock costume on the card (Marth
     1,140,896 bytes unpacked, Sheik 1,363,616) and not online play's global caps. That rule alone
-    keeps all 45 Marth costumes offline.
+    kept all 45 Marth costumes offline; §11.1 replaced it.
   - **skeleton (19)**: a moved face bone, or another model count. Skins made for vBrawl or PM have 3
     models where P+'s Mario has 2.
 
@@ -382,3 +388,91 @@ render and ship a picture, so no player's launcher renders catalog skins).
 - `play_overlay` kept no room on P+'s own 2 GB card, which has about 47 MB free against the 128 MB
   margin. The margin is now at most a quarter of what is free.
 - The in-game gate is on by default since then (§8).
+
+## 11. Phase 3: limits from memory, pictures, re-checks (card 2202)
+
+### 11.1 Size limits from what the game's memory holds
+
+Phase 2 kept a costume within the fighter's largest stock costume. That kept every Marth skin and
+49 of the first 52 seeded costumes offline. The limits now come from the game's heaps, measured in
+P+ 3.2.1 (`harness/tests/test_skin_memory.py`, which reads `g_HeapInfos` and walks each heap's free
+list in matches of four):
+
+- **Fighter resource heap** (`Fighter{N}Resoruce`, 0x553400 = 5,583,872 bytes a port). It holds
+  the fighter's costume, unpacked whole, beside its moveset, motions and effects. Each fighter's
+  room is costume 0's unpacked size plus the heap's largest free block with it loaded: the least
+  seen in matches of four covering all 42 P+ fighters, items off and on. The results screen keeps the match's
+  heaps (same blocks). Kirby's room depends on the other fighters (copy abilities: 163,232 to
+  229,696 bytes free), Knuckles' varies by about 1.3 KB with the port.
+- **Network heap** (1,325,056 bytes). A stored (LZ77) costume is copied into it whole to be
+  unpacked, one file at a time. Its largest free block is 1,324,928 bytes offline and 1,320,704 in
+  an online match.
+
+The rule, the same in `skin_check` (server and launcher), the launcher's verifier and brawl-pack:
+
+- stored at most `MAX_STORED` = 1,228,800 bytes (about 90 KiB of the online Network heap left);
+- unpacked at most `max_unpacked(fighter)` = the fighter's room less 64 KiB, rounded down to 32
+  bytes, and never less than its largest stock costume. Kirby's is its largest stock costume
+  (603,168). The table is `FIGHTER_MAX_UNPACKED` in skin_check (each with its room and largest
+  stock); the largest is Game & Watch's 3,122,848.
+- Larger is **refused**, online and offline (finding `tooLarge`). There is no offline-only size.
+- The server refuses to publish a costume above its fighter's limit (`bad_manifest`).
+
+Proof (`harness/tests/test_skin_big_online.py`): the launcher's example `pad_costume` grows a stock
+costume to within 4 KiB of both limits (an extra BRRES of textures no model uses: noise for the
+stored size, zeros for the unpacked size), so its skeleton is the stock one and it passes as
+safe. Two players pick the same fighter, each with such a skin of it that both machines have
+(catalog ids 5 and 6), and play an Unranked game to its end. Both machines load both skins (the
+marker tags and P+'s loader path show it); the confirmed checksums agree and nothing desyncs:
+
+| Fighter | Stored (limit 1,228,800) | Unpacked (limit) | Confirmed frames compared | Fighter heap left |
+| --- | --- | --- | --- | --- |
+| Mario | 1,219,480 / 1,219,428 | 2,039,200 (2,042,816) | 3,185, 0 mismatches | 64,448-69,120 |
+| Marth | 1,219,516 / 1,219,464 | 1,909,920 (1,913,184) | 7,298, 0 mismatches | 66,784 |
+| Game & Watch | 1,219,608 / 1,219,552 | 3,119,520 (3,122,848) | 7,298, 0 mismatches | 68,864 |
+| Jigglypuff | 1,219,244 / 1,219,220 | 2,640,992 (2,641,792) | 1,692, 0 mismatches | 50,048-58,080 |
+| Ike | 1,219,684 / 1,219,640 | 2,200,096 (2,201,120) | 2,443, 0 mismatches | 64,608 |
+| Peach | 600,352 / 600,368 | 999,488 (1,003,488) | 2,481, 0 mismatches | 61,888-69,504 |
+| Sonic | 598,896 / 598,912 | 943,904 (944,672) | 909, 0 mismatches | 32,576 |
+| Kirby | 234,504 / 234,528 | 599,584 (603,168) | 1,662, 0 mismatches | 194,400-194,784 |
+
+Every Network heap had 1,320,704 bytes free in the match. Peach's, Sonic's and Kirby's stored
+sizes stop at what their unpacked limit leaves for noise. Sonic's limit is his largest stock
+costume (his room less 64 KiB is less), so 32 KB is left as with P+'s own costume. Jigglypuff's
+room in this match was about 15 KB less than the least measured in matches of four: the 64 KiB
+margin is what covers that.
+
+What changes for players: all 96 tooLarge costumes of the phase 2 sample (Marth 44, Sheik 36,
+Falco 10, Mario 6) are within the new limits; their other checks (the skeleton) still apply. On
+the 13 seed mods the only costumes too large are 6 Meta Knight costumes of 2,082,048 bytes against
+his 2,058,240 (his room is 2,123,776).
+
+### 11.2 Pictures
+
+The bundle's pictures are the mod's own, at the sizes the game shows (`csp.png` 128x160,
+`stc.png` 32x32, `bp.png` 96x112; SYNC turns them into the in-game pictures file). Phase 2 matched a
+picture to a costume only when its name started with the costume's variant, so numbered costumes
+(most packs) got none: 2 of 51 safe costumes in the live sample had any. `import::picture_kind`
+and `picture_matches` now read names as words: the kind from the name (`stc`, `st`, `stock`,
+`icon`, `InfStc`; `csp`, `MenSelchrFaceB`; `bp`, `portrait`, `battle`, `InfFace`) or from a folder
+that names one kind only, HD versions left out; a numbered costume takes the picture with its
+number (`Fox_06_CSP.png`), and the game's texture names give the slot (`InfStc.061`: CharNo*10 +
+slot + 1, or cosmetic*50 + slot + 1).
+
+On the 13 seed mods: 23 of 33 safe costumes have a CSP, 17 a stock icon, 21 a battle portrait.
+Sizes: CSP 7.4-49.3 KB (average 40.6), stock icon 1.0-2.1 KB, portrait 7.1-8.4 KB. The 10 with
+none: Adventure Fox's archive has only the costume, and Karas Knight's pictures are renders in a
+separate pack. Not done: pictures made from the game's render for such skins.
+
+The catalog listing shows a skin's CSP on its tile when it has no thumbnail rendered at Approve
+(the staging seed's skins have none).
+
+### 11.3 Staging fixes
+
+- Skins checked again (§4): a skin added before a card or disc was set stayed offline only.
+- The library's tabs keep whole labels (the toolbar wraps); without the game's icons the fighter
+  grid is a wrapping row of name tags.
+- brawl-pack (and so the seed) fetches up to 4 sources at once and tries a failed fetch once
+  more; the seed builds it in release. Timed on the seed's 13 mods, one at a time, release: 505 s,
+  of which about 461 s downloading, 43 s checking and packing, 0.5 s reading archives; one 43 MB
+  mod took 292 s alone. With 4 at once the run is about as long as its slowest download.

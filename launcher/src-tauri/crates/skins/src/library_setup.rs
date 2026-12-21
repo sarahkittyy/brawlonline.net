@@ -41,7 +41,13 @@ pub fn skins_in_game() -> bool {
 /// `<userData>/skins/play-skins.json`. `None` when there is nothing to add. `catalog_skins` false
 /// (Settings > Skins off): no catalog skin goes on the card.
 pub fn play_overlay(user_data: &Path, card: &Path, catalog_skins: bool) -> Result<Option<PathBuf>, String> {
-    let mut library = Library::open(user_data);
+    let mut library = open_library(user_data);
+    // Skins added before the card or the disc could show their skeleton, or under older rules.
+    match library.recheck(Some(card)) {
+        Ok(0) => {}
+        Ok(n) => LOG.info(format!("Play: {n} skins checked again")),
+        Err(e) => LOG.warn(format!("Play: skins not checked again: {e}")),
+    }
     let mut files = Vec::new();
     let mut placed = Vec::new();
     if skins_in_game() && library.all().iter().any(|s| s.enabled) {
@@ -400,10 +406,19 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }),
     });
 
-    let (l, u) = (lock.clone(), user_data.clone());
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
     registry.handle(SKINS_LIBRARY, move |_: ppo_ipc::Empty| {
-        let (l, u) = (l.clone(), u.clone());
-        async move { with_library(&l, &u, |lib| Ok(skins_json(lib))).await }
+        let (l, u, card) = (l.clone(), u.clone(), card());
+        async move {
+            with_library(&l, &u, move |lib| {
+                // Once the card (or the disc) is there, skins added before it are checked again.
+                if let Err(e) = lib.recheck(Some(Path::new(&card))) {
+                    LOG.warn(format!("Skins not checked again: {e}"));
+                }
+                Ok(skins_json(lib))
+            })
+            .await
+        }
     });
 
     let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());

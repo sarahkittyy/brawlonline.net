@@ -6,8 +6,10 @@
 //! A costume is `Fit<Name><NN>.pac`: an ARC archive of BRRES files (models, textures, animations),
 //! as Project+ ships it LZ77-compressed (type 0x11) or plain. What is checked:
 //!
-//! - sizes: the file as stored at most [`MAX_STORED`] (P+'s largest stock costume, which goes
-//!   through the Network heap online), unpacked at most [`MAX_UNPACKED`];
+//! - sizes, from what the game's memory holds (docs/design/skins-library.md §11): the file as stored
+//!   at most [`MAX_STORED`] (it is copied whole into the Network heap to be unpacked), unpacked at
+//!   most [`max_unpacked`] of its fighter (the room beside the fighter's own files in its port's
+//!   fighter resource heap);
 //! - LZ77 0x10/0x11: inflated with bounds, the output exactly the header's size, the input used up
 //!   but for a little padding;
 //! - the ARC: at most [`MAX_ENTRIES`] entries, each inside the file; an entry is empty, a BRRES, or
@@ -30,13 +32,84 @@
 
 use std::fmt;
 
-/// The largest stored file: P+ 3.2.1's largest stock costume, `FitSamus27.pac` (1,096,170 bytes),
-/// which `harness/tests/test_online_big_costumes.py` loads online, where the compressed file is
-/// copied into one block of the Network heap.
-pub const MAX_STORED: usize = 1_096_170;
-/// The largest unpacked costume: P+ 3.2.1's largest stock one, `FitPikmin21.pac` (1,669,440 bytes).
-/// A receiver also holds a skin to the largest stock costume of the same fighter on its card.
-pub const MAX_UNPACKED: usize = 1_669_440;
+/// The largest stored file. The game copies a costume file whole into one block of the Network
+/// heap (6) to unpack it, one file at a time. That heap's largest free block is 1,324,928 bytes when
+/// fighters load offline and 1,320,704 in an online match (harness tests/test_skin_memory.py,
+/// test_skin_big_online.py); this leaves about 90 KiB of it online for what the plugin may add later.
+/// P+ 3.2.1's largest stock costume, `FitSamus27.pac`, is 1,096,170 bytes.
+pub const MAX_STORED: usize = 0x12_C000;
+/// The largest a costume may unpack to for each fighter (Masquerade cosmetic id): the fighter's
+/// costume and its resident files (moveset, motions, effects) share the port's fighter resource heap
+/// of 0x553400 bytes. Measured in P+ 3.2.1 matches of four (harness tests/test_skin_memory.py):
+/// the room is costume 0's unpacked size plus the heap's free block with it loaded, the least seen
+/// (items on or off; the results screen keeps the match's heaps). The limit is the room less
+/// 64 KiB, and never less than the fighter's largest stock costume (which P+ itself loads); Kirby's
+/// room depends on the other fighters (what Kirby copies), so its limit is its largest stock
+/// costume.
+const FIGHTER_MAX_UNPACKED: [usize; 43] = [
+    2_042_816, //  0 mario: room 2_108_352, largest stock 902_720
+    1_771_040, //  1 donkey: room 1_836_576, largest stock 1_330_336
+    2_051_584, //  2 link: room 2_117_120, largest stock 1_111_200
+    1_947_552, //  3 samus: room 2_013_088, largest stock 1_567_072
+    2_252_032, //  4 szerosuit: room 2_317_568, largest stock 1_170_464
+    2_305_024, //  5 yoshi: room 2_370_560, largest stock 961_504
+    603_168, //  6 kirby: room 709_312, largest stock 603_168
+    1_329_088, //  7 fox: room 1_390_112, largest stock 1_329_088
+    1_689_600, //  8 pikachu: room 1_755_136, largest stock 850_848
+    2_304_256, //  9 luigi: room 2_369_792, largest stock 1_124_128
+    1_627_488, // 10 captain: room 1_693_024, largest stock 1_357_984
+    1_533_472, // 11 ness: room 1_599_008, largest stock 1_216_160
+    1_860_320, // 12 koopa: room 1_925_856, largest stock 781_472
+    1_003_488, // 13 peach: room 1_069_024, largest stock 974_272
+    1_056_160, // 14 zelda: room 1_121_696, largest stock 759_968
+    2_229_792, // 15 sheik: room 2_295_328, largest stock 1_363_616
+    2_542_144, // 16 popo: room 2_607_680, largest stock 1_110_720
+    1_913_184, // 17 marth: room 1_978_720, largest stock 1_140_896
+    3_122_848, // 18 gamewatch: room 3_188_384, largest stock 1_384_832
+    1_951_840, // 19 falco: room 2_017_376, largest stock 1_292_736
+    1_120_224, // 20 ganon: room 1_185_760, largest stock 1_073_824
+    1_236_672, // 21 wario: room 1_282_976, largest stock 1_236_672
+    2_058_240, // 22 metaknight: room 2_123_776, largest stock 1_187_456
+    1_389_408, // 23 pit: room 1_454_944, largest stock 1_099_232
+    2_482_208, // 24 pikmin: room 2_547_744, largest stock 1_669_440
+    1_188_448, // 25 lucas: room 1_253_984, largest stock 1_082_144
+    1_417_824, // 26 diddy: room 1_483_360, largest stock 848_928
+    0, // 27 Pokémon Trainer: none in Project+
+    1_932_864, // 28 pokelizardon: room 1_998_400, largest stock 685_600
+    1_828_128, // 29 pokezenigame: room 1_893_664, largest stock 715_680
+    2_294_272, // 30 pokefushigisou: room 2_359_808, largest stock 700_544
+    1_348_544, // 31 dedede: room 1_414_080, largest stock 1_067_072
+    1_667_616, // 32 lucario: room 1_689_568, largest stock 1_667_616
+    2_201_120, // 33 ike: room 2_266_656, largest stock 1_520_160
+    2_951_616, // 34 robot: room 3_017_152, largest stock 1_385_088
+    2_641_792, // 35 purin: room 2_707_328, largest stock 620_192
+    1_468_480, // 36 toonlink: room 1_534_016, largest stock 971_552
+    1_578_240, // 37 wolf: room 1_643_776, largest stock 1_419_584
+    1_062_624, // 38 snake: room 1_128_160, largest stock 890_784
+    944_672, // 39 sonic: room 974_528, largest stock 944_672
+    1_839_648, // 40 mewtwo: room 1_905_184, largest stock 1_112_736
+    1_307_584, // 41 roy: room 1_373_120, largest stock 1_003_808
+    1_272_224, // 42 knuckles: room 1_337_760, largest stock 1_016_736
+];
+/// The largest any costume may unpack to ([`FIGHTER_MAX_UNPACKED`]'s largest), the bound of
+/// [`check_costume`] when the fighter isn't known.
+pub const MAX_UNPACKED: usize = {
+    let mut max = 0;
+    let mut i = 0;
+    while i < FIGHTER_MAX_UNPACKED.len() {
+        if FIGHTER_MAX_UNPACKED[i] > max {
+            max = FIGHTER_MAX_UNPACKED[i];
+        }
+        i += 1;
+    }
+    max
+};
+
+/// The largest a costume of the fighter with Masquerade cosmetic id `cosmetic` may unpack to; None
+/// for an id that is no fighter.
+pub fn max_unpacked(cosmetic: u8) -> Option<usize> {
+    FIGHTER_MAX_UNPACKED.get(usize::from(cosmetic)).copied().filter(|&n| n > 0)
+}
 /// Stock costumes have up to 68 entries (Pokémon Trainer's).
 pub const MAX_ENTRIES: usize = 256;
 /// Bones in one model (stock fighters have under 150).
@@ -134,13 +207,20 @@ pub fn unpacked_size(head: &[u8]) -> Option<usize> {
     }
 }
 
-/// Checks `bytes` (a costume file as the game loads it) with the global limits.
+/// Checks `bytes` (a costume file as the game loads it) with the global limits (any fighter's).
 pub fn check_costume(bytes: &[u8]) -> Result<Costume, Refusal> {
     check_costume_within(bytes, MAX_UNPACKED)
 }
 
-/// [`check_costume`] with a lower unpacked limit (a receiver's: the largest stock costume of that
-/// fighter on its card). `max_unpacked` above [`MAX_UNPACKED`] counts as [`MAX_UNPACKED`].
+/// Checks `bytes`, a costume of the fighter with Masquerade cosmetic id `cosmetic`, with that
+/// fighter's unpacked limit ([`max_unpacked`]); a costume of an id that is no fighter is refused.
+pub fn check_costume_for(bytes: &[u8], cosmetic: u8) -> Result<Costume, Refusal> {
+    let max = max_unpacked(cosmetic).ok_or_else(|| bad(format!("{cosmetic} is not a fighter")))?;
+    check_costume_within(bytes, max)
+}
+
+/// [`check_costume`] with a lower unpacked limit. `max_unpacked` above [`MAX_UNPACKED`] counts as
+/// [`MAX_UNPACKED`].
 pub fn check_costume_within(bytes: &[u8], max_unpacked: usize) -> Result<Costume, Refusal> {
     let max_unpacked = max_unpacked.min(MAX_UNPACKED);
     if bytes.len() > MAX_STORED {

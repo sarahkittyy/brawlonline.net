@@ -100,11 +100,12 @@ When is the opponent's skin known, and how long until the game's setup? Measured
 
 ## 4. Size, heaps, and the checks
 
-- Stored costume at most **1,096,170 bytes** (P+'s largest stock costume, `FitSamus27.pac`, loaded
-  online in `test_online_big_costumes.py` through the Network heap). Unpacked at most **1,669,440
-  bytes** (the largest stock, `FitPikmin21.pac`) on the server, and at most the largest stock
-  costume of **that fighter** on the receiver's card and disc (the fighter resource heap holds it
-  with the moveset).
+- Sizes from what the game's memory holds (measured, skins-library.md §11.1): stored at most
+  **1,228,800 bytes** (`MAX_STORED`; the file is copied whole into the Network heap, whose largest
+  free block is 1,320,704 bytes in an online match), unpacked at most **that fighter's limit**
+  (`skin_check::max_unpacked`: the room its port's fighter resource heap leaves beside the
+  fighter's own files, less 64 KiB). The same rule on the server (publish), in the receiver's check
+  and in brawl-pack; larger is refused, online and offline.
 - `server/crates/skin_check` (the same source on the server and in the launcher): sizes; LZ77
   bounds; ARC and BRRES structure; only a costume's sub-file kinds; MDL0 v9 sections and bones; the
   skeleton's canonical bytes (compared with the base slot's stock costume by the receiver; its

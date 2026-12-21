@@ -8,7 +8,7 @@
 //! `{ fighter, baseSlot, sha256 }` (the shared skins work; the base slot is the stock costume the
 //! skin stands for, what everyone else sees when the skin is not used).
 
-use crate::costume_check::{compare_bones, fits, read_costume, BoneCheck};
+use crate::costume_check::{compare_bones, read_costume, BoneCheck};
 use crate::costume_slots::costume_file_path;
 use crate::extra_slots::{
     place, read_fighter, CardFighter, Image, PlaceError, Placement, SlotRequest, PPLUS_ROOT,
@@ -91,7 +91,17 @@ pub struct SkinChecks {
     /// The codes of what keeps it from being safe online ("skeleton", "tooLarge", ...).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub findings: Vec<String>,
+    /// The rules they were made under ([`CHECK_RULES`]; 0: before it).
+    #[serde(default)]
+    pub rules: u32,
+    /// What the skeleton could be checked against: 0 nothing, 1 the card, 2 the card and the disc.
+    #[serde(default)]
+    pub basis: u8,
 }
+
+/// Bumped when the checks change (1: skin_check's per-fighter memory limits): skins checked under
+/// older rules are checked again ([`Library::recheck`]).
+pub const CHECK_RULES: u32 = 1;
 
 impl SkinChecks {
     /// It may be enabled: the game loads it and it fits (offline; [`SkinChecks::online`] says whether
@@ -381,6 +391,7 @@ impl Library {
             );
             checks.verdict = Some(report.verdict);
             checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
+            checks.basis = self.basis(vol.as_ref());
             std::fs::write(self.pac_path(&sha), &pac)
                 .map_err(|e| format!("Could not save the skin: {e}"))?;
             let mut pictures = [false; 3];
@@ -470,6 +481,7 @@ impl Library {
         let mut checks = check(vol.as_ref(), u32::from(fighter.kind), item.base_slot, &parsed.bones, parsed.unpacked.len() as u64);
         checks.verdict = Some(report.verdict);
         checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
+        checks.basis = self.basis(vol.as_ref());
         ppo_common::fs_stat::create_dir_all(self.files()).map_err(|e| format!("Could not make the skins folder: {e}"))?;
         std::fs::write(self.pac_path(&sha), costume).map_err(|e| format!("Could not save the skin: {e}"))?;
         let mut has = [false; 3];
@@ -501,6 +513,94 @@ impl Library {
         self.skins.push(skin.clone());
         self.save()?;
         Ok(skin)
+    }
+
+    /// What a check here can compare skeletons with ([`SkinChecks::basis`]).
+    fn basis(&self, vol: Option<&Fat32Volume>) -> u8 {
+        match (vol, &self.disc) {
+            (None, _) => 0,
+            (Some(_), None) => 1,
+            (Some(_), Some(_)) => 2,
+        }
+    }
+
+    /// Checks again the skins checked under older rules ([`CHECK_RULES`]) or before the card (or the
+    /// disc) could show the stock skeleton: without it a skin added first would stay offline only.
+    /// An own skin the stock skeleton now aligns is kept aligned (a new sha256, its pictures moved
+    /// along); a skin now refused is turned off. Each skin is checked once per rules and basis.
+    /// Returns how many skins changed.
+    pub fn recheck(&mut self, card: Option<&Path>) -> Result<usize, String> {
+        let waiting = |c: &SkinChecks| c.verdict.is_none() || c.bones == BoneCheck::Unknown || c.findings.iter().any(|f| f == "noCard");
+        // Most of the time nothing is due: the card is not even opened.
+        let best = if self.disc.is_some() { 2 } else { 1 };
+        if !self.skins.iter().any(|s| s.checks.rules < CHECK_RULES || (s.checks.basis < best && waiting(&s.checks))) {
+            return Ok(0);
+        }
+        let vol = card.and_then(|c| Fat32Volume::open(c).ok());
+        let basis = self.basis(vol.as_ref());
+        let due: Vec<usize> = (0..self.skins.len())
+            .filter(|&i| {
+                let c = &self.skins[i].checks;
+                c.rules < CHECK_RULES || (basis > c.basis && waiting(c))
+            })
+            .collect();
+        if due.is_empty() {
+            return Ok(0);
+        }
+        let stock = card.filter(|_| vol.is_some()).map(|c| CardAndDisc::new(c, self.disc.clone()));
+        let stock = stock.as_ref().map(|s| s as &dyn Stock);
+        let mut changed = 0;
+        for i in due {
+            let skin = self.skins[i].clone();
+            let Some(fighter) = by_cosmetic(skin.fighter) else { continue };
+            let Ok(pac) = std::fs::read(self.pac_path(&skin.sha256)) else { continue };
+            // A catalog skin is the catalog's bytes (other players fetch it by its sha256).
+            let (mut new_pac, mut report) = if skin.source.catalog_id().is_none() {
+                prepare_costume(&pac, "library", fighter, skin.base_slot, stock)
+            } else {
+                (pac.clone(), verify_costume(&pac, "library", fighter, skin.base_slot, stock))
+            };
+            let mut new_sha = skin.sha256.clone();
+            if new_pac != pac {
+                new_sha = sha256_hex(&new_pac);
+                if self.get(&new_sha).is_some() {
+                    // The aligned skin is in the library already: this one stays as it is.
+                    report = verify_costume(&pac, "library", fighter, skin.base_slot, stock);
+                    new_pac = pac.clone();
+                    new_sha = skin.sha256.clone();
+                }
+            }
+            let mut checks = match read_costume(&new_pac) {
+                Ok(c) => check(vol.as_ref(), skin.kind, skin.base_slot, &c.bones, c.unpacked.len() as u64),
+                Err(_) => skin.checks.clone(),
+            };
+            checks.verdict = Some(report.verdict);
+            checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
+            checks.rules = CHECK_RULES;
+            checks.basis = basis;
+            let mut new = skin.clone();
+            if new_sha != skin.sha256 {
+                std::fs::write(self.pac_path(&new_sha), &new_pac).map_err(|e| format!("Could not save the skin: {e}"))?;
+                for kind in ["csp", "stc", "bp"] {
+                    if let (Some(from), Some(to)) = (self.picture_path(&skin.sha256, kind), self.picture_path(&new_sha, kind)) {
+                        let _ = std::fs::rename(from, to);
+                    }
+                }
+                let _ = std::fs::remove_file(self.pac_path(&skin.sha256));
+                new.sha256 = new_sha;
+                new.size = new_pac.len() as u64;
+            }
+            new.checks = checks;
+            if !new.checks.usable() {
+                new.enabled = false;
+            }
+            if new.sha256 != skin.sha256 || new.enabled != skin.enabled || new.checks.verdict != skin.checks.verdict || new.checks.fits != skin.checks.fits {
+                changed += 1;
+            }
+            self.skins[i] = new;
+        }
+        self.save()?;
+        Ok(changed)
     }
 
     /// Renames a skin.
@@ -594,6 +694,11 @@ impl Library {
     }
 }
 
+/// Within what the game's memory holds for a costume of the fighter `kind` (skin_check's limit).
+fn fits_fighter(kind: u32, unpacked: u64) -> bool {
+    by_kind(kind).and_then(|f| skin_check::max_unpacked(f.cosmetic)).is_some_and(|max| unpacked <= max as u64)
+}
+
 /// The checks of a skin of `kind` standing for base slot `base_slot`, against the card's costume
 /// of that slot (`vol`: the card; none, Unknown).
 pub fn check(
@@ -607,9 +712,11 @@ pub fn check(
         return SkinChecks {
             bones: BoneCheck::Unknown,
             unpacked,
-            fits: fits(unpacked, 0),
+            fits: fits_fighter(kind, unpacked),
             verdict: None,
             findings: Vec::new(),
+            rules: CHECK_RULES,
+            basis: 0,
         };
     };
     let stock_bones = read_fighter(vol, PPLUS_ROOT, kind).ok().and_then(|f| {
@@ -619,30 +726,16 @@ pub fn check(
             .ok()?;
         read_costume(&file).ok()
     });
-    let resident = by_kind(kind)
-        .map(|f| {
-            ["", "MotionEtc", "Motion", "Etc"]
-                .iter()
-                .filter_map(|part| {
-                    vol.lookup(&format!(
-                        "{PPLUS_ROOT}/pf/fighter/{}/Fit{}{part}.pac",
-                        f.folder, f.name
-                    ))
-                    .ok()
-                    .flatten()
-                })
-                .map(|e| u64::from(e.size))
-                .sum::<u64>()
-        })
-        .unwrap_or(0);
     SkinChecks {
         bones: stock_bones
             .map(|s| compare_bones(bones, &s.bones))
             .unwrap_or(BoneCheck::Unknown),
         unpacked,
-        fits: fits(unpacked, resident),
+        fits: fits_fighter(kind, unpacked),
         verdict: None,
         findings: Vec::new(),
+        rules: CHECK_RULES,
+        basis: 1,
     }
 }
 
@@ -755,6 +848,41 @@ mod tests {
         assert!(lib.skin_for_slot(PPLUS, 0, 17).is_none());
         assert!(lib.skin_for_slot("cobalt", 0, 18).is_none());
         assert_eq!(lib.enabled(PPLUS).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn checks_again_once_the_card_shows_the_stock_skeleton() {
+        use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
+        let dir = tmp("recheck");
+        let mut lib = Library::open(&dir);
+        let r = lib.add(vec![found("Gold", 1.0), found("Metal", 2.0)], None, SkinSource::File, "").unwrap();
+        assert!(r.added.iter().all(|s| s.checks.findings == ["noCard"] && s.checks.rules == CHECK_RULES));
+        // Still no card: nothing to check against.
+        assert_eq!(lib.recheck(None).unwrap(), 0);
+        // A card whose Mario has Gold's skeleton.
+        let card = dir.join("sd.raw");
+        make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        vol.write_file(&crate::costume_slots::masq_path(PPLUS_ROOT, 0).unwrap(), &[0, 0, 0x0c, 0]).unwrap();
+        let mut bones = skin_check::fixtures::bones(3);
+        bones[2].x = 1.0;
+        let stock = skin_check::fixtures::lz11_literals(&skin_check::fixtures::costume(&bones, 0));
+        vol.write_file(&costume_file_path(PPLUS_ROOT, 0, 0).unwrap(), &stock).unwrap();
+        vol.close().unwrap();
+        assert_eq!(lib.recheck(Some(&card)).unwrap(), 1);
+        let gold = lib.get(&r.added[0].sha256).unwrap();
+        assert_eq!(gold.checks.verdict, Some(Verdict::Safe));
+        assert_eq!(gold.checks.basis, 1);
+        let metal = lib.get(&r.added[1].sha256).unwrap();
+        assert_eq!(metal.checks.findings, ["skeleton"]);
+        // Checked once: the same card again changes nothing, and it is kept.
+        assert_eq!(lib.recheck(Some(&card)).unwrap(), 0);
+        assert_eq!(Library::open(&dir).get(&r.added[0].sha256).unwrap().checks.verdict, Some(Verdict::Safe));
+        // Skins checked under older rules are checked again.
+        lib.skins[1].checks.rules = 0;
+        lib.skins[1].checks.fits = false;
+        assert_eq!(lib.recheck(Some(&card)).unwrap(), 1);
+        assert!(lib.skins[1].checks.fits);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
