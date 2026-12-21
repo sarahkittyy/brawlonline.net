@@ -61,8 +61,10 @@ impl SkinsSync {
         Ok(bytes)
     }
 
+    /// The tile's picture: the game's render made at Approve, else the skin's CSP (a skin added
+    /// another way, as the staging seed's, has no render).
     async fn thumb_url(&self, item: &CatalogItem) -> Option<String> {
-        let sha = item.pictures.thumb.as_deref()?;
+        let sha = item.pictures.thumb.as_deref().or(item.pictures.csp.as_deref())?;
         let bytes = self.picture(sha).await.ok()?;
         (bytes.len() <= MAX_THUMB).then(|| format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
     }
