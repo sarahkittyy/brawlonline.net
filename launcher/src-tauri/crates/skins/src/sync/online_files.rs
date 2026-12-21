@@ -1,11 +1,13 @@
 //! The files between the launcher and the game for skins online (docs/design/skins-sync.md):
 //!
 //! - `<User>/Online/skins.json`, launcher -> game (the core's Online/Skins.h reads it at most once a
-//!   second): `{ "version": 1, "show": bool, "own": [{ kind, slot, baseSlot, catalogId, online }],
-//!   "ready": [{ catalogId, kind, baseSlot }] }`. `own`: this machine's extra CSS slots of this Play
+//!   second): `{ "version": 1, "show": bool, "own": [{ kind, slot, baseSlot, catalogId, online,
+//!   pictures? }], "ready": [{ catalogId, kind, baseSlot, pictures? }] }`. `own`: this machine's extra CSS slots of this Play
 //!   start (the lock-in carries their base slot, and a catalog skin's id); `ready`: the catalog
 //!   skins on this Play's card whose file is here now (the game says it has those, and opens one only
 //!   then). `show` false (Settings > Skins off): nothing is ready, so no other player's skin shows.
+//!   `pictures`: the skin's pictures file ([`super::pictures`]) when it is here, which Dolphin
+//!   copies into the game for a port that plays the skin.
 //! - `game-status.json` `skinsWanted`, game -> launcher: the catalog skins other players locked in
 //!   that this machine lacked, to fetch for the next games.
 
@@ -22,6 +24,8 @@ pub struct ReadySkin {
     pub catalog_id: u32,
     pub kind: u32,
     pub base_slot: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pictures: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +46,12 @@ impl SkinsFile {
                 .catalog
                 .iter()
                 .filter(|c| ppo_common::fs_stat::metadata(&c.host).is_ok_and(|m| m.len() == c.size))
-                .map(|c| ReadySkin { catalog_id: c.catalog_id, kind: c.kind, base_slot: c.base_slot })
+                .map(|c| ReadySkin {
+                    catalog_id: c.catalog_id,
+                    kind: c.kind,
+                    base_slot: c.base_slot,
+                    pictures: (!c.pictures.as_os_str().is_empty() && ppo_common::fs_stat::exists(&c.pictures)).then(|| c.pictures.clone()),
+                })
                 .collect()
         } else {
             Vec::new()
@@ -103,9 +112,11 @@ mod tests {
         let dir = temp_dir("online-file");
         let here = dir.join("a.pac");
         std::fs::write(&here, b"12345").unwrap();
-        let skin = |id, host: &Path, size| CardSkin { catalog_id: id, kind: 0, base_slot: 1, sha256: "a".repeat(64), size, host: host.to_path_buf() };
+        let pics = dir.join("a.brres");
+        std::fs::write(&pics, b"bres").unwrap();
+        let skin = |id, host: &Path, size| CardSkin { catalog_id: id, kind: 0, base_slot: 1, sha256: "a".repeat(64), size, host: host.to_path_buf(), pictures: pics.clone() };
         let record = PlayRecord {
-            own: vec![OwnSlot { kind: 0, slot: 20, base_slot: 1, catalog_id: 7, online: true }],
+            own: vec![OwnSlot { kind: 0, slot: 20, base_slot: 1, catalog_id: 7, online: true, pictures: None }],
             catalog: vec![skin(7, &here, 5), skin(8, &dir.join("missing.pac"), 5), skin(9, &here, 6)],
         };
         record.save(&dir).unwrap();
@@ -115,7 +126,7 @@ mod tests {
         let read: Value = serde_json::from_slice(&std::fs::read(skins_file_path(&online)).unwrap()).unwrap();
         assert_eq!(read["version"], 1);
         assert_eq!(read["own"], json!([{ "kind": 0, "slot": 20, "baseSlot": 1, "catalogId": 7, "online": true }]));
-        assert_eq!(read["ready"], json!([{ "catalogId": 7, "kind": 0, "baseSlot": 1 }]), "missing and short files are not ready");
+        assert_eq!(read["ready"], json!([{ "catalogId": 7, "kind": 0, "baseSlot": 1, "pictures": pics }]), "missing and short files are not ready");
         // Off: own slots stay (the lock-in still needs their base slot), nothing is ready.
         let off = SkinsFile::new(&record, false);
         assert!(off.ready.is_empty() && off.own.len() == 1 && !off.show);

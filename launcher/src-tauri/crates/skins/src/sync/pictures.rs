@@ -1,0 +1,136 @@
+//! A skin's pictures in a match (docs/design/skins-sync.md §10): one small BRRES per skin, kept in
+//! `<userData>/skins/pictures/<costume sha256>.brres` and named in `Online/skins.json`; Dolphin
+//! copies it into the game's memory for a port that plays the skin (GameBridge
+//! SyncSkinPictures), and the game plugin (skins.cpp) shows it instead of the stock battle
+//! portrait and stock icons. Textures by role, not by the game's names (the plugin knows the
+//! port, so the base slot never matters here):
+//!
+//! - `bp` battle portrait, 96x112 (the bundle's at most; P+'s own are 48x56);
+//! - `stc` stock icon, 32x32;
+//! - `csp` CSS portrait, 128x160 (carried for the CSS; the plugin does not show it yet).
+//!
+//! Each is 8-bit indexed with an RGB5A3 palette, as P+'s own pictures are. A file is at most
+//! [`PICTURES_SIZE`] (the plugin's buffer for a port).
+
+use crate::brres_edit::{new_brres, NewTexture};
+use crate::extra_slots::Image;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+/// The most a pictures file may hold (the plugin's buffer for a port).
+pub const PICTURES_SIZE: u32 = 0x10000;
+
+pub const BP_SIZE: (u32, u32) = (96, 112);
+pub const STC_SIZE: (u32, u32) = (32, 32);
+pub const CSP_SIZE: (u32, u32) = (128, 160);
+
+/// Where the pictures files are kept, `<userData>/skins/pictures/<costume sha256>.brres` (the
+/// catalog's when fetched, the library's when Play starts).
+pub fn pictures_dir(user_data: &Path) -> PathBuf {
+    user_data.join("skins").join("pictures")
+}
+
+/// The pictures file of the skin whose costume is `sha256`.
+pub fn host_path(dir: &Path, sha256: &str) -> PathBuf {
+    dir.join(format!("{sha256}.brres"))
+}
+
+pub fn has(dir: &Path, sha256: &str) -> bool {
+    ppo_common::fs_stat::exists(host_path(dir, sha256))
+}
+
+/// Writes a pictures file (beside, then renamed: the game never reads half of one).
+pub fn write(dir: &Path, sha256: &str, file: &[u8]) -> std::io::Result<()> {
+    ppo_common::fs_stat::create_dir_all(dir)?;
+    let tmp = dir.join(format!("{sha256}.tmp"));
+    std::fs::write(&tmp, file)?;
+    std::fs::rename(&tmp, host_path(dir, sha256))
+}
+
+/// Deletes the pictures files of skins in neither the cache nor the library (`keep`); only while
+/// no game runs (Play's start).
+pub fn prune(dir: &Path, keep: &HashSet<String>) {
+    let Ok(read) = std::fs::read_dir(dir) else { return };
+    for f in read.flatten() {
+        let name = f.file_name().to_string_lossy().into_owned();
+        let stray = match name.strip_suffix(".brres") {
+            Some(key) => !keep.contains(key),
+            None => name.ends_with(".tmp"),
+        };
+        if stray {
+            let _ = std::fs::remove_file(f.path());
+        }
+    }
+}
+
+/// The pictures file of a skin with these pictures; None when it has none.
+pub fn pictures_file(csp: Option<&Image>, stc: Option<&Image>, bp: Option<&Image>) -> Result<Option<Vec<u8>>, String> {
+    let mut textures = Vec::new();
+    for (name, img, (w, h)) in [("bp", bp, BP_SIZE), ("stc", stc, STC_SIZE), ("csp", csp, CSP_SIZE)] {
+        if let Some(img) = img.filter(|i| i.width > 0 && i.height > 0) {
+            textures.push(NewTexture { name: name.to_owned(), source: img.pixels(w, h) });
+        }
+    }
+    if textures.is_empty() {
+        return Ok(None);
+    }
+    let file = new_brres(&textures)?;
+    if file.len() > PICTURES_SIZE as usize {
+        return Err(format!("The pictures file is {} bytes, over {PICTURES_SIZE}", file.len()));
+    }
+    Ok(Some(file))
+}
+
+/// [`pictures_file`] from the PNGs (each optional; one that doesn't decode is left out).
+pub fn pictures_from_png(csp: Option<&[u8]>, stc: Option<&[u8]>, bp: Option<&[u8]>) -> Result<Option<Vec<u8>>, String> {
+    let decode = |b: Option<&[u8]>| b.and_then(|b| crate::import::decode_png(b).ok());
+    let (csp, stc, bp) = (decode(csp), decode(stc), decode(bp));
+    pictures_file(csp.as_ref(), stc.as_ref(), bp.as_ref())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ppo_brawl_assets::formats::brres::{parse_brres, parse_tex0};
+
+    fn image(w: u32, h: u32) -> Image {
+        let rgba = (0..w * h).flat_map(|i| [(i % 251) as u8, (i % 7) as u8 * 30, 200, if i % 5 == 0 { 0 } else { 255 }]).collect();
+        Image { width: w, height: h, rgba }
+    }
+
+    #[test]
+    fn one_brres_of_the_roles_within_the_plugins_buffer() {
+        let file = pictures_file(Some(&image(300, 400)), Some(&image(64, 64)), Some(&image(48, 56))).unwrap().unwrap();
+        assert!(file.len() <= PICTURES_SIZE as usize, "{} bytes", file.len());
+        assert_eq!(&file[..4], b"bres");
+        let b = parse_brres(&file).unwrap();
+        let mut tex: Vec<(String, u16, u16)> = b
+            .files
+            .iter()
+            .filter(|f| f.tag == "TEX0")
+            .map(|f| {
+                let t = parse_tex0(&f.data, &f.name).unwrap();
+                (f.name.clone(), t.width as u16, t.height as u16)
+            })
+            .collect();
+        tex.sort();
+        assert_eq!(tex, vec![("bp".into(), 96, 112), ("csp".into(), 128, 160), ("stc".into(), 32, 32)]);
+        assert_eq!(b.files.iter().filter(|f| f.tag == "PLT0").count(), 3, "C8 with a palette each");
+        // Only some pictures, or none.
+        let only = pictures_file(None, Some(&image(32, 32)), None).unwrap().unwrap();
+        assert_eq!(parse_brres(&only).unwrap().files.iter().filter(|f| f.tag == "TEX0").count(), 1);
+        assert!(pictures_file(None, None, None).unwrap().is_none());
+    }
+
+    #[test]
+    fn kept_by_costume_and_pruned() {
+        let dir = crate::sync::testing::temp_dir("pictures");
+        let (a, b) = ("a".repeat(64), "b".repeat(64));
+        write(&dir, &a, b"bres1").unwrap();
+        write(&dir, &b, b"bres2").unwrap();
+        assert!(has(&dir, &a) && has(&dir, &b));
+        prune(&dir, &[a.clone()].into_iter().collect());
+        assert!(has(&dir, &a) && !has(&dir, &b));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

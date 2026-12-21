@@ -63,6 +63,33 @@ impl CatalogServer for AccountsCatalog {
         }
         .boxed()
     }
+    fn say_in_use(&self, build: &str, ids: &[u32]) -> BoxFuture<'_, Result<(), ServerError>> {
+        let (build, ids) = (build.to_owned(), ids.to_vec());
+        async move {
+            let t = self.token().await?;
+            self.client.say_skins_in_use(&t, &build, &ids).await.map_err(server_error)?;
+            Ok(())
+        }
+        .boxed()
+    }
+    fn in_use(&self, build: &str) -> BoxFuture<'_, Result<Vec<(u32, u32)>, ServerError>> {
+        let build = build.to_owned();
+        async move {
+            let t = self.token().await?;
+            #[derive(serde::Deserialize)]
+            struct Entry {
+                id: u32,
+                players: u32,
+            }
+            #[derive(serde::Deserialize)]
+            struct Answer {
+                items: Vec<Entry>,
+            }
+            let a: Answer = parse(self.client.skins_in_use(&t, &build).await.map_err(server_error)?.0)?;
+            Ok(a.items.into_iter().map(|e| (e.id, e.players)).collect())
+        }
+        .boxed()
+    }
     fn upload_file(&self, sha256: &str, kind: &str, bytes: Vec<u8>) -> BoxFuture<'_, Result<(), ServerError>> {
         let (sha256, kind) = (sha256.to_owned(), kind.to_owned());
         async move {
