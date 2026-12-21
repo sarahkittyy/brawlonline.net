@@ -166,10 +166,20 @@ fn first_port_codes(pads: u32) -> Vec<u32> {
 // the system pads keep of the buttons, 0xE080 not buttons; a Wii Remote's pad is in the game's bits
 // too) gets area 0 and the decision pad, which a later visit opens with. `take_over_codes` writes the
 // codes, for the first `pads` system pads.
+//
+// The name tag list follows too (bug report #933, FAGN#640, launcher 0.2.64, EmissaryRecomp on a
+// Steam Deck: a GameCube controller in an adapter, P2 behind the Deck's own controls, moved the hand,
+// but the tag list took only the Deck's buttons until a tag was picked). The area keeps a second copy
+// of its port: its key repeat at +0x4, whose +0x4 byte is the mask of the pads it reads (1 << port;
+// fn_800B9804 sets it, and the tag list takes its moves and its A from the repeat). Online's CSS had
+// the same gap (bug report #665, online_menu.cpp followUsedPad, which calls fn_800B9804). Gecko writes
+// the mask alone: these codes run every frame the button is held, and fn_800B9804 also zeroes the
+// repeat's timers, which would stop a held direction from repeating.
 const PAD_BUTTONS: u32 = 0x805bad02;
 const IS_POINTER: [u32; 2] = [0xde000000, 0x80009400];
+const REPEAT_PADS: u32 = 0x8;
 
-fn take_over_codes(pads: u32) -> Vec<u32> {
+fn take_over_codes(pads: u32, repeat: bool) -> Vec<u32> {
     // A pointer check is an if of its own: in a port's branch, which one endif closes, the pointers
     // checked before are loaded again without one.
     let load = |offset: u32, check: bool| {
@@ -193,6 +203,9 @@ fn take_over_codes(pads: u32) -> Vec<u32> {
     for n in (0..pads).rev() {
         let at = (PAD_BUTTONS + 0x40 * n) & 0x01ff_ffff;
         words.extend([0x2a000000 | at, 0xe0800000, 0x140001dc, n]);
+        if repeat {
+            words.extend([0x10000000 | REPEAT_PADS, 1 << n]);
+        }
         words.extend([vec![0x48000000, 0x805a00e0], load(0x1c, false), vec![0x14000024, n], area(false), vec![0xe2000001, 0]].concat());
     }
     words.extend([0xe0000000, 0x80008000]);
@@ -206,16 +219,20 @@ fn to_bytes(words: &[u32]) -> Vec<u8> {
 /// The Training controller codes (MENU_PAD_CODES).
 pub fn menu_pad_codes_bytes() -> &'static [u8] {
     static CODES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-    CODES.get_or_init(|| to_bytes(&[first_port_codes(SYSTEM_PADS), take_over_codes(SYSTEM_PADS)].concat()))
+    CODES.get_or_init(|| to_bytes(&[first_port_codes(SYSTEM_PADS), take_over_codes(SYSTEM_PADS, true)].concat()))
 }
 
-/// What older launchers put before the codeset's end, newest first (from bug report #727 until #749:
-/// the take-over, GameCube ports only; from #613 until #727: the first port only):
-/// OLDER_MENU_PAD_CODES.
+/// What older launchers put before the codeset's end, newest first (from bug report #749 until #933:
+/// the take-over without the tag list's pad; from #727 until #749: the take-over, GameCube ports only;
+/// from #613 until #727: the first port only): OLDER_MENU_PAD_CODES.
 pub fn older_menu_pad_codes() -> &'static [Vec<u8>] {
     static CODES: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
     CODES.get_or_init(|| {
-        vec![to_bytes(&[first_port_codes(LEGACY_PADS), take_over_codes(LEGACY_PADS)].concat()), to_bytes(&first_port_codes(LEGACY_PADS))]
+        vec![
+            to_bytes(&[first_port_codes(SYSTEM_PADS), take_over_codes(SYSTEM_PADS, false)].concat()),
+            to_bytes(&[first_port_codes(LEGACY_PADS), take_over_codes(LEGACY_PADS, false)].concat()),
+            to_bytes(&first_port_codes(LEGACY_PADS)),
+        ]
     })
 }
 

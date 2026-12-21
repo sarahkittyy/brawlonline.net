@@ -33,7 +33,10 @@ As Project Punch's (`crates/project_punch`, the crate kept its name): a copy of 
   Punch's cards had (default case = `sqTraining`) stopped that, so `patch_codesets` puts the Versus default back
   (`restore_boot_to_versus`).
 - **Controllers.** The Gecko codes of bugs #613, #727 and #749 (`MENU_PAD_CODES`) stay: Training to the first port
-  with a controller, any port pressing a button takes Training's character select, Wii pads 4-7 too.
+  with a controller, any port pressing a button takes Training's character select, Wii pads 4-7 too. Since bug
+  #933 the take-over also gives that port the select's key repeat (area 0 `+0x8`, the repeat's pad mask, `1 << port`),
+  which the name tag list reads: before, a GameCube controller behind a Steam Deck's own controls moved the hand
+  but the tag list took only the Deck's buttons (online's CSS had the same gap, bug #665).
 - **Manifest.** `pack: "tmm"`. A manifest without it is Project Punch's: never up to date, so a play updates it
   first (below).
 - **Update before a play.** `projectPunch_play` (the popup's Play, Practice in Training) runs `update_for_play`
