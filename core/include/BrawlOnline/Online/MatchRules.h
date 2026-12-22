@@ -57,6 +57,15 @@ struct MatchRules
   // Meta Knight and another character, the other picks any of the set's stages (SetFormat.h
   // Format::mk_clause). The server sends it only when on.
   bool mk_stage_clause = false;
+  // The Ice Climbers' Final Destination clause (vBrawl's, SetFormat.h Format::ics_clause): a set's
+  // game between Ice Climbers and another character never plays Final Destination, and the Ice
+  // Climbers side's first strike or ban is spent on it. The server sends it only when on.
+  bool ics_fd_clause = false;
+  // The ledge grab limit (LGL; 0 off): a game that ends on time with a player over it (the game's
+  // own count of their ledge grabs, as its results show) is lost by that player's side, whatever
+  // the stocks and damage, unless the other side has a player over it too (then as without it).
+  // Decided in the session (GameplaySession.cpp ReadGameResult). The server sends it only when on.
+  u8 ledge_grab_limit = 0;
   // RULES' STOCK CONTROL: each player picks their own stock count on their panel (the lock-in's
   // port values carry it); stock matches only. The server sends it only when on.
   bool stock_control = false;

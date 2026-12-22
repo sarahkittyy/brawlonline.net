@@ -306,28 +306,28 @@
       "modes": ["ranked", "direct", "unranked", "teams", "twos"],
       "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
       "starters": [1, 2, 33, 13, 19],
-      "counterpicks": [46, 25, 3, 14, 12],
+      "counterpicks": [46, 12, 14, 3],
       "rulesets": {
         "ranked": {
-          "stages": [46, 25, 3, 14, 12, 1, 2, 33, 13, 19],
+          "stages": [46, 12, 14, 3, 1, 2, 33, 13, 19],
           "starters": [1, 2, 33, 13, 19],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true, "mkStageClause": true}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true, "mkStageClause": true, "icsFdClause": true, "ledgeGrabLimit": 30}
         },
         "direct": {
-          "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
+          "stages": [1, 2, 33, 13, 19, 46, 12, 14, 3, 25, 36],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "normal", "hazards": true}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "normal", "hazards": true, "ledgeGrabLimit": 30}
         },
         "unranked": {
-          "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
+          "stages": [1, 2, 33, 13, 19, 46, 12, 14, 3, 25, 36],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true, "ledgeGrabLimit": 30}
         },
         "twos": {
-          "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12],
+          "stages": [1, 2, 33, 13, 19, 46, 12, 14, 3],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true, "ledgeGrabLimit": 30}
         }
       }
     },

@@ -842,6 +842,8 @@ struct State
   // the match (Brawl plays one sudden death, it does not ask again).
   s64 sd_tie_frame = -1;
   s64 sd_clear_frame = -1;
+  // The time-out game set the session decided without a sudden death (logged once).
+  s64 timeout_decided_frame = -1;
   int sd_stage = 0;
   // Set when a network session ends inside the match scene (game set): the next match is armed
   // only after the scene was left, so the old match's last frames are not taken for a new one.
@@ -5193,6 +5195,7 @@ void ResetRunStats()
   s.sd_tie_frame = -1;
   s.sd_clear_frame = -1;
   s.sd_stage = 0;
+  s.timeout_decided_frame = -1;
   s.local_quit_frame = -1;
   s.sound_allocs = s.resim_sound_allocs = s.suppressed_sound_allocs = 0;
   for (auto& v : s.snd_played)
@@ -5348,6 +5351,33 @@ static std::array<u8, MAX_LOBBY_PLAYERS> ReadScorePlaces(const Guest& g)
   return place;
 }
 
+// A stock match's time-out under the rules' ledge grab limit (SESSION_LEDGE_GRAB_LIMIT, the
+// match's own copy, so a replay and a spectator read the same; board card, 2026-12-22): the
+// limit, each port's ledge grabs (the game's count, ReadLedgeGrabs) and the ports over it. A side
+// with a player over it loses the time-out, whatever its stocks and damage, unless every side
+// still in has one (then as without the limit). Only at a time-out (the tournament rule).
+struct LedgeGrabCheck
+{
+  u8 limit = 0;
+  std::array<u32, 4> grabs{};
+  u8 over = 0;
+};
+LedgeGrabCheck CheckLedgeGrabs(const Guest& g)
+{
+  LedgeGrabCheck c;
+  const u8 limit = ReadSessionByte(g, Online::GameBridge::SESSION_LEDGE_GRAB_LIMIT);
+  if (limit == 0 || !StockTimeOut(g))
+    return c;
+  c.limit = limit;
+  c.grabs = ReadLedgeGrabs(g);
+  for (int port = 0; port < 4; ++port)
+  {
+    if ((s.match_ports & (1u << port)) && c.grabs[port] > limit)
+      c.over |= static_cast<u8>(1u << port);
+  }
+  return c;
+}
+
 GameResult ReadGameResult(Core::System& system)
 {
   const Guest g = GuestOf(system);
@@ -5360,6 +5390,11 @@ GameResult ReadGameResult(Core::System& system)
   const auto f = ReadFighterFields(g);
   const auto teams = MatchTeams(g);
   const auto score_place = ReadScorePlaces(g);
+  const LedgeGrabCheck lgl = CheckLedgeGrabs(g);
+  r.ledge_grab_limit = lgl.limit;
+  r.ledge_grab_over = lgl.over;
+  for (int port = 0; port < 4 && port < MAX_LOBBY_PLAYERS; ++port)
+    r.ledge_grabs[port] = lgl.grabs[port];
   const u32 session = Online::GameBridge::SessionAddress();
   std::array<Online::GameSetup::PortEnd, Online::GameSetup::MAX_PORTS> ends{};
   bool team_battle = false;
@@ -5386,6 +5421,7 @@ GameResult ReadGameResult(Core::System& system)
     e.stocks = r.stocks[port];
     e.damage = r.damage[port];
     e.score_place = score_place[port];
+    e.over_ledge_grabs = (lgl.over >> port) & 1;
     if (const u8* out = session ? g.Ptr(session + Online::GameBridge::SESSION_PLAYERS_OFF +
                                             port * Online::GameBridge::SESSION_PLAYER_SIZE +
                                             Online::GameBridge::SESSION_PLAYER_OUT,
@@ -5406,11 +5442,13 @@ GameResult ReadGameResult(Core::System& system)
     const s32 sa = r.stocks[a], sb = r.stocks[b];
     const float da = r.damage[a], db = r.damage[b];
     const u8 pa = score_place[a], pb = score_place[b];
-    // On the clock the score first (bug report #599: the fighters have no stocks, -1, and the
-    // less damaged player won). Both out of stocks (a double KO where the game has no sudden
-    // death; both -1 in a tie on the clock): a draw, whatever the damage the fighters were left
-    // with.
-    r.winner = static_cast<u8>(pa && pb && pa != pb ? (pa < pb ? a : b) :
+    const bool oa = (lgl.over >> a) & 1, ob = (lgl.over >> b) & 1;
+    // A time-out under a ledge grab limit with one player over it: the other wins. On the clock
+    // the score first (bug report #599: the fighters have no stocks, -1, and the less damaged
+    // player won). Both out of stocks (a double KO where the game has no sudden death; both -1 in
+    // a tie on the clock): a draw, whatever the damage the fighters were left with.
+    r.winner = static_cast<u8>(oa != ob                 ? (oa ? b : a) :
+                               pa && pb && pa != pb ? (pa < pb ? a : b) :
                                sa != sb       ? (sa > sb ? a : b) :
                                sa <= 0        ? 0xFE :
                                da != db       ? (da < db ? a : b) :
@@ -5720,6 +5758,16 @@ void EndRunning(Core::System& system, const std::string& reason)
           who += fmt::format(" P{} {}/{}", port + 1, r.stocks[port], r.damage[port]);
           if (r.num_players > 2)
             who += fmt::format(" place {}", r.place[port]);
+        }
+      }
+      if (r.ledge_grab_limit != 0)
+      {
+        who += fmt::format("; time-out, ledge grabs (limit {}):", r.ledge_grab_limit);
+        for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+        {
+          if (r.present[port])
+            who += fmt::format(" P{} {}{}", port + 1, r.ledge_grabs[port],
+                               (r.ledge_grab_over >> port) & 1 ? " over" : "");
         }
       }
       INFO_LOG_FMT(BRAWLBACK, "gprb lobby: game {} winner {} stage pickers {:#x} (stocks/damage:{})",
@@ -9211,6 +9259,7 @@ void PlaybackSeek(Core::System& system)
     s.sd_tie_frame = -1;
     s.sd_clear_frame = -1;
     s.sd_stage = 0;
+    s.timeout_decided_frame = -1;
     s.snd_max_frame = *key - 1;
     for (auto& v : s.snd_played)
       v.clear();
@@ -9718,7 +9767,30 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
     bool game_set = false;
     if (s.sd_stage == 0)
     {
-      const bool tie = rule_set && SuddenDeathFollows(g);
+      bool tie = rule_set && SuddenDeathFollows(g);
+      // A time-out the game calls a tie (Brawl: the same stocks, whatever the damage, as vBrawl
+      // plays it) that our rule decides (a ledge grab limit with one side over it, then the
+      // stocks, then the damage: ReadGameResult) ends there, as tournaments decide a time-out:
+      // the game is told one is ranked first, so it ends the match without a sudden death (it
+      // reads that about 2 s after the game set). A function of this frame's state, so every
+      // machine, re-run, replay and spectator does the same. Only an exact tie plays it.
+      if (tie && StockTimeOut(g))
+      {
+        const GameResult decided = ReadGameResult(system);
+        const auto at = RankedFirstAddr(g);
+        if (decided.winner < MAX_LOBBY_PLAYERS && at)
+        {
+          PowerPC::MMU::HostWrite<u8>(guard, 1, *at);
+          tie = false;
+          if (s.timeout_decided_frame != prev_frame && !s.resim_pass)
+          {
+            s.timeout_decided_frame = prev_frame;
+            INFO_LOG_FMT(BRAWLBACK, "gprb: time-out at frame {} decided without sudden death: P{} wins{}",
+                         prev_frame, decided.winner + 1,
+                         decided.ledge_grab_over ? " (ledge grab limit)" : "");
+          }
+        }
+      }
       if (!tie)
         s.sd_tie_frame = -1;
       else if (s.sd_tie_frame < 0 || prev_frame < s.sd_tie_frame)

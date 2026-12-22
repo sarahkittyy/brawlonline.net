@@ -284,31 +284,13 @@ std::vector<Range> ReadSoundGroupTable(const Guest& g)
   return out;
 }
 
-FighterFields ReadFighterFields(const Guest& g)
+// Calls fn(port, entry) for each of the match's own ftEntries (ReadFighterFields' note below).
+template <typename Fn>
+static void ForEachMatchEntry(const Guest& g, Fn&& fn)
 {
-  // ftEntryManager* at 0x80624780 -> ftEntry entries[4], stride 0x244: +0x0A u8 active instance,
-  // +0x28 ftOwner*, +0x30 + 8*k {u32 kind, Fighter*}. ftOwner -> +0 data -> +0x24 damage, +0x34
-  // stocks. Fighter -> +0x60 accesser -> +0xD8 enumeration -> +0x0C posture (+0x0C x, +0x10 y),
-  // +0x70 status (+0x34 kind). See Rollback::CalculateDesyncChecksums.
-  // The entries are not indexed by port: a match has 9, the used ones first in port order, with
-  // none for an empty port (P1 + P3 + P4: entries 0, 1, 2), so each entry's player number (+0x58)
-  // says whose it is (docs/nplayer/setup.md).
-  //
-  // Entries a match does not use keep what an earlier match left in them: after a 4-player match,
-  // a 2-player match's entries 2 and 3 still carry player numbers 2 and 3 and stale owner and
-  // fighter pointers, on that machine only (another machine that never played 4 players has none
-  // there). Read as the match's fighters, they made the confirmed checksum differ from session
-  // frame 0 between a machine that had played offline 4-player Versus and one that had not
-  // (staging, 2026-10-10: a desync at frame 0). So only the match's own entries count: the first
-  // n, n = the players in the match's setup (gmGlobalModeMelee, state human or CPU), each for a
-  // port the setup has, the first entry for a port winning, and never a freed one (entry id -1:
-  // the 2-player match's entries 2 and 3 above; docs/gameplay-rollback-status.md, Phase 15).
-  FighterFields out{};
-  for (auto& f : out)
-    f[0] = 0xff;
   const auto entries = g.Ptr32(0x80624780u);
   if (!entries)
-    return out;
+    return;
   u32 ports = 0;
   if (const auto gg = g.Ptr32(Addr::GAME_GLOBAL_PTR))
   {
@@ -339,8 +321,34 @@ FighterFields ReadFighterFields(const Guest& g)
     {
       continue;
     }
-    const u32 port = *player;
-    seen |= 1u << port;
+    seen |= 1u << *player;
+    fn(*player, entry);
+  }
+}
+
+FighterFields ReadFighterFields(const Guest& g)
+{
+  // ftEntryManager* at 0x80624780 -> ftEntry entries[4], stride 0x244: +0x0A u8 active instance,
+  // +0x28 ftOwner*, +0x30 + 8*k {u32 kind, Fighter*}. ftOwner -> +0 data -> +0x24 damage, +0x34
+  // stocks. Fighter -> +0x60 accesser -> +0xD8 enumeration -> +0x0C posture (+0x0C x, +0x10 y),
+  // +0x70 status (+0x34 kind). See Rollback::CalculateDesyncChecksums.
+  // The entries are not indexed by port: a match has 9, the used ones first in port order, with
+  // none for an empty port (P1 + P3 + P4: entries 0, 1, 2), so each entry's player number (+0x58)
+  // says whose it is (docs/nplayer/setup.md).
+  //
+  // Entries a match does not use keep what an earlier match left in them: after a 4-player match,
+  // a 2-player match's entries 2 and 3 still carry player numbers 2 and 3 and stale owner and
+  // fighter pointers, on that machine only (another machine that never played 4 players has none
+  // there). Read as the match's fighters, they made the confirmed checksum differ from session
+  // frame 0 between a machine that had played offline 4-player Versus and one that had not
+  // (staging, 2026-10-10: a desync at frame 0). So only the match's own entries count: the first
+  // n, n = the players in the match's setup (gmGlobalModeMelee, state human or CPU), each for a
+  // port the setup has, the first entry for a port winning, and never a freed one (entry id -1:
+  // the 2-player match's entries 2 and 3 above; docs/gameplay-rollback-status.md, Phase 15).
+  FighterFields out{};
+  for (auto& f : out)
+    f[0] = 0xff;
+  ForEachMatchEntry(g, [&](u32 port, u32 entry) {
     auto& f = out[port];
     const u8* inst = g.Ptr(entry + 0x0a, 1);
     f[0] = inst ? *inst : 0xff;
@@ -371,7 +379,20 @@ FighterFields ReadFighterFields(const Guest& g)
         }
       }
     }
-  }
+  });
+  return out;
+}
+
+std::array<u32, 4> ReadLedgeGrabs(const Guest& g)
+{
+  std::array<u32, 4> out{};
+  ForEachMatchEntry(g, [&](u32 port, u32 entry) {
+    if (const auto owner = g.Ptr32(entry + 0x28))
+    {
+      if (const auto data = g.Ptr32(*owner))
+        out[port] = g.U32(*data + Addr::OWNER_LEDGE_GRABS).value_or(0);
+    }
+  });
   return out;
 }
 
@@ -417,6 +438,35 @@ bool SuddenDeathFollows(const Guest& g)
   if (c[0x14] != 0)
     return false;
   return (r[2] != 0 ? r[0x10] : r[0xF]) > 1;
+}
+
+std::optional<u32> RankedFirstAddr(const Guest& g)
+{
+  const auto scene = CurrentScene(g);
+  if (!scene || !IsSceneMelee(g))
+    return std::nullopt;
+  const auto rule = g.Ptr32(*scene + Addr::SCM_OPERATOR_RULE_MELEE);
+  const auto info = rule ? g.Ptr32(*rule + Addr::OPR_RESULT_INFO) : std::nullopt;
+  const u8* r = info ? g.Ptr(*info, 0x11) : nullptr;
+  if (!r)
+    return std::nullopt;
+  return *info + (r[2] != 0 ? 0x10u : 0x0Fu);
+}
+
+bool StockTimeOut(const Guest& g)
+{
+  const auto scene = CurrentScene(g);
+  if (!scene || !IsSceneMelee(g))
+    return false;
+  const auto gg = g.Ptr32(Addr::GAME_GLOBAL_PTR);
+  const auto mm = gg ? g.Ptr32(*gg + Addr::GG_MODE_MELEE) : std::nullopt;
+  const u8* m = mm ? g.Ptr(*mm, Addr::MODE_MELEE_SIZE) : nullptr;
+  const auto limit = mm ? g.U32(*mm + Addr::MM_TIME_LIMIT) : std::nullopt;
+  if (!m || (m[0x09] >> 5) != 1 || !limit || static_cast<s32>(*limit) <= 0)
+    return false;
+  const auto rule = g.Ptr32(*scene + Addr::SCM_OPERATOR_RULE_MELEE);
+  const auto left = rule ? g.U32(*rule + Addr::OPR_REMAINING_FRAMES) : std::nullopt;
+  return left && *left == 0;
 }
 
 bool SceneShowsGameSet(const Guest& g)

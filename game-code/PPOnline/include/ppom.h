@@ -859,7 +859,10 @@ namespace PPOM {
         // The rules' MK stage clause (1 on; vBrawl's, in its DAMAGE GAUGE line: layout mkClause).
         // Still v15: reserved before, 0 from a core without it.
         u8 mkClause;      // +0x28
-        u8 _reserved[0x17];
+        // The rules' ledge grab limit (0 off; Dolphin's gameplay session reads it at a time-out).
+        // Still v15: reserved before, 0 from a core without it.
+        u8 ledgeGrabLimit;   // +0x29
+        u8 _reserved[0x16];
     };                    // 0x40
 
     struct Session {

@@ -252,6 +252,11 @@ constexpr u32 SPX_ASL_HIGH = 0x25, S_ASL_HIGH = S_SPECIAL + SPX_ASL_HIGH;
 // Special's next reserved bytes (0 from a core without them): Brawl's score display and damage
 // gauge (MatchRules BrawlRulesBytes; ppom.h Special.scoreDisplay, hideDamage).
 constexpr u32 SPX_BRAWL_RULES = 0x26;
+// The next: the rules' ledge grab limit (MatchRules::ledge_grab_limit; ppom.h
+// Special.ledgeGrabLimit; SESSION_LEDGE_GRAB_LIMIT).
+constexpr u32 SPX_LEDGE_GRAB_LIMIT = 0x29;
+static_assert(SPX_BRAWL_RULES + BRAWL_RULES_SIZE <= SPX_LEDGE_GRAB_LIMIT &&
+              0x2C0 + SPX_LEDGE_GRAB_LIMIT == SESSION_LEDGE_GRAB_LIMIT);
 // v9: ppom.h PortExtra per in-game port (Gprb::Session::PortExtra's first PX_V9 bytes).
 constexpr u32 S_EXTRA = 0x300;
 // v13: ppom.h RosterMore per in-game port (the rest of Gprb::Session::PortExtra).
@@ -2485,6 +2490,7 @@ std::vector<u8> PlaybackSession(const std::vector<u8>& rec, u16 version)
     out[S_SPECIAL + SPX_ROWS + 8] = type >= 1 && type <= STAMINA_TYPES ? type : 1;
     for (u32 k = 0; k < BRAWL_RULES_SIZE; ++k)
       out[S_SPECIAL + SPX_BRAWL_RULES + k] = rec[S_SPECIAL + SPX_BRAWL_RULES + k] == 1 ? 1 : 0;
+    out[S_SPECIAL + SPX_LEDGE_GRAB_LIMIT] = rec[S_SPECIAL + SPX_LEDGE_GRAB_LIMIT];
     for (int i = 0; i < SESSION_PLAYERS; ++i)
     {
       if (!out[S_PLAYERS + i * SP_SIZE + SP_PRESENT])
@@ -3122,6 +3128,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     std::copy(special.begin(), special.end(), session.begin() + S_SPECIAL + SPX_ROWS);
     const auto brawl = BrawlRulesBytes(rules);
     std::copy(brawl.begin(), brawl.end(), session.begin() + S_SPECIAL + SPX_BRAWL_RULES);
+    session[S_SPECIAL + SPX_LEDGE_GRAB_LIMIT] = rules ? rules->ledge_grab_limit : 0;
     if (in_room && !party_session)
       PutRoomSpecial(session, room, lobby);
   }

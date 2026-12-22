@@ -434,8 +434,10 @@ void OnSessionStart(const Match& match)
   Gprb::Session::SetDesyncRecovery(ranked || room_set);
   // Ranked: its third desync cancels the set instead (card 1012).
   Gprb::Session::SetDesyncLimit(ranked ? DESYNC_LIMIT : 0);
-  // The rules' MK stage clause (SetFormat.h Format::mk_clause): a set's steps, Ranked's or a room's.
+  // The rules' MK stage clause and Ice Climbers clause (SetFormat.h Format::mk_clause,
+  // ics_clause): a set's steps, Ranked's or a room's.
   const bool mk_clause = match.rules && match.rules->mk_stage_clause;
+  const bool ics_clause = match.rules && match.rules->ics_fd_clause;
   int room_local_port = -1;
   for (const auto& p : match.players)
   {
@@ -447,6 +449,7 @@ void OnSessionStart(const Match& match)
     // A room's set (docs/design/room-rules.md §5; 1v1 or 2v2): in-game ports are the room's slots.
     GameSetup::SetTicket set = *match.set;
     set.format.mk_clause = mk_clause;
+    set.format.ics_clause = ics_clause;
     GameSetup::Begin(room_local_port, set, match.room_host_port - 1, match.alternate_stages);
     std::array<std::string, GameSetup::MAX_PORTS> names;
     for (const auto& p : match.players)
@@ -465,7 +468,7 @@ void OnSessionStart(const Match& match)
       if (p.is_local)
         local_port = p.is_local == match.is_host ? 0 : 1;
     }
-    GameSetup::Begin(local_port, match.starters, match.stages, mk_clause);
+    GameSetup::Begin(local_port, match.starters, match.stages, mk_clause, ics_clause);
     // Ranked's in-game ports: the host 0, the joiner 1.
     // (Blind: the opponent's name is "????" in the steps' lines: "Opponent: ???? - Press START".)
     std::array<std::string, GameSetup::MAX_PORTS> names;

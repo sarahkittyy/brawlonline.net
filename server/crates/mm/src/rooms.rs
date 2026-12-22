@@ -107,8 +107,11 @@ pub struct GameDefaults {
     /// Every stage its stage select offers (`crate::games::Game::stage_select`; empty: not known).
     pub stage_select: Vec<u16>,
     /// Its Ranked plays the MK stage clause (vBrawl): so does its default ruleset, whose sets and
-    /// struck games are its rooms' striking (board card, 2026-12-13).
+    /// struck games are its rooms' striking (board card, 2026-12-13). The same for the Ice
+    /// Climbers clause and the ledge grab limit (2026-12-22).
     pub mk_stage_clause: bool,
+    pub ics_fd_clause: bool,
+    pub ledge_grab_limit: u8,
 }
 
 impl Default for RoomsConfig {
@@ -1235,6 +1238,10 @@ impl RoomBook {
             ..Default::default()
         };
         r.rules.mk_stage_clause |= g.mk_stage_clause;
+        r.rules.ics_fd_clause |= g.ics_fd_clause;
+        if r.rules.ledge_grab_limit == 0 {
+            r.rules.ledge_grab_limit = g.ledge_grab_limit;
+        }
         if !g.starters.is_empty() {
             r.strikes = room_set::default_strikes(g.starters.len());
             r.stages = StageLists { starters: g.starters.clone(), counterpicks: g.counterpicks.clone() };
@@ -2192,6 +2199,11 @@ impl RoomBook {
                 if room.set_on() {
                     return Err(msg::SET_ON);
                 }
+                // The game's rules menu has no line for the Ice Climbers clause or the ledge grab
+                // limit (set in the launcher only): an edit there keeps the room's.
+                let mut rules = rules;
+                rules.ics_fd_clause = room.ruleset.rules.ics_fd_clause;
+                rules.ledge_grab_limit = room.ruleset.rules.ledge_grab_limit;
                 if room.ruleset.rules != rules {
                     room.ruleset.rules = rules;
                     room.edited();
@@ -3543,6 +3555,8 @@ mod tests {
                 counterpicks: vec![19, 25, 3, 14, 12],
                 casual: vb_casual.clone(),
                 mk_stage_clause: true,
+                ics_fd_clause: true,
+                ledge_grab_limit: 30,
                 ..Default::default()
             },
         );
@@ -3559,6 +3573,13 @@ mod tests {
         assert!(t.book.rooms[&v].ruleset.rules.mk_stage_clause);
         assert!(!t.book.rooms[&p].ruleset.rules.mk_stage_clause);
         assert_eq!(last_state(&out, 2)["rules"]["mkStageClause"], true);
+        // So are its Ice Climbers clause and ledge grab limit (2026-12-22), which the game's rules
+        // menu has no line for: an edit there keeps them.
+        assert_eq!((t.book.rooms[&v].ruleset.rules.ics_fd_clause, t.book.rooms[&v].ruleset.rules.ledge_grab_limit), (true, 30));
+        assert_eq!((t.book.rooms[&p].ruleset.rules.ics_fd_clause, t.book.rooms[&p].ruleset.rules.ledge_grab_limit), (false, 0));
+        let edit = MatchRules { stocks: 2, ..t.book.rooms[&v].ruleset.rules.clone() };
+        t.req(2, RoomRequest::Rules { rules: MatchRules { ics_fd_clause: false, ledge_grab_limit: 0, ..edit.clone() } });
+        assert_eq!(t.book.rooms[&v].ruleset.rules, edit);
         assert_eq!(random(&t, &p), p_casual);
         assert_eq!(random(&t, &v), vb_casual);
         // The default's lists are Ranked's nine.
@@ -3591,6 +3612,8 @@ mod tests {
                 hazards: 0,
                 stage_select: vec![1, 2, 3, 12, 13, 14, 19, 20, 25, 33, 46],
                 mk_stage_clause: false,
+                ics_fd_clause: false,
+                ledge_grab_limit: 0,
             },
         );
         let mut t = T { book: RoomBook::new(cfg), now: Instant::now() };
