@@ -322,6 +322,72 @@ describe("GlobalChat", () => {
     }
   });
 
+  describe("in WebKit, whose wheel scroll runs on to where the bottom was (bug report #963)", () => {
+    const lineTops = () => {
+      // jsdom lays nothing out: 40 px a line, 200 px of them in view.
+      const spies = [
+        vi.spyOn(navigator, "userAgent", "get").mockReturnValue("X11; Linux AppleWebKit/605.1.15 Version/60.5 Safari"),
+        vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200),
+        vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40),
+        vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+          return this.children.length * 40;
+        }),
+        vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+          const at = Array.from(this.parentElement?.children ?? []).indexOf(this);
+          return this.dataset.testid === "global-chat-line" ? at * 40 : 0;
+        }),
+      ];
+      return () => spies.forEach((s) => s.mockRestore());
+    };
+    const many = Array.from({ length: CHAT_STEP * 2 }, (_, i) => line(i + 1, BOB, `l${i + 1}`));
+
+    it("still follows when a line comes during a scroll down to the bottom", () => {
+      const restore = lineTops();
+      vi.useFakeTimers();
+      try {
+        const few = many.slice(0, 30);
+        setChat(few);
+        renderChat();
+        const view = screen.getByTestId("global-chat-lines");
+        view.scrollTop = 900;
+        fireEvent.wheel(view, { deltaY: 100 });
+        fireEvent.scroll(view);
+        expect(screen.getByTestId("global-chat-to-bottom")).toBeTruthy();
+        act(() => setChat([...few, line(31, BOB, "new")]));
+        // The scroll ends where the bottom was when the wheel turned: a line short of it now.
+        view.scrollTop = 1000;
+        fireEvent.scroll(view);
+        expect(screen.queryByTestId("global-chat-to-bottom")).toBeNull();
+        act(() => void vi.advanceTimersByTime(1000));
+        expect(view.scrollTop).toBe(31 * 40);
+      } finally {
+        vi.useRealTimers();
+        restore();
+      }
+    });
+
+    it("draws older lines only once the scroll has ended", () => {
+      const restore = lineTops();
+      vi.useFakeTimers();
+      try {
+        setChat(many);
+        renderChat();
+        const view = screen.getByTestId("global-chat-lines");
+        act(() => void vi.advanceTimersByTime(1000));
+        fireEvent.wheel(view, { deltaY: -100 });
+        view.scrollTop = 500;
+        fireEvent.scroll(view);
+        expect(texts()).toHaveLength(CHAT_STEP);
+        act(() => void vi.advanceTimersByTime(1000));
+        expect(texts()).toHaveLength(CHAT_STEP * 2);
+        expect(view.scrollTop).toBe(500 + CHAT_STEP * 40);
+      } finally {
+        vi.useRealTimers();
+        restore();
+      }
+    });
+  });
+
   it("follows new lines at the bottom", () => {
     setChat([line(1, BOB, "one")]);
     renderChat();
