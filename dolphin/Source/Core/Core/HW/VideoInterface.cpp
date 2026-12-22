@@ -38,6 +38,7 @@
 #include "VideoCommon/VideoBackendBase.h"
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/VideoEvents.h"
+#include <Core/Rollback/MachineSession.h>
 #include <Core/Rollback/PresentStats.h>
 #include <Core/Rollback/RollbackManager.h>
 
@@ -991,6 +992,15 @@ void VideoInterfaceManager::Update(u64 ticks)
   if (m_half_line_count == GetHalfLinesPerEvenField() + GetHalfLinesPerOddField())
   {
     m_half_line_count = 0;
+  }
+
+  // Trigger the whole-machine VI-field boundary right when entering the new field's first
+  // half-line, so OnViBoundary (BoundarySleep + ReadLocalInput + RelatchInputs) runs before the
+  // guest CPU executes the VI retrace interrupt handler (VCT=1/HCT=1 or VCT=263/HCT=430).
+  // Guest-visible (PROTOCOL_VERSION 9).
+  if (m_half_line_count == odd_field_begin || m_half_line_count == even_field_begin)
+  {
+    Machine::OnViField();
   }
 
   if (!(m_half_line_count & 1))
