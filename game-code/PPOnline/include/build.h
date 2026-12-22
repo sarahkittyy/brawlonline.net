@@ -119,6 +119,9 @@ namespace Build {
     bool hasShieldForm(int css);
     // The slot such a form sits on (Sheik Zelda's, ZSS Samus's, the Pokémon Trainer's); -1 none.
     int formSlot(int css);
+    // The CSS ids this build's own RANDOM draws from (BrawlEx's random list; else the roster the
+    // character select shows), written into `out` (room for CSS_IDS) in the build's order.
+    int randomPool(u8* out);
     // A character for a coin on RANDOM: one of those the build's own RANDOM draws from (BrawlEx's
     // random list; else the roster the character select shows), the game's RNG.
     int randomCss();
