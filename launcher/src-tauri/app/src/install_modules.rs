@@ -466,6 +466,9 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     };
     // Game assets.
     let game_assets = install_game_assets(registry, &events, s, &settings, &dolphin, &mods, Arc::new(check_iso.clone()));
+    // The Music tab (docs/design/music.md).
+    let music = crate::music_tab::music(&dolphin, PathBuf::from(&user_data), PathBuf::from(game_assets.cache_dir()));
+    ppo_music::setup::setup(registry, &music);
     // EmissaryRecomp.
     let emissary = ppo_emissary::setup::setup(
         registry,

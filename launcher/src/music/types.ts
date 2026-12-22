@@ -1,0 +1,116 @@
+/** The Music tab's data (ppo-music, docs/design/music.md). */
+
+export type MusicBuild = { id: string; name: string };
+
+/** A song's place in a list (ppo-music changes.rs Row). Its key: "d:26fc" (the disc's), "f:DK/Fear Factory" (the
+ * card's), "c:<id>" (one of the player's). */
+export type MusicRow = {
+  key: string;
+  title: string;
+  /** 1-100; a song's chance is its odds in the sum of those that are on. */
+  odds: number;
+  on: boolean;
+  /** The player's song that plays here. */
+  song?: string;
+  /** The title of the song it replaces. */
+  was?: string;
+  /** Replaced by the choice for every list. */
+  everywhere?: boolean;
+  /** Put in the list by the player. */
+  added?: boolean;
+  /** One of the player's that is off: it does not play here. */
+  silent?: boolean;
+};
+
+export type MusicList = { rows: MusicRow[]; one: string | null; changed: boolean };
+
+/** `keys`: the buttons held on the stage select for the layouts that play `list` ("" for none, "L", "Y+L"). */
+export type MusicLayout = { keys: string[]; list: string };
+
+export type MusicStage = { id: number; layouts: MusicLayout[] };
+
+/** One of the player's songs (library.rs Song). */
+export type MusicSong = {
+  id: string;
+  name: string;
+  author: string;
+  page: string;
+  on: boolean;
+  seconds: number;
+  /** Start and end in seconds; null: it plays once. */
+  loop: [number, number] | null;
+  /** 0-127. */
+  volume: number;
+  size: number;
+  lastStock?: { name: string } | null;
+  /** 0-255, evenly over the song. */
+  outline: number[];
+  addedAt: number;
+};
+
+export type MusicState = {
+  builds: MusicBuild[];
+  build: string;
+  /** The build can play the player's own songs. */
+  custom: boolean;
+  customOff: boolean;
+  stages: MusicStage[];
+  lists: Record<string, MusicList>;
+  /** The player's song by the key of the one it replaces in every list. */
+  everywhere: Record<string, string>;
+  songs: MusicSong[];
+  /** How many changes can be taken back. */
+  undos: number;
+};
+
+export type MusicChange =
+  | { op: "odds"; lists: string[]; odds: Record<string, number> }
+  | { op: "on"; lists: string[]; key: string; on: boolean }
+  | { op: "one"; lists: string[]; key: string | null }
+  | { op: "balance"; lists: string[] }
+  | { op: "reset"; lists: string[] }
+  | { op: "resetAll" }
+  | { op: "resetSong"; lists: string[]; key: string }
+  | { op: "add"; lists: string[]; key: string }
+  | { op: "remove"; lists: string[]; key: string }
+  | { op: "replace"; lists: string[]; key: string; song: string }
+  | { op: "replaceEverywhere"; key: string; song: string | null }
+  | { op: "customOff"; off: boolean };
+
+export type MusicSongEdit = { name?: string; on?: boolean; volume?: number; loop?: [number, number] | null };
+
+/** What to hear: a song of a list, one of the player's past its loop's end too, or an Install preview. */
+export type MusicPlayRequest = { build: string; key: string } | { whole: string } | { preview: string };
+
+/** A song decoded into the asset cache; `gain`: how loud the game plays it. */
+export type MusicHeard = { file: string; seconds: number; loop: [number, number] | null; gain: number };
+
+export type MusicAdded = { added: MusicSong[]; refused: string[] };
+
+export type MusicListingItem = {
+  id: number;
+  name: string;
+  author: string;
+  page: string;
+  preview: string | null;
+  likes: number;
+  added: number;
+};
+
+/** The stage pictures' folder in the asset cache, and which there are ("1", "1_L"). */
+export type MusicArt = { folder: string; names: string[] };
+
+export type MusicApi = {
+  state(build: string): Promise<MusicState>;
+  change(build: string, change: MusicChange): Promise<MusicState>;
+  undo(build: string): Promise<MusicState>;
+  art(build: string): Promise<MusicArt>;
+  importSongs(paths: string[]): Promise<MusicAdded>;
+  editSong(id: string, edit: MusicSongEdit): Promise<void>;
+  setLastStock(id: string, path: string | null): Promise<void>;
+  removeSong(id: string): Promise<void>;
+  play(what: MusicPlayRequest): Promise<MusicHeard>;
+  listing(): Promise<MusicListingItem[]>;
+  install(id: number): Promise<MusicAdded>;
+  installLink(url: string): Promise<MusicAdded>;
+};

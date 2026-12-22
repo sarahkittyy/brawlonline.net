@@ -25,6 +25,7 @@ mod linux;
 mod mac;
 mod menu;
 mod multiview_window;
+mod music_tab;
 mod protocols;
 mod shell;
 mod shutdown;

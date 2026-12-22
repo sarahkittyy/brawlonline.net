@@ -1,0 +1,402 @@
+//! The player's own songs (docs/design/music.md §3, §4), in `<userData>/music/`: `library.json`, and in
+//! `songs/` each song's file as it was added (`<id>.src`) and as the game plays it (`<id>.<n>.brstm`).
+
+use crate::audio::{self, Sound};
+use crate::brstm::{self, Brstm, Pcm};
+use ppo_core::Scope;
+use ppo_mod_pack::archive::{self, Limits};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
+
+const LOG: Scope = Scope::new("music/library");
+
+/// The file kinds taken, alone or in an archive.
+pub const SONG_ENDINGS: [&str; 7] = [".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".brstm"];
+const OUTLINE: usize = 240;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Song {
+    /// The first 12 digits of its file's SHA-256: its name on the card.
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub author: String,
+    /// Its page, when it was installed from one.
+    #[serde(default)]
+    pub page: String,
+    /// Off: plays nowhere, its places are kept.
+    pub on: bool,
+    /// Of the whole song.
+    pub seconds: f64,
+    /// Where its loop starts and ends, in seconds; none: it plays once.
+    #[serde(rename = "loop")]
+    pub looped: Option<[f64; 2]>,
+    /// The volume byte of its list entries (0-127).
+    pub volume: u8,
+    /// Its BRSTM's name in `songs/`, and that one's bytes.
+    pub file: String,
+    pub size: u32,
+    /// The song that plays instead on the last stock.
+    #[serde(default)]
+    pub last_stock: Option<LastStock>,
+    /// The song's outline for the page, 0-255.
+    pub outline: Vec<u8>,
+    pub added_at: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LastStock {
+    pub name: String,
+    pub file: String,
+    pub size: u32,
+}
+
+/// What the page changes of a song.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Edit {
+    pub name: Option<String>,
+    pub on: Option<bool>,
+    pub volume: Option<u8>,
+    /// `loop: null` plays it once; absent: as it is.
+    #[serde(rename = "loop", default, with = "some")]
+    pub looped: Option<Option<[f64; 2]>>,
+}
+
+/// A field that may be null, told from one that is not there.
+mod some {
+    use serde::{Deserialize, Deserializer};
+    pub fn deserialize<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+        Option::<T>::deserialize(d).map(Some)
+    }
+}
+
+/// Where a song came from.
+#[derive(Debug, Clone, Default)]
+pub struct Source {
+    pub name: String,
+    pub author: String,
+    pub page: String,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Manifest {
+    songs: Vec<Song>,
+}
+
+pub struct Library {
+    dir: PathBuf,
+    songs: Vec<Song>,
+}
+
+pub fn is_song(name: &str) -> bool {
+    let low = name.to_lowercase();
+    SONG_ENDINGS.iter().any(|e| low.ends_with(e))
+}
+
+fn stem(path: &str) -> String {
+    let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    file.rsplit_once('.').map_or(file, |(s, _)| s).trim().to_owned()
+}
+
+pub(crate) fn write_whole(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let tmp = file.with_extension("tmp");
+    std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, file)).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// A song's file as sound: what the game could play of it, its silence trimmed, at the game's rate.
+struct Whole {
+    sound: Sound,
+    looped: Option<[f64; 2]>,
+    title: Option<String>,
+    artist: Option<String>,
+}
+
+fn whole(bytes: &[u8], name: &str) -> Result<Whole, String> {
+    if let Some(b) = Brstm::parse(bytes) {
+        let end = b.seconds();
+        let looped = b.looped.map(|s| [s as f64 / f64::from(b.rate), end]);
+        return Ok(Whole { sound: audio::from_pcm(&b.decode(bytes)), looped, title: None, artist: None });
+    }
+    if name.to_lowercase().ends_with(".brstm") {
+        return Err("This BRSTM is damaged.".into());
+    }
+    let got = audio::decode(bytes.to_vec(), name)?;
+    let rate = f64::from(got.sound.rate);
+    let mut sound = audio::resample(&got.sound, audio::RATE);
+    // A loop its tags name counts from the file's start, so that one isn't trimmed there.
+    let (first, last) = if got.looped.is_some() { (0, sound.channels[0].len()) } else { audio::trimmed(&sound) };
+    for c in &mut sound.channels {
+        c.truncate(last);
+        c.drain(..first);
+    }
+    let seconds = sound.channels[0].len() as f64 / f64::from(audio::RATE);
+    let looped = match got.looped {
+        Some((s, e)) if (s as f64) / rate < seconds => [s as f64 / rate, (e as f64 / rate).min(seconds)],
+        _ => [0.0, seconds],
+    };
+    Ok(Whole { sound, looped: Some(looped), title: got.title, artist: got.artist })
+}
+
+/// `x` up to its loop's end, as a BRSTM.
+fn made(x: &Pcm, looped: Option<[f64; 2]>) -> Result<Vec<u8>, String> {
+    let Some([start, end]) = looped else { return brstm::encode(x, None) };
+    let at = |s: f64| (s * f64::from(x.rate)).round().clamp(0.0, x.len() as f64) as usize;
+    let (start, end) = (at(start), at(end));
+    if end < start + x.rate as usize / 10 {
+        return Err("The loop is too short.".into());
+    }
+    let cut = Pcm { rate: x.rate, channels: x.channels.iter().map(|c| c[..end].to_vec()).collect() };
+    brstm::encode(&cut, Some(start))
+}
+
+fn gain_of(sound: &Sound) -> (f32, u8) {
+    audio::volume_for(audio::loudness(sound), audio::peak(sound))
+}
+
+impl Library {
+    pub fn open(user_data: &Path) -> Library {
+        let dir = user_data.join("music");
+        let read = std::fs::read(dir.join("library.json")).ok().and_then(|b| serde_json::from_slice::<Manifest>(&b).ok());
+        Library { songs: read.unwrap_or_default().songs, dir }
+    }
+
+    fn save(&self) -> Result<(), String> {
+        ppo_common::fs_stat::create_dir_all(self.folder()).map_err(|e| e.to_string())?;
+        let json = serde_json::to_vec_pretty(&serde_json::json!({ "songs": self.songs })).map_err(|e| e.to_string())?;
+        write_whole(&self.dir.join("library.json"), &json)
+    }
+
+    pub fn folder(&self) -> PathBuf {
+        self.dir.join("songs")
+    }
+    pub fn all(&self) -> &[Song] {
+        &self.songs
+    }
+    pub fn get(&self, id: &str) -> Option<&Song> {
+        self.songs.iter().find(|s| s.id == id)
+    }
+    /// A song that can play: on, with its file there.
+    pub fn playable(&self, id: &str) -> Option<&Song> {
+        self.get(id).filter(|s| s.on && ppo_common::fs_stat::is_file(self.path(&s.file)))
+    }
+    pub fn path(&self, file: &str) -> PathBuf {
+        self.folder().join(file)
+    }
+
+    /// Adds the songs of a file: one song, or an archive of them. Answers them, and why others were not
+    /// taken. One it already has is answered as it is.
+    pub fn add(&mut self, bytes: Vec<u8>, file_name: &str, from: &Source) -> Result<(Vec<Song>, Vec<String>), String> {
+        let files: Vec<(String, Vec<u8>)> = if is_song(file_name) {
+            vec![(file_name.to_owned(), bytes)]
+        } else {
+            let got = archive::read(&bytes, file_name, &|n, _| is_song(n), Limits::default())?;
+            got.entries.into_iter().map(|e| (e.path, e.data)).filter(|(n, _)| is_song(n)).collect()
+        };
+        if files.is_empty() {
+            return Err("No song found.".into());
+        }
+        let one = files.len() == 1;
+        let (mut added, mut refused) = (Vec::new(), Vec::new());
+        for (path, data) in files {
+            let from = Source { name: if one { from.name.clone() } else { String::new() }, ..from.clone() };
+            match self.add_one(&data, &path, &from) {
+                Ok(song) => added.push(song),
+                Err(e) => refused.push(format!("{}: {e}", stem(&path))),
+            }
+        }
+        self.save()?;
+        Ok((added, refused))
+    }
+
+    fn add_one(&mut self, bytes: &[u8], path: &str, from: &Source) -> Result<Song, String> {
+        let id: String = Sha256::digest(bytes).iter().take(6).map(|b| format!("{b:02x}")).collect();
+        if let Some(have) = self.get(&id) {
+            return Ok(have.clone());
+        }
+        let got = whole(bytes, path)?;
+        let (gain, volume) = gain_of(&got.sound);
+        // A BRSTM stays as it is, unless it is too quiet for the volume byte.
+        let brstm = match Brstm::parse(bytes) {
+            Some(b) if b.adpcm() && gain < 1.05 => bytes.to_vec(),
+            _ => made(&audio::to_pcm(&got.sound, gain), got.looped)?,
+        };
+        ppo_common::fs_stat::create_dir_all(self.folder()).map_err(|e| e.to_string())?;
+        let text = |s: &String| !s.trim().is_empty();
+        let song = Song {
+            name: Some(from.name.clone()).filter(text).or(got.title.filter(text)).unwrap_or_else(|| stem(path)),
+            author: Some(from.author.clone()).filter(text).or(got.artist).unwrap_or_default(),
+            page: from.page.clone(),
+            on: true,
+            seconds: got.sound.channels[0].len() as f64 / f64::from(got.sound.rate),
+            looped: got.looped,
+            volume,
+            file: self.write_brstm(&id, &brstm)?,
+            size: brstm.len() as u32,
+            last_stock: None,
+            outline: audio::outline(&got.sound, OUTLINE),
+            added_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
+            id: id.clone(),
+        };
+        write_whole(&self.original(&id), bytes)?;
+        LOG.info(format!("Added {} ({:.0} s, {} bytes, volume {volume}, gain {gain:.2})", song.name, song.seconds, song.size));
+        self.songs.push(song.clone());
+        Ok(song)
+    }
+
+    fn original(&self, id: &str) -> PathBuf {
+        self.folder().join(format!("{id}.src"))
+    }
+
+    /// A name of its own for each version: a game that is running still reads the last one.
+    fn write_brstm(&self, id: &str, bytes: &[u8]) -> Result<String, String> {
+        let tag: String = Sha256::digest(bytes).iter().take(4).map(|b| format!("{b:02x}")).collect();
+        let name = format!("{id}.{tag}.brstm");
+        write_whole(&self.path(&name), bytes)?;
+        Ok(name)
+    }
+
+    /// The whole song as sound, past the end of its loop too.
+    pub fn sound(&self, id: &str) -> Result<Pcm, String> {
+        let bytes = std::fs::read(self.original(id)).map_err(|e| e.to_string())?;
+        // (Its name's ending isn't kept: the bytes say what it is.)
+        let got = whole(&bytes, "")?;
+        let (gain, _) = gain_of(&got.sound);
+        Ok(audio::to_pcm(&got.sound, gain))
+    }
+
+    pub fn edit(&mut self, id: &str, edit: Edit) -> Result<(), String> {
+        let mut song = self.get(id).cloned().ok_or("This song is gone.")?;
+        if let Some(name) = edit.name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()) {
+            song.name = name.chars().take(120).collect();
+        }
+        song.on = edit.on.unwrap_or(song.on);
+        song.volume = edit.volume.unwrap_or(song.volume).min(127);
+        if let Some(looped) = edit.looped.filter(|l| *l != song.looped) {
+            let looped = looped.map(|[s, e]| [s.max(0.0), e.min(song.seconds)]);
+            let bytes = made(&self.sound(id)?, looped)?;
+            song.file = self.write_brstm(id, &bytes)?;
+            song.size = bytes.len() as u32;
+            song.looped = looped;
+        }
+        self.put(song)
+    }
+
+    fn put(&mut self, song: Song) -> Result<(), String> {
+        if let Some(have) = self.songs.iter_mut().find(|s| s.id == song.id) {
+            *have = song;
+        }
+        self.save()
+    }
+
+    /// Gives song `id` the file as its last-stock song; none takes it away.
+    pub fn set_last_stock(&mut self, id: &str, file: Option<(Vec<u8>, String)>) -> Result<(), String> {
+        let mut song = self.get(id).cloned().ok_or("This song is gone.")?;
+        song.last_stock = match file {
+            None => None,
+            Some((bytes, name)) => {
+                let got = whole(&bytes, &name)?;
+                // As loud as the song it takes over from: they share the entry's volume byte.
+                let want = f64::from(song.volume) / f64::from(gain_of(&got.sound).1.max(1));
+                let gain = (gain_of(&got.sound).0 * (1.0 / want) as f32).min(0.99 / audio::peak(&got.sound).max(1e-6));
+                let bytes = made(&audio::to_pcm(&got.sound, gain), got.looped)?;
+                Some(LastStock { name: got.title.unwrap_or_else(|| stem(&name)), file: self.write_brstm(&format!("{id}_b"), &bytes)?, size: bytes.len() as u32 })
+            }
+        };
+        self.put(song)
+    }
+
+    pub fn remove(&mut self, id: &str) -> Result<(), String> {
+        self.songs.retain(|s| s.id != id);
+        let _ = std::fs::remove_file(self.original(id));
+        self.save()
+    }
+
+    /// Deletes the files in `songs/` of no song and no version in use. Only while no game runs.
+    pub fn tidy(&self) {
+        let mut used: Vec<String> = Vec::new();
+        for s in &self.songs {
+            used.extend([format!("{}.src", s.id), s.file.clone()]);
+            used.extend(s.last_stock.as_ref().map(|l| l.file.clone()));
+        }
+        for f in std::fs::read_dir(self.folder()).into_iter().flatten().flatten() {
+            let name = f.file_name().to_string_lossy().into_owned();
+            if (name.ends_with(".brstm") || name.ends_with(".src") || name.ends_with(".tmp")) && !used.contains(&name) {
+                let _ = std::fs::remove_file(f.path());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::brstm::tests::tones;
+    use crate::card::tests::temp_dir;
+
+    /// A song in the library, `seconds` long.
+    pub fn add_song(lib: &mut Library, name: &str, seconds: f64) -> Song {
+        let wav = ppo_brawl_assets::wav::encode_wav(32000.0, &tones(seconds).channels).unwrap();
+        lib.add(wav, &format!("a/{name}.wav"), &Source::default()).unwrap().0.remove(0)
+    }
+
+    #[test]
+    fn a_song_is_added_edited_and_removed() {
+        let dir = temp_dir("library");
+        let mut lib = Library::open(&dir);
+        let song = add_song(&mut lib, "Tones", 2.0);
+        assert_eq!((song.name.as_str(), song.on), ("Tones", true));
+        assert!((song.seconds - 2.0).abs() < 0.01 && song.outline.len() == OUTLINE);
+        assert_eq!(song.looped, Some([0.0, song.seconds]));
+        // The same file again is the same song.
+        assert_eq!(add_song(&mut lib, "Other", 2.0), song);
+
+        // Another loop: another file, the one before is still there for a game that plays it.
+        lib.edit(&song.id, Edit { name: Some("  New  ".into()), looped: Some(Some([0.5, 1.5])), ..Default::default() }).unwrap();
+        let lib2 = Library::open(&dir);
+        let now = lib2.get(&song.id).unwrap().clone();
+        assert_eq!((now.name.as_str(), now.looped), ("New", Some([0.5, 1.5])));
+        let read = Brstm::parse(&std::fs::read(lib2.path(&now.file)).unwrap()).unwrap();
+        assert_eq!(read.samples - read.looped.unwrap(), 32000);
+        assert!(now.file != song.file && lib2.path(&song.file).is_file());
+        lib2.tidy();
+        assert!(!lib2.path(&song.file).is_file() && lib2.path(&now.file).is_file());
+        // The whole song is there to widen the loop again.
+        assert!(lib2.sound(&song.id).unwrap().len() > 63_000);
+        assert!(lib.edit(&song.id, Edit { looped: Some(Some([1.0, 1.01])), ..Default::default() }).is_err());
+
+        let wav = ppo_brawl_assets::wav::encode_wav(32000.0, &tones(1.0).channels).unwrap();
+        lib.set_last_stock(&song.id, Some((wav, "Fast.wav".into()))).unwrap();
+        assert_eq!(lib.get(&song.id).unwrap().last_stock.as_ref().unwrap().name, "Fast");
+        lib.remove(&song.id).unwrap();
+        lib.tidy();
+        assert_eq!(std::fs::read_dir(lib.folder()).unwrap().count(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_brstm_is_kept_as_it_is_and_a_damaged_one_refused() {
+        let dir = temp_dir("library-brstm");
+        let mut lib = Library::open(&dir);
+        let mut loud = tones(1.0);
+        loud.channels.iter_mut().flatten().for_each(|v| *v = v.saturating_mul(2));
+        let file = brstm::encode(&loud, Some(brstm::BLOCK_SAMPLES)).unwrap();
+        let (added, _) = lib.add(file.clone(), "x.brstm", &Source { name: "Named".into(), ..Default::default() }).unwrap();
+        assert_eq!(added[0].name, "Named");
+        assert!(std::fs::read(lib.path(&added[0].file)).unwrap() == file);
+        let (added, refused) = lib.add(file[..5000].to_vec(), "y.brstm", &Source::default()).unwrap();
+        assert!(added.is_empty() && refused.len() == 1);
+        assert!(lib.add(b"text".to_vec(), "z.txt", &Source::default()).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_edit_tells_no_loop_from_an_absent_one() {
+        let e: Edit = serde_json::from_str(r#"{"loop":null}"#).unwrap();
+        assert_eq!(e.looped, Some(None));
+        assert_eq!(serde_json::from_str::<Edit>("{}").unwrap().looped, None);
+        assert_eq!(serde_json::from_str::<Edit>(r#"{"loop":[1,2.5]}"#).unwrap().looped, Some(Some([1.0, 2.5])));
+    }
+}

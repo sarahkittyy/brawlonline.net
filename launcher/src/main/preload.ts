@@ -10,6 +10,7 @@ import gamesApi from "@dolphin/games/api";
 import modsApi from "@dolphin/mods/api";
 import projectPunchApi from "@dolphin/project_punch/api";
 import gameAssetsApi from "@game_assets/api";
+import musicApi from "@music/api";
 import replaysApi from "@replays/api";
 import settingsApi from "@settings/api";
 import skinsApi from "@skins/api";
@@ -54,6 +55,7 @@ const api = {
   discord: discordApi,
   spectate: spectateApi,
   skins: skinsApi,
+  music: musicApi,
   utils: {
     isSubdirectory,
     pathExists: (folder: string) => pathExists(folder),

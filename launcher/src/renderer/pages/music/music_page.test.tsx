@@ -1,0 +1,168 @@
+import type { MusicChange } from "@music/types";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { fixtureApi, fixtureState } from "./fixture";
+import { MusicPage } from "./music_page";
+import { oddsForOrder, playing, useMusic } from "./music_store";
+import { looped } from "./player";
+import { together } from "./stage_view";
+
+let changes: MusicChange[] = [];
+
+beforeEach(() => {
+  changes = [];
+  localStorage.clear();
+  useMusic.setState({ build: "pplus", state: null, art: null, pending: false, error: null });
+  (window as any).launcher = {
+    music: fixtureApi(fixtureState(), changes),
+    utils: { getFilePath: (f: File) => `C:/songs/${f.name}` },
+    shell: { openExternal: vi.fn() },
+  };
+});
+afterEach(cleanup);
+
+const rowsShown = () => screen.getAllByTestId(/^music-row-/).map((r) => r.dataset.testid!.slice(10));
+
+const openBattlefield = async () => {
+  render(<MusicPage />);
+  fireEvent.click(await screen.findByTestId("music-stage-1"));
+  await screen.findByTestId("music-stage");
+};
+
+describe("the odds an order needs", () => {
+  const rows = (...odds: number[]) => odds.map((o, i) => ({ key: `${i}`, title: "", odds: o, on: true }));
+  const order = (r: ReturnType<typeof rows>, odds: Record<string, number>) =>
+    [...r].sort((a, b) => (odds[b.key] ?? b.odds) - (odds[a.key] ?? a.odds)).map((x) => x.key);
+
+  it("puts a song between its new neighbours and leaves the others", () => {
+    expect(oddsForOrder(rows(80, 60, 20), ["0", "2", "1"], "2")).toEqual({ "2": 70 });
+  });
+
+  it("gives any order, from any odds, within 1 to 100", () => {
+    for (const odds of [
+      [40, 40, 40, 40],
+      [1, 1, 1, 1],
+      [100, 100, 100, 100],
+      [100, 60, 2, 1],
+    ]) {
+      const r = rows(...odds);
+      for (let from = 0; from < 4; from++) {
+        for (let to = 0; to < 4; to++) {
+          const keys = r.map((x) => x.key).filter((k) => k !== `${from}`);
+          keys.splice(to, 0, `${from}`);
+          const got = oddsForOrder(r, keys, `${from}`);
+          expect(order(r, got)).toEqual(keys);
+          expect(Object.values(got).every((o) => o >= 1 && o <= 100 && Number.isInteger(o))).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+it("a loop goes on at its start", () => {
+  expect(looped(5, [10, 30], 40)).toBe(5);
+  expect(looped(35, [10, 30], 40)).toBe(15);
+  expect(looped(50, null, 40)).toBe(40);
+});
+
+it("the chances of several layouts are their mean", () => {
+  const state = fixtureState();
+  expect(playing(state.lists.Battlefield.rows, null)[0].chance).toBeCloseTo(0.5);
+  const { rows, one } = together(state, ["Battlefield", "Battlefield_L", "Battlefield_R"]);
+  expect(one).toBeNull();
+  expect(rows.map((r) => [r.row.key, Math.round(r.chance * 1000)])).toEqual([
+    ["f:Battlefield_Melee", 500],
+    ["d:26fa", 375],
+    ["d:26fc", 125],
+    ["f:Shin", 0],
+  ]);
+});
+
+describe("the Music tab", () => {
+  it("lists the stages, and a song's name finds its own", async () => {
+    render(<MusicPage />);
+    expect(await screen.findByTestId("music-stage-1")).toBeTruthy();
+    // One track is named on its card.
+    expect(within(screen.getByTestId("music-stage-2")).getByText("Final Destination (Melee)")).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "cruisin" } });
+    expect(screen.queryByTestId("music-stage-1")).toBeNull();
+    expect(screen.getByTestId("music-stage-33")).toBeTruthy();
+  });
+
+  it("hovering a stage lists what plays with its chance", async () => {
+    render(<MusicPage />);
+    const card = await screen.findByTestId("music-stage-1");
+    fireEvent.mouseEnter(card);
+    expect(within(card).getByText("50%")).toBeTruthy();
+    expect(within(card).queryByText("Shin Onigashima")).toBeNull();
+  });
+
+  it("sorts a stage's songs by their odds; moving one changes them", async () => {
+    await openBattlefield();
+    expect(rowsShown()).toEqual(["f:Battlefield_Melee", "d:26fc", "d:26fa", "f:Shin"]);
+    const row = screen.getByTestId("music-row-d:26fa");
+    fireEvent.keyDown(within(row).getByRole("button", { name: "Battlefield (Brawl)" }), { key: "ArrowUp" });
+    await waitFor(() => expect(rowsShown()).toEqual(["f:Battlefield_Melee", "d:26fa", "d:26fc", "f:Shin"]));
+    expect(changes).toEqual([{ op: "odds", lists: ["Battlefield"], odds: { "d:26fa": 70 } }]);
+    expect(screen.getByText("Changes play from the next game start.")).toBeTruthy();
+  });
+
+  it("One track picks one song, for every layout at once under All", async () => {
+    await openBattlefield();
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "One track" }));
+    const lists = ["Battlefield", "Battlefield_L", "Battlefield_R"];
+    await waitFor(() => expect(changes).toEqual([{ op: "one", lists, key: "f:Battlefield_Melee" }]));
+    fireEvent.click(await screen.findByRole("radio", { name: "Hip Shop" }));
+    await waitFor(() => expect(changes[1]).toEqual({ op: "one", lists, key: "d:26fc" }));
+  });
+
+  it("replaces a song just here or everywhere", async () => {
+    await openBattlefield();
+    for (const everywhere of [false, true]) {
+      fireEvent.click(screen.getByRole("button", { name: "More: Battlefield (Melee)" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Replace" }));
+      const dialog = await screen.findByRole("dialog");
+      if (everywhere) {
+        fireEvent.click(within(dialog).getByRole("button", { name: "Everywhere" }));
+      }
+      // (Only the player's own songs can replace one.)
+      expect(within(dialog).queryByText("Smashville")).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Molgera" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+    expect(changes).toEqual([
+      { op: "replace", lists: ["Battlefield"], key: "f:Battlefield_Melee", song: "b2" },
+      { op: "replaceEverywhere", key: "f:Battlefield_Melee", song: "b2" },
+    ]);
+  });
+
+  it("an own song's page puts it on a stage with all its layouts", async () => {
+    render(<MusicPage />);
+    await screen.findByTestId("music-stage-1");
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.click(within(screen.getByTestId("music-song-b2")).getByText("Molgera"));
+    fireEvent.click(within(await screen.findByTestId("music-song-page")).getByRole("button", { name: "Battlefield" }));
+    await waitFor(() =>
+      expect(changes).toEqual([{ op: "add", lists: ["Battlefield", "Battlefield_L", "Battlefield_R"], key: "c:b2" }]),
+    );
+  });
+
+  it("a build that can't play added songs has only its stages", async () => {
+    (window as any).launcher.music = fixtureApi({ ...fixtureState(), custom: false }, changes);
+    render(<MusicPage />);
+    await screen.findByTestId("music-stage-1");
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+    expect(screen.queryByText("Custom")).toBeNull();
+  });
+
+  it("says why a change was refused", async () => {
+    (window as any).launcher.music.change = async () => {
+      throw new Error("At least one song has to play.");
+    };
+    await openBattlefield();
+    fireEvent.click(within(screen.getByTestId("music-row-d:26fa")).getByRole("checkbox"));
+    expect(await screen.findByText("At least one song has to play.")).toBeTruthy();
+  });
+});

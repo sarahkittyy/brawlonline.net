@@ -19,6 +19,7 @@ import { usePageRequestListeners } from "@/lib/hooks/use_page_request_listeners"
 import { usePageNavigationShortcuts } from "@/lib/hooks/use_shortcuts";
 import { useLauncherQuietWake } from "@/lib/launcher_quiet";
 import { PlayLinks, useBrawlLinks } from "@/lib/rulesets/use_brawl_links";
+import { CosmeticsPage } from "@/pages/cosmetics/cosmetics_page";
 import { ModsTab } from "@/pages/home/mods/mods_tab";
 import { Spectate } from "@/pages/home/spectate/spectate";
 import { LeaderboardPage } from "@/pages/leaderboard/leaderboard_page";
@@ -30,7 +31,6 @@ import { createReplaysPage } from "@/pages/replays/create";
 import { useHighlightNavigation } from "@/pages/replays/replay_file_stats/highlights/highlight_playlist";
 import { RulesetsPage } from "@/pages/rulesets/rulesets_page";
 import { createSettingsPage } from "@/pages/settings/create";
-import { SkinsPage } from "@/pages/skins/skins_page";
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
 
@@ -90,10 +90,10 @@ export function createApp({ services }: { services: Services }): {
       Icon: RuleOutlinedIcon,
     },
     {
-      // docs/design/skins.md: costume previews rendered by the game, the Project+ HD textures.
+      // Skins (docs/design/skins.md) and Music (docs/design/music.md).
       subpath: "skins",
-      title: () => Messages.skins(),
-      Component: SkinsPage,
+      title: () => Messages.cosmetics(),
+      Component: CosmeticsPage,
       Icon: CheckroomOutlinedIcon,
     },
   ];

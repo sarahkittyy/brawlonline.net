@@ -1,0 +1,253 @@
+//! What a Brawl build's card says about its music (docs/design/music.md §1): the stages with their
+//! layouts, the list each one plays, and the lists.
+
+use crate::tlst::{self, Entry};
+use ppo_brawl_assets::fat32_writer::Fat32Volume;
+use serde::Serialize;
+use std::collections::BTreeMap;
+
+/// Builds whose codes play only the disc's songs: a card song in a list is not found there, so the player's own
+/// can't be added (vBrawl has My Music's code, not the one for songs on the card).
+const DISC_SONGS_ONLY: [&str; 1] = ["vbrawl"];
+
+/// Builds whose code never draws a song with an id from [`HIDDEN_FROM`] up (`gmCheckBGMIDUseEnable` in MyMusic.asm). REX
+/// and Raturdays leave that out, and such songs of theirs play.
+const HIDE_SONGS: [&str; 2] = ["pplus", "cobalt-x"];
+pub const HIDDEN_FROM: u32 = 0xFE00;
+
+/// The menu's list; the only one of no stage that the tab shows.
+pub const MENU: &str = "Menu";
+/// Lists whose songs the game, or our plugin, also asks for by id: a song that is off stays in them, at odds 0.
+pub const KEEP_ALL: [&str; 3] = ["Results", "Credits", "Training_Room"];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Layout {
+    /// The buttons held on the stage select for it ("L", "R", "Z", "Y+L"; "" for none).
+    pub keys: Vec<String>,
+    pub list: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Stage {
+    /// The stage id (`srStageKind`), as the page's stage tables have it.
+    pub id: u32,
+    /// One for each list.
+    pub layouts: Vec<Layout>,
+}
+
+/// One list as the build ships it, and as the card has it now (My Music, the game's own switcher, writes there).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct List {
+    pub shipped: Vec<Entry>,
+    pub card: Vec<Entry>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CardMusic {
+    /// `<root>/sound` on the card.
+    pub sound: String,
+    /// The folders with the lists: the game's, and the one its own netplay codes read.
+    pub folders: Vec<&'static str>,
+    /// The player's own songs can be added.
+    pub custom: bool,
+    hides: bool,
+    pub stages: Vec<Stage>,
+    /// By the names the stages have for them.
+    pub lists: BTreeMap<String, List>,
+}
+
+impl CardMusic {
+    /// The build has this song in a list, but never plays it from there.
+    pub fn hides(&self, id: u32) -> bool {
+        self.hides && id >= HIDDEN_FROM
+    }
+}
+
+/// The buttons of an `.asl` entry: the GameCube controller's bits. None for the entries no button picks alone (0x4000
+/// and up: random, events).
+fn keys_of(flags: u16) -> Option<String> {
+    const BUTTONS: [(u16, &str); 8] =
+        [(0x800, "Y"), (0x400, "X"), (0x200, "B"), (0x100, "A"), (0x1000, "Start"), (0x40, "L"), (0x20, "R"), (0x10, "Z")];
+    if flags >= 0x4000 {
+        return None;
+    }
+    Some(BUTTONS.iter().filter(|(bit, _)| flags & bit != 0).map(|(_, name)| *name).collect::<Vec<_>>().join("+"))
+}
+
+fn u16_at(b: &[u8], at: usize) -> Option<usize> {
+    Some(usize::from(u16::from_be_bytes(b.get(at..at + 2)?.try_into().ok()?)))
+}
+
+fn text_at(b: &[u8], at: usize) -> Option<String> {
+    let text = b.get(at..)?;
+    Some(String::from_utf8_lossy(&text[..text.iter().position(|&c| c == 0)?]).into_owned())
+}
+
+/// `pf/stage/stageslot/<id>.asl`: (buttons, the layout's `.param`).
+fn parse_asl(b: &[u8]) -> Option<Vec<(u16, String)>> {
+    let (count, names) = (u16_at(b, 4)?, u16_at(b, 6)?);
+    (0..count).map(|i| Some((u16_at(b, 8 + i * 4)? as u16, text_at(b, names + u16_at(b, 10 + i * 4)?)?))).collect()
+}
+
+/// `pf/stage/stageinfo/<name>.param`: its list.
+fn list_of_param(b: &[u8]) -> Option<String> {
+    let u32_at = |at: usize| Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?) as usize);
+    text_at(b, u32_at(4)?.checked_add(u32_at(0x18)?)?).filter(|n| !n.is_empty())
+}
+
+/// A folder's files with this ending, by their names in lower case without it: the name, the bytes.
+fn read_folder(vol: &Fat32Volume, dir: &str, ending: &str) -> Result<BTreeMap<String, (String, Vec<u8>)>, String> {
+    let text = |e: ppo_brawl_assets::js::Error| e.to_string();
+    let mut out = BTreeMap::new();
+    let Some(d) = vol.lookup(dir).map_err(text)?.filter(|d| d.is_directory) else { return Ok(out) };
+    for e in vol.list_dir(d.first_cluster).map_err(text)? {
+        let stem = e.name.len().checked_sub(ending.len()).filter(|n| e.name.is_char_boundary(*n)).map(|n| e.name.split_at(n));
+        if let Some((name, _)) = stem.filter(|(_, end)| !e.is_directory && end.eq_ignore_ascii_case(ending)) {
+            out.insert(name.to_lowercase(), (name.to_owned(), vol.read_entry(&e).map_err(text)?));
+        }
+    }
+    Ok(out)
+}
+
+/// Reads the music of the build in `/<folder>` on the card.
+pub fn read(vol: &Fat32Volume, build: &str, folder: &str) -> Result<CardMusic, String> {
+    let has = |p: &str| vol.lookup(p).ok().flatten().is_some_and(|e| e.is_directory);
+    // (Combo Mode has Brawl's own folder layout under its own.)
+    let Some(root) = [format!("/{folder}/pf"), format!("/{folder}/rsbe/pf")].into_iter().find(|r| has(&format!("{r}/sound/tracklist"))) else {
+        return Ok(CardMusic::default());
+    };
+    let sound = format!("{root}/sound");
+    let card = read_folder(vol, &format!("{sound}/tracklist"), ".tlst")?;
+    let shipped = read_folder(vol, &format!("{sound}/netplaylist"), ".tlst")?;
+    let folders = if shipped.is_empty() { vec!["tracklist"] } else { vec!["tracklist", "netplaylist"] };
+    let params = read_folder(vol, &format!("{root}/stage/stageinfo"), ".param")?;
+
+    let mut lists: BTreeMap<String, List> = BTreeMap::new();
+    let mut add = |name: &str| -> Option<String> {
+        let low = name.to_lowercase();
+        if let Some(known) = lists.keys().find(|k| k.to_lowercase() == low) {
+            return Some(known.clone());
+        }
+        let (spelled, bytes) = card.get(&low)?;
+        let now = tlst::parse(bytes).filter(|l| !l.is_empty())?;
+        // My Music never writes to the netplay folder, so that one is as the build shipped it. It is the
+        // default only while it lists the same songs.
+        let same = |l: &Vec<Entry>| l.len() == now.len() && l.iter().zip(&now).all(|(a, b)| a.id == b.id && a.file == b.file);
+        let first = shipped.get(&low).and_then(|(_, b)| tlst::parse(b)).filter(same);
+        lists.insert(spelled.clone(), List { shipped: first.unwrap_or_else(|| now.clone()), card: now });
+        Some(spelled.clone())
+    };
+    let mut stages = Vec::new();
+    for (stem, (_, asl)) in read_folder(vol, &format!("{root}/stage/stageslot"), ".asl")? {
+        let (Ok(id), Some(entries)) = (u32::from_str_radix(&stem, 16), parse_asl(&asl)) else { continue };
+        let mut layouts: Vec<Layout> = Vec::new();
+        for (flags, param) in entries.iter().filter(|(f, _)| *f < 0xC000) {
+            let Some(list) = params.get(&param.to_lowercase()).and_then(|(_, b)| list_of_param(b)).and_then(|n| add(&n)) else { continue };
+            let keys = keys_of(*flags);
+            match layouts.iter_mut().find(|l| l.list == list) {
+                Some(l) => l.keys.extend(keys.filter(|k| !l.keys.contains(k))),
+                None => layouts.push(Layout { keys: keys.into_iter().collect(), list }),
+            }
+        }
+        if !layouts.is_empty() {
+            stages.push(Stage { id, layouts });
+        }
+    }
+    add(MENU);
+    let custom = !DISC_SONGS_ONLY.contains(&build) && has(&format!("{sound}/strm"));
+    Ok(CardMusic { sound, folders, custom, hides: HIDE_SONGS.contains(&build), stages, lists })
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
+    use std::path::{Path, PathBuf};
+
+    pub fn song(id: u32, title: &str, odds: u8) -> Entry {
+        Entry { id, title: Some(title.into()), odds, volume: 80, ..Default::default() }
+    }
+    pub fn card_song(id: u32, file: &str, odds: u8) -> Entry {
+        Entry { file: Some(file.into()), volume: 70, ..song(id, file, odds) }
+    }
+
+    fn asl(entries: &[(u16, &str)]) -> Vec<u8> {
+        let names = 8 + entries.len() * 4;
+        let mut out = b"ASL\0".to_vec();
+        out.extend((entries.len() as u16).to_be_bytes());
+        out.extend((names as u16).to_be_bytes());
+        let mut text = Vec::new();
+        for (flags, name) in entries {
+            out.extend(flags.to_be_bytes());
+            out.extend((text.len() as u16).to_be_bytes());
+            text.extend(name.as_bytes());
+            text.push(0);
+        }
+        out.extend(text);
+        out
+    }
+
+    fn param(list: &str) -> Vec<u8> {
+        let mut out = vec![0; 0x2c];
+        out[..4].copy_from_slice(b"STEX");
+        out[4..8].copy_from_slice(&0x2cu32.to_be_bytes());
+        out[0x18..0x1c].copy_from_slice(&2u32.to_be_bytes());
+        out.extend(b"x\0");
+        out.extend(list.as_bytes());
+        out.push(0);
+        out
+    }
+
+    /// A card with a stage of three layouts and two lists, one stage more, and the menu's list.
+    pub fn small_card(dir: &Path) -> PathBuf {
+        let card = dir.join("sd.raw");
+        make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        let mut put = |p: &str, b: &[u8]| vol.write_file(&format!("/Project+/pf/{p}"), b).unwrap();
+        put("stage/stageslot/01.asl", &asl(&[(0, "Battlefield"), (0x40, "Battlefield_L"), (0x20, "Battlefield_R"), (0x4000, "Battlefield"), (0xC000, "Event")]));
+        put("stage/stageslot/2A.asl", &asl(&[(0, "Story"), (0x10, "Gone")]));
+        for (p, list) in [("Battlefield", "Battlefield"), ("Battlefield_L", "BATTLEFIELD_Melee"), ("Battlefield_R", "Battlefield"), ("Event", "Event"), ("Story", "Story"), ("Gone", "Gone")] {
+            put(&format!("stage/stageinfo/{p}.param"), &param(list));
+        }
+        let battlefield = [song(0x26fc, "Battlefield", 40), song(0x26fa, "Menu 1", 40), card_song(0xF001, "DK/Fear Factory", 40)];
+        let melee = [song(0x26fb, "Menu 2", 40), Entry { id: 0xFE00, hidden: 1, ..card_song(0, "Hidden", 40) }];
+        let story = [card_song(0xF001, "DK/Fear Factory", 40), card_song(0xF002, "Story", 20)];
+        let menu = [song(0x26fa, "Menu 1", 40)];
+        for (name, list) in [("Battlefield", &battlefield[..]), ("Battlefield_Melee", &melee), ("Story", &story), ("Menu", &menu)] {
+            for f in ["tracklist", "netplaylist"] {
+                put(&format!("sound/{f}/{name}.tlst"), &tlst::write(list).unwrap());
+            }
+        }
+        put("sound/strm/DK/Fear Factory.brstm", &[1; 5000]);
+        put("sound/strm/Story.brstm", &[2; 9000]);
+        vol.close().unwrap();
+        card
+    }
+
+    pub fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ppo-music-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_card_has_its_stages_layouts_and_lists() {
+        let dir = temp_dir("card");
+        let card = small_card(&dir);
+        let music = read(&Fat32Volume::open(&card).unwrap(), "pplus", "Project+").unwrap();
+        let layout = |keys: &[&str], list: &str| Layout { keys: keys.iter().map(|k| k.to_string()).collect(), list: list.into() };
+        assert_eq!(music.stages, [
+            Stage { id: 1, layouts: vec![layout(&["", "R"], "Battlefield"), layout(&["L"], "Battlefield_Melee")] },
+            Stage { id: 0x2a, layouts: vec![layout(&[""], "Story")] },
+        ]);
+        assert_eq!(music.lists.keys().collect::<Vec<_>>(), ["Battlefield", "Battlefield_Melee", "Menu", "Story"]);
+        assert!(music.custom && music.folders == ["tracklist", "netplaylist"]);
+        assert!(!read(&Fat32Volume::open(&card).unwrap(), "vbrawl", "Project+").unwrap().custom);
+        assert!(music.hides(0xFE00) && !music.hides(0xF001));
+        assert!(!read(&Fat32Volume::open(&card).unwrap(), "rex", "Project+").unwrap().hides(0xFE00));
+        assert!(read(&Fat32Volume::open(&card).unwrap(), "x", "Other").unwrap().lists.is_empty());
+        assert_eq!(keys_of(0x840).as_deref(), Some("Y+L"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

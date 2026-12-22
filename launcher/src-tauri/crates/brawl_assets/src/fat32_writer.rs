@@ -574,6 +574,11 @@ impl Fat32Volume {
             Some(e) if !e.is_directory => e,
             _ => return Err(Error::fat(format!("no such file: {p}"))),
         };
+        self.read_entry(&e)
+    }
+
+    /// The bytes of a file as [`Fat32Volume::list_dir`] or [`Fat32Volume::lookup`] found it.
+    pub fn read_entry(&self, e: &FatWriterEntry) -> Result<Vec<u8>> {
         if e.size == 0 {
             return Ok(Vec::new());
         }

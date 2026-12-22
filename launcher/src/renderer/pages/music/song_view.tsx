@@ -1,0 +1,257 @@
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import CheckIcon from "@mui/icons-material/Check";
+import CloseIcon from "@mui/icons-material/Close";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import RepeatIcon from "@mui/icons-material/Repeat";
+import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import Slider from "@mui/material/Slider";
+import Switch from "@mui/material/Switch";
+import TextField from "@mui/material/TextField";
+import type { MusicArt, MusicSong, MusicSongEdit, MusicState } from "@music/types";
+import { clsx } from "clsx";
+import { useEffect, useRef, useState } from "react";
+
+import { placesWith } from "./custom_view";
+import { MusicMessages as Messages } from "./music_page.messages";
+import styles from "./music_page.module.css";
+import { changeMusic, withSongs } from "./music_store";
+import { PlayButton, usePosition, Wave } from "./parts";
+import { seekPlayer, setPlayerLoop, usePlayer } from "./player";
+import { pathsOf, SONG_FILES } from "./song_picker";
+import type { Place } from "./stages";
+import { pictureOf } from "./stages";
+
+/** The shortest loop that can be set, in seconds. */
+const SHORTEST = 1;
+
+const precise = (seconds: number) => {
+  const tenths = Math.round(seconds * 10);
+  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, "0")}`;
+};
+
+type Props = { state: MusicState; art: MusicArt | null; places: Place[]; song: MusicSong; onBack: () => void };
+
+/** One of the player's songs: its name, loop, volume, last-stock song and stages. */
+export const SongView = ({ state, art, places, song, onBack }: Props) => {
+  const [name, setName] = useState(song.name);
+  const [loop, setLoop] = useState(song.loop);
+  const [volume, setVolume] = useState(song.volume);
+  const wave = useRef<HTMLDivElement>(null);
+  const lastStock = useRef<HTMLInputElement>(null);
+  const id = `c:${song.id}`;
+  const heard = usePlayer((s) => s.id === id);
+  const [at] = usePosition();
+  const here = new Set(placesWith(state, places, song.id).map((p) => p.id));
+
+  useEffect(() => setLoop(song.loop), [song.loop]);
+
+  const edit = (e: MusicSongEdit) => void withSongs(() => window.launcher.music.editSong(song.id, e));
+  const rename = () => {
+    const next = name.trim();
+    if (next && next !== song.name) {
+      edit({ name: next });
+    } else {
+      setName(song.name);
+    }
+  };
+  const moved = (end: 0 | 1, to: number): [number, number] => {
+    const [a, b] = loop!;
+    return end === 0
+      ? [Math.max(0, Math.min(to, b - SHORTEST)), b]
+      : [a, Math.min(song.seconds, Math.max(to, a + SHORTEST))];
+  };
+  const keep = (next: [number, number] | null) => {
+    setLoop(next);
+    edit({ loop: next });
+    if (heard) {
+      setPlayerLoop(next);
+    }
+  };
+  const timeAt = (x: number) => {
+    const r = wave.current!.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (x - r.left) / r.width)) * song.seconds;
+  };
+
+  const marker = (end: 0 | 1) => (
+    <button
+      type="button"
+      role="slider"
+      className={clsx(styles.marker, end === 1 && styles.markerEnd)}
+      style={{ left: `${(100 * loop![end]) / song.seconds}%` }}
+      aria-label={Messages.loop()}
+      aria-valuemin={0}
+      aria-valuemax={song.seconds}
+      aria-valuenow={loop![end]}
+      aria-valuetext={precise(loop![end])}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => e.buttons === 1 && setLoop(moved(end, timeAt(e.clientX)))}
+      onPointerUp={(e) => {
+        const next = moved(end, timeAt(e.clientX));
+        // (A click that didn't move it.)
+        if (loop![0] !== song.loop?.[0] || loop![1] !== song.loop?.[1]) {
+          keep(next);
+        }
+      }}
+      onKeyDown={(e) => {
+        const by = { ArrowLeft: -0.1, ArrowRight: 0.1 }[e.key];
+        if (by) {
+          e.preventDefault();
+          keep(moved(end, loop![end] + by));
+        }
+      }}
+    />
+  );
+
+  return (
+    <div className={styles.songPage} data-testid="music-song-page">
+      <div className={styles.songHead}>
+        <IconButton size="small" aria-label={Messages.back()} onClick={onBack}>
+          <ArrowBackIcon fontSize="small" />
+        </IconButton>
+        <TextField
+          variant="outlined"
+          size="small"
+          fullWidth={true}
+          className={styles.field}
+          inputProps={{ "aria-label": Messages.name() }}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={rename}
+          onKeyDown={(e) => e.key === "Enter" && rename()}
+        />
+        {song.page && (
+          <IconButton
+            size="small"
+            title={Messages.openInBrowser()}
+            aria-label={Messages.openInBrowser()}
+            onClick={() => void window.launcher.shell.openExternal(song.page)}
+          >
+            <OpenInNewIcon fontSize="small" />
+          </IconButton>
+        )}
+        <IconButton
+          size="small"
+          aria-label={Messages.remove()}
+          onClick={() => {
+            onBack();
+            void withSongs(() => window.launcher.music.removeSong(song.id));
+          }}
+        >
+          <DeleteOutlineIcon fontSize="small" />
+        </IconButton>
+      </div>
+
+      <div className={styles.label}>
+        <PlayButton id={id} title={song.name} mine={true} whole={true} build={state.build} />
+        {Messages.loop()}
+        <Switch
+          size="small"
+          checked={loop !== null}
+          onChange={(_, on) => keep(on ? [0, song.seconds] : null)}
+          inputProps={{ "aria-label": Messages.loop() }}
+        />
+        <span className={styles.grow} />
+        {loop && (
+          <>
+            <span className={styles.time}>
+              {precise(loop[0])} – {precise(loop[1])}
+            </span>
+            <IconButton
+              size="small"
+              disabled={!heard}
+              aria-label={`${Messages.play()}: ${Messages.loop()}`}
+              onClick={() => seekPlayer(Math.max(loop[0], loop[1] - 4))}
+            >
+              <RepeatIcon fontSize="small" />
+            </IconButton>
+          </>
+        )}
+      </div>
+      <div ref={wave} className={styles.bigWave} onPointerDown={(e) => heard && seekPlayer(timeAt(e.clientX))}>
+        <Wave song={song} count={240} loop={loop} />
+        {heard && <i className={styles.head} style={{ left: `${(100 * at) / song.seconds}%` }} />}
+        {loop && marker(0)}
+        {loop && marker(1)}
+      </div>
+
+      <div className={styles.label}>
+        {Messages.volume()}
+        <Slider
+          className={styles.songVolume}
+          size="small"
+          min={0}
+          max={127}
+          value={volume}
+          aria-label={Messages.volume()}
+          onChange={(_, v) => setVolume(v as number)}
+          onChangeCommitted={(_, v) => edit({ volume: v as number })}
+        />
+        <span className={styles.grow} />
+        {Messages.lastStock()}
+        {song.lastStock ? (
+          <>
+            <span className={styles.mineText}>{song.lastStock.name}</span>
+            <IconButton
+              size="small"
+              aria-label={`${Messages.remove()}: ${Messages.lastStock()}`}
+              onClick={() => void withSongs(() => window.launcher.music.setLastStock(song.id, null))}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </>
+        ) : (
+          <Button size="small" startIcon={<UploadFileOutlinedIcon />} onClick={() => lastStock.current?.click()}>
+            {Messages.importFile()}
+          </Button>
+        )}
+        <input
+          ref={lastStock}
+          type="file"
+          accept={SONG_FILES}
+          hidden={true}
+          onChange={(e) => {
+            const [path] = pathsOf(e.target.files);
+            e.target.value = "";
+            if (path) {
+              void withSongs(() => window.launcher.music.setLastStock(song.id, path));
+            }
+          }}
+        />
+      </div>
+
+      {state.custom && (
+        <>
+          <div className={styles.label}>{Messages.stages()}</div>
+          <div className={styles.pickStages}>
+            {places.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                title={p.name}
+                aria-label={p.name}
+                aria-pressed={here.has(p.id)}
+                style={{ backgroundImage: pictureOf(art, p) }}
+                onClick={() =>
+                  void changeMusic({
+                    op: here.has(p.id) ? "remove" : "add",
+                    lists: p.layouts.map((l) => l.list),
+                    key: id,
+                  })
+                }
+              >
+                {(!art || p.icon === null) && p.name}
+                {here.has(p.id) && <CheckIcon />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};

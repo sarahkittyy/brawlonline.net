@@ -1,0 +1,169 @@
+import PauseIcon from "@mui/icons-material/Pause";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import RepeatIcon from "@mui/icons-material/Repeat";
+import VolumeUpIcon from "@mui/icons-material/VolumeUp";
+import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
+import Slider from "@mui/material/Slider";
+import type { MusicRow, MusicSong } from "@music/types";
+import { clsx } from "clsx";
+import { useEffect, useRef, useState } from "react";
+
+import { MusicMessages as Messages } from "./music_page.messages";
+import styles from "./music_page.module.css";
+import { clock, playing } from "./music_store";
+import { playerPosition, seekPlayer, setPlayerVolume, togglePlay, usePlayer } from "./player";
+
+type PlayProps = { id: string; title: string; mine?: boolean; whole?: boolean; preview?: string; build: string };
+
+/** Plays the song `id` (its key), or pauses it. */
+export const PlayButton = ({ id, title, mine = false, whole, preview, build }: PlayProps) => {
+  const state = usePlayer((s) => (s.id === id ? s.state : "stopped"));
+  return (
+    <IconButton
+      size="small"
+      className={styles.play}
+      aria-label={`${state === "playing" ? Messages.pause() : Messages.play()}: ${title}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        const what = preview ? { preview } : whole ? { whole: id.slice(2) } : { build, key: id };
+        void togglePlay(id, title, mine, what);
+      }}
+    >
+      {state === "loading" ? (
+        <CircularProgress size={18} />
+      ) : state === "playing" ? (
+        <PauseIcon fontSize="small" />
+      ) : (
+        <PlayArrowIcon fontSize="small" />
+      )}
+    </IconButton>
+  );
+};
+
+/** What a row's play button plays: the player's song where one replaces it. */
+export const playKey = (r: MusicRow) => (r.song ? `c:${r.song}` : r.key);
+
+/** A list's songs as a bar: one part for each, as wide as its chance. */
+export const Mix = ({ rows, one, tall }: { rows: MusicRow[]; one: string | null; tall?: boolean }) => (
+  <div className={clsx(styles.mix, tall && styles.tall)}>
+    {playing(rows, one).map(({ row, chance }) => (
+      <i key={row.key} className={row.song ? styles.own : undefined} style={{ flexGrow: chance }} />
+    ))}
+  </div>
+);
+
+/** The part of a song's outline (0-255 each) as bars, `count` of them. */
+export const Wave = ({ song, count, loop }: { song: MusicSong; count: number; loop?: [number, number] | null }) => {
+  const n = song.outline.length;
+  return (
+    <svg className={styles.wave} viewBox={`0 0 ${count} 100`} preserveAspectRatio="none" aria-hidden="true">
+      {n > 0 &&
+        Array.from({ length: count }, (_, i) => {
+          const part = song.outline.slice(Math.floor((i * n) / count), Math.max(Math.ceil(((i + 1) * n) / count), 1));
+          const h = Math.max(3, (Math.max(...part) / 255) * 96);
+          const at = ((i + 0.5) / count) * song.seconds;
+          const out = loop ? at < loop[0] || at > loop[1] : false;
+          return <rect key={i} x={i + 0.15} width={0.7} y={50 - h / 2} height={h} opacity={out ? 0.35 : 1} />;
+        })}
+    </svg>
+  );
+};
+
+/** Where the playing song is, read as the picture is drawn. */
+export const usePosition = () => {
+  const state = usePlayer((s) => s.state);
+  const id = usePlayer((s) => s.id);
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    setAt(playerPosition());
+    if (state !== "playing") {
+      return;
+    }
+    const timer = setInterval(() => setAt(playerPosition()), 100);
+    return () => clearInterval(timer);
+  }, [state, id]);
+  return [at, setAt] as const;
+};
+
+/** The player at the page's bottom. */
+export const PlayerBar = ({ build }: { build: string }) => {
+  const { id, title, mine, state, seconds, loop, volume, error } = usePlayer();
+  const [at, setAt] = usePosition();
+  const bar = useRef<HTMLDivElement>(null);
+  if (id === null) {
+    return error ? (
+      <div className={styles.player} role="alert">
+        {error}
+      </div>
+    ) : null;
+  }
+  const seek = (to: number) => {
+    seekPlayer(to);
+    setAt(to);
+  };
+  const fromPointer = (x: number) => {
+    const r = bar.current!.getBoundingClientRect();
+    seek(Math.min(1, Math.max(0, (x - r.left) / r.width)) * seconds);
+  };
+  return (
+    <div className={styles.player} data-testid="music-player">
+      <PlayButton id={id} title={title} mine={mine} build={build} />
+      <b className={clsx(styles.playerTitle, mine && styles.mineText)}>{title}</b>
+      <div
+        ref={bar}
+        className={styles.seek}
+        role="slider"
+        tabIndex={0}
+        aria-label={title}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(seconds)}
+        aria-valuenow={Math.round(at)}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          fromPointer(e.clientX);
+        }}
+        onPointerMove={(e) => e.buttons === 1 && fromPointer(e.clientX)}
+        onKeyDown={(e) => {
+          const step = { ArrowLeft: -5, ArrowRight: 5 }[e.key];
+          if (step) {
+            seek(Math.min(seconds, Math.max(0, at + step)));
+          }
+        }}
+      >
+        <i className={styles.track}>
+          {loop && seconds > 0 && (
+            <i
+              className={styles.loopPart}
+              style={{ left: `${(100 * loop[0]) / seconds}%`, right: `${100 - (100 * loop[1]) / seconds}%` }}
+            />
+          )}
+          <i className={styles.played} style={{ width: `${seconds > 0 ? (100 * at) / seconds : 0}%` }} />
+        </i>
+      </div>
+      <span className={styles.time}>
+        {clock(at)} / {clock(seconds)}
+      </span>
+      <IconButton
+        size="small"
+        title={Messages.loop()}
+        aria-label={Messages.loop()}
+        disabled={!loop || state === "loading"}
+        onClick={() => loop && seek(Math.max(loop[0], loop[1] - 4))}
+      >
+        <RepeatIcon fontSize="small" />
+      </IconButton>
+      <VolumeUpIcon fontSize="small" className={styles.dim} />
+      <Slider
+        className={styles.volume}
+        size="small"
+        min={0}
+        max={1}
+        step={0.01}
+        value={volume}
+        aria-label={Messages.volume()}
+        onChange={(_, v) => setPlayerVolume(v as number)}
+      />
+    </div>
+  );
+};

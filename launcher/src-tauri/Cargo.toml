@@ -31,3 +31,7 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 opt-level = 1
+
+# A song is decoded, resampled and encoded in it: half a minute without this, two seconds with it.
+[profile.dev.package.ppo-music]
+opt-level = 3
