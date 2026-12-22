@@ -86,6 +86,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             clips_folder: None,
             clip_resolution: 720.0,
             favorite_highlights: Vec::new(),
+            favorite_replays: Vec::new(),
             manual_clips: Vec::new(),
             auto_update_launcher: true,
             hardware_acceleration: true,

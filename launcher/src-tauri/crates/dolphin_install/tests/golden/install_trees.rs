@@ -400,7 +400,7 @@ async fn install_trees_as_recorded() {
     let favorites = [format!("{from}\\a|b.brep|combo|1"), "no-bars".to_owned(), "x|y".to_owned(), format!("{from}/c.brep|k|2")];
     let clips = [json!({ "path": join(&[&from, "c.brep"]), "startFrame": 1, "extra": true }), json!({ "startFrame": 2, "path": "elsewhere" })];
     let updates = rebase_settings(
-        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: Some(&clips_folder), favorite_highlights: &favorites, manual_clips: &clips },
+        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: Some(&clips_folder), favorite_highlights: &favorites, favorite_replays: &[], manual_clips: &clips },
         &[FolderMove { from: from.clone(), to: to.clone() }, FolderMove { from: to.clone(), to: c.p("Final") }],
     );
     let text = serde_json::to_string(&updates).unwrap();
@@ -424,7 +424,7 @@ async fn install_trees_as_recorded() {
         let clips = clips.as_array().unwrap().clone();
         let moves = if moved { vec![FolderMove { from: "C:\\a".into(), to: "D:\\b".into() }] } else { Vec::new() };
         let updates = try_rebase_settings(
-            RebaseSettingsInput { extra_slp_paths: &[], clips_folder: None, favorite_highlights: &[], manual_clips: &clips },
+            RebaseSettingsInput { extra_slp_paths: &[], clips_folder: None, favorite_highlights: &[], favorite_replays: &[], manual_clips: &clips },
             &moves,
         );
         c.push(&format!("rebaseSettings: clips {name}"), Map::new(), updates.map(|u| serde_json::to_value(u).unwrap()));
