@@ -26,6 +26,7 @@
 #include "Core/Rollback/GameplayOnlineBackend.h"
 #include "Core/Rollback/ReplayPlayback.h"
 #include "Core/Core.h"
+#include "Core/Rollback/PresentStats.h"
 #include "Core/State.h"
 #include "Core/System.h"
 
@@ -61,6 +62,18 @@ void ReadClipboard()
   std::string text = QGuiApplication::clipboard()->text().left(MAX_CLIPBOARD_CHARS).toStdString();
   std::lock_guard lk(s_clipboard_mutex);
   s_clipboard_text = std::move(text);
+}
+
+void UpdateDisplayRefreshRate(const QWidget* widget)
+{
+  if (const QWidget* win = widget ? widget->window() : nullptr)
+  {
+    if (const QWindow* handle = win->windowHandle())
+    {
+      if (const QScreen* screen = handle->screen())
+        Rollback::PresentStats::SetDisplayRefreshHz(screen->refreshRate());
+    }
+  }
 }
 
 // The modifier keys as ImGui's backends report them: the physical keys. Qt names Command
@@ -475,6 +488,7 @@ bool RenderWidget::event(QEvent* event)
     emit HandleChanged(reinterpret_cast<void*>(winId()));
     break;
   case QEvent::Show:
+    UpdateDisplayRefreshRate(this);
     // Don't do if "stay on top" changed (or was true)
     if (Settings::Instance().GetLockCursor() &&
         Settings::Instance().GetCursorVisibility() != Config::ShowCursor::Constantly &&
@@ -536,6 +550,7 @@ bool RenderWidget::event(QEvent* event)
     emit FocusChanged(false);
     break;
   case QEvent::Move:
+    UpdateDisplayRefreshRate(this);
     SetCursorLocked(m_cursor_locked);
     break;
 
@@ -550,6 +565,7 @@ bool RenderWidget::event(QEvent* event)
     QSize new_size = se->size();
 
     QScreen* screen = window()->windowHandle()->screen();
+    UpdateDisplayRefreshRate(this);
 
     const float dpr = screen->devicePixelRatio();
     const int width = new_size.width() * dpr;
