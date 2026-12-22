@@ -700,6 +700,11 @@ namespace Build {
     static const u32 PPLUS_SPECIAL_HOOK = 0x806DF23C;
     bool pplusSpecial() { return (*(const u32*)PPLUS_SPECIAL_HOOK >> 26) == 18; }
 
+    // (build.h) A branch at P+'s Teams.asm hook in sqVsMelee::setupMelee (sora_scene, loaded for
+    // good); Brawl's own code there is the `lbz` of gmSelCharData+0x33.
+    static const u32 TEAM_KINDS_HOOK = 0x806DCEF8;
+    bool teamKinds() { return (*(const u32*)TEAM_KINDS_HOOK >> 26) == 18; }
+
     // (build.h) P+'s "Ignore Damage Gauge Setting" (Project+/L-Cancel.asm): `li r3, 1` over the
     // game's own code at 0x8005063C, so the damage is shown whatever the set rule's +0xC says.
     static const u32 DAMAGE_GAUGE_READ = 0x8005063C, LI_R3_1 = 0x38600001;

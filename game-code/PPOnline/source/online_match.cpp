@@ -606,8 +606,9 @@ namespace OnlineMatch {
         // its plain team battle, 2 its rainbow one, where Fighter::start and ::restart give each
         // fighter its team's glow (effect 0x88 + team), the outline of the user's request
         // (2026-10-21). Any non-zero is a team battle to the Versus setup. A replay recorded
-        // before then (TEAMS_LEGACY) plays as it was: 1, no glow.
-        sel[SEL_TEAMS] = se.teams == PPOM::TEAMS_RAINBOW ? 2 : teams ? 1 : 0;
+        // before then (TEAMS_LEGACY) plays as it was: 1, no glow. A build without P+'s team kinds
+        // (vBrawl: Build::teamKinds) gets 1, its only team battle (2 was none to its setup).
+        sel[SEL_TEAMS] = se.teams == PPOM::TEAMS_RAINBOW && Build::teamKinds() ? 2 : teams ? 1 : 0;
         se.outCount = 0;
         se.play.leftWithStocks = 0;
         se.quitPorts = 0;

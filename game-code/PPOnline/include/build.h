@@ -144,6 +144,13 @@ namespace Build {
     // Flower / Bunny, STATUS Curry / Reflect, SPEED Slow / Fast, CAMERA Fixed / Angled), with no
     // All-Star, stamina type or frame control.
     bool pplusSpecial();
+    // P+'s team battle kinds (Project+/Teams.asm: its hook in sqVsMelee::setupMelee at 0x806DCEF8
+    // takes gmSelCharData+0x33 != 0 as the team battle): 2 there is its rainbow team battle, the
+    // fighters' team glow. False on a build without that code (vBrawl), whose setup copies the
+    // byte as it is (`lbz r0,0x33(r30)`, `stb r0,0x13(r31)`): 2 there showed a team battle on
+    // the HUD, but a player out of stocks could not take one from a teammate (A+B), with the
+    // match's byte put back to 1 at GO too, so the match reads it as 0/1 before that (2026-12-22).
+    bool teamKinds();
     // The set rule's +0xC is Brawl's DAMAGE GAUGE (0 hides every player's damage in the match), which
     // P+ turns into its INPUT ASSIST (the 3-frame buffer) with "Ignore Damage Gauge Setting", the
     // damage always shown. True on a build with that code (P+ and its mods); false where +0xC is
