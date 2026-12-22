@@ -5434,6 +5434,89 @@ namespace OnlineMenu {
         }
     }
 
+    // The hand that does not obey, written to the log (bug report #966, SAPH#72: "cursor can
+    // sometimes lock making you unable to change characters", in a room, back from a game: the
+    // token went up and came down on the same character 3.3 s later, the hand over no other one in
+    // between; never reproduced, and the log had nothing of the hand). Each once per visit to the
+    // CSS, with all of it (reportHand):
+    //  - "still": a stick held and the hand not moving, away from the CSS's edge there, 45 frames;
+    //  - "busy": the hand waiting on its token or an animation (modes 1-3) for 120 frames;
+    //  - "apart": the token in the hand and not under it for 45 frames.
+    // It changes nothing. The hand and the token, in the CSS's units (game-code.md "Rooms").
+    static const u32 HAND_X = 0x90, HAND_Y = 0x94;
+    static const float HAND_MAX_X = 32.0f, HAND_MAX_Y = 21.5f;   // sel_char's own limits (.rodata +0x58)
+    enum { HAND_STILL = 1, HAND_BUSY = 2, HAND_APART = 4 };
+    static u8 s_handStill, s_handBusy, s_handApart;   // frames so far
+    static u8 s_handTold;                             // HAND_*: written on this CSS
+    static float s_handX, s_handY;                    // the last frame's
+
+    static void reportHand(const char* what, const u8* area, const u8* hand, const u8* coin, const u8* at)
+    {
+        const u8* ps = padSystem();
+        OSReport("css hand %s: mode %d target %d at %d,%d button %d hidden %d; token held %d state %d at %d,%d; "
+                 "panel kind %d char %x up %d placing %d pad %d type %d; locked %d\n",
+                 what, *(const int*)(hand + HAND_MODE), *(const int*)(hand + 0x80), (int)(*(const float*)(hand + HAND_X) * 10.0f),
+                 (int)(*(const float*)(hand + HAND_Y) * 10.0f), *(const int*)(hand + 0xAC), hand[0xDC],
+                 *(const u32*)(coin + 0x10) == (u32)hand, *(const int*)(coin + 0x18), at ? (int)(*(const float*)(at + 0x3C) * 10.0f) : 0,
+                 at ? (int)(*(const float*)(at + 0x40) * 10.0f) : 0, *(const int*)area, *(const int*)(area + 0x1B8),
+                 area[0x1F8], area[0x1F9], *(const int*)(area + 0x1DC), *(const int*)(area + 0x1E0), g_onlineCssLock);
+        for (int p = 0; ps && p < PADS; p++) {
+            const u8* st = ps + 0x244 + 0x40 * p;
+            if (*(const s8*)(st + 0x38) == -1) continue;
+            OSReport("css hand %s: pad %d error %d type %d buttons %x stick %d,%d\n", what, p, *(const s8*)(st + 0x38),
+                     *(const int*)(st + 0x3C), *(const u32*)st, *(const s8*)(st + 0x30), *(const s8*)(st + 0x31));
+        }
+    }
+
+    // A frame of one of them: true when it has lasted `frames` and is not written yet.
+    static bool handLasts(bool now, u8& count, int frames, u8 bit)
+    {
+        if (!now) {
+            count = 0;
+            return false;
+        }
+        if (count < 255) count++;
+        if (count < frames || (s_handTold & bit)) return false;
+        s_handTold |= bit;
+        return true;
+    }
+
+    static void watchHand()
+    {
+        const u8* area = playerArea();
+        const u8* hand = area ? *(const u8* const*)(area + 0x1A8) : NULL;
+        const u8* coin = area ? *(const u8* const*)(area + 0x1AC) : NULL;
+        const u8* ps = padSystem();
+        if (!isPtr((u32)hand) || !isPtr((u32)coin) || !ps) return;
+        const float x = *(const float*)(hand + HAND_X), y = *(const float*)(hand + HAND_Y);
+        const bool moved = x != s_handX || y != s_handY;
+        s_handX = x;
+        s_handY = y;
+        const int mode = *(const int*)(hand + HAND_MODE);
+        // The lists (modes 4-9), the keypad and a menu over the CSS hold the hand by design.
+        if (mode > 3 || hand[0xDC] || CodeEntry::active()) {
+            s_handStill = s_handBusy = s_handApart = 0;
+            return;
+        }
+        bool pushed = false;
+        for (int p = 0; p < PADS && !pushed; p++) {
+            const u8* st = ps + 0x244 + 0x40 * p;
+            const s8 sx = *(const s8*)(st + 0x30), sy = *(const s8*)(st + 0x31);
+            pushed = (sx >= STICK_SIDE && x < HAND_MAX_X) || (sx <= -STICK_SIDE && x > -HAND_MAX_X) ||
+                     (sy >= STICK_SIDE && y < HAND_MAX_Y) || (sy <= -STICK_SIDE && y > -HAND_MAX_Y);
+        }
+        const u8* at = *(const u8* const*)(coin + 4);
+        if (!isPtr((u32)at)) at = NULL;
+        bool apart = false;
+        if (at && mode == 0 && area[0x1F8]) {
+            const float dx = *(const float*)(at + 0x3C) - x, dy = *(const float*)(at + 0x40) - y;
+            apart = dx > 10.0f || dx < -10.0f || dy > 10.0f || dy < -10.0f;
+        }
+        if (handLasts(pushed && !moved, s_handStill, 45, HAND_STILL)) reportHand("still", area, hand, coin, at);
+        if (handLasts(mode != 0, s_handBusy, 120, HAND_BUSY)) reportHand("busy", area, hand, coin, at);
+        if (handLasts(apart, s_handApart, 45, HAND_APART)) reportHand("apart", area, hand, coin, at);
+    }
+
     bool pingPopup(PingPopup* out)
     {
         if (!s.pingUp || !pingPopupStep() || !g_onlineCss) return false;
@@ -5589,6 +5672,7 @@ namespace OnlineMenu {
             s.startOnLanding = false;
             s_tagReplug = 0;
             s_padTiltKnown = false;
+            s_handStill = s_handBusy = s_handApart = s_handTold = 0;
             PPOM::g_block.debug.scratch[1] = 0;
             return;
         }
@@ -5661,6 +5745,7 @@ namespace OnlineMenu {
             }
             return;
         }
+        watchHand();
         startWithCoinUp(pressed, b);
         // After a pair room whose search goes on (searching again): back to the waiting room, as
         // after the search's START.
