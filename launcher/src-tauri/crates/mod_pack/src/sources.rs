@@ -1,4 +1,4 @@
-//! Where mods come from (docs/design/skins-library.md §10.1): a link a player pastes or requests, a
+//! Where mods come from (docs/design/skins-library.md §10.1): a link a player pastes, a
 //! Brawl Mart entry, a GameBanana file, or a file on disk. This turns a link into the address of the
 //! file itself and fetches it with a size limit.
 //!
@@ -20,8 +20,7 @@ pub const MAX_DOWNLOAD: u64 = 64 * 1024 * 1024;
 /// The largest page read (a MediaFire page is ~300 KB, a Brawl Mart search ~100 KB).
 const MAX_PAGE: u64 = 4 * 1024 * 1024;
 
-/// Where a mod was fetched from: kept with the catalog entry, so the tool can fetch and pack it again
-/// (the catalog's backup is this list, not the files).
+/// Where a mod is fetched from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SourceRef {

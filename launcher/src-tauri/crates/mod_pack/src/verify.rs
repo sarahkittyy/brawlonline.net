@@ -1,18 +1,17 @@
 //! What a check of a mod says (docs/design/skins-library.md §10.3). Every kind of mod (costumes now;
 //! music, stages, menus, Dolphin texture packs later) is checked by its own verifier and answers the
-//! same [`Report`], so the launcher, the packaging CLI and the catalog read one shape:
+//! same [`Report`], so the launcher reads one shape:
 //!
-//! - [`Verdict::Safe`]: fine online. A client-side copy changes nothing another machine computes, and
-//!   the file may go into the catalog.
+//! - [`Verdict::Safe`]: fine online: it changes nothing another machine computes.
 //! - [`Verdict::OfflineOnly`]: the game loads it, but online it could change the match on this
 //!   machine alone (a costume whose skeleton is not the stock one moves hitboxes) or not fit what
-//!   online play has room for. Never used online, never in the catalog.
+//!   online play has room for. Never used online.
 //! - [`Verdict::Refused`]: not loaded at all (damaged, out of bounds, not what it says it is).
 
 use serde::Serialize;
 
 /// The kinds of mod the tool knows. Only `Costume` is verified today; the others are named so the
-/// report and the bundle already have a place for them.
+/// report already has a place for them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {

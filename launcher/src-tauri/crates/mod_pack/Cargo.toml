@@ -1,6 +1,6 @@
 [package]
 name = "ppo-mod-pack"
-description = "Mods from anywhere, read and packed (card 2202, docs/design/skins-library.md §10): archives of every common kind (zip, RAR, 7z) read in memory with limits, mods fetched from GameBanana, Brawl Mart or a link, and the small bundles the catalog serves. What a mod is checked for is per kind (costumes in ppo-skins)."
+description = "Mods from anywhere, read (card 2202, docs/design/skins-library.md §10): archives of every common kind (zip, RAR, 7z) read in memory with limits, and mods fetched from GameBanana, Brawl Mart or a link. What a mod is checked for is per kind (costumes in ppo-skins)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,7 +13,6 @@ serde.workspace = true
 serde_json.workspace = true
 flate2 = { version = "1", features = ["zlib-rs"] }
 crc32fast = "1"
-sha2 = "0.11"
 # RAR 1.5-4.x and RAR 5: a port of libarchive's readers, BSD-2-Clause, no dependencies. Not the
 # unRAR source (its license is not GPL-compatible).
 rar-reader = "0.1"

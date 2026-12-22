@@ -5,8 +5,7 @@
 //!
 //! What is local stays local: a skin's CSS slot and file number are this machine's numbering, worked
 //! out again from the card at each start. What another machine may learn of a skin is
-//! `{ fighter, baseSlot, sha256 }` (the shared skins work; the base slot is the stock costume the
-//! skin stands for, what everyone else sees when the skin is not used).
+//! its base slot, the stock costume the skin stands for, which is what everyone else sees.
 
 use crate::costume_check::{compare_bones, read_costume, BoneCheck};
 use crate::costume_slots::costume_file_path;
@@ -16,7 +15,7 @@ use crate::extra_slots::{
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{decode_png, encode_png, Found};
 use crate::pack::{base_slot_for, prepare_costume, skin_name, verify_costume, CardAndDisc, DiscRead};
-use crate::sync::check::Stock;
+use crate::stock::Stock;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 pub use ppo_mod_pack::verify::Verdict;
 use serde::{Deserialize, Serialize};
@@ -24,7 +23,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The game build a skin is for (catalog id). Project+ only, for now.
+/// The game build a skin is for. Project+ only, for now.
 pub const PPLUS: &str = "pplus";
 const MANIFEST_VERSION: u32 = 1;
 
@@ -49,29 +48,6 @@ pub enum SkinSource {
     },
     /// Downloaded from a link.
     Url { url: String },
-    /// A skin of the Brawl Online catalog (its id there): the one kind other players see.
-    Catalog { id: u64 },
-}
-
-impl SkinSource {
-    /// The catalog's id of a catalog skin.
-    pub fn catalog_id(&self) -> Option<u64> {
-        match self {
-            SkinSource::Catalog { id } => Some(*id),
-            _ => None,
-        }
-    }
-
-    /// The packaging tool's reference to it (where the catalog would fetch it again).
-    pub fn source_ref(&self) -> Option<ppo_mod_pack::sources::SourceRef> {
-        use ppo_mod_pack::sources::SourceRef;
-        match self {
-            SkinSource::Gamebanana { mod_id, file_id, .. } => Some(SourceRef::Gamebanana { mod_id: *mod_id, file_id: Some(*file_id) }),
-            SkinSource::BrawlMart { id, share, .. } => Some(SourceRef::BrawlMart { id: id.clone(), share: share.clone() }),
-            SkinSource::Url { url } => Some(SourceRef::Url { url: url.clone() }),
-            SkinSource::File | SkinSource::Catalog { .. } => None,
-        }
-    }
 }
 
 /// What the import checks found (costume_check.rs).
@@ -84,7 +60,7 @@ pub struct SkinChecks {
     pub unpacked: u64,
     /// It fits beside the fighter's own files.
     pub fits: bool,
-    /// The packaging tool's verdict (pack.rs): safe online, offline only, or refused. Absent in
+    /// The verdict (pack.rs): safe online, offline only, or refused. Absent in
     /// skins added before it (read as the bone and size checks say).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Verdict>,
@@ -125,7 +101,7 @@ impl SkinChecks {
 pub struct LibrarySkin {
     pub sha256: String,
     pub size: u64,
-    /// The game build (catalog id), "pplus".
+    /// The game build, "pplus".
     pub build: String,
     /// Masquerade's cosmetic id.
     pub fighter: u32,
@@ -155,15 +131,20 @@ pub struct LibrarySkin {
     /// Who made it, as its source credits them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
-    /// The costume's path in what was imported (with `source`, enough to fetch and pack it again).
+    /// The costume's path in what was imported (with `source`, where to find it again).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 struct Manifest {
     v: u32,
     skins: Vec<LibrarySkin>,
+}
+
+#[derive(Deserialize)]
+struct ManifestRead {
+    skins: Vec<serde_json::Value>,
 }
 
 /// The library on disk.
@@ -206,18 +187,6 @@ pub fn picture_suffix(kind: &str) -> Option<&'static str> {
     }
 }
 
-/// A catalog skin being added (the catalog's entry).
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CatalogAdd {
-    pub id: u64,
-    pub fighter: u32,
-    pub base_slot: u32,
-    pub name: String,
-    #[serde(default)]
-    pub author: Option<String>,
-}
-
 /// Why an import added nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "reason")]
@@ -255,10 +224,12 @@ impl Library {
         let folder = user_data.join("skins");
         let manifest = folder.join("library.json");
         let skins = match std::fs::read(&manifest) {
-            Ok(bytes) => match serde_json::from_slice::<Manifest>(&bytes) {
+            Ok(bytes) => match serde_json::from_slice::<ManifestRead>(&bytes) {
+                // (A skin from a source this launcher doesn't know is left out, not the whole list.)
                 Ok(m) => m
                     .skins
                     .into_iter()
+                    .filter_map(|s| serde_json::from_value::<LibrarySkin>(s).ok())
                     .filter(|s| valid_sha(&s.sha256))
                     .collect(),
                 Err(_) => {
@@ -463,58 +434,6 @@ impl Library {
         self.save()
     }
 
-    /// Adds a skin of the Brawl Online catalog (its costume and pictures fetched by the catalog's
-    /// code): checked again here against `card` like any skin; it is the kind other players see.
-    pub fn add_catalog(&mut self, item: &CatalogAdd, costume: &[u8], pictures: [Option<Vec<u8>>; 3], card: Option<&Path>) -> Result<LibrarySkin, String> {
-        let fighter = by_cosmetic(item.fighter).ok_or("Unknown fighter")?;
-        let sha = sha256_hex(costume);
-        if let Some(have) = self.get(&sha) {
-            return Ok(have.clone());
-        }
-        let vol = card.and_then(|c| Fat32Volume::open(c).ok());
-        let stock = card.filter(|_| vol.is_some()).map(|c| CardAndDisc::new(c, self.disc.clone()));
-        let report = verify_costume(costume, "catalog", fighter, item.base_slot, stock.as_ref().map(|s| s as &dyn Stock));
-        if report.verdict == Verdict::Refused {
-            return Err("This skin can't be used".into());
-        }
-        let parsed = read_costume(costume)?;
-        let mut checks = check(vol.as_ref(), u32::from(fighter.kind), item.base_slot, &parsed.bones, parsed.unpacked.len() as u64);
-        checks.verdict = Some(report.verdict);
-        checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
-        checks.basis = self.basis(vol.as_ref());
-        ppo_common::fs_stat::create_dir_all(self.files()).map_err(|e| format!("Could not make the skins folder: {e}"))?;
-        std::fs::write(self.pac_path(&sha), costume).map_err(|e| format!("Could not save the skin: {e}"))?;
-        let mut has = [false; 3];
-        for (i, (png, kind)) in pictures.iter().zip(["csp", "stc", "bp"]).enumerate() {
-            if let (Some(png), Some(path)) = (png, self.picture_path(&sha, kind)) {
-                has[i] = decode_png(png).is_ok() && std::fs::write(path, png).is_ok();
-            }
-        }
-        let skin = LibrarySkin {
-            sha256: sha,
-            size: costume.len() as u64,
-            build: PPLUS.into(),
-            fighter: u32::from(fighter.cosmetic),
-            kind: u32::from(fighter.kind),
-            base_slot: item.base_slot,
-            slot: None,
-            file_no: None,
-            enabled: true,
-            name: item.name.clone(),
-            source: SkinSource::Catalog { id: item.id },
-            added_at: now_ms(),
-            checks,
-            has_csp: has[0],
-            has_stc: has[1],
-            has_bp: has[2],
-            author: item.author.clone(),
-            origin: None,
-        };
-        self.skins.push(skin.clone());
-        self.save()?;
-        Ok(skin)
-    }
-
     /// What a check here can compare skeletons with ([`SkinChecks::basis`]).
     fn basis(&self, vol: Option<&Fat32Volume>) -> u8 {
         match (vol, &self.disc) {
@@ -554,12 +473,7 @@ impl Library {
             let skin = self.skins[i].clone();
             let Some(fighter) = by_cosmetic(skin.fighter) else { continue };
             let Ok(pac) = std::fs::read(self.pac_path(&skin.sha256)) else { continue };
-            // A catalog skin is the catalog's bytes (other players fetch it by its sha256).
-            let (mut new_pac, mut report) = if skin.source.catalog_id().is_none() {
-                prepare_costume(&pac, "library", fighter, skin.base_slot, stock)
-            } else {
-                (pac.clone(), verify_costume(&pac, "library", fighter, skin.base_slot, stock))
-            };
+            let (mut new_pac, mut report) = prepare_costume(&pac, "library", fighter, skin.base_slot, stock);
             let mut new_sha = skin.sha256.clone();
             if new_pac != pac {
                 new_sha = sha256_hex(&new_pac);
@@ -687,11 +601,6 @@ impl Library {
                 .and_then(|b| decode_png(&b).ok())
         })
     }
-
-    /// The name of a fighter (its file name, "Mario"), for messages and the page.
-    pub fn fighter_name(cosmetic: u32) -> Option<&'static str> {
-        by_cosmetic(cosmetic).map(|f| f.name)
-    }
 }
 
 /// Within what the game's memory holds for a costume of the fighter `kind` (skin_check's limit).
@@ -755,7 +664,7 @@ mod tests {
             fighter: &FIGHTERS[0],
             variant: variant.into(),
             path: format!("FitMario{variant}.pac"),
-            // (skin_check's fixture: the packaging tool's checks pass it; `tx` moves the hip.)
+            // (skin_check's fixture: pack.rs's checks pass it; `tx` moves the hip.)
             pac: {
                 let mut b = skin_check::fixtures::bones(3);
                 b[2].x = tx;

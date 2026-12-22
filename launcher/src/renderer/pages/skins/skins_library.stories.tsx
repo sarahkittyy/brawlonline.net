@@ -1,7 +1,5 @@
 import type { LibrarySkin, ListingItem, SkinsApi } from "@skins/types";
 
-import { useAccount } from "@/lib/hooks/use_account";
-
 import { SkinsLibrary } from "./skins_library";
 
 // The library's thumbnails are made by the game (ppo-skins thumbnail_service.rs), so here the tiles show the
@@ -29,8 +27,8 @@ const skin = (n: number, name: string, kind: number, over: Partial<LibrarySkin> 
 const SAFE = { bones: "same", unpacked: 1700000, fits: true, verdict: "safe" } as const;
 
 const LIBRARY: LibrarySkin[] = [
-  skin(1, "Mario (card 00)", 0, { source: { kind: "catalog", id: 1 }, checks: SAFE }),
-  skin(2, "Fire Mario (card 06)", 0, { source: { kind: "catalog", id: 2 }, checks: SAFE }),
+  skin(1, "Mario (card 00)", 0, { checks: SAFE }),
+  skin(2, "Fire Mario (card 06)", 0, { checks: SAFE }),
   skin(3, "Metal Mario (Gold)", 0, { checks: SAFE }),
   skin(4, "Metal Mario (Metal)", 0),
   skin(5, "Metal Mario (Metal64)", 0),
@@ -69,16 +67,8 @@ const stub: Partial<SkinsApi> = {
   async importSkins() {
     return { added: [], refused: [{ reason: "noCostume" }] };
   },
-  async listing(_kind, _page, _sort, source) {
-    return source === "catalog"
-      ? { items: LISTING.slice(0, 6).map((i) => ({ ...i, source, page: "", downloads: 0 })), more: false }
-      : { items: LISTING, more: false };
-  },
-  async requests() {
-    return [
-      { id: 1, url: "https://gamebanana.com/mods/247084", fighter: 0, kind: 0, count: 3, at: 0 },
-      { id: 2, url: "https://brawlm.art/mod/821/tG13g", count: 1, at: 0 },
-    ];
+  async listing() {
+    return { items: LISTING, more: false };
   },
   async installListing() {
     return { added: [], refused: [] };
@@ -111,16 +101,3 @@ export const Downloaded = () => (
     <SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />
   </div>
 );
-
-/** An admin's view: the Requests tab too. */
-export const Admin = () => (
-  <div style={{ display: "flex", flexDirection: "column", height: 640, width: 900, padding: 16 }}>
-    <SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />
-  </div>
-);
-Admin.loaders = [
-  async () => {
-    useAccount.setState({ userData: { admin: true } as never });
-    return {};
-  },
-];

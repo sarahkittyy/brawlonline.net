@@ -32,7 +32,6 @@ import { ModVersionsPage } from "./mod_versions/mod_versions_page";
 import { SETTINGS_SECTION } from "./paths";
 import { ReplaysGroup } from "./replay_settings/replay_settings";
 import { SettingsPage } from "./settings_page";
-import { SkinsGroup } from "./skins_settings/skins_settings";
 import { ChatGroup, DiscordGroup, QuickChatGroup, SpectateGroup } from "./social_settings/social_settings";
 import { TrainingSettings } from "./training_settings/training_settings";
 import type { SettingsEntry } from "./types";
@@ -51,7 +50,6 @@ export function createSettingsPage(): { Page: React.ComponentType } {
             <>
               <InputDelaySetting />
               <GeckoCodesGroup />
-              <SkinsGroup />
             </>
           ),
         },

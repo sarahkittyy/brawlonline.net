@@ -102,17 +102,6 @@ pub const SD_LISTING_FETCH_WINDOWS: [Window; 2] = [Window::new(60, HOUR), Window
 /// Brawl game whose save changed) per account: 30 per hour and 100 per day.
 pub const ROOM_SAVE_UPLOAD_WINDOWS: [Window; 2] = [Window::new(30, HOUR), Window::new(100, DAY)];
 
-/// Catalog skin files a launcher fetches (`GET /v1/skins/files/<sha256>`: costumes and pictures,
-/// fetched while the launcher is idle up to its cache size, 250 MB by default, about 400 costumes)
-/// per account: 1500 per hour and 6000 per day.
-pub const SKIN_FETCH_WINDOWS: [Window; 2] = [Window::new(1500, HOUR), Window::new(6000, DAY)];
-
-/// Catalog listings (`GET /v1/skins/catalog`) per account: 300 per hour.
-pub const SKIN_LIST_WINDOWS: [Window; 1] = [Window::new(300, HOUR)];
-
-/// Skin requests (`POST /v1/skins/requests`) per account: 20 per day.
-pub const SKIN_REQUEST_WINDOWS: [Window; 1] = [Window::new(20, DAY)];
-
 /// Lobby saves a starter's launcher fetches (`GET /v1/room-saves/<key>`, at each join of a lobby)
 /// per account: 120 per hour and 600 per day.
 pub const ROOM_SAVE_FETCH_WINDOWS: [Window; 2] = [Window::new(120, HOUR), Window::new(600, DAY)];

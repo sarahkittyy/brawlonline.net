@@ -2,7 +2,6 @@ import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
-  ApproveResult,
   HdTexturesProgress,
   HdTexturesState,
   ImportResult,
@@ -12,8 +11,6 @@ import type {
   ListingSource,
   SkinPreviewRequest,
   SkinPreviewResult,
-  SkinRequest,
-  SkinsCacheState,
 } from "./types";
 
 export const ipc_skinsSlotCount = makeEndpoint.main("skins_slotCount", <{ kind: number }>_, <{ count: number }>_);
@@ -86,18 +83,6 @@ export const ipc_skinsImportLink = makeEndpoint.main(
   <{ result: ImportResult }>_,
 );
 
-export const ipc_skinsRequest = makeEndpoint.main(
-  "skins_request",
-  <{ url: string; kind?: number }>_,
-  <SuccessPayload>_,
-);
-
-export const ipc_skinsRequests = makeEndpoint.main("skins_requests", <EmptyPayload>_, <{ requests: SkinRequest[] }>_);
-
-export const ipc_skinsRequestReject = makeEndpoint.main("skins_requestReject", <{ id: number }>_, <SuccessPayload>_);
-
-export const ipc_skinsApprove = makeEndpoint.main("skins_approve", <{ id?: number; url: string }>_, <ApproveResult>_);
-
 export const ipc_skinsThumbs = makeEndpoint.main(
   "skins_thumbs",
   <{ shas: string[] }>_,
@@ -112,12 +97,3 @@ export const ipc_skinsThumbReadyEvent = makeEndpoint.renderer(
 );
 
 export const ipc_skinsHdProgressEvent = makeEndpoint.renderer("skins_hdProgress", <{ progress: HdTexturesProgress }>_);
-
-// Settings > Skins (skins online, docs/design/skins-sync.md).
-export const ipc_skinsCacheState = makeEndpoint.main("skins_cacheState", <EmptyPayload>_, <SkinsCacheState>_);
-
-export const ipc_skinsCacheClear = makeEndpoint.main(
-  "skins_cacheClear",
-  <EmptyPayload>_,
-  <SkinsCacheState & { cleared: boolean }>_,
-);

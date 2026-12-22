@@ -1,9 +1,6 @@
-//! The checks of a downloaded catalog skin (docs/design/skins-sync.md §4): the file is the one
-//! asked for, passes the server's `skin_check` within its fighter's limit (what the game's memory
-//! holds, `skin_check::max_unpacked`), and has exactly the skeleton of the stock costume it stands
-//! in for on this card.
+//! The build's stock costumes, whose skeleton a skin is checked against (pack.rs): a skin may show
+//! online only with exactly the skeleton of the costume it stands in for.
 
-use super::{sha256_hex, SkinRef};
 use crate::costume_slots::{costume_file_path, kind_for_cosmetic, masq_path, parse_masq};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use skin_check::Costume;
@@ -15,19 +12,6 @@ use std::sync::{Arc, Mutex};
 pub trait Stock: Send + Sync {
     /// The stock costume of `fighter`'s CSS slot `base_slot`, checked.
     fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<Costume>, String>;
-}
-
-/// `bytes` received for `skin`: Ok when this machine may load it in place of the base slot.
-pub fn check_received(bytes: &[u8], skin: &SkinRef, stock: &dyn Stock) -> Result<(), String> {
-    if bytes.len() as u64 != skin.size {
-        return Err(format!("{} bytes where the server listed {}", bytes.len(), skin.size));
-    }
-    if sha256_hex(bytes) != skin.sha256 {
-        return Err("not the file that was asked for".into());
-    }
-    let costume = skin_check::check_costume_for(bytes, skin.fighter).map_err(|e| e.to_string())?;
-    let base = stock.base(skin.fighter, skin.base_slot)?;
-    skin_check::same_skeletons(&costume, &base)
 }
 
 /// The stock costumes on a card (Project+'s layout: Masquerade's lists, `costume_slots`), read once
@@ -77,7 +61,7 @@ impl Stock for CardStock {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::sync::testing::temp_dir;
+    use crate::online::testing::temp_dir;
     use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
     use skin_check::fixtures::{bones, costume, lz11_literals, Bone};
 
@@ -101,10 +85,6 @@ pub(crate) mod tests {
         lz11_literals(&costume(&b, fill))
     }
 
-    pub fn shared(file: &[u8], base_slot: u8) -> SkinRef {
-        SkinRef { sha256: sha256_hex(file), fighter: 0, base_slot, size: file.len() as u64 }
-    }
-
     impl Stock for FakeStock {
         fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<Costume>, String> {
             if fighter != 0 || base_slot > 1 {
@@ -112,40 +92,6 @@ pub(crate) mod tests {
             }
             Ok(Arc::new(skin_check::check_costume(&stock_file(base_slot)).unwrap()))
         }
-    }
-
-    #[test]
-    fn a_recolour_of_its_base_slot_passes() {
-        let stock = FakeStock;
-        for slot in [0, 1] {
-            let file = skin_file(slot, 7);
-            check_received(&file, &shared(&file, slot), &stock).unwrap();
-        }
-    }
-
-    #[test]
-    fn another_slots_skeleton_is_refused() {
-        let stock = FakeStock;
-        let file = skin_file(1, 7);
-        let err = check_received(&file, &shared(&file, 0), &stock).unwrap_err();
-        assert!(err.contains("differs"), "{err}");
-    }
-
-    #[test]
-    fn the_wrong_bytes_or_size_or_a_larger_unpacked_file_are_refused() {
-        let file = skin_file(0, 7);
-        let mut other = shared(&file, 0);
-        other.sha256 = sha256_hex(b"x");
-        assert!(check_received(&file, &other, &FakeStock).unwrap_err().contains("asked for"));
-        let mut short = shared(&file, 0);
-        short.size -= 1;
-        assert!(check_received(&file, &short, &FakeStock).is_err());
-        // Over Kirby's limit (his largest stock costume), as a plain ARC.
-        let mut big = costume(&bones(3), 0);
-        big.resize(skin_check::max_unpacked(6).unwrap() + 1, 0);
-        let kirby = SkinRef { sha256: sha256_hex(&big), fighter: 6, base_slot: 0, size: big.len() as u64 };
-        let err = check_received(&big, &kirby, &FakeStock).unwrap_err();
-        assert!(err.contains("unpacks to"), "{err}");
     }
 
     #[test]
@@ -168,10 +114,10 @@ pub(crate) mod tests {
         vol.close().unwrap();
 
         let stock = CardStock::new(&card, "/Project+");
-        let file = skin_file(1, 9);
-        check_received(&file, &shared(&file, 1), &stock).unwrap();
-        assert!(check_received(&file, &shared(&file, 0), &stock).is_err());
-        assert!(check_received(&file, &shared(&file, 2), &stock).unwrap_err().contains("no such costume"));
+        let skin = skin_check::check_costume(&skin_file(1, 9)).unwrap();
+        assert_eq!(skin_check::same_skeletons(&skin, &stock.base(0, 1).unwrap()), Ok(()));
+        assert!(skin_check::same_skeletons(&skin, &stock.base(0, 0).unwrap()).is_err());
+        assert!(stock.base(0, 2).err().unwrap().contains("no such costume"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

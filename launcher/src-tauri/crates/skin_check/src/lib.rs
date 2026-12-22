@@ -1,7 +1,5 @@
-//! Checks a costume file, a player's skin, before another player's game loads it
-//! (docs/design/skins-sync.md section 4). The same source runs on the server, when a skin is
-//! uploaded, and in every launcher that downloads one (ppo-skins depends on this crate by path), so
-//! both refuse the same files.
+//! Checks a costume file, a player's skin, before the game loads it (docs/design/skins-library.md
+//! §10).
 //!
 //! A costume is `Fit<Name><NN>.pac`: an ARC archive of BRRES files (models, textures, animations),
 //! as Project+ ships it LZ77-compressed (type 0x11) or plain. What is checked:
@@ -13,7 +11,7 @@
 //! - LZ77 0x10/0x11: inflated with bounds, the output exactly the header's size, the input used up
 //!   but for a little padding;
 //! - the ARC: at most [`MAX_ENTRIES`] entries, each inside the file; an entry is empty, a BRRES, or
-//!   small misc data (kind 1, as Ivysaur's costumes have), which the receiving launcher requires to be
+//!   small misc data (kind 1, as Ivysaur's costumes have), which must be
 //!   the stock costume's bytes ([`same_skeletons`]);
 //! - every BRRES: its root and resource groups, names and sub-files inside it, each sub-file's back
 //!   offset to the BRRES right, only the kinds a costume has; TEX0 and PLT0 pixel data inside them;
@@ -23,7 +21,7 @@
 //!
 //! The skeleton of each model is kept as canonical bytes ([`Model::skeleton`]): bone names,
 //! parents, transform flags, billboard mode, scale/rotation/translation and both matrices, so a
-//! receiver can require a skin to have exactly the stock skeleton of the costume it stands in for.
+//! check can require a skin to have exactly the stock skeleton of the costume it stands in for.
 //! Mesh, materials and textures may differ; the bones' bounding boxes and visibility bits (which
 //! follow the mesh) are left out.
 //!
@@ -132,7 +130,7 @@ const BONE_SIZE: usize = 0xD0;
 pub enum Refusal {
     /// The stored file is larger than [`MAX_STORED`] (its size).
     TooLarge(usize),
-    /// Unpacked larger than [`MAX_UNPACKED`] or than the receiver's limit (its unpacked size).
+    /// Unpacked larger than [`MAX_UNPACKED`] or than the caller's limit (its unpacked size).
     UnpackedTooLarge(usize),
     /// The LZ77 stream is broken.
     Compression(&'static str),

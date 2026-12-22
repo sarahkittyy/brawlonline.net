@@ -172,9 +172,6 @@ Rules:
   | Bug reports (`POST /v1/bug-reports`) | IP | 5 per hour, 20 per day. Each can carry one zip of up to `BUG_REPORT_MAX_LOGS_BYTES` |
   | SD card listings, upload (`PUT /v1/sd-cards/<root>/listing`) | account | 30 per hour, 100 per day |
   | SD card listings, fetch (`GET /v1/sd-cards/<root>/listing`) | account | 60 per hour, 300 per day |
-  | Skin catalog files (`GET /v1/skins/files/<sha256>`; docs/design/skins-sync.md) | account | 1,500 per hour, 6,000 per day |
-  | Skin catalog list (`GET /v1/skins/catalog`) | account | 300 per hour |
-  | Skin requests (`POST /v1/skins/requests`) | account | 20 per day |
 
   Worst case for one IP: 10 verification emails a day. For one inbox: 1 + 5 verification emails (one account per address) and 5 reset emails a day. The two global shares add up to `MAIL_DAILY_LIMIT`, so accounts never sends more than that per UTC day. Set it below the provider's quota, with room for `admin user reset-password --send-email` (a separate process with its own count).
 - **Email**: an SMTP provider (`MAILER=smtp`), Brevo's HTTP API (`MAILER=brevo`) or Resend's (`MAILER=resend`) in production, with a daily cap per process (`MAIL_DAILY_LIMIT`, default 90, split as above). A `Mailer` trait has SMTP, Brevo, Resend, stdout, file and in-memory implementations, and `mail::from_config` is the one place that picks one: `accounts` and the admin CLI's `reset-password --send-email` build their mailer from the same settings. Tests only use the in-memory and file mailers, plus the SMTP client against a local fake server (`crates/fakesmtp`) and the Brevo and Resend clients against local fake HTTP servers.
@@ -321,13 +318,6 @@ The launcher's bug icon (next to the profile in the header) opens a popup: the p
 - Limits: one zip at most `BUG_REPORT_MAX_LOGS_BYTES` (32 MiB), all zips at most `BUG_REPORTS_MAX_TOTAL_BYTES` (4 GiB; past it a zip is refused with 507 and the text is still kept), 5000 characters of text, the per-IP rate limit above.
 - `admin bug list` / `bug show ID` / `bug resolve ID [--note]` / `bug reopen ID` / `bug delete ID...` / `bug clear --yes` (below). Resolving keeps the zip; delete and clear remove the rows and their zips.
 - The Discord bot reads them with its `BOT_FEED_TOKEN` (404 for anyone else): `GET /v1/bot/bug-reports?after=<id>` → `{reports, lastId}` (id, time, the account's name and code, launcher version, platform, text, zip size; no email), listing only settled reports (zip in, or past the hour) and none after one that is not; `GET /v1/bot/bug-reports/{id}/logs` → the zip. The bot posts the Android phones' reports with their zips in a channel the Android app's maintainer reads (bug report #565, 2026-12-10).
-
-## Skin catalog
-
-Admin-curated skins every machine of a match may show (`migrations/0066_skins.sql`, `accounts::skins`, `docs/design/skins-sync.md` §5): admins upload a bundle's files (`PUT /v1/admin/skins/files/<sha256>`) and publish its manifest (`POST /v1/admin/skins/catalog`), usually from the launcher's Requests view; signed-in players list the catalog and fetch its files. Files are kept by SHA-256 in `skin_files` (a costume passes `skin_check`); the nightly backup leaves their rows out and keeps the entries and their sources.
-
-- `admin skins list [--all]` / `skins remove ID [--reason]` / `skins restore ID`.
-- `admin skins export OUT.json [--files DIR]` / `skins import IN.json [--files DIR] [--dry-run]`: the catalog (removed entries too) with its sources, and the files by hash with `--files`. Import keeps each id where it is free, skips costumes already listed and names the files the target lacks. This is how the staging catalog moves to prod.
 
 ## Blog
 

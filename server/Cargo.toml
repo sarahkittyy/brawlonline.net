@@ -8,7 +8,6 @@ members = [
     "crates/mmclient",
     "crates/e2e",
     "crates/fakesmtp",
-    "crates/skin_check",
 ]
 
 [workspace.package]
@@ -25,7 +24,6 @@ mm = { path = "crates/mm" }
 mmclient = { path = "crates/mmclient" }
 e2e = { path = "crates/e2e" }
 fakesmtp = { path = "crates/fakesmtp" }
-skin_check = { path = "crates/skin_check" }
 
 anyhow = "1"
 argon2 = { version = "0.5", features = ["std"] }

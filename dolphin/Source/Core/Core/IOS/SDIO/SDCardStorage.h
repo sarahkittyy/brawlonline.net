@@ -63,10 +63,10 @@ private:
 // another, inside the card. Version 2 ("BOSDOVL2", u32 range count, u32 file count, then the files'
 // paths, each a u16 length and UTF-8, then the ranges) can also take a range's bytes from one of
 // the files: (u64 offset, u32 length, u32 file index, u64 offset in the file); a file index of
-// 0xFFFFFFFF is literal bytes as in version 1. Those files are read when the game reads their
-// range, so they may come later than the overlay (the catalog skins the launcher fetches while
-// Dolphin runs, docs/design/skins-sync.md): a missing or short file reads as zeros. The game's own
-// writes (none unless [Core] WiiSDCardAllowWrites) land in memory and are gone when it closes.
+// 0xFFFFFFFF is literal bytes as in version 1 (the launcher's skins of the player,
+// docs/design/skins-library.md §8). Those files are read when the game reads their range: a missing
+// or short file reads as zeros. The game's own writes (none unless [Core] WiiSDCardAllowWrites) land
+// in memory and are gone when it closes.
 class SDCardOverlayStorage final : public SDCardStorage
 {
 public:

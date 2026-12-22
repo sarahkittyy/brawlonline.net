@@ -11,8 +11,8 @@
 //! then the ranges) also has ranges whose bytes Dolphin reads from a file on this machine when the
 //! game reads them: u64 offset, u32 length, u32 file index, u64 offset in the file (a file index of
 //! 0xFFFFFFFF: literal bytes follow, as in version 1). A missing or short file reads as zeros. Play
-//! puts catalog skins on the card that way (docs/design/skins-sync.md): every one the launcher
-//! knows has its file on the card from boot, and the game opens one only once it is downloaded.
+//! puts the player's own skins on the card for online matches that way (online::play_files), from the
+//! library's files.
 
 use ppo_brawl_assets::fat32::read_at;
 use ppo_brawl_assets::fat32_writer::{Fat32Volume, VolumeIo};

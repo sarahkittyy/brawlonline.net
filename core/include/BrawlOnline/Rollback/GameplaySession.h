@@ -395,9 +395,6 @@ struct LockIn
   // The controller port (0-3) whose START locked in; the match plays the local player from it.
   // Local only (not sent to the peer). Anything else: none (ConnectOptions::local_pad).
   u8 local_pad = 0xFF;
-  // The skin of our server's catalog this player locked in with (Online/Skins.h; "sk"), 0 none.
-  // `costume` is then the stock slot it stands in for, which every machine plays without it.
-  u32 skin = 0;
 };
 void SetLocalLock(const LockIn& lock);
 
@@ -409,9 +406,6 @@ struct LobbyPlayer
   PortValues port_values{};
   u8 team = NO_TEAM;  // in a team battle (MatchSetup / Lobby `teams`), else NO_TEAM
   PortExtra port_extra{};
-  // The catalog skin the host gave this player for the game (every machine said it has the
-  // file), 0 none: the plugin's SKINS portSkin.
-  u32 skin = 0;
 };
 
 // A game that starts again after a desync (SetDesyncRecovery; docs/game-code.md, desync
@@ -761,7 +755,6 @@ struct PlaybackView
   bool starting = false;       // armed, its match not started yet (the game is on its way to it)
   bool stopping = false;       // PlaybackStopping
   bool buffering = false;      // a live game out of frames: it stands still until more come
-  std::array<u32, 4> skins{};  // catalog skins per port, as the host agreed them (0 = none)
 };
 PlaybackView GetPlaybackView();
 // For the harness and the launcher: phase, frame, last frame, desync, error.

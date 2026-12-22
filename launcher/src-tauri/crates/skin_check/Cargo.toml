@@ -1,0 +1,12 @@
+[package]
+name = "skin_check"
+description = "Checks a costume file (a skin) before the game loads it: sizes, LZ77, ARC, BRRES, MDL0 bounds and the skeleton (docs/design/skins-library.md §10). No dependencies."
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+rust-version = "1.85"
+publish = false
+
+[features]
+# fixtures: costume files built from scratch, for other crates' tests.
+fixtures = []

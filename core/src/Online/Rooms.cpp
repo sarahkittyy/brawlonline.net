@@ -29,7 +29,6 @@
 #include "Core/Core.h"
 #include "BrawlOnline/Online/Chat.h"
 #include "BrawlOnline/Online/GameAlive.h"
-#include "BrawlOnline/Online/Skins.h"
 #include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/GameSetup.h"
 #include "BrawlOnline/Online/GameSwitchKept.h"
@@ -1306,15 +1305,6 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
       std::lock_guard alk(s_activity_mutex);
       o["scene"] = s_scene.empty() ? picojson::value() : picojson::value(s_scene);
       o["game"] = busy.in_match ? s_game : picojson::value();
-    }
-    // Catalog skins other players locked in that this machine lacks: the launcher fetches them for
-    // the next games (docs/design/skins-sync.md).
-    if (const auto wanted = Online::Skins::Wanted(); !wanted.empty())
-    {
-      picojson::array a;
-      for (const u32 id : wanted)
-        a.emplace_back(static_cast<double>(id));
-      o["skinsWanted"] = picojson::value(a);
     }
     content_key = picojson::value(o).serialize();
     if (!force && content_key == s.status_written && now - s.status_at < STATUS_EVERY)

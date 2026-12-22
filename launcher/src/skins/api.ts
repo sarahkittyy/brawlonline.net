@@ -1,8 +1,5 @@
 /* eslint-disable import/no-default-export */
 import {
-  ipc_skinsApprove,
-  ipc_skinsCacheClear,
-  ipc_skinsCacheState,
   ipc_skinsHdCancel,
   ipc_skinsHdInstall,
   ipc_skinsHdProgressEvent,
@@ -17,9 +14,6 @@ import {
   ipc_skinsListing,
   ipc_skinsListingInstall,
   ipc_skinsPreview,
-  ipc_skinsRequest,
-  ipc_skinsRequestReject,
-  ipc_skinsRequests,
   ipc_skinsSetCustomTextures,
   ipc_skinsSlotCount,
   ipc_skinsStopPreview,
@@ -99,20 +93,6 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsImportLink.renderer!.trigger({ url });
     return result.result;
   },
-  async requestSkin(url, kind) {
-    await ipc_skinsRequest.renderer!.trigger({ url, kind });
-  },
-  async requests() {
-    const { result } = await ipc_skinsRequests.renderer!.trigger({});
-    return result.requests;
-  },
-  async rejectRequest(id) {
-    await ipc_skinsRequestReject.renderer!.trigger({ id });
-  },
-  async approve(url, id) {
-    const { result } = await ipc_skinsApprove.renderer!.trigger({ url, id });
-    return result;
-  },
   async thumbnails(shas) {
     const { result } = await ipc_skinsThumbs.renderer!.trigger({ shas });
     return result.thumbs;
@@ -122,14 +102,6 @@ const skinsApi: SkinsApi = {
       handle(sha256, url);
     });
     return destroy;
-  },
-  async cacheState() {
-    const { result } = await ipc_skinsCacheState.renderer!.trigger({});
-    return result;
-  },
-  async clearCache() {
-    const { result } = await ipc_skinsCacheClear.renderer!.trigger({});
-    return result;
   },
 };
 

@@ -80,8 +80,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -177,8 +175,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -272,8 +268,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -367,8 +361,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -464,8 +456,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -561,8 +551,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -658,8 +646,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -758,8 +744,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -858,8 +842,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -958,8 +940,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1064,8 +1044,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1167,8 +1145,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1272,8 +1248,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1375,8 +1349,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1489,8 +1461,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1607,8 +1577,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1724,8 +1692,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1830,8 +1796,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -1939,8 +1903,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2061,8 +2023,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2186,8 +2146,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2300,8 +2258,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2417,8 +2373,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2518,8 +2472,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2635,8 +2587,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2751,8 +2701,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2866,8 +2814,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -2987,8 +2933,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3097,8 +3041,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3210,8 +3152,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3329,8 +3269,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3456,8 +3394,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3581,8 +3517,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3704,8 +3638,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3831,8 +3763,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -3959,8 +3889,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -4084,8 +4012,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -4209,8 +4135,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -4335,8 +4259,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -4464,8 +4386,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -4565,8 +4485,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {
@@ -4677,8 +4595,6 @@
      "redFlashLCancel": false,
      "holdToPause": false,
      "enableStreamGames": true,
-     "showOthersSkins": true,
-     "skinsCacheMb": 250,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
      "inputDisplay": {

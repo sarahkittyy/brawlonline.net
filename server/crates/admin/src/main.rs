@@ -86,9 +86,6 @@ enum Cmd {
     /// Ranked: ranks and placement (docs/design/ranked-tiers.md).
     #[command(subcommand)]
     Ranked(RankedCmd),
-    /// The skin catalog (docs/design/skins-sync.md): list, remove, restore, export, import.
-    #[command(subcommand)]
-    Skins(admin::skins::SkinsCmd),
     /// Cooldowns: a time an account may not search Ranked. The server starts some itself (Ranked
     /// sets cancelled for desyncs against two opponents in 24 h: 12 h). DURATION as 12h, 24h,
     /// 5h30m, 60s or 2d.
@@ -923,7 +920,6 @@ async fn main() -> anyhow::Result<()> {
         Cmd::Icon(cmd) => badges::icon(&pool, &actor, cmd).await?,
         Cmd::Changelog(cmd) => changelog::run(&pool, &actor, cmd).await?,
         Cmd::Games(cmd) => admin::games::run(&pool, &actor, cmd).await?,
-        Cmd::Skins(cmd) => admin::skins::run(&pool, &actor, cmd).await?,
         Cmd::Badge(cmd) => badges::badge(&pool, &actor, cmd).await?,
         Cmd::MainIcon(cmd) => badges::main_icon(&pool, &actor, cmd).await?,
         Cmd::Stats { days, offset, mm_status_url, game } => {

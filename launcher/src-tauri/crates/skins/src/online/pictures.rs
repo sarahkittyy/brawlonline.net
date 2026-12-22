@@ -1,11 +1,11 @@
-//! A skin's pictures in a match (docs/design/skins-sync.md §10): one small BRRES per skin, kept in
+//! A skin's pictures in a match (docs/design/skins-library.md §8): one small BRRES per skin, kept in
 //! `<userData>/skins/pictures/<costume sha256>.brres` and named in `Online/skins.json`; Dolphin
 //! copies it into the game's memory for a port that plays the skin (GameBridge
 //! SyncSkinPictures), and the game plugin (skins.cpp) shows it instead of the stock battle
 //! portrait and stock icons. Textures by role, not by the game's names (the plugin knows the
 //! port, so the base slot never matters here):
 //!
-//! - `bp` battle portrait, 96x112 (the bundle's at most; P+'s own are 48x56);
+//! - `bp` battle portrait, 96x112 (P+'s own are 48x56);
 //! - `stc` stock icon, 32x32;
 //! - `csp` CSS portrait, 128x160 (carried for the CSS; the plugin does not show it yet).
 //!
@@ -24,8 +24,8 @@ pub const BP_SIZE: (u32, u32) = (96, 112);
 pub const STC_SIZE: (u32, u32) = (32, 32);
 pub const CSP_SIZE: (u32, u32) = (128, 160);
 
-/// Where the pictures files are kept, `<userData>/skins/pictures/<costume sha256>.brres` (the
-/// catalog's when fetched, the library's when Play starts).
+/// Where the pictures files are kept, `<userData>/skins/pictures/<costume sha256>.brres`, made when
+/// Play starts.
 pub fn pictures_dir(user_data: &Path) -> PathBuf {
     user_data.join("skins").join("pictures")
 }
@@ -47,8 +47,8 @@ pub fn write(dir: &Path, sha256: &str, file: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, host_path(dir, sha256))
 }
 
-/// Deletes the pictures files of skins in neither the cache nor the library (`keep`); only while
-/// no game runs (Play's start).
+/// Deletes the pictures files of skins not in the library (`keep`); only while no game runs (Play's
+/// start).
 pub fn prune(dir: &Path, keep: &HashSet<String>) {
     let Ok(read) = std::fs::read_dir(dir) else { return };
     for f in read.flatten() {
@@ -79,13 +79,6 @@ pub fn pictures_file(csp: Option<&Image>, stc: Option<&Image>, bp: Option<&Image
         return Err(format!("The pictures file is {} bytes, over {PICTURES_SIZE}", file.len()));
     }
     Ok(Some(file))
-}
-
-/// [`pictures_file`] from the PNGs (each optional; one that doesn't decode is left out).
-pub fn pictures_from_png(csp: Option<&[u8]>, stc: Option<&[u8]>, bp: Option<&[u8]>) -> Result<Option<Vec<u8>>, String> {
-    let decode = |b: Option<&[u8]>| b.and_then(|b| crate::import::decode_png(b).ok());
-    let (csp, stc, bp) = (decode(csp), decode(stc), decode(bp));
-    pictures_file(csp.as_ref(), stc.as_ref(), bp.as_ref())
 }
 
 #[cfg(test)]
@@ -124,7 +117,7 @@ mod tests {
 
     #[test]
     fn kept_by_costume_and_pruned() {
-        let dir = crate::sync::testing::temp_dir("pictures");
+        let dir = crate::online::testing::temp_dir("pictures");
         let (a, b) = ("a".repeat(64), "b".repeat(64));
         write(&dir, &a, b"bres1").unwrap();
         write(&dir, &b, b"bres2").unwrap();

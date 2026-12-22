@@ -583,24 +583,24 @@ namespace OnlineMatch {
             const bool replay = OnlineMenu::playsReplay();
             const bool ownSlot = !OnlineMenu::nobodyPlaysHere() && me < 4;
             const u16* names[4] = {NULL, NULL, NULL, NULL};
-            // A skin (Skins, PPOM SKINS) takes the place of the player's tag: a record named with
+            // This player's skin (Skins, PPOM SKINS) takes the place of their tag: a record named with
             // its marker, so P+'s loader opens the skin's file the launcher put on the card.
-            static u16 skinNames[4][PPOM::TAG_CHARS + 1];
-            bool skinned[4] = {false, false, false, false};
+            static u16 skinName[PPOM::TAG_CHARS + 1];
+            bool skinned = false;   // (this player's own port)
             for (int i = 0; i < se.numPlayers && i < 4; i++) {
                 if (!se.players[i].present) continue;
-                if (Skins::tagName(i, ownSlot && !replay && i == me, skinNames[i])) {
-                    names[i] = skinNames[i];
-                    skinned[i] = true;
+                if (ownSlot && !replay && i == me && Skins::tagName(skinName)) {
+                    names[i] = skinName;
+                    skinned = true;
                 } else if ((se.players[i].pv.flags & PPOM::PV_TAG) && !(ownSlot && i == me)) {
                     names[i] = se.players[i].pv.tag;
                 }
             }
-            for (int i = 0; i < 4; i++) Skins::setPictures(i, skinned[i] ? skinNames[i] : NULL);
+            for (int i = 0; i < 4; i++) Skins::setPictures(i, skinned && i == me ? skinName : NULL);
             u8 tags[4];
             u8 renamed = 0;
             OnlineMenu::tagRecords(names, tags, &renamed);
-            if (ownSlot && me < se.numPlayers && se.players[me].present && !skinned[me] &&
+            if (ownSlot && me < se.numPlayers && se.players[me].present && !skinned &&
                 (se.players[me].pv.flags & PPOM::PV_TAG))
                 tags[me] = OnlineMenu::lockedTagRecord();
             // The only fighter loaded before an online match is the lock-in's in slot 0 (the

@@ -27,7 +27,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "skin_check",
  "sqlx",
  "subtle",
  "thiserror",
@@ -59,11 +58,8 @@ dependencies = [
  "e2e",
  "fakesmtp",
  "mm",
- "reqwest",
  "serde",
  "serde_json",
- "sha2",
- "skin_check",
  "sqlx",
  "tokio",
  "uuid",
@@ -681,7 +677,6 @@ dependencies = [
  "reqwest",
  "serde_json",
  "sha2",
- "skin_check",
  "sqlx",
  "tokio",
  "uuid",
@@ -2264,10 +2259,6 @@ name = "simdutf8"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
-
-[[package]]
-name = "skin_check"
-version = "0.1.0"
 
 [[package]]
 name = "slab"

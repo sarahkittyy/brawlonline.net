@@ -16,16 +16,15 @@ extern "C" struct SkinPicsDebug {
     u32 off;         // 1: the memory for them is not there on this boot (not P+'s MEM2)
 } g_skinPics = {0, 0, 0, 0, 0, {0, 0, 0, 0}, {0, 0, 0, 0}, 0};
 
-// Skins in online matches (card 2202, docs/design/skins-sync.md Â§5). The launcher gives each of
-// this machine's extra CSS slots (the skin library's, past the stock list) a map entry in SKINS:
-// the stock slot it stands in for and, for a skin of our server's catalog, its id. The lock-in
-// carries the stock slot, so no other machine ever sees a slot it does not have; the skin goes
-// to the game through P+'s Tag Based Costumes (online_match.cpp): a lent tag record whose name
-// is a marker makes P+'s loader open Fit<Name>$<the name in hex>.pac, which the launcher put on
-// the card, and keep the plain costume when the card has none.
+// The player's own skins in online matches (docs/design/skins-library.md §8). The launcher gives each
+// of this machine's extra CSS slots (the skin library's, past the stock list) a map entry in SKINS:
+// the stock slot it stands in for. The lock-in carries the stock slot, so no other machine ever sees
+// a slot it does not have; on this machine the skin goes to the game through P+'s Tag Based Costumes
+// (online_match.cpp): a lent tag record whose name is a marker makes P+'s loader open
+// Fit<Name>$<the name in hex>.pac, which the launcher put on the card, and keep the plain costume
+// when the card has none.
 namespace Skins {
 
-    static u32 s_pendingSkin = 0;
     static u8 s_pendingSlot = 0;
 
     static void flush(void* p, u32 n)
@@ -38,15 +37,13 @@ namespace Skins {
 
     int lockCostume(u8 kind, int slot)
     {
-        s_pendingSkin = 0;
         s_pendingSlot = 0;
         const PPOM::Skins& k = PPOM::g_block.skins;
         int n = k.count < PPOM::SKIN_MAP ? k.count : PPOM::SKIN_MAP;
         for (int i = 0; i < n && slot >= 0; i++) {
             const PPOM::SkinSlot& e = k.map[i];
             if (e.kind != kind || e.slot != slot || e.baseSlot >= 0x20) continue;
-            s_pendingSkin = e.catalogId & 0xFFFFFF;
-            s_pendingSlot = (s_pendingSkin || !(e.flags & PPOM::SKIN_SHOWN_ONLINE)) ? 0 : (u8)slot;
+            s_pendingSlot = (e.flags & PPOM::SKIN_SHOWN_ONLINE) ? (u8)slot : 0;
             return e.baseSlot;
         }
         return (slot >= 0 && slot < 0x20) ? slot : 0;
@@ -55,46 +52,29 @@ namespace Skins {
     void takeOwn(bool ready)
     {
         PPOM::Skins& k = PPOM::g_block.skins;
-        k.ownSkin = ready ? s_pendingSkin : 0;
         k.ownSlot = ready ? s_pendingSlot : 0;
-        flush(&k.ownSkin, 4);
         flush(&k.ownSlot, 1);
     }
 
-    bool tagName(int port, bool own, u16* out)
+    bool tagName(u16* out)
     {
-        const PPOM::Skins& k = PPOM::g_block.skins;
         memset(out, 0, (PPOM::TAG_CHARS + 1) * 2);
-        if (port < 0 || port >= PPOM::SESSION_PLAYERS) return false;
-        u32 id = k.portSkin[port] & 0xFFFFFF;
-        // This player's own catalog skin that not every machine had: shown here only, as a skin
-        // only this player has would be (the others play the stock slot).
-        if (own && !id) id = k.ownSkin & 0xFFFFFF;
-        else if (id && !((k.portOk >> port) & 1)) id = 0;
-        if (id) {
-            out[0] = PPOM::SKIN_MARK_CATALOG;
-            out[1] = (u16)(0xE000 | ((id >> 12) & 0xFFF));
-            out[2] = (u16)(0xE000 | (id & 0xFFF));
-            return true;
-        }
-        if (own && k.ownSlot) {
-            out[0] = PPOM::SKIN_MARK_LOCAL;
-            out[1] = (u16)(0xE000 | k.ownSlot);
-            return true;
-        }
-        return false;
+        const u8 slot = PPOM::g_block.skins.ownSlot;
+        if (!slot) return false;
+        out[0] = PPOM::SKIN_MARK_LOCAL;
+        out[1] = (u16)(0xE000 | slot);
+        return true;
     }
 
-    // ---- Pictures (docs/design/skins-sync.md §10) -------------------------------------------
+    // ---- Pictures (docs/design/skins-library.md §8) ------------------------------------------
     // A port that plays a skin shows the skin's battle portrait and stock icons, from the skin's
-    // pictures file, which the launcher made from the skin's own pictures (sync::pictures: a BRRES
+    // pictures file, which the launcher made from the skin's own pictures (online::pictures: a BRRES
     // with textures "bp" and "stc", C8 with their palettes). At the match's setup the plugin says
     // which skin each port plays (SKINS picsWant), and Dolphin copies that skin's file into the
-    // port's 64 KB buffer and says so (picsHave; GameBridge SyncSkinPictures), on every machine
-    // that has the skin. The buffers are at 0x937C0000, in the MEM2 past the plugin's pool that
-    // IOS keeps for itself on a Wii and Dolphin's never uses (PPOnlineLoader pluginHeap): no heap
-    // of the game's is touched, no file is read through the game, and nothing of it is in a
-    // match's saved state. Everything here only draws: a machine without the file shows the stock
+    // port's 64 KB buffer and says so (picsHave; GameBridge SyncSkinPictures). The buffers are at
+    // 0x937C0000, in the MEM2 past the plugin's pool that IOS keeps for itself on a Wii and
+    // Dolphin's never uses (PPOnlineLoader pluginHeap): no heap of the game's is touched, no file is
+    // read through the game, and nothing of it is in a match's saved state. Everything here only draws: a machine without the file shows the stock
     // pictures, and the match is the same.
     //
     // Brawl's HUD sets both through MuObject 0x800B7224(obj, material, texture name, ResFile*)
@@ -146,8 +126,7 @@ namespace Skins {
         if (port < 0 || port >= 4) return;
         PPOM::Skins& k = PPOM::g_block.skins;
         u32 key = 0;
-        if (name && name[0] == PPOM::SKIN_MARK_CATALOG) key = ((u32)(name[1] & 0xFFF) << 12) | (name[2] & 0xFFF);
-        else if (name && name[0] == PPOM::SKIN_MARK_LOCAL) key = PPOM::SKIN_PICS_OWN | (name[1] & 0xFF);
+        if (name && name[0] == PPOM::SKIN_MARK_LOCAL) key = PPOM::SKIN_PICS_OWN | (name[1] & 0xFF);
         if (!k.picsBase) key = 0;
         s_pics[port].key = 0;
         s_pics[port].res = 0;

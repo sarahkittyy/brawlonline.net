@@ -45,7 +45,7 @@ const LISTING: ListingPage = {
   more: false,
 };
 
-const { skins, openExternal, account } = vi.hoisted(() => {
+const { skins, openExternal } = vi.hoisted(() => {
   const skins = {
     library: vi.fn(),
     enableSkin: vi.fn(),
@@ -54,30 +54,22 @@ const { skins, openExternal, account } = vi.hoisted(() => {
     listing: vi.fn(),
     installListing: vi.fn(),
     importLink: vi.fn(),
-    requestSkin: vi.fn(),
-    requests: vi.fn(),
-    rejectRequest: vi.fn(),
-    approve: vi.fn(),
     thumbnails: vi.fn(),
     onThumbnail: vi.fn(),
   };
-  const account = { admin: false };
   const openExternal = vi.fn(async (_url: string) => undefined);
   (window as any).launcher = {
     skins,
     shell: { openExternal },
     utils: { getFilePath: (f: File) => `C:/skins/${f.name}` },
   };
-  return { skins, openExternal, account };
+  return { skins, openExternal };
 });
-
-vi.mock("@/lib/hooks/use_account", () => ({ useIsAdmin: () => account.admin }));
 
 let thumbHandler: ((sha: string, url: string | null) => void) | null = null;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  account.admin = false;
   let lib = [METAL, ODD];
   skins.library.mockImplementation(async () => ({ skins: lib, folder: "C:/u/skins/library" }));
   skins.enableSkin.mockImplementation(async (sha: string, on: boolean) => {
@@ -99,15 +91,6 @@ beforeEach(() => {
   skins.importLink.mockImplementation(
     async (): Promise<ImportResult> => ({ added: [skin({ sha256: "d".repeat(64), name: "Linked" })], refused: [] }),
   );
-  skins.requestSkin.mockImplementation(async () => undefined);
-  skins.requests.mockImplementation(async () => [
-    { id: 7, url: "https://gamebanana.com/mods/1", fighter: 0, kind: 0, count: 2, at: 1 },
-  ]);
-  skins.rejectRequest.mockImplementation(async () => undefined);
-  skins.approve.mockImplementation(async () => ({
-    published: [{ sha256: "e".repeat(64), name: "A", size: 1, id: 3 }],
-    offline: [],
-  }));
   skins.installListing.mockImplementation(
     async (): Promise<ImportResult> => ({ added: [skin({ sha256: "c".repeat(64), name: "Gold Mario" })], refused: [] }),
   );
@@ -172,13 +155,10 @@ describe("SkinsLibrary", () => {
     expect(items()[0].className).toMatch(/row/);
   });
 
-  it("marks catalog, client-side and offline-only skins", async () => {
+  it("marks the skins that only play offline", async () => {
     skins.library.mockImplementation(async () => ({
       skins: [
-        skin({
-          source: { kind: "catalog", id: 5 },
-          checks: { bones: "same", unpacked: 1, fits: true, verdict: "safe" },
-        }),
+        skin({ checks: { bones: "same", unpacked: 1, fits: true, verdict: "safe" } }),
         skin({
           sha256: "f".repeat(64),
           name: "Other",
@@ -189,22 +169,22 @@ describe("SkinsLibrary", () => {
     }));
     render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
     await waitFor(() => expect(items()).toHaveLength(2));
-    const [catalog, other] = items();
-    expect(within(catalog).getByTestId("skin-catalog")).toBeTruthy();
-    expect(within(catalog).queryByTestId("skin-offline-only")).toBeNull();
-    expect(within(other).getByTestId("skin-client-side")).toBeTruthy();
+    expect(screen.getByTestId("skin-client-side")).toBeTruthy();
+    const [safe, other] = items();
+    expect(within(safe).queryByTestId("skin-offline-only")).toBeNull();
     // Another skeleton: it can be turned on (offline), and says so.
     expect(within(other).getByTestId("skin-offline-only")).toBeTruthy();
     expect(within(other).getByRole("checkbox")).toBeTruthy();
   });
 
-  it("installs from the fighter's list: the catalog first, then GameBanana", async () => {
+  it("installs from the fighter's list on GameBanana or Brawl Mart", async () => {
     render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
     fireEvent.click(screen.getByTestId("skins-tab-install"));
-    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(0, 1, "popular", "catalog"));
+    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(0, 1, "popular", "gamebanana"));
+    fireEvent.click(screen.getByTestId("skins-source-brawlMart"));
+    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(0, 1, "popular", "brawlMart"));
     fireEvent.click(screen.getByTestId("skins-source-gamebanana"));
     const entry = await screen.findByTestId("listing-item");
-    expect(skins.listing).toHaveBeenCalledWith(0, 1, "popular", "gamebanana");
     expect(within(entry).getByText("Gold Mario")).toBeTruthy();
     within(entry).getAllByRole("button")[0].click();
     expect(openExternal).toHaveBeenCalledWith("https://gamebanana.com/mods/247084");
@@ -215,36 +195,14 @@ describe("SkinsLibrary", () => {
     expect(screen.getAllByTestId("skin-item").length).toBeGreaterThan(0);
   });
 
-  it("asks for an outside skin in the catalog, and installs a link", async () => {
+  it("installs a link", async () => {
     render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
     fireEvent.click(screen.getByTestId("skins-tab-install"));
-    fireEvent.click(screen.getByTestId("skins-source-gamebanana"));
-    const entry = await screen.findByTestId("listing-item");
-    fireEvent.click(within(entry).getByRole("button", { name: "Request" }));
-    await waitFor(() => expect(skins.requestSkin).toHaveBeenCalledWith("https://gamebanana.com/mods/247084", 0));
-    expect(await within(entry).findByTestId("listing-requested")).toBeTruthy();
-    fireEvent.change(screen.getByTestId("skins-link-input"), { target: { value: " https://brawlm.art/mod/1/x " } });
+    fireEvent.change(await screen.findByTestId("skins-link-input"), {
+      target: { value: " https://brawlm.art/mod/1/x " },
+    });
     fireEvent.click(screen.getAllByRole("button", { name: "Install" }).at(0)!);
     await waitFor(() => expect(skins.importLink).toHaveBeenCalledWith("https://brawlm.art/mod/1/x"));
-  });
-
-  it("shows admins the requests: Accept publishes, Decline rejects", async () => {
-    expect(render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />)).toBeTruthy();
-    expect(screen.queryByTestId("skins-tab-requests")).toBeNull();
-    cleanup();
-    account.admin = true;
-    render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
-    fireEvent.click(screen.getByTestId("skins-tab-requests"));
-    const row = await screen.findByTestId("skins-request");
-    expect(within(row).getByText("https://gamebanana.com/mods/1")).toBeTruthy();
-    fireEvent.click(within(row).getByRole("button", { name: "Accept" }));
-    await waitFor(() => expect(skins.approve).toHaveBeenCalledWith("https://gamebanana.com/mods/1", 7));
-    expect(await within(row).findByTestId("skins-approved")).toBeTruthy();
-    cleanup();
-    render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
-    fireEvent.click(screen.getByTestId("skins-tab-requests"));
-    fireEvent.click(within(await screen.findByTestId("skins-request")).getByRole("button", { name: "Decline" }));
-    await waitFor(() => expect(skins.rejectRequest).toHaveBeenCalledWith(7));
   });
 
   it("says why an import added nothing", async () => {

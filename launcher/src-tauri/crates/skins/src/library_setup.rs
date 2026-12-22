@@ -7,10 +7,9 @@ use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::by_kind;
 use crate::import::{find_skins, ArchiveFile};
 use crate::ipc::*;
-use crate::library::{CatalogAdd, ImportResult, Library, LibrarySkin, SkinSource};
+use crate::library::{ImportResult, Library, SkinSource};
 use crate::listing::{gamebanana_mod, readable_name, BrawlMart, Gamebanana, ListingFile, ListingSort, SkinListing, MAX_DOWNLOAD};
-use crate::catalog::CatalogClient;
-use crate::pack::{bundle_costume, verify_costume, BundleInput};
+use crate::online::{online_files, pictures, play_files};
 use ppo_mod_pack::sources::{fetch_link, parse_mart_mod, parse_source, SourceRef};
 use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
@@ -34,13 +33,20 @@ pub fn skins_in_game() -> bool {
     std::env::var("PPO_SKINS_IN_GAME").map_or(true, |v| v != "0")
 }
 
-/// The overlay Play starts Project+ with: the enabled skins in extra slots of `card` (while
-/// [`skins_in_game`]), and every catalog skin this launcher knows plus the player's own extra-slot
-/// skins under the names the game plugin's tag records open (sync::play_files, skins online),
-/// written to `<userData>/skins/play.overlay`; the record of them for `Online/skins.json` in
-/// `<userData>/skins/play-skins.json`. `None` when there is nothing to add. `catalog_skins` false
-/// (Settings > Skins off): no catalog skin goes on the card.
-pub fn play_overlay(user_data: &Path, card: &Path, catalog_skins: bool) -> Result<Option<PathBuf>, String> {
+/// The overlay Play starts Project+ with, written to `<userData>/skins/play.overlay`: the enabled
+/// skins in extra slots of `card` (while [`skins_in_game`]), and under the names the game plugin's tag
+/// records open online (online::play_files). `Online/skins.json` in `online_dir` tells the game of
+/// those slots. `None` when no skin is on.
+pub fn play_overlay(user_data: &Path, card: &Path, online_dir: &Path) -> Result<Option<PathBuf>, String> {
+    let made = make_overlay(user_data, card);
+    // (Also without skins, or when they can't be used: the last start's slots go.)
+    let own = made.as_ref().ok().and_then(|m| m.as_ref()).map_or(&[][..], |(_, own)| own);
+    online_files::write_skins_file(online_dir, own).map_err(|e| format!("Could not write skins.json: {e}"))?;
+    Ok(made?.map(|(file, _)| file))
+}
+
+/// [`play_overlay`]'s file and the slots in it.
+fn make_overlay(user_data: &Path, card: &Path) -> Result<Option<(PathBuf, Vec<play_files::OwnSlot>)>, String> {
     let mut library = open_library(user_data);
     // Skins added before the card or the disc could show their skeleton, or under older rules.
     match library.recheck(Some(card)) {
@@ -48,73 +54,49 @@ pub fn play_overlay(user_data: &Path, card: &Path, catalog_skins: bool) -> Resul
         Ok(n) => LOG.info(format!("Play: {n} skins checked again")),
         Err(e) => LOG.warn(format!("Play: skins not checked again: {e}")),
     }
-    let mut files = Vec::new();
-    let mut placed = Vec::new();
-    if skins_in_game() && library.all().iter().any(|s| s.enabled) {
-        let (fighters, placements) = library.assign(card)?;
-        if !placements.is_empty() {
-            let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
-            let mut skins = Vec::new();
-            for p in &placements {
-                let pac = std::fs::read(library.pac_path(&p.sha256)).map_err(|e| e.to_string())?;
-                let [csp, stc, bp] = library.pictures(&p.sha256);
-                skins.push(SkinData { placement: p.clone(), pac, csp, stc, bp });
-            }
-            files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
-            LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
-        }
-        placed = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
-    }
-    // Skins online: the catalog's and the player's own under their marker names.
-    let room = {
-        let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
-        let free = u64::from(vol.free_clusters()) * vol.cluster_size() as u64;
-        let extra: u64 = files.iter().map(|f| f.data.len() as u64).sum();
-        // P+'s own 2 GB card has about 47 MB free; the game's writes go to the overlay, which Play
-        // drops: CARD_MARGIN (8 MB), or a quarter of what is free on a fuller card.
-        free.saturating_sub(extra + crate::sync::play_files::CARD_MARGIN.min(free / 4))
-    };
-    let catalog = if catalog_skins { crate::sync::catalog::CatalogIndex::load(user_data).items(crate::sync::PPLUS) } else { Vec::new() };
-    let cache = crate::sync::cache_dir(user_data);
-    let pictures = crate::sync::pictures::pictures_dir(user_data);
-    library_pictures(&library, &pictures, &cache);
-    let hosts = crate::sync::play_files::Hosts {
-        library: &|sha| library.pac_path(sha),
-        cache: &|sha| cache.join(format!("{sha}.pac")),
-        pictures: &|sha| crate::sync::pictures::host_path(&pictures, sha),
-    };
-    let ranks = crate::sync::in_use::InUse::load(user_data).ranks();
-    let play = crate::sync::play_files::plan(PPLUS_ROOT, &placed, &catalog, &hosts, &ranks, room);
-    play.record.save(user_data).map_err(|e| e.to_string())?;
-    if files.is_empty() && play.virtual_files.is_empty() {
+    if !skins_in_game() || !library.all().iter().any(|s| s.enabled) {
         return Ok(None);
     }
+    let (fighters, placements) = library.assign(card)?;
+    if placements.is_empty() {
+        return Ok(None);
+    }
+    let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+    let mut skins = Vec::new();
+    for p in &placements {
+        let pac = std::fs::read(library.pac_path(&p.sha256)).map_err(|e| e.to_string())?;
+        let [csp, stc, bp] = library.pictures(&p.sha256);
+        skins.push(SkinData { placement: p.clone(), pac, csp, stc, bp });
+    }
+    let files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
+    LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
+    // The same skins under their marker names, for online matches. P+'s own 2 GB card has about 47 MB
+    // free; the game's writes go to the overlay, which Play drops: CARD_MARGIN (8 MB), or a quarter of
+    // what is free on a fuller card.
+    let free = u64::from(vol.free_clusters()) * vol.cluster_size() as u64;
+    let extra: u64 = files.iter().map(|f| f.data.len() as u64).sum();
+    let room = free.saturating_sub(extra + play_files::CARD_MARGIN.min(free / 4));
+    let dir = pictures::pictures_dir(user_data);
+    library_pictures(&library, &dir);
+    let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
+    let play = play_files::plan(PPLUS_ROOT, &placed, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
     let out = user_data.join("skins").join("play.overlay");
     write_card_overlay_v2(card, &files, &play.virtual_files, &out)?;
-    LOG.info(format!(
-        "Play: {} skin files online ({} catalog skins, {} own slots)",
-        play.virtual_files.len(),
-        play.record.catalog.len(),
-        play.record.own.len()
-    ));
-    Ok(Some(out))
+    LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len()));
+    Ok(Some((out, play.own)))
 }
 
-/// The pictures files for a match (sync::pictures) of the library's skins that have pictures and
-/// none yet, made at Play's start; those of skins in neither the library nor the download cache go.
-fn library_pictures(library: &Library, dir: &Path, cache: &Path) {
-    let mut keep: std::collections::HashSet<String> = std::fs::read_dir(cache)
-        .map(|r| r.flatten().filter_map(|f| f.file_name().to_string_lossy().strip_suffix(".pac").map(str::to_owned)).collect())
-        .unwrap_or_default();
+/// The pictures files for a match (online::pictures) of the skins turned on that have pictures and
+/// none yet, made at Play's start; those of skins no longer in the library go.
+fn library_pictures(library: &Library, dir: &Path) {
     for skin in library.all() {
-        keep.insert(skin.sha256.clone());
-        if !skin.enabled || crate::sync::pictures::has(dir, &skin.sha256) {
+        if !skin.enabled || pictures::has(dir, &skin.sha256) {
             continue;
         }
         let [csp, stc, bp] = library.pictures(&skin.sha256);
-        match crate::sync::pictures::pictures_file(csp.as_ref(), stc.as_ref(), bp.as_ref()) {
+        match pictures::pictures_file(csp.as_ref(), stc.as_ref(), bp.as_ref()) {
             Ok(Some(file)) => {
-                if let Err(e) = crate::sync::pictures::write(dir, &skin.sha256, &file) {
+                if let Err(e) = pictures::write(dir, &skin.sha256, &file) {
                     LOG.warn(format!("Could not write a skin's pictures file: {e}"));
                 }
             }
@@ -122,7 +104,7 @@ fn library_pictures(library: &Library, dir: &Path, cache: &Path) {
             Err(e) => LOG.warn(format!("No pictures file for a skin: {e}")),
         }
     }
-    crate::sync::pictures::prune(dir, &keep);
+    pictures::prune(dir, &library.all().iter().map(|s| s.sha256.clone()).collect());
 }
 
 /// Settings' disc image and DolphinTool, asked when a library is opened.
@@ -138,8 +120,6 @@ pub struct LibrarySetup {
     /// The Brawl disc and DolphinTool (Settings' disc image), for stock costumes the card leaves to
     /// the disc.
     pub disc: DiscSource,
-    /// The Brawl Online catalog (catalog.rs).
-    pub catalog: Arc<dyn CatalogClient>,
 }
 
 /// [`LibrarySetup::disc`], for every library opened by the endpoints.
@@ -190,30 +170,6 @@ struct InstallPayload {
 
 #[derive(Deserialize)]
 struct LinkPayload {
-    url: String,
-}
-
-#[derive(Deserialize)]
-struct PackPayload {
-    shas: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct RequestPayload {
-    url: String,
-    #[serde(default)]
-    kind: Option<u32>,
-}
-
-#[derive(Deserialize)]
-struct IdPayload {
-    id: u64,
-}
-
-#[derive(Deserialize)]
-struct ApprovePayload {
-    #[serde(default)]
-    id: Option<u64>,
     url: String,
 }
 
@@ -315,84 +271,6 @@ async fn add_fetched(l: &Lock, u: &Path, card: String, got: Fetched) -> Result<I
         Ok(result)
     })
     .await
-}
-
-/// A library skin packed as a catalog bundle (checked again against `card`, with its thumbnail
-/// when one was made): written to `bundles` (`<userData>/skins/bundles/`). The bundle's bytes too.
-fn pack_skin(lib: &Library, skin: &LibrarySkin, thumb: Option<Vec<u8>>, bundles: &Path, card: &Path) -> Result<(Value, Vec<u8>), String> {
-    let fighter = crate::fighters::by_cosmetic(skin.fighter).ok_or("Unknown fighter")?;
-    let pac = std::fs::read(lib.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
-    let stock = lib.stock(card);
-    let report = verify_costume(&pac, skin.origin.as_deref().unwrap_or_default(), fighter, skin.base_slot, Some(&stock));
-    let [csp, stc, bp] = lib.pictures(&skin.sha256);
-    let source = skin.source.source_ref();
-    let (manifest, bytes) = bundle_costume(&BundleInput {
-        pac: &pac,
-        fighter,
-        base_slot: skin.base_slot,
-        name: &skin.name,
-        author: skin.author.as_deref(),
-        source: source.as_ref(),
-        path: skin.origin.as_deref().unwrap_or_default(),
-        csp: csp.as_ref(),
-        stc: stc.as_ref(),
-        bp: bp.as_ref(),
-        thumb: thumb.as_deref(),
-        report: &report,
-    });
-    ppo_common::fs_stat::create_dir_all(bundles).map_err(|e| e.to_string())?;
-    let slug: String = skin.name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
-    let path = bundles.join(format!("{}-{}-{}.bundle", fighter.folder, slug.trim_matches('-'), &skin.sha256[..8]));
-    std::fs::write(&path, &bytes).map_err(|e| format!("Could not save the bundle: {e}"))?;
-    let findings: Vec<&str> = report.findings.iter().map(|f| f.code.as_str()).collect();
-    let meta = json!({
-        "sha256": skin.sha256, "name": skin.name, "size": bytes.len(), "path": path.to_string_lossy(),
-        "verdict": report.verdict, "findings": findings, "manifest": manifest,
-    });
-    Ok((meta, bytes))
-}
-
-/// Library skins packed (pack_skin), their thumbnails rendered first (the thumbnail Dolphin makes
-/// the ones not cached, about 0.6 s each; at most a minute is waited).
-async fn pack_skins(l: &Lock, u: &Path, t: &Arc<ThumbnailService>, card: String, shas: Vec<String>) -> Result<Vec<(Value, Vec<u8>)>, IpcError> {
-    t.request(&shas);
-    let started = std::time::Instant::now();
-    while shas.iter().any(|s| t.cached(s).is_none()) && started.elapsed() < std::time::Duration::from_secs(60) {
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-    }
-    let thumbs: Vec<Option<Vec<u8>>> = shas.iter().map(|s| t.cached(s)).collect();
-    let bundles = u.join("skins").join("bundles");
-    with_library(l, u, move |lib| {
-        let mut out = Vec::new();
-        for (sha, thumb) in shas.iter().zip(thumbs) {
-            let skin = lib.get(sha).ok_or("No such skin")?.clone();
-            out.push(pack_skin(lib, &skin, thumb, &bundles, Path::new(&card))?);
-        }
-        Ok(out)
-    })
-    .await
-}
-
-/// The catalog's page as the Install list shows it.
-fn catalog_page(got: crate::catalog::CatalogPage) -> crate::listing::ListingPage {
-    crate::listing::ListingPage {
-        items: got
-            .items
-            .into_iter()
-            .map(|i| crate::listing::ListingItem {
-                source: "catalog",
-                id: i.id.to_string(),
-                name: i.name,
-                author: i.author.unwrap_or_default(),
-                thumb: i.thumb,
-                page: String::new(),
-                downloads: 0,
-                likes: 0,
-                updated: u64::try_from(i.added).unwrap_or(0),
-            })
-            .collect(),
-        more: got.more,
-    }
 }
 
 /// Serializes the library's changes (each a read, a change and a save of the manifest).
@@ -499,32 +377,19 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
-    let cat = deps.catalog.clone();
     registry.handle(SKINS_LISTING, move |ListingPayload { kind, page, sort, source }| {
-        let (lst, cat) = (listing_for(source.as_deref()), cat.clone());
+        let lst = listing_for(source.as_deref());
         async move {
             let fighter = by_kind(kind).ok_or_else(|| IpcError::new("Unknown fighter"))?;
-            if source.as_deref() == Some("catalog") {
-                let got = cat.list(crate::sync::server_game(crate::library::PPLUS), fighter.cosmetic, page).await.map_err(IpcError::new)?;
-                return Ok(json!({ "page": catalog_page(got) }));
-            }
             let page = lst.list(u32::from(fighter.cosmetic), page, sort).await.map_err(IpcError::new)?;
             Ok(json!({ "page": page }))
         }
     });
 
-    let (l, u, card, cat) = (lock.clone(), user_data.clone(), deps.card.clone(), deps.catalog.clone());
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
     registry.handle(SKINS_LISTING_INSTALL, move |InstallPayload { source, id, name, author }| {
-        let (l, u, card, lst, cat) = (l.clone(), u.clone(), card(), listing_for(source.as_deref()), cat.clone());
+        let (l, u, card, lst) = (l.clone(), u.clone(), card(), listing_for(source.as_deref()));
         async move {
-            if source.as_deref() == Some("catalog") {
-                let id: u32 = id.parse().map_err(|_| IpcError::new("Unknown skin"))?;
-                let (item, files) = cat.item(id).await.map_err(IpcError::new)?;
-                let add = CatalogAdd { id: u64::from(item.id), fighter: u32::from(item.fighter), base_slot: item.base_slot, name: item.name, author: item.author };
-                let skin = with_library(&l, &u, move |lib| lib.add_catalog(&add, &files.costume, [files.csp, files.stc, files.bp], Some(Path::new(&card)))).await?;
-                LOG.info(format!("Installed catalog skin {id}"));
-                return Ok(json!({ "result": ImportResult { added: vec![skin], refused: Vec::new() } }));
-            }
             let files = lst.files(&id).await.map_err(IpcError::new)?;
             let file = best_file(&files).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
             let bytes = lst.download(file, MAX_DOWNLOAD).await.map_err(IpcError::new)?;
@@ -544,77 +409,6 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
             let result = add_fetched(&l, &u, card, got).await?;
             LOG.info(format!("Imported a link: {} skins ({} refused)", result.added.len(), result.refused.len()));
             Ok(json!({ "result": result }))
-        }
-    });
-
-    let (l, u, t, card) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.card.clone());
-    registry.handle(SKINS_PACK, move |PackPayload { shas }| {
-        let (l, u, t, card) = (l.clone(), u.clone(), t.clone(), card());
-        async move {
-            let packed = pack_skins(&l, &u, &t, card, shas).await?;
-            Ok(json!({ "bundles": packed.into_iter().map(|(meta, _)| meta).collect::<Vec<_>>() }))
-        }
-    });
-
-    let cat = deps.catalog.clone();
-    registry.handle(SKINS_REQUEST, move |RequestPayload { url, kind }| {
-        let cat = cat.clone();
-        async move {
-            parse_source(&url).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
-            let fighter = kind.and_then(by_kind).map(|f| f.cosmetic);
-            cat.request(url.trim(), fighter).await.map_err(IpcError::new)?;
-            Ok(json!({ "success": true }))
-        }
-    });
-
-    let cat = deps.catalog.clone();
-    registry.handle(SKINS_REQUESTS, move |_: ppo_ipc::Empty| {
-        let cat = cat.clone();
-        async move {
-            let requests: Vec<Value> = cat
-                .requests()
-                .await
-                .map_err(IpcError::new)?
-                .into_iter()
-                .map(|r| {
-                    let kind = r.fighter.and_then(|f| crate::fighters::by_cosmetic(u32::from(f))).map(|f| f.kind);
-                    let mut v = json!(r);
-                    v["kind"] = json!(kind);
-                    v
-                })
-                .collect();
-            Ok(json!({ "requests": requests }))
-        }
-    });
-
-    let cat = deps.catalog.clone();
-    registry.handle(SKINS_REQUEST_REJECT, move |IdPayload { id }| {
-        let cat = cat.clone();
-        async move {
-            cat.reject(id).await.map_err(IpcError::new)?;
-            Ok(json!({ "success": true }))
-        }
-    });
-
-    // Approve: the link's costumes into this (the admin's) library, aligned and checked as every
-    // import is; the safe ones packed with their thumbnails and published.
-    let (l, u, t, card, cat) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.card.clone(), deps.catalog.clone());
-    registry.handle(SKINS_APPROVE, move |ApprovePayload { id, url }| {
-        let (l, u, t, card, cat) = (l.clone(), u.clone(), t.clone(), card(), cat.clone());
-        async move {
-            let src = parse_source(&url).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
-            let got = fetch_source(&src).await.map_err(IpcError::new)?;
-            let result = add_fetched(&l, &u, card.clone(), got).await?;
-            let (safe, offline): (Vec<LibrarySkin>, Vec<LibrarySkin>) = result.added.into_iter().partition(|s| s.checks.online());
-            let mut published = Vec::new();
-            for (meta, bundle) in pack_skins(&l, &u, &t, card, safe.iter().map(|s| s.sha256.clone()).collect()).await? {
-                let size = bundle.len();
-                let new_id = cat.publish(bundle, id).await.map_err(IpcError::new)?;
-                published.push(json!({ "sha256": meta["sha256"], "name": meta["name"], "size": size, "id": new_id }));
-            }
-            let offline: Vec<Value> = offline.iter().map(|s| json!({ "sha256": s.sha256, "name": s.name, "findings": s.checks.findings })).collect();
-            LOG.info(format!("Approved {url}: {} published, {} not safe online", published.len(), offline.len()));
-            Ok(json!({ "published": published, "offline": offline }))
         }
     });
 

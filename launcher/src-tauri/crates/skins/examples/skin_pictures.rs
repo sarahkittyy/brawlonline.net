@@ -1,11 +1,11 @@
-//! A skin's pictures file for a match (sync::pictures), for harness tests
-//! (harness/tests/test_skins_online.py): from PNGs, or with none given a test pattern in every role
+//! A skin's pictures file for a match (online::pictures), for harness tests
+//! (harness/tests/test_skin_online.py): from PNGs, or with none given a test pattern in every role
 //! (a colour per role, easy to tell from the stock pictures in a screenshot).
 //!
 //!     cargo run -p ppo-skins --example skin_pictures -- <out.brres> [--csp a.png] [--stc b.png] [--bp c.png]
 
 use ppo_skins::extra_slots::Image;
-use ppo_skins::sync::pictures::{pictures_file, BP_SIZE, CSP_SIZE, STC_SIZE};
+use ppo_skins::online::pictures::{pictures_file, BP_SIZE, CSP_SIZE, STC_SIZE};
 
 fn pattern((w, h): (u32, u32), rgb: [u8; 3]) -> Image {
     let rgba = (0..w * h)

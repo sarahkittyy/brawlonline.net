@@ -4,7 +4,6 @@
 
 pub mod align;
 pub mod brres_edit;
-pub mod catalog;
 pub mod card_overlay;
 pub mod costume_check;
 pub mod costume_slots;
@@ -16,11 +15,12 @@ pub mod ipc;
 pub mod library;
 pub mod library_setup;
 pub mod listing;
+pub mod online;
 pub mod pack;
 pub mod thumbnail_service;
 pub mod thumbnails;
 pub mod preview_replay;
 pub mod preview_service;
 pub mod setup;
-pub mod sync;
+pub mod stock;
 pub mod types;

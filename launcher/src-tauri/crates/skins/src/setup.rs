@@ -44,8 +44,6 @@ pub struct SkinsSetup {
     pub dolphin: Arc<dyn SkinsDolphin>,
     /// `<userData>`.
     pub user_data: String,
-    /// The Brawl Online skin catalog (catalog.rs; `NoCatalog` until the accounts calls are wired).
-    pub catalog: Arc<dyn crate::catalog::CatalogClient>,
 }
 
 #[derive(Deserialize)]
@@ -96,24 +94,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
                 launch_thumbs: Arc::new(move |overlay| d5.launch_skin_thumbs_dolphin(overlay)),
                 render_busy: Arc::new(move || d6.render_busy() || p.is_live()),
                 disc: Arc::new(move || d7.disc()),
-                catalog: deps.catalog.clone(),
             },
         );
     }
-
-    // Settings > Skins (sync::service, started by the app).
-    registry.handle(SKINS_CACHE_STATE, move |_: Empty| async move {
-        let (used, cap) = crate::sync::service::instance().map(|s| s.cache_state()).unwrap_or((0, 0));
-        Ok(json!({ "used": used, "cap": cap }))
-    });
-    registry.handle(SKINS_CACHE_CLEAR, move |_: Empty| async move {
-        let Some(s) = crate::sync::service::instance() else {
-            return Ok(json!({ "cleared": false, "used": 0, "cap": 0 }));
-        };
-        let cleared = s.clear_cache();
-        let (used, cap) = s.cache_state();
-        Ok(json!({ "cleared": cleared, "used": used, "cap": cap }))
-    });
 
     let p = previews.clone();
     registry.handle(SKINS_SLOT_COUNT, move |KindPayload { kind }| {

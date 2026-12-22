@@ -71,13 +71,11 @@ fn main() -> Result<(), String> {
         u64::from(vol.free_clusters()) * vol.cluster_size() as u64 / 1_048_576
     );
     drop(vol);
-    let overlay = ppo_skins::library_setup::play_overlay(&user_data, &card, false)?;
+    let overlay = ppo_skins::library_setup::play_overlay(&user_data, &card, &online_dir)?;
     println!(
         "overlay: {}",
         overlay.map_or("none".into(), |p| p.display().to_string())
     );
-    ppo_skins::sync::online_files::refresh_skins_file(&user_data, &online_dir, true)
-        .map_err(|e| e.to_string())?;
     let skins_json =
         std::fs::read_to_string(online_dir.join("skins.json")).map_err(|e| e.to_string())?;
     println!("skins.json: {}", skins_json.replace('\n', " "));

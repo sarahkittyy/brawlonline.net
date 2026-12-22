@@ -33,11 +33,9 @@ export type SkinSource =
   | { kind: "file" }
   | { kind: "gamebanana"; modId: number; fileId: number; page: string }
   | { kind: "brawlMart"; id: string; share: string; page: string }
-  | { kind: "url"; url: string }
-  /** The Brawl Online catalog's (everyone in a match sees it); the others only show on this machine. */
-  | { kind: "catalog"; id: number };
+  | { kind: "url"; url: string };
 
-/** The packaging tool's verdict (ppo-mod-pack verify.rs). */
+/** The checks' verdict (ppo-mod-pack verify.rs). */
 export type Verdict = "safe" | "offlineOnly" | "refused";
 
 export type LibrarySkin = {
@@ -63,7 +61,6 @@ export type LibrarySkin = {
     bones: BoneCheck;
     unpacked: number;
     fits: boolean;
-    /** Absent for skins added before the packaging tool. */
     verdict?: Verdict;
     /** Finding codes: tooLarge, skeleton, noCard, structure, aligned. */
     findings?: string[];
@@ -84,12 +81,12 @@ export type ImportRefusal = { reason: "noCostume" } | { reason: "notACostume"; p
 export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
 
 /** Where the Install list comes from. */
-export type ListingSource = "catalog" | "gamebanana" | "brawlMart";
+export type ListingSource = "gamebanana" | "brawlMart";
 
 /** An entry of the Install list. */
 export type ListingItem = {
   source: ListingSource;
-  /** The source's id (GameBanana's mod id, Brawl Mart's "id/share", the catalog's id). */
+  /** The source's id (GameBanana's mod id, Brawl Mart's "id/share"). */
   id: string;
   name: string;
   author: string;
@@ -115,23 +112,6 @@ export const skinUsable = (skin: LibrarySkin) =>
 /** It plays online (library.rs SkinChecks::online): exactly the stock skeleton, sizes within online play's. */
 export const skinOnline = (skin: LibrarySkin) => skin.checks.verdict === "safe";
 
-/** A player's request for an outside skin (catalog.rs). */
-export type SkinRequest = {
-  id: number;
-  url: string;
-  /** Masquerade's cosmetic id and gmCharacterKind of the fighter it was asked from. */
-  fighter?: number;
-  kind?: number;
-  count: number;
-  at: number;
-};
-
-/** What Approve did: the safe costumes published, the others not. */
-export type ApproveResult = {
-  published: { sha256: string; name: string; size: number; id: number }[];
-  offline: { sha256: string; name: string; findings: string[] }[];
-};
-
 export type SkinsApi = {
   /** How many costumes `kind` has on the character select screen (0: none, or no card). */
   slotCount(kind: number): Promise<number>;
@@ -155,21 +135,9 @@ export type SkinsApi = {
   /** The Install list of a fighter (gmCharacterKind), page from 1. */
   listing(kind: number, page: number, sort: ListingSort, source: ListingSource): Promise<ListingPage>;
   installListing(item: ListingItem): Promise<ImportResult>;
-  /** Installs a link (GameBanana, Brawl Mart, MediaFire, Dropbox, Drive, a file's) as skins only this machine shows. */
+  /** Installs a link (GameBanana, Brawl Mart, MediaFire, Dropbox, Drive, a file's) . */
   importLink(url: string): Promise<ImportResult>;
-  /** Asks for an outside skin to be added to the catalog. */
-  requestSkin(url: string, kind?: number): Promise<void>;
-  /** Admins: the requests, rejecting one, approving one (fetched, checked, packed and published here). */
-  requests(): Promise<SkinRequest[]>;
-  rejectRequest(id: number): Promise<void>;
-  approve(url: string, id?: number): Promise<ApproveResult>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */
   thumbnails(shas: string[]): Promise<Record<string, string>>;
   onThumbnail(handle: (sha256: string, url: string | null) => void): () => void;
-  /** Settings > Skins: bytes of catalog skins downloaded, and the cache's size. */
-  cacheState(): Promise<SkinsCacheState>;
-  /** Settings > Skins' Clear; `cleared` false while the game is open (nothing deleted). */
-  clearCache(): Promise<SkinsCacheState & { cleared: boolean }>;
 };
-
-export type SkinsCacheState = { used: number; cap: number };

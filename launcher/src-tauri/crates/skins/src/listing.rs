@@ -1,8 +1,7 @@
 //! Where the Skins page's Install list comes from (docs/design/skins-library.md §3, §10.1):
 //! GameBanana's public API (apiv11, no key), Super Smash Bros. Brawl's Skins > Costumes section, one
 //! category a fighter; and Brawl Mart (brawlm.art), the Brawl Vault's archive, read from its pages
-//! (ppo-mod-pack's `sources`). A source is a [`SkinListing`]; the Brawl Online catalog is listed by
-//! the catalog's own code, not here.
+//! (ppo-mod-pack's `sources`). A source is a [`SkinListing`].
 
 use futures::future::BoxFuture;
 use ppo_common::node_fetch::NodeFetch;

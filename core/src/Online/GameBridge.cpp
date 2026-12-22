@@ -160,14 +160,12 @@ constexpr u32 L_POTATO = 0xF0;
 // before a match's rules (2026-12-10), 0x13C with the hand's rects on a room's own-placed cards
 // (2026-12-12). A group is written only into a LAYOUT that holds it.
 constexpr u32 H_LAYOUT_OFF = 0x1C, H_LAYOUT_SIZE = 0x1E;
-// SKINS (ppom.h Skins, card 2202; the header words were reserved, 0 in a plugin without it): skins
-// in the match (Online/Skins.h). +0 a counter bumped with each write of the map, +4 each port's
-// catalog skin of the next game (written with SESSION, the same on every machine), +0x14 a bit per
-// port whose file this machine has, +0x15 / +0x18 the game's own extra slot / catalog skin of its
-// lock-in, +0x16 the map's entries, +0x20 the map (kind, slot, base slot, pad, catalog id u32).
+// SKINS (ppom.h Skins; the header words were reserved, 0 in a plugin without it): the player's own
+// skins in the match (Online/Skins.h). +0 a counter bumped with each write of the map, +0x15 the
+// game's own extra slot of its lock-in, +0x16 the map's entries, +0x20 the map (kind, slot, base
+// slot, flags, a reserved word); the rest is reserved.
 constexpr u32 H_SKINS_OFF = 0x20, H_SKINS_SIZE = 0x22;
-constexpr u32 SK_SEQ = 0x00, SK_PORT_SKIN = 0x04, SK_PORT_OK = 0x14, SK_COUNT = 0x16,
-              SK_OWN_SKIN = 0x18, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
+constexpr u32 SK_SEQ = 0x00, SK_COUNT = 0x16, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
 constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
 // SKINS' pictures (a plugin with them has the larger section): picsBase (the plugin's: where its
 // four 64 KB buffers are, 0 none this boot), picsWant[4] (the plugin's: each port's skin key,
@@ -2536,23 +2534,6 @@ std::vector<u8> PlaybackSession(const std::vector<u8>& rec, u16 version)
   return out;
 }
 
-void PutPortSkins(const Core::CPUThreadGuard& guard, const Located& loc,
-                  const std::array<u32, SESSION_PLAYERS>& skins)
-{
-  if (loc.skins == 0)
-    return;
-  u8 ok = 0;
-  for (int i = 0; i < SESSION_PLAYERS; ++i)
-  {
-    W32(guard, skins[i], loc.skins + SK_PORT_SKIN + 4 * i);
-    if (skins[i] != 0 && Online::Skins::Have(skins[i]))
-      ok |= static_cast<u8>(1u << i);
-    else if (skins[i] != 0)
-      Online::Skins::Want(skins[i]);
-  }
-  PowerPC::MMU::HostWrite<u8>(guard, ok, loc.skins + SK_PORT_OK);
-}
-
 void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
                   const Gprb::Session::PlaybackView& pv)
 {
@@ -2605,7 +2586,6 @@ void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
     s_session_written.clear();
     return;
   }
-  PutPortSkins(guard, loc, pv.skins);
   WriteBlock(guard, loc.session, PlaybackSession(pv.session, loc.version), &s_session_written,
              &s_session_seq);
 }
@@ -2662,14 +2642,12 @@ bool SyncRoomWatch(const Core::CPUThreadGuard& guard, const Located& loc,
     session[S_STATE] = 0;  // SS_NONE
     session[S_ROOM_FLAGS] &= ~RF_WATCH;
   }
-  PutPortSkins(guard, loc, pv.skins);
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
   return true;
 }
 
 // SKINS (Online/Skins.h): this machine's extra CSS slots (the map, whenever the launcher's file
-// changed and no match runs), and with SESSION each port's catalog skin of the next game and
-// whether this machine has its file.
+// changed and no match runs).
 void PutSkinMap(const Core::CPUThreadGuard& guard, const Located& loc)
 {
   if (loc.skins == 0)
@@ -2685,13 +2663,12 @@ void PutSkinMap(const Core::CPUThreadGuard& guard, const Located& loc)
     const Online::Skins::Own o = i < n ? own[i] : Online::Skins::Own{};
     W32(guard, u32(o.kind) << 24 | u32(o.slot) << 16 | u32(o.base_slot) << 8 | (o.online ? 1u : 0u),
         loc.skins + SK_MAP + SK_ENTRY * i);
-    W32(guard, o.catalog_id, loc.skins + SK_MAP + SK_ENTRY * i + 4);
   }
   PowerPC::MMU::HostWrite<u8>(guard, static_cast<u8>(n), loc.skins + SK_COUNT);
   W32(guard, R32(guard, loc.skins + SK_SEQ) + 1, loc.skins + SK_SEQ);
 }
 
-// A skin's pictures (docs/design/skins-sync.md §10): when the plugin asks for a port's (picsWant,
+// A skin's pictures (docs/design/skins-library.md §8): when the plugin asks for a port's (picsWant,
 // at the match's setup), the skin's pictures file goes into that port's buffer and picsHave says
 // so. Only drawing reads them (the plugin's HUD hook), outside every saved region, so a machine
 // without the file only shows the stock pictures. A file not there yet is tried again when the
@@ -2777,16 +2754,6 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     for (u32 i = 0; i < l.port_values.size(); ++i)
       l.port_values[i] = R8(guard, loc.local + L_OWN + i);
     l.local_pad = R8(guard, loc.local + L_LOCK_PAD);
-    // The catalog skin of the extra slot it locked in with (SKINS, written before the lock-in's
-    // seq), checked against this machine's own map.
-    if (loc.skins && l.ready)
-    {
-      const u32 id = R32(guard, loc.skins + SK_OWN_SKIN);
-      bool mine = false;
-      for (const auto& o : Online::Skins::OwnSlots())
-        mine = mine || (id != 0 && o.catalog_id == id && o.kind == l.char_kind && o.base_slot == (l.costume & 0x1F));
-      l.skin = mine ? id : 0;
-    }
     // Set from the controller itself, whatever the game wrote there.
     l.port_values[PV_CONTROLLER] = l.local_pad >= 4 && l.local_pad < 8 ? PV_WII : 0;
     // v9: the special-mode picks (the stamina HP, the All-Star roster), checked as a peer's are.
@@ -3222,11 +3189,6 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   // The next game plays a desynced one again from the state every machine agreed on.
   if (lobby.active && lobby.setup_ready)
     PutRestore(session, lobby.restore);
-  // Each port's catalog skin, before SESSION's seq tells the game its setup is there.
-  std::array<u32, SESSION_PLAYERS> skins{};
-  for (int i = 0; lobby.active && i < SESSION_PLAYERS; ++i)
-    skins[i] = lobby.players[i].present ? lobby.players[i].skin : 0;
-  PutPortSkins(guard, loc, skins);
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
 }
 }  // namespace

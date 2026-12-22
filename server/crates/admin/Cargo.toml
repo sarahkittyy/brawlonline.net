@@ -28,8 +28,5 @@ uuid.workspace = true
 
 [dev-dependencies]
 e2e.workspace = true
-skin_check = { workspace = true, features = ["fixtures"] }
-sha2.workspace = true
-reqwest.workspace = true
 fakesmtp.workspace = true
 axum.workspace = true

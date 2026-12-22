@@ -30,11 +30,11 @@ base64 = "0.22"
 flate2 = { version = "1", features = ["zlib-rs"] }
 crc32fast = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
-# Skins online: the checks of a skin file, the same source the accounts server runs (docs/design/skins-sync.md §4).
-skin_check = { path = "../../../../server/crates/skin_check" }
-# The packaging tool's formats: archives (zip, RAR, 7z), sources, the report, bundles.
+# The checks of a costume file: what the game's memory holds, bounds, the skeleton.
+skin_check = { path = "../skin_check" }
+# Mods' archives (zip, RAR, 7z), their sources, the report of a check.
 ppo-mod-pack = { path = "../mod_pack" }
 
 [dev-dependencies]
-skin_check = { path = "../../../../server/crates/skin_check", features = ["fixtures"] }
+skin_check = { path = "../skin_check", features = ["fixtures"] }
 tokio = { workspace = true, features = ["test-util"] }
