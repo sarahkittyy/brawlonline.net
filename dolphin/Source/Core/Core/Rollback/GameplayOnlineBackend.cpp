@@ -14,6 +14,7 @@
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/Core.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
+#include "Core/Rollback/MachineSession.h"
 
 namespace Gprb
 {
@@ -244,6 +245,11 @@ void SetOnlineBackendOptions(const OnlineBackendOptions& options)
 std::unique_ptr<Online::SessionBackend> MakeOnlineBackend()
 {
   return std::make_unique<GameplayOnlineBackend>();
+}
+
+bool InOnlineSession()
+{
+  return Machine::IsArmed() || Session::GetLobby().active;
 }
 
 void RegisterOnlineBackend()

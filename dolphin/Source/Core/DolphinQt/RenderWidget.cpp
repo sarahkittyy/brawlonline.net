@@ -23,6 +23,7 @@
 #include <string>
 
 #include "Core/Config/MainSettings.h"
+#include "Core/Rollback/GameplayOnlineBackend.h"
 #include "Core/Rollback/ReplayPlayback.h"
 #include "Core/Core.h"
 #include "Core/State.h"
@@ -516,9 +517,10 @@ bool RenderWidget::event(QEvent* event)
 
     UpdateCursor();
 
-    // (Not a Multiview cell: the others run on while one of them has the keyboard.)
+    // (Not a Multiview cell: the others run on while one of them has the keyboard. Nor in an online
+    // session: the other players' games would stand still.)
     if (Config::Get(Config::MAIN_PAUSE_ON_FOCUS_LOST) &&
-        !Gprb::Replay::Playback::GetWindowPlacement().multiview &&
+        !Gprb::Replay::Playback::GetWindowPlacement().multiview && !Gprb::InOnlineSession() &&
         Core::GetState(Core::System::GetInstance()) == Core::State::Running)
     {
       // If we are declared as the CPU or GPU thread, it means that the real CPU or GPU thread

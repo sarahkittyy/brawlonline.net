@@ -163,6 +163,7 @@
 #include "UICommon/UICommon.h"
 
 #include "BrawlOnline/UI/OnlineChatUI.h"
+#include "VideoCommon/OnScreenDisplay.h"
 
 #ifdef HAVE_XRANDR
 #include "UICommon/X11Utils.h"
@@ -1116,6 +1117,15 @@ void MainWindow::Play(const std::optional<std::string>& savestate_path)
 
 void MainWindow::Pause()
 {
+  // Brawl Online: not with other players in the game (the hotkey, F10 by default, the menu and the
+  // toolbar): their games stand still with this one (bug report #929). Resuming always works, for a
+  // game paused before its session began.
+  if (Gprb::InOnlineSession())
+  {
+    OSD::AddMessage("Pausing is disabled in an online session");
+    return;
+  }
+
   Core::SetState(m_system, Core::State::Paused);
 }
 
