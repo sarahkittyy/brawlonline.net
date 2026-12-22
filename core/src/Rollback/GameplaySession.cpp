@@ -806,6 +806,7 @@ struct State
   Clock::time_point subframe_wake_target{};
   s64 subframe_corrected_frame = -1;
   int subframe_adv_count = 0;
+  int subframe_depth = 0;  // the frames back of the correction since the last displayed frame
   u64 subframe_corrections_total = 0;
   // Frame cost profile (Rollback::FrameProfile, docs/gameplay-rollback-status.md "Frame cost
   // profile"): where re-run and presented passes spend their wall-clock time. A pass runs from
@@ -5208,6 +5209,7 @@ void ResetRunStats()
   s.subframe_wake_target = {};
   s.subframe_corrected_frame = -1;
   s.subframe_adv_count = 0;
+  s.subframe_depth = 0;
   s.subframe_corrections_total = 0;
   s.cost_window = s.cost_total = {};
   s.cost_window_first = -1;
@@ -5566,7 +5568,7 @@ bool CanSubframeCorrectNow(int frames, Clock::time_point* out_target)
   if (anyone_left)
     return false;
   auto& engine = BrawlOnline::GetEngine();
-  if (!engine.SubframeCorrectionAllowed() || Rollback::PresentStats::IsGpuInPresentHold())
+  if (!engine.SubframeCorrectionAllowed())
     return false;
   const auto target = engine.PacedSleepTarget();
   if (!target)
@@ -6942,6 +6944,9 @@ void NetStatsOnDisplayedFrame(Core::System& system)
       ++w.lead_unused;
     }
   }
+  // The correction of the previous frame in this frame's paced sleep: this frame's rollback, done
+  // early, so what it costs is a rollback's too.
+  const int corrected_depth = std::exchange(s.subframe_depth, 0);
   {
     // The throttle points since the previous displayed frame started: that frame's own.
     // A catch-up frame's throttle point is a frame early on purpose.
@@ -6955,7 +6960,7 @@ void NetStatsOnDisplayedFrame(Core::System& system)
     {
       s_health_late.fetch_add(1, std::memory_order_relaxed);
       ++w.late;
-      if (s.prev_frame_rolled_back)
+      if (s.prev_frame_rolled_back || corrected_depth > 0)
         ++w.late_after_rollback;
       else
         ++s.own_late;
@@ -6964,7 +6969,7 @@ void NetStatsOnDisplayedFrame(Core::System& system)
     s.prev_frame_rolled_back = s.ops.adv_count > 1;
   }
   {
-    const double depth = s.ops.adv_count > 1 ? std::max(s.last_load_back, 0) : 0;
+    const double depth = std::max(s.ops.adv_count > 1 ? s.last_load_back : 0, corrected_depth);
     s_rollback_ema += ROLLBACK_EMA_ALPHA * (depth - s_rollback_ema);
     s_health_rollback.store(s_rollback_ema, std::memory_order_relaxed);
     if (w.frames % 60 == 0)
@@ -7925,6 +7930,7 @@ void FinishSubframeCorrection()
   w.subframe_early_ms_sum += early_ms;
   w.subframe_early_ms_max = std::max(w.subframe_early_ms_max, early_ms);
   ++s.subframe_corrections_total;
+  s.subframe_depth = std::max(s.last_load_back, 0);
   s.subframe_adv_count = 0;
   s.paced_lead_ms = 0.0;
   s.ops.Clear();
@@ -9172,6 +9178,7 @@ void StartRunning(Core::System& system)
   if (s.mode == Mode::Network)
   {
     BrawlOnline::GetEngine().SetPacedSleepLead(RerunInSleep() ? &PacedSleepLead : nullptr);
+    BrawlOnline::GetEngine().StartSubframeCorrections();
     INFO_LOG_FMT(BRAWLBACK, "gprb: rollbacks run in the throttle's sleep: {}",
                  RerunInSleep() ? "on" : "off (PPR_GPRB_RERUN_IN_SLEEP=0)");
   }

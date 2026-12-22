@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -89,6 +90,48 @@ TEST(SubframeVisual, DisplayAndVsyncPolicy)
   EXPECT_FALSE(SubframeCorrectionAllowedFor(240.0, false, -1, true));
   EXPECT_FALSE(SubframeCorrectionAllowedFor(240.0, false, 1, true));
   EXPECT_TRUE(SubframeCorrectionAllowedFor(60.0, true, 1, false));
+}
+
+TEST(SubframeVisual, BrakePausesOnlyForRepeatedLateCorrections)
+{
+  using Rollback::PresentStats::SubframeBrake;
+  using namespace std::chrono_literals;
+  const SubframeBrake::TimePoint t0{1h};
+  SubframeBrake brake;
+
+  // One long stall, however many corrections it holds up, and late ones now and then: no pause.
+  for (int i = 0; i < 12; ++i)
+    EXPECT_FALSE(brake.OnLate(t0 + i * 16ms).has_value());
+  for (int i = 1; i < 100; ++i)
+    EXPECT_FALSE(brake.OnLate(t0 + i * 1500ms).has_value()) << i;
+  EXPECT_FALSE(brake.Paused(t0 + 150s));
+
+  // Three stalls within two seconds: a pause, which nothing during it makes longer.
+  brake.Reset();
+  EXPECT_FALSE(brake.OnLate(t0).has_value());
+  EXPECT_FALSE(brake.OnLate(t0 + 300ms).has_value());
+  EXPECT_EQ(brake.OnLate(t0 + 600ms), 5s);
+  EXPECT_TRUE(brake.Paused(t0 + 601ms));
+  EXPECT_FALSE(brake.OnLate(t0 + 3s).has_value());
+  EXPECT_FALSE(brake.Paused(t0 + 600ms + 5s));
+
+  // A PC that stays too slow: each pause is twice the last, up to a minute, and never for good.
+  auto now = t0 + 600ms + 5s;
+  for (const auto pause : {10s, 20s, 40s, 60s, 60s})
+  {
+    EXPECT_FALSE(brake.OnLate(now).has_value());
+    EXPECT_FALSE(brake.OnLate(now + 300ms).has_value());
+    EXPECT_EQ(brake.OnLate(now + 600ms), pause);
+    now += 600ms + pause;
+    EXPECT_FALSE(brake.Paused(now));
+  }
+  // A minute without one, and it starts over; a new match does too.
+  now += 61s;
+  brake.OnLate(now);
+  brake.OnLate(now + 300ms);
+  EXPECT_EQ(brake.OnLate(now + 600ms), 5s);
+  brake.Reset();
+  EXPECT_FALSE(brake.Paused(now + 601ms));
 }
 
 TEST(SubframeVisual, WorthwhileSlackBudget)

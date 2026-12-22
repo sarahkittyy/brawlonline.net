@@ -233,6 +233,8 @@ public:
   virtual std::optional<TimePoint> PacedSleepTarget() const { return std::nullopt; }
   virtual bool SubframeCorrectionAllowed() const { return false; }
   virtual void SetSubframeCorrectionPass(bool /*on*/) {}
+  // A match starts: what an earlier one found too slow for corrections is forgotten.
+  virtual void StartSubframeCorrections() {}
 
   // ---- A search of several games (docs/design/game-switch.md §4.3) ----
 

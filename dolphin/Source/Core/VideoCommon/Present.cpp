@@ -329,7 +329,9 @@ void Presenter::ImmediateSwapEntry(RcTcacheEntry entry, const MathUtil::Rectangl
   Rollback::PresentStats::OnPresent(false);
   Rollback::PresentStats::FrameEndTrace('P', subframe_correction ? 2 : 1);
 
-  video_events.after_present_event.Trigger(present_info);
+  // A correction is the frame shown again, not one more: the FPS counter does not count it.
+  if (!subframe_correction)
+    video_events.after_present_event.Trigger(present_info);
 }
 
 void Presenter::RedrawLastFrame(bool dump)

@@ -227,6 +227,7 @@ public:
   {
     Rollback::PresentStats::SetSubframeCorrectionPass(on);
   }
+  void StartSubframeCorrections() override { Rollback::PresentStats::StartSubframeCorrections(); }
   // A search of several games (docs/design/game-switch.md §4.3): the switch from a kept snapshot.
   bool SwitchGame(const std::string& key, const std::string& name, const std::string& card,
                   const std::string& boot) override

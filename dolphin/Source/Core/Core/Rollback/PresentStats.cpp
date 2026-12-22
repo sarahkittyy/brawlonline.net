@@ -93,23 +93,29 @@ std::atomic<u32> s_display_refresh_mhz{0};
 std::atomic<u64> s_subframe_presents{0};
 std::atomic<u64> s_subframe_skipped{0};
 std::atomic<u64> s_subframe_backoffs{0};
-std::atomic<s64> s_subframe_paused_until_ns{0};
+// The brake: the video thread's late corrections, the CPU thread's question and its reset.
+std::mutex s_subframe_brake_mutex;
+SubframeBrake s_subframe_brake;
+// Video thread: when the last correction was shown, or dropped.
+TimePoint s_subframe_last_at{};
 constexpr double SUBFRAME_MIN_REFRESH_HZ = 115.0;
 constexpr double SUBFRAME_GPU_STALL_MS = 9.0;
 constexpr double SUBFRAME_BACKLOG_SKIP_MS = 6.0;
-constexpr u64 SUBFRAME_MAX_BACKOFFS = 3;
+// A picture skipped for a backlog this soon after a correction counts against the corrections.
+constexpr auto SUBFRAME_BLAME = std::chrono::milliseconds(33);
 
-void TripSubframeBackoff(const char* why, double ms)
+void OnLateSubframeCorrection(const char* why, double ms)
 {
-  const u64 trips = s_subframe_backoffs.fetch_add(1, std::memory_order_relaxed) + 1;
-  const auto pause_until = Clock::now() + std::chrono::seconds(5);
-  s_subframe_paused_until_ns.store(
-      std::chrono::duration_cast<std::chrono::nanoseconds>(pause_until.time_since_epoch()).count(),
-      std::memory_order_release);
-  NOTICE_LOG_FMT(CORE, "Subframe visual correction: {} ({:.1f} ms, {}/{}); {}", why, ms, trips,
-                 SUBFRAME_MAX_BACKOFFS,
-                 trips >= SUBFRAME_MAX_BACKOFFS ? "disabled for the rest of the session" :
-                                                  "paused for 5 s");
+  std::optional<std::chrono::seconds> pause;
+  {
+    std::lock_guard lk(s_subframe_brake_mutex);
+    pause = s_subframe_brake.OnLate(Clock::now());
+  }
+  if (!pause)
+    return;
+  s_subframe_backoffs.fetch_add(1, std::memory_order_relaxed);
+  NOTICE_LOG_FMT(CORE, "Subframe visual corrections: paused for {} s: {} ({:.1f} ms)",
+                 pause->count(), why, ms);
 }
 
 double TestPresentHz()
@@ -613,20 +619,69 @@ bool SubframeCorrectionAllowedFor(double display_hz, bool vsync_active, int env_
   return !vsync_active;
 }
 
+std::optional<std::chrono::seconds> SubframeBrake::OnLate(TimePoint now)
+{
+  if (Paused(now) || (m_strikes > 0 && now - m_last_strike < GAP))
+    return std::nullopt;
+  if (m_strikes == 0 || now - m_first_strike > WINDOW)
+  {
+    m_strikes = 0;
+    m_first_strike = now;
+  }
+  m_last_strike = now;
+  if (++m_strikes < STRIKES)
+    return std::nullopt;
+  m_strikes = 0;
+  const bool again = m_paused_until && now - *m_paused_until < PAUSE_FORGET;
+  m_pause = again ? std::min<std::chrono::seconds>(m_pause * 2, PAUSE_MAX) : PAUSE_FIRST;
+  m_paused_until = now + m_pause;
+  return m_pause;
+}
+
+namespace
+{
+// The render window's display, or the harness's emulated one (PPR_TEST_PRESENT_HZ: with V-Sync).
+double SubframeDisplayHz()
+{
+  if (const double test_hz = TestPresentHz(); test_hz > 0.0)
+    return test_hz;
+  return static_cast<double>(s_display_refresh_mhz.load(std::memory_order_relaxed)) / 1000.0;
+}
+
+bool SubframeVSync()
+{
+  return TestPresentHz() > 0.0 || g_ActiveConfig.bVSyncActive;
+}
+}  // namespace
+
 bool SubframeCorrectionAllowed()
 {
   if (!FrameEndShows() || Gprb::Clip::WantsFrames())
     return false;
-  const s64 paused_until = s_subframe_paused_until_ns.load(std::memory_order_acquire);
-  const bool backpressure =
-      s_subframe_backoffs.load(std::memory_order_relaxed) >= SUBFRAME_MAX_BACKOFFS ||
-      (paused_until != 0 && Clock::now().time_since_epoch() < std::chrono::nanoseconds(paused_until));
-  const double test_hz = TestPresentHz();
-  const double display_hz =
-      static_cast<double>(s_display_refresh_mhz.load(std::memory_order_relaxed)) / 1000.0;
-  const double hz = test_hz > 0.0 ? test_hz : display_hz;
-  const bool vsync = test_hz > 0.0 ? true : g_ActiveConfig.bVSyncActive;
-  return SubframeCorrectionAllowedFor(hz, vsync, SubframeVisualEnvOverride(), backpressure);
+  if (IsGpuInPresentHold())
+    return false;
+  bool paused = false;
+  {
+    std::lock_guard lk(s_subframe_brake_mutex);
+    paused = s_subframe_brake.Paused(Clock::now());
+  }
+  return SubframeCorrectionAllowedFor(SubframeDisplayHz(), SubframeVSync(),
+                                      SubframeVisualEnvOverride(), paused);
+}
+
+void StartSubframeCorrections()
+{
+  {
+    std::lock_guard lk(s_subframe_brake_mutex);
+    s_subframe_brake.Reset();
+  }
+  const double hz = SubframeDisplayHz();
+  const bool vsync = SubframeVSync();
+  const int env = SubframeVisualEnvOverride();
+  INFO_LOG_FMT(CORE, "Subframe visual corrections: {} (display {}, V-Sync {}{})",
+               SubframeCorrectionAllowedFor(hz, vsync, env, false) ? "on" : "off",
+               hz > 0.0 ? fmt::format("{:.0f} Hz", hz) : std::string("rate unknown"),
+               vsync ? "on" : "off", env >= 0 ? ", set by PPR_SUBFRAME_VISUAL" : "");
 }
 
 void SetSubframeCorrectionPass(bool on)
@@ -946,8 +1001,9 @@ bool SkipBackloggedPresent()
       s_present_skipped = true;
       s_gpu_present_is_subframe = false;
       s_subframe_skipped.fetch_add(1, std::memory_order_relaxed);
-      if (behind_ms >= SUBFRAME_BACKLOG_SKIP_MS)
-        TripSubframeBackoff("GPU backlog skip", behind_ms);
+      // Dropped, it is no reason to pause: any PC reaches one late now and then, and the frame is
+      // then corrected with the next one, as without corrections. The next picture tells.
+      s_subframe_last_at = Clock::now();
       return true;
     }
     return false;
@@ -996,7 +1052,8 @@ bool SkipBackloggedPresent()
   s_present_skipped = true;
   ++s_backlog_skips;
   s_backlog_skipped.fetch_add(1, std::memory_order_relaxed);
-  TripSubframeBackoff("video thread behind", behind_ms);
+  if (now - s_subframe_last_at < SUBFRAME_BLAME)
+    OnLateSubframeCorrection("the picture after one was late", behind_ms);
   return true;
 }
 
@@ -1160,10 +1217,11 @@ void OnPresent(bool duplicate)
     return;  // not shown: counted in backlog_skipped / subframe_skipped
   if (subframe)
   {
+    s_subframe_last_at = Clock::now();
     const double gpu_ms =
-        std::chrono::duration<double, std::milli>(Clock::now() - s_gpu_copy.made).count();
+        std::chrono::duration<double, std::milli>(s_subframe_last_at - s_gpu_copy.made).count();
     if (gpu_ms >= SUBFRAME_GPU_STALL_MS)
-      TripSubframeBackoff("GPU/swap stalled", gpu_ms);
+      OnLateSubframeCorrection("one was slow to draw and show", gpu_ms);
     s_subframe_presents.fetch_add(1, std::memory_order_relaxed);
     if (PresentTraceEnabled())
       TracePresent();
@@ -1416,7 +1474,11 @@ void Reset()
   s_subframe_presents = 0;
   s_subframe_skipped = 0;
   s_subframe_backoffs = 0;
-  s_subframe_paused_until_ns = 0;
+  s_subframe_last_at = {};
+  {
+    std::lock_guard lk(s_subframe_brake_mutex);
+    s_subframe_brake.Reset();
+  }
   s_subframe_correction_pass = false;
   s_gpu_present_is_subframe = false;
   std::lock_guard lk(s_copy_decisions_mutex);
