@@ -4,6 +4,11 @@ Status: design, mockups and a renderer prototype, 2026-12-21 (board card 2231). 
 yet. It builds on branch `skins` (d6fc15c00) and its docs there: `docs/design/skins.md` (the page and the Dolphin
 preview), `skins-library.md` (installing, checks, thumbnails) and `skins-sync.md` (skins online).
 
+The first version of the feature is the player's own skins only (branch `skins-client`, `skins-library.md`; board
+card 2305). For it, this design loses what belongs to the catalog: the Requests tab, the Brawl Online source, the
+globe mark, Show Skins and Skin Cache. `skins-sync.md` and the catalog itself are on branch `skins`. Without those
+two settings Settings > Skins would hold only Project+ HD textures, so where they go is open.
+
 Mockups, data and the prototype are not in git:
 - `run/design/skins-browse/skins.html` (`?v=browse|picker|detail|downloaded`; `render.sh` writes `out/*.png`),
   using real GameBanana listings and screenshots (`data/`) over a staging shot of the launcher.

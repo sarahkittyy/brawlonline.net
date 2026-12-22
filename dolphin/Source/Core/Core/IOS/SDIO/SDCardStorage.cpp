@@ -209,7 +209,7 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
     const u32 length = u32_at(at + 8);
     const u32 file = u32_at(at + 12);
     if (length == 0 || offset < end_of_last || offset > card_size || card_size - offset < length ||
-        (file != LITERAL && (!v2 || file >= s->m_files.size())) || (!v2 && file != 0))
+        (v2 ? file != LITERAL && file >= s->m_files.size() : file != 0))
     {
       return fail("the overlay file is damaged");
     }
