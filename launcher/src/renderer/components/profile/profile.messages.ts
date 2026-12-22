@@ -6,6 +6,7 @@ export const ProfileMessages = {
   record: () => "Record",
   recordValue: (wins: number, losses: number) => `${wins}W-${losses}L`,
   placing: (sets: number) => (sets === 1 ? "Placing: 1 more ranked set" : `Placing: ${sets} more ranked sets`),
+  peak: () => "Peak:",
   notRanked: () => "Not ranked yet",
   message: () => "Message",
   ignoreUser: () => "Ignore user",

@@ -171,3 +171,9 @@ A profile shows the Ranked of every game with a ladder, not Project+'s alone. Sa
 **Server**: `profiles.primary_game` (migration 0061; the ladder as `ratings.game` names it, `''` Project+). `GET /v1/profiles/<id>` adds `primaryGame` and `primaryRanked` (that game's standing; `ranked` stays the game asked for, Project+'s without `?game=`). `PUT /v1/me/profile` takes `primaryGame` (`""` or `pplus` for Project+; any other value is checked for its form only, as `?game=` is). An older server sends neither and the launcher reads Project+.
 
 **Unchanged**: the web page (`/profile/<code>`) and the sidebar's own badge show Project+'s rank; the Ranked card on Play and the leaderboard follow the game picked there.
+
+## 12. Highest rank (2026-12-22)
+
+A profile (the launcher's dialog and the web page) shows the highest rank the player has held in that game's Ranked after the rank: "Gold 1 (Peak: [badge])", the peak's name on hover. It shows only when it is above the rank now, and never while placing. The rank a player first places at counts.
+
+`ranked.peakRank` in `GET /v1/profiles/<id>` is the highest `rank_after` in the player's `rating_events` for the game, null unless it is above `rank`. Nothing is stored for it, so a voided set or a cutoff change corrects it too. The link preview and the hover card don't have it.

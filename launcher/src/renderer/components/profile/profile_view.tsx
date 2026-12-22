@@ -143,6 +143,15 @@ export const ProfileView = React.memo(function ProfileView({
           )}
           <div className={styles.standing} data-testid="profile-standing">
             {standing}
+            {r.peakRank && (
+              <span className={styles.peak} data-testid="profile-peak">
+                ({Messages.peak()}
+                <span className={styles.peakBadge}>
+                  <RankBadge rank={r.peakRank} size="inline" />
+                </span>
+                )
+              </span>
+            )}
           </div>
         </div>
       </div>

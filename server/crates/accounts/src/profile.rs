@@ -243,6 +243,8 @@ async fn profile_row<'e, E: sqlx::PgExecutor<'e>>(pool: E, uid: Uuid) -> sqlx::R
 pub struct ProfileRanked {
     /// The rank held (docs/design/ranked-tiers.md); null while placing.
     pub rank: Option<RankView>,
+    /// The highest rank held, when it is above `rank`; null otherwise and while placing.
+    pub peak_rank: Option<RankView>,
     /// The Elo rating; null while placing (nobody sees it until then, `????` in the launcher).
     pub rating: Option<f64>,
     /// Rated sets played.
@@ -306,8 +308,14 @@ async fn profile_ranked(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<Pr
     let tier = crate::ranked::tier_state(pool, uid, game).await?;
     let (wins, losses) = crate::ranked::record(pool, uid, game).await?;
     let placed = ranked::placed(standing.sets_played);
+    let rank = tier.rank.filter(|_| placed);
+    let peak = match rank {
+        Some(held) => crate::ranked::peak_rank(pool, uid, game).await?.filter(|&peak| peak > held),
+        None => None,
+    };
     Ok(ProfileRanked {
-        rank: RankView::of(tier.rank.filter(|_| placed)),
+        rank: RankView::of(rank),
+        peak_rank: RankView::of(peak),
         rating: placed.then_some(standing.rating),
         sets_played: standing.sets_played,
         sets_to_place: ranked::sets_to_place(standing.sets_played),
@@ -763,6 +771,18 @@ fn badge_html(r: &ProfileRanked) -> String {
     String::new()
 }
 
+/// After the rank's name, the highest rank held when it is above it: "(Peak: <badge>)", its name on hover.
+fn peak_html(r: &ProfileRanked) -> String {
+    let Some(peak) = &r.peak_rank else {
+        return String::new();
+    };
+    let name = esc(&rank_name(peak));
+    format!(
+        " <span class=\"peak\">(Peak: <img src=\"{}\" alt=\"{name}\" title=\"{name}\" width=\"20\" height=\"20\">)</span>",
+        badge_path(peak)
+    )
+}
+
 fn stat(label: &str, value: &str) -> String {
     format!("<div><dt>{}</dt><dd>{}</dd></div>", esc(label), esc(value))
 }
@@ -848,7 +868,7 @@ pub fn page_html(p: &Profile, base: &str) -> String {
       <h1 class=\"name\">{badges}{name}</h1>
       <p class=\"code\">{code}</p>
 {country}
-      <p class=\"standing\">{standing}</p>
+      <p class=\"standing\">{standing}{peak}</p>
     </div>
   </section>
 {about}  <section class=\"card\">
@@ -867,6 +887,7 @@ pub fn page_html(p: &Profile, base: &str) -> String {
         tier = r.rank.as_ref().map_or("none", |k| k.tier),
         badge = badge_html(r),
         standing = esc(&standing_text(r)),
+        peak = peak_html(r),
         about = about_html(p),
         country = country_html(p),
         socials = socials_html(p),
@@ -1038,6 +1059,7 @@ mod tests {
             link: Some("https://brawlonline.net/profile/sond-810".into()),
             ranked: ProfileRanked {
                 rank,
+                peak_rank: None,
                 rating,
                 sets_played: sets,
                 sets_to_place: ranked::sets_to_place(sets),
@@ -1057,6 +1079,7 @@ mod tests {
             primary_game: String::new(),
             primary_ranked: ProfileRanked {
                 rank: None,
+                peak_rank: None,
                 rating: None,
                 sets_played: 0,
                 sets_to_place: ranked::sets_to_place(0),
@@ -1107,6 +1130,20 @@ mod tests {
         assert!(!html.contains("noindex"));
         let legend = profile(Some(RankView { tier: "legendary", division: None }), Some(2300.0), 80);
         assert!(page_html(&legend, "").contains("src=\"/assets/ranks/legendary.png\""));
+    }
+
+    #[test]
+    fn page_shows_the_peak_rank_after_the_rank() {
+        let mut p = profile(Some(RankView { tier: "gold", division: Some(1) }), Some(1418.2), 54);
+        assert!(!page_html(&p, "").contains("Peak"));
+        p.ranked.peak_rank = Some(RankView { tier: "diamond", division: Some(3) });
+        let html = page_html(&p, "");
+        assert!(
+            html.contains(
+                "Gold 1 <span class=\"peak\">(Peak: <img src=\"/assets/ranks/diamond-3.png\" alt=\"Diamond 3\" title=\"Diamond 3\""
+            ),
+            "{html}"
+        );
     }
 
     #[test]

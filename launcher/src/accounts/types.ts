@@ -75,6 +75,8 @@ export type Rank = { tier: RankTier; division: 1 | 2 | 3 | null };
 export type ProfileRanked = {
   /** The rank held; null while placing. */
   rank: Rank | null;
+  /** The highest rank held, when it is above `rank`; null otherwise (absent from an older server). */
+  peakRank?: Rank | null;
   /** The Elo rating; null while placing (shown as `????`). */
   rating: number | null;
   setsPlayed: number;
