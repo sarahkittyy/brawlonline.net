@@ -106,6 +106,13 @@ the adapter from the other one. It also sets EmissaryRecomp's `[gc_keyboard] ena
 profile's `netplay/emissary-recomp/UserData/Config.toml` (`pad`: port 1 is the first controller SDL
 finds; `keyboard`: the keyboard, while its window has focus).
 
+## Controller mode
+
+`tools/staging/controller_walk.py --port <port> [page ...]` walks the launcher's pages with a simulated controller and
+names every control it can't reach and everything only the mouse can click (docs/design/controller-mode.md). The
+launcher runs with that remote debugging port (`PPO_REMOTE_DEBUGGING_PORT`) and is logged in; a page takes up to a
+minute. Fake players (`server seed-fake`) give it something to walk through.
+
 ## Stages
 
 `--stage NAME` before the command (or `STAGING_STAGE=NAME`) is a second staging beside the first,

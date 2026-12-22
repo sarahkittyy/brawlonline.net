@@ -25,6 +25,7 @@ pub mod chunk;
 pub mod clip_hotkey;
 pub mod clip_resolution;
 pub mod constants;
+pub mod controller_gate;
 pub mod delay;
 pub mod disk_space;
 pub mod game_special;

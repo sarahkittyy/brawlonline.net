@@ -34,6 +34,7 @@ import type { Services } from "@/services/types";
 
 import type { MainMenuItem } from "./app";
 import { App as AppImpl } from "./app";
+import { ControllerHost } from "./controller/controller_host";
 import { CreateAppMessages as Messages } from "./create.messages";
 import { OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
 import { ShellMessages } from "./shell/shell.messages";
@@ -147,6 +148,8 @@ export function createApp({ services }: { services: Services }): {
         <ThemeColorPicker />
         {/* Settings > Changelog's popup. */}
         <LatestChangelogDialog />
+        {/* The menus moved with a controller, while the sidebar's button has it on. */}
+        <ControllerHost />
       </>
     );
   };

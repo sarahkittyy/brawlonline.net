@@ -779,7 +779,7 @@ const OneGameSet = ({
       <div
         className={styles.setRow}
         // Only a click on the row itself: the menu and a player's hover card are portals, whose clicks React bubbles.
-        onClick={(e) => e.currentTarget.contains(e.target as Node) && actions.select(0)}
+        {...rowButton((e) => e.currentTarget.contains(e.target as Node) && actions.select(0))}
         data-part="game"
       >
         {set.item ? (
@@ -1192,6 +1192,18 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
   );
 };
 
+/** A row with buttons of its own that is clicked as one itself: also with the keyboard and in controller mode. */
+const rowButton = (onClick: (event: React.MouseEvent<HTMLElement>) => void) => ({
+  role: "button",
+  tabIndex: 0,
+  onClick,
+  onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Enter" && event.target === event.currentTarget) {
+      event.currentTarget.click();
+    }
+  },
+});
+
 /** One game of an opened set. */
 const SetGame = ({
   file,
@@ -1225,7 +1237,7 @@ const SetGame = ({
   const practicable = isPracticable(file);
   const renderLabel = renderLabelOf(render);
   return (
-    <div className={clsx(styles.game, playing && styles.gamePlaying)} onClick={onSelect} data-part="game">
+    <div className={clsx(styles.game, playing && styles.gamePlaying)} {...rowButton(onSelect)} data-part="game">
       <span className={styles.gameNumber}>G{number}</span>
       {picture ? <img className={styles.gameStage} src={picture} alt="" draggable={false} /> : <span />}
       <span className={styles.gameStageName}>{stage?.name ?? ReplayFileMessages.unknownStage()}</span>

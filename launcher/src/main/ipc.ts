@@ -4,7 +4,7 @@ import type { IsoValidity, NatType, PortMapping, Presence } from "@common/types"
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { NetplayNetwork, OpenDialogOptions } from "./types";
+import type { ControllerState, NetplayNetwork, OpenDialogOptions } from "./types";
 
 export const ipc_checkValidIso = makeEndpoint.main(
   "checkValidIso",
@@ -61,7 +61,13 @@ export const ipc_listNetplayNetworks = makeEndpoint.main(
 /** The installed fonts' family names, for the theme picker's Pick Your Own list (src-tauri/crates/main/src/system_fonts.rs). */
 export const ipc_listSystemFonts = makeEndpoint.main("listSystemFonts", <EmptyPayload>_, <{ families: string[] }>_);
 
+/** Controller mode on or off (src-tauri/app/src/gamecube_adapter.rs): while it is on, the app may read a GameCube adapter. */
+export const ipc_setControllerMode = makeEndpoint.main("setControllerMode", <{ on: boolean }>_, <ControllerState>_);
+
 // Events
+
+/** What controller mode has to know changed: a game opened or closed, or the GameCube adapter or its buttons did. */
+export const ipc_controllerStateEvent = makeEndpoint.renderer("controllerState", <ControllerState>_);
 
 export const ipc_openInNewBrowserWindow = makeEndpoint.main(
   "openInNewBrowserWindow",
