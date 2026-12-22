@@ -9,11 +9,13 @@
 extern "C" {
     extern u8 g_onlineCss;
     RandomFilter::State g_randomFilter;
-    void* g_randFilterOrigSetChar = NULL;
+    void pponline_filterSetChar();   // the setChar hook (below)
 }
 
 namespace RandomFilter {
     static const u32 BTN_L = 0x0040;
+    static const u32 BTN_OTHERS = 0x1F3F;   // d-pad, Z, R, A, B, X, Y, START (not the sticks' bits)
+    static const int TAP_FRAMES = 30;       // held longer, L is no tap
     static const int HAND_GRID_HOLDING = 7;
     static const int SFX_ON = 0x26;      // menu "enter"
     static const int SFX_OFF = 0x28;     // menu "exit"
@@ -23,13 +25,14 @@ namespace RandomFilter {
     static const u32 SEL_CHAR_TEXT = 0x806828C4;
     static const u32 SEL_CHAR_TEXT_END = 0x806A07F0;
     static const u32 SET_CHAR_REL_OFF = 0x1469C;   // muSelCharPlayerArea::setChar (0x80696F60)
-    static const u32 SET_CHAR_ADDR = SEL_CHAR_TEXT + SET_CHAR_REL_OFF;
 
     static u8* s_lastTask = NULL;
     static bool s_prevHuman[4];
     static u8 s_prevPad[4];
     static bool s_prevCoinMoving[4];
     static int s_prevChar[4];
+    static u8 s_tap[4];        // frames L has been down as a tap that may still count, 0 none
+    static int s_tapChar[4];   // the tile it went down on
 
     static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
 
@@ -142,44 +145,6 @@ namespace RandomFilter {
         *(int*)(area + 0x410) = roll(pad);
     }
 
-    // P+'s All-Star hook inside setChar (0x806970EC) clobbers r15 (room_css.cpp); preserve r14-r31
-    // around the original call so compiler-allocated callee-saved registers stay intact. Keep r5
-    // intact too: P+'s "CSS keeps character choice for inactive ports" passes sentinel 0xC0DE in r5.
-    __attribute__((naked)) static u32 callOrigSetChar(u8* area, int css, u32 r5, u32 target)
-    {
-        asm volatile(
-            "stwu 1, -0x60(1)\n\t"
-            "mflr 0\n\t"
-            "stw 0, 0x64(1)\n\t"
-            "stmw 14, 0x10(1)\n\t"
-            "mtctr 6\n\t"
-            "bctrl\n\t"
-            "lmw 14, 0x10(1)\n\t"
-            "lwz 0, 0x64(1)\n\t"
-            "mtlr 0\n\t"
-            "addi 1, 1, 0x60\n\t"
-            "blr\n\t");
-    }
-
-    // Resolve the next handler behind our syReplaceFuncRel on setChar (0x80696F60). P+'s own
-    // AsyncRSP plugin loads alphabetically before PPOnline and hooks setChar first, so Syringe's
-    // trampoline copies AsyncRSP's PC-relative `b` word verbatim; running that word from the
-    // trampoline's address would jump out of bounds. Follow a relative `b` from SET_CHAR_ADDR so
-    // we chain cleanly into AsyncRSP (or any earlier plugin), else run the trampoline as usual.
-    static u32 nextSetCharTarget()
-    {
-        u32 tramp = (u32)g_randFilterOrigSetChar;
-        if (!isPtr(tramp)) return 0;
-        u32 op = *(const u32*)tramp;
-        if ((op & 0xFC000003u) == 0x48000000u) {
-            s32 disp = (s32)(op & 0x03FFFFFCu);
-            if (disp & 0x02000000) disp -= 0x04000000;
-            u32 target = SET_CHAR_ADDR + (u32)disp;
-            if (isPtr(target)) return target;
-        }
-        return tramp;
-    }
-
     // Identify Melee Random Rewrite's call to setChar (0x80696F60) without depending on per-frame
     // A-press arming (which missed rapid B->A drops where area+0x1B8 still held the old character).
     // Melee Random runs from its Gecko code cave in MEM1 (outside sel_char), never passes the
@@ -197,37 +162,117 @@ namespace RandomFilter {
         return false;
     }
 
-    // Intercept Melee Random's edge-drop instant pick without conflicting with its Gecko C2 hook
-    // at 0x8068AE24 (which the code handler rewrites every frame). Swap its rolled CSS slot id
-    // for a filtered roll before refreshPanel / incCostume / commit.
-    static u32 hkSetChar(u8* area, int css, u32 r5)
+    // Melee Random's instant pick (the coin put down off the grid), drawn from the filter instead:
+    // the CSS id setChar goes on with. Its Gecko C2 hook at 0x8068AE24 (which the code handler
+    // writes again every frame) is left alone. `sp` is setChar's own frame. P+'s AsyncRSP plugin
+    // replaces setChar and calls it on from its own code, so the caller is looked for one frame
+    // further up too.
+    extern "C" int pponline_filterSetCharCss(const u8* area, int css, u32 r5, u32 lr, const u32* sp)
     {
-        u32 lr = (u32)__builtin_return_address(0);
-        if (isPtr((u32)area) && *(const int*)area == 0 && *(const int*)(area + 0x1B4) == 1 &&
-            isMeleeRandomCaller(lr, r5) &&
-            css != Build::CSS_NONE && css != Build::CSS_RANDOM) {
-            int pad = *(const int*)(area + 0x1DC);
-            if (hasPool(pad)) {
-                int pick = roll(pad);
-                if (pick >= 0 && pick < Build::CSS_IDS && pick != Build::CSS_NONE && pick != Build::CSS_RANDOM)
-                    css = pick;
-            }
+        if (css == Build::CSS_NONE || css == Build::CSS_RANDOM || !isPtr((u32)area) || *(const int*)area != 0 ||
+            *(const int*)(area + 0x1B4) != 1)
+            return css;
+        const int pad = *(const int*)(area + 0x1DC);
+        if (!hasPool(pad)) return css;
+        if (!isMeleeRandomCaller(lr, r5)) {
+            const u32 caller = sp[0];
+            const u32 above = isPtr(caller) ? *(const u32*)caller : 0;
+            if (!isPtr(above) || !isMeleeRandomCaller(*(const u32*)(above + 4), r5)) return css;
         }
-        u32 target = nextSetCharTarget();
-        return target ? callOrigSetChar(area, css, r5, target) : 0;
+        const int pick = roll(pad);
+        return pick >= 0 && pick < Build::CSS_IDS && pick != Build::CSS_NONE && pick != Build::CSS_RANDOM ? pick : css;
+    }
+
+    // setChar(area, css, r5)'s second instruction, `mflr r0` (0x80696F64; back at +8). Not its
+    // first: AsyncRSP replaces that one, and a second replacement is called through a copy of the
+    // first one's branch, which goes nowhere from the copy's place. Whichever plugin loads last has
+    // that copy (on REX's card AsyncRSP loads after this plugin, and the game crashed as its
+    // character select opened). r5 is kept: P+'s "CSS keeps character choice for inactive ports"
+    // passes 0xC0DE in it.
+    extern "C" __attribute__((naked)) void pponline_filterSetChar()
+    {
+        asm volatile(
+            "mflr 0\n\t"
+            "mr 7, 1\n\t"
+            "stwu 1, -0x20(1)\n\t"
+            "stw 0, 0x8(1)\n\t"
+            "stw 3, 0xC(1)\n\t"
+            "stw 5, 0x10(1)\n\t"
+            "mr 6, 0\n\t"
+            "bl pponline_filterSetCharCss\n\t"
+            "mr 4, 3\n\t"
+            "lwz 3, 0xC(1)\n\t"
+            "lwz 5, 0x10(1)\n\t"
+            "lwz 0, 0x8(1)\n\t"
+            "addi 1, 1, 0x20\n\t"
+            "lis 12, 0x8069\n\t"
+            "ori 12, 12, 0x6F68\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
+    // L tapped alone with the coin in hand (GameCube, Classic Controller; a sideways Wii Remote's
+    // bit 0x40 is not L) edits this pad's pool: the tile under the hand put in or taken out, '?'
+    // the whole pool cleared. It counts when L is let go, on the tile it went down on, with no
+    // other button down since and the coin still in the hand: P+'s Code Menu (L + R + D-pad Down)
+    // and an L held while A puts the coin down edited the pool on L's press. An L pressed on a tile
+    // is taken from the game's pads whether it ends as a tap or not, so a room's host does not
+    // switch Public / Private with it.
+    static void tickTap(int port, int pad, u8* area, u8* ps, bool canEdit, int hovered)
+    {
+        const u8* st = ps + 0x244 + 0x40 * pad;
+        const int type = *(volatile const int*)(st + 0x3C);
+        const bool onRandom = hovered == Build::CSS_RANDOM;
+        if (!canEdit || *(volatile const s8*)(st + 0x38) == -1 /* unplugged */ || (type != 0 && type != 1) ||
+            (!onRandom && !inRandomPool(hovered))) {
+            s_tap[port] = 0;
+            return;
+        }
+        const u32 held = *(volatile const u32*)(st + 0x0) | *(volatile const u32*)(st + 0x8);
+        if (*(volatile const u32*)(st + 0xC) & BTN_L) {
+            s_tap[port] = 1;
+            s_tapChar[port] = hovered;
+            maskPadPressed(ps, pad, BTN_L, g_onlineCss != 0);
+        }
+        if (!s_tap[port]) return;
+        if ((held & BTN_OTHERS) || hovered != s_tapChar[port] || s_tap[port] > TAP_FRAMES) {
+            s_tap[port] = 0;
+            return;
+        }
+        if (held & BTN_L) {
+            s_tap[port]++;
+            return;
+        }
+        s_tap[port] = 0;
+        int sfx = SFX_RESET;
+        if (onRandom) {
+            memset(g_randomFilter.pools[pad], 0, MASK_BYTES);
+            g_randomFilter.clears++;
+        } else {
+            u8& byte = g_randomFilter.pools[pad][hovered >> 3];
+            const u8 bit = (u8)(1u << (hovered & 7));
+            byte ^= bit;
+            g_randomFilter.toggles++;
+            sfx = (byte & bit) ? SFX_ON : SFX_OFF;
+        }
+        if (!g_onlineCss) refreshPreRoll(area, pad);
+        playSfx(sfx);
     }
 
     void install(CoreApi* api)
     {
-        api->syReplaceFuncRel(SET_CHAR_REL_OFF, reinterpret_cast<void*>(hkSetChar),
-                              &g_randFilterOrigSetChar, 10 /* sora_menu_sel_char */);
+        api->sySimpleHookRel(SET_CHAR_REL_OFF + 4, reinterpret_cast<void*>(pponline_filterSetChar),
+                             10 /* sora_menu_sel_char */);
     }
 
     void tick()
     {
         if (!Online::inScene("scSelctCharacter")) {
             s_lastTask = NULL;
-            for (int i = 0; i < 4; i++) s_prevHuman[i] = false;
+            for (int i = 0; i < 4; i++) {
+                s_prevHuman[i] = false;
+                s_tap[i] = 0;
+            }
             return;
         }
         u8* task = cssTask();
@@ -245,11 +290,13 @@ namespace RandomFilter {
             u8* area = *(u8**)(task + 0x44 + 4 * port);
             if (!isPtr((u32)area) || *(const int*)area != 0 || *(const int*)(area + 0x1B4) != 1) {
                 s_prevHuman[port] = false;
+                s_tap[port] = 0;
                 continue;
             }
             const int pad = *(const int*)(area + 0x1DC);
             if (pad < 0 || pad >= PADS) {
                 s_prevHuman[port] = false;
+                s_tap[port] = 0;
                 continue;
             }
 
@@ -276,33 +323,8 @@ namespace RandomFilter {
             s_prevCoinMoving[port] = coinMoving;
             s_prevChar[port] = hovered;
 
-            if (blocked || !handFree || !coinHeld) continue;
-
-            const u8* st = ps + 0x244 + 0x40 * pad;
-            if (*(volatile const s8*)(st + 0x38) == -1) continue;   // disconnected
-            const u32 pressed = *(volatile const u32*)(st + 0xC);
-            const int type = *(volatile const int*)(st + 0x3C);
-
-            // GameCube (0) and Classic Controller (1): L (0x40) edits/clears this pad's pool
-            // while holding the coin over a CSS grid tile (character or '?').
-            // (On a sideways Wii Remote, type 2, bit 0x40 is not L.)
-            if ((type == 0 || type == 1) && (pressed & BTN_L) && *(const int*)(hand + 0x80) == HAND_GRID_HOLDING) {
-                if (hovered == Build::CSS_RANDOM) {
-                    memset(g_randomFilter.pools[pad], 0, MASK_BYTES);
-                    g_randomFilter.clears++;
-                    if (!g_onlineCss) refreshPreRoll(area, pad);
-                    playSfx(SFX_RESET);
-                    maskPadPressed(ps, pad, BTN_L, g_onlineCss != 0);
-                } else if (inRandomPool(hovered)) {
-                    u8& byte = g_randomFilter.pools[pad][hovered >> 3];
-                    const u8 bit = (u8)(1u << (hovered & 7));
-                    byte ^= bit;
-                    g_randomFilter.toggles++;
-                    if (!g_onlineCss) refreshPreRoll(area, pad);
-                    playSfx((byte & bit) ? SFX_ON : SFX_OFF);
-                    maskPadPressed(ps, pad, BTN_L, g_onlineCss != 0);
-                }
-            }
+            tickTap(port, pad, area, ps,
+                    !blocked && handFree && coinHeld && *(const int*)(hand + 0x80) == HAND_GRID_HOLDING, hovered);
         }
     }
 }

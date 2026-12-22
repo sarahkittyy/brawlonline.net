@@ -10,9 +10,12 @@
 // bitset of CSS slot ids in RAM (persists across matches and CSS visits, resets on power off;
 // empty = vanilla random over the build's full roster):
 //   - Hold coin over a character tile + tap L (GC / Classic): add or remove it from your pool.
+//     The tap is L alone, let go within half a second on the same tile (tickTap).
 //   - Hold coin over the '?' Random tile + tap L: clear your pool.
 //   - Drop coin on '?' Random: mystery random rolls from your pool (online lock-in & All-Star,
 //     and offline deferred random via muSelCharPlayerArea+0x410).
+//     Online a draw from a filter is shown to everyone, its player included, from the lock-in on
+//     (OnlineMenu lockIn, showDraw); an unfiltered draw stays RANDOM until the match.
 //   - Drop coin outside the grid (on builds with Melee Random): instant random rolls from your
 //     pool as well.
 //

@@ -47,6 +47,7 @@ extern "C" {
     // 1 while the player is locked in on the online CSS (searching, connecting, connected or an
     // error not yet cleared): the CSS hooks below then ignore A/B on the character.
     u8 g_onlineCssLock = 0;
+    const u8* g_drawArea = NULL;
     // A team room's CSS (tickRoom): A on the local panel picks the next team (cssPanelClick
     // notes it in g_cssPanelTeam, tickRoom sends it).
     u8 g_cssTeamRoom = 0;
@@ -468,10 +469,13 @@ namespace OnlineMenu {
     // The character only once the coin is put down: with the coin in the hand (+0x1F8) or flying
     // to its place (+0x1F9), +0x1B8 is the portrait the hand is over, and START readied the player
     // with whatever the hand was passing (the user's, 2026-10-18).
+    extern "C" const u8* g_drawArea;      // the local panel while it shows a random filter's draw (showDraw)
+    static int s_drawCostume = 0;         // RANDOM's colour number, back on the panel after it
     static int placedChar(const u8* area)
     {
         if (!area) return -1;
         if (area[0x1F8] || area[0x1F9]) return -1;
+        if (area == g_drawArea) return Build::CSS_RANDOM;
         int c = *(const int*)(area + 0x1B8);
         return (c >= 0 && c < Build::CSS_IDS && c != Build::CSS_NONE) ? c : -1;
     }
@@ -843,16 +847,14 @@ namespace OnlineMenu {
         const bool allStar = roomCss() && allStarOn(se);
         if (allStar) allStarRoster(ex, css, costume);
         saveAllStarTables(allStar);
-        // In Ranked, Room Sets (Bo3/Bo5/Bo7), and stage-striking rooms, a filtered RANDOM lock-in
-        // reveals the rolled character in LockIn.cssChar so the filter cannot hide a small pool
-        // during stage striking or winner-picks-first counterpicking. An empty filter keeps vanilla
-        // hidden RANDOM.
+        // RANDOM with a random filter on (random_filter.cpp) locks in as the character drawn, for
+        // every player and in every mode: a filter of one character would be a pick only its
+        // player knows, while stages are struck or picked against it. showDraw puts it on the
+        // player's own panel too. Without a filter the draw stays hidden, RANDOM to everyone. (An
+        // All-Star roster draws each of its RANDOMs on its own: this draw is not in it.)
         const int pad = panelPad(playerArea());
-        const bool roomCompetitive = roomCss() && se.play.valid &&
-                                     (se.play.setOn || se.play.bestOf > 0 || se.play.stageChoice == PPOM::CHOICE_STRIKE);
-        const bool revealFiltered = coin == Build::CSS_RANDOM &&
-                                    RandomFilter::hasPool(pad >= 0 ? pad : (int)s.startPad) &&
-                                    (s.mode == PPOM::MODE_RANKED || roomCompetitive);
+        const bool revealFiltered = coin == Build::CSS_RANDOM && !allStar &&
+                                    RandomFilter::hasPool(pad >= 0 ? pad : (int)s.startPad);
         const u8 lockCss = (u8)(revealFiltered ? css : coin);
         PPOM::writeLockIn(true, lockCss, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
                           (u8)game, &pv, s.startPad, &ex);
@@ -869,6 +871,31 @@ namespace OnlineMenu {
         s.lockedGame = 0;
         s.lockStage = 0xFFFF;
         OnlineMatch::clearPickedStage();
+    }
+
+    // The character a random filter drew, on the player's own panel while they are locked in with it
+    // (lockIn's revealFiltered): its picture and name in place of RANDOM's. The panel holds that
+    // character meanwhile (P+ loads a portrait a few frames later, for the character the panel has
+    // by then), and placedChar goes on giving RANDOM for it: the coin is still on '?', the pick
+    // kept for the next CSS and the next lock-in's draw are RANDOM's, and a lock-in taken back
+    // shows RANDOM again.
+    static void showDraw()
+    {
+        const PPOM::LockIn& l = PPOM::g_block.local.lockIn;
+        u8* area = playerArea();
+        if (!area) return;
+        const bool onRandom = placedChar(area) == Build::CSS_RANDOM;
+        const bool want = l.ready && onRandom && l.cssChar != Build::CSS_RANDOM && l.cssChar != Build::CSS_NONE &&
+                          l.cssChar != 0xFF;
+        if (want && g_drawArea != area) {
+            s_drawCostume = *(int*)(area + 0x1BC);
+            g_drawArea = area;
+            RoomCss::showMyDraw(l.cssChar, l.costume & PPOM::COSTUME_COLOUR);
+        } else if (!want && g_drawArea) {
+            const bool shown = g_drawArea == area && onRandom;   // (else the coin was taken up)
+            g_drawArea = NULL;
+            if (shown) RoomCss::showMyDraw(Build::CSS_RANDOM, s_drawCostume);
+        }
     }
 
     // Back from the stage select with the pick (the loser's, Direct's and a room's): the lock-in
@@ -2573,6 +2600,48 @@ namespace OnlineMenu {
             "bctr\n\t");
     }
 
+    // Every frame the character select looks up the tile a placed coin is on (r31) and gives the
+    // panel (r27) that character when it has another: sel_char+0x6D24 `lwz r0,0x1B8(r27)`, the
+    // panel's. While the panel shows a random filter's draw (showDraw) the coin is on '?', and the
+    // answer is RANDOM, so the game leaves the panel alone. Back at +0x6D28, the compare.
+    __attribute__((naked)) void cssCoinTile()
+    {
+        asm volatile(
+            "lis 12, g_drawArea@ha\n\t"
+            "lwz 12, g_drawArea@l(12)\n\t"
+            "lwz 0, 0x1B8(27)\n\t"
+            "cmplw 12, 27\n\t"
+            "bne 1f\n\t"
+            "li 0, 0x29\n\t"
+            "1:\n\t"
+            "lis 12, 0x8068\n\t"
+            "ori 12, 12, 0x95EC\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
+    // Every frame too, placed coins are kept apart, each inside the tile of its panel's character
+    // (r5): with a random filter's draw on the panel the coin went from '?' to that character's
+    // tile, and stayed there with the lock-in taken back. sel_char+0xA2E0 `cmpwi r5,0x28`, the
+    // instruction after the load of the character (P+ has a hook on the load); the coin is r23,
+    // its panel +0x14. Back at +0xA2E4.
+    __attribute__((naked)) void cssCoinHome()
+    {
+        asm volatile(
+            "lis 12, g_drawArea@ha\n\t"
+            "lwz 12, g_drawArea@l(12)\n\t"
+            "lwz 11, 0x14(23)\n\t"
+            "cmplw 12, 11\n\t"
+            "bne 1f\n\t"
+            "li 5, 0x29\n\t"
+            "1:\n\t"
+            "lis 12, 0x8069\n\t"
+            "addi 12, 12, -0x3458\n\t"
+            "mtctr 12\n\t"
+            "cmpwi 5, 0x28\n\t"
+            "bctr\n\t");
+    }
+
     // setCharPic(area, css, kind, costume, isTeam, team, teamSet), sel_char+0x14B68 (0x8069742C)
     // `stwu r1,-0x80(r1)`, its first instruction: online, isTeam (r7) 0, so the portrait is the
     // costume's (with isTeam it is findCharTeamColorNo's, the team's). Back at +0x14B6C.
@@ -2699,6 +2768,8 @@ namespace OnlineMenu {
         api->sySimpleHookRel(0x7CCC, reinterpret_cast<void*>(cssSwitchButtons), 10);
         api->sySimpleHookRel(0x88B4, reinterpret_cast<void*>(cssPanelClick), 10);
         api->sySimpleHookRel(0x14B68, reinterpret_cast<void*>(cssCharPic), 10);
+        api->sySimpleHookRel(0x6D24, reinterpret_cast<void*>(cssCoinTile), 10);
+        api->sySimpleHookRel(0xA2E0, reinterpret_cast<void*>(cssCoinHome), 10);
         api->sySimpleHookRel(0xDDB0, reinterpret_cast<void*>(cssReadyBanner), 10);
         RulesButton::install(api);
     }
@@ -5538,6 +5609,7 @@ namespace OnlineMenu {
                 s.haveWindow = false;
                 s.ownShown = false;
                 s.roomBtnsShown = false;
+                g_drawArea = NULL;
             }
             if (strcmp(scene, "muMenuMain") == 0) {
                 // Slippi sends CLEANUP_CONNECTION whenever the menus load (OnMenuLoad.asm:73-92):
@@ -5773,6 +5845,7 @@ namespace OnlineMenu {
                 if (s.mode == PPOM::MODE_TWOS) tickTwosLobby();
             }
         }
+        showDraw();
         followLocalSlot(pressed);   // the slot colour lines for the local panel's slot
         g_onlineCssLock = (lockedIn() || waitsForCharTurn() || resumeStep()) ? 1 : 0;
         PPOM::g_block.debug.scratch[1] = (u32)g_onlineCssLock | ((u32)s.phase << 4);   // harness/tests
