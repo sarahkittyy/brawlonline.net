@@ -62,6 +62,7 @@ impl DolphinManager {
                     }
                     manager.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent {
                         exit_code: closed_code(exit_code),
+                        slow_disc: false,
                     })));
                     manager.state().netplay_dolphin_instance = None;
                     manager.keep_crash_log(&user_folder, exit_code, signal.as_deref()).await;

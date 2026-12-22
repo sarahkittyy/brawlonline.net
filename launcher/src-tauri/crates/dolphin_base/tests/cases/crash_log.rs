@@ -2,7 +2,7 @@
 
 use crate::support::{list, read, write, TempDir};
 use chrono::{Local, TimeZone};
-use ppo_dolphin_base::crash_log::{is_abnormal_exit, keep_crash_log, keep_emissary_log, CRASH_LOGS_KEPT, EMISSARY_LOGS_KEPT};
+use ppo_dolphin_base::crash_log::{is_abnormal_exit, keep_crash_log, keep_emissary_log, slow_disc_ms, CRASH_LOGS_KEPT, EMISSARY_LOGS_KEPT};
 use ppo_dolphin_base::node_path;
 
 /// `new Date(year, month - 1, day, hour, minute, second)`: local time.
@@ -61,6 +61,23 @@ async fn keeps_emissary_recomp_runs_logs_apart_from_the_crash_logs() {
         ]
     );
     assert_eq!(read(&tmp.join(&["emissary-2026-11-30-001300.log"])), format!("recomp {EMISSARY_LOGS_KEPT}\n"));
+}
+
+#[tokio::test]
+async fn adds_up_the_runs_slow_disc_reads() {
+    let tmp = TempDir::new("crash-log-");
+    let dir = tmp.str();
+    write(
+        &tmp.join(&["dolphin.log"]),
+        "05:59:399 Core\\HW\\DVD\\DVDThread.cpp:55 W[CORE]: DVD: reading 31744 bytes at 0x17400 of the disc image took 10876 ms (the drive it is on may have been asleep)\n\
+         05:59:405 Core\\StallTracer.cpp:534 W[CORE]: Stall over: 10876 ms without an emulated field; CPU time in it: cpu 0 ms gpu 0 ms ui 0 ms\n\
+         06:00:000 Core\\HW\\DVD\\DVDThread.cpp:216 W[CORE]: DVD: the read that keeps the disc image's drive awake took 4000 ms (read 2 since the disc went in)\n\
+         06:12:827 Core\\HW\\DVD\\DVDThread.cpp:55 W[CORE]: DVD: reading 31744 bytes at 0x1f000 of the disc image took 13428 ms (the drive it is on may have been asleep)\n",
+    );
+    assert_eq!(slow_disc_ms(&dir).await, 10876 + 13428);
+    write(&tmp.join(&["dolphin.log"]), "a run with a fast drive\n");
+    assert_eq!(slow_disc_ms(&dir).await, 0);
+    assert_eq!(slow_disc_ms(&tmp.join(&["missing"])).await, 0);
 }
 
 #[tokio::test]

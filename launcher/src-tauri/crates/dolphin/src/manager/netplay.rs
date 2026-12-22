@@ -202,8 +202,10 @@ impl DolphinManager {
                     }
                     on_purpose
                 };
+                let slow_disc = !on_purpose && manager.had_slow_disc(&user_folder).await;
                 manager.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent {
                     exit_code: if on_purpose { Some(0) } else { super::configure::closed_code(exit_code) },
+                    slow_disc,
                 })));
                 {
                     let mut state = manager.state();
