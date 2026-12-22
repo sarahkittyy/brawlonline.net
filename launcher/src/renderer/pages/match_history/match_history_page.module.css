@@ -121,8 +121,15 @@
 }
 
 .setRow {
+  /*
+   * The buttons' column: as wide as its buttons (the theme's icons are 27.4 px, in 5 px of padding, 2 px apart) and
+   * some 10 px more, so the star is no nearer the score or the tiles than it is to the button after it.
+   */
+  --button: 38px;
+  --set-buttons: calc(var(--buttons, 3) * (var(--button) + 2px) + 6px);
+
   display: grid;
-  grid-template-columns: minmax(70px, 120px) minmax(140px, 1fr) 66px auto var(--set-buttons, 110px);
+  grid-template-columns: minmax(70px, 120px) minmax(140px, 1fr) 66px auto var(--set-buttons);
   align-items: center;
   gap: 12px;
   padding: 10px 10px 10px 16px;
@@ -226,7 +233,7 @@
  */
 .oneGameSet {
   /* Its buttons column holds four (the star, Render, Play and the "..." menu) where a set's holds three. */
-  --set-buttons: 146px;
+  --buttons: 4;
 
   margin-bottom: 6px;
   background: color-mix(in oklab, var(--card) 55%, transparent);
@@ -235,7 +242,7 @@
 
 /* A Project+ game's: five, Practice in Training before Play (as a set's games have it). */
 .oneGamePractice {
-  --set-buttons: 182px;
+  --buttons: 5;
 }
 
 .oneGameSet .setRow {
@@ -463,7 +470,7 @@
  */
 @container (max-width: 700px) {
   .setRow {
-    grid-template-columns: 72px minmax(0, 1fr) fit-content(72px) var(--set-buttons, 110px);
+    grid-template-columns: 72px minmax(0, 1fr) fit-content(72px) var(--set-buttons);
     gap: 8px;
   }
 
@@ -497,15 +504,7 @@
  */
 @container (max-width: 560px) {
   .setRow {
-    grid-template-columns: 72px minmax(0, 1fr) fit-content(72px) var(--set-buttons, 92px);
-  }
-
-  .oneGameSet {
-    --set-buttons: 122px;
-  }
-
-  .oneGamePractice {
-    --set-buttons: 152px;
+    --button: 32px;
   }
 
   .setButtons button,
