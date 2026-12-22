@@ -107,6 +107,8 @@ add_dolphin_test(JobPoolTest Rollback/JobPoolTest.cpp)
 add_dolphin_test(MachineCodesTest Rollback/MachineCodesTest.cpp)
 # Replay files (Core/Rollback/ReplayFile): round trip, cut and damaged files, hostile sizes.
 add_dolphin_test(ReplayFileTest Rollback/ReplayFileTest.cpp)
+# What a gameplay rollback must not put back beside the region set's ranges (GameplayRollback).
+add_dolphin_test(RegionSetTest Rollback/RegionSetTest.cpp)
 # Spectating: the uploader's pacing, backoff and roles (Core/Online/Spectate).
 add_dolphin_test(SpectateTest Online/SpectateTest.cpp)
 # 3-4 player matches: teams and who picks the next stage (Core/Online/GameSetup).

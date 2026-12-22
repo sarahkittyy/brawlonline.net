@@ -889,6 +889,7 @@ struct State
   std::array<u64, 3> snd_gone_why{};  // diagnostics: reallocated, other id, not allocated
   u64 sound_moved = 0;               // re-attached from another handle (playSE table slots)
   u64 sound_stops_ignored = 0;       // stops of sounds the resimulated timeline has not started
+  u64 sound_stops_for_slot = 0;      // of those, let through: the allocator needed the slot
   // The mtRand calls of each recent frame's newest pass (OnRngCall), written to the log when a
   // desync is seen (LogRngCalls): which code drew how many numbers, so that the diverging
   // machine's own log names the call that one machine made and the other did not.
@@ -5097,7 +5098,7 @@ std::optional<std::string> PrepareRegionSet(Core::System& system, const std::str
     s.region_bytes += r.size;
   }
   std::vector<std::pair<u32, u32>> excl;
-  for (const auto& r : spec.exclude)
+  for (const auto& r : ResolveExclusions(g, spec, s.ranges))
     excl.emplace_back(r.addr, r.size);
   // The game<->Dolphin mailbox (Online/GameBridge.h) lives in our game plugin's REL .data, which
   // rel_data takes in: never restore it.
@@ -5211,6 +5212,7 @@ void ResetRunStats()
   s.snd_gone_why.fill(0);
   s.sound_moved = 0;
   s.sound_stops_ignored = 0;
+  s.sound_stops_for_slot = 0;
   for (auto& r : s.rng_frames)
     r.frame = -1;
   s.rng_logged = false;
@@ -11303,6 +11305,7 @@ picojson::value Status()
   o["sound_stop_gone"] = picojson::value(static_cast<double>(s.sound_stop_gone));
   o["sound_moved"] = picojson::value(static_cast<double>(s.sound_moved));
   o["sound_stops_ignored"] = picojson::value(static_cast<double>(s.sound_stops_ignored));
+  o["sound_stops_for_slot"] = picojson::value(static_cast<double>(s.sound_stops_for_slot));
   o["io_waits"] = picojson::value(static_cast<double>(s.io_waits));
   o["sound_waits"] = picojson::value(static_cast<double>(s.sound_waits));
   o["io_wait_retraces"] = picojson::value(static_cast<double>(s.io_wait_retraces));
@@ -13709,6 +13712,18 @@ bool RunForceFinalAt(const Core::CPUThreadGuard& guard, s64 frame, bool first_ru
   return false;
 }
 
+// The handles `sound` still points to may have been rolled back and refer to something else now:
+// cut those links, so that Stop does not detach the game's handles from their sounds.
+void CutStaleHandles(const Core::CPUThreadGuard& guard, u32 sound)
+{
+  for (const u32 off : {SND_GENERAL_HANDLE, SND_TEMP_HANDLE})
+  {
+    const u32 h = ReadGuest(guard, sound + off);
+    if (h && ReadGuest(guard, h) != sound)
+      PowerPC::MMU::HostWrite<u32>(guard, 0, sound + off);
+  }
+}
+
 // Loop top: stop the queued sounds of mispredicted runs, one guest call of
 // BasicSound::Stop(SND_STOP_FADE_FRAMES) each. The call returns to the loop top, where this runs
 // again, restores the registers and goes on. Returns true while a call is being made (the hook
@@ -13729,14 +13744,7 @@ bool RunSoundStops(const Core::CPUThreadGuard& guard)
       ++s.sound_stop_gone;
       continue;
     }
-    // The handles the sound still points to were rolled back and refer to something else now:
-    // cut those links, so that Stop does not detach the game's handles from their sounds.
-    for (const u32 off : {SND_GENERAL_HANDLE, SND_TEMP_HANDLE})
-    {
-      const u32 h = ReadGuest(guard, e.sound + off);
-      if (h && ReadGuest(guard, h) != e.sound)
-        PowerPC::MMU::HostWrite<u32>(guard, 0, e.sound + off);
-    }
+    CutStaleHandles(guard, e.sound);
     const u32 stop = ReadGuest(guard, ReadGuest(guard, e.sound) + SND_VT_STOP);
     if (!PowerPC::MMU::HostIsRAMAddress(guard, stop))
       continue;
@@ -13864,7 +13872,19 @@ void OnSoundAttached(const Core::CPUThreadGuard& guard, u32 handle, u32 sound, u
   s.snd_new.push_back({sound_id, sound, handle, gen, SoundIsStream(guard, sound)});
 }
 
-bool OnSoundStop(const Core::CPUThreadGuard&, u32 sound)
+// At BasicSound::Stop: the call is detail_Alloc{Seq,Strm,Wave}Sound's. With every slot of the pool
+// in use they Stop(0) the lowest-priority sound and look for a free slot again, until there is one.
+// Told by their registers, the same in all three: r21 the sound, r26 the instance manager
+// (SaveGuestRegs' lr is no use here: the recomp keeps the registers itself and leaves it 0).
+static bool IsAllocatorsStop(u32 sound)
+{
+  const auto& engine = BrawlOnline::GetEngine();
+  return engine.Gpr(4) == 0 && engine.Gpr(21) == sound &&
+         std::any_of(SND_MANAGERS.begin(), SND_MANAGERS.end(),
+                     [&](u32 off) { return engine.Gpr(26) == s.snd_player + off; });
+}
+
+bool OnSoundStop(const Core::CPUThreadGuard& guard, u32 sound)
 {
   // Not for the bookkeeping's own stops (RunSoundStops, between passes).
   if (s.phase != Phase::Running || !s.snd_pass_open || s.snd_first_run || s.gcall_active ||
@@ -13882,9 +13902,19 @@ bool OnSoundStop(const Core::CPUThreadGuard&, u32 sound)
     if (s.snd_tag[slot] > s.snd_frame && s.snd_tag[slot] <= s.snd_max_frame)
       ahead = std::any_of(s.snd_played[slot].begin(), s.snd_played[slot].end(), same);
   }
-  if (ahead)
-    ++s.sound_stops_ignored;
-  return ahead;
+  if (!ahead)
+    return false;
+  // A full pool: the allocator asks again until this sound's slot is free, so ignoring its Stop
+  // would hang the game (bug report #961). The sound goes, as it would in a first run; its own
+  // start in the re-run then finds it gone (SoundEntryAlive).
+  if (IsAllocatorsStop(sound))
+  {
+    CutStaleHandles(guard, sound);
+    ++s.sound_stops_for_slot;
+    return false;
+  }
+  ++s.sound_stops_ignored;
+  return true;
 }
 
 void ConfigureSamples(u32 every, std::vector<std::pair<u32, u32>> watch)

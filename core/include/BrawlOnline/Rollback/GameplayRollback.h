@@ -198,6 +198,14 @@ std::optional<std::string> ParseRegionSet(const std::string& json, RegionSetSpec
 std::optional<std::string> LoadRegionSet(const std::string& name_or_path, RegionSetSpec* out);
 // Resolves the spec against the current heap table and module list: sorted, merged, holes removed.
 std::vector<Range> ResolveRegionSet(const Guest& g, const RegionSetSpec& spec);
+// The bytes a load must not write though they share a 64-byte granule with the set (`set`, from
+// ResolveRegionSet): the spec's own excludes, and what lies beside the sound ranges, which sit in
+// the middle of live nw4r sound memory (SharedGranuleEdges).
+std::vector<Range> ResolveExclusions(const Guest& g, const RegionSetSpec& spec,
+                                     const std::vector<Range>& set);
+// The bytes of the first and last 64-byte granule of each of `parts` that are in no range of `set`
+// (sorted, merged).
+std::vector<Range> SharedGranuleEdges(const std::vector<Range>& parts, const std::vector<Range>& set);
 
 // ---------------------------------------------------------------------------------------------
 // Frame trace: one row per game frame of the match (keyed by g_GameFrame.frameCounter), recorded
