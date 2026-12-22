@@ -115,7 +115,8 @@ bool s_desync_cancelled = false;
 // What the CSS still has to say about how the set ended (TakeEndNotice), or nullptr.
 const char* s_end_notice = nullptr;
 // The game has been sent to the stage select in this set (GP_FETCH_STEP answered with a stage
-// step). Leaving before that does not count (bug report #37): the "left" says so.
+// step) or shown its character step. Leaving before that does not count (bug report #37) where
+// GameSetup::LeaveIsFree says so: the "left" says so.
 bool s_stage_select = false;
 // The last ranked match left before its session started (OnCleanup): reported once.
 std::string s_left_before_session;
@@ -384,15 +385,17 @@ void EnqueueResult()
 
 // Under s_mutex. This player leaves a set that is not over: Slippi counts that as abandoning it.
 // Reported once, whichever way the player leaves (the menus, the game window closing, the app
-// quitting). Returns whether it was reported now.
-bool LeaveUnfinishedSet(const char* how)
+// quitting). Returns whether it was reported now. `leave_free`: GameSetup::LeaveIsFree() as it left.
+bool LeaveUnfinishedSet(const char* how, bool leave_free)
 {
   if (!s_active || s_set_over || s_peer_gone || s_left_reported)
     return false;
   s_left_reported = true;
   NOTICE_LOG_FMT(NETPLAY, "Ranked: leaving set {} before it is over ({}{})", s_match_id, how,
-                 s_stage_select ? "" : ", before the stage select");
-  EnqueueLeave(s_match_id, "left", !s_stage_select);
+                 s_stage_select ? "" :
+                 leave_free     ? ", before the stage select" :
+                                  ", before the stage select but with the opponent's name shown");
+  EnqueueLeave(s_match_id, "left", !s_stage_select && leave_free);
   return true;
 }
 }  // namespace
@@ -411,7 +414,7 @@ void OnSessionStart(const Match& match)
       if (state != Core::State::Stopping)
         return;
       std::lock_guard lk(s_mutex);
-      LeaveUnfinishedSet("the game is closing");
+      LeaveUnfinishedSet("the game is closing", GameSetup::LeaveIsFree());
     });
   }
   // Ranked's stage striking (GameSetup.h). Outside s_mutex: it talks to the session, which calls
@@ -726,12 +729,13 @@ void OnStageSelect()
 
 void OnCleanup(const Match* found)
 {
+  const bool leave_free = GameSetup::LeaveIsFree();
   GameSetup::End();
   std::lock_guard lk(s_mutex);
   s_reporting = false;
   if (s_active)
   {
-    if (LeaveUnfinishedSet("left the connection"))
+    if (LeaveUnfinishedSet("left the connection", leave_free))
       EnqueueResult();
     s_active = false;
     return;
@@ -886,7 +890,7 @@ void Shutdown()
   {
     std::unique_lock lk(s_mutex);
     // The app quits mid-set (Cmd-Q, the main window closed without a stop first): leave it too.
-    LeaveUnfinishedSet("the app is quitting");
+    LeaveUnfinishedSet("the app is quitting", GameSetup::LeaveIsFree());
     // The reports still to send get a short wait (a set's result is for the CSS: not fetched).
     std::erase_if(s_jobs, [](const Job& job) { return job.what.starts_with("result"); });
     if ((!s_jobs.empty() || s_job_running) && s_worker.joinable())

@@ -143,6 +143,11 @@ picojson::object Status();
 // still does). Either CANCEL: the set is void, nobody's fault (Ranked::OnPingDeclined), both
 // search again and mm keeps the two apart for a few hours. Only at the set's start, so it cannot
 // void a set being lost.
+//
+// Leaving during the check (bug report #962): the opponent's name is already on screen (the chat
+// window's members once connected, the launcher's sidebar from the pairing), so a leave counts as
+// any other, except where LeaveIsFreeInPingCheck says so. Until 2026-12-22 every leave before the
+// check was decided was free, and players dodged opponents by name at 30 ms.
 enum class PingAnswer : u8
 {
   None = 0,
@@ -156,11 +161,30 @@ constexpr u8 PING_ACT_CANCEL = 0xF2;
 // The set ended in its ping check: the line to show, once. A decline is taken a moment after it
 // is known (PING_DECLINE_LINGER), so that the other machine hears the answer before the connection
 // closes; `link_lost` (the other player's session is gone): at once, and while the check is still
-// undecided too ("<name> left").
+// undecided too ("<name> left"), if that leave was free (LostLinkEndsPingCheck).
 std::optional<std::string> TakePingCheckEnd(bool link_lost);
-// The ping check is not decided yet, or its decline not taken: a lost link ends it
-// (TakePingCheckEnd), not the set as an opponent's leave.
-bool PingCheckPending();
+// The other player's session is gone: whether that ends the set as its ping check's end (declined
+// already, or left while leaving was free: TakePingCheckEnd, void), not as an opponent's leave.
+// Decided at the first call after the link is lost, then kept for the set.
+bool LostLinkEndsPingCheck();
+// This player leaves now, before the set's character step: whether that is free (true without a
+// ping check). Takes no session lock, so Ranked may call it with its own held.
+bool LeaveIsFree();
+// An undecided check's leave is free for the first second after the players connect (a search
+// cancelled as its match was made, bug report #37: nobody reads a name and leaves that fast)...
+constexpr double PING_CANCEL_SECONDS = 1;
+// ... and once it has taken this long (normally about 2 s): the other game is stuck, and leaving is
+// the only way out. Well over the 7.2 s of silence after which a killed game counts as gone
+// (Online::PeerSilenceTimeoutMs), or killing it would make a leave free.
+constexpr double PING_STUCK_SECONDS = 15;
+// `peer_answered`: the link works both ways (Gprb::Session::PeerAnswered; a player leaving one that
+// never did dodges nobody). `high_ping`: the round trip known so far is one the players are asked
+// about.
+constexpr bool LeaveIsFreeInPingCheck(double connected_seconds, bool peer_answered, bool high_ping)
+{
+  return !peer_answered || high_ping || connected_seconds < PING_CANCEL_SECONDS ||
+         connected_seconds >= PING_STUCK_SECONDS;
+}
 
 // The default starters (P+'s competitive five: Battlefield, Final Destination, Smashville,
 // Dream Land, Pokemon Stadium 2) as srStageKind.

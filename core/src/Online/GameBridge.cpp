@@ -1534,9 +1534,10 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
         }
       }
       // Ranked's ping check ended the set (GameSetup.h: a player cancelled at a high round trip,
-      // or left before it was decided): void, nobody's fault. The connection closes and the game
-      // reads IDLE with the line in the error text and `percent` 1, as a 2v2 group's end: it
-      // searches again by itself, and that search keeps away from this opponent for a while.
+      // or left while leaving was free: LostLinkEndsPingCheck): void, nobody's fault. The
+      // connection closes and the game reads IDLE with the line in the error text and `percent` 1,
+      // as a 2v2 group's end: it searches again by itself, and that search keeps away from this
+      // opponent for a while.
       if (s_search_mode == u8(Matchmaking::Mode::Ranked) && ms.handoff == "started")
       {
         const auto d = ms.session.detail.find("disconnected");
@@ -2862,9 +2863,9 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
       Chat::AddNotice(Gprb::Session::QUALITY_ABORT_TEXT);
       Ranked::OnQualityAbort(lobby.quality_cause, lobby.early);
     }
-    else if (!GameSetup::PingCheckPending())
+    else if (!GameSetup::LostLinkEndsPingCheck())
     {
-      // (In Ranked's ping check the set ends as declined instead: GET_MATCH_STATE.)
+      // (Ranked's ping check can end the set as declined instead: GET_MATCH_STATE.)
       Ranked::OnPeerGone(lobby.early);
     }
     s_hud_wait = s_was_in_match ? HUD_WAIT_FRAMES : -1;

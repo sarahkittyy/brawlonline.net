@@ -2874,6 +2874,7 @@ std::function<void(const GameResult&)> s_result_callback;
 std::atomic<bool> s_quit_loses{false};  // SetQuitLoses
 std::atomic<bool> s_quality_abort{false};  // SetQualityAbort
 std::atomic<bool> s_quality_ignore_ping{false};  // SetQualityIgnorePing
+std::atomic<bool> s_peer_answered{false};        // PeerAnswered
 // The player's setting as it changed while Dolphin runs (SetInputDelay): a sequence number (0:
 // never changed) << 8 | the setting - MIN_DELAY_SETTING (a profile or a number of frames).
 std::atomic<u32> s_live_delay{0};
@@ -4535,6 +4536,7 @@ void NetThread()
               if (p.rtt_samples < PING_CHECK_SAMPLES)
                 p.first_rtts[p.rtt_samples] = static_cast<float>(*rtt);
               ++p.rtt_samples;
+              s_peer_answered = true;
             }
           }
         }
@@ -10268,6 +10270,7 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   s.phase = Phase::Connecting;
   s.connecting_since = Clock::now();
   s.streaming.emplace();
+  s_peer_answered = false;
   s.net_run = true;
   s.net_thread = std::thread(NetThread);
   return std::nullopt;
@@ -10354,6 +10357,11 @@ LinkRoundTrip GetLinkRoundTrip()
     any = true;
   });
   return out;
+}
+
+bool PeerAnswered()
+{
+  return s_peer_answered;
 }
 
 void SetInputDelay(int setting)

@@ -15,9 +15,10 @@
 //   is back on the character select (GameBridge, GET_MATCH_STATE), as Slippi's ranked set does;
 // - reports a set that ends early (POST /v1/ranked/report-leave): "left" when this player leaves
 //   (CLEANUP_CONNECTION before the set is over, also a match found whose session never started),
-//   with beforeStageSelect when game 1's setup had not begun yet (its character step, which shows
-//   the opponent's name, or the stage select; the server does not rate such a set if no game was
-//   played); "opponent_left" when the opponent
+//   with beforeStageSelect when game 1's setup had not begun yet (its character step or the stage
+//   select) and leaving was still free (GameSetup::LeaveIsFree: not once the players had been
+//   connected a second, the opponent's name on screen; the server does not rate such a set if no
+//   game was played); "opponent_left" when the opponent
 //   disconnects or goes silent;
 // - then fetches the set's result (GET /v1/ranked/result) for the rating change, which the game
 //   reads with GET_RANK.
