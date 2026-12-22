@@ -334,7 +334,7 @@ admin gen-secret
 admin user list
 admin user show IDENT                          # IDENT = uid, email or connect code
 admin user reset-password IDENT [--send-email] # prints a one-time link valid 24 h, or sends it with the MAILER accounts uses
-admin user ban IDENT [--days N] [--reason TEXT]  # permanent without --days; ends sessions, rotates play key; within seconds out of its room (a set forfeited), queue and chat, its game closes, its launcher logs out
+admin user ban IDENT [--days N] [--reason TEXT]  # permanent without --days; the player sees the time left and the reason at login and in the launcher's pop-up; ends sessions, rotates play key; within seconds out of its room (a set forfeited), queue and chat, its game closes, its launcher logs out
 admin user unban IDENT
 admin user verify-email IDENT
 admin user rotate-play-key IDENT

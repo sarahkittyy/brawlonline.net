@@ -254,7 +254,10 @@ async fn password_reset_and_change_rotate_the_play_key() {
     // Ban: login refused with a clear message.
     accounts::store::set_ban(&s.pool, uid, Some(accounts::store::permanent_ban()), Some("test")).await.unwrap();
     let (st, body) = s.post("/v1/auth/login", None, json!({"email": "p@x.test", "password": "admin reset pw"})).await;
-    assert_eq!((st, body["error"]["message"].as_str()), (403, Some("This account is banned")));
+    assert_eq!((st, body["error"]["message"].as_str()), (403, Some("This account is banned.\nReason: test")));
+    accounts::store::set_ban(&s.pool, uid, Some(chrono::Utc::now() + chrono_hours(24)), Some("test")).await.unwrap();
+    let (_, body) = s.post("/v1/auth/login", None, json!({"email": "p@x.test", "password": "admin reset pw"})).await;
+    assert_eq!(body["error"]["message"], "This account is banned.\nTime: 24h\nReason: test");
     s.shutdown().await;
 }
 

@@ -197,7 +197,7 @@ export const SocialRoot = React.memo(function SocialRoot() {
       } else if (event.type === "replaced") {
         showWarning(Messages.replaced());
       } else if (event.type === "banned") {
-        showWarning(Messages.banned());
+        showWarning(event.message ?? Messages.banned());
       }
     });
   }, [handOff, onSearchFound, showInfo, showSuccess, showWarning]);

@@ -310,4 +310,5 @@ const ErrorMessage = styled.div`
   margin-top: 10px;
   color: ${({ theme }) => theme.palette.error.main};
   font-size: 14px;
+  white-space: pre-line;
 `;

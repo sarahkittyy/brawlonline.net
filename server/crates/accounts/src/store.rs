@@ -32,6 +32,11 @@ pub struct UserRow {
 }
 
 impl UserRow {
+    /// What a banned player is told at login and in the launcher's pop-up ([`ban_message`]).
+    pub fn ban_message(&self) -> String {
+        ban_message(self.banned_until.unwrap_or_else(permanent_ban), self.ban_reason.as_deref(), Utc::now())
+    }
+
     pub fn is_banned(&self) -> bool {
         self.banned_until.is_some_and(|t| t > Utc::now())
     }
@@ -46,6 +51,34 @@ const USER_COLS: &str = "uid, email, email_verified_at, pw_hash, display_name, c
 /// "Banned forever" is stored as a far-future timestamp.
 pub fn permanent_ban() -> DateTime<Utc> {
     DateTime::parse_from_rfc3339("9999-12-31T00:00:00Z").unwrap().with_timezone(&Utc)
+}
+
+/// "This account is banned.", with what is left of the ban on a second line (not a permanent one's)
+/// and its reason on the last (`pp-admin user ban --reason`, only if it has one).
+pub fn ban_message(until: DateTime<Utc>, reason: Option<&str>, now: DateTime<Utc>) -> String {
+    let mut msg = "This account is banned.".to_string();
+    if until < permanent_ban() {
+        msg += &format!("\nTime: {}", ban_time_left(until - now));
+    }
+    if let Some(reason) = reason.map(str::trim).filter(|r| !r.is_empty()) {
+        msg += &format!("\nReason: {reason}");
+    }
+    msg
+}
+
+/// What is left of a ban, rounded up: minutes in its last hour (`45m`), hours up to two days
+/// (`24h`), then days and hours (`6d12h`, `7d`).
+fn ban_time_left(left: chrono::Duration) -> String {
+    let secs = left.num_seconds().max(1);
+    if secs <= 3_600 - 60 {
+        return format!("{}m", (secs + 59) / 60);
+    }
+    let hours = (secs + 3_599) / 3_600;
+    match (hours / 24, hours % 24) {
+        _ if hours <= 48 => format!("{hours}h"),
+        (d, 0) => format!("{d}d"),
+        (d, h) => format!("{d}d{h}h"),
+    }
 }
 
 /// Trims and lowercases an email and applies a basic shape check.
@@ -579,5 +612,21 @@ mod tests {
         for bad in ["", "a", "a@", "@b.c", "a@b", "a@@b.c", "a b@c.d", "a@.b", "a@b.", "a@b@c.de"] {
             assert!(normalize_email(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_ban_says_its_time_left_and_its_reason() {
+        let now = Utc::now();
+        let msg = |secs: i64, reason| ban_message(now + chrono::Duration::seconds(secs), reason, now);
+        assert_eq!(msg(86_400, Some("Quitting")), "This account is banned.\nTime: 24h\nReason: Quitting");
+        assert_eq!(msg(86_400 - 5, None), "This account is banned.\nTime: 24h");
+        assert_eq!(msg(3_600, Some("  ")), "This account is banned.\nTime: 1h");
+        for (secs, time) in
+            [(1, "1m"), (2_700, "45m"), (3_601, "2h"), (172_800, "48h"), (561_600, "6d12h"), (604_800, "7d")]
+        {
+            assert_eq!(msg(secs, None), format!("This account is banned.\nTime: {time}"));
+        }
+        assert_eq!(ban_message(permanent_ban(), None, now), "This account is banned.");
+        assert_eq!(ban_message(permanent_ban(), Some("Slurs"), now), "This account is banned.\nReason: Slurs");
     }
 }

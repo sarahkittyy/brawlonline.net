@@ -1928,7 +1928,8 @@ impl Section<'_> {
             Some("account") => self.emit(SocialEvent::Account),
             Some("rating") => self.emit(SocialEvent::Rating),
             Some("banned") => {
-                self.emit(SocialEvent::Banned);
+                let message = get_str(ev, "message").map(str::to_owned);
+                self.emit(SocialEvent::Banned { message });
                 return Err(StreamEnd::new(true, "This account is banned."));
             }
             Some("search-found") => {
