@@ -121,12 +121,12 @@ namespace Skins {
         asm volatile("sync" ::: "memory");
     }
 
-    void setPictures(int port, const u16* name)
+    void setPictures(int port, u8 kind, const u16* name)
     {
         if (port < 0 || port >= 4) return;
         PPOM::Skins& k = PPOM::g_block.skins;
         u32 key = 0;
-        if (name && name[0] == PPOM::SKIN_MARK_LOCAL) key = PPOM::SKIN_PICS_OWN | (name[1] & 0xFF);
+        if (name && name[0] == PPOM::SKIN_MARK_LOCAL) key = PPOM::SKIN_PICS_OWN | ((u32)kind << 8) | (name[1] & 0xFF);
         if (!k.picsBase) key = 0;
         s_pics[port].key = 0;
         s_pics[port].res = 0;

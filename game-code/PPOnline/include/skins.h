@@ -14,9 +14,9 @@ namespace Skins {
     // The tag record name that gives this player's own port the skin locked in with (TAG_CHARS + 1
     // units, NUL-terminated), or false: none, or one that may not show online.
     bool tagName(u16* out);
-    // The match setup's: port `port` plays the skin of tag record name `name` (tagName's), or
-    // none (NULL). Asks Dolphin for that skin's pictures (SKINS picsWant), for the battle
+    // The match setup's: port `port` plays fighter `kind` in the skin of tag record name `name`
+    // (tagName's), or none (NULL). Asks Dolphin for that skin's pictures (SKINS picsWant), for the battle
     // portrait and stock icons (skins.cpp).
-    void setPictures(int port, const u16* name);
+    void setPictures(int port, u8 kind, const u16* name);
     void install(CoreApi* api);
 }

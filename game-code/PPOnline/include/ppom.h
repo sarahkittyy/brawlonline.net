@@ -1040,7 +1040,7 @@ namespace PPOM {
     // A skin that passed the launcher's online checks (the stock skeleton): shown on this player's own
     // port online. Without it the port shows the stock slot here too.
     const u8 SKIN_SHOWN_ONLINE = 1;
-    const u32 SKIN_PICS_OWN = 0x80000000;   // picsWant: this, | the skin's CSS slot
+    const u32 SKIN_PICS_OWN = 0x80000000;   // picsWant: this | kind << 8 | the skin's CSS slot
     struct SkinSlot {
         u8 kind;          // gmCharacterKind
         u8 slot;          // this machine's CSS slot of it (the costume number the CSS shows)
@@ -1060,7 +1060,7 @@ namespace PPOM {
         // Pictures (skins.cpp):
         u32 picsBase;         // +0x220 game: its four 64 KB picture buffers (port p's at + p * 64 KB), 0 none
         u32 picsWant[SESSION_PLAYERS];   // +0x224 game, at the match's setup: each port's skin
-                                         // (SKIN_PICS_OWN | its slot), 0 none
+                                         // (SKIN_PICS_OWN | kind << 8 | its slot), 0 none
         u32 picsHave[SESSION_PLAYERS];   // +0x234 Dolphin: the key whose pictures file is in that
                                          // port's buffer, 0 none
     };                        // 0x244

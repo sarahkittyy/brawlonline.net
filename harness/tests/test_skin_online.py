@@ -57,6 +57,9 @@ LAUNCHER = ROOT / "launcher" / "src-tauri"
 TEST = "skin-online"
 FOX_KIND = 7          # gmCharacterKind (launcher fighters.rs)
 OWN_SLOT, BASE_SLOT = 3, 1   # the CSS slot with the skin, the stock slot it stands for
+# Another fighter's skin in the same slot number (each fighter's are counted on their own).
+MARIO_SKIN = {"kind": 0, "slot": OWN_SLOT, "baseSlot": BASE_SLOT, "online": True}
+OWN_MAP = [(0, OWN_SLOT, BASE_SLOT, True), (FOX_KIND, OWN_SLOT, BASE_SLOT, True)]
 SKIN_SOURCE = "/Project+/pf/fighter/fox/FitFox06.pac"   # a costume of the card, as the skin's file
 # g_skinPics (skins.cpp, through PPOnlineMain.map): reads, loaded, empty, portraits, stocks (u32),
 # state[4], has[4] (u8), off (u32).
@@ -85,9 +88,10 @@ def skin_pics(g: Game) -> dict:
 
 
 def own_skin_setup(skin: bytes, kind: int, folder: str, name: str, slot: int, base: int,
-                   pictures: bytes | None = None) -> Callable[[Path], None]:
+                   pictures: bytes | None = None, others: tuple[dict[str, Any], ...] = ()) -> Callable[[Path], None]:
     """The launcher's part before Play starts Dolphin, by hand: the skin's file on the card under its
-    marker name, its pictures file in the instance's folder, and Online/skins.json."""
+    marker name, its pictures file in the instance's folder, and Online/skins.json (`others`: more of
+    its entries, before the skin's)."""
 
     def put(user_dir: Path) -> None:
         path = f"/Project+/pf/fighter/{folder}/Fit{name}${ppom.own_skin_hex(slot)}.pac"
@@ -99,7 +103,7 @@ def own_skin_setup(skin: bytes, kind: int, folder: str, name: str, slot: int, ba
             own["pictures"] = str(pp)
         p = Path(user_dir) / "Online" / "skins.json"
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"version": 1, "own": [own]}), encoding="utf-8")
+        p.write_text(json.dumps({"version": 1, "own": [*others, own]}), encoding="utf-8")
 
     return put
 
@@ -107,7 +111,7 @@ def own_skin_setup(skin: bytes, kind: int, folder: str, name: str, slot: int, ba
 def _fox_setup(pictures: bytes | None = None) -> Callable[[Path], None]:
     with open(patch_sd.TEMPLATE_SD, "rb") as f:
         skin = fat32.Fat32(f).read_file(SKIN_SOURCE)
-    return own_skin_setup(skin, FOX_KIND, "fox", "Fox", OWN_SLOT, BASE_SLOT, pictures)
+    return own_skin_setup(skin, FOX_KIND, "fox", "Fox", OWN_SLOT, BASE_SLOT, pictures, (MARIO_SKIN,))
 
 
 def pick_slot(g: Any, slot: int) -> None:
@@ -225,7 +229,7 @@ def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[...
         B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
         ppom.allow_test_rules(g.c)
     sk = ppom.read_skins(a.c, ppom.find_block(a.c))
-    assert sk is not None and sk["map"] == [(FOX_KIND, OWN_SLOT, BASE_SLOT, True)], sk
+    assert sk is not None and sk["map"] == OWN_MAP, sk
     pick_slot(a, OWN_SLOT)
     _search(a, 1)
     _search(b, 1)
@@ -297,7 +301,7 @@ def test_skins_stay_in_project_plus_across_a_game_switch(backend: OnlineBackend,
     _queue(a, "unranked")
     pick(a)
     sk = ppom.read_skins(a.c, ppom.find_block(a.c))
-    assert sk is not None and sk["map"] == [(FOX_KIND, OWN_SLOT, BASE_SLOT, True)], sk
+    assert sk is not None and sk["map"] == OWN_MAP, sk
 
     n = b.finds()
     b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")

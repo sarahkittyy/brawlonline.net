@@ -140,7 +140,7 @@ std::string PicturesFor(u32 key)
   RefreshLocked();
   for (const Own& o : s_own)
   {
-    if (o.slot == (key & 0xFF))
+    if (o.kind == ((key >> 8) & 0xFF) && o.slot == (key & 0xFF))
       return o.pictures;
   }
   return {};

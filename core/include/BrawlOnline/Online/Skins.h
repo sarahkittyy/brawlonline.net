@@ -41,12 +41,13 @@ struct Own
   std::string pictures;  // its pictures file, if the launcher made one
 };
 
-// The plugin's key of a skin's pictures (SKINS picsWant): this flag with the skin's CSS slot.
+// The plugin's key of a skin's pictures (SKINS picsWant): this flag | the fighter's kind << 8 | the
+// skin's CSS slot (each fighter's slots are counted on their own).
 constexpr u32 OWN_PICTURES = 0x80000000u;
 
 // This machine's extra CSS slots (at most MAX_OWN), and a counter bumped when they change. The file
 // is read again when it changed (at most once a second). Any thread.
 std::vector<Own> OwnSlots(u32* serial = nullptr);
-// The pictures file of `key` (OWN_PICTURES | an own slot), "" when there is none.
+// The pictures file of `key` (OWN_PICTURES | kind << 8 | an own slot), "" when there is none.
 std::string PicturesFor(u32 key);
 }  // namespace Online::Skins
