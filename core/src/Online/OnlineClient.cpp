@@ -25,6 +25,7 @@
 #include "BrawlOnline/Online/OnlineSession.h"
 #include "BrawlOnline/Online/Ranked.h"
 #include "BrawlOnline/Online/Rooms.h"
+#include "BrawlOnline/Online/TagCheck.h"
 #include "BrawlOnline/Online/User.h"
 
 namespace Online::Client
@@ -570,6 +571,7 @@ void Shutdown()
   // The online connection first: its thread reads the user.
   Rooms::Shutdown();
   Ranked::Shutdown();
+  TagCheck::Shutdown();
   std::unique_ptr<Matchmaking> mm;
   std::unique_ptr<User> user;
   std::vector<std::thread> threads;

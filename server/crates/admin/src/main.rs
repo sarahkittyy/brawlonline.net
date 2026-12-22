@@ -460,8 +460,8 @@ enum UserCmd {
         filter: Box<SlurFilterConfig>,
     },
     /// Every slur the filter replaced (sign-up, rename, code pick, room name, the late
-    /// re-check) or `slur-scan --apply` did, newest first: when, by whom, what was typed, what
-    /// it became, and the account's code and name now.
+    /// re-check; an in-game tag is hidden, so it became "") or `slur-scan --apply` did, newest
+    /// first: when, by whom, what was typed, what it became, and the account's code and name now.
     SlurLog {
         #[arg(long, default_value_t = 50)]
         limit: i64,
@@ -1449,6 +1449,7 @@ async fn main() -> anyhow::Result<()> {
                     "user.rename" => "name",
                     "user.set_code" => "code",
                     "user.room-name" => "room name",
+                    "user.name-tag" => "in-game tag",
                     other => other,
                 };
                 println!(
@@ -1542,7 +1543,7 @@ async fn slur_scan(
             // Room names and social media usernames are checked when they are set
             // (`PUT /v1/me/room-name`, `PUT /v1/me/profile`), chat lines when they are sent
             // (`POST /v1/social/chat`); never asked here.
-            What::RoomName | What::SocialHandle | What::ChatMessage => continue,
+            What::RoomName | What::SocialHandle | What::ChatMessage | What::NameTag => continue,
         };
         match change {
             Some(to) => println!("{uid} {code:<10} {kind} {text:?} -> {to:?}"),

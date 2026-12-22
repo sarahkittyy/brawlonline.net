@@ -51,7 +51,7 @@ use common::ratelimit::{
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
-    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS, COIN_PAY_WINDOWS,
+    SIGNUP_IP_WINDOWS, TAG_CHECK_WINDOWS, FRIEND_REQUEST_WINDOWS, COIN_PAY_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -135,6 +135,8 @@ pub struct Limits {
     pub rooms: RateLimiter<uuid::Uuid>,
     /// Room names set per account: [`ROOM_NAME_WINDOWS`].
     pub room_name: RateLimiter<uuid::Uuid>,
+    /// In-game name tags checked per account: [`TAG_CHECK_WINDOWS`].
+    pub tag_check: RateLimiter<uuid::Uuid>,
     /// Live game list requests per account: [`ROOMS_WINDOWS`] as well.
     pub live: RateLimiter<uuid::Uuid>,
     /// Rulesets published per account: [`RULESET_PUBLISH_WINDOWS`].
@@ -183,6 +185,7 @@ impl Limits {
             history: RateLimiter::new(&HISTORY_WINDOWS),
             rooms: RateLimiter::new(&ROOMS_WINDOWS),
             room_name: RateLimiter::new(&ROOM_NAME_WINDOWS),
+            tag_check: RateLimiter::new(&TAG_CHECK_WINDOWS),
             live: RateLimiter::new(&ROOMS_WINDOWS),
             ruleset_publish: RateLimiter::new(&RULESET_PUBLISH_WINDOWS),
             ruleset_lookup_ip: RateLimiter::new(&RULESET_LOOKUP_IP_WINDOWS),
@@ -288,6 +291,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/search", get(search::status).post(search::start).delete(search::cancel))
         .route("/v1/mod-rooms/{code}", get(rooms::mod_room))
         .route("/v1/me/room-name", put(rooms::set_room_name))
+        .route("/v1/tag-check", post(slur_filter::check_tag))
         .route("/v1/friends", get(friends::list))
         .route("/v1/friends/requests", post(friends::request))
         .route("/v1/friends/requests/{uid}", delete(friends::cancel))

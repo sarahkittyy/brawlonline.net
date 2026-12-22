@@ -55,6 +55,10 @@ pub const ROOMS_WINDOWS: [Window; 1] = [Window::new(60, MINUTE)];
 /// one asks the slur filter's model and is read by mm's account poll.
 pub const ROOM_NAME_WINDOWS: [Window; 2] = [Window::new(10, MINUTE), Window::new(60, HOUR)];
 
+/// In-game name tags checked per account (`POST /v1/tag-check`): 20 per minute and 100 per hour.
+/// The game asks once per tag and start; each new tag asks the slur filter's model.
+pub const TAG_CHECK_WINDOWS: [Window; 2] = [Window::new(20, MINUTE), Window::new(100, HOUR)];
+
 /// Rulesets published per account (`POST /v1/rulesets`): 10 per hour and 30 per day. Each one is
 /// a row that is never deleted, so the limit is the store's growth.
 pub const RULESET_PUBLISH_WINDOWS: [Window; 2] = [Window::new(10, HOUR), Window::new(30, DAY)];

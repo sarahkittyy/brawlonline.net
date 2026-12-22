@@ -530,6 +530,7 @@ async fn corpus(pool: &PgPool) -> anyhow::Result<Vec<Entry>> {
             "user.set_code" => (What::CodeStart, from.split_once('#').map_or(from.as_str(), |(p, _)| p)),
             "user.room-name" => (What::RoomName, from.as_str()),
             "chat.filtered" => (What::ChatMessage, from.as_str()),
+            "user.name-tag" => (What::NameTag, from.as_str()),
             _ => (What::DisplayName, from.as_str()),
         };
         if let Some(e) = put(&mut by_key, what, text, None) {

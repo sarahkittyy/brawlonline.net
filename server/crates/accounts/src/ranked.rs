@@ -707,7 +707,7 @@ async fn set_state(pool: &PgPool, match_id: &str, uid: Uuid, timing: Timing) -> 
 
 /// The play key check of the report endpoints: the account exists, the key is its current one,
 /// and it is not banned.
-async fn reporter(state: &AppState, uid: &str, play_key: &str) -> ApiResult<Uuid> {
+pub(crate) async fn reporter(state: &AppState, uid: &str, play_key: &str) -> ApiResult<Uuid> {
     let uid = Uuid::parse_str(uid.trim()).map_err(|_| ApiError::unauthorized())?;
     let user = store::user_by_uid(&state.pool, uid).await?.ok_or_else(ApiError::unauthorized)?;
     if play_key.is_empty() || play_key.len() > 128 || !state.secret.verify(uid, user.play_key_version, play_key) {

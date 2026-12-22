@@ -45,6 +45,7 @@
 #include "BrawlOnline/Online/Ranked.h"
 #include "BrawlOnline/Online/RecentCodes.h"
 #include "BrawlOnline/Online/Rooms.h"
+#include "BrawlOnline/Online/TagCheck.h"
 #include "Core/Online/SpecialAssets.h"
 #include "BrawlOnline/Online/User.h"
 #include "Core/PowerPC/MMU.h"
@@ -936,6 +937,7 @@ Response OnlineStatusResponse()
     WriteU16Text(r.payload, OS_CODE, info.connect_code, CODE_LEN);
   }
   const std::u16string& tag = LastTag();
+  TagCheck::MayShow(tag);  // asked ahead: the CSS picks this tag, and the lock-in needs the answer
   for (size_t k = 0; k < tag.size(); ++k)
   {
     r.payload[OS_LAST_TAG + 2 * k] = static_cast<u8>(tag[k] >> 8);
@@ -2686,6 +2688,19 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     l.local_pad = R8(guard, loc.local + L_LOCK_PAD);
     // Set from the controller itself, whatever the game wrote there.
     l.port_values[PV_CONTROLLER] = l.local_pad >= 4 && l.local_pad < 8 ? PV_WII : 0;
+    // The tag's name, which goes out only once the server has seen it is no slur (TagCheck.h);
+    // its controls always do.
+    std::u16string tag;
+    for (int i = 0; (l.port_values[0] & 1) && i < TAG_CHARS; ++i)
+    {
+      const u16 c = static_cast<u16>(l.port_values[PV_TAG_NAME + 2 * i] << 8 |
+                                     l.port_values[PV_TAG_NAME + 2 * i + 1]);
+      if (c == 0)
+        break;
+      tag.push_back(static_cast<char16_t>(c));
+    }
+    if (!TagCheck::MayShow(tag))
+      std::fill_n(l.port_values.begin() + PV_TAG_NAME, 2 * TAG_CHARS, u8{0});
     // v9: the special-mode picks (the stamina HP, the All-Star roster), checked as a peer's are.
     if (loc.version >= 9)
     {
@@ -2717,21 +2732,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     {
       s_lock_seq = lock_seq;
       if (l.ready)
-      {
-        std::u16string tag;
-        if (l.port_values[0] & 1)
-        {
-          for (int i = 0; i < TAG_CHARS; ++i)
-          {
-            const u16 c = static_cast<u16>(l.port_values[PV_TAG_NAME + 2 * i] << 8 |
-                                           l.port_values[PV_TAG_NAME + 2 * i + 1]);
-            if (c == 0)
-              break;
-            tag.push_back(static_cast<char16_t>(c));
-          }
-        }
         SetLastTag(tag);
-      }
       std::lock_guard lk(s_mutex);
       if (l.ready && Gprb::PeerData::ValidCharKind(l.char_kind))
         s_last_lock_kind = l.char_kind;
