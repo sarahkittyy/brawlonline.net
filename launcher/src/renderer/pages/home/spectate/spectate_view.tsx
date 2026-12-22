@@ -1,5 +1,5 @@
 import type { TwitchStream } from "@accounts/types";
-import { buildName, ONLINE_GAMES, PPLUS_ONLINE_GAME } from "@common/online_games";
+import { buildName, ONLINE_GAMES, onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import { countryName } from "@common/profile";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
@@ -131,6 +131,22 @@ export function liveGamesOf(games: readonly LiveGameEntry[], picked: readonly st
 /** The games filter after a click on `game`'s icon: picked, or unpicked when it was. None picked shows every game. */
 export function pickedAfter(picked: readonly string[], game: string): string[] {
   return picked.includes(game) ? picked.filter((id) => id !== game) : [...picked, game];
+}
+
+/**
+ * The stored picked games, or none (every game) when what's stored isn't a list. A mod's release the games table has
+ * since retired is the game's release now (Cobalt 1.35 picked, 1.35.2 live), and a game the table no longer has is
+ * left out: its icon would have no picture and its filter would never list a game.
+ */
+export function pickedGamesOf(stored: unknown): string[] {
+  const ids = Array.isArray(stored) ? stored.filter((g): g is string => typeof g === "string") : [];
+  const now = ids
+    .filter((id) => buildName(id) !== null)
+    .map((id) => {
+      const listed = onlineGame(id).id;
+      return listed === PPLUS_ONLINE_GAME ? id : listed;
+    });
+  return [...new Set(now)];
 }
 
 /**
@@ -281,8 +297,9 @@ export const SpectateView = ({
   const [search, setSearch] = useState("");
   // The games the filter picked (its icons right of the heading): none picked lists every game's live games; picking
   // games lists only theirs. It opens with initialPickedGames: the Spectate page remembers the filter on this computer
-  // as Play's game chips are (the user 2026-12-14), where the search is still for this visit only.
+  // as Play's game chips are (PR #95), where the search is still for this visit only.
   const [pickedGames, setPickedGames] = useState<readonly string[]>(() => initialPickedGames ?? []);
+  const filtering = pickedGames.length > 0;
   // Auto play picks from the same games: the picked ones, also once none of theirs is live (the list is then empty),
   // so it waits for a picked game's live game.
   useEffect(() => {
@@ -569,11 +586,16 @@ export const SpectateView = ({
             </div>
           );
         }
-        if (listed.length === 0 && !searching && featuredId) {
+        if (
+          listed.length === 0 &&
+          !searching &&
+          featured &&
+          (!filtering || pickedGames.includes(liveGameOf(featured)))
+        ) {
           return null;
         }
         if (listed.length === 0 && !searching) {
-          // The picked games have no live game now.
+          // The picked games have no live game now (the featured game above can be another game's).
           return (
             <div className={styles.centered}>
               <LiveTvOutlinedIcon style={{ fontSize: 48 }} />
@@ -581,6 +603,16 @@ export const SpectateView = ({
                 <p>{Messages.noGames()}</p>
                 <p>{Messages.noGamesHint()}</p>
               </div>
+              {filtering && (
+                <Button
+                  color="secondary"
+                  startIcon={<RefreshIcon />}
+                  onClick={() => setPickedGames([])}
+                  data-testid="live-games-empty-reset"
+                >
+                  {Messages.resetFilter()}
+                </Button>
+              )}
             </div>
           );
         }

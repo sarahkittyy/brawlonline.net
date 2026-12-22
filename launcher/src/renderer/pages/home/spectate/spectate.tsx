@@ -18,7 +18,7 @@ import { useServices } from "@/services";
 import { SpectateMessages as Messages } from "./spectate.messages";
 import styles from "./spectate.module.css";
 import type { LiveSort, SpectateListState } from "./spectate_view";
-import { SpectateView } from "./spectate_view";
+import { pickedGamesOf, SpectateView } from "./spectate_view";
 
 /** How long a list stays shown while polls fail (as Public Rooms). */
 const STALE_AFTER_MS = 15_000;
@@ -148,11 +148,6 @@ export const Spectate = React.memo(function Spectate() {
     </div>
   );
 });
-
-/** The stored picked games, or none (every game) when what's stored isn't a list of games' ids. */
-function pickedGamesOf(stored: unknown): readonly string[] {
-  return Array.isArray(stored) && stored.every((g) => typeof g === "string") ? stored : [];
-}
 
 /** The games that appeared after the first list this tab got. */
 function useFreshIds(games: readonly LiveGameEntry[] | undefined): ReadonlySet<string> {

@@ -8,7 +8,7 @@ import { useGameAssets } from "@/styles/game_theme";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
 import type { SpectateListState } from "./spectate_view";
-import { gameClock, pickFeatured, setScore, SpectateView } from "./spectate_view";
+import { gameClock, pickedGamesOf, pickFeatured, setScore, SpectateView } from "./spectate_view";
 
 const fetchProfile = vi.fn(async (uid: string) => ({
   uid,
@@ -605,6 +605,25 @@ describe("SpectateView", () => {
     expect(v.getByTestId("live-game-filter-rex-0.5").getAttribute("aria-pressed")).toBe("true");
     expect(v.getAllByRole("listitem")).toHaveLength(1);
     expect(onPickedGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+  });
+
+  it("says so, with a Reset, when no picked game is live under another game's featured game", () => {
+    const v = view({ kind: "ready", games }, { initialPickedGames: ["rex-0.5"], showFeatured: true });
+    expect(v.getByTestId("featured-game")).toBeTruthy();
+    expect(v.queryAllByRole("listitem")).toHaveLength(0);
+    expect(v.getByText("No live games right now.")).toBeTruthy();
+    fireEvent.click(v.getByTestId("live-games-empty-reset"));
+    expect(v.getAllByRole("listitem").length).toBe(games.length - 1);
+  });
+
+  it("opens a remembered retired release as the game's release now, without games the table no longer has", () => {
+    expect(pickedGamesOf(["cobalt-1.35", "cobalt-1.34", "rex-0.5", "pplus", "pex-1.8", "gone-1.0"])).toEqual([
+      "cobalt-1.35.2",
+      "rex-0.5",
+      "pplus",
+      "pex-1.8",
+    ]);
+    expect(pickedGamesOf({ a: 1 })).toEqual([]);
   });
 
   it("has no game filter while every live game is one game's", () => {
