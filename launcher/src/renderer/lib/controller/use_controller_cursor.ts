@@ -1,21 +1,11 @@
 import { create } from "zustand";
 
-type ControllerFocusState = {
-  visible: boolean;
-  revision: number;
-  show: () => void;
-  hide: () => void;
-  bump: () => void;
-};
-
 /**
- * Coordinates the global animated controller selection reticle so D-pad/stick navigation always
- * renders a consistent ring across every button, card, beveled frame, pill item, and dialog.
+ * Whether the controller's ring shows on the focused element (app/controller/controller_focus_ring.tsx): from a press
+ * on a controller until the mouse or the keyboard is used.
  */
-export const useControllerFocus = create<ControllerFocusState>((set) => ({
+export const useControllerCursor = create<{ visible: boolean; show: () => void; hide: () => void }>((set) => ({
   visible: false,
-  revision: 0,
-  show: () => set((s) => ({ visible: true, revision: s.revision + 1 })),
+  show: () => set((s) => (s.visible ? s : { visible: true })),
   hide: () => set((s) => (s.visible ? { visible: false } : s)),
-  bump: () => set((s) => ({ revision: s.revision + 1 })),
 }));

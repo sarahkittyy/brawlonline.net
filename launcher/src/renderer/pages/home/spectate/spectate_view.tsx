@@ -674,7 +674,7 @@ const LivePlayerName = ({ player }: { player: LivePlayer }) => {
   return (
     <>
       <MiniProfileTooltip uid={player.uid}>
-        <span className={styles.name} onContextMenu={onContextMenu}>
+        <span className={styles.name} onContextMenu={onContextMenu} data-player-menu={onContextMenu ? "" : undefined}>
           {player.displayName}
         </span>
       </MiniProfileTooltip>

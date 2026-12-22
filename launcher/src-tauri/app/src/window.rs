@@ -334,7 +334,7 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
         }
         // The window is gone. (`DID_FINISH_LOAD` stays set.)
         WindowEvent::Destroyed => {
-            crate::gamecube_adapter::stop();
+            crate::gamecube_adapter::set_focused(false);
             *ZOOM.lock().unwrap() = None;
             OPENING.store(false, Ordering::SeqCst);
             // Multiview is filled from this window's Spectate: it goes with it.
@@ -344,7 +344,6 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
     });
     #[cfg(windows)]
     crate::webview_windows::attach(&window, host.clone(), page)?;
-    crate::gamecube_adapter::start(window.clone());
     #[cfg(not(windows))]
     let _ = page;
     #[cfg(target_os = "linux")]

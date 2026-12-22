@@ -356,6 +356,8 @@ pub async fn run_match(opts: RunMatch) -> InstallResult<MatchRun> {
     args.extend(["--batch".to_string(), "--brawlback-ticket".to_string(), ticket_file.clone()]);
     let env = dolphin_env(this_platform());
     log(&format!("Brawlback match {match_id}: starting {} as seat {} of {}", files.dolphin(), js::number_to_string(m.seat() as f64), m.players().len()));
+    // The launcher's controller mode lets go of the GameCube adapter first, and stays off it until the match closed.
+    let game_open = ppo_common::controller_gate::CONTROLLERS.before_game().await;
     let spawned = match &opts.spawn_process {
         Some(spawn) => spawn(&files.dolphin(), &args, &env),
         None => node_spawn(&files.dolphin(), &args, &env),
@@ -405,6 +407,7 @@ pub async fn run_match(opts: RunMatch) -> InstallResult<MatchRun> {
                 Some(ChildEvent::Exit { code, signal }) => (code, None, signal),
                 None => (None, Some("the process was lost".to_string()), None),
             };
+            drop(game_open);
             poll.abort();
             let was_stopped = stopped.load(Ordering::SeqCst);
             // A crash's log would be rotated away by the next two matches (bug report #490 lost the

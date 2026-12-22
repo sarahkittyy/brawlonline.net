@@ -64,12 +64,12 @@ percent-encoding = "2"
 # (CRC-32C) and its snappy-compressed table blocks.
 crc = "3"
 snap = "1"
-# Native Wii U / Switch GameCube adapter (WUP-028, 057e:0337) reader for menu navigation (src/gamecube_adapter.rs).
-nusb = "0.1"
 
 # The web view's own settings and events, which Tauri does not pass on (src/webview_windows.rs).
 # The versions are the ones tauri's own web view layer (wry) uses.
 [target.'cfg(windows)'.dependencies]
+# The GameCube adapter (Wii U mode, 057e:0337), read for the launcher's controller mode (src/gamecube_adapter.rs).
+nusb = "0.1"
 webview2-com = "0.39"
 windows-version = "0.1"
 # For `#[implement]` (src/file_drag.rs), which names this crate.

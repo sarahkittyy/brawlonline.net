@@ -9,6 +9,7 @@
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
+use ppo_common::controller_gate::CONTROLLERS;
 use ppo_common::node_error::code_of;
 use ppo_common::node_path;
 use ppo_core::{Platform, Scope};
@@ -264,6 +265,8 @@ impl DolphinInstance {
             [NodeStdio::Pipe; 3]
         };
         let options = NodeSpawnOptions { env, cwd: opts.cwd.clone(), stdio, ..Default::default() };
+        // The launcher's controller mode lets go of the GameCube adapter first, and stays off it until this one closed.
+        let game_open = CONTROLLERS.before_game().await;
         let mut child = match node_spawn::spawn(&executable_path, params, &options) {
             Ok(child) => child,
             Err(err) => return Err(self.spawn_failed(&err, &executable_path, platform)),
@@ -292,6 +295,7 @@ impl DolphinInstance {
             let status = child.wait().await;
             let _ = out_task.await;
             let _ = err_task.await;
+            drop(game_open);
             let killed = {
                 let mut state = this.0.process.lock().unwrap();
                 if let Some(running) = state.running.as_mut() {

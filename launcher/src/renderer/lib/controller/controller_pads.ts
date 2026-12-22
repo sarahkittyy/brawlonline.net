@@ -1,487 +1,207 @@
-import React from "react";
+// What is held on the controllers, as the launcher's menus use it: the browser's Gamepad API has every controller but
+// the GameCube adapter in Wii U mode, which the app reads (src-tauri/app/src/gamecube_adapter.rs).
+import { GC_BUTTONS } from "@common/clip_hotkey";
 
-import { useControllerFocus } from "./use_controller_focus";
+export type PadDirection = "up" | "down" | "left" | "right";
+export type PadAction = "confirm" | "back" | "menu" | "friends" | "settings" | "prevPage" | "nextPage";
+export type PadKind = "standard" | "playstation" | "switch" | "gamecube";
 
-export type GamepadDirection = "up" | "down" | "left" | "right";
-export type GamepadKind = "standard" | "gamecube" | "switch";
-
-export type GamepadNavState = {
-  connected: boolean;
-  kind: GamepadKind;
+export type Held = {
+  dir: PadDirection | null;
+  /** The right stick (the C-stick): the same moves, faster. */
+  fast: boolean;
+  actions: ReadonlySet<PadAction>;
 };
 
-type UseGamepadNavOptions = {
-  onDirection: (dir: GamepadDirection) => void;
-  onConfirm: () => void;
-  onBack: () => void;
-  onPrevTab: () => void;
-  onNextTab: () => void;
-  onFriends?: () => void;
-  onMenu?: () => void;
-};
-
-type NativeGcPort = {
-  port: number;
-  connected: boolean;
-  dir: GamepadDirection | null;
-  confirm: boolean;
-  back: boolean;
-  friends: boolean;
-  menu: boolean;
-  prevTab: boolean;
-  nextTab: boolean;
-};
-
-type NativeGcState = {
-  connected: boolean;
-  ports: NativeGcPort[];
-};
+export const NOTHING_HELD: Held = { dir: null, fast: false, actions: new Set() };
+export const isHeld = (held: Held) => held.dir !== null || held.actions.size > 0;
 
 const DEADZONE = 0.5;
-const SWITCH_STICK_DEADZONE = 0.38;
-const INITIAL_REPEAT_MS = 320;
-const REPEAT_MS = 120;
-const RIGHT_STICK_INITIAL_REPEAT_MS = 90;
-const RIGHT_STICK_REPEAT_MS = 38;
+const SWITCH_DEADZONE = 0.38;
 
-// Matches Mayflash (0079:1843/1844/1846), official Nintendo WUP-028 (057e:0337), and generic GC adapters in PC/DInput mode.
-const GAMECUBE_ID_RE =
-  /gamecube|gc\s*adapter|smash\s*adapter|wup-028|mayflash|0079[:-]1843|0079[:-]1844|0079[:-]1846|057e[:-]0337/i;
+// Mayflash's adapter in PC mode (0079:1843/1844/1846) and others that a PC sees as a plain controller.
+const GAMECUBE_ID =
+  /gamecube|gc\s*adapter|smash\s*adapter|wup-028|mayflash|0079[:-]184[346]|vendor: 0079 product: 184[346]/i;
+// Switch Pro Controller and Joy-Cons, over Bluetooth or USB.
+const SWITCH_ID =
+  /pro\s*controller|joy-?con|nintendo.*(gamepad|controller)|057e[:-]200[679]|vendor: 057e product: 200[679]/i;
+const PLAYSTATION_ID = /dualsense|dualshock|playstation|054c/i;
 
-// Matches Nintendo Switch Pro Controller / Joy-Cons over Bluetooth or USB (057e:2009/2006/2007).
-const SWITCH_ID_RE = /pro\s*controller|joy-?con|nintendo.*(gamepad|controller)|057e[:-]2009|057e[:-]2006|057e[:-]2007/i;
-
-const isGamecubePad = (pad: Gamepad): boolean => GAMECUBE_ID_RE.test(pad.id);
-const isSwitchPad = (pad: Gamepad): boolean => SWITCH_ID_RE.test(pad.id);
-
-const readGamepads = (): Gamepad[] => {
-  if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") {
-    return [];
+export const padKind = (id: string): PadKind => {
+  if (GAMECUBE_ID.test(id)) {
+    return "gamecube";
   }
-  return Array.from(navigator.getGamepads()).filter((g): g is Gamepad => g !== null && g.connected);
+  if (SWITCH_ID.test(id)) {
+    return "switch";
+  }
+  return PLAYSTATION_ID.test(id) ? "playstation" : "standard";
 };
 
-// Shared latest state from the Rust Wii U / Switch GameCube adapter reader (057e:0337).
-let latestNativeGc: NativeGcState = { connected: false, ports: [] };
-if (typeof window !== "undefined") {
-  window.addEventListener("ppo-gamecube-adapter", (event) => {
-    const detail = (event as CustomEvent<NativeGcState>).detail;
-    if (detail && Array.isArray(detail.ports)) {
-      latestNativeGc = detail;
-    }
-  });
-}
-
-/**
- * Reads a DirectInput hat-switch axis (commonly axes[9] on Mayflash GC & Switch Pro Bluetooth):
- * -1.0 = Up, -0.71 = Up-Right, -0.43 = Right, -0.14 = Down-Right,
- * +0.14 = Down, +0.43 = Down-Left, +0.71 = Left, +1.0 = Up-Left, > 1.2 = Neutral.
- */
-const hatDirection = (axis: number | undefined): GamepadDirection | null => {
-  if (axis === undefined || Number.isNaN(axis) || axis > 1.2 || axis < -1.2) {
+const stickDirection = (x = 0, y = 0, deadzone: number): PadDirection | null => {
+  if (Math.max(Math.abs(x), Math.abs(y)) <= deadzone) {
     return null;
   }
-  if (axis <= -0.85) {
-    return "up";
+  if (Math.abs(x) > Math.abs(y)) {
+    return x < 0 ? "left" : "right";
   }
-  if (axis >= -0.58 && axis <= -0.28) {
-    return "right";
-  }
-  if (axis >= -0.02 && axis <= 0.28) {
-    return "down";
-  }
-  if (axis >= 0.56 && axis <= 0.86) {
-    return "left";
-  }
-  return null;
+  return y < 0 ? "up" : "down";
 };
 
-type PadSnapshot = {
-  dir: GamepadDirection | null;
-  fastScroll: boolean;
-  confirm: boolean;
-  back: boolean;
-  friends: boolean;
-  menu: boolean;
-  prevTab: boolean;
-  nextTab: boolean;
-  hasActivity: boolean;
+/**
+ * A hat switch on an axis (axes[9] on Mayflash's adapter and on a Switch Pro Controller over Bluetooth): -1 is up, and
+ * clockwise by 2/7 a step to 1 (up-left); over 1.2 at rest. The diagonals are no direction.
+ */
+const hatDirection = (axis: number | undefined): PadDirection | null => {
+  if (axis === undefined || Number.isNaN(axis) || Math.abs(axis) > 1.2) {
+    return null;
+  }
+  const step = ((axis + 1) * 7) / 2;
+  const near = Math.round(step);
+  return Math.abs(step - near) > 0.35
+    ? null
+    : (["up", null, "right", null, "down", null, "left", null] as const)[near] ?? null;
 };
 
-const emptySnapshot: PadSnapshot = {
-  dir: null,
-  fastScroll: false,
-  confirm: false,
-  back: false,
-  friends: false,
-  menu: false,
-  prevTab: false,
-  nextTab: false,
-  hasActivity: false,
+/** Which button does what, by its number on the pad; the D-pad's four in the order of DPAD. */
+type PadLayout = { dpad: readonly number[] } & Record<PadAction, readonly number[]>;
+const DPAD = ["up", "down", "left", "right"] as const;
+
+// The browser's standard layout: Xbox, PlayStation and everything that presents itself as one of them.
+const STANDARD: PadLayout = {
+  dpad: [12, 13, 14, 15],
+  confirm: [0],
+  back: [1],
+  menu: [2],
+  friends: [3],
+  settings: [9],
+  prevPage: [4],
+  nextPage: [5],
+};
+const LAYOUTS: Record<PadKind, PadLayout> = {
+  standard: STANDARD,
+  playstation: STANDARD,
+  // By the letters on it: A is the right button, B the bottom one, X the top one, Y the left one; + is Start.
+  switch: { ...STANDARD, confirm: [1], back: [0], menu: [3], friends: [2] },
+  // Mayflash's adapter in PC mode: X A B Y, L R, Z, Start; its D-pad goes round (up, right, down, left).
+  gamecube: {
+    dpad: [12, 14, 15, 13],
+    confirm: [1],
+    back: [2],
+    menu: [0],
+    friends: [3],
+    settings: [9],
+    prevPage: [4],
+    nextPage: [5],
+  },
+};
+const ACTIONS = Object.keys(STANDARD).filter((key): key is PadAction => key !== "dpad");
+
+/** What is held on a controller of the browser's. */
+export const readPad = (pad: Gamepad): Held => {
+  const kind = padKind(pad.id);
+  const standard = pad.mapping === "standard";
+  // A GameCube controller that the browser gives the standard layout to has it.
+  const layout = LAYOUTS[kind === "gamecube" && standard ? "standard" : kind];
+  const pressed = (button: number) => pad.buttons[button]?.pressed === true;
+  const deadzone = kind === "switch" ? SWITCH_DEADZONE : DEADZONE;
+  const { axes } = pad;
+
+  let dir = stickDirection(axes[0], axes[1], deadzone);
+  dir ??= DPAD[layout.dpad.findIndex(pressed)] ?? null;
+  if (!standard) {
+    dir ??= hatDirection(axes[9]);
+  }
+  let fast = false;
+  if (dir === null) {
+    // The right stick, where it is known: other axes of a pad without the standard layout can be triggers, which rest
+    // at -1.
+    if (standard || kind === "switch") {
+      dir = stickDirection(axes[2], axes[3], deadzone);
+    } else if (kind === "gamecube") {
+      dir = stickDirection(axes[5], axes[2], deadzone);
+    }
+    fast = dir !== null;
+  }
+  return { dir, fast, actions: new Set(ACTIONS.filter((action) => layout[action].some(pressed))) };
 };
 
-const readWebPad = (pad: Gamepad): PadSnapshot => {
-  const gc = isGamecubePad(pad);
-  const sw = isSwitchPad(pad);
-  const nonStandard = pad.mapping !== "standard";
-  const deadzone = sw ? SWITCH_STICK_DEADZONE : DEADZONE;
+const gcBit = (name: string) => GC_BUTTONS.find((b) => b.name === name)?.bit ?? 0;
+const GC_DPAD: readonly (readonly [number, PadDirection])[] = [
+  [0x0008, "up"],
+  [0x0004, "down"],
+  [0x0001, "left"],
+  [0x0002, "right"],
+];
+const GC_ACTIONS: readonly (readonly [number, PadAction])[] = [
+  [gcBit("A"), "confirm"],
+  [gcBit("B"), "back"],
+  [gcBit("X"), "menu"],
+  [gcBit("Y"), "friends"],
+  [gcBit("Start"), "settings"],
+  [gcBit("L"), "prevPage"],
+  [gcBit("R"), "nextPage"],
+];
+/** The C-stick's directions are the D-pad's bits, this far up. */
+const C_STICK_SHIFT = 16;
 
-  const stickX = pad.axes[0] ?? 0;
-  const stickY = pad.axes[1] ?? 0;
-
-  let dir: GamepadDirection | null = null;
-  let fastScroll = false;
-  if (stickY < -deadzone) {
-    dir = "up";
-  } else if (stickY > deadzone) {
-    dir = "down";
-  } else if (stickX < -deadzone) {
-    dir = "left";
-  } else if (stickX > deadzone) {
-    dir = "right";
-  }
-
-  // Right stick (C-stick) scrolls rapidly through menus and lists.
-  if (!dir) {
-    const rightX = gc && nonStandard ? pad.axes[5] ?? 0 : pad.axes[2] ?? 0;
-    const rightY = gc && nonStandard ? pad.axes[2] ?? 0 : pad.axes[3] ?? 0;
-    if (rightY < -deadzone) {
-      dir = "up";
-      fastScroll = true;
-    } else if (rightY > deadzone) {
-      dir = "down";
-      fastScroll = true;
-    } else if (rightX < -deadzone) {
-      dir = "left";
-      fastScroll = true;
-    } else if (rightX > deadzone) {
-      dir = "right";
-      fastScroll = true;
-    }
-  }
-
-  // Hat switch (axes[9]) applies to Mayflash GC PC mode, Switch Pro Bluetooth, and most DirectInput pads.
-  if (!dir && nonStandard) {
-    dir = hatDirection(pad.axes[9]);
-  }
-
-  // Mayflash / PC GameCube adapter (DirectInput).
-  if (gc && nonStandard) {
-    if (!dir) {
-      if (pad.buttons[12]?.pressed) {
-        dir = "up";
-      } else if (pad.buttons[13]?.pressed) {
-        dir = "right";
-      } else if (pad.buttons[14]?.pressed) {
-        dir = "down";
-      } else if (pad.buttons[15]?.pressed) {
-        dir = "left";
-      }
-    }
-    const confirm = Boolean(pad.buttons[1]?.pressed);
-    const back = Boolean(pad.buttons[2]?.pressed);
-    const friends = Boolean(pad.buttons[3]?.pressed);
-    const menu = Boolean(pad.buttons[9]?.pressed);
-    const prevTab = Boolean(pad.buttons[4]?.pressed);
-    const nextTab = Boolean(pad.buttons[5]?.pressed || pad.buttons[7]?.pressed);
-    return {
-      dir,
-      fastScroll,
-      confirm,
-      back,
-      friends,
-      menu,
-      prevTab,
-      nextTab,
-      hasActivity: dir !== null || confirm || back || friends || menu || prevTab || nextTab,
-    };
-  }
-
-  // Nintendo Switch Pro Controller / Joy-Con (Bluetooth & USB, standard or DirectInput).
-  if (sw) {
-    if (!dir) {
-      if (pad.buttons[12]?.pressed) {
-        dir = "up";
-      } else if (pad.buttons[13]?.pressed) {
-        dir = "down";
-      } else if (pad.buttons[14]?.pressed) {
-        dir = "left";
-      } else if (pad.buttons[15]?.pressed) {
-        dir = "right";
-      }
-    }
-    // Physical Nintendo layout: right button (1) = A confirm, bottom (0) = B back, Y/Minus = friends, Plus = Settings menu.
-    const confirm = Boolean(pad.buttons[1]?.pressed);
-    const back = Boolean(pad.buttons[0]?.pressed);
-    const friends = Boolean(pad.buttons[2]?.pressed || pad.buttons[8]?.pressed);
-    const menu = Boolean(pad.buttons[9]?.pressed);
-    const prevTab = Boolean(pad.buttons[4]?.pressed || pad.buttons[6]?.pressed);
-    const nextTab = Boolean(pad.buttons[5]?.pressed || pad.buttons[7]?.pressed);
-    return {
-      dir,
-      fastScroll,
-      confirm,
-      back,
-      friends,
-      menu,
-      prevTab,
-      nextTab,
-      hasActivity: dir !== null || confirm || back || friends || menu || prevTab || nextTab,
-    };
-  }
-
-  // Standard mapping (Xbox, PlayStation, Steam Input, BetterJoy, GBros/XInput wrappers).
-  if (!dir) {
-    if (pad.buttons[12]?.pressed) {
-      dir = "up";
-    } else if (pad.buttons[13]?.pressed) {
-      dir = "down";
-    } else if (pad.buttons[14]?.pressed) {
-      dir = "left";
-    } else if (pad.buttons[15]?.pressed) {
-      dir = "right";
-    }
-  }
-  const confirm = Boolean(pad.buttons[0]?.pressed);
-  const back = Boolean(pad.buttons[1]?.pressed);
-  const friends = Boolean(pad.buttons[3]?.pressed || pad.buttons[8]?.pressed);
-  const menu = Boolean(pad.buttons[9]?.pressed);
-  const prevTab = Boolean(pad.buttons[4]?.pressed);
-  const nextTab = Boolean(pad.buttons[5]?.pressed);
+/** What is held on the GameCube adapter's controllers (gamecube_adapter.rs `bits`; the stick counts as the D-pad). */
+export const readAdapter = (buttons: number): Held => {
+  const directionOf = (bits: number) => GC_DPAD.find(([bit]) => (bits & bit) !== 0)?.[1] ?? null;
+  const dir = directionOf(buttons);
+  const cStick = dir === null ? directionOf(buttons >>> C_STICK_SHIFT) : null;
   return {
-    dir,
-    fastScroll,
-    confirm,
-    back,
-    friends,
-    menu,
-    prevTab,
-    nextTab,
-    hasActivity: dir !== null || confirm || back || friends || menu || prevTab || nextTab,
+    dir: dir ?? cStick,
+    fast: cStick !== null,
+    actions: new Set(GC_ACTIONS.filter(([bit]) => (buttons & bit) !== 0).map(([, action]) => action)),
   };
 };
 
-const readActiveSnapshot = (): PadSnapshot => {
-  if (latestNativeGc.connected) {
-    for (const port of latestNativeGc.ports) {
-      const hasActivity =
-        port.dir !== null || port.confirm || port.back || port.friends || port.menu || port.prevTab || port.nextTab;
-      if (hasActivity) {
-        return {
-          dir: port.dir,
-          fastScroll: false,
-          confirm: port.confirm,
-          back: port.back,
-          friends: Boolean(port.friends),
-          menu: Boolean(port.menu),
-          prevTab: port.prevTab,
-          nextTab: port.nextTab,
-          hasActivity: true,
-        };
-      }
-    }
-  }
+/** The controllers the browser has. */
+export const browserPads = (): Gamepad[] =>
+  typeof navigator.getGamepads === "function"
+    ? Array.from(navigator.getGamepads()).filter((pad): pad is Gamepad => pad != null && pad.connected)
+    : [];
 
-  const pads = readGamepads();
-  for (const pad of pads) {
-    const snap = readWebPad(pad);
-    if (snap.hasActivity) {
-      return snap;
-    }
-  }
-  return emptySnapshot;
-};
-
-const currentNavState = (): GamepadNavState => {
-  const webPads = readGamepads();
-  const connected = webPads.length > 0 || latestNativeGc.connected;
-  let kind: GamepadKind = "standard";
-  if (latestNativeGc.connected || webPads.some(isGamecubePad)) {
-    kind = "gamecube";
-  } else if (webPads.some(isSwitchPad)) {
-    kind = "switch";
-  }
-  return { connected, kind };
-};
+const REPEAT = { first: 320, next: 120 };
+const FAST_REPEAT = { first: 90, next: 38 };
 
 /**
- * Unified controller navigation hook supporting:
- * - Standard XInput controllers (Xbox, PlayStation, Steam Input, BetterJoy, GBros)
- * - Nintendo Switch Pro Controller / Joy-Cons (Bluetooth & USB, hat-switch D-pad, Nintendo A/B layout)
- * - GameCube adapters in PC / DirectInput mode (Mayflash 0079:1843/1844/1846)
- * - GameCube adapters in native Wii U / Switch mode (WUP-028 057e:0337 via Rust nusb reader)
+ * Turns what is held into presses: each button once, and a held direction again and again. What is already held at the
+ * start (or after `ignoreHeld`) counts only once it was let go: the button that closed a game does nothing here.
  */
-export function useGamepadNav(options: UseGamepadNavOptions): GamepadNavState {
-  const callbacks = React.useRef(options);
-  callbacks.current = options;
+export class PadPresses {
+  private before = NOTHING_HELD;
+  private repeatAt = 0;
+  private waitForRelease = true;
 
-  const [state, setState] = React.useState<GamepadNavState>(currentNavState);
+  constructor(private readonly press: { move: (dir: PadDirection) => void; act: (action: PadAction) => void }) {}
 
-  React.useEffect(() => {
-    const onConnect = (event: Event) => {
-      const pad = (event as GamepadEvent).gamepad;
-      if (pad) {
-        // eslint-disable-next-line no-console
-        console.info(
-          `[gamepad] connected: "${pad.id}" mapping="${pad.mapping}" buttons=${pad.buttons.length} axes=${pad.axes.length}`,
-        );
-      }
-      const next = currentNavState();
-      setState((prev) => (prev.connected === next.connected && prev.kind === next.kind ? prev : next));
-    };
-    const sync = () => {
-      const next = currentNavState();
-      setState((prev) => (prev.connected === next.connected && prev.kind === next.kind ? prev : next));
-    };
-    sync();
-    window.addEventListener("gamepadconnected", onConnect);
-    window.addEventListener("gamepaddisconnected", sync);
-    window.addEventListener("ppo-gamecube-adapter", sync);
-    return () => {
-      window.removeEventListener("gamepadconnected", onConnect);
-      window.removeEventListener("gamepaddisconnected", sync);
-      window.removeEventListener("ppo-gamecube-adapter", sync);
-    };
-  }, []);
+  ignoreHeld() {
+    this.waitForRelease = true;
+    this.before = NOTHING_HELD;
+  }
 
-  React.useEffect(() => {
-    if (!state.connected) {
+  update(held: Held, now: number) {
+    if (this.waitForRelease) {
+      this.waitForRelease = isHeld(held);
       return;
     }
-
-    let rafId = 0;
-    let lastDir: GamepadDirection | null = null;
-    let nextRepeatAt = 0;
-    let ignoreUntil = 0;
-    let lastConfirmAt = 0;
-    let wasFocused = document.hasFocus();
-    let prevConfirm = false;
-    let prevBack = false;
-    let prevFriends = false;
-    let prevMenu = false;
-    let prevLb = false;
-    let prevRb = false;
-
-    const resetInputs = () => {
-      lastDir = null;
-      nextRepeatAt = 0;
-      prevConfirm = false;
-      prevBack = false;
-      prevFriends = false;
-      prevMenu = false;
-      prevLb = false;
-      prevRb = false;
-    };
-
-    const onBlur = () => {
-      wasFocused = false;
-      resetInputs();
-    };
-
-    const onFocus = () => {
-      wasFocused = true;
-      resetInputs();
-      // Ignore buttons still held while switching back from Dolphin/Emissary.
-      ignoreUntil = performance.now() + 250;
-    };
-
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
-
-    const tick = (now: number) => {
-      rafId = requestAnimationFrame(tick);
-      const focused = !document.hidden && document.hasFocus();
-      if (!focused) {
-        if (wasFocused) {
-          wasFocused = false;
-          resetInputs();
-        }
-        return;
+    const { before } = this;
+    this.before = held;
+    if (held.dir !== null) {
+      const repeat = held.fast ? FAST_REPEAT : REPEAT;
+      if (held.dir !== before.dir) {
+        this.repeatAt = now + repeat.first;
+        this.press.move(held.dir);
+      } else if (now >= this.repeatAt) {
+        this.repeatAt = now + repeat.next;
+        this.press.move(held.dir);
       }
-      if (!wasFocused) {
-        wasFocused = true;
-        resetInputs();
-        ignoreUntil = now + 250;
-        return;
+    }
+    for (const action of held.actions) {
+      if (!before.actions.has(action)) {
+        this.press.act(action);
       }
-      if (now < ignoreUntil) {
-        // Track currently held buttons so releasing them won't fire a synthetic press after the grace window.
-        const held = readActiveSnapshot();
-        prevConfirm = held.confirm;
-        prevBack = held.back;
-        prevFriends = held.friends;
-        prevMenu = held.menu;
-        prevLb = held.prevTab;
-        prevRb = held.nextTab;
-        lastDir = held.dir;
-        return;
-      }
-
-      const snap = readActiveSnapshot();
-
-      const initialDelay = snap.fastScroll ? RIGHT_STICK_INITIAL_REPEAT_MS : INITIAL_REPEAT_MS;
-      const repeatDelay = snap.fastScroll ? RIGHT_STICK_REPEAT_MS : REPEAT_MS;
-
-      const moveAndSync = (d: GamepadDirection) => {
-        useControllerFocus.getState().show();
-        callbacks.current.onDirection(d);
-        if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
-          document.activeElement.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
-        }
-      };
-
-      if (snap.dir !== lastDir) {
-        lastDir = snap.dir;
-        if (snap.dir !== null) {
-          moveAndSync(snap.dir);
-          nextRepeatAt = now + initialDelay;
-        }
-      } else if (snap.dir !== null && now >= nextRepeatAt) {
-        moveAndSync(snap.dir);
-        nextRepeatAt = now + repeatDelay;
-      }
-
-      if (snap.confirm && !prevConfirm && now - lastConfirmAt >= 180) {
-        lastConfirmAt = now;
-        useControllerFocus.getState().show();
-        callbacks.current.onConfirm();
-      }
-      if (snap.back && !prevBack) {
-        useControllerFocus.getState().show();
-        callbacks.current.onBack();
-      }
-      if (snap.friends && !prevFriends) {
-        useControllerFocus.getState().show();
-        callbacks.current.onFriends?.();
-      }
-      if (snap.menu && !prevMenu) {
-        useControllerFocus.getState().show();
-        callbacks.current.onMenu?.();
-      }
-      if (snap.prevTab && !prevLb) {
-        useControllerFocus.getState().show();
-        callbacks.current.onPrevTab();
-      }
-      if (snap.nextTab && !prevRb) {
-        useControllerFocus.getState().show();
-        callbacks.current.onNextTab();
-      }
-
-      prevConfirm = snap.confirm;
-      prevBack = snap.back;
-      prevFriends = snap.friends;
-      prevMenu = snap.menu;
-      prevLb = snap.prevTab;
-      prevRb = snap.nextTab;
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, [state.connected]);
-
-  return state;
+    }
+  }
 }

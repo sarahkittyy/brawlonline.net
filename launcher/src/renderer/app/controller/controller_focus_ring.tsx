@@ -1,152 +1,110 @@
-import { useEffect, useState } from "react";
+import React from "react";
 
-import { useControllerFocus } from "@/lib/hooks/use_controller_focus";
+import { boxOf } from "@/lib/controller/spatial_nav";
+import { useControllerCursor } from "@/lib/controller/use_controller_cursor";
 
 import styles from "./controller_focus_ring.module.css";
 
-type RingRect = {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  borderRadius: string;
-};
+type RingRect = { top: number; left: number; width: number; height: number; borderRadius: string };
 
+/** How far around the control the ring is. */
 const PADDING = 3;
-const BEVEL_PADDING = 0;
+/** Lists move what has the focus without telling (a player comes online): the ring looks again this often. */
+const LOOK_AGAIN_MS = 100;
 
-function isBeveledElement(el: HTMLElement): boolean {
-  const cs = getComputedStyle(el);
-  return Boolean(cs.borderImageSource && cs.borderImageSource !== "none");
-}
-
-function computeBorderRadius(el: HTMLElement): string {
-  if (isBeveledElement(el)) {
-    return "4px";
-  }
-  const cs = getComputedStyle(el);
-  const raw = cs.borderTopLeftRadius || "8px";
-  if (raw.endsWith("%")) {
-    return raw;
-  }
-  const px = parseFloat(raw);
-  if (Number.isNaN(px) || px <= 0) {
-    return "8px";
-  }
-  if (px >= 100) {
-    return "999px";
-  }
-  return `${Math.round(px + PADDING)}px`;
-}
-
-function measureActive(): RingRect | null {
-  const el = document.activeElement;
-  if (!(el instanceof HTMLElement) || el === document.body || el === document.documentElement) {
+function ringAround(): RingRect | null {
+  const focused = document.activeElement;
+  if (
+    !(focused instanceof HTMLElement) ||
+    focused === document.body ||
+    (focused.tabIndex < 0 && !focused.getAttribute("role"))
+  ) {
     return null;
   }
+  const el = boxOf(focused);
   const rect = el.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) {
+  const { innerWidth, innerHeight } = window;
+  if (
+    rect.width <= 0 ||
+    rect.height <= 0 ||
+    rect.bottom <= 0 ||
+    rect.top >= innerHeight ||
+    rect.right <= 0 ||
+    rect.left >= innerWidth
+  ) {
     return null;
   }
-  // Hide when scrolled completely outside the viewport so no stray glow sliver remains at screen edges.
-  if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) {
-    return null;
-  }
-  const pad = isBeveledElement(el) ? BEVEL_PADDING : PADDING;
+  const style = getComputedStyle(el);
+  // Brawl's buttons are frames drawn as a border image: the ring goes right on their edge.
+  const framed = style.borderImageSource !== "" && style.borderImageSource !== "none";
+  const pad = framed ? 0 : PADDING;
+  const radius = style.borderTopLeftRadius;
   return {
     top: Math.round(rect.top - pad),
     left: Math.round(rect.left - pad),
     width: Math.round(rect.width + pad * 2),
     height: Math.round(rect.height + pad * 2),
-    borderRadius: computeBorderRadius(el),
+    borderRadius: framed ? "4px" : radius.endsWith("%") ? radius : `${Math.round((parseFloat(radius) || 5) + pad)}px`,
   };
 }
 
-/**
- * Floating fixed selection indicator synchronized to the currently focused element whenever controller
- * navigation is active, so selection stands out consistently across beveled frames, pills, and dialogs.
- */
+const same = (a: RingRect | null, b: RingRect | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.top === b.top &&
+    a.left === b.left &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.borderRadius === b.borderRadius);
+
+/** The ring around what a controller's next press is for; gone once the mouse or the keyboard is used. */
 export const ControllerFocusRing = () => {
-  const visible = useControllerFocus((s) => s.visible);
-  const revision = useControllerFocus((s) => s.revision);
-  const hide = useControllerFocus((s) => s.hide);
-  const [rect, setRect] = useState<RingRect | null>(null);
+  const visible = useControllerCursor((s) => s.visible);
+  const hide = useControllerCursor((s) => s.hide);
+  const [ring, setRing] = React.useState<RingRect | null>(null);
 
-  useEffect(() => {
-    document.documentElement.toggleAttribute("data-controller-cursor", visible);
-    return () => {
-      document.documentElement.removeAttribute("data-controller-cursor");
+  React.useEffect(() => {
+    if (!visible) {
+      setRing(null);
+      return;
+    }
+    let frame = 0;
+    const look = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const now = ringAround();
+        setRing((before) => (same(before, now) ? before : now));
+      });
     };
-  }, [visible]);
-
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") {
+    // (Not the presses controller_nav.ts makes itself.)
+    const byHand = (event: Event) => {
+      if (event.isTrusted) {
         hide();
       }
     };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    return () => window.removeEventListener("pointerdown", onPointerDown, true);
-  }, [hide]);
-
-  useEffect(() => {
-    if (!visible) {
-      setRect(null);
-      return;
-    }
-
-    let raf = 0;
-    const sync = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        setRect(measureActive());
-      });
-    };
-
-    sync();
-    // Follow scroll-into-view animations right after focus changes.
-    const settle = window.setTimeout(sync, 140);
-
-    document.addEventListener("focusin", sync, true);
-    document.addEventListener("focusout", sync, true);
-    document.addEventListener("transitionend", sync, true);
-    window.addEventListener("scroll", sync, true);
-    window.addEventListener("resize", sync);
-
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const observer = active && typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
-    if (active && observer) {
-      observer.observe(active);
-    }
-
+    look();
+    const timer = window.setInterval(look, LOOK_AGAIN_MS);
+    document.addEventListener("focusin", look, true);
+    window.addEventListener("scroll", look, true);
+    window.addEventListener("resize", look);
+    window.addEventListener("pointerdown", byHand, true);
+    window.addEventListener("wheel", byHand, { capture: true, passive: true });
+    window.addEventListener("keydown", byHand, true);
     return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(settle);
-      document.removeEventListener("focusin", sync, true);
-      document.removeEventListener("focusout", sync, true);
-      document.removeEventListener("transitionend", sync, true);
-      window.removeEventListener("scroll", sync, true);
-      window.removeEventListener("resize", sync);
-      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      window.clearInterval(timer);
+      document.removeEventListener("focusin", look, true);
+      window.removeEventListener("scroll", look, true);
+      window.removeEventListener("resize", look);
+      window.removeEventListener("pointerdown", byHand, true);
+      window.removeEventListener("wheel", byHand, true);
+      window.removeEventListener("keydown", byHand, true);
     };
-  }, [visible, revision]);
+  }, [visible, hide]);
 
-  if (!visible || !rect) {
+  if (ring === null) {
     return null;
   }
-
-  return (
-    <div
-      className={styles.ring}
-      aria-hidden="true"
-      data-testid="controller-focus-ring"
-      style={{
-        top: rect.top,
-        left: rect.left,
-        width: rect.width,
-        height: rect.height,
-        borderRadius: rect.borderRadius,
-      }}
-    />
-  );
+  return <div className={styles.ring} aria-hidden="true" data-testid="controller-focus-ring" style={ring} />;
 };
