@@ -1,5 +1,8 @@
 import { withoutIpcPrefix } from "@common/disk_space";
 import { gameDownloadBytes } from "@dolphin/games/types";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import { clsx } from "clsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -19,16 +22,19 @@ import { featuredByDefault } from "@/lib/home_games/use_library";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useRoomList } from "@/lib/social/use_room_list";
+import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { needsDownload } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
+import { useSettingsControllerMode } from "@/pages/settings/use_settings_controller_mode";
 import { useServices } from "@/services";
 
 import type { ChipMenuAt } from "./game_chip_menu";
 import { GameChipMenu } from "./game_chip_menu";
 import type { ChipDownload } from "./game_chips_view";
 import { GameChipsView } from "./game_chips_view";
+import submenuStyles from "./game_submenu.module.css";
 
 /**
  * How often Home reads the catalog again while it is open, so a change of the catalog's `home` (the featured games)
@@ -104,6 +110,8 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
     setOnLine(chipOrderKey(item), !onLine, featuredByDefault(homeList, item));
   };
   const [menu, setMenu] = useState<ChipMenuAt | null>(null);
+  const [submenuOpen, setSubmenuOpen] = useState(false);
+  const [controllerMode] = useSettingsControllerMode();
   const play = usePlay();
   const { game: online, setGame } = useOnlineGame();
   const { modsService } = useServices();
@@ -140,6 +148,143 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
     }
     void installGame(id);
   };
+  useEffect(() => {
+    if (!submenuOpen) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setSubmenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [submenuOpen]);
+
+  // Filter the controller-mode multiqueue submenu to games installed in the user's Games library
+  // (plus any active downloads) instead of listing all downloadable catalog mods.
+  const installedGames = useMemo(
+    () =>
+      all.filter((g) => {
+        const dl = downloads[g.item.key];
+        if (dl?.kind === "needed") {
+          return false;
+        }
+        return (
+          g.item.pplus || (g.item.build != null && !g.item.missing) || dl?.kind === "running" || dl?.kind === "queued"
+        );
+      }),
+    [all, downloads],
+  );
+
+  const selectedGames = installedGames.filter((c) => home.ticked.includes(c.item.key));
+  const summaryLabel =
+    selectedGames.length === 0
+      ? "Select Games"
+      : selectedGames.length === 1
+      ? selectedGames[0].label
+      : `${selectedGames[0].label} +${selectedGames.length - 1}`;
+
+  if (controllerMode) {
+    return (
+      <div className={submenuStyles.triggerRow}>
+        <button
+          type="button"
+          className={submenuStyles.trigger}
+          aria-haspopup="dialog"
+          aria-expanded={submenuOpen}
+          onClick={() => setSubmenuOpen(true)}
+          data-testid="game-submenu-trigger"
+        >
+          <span className={submenuStyles.thumbs}>
+            {selectedGames.slice(0, 3).map((g) => (
+              <span key={g.item.key} className={submenuStyles.thumb}>
+                <GameArt item={g.item} coversUrl={home.library.coversUrl} size={22} />
+              </span>
+            ))}
+          </span>
+          <span>{summaryLabel}</span>
+          <span className={submenuStyles.count}>{installedGames.length}</span>
+          <ExpandMoreRoundedIcon style={{ fontSize: 18, opacity: 0.75 }} />
+        </button>
+        {submenuOpen && (
+          <div className={submenuStyles.backdrop} role="presentation" onClick={() => setSubmenuOpen(false)}>
+            <div
+              className={submenuStyles.sheet}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Games"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={submenuStyles.sheetHead}>
+                <div>
+                  <h2 className={submenuStyles.sheetTitle}>Games</h2>
+                  <p className={submenuStyles.sheetSub}>Installed games included in Play queues</p>
+                </div>
+                <button
+                  type="button"
+                  className={clsx(submenuStyles.footBtn, submenuStyles.footBtnPrimary)}
+                  onClick={() => setSubmenuOpen(false)}
+                >
+                  Done
+                </button>
+              </div>
+              <div className={submenuStyles.grid}>
+                {installedGames.map((g) => {
+                  const on = home.ticked.includes(g.item.key);
+                  const dl = downloads[g.item.key];
+                  return (
+                    <button
+                      key={g.item.key}
+                      type="button"
+                      className={clsx(submenuStyles.tile, on && submenuStyles.tileOn)}
+                      onClick={() => {
+                        setTicked(tickedAfter(keys, home.ticked, g.item.key));
+                      }}
+                    >
+                      <span className={submenuStyles.tileMain}>
+                        <span className={submenuStyles.tileArt}>
+                          <GameArt item={g.item} coversUrl={home.library.coversUrl} size={36} />
+                        </span>
+                        <span className={submenuStyles.tileText}>
+                          <div className={submenuStyles.tileName}>{g.label}</div>
+                          <div className={submenuStyles.tileMeta}>
+                            {dl?.kind === "running"
+                              ? `Downloading ${Math.floor(dl.fill * 100)}%`
+                              : dl?.kind === "queued"
+                              ? "Queued"
+                              : `${g.players ?? 0} online`}
+                          </div>
+                        </span>
+                      </span>
+                      <span className={clsx(submenuStyles.check, on && submenuStyles.checkOn)}>
+                        {on && <CheckRoundedIcon style={{ fontSize: 15 }} />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className={submenuStyles.sheetFoot}>
+                <button
+                  type="button"
+                  className={submenuStyles.footBtn}
+                  onClick={() => {
+                    setSubmenuOpen(false);
+                    navigate(OTHER_GAMES_PATH);
+                  }}
+                >
+                  Browse All Games
+                </button>
+                <span className={submenuStyles.sheetSub}>A: Toggle · B: Close</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       <GameChipsView

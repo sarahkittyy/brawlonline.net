@@ -10,6 +10,10 @@
   overflow-anchor: none;
 }
 
+:root[data-controller-mode] .page {
+  padding-bottom: 112px;
+}
+
 /* Wider than 1200px the columns would drift apart: the list stays 1200px wide, centered. Clipped 10px out from its
    edges, not at them: the Twitch row's cards reach 3px past the page's left edge for their hover outline (.twitchCards)
    and its collapse arrow's button 10px (its arrow lines up with the edge), and clipped at the edge the first card's
@@ -65,6 +69,12 @@
   flex-shrink: 0;
   height: 30px;
   font-size: 13px;
+}
+
+:root[data-controller-mode] .search,
+:root[data-controller-mode] .sort {
+  height: 40px;
+  font-size: 14px;
 }
 
 .centered {

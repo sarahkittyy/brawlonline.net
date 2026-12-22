@@ -8,6 +8,8 @@ body,
   height: 100%;
   width: 100%;
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 // The window never scrolls sideways: pages scroll inside their own panels. Without this, anything a
@@ -49,6 +51,78 @@ body {
 :root[data-col-resize] * {
   cursor: col-resize !important;
   user-select: none !important;
+}
+
+// Visible focus ring anywhere in the launcher while a controller / GameCube pad is connected,
+// with scroll margins so focused controls stay clear of the bottom pill fade.
+:root[data-gamepad-active] :is(button, a, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-primary) 28%, transparent);
+}
+
+:root[data-gamepad-active] main :is(button, a, input, select, textarea, [role="button"], [role="tab"]) {
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 136px;
+}
+
+:root[data-controller-cursor] :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):focus-visible {
+  outline: none !important;
+}
+
+// Keep Brawl's 9-slice beveled buttons crisp without MUI's pale oval click ripple flashing across them.
+:root[data-game-frames] main button [class*="MuiTouchRipple-root"] {
+  display: none;
+}
+
+// TV-default / controller-focused scaling & mobile-friendly responsive rules (preserving Brawl's 9-slice button frames).
+:root[data-controller-mode] {
+  main {
+    mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 calc(100% - 138px),
+      rgb(0 0 0 / 55%) calc(100% - 88px),
+      rgb(0 0 0 / 12%) calc(100% - 42px),
+      transparent 100%
+    );
+  }
+
+  &[data-gamepad-active]:not([data-controller-cursor]) main :is(button, a, [role="button"], [role="tab"]):focus-visible {
+    outline: 2.5px solid var(--accent-primary-bright);
+    outline-offset: -2px;
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent-primary) 30%, transparent);
+  }
+
+  [data-controller-queues] {
+    border-radius: 14px;
+    border: 1px solid rgb(255 255 255 / 8%);
+  }
+
+  [data-controller-rooms-bar] {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  [data-testid="players-online"] {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 14%);
+    background-color: var(--raised);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-controller-mode][data-gamepad-active] main :is(button, a, [role="button"], [role="tab"]):focus-visible {
+    transform: none;
+  }
+}
+
+// Mobile port adaptation: collapse the right players rail on narrow screens so the main page gets full width.
+@media (width <= 900px) {
+  :root[data-controller-mode] [data-testid="players-rail"] {
+    display: none;
+  }
 }
 
 h1,

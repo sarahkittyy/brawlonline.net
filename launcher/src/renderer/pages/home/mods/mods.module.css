@@ -9,6 +9,11 @@
   overflow: hidden;
 }
 
+:root[data-controller-mode] .page {
+  padding: 20px 28px 112px;
+  overflow: hidden auto;
+}
+
 /* Left: public rooms (under the player's room while one runs); right: the player's games. Each
    column scrolls on its own; a narrow window stacks them and the page scrolls. */
 .columns {
@@ -64,9 +69,17 @@
   flex-direction: column;
 }
 
+:root[data-controller-mode] .roomList {
+  gap: 8px;
+}
+
 /* Rows split by a line, as Your games' (.build + .build). */
 .roomList > li + li {
   border-top: 1px solid var(--line-soft);
+}
+
+:root[data-controller-mode] .roomList > li + li {
+  border-top: none;
 }
 
 /* A room's row: its name, players and Join on the top line, the host and game under it, then one line of
@@ -81,6 +94,14 @@
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 0.15s ease-in-out;
+}
+
+:root[data-controller-mode] .roomRow {
+  min-height: 54px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background-color: rgb(255 255 255 / 3%);
+  border: 1px solid rgb(255 255 255 / 7%);
 }
 
 .roomRow:hover {

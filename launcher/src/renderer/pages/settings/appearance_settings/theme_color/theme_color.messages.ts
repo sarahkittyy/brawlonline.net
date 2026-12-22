@@ -1,5 +1,5 @@
 export const ThemeColorMessages = {
-  themeColor: () => "Theme Color",
+  themeColor: () => "Customize Launcher",
   changeThemeColor: () => "Change theme color",
   resetToDefault: () => "Reset to default",
 };

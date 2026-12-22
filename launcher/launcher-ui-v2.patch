@@ -1,0 +1,343 @@
+--- a/launcher/src/renderer/pages/home/overview/online_players/online_players.module.css
++++ b/launcher/src/renderer/pages/home/overview/online_players/online_players.module.css
+@@ -230,6 +230,55 @@
+ 
+ .afterFlag {
+   margin-left: 8px !important;
+ }
++
++/* Stack the flag and invite button in the same slot so hover swaps them without shifting rows. */
++.flagSlot {
++  position: relative;
++  display: inline-flex;
++  flex-shrink: 0;
++  align-items: center;
++  justify-content: flex-end;
++  width: 24px;
++  height: 22px;
++  margin-left: auto;
++}
++
++.flagSlot .flag {
++  margin-left: 0;
++  transition: opacity var(--dur-hover) var(--ease-standard);
++}
++
++.rowInvite {
++  position: absolute;
++  inset: 0;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  margin-left: 0 !important;
++  opacity: 0;
++  pointer-events: none;
++  transition: opacity var(--dur-hover) var(--ease-standard);
++}
++
++.row:hover .flagSlot .flag,
++.row:focus-visible .flagSlot .flag,
++.row:focus-within .flagSlot .flag {
++  opacity: 0;
++}
++
++.row:hover .rowInvite,
++.row:focus-visible .rowInvite,
++.row:focus-within .rowInvite {
++  opacity: 1;
++  pointer-events: auto;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .flagSlot .flag,
++  .rowInvite {
++    transition: none;
++  }
++}
+ 
+ /* The player's main before their name: a 20 px stock icon in a fixed slot, so every name lines up. */
+
+--- a/launcher/src/renderer/pages/home/overview/online_players/online_players.tsx
++++ b/launcher/src/renderer/pages/home/overview/online_players/online_players.tsx
+@@ -438,10 +438,12 @@
+       <TwitchLiveMark stream={stream} className={styles.twitch} />
+-      {player.country && (
+-        <span className={styles.flag}>
+-          <Flag code={player.country} height={12} title={countryName(player.country)} />
+-        </span>
+-      )}
+-      <InviteButton player={player} className={player.country || stream ? styles.afterFlag : undefined} />
++      <span className={clsx(styles.flagSlot, stream && styles.afterFlag)}>
++        {player.country && (
++          <span className={styles.flag}>
++            <Flag code={player.country} height={12} title={countryName(player.country)} />
++          </span>
++        )}
++        <InviteButton player={player} className={styles.rowInvite} />
++      </span>
+     </div>
+   );
+ });
+
+--- a/launcher/src/renderer/pages/home/overview/online_players/friends_list.tsx
++++ b/launcher/src/renderer/pages/home/overview/online_players/friends_list.tsx
+@@ -232,11 +232,10 @@
+             <TwitchLiveMark stream={streamOf.get(player.uid)} className={styles.twitch} />
+-            {player.country && (
+-              <span className={styles.flag}>
+-                <Flag code={player.country} height={12} title={countryName(player.country)} />
+-              </span>
+-            )}
+-            <InviteButton
+-              player={player}
+-              className={player.country || streamOf.has(player.uid) ? styles.afterFlag : undefined}
+-            />
++            <span className={clsx(styles.flagSlot, streamOf.has(player.uid) && styles.afterFlag)}>
++              {player.country && (
++                <span className={styles.flag}>
++                  <Flag code={player.country} height={12} title={countryName(player.country)} />
++                </span>
++              )}
++              <InviteButton player={player} className={styles.rowInvite} />
++            </span>
+           </div>
+
+--- a/launcher/src/renderer/pages/settings/settings_page.module.css
++++ b/launcher/src/renderer/pages/settings/settings_page.module.css
+@@ -14,11 +14,15 @@
+ /* ---- the index ---- */
+ .side {
++  position: relative;
++  z-index: 2;
+   flex: none;
+   display: flex;
+   flex-direction: column;
+-  width: 184px;
+-  padding: 14px 10px 6px;
++  width: 216px;
++  padding: 14px 12px 10px;
+   box-sizing: border-box;
++  background-color: var(--shell);
+   border-right: 1px solid var(--line-soft);
++  box-shadow: var(--shell-shadow);
+   overflow-y: auto;
+ }
+@@ -39,6 +43,6 @@
+   box-sizing: border-box;
+   border: 1px solid var(--line-soft);
+   border-radius: 8px;
+-  background: color-mix(in oklab, var(--page) 80%, black);
++  background: var(--backdrop);
+   color: var(--text-dim);
+ }
+@@ -91,15 +95,16 @@
+   display: flex;
+   align-items: center;
+-  gap: 10px;
++  gap: 12px;
+   width: 100%;
+-  height: 32px;
+-  padding: 0 10px;
+-  border-radius: 8px;
++  height: 36px;
++  padding: 0 12px;
++  border-radius: 6px;
+   font-size: 14px;
+   color: var(--text-secondary);
+   cursor: pointer;
+ }
+ 
+ .entry:hover {
++  background-color: var(--raised);
+   color: var(--text-primary);
+ }
+@@ -122,6 +127,17 @@
+ }
+ 
+ .entryOn {
+-  background: var(--raised);
+-  color: var(--text-primary);
++  background: var(--raised-hover);
++  color: #fff;
++}
++
++.entryOn svg {
++  color: #fff;
++}
++
++:root[data-game-frames] .entryOn {
++  background: none;
++  border: 7px solid transparent;
++  border-image: var(--theme-selected-source) 7 7 7 7 fill / 7px stretch;
++  padding: 0 5px;
+ }
+@@ -145,5 +161,34 @@
+ 
+ .build {
+   flex: none;
+-  padding: 6px 10px 4px !important;
++  padding: 6px 0 4px 10px !important;
++}
++
++.footerRow {
++  flex: none;
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px;
++}
++
++.footerLink {
++  all: unset;
++  flex: none;
++  padding: 4px 8px;
++  border-radius: 6px;
++  font-size: 12px;
++  color: var(--text-secondary);
++  cursor: pointer;
++  white-space: nowrap;
++}
++
++.footerLink:hover {
++  color: var(--text-primary);
++  background: var(--raised);
++}
++
++.footerLink:focus-visible {
++  outline: 2px solid var(--accent-primary-bright);
++  outline-offset: -2px;
+ }
+@@ -151,26 +196,28 @@
+ /* ---- the page ---- */
+ .main {
+   flex: 1;
+   min-width: 0;
+-  padding: 16px 58px 0 22px;
++  padding: 32px 58px 0;
+   box-sizing: border-box;
+   overflow-y: auto;
+   container-type: inline-size;
+ }
+ 
+ .page {
+-  max-width: 1280px;
+-  padding-bottom: 24px;
++  width: 100%;
++  max-width: 1040px;
++  margin: 0 auto;
++  padding-bottom: 120px;
+ }
+ 
+ .section {
+-  margin-bottom: 22px;
+-  scroll-margin-top: 16px;
++  margin-bottom: 76px;
++  scroll-margin-top: 32px;
+ }
+ 
+ .sectionTitle {
+   display: flex;
+   align-items: center;
+   gap: 10px;
+-  margin: 0 0 12px;
++  margin: 0 0 22px;
+   font-family: var(--font-body, inherit);
+@@ -193,6 +239,6 @@
+ .columns {
+   display: grid;
+   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+-  gap: 0 16px;
++  gap: 0 32px;
+   align-items: start;
+ }
+
+--- a/launcher/src/renderer/pages/settings/settings_kit.module.css
++++ b/launcher/src/renderer/pages/settings/settings_kit.module.css
+@@ -5,5 +5,5 @@
+ /* ---- a group ---- */
+ .group {
+-  margin-bottom: 26px;
+-  scroll-margin-top: 14px;
++  margin-bottom: 34px;
++  scroll-margin-top: 32px;
+ }
+@@ -56,9 +56,9 @@
+ .row {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 6px 16px;
+   min-height: 46px;
+-  padding: 7px 12px 7px 14px;
++  padding: 13px 14px 13px 16px;
+   box-sizing: border-box;
+ }
+
+--- a/launcher/src/renderer/pages/settings/settings_page.tsx
++++ b/launcher/src/renderer/pages/settings/settings_page.tsx
+@@ -324,11 +324,23 @@
+         </label>
+         {entries.filter((item) => !isAside(item)).map(entry)}
+         <div className={styles.fill} />
+         <div className={styles.line} />
+-        {entries.filter(isAside).map(entry)}
+-        <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
++        {entries.filter((item) => !isSettingsAction(item) && item.aside === true).map(entry)}
++        <div className={styles.footerRow}>
++          <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
++          {entries.filter(isSettingsAction).map((action) => (
++            <button
++              key={action.name()}
++              type="button"
++              className={styles.footerLink}
++              onClick={action.onClick}
++            >
++              {action.name()}
++            </button>
++          ))}
++        </div>
+       </nav>
+       <div
+         ref={scrollBox}
+         className={styles.main}
+         onWheel={touch}
+
+--- a/launcher/src/renderer/styles/styles.scss
++++ b/launcher/src/renderer/styles/styles.scss
+@@ -5,9 +5,11 @@
+ html,
+ body,
+ #app {
+   height: 100%;
+   width: 100%;
+   margin: 0;
++  overflow: hidden;
++  overscroll-behavior: none;
+ }
+ 
+ // The window never scrolls sideways: pages scroll inside their own panels. Without this, anything a
+
+--- a/launcher/src/renderer/app/app.tsx
++++ b/launcher/src/renderer/app/app.tsx
+@@ -53,9 +53,10 @@
+     <div
+       style={{
+         display: "flex",
+         height: "100%",
+         width: "100%",
++        overflow: "hidden",
+       }}
+     >
+       <OnlineGameSync />
+       <Sidebar items={menuItems.filter((item) => !item.hidden)} />
+@@ -66,7 +67,9 @@
+         style={
+           {
+             position: "relative",
+             flex: 1,
+             minWidth: 0,
++            minHeight: 0,
++            overflow: "hidden",
+             display: "flex",
+             flexDirection: "column",
+             

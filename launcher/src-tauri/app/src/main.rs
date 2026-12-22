@@ -12,6 +12,7 @@ mod dialog;
 mod dropped_files;
 mod env;
 mod file_drag;
+mod gamecube_adapter;
 mod host;
 mod install_modules;
 mod interface_zoom;

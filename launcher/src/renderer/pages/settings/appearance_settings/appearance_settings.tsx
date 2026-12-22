@@ -3,6 +3,7 @@ import React from "react";
 import { SettingsCreateMessages } from "../create.messages";
 import { SETTINGS_GROUP } from "../paths";
 import { SettingGroup } from "../settings_kit";
+import { ControllerSettingsToggle } from "./controller_settings/controller_settings";
 import { DisableAnimations } from "./disable_animations/disable_animations";
 import { InterfaceZoom } from "./interface_zoom/interface_zoom";
 import { LanguageSelector } from "./language_selector/language_selector";
@@ -16,6 +17,7 @@ export const AppearanceGroup = React.memo(() => (
     <ThemeColorSetting />
     <InterfaceZoom />
     <DisableAnimations />
+    <ControllerSettingsToggle />
     <RankDisplayToggle />
   </SettingGroup>
 ));

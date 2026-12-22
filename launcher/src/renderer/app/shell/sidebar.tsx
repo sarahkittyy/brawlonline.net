@@ -16,7 +16,7 @@ import { clsx } from "clsx";
 import log from "electron-log";
 import debounce from "lodash/debounce";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useMatch, useResolvedPath } from "react-router-dom";
+import { Link, useLocation, useMatch, useNavigate, useResolvedPath } from "react-router-dom";
 
 import { ActivateOnlineDialog } from "@/app/header/activate_online_dialog";
 import { BugReportButton } from "@/app/header/bug_report/bug_report_button";
@@ -36,8 +36,12 @@ import { useEmissary } from "@/lib/emissary/use_emissary";
 import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
 import { useEmissaryUpdate } from "@/lib/emissary/use_emissary_update";
 import { useGames } from "@/lib/games/use_games";
+import { findNextInDirection, getActiveOverlay, getSpatialFocusables, getTopFocusable } from "@/lib/hooks/spatial_nav";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useAppUpdate } from "@/lib/hooks/use_app_update";
+import { useControllerFocus } from "@/lib/hooks/use_controller_focus";
+import type { GamepadDirection } from "@/lib/hooks/use_gamepad_nav";
+import { useGamepadNav } from "@/lib/hooks/use_gamepad_nav";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useRouteMemory } from "@/lib/hooks/use_route_memory";
@@ -46,8 +50,10 @@ import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useTournamentsUrl } from "@/lib/hooks/use_tournaments_url";
 import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_settings.messages";
+import { useSettingsControllerMode } from "@/pages/settings/use_settings_controller_mode";
 import { useServices } from "@/services";
 
+import { FriendsToolButton } from "./friends_tool_button";
 import logo from "./images/logo.png";
 import { QueueBox } from "./queue_box";
 import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
@@ -95,12 +101,15 @@ export type NavItem = {
 export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const openLogin = useLoginModal((store) => store.openModal);
   const { open: openSettings } = useSettingsModal();
+  const navigate = useNavigate();
+  const location = useLocation();
   const currentUser = useAccount((store) => store.user);
   const { showError } = useToasts();
   const play = usePlay();
   const onPlay = (offlineOnly?: boolean) => void play({ offlineOnly });
   const { startGameOpen, activateOnlineOpen, setStartGameOpen, setActivateOnlineOpen } = usePlayDialogs();
   const tournamentsUrl = useTournamentsUrl();
+  const [controllerMode] = useSettingsControllerMode();
   const [choice, setChoice] = useLocalStorage<SidebarChoice>(SIDEBAR_KEY, "open");
   const folded = choice === "folded";
   const [storedWidth, setWidth] = useLocalStorage(SIDEBAR_WIDTH_KEY, SIDEBAR_SIZES.min);
@@ -108,8 +117,356 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   // Folded, the tools are a column: their names show beside them, not over the next one.
   const toolTip = folded ? "right" : undefined;
   const foldLabel = folded ? Messages.openSidebar() : Messages.foldSidebar();
-  const fit = useFoldedFit(folded);
-  const { navRef, indicatorRef } = useNavIndicator(folded);
+  const fit = useFoldedFit(!controllerMode && folded);
+  const { navRef, indicatorRef } = useNavIndicator(!controllerMode && folded);
+
+  const activeIndex = useMemo(() => {
+    const idx = items.findIndex((item) => location.pathname.includes(`/${item.subpath}`));
+    return idx >= 0 ? idx : 0;
+  }, [items, location.pathname]);
+  const activeItem = items[activeIndex];
+
+  const pendingTopFocus = React.useRef(false);
+
+  const getPrimaryMainTarget = React.useCallback((mainEl: Element | null) => {
+    if (!mainEl) {
+      return null;
+    }
+    const queueBtn = mainEl.querySelector<HTMLElement>("[data-controller-queues] button:not(:disabled)");
+    if (queueBtn && queueBtn.offsetParent !== null) {
+      return queueBtn;
+    }
+    return getTopFocusable(mainEl);
+  }, []);
+
+  const focusTopOfMain = React.useCallback(() => {
+    const mainEl = document.querySelector<HTMLElement>("main");
+    if (!mainEl) {
+      return;
+    }
+    mainEl.scrollTop = 0;
+    const target = getPrimaryMainTarget(mainEl);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: "nearest", behavior: "auto" });
+    }
+  }, [getPrimaryMainTarget]);
+
+  const stepPage = React.useCallback(
+    (delta: number) => {
+      if (items.length === 0) {
+        return;
+      }
+      pendingTopFocus.current = true;
+      const nextIdx = (activeIndex + delta + items.length) % items.length;
+      navigate(items[nextIdx].subpath);
+    },
+    [items, activeIndex, navigate],
+  );
+
+  const onGamepadDirection = React.useCallback(
+    (dir: GamepadDirection) => {
+      const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+      if ((dir === "left" || dir === "right") && el instanceof HTMLInputElement && el.type === "range") {
+        const step = Number(el.step) || 1;
+        const nextVal = dir === "right" ? Number(el.value) + step : Number(el.value) - step;
+        const clamped = Math.min(Number(el.max || nextVal), Math.max(Number(el.min || nextVal), nextVal));
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(el, String(clamped));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return;
+      }
+
+      if (el instanceof HTMLInputElement && (el.type === "text" || el.type === "search" || el.type === "")) {
+        if (el.value.length > 0 && (dir === "left" || dir === "right")) {
+          const atStart = (el.selectionStart ?? 0) === 0;
+          const atEnd = (el.selectionEnd ?? el.value.length) === el.value.length;
+          if ((dir === "left" && !atStart) || (dir === "right" && !atEnd)) {
+            return;
+          }
+        }
+      }
+
+      const overlay = getActiveOverlay();
+      const mainEl = document.querySelector<HTMLElement>("main");
+      const pillEl = document.querySelector<HTMLElement>('[data-testid="sidebar-pill"]');
+      const railEl = document.querySelector<HTMLElement>(
+        '[data-testid="players-rail"], [data-testid="players-rail-folded"], [data-testid="games-rail"]',
+      );
+
+      const focusTarget = (target: HTMLElement | null) => {
+        if (!target) {
+          return false;
+        }
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        return true;
+      };
+
+      // 1. Inside an open dialog/menu/listbox, stay trapped cleanly inside it.
+      if (overlay) {
+        const list = getSpatialFocusables(overlay);
+        if (!el || !overlay.contains(el)) {
+          focusTarget(getTopFocusable(overlay) ?? list[0] ?? null);
+          return;
+        }
+        focusTarget(findNextInDirection(el, list, dir));
+        return;
+      }
+
+      // 2. If focus is lost (e.g. after switching views), jump straight to the queues (or top of <main>).
+      if (!el || el === document.body) {
+        focusTarget(getPrimaryMainTarget(mainEl) ?? getTopFocusable(document));
+        return;
+      }
+
+      // 3. Zone-aware navigation: never get trapped in right sidebars or bottom rules.
+      const inRail = railEl?.contains(el) === true;
+      const inMain = !inRail && mainEl?.contains(el) === true;
+      const inPill = pillEl?.contains(el) === true;
+
+      if (inRail && railEl && mainEl) {
+        if (dir === "left") {
+          const nextInMain =
+            findNextInDirection(
+              el,
+              getSpatialFocusables(mainEl).filter((n) => !railEl.contains(n)),
+              "left",
+            ) ?? getPrimaryMainTarget(mainEl);
+          if (focusTarget(nextInMain)) {
+            return;
+          }
+        }
+        const nextInRail = findNextInDirection(el, getSpatialFocusables(railEl), dir);
+        if (focusTarget(nextInRail)) {
+          return;
+        }
+        if (dir === "down" && pillEl) {
+          const activeLink = pillEl.querySelector<HTMLElement>(`[aria-current="page"]`);
+          if (focusTarget(activeLink ?? getTopFocusable(pillEl))) {
+            return;
+          }
+        }
+        return;
+      }
+
+      if (inMain && mainEl) {
+        // From the bottom rooms/rules toolbar, pressing Up jumps cleanly straight back to the Play queues.
+        if (dir === "up" && el.closest("[data-controller-rooms-bar]")) {
+          const queueTarget = getPrimaryMainTarget(mainEl);
+          if (queueTarget && queueTarget !== el && focusTarget(queueTarget)) {
+            return;
+          }
+        }
+
+        const mainPool = railEl
+          ? getSpatialFocusables(mainEl).filter((n) => !railEl.contains(n))
+          : getSpatialFocusables(mainEl);
+        const nextInMain = findNextInDirection(el, mainPool, dir);
+        if (focusTarget(nextInMain)) {
+          return;
+        }
+        if (dir === "down" && pillEl) {
+          const activeLink = pillEl.querySelector<HTMLElement>(`[aria-current="page"]`);
+          if (focusTarget(activeLink ?? findNextInDirection(el, getSpatialFocusables(pillEl), dir))) {
+            return;
+          }
+        }
+        if (dir === "right" && railEl && !controllerMode) {
+          if (focusTarget(findNextInDirection(el, getSpatialFocusables(railEl), dir))) {
+            return;
+          }
+        }
+        return;
+      }
+
+      if (inPill && pillEl) {
+        if (dir === "left" || dir === "right") {
+          focusTarget(findNextInDirection(el, getSpatialFocusables(pillEl), dir));
+          return;
+        }
+        if (dir === "up" && mainEl) {
+          const target = getPrimaryMainTarget(mainEl);
+          if (focusTarget(target)) {
+            return;
+          }
+        }
+        return;
+      }
+
+      // Fallback across the full document for standard sidebar / chat bar.
+      focusTarget(findNextInDirection(el, getSpatialFocusables(document), dir));
+    },
+    [controllerMode, getPrimaryMainTarget],
+  );
+
+  const onGamepadConfirm = React.useCallback(() => {
+    const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (el && el !== document.body) {
+      el.click();
+      return;
+    }
+    const overlay = getActiveOverlay();
+    if (overlay) {
+      getSpatialFocusables(overlay)[0]?.focus();
+      return;
+    }
+    const mainEl = document.querySelector<HTMLElement>("main");
+    (getPrimaryMainTarget(mainEl) ?? navRef.current?.querySelector<HTMLElement>(`[aria-current="page"]`))?.focus();
+  }, [getPrimaryMainTarget, navRef]);
+
+  const onGamepadBack = React.useCallback(() => {
+    const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      el.blur();
+      return;
+    }
+    const overlay = getActiveOverlay();
+    if (overlay) {
+      overlay.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      return;
+    }
+    const mainEl = document.querySelector<HTMLElement>("main");
+    const railEl = document.querySelector<HTMLElement>(
+      '[data-testid="players-rail"], [data-testid="players-rail-folded"], [data-testid="games-rail"]',
+    );
+    if (el && railEl?.contains(el)) {
+      getPrimaryMainTarget(mainEl)?.focus();
+      return;
+    }
+    const queueBtn = mainEl?.querySelector<HTMLElement>("[data-controller-queues] button:not(:disabled)");
+    if (el && mainEl?.contains(el) && queueBtn && !el.closest("[data-controller-queues]")) {
+      queueBtn.focus();
+      return;
+    }
+    const activeLink = navRef.current?.querySelector<HTMLElement>(`[aria-current="page"]`);
+    activeLink?.focus();
+  }, [getPrimaryMainTarget, navRef]);
+
+  const gamepad = useGamepadNav({
+    onDirection: onGamepadDirection,
+    onConfirm: onGamepadConfirm,
+    onBack: onGamepadBack,
+    onPrevTab: () => stepPage(-1),
+    onNextTab: () => stepPage(1),
+  });
+
+  React.useEffect(() => {
+    document.documentElement.toggleAttribute("data-gamepad-active", gamepad.connected);
+    return () => {
+      document.documentElement.removeAttribute("data-gamepad-active");
+    };
+  }, [gamepad.connected]);
+
+  // Switching tabs/pages with a controller jumps scroll and focus straight to the top control of the new page.
+  React.useEffect(() => {
+    if (!gamepad.connected && !pendingTopFocus.current) {
+      return;
+    }
+    pendingTopFocus.current = false;
+    useControllerFocus.getState().show();
+    const raf = requestAnimationFrame(() => {
+      window.setTimeout(focusTopOfMain, 40);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [location.pathname, gamepad.connected, focusTopOfMain]);
+
+  const prevLabel = gamepad.kind === "standard" ? "LB" : "L";
+  const nextLabel = gamepad.kind === "standard" ? "RB" : "R";
+  const friendsShortcut = !gamepad.connected
+    ? "Y/-"
+    : gamepad.kind === "switch"
+    ? "Y/-"
+    : gamepad.kind === "standard"
+    ? "Y/View"
+    : "Y";
+  const settingsShortcut = !gamepad.connected ? "Start/+" : gamepad.kind === "switch" ? "+" : "Start";
+
+  if (controllerMode) {
+    return (
+      <>
+        <header className={styles.pillShell} data-testid="sidebar-pill">
+          <div className={styles.pillMeta}>
+            {activeItem && <span className={styles.pillLabel}>{activeItem.title()}</span>}
+            <div className={styles.pillQueue}>
+              <QueueBox folded={true} />
+            </div>
+            <span className={styles.pillHint}>
+              {prevLabel}/{nextLabel}: Tab · {friendsShortcut}: Friends · {settingsShortcut}: Settings · A: Select · B:
+              Back
+            </span>
+          </div>
+          <div className={styles.pillBar}>
+            <div className={styles.pillLogo}>
+              <LogoButton folded={true} />
+              <SetupStatus onClick={() => onPlay()} folded={true} />
+            </div>
+            <span className={styles.pillDivider} />
+            {gamepad.connected && <span className={styles.pillShoulder}>{prevLabel}</span>}
+            <nav ref={navRef} className={styles.pillNav} aria-label="Main navigation">
+              {items.map((item) => (
+                <NavLink key={item.subpath} item={item} folded={true} pill={true} />
+              ))}
+              {tournamentsUrl && (
+                <Tooltip title={HeaderMessages.tournaments()} placement="top" disableInteractive={true}>
+                  <a
+                    className={styles.pillItem}
+                    href={tournamentsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={HeaderMessages.tournaments()}
+                  >
+                    <EmojiEventsRoundedIcon className={styles.navIcon} />
+                  </a>
+                </Tooltip>
+              )}
+            </nav>
+            {gamepad.connected && <span className={styles.pillShoulder}>{nextLabel}</span>}
+            <span className={styles.pillDivider} />
+            <div className={styles.pillTools}>
+              <Tools
+                placement="top"
+                compact={true}
+                openSettings={() => openSettings()}
+                friendsShortcut={friendsShortcut}
+                settingsShortcut={settingsShortcut}
+              />
+            </div>
+            <span className={styles.pillDivider} />
+            <div className={styles.pillUser}>
+              {currentUser ? (
+                <UserMenu user={currentUser} handleError={showError} variant="folded" />
+              ) : (
+                <Tooltip title={HeaderMessages.logIn()} placement="top" disableInteractive={true}>
+                  <IconButton
+                    size="small"
+                    className={styles.logInIcon}
+                    aria-label={HeaderMessages.logIn()}
+                    onClick={openLogin}
+                  >
+                    <LoginRoundedIcon />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </div>
+          </div>
+        </header>
+        <StartGameOfflineDialog
+          open={startGameOpen}
+          onCancel={() => setStartGameOpen(false)}
+          onPlayOffline={() => onPlay(true)}
+        />
+        <ActivateOnlineDialog
+          open={activateOnlineOpen}
+          onClose={() => setActivateOnlineOpen(false)}
+          onSubmit={() => onPlay()}
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -134,9 +491,11 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             <SetupStatus onClick={() => onPlay()} folded={folded} />
             <nav ref={navRef} className={styles.nav} data-indicator="">
               <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
-              {items.map((item) => (
-                <NavLink key={item.subpath} item={item} folded={folded} />
-              ))}
+              {items
+                .filter((item) => item.subpath !== "chat")
+                .map((item) => (
+                  <NavLink key={item.subpath} item={item} folded={folded} />
+                ))}
               {tournamentsUrl && (
                 <Tooltip title={folded ? HeaderMessages.tournaments() : ""} placement="right" disableInteractive={true}>
                   <a
@@ -287,32 +646,67 @@ const useFoldedFit = (folded: boolean) => {
  * Settings, Theme Color, Report a bug, Discord and the bell; in a column (folded, or the folded menu's popup) the other
  * way up, the bell on top and Settings at the bottom.
  */
-const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings: () => void }) => {
+const Tools = ({
+  placement,
+  compact = false,
+  openSettings,
+  friendsShortcut = "Y",
+  settingsShortcut = "Start/+",
+}: {
+  placement?: "right" | "top";
+  compact?: boolean;
+  openSettings: () => void;
+  friendsShortcut?: string;
+  settingsShortcut?: string;
+}) => {
   // Settings glows until Add-ons has been seen, the first step of EmissaryRecomp's hint (use_emissary_hint.ts).
   const settingsGlows = useEmissaryHintGlows();
   const tools = [
-    <Tooltip key="settings" title={HeaderMessages.settings()} placement={placement}>
-      <IconButton
-        aria-label={HeaderMessages.settings()}
-        onClick={openSettings}
-        className={settingsGlows ? hintStyles.glow : undefined}
-      >
-        <SettingsOutlinedIcon />
-      </IconButton>
-    </Tooltip>,
-    <ThemeColorButton key="theme" placement={placement} />,
+    ...(compact
+      ? [<FriendsToolButton key="friends" placement={placement} compactChip={true} shortcutLabel={friendsShortcut} />]
+      : []),
+    compact ? (
+      <Tooltip key="settings" title={`${HeaderMessages.settings()} (${settingsShortcut})`} placement={placement}>
+        <button
+          type="button"
+          className={clsx(styles.pillActionChip, settingsGlows && hintStyles.glow)}
+          aria-label={`${HeaderMessages.settings()} (${settingsShortcut})`}
+          onClick={openSettings}
+          data-testid="pill-settings-button"
+        >
+          <SettingsOutlinedIcon fontSize="small" />
+          <span className={styles.pillActionText}>Settings</span>
+          <kbd className={styles.pillKeycap}>{settingsShortcut}</kbd>
+        </button>
+      </Tooltip>
+    ) : (
+      <Tooltip key="settings" title={HeaderMessages.settings()} placement={placement}>
+        <IconButton
+          aria-label={HeaderMessages.settings()}
+          onClick={openSettings}
+          className={settingsGlows ? hintStyles.glow : undefined}
+        >
+          <SettingsOutlinedIcon />
+        </IconButton>
+      </Tooltip>
+    ),
+    ...(!compact ? [<ThemeColorButton key="theme" placement={placement} />] : []),
     <BugReportButton key="bug" placement={placement} />,
-    <Tooltip key="discord" title={HeaderMessages.discord()} placement={placement}>
-      <IconButton
-        component="a"
-        href={DISCORD_INVITE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={HeaderMessages.discord()}
-      >
-        <DiscordIcon />
-      </IconButton>
-    </Tooltip>,
+    ...(!compact
+      ? [
+          <Tooltip key="discord" title={HeaderMessages.discord()} placement={placement}>
+            <IconButton
+              component="a"
+              href={DISCORD_INVITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={HeaderMessages.discord()}
+            >
+              <DiscordIcon />
+            </IconButton>
+          </Tooltip>,
+        ]
+      : []),
     <SoundsToggle key="sounds" placement={placement} />,
   ];
   // Beside the column (tooltips at the right) = a column.
@@ -361,7 +755,7 @@ const ToolsMenu = ({ openSettings }: { openSettings: () => void }) => {
   );
 };
 
-const NavLink = ({ item, folded }: { item: NavItem; folded: boolean }) => {
+const NavLink = ({ item, folded, pill = false }: { item: NavItem; folded: boolean; pill?: boolean }) => {
   const resolved = useResolvedPath(item.subpath);
   const match = useMatch({ path: resolved.pathname, end: false });
   const clearLastRoute = useRouteMemory((s) => s.clearLastRoute);
@@ -375,11 +769,15 @@ const NavLink = ({ item, folded }: { item: NavItem; folded: boolean }) => {
   };
   // Folded: the icon alone with its name in a tooltip (as the folded rail's friends), the count on its corner.
   return (
-    <Tooltip title={folded ? item.title() : ""} placement="right" disableInteractive={true}>
+    <Tooltip title={folded ? item.title() : ""} placement={pill ? "top" : "right"} disableInteractive={true}>
       <Link
         to={item.subpath}
         onClick={onClick}
-        className={clsx(styles.navItem, match != null && styles.on)}
+        className={
+          pill
+            ? clsx(styles.pillItem, match != null && styles.pillItemOn)
+            : clsx(styles.navItem, match != null && styles.on)
+        }
         aria-current={match != null ? "page" : undefined}
         aria-label={folded ? item.title() : undefined}
         data-testid={`nav-${item.subpath}`}
@@ -552,7 +950,7 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
 };
 
 /** The bell: chat message and invite sounds on or off. */
-const SoundsToggle = ({ placement }: { placement?: "right" }) => {
+const SoundsToggle = ({ placement }: { placement?: "right" | "top" }) => {
   const [on, setOn] = useNotificationSounds();
   return (
     <Tooltip title={HeaderMessages.toggleNotificationSounds()} placement={placement}>

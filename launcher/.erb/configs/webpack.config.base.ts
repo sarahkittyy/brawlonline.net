@@ -14,7 +14,14 @@ import webpackPaths from "./webpack.paths";
 
 const isDevelop = process.env.NODE_ENV === "development";
 const buildDate = new Date().toISOString();
-const commitHash = execSync("git rev-parse --short HEAD").toString().trim();
+let commitHash = "unknown";
+try {
+  commitHash = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+    .toString()
+    .trim();
+} catch {
+  // Source archive without a .git directory.
+}
 
 const configuration: webpack.Configuration = {
   stats: "errors-only",

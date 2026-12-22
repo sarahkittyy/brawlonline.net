@@ -127,10 +127,12 @@ function useOfflinePlayers(enabled: boolean, needle: string, online: SocialPlaye
 export const OnlinePlayers = React.memo(function OnlinePlayers({
   trailing,
   className,
+  initialTab,
 }: {
   /** After the header's icons: the players rail's fold button (app/shell/players_rail.tsx). */
   trailing?: React.ReactNode;
   className?: string;
+  initialTab?: PanelTab;
 }) {
   const user = useAccount((s) => s.user);
   const hasPlayKey = useAccount((s) => s.userData?.playKey != null);
@@ -143,7 +145,12 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   const friendUids = useFriendUids();
   const hasStockIcons = useHasStockIcons();
   const streamOf = useTwitchStreamMap();
-  const [tab, setTab] = useLocalStorage<PanelTab>(TAB_KEY, "online");
+  const [tab, setTab] = useLocalStorage<PanelTab>(TAB_KEY, initialTab ?? "online");
+  React.useEffect(() => {
+    if (initialTab) {
+      setTab(initialTab);
+    }
+  }, [initialTab, setTab]);
   const [menu, setMenu] = useState<PlayerMenuTarget | null>(null);
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -436,12 +443,14 @@ const OnlineRow = React.memo(function OnlineRow({
       )}
       <NameCell player={player} friend={friend} mark={!hasStockIcons} />
       <TwitchLiveMark stream={stream} className={styles.twitch} />
-      {player.country && (
-        <span className={styles.flag}>
-          <Flag code={player.country} height={12} title={countryName(player.country)} />
-        </span>
-      )}
-      <InviteButton player={player} className={player.country || stream ? styles.afterFlag : undefined} />
+      <span className={clsx(styles.flagSlot, stream && styles.afterFlag)}>
+        {player.country && (
+          <span className={styles.flag}>
+            <Flag code={player.country} height={12} title={countryName(player.country)} />
+          </span>
+        )}
+        <InviteButton player={player} className={styles.rowInvite} />
+      </span>
     </div>
   );
 });
