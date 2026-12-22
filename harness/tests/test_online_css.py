@@ -1052,6 +1052,7 @@ def test_per_port_random_filter(backend: OnlineBackend, dolphin: Callable[..., D
     blk = ppom.find_block(g.c)
     kinds = _slot_kinds(g)
     mario, fox = B.CSS_ID["mario"], B.CSS_ID["fox"]
+    from test_ranked_sss_portraits import _sym
 
     def l_tap(port: int, css: int) -> None:
         _hover_css_slot(g, port, css)
@@ -1081,6 +1082,15 @@ def test_per_port_random_filter(backend: OnlineBackend, dolphin: Callable[..., D
     l_tap(0, mario)
     l_tap(0, fox)
     assert _filter_pool(g, 0) == {mario, fox}
+    # Shown on the grid (filter_view.cpp) while L is held: every icon but theirs and '?' in grey.
+    g.c.pad_set(0, {"buttons": ["L"], "l": 255})
+    g.steps("wait 50")
+    icons, grey = struct.unpack(">2I", g.c.read_mem(_sym(g, "g_filterView"), 8))
+    g.shot("held")
+    assert icons > 30 and grey == icons - 3, (icons, grey)
+    g.c.pad_clear(0)
+    g.steps("wait 60")
+    assert g.c.read_u32(_sym(g, "g_filterView") + 4) == 0
     draw(0, "two")
 
     # Not taps: the Code Menu's combo, L held while A places the coin, L held for a second.

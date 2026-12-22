@@ -2,9 +2,11 @@
 #include <string.h>
 
 #include "build.h"
+#include "filter_view.h"
 #include "online.h"
 #include "online_menu.h"
 #include "random_filter.h"
+#include "room_bar.h"
 
 extern "C" {
     extern u8 g_onlineCss;
@@ -33,6 +35,10 @@ namespace RandomFilter {
     static int s_prevChar[4];
     static u8 s_tap[4];        // frames L has been down as a tap that may still count, 0 none
     static int s_tapChar[4];   // the tile it went down on
+    static const int LOOK_AFTER = 45;   // frames the filter stays shown once L is let go
+    static bool s_look[4];     // that L is still down: its controller's filter is shown on the grid
+    static u8 s_lookLeft[4];   // frames it still is after that
+    static int s_lookPort = 0;   // the last port that asked: one filter is shown at a time
 
     static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
 
@@ -232,6 +238,8 @@ namespace RandomFilter {
         if (*(volatile const u32*)(st + 0xC) & BTN_L) {
             s_tap[port] = 1;
             s_tapChar[port] = hovered;
+            s_look[port] = true;
+            s_lookPort = port;
             maskPadPressed(ps, pad, BTN_L, g_onlineCss != 0);
         }
         if (!s_tap[port]) return;
@@ -259,6 +267,32 @@ namespace RandomFilter {
         playSfx(sfx);
     }
 
+    // The filter on the grid (filter_view.cpp): from an L that went down on a tile until a moment
+    // after it is let go, so a tap shows what it did, for as long as the coin is in the hand.
+    static void tickLook(int port, const u8* st, bool canLook)
+    {
+        if (!canLook) {
+            s_look[port] = false;
+            s_lookLeft[port] = 0;
+            return;
+        }
+        if (s_look[port]) {
+            s_lookLeft[port] = LOOK_AFTER;
+            const u32 held = *(volatile const u32*)(st + 0x0) | *(volatile const u32*)(st + 0x8);
+            if (!(held & BTN_L)) s_look[port] = false;
+        } else if (s_lookLeft[port]) {
+            s_lookLeft[port]--;
+        }
+    }
+
+    static void stopPort(int port)
+    {
+        s_prevHuman[port] = false;
+        s_tap[port] = 0;
+        s_look[port] = false;
+        s_lookLeft[port] = 0;
+    }
+
     void install(CoreApi* api)
     {
         api->sySimpleHookRel(SET_CHAR_REL_OFF + 4, reinterpret_cast<void*>(pponline_filterSetChar),
@@ -269,10 +303,8 @@ namespace RandomFilter {
     {
         if (!Online::inScene("scSelctCharacter")) {
             s_lastTask = NULL;
-            for (int i = 0; i < 4; i++) {
-                s_prevHuman[i] = false;
-                s_tap[i] = 0;
-            }
+            for (int i = 0; i < 4; i++) stopPort(i);
+            FilterView::reset();
             return;
         }
         u8* task = cssTask();
@@ -286,17 +318,18 @@ namespace RandomFilter {
         const bool codeMenuOpen = *(volatile const u32*)0x804E0034 == 4 && *(volatile const u32*)0x805B8A08 != 0;
         const bool blocked = codeMenuOpen || OnlineMenu::randomFilterBlocked();
 
+        int counts[4] = {0, 0, 0, 0}, colours[4] = {0, 1, 2, 3};   // on '?' (RoomBar::filterCounts)
+        const u8* shown = NULL;
+        u32 shownVersion = 0;
         for (int port = 0; port < 4; port++) {
             u8* area = *(u8**)(task + 0x44 + 4 * port);
             if (!isPtr((u32)area) || *(const int*)area != 0 || *(const int*)(area + 0x1B4) != 1) {
-                s_prevHuman[port] = false;
-                s_tap[port] = 0;
+                stopPort(port);
                 continue;
             }
             const int pad = *(const int*)(area + 0x1DC);
             if (pad < 0 || pad >= PADS) {
-                s_prevHuman[port] = false;
-                s_tap[port] = 0;
+                stopPort(port);
                 continue;
             }
 
@@ -325,6 +358,15 @@ namespace RandomFilter {
 
             tickTap(port, pad, area, ps,
                     !blocked && handFree && coinHeld && *(const int*)(hand + 0x80) == HAND_GRID_HOLDING, hovered);
+            for (int css = 0; css < Build::CSS_IDS; css++) counts[port] += isSelected(pad, css) ? 1 : 0;
+            colours[port] = (int)(*(const u32*)(area + 0x1B0) & 3);
+            tickLook(port, ps + 0x244 + 0x40 * pad, !blocked && coinHeld);
+            if (s_lookLeft[port] && (!shown || port == s_lookPort)) {
+                shown = g_randomFilter.pools[pad];
+                shownVersion = g_randomFilter.toggles + g_randomFilter.clears + ((u32)(pad + 1) << 24);
+            }
         }
+        FilterView::tick(task, shown, shownVersion);
+        RoomBar::filterCounts(task, counts, colours);
     }
 }

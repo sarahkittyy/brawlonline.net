@@ -12,6 +12,9 @@
 //   - Hold coin over a character tile + tap L (GC / Classic): add or remove it from your pool.
 //     The tap is L alone, let go within half a second on the same tile (tickTap).
 //   - Hold coin over the '?' Random tile + tap L: clear your pool.
+//   - While L is down with the coin in hand, and a moment after: the characters out of the pool are
+//     grey on the grid (tickLook, filter_view.h). '?' always has the pool's size on it
+//     (RoomBar::filterCounts).
 //   - Drop coin on '?' Random: mystery random rolls from your pool (online lock-in & All-Star,
 //     and offline deferred random via muSelCharPlayerArea+0x410).
 //     Online a draw from a filter is shown to everyone, its player included, from the lock-in on
