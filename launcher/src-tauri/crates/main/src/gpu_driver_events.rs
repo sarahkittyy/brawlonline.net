@@ -116,10 +116,10 @@ pub fn driver_event_lines_in(xml: &str, local: &dyn Fn(f64) -> [i64; 6]) -> Vec<
     lines
 }
 
-/// A kernel log line from a graphics driver (amdgpu, i915/xe, nouveau, NVIDIA's NVRM, drm itself)...
+/// A kernel log line from a graphics driver (amdgpu, i915/xe, nouveau, NVIDIA's NVRM and nvidia-modeset, drm itself)...
 fn kernel_gpu_driver() -> &'static Regex {
     static REGEX: OnceLock<Regex> = OnceLock::new();
-    regex(&REGEX, || r"(?i-u)\b(amdgpu|radeon|i915|xe|nouveau|NVRM|drm)\b".into())
+    regex(&REGEX, || r"(?i-u)\b(amdgpu|radeon|i915|xe|nouveau|NVRM|nvidia-modeset|drm)\b".into())
 }
 
 /// ...that tells of a hang, reset or fault: amdgpu's "ring gfx_0.0.0 timeout" is followed by "Process information:
@@ -199,6 +199,44 @@ pub async fn kernel_gpu_events_text_with(run: &Runner) -> String {
         return format!("{header}{file}:\n{}\n", if lines.is_empty() { "none".to_string() } else { lines.join("\n") });
     }
     format!("{header}{}\n", failures.join("\n"))
+}
+
+/// An X server log's errors and warnings and everything NVIDIA's X driver says ("NVIDIA(0): Setting mode",
+/// "NVIDIA(GPU-0): WAIT ..."), the newest MAX_EVENTS, oldest first. That driver logs here, not in the kernel log (bug
+/// report #960: on NVIDIA with X11 the whole desktop stopped for 2 s at a time while EmissaryRecomp was fullscreen,
+/// each time in the game's present, and gpu-driver-events.txt said "none").
+pub fn xorg_log_lines(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text
+        .split('\n')
+        .map(|line| line.trim_end_matches(is_space))
+        .filter(|line| ["(EE)", "(WW)", "NVIDIA("].iter().any(|mark| line.contains(mark)))
+        .collect();
+    lines[lines.len().saturating_sub(MAX_EVENTS)..].iter().map(|line| line.to_string()).collect()
+}
+
+/// Where the X server of `display` ($DISPLAY, ":1" or ":1.0") logs: in the home folder when it runs as the player,
+/// else in /var/log.
+pub fn xorg_log_paths(home: &str, display: &str) -> [String; 2] {
+    let number: String = display.rsplit(':').next().unwrap_or("").chars().take_while(char::is_ascii_digit).collect();
+    let number = if number.is_empty() { "0" } else { &number };
+    [format!("{home}/.local/share/xorg/Xorg.{number}.log"), format!("/var/log/Xorg.{number}.log")]
+}
+
+/// The text of xorg-log.txt in a Linux logs zip: the newer of the two logs' lines. `None` without a log (Wayland).
+/// The log counts seconds since the PC started, so `uptime` (/proc/uptime) says how many that is now.
+pub fn xorg_log_text(paths: &[String], uptime: Option<&str>) -> Option<String> {
+    let path = paths
+        .iter()
+        .filter_map(|path| Some((std::fs::metadata(path).ok()?.modified().ok()?, path)))
+        .max()
+        .map(|(_, path)| path)?;
+    let text = String::from_utf8_lossy(&std::fs::read(path).ok()?).into_owned();
+    let lines = xorg_log_lines(&text);
+    let now = uptime.and_then(|uptime| uptime.split_whitespace().next()).unwrap_or("unknown");
+    Some(format!(
+        "The X server's errors, warnings and NVIDIA lines, from {path}. [ ] = seconds since the PC started, now {now}.\n\n{}\n",
+        if lines.is_empty() { "none".to_string() } else { lines.join("\n") }
+    ))
 }
 
 /// The text of gpu-driver-events.txt in a logs zip; never rejects.

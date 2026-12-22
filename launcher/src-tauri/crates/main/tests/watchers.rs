@@ -8,7 +8,7 @@ use futures::FutureExt;
 use ppo_main::drawing_info::{describe_display_session, describe_displays, describe_gpu_status, DisplayLike};
 use ppo_main::gpu_driver_events::{
     driver_event_lines, driver_event_lines_in, driver_events_query, driver_events_text_with, kernel_gpu_event_lines,
-    kernel_gpu_events_text_with,
+    kernel_gpu_events_text_with, xorg_log_lines, xorg_log_paths, xorg_log_text,
 };
 use ppo_main::hang_watch::{
     page_stack, watch_blocking_pool, watch_call, watch_child_processes, watch_main_loop, watch_window, watch_window_thread, GoneDetails,
@@ -123,6 +123,36 @@ fn keeps_a_page_faults_process_address_and_status_lines_kernel_6_18_bug_report_4
     let mut journal = vec!["2026-12-04T00:39:50+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: SMU is initialized successfully!"];
     journal.extend(fault);
     assert_eq!(kernel_gpu_event_lines(&journal.join("\n")), fault);
+}
+
+#[test]
+fn keeps_nvidias_modeset_lines_bug_report_960() {
+    let line = "2026-12-21T22:53:24-0500 kernel: nvidia-modeset: ERROR: GPU:0: Failed to query display engine channel state";
+    let other = "2026-12-21T22:53:20-0500 kernel: nvidia-modeset: Loading NVIDIA Kernel Mode Setting Driver";
+    assert_eq!(kernel_gpu_event_lines(&format!("{other}\n{line}\n")), [line]);
+}
+
+#[test]
+fn the_x_servers_log_keeps_errors_warnings_and_nvidias_lines_bug_report_960() {
+    let log = "[     5.100] (II) LoadModule: \"glx\"\n[     5.200] (II) NVIDIA(0): Setting mode \"DP-2: 2560x1440_120\"\n\
+               [    90.000] (EE) NVIDIA(GPU-0): WAIT (2, 8, 0x8000, 0x00001f00, 0x00002a30)\n[    91.000] (WW) a warning\n";
+    let kept: Vec<&str> = log.lines().skip(1).collect();
+    assert_eq!(xorg_log_lines(log), kept);
+    let many = "[ 1.0] (EE) x\n".repeat(250);
+    assert_eq!(xorg_log_lines(&many).len(), 200);
+
+    assert_eq!(xorg_log_paths("/home/a", ":1.0"), ["/home/a/.local/share/xorg/Xorg.1.log", "/var/log/Xorg.1.log"]);
+    assert_eq!(xorg_log_paths("/home/a", ""), ["/home/a/.local/share/xorg/Xorg.0.log", "/var/log/Xorg.0.log"]);
+
+    let path = std::env::temp_dir().join(format!("ppo-xorg-{}.log", std::process::id())).to_string_lossy().into_owned();
+    let missing = format!("{path}.none");
+    std::fs::write(&path, log).unwrap();
+    let text = xorg_log_text(&[missing.clone(), path.clone()], Some("95.50 700.00\n"));
+    std::fs::remove_file(&path).unwrap();
+    let text = text.unwrap();
+    assert!(text.contains(&path) && text.contains("now 95.50."), "{text}");
+    assert!(text.ends_with(&format!("\n\n{}\n", kept.join("\n"))), "{text}");
+    assert_eq!(xorg_log_text(&[missing], None), None);
 }
 
 #[test]
