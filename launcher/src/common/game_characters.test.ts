@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { characterStockKeys, gameCharacterStock } from "./game_characters";
+import { characterStockKeys, gameCharacterStock, hasModCharacters } from "./game_characters";
 
 describe("game characters", () => {
   it("gives Project+'s characters their own icons", () => {
@@ -39,5 +39,18 @@ describe("game characters", () => {
         expect(key === null || keys.has(key), `${game} ${kind}`).toBe(true);
       }
     }
+  });
+
+  it("identifies BrawlEx mods that can supply their own character portraits", () => {
+    expect(hasModCharacters("cobalt-1.35")).toBe(true);
+    expect(hasModCharacters("cobalt-1.34")).toBe(true);
+    expect(hasModCharacters("rex-0.5")).toBe(true);
+    expect(hasModCharacters("rex-raturdays-1.2.0")).toBe(true);
+    expect(hasModCharacters("pex-1.8")).toBe(true);
+    expect(hasModCharacters("pplus")).toBe(false);
+    expect(hasModCharacters("vbrawl-v4")).toBe(false);
+    expect(hasModCharacters(null)).toBe(false);
+    expect(hasModCharacters(undefined)).toBe(false);
+    expect(hasModCharacters("../evil")).toBe(false);
   });
 });

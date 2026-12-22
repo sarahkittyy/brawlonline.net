@@ -10,6 +10,7 @@
  *
  * Mounted once for the whole window (app/create.tsx).
  */
+import { gameOfBuild } from "@common/game_stages";
 import type { DolphinService, PlaybackOverlayFile, PlaybackOverlayToast, RenderJobInfo } from "@dolphin/types";
 import { DolphinEventType, DolphinLaunchType, ROOM_WATCH_INSTANCE_ID } from "@dolphin/types";
 import type { HighlightPlayer } from "@replays/highlights/types";
@@ -138,12 +139,13 @@ export const usePlaybackOverlay = () => {
           { kind: "manual", startFrame: ask.startFrame, endFrame: ask.endFrame, savedAt: clip.savedAt },
           players,
           path,
+          gameOfBuild(clip.gameBuild),
         );
       } else if (ask.clip === false) {
         const found = await replayRef.current.getHighlights(path).catch(() => null);
         const row = found ? findHighlight(found, ask) : null;
         if (found && row) {
-          name = clipVideoName(row, new Map(found.players.map((p) => [p.port, p])), path);
+          name = clipVideoName(row, new Map(found.players.map((p) => [p.port, p])), path, gameOfBuild(found.gameBuild));
         }
       }
       const label = ask.label || Messages.manualClip(clipLength(ask.startFrame, ask.endFrame));

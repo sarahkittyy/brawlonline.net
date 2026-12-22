@@ -39,7 +39,7 @@ import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import { useMultiviewDragContext } from "@/lib/spectate/use_multiview";
 import { useNow } from "@/lib/spectate/use_spectate";
 import { openTwitch } from "@/lib/twitch/use_twitch";
-import { getGameCharacterIcon } from "@/lib/utils";
+import { getGameCharacterIcon, getGameCharacterName, useEnsureGameCharacterIcons } from "@/lib/utils";
 import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
@@ -711,9 +711,11 @@ const LiveStock = ({
   size: number;
 }) => {
   const gameArt = React.useContext(GameArtContext);
+  useEnsureGameCharacterIcons(game.build);
   const src = getGameCharacterIcon(game.build, player.characterId, player.costume);
+  const name = getGameCharacterName(game.build, player.characterId);
   if (src) {
-    return <img className={className} src={src} alt="" />;
+    return <img className={className} src={src} alt={name ?? ""} title={name} />;
   }
   return (
     <span className={clsx(className, styles.stockPlaceholder)} data-testid="stock-placeholder">
