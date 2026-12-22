@@ -1433,6 +1433,16 @@ namespace RoomCss {
         SET_CHAR_PIC(a, css, 1, costume, 0, *(u32*)(a + 0x1C0), 0);
     }
 
+    void showMyDraw(int css, int costume)
+    {
+        u8* task = cssTask();
+        u8* a = task ? area(task, 0) : NULL;
+        if (!a) return;
+        setChar(a, css);
+        *(u32*)(a + 0x1BC) = (u32)costume;
+        SET_CHAR_PIC(a, css, 1, costume, 0, *(u32*)(a + 0x1C0), 0);
+    }
+
     // The local player's own team flag (Brawl's, top left of the panel, drawn in a team battle):
     // A on it picks the next team. The flag is no hand target of Brawl's (the panel below it,
     // target 0x1B from y -6 down, picks the next team too: OnlineMenu's cssPanelClick), so

@@ -188,6 +188,8 @@ potato.o: CXXFLAGS += -Oz
 local_aspect.o: CXXFLAGS += -Oz
 # Gecko Codes (2026-11-28 screen shake, 11-30 red flash on a missed L-cancel): the same.
 screen_shake.o red_flash.o: CXXFLAGS += -Oz
+# Per-port random character filter on the CSS: the same.
+random_filter.o filter_view.o: CXXFLAGS += -Oz
 # The build's own tables and layout (2026-11-14): -Oz from the start, for heap room.
 build.o layout.o: CXXFLAGS += -Oz
 # What only some kinds of build have (source/variant, include/variant.h; 2026-11-17): the same.

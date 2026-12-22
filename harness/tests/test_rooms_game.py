@@ -404,6 +404,74 @@ def test_room_panel_shows_random(backend: OnlineBackend, dolphin: Callable[..., 
     assert f"port=0, character={lock['char_kind']}," in rep["setup"], (lock, rep["setup"])
 
 
+@pytest.mark.slow
+def test_room_panel_shows_a_filtered_draw(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                          gpu_backend: str) -> None:
+    """A player ready on Random with a random filter (random_filter.cpp) is ready as the character
+    drawn, for both players: a filter of one character would be a pick only its player knows. A's
+    pool is Fox: B's panel for A and A's own panel show Fox while A is ready, and Random again when
+    the ready is taken back. The game is played with Fox, and A's coin is on Random after it."""
+    test = "panel-filtered"
+    ua = backend.create_user("rflta", "RFLA")
+    ub = backend.create_user("rfltb", "RFLB")
+    a = _boot(dolphin, "flt-a", backend, ua, gpu_backend, test, "gameplay", artifacts=ART)
+    b = _boot(dolphin, "flt-b", backend, ub, gpu_backend, test, "gameplay", artifacts=ART)
+    _all(a.to_main_menu, b.to_main_menu)
+    _all(a.to_online_page, b.to_online_page)
+    code = create_room(a)
+    to_join_room(b)
+    fox = B.CSS_ID["fox"]
+    B.css_pick_character(a.c, 0, fox)
+    B.tap(a.c, 0, ["B"], hold=2, release=8)
+    flags = room_view(a)["flags"]
+    B.tap(a.c, 0, ["L"], hold=3, release=10)
+    a.steps("wait 60")
+    assert room_view(a)["flags"] == flags, "the host's L on a tile switched the room"
+    B.css_pick_character(a.c, 0, B.CSS_RANDOM)
+    a.steps("wait 30")
+    a.shot("00-a-on-random")
+    pick(b, right=2)
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    type_room_code(b, code)
+    until_view(b, lambda v: v["flags"] & ppom.RF_IN, "B in the room")
+    until_view(a, lambda v: v["slots"][1]["bits"] & ppom.SLOT_TAKEN, "A sees B")
+
+    def panels(g: Game) -> list[int]:
+        areas = [B.read_css_area(g.c.read_mem, k) for k in range(1, 4)]
+        return [g.c.read_u32(x.area + 0x1B8) for x in areas if x]
+
+    game = room_view(a)["game"]
+    a.steps("tap START 8", "wait 40")
+    lock = lock_of(a)
+    assert lock["ready"] and lock["css"] == fox, lock
+    until_view(b, lambda v: v["slots"][0]["bits"] & ppom.SLOT_READY, "B sees A ready")
+    b.steps("wait 30")
+    assert fox in panels(b), ("B's panel for A does not show Fox", panels(b))
+    own = B.read_css_area(a.c.read_mem, 0)
+    assert own and own.character == fox, own
+    a.shot("01-a-ready-own")
+    b.shot("01-a-ready")
+    a.steps("tap B 4", "wait 60")
+    assert not lock_of(a)["ready"], lock_of(a)
+    until_view(b, lambda v: not v["slots"][0]["bits"] & ppom.SLOT_READY, "B sees A choosing")
+    a.shot("02-a-back-own")
+    own = B.read_css_area(a.c.read_mem, 0)
+    assert own and own.character == B.CSS_RANDOM and own.placed, own
+    b.steps("wait 30")
+    b.shot("02-a-back")
+    a.steps("tap START 8", "wait 40")
+    assert lock_of(a)["css"] == fox, lock_of(a)
+    b.steps("tap START 8", "wait 10")
+    rep = online_set.play_game([a, b], game)
+    assert rep["checksums"]["mismatches"] == 0, rep["checksums"]
+    _wait(lambda: a.scene() == "scSelctCharacter", 60, "A back on the CSS")
+    a.steps("wait 90")
+    own = B.read_css_area(a.c.read_mem, 0)
+    assert own and own.character == B.CSS_RANDOM, own
+
+
 def test_room_names_follow_the_slots_after_the_host_left(backend: OnlineBackend,
                                                          dolphin: Callable[..., DolphinInstance],
                                                          gpu_backend: str) -> None:

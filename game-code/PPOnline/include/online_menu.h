@@ -78,6 +78,7 @@ namespace OnlineMenu {
     void tagRecords(const u16* const* names, u8* out, u8* renamed);
     void releaseBorrowedTags();          // empties the records tagRecords named
     bool playsReplay();                  // the online match is a replay (also a spectated game)
+    bool randomFilterBlocked();          // online CSS is locked, in a popup, keypad, or replay
 }
 
 namespace RoomCss {
@@ -125,6 +126,9 @@ namespace RoomCss {
     // teams' costumes gives the player their team's (OnlineMenu's tickRoom). Nothing without a
     // character on the panel (none, Random).
     void setMyCostume(int costume);
+    // The local panel's character set by the plugin, its picture and name with it; the coin stays
+    // where it is (OnlineMenu's showDraw).
+    void showMyDraw(int css, int costume);
     // A 2v2 party's CSS (docs/design/2v2.md): the closed slots are not shown, and the open one says
     // "A: Enter Code" under "Open".
     void setTwos(bool on);
