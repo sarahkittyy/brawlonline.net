@@ -24,6 +24,7 @@ use ppo_dolphin_mods::one_card::MOD_CARD_COPY_PREFIX;
 use ppo_dolphin_mods::plus_family::{identify_plus_family_card, plus_family_build, plus_family_plugin_path, PlusFamilyCard, PlusFamilyGame};
 use ppo_dolphin_mods::room_stage::room_stage_fix;
 use ppo_dolphin_mods::stage_substages::substage_fix;
+use ppo_dolphin_mods::target_stages::{is_target_stage_file, target_stage_fix};
 use ppo_dolphin_mods::types::ModBuild;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -46,13 +47,14 @@ fn sd_files(files: Vec<CardFile>) -> Vec<SdFile> {
 }
 
 /// The game's online files, made from the card's own files (card_online_files' `make`): Play writes them all with the
-/// plugin, Other Games keeps the fighter ones.
+/// plugin, Other Games keeps the fighter ones and Break the Targets' lists.
 /// Add-ons built for data.cmnu on a card whose netplay menu has its lines elsewhere (Cobalt X): pointed at dnet.cmnu.
 /// And a card whose waiting room stage has no files (Raturdays): the room plays on another stage.
 /// And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
 /// And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
 /// And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
 /// And an alt costume whose Etc file the card lacks (Cobalt X's Zero AltZ): the fighter's first Etc as a stand-in.
+/// And Break the Targets on a card without a stage list per fighter (vBrawl): its one list for each.
 fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> BoxFuture<'static, ManagerResult<Vec<SdFile>>> + Clone + Send + 'static {
     let (image, folder, id) = (image.to_owned(), card.build.folder.clone(), card.build.id.clone());
     move || {
@@ -63,7 +65,8 @@ fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> Bo
             files.extend(sd_files(netplay_stage_switch_fix(&image, &folder, &id, Some(log.clone())).await));
             files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log.clone())).await));
-            files.extend(sd_files(alt_etc_fix(&image, &folder, Some(log)).await));
+            files.extend(sd_files(alt_etc_fix(&image, &folder, Some(log.clone())).await));
+            files.extend(sd_files(target_stage_fix(&image, &folder, Some(log)).await));
             Ok(files)
         }
         .boxed()
@@ -519,7 +522,7 @@ impl DolphinManager {
                             Some(hook) => hook(image.clone()).await?,
                             None => card_online_files(&image, &files_key, make_files, CardOnlineFiles { in_use, log: Some(&log) }).await?,
                         };
-                        files.extend(online.into_iter().filter(|f| is_fighter_file(&f.sd_path, &folder)));
+                        files.extend(online.into_iter().filter(|f| is_fighter_file(&f.sd_path, &folder) || is_target_stage_file(&f.sd_path, &folder)));
                     }
                     if let Some(hook) = &hooks.prepare_card_in_place {
                         return hook(image.clone()).await;
