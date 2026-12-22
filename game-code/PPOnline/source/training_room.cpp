@@ -736,26 +736,34 @@ namespace TrainingRoom {
     static PickBgmFn s_origPickBgm = NULL;
     static u8 s_tlstFrequency[TLST_MAX];
 
+    // A list's hidden songs (P+ hides ids of 0xFE00 and more; 2026-12-22). Brawl's pick skips the
+    // songs its gmCheckBGMIDUseEnable refuses, both as it adds up the frequencies and as it walks
+    // the list to the rolled one. P+'s MyMusic.asm takes the check out of the sum only (NOPs at
+    // 0x8007929C and 0x800792A4), so a roll in a hidden song's share walked past the end of the list
+    // to whatever was in memory: an invalid id, and a match without music (Smashville 6% of its
+    // games, Fountain of Dreams, Mario Circuit, P+ Stadium, Skyworld 20%). So the songs the walk
+    // skips have frequency 0 during the pick. The game's own check is asked, not the id: REX,
+    // Raturdays and Combo Mode leave P+'s out, and their songs from 0xFE00 up do play.
+    typedef int (*BgmEnabledFn)(u32 id);
+
     static int hkPickBgm(void* rate, int a, int b, int c)
     {
         u8* tl = (u8*)TLST;
         const u32 n = *(u32*)(tl + 4);
+        if (*(u32*)tl != TLST_MAGIC || n > TLST_MAX) return s_origPickBgm(rate, a, b, c);
         bool forced = false;
         // (A 2v2 party's pair room is the room played together: its song too.)
         const bool room = (s_state != ST_NONE && s_end == END_NONE) || OnlineMatch::pairRoom();
-        if (room && *(u32*)tl == TLST_MAGIC && n <= TLST_MAX) {
-            for (u32 i = 0; i < n && !forced; i++) forced = *(u32*)(tl + 0xC + 16 * i) == ROOM_BGM && tl[0xC + 16 * i + 7] != 0;
-            for (u32 i = 0; forced && i < n; i++) {
-                u8* e = tl + 0xC + 16 * i;
-                s_tlstFrequency[i] = e[7];
-                if (*(u32*)e != ROOM_BGM) e[7] = 0;
-            }
+        for (u32 i = 0; room && i < n && !forced; i++) forced = *(u32*)(tl + 0xC + 16 * i) == ROOM_BGM && tl[0xC + 16 * i + 7] != 0;
+        for (u32 i = 0; i < n; i++) {
+            u8* e = tl + 0xC + 16 * i;
+            const u32 song = *(u32*)e;
+            s_tlstFrequency[i] = e[7];
+            if ((forced && song != ROOM_BGM) || !((BgmEnabledFn)0x8004F978)(song)) e[7] = 0;
         }
         const int id = s_origPickBgm(rate, a, b, c);
-        if (forced) {
-            for (u32 i = 0; i < n; i++) tl[0xC + 16 * i + 7] = s_tlstFrequency[i];
-            if (id == (int)ROOM_BGM) PPOM::g_block.debug.scratch[5] |= 0x80000;   // tests: the room's song
-        }
+        for (u32 i = 0; i < n; i++) tl[0xC + 16 * i + 7] = s_tlstFrequency[i];
+        if (forced && id == (int)ROOM_BGM) PPOM::g_block.debug.scratch[5] |= 0x80000;   // tests: the room's song
         return id;
     }
 

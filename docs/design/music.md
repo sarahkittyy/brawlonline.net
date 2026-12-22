@@ -48,10 +48,11 @@ the last stock of a 1v1 (or at the entry's time). The stock card has six such so
 (docs/gameplay-rollback-status.md, Phase 20). Since bug #443 our plugin reads the player's own `tracklist/` online
 too. Nothing about music is sent to anyone.
 
-### 1.1 P+'s hidden songs break the draw
+### 1.1 P+'s hidden songs broke the draw (fixed 2026-12-22 in the plugin)
 
-Five P+ lists have a song with id 0xFE00, which P+ hides. Its odds are added to the sum, but the walk skips it. When
-the roll lands in its share, the walk runs past the end of the list and takes whatever is in memory there:
+Five P+ lists have a song with id 0xFE00, which P+ hides. Its odds were added to the sum, but the walk skips it. When
+the roll landed in its share, the walk ran past the end of the list and took whatever was in memory there, and **the
+match had no music**:
 
 | List | Hidden song | Chance of a broken draw |
 | --- | --- | --- |
@@ -61,11 +62,15 @@ the roll lands in its share, the walk runs past the end of the list and takes wh
 | P+ Stadium | Boss Battle (Brawl) | 7.7% |
 | Smashville | King Dedede's Theme | 6.2% |
 
-This fits the invalid first picks logged in Phase 12, all on Smashville (`PlayID[0] Index[261]`,
-`[6F54] Index[248]`, `[7] Index[242]`), whose cause was put down to leftover memory. In those logs the game then
-picked again. This is read from the code and
-fits those logs; it has not been reproduced in the game (a test for it could not start on a busy PC), and what a player
-hears is not known.
+Reproduced in the game with a list of one normal song at odds 1 and a hidden one at 250: offline `PlayID[1] Index[215]`,
+then `PlayID[0] Index[425]`, no song file opened, and silence for the whole match (100 ms RMS 0.7; music is over 300).
+Online (Unranked) and EmissaryRecomp drew invalid songs too. Online the id was 7, one of the invalid first picks logged in Phase 12
+(all on Smashville), which this explains.
+
+The plugin now gives the songs the walk would skip odds 0 for the length of the draw (`hkPickBgm`, docs/game-code.md), so
+the sum and the walk agree. The hidden songs stay hidden, as P+ means them to be. It asks the build's own check
+(`0x8004F978`) and not the id: REX, Raturdays and Combo Mode's offline codeset leave P+'s check out, and their songs from
+0xFE00 up do play (19 of the 23 in REX's menu list). Test: `harness/tests/test_hidden_songs.py`.
 
 The other builds' stage lists have none. A list the launcher writes never has this: a hidden song is listed as Off, and
 turning it on gives it a normal id.
