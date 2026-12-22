@@ -416,6 +416,10 @@ mod the_playback_programs_user_data {
         assert_eq!(std::fs::read_to_string(&own).unwrap(), "playback's, newer");
         assert_eq!(std::fs::read_to_string(pb.join("Config.toml")).unwrap(), "[video]\nscale = 2\n");
 
+        // A change made in a replay's window stays out of Play's settings.
+        std::fs::write(pb.join("Config.toml"), "[video]\nscale = 9\n").unwrap();
+        assert_eq!(std::fs::read_to_string(play.join("Config.toml")).unwrap(), "[video]\nscale = 2\n");
+
         // The link goes, never Play's texture packs.
         unlink_shared(&pb_s).await.unwrap();
         assert!(!pb.join("texture_replacements").exists());
