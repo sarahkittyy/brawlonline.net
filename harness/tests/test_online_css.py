@@ -1088,7 +1088,7 @@ def test_per_port_random_filter(backend: OnlineBackend, dolphin: Callable[..., D
     icons, grey = struct.unpack(">2I", g.c.read_mem(_sym(g, "g_filterView"), 8))
     g.shot("held")
     assert icons > 30 and grey == icons - 3, (icons, grey)
-    g.c.pad_clear(0)
+    B.neutral(g.c, 0)
     g.steps("wait 60")
     assert g.c.read_u32(_sym(g, "g_filterView") + 4) == 0
     draw(0, "two")
@@ -1156,8 +1156,11 @@ def test_random_filter_off_the_grid(backend: OnlineBackend, dolphin: Callable[..
             if a.placed:
                 B.tap(g.c, 0, ["B"], hold=2, release=12)
             g.c.write_mem(hand + 0x90, struct.pack(">ff", (-34, -30, 30, 34)[i % 4], (14, 6)[i // 4 % 2]))
-            g.steps("wait 8")
-            a = B.read_css_area(g.c.read_mem, 0)
+            for _ in range(10):   # (until the game has moved it: a busy PC lags behind the steps)
+                g.steps("wait 8")
+                a = B.read_css_area(g.c.read_mem, 0)
+                if a.character == 0x28:
+                    break
             assert a.in_hand and a.character == 0x28, ("a place off the grid", a)
             B.tap(g.c, 0, ["A"], hold=3, release=40)
             a = B.read_css_area(g.c.read_mem, 0)

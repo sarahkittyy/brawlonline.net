@@ -799,14 +799,16 @@ namespace RoomBar {
     }
 
     // Each of our models' draws: the camera, the screen's edges and GX's state for the quads.
-    static bool camera(u8* scn);
+    static bool camera(u8* scn, float z = 0);
     static bool begin(u8* scn)
     {
         if (!s.on || s.covered || !s.task) return false;
         if (*(u32*)(s.task + TASK_RULES_OPEN) != 0) return false;
         return camera(scn);
     }
-    static bool camera(u8* scn)
+    // `z`: how far before the screen's plane what follows is drawn. Not 0: it is under what is drawn
+    // already and nearer (the hands, in the opaque pass before).
+    static bool camera(u8* scn, float z)
     {
         // The camera: our model's view matrix over its own world matrix (ours sits off the screen).
         float inv[12], cam[12];
@@ -827,7 +829,8 @@ namespace RoomBar {
         }
         SETUP_2D_TEX();
         SET_CULL(0);
-        SET_Z_MODE(0, 7 /* GX_ALWAYS */, 0);
+        SET_Z_MODE(z != 0, z != 0 ? 3 /* GX_LEQUAL */ : 7 /* GX_ALWAYS */, 0);
+        for (int i = 0; i < 3; i++) cam[4 * i + 3] += cam[4 * i + 2] * z;
         LOAD_POS_MTX(cam, 0);
         SET_CURRENT_MTX(0);
         s_loaded = NULL;
@@ -1342,16 +1345,16 @@ namespace RoomBar {
     static void drawCounts(u8* scn)
     {
         if (s_counts.drawnFrame == s_counts.frame || !s_counts.task ||
-            *(u32*)(s_counts.task + TASK_RULES_OPEN) != 0 || !camera(scn))
+            *(u32*)(s_counts.task + TASK_RULES_OPEN) != 0 || !camera(scn, 0.5f))
             return;
         s_counts.drawnFrame = s_counts.frame;
         makeTextures();
         const float* t = s_counts.tile;
         const float cx = (t[0] + t[1]) * 0.5f, cy = (t[2] + t[3]) * 0.5f;
         const float hw = (t[1] - t[0]) * 0.5f, hh = (t[2] - t[3]) * 0.5f;
-        float r = hh * 0.36f;
-        if (r < 0.7f) r = 0.7f;
-        if (r > 1.1f) r = 1.1f;
+        float r = hh * 0.45f;
+        if (r < 0.9f) r = 0.9f;
+        if (r > 1.35f) r = 1.35f;
         const float rim = r * 0.16f, across = PX / PY;
         for (int i = 0; i < 4; i++) {
             int n = s_counts.counts[i];

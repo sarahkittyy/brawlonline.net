@@ -10,12 +10,12 @@ from typing import Callable
 
 import pytest
 
-import patch_sd
-import test_solo_pokemon_modules as SP
 from ppharness import brawl as B
 from ppharness.instance import DolphinInstance, InstanceConfig
-from test_online_game import PLUGIN
+from test_online_game import PLUGIN   # (puts tools/ on the path for patch_sd)
 from test_ranked_sss_portraits import _sym
+import patch_sd  # noqa: E402
+import test_solo_pokemon_modules as SP
 
 pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
 
@@ -67,7 +67,7 @@ def test_random_filter_shown_on_the_grid(dolphin: Callable[..., DolphinInstance]
         c.pad_set(port, {"buttons": ["L", *buttons], "l": 255})
 
     def tap_l(port: int) -> None:
-        B.tap(c, port, ["L"], hold=3, release=2)
+        B.tap(c, port, ["L"], hold=3, release=10)
 
     mario, fox, marth = B.CSS_ID["mario"], B.CSS_ID["fox"], B.CSS_ID["marth"]
     B.css_join(c, 1)
@@ -78,32 +78,33 @@ def test_random_filter_shown_on_the_grid(dolphin: Callable[..., DolphinInstance]
     icons, grey, mats = view()
     assert pool(0) == {mario} and icons > 30 and mats > 0
     assert grey == icons - 2, "all but Mario and '?'"
-    B.step(c, 60)
+    B.step(c, 120)
     assert view()[1] == 0
     hover(0, fox)
     tap_l(0)
     hover(1, marth)
     tap_l(1)
-    B.step(c, 60)
+    B.step(c, 120)
     assert (pool(0), pool(1), view()[1]) == ({mario, fox}, {marth}, 0)
 
-    # Held: the filter of the player who pressed last, for as long as they hold.
+    # Held: the filter of the player who pressed last, for as long as they hold. (Held past the 30
+    # frames of a tap; a frame can be two of the harness's steps.)
     hold(0)
     B.step(c, 50)
     assert view()[1] == icons - 3
     hold(1)
-    B.step(c, 10)
+    B.step(c, 90)
     assert view()[1] == icons - 2
-    c.pad_clear(1)
-    B.step(c, 60)
-    assert view()[1] == icons - 3 and pool(0) == {mario, fox}
+    B.neutral(c, 1)
+    B.step(c, 120)
+    assert (pool(0), pool(1), view()[1]) == ({mario, fox}, {marth}, icons - 3)
     # The coin put down ends it, L held or not.
     hold(0, "A")
     B.step(c, 4)
     hold(0)
     B.step(c, 20)
     assert B.read_css_area(c.read_mem, 0).placed and view()[1] == 0
-    c.pad_clear(0)
+    B.neutral(c, 0)
 
     # Left while it shows: the next character select's grid is plain and the filters are kept.
     hover(0, fox)
@@ -112,7 +113,7 @@ def test_random_filter_shown_on_the_grid(dolphin: Callable[..., DolphinInstance]
     assert view()[1] > 0
     hold(0, "B")
     B.wait_scene(c, [B.Scene.MAIN_MENU], 900)
-    c.pad_clear(0)
+    B.neutral(c, 0)
     B.step(c, 90)
     assert view() == (0, 0, 0)
     B.tap(c, 0, ["A"], hold=4, release=4)
@@ -123,10 +124,10 @@ def test_random_filter_shown_on_the_grid(dolphin: Callable[..., DolphinInstance]
     # '?': held it only shows, tapped it clears.
     hover(0, B.CSS_RANDOM)
     hold(0)
-    B.step(c, 50)
+    B.step(c, 90)
     assert view()[1] == icons - 3
-    c.pad_clear(0)
-    B.step(c, 60)
+    B.neutral(c, 0)
+    B.step(c, 120)
     assert pool(0) == {mario, fox}
     tap_l(0)
     assert (pool(0), pool(1), view()[1]) == (set(), {marth}, 0)

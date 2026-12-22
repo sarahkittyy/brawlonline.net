@@ -471,6 +471,7 @@ namespace OnlineMenu {
     // with whatever the hand was passing (the user's, 2026-10-18).
     extern "C" const u8* g_drawArea;      // the local panel while it shows a random filter's draw (showDraw)
     static int s_drawCostume = 0;         // RANDOM's colour number, back on the panel after it
+    static bool s_drawLocked = false;     // the lock-in is a random filter's draw (lockIn)
     static int placedChar(const u8* area)
     {
         if (!area) return -1;
@@ -856,6 +857,7 @@ namespace OnlineMenu {
         const bool revealFiltered = coin == Build::CSS_RANDOM && !allStar &&
                                     RandomFilter::hasPool(pad >= 0 ? pad : (int)s.startPad);
         const u8 lockCss = (u8)(revealFiltered ? css : coin);
+        s_drawLocked = revealFiltered;
         PPOM::writeLockIn(true, lockCss, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
                           (u8)game, &pv, s.startPad, &ex);
         if (picked >= 0) rememberPanel(playerArea(), LOCAL_PORT, s.startAlt);
@@ -885,8 +887,10 @@ namespace OnlineMenu {
         u8* area = playerArea();
         if (!area) return;
         const bool onRandom = placedChar(area) == Build::CSS_RANDOM;
-        const bool want = l.ready && onRandom && l.cssChar != Build::CSS_RANDOM && l.cssChar != Build::CSS_NONE &&
-                          l.cssChar != 0xFF;
+        // (Combo Mode's Ven also locks in as himself with the coin on '?': no draw, and his panel put
+        // back to RANDOM afterwards lost him.)
+        const bool want = l.ready && s_drawLocked && onRandom && l.cssChar != Build::CSS_RANDOM &&
+                          l.cssChar != Build::CSS_NONE && l.cssChar != 0xFF;
         if (want && g_drawArea != area) {
             s_drawCostume = *(int*)(area + 0x1BC);
             g_drawArea = area;
