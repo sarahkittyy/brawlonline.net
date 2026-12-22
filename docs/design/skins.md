@@ -176,7 +176,7 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 
 - Install reads only the texture entries out of the archive with Range requests
   (ppo-dolphin-install's `remote_zip`), each CRC-checked, into
-  `<netplay User>/Load/Textures/RSBE01/Project+ HD`; a stopped install goes on where it was. The
+  `<netplay User>/Load/Textures/RSBE01-pplus/Project+ HD`; a stopped install goes on where it was. The
   archive's size and the SHA-256 of its file list (sorted "name, CRC, size" lines) are pinned, so
   a changed upload is refused. Names leaving the folder are refused. Then the netplay Dolphin's
   custom textures are turned on (GFX.ini `[Settings] HiresTextures`), and replays and renders use
@@ -187,10 +187,8 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
 
 ## 5. What this branch does not do yet
 
-- Mods other than Project+. The pieces are per build: a mod's card, its game folder, its costume
-  lists (BrawlEx `CSSSlotConfig` / `CosmeticConfig` in Cobalt, REX and Raturdays; vBrawl uses
-  Brawl's own fixed slots), its stage and its fighter table. Skeletons differ between builds for
-  some fighters (research/09-skins.md §12), so checks of a skin are per build too.
+- The live preview of other mods. A skin in another Brawl build's costume plays in the game
+  (skins-library.md §7.2), but it is previewed in Project+.
 - CSS portraits and stock icons of a tried skin, adding costumes past a fighter's list, skins
   online (both players fetching a skin), and import checks.
 - The Dolphin changes need a Dolphin release before the launcher's previews work for players; the

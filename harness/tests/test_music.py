@@ -1,0 +1,215 @@
+"""The player's own music in the game (docs/design/music.md): the launcher's Music tab, from a sound file
+to the match.
+
+- test_an_own_song_plays_and_loops: a WAV of eight tones is imported and made Final Destination's one
+  track, offline, with a second song so long that Project+'s card has no room for it: the game reads a
+  larger card than the file. The match streams the song, its sound is the song's, and past the end of
+  the file it goes on at its start. The card's file is not written.
+- test_only_the_owner_hears_it_online: an Unranked game where one player has it: their game plays it, the
+  other's plays the stage's own, and the confirmed frames agree.
+- test_an_own_song_on_a_mod: the menu's one track on a mod of P+ (PPHARNESS_MOD_FOLDER).
+
+The launcher's example `music_setup` (ppo-music) does the launcher's part: PPHARNESS_MUSIC_SETUP_TOOL, else
+cargo run.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import time
+import wave
+from pathlib import Path
+from typing import Any, Callable, Iterator
+
+import numpy as np
+import pytest
+
+from ppharness import brawl as B
+from ppharness.backend import OnlineBackend
+from ppharness.instance import DolphinInstance, InstanceConfig
+from ppharness.recomp import game_output
+
+from test_online_game import ROOT, _boot, _both, _peer_shown, online_set, ppom  # noqa: E402
+from test_online_unranked import _backend, _search_unranked  # noqa: E402
+import patch_sd  # noqa: E402  (tools/sdcard, on the path from test_online_game)
+
+pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
+
+PLUGIN = Path(os.environ.get("PPHARNESS_PLUGIN") or ROOT / "game-code" / "PPOnline" / "PPOnline.rel")
+RATE = 32000
+TONES = [330, 440, 550, 660, 770, 880, 990, 1100]   # one second each; the whole song loops
+
+
+def _wav(path: Path, sound: np.ndarray) -> Path:
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes((sound * 32767).astype("<i2").tobytes())
+    return path
+
+
+def _tones(path: Path) -> Path:
+    t = np.arange(RATE) / RATE
+    return _wav(path, np.concatenate([0.4 * np.sin(2 * np.pi * hz * t) for hz in TONES]))
+
+
+def music_setup(user_data: Path, online: Path, use: str, build: tuple[str, str], card: Path, *steps: Any) -> dict[str, Any]:
+    """The launcher's part (ppo-music's example music_setup): its answer."""
+    tool = os.environ.get("PPHARNESS_MUSIC_SETUP_TOOL")
+    cmd = [tool] if tool else ["cargo", "run", "-q", "-p", "ppo-music", "--example", "music_setup", "--"]
+    online.mkdir(parents=True, exist_ok=True)
+    args = [s if isinstance(s, str) else json.dumps(s) for s in steps]
+    r = subprocess.run([*cmd, str(user_data), str(online), use, *build, str(card), *args],
+                       cwd=ROOT / "launcher" / "src-tauri", capture_output=True, text=True, encoding="utf-8", timeout=900)
+    assert r.returncode == 0, r.stderr + r.stdout
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def _one_track(*lists: str) -> list[Any]:
+    names = list(lists)
+    return [{"op": "one", "lists": names, "key": "c:$1"}]
+
+
+def _streams(out: str) -> list[str]:
+    return re.findall(r"SDStreamOpen[^\n]*/strm/([^\n]+)\.brstm", out)
+
+
+def _heard(dump: Path, start: int, end: int) -> list[int]:
+    """The strongest frequency of each 0.1 s between two byte offsets of Dolphin's sound dump, where there is one."""
+    with open(dump, "rb") as f:
+        f.seek(start - start % 4)
+        pcm = np.frombuffer(f.read((end - start) // 4 * 4), "<i2").reshape(-1, 2).sum(axis=1).astype(float)
+    n = RATE // 10
+    out = []
+    for i in range(0, len(pcm) - n, n):
+        spec = np.abs(np.fft.rfft(pcm[i:i + n] * np.hanning(n), RATE))
+        if spec.max() > 1e5:
+            out.append(int(spec[200:1300].argmax()) + 200)
+    return out
+
+
+def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gpu_backend: str, tmp_path: Path) -> None:
+    user_data = tmp_path / "launcher"
+    cards = user_data / "skins" / "cards" / "play.json"
+    ini = {"DSP": {"DumpAudio": True, "DumpAudioSilent": True}, "Core": {"WiiSDCardList": str(cards)}}
+    inst = dolphin("music", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend, dolphin_ini=ini),
+                   client_timeout=60.0, boot="netplay")
+    card = inst.create() / "Wii" / "sd.raw"
+    if PLUGIN.exists():
+        patch_sd.patch_image(card, [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    stamp, size = card.stat().st_mtime_ns, card.stat().st_size
+    # Fifty minutes of quiet noise: 110 MB, twice what is free on Project+'s card.
+    noise = np.random.default_rng(1).normal(0, 0.05, 50 * 60 * RATE).clip(-0.9, 0.9)
+    got = music_setup(user_data, inst.user_dir / "Online", "offline", ("pplus", "Project+"), card,
+                      f"import:{_tones(tmp_path / 'tones.wav')}", f"import:{_wav(tmp_path / 'long.wav', noise)}",
+                      *_one_track("Final_Destination"), {"op": "add", "lists": ["Smashville"], "key": "c:$2"})
+    song = got["songs"][0][0]
+    overlay = json.loads(cards.read_text())["cards"][0]["overlay"]
+    head = Path(overlay).read_bytes()[:24]
+    assert head[:8] == b"BOSDOVL3" and int.from_bytes(head[16:24], "little") > size + (50 << 20)
+
+    inst.launch()
+    inst.connect()
+    c: Any = inst.client
+    c.wait_state("running", timeout=120)
+    B.wait_scene(c, [B.Scene.MAIN_MENU], 60 * 90)
+    B.step(c, 120)
+    for buttons in (["B"], ["DUP"], ["A"], ["A"]):        # the ONLINE page -> main menu -> Versus
+        B.tap(c, 0, buttons, hold=4, release=4)
+        B.step(c, 60)
+    B.wait_scene(c, [B.Scene.CSS], 60 * 20)
+    B.step(c, 60)
+    mark = len(game_output(inst))
+    B.start_match_local(c, {0: "mario", 1: "mario"}, stage="final_destination", stocks=4, minutes=3, force_rules=True)
+    dump = sorted((inst.user_dir / "Dump" / "Audio").glob("*dspdump.wav"))[-1]
+    a = dump.stat().st_size
+    # (The song's 8 s nearly three times over.)
+    while dump.stat().st_size < a + 22 * RATE * 4:
+        B.step(c, 30)
+    b = dump.stat().st_size
+    log = game_output(inst)[mark:]
+    c.screenshot(str(tmp_path / "match.png"))
+    inst.stop()
+    assert f"bo/{song}" in _streams(log), _streams(log)
+    heard = _heard(dump, a, b)
+    # Each tone by itself, in order; the fighters' few sounds between them don't count.
+    near = [min(TONES, key=lambda t: abs(t - hz)) for hz in heard if min(abs(t - hz) for t in TONES) <= 6]
+    order = [t for i, t in enumerate(near) if i == 0 or near[i - 1] != t]
+    print("heard", order, len(near), "of", len(heard))
+    assert len(near) > 0.8 * len(heard)
+    past_the_end = [TONES[-1], TONES[0], TONES[1]]
+    assert any(order[i:i + 3] == past_the_end for i in range(len(order))), order
+    assert card.stat().st_mtime_ns == stamp and card.stat().st_size == size
+
+
+@pytest.fixture(scope="module")
+def backend(tmp_path_factory: pytest.TempPathFactory) -> Iterator[OnlineBackend]:
+    yield from _backend(tmp_path_factory)   # Unranked on Smashville and Dream Land
+
+
+@pytest.mark.server
+def test_only_the_owner_hears_it_online(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                        gpu_backend: str, tmp_path: Path) -> None:
+    user_data = tmp_path / "launcher"
+    songs: list[str] = []
+    noise = np.random.default_rng(1).normal(0, 0.05, 50 * 60 * RATE).clip(-0.9, 0.9)
+    long = _wav(tmp_path / "long.wav", noise)
+
+    def own(d: Path) -> None:
+        got = music_setup(user_data, d / "Online", "play", ("pplus", "Project+"), d / "Wii" / "sd.raw",
+                          f"import:{_tones(tmp_path / 'tones.wav')}", f"import:{long}",
+                          *_one_track("Smashville", "Dream_Land"), {"op": "add", "lists": ["Menu"], "key": "c:$2"})
+        songs.append(got["songs"][0][0])
+
+    ua, ub = backend.create_user("musa", "MUSA"), backend.create_user("musb", "MUSB")
+    cards = user_data / "skins" / "cards" / "play.json"
+    a = _boot(dolphin, "mus-a", backend, ua, gpu_backend, "music", "gameplay", tmp_path, before_launch=own,
+              dolphin_ini={"Core": {"WiiSDCardList": str(cards)}})
+    b = _boot(dolphin, "mus-b", backend, ub, gpu_backend, "music", "gameplay", tmp_path)
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    _search_unranked(a)
+    _search_unranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    rep = online_set.play_set([a, b], games=1, mode="unranked")
+    assert rep["games"], rep
+    checks = rep["games"][0]["checksums"]
+    print("checksums", checks)
+    assert checks["mismatches"] == 0 and checks["compared"] > 300, checks
+    streams = [_streams(game_output(g.inst)) for g in (a, b)]
+    for g in (a, b):
+        g.c.mm_cancel()
+    assert f"bo/{songs[0]}" in streams[0] and not any(s.startswith("bo/") for s in streams[1]), streams
+
+
+@pytest.mark.mods_only
+def test_an_own_song_on_a_mod(dolphin: Callable[..., DolphinInstance], gpu_backend: str, tmp_path: Path) -> None:
+    folder = os.environ["PPHARNESS_MOD_FOLDER"]
+    user_data = tmp_path / "launcher"
+    cards = user_data / "skins" / "cards" / "play.json"
+    inst = dolphin("musmod", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
+                                                   dolphin_ini={"Core": {"WiiSDCardList": str(cards)}}), client_timeout=60.0)
+    card = inst.create() / "Wii" / "sd.raw"
+    if PLUGIN.exists():
+        patch_sd.patch_image(card, [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    got = music_setup(user_data, inst.user_dir / "Online", "play", (folder.lower(), folder), card,
+                      f"import:{_tones(tmp_path / 'tones.wav')}", *_one_track("Menu"))
+    inst.launch()
+    inst.connect()
+    c: Any = inst.client
+    c.wait_state("running", timeout=120)
+    B.wait_scene(c, [B.Scene.MAIN_MENU, B.Scene.CSS], 60 * 90)
+    t0 = time.monotonic()
+    want = f"bo/{got['songs'][0][0]}"
+    while want not in _streams(game_output(inst)) and time.monotonic() - t0 < 20:
+        B.step(c, 30)
+    assert want in _streams(game_output(inst)), _streams(game_output(inst))

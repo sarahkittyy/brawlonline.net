@@ -639,7 +639,10 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
   }};
 
   IOS::HLE::SetSDCardSessionStorage(sd_card_session);
-  Common::ScopeGuard sd_card_session_guard{[] { IOS::HLE::SetSDCardSessionStorage(nullptr); }};
+  Common::ScopeGuard sd_card_session_guard{[] {
+    IOS::HLE::SetSDCardSessionStorage(nullptr);
+    IOS::HLE::CloseListedSDCards();
+  }};
 
   // A stop while this thread was still starting (a session reads its whole SD card here, seconds
   // the first time) found no CPU to stop: HW::Init powers the CPU up again, and the game booted

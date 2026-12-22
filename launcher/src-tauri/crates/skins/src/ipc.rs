@@ -28,6 +28,13 @@ pub const SKINS_LIBRARY: &str = "skins_library";
 pub const SKINS_LIBRARY_IMPORT: &str = "skins_libraryImport";
 /// `{ sha256, on }` → `{ skins, folder }`
 pub const SKINS_LIBRARY_ENABLE: &str = "skins_libraryEnable";
+/// `{}` → `{ builds: { id, name }[] }`: the other Brawl builds installed.
+pub const SKINS_BUILDS: &str = "skins_builds";
+/// `{ sha256, build }` → `{ slots: { no, online }[] }`: that build's costumes the skin may replace.
+pub const SKINS_REPLACE_SLOTS: &str = "skins_replaceSlots";
+/// `{ sha256, build, on, no? }` → `{ skins, folder }`: the skin in the place of a costume of that build
+/// (`no` absent: the best one), or off it.
+pub const SKINS_REPLACE: &str = "skins_replace";
 /// `{ sha256 }` → `{ skins, folder }`
 pub const SKINS_LIBRARY_REMOVE: &str = "skins_libraryRemove";
 /// `{ sha256, kind: "csp" | "stc" | "bp" }` → `{ url: string | null }` (a data: URL)

@@ -186,6 +186,16 @@ pub fn card_overlay_args(file: &str) -> Vec<String> {
     vec!["-C".to_string(), format!("Dolphin.Core.WiiSDCardOverlay={file}")]
 }
 
+/// The command line's part for the list of cards with the player's skins and each build's textures
+/// (`[Core] WiiSDCardList`, ppo-skins card_list.rs). Dolphin splits `-C` values at '=': a path with one
+/// is left out.
+pub fn card_list_args(file: &str) -> Vec<String> {
+    if file.contains('=') {
+        return Vec::new();
+    }
+    vec!["-C".to_string(), format!("Dolphin.Core.WiiSDCardList={file}")]
+}
+
 /// The internal resolution a video's height needs: the game's 528 lines scaled to at least it.
 pub fn render_internal_resolution(resolution: ClipResolution) -> u32 {
     resolution.div_ceil(528)

@@ -1,6 +1,6 @@
 //! One-click Project+ HD textures (docs/design/skins.md §4): the P+ team's HD texture pack, from
-//! their GitHub release, unpacked into the netplay User folder's `Load/Textures/RSBE01/Project+ HD`
-//! with Dolphin's custom textures turned on (GFX.ini `[Settings] HiresTextures`, Graphics > Advanced >
+//! their GitHub release, unpacked into the netplay User folder's `Load/Textures/RSBE01-pplus/Project+ HD`
+//! (card_list.rs's texture folder of Project+: `RSBE01` shows in every Brawl build) with Dolphin's custom textures turned on (GFX.ini `[Settings] HiresTextures`, Graphics > Advanced >
 //! Load Custom Textures). Replays and renders read the same folder (playback_textures).
 //!
 //! The archive is never downloaded whole: only its texture entries are read out of it (Range
@@ -19,7 +19,7 @@ pub struct HdPack {
     pub prefix: &'static str,
     /// SHA-256 of its files under `prefix` as sorted "<name>\t<crc32>\t<size>" lines.
     pub listing: &'static str,
-    /// The folder it goes in, in `Load/Textures/RSBE01`.
+    /// The folder it goes in, in Project+'s own texture folder.
     pub folder: &'static str,
 }
 
@@ -36,7 +36,7 @@ pub const PPLUS_HD_PACK: HdPack = HdPack {
 const DONE_FILE: &str = "brawlonline-pack.json";
 
 pub fn pack_folder(netplay_user: &str) -> String {
-    node_path::join(&[netplay_user, "Load", "Textures", "RSBE01", PPLUS_HD_PACK.folder])
+    node_path::join(&[netplay_user, "Load", "Textures", &crate::card_list::texture_folder(crate::library::PPLUS), PPLUS_HD_PACK.folder])
 }
 
 /// The hash `listing` is of.

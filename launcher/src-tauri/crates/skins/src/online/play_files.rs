@@ -14,10 +14,6 @@ use crate::library::LibrarySkin;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Room left free on the card whatever the skins, for the game's own writes in a Play session (they
-/// go to the overlay and are dropped with it; P+ writes no replays to the card online).
-pub const CARD_MARGIN: u64 = 8 * 1024 * 1024;
-
 /// The marker of the player's own skin in CSS slot `slot`: the tag name's UTF-16 units in hex.
 pub fn own_marker(slot: u32) -> String {
     format!("E001{:04X}", 0xE000 | (slot & 0xFFF))

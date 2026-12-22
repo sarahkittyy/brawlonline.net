@@ -44,6 +44,8 @@ pub struct SkinsSetup {
     pub dolphin: Arc<dyn SkinsDolphin>,
     /// `<userData>`.
     pub user_data: String,
+    /// The other Brawl builds installed.
+    pub builds: crate::library_setup::BuildsSource,
 }
 
 #[derive(Deserialize)]
@@ -94,6 +96,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
                 launch_thumbs: Arc::new(move |overlay| d5.launch_skin_thumbs_dolphin(overlay)),
                 render_busy: Arc::new(move || d6.render_busy() || p.is_live()),
                 disc: Arc::new(move || d7.disc()),
+                builds: deps.builds.clone(),
             },
         );
     }

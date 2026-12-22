@@ -10,7 +10,10 @@ other machine plays the base slot, and the game stays the same on both.
   the card, skins.json, the pictures file), so it needs no skin from outside. In an Unranked game the
   owner's machine shows the skin with its battle portrait and stock icons on its own port; the other
   machine's game has nothing of it.
-- test_skins_stay_in_project_plus_across_a_game_switch: a game switched to in place gets no skins.
+- test_skins_across_a_game_switch: a search that switches from Project+ to Cobalt in place; each build
+  reads its own card, with its own skins.
+- test_the_card_stays_as_it_is_with_a_skin_on: the game's writes are kept beside the card.
+- test_skin_in_another_build: vBrawl alone with a skin in the place of one of its costumes.
 
 The skin: PPHARNESS_SKIN_ONLINE (an archive or costume file of Fox; default the Adventure Fox RAR of the
 library's corpus). The launcher's example `play_setup` does the set-up (PPHARNESS_PLAY_SETUP_TOOL, else
@@ -134,12 +137,12 @@ def _skin() -> Path:
     return Path(p)
 
 
-def _play_setup(user_data: Path, card: Path, online: Path, skin: Path) -> str:
+def _play_setup(user_data: Path, card: Path, online: Path, skin: Path, *more: str) -> str:
     tool = os.environ.get("PPHARNESS_PLAY_SETUP_TOOL")
     cmd = [tool] if tool else ["cargo", "run", "-q", "-p", "ppo-skins", "--example", "play_setup", "--"]
     disc = os.environ.get("PPHARNESS_DISC_FOLDER")
     extra = ["--disc", disc] if disc else []
-    r = subprocess.run([*cmd, str(user_data), str(card), str(online), *extra, str(skin)], cwd=LAUNCHER,
+    r = subprocess.run([*cmd, str(user_data), str(card), str(online), *extra, *more, str(skin)], cwd=LAUNCHER,
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, r.stderr + r.stdout
     return r.stdout
@@ -152,14 +155,14 @@ def test_client_side_skin_in_a_direct_game(backend: OnlineBackend, dolphin: Call
     user_data = out / "launcher-user-data"
     shutil.rmtree(user_data, ignore_errors=True)
     user_data.mkdir(parents=True)
-    overlay = user_data / "skins" / "play.overlay"
+    cards = user_data / "skins" / "cards" / "play.json"
     own: list[dict[str, Any]] = []
 
     def set_up(d: Path) -> None:
         report = _play_setup(user_data, d / "Wii" / "sd.raw", d / "Online", skin)
         print(report)
         (out / "play_setup.txt").write_text(report)
-        assert overlay.exists(), report
+        assert json.loads(cards.read_text())["cards"][0]["overlay"], report
         own.extend(json.loads((d / "Online" / "skins.json").read_text())["own"])
         assert own and all(o["online"] for o in own), own
 
@@ -169,7 +172,7 @@ def test_client_side_skin_in_a_direct_game(backend: OnlineBackend, dolphin: Call
 
     a, b, ua, ub = _connected_direct(
         backend, dolphin, gpu_backend, TEST, ("skin", "base"),
-        dolphin_ini=({"Core": {"WiiSDCardOverlay": str(overlay)}}, None),
+        dolphin_ini=({"Core": {"WiiSDCardList": str(cards)}}, None),
         before_launch=(set_up, None),
         on_css=(pick_skin, None))
     # The lock-in carried the base slot: both machines' match setup has game-a's Fox in it.
@@ -264,13 +267,21 @@ def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[...
         g.c.mm_cancel()
 
 
-def test_skins_stay_in_project_plus_across_a_game_switch(backend: OnlineBackend,
-                                                         dolphin: Callable[..., DolphinInstance],
-                                                         gpu_backend: str) -> None:
-    """The launcher's skins are Project+'s. A plays Project+ with a skin on Fox's CSS slot 3 (stock
-    slot 1) and searches Project+ and Cobalt; B searches Cobalt alone, so A's game
-    switches to Cobalt in place. Cobalt's CSS gets no SKINS map (P+'s slots mean nothing there),
-    A's lock-in carries no skin, and the match plays with no port skinned on either machine.
+def _overlaid(inst: DolphinInstance, card: str) -> bool:
+    """Dolphin opened `card` through an overlay of the launcher's list (its log)."""
+    log = inst.log_path.read_text(encoding="utf-8", errors="replace").replace("\\", "/")
+    return f"SD card: {card} with ".replace("\\", "/") in log
+
+
+def test_skins_across_a_game_switch(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                    gpu_backend: str) -> None:
+    """Each build reads its own card through its own overlay, also when a search switches the build in
+    the same Dolphin. A has the skin as an extra costume in Project+ and in the place of Fox's
+    costume 00 in Cobalt (the launcher's card list has both cards). A searches Project+ and
+    Cobalt; B, without skins, searches Cobalt alone, so A's game switches to Cobalt in place, from the
+    snapshot it kept with the same list. Cobalt's CSS gets no SKINS map (Project+'s slots mean nothing
+    there); A sees the skin on the Foxes in costume 00, B the stock ones, and the game stays the
+    same on both.
     Needs PPHARNESS_SG_COBALT (a Cobalt card with this plugin) and PPHARNESS_SG_COBALT_BOOT, as
     test_search_games.py."""
     from test_rooms_game import pick
@@ -278,14 +289,28 @@ def test_skins_stay_in_project_plus_across_a_game_switch(backend: OnlineBackend,
     cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
     if not cobalt or not cobalt_boot:
         pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
+    skin = _skin()
     ua, ub = backend.create_user("skwa", "SKWA"), backend.create_user("skwb", "SKWB")
+    out = ARTIFACTS / "skin-switch"
+    user_data = out / "launcher-user-data"
+    shutil.rmtree(user_data, ignore_errors=True)
+    user_data.mkdir(parents=True)
+    cards = user_data / "skins" / "cards" / "play.json"
+
+    def set_up(d: Path) -> None:
+        print(_play_setup(user_data, d / "Wii" / "sd.raw", d / "Online", skin,
+                          "--build", "cobalt-x", "Cobalt", cobalt, "--no", "0"))
+        made = json.loads(cards.read_text())["cards"]
+        assert len(made) == 2 and all(c.get("overlay") for c in made), made
 
     # A ran Cobalt once (Dolphin keeps a snapshot of it at its menus), then plays Project+.
-    a = _boot_game(dolphin, "sk-sw-a", backend, ua, gpu_backend, cobalt, cobalt_boot, before=_fox_setup())
+    a = _boot_game(dolphin, "sk-sw-a", backend, ua, gpu_backend, cobalt, cobalt_boot, before=set_up,
+                   core={"WiiSDCardList": str(cards)})
     _at_menus(a)
     cobalt_key = a.bridge()["build"]
     assert cobalt_key.startswith("Cobalt:"), cobalt_key
     a.inst.wait_for_log(SWITCH_LOG + r"kept a snapshot of " + re.escape(cobalt_key), timeout=60)
+    assert _overlaid(a.inst, cobalt)
     sk = ppom.read_skins(a.c, ppom.find_block(a.c))
     assert sk is None or sk["map"] == [], sk          # Cobalt: none of P+'s slots
     pplus_card = _card(a)
@@ -294,6 +319,7 @@ def test_skins_stay_in_project_plus_across_a_game_switch(backend: OnlineBackend,
         "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
                   {"key": cobalt_key, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
     _at_menus(a)
+    assert _overlaid(a.inst, pplus_card)
     b = _boot_game(dolphin, "sk-sw-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
     _at_menus(b)
     _queue(b, "unranked")
@@ -301,7 +327,7 @@ def test_skins_stay_in_project_plus_across_a_game_switch(backend: OnlineBackend,
     _queue(a, "unranked")
     pick(a)
     sk = ppom.read_skins(a.c, ppom.find_block(a.c))
-    assert sk is not None and sk["map"] == OWN_MAP, sk
+    assert sk is not None and [m[0] for m in sk["map"]] == [FOX_KIND], sk
 
     n = b.finds()
     b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")
@@ -313,16 +339,118 @@ def test_skins_stay_in_project_plus_across_a_game_switch(backend: OnlineBackend,
     _wait(lambda: a.bridge().get("build") == cobalt_key, 15, "Cobalt's build on A")
     _wait(lambda: a.scene() == "scSelctCharacter", 30, "Cobalt's CSS on A")
     a.steps("wait 90")
+    assert _overlaid(a.inst, cobalt)
+    a.shot("20-cobalt-css-a")
     sk = ppom.read_skins(a.c, ppom.find_block(a.c))
     assert sk is not None and sk["map"] == [] and sk["own_slot"] == 0, sk
     n = a.finds()
     a.press_until("START", lambda: a.finds() > n, "A's search in Cobalt")
     _wait(lambda: a.scene() == "scMelee" and b.scene() == "scMelee", 90, "the match on both")
-    time.sleep(8)
+    _wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" and online_set.gstatus(g.c)["current_frame"] > 400
+                      for g in (a, b)), 120, "the fight on both")
     a.shot("21-cobalt-match-a")
     b.shot("21-cobalt-match-b")
     for g in (a, b):
         s = ppom.read_skins(g.c, ppom.find_block(g.c))
         assert s is not None and s["own_slot"] == 0 and s["pics_want"] == [0, 0, 0, 0], (g.inst.name, s)
-        assert g.bridge()["lost"] == 0
-        assert g.bridge()["build"] == cobalt_key
+    game = online_set.play_game([a, b], 1)
+    print("checksums", game["checksums"])
+    assert game["checksums"]["mismatches"] == 0 and game["checksums"]["compared"] > 300, game["checksums"]
+
+
+def test_the_card_stays_as_it_is_with_a_skin_on(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """With a skin on, the game reads its card through the overlay and the card's file is not written:
+    Dolphin keeps the game's writes (here the dates of the files it opened) in a file, and once it is
+    gone the launcher puts the files the game changed on the card, none here, and nothing of the
+    skin. (A file the game saved: ppo-skins card_writes.rs and Dolphin's SDCardOverlayTest.)"""
+    from ppharness.instance import InstanceConfig
+    skin = _skin()
+    out = ARTIFACTS / "skin-saves"
+    user_data = out / "launcher-user-data"
+    shutil.rmtree(out, ignore_errors=True)
+    user_data.mkdir(parents=True)
+    cards = user_data / "skins" / "cards" / "play.json"
+    cfg = InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
+                         dolphin_ini={"DSP": {"Volume": 0}, "Core": {"WiiSDCardList": str(cards)}})
+    inst = dolphin("sk-saves", config=cfg, client_timeout=60.0, boot="netplay")
+    d = inst.create()
+    card = d / "Wii" / "sd.raw"
+
+    def listing() -> dict[str, int]:
+        with open(card, "rb") as f:
+            return {p: e.size for p, e in fat32.Fat32(f).walk()}
+
+    print(_play_setup(user_data, card, d / "Online", skin))
+    before, stamp = listing(), card.stat().st_mtime_ns
+    writes = user_data / "skins" / "cards" / "pplus.writes"
+    inst.launch()
+    c = inst.connect()
+    st = c.wait_state("running", timeout=120)
+    c.wait_frame(st.frame + 300, timeout_ms=120000)
+    B.boot_to_css(c, 0)
+    time.sleep(3)
+    inst.stop()
+    assert _overlaid(inst, str(card))
+    raw = writes.read_bytes()
+    assert raw[:8] == b"BOSDWRT1" and len(raw) > 8 + 12 + 512, "the game's writes were not kept"
+    assert card.stat().st_mtime_ns == stamp and listing() == before
+    r = subprocess.run([os.environ["PPHARNESS_PLAY_SETUP_TOOL"], str(user_data), "--keep"], capture_output=True, text=True)
+    print(r.stdout, r.stderr)
+    assert r.returncode == 0 and not writes.exists() and not list(writes.parent.glob("*.kept"))
+    assert listing() == before
+    with open(card, "rb") as f:
+        assert not fat32.Fat32(f).check()
+
+
+def test_skin_in_another_build(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """vBrawl started alone (Other Games) with the skin in the place of Fox's costume 00: player 1's Fox
+    wears it, player 2's (another costume) is vBrawl's own (the screenshots). The card is not written.
+    Needs PPHARNESS_VBRAWL (a vBrawl card) and PPHARNESS_VBRAWL_BOOT (its launcher .dol)."""
+    from ppharness.instance import InstanceConfig
+    vbrawl, boot = os.environ.get("PPHARNESS_VBRAWL"), os.environ.get("PPHARNESS_VBRAWL_BOOT")
+    if not vbrawl or not boot:
+        pytest.skip("PPHARNESS_VBRAWL / PPHARNESS_VBRAWL_BOOT not set")
+    skin = _skin()
+    out = ARTIFACTS / "skin-build"
+    user_data = out / "launcher-user-data"
+    shutil.rmtree(out, ignore_errors=True)
+    user_data.mkdir(parents=True)
+    cards = user_data / "skins" / "cards" / "play.json"
+    cfg = InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
+                         dolphin_ini={"DSP": {"Volume": 0}, "Core": {"WiiSDCardList": str(cards)}},
+                         config_args=(f"Dolphin.General.WiiSDCardPath={vbrawl}",))
+    inst = dolphin("sk-build", config=cfg, client_timeout=60.0, boot=boot)
+    d = inst.create()
+    print(_play_setup(user_data, d / "Wii" / "sd.raw", d / "Online", skin,
+                      "--offline", "--build", "vbrawl", "vBrawl", vbrawl, "--no", "0"))
+    assert [c["card"] for c in json.loads(cards.read_text())["cards"]].count(vbrawl) == 1
+    stamp = os.stat(vbrawl).st_mtime_ns
+    inst.launch()
+    c = inst.connect()
+    st = c.wait_state("running", timeout=120)
+    c.wait_frame(st.frame + 300, timeout_ms=120000)
+    # The plugin opens the menus on the ONLINE page, and vBrawl starts there (no boot to the CSS):
+    # back out of it, then Group, Brawl.
+    for _ in range(40):
+        if B.read_scene(c.read_mem).scene is B.Scene.MAIN_MENU:
+            break
+        B.tap(c, 0, ["A"])
+        c.wait_frame(c.status().frame + 40)
+    c.wait_frame(c.status().frame + 120)
+    for buttons, stick in ((["B"], (128, 128)), ([], (0, 128)), ([], (128, 255)), (["A"], (128, 128)), (["A"], (128, 128))):
+        B.tap(c, 0, buttons, hold=4, release=4, main=stick)
+        c.wait_frame(c.status().frame + 70)
+    B.wait_scene(c, [B.Scene.CSS])
+    B.wait_css_ready(c, [0, 1])
+    c.wait_frame(c.status().frame + 180, timeout_ms=60000)
+    B.css_pick_character(c, 0, B.CSS_ID["fox"])
+    B.css_pick_character(c, 1, B.CSS_ID["fox"])
+    c.screenshot(str(out / "css.png"))
+    B.css_start(c, 0)
+    B.sss_pick_stage(c, B.STAGE_KIND["battlefield"], 0)
+    B.wait_match_start(c)
+    c.wait_frame(c.status().frame + 120, timeout_ms=60000)
+    c.screenshot(str(out / "match.png"))
+    assert _overlaid(inst, vbrawl)
+    inst.stop()
+    assert os.stat(vbrawl).st_mtime_ns == stamp

@@ -84,9 +84,18 @@ public:
   bool Write(u64 offset, const u8* src, u64 size) override;
 
   size_t RangeCount() const { return m_ranges.size(); }
+  // FNV-1a of the overlay file.
+  u64 Hash() const { return m_hash; }
+
+  // Keeps the game's writes in the file `path` too, each as it is made, so that the launcher can
+  // put what the game saved on the card once this Dolphin is gone (ppo-skins card_writes.rs). Writes
+  // already in it (this Dolphin's, before it booted the card again) are laid over the card.
+  // "BOSDWRT1", then per write u64 offset, u32 length (little-endian) and the bytes.
+  bool KeepWritesIn(const std::string& path);
 
 private:
   explicit SDCardOverlayStorage(const std::string& card_path);
+  bool Lay(u64 offset, const u8* src, u64 size);
 
   static constexpr u64 SECTOR = 512;
   SDCardFileStorage m_base;
@@ -104,7 +113,26 @@ private:
   std::map<u64, Range> m_ranges;
   std::vector<std::string> m_files;
   std::map<u64, std::array<u8, SECTOR>> m_written;  // by sector
+  u64 m_hash = 0;
+  ::File::IOFile m_journal;
 };
+
+// What the launcher lists of the cards this Dolphin may play (`[Core] WiiSDCardList`, a JSON file:
+// {"version": 1, "cards": [{"card", "size", "time", "overlay", "writes", "textures"}]}). A search of
+// several games switches between builds in place, each with its own card, so an overlay goes with
+// its card and never with the Dolphin. An overlay holds the card's file tables: for a card changed
+// since the list was written (its size, or its time in seconds since 1970) it is not used.
+//
+// The card at `card_path` through its overlay, or nullptr when it has none (the plain image then).
+// Every open of a card until CloseListedSDCards gives the same storage, with the game's writes.
+std::shared_ptr<SDCardStorage> OpenListedSDCard(const std::string& card_path);
+void CloseListedSDCards();
+// The overlay a boot of the card would use, as text ("" when none): what a snapshot of a build must
+// have been made with (Online::GameSwitch).
+std::string ListedSDCardStamp(const std::string& card_path);
+// The card's own folder in Load/Textures ("" when it has none), on top of the game ID's, which every
+// Brawl build shares.
+std::string ListedSDCardTextures(const std::string& card_path);
 
 // The storage of the emulated session about to boot, or nullptr for the image file. Set by
 // Core's emulation thread before the hardware starts and cleared after it shut down.

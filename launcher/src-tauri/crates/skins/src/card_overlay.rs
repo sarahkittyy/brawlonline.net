@@ -18,18 +18,18 @@
 //! for the files is made larger for the game alone (`grow`), as empty as it was past the image's end.
 
 use ppo_brawl_assets::fat32::read_at;
-use ppo_brawl_assets::fat32_writer::{Fat32Volume, VolumeIo};
+use ppo_brawl_assets::fat32_writer::{Fat32Volume, FatDateTime, VolumeIo};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-const SECTOR: u64 = 512;
-const MAGIC: &[u8; 8] = b"BOSDOVL1";
-const MAGIC_V2: &[u8; 8] = b"BOSDOVL2";
+pub(crate) const SECTOR: u64 = 512;
+pub(crate) const MAGIC: &[u8; 8] = b"BOSDOVL1";
+pub(crate) const MAGIC_V2: &[u8; 8] = b"BOSDOVL2";
 pub(crate) const MAGIC_V3: &[u8; 8] = b"BOSDOVL3";
-const LITERAL: u32 = u32::MAX;
+pub(crate) const LITERAL: u32 = u32::MAX;
 /// Dolphin's limit of an overlay's bytes.
 pub const MAX_OVERLAY_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -351,6 +351,10 @@ pub struct CardFile {
     pub data: Vec<u8>,
 }
 
+/// The date of an overlay's files: always the same, so that the same skins on the same card make the
+/// same overlay (a snapshot of the game names the overlay it was made with).
+const MADE: FatDateTime = FatDateTime { year: 2026, month: 1, day: 1, hours: 0, minutes: 0, seconds: 0 };
+
 /// Writes `files` into `card` as an overlay at `out` (the card is only read).
 pub fn write_card_overlay(card: &Path, files: &[CardFile], out: &Path) -> Result<(), String> {
     write_card_overlay_v2(card, files, &[], out)
@@ -362,6 +366,7 @@ pub fn write_card_overlay_v2(card: &Path, files: &[CardFile], virtual_files: &[V
     let sizes = files.iter().map(|f| f.data.len() as u64).chain(virtual_files.iter().map(|v| u64::from(v.size)));
     let io = Arc::new(open_with_room(card, sizes)?);
     let mut volume = Fat32Volume::open_io(Box::new(Shared(io.clone())), true).map_err(|e| e.to_string())?;
+    volume.set_now(Some(MADE));
     let mut hosts: Vec<String> = Vec::new();
     let mut ranges: Vec<(u64, u64, u32, u64)> = Vec::new();
     let written = files.iter().try_for_each(|f| volume.write_file(&f.path, &f.data)).and_then(|()| {

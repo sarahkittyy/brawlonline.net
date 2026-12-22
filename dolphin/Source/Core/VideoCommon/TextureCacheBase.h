@@ -455,6 +455,7 @@ private:
     bool texfmt_overlay_center;
     bool hires_textures;
     bool cache_hires_textures;
+    std::string hires_texture_folder;
     bool copy_cache_enable;
     bool stereo_3d;
     bool efb_mono_depth;

@@ -83,8 +83,21 @@ void HiresTexture::Update()
     return;
   }
 
-  const std::set<std::string> texture_directories = GetTextureDirectoriesForFirstMatchingGameId(
+  const std::set<std::string> shared_directories = GetTextureDirectoriesForFirstMatchingGameId(
       File::GetUserPath(D_HIRESTEXTURES_IDX), SConfig::GetInstance().GetGameIDsForTextures());
+  // Every Brawl build has the disc's game ID, so what is in that folder shows in all of them. The
+  // build's own folder (the launcher's card list) goes on top: its textures are found first.
+  std::vector<std::string> texture_directories;
+  if (const std::string& own = g_ActiveConfig.hires_texture_folder; !own.empty())
+  {
+    if (const std::string path = File::GetUserPath(D_HIRESTEXTURES_IDX) + own;
+        File::IsDirectory(path))
+    {
+      texture_directories.push_back(path);
+    }
+  }
+  texture_directories.insert(texture_directories.end(), shared_directories.begin(),
+                             shared_directories.end());
 
   constexpr auto extensions = std::to_array<std::string_view>({".png", ".dds"});
 

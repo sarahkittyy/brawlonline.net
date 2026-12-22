@@ -240,16 +240,16 @@ def _card(g: Game) -> str:
 
 
 def _boot_game(dolphin: Callable[..., DolphinInstance], name: str, be: OnlineBackend, user, video: str,
-               card: str | None, boot: str | None, before=None) -> Game:
+               card: str | None, boot: str | None, before=None, core: dict | None = None) -> Game:
     """test_online_game._boot with the build's own card and boot file (None: P+'s, the plugin put
-    on the instance's card)."""
+    on the instance's card). `core`: more of Dolphin.ini's [Core]."""
     import shutil
     import patch_sd
     from test_online import _logged_in
     from test_online_game import ARTIFACTS, PLUGIN
     from ppharness.instance import InstanceConfig
     ini = {"Online": {"UseDevServer": True, "MatchmakingPort": be.mm_port, "DevAccountsUrl": be.accounts_url},
-           "Core": {"WiiSDCardAllowWrites": False}}
+           "Core": {"WiiSDCardAllowWrites": False, **(core or {})}}
     cfg = InstanceConfig(cpu_thread=True, video_backend=video, dolphin_ini=ini, standard_controllers=(0, 1),
                          config_args=(f"Dolphin.General.WiiSDCardPath={card}",) if card else ())
     inst = dolphin(name, config=cfg, client_timeout=60.0, boot=boot or "offline")

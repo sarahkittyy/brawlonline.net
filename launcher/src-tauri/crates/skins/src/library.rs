@@ -134,6 +134,10 @@ pub struct LibrarySkin {
     /// The costume's path in what was imported (with `source`, where to find it again).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+    /// The other builds it is on in (their catalog ids), and the number of the costume file it
+    /// replaces there (replace.rs). `enabled` is Project+'s alone.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub replaces: BTreeMap<String, u32>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -269,6 +273,10 @@ impl Library {
             skins: self.skins.clone(),
         })
         .map_err(|e| e.to_string())?;
+        // (Unchanged, it keeps its time: snapshots of the games are made again when it changes.)
+        if std::fs::read(self.folder.join("library.json")).is_ok_and(|have| have == data) {
+            return Ok(());
+        }
         let tmp = self.folder.join("library.json.tmp");
         std::fs::write(&tmp, data).map_err(|e| format!("Could not save the skins list: {e}"))?;
         std::fs::rename(&tmp, self.folder.join("library.json"))
@@ -396,6 +404,7 @@ impl Library {
                 checks,
                 author: None,
                 origin: Some(f.path.clone()),
+                replaces: BTreeMap::new(),
             };
             self.skins.push(skin.clone());
             result.added.push(skin);
@@ -420,6 +429,31 @@ impl Library {
             skin.file_no = None;
         }
         self.save()
+    }
+
+    /// Puts a skin in the place of `build`'s costume `no` of its fighter, instead of another skin
+    /// there; `None` takes it off that build.
+    pub fn set_replace(&mut self, sha256: &str, build: &str, no: Option<u32>) -> Result<(), String> {
+        let skin = self.get(sha256).ok_or("No such skin")?;
+        if no.is_some() && !skin.checks.usable() {
+            return Err("This skin can't be used".into());
+        }
+        let fighter = skin.fighter;
+        for s in &mut self.skins {
+            let same_place = no.is_some() && s.fighter == fighter && s.replaces.get(build) == no.as_ref();
+            if s.sha256 == sha256 || same_place {
+                s.replaces.remove(build);
+            }
+            if let (true, Some(no)) = (s.sha256 == sha256, no) {
+                s.replaces.insert(build.to_owned(), no);
+            }
+        }
+        self.save()
+    }
+
+    /// The costumes of `fighter` that skins replace in `build`, but for the skin `sha256`'s.
+    pub fn replaced(&self, build: &str, fighter: u32, sha256: &str) -> Vec<u32> {
+        self.skins.iter().filter(|s| s.fighter == fighter && s.sha256 != sha256).filter_map(|s| s.replaces.get(build).copied()).collect()
     }
 
     /// Credits `author` on the skins `shas` (an install from a source that names one).

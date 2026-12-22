@@ -235,11 +235,17 @@ pub fn check_costume_within(bytes: &[u8], max_unpacked: usize) -> Result<Costume
         }
         bytes
     };
+    Ok(Costume { stored: bytes.len(), compressed, ..check_unpacked(arc)? })
+}
+
+/// The checks of an unpacked costume (an ARC) alone, whatever its sizes: for a caller that has its own
+/// limits and would pack it only to have it unpacked here.
+pub fn check_unpacked(arc: &[u8]) -> Result<Costume, Refusal> {
     let (models, misc) = check_arc(arc)?;
     if models.is_empty() {
         return Err(Refusal::NoModel);
     }
-    Ok(Costume { stored: bytes.len(), unpacked: arc.len(), compressed, models, misc })
+    Ok(Costume { stored: arc.len(), unpacked: arc.len(), compressed: false, models, misc })
 }
 
 /// A skin's skeletons against the stock costume's it stands in for: as many models, in order, each

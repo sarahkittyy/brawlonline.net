@@ -1,15 +1,17 @@
 //! The Skins page's library endpoints (docs/design/skins-library.md): the player's own skins
-//! (library.rs), the Install list (listing.rs), thumbnails (thumbnail_service.rs), and the overlay
-//! Play starts Project+ with (`play_overlay`).
+//! (library.rs), the Install list (listing.rs), thumbnails (thumbnail_service.rs), and the card list
+//! a Dolphin starts with (`card_list`; card_list.rs), with Project+'s overlay (`play_overlay`).
 
-use crate::card_overlay::write_card_overlay_v2;
+use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles};
+use crate::card_overlay::{room_for_files, write_card_overlay_v2};
 use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
-use crate::fighters::by_kind;
+use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{find_skins, ArchiveFile};
 use crate::ipc::*;
-use crate::library::{ImportResult, Library, SkinSource};
+use crate::library::{ImportResult, Library, SkinSource, PPLUS};
 use crate::listing::{gamebanana_mod, readable_name, BrawlMart, Gamebanana, ListingFile, ListingSort, SkinListing, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
+use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_mart_mod, parse_source, SourceRef};
 use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
@@ -33,20 +35,42 @@ pub fn skins_in_game() -> bool {
     std::env::var("PPO_SKINS_IN_GAME").map_or(true, |v| v != "0")
 }
 
-/// The overlay Play starts Project+ with, written to `<userData>/skins/play.overlay`: the enabled
-/// skins in extra slots of `card` (while [`skins_in_game`]), and under the names the game plugin's tag
-/// records open online (online::play_files). `Online/skins.json` in `online_dir` tells the game of
-/// those slots. `None` when no skin is on.
-pub fn play_overlay(user_data: &Path, card: &Path, online_dir: &Path) -> Result<Option<PathBuf>, String> {
-    let made = make_overlay(user_data, card);
-    // (Also without skins, or when they can't be used: the last start's slots go.)
-    let own = made.as_ref().ok().and_then(|m| m.as_ref()).map_or(&[][..], |(_, own)| own);
-    online_files::write_skins_file(online_dir, own).map_err(|e| format!("Could not write skins.json: {e}"))?;
-    Ok(made?.map(|(file, _)| file))
+/// Writes the list of `builds`' cards a Dolphin starts with, for `use_` (card_list.rs), and answers its
+/// file. `more`: the player's other files for a build's card (their music).
+pub fn card_list(
+    user_data: &Path,
+    online_dir: &Path,
+    builds: &[BuildCard],
+    use_: ListUse,
+    more: &dyn Fn(&BuildCard) -> PlayerFiles,
+) -> Result<PathBuf, String> {
+    let pplus = |build: &BuildCard, out: &Path, more: &PlayerFiles| match use_ {
+        ListUse::Play { .. } => play_overlay(user_data, &build.card, online_dir, out, more),
+        _ => make_overlay(user_data, &build.card, out, more).map(|made| made.is_some()),
+    };
+    write_list(user_data, &open_library(user_data), builds, disc_of_settings().as_ref(), use_, &pplus, more)
 }
 
-/// [`play_overlay`]'s file and the slots in it.
-fn make_overlay(user_data: &Path, card: &Path) -> Result<Option<(PathBuf, Vec<play_files::OwnSlot>)>, String> {
+/// The overlay Play starts Project+ with, written to `out`: the enabled
+/// skins in extra slots of `card` (while [`skins_in_game`]), and under the names the game plugin's tag
+/// records open online (online::play_files). `Online/skins.json` in `online_dir` tells the game of
+/// those slots. `more` goes on the card with them. False when there is nothing to add.
+pub fn play_overlay(user_data: &Path, card: &Path, online_dir: &Path, out: &Path, more: &PlayerFiles) -> Result<bool, String> {
+    let made = make_overlay(user_data, card, out, more);
+    // (Also without skins, or when they can't be used: the last start's slots go.)
+    let own = made.as_ref().ok().and_then(|m| m.as_ref()).map_or(&[][..], |own| own);
+    online_files::write_skins_file(online_dir, own).map_err(|e| format!("Could not write skins.json: {e}"))?;
+    Ok(made?.is_some())
+}
+
+/// Writes [`play_overlay`]'s file; the slots in it.
+fn make_overlay(user_data: &Path, card: &Path, out: &Path, more: &PlayerFiles) -> Result<Option<Vec<play_files::OwnSlot>>, String> {
+    let without_skins = || {
+        if more.is_empty() {
+            return Ok(None);
+        }
+        write_card_overlay_v2(card, &more.files, &more.hosted, out).map(|()| Some(Vec::new()))
+    };
     let mut library = open_library(user_data);
     // Skins added before the card or the disc could show their skeleton, or under older rules.
     match library.recheck(Some(card)) {
@@ -55,11 +79,11 @@ fn make_overlay(user_data: &Path, card: &Path) -> Result<Option<(PathBuf, Vec<pl
         Err(e) => LOG.warn(format!("Play: skins not checked again: {e}")),
     }
     if !skins_in_game() || !library.all().iter().any(|s| s.enabled) {
-        return Ok(None);
+        return without_skins();
     }
     let (fighters, placements) = library.assign(card)?;
     if placements.is_empty() {
-        return Ok(None);
+        return without_skins();
     }
     let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
     let mut skins = Vec::new();
@@ -68,22 +92,21 @@ fn make_overlay(user_data: &Path, card: &Path) -> Result<Option<(PathBuf, Vec<pl
         let [csp, stc, bp] = library.pictures(&p.sha256);
         skins.push(SkinData { placement: p.clone(), pac, csp, stc, bp });
     }
-    let files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
+    let mut files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
     LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
     // The same skins under their marker names, for online matches. P+'s own 2 GB card has about 47 MB
-    // free; the game's writes go to the overlay, which Play drops: CARD_MARGIN (8 MB), or a quarter of
-    // what is free on a fuller card.
-    let free = u64::from(vol.free_clusters()) * vol.cluster_size() as u64;
+    // free; the game sees a larger one when they and the music need it (card_overlay.rs).
     let extra: u64 = files.iter().map(|f| f.data.len() as u64).sum();
-    let room = free.saturating_sub(extra + play_files::CARD_MARGIN.min(free / 4));
+    let room = room_for_files(card)?.saturating_sub(extra + more.size());
     let dir = pictures::pictures_dir(user_data);
     library_pictures(&library, &dir);
     let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
     let play = play_files::plan(PPLUS_ROOT, &placed, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
-    let out = user_data.join("skins").join("play.overlay");
-    write_card_overlay_v2(card, &files, &play.virtual_files, &out)?;
+    files.extend(more.files.iter().cloned());
+    let hosted: Vec<_> = play.virtual_files.iter().chain(&more.hosted).cloned().collect();
+    write_card_overlay_v2(card, &files, &hosted, out)?;
     LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len()));
-    Ok(Some((out, play.own)))
+    Ok(Some(play.own))
 }
 
 /// The pictures files for a match (online::pictures) of the skins turned on that have pictures and
@@ -114,6 +137,8 @@ pub struct LibrarySetup {
     pub user_data: PathBuf,
     /// The launcher's Project+ card.
     pub card: Arc<dyn Fn() -> String + Send + Sync>,
+    /// The other Brawl builds installed.
+    pub builds: BuildsSource,
     pub launch_thumbs: crate::thumbnail_service::LaunchThumbs,
     /// The render Dolphin is another's (a video being made, the live preview showing).
     pub render_busy: Arc<dyn Fn() -> bool + Send + Sync>,
@@ -125,9 +150,30 @@ pub struct LibrarySetup {
 /// [`LibrarySetup::disc`], for every library opened by the endpoints.
 static DISC: std::sync::OnceLock<DiscSource> = std::sync::OnceLock::new();
 
+/// The other Brawl builds installed, as asked now.
+pub type BuildsSource = Arc<dyn Fn() -> Vec<BuildCard> + Send + Sync>;
+
+/// Sets the disc for a tool that uses this module without the endpoints.
+pub fn use_disc(disc: DiscSource) {
+    let _ = DISC.set(disc);
+}
+
+fn disc_of_settings() -> Option<crate::pack::DiscRead> {
+    DISC.get().and_then(|d| d()).map(|(disc, tool)| crate::pack::disc_reader(&disc, Some(&tool)))
+}
+
 fn open_library(user_data: &Path) -> Library {
-    let disc = DISC.get().and_then(|d| d()).map(|(disc, tool)| crate::pack::disc_reader(&disc, Some(&tool)));
-    Library::open(user_data).with_disc(disc)
+    Library::open(user_data).with_disc(disc_of_settings())
+}
+
+/// The costumes of `build` that the skin `sha256` may replace, and the number its file is named after.
+fn replace_slots(library: &Library, build: &BuildCard, sha256: &str) -> Result<(Vec<ReplaceSlot>, Option<u32>), String> {
+    let skin = library.get(sha256).ok_or("No such skin")?;
+    let fighter = by_cosmetic(skin.fighter).ok_or("Unknown fighter")?;
+    let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
+    let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(&build.card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+    let costumes = BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc_of_settings().as_ref())?;
+    Ok((costumes.slots(&pac), named_number(skin.origin.as_deref(), fighter)))
 }
 
 
@@ -145,6 +191,22 @@ struct EnablePayload {
 #[derive(Deserialize)]
 struct ShaPayload {
     sha256: String,
+}
+
+#[derive(Deserialize)]
+struct ReplaceSlotsPayload {
+    sha256: String,
+    build: String,
+}
+
+#[derive(Deserialize)]
+struct ReplacePayload {
+    sha256: String,
+    build: String,
+    on: bool,
+    /// The costume's number; absent: the best one for the skin.
+    #[serde(default)]
+    no: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -358,6 +420,50 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         async move {
             with_library(&l, &u, move |lib| {
                 lib.set_enabled(&sha256, on)?;
+                Ok(skins_json(lib))
+            })
+            .await
+        }
+    });
+
+    let builds = deps.builds.clone();
+    registry.handle(SKINS_BUILDS, move |_: ppo_ipc::Empty| {
+        let builds = builds();
+        async move { Ok(json!({ "builds": builds.iter().map(|b| json!({ "id": b.id, "name": b.name })).collect::<Vec<_>>() })) }
+    });
+
+    let build_of = {
+        let builds = deps.builds.clone();
+        move |id: &str| builds().into_iter().find(|b| b.id == id && b.id != PPLUS).ok_or_else(|| IpcError::new("This game is not installed."))
+    };
+    let (l, u, of) = (lock.clone(), user_data.clone(), build_of.clone());
+    registry.handle(SKINS_REPLACE_SLOTS, move |ReplaceSlotsPayload { sha256, build }| {
+        let (l, u, build) = (l.clone(), u.clone(), of(&build));
+        async move {
+            let build = build?;
+            let slots = with_library(&l, &u, move |lib| replace_slots(lib, &build, &sha256)).await?.0;
+            Ok(json!({ "slots": slots }))
+        }
+    });
+
+    let (l, u, of) = (lock.clone(), user_data.clone(), build_of);
+    registry.handle(SKINS_REPLACE, move |ReplacePayload { sha256, build, on, no }| {
+        let (l, u, build) = (l.clone(), u.clone(), of(&build));
+        async move {
+            let build = build?;
+            with_library(&l, &u, move |lib| {
+                let no = if on {
+                    let (slots, named) = replace_slots(lib, &build, &sha256)?;
+                    let fighter = lib.get(&sha256).map_or(0, |s| s.fighter);
+                    let pick = match no {
+                        Some(no) => slots.iter().find(|s| s.no == no).map(|s| s.no),
+                        None => default_slot(&slots, named, &lib.replaced(&build.id, fighter, &sha256)),
+                    };
+                    Some(pick.ok_or("Can't be used with this fighter.")?)
+                } else {
+                    None
+                };
+                lib.set_replace(&sha256, &build.id, no)?;
                 Ok(skins_json(lib))
             })
             .await

@@ -7,8 +7,10 @@
 #include <optional>
 
 #include "Common/CPUDetect.h"
+#include "Common/CommonPaths.h"
 #include "Common/CommonTypes.h"
 #include "Common/Contains.h"
+#include "Common/FileUtil.h"
 
 #include "Core/CPUThreadConfigCallback.h"
 #include "Core/Config/GraphicsSettings.h"
@@ -16,6 +18,7 @@
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
+#include "Core/IOS/SDIO/SDCardStorage.h"
 #include "Core/Movie.h"
 #include "Core/System.h"
 
@@ -126,6 +129,8 @@ void VideoConfig::Refresh()
   bDumpMipmapTextures = Config::Get(Config::GFX_DUMP_MIP_TEXTURES);
   bDumpBaseTextures = Config::Get(Config::GFX_DUMP_BASE_TEXTURES);
   bHiresTextures = Config::Get(Config::GFX_HIRES_TEXTURES);
+  hires_texture_folder =
+      bHiresTextures ? IOS::HLE::ListedSDCardTextures(File::GetUserPath(F_WIISDCARDIMAGE_IDX)) : "";
   bCacheHiresTextures = Config::Get(Config::GFX_CACHE_HIRES_TEXTURES);
   bDumpEFBTarget = Config::Get(Config::GFX_DUMP_EFB_TARGET);
   bDumpXFBTarget = Config::Get(Config::GFX_DUMP_XFB_TARGET);

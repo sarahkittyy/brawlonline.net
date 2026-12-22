@@ -13,6 +13,8 @@ import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
+import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
@@ -20,7 +22,15 @@ import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
-import type { ImportResult, LibrarySkin, ListingItem, ListingSort, ListingSource } from "@skins/types";
+import type {
+  BrawlBuild,
+  ImportResult,
+  LibrarySkin,
+  ListingItem,
+  ListingSort,
+  ListingSource,
+  ReplaceSlot,
+} from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -47,6 +57,9 @@ type Props = {
   /** Stock icons are in the asset cache (else the fighters' names show). */
   icons: boolean;
 };
+
+/** Project+, where a skin is a costume of its own; in every other build it replaces one of the build's. */
+const PPLUS: BrawlBuild = { id: "pplus", name: "Project+" };
 
 /** The Install list's sources, by the sites' own names. */
 const SOURCES: { source: ListingSource; label: string }[] = [
@@ -85,7 +98,8 @@ const refusalText = (result: ImportResult) => {
 /**
  * The player's skins (docs/design/skins-library.md): Install (a site's skins of the fighter, a page at a time as
  * the list scrolls) and Downloaded (the library, every fighter's), as tiles or a list. A switch turns a skin on: it
- * is an extra costume on the character select screen from the next game start. Thumbnails are the game's own
+ * is an extra costume on the character select screen from the next game start. In the other Brawl builds (the
+ * game picked in the toolbar) it takes the place of one of the build's costumes instead. Thumbnails are the game's own
  * pictures of the skins, made as their tiles come into view.
  */
 export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
@@ -95,6 +109,9 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
   const [folder, setFolder] = useState("");
   /** Turned on or off since the page opened: they change at the next game start. */
   const [changed, setChanged] = useState<Set<string>>(new Set());
+  const [builds, setBuilds] = useState<BrawlBuild[]>([]);
+  /** The game the switches are for. */
+  const [build, setBuild] = useState(PPLUS.id);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -106,6 +123,7 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
 
   useEffect(() => {
     void window.launcher.skins.library().then(apply);
+    void window.launcher.skins.builds().then(setBuilds);
   }, [apply]);
 
   const added = (result: ImportResult) => {
@@ -130,15 +148,27 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
   const toggle = (skin: LibrarySkin, on: boolean) => {
     setChanged((was) => {
       const next = new Set(was);
-      if (next.has(skin.sha256)) {
-        next.delete(skin.sha256);
+      const key = changeKey(build, skin.sha256);
+      if (next.has(key)) {
+        next.delete(key);
       } else {
-        next.add(skin.sha256);
+        next.add(key);
       }
       return next;
     });
+    void (
+      build === PPLUS.id
+        ? window.launcher.skins.enableSkin(skin.sha256, on)
+        : window.launcher.skins.replaceCostume(skin.sha256, build, on)
+    )
+      .then(apply)
+      .catch((e: Error) => setError(e.message));
+  };
+
+  const replace = (skin: LibrarySkin, no: number) => {
+    setChanged((was) => new Set(was).add(changeKey(build, skin.sha256)));
     void window.launcher.skins
-      .enableSkin(skin.sha256, on)
+      .replaceCostume(skin.sha256, build, true, no)
       .then(apply)
       .catch((e: Error) => setError(e.message));
   };
@@ -177,6 +207,22 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
         </Tabs>
         <ClientSideMark />
         <span className={styles.spacer} />
+        {tab === "downloaded" && builds.length > 0 && (
+          <Select
+            size="small"
+            variant="standard"
+            disableUnderline={true}
+            value={build}
+            onChange={(e) => setBuild(e.target.value)}
+            inputProps={{ "data-testid": "skins-build" }}
+          >
+            {[PPLUS, ...builds].map((b) => (
+              <MenuItem key={b.id} value={b.id}>
+                {b.name}
+              </MenuItem>
+            ))}
+          </Select>
+        )}
         <IconButton
           size="small"
           aria-label={Messages.tiles()}
@@ -226,10 +272,12 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
       {tab === "downloaded" ? (
         <Downloaded
           skins={ordered}
+          build={build}
           view={view}
           changed={changed}
           icons={icons}
           onToggle={toggle}
+          onReplace={replace}
           onRemove={remove}
           onPreview={(s) => onPreview(s, `${folder}/${s.sha256}.pac`)}
         />
@@ -272,17 +320,73 @@ const useThumbnails = () => {
   return { thumbs, want };
 };
 
+/** A build's switch of a skin, in `changed`. */
+const changeKey = (build: string, sha256: string) => `${build}:${sha256}`;
+
+type ReplacedCostumeProps = { skin: LibrarySkin; build: string; no: number; onPick: (no: number) => void };
+
+/** The costume a skin replaces in a build, by its file's number; the others it may replace, when opened. */
+const ReplacedCostume = ({ skin, build, no, onPick }: ReplacedCostumeProps) => {
+  const [slots, setSlots] = useState<ReplaceSlot[]>([{ no, online: true }]);
+  const { sha256 } = skin;
+  useEffect(() => {
+    let live = true;
+    void window.launcher.skins.replaceSlots(sha256, build).then((s) => live && setSlots(s));
+    return () => {
+      live = false;
+    };
+  }, [sha256, build]);
+  const offline = slots.some((s) => s.no === no && !s.online);
+  return (
+    <>
+      {offline && (
+        <Tooltip title={Messages.offlineOnly()}>
+          <WifiOffIcon fontSize="small" className={styles.mark} data-testid="skin-offline-only" />
+        </Tooltip>
+      )}
+      <Select
+        size="small"
+        variant="standard"
+        disableUnderline={true}
+        value={slots.some((s) => s.no === no) ? String(no) : ""}
+        onChange={(e) => onPick(Number(e.target.value))}
+        inputProps={{ "data-testid": "skin-replaces" }}
+      >
+        {slots.map((s) => (
+          <MenuItem key={s.no} value={String(s.no)}>
+            {String(s.no).padStart(2, "0")}
+            {!s.online && <WifiOffIcon fontSize="inherit" className={styles.mark} />}
+          </MenuItem>
+        ))}
+      </Select>
+    </>
+  );
+};
+
 type DownloadedProps = {
   skins: LibrarySkin[];
+  /** The game the switches are for (`BrawlBuild.id`). */
+  build: string;
   view: LibraryView;
   changed: Set<string>;
   icons: boolean;
   onToggle: (skin: LibrarySkin, on: boolean) => void;
+  onReplace: (skin: LibrarySkin, no: number) => void;
   onRemove: (skin: LibrarySkin) => void;
   onPreview: (skin: LibrarySkin) => void;
 };
 
-const Downloaded = ({ skins, view, changed, icons, onToggle, onRemove, onPreview }: DownloadedProps) => {
+const Downloaded = ({
+  skins,
+  build,
+  view,
+  changed,
+  icons,
+  onToggle,
+  onReplace,
+  onRemove,
+  onPreview,
+}: DownloadedProps) => {
   const { thumbs, want } = useThumbnails();
   const usable = useMemo(() => skins.filter(skinUsable), [skins]);
   const shown = useCallback(
@@ -300,6 +404,8 @@ const Downloaded = ({ skins, view, changed, icons, onToggle, onRemove, onPreview
 
   const tile = (skin: LibrarySkin) => {
     const ok = skinUsable(skin);
+    const pplus = build === PPLUS.id;
+    const replaces = skin.replaces?.[build];
     const thumb = thumbs[skin.sha256];
     const picture = (
       <button type="button" className={styles.thumb} onClick={() => ok && onPreview(skin)} disabled={!ok}>
@@ -318,12 +424,15 @@ const Downloaded = ({ skins, view, changed, icons, onToggle, onRemove, onPreview
     );
     const actions = (
       <>
-        {ok && skin.checks.verdict && !skinOnline(skin) && (
+        {pplus && ok && skin.checks.verdict && !skinOnline(skin) && (
           <Tooltip title={Messages.offlineOnly()}>
             <WifiOffIcon fontSize="small" className={styles.mark} data-testid="skin-offline-only" />
           </Tooltip>
         )}
-        {changed.has(skin.sha256) && (
+        {replaces !== undefined && (
+          <ReplacedCostume skin={skin} build={build} no={replaces} onPick={(no) => onReplace(skin, no)} />
+        )}
+        {changed.has(changeKey(build, skin.sha256)) && (
           <Tooltip title={Messages.nextStart(skin.name)}>
             <RestartAltIcon fontSize="small" className={styles.pending} data-testid="skin-next-start" />
           </Tooltip>
@@ -331,7 +440,7 @@ const Downloaded = ({ skins, view, changed, icons, onToggle, onRemove, onPreview
         {ok ? (
           <Switch
             size="small"
-            checked={skin.enabled}
+            checked={pplus ? skin.enabled : replaces !== undefined}
             onChange={(_, on) => onToggle(skin, on)}
             inputProps={{ "aria-label": skin.name }}
           />

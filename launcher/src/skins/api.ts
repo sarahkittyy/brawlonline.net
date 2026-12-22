@@ -1,5 +1,6 @@
 /* eslint-disable import/no-default-export */
 import {
+  ipc_skinsBuilds,
   ipc_skinsHdCancel,
   ipc_skinsHdInstall,
   ipc_skinsHdProgressEvent,
@@ -14,6 +15,8 @@ import {
   ipc_skinsListing,
   ipc_skinsListingInstall,
   ipc_skinsPreview,
+  ipc_skinsReplace,
+  ipc_skinsReplaceSlots,
   ipc_skinsSetCustomTextures,
   ipc_skinsSlotCount,
   ipc_skinsStopPreview,
@@ -70,6 +73,18 @@ const skinsApi: SkinsApi = {
   },
   async removeSkin(sha256) {
     const { result } = await ipc_skinsLibraryRemove.renderer!.trigger({ sha256 });
+    return result;
+  },
+  async builds() {
+    const { result } = await ipc_skinsBuilds.renderer!.trigger({});
+    return result.builds;
+  },
+  async replaceSlots(sha256, build) {
+    const { result } = await ipc_skinsReplaceSlots.renderer!.trigger({ sha256, build });
+    return result.slots;
+  },
+  async replaceCostume(sha256, build, on, no) {
+    const { result } = await ipc_skinsReplace.renderer!.trigger({ sha256, build, on, no });
     return result;
   },
   async skinPicture(sha256, kind) {

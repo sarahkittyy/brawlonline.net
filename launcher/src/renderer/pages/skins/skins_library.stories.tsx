@@ -64,6 +64,20 @@ const stub: Partial<SkinsApi> = {
   async removeSkin() {
     return { skins: LIBRARY, folder: "C:/skins/library" };
   },
+  async builds() {
+    return [{ id: "cobalt-x", name: "Cobalt X" }];
+  },
+  async replaceSlots() {
+    return [
+      { no: 0, online: true },
+      { no: 1, online: false },
+    ];
+  },
+  async replaceCostume(sha256, build, on, no = 0) {
+    const at = LIBRARY.findIndex((s) => s.sha256 === sha256);
+    LIBRARY[at] = { ...LIBRARY[at], replaces: on ? { [build]: no } : {} };
+    return { skins: [...LIBRARY], folder: "C:/skins/library" };
+  },
   async importSkins() {
     return { added: [], refused: [{ reason: "noCostume" }] };
   },

@@ -3,10 +3,11 @@
 use super::closing::from_dolphin;
 use super::emissary_launch::{exit_code_hex, signal_text, EmissaryGame};
 use super::playback::netplay_test_mode;
-use super::{error_text, DolphinManager, ManagerResult, LOG};
+use super::{error_text, CardListUse, DolphinManager, ManagerResult, LOG};
 use crate::instance::{DolphinInstance, SpawnOptions};
 use futures::FutureExt;
-use ppo_dolphin_base::netplay_args::{build_netplay_dolphin_args, card_overlay_args, NetplayArgsInput};
+use ppo_common::online_games::PPLUS_ONLINE_GAME;
+use ppo_dolphin_base::netplay_args::{build_netplay_dolphin_args, NetplayArgsInput};
 use ppo_dolphin_base::repeat_play::{repeats_start, NetplayStart};
 use ppo_dolphin_base::room_handoff::clear_room_request;
 use ppo_dolphin_base::types::{
@@ -98,6 +99,7 @@ impl DolphinManager {
         self.assert_not_moving()?;
         self.assert_no_brawlback_match()?;
         self.launch_gate().await?;
+        self.keep_card_writes().await;
 
         let netplay_installation = self.get_installation(DolphinLaunchType::Netplay);
         self.repair_bundled_dolphin().await?;
@@ -174,15 +176,10 @@ impl DolphinManager {
             test_mode: netplay_test_mode(&test_mode),
         })
         .map_err(from_dolphin)?;
-        // The player's own skins (card 2202): extra CSS slots through a read-only overlay of the card. One
-        // that can't be made leaves the game as it is.
-        let overlay = self.state().play_card_overlay.clone();
-        if let (Some(make), Some(sd)) = (overlay, sd_card_image.as_deref().filter(|sd| launch_game_on_play && !sd.is_empty())) {
-            match make(sd.to_owned()).await {
-                Ok(Some(file)) => params.extend(card_overlay_args(&file)),
-                Ok(None) => {}
-                Err(e) => LOG.error(format!("The skins were left out: {e}")),
-            }
+        // The player's own skins, on a read-only overlay of each build's card (a search may switch builds).
+        if let Some(sd) = sd_card_image.as_deref().filter(|sd| launch_game_on_play && !sd.is_empty()) {
+            let card = (PPLUS_ONLINE_GAME.to_owned(), sd.to_owned());
+            params.extend(self.build_cards_args(CardListUse::Play { running: false }, Some(card)).await);
         }
         LOG.info(format!("Launching dolphin at path: {dolphin_path} {}", params.join(" ")));
 
@@ -234,6 +231,7 @@ impl DolphinManager {
                 LOG.warn(format!("Dolphin exit code: {}{}", exit_code_hex(exit_code), if on_purpose { " (closed for a Brawlback match)" } else { "" }));
                 LOG.warn(format!("Dolphin exit signal: {}", signal_text(signal.as_deref())));
                 manager.netplay_exit_logged(&closed);
+                manager.keep_card_writes().await;
                 if !on_purpose {
                     manager.keep_crash_log(&user_folder, exit_code, signal.as_deref()).await;
                 }

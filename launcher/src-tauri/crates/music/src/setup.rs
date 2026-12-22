@@ -179,7 +179,7 @@ impl Music {
         }))
     }
 
-    fn change(&self, id: &str, op: Option<Op>) -> Result<Value, String> {
+    pub fn change(&self, id: &str, op: Option<Op>) -> Result<Value, String> {
         let build = self.build(id)?;
         let card = self.card(&build)?;
         let mut turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
@@ -319,7 +319,7 @@ impl Music {
         self.library().add(got.bytes, &got.file, &got.from).map(added_json)
     }
 
-    fn import(&self, paths: &[String]) -> Result<Value, String> {
+    pub fn import(&self, paths: &[String]) -> Result<Value, String> {
         let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
         let (mut added, mut refused) = (Vec::new(), Vec::new());
         let mut songs = self.library();

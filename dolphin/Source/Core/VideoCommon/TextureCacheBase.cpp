@@ -153,9 +153,13 @@ void TextureCacheBase::Invalidate()
 
 void TextureCacheBase::OnConfigChanged(const VideoConfig& config)
 {
+  // Another build's card in place (Online::GameSwitch): its own textures instead of the last one's.
+  const bool other_folder = config.hires_texture_folder != m_backup_config.hires_texture_folder;
   if (config.bHiresTextures != m_backup_config.hires_textures ||
-      config.bCacheHiresTextures != m_backup_config.cache_hires_textures)
+      config.bCacheHiresTextures != m_backup_config.cache_hires_textures || other_folder)
   {
+    if (other_folder)
+      HiresTexture::Clear();
     HiresTexture::Update();
   }
 
@@ -166,7 +170,7 @@ void TextureCacheBase::OnConfigChanged(const VideoConfig& config)
   if (config.iSafeTextureCache_ColorSamples != m_backup_config.color_samples ||
       config.bTexFmtOverlayEnable != m_backup_config.texfmt_overlay ||
       config.bTexFmtOverlayCenter != m_backup_config.texfmt_overlay_center ||
-      config.bHiresTextures != m_backup_config.hires_textures ||
+      config.bHiresTextures != m_backup_config.hires_textures || other_folder ||
       config.bEnableGPUTextureDecoding != m_backup_config.gpu_texture_decoding ||
       config.bDisableCopyToVRAM != m_backup_config.disable_vram_copies ||
       config.bArbitraryMipmapDetection != m_backup_config.arbitrary_mipmap_detection ||
@@ -257,6 +261,7 @@ void TextureCacheBase::SetBackupConfig(const VideoConfig& config)
   m_backup_config.texfmt_overlay_center = config.bTexFmtOverlayCenter;
   m_backup_config.hires_textures = config.bHiresTextures;
   m_backup_config.cache_hires_textures = config.bCacheHiresTextures;
+  m_backup_config.hires_texture_folder = config.hires_texture_folder;
   m_backup_config.stereo_3d = config.stereo_mode != StereoMode::Off;
   m_backup_config.efb_mono_depth = config.bStereoEFBMonoDepth;
   m_backup_config.gpu_texture_decoding = config.bEnableGPUTextureDecoding;

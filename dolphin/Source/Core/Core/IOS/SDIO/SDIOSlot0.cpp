@@ -126,6 +126,11 @@ void SDIOSlot0Device::OpenInternal()
   }
 
   const std::string filename = File::GetUserPath(F_WIISDCARDIMAGE_IDX);
+  if (auto listed = OpenListedSDCard(filename))
+  {
+    m_card = std::move(listed);
+    return;
+  }
   m_card = std::make_shared<SDCardFileStorage>(filename);
   if (!m_card->IsOpen())
   {

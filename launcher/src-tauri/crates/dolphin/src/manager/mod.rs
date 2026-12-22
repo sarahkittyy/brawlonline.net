@@ -200,9 +200,26 @@ pub type GameReleasesFn =
     Arc<dyn Fn() -> BoxFuture<'static, ManagerResult<Vec<ppo_dolphin_games::types::KeptRelease>>> + Send + Sync>;
 /// `launchGate`: runs before a new Dolphin starts and throws to stop it.
 pub type LaunchGateFn = Arc<dyn Fn() -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>;
-/// `playCardOverlay` (ppo-skins' library, card 2202): given Project+'s card, writes the overlay the Play
-/// Dolphin starts with and returns its path, `None` when there is nothing to add.
-pub type PlayCardOverlayFn = Arc<dyn Fn(String) -> BoxFuture<'static, Result<Option<String>, String>> + Send + Sync>;
+/// What a card list is for (ppo-skins card_list.rs `ListUse`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CardListUse {
+    /// Online. `running`: for the Dolphin that is open already.
+    Play { running: bool },
+    Offline,
+    Snapshot,
+    /// The builds' texture folders alone (replays, Other Games rooms).
+    Textures,
+}
+/// The player's skins on the cards of the Brawl builds, and each build's own textures (ppo-skins).
+pub trait BuildCards: Send + Sync {
+    /// Writes the list a Dolphin starts with; its file. `card`: the build (its id in the games
+    /// catalog, "pplus") and the card it plays, when that isn't the installed game's own.
+    fn list(&self, for_: CardListUse, card: Option<(String, String)>) -> BoxFuture<'static, Result<String, String>>;
+    /// Puts what the game saved in the last Dolphin on its card. No Dolphin has a card open.
+    fn keep_written(&self) -> BoxFuture<'static, ()>;
+    /// Changes when the skins do (a file's size and time).
+    fn stamp(&self) -> BoxFuture<'static, String>;
+}
 /// `replayPathRebaser`: points the replay database's rows at a moved folder.
 pub type ReplayPathRebaserFn = Arc<dyn Fn(FolderMove) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>;
 /// `emissary`: EmissaryRecomp (ppo-emissary).
@@ -328,8 +345,8 @@ pub(crate) struct State {
     /// Runs before a new Dolphin starts and throws to stop it (the launcher's update check). `None`: only
     /// the default's snapshot makers' stop (any launch stops a snapshot maker first, snapshot_makers).
     pub launch_gate: Option<LaunchGateFn>,
-    /// The player's own skins as extra CSS slots of the Play Dolphin's Project+ (set_play_card_overlay).
-    pub play_card_overlay: Option<PlayCardOverlayFn>,
+    /// The player's skins and each build's textures (set_build_cards).
+    pub build_cards: Option<Arc<dyn BuildCards>>,
     /// Room watch's clips in the open netplay game (followRoomWatchClips).
     pub room_watch_files: Option<Arc<RoomWatchFiles>>,
     pub render_queue: Option<RenderQueue>,
@@ -384,7 +401,7 @@ impl State {
             replay_path_rebaser: None,
             install_folder_rescue: None,
             launch_gate: None,
-            play_card_overlay: None,
+            build_cards: None,
             room_watch_files: None,
             render_queue: None,
             snapshot_makers: None,
@@ -667,10 +684,45 @@ impl DolphinManager {
         self.state().launch_gate = Some(gate);
     }
 
-    /// Project+ started by Play reads its card through the overlay `make` writes (the player's own skins,
-    /// ppo-skins' library). The card itself is never written.
-    pub fn set_play_card_overlay(&self, make: PlayCardOverlayFn) {
-        self.state().play_card_overlay = Some(make);
+    /// The Brawl builds read their cards through the overlays `cards` writes (the player's skins). The
+    /// cards themselves only get what the game saves.
+    pub fn set_build_cards(&self, cards: Arc<dyn BuildCards>) {
+        self.state().build_cards = Some(cards);
+    }
+
+    /// The command line's part for a Dolphin that plays Brawl builds: nothing when the list can't be
+    /// made (the game then plays as it is).
+    pub(crate) async fn build_cards_args(&self, for_: CardListUse, card: Option<(String, String)>) -> Vec<String> {
+        let Some(cards) = self.state().build_cards.clone() else { return Vec::new() };
+        match cards.list(for_, card).await {
+            Ok(file) => ppo_dolphin_base::netplay_args::card_list_args(&file),
+            Err(e) => {
+                LOG.error(format!("The skins were left out: {e}"));
+                Vec::new()
+            }
+        }
+    }
+
+    /// [`BuildCards::stamp`]: empty without skins.
+    pub(crate) async fn build_cards_stamp(&self) -> String {
+        let cards = self.state().build_cards.clone();
+        match cards {
+            Some(cards) => cards.stamp().await,
+            None => String::new(),
+        }
+    }
+
+    /// What the game saved in the last netplay Dolphin goes on its card (with skins on, it was kept
+    /// beside): when it closes, and before the next one's card is made ready, for a launcher that was
+    /// closed first.
+    pub(crate) async fn keep_card_writes(&self) {
+        let cards = {
+            let state = self.state();
+            state.build_cards.clone().filter(|_| state.netplay_dolphin_instance.is_none())
+        };
+        if let Some(cards) = cards {
+            cards.keep_written().await;
+        }
     }
 
     /// `this.launchGate()`: a running snapshot maker stops first, then the gate set (if any).
