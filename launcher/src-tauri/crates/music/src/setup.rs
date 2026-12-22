@@ -49,11 +49,13 @@ pub struct MusicSetup {
 }
 
 type Stamp = (PathBuf, u64, Option<SystemTime>);
+type Read = Arc<Mutex<Option<(Stamp, Arc<CardMusic>)>>>;
 
 pub struct Music {
     deps: MusicSetup,
-    /// Each build's card as it was read, until the card changes.
-    cards: Mutex<HashMap<String, (Stamp, Arc<CardMusic>)>>,
+    /// Each build's card as it was read, until the card changes. A lock each: the first read of a card can take
+    /// half a minute, which the other builds don't wait for.
+    cards: Mutex<HashMap<String, Read>>,
     /// The changes and the library are read, changed and saved one at a time.
     turn: Mutex<HashMap<String, Vec<GameMusic>>>,
 }
@@ -138,14 +140,15 @@ impl Music {
     fn card(&self, build: &Build) -> Result<Arc<CardMusic>, String> {
         let meta = ppo_common::fs_stat::metadata(&build.card).map_err(|e| format!("Could not read the SD card: {e}"))?;
         let stamp = (build.card.clone(), meta.len(), meta.modified().ok());
-        let mut cards = self.cards.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, known)) = cards.get(&build.id).filter(|(s, _)| *s == stamp) {
+        let of_build = self.cards.lock().unwrap_or_else(|e| e.into_inner()).entry(build.id.clone()).or_default().clone();
+        let mut last = of_build.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, known)) = last.as_ref().filter(|(s, _)| *s == stamp) {
             return Ok(known.clone());
         }
         let start = std::time::Instant::now();
         let read = Arc::new(card::read(&Music::volume(build)?, &build.id, &build.folder)?);
         LOG.info(format!("{}: {} stages, {} lists read in {:?}", build.name, read.stages.len(), read.lists.len(), start.elapsed()));
-        cards.insert(build.id.clone(), (stamp, read.clone()));
+        *last = Some((stamp, read.clone()));
         Ok(read)
     }
 

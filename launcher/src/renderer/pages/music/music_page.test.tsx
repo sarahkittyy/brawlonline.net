@@ -7,6 +7,7 @@ import { MusicPage } from "./music_page";
 import { oddsForOrder, playing, useMusic } from "./music_store";
 import { looped } from "./player";
 import { together } from "./stage_view";
+import { placesOf } from "./stages";
 
 let changes: MusicChange[] = [];
 
@@ -29,6 +30,24 @@ const openBattlefield = async () => {
   fireEvent.click(await screen.findByTestId("music-stage-1"));
   await screen.findByTestId("music-stage");
 };
+
+describe("the stages of a build", () => {
+  const names = (build: string) => placesOf({ ...fixtureState(), build }, "Menu").map((p) => p.name);
+
+  it("have that build's own names", () => {
+    const at7 = [{ id: 7, layouts: [{ keys: [""], list: "Smashville" }] }];
+    const name = (build: string) => placesOf({ ...fixtureState(), build, stages: at7 }, "Menu")[0].name;
+    expect(name("pplus")).toBe("Kongo Jungle");
+    expect(name("cobalt-x")).toBe("Dive to the Heart");
+    for (const build of ["vbrawl", "rex", "rex-raturdays-te", "combo-mode"]) {
+      expect(names(build)).toContain("Battlefield");
+    }
+  });
+
+  it("have their lists' names in a build whose stage select is not known", () => {
+    expect(names("a-new-mod").slice(0, 2)).toEqual(["Battlefield", "Final Destination"]);
+  });
+});
 
 describe("the odds an order needs", () => {
   const rows = (...odds: number[]) => odds.map((o, i) => ({ key: `${i}`, title: "", odds: o, on: true }));

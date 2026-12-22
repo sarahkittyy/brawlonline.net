@@ -48,7 +48,11 @@
 }
 
 .builds {
-  max-width: 150px;
+  max-width: 118px;
+}
+
+.builds [role="combobox"] {
+  padding: 0 26px 0 10px;
 }
 
 .search > div {
@@ -60,8 +64,8 @@
 }
 
 .search {
-  flex: 6 1 104px;
-  min-width: 104px;
+  flex: 6 1 80px;
+  min-width: 80px;
   max-width: 170px;
 }
 
