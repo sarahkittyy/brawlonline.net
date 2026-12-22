@@ -1,8 +1,7 @@
 import type { HighlightPlayer, ReplayHighlight } from "@replays/highlights/types";
-import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { resetGameCharacterIcons, useEnsureGameCharacterIcons } from "@/lib/utils";
+import { loadGameCharacterIcons, resetGameCharacterIcons } from "@/lib/utils";
 import { useGameAssets } from "@/styles/game_theme";
 
 import { clipVideoName, comboVideoName, highlightPlayers } from "./render_names";
@@ -81,10 +80,8 @@ describe("highlight players", () => {
       useGameAssets.setState({
         state: { manifest: { extractedAt: "2026-12-09T00:00:00Z", stocks: {} } } as never,
       });
-      renderHook(() => useEnsureGameCharacterIcons("rex-raturdays-1.2.0"));
-      await act(async () => {
-        await Promise.resolve();
-      });
+      // (As the playback window's Render does, where no icon of the game may have been shown.)
+      await loadGameCharacterIcons("rex-raturdays-1.2.0");
 
       expect(clipVideoName(row(), modPlayers, file, "rex-raturdays-1.2.0")).toBe(
         "2026-11-21 2010 amy (Cloud) vs t3o7 (Excitebike)",

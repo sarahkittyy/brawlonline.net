@@ -29,6 +29,7 @@ import { clsx } from "clsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ShellMessages } from "@/app/shell/shell.messages";
+import { CharacterNameTooltip } from "@/components/character_name_tooltip";
 import { Flag } from "@/components/flag/flag";
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
 import { RowTooltip } from "@/components/row_tooltip";
@@ -715,7 +716,11 @@ const LiveStock = ({
   const src = getGameCharacterIcon(game.build, player.characterId, player.costume);
   const name = getGameCharacterName(game.build, player.characterId);
   if (src) {
-    return <img className={className} src={src} alt={name ?? ""} title={name} />;
+    return (
+      <CharacterNameTooltip name={name}>
+        <img className={className} src={src} alt={name ?? ""} />
+      </CharacterNameTooltip>
+    );
   }
   return (
     <span className={clsx(className, styles.stockPlaceholder)} data-testid="stock-placeholder">

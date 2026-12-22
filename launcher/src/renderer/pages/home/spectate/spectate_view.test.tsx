@@ -719,19 +719,23 @@ describe("SpectateView", () => {
       expect(
         imgs.map((img) => ({
           src: img.getAttribute("src"),
-          title: img.getAttribute("title"),
+          name: img.getAttribute("aria-label"),
           alt: img.getAttribute("alt"),
         })),
       ).toEqual(
         expect.arrayContaining([
-          { src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/79.png", title: "Cloud", alt: "Cloud" },
+          { src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/79.png", name: "Cloud", alt: "Cloud" },
           {
             src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/154.png",
-            title: "Excitebike",
+            name: "Excitebike",
             alt: "Excitebike",
           },
         ]),
       );
+      // (Our tooltip, not the browser's.)
+      expect(imgs.some((img) => img.hasAttribute("title"))).toBe(false);
+      fireEvent.mouseOver(screen.getAllByAltText("Cloud")[0]);
+      expect((await screen.findByRole("tooltip")).textContent).toBe("Cloud");
     } finally {
       window.launcher = prevLauncher;
       useGameAssets.setState({ state: null });
@@ -885,7 +889,7 @@ describe("SpectateView", () => {
     };
     const { container } = view({ kind: "ready", games: [flagged] });
     const row = container.querySelector(`[data-stream="${flagged.id}"]`)!;
-    const flags = Array.from(row.querySelectorAll('[class*="flag"][title]')).map((f) => f.getAttribute("title"));
+    const flags = Array.from(row.querySelectorAll("[title]")).map((f) => f.getAttribute("title"));
     expect(flags).toEqual(["Japan"]);
   });
 

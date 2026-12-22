@@ -175,6 +175,11 @@ pub fn tables_of(id: &str) -> &str {
     }
 }
 
+/// Whether the table has this mod (not Project+).
+pub fn is_mod(id: &str) -> bool {
+    id != crate::online_games::PPLUS_ONLINE_GAME && game(id).is_some()
+}
+
 /// A text that JavaScript takes as true: one that is there and not empty.
 pub(crate) fn truthy(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|text| !text.is_empty())

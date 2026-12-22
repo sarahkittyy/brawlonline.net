@@ -726,6 +726,8 @@ fn install_game_assets(
 /// The game's card: the first build that is there, has a card, and whose card the card check
 /// says is `game`. (`game` as the page sent it: one that is no text matches no card.)
 async fn find_game_card(builds: Vec<serde_json::Map<String, Value>>, boot: &str, game: &Value) -> Option<ppo_game_assets::game_stage_icons::GameCard> {
+    // Else the card of another release that uses the same tables (Cobalt 1.35's for a replay of it, with 1.35.2 here).
+    let mut same_tables = None;
     for build in builds {
         if adapters::truthy(build.get("missing").unwrap_or(&Value::Null)) || !adapters::truthy(build.get("sdPath").unwrap_or(&Value::Null)) {
             continue;
@@ -733,11 +735,17 @@ async fn find_game_card(builds: Vec<serde_json::Map<String, Value>>, boot: &str,
         let sd_path = build.get("sdPath").and_then(Value::as_str).map(str::to_owned);
         let launcher_path = build.get("launcherPath").and_then(Value::as_str).map(str::to_owned);
         let card = ppo_dolphin_mods::plus_family::identify_plus_family_card(&ppo_dolphin_mods::plus_family::PlusFamilyGame { sd_path: sd_path.clone(), launcher_path }, boot).await;
-        if let Some(card) = card.filter(|card| game.as_str() == Some(card.build.id.as_str())) {
-            return Some(ppo_game_assets::game_stage_icons::GameCard { sd_path: sd_path.unwrap_or_default(), folder: card.build.folder });
+        let (Some(card), Some(game)) = (card, game.as_str()) else { continue };
+        let found = ppo_game_assets::game_stage_icons::GameCard { sd_path: sd_path.unwrap_or_default(), folder: card.build.folder };
+        if card.build.id == game {
+            return Some(found);
+        }
+        use ppo_common::games_catalog::tables_of;
+        if tables_of(&card.build.id) == tables_of(game) {
+            same_tables.get_or_insert(found);
         }
     }
-    None
+    same_tables
 }
 
 /// What the modules do at quit, phase by phase, in the order they run.

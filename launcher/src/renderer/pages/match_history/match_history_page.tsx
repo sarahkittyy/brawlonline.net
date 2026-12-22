@@ -1017,6 +1017,7 @@ const StageTile = ({ game, me, className }: { game: FileResult; me: Me; classNam
               stock={iconOf(p.characterId, p.characterColor)}
               size={16}
               className={p.isWinner ? undefined : styles.tileLoser}
+              named={false}
             />
           ))}
         </div>

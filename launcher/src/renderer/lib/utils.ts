@@ -1,67 +1,75 @@
 import { STOCK_CHARACTERS } from "@brawl_assets/catalog";
-import { characterStockKeys, gameCharacterStock, hasModCharacters } from "@common/game_characters";
+import { characterStockKeys, gameCharacterStock } from "@common/game_characters";
 import type { GameRef } from "@common/game_stages";
 import { isPPlus } from "@common/game_stages";
 import type { GameCharacterIconEntry } from "@game_assets/types";
+import isEqual from "lodash/isEqual";
 import { useEffect } from "react";
 import { create } from "zustand";
 
 import { assetUrl, useGameAssets } from "@/styles/game_theme";
 
 /** A 1x1 transparent image, for when no stock icon is available (no placeholder art). */
-export const EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 const STOCK_NAME_BY_KEY = new Map(STOCK_CHARACTERS.map((c) => [c.key, c.name]));
 
 export { characterStockKeys };
 
-type GameCharCacheEntry =
-  | { kind: "loading" }
-  | { kind: "ready"; characters: Record<string, GameCharacterIconEntry> }
-  | { kind: "none"; at: number };
+type GameCharacterIcons = Record<string, GameCharacterIconEntry>;
 
-/** Retry a missing-card lookup after this long so installing a mod populates icons without restarting. */
-const RETRY_MISSING_MS = 15_000;
+/** A game's portraits as last read (null: none, no card of it), when they were asked for, and the asking going on. */
+type AskedGame = { icons: GameCharacterIcons | null; askedAt: number; asking: Promise<void> | null };
 
 /**
- * Other BrawlEx/P+Ex games' character portraits (Cobalt, REX, Raturdays, P+Ex), extracted on demand from the
- * player's own card of each when first shown. Cleared when a new theme extraction empties the asset cache.
+ * An icon first shown this long after its game was last asked for asks again: a mod installed or updated while the
+ * launcher is open has its portraits without a restart. The launcher answers from its cache while the card is the same.
  */
-const useGameCharacterIconStore = create<{
-  extractedAt: string | null;
-  byGame: Record<string, GameCharCacheEntry>;
-}>(() => ({ extractedAt: null, byGame: {} }));
+const ASK_AGAIN_MS = 15_000;
 
-function askGameCharacterIcons(game: string, extractedAt: string) {
+/**
+ * The mods' character portraits and names (Cobalt, REX, R+, Combo Mode), read from the player's own card of each when
+ * first shown (ppo-game-assets' game_character_icons). Cleared when a new theme extraction empties the asset cache.
+ */
+const useGameCharacterIconStore = create<{ extractedAt: string | null; byGame: Record<string, AskedGame> }>(() => ({
+  extractedAt: null,
+  byGame: {},
+}));
+
+const themeExtractedAt = () => useGameAssets.getState().state?.manifest?.extractedAt ?? null;
+
+/**
+ * Asks for a mod's portraits and names, unless they were asked for just now; resolves once they are in (at once for
+ * Project+, and before the theme is extracted). For names wanted where no icon of the game may have been shown.
+ */
+export function loadGameCharacterIcons(game: GameRef): Promise<void> {
+  const extractedAt = themeExtractedAt();
+  const api = window.launcher?.gameAssets;
+  if (!game || isPPlus(game) || !extractedAt || !api?.gameCharacterIcons) {
+    return Promise.resolve();
+  }
   const store = useGameCharacterIconStore;
   if (store.getState().extractedAt !== extractedAt) {
     store.setState({ extractedAt, byGame: {} });
   }
-  const cur = store.getState().byGame[game];
-  if (cur?.kind === "loading" || cur?.kind === "ready") {
-    return;
+  const last = store.getState().byGame[game];
+  if (last && (last.asking || Date.now() - last.askedAt < ASK_AGAIN_MS)) {
+    return last.asking ?? Promise.resolve();
   }
-  if (cur?.kind === "none" && Date.now() - cur.at < RETRY_MISSING_MS) {
-    return;
-  }
-  const api = window.launcher?.gameAssets;
-  if (!api?.gameCharacterIcons) {
-    return;
-  }
-  store.setState((s) => ({ byGame: { ...s.byGame, [game]: { kind: "loading" } } }));
-  void api
+  const set = (asked: AskedGame) => store.setState((s) => ({ byGame: { ...s.byGame, [game]: asked } }));
+  const askedAt = Date.now();
+  const before = last?.icons ?? null;
+  const asking = api
     .gameCharacterIcons(game)
     .catch(() => null)
-    .then((characters) => {
-      if (store.getState().extractedAt !== extractedAt) {
-        return;
+    .then((icons) => {
+      if (store.getState().extractedAt === extractedAt) {
+        // (The same again: the same object, so nothing is drawn again.)
+        set({ icons: isEqual(icons, before) ? before : icons, askedAt, asking: null });
       }
-      const next: GameCharCacheEntry =
-        characters && Object.keys(characters).length > 0
-          ? { kind: "ready", characters }
-          : { kind: "none", at: Date.now() };
-      store.setState((s) => ({ byGame: { ...s.byGame, [game]: next } }));
     });
+  set({ icons: before, askedAt, asking });
+  return asking;
 }
 
 /** Resets the in-memory mod character icon cache (for tests). */
@@ -70,18 +78,19 @@ export function resetGameCharacterIcons() {
 }
 
 /**
- * Triggers extraction of a mod's character portraits from the player's own SD card when first shown and subscribes
- * the component so it re-renders once they arrive. No-op for Project+ and unknown/non-BrawlEx games.
+ * Has a mod's portraits read from the player's own card when first shown, and draws the component again when they
+ * arrive or change. The portraits, for a callback's dependencies; getGameCharacterIcon and getGameCharacterName give
+ * a character's. Nothing for Project+.
  */
-export function useEnsureGameCharacterIcons(game?: GameRef) {
-  const mod = hasModCharacters(game);
+export function useEnsureGameCharacterIcons(game?: GameRef): GameCharacterIcons | null {
   const extractedAt = useGameAssets((s) => s.state?.manifest?.extractedAt ?? null);
-  useGameCharacterIconStore((s) => (mod && s.extractedAt === extractedAt ? s.byGame[game] : undefined));
+  const icons = useGameCharacterIconStore((s) =>
+    game && s.extractedAt === extractedAt ? s.byGame[game]?.icons ?? null : null,
+  );
   useEffect(() => {
-    if (mod && extractedAt) {
-      askGameCharacterIcons(game, extractedAt);
-    }
-  }, [mod, game, extractedAt]);
+    void loadGameCharacterIcons(game);
+  }, [game, extractedAt]);
+  return icons;
 }
 
 /**
@@ -96,22 +105,16 @@ export const getCharacterIcon = (characterId: number | undefined, _characterColo
 };
 
 function getModCharacterEntry(game: GameRef, characterId: number): GameCharacterIconEntry | undefined {
-  if (!hasModCharacters(game)) {
-    return undefined;
-  }
-  const manifest = useGameAssets.getState().state?.manifest;
-  if (!manifest?.extractedAt) {
-    return undefined;
-  }
-  const store = useGameCharacterIconStore.getState();
-  const entry = store.extractedAt === manifest.extractedAt ? store.byGame[game] : undefined;
-  return entry?.kind === "ready" ? entry.characters[String(characterId)] : undefined;
+  const { extractedAt, byGame } = useGameCharacterIconStore.getState();
+  return game && extractedAt && extractedAt === themeExtractedAt()
+    ? byGame[game]?.icons?.[String(characterId)]
+    : undefined;
 }
 
 /**
  * A character's icon in a game (mm's id; "" or undefined for Project+):
  *  - For Project+: P+'s stock icon (or EMPTY_IMAGE).
- *  - For a BrawlEx mod (Cobalt, REX, Raturdays, P+Ex): the portrait extracted from the player's own card of that
+ *  - For a BrawlEx mod (Cobalt, REX, R+, Combo Mode): the portrait extracted from the player's own card of that
  *    mod when installed, else P+'s stock icon when P+ has that character, else null (for the caller's placeholder).
  */
 export const getGameCharacterIcon = (game: GameRef, characterId: number, costume = 0): string | null => {
