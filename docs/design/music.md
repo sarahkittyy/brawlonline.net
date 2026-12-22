@@ -1,10 +1,14 @@
 # Music tab: every stage's songs, their odds, and custom music
 
-Status: design and mockups, 2026-12-22 (board card 2310). Nothing is built in the launcher. The files reach the game
-through the SD card overlay of board card 2305 (branch `skins-client`, its `docs/design/skins-library.md`); this
-design adds no second way.
+Status: built 2026-12-22 on branch `music` (board card 2310), which is on top of `skins-client` (card 2305) and lands
+with it. Dolphin only: EmissaryRecomp has no card overlay yet (§5.4). The files reach the game through card 2305's SD
+card overlay (`docs/design/skins-library.md` §7.1); music adds no second way.
 
-Mockups and measurements are not in git:
+Code: `launcher/src-tauri/crates/music` (lists, songs, import, changes), `app/src/music_tab.rs` and `skin_cards.rs`,
+`launcher/src/renderer/pages/{cosmetics,music}`, `crates/skins/src/card_overlay.rs` and Dolphin's `SDCardStorage` (the
+larger card). Tests: the crate's own, `harness/tests/test_music.py`.
+
+The first mockups and the measurements are not in git:
 - `run/design/music/music.html` (`?v=stages|stage|one|custom|song|install`; `render.sh` writes `out/*.png`), with
   P+ 3.2.1's real stages, layouts, songs and stage select pictures (`data.py`) over a staging shot of the launcher.
 - `run/scratch/c2310`: the cards' tracklists and their parser, the song measurements, the BRSTM converter prototype.
@@ -77,7 +81,8 @@ turning it on gives it a normal id.
 
 ## 2. The page
 
-Music is its own page in the sidebar, under Skins. It has three tabs: **Stages**, **Custom**, **Install**.
+Music is a tab of **Cosmetics**, the sidebar's page that was Skins: Skins | Music along the top. Inside it are three
+views: **Stages**, **Custom**, **Install**.
 
 One colour means "yours" everywhere: amber, with the person icon the Skins page uses. Built-in songs are the theme
 colour.
@@ -100,7 +105,9 @@ the L, R and Z layouts along the top; the launcher extracts only the small icons
 
 ### 2.2 One stage (`out/stage.png`)
 
-The layouts with their own list are buttons on the picture; layouts that share a list are one button.
+The layouts are buttons on the picture; layouts that share a list are one button. Each list is changed by itself.
+**All** changes every layout of the stage together: One track, Balance, Add, Replace and Reset to default then work
+on all of them, so one song for a whole stage is one choice. Its list has the songs of every layout.
 
 - **Each song** has play, its chance as a slider and a percentage, and an on/off switch.
 - **The list is sorted by chance.** Dragging the slider moves the song when it is let go. Dragging the row does the same thing
@@ -114,8 +121,8 @@ The layouts with their own list are buttons on the picture; layouts that share a
 - A song's menu: One track, Replace, Reset, and for a custom song Edit and Remove. (One track in the menu is the
   two-click way to a single song.)
 
-Every change is saved at once and can be undone. Changes play from the next game start, with the mark the Skins page
-uses for that.
+Every change is saved at once, and Undo takes back the last ones. The page says that changes play from the next game
+start.
 
 ### 2.3 One track (`out/one.png`)
 
@@ -124,10 +131,12 @@ chances are kept, and clicking One track again brings them back.
 
 ### 2.4 Replacing a song
 
-Replace gives a song's place to another one: the custom song takes its chance, and the built-in title stays beside it, struck
-through. Reset on the row undoes it.
+Replace gives a song's place to another one: the custom song takes its chance, and the built-in title stays beside it,
+struck through. Reset on the row undoes it.
 
-- It applies to this list only (decision 1).
+- The dialog asks where: **Just here** (the layout shown, or all of them under All) or **Everywhere** (every list that
+  has that song). Just here is chosen at first. Reset on one stage after Everywhere keeps the others.
+- Replacing saves no room: the card's own songs stay on it (§5.2).
 - The new entry has its own volume, no start delay, and its own file name. So P+'s `_b` version of the replaced song
   never plays over it. The custom song has a **Last stock** slot for a second file, written as its own `_b`.
 - The built-in file is never overwritten.
@@ -151,27 +160,24 @@ played before it is installed. Link takes a pasted link, as for skins. Archives 
 
 ### 2.7 Words
 
-New, for review: **One track**, **Balance**, **Loop**, **Last stock**. The rest are the launcher's or the skins
-branch's own (Stages, Custom, Install, Import file, Link, Search, Newest, Installed, Reset to default, Reset, Add,
-Edit, Replace, Remove, Off, Name, Save, Music). Song names are data.
+Approved: One track, Balance, Loop, Last stock. New since: Cosmetics, Undo, Just here, Everywhere, "Changes play from
+the next game start.", and the errors in `crates/music`. The rest are the launcher's or the skins branch's own. Song
+names are data.
 
 ## 3. Importing music
 
 Formats: MP3, WAV, OGG, FLAC, M4A and BRSTM. A BRSTM is checked and kept as it is, with its own loop.
 
-**Conversion** (in Rust, in the launcher): decode, resample to 32 kHz, encode DSP-ADPCM, write the BRSTM. The stock
-songs measured (51 of P+'s 304) are all DSP-ADPCM and looped, 50 at 32 kHz and 49 stereo.
+**Conversion** (`audio.rs`, `brstm.rs`): decode (symphonia), resample to 32 kHz, encode DSP-ADPCM, write the BRSTM. That
+is the format of the game's own songs: of the 51 measured of P+'s 304, all are DSP-ADPCM and looped, 50 at 32 kHz and
+49 stereo. So a converted song has the quality and the size of a stock one. The game plays no smaller format: DSP-ADPCM
+is the only compressed one its streaming has, and a lower rate or mono would sound worse than the stock songs.
 
-- Prototype (`enc/brstm.rs`): a 3:06 stereo MP3 became a 6.8 MB BRSTM in 4.4 s, with 29.5 dB SNR against the
-  decoded MP3. ffmpeg reads it back at the same length.
-- P+ plays it. A `Menu.tlst` with a disc song and a card song at odds 0 and this file at 40, on a Dolphin with the
-  netplay codes: the game drew this file and streamed it, and its sound output matches the song (correlation 1.0 over
-  4 s). One run, in the menus; the jump back at the loop's end was not reached.
-- `brawl_assets` has a DSP-ADPCM decoder already, for playing the card's and the disc's songs in the launcher. The
-  encoder is new. Decoding needs a crate (symphonia covers these formats; its licence and size are to be checked when
-  this is built).
+- Prototype: a 3:06 stereo MP3 became a 6.8 MB BRSTM with 29.5 dB SNR against the decoded MP3. ffmpeg reads it back at
+  the same length.
 
-**Size**: 2.2 MB a minute in stereo.
+**Size**: 2.2 MB a minute in stereo. P+'s 304 songs are 958 MB: half of them are under 2.9 MB (they loop early), the
+largest is 9.6 MB. A song with a short loop can be cut to it; a whole 3-minute song is about 7 MB.
 
 **Loop**. A BRSTM can only loop back to a multiple of 14,336 samples (0.45 s). The converter moves the loop start up to the next multiple and the end by
 the same amount, copying the samples after the start: the loop's length and seam stay exact.
@@ -212,31 +218,58 @@ odds, and it is shown as their changes.
 
 ## 5. Getting it into the game
 
-One layer for skins and music, card 2305's: an overlay that Dolphin puts over the card at boot, one per game's card,
-with the card file itself unchanged. The game's own saves are put back on the card afterwards. The music part gives
-it a list of files: the changed `.tlst` files (literal bytes, a few KB) and the custom songs (read from the library's
-files as the game streams them, overlay version 2).
+### 5.1 The overlay
 
-What music needs from that layer:
+One layer for skins and music, card 2305's: an overlay that Dolphin puts over the card at boot, one per build's card.
+Music gives it the changed `.tlst` files (a few KB) and its songs, whose bytes are read from the library as the game
+streams them. **The card's file is never written**, so its hash stays the same.
 
-1. **Room.** The overlay places files in the card's free space, and the cards are nearly full:
+The other ways were compared:
 
-   | Card | Free | Custom music it holds |
-   | --- | --- | --- |
-   | P+ 3.2.1 | 50 MB | 23 minutes |
-   | Cobalt X 1.35.2 | 85 MB | 39 minutes |
-   | REX 0.5 | 190 MB | 86 minutes |
-   | Combo Mode | 243 MB | 110 minutes |
-   | REX Raturdays | 7.8 MB | 3.5 minutes |
-   | vBrawl | 8.4 MB | 4 minutes |
+| Way | Why not |
+| --- | --- |
+| Dolphin's texture folder, EmissaryRecomp's textures folder | They repaint a texture as the game draws it. Nothing in them is ever looked up for a sound. (They stay the way to add textures, `skins-library.md` §7.3.) |
+| Riivolution-style disc patches | They cover the disc's files. The songs and lists of these builds are on the SD card. |
+| Writing the songs on the card | The hash changes, so the player can't host a room of that game without everyone downloading the card; P+ has 50 MB free; a P+ update replaces the card and the songs with it. |
 
-   Skins use the same room. About ten songs fill P+, so music needs the overlay to show the game a larger card than the file: a
-   bigger FAT, with the rest of the card read from the file at a new offset. The game already runs from 8 GB cards
-   (Cobalt, REX). This is not built or tested.
-2. **My Music's writes.** The step that puts the game's saves back on the card must skip `sound/tracklist/`, or the
-   launcher's lists end up on the player's card as if they were the release's.
-3. **EmissaryRecomp.** It has no overlay yet; skins need it as well. Its card code (`sd_card.cpp`) already serves ranges of the card from files
-   on the PC when it builds a card from a folder, so it needs to read the overlay file, not a new mechanism.
+Who gets it:
+
+| Start | Music |
+| --- | --- |
+| Play (Unranked, Ranked, Direct, P+ rooms, a game switched to in a search) | yes, on this player's machine only |
+| A game by itself, Project+ too | yes |
+| Rooms of Other Games | no: the whole machine is run on the host's card, so everybody needs the same bytes. The card is read as it is |
+| Replays, spectating, video renders | no |
+
+My Music's changes to a list the launcher has not changed are saved on the card and show in the tab. In a list the
+launcher has changed, they last until the game is closed.
+
+### 5.2 Room: a larger card for the game alone
+
+The cards are nearly full: P+ has 50 MB free (23 minutes of music), Cobalt X 85, REX 190, Combo Mode 243, Raturdays 7.8,
+vBrawl 8.4. The songs replaced can't make room either, because the card's file is not written.
+
+So the overlay (version 3) can show the game a **larger card than the file**. A FAT32 card has its file table twice.
+The game's gets one table, twice as long, in the same place: nothing on the card moves, and it can hold up to twice as
+much. Dolphin reads zeros past the end of the file where the overlay has nothing.
+
+- P+'s 2 GB card can take about 2 GB more, about 15 hours of music. It costs no disk space beyond the songs.
+- It is made larger only when the files don't fit with 64 MB left for the game's own saves, and by what is needed.
+- **Plugin updates** write the real card, whose free space is untouched. **Skins** use the same larger card, so they have
+  more room than before, not less.
+- What the game saves goes back to the real card's free space.
+- A song past even that is refused as it is added: "There is no room for this song on the game's SD card."
+- If the overlay can't be made with the music, the game starts without it, and the launcher logs why.
+
+### 5.3 Someone who only replaces songs
+
+Every one of P+'s 304 songs replaced by a 4-minute one is 2.7 GB, which is over the limit; 220 of them fit. Before that
+nobody sees anything about room.
+
+### 5.4 EmissaryRecomp
+
+It has no overlay; skins need it as well. Its card code (`sd_card.cpp`) already serves ranges of the card from files on
+the PC when it builds a card from a folder, so it has to read the overlay's file, not a new mechanism.
 
 ## 6. Which games
 
@@ -245,32 +278,22 @@ What music needs from that layer:
 | Project+ | yes | yes | yes |
 | Cobalt X | yes (same code as P+) | yes | yes |
 | REX | yes | yes | yes |
-| REX Raturdays | only 23 of the 234 lists its stages name exist | yes, and the launcher can write the missing lists | yes |
+| REX Raturdays | only 23 of the 234 lists its stages name exist | yes | yes |
 | Combo Mode | yes (91 lists, under `rsbe/`) | expected, not checked | not checked |
 | Brawl Minus | yes (81 lists) | expected: a changed version of P+'s code | not checked |
-| vBrawl | yes | not as added songs: its codes have My Music's part, not the part for files on the card. A custom song can only stand in for a disc song's file, on every stage that has it | no |
+| vBrawl | yes | no: its codes have My Music's part, not the part for files on the card. The page has only Stages there | no |
 | Brawl from the disc, other mods | no lists | no | no |
 
-The cards and code sources were read for this table. Only P+ was run. Both engines read the same files, so what works
-in Dolphin works in EmissaryRecomp once it has the overlay.
+## 7. Later
 
-Replays, spectating and video renders use the replay Dolphin's card and keep the stock music.
+1. EmissaryRecomp's overlay, with skins.
+2. Custom songs in vBrawl, standing in for a disc song's file on every stage that has it.
+3. Finding loops, victory themes by fighter, sharing a set of changes.
 
-## 7. Order of work
+## 8. Decided
 
-1. **The lists**: the tracklist reader and writer, the stored changes, the stage pictures, the Stages tab with playback. No custom
-   songs. It needs only a few KB of the overlay, so card 2305's layer is enough as it is. P+, Cobalt, REX, vBrawl.
-2. **Custom songs**: import, conversion, the song's page, Replace. Needs the larger card (§5).
-3. **Install** from GameBanana.
-4. **EmissaryRecomp's overlay**, with skins.
-5. Later: finding loops, victory themes by fighter, sharing a set of changes.
-
-## 8. Decisions
-
-1. **Replace**: on this stage only (recommended), or everywhere the song plays?
-2. **One track and Balance**: the layout shown only (recommended: Melee Battlefield keeps its Melee songs), or all of the stage's layouts at
-   once?
-3. **The list sorted by chance**, so that dragging a song up makes it play more often. Is that the reordering wanted?
-4. **The first release**: step 1 alone (odds for the songs already in the game), or only together with custom songs?
-5. **The hidden-song bug** (§1.1): reproduce it and fix it in P+'s five lists for everyone, apart from this tab?
-6. **The new words** in §2.7.
+1. **Replace** asks each time: Just here (first) or Everywhere.
+2. **Layouts** have their own lists, with All for the whole stage at once.
+3. **The list is sorted by chance**; moving a song changes its chance.
+4. **Custom songs are in the first release.**
+5. **The hidden-song bug** (§1.1) was fixed apart from this (card 2313).

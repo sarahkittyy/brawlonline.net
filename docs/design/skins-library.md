@@ -197,6 +197,11 @@ started with a list, `[Core] WiiSDCardList`:
   start, the launcher puts the files that changed on the card (`put_on_card`): replays, photos,
   stage builder stages, never a file of the overlay. If the card itself changed meanwhile, the
   writes are kept aside as `<build>-<time>.writes.kept` and the card is left alone.
+- **More than skins.** `PlayerFiles` takes other files for the card; the player's music comes this way
+  (`docs/design/music.md` §5). With music, Project+ by itself has an overlay too.
+- **A larger card** (overlay version 3). When the files don't fit with 64 MB left for the game's saves,
+  the game sees a card larger than the file, up to twice as much (`music.md` §5.2). The file and its
+  free space, which plugin updates use, are not touched.
 - The previews and the thumbnail maker (skins.md §1, §5) keep the older `[Core] WiiSDCardOverlay`.
 
 ### 7.2 Skins in other builds (`replace.rs`)
@@ -243,8 +248,7 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
   for a port whose tag record has that name, and the plain costume when there is no such file. For
   the match the plugin lends the player's own port a record named with a reserved marker: `U+E001,
   U+E000|S` for CSS slot S (`FitFox$E001E014.pac`). The launcher puts that file on Play's card
-  (`online/play_files.rs`), within the card's free space less 8 MB (or a quarter of what is free on
-  a fuller card).
+  (`online/play_files.rs`), within what the card can be made to hold (§7.1).
 - **Overlay v2** (Dolphin's `SDCardStorage`): those files' bytes come from the library's files, read
   when the game reads them, so the overlay does not hold them a second time.
 - **Not safe online** (`checks.verdict` other than `safe`, or no room on the card): `online` is false
