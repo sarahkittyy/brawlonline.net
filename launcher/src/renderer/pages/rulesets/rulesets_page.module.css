@@ -70,10 +70,6 @@
   container-type: inline-size;
 }
 
-:root[data-controller-mode] .lists {
-  padding-bottom: 112px;
-}
-
 .listTitleRow {
   display: flex;
   align-items: center;

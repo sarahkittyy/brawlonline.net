@@ -230,14 +230,15 @@ export const FriendsList = ({
             </div>
             <ActivityAction activity={activityOf(player.uid, rooms?.rooms, rooms?.yourRoom?.code, live)} />
             <TwitchLiveMark stream={streamOf.get(player.uid)} className={styles.twitch} />
-            <span className={clsx(styles.flagSlot, streamOf.has(player.uid) && styles.afterFlag)}>
-              {player.country && (
-                <span className={styles.flag}>
-                  <Flag code={player.country} height={12} title={countryName(player.country)} />
-                </span>
-              )}
-              <InviteButton player={player} className={styles.rowInvite} />
-            </span>
+            {player.country && (
+              <span className={styles.flag}>
+                <Flag code={player.country} height={12} title={countryName(player.country)} />
+              </span>
+            )}
+            <InviteButton
+              player={player}
+              className={player.country || streamOf.has(player.uid) ? styles.afterFlag : undefined}
+            />
           </div>
         </li>
       ))}

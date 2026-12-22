@@ -81,38 +81,15 @@ pub fn default_dolphin_executable(_launch_type: DolphinLaunchType, ctx: &Dolphin
     if let Some(from_env) = from_env(ctx.env, "PPO_DOLPHIN_PATH") {
         return from_env;
     }
-    let installed_in_netplay = node_path::join(&[ctx.netplay_folder, &installed_dolphin_executable(platform)]);
     if ctx.is_development {
         let binaries = if platform == Platform::Windows {
             node_path::join(&["build", "release", "x64", "Binaries"])
         } else {
             node_path::join(&["build", "Binaries"])
         };
-        let dev_path = node_path::resolve(&[ctx.dev_repo_root, "..", "dolphin", &binaries, &dolphin_executable_name(platform)]);
-        if std::path::Path::new(&dev_path).is_file() {
-            return dev_path;
-        }
-        if std::path::Path::new(&installed_in_netplay).is_file() {
-            return installed_in_netplay;
-        }
-        #[cfg(windows)]
-        {
-            if let Some(appdata) = from_env(ctx.env, "APPDATA") {
-                let prod_netplay = node_path::join(&[&appdata, "Brawl Online", "netplay", &installed_dolphin_executable(platform)]);
-                if std::path::Path::new(&prod_netplay).is_file() {
-                    return prod_netplay;
-                }
-            }
-            if let Some(program_files) = from_env(ctx.env, "ProgramFiles") {
-                let installed_resources = node_path::join(&[&program_files, "Brawl Online", "resources", "dolphin", &dolphin_executable_name(platform)]);
-                if std::path::Path::new(&installed_resources).is_file() {
-                    return installed_resources;
-                }
-            }
-        }
-        return dev_path;
+        return node_path::resolve(&[ctx.dev_repo_root, "..", "dolphin", &binaries, &dolphin_executable_name(platform)]);
     }
-    installed_in_netplay
+    node_path::join(&[ctx.netplay_folder, &installed_dolphin_executable(platform)])
 }
 
 /// Development and tests only: a Dolphin User folder to seed a new User folder from (P+'s
@@ -161,21 +138,10 @@ pub fn default_plugin_location(ctx: &DolphinPathEnv<'_>, resources_path: &str) -
         return PluginLocation { binary: from_env, manifest: None };
     }
     if ctx.is_development {
-        let dev_plugin = node_path::resolve(&[ctx.dev_repo_root, "..", "game-code", "PPOnline", file]);
-        if std::path::Path::new(&dev_plugin).is_file() {
-            return PluginLocation { binary: dev_plugin, manifest: None };
-        }
-        #[cfg(windows)]
-        if let Some(program_files) = from_env(ctx.env, "ProgramFiles") {
-            let installed_dir = node_path::join(&[&program_files, "Brawl Online", "resources", "plugins"]);
-            let installed_binary = node_path::join(&[&installed_dir, file]);
-            if std::path::Path::new(&installed_binary).is_file() {
-                let manifest_path = node_path::join(&[&installed_dir, "PPOnline.json"]);
-                let manifest = std::path::Path::new(&manifest_path).is_file().then_some(manifest_path);
-                return PluginLocation { binary: installed_binary, manifest };
-            }
-        }
-        return PluginLocation { binary: dev_plugin, manifest: None };
+        return PluginLocation {
+            binary: node_path::resolve(&[ctx.dev_repo_root, "..", "game-code", "PPOnline", file]),
+            manifest: None,
+        };
     }
     let dir = node_path::join(&[resources_path, "plugins"]);
     let manifest_name = format!("{}.json", file.strip_suffix(".rel").unwrap_or(file));

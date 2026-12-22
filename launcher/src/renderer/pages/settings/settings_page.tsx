@@ -15,8 +15,6 @@ import { WindowDragStrip } from "@/app/shell/window_drag_strip";
 import { BuildInfo } from "@/components/build_info/build_info";
 import hintStyles from "@/lib/emissary/emissary_hint.module.css";
 import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
-import type { GamepadDirection } from "@/lib/hooks/use_gamepad_nav";
-import { useGamepadNav } from "@/lib/hooks/use_gamepad_nav";
 import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useTabMemory } from "@/lib/hooks/use_tab_memory";
@@ -92,36 +90,16 @@ const sectionHasResults = (section: SettingsSection, query: string) => {
   );
 };
 
-const FOCUSABLE_SELECTOR = [
-  "button:not(:disabled)",
-  "a[href]",
-  'input:not(:disabled):not([type="hidden"])',
-  "select:not(:disabled)",
-  "textarea:not(:disabled)",
-  '[tabindex]:not([tabindex="-1"])',
-].join(", ");
-
-const getFocusables = (root: HTMLElement | null): HTMLElement[] => {
-  if (!root) {
-    return [];
-  }
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => el.offsetParent !== null && !el.closest("[hidden]"),
-  );
-};
-
 export const SettingsPage = React.memo(function SettingsPage({ entries }: { entries: SettingsEntry[] }) {
   const sections = React.useMemo(
     () => entries.filter((entry): entry is SettingsSection => !isSettingsAction(entry)),
     [entries],
   );
-  const actions = React.useMemo(() => entries.filter(isSettingsAction), [entries]);
   const { close } = useSettingsModal();
   const location = useLocation();
   const addonsGlows = useEmissaryHintGlows();
   const setLastTab = useTabMemory((s) => s.setLastTab);
 
-  const navBox = React.useRef<HTMLElement>(null);
   const scrollBox = React.useRef<HTMLDivElement>(null);
   const searchInput = React.useRef<HTMLInputElement>(null);
   const [active, setActive] = React.useState(sections[0]?.id ?? "");
@@ -266,123 +244,6 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
   const touch = () => {
     touched.current = true;
   };
-
-  const visibleSections = React.useMemo(
-    () => (found === null ? sections : sections.filter((section) => found.has(section.id))),
-    [sections, found],
-  );
-
-  const focusSectionFirst = React.useCallback((sectionId: string) => {
-    const sectionEl = document.getElementById(settingsSectionId(sectionId));
-    const target = getFocusables(sectionEl)[0] ?? getFocusables(scrollBox.current)[0];
-    if (target) {
-      target.focus({ preventScroll: true });
-      target.scrollIntoView?.({ behavior: animationsOff() ? "auto" : "smooth", block: "nearest" });
-    }
-  }, []);
-
-  const stepSection = React.useCallback(
-    (delta: number) => {
-      if (visibleSections.length === 0) {
-        return;
-      }
-      const idx = visibleSections.findIndex((s) => s.id === active);
-      const nextIdx = idx < 0 ? 0 : (idx + delta + visibleSections.length) % visibleSections.length;
-      const nextId = visibleSections[nextIdx].id;
-      touch();
-      goTo(settingsSectionId(nextId), "smooth");
-      window.setTimeout(() => {
-        focusSectionFirst(nextId);
-      }, 60);
-    },
-    [visibleSections, active, goTo, focusSectionFirst],
-  );
-
-  const onGamepadDirection = React.useCallback(
-    (dir: GamepadDirection) => {
-      const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      const inNav = el !== null && navBox.current?.contains(el) === true;
-      const inMain = el !== null && scrollBox.current?.contains(el) === true;
-
-      if ((dir === "left" || dir === "right") && el instanceof HTMLInputElement && el.type === "range") {
-        const step = Number(el.step) || 1;
-        const nextVal = dir === "right" ? Number(el.value) + step : Number(el.value) - step;
-        const clamped = Math.min(Number(el.max || nextVal), Math.max(Number(el.min || nextVal), nextVal));
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        setter?.call(el, String(clamped));
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-        return;
-      }
-
-      if (el instanceof HTMLInputElement && (el.type === "text" || el.type === "search" || el.type === "")) {
-        if (dir === "left" || dir === "right") {
-          return;
-        }
-      }
-
-      if (dir === "left" && inMain) {
-        const activeBtn = navBox.current?.querySelector<HTMLElement>(`[data-testid="settings-index-${active}"]`);
-        (activeBtn ?? getFocusables(navBox.current)[0])?.focus();
-        return;
-      }
-
-      if (dir === "right" && inNav) {
-        focusSectionFirst(active);
-        return;
-      }
-
-      if (dir === "down" || dir === "up") {
-        const step = dir === "down" ? 1 : -1;
-        const container = inNav ? navBox.current : scrollBox.current;
-        const list = getFocusables(container);
-        if (list.length === 0) {
-          return;
-        }
-        const currentIdx = el ? list.indexOf(el) : -1;
-        const nextIdx =
-          currentIdx < 0 ? (step > 0 ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, currentIdx + step));
-        const target = list[nextIdx];
-        target.focus({ preventScroll: true });
-        target.scrollIntoView?.({ behavior: animationsOff() ? "auto" : "smooth", block: "nearest" });
-      }
-    },
-    [active, focusSectionFirst],
-  );
-
-  const onGamepadConfirm = React.useCallback(() => {
-    const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (el && (navBox.current?.contains(el) || scrollBox.current?.contains(el))) {
-      el.click();
-      return;
-    }
-    focusSectionFirst(active);
-  }, [active, focusSectionFirst]);
-
-  const onGamepadBack = React.useCallback(() => {
-    const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-      el.blur();
-      return;
-    }
-    close();
-  }, [close]);
-
-  const gamepad = useGamepadNav({
-    onDirection: onGamepadDirection,
-    onConfirm: onGamepadConfirm,
-    onBack: onGamepadBack,
-    onPrevTab: () => stepSection(-1),
-    onNextTab: () => stepSection(1),
-  });
-
-  React.useEffect(() => {
-    document.documentElement.toggleAttribute("data-gamepad-active", gamepad.connected);
-    return () => {
-      document.documentElement.removeAttribute("data-gamepad-active");
-    };
-  }, [gamepad.connected]);
-
   const entry = (item: SettingsEntry) => {
     if (isSettingsAction(item)) {
       return (
@@ -420,7 +281,7 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
 
   return (
     <div className={clsx(styles.window, isMac && styles.mac, "ppoPageEnter")}>
-      <nav ref={navBox} className={styles.side} id="settings-view">
+      <nav className={styles.side} id="settings-view">
         <label className={styles.search}>
           <SearchRoundedIcon />
           <input
@@ -464,18 +325,8 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
         {entries.filter((item) => !isAside(item)).map(entry)}
         <div className={styles.fill} />
         <div className={styles.line} />
-        {entries.filter((item) => !isSettingsAction(item) && item.aside === true).map(entry)}
-        <div className={styles.footerRow}>
-          <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
-          {actions.map((action) => (
-            <button key={action.name()} type="button" className={styles.footerLink} onClick={action.onClick}>
-              {action.name()}
-            </button>
-          ))}
-        </div>
-        {gamepad.connected && (
-          <div className={styles.controllerHint}>{Messages.controllerHint(gamepad.kind !== "standard")}</div>
-        )}
+        {entries.filter(isAside).map(entry)}
+        <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
       </nav>
       <div
         ref={scrollBox}

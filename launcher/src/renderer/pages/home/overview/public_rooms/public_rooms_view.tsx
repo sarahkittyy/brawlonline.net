@@ -123,7 +123,7 @@ export const PublicRoomsView = ({
       <div className={styles.bar}>
         <h2 className={styles.heading}>{Messages.publicRooms()}</h2>
         {state.kind !== "logged-out" && (onJoinCode || onCreate) && (
-          <div className={styles.toolbar} data-controller-rooms-bar="">
+          <div className={styles.toolbar}>
             {onJoinCode && (
               <JoinCodeBox
                 onJoin={onJoinCode}

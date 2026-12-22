@@ -232,55 +232,6 @@
   margin-left: 8px !important;
 }
 
-/* Stack the flag and invite button in the same slot so hover swaps them without shifting rows. */
-.flagSlot {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  width: 24px;
-  height: 22px;
-  margin-left: auto;
-}
-
-.flagSlot .flag {
-  margin-left: 0;
-  transition: opacity var(--dur-hover) var(--ease-standard);
-}
-
-.rowInvite {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 0 !important;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-hover) var(--ease-standard);
-}
-
-.row:hover .flagSlot .flag,
-.row:focus-visible .flagSlot .flag,
-.row:focus-within .flagSlot .flag {
-  opacity: 0;
-}
-
-.row:hover .rowInvite,
-.row:focus-visible .rowInvite,
-.row:focus-within .rowInvite {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .flagSlot .flag,
-  .rowInvite {
-    transition: none;
-  }
-}
-
 /* The player's main before their name: a 20 px stock icon in a fixed slot, so every name lines up. */
 .main {
   display: inline-flex;
