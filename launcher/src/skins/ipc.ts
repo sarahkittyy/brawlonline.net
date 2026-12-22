@@ -2,6 +2,7 @@ import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
+  BrawlBuild,
   HdTexturesProgress,
   HdTexturesState,
   ImportResult,
@@ -9,6 +10,7 @@ import type {
   ListingPage,
   ListingSort,
   ListingSource,
+  ReplaceSlot,
   SkinPreviewRequest,
   SkinPreviewResult,
 } from "./types";
@@ -58,6 +60,20 @@ export const ipc_skinsLibraryEnable = makeEndpoint.main(
 );
 
 export const ipc_skinsLibraryRemove = makeEndpoint.main("skins_libraryRemove", <{ sha256: string }>_, <Library>_);
+
+export const ipc_skinsBuilds = makeEndpoint.main("skins_builds", <EmptyPayload>_, <{ builds: BrawlBuild[] }>_);
+
+export const ipc_skinsReplaceSlots = makeEndpoint.main(
+  "skins_replaceSlots",
+  <{ sha256: string; build: string }>_,
+  <{ slots: ReplaceSlot[] }>_,
+);
+
+export const ipc_skinsReplace = makeEndpoint.main(
+  "skins_replace",
+  <{ sha256: string; build: string; on: boolean; no?: number }>_,
+  <Library>_,
+);
 
 export const ipc_skinsLibraryPicture = makeEndpoint.main(
   "skins_libraryPicture",

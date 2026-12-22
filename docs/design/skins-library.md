@@ -84,9 +84,8 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - Slots and numbers are recomputed from the manifest and the card each time the game starts.
   They are never sent anywhere (§8).
 
-The overlay is read-only, so anything the game writes to the card during that boot is lost:
-offline saves, replays and stage builder stages. Today only the Play Dolphin gets it, and only
-when at least one skin is enabled.
+The card itself is never written while the game runs. What the game saves on it is kept and put on
+the card afterwards (§7.1).
 
 ## 4. Checks (`costume_check.rs`)
 
@@ -175,23 +174,57 @@ button stops it, so the 700 MB Dolphin runs only while someone is looking.
 - **Apply on next start**: changing a switch shows a restart icon. Its tooltip is the existing
   add-ons string for a change that applies at the next start. Nothing restarts a running game.
 
-## 7. Other builds
+## 7. Cards, other builds and textures
 
-- **BrawlEx builds (Cobalt, REX, Raturdays)** have no Masquerade:
-  - Costumes are listed in `CSSSlotConfig` (142/160/165 files) and `CosmeticConfig` (105/130/135).
-  - Portraits are in `char_bust_tex` (102/159/165).
-  - Free slots there mean appending to a fighter's CSSSlotConfig costume list and using a free
-    costume id. The CSP, BP and stock pictures go into BrawlEx's per-slot files, not one brres
-    per fighter.
-  - The overlay and checks are the same; the slot adapter is new.
-- **vBrawl and the disc** have Brawl's fixed slots and no list to extend. The options are:
-  - replace a slot's file (the player picks which), or
-  - add a code like Masquerade's.
-  Replacing is simple, but the skin then shows in place of a stock colour.
-- **Skeletons** differ between builds for some fighters, for example Pikachu, Game & Watch,
-  Charizard and ZSS (research/09-skins.md §12). Checks compare against each build's own stock
-  costume, so a skin is per build. The import's build ranking already prefers the Project+
-  version of a pack.
+### 7.1 The card list (`card_list.rs`, `card_writes.rs`)
+
+An overlay belongs to a card, not to a Dolphin: a search of several games switches the build in the
+same Dolphin (`docs/design/game-switch.md`), and Other Games starts any of them. So Dolphin is
+started with a list, `[Core] WiiSDCardList`:
+
+`{"version": 1, "cards": [{card, size, time, timeMs, overlay, writes, textures}]}`
+
+- Dolphin looks up each card it opens (`OpenListedSDCard`). A card not in the list, or whose size or
+  time is not the listed one, is read as it is.
+- The files are in `<userData>/skins/cards/`: `play.json` (a game's start), `snapshot.json` (the
+  snapshot makers), `textures.json` (replays and room games: textures only), `<build>.overlay`,
+  `<build>.writes`.
+- An overlay has no dates of its own (`MADE`), so the same skins on the same card make the same
+  bytes. A game-switch snapshot's fingerprint has the overlay's hash: a snapshot made with other
+  skins is not used.
+- **What the game saves.** Dolphin appends every write of the game to the build's `.writes` file
+  (`BOSDWRT1`, then offset, length and bytes of each). When that Dolphin is gone, or before the next
+  start, the launcher puts the files that changed on the card (`put_on_card`): replays, photos,
+  stage builder stages, never a file of the overlay. If the card itself changed meanwhile, the
+  writes are kept aside as `<build>-<time>.writes.kept` and the card is left alone.
+- The previews and the thumbnail maker (skins.md §1, §5) keep the older `[Core] WiiSDCardOverlay`.
+
+### 7.2 Skins in other builds (`replace.rs`)
+
+Adding costumes to another build needs that build's own costume lists (BrawlEx's `CSSSlotConfig` and
+`CosmeticConfig`, nothing at all in vBrawl), so there a skin **takes the place of a costume**: the
+player picks the game and the costume's number, and the overlay has the skin under that costume's
+file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
+
+- The file is written in the form that build's own file has (packed or plain ARC).
+- A skin may be as large as that fighter's largest costume in that build.
+- **Online**, only with the skeleton of exactly the costume it replaces (float noise aligned, §10.3).
+  A skin in another costume's place is on this machine alone: the others see the build's own.
+- **A game started alone** (Other Games) takes any usable skin.
+- **Rooms** run the whole machine on the host's card, so no skins there.
+- The number offered first is the one in the mod's own file name, else the first that can go online.
+- Only the 42 fighters of Project+ are known (not the newcomers of Cobalt and REX), and only the games
+  the launcher downloaded (`<netplay>/games/<id>/sd.raw`), not a card the player added.
+- The pictures (CSS, HUD) stay the replaced costume's.
+
+### 7.3 Textures per build
+
+Dolphin's texture folder repaints textures a game already has. It can't add a costume or change a
+model, so it can't replace the overlay. Every Brawl build has the game ID RSBE01, so all of them share
+`Load/Textures/RSBE01`. A build now has its own folder beside it, `Load/Textures/RSBE01-<id>`
+(`RSBE01-pplus`, `RSBE01-cobalt-x`, ...; the list's `textures`), whose textures are found first. The
+shared folder still applies to every build, so nothing a player has there is lost. The Project+ HD
+pack installs into `RSBE01-pplus`.
 
 ## 8. Online
 
@@ -231,18 +264,14 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
     portrait's ResFile is part of the port's IfPlayer part (`+0x294`; the port at `+0x24`, the five
     stock icon objects at `+0x8C..+0x9C`, the portrait's at `+0xB8`), which gives the port. Stock
     pictures for a role the file lacks.
-- **Another game.** The skins are Project+'s. In a game switched to in place
-  (`docs/design/game-switch.md`) the map is empty, so no lock-in there has a skin.
+- **Another game.** The extra slots are Project+'s. In a game switched to in place
+  (`docs/design/game-switch.md`) the map is empty; that game's own skins are in its card's overlay
+  (§7.2).
 - `PPO_SKINS_IN_GAME=0` turns the whole Play overlay off.
 
 Not built: the stage select's cards, the results screen's and the pause's pictures of a skinned port;
 companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online; EmissaryRecomp, which reads the
 card through its own file layer, has no overlay.
-
-**Open: the card's own writes.** The overlay keeps the game's writes to the card in memory for that
-boot (§3). With any skin on, P+'s photos, stage builder stages and its own offline replays from that
-session are lost when it ends. The other way is to write the skins' files into the card itself at
-Play's start, as the plugin is. To decide before a release.
 
 ## 9. Tests
 
@@ -262,7 +291,8 @@ Play's start, as the plugin is. To decide before a release.
 - `cargo test -p ppo-skins --lib online` (the card's file plan, `skins.json`, pictures files),
   `cargo test -p skin_check` and `-p ppo-mod-pack`.
 - `harness/tests/test_skin_online.py` (slow, in game): an own skin in a Direct and an Unranked game
-  (§10.5), and a game switch. `test_skin_big_online.py`: the largest skins (§11.1).
+  (§10.5); a switch from Project+ to Cobalt with skins in both; the card left as it is
+  with a skin on; vBrawl alone with a skin in a costume's place. `test_skin_big_online.py`: the largest skins (§11.1).
 - `pages/skins/skins_library.test.tsx` (vitest) covers:
   - the list, and which skins' pictures are asked for
   - switching a skin on and the next-start mark

@@ -50,6 +50,9 @@ const { skins, openExternal } = vi.hoisted(() => {
     library: vi.fn(),
     enableSkin: vi.fn(),
     removeSkin: vi.fn(),
+    builds: vi.fn(),
+    replaceSlots: vi.fn(),
+    replaceCostume: vi.fn(),
     importSkins: vi.fn(),
     listing: vi.fn(),
     installListing: vi.fn(),
@@ -80,6 +83,15 @@ beforeEach(() => {
     lib = lib.filter((s) => s.sha256 !== sha);
     return { skins: lib, folder: "C:/u/skins/library" };
   });
+  skins.builds.mockImplementation(async () => [{ id: "cobalt-x", name: "Cobalt X" }]);
+  skins.replaceSlots.mockImplementation(async () => [
+    { no: 2, online: true },
+    { no: 5, online: false },
+  ]);
+  skins.replaceCostume.mockImplementation(async (sha: string, build: string, on: boolean, no = 2) => {
+    lib = lib.map((s) => (s.sha256 === sha ? { ...s, replaces: on ? { [build]: no } : {} } : s));
+    return { skins: lib, folder: "C:/u/skins/library" };
+  });
   skins.thumbnails.mockImplementation(async () => ({}));
   skins.onThumbnail.mockImplementation((h: (sha: string, url: string | null) => void) => {
     thumbHandler = h;
@@ -104,6 +116,30 @@ afterEach(cleanup);
 const items = () => screen.getAllByTestId("skin-item");
 
 describe("SkinsLibrary", () => {
+  it("puts a skin in the place of another build's costume", async () => {
+    render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
+    await waitFor(() => expect(items()).toHaveLength(2));
+    fireEvent.change(await screen.findByTestId("skins-build"), { target: { value: "cobalt-x" } });
+    expect(screen.queryByTestId("skin-replaces")).toBeNull();
+    fireEvent.click(within(items()[0]).getByRole("checkbox"));
+    expect(skins.replaceCostume).toHaveBeenCalledWith(METAL.sha256, "cobalt-x", true);
+    expect(skins.enableSkin).not.toHaveBeenCalled();
+    const no = await screen.findByTestId<HTMLInputElement>("skin-replaces");
+    expect(no.value).toBe("2");
+    await waitFor(() => expect(skins.replaceSlots).toHaveBeenCalledWith(METAL.sha256, "cobalt-x"));
+    await act(async () => undefined);
+    expect(screen.queryByTestId("skin-offline-only")).toBeNull();
+    // A costume with another skeleton: offline play only.
+    await act(async () => fireEvent.change(no, { target: { value: "5" } }));
+    expect(skins.replaceCostume).toHaveBeenLastCalledWith(METAL.sha256, "cobalt-x", true, 5);
+    expect(await screen.findByTestId("skin-offline-only")).toBeTruthy();
+    expect(within(items()[0]).getByTestId("skin-next-start")).toBeTruthy();
+    // Project+'s own switch is another.
+    fireEvent.change(screen.getByTestId("skins-build"), { target: { value: "pplus" } });
+    expect(within(items()[0]).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+    expect(screen.queryByTestId("skin-next-start")).toBeNull();
+  });
+
   it("lists the library and asks for the usable skins' thumbnails", async () => {
     render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
     await waitFor(() => expect(items()).toHaveLength(2));

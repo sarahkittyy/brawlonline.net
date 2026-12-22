@@ -280,6 +280,8 @@ struct VideoConfig final
   bool bDumpBaseTextures = false;
   bool bHiresTextures = false;
   bool bCacheHiresTextures = false;
+  // The build's own folder in Load/Textures (IOS::HLE::ListedSDCardTextures).
+  std::string hires_texture_folder;
   bool bDumpEFBTarget = false;
   bool bDumpXFBTarget = false;
   bool bBorderlessFullscreen = false;

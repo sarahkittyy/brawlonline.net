@@ -25,6 +25,7 @@
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Core.h"
+#include "Core/IOS/SDIO/SDCardStorage.h"
 #include "Core/NetPlayProto.h"
 #include "Core/Online/SpecialAssets.h"
 #include "Core/Rollback/MachineSession.h"
@@ -170,6 +171,15 @@ std::string SaveDir()
 {
   return File::GetUserPath(D_WIIROOT_IDX) + "/title/00010000/52534245/data";
 }
+
+// What a snapshot of build `key` on `card` must have been made from: GameSwitchKept's, and the
+// card's overlay (the game in the snapshot has read the card's file tables, which the overlay has).
+std::string Fingerprint(const std::string& key, const std::string& card)
+{
+  const std::string overlay = IOS::HLE::ListedSDCardStamp(card);
+  return Online::GameSwitchKept::Fingerprint(overlay.empty() ? key : key + " " + overlay, card,
+                                             SaveDir());
+}
 }  // namespace
 
 void AtMenus(Core::System& system, const std::string& key)
@@ -178,8 +188,7 @@ void AtMenus(Core::System& system, const std::string& key)
     return;
   if (NetPlay::IsNetPlayRunning() || Machine::IsArmed() || Gprb::Session::IsRunning())
     return;
-  const std::string fingerprint =
-      Online::GameSwitchKept::Fingerprint(key, File::GetUserPath(F_WIISDCARDIMAGE_IDX), SaveDir());
+  const std::string fingerprint = Fingerprint(key, File::GetUserPath(F_WIISDCARDIMAGE_IDX));
   if (Online::GameSwitchKept::Current(key, fingerprint))
     return;
   const std::string sav = Online::GameSwitchKept::Path(key, ".sav");
@@ -197,7 +206,7 @@ bool SwitchToKept(Core::System& system, const std::string& key, const std::strin
                   const std::string& card, const std::string& boot)
 {
   const std::string sav = Online::GameSwitchKept::Path(key, ".sav");
-  if (!Online::GameSwitchKept::Current(key, Online::GameSwitchKept::Fingerprint(key, card, SaveDir())))
+  if (!Online::GameSwitchKept::Current(key, Fingerprint(key, card)))
   {
     NOTICE_LOG_FMT(CORE, "GameSwitch: no current snapshot of {}", key);
     return false;

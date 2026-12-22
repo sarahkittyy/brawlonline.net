@@ -4,7 +4,7 @@
 use ppo_common::fs_stat::PathStat as _;
 use super::emissary_launch::{code_folders, from_emissary};
 use super::netplay::now_ms;
-use super::{error_text, DolphinManager, ManagerResult, LOG};
+use super::{error_text, CardListUse, DolphinManager, ManagerResult, LOG};
 use crate::instance::{hold_maker_back, spawn_hidden, start_now};
 use crate::leftover_makers::{delete_oversized_logs, end_leftover_makers, list_processes, process_platform, LogRoot, LEFTOVER_LOG_BYTES};
 use crate::maker_process::{end_maker, track_maker, SpawnedMaker, MAKER_END_GRACE_MS};
@@ -516,6 +516,7 @@ impl DolphinManager {
         parts.push(settings_stamp(SettingsFile::GfxIni, &node_path::join(&[&config, "GFX.ini"])).await);
         let save = brawl_save_dir(&installation.nand_root().await);
         parts.push(format!("{save} {}", listing_stamp(&save).await));
+        parts.push(self.build_cards_stamp().await);
         Some(parts.join("\n"))
     }
 
@@ -573,14 +574,20 @@ impl DolphinManager {
         } else {
             file_stamp(&installation.find_dolphin_executable().await?).await
         };
-        Ok(vec![
+        let mut inputs = vec![
             engine,
             // Only the settings a snapshot holds (snapshotSettings): not the launcher's [Online] ones, the chat window's
             // place or how the game draws.
             settings_stamp(SettingsFile::DolphinIni, &node_path::join(&[&config, "Dolphin.ini"])).await,
             settings_stamp(SettingsFile::GfxIni, &node_path::join(&[&config, "GFX.ini"])).await,
             if by_content { save_stamp(&save).await } else { folder_stamp(&save).await },
-        ])
+        ];
+        // (EmissaryRecomp reads the card as it is. Without skins the snapshots stay the ones made before.)
+        let skins = self.build_cards_stamp().await;
+        if target.engine == SnapshotEngine::Dolphin && !skins.is_empty() {
+            inputs.push(skins);
+        }
+        Ok(inputs)
     }
 
     /// A hidden Dolphin (`-b --render`, Null video, unthrottled, no sound, no controllers) with a User folder of its own:
@@ -617,6 +624,8 @@ impl DolphinManager {
             test_mode: NetplayTestMode { active: false, harness_port: None, dolphin_extra_args: Vec::new() },
         })
         .map_err(super::closing::from_dolphin)?;
+        // The card as Play reads it: a snapshot holds the card's file tables, which the skins' files are in.
+        args.extend(self.build_cards_args(CardListUse::Snapshot, None).await);
         args.extend(["-b", "--render", "-v", "Null"].map(String::from));
         args.extend(dolphin_maker_settings(&node_path::join(&[&user, "Wii"])));
         let mut env = vec![("BRAWL_ONLINE_SNAPSHOT_MAKER".to_owned(), brawl_save_dir(&nand))];

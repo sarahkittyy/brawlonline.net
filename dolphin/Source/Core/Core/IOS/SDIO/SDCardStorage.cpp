@@ -7,10 +7,20 @@
 #include <array>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include <sys/stat.h>
+
+#include <fmt/format.h>
+#include <picojson.h>
+
+#include "Common/FileUtil.h"
+#include "Common/Logging/Log.h"
+#include "Common/StringUtil.h"
 #include "Common/WorkQueueThread.h"
+#include "Core/Config/MainSettings.h"
 
 namespace IOS::HLE
 {
@@ -176,6 +186,9 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
   std::vector<u8> data(size);
   if (!f.ReadBytes(data.data(), data.size()))
     return fail("the overlay file does not read");
+  s->m_hash = 0xcbf29ce484222325ULL;
+  for (const u8 byte : data)
+    s->m_hash = (s->m_hash ^ byte) * 0x100000001b3ULL;
   const auto u32_at = [&](u64 at) {
     return static_cast<u32>(data[at]) | static_cast<u32>(data[at + 1]) << 8 |
            static_cast<u32>(data[at + 2]) << 16 | static_cast<u32>(data[at + 3]) << 24;
@@ -310,7 +323,63 @@ bool SDCardOverlayStorage::Read(u64 offset, u8* dst, u64 size)
   return true;
 }
 
+constexpr char JOURNAL_MAGIC[8] = {'B', 'O', 'S', 'D', 'W', 'R', 'T', '1'};
+constexpr size_t JOURNAL_HEAD = sizeof(u64) + sizeof(u32);
+
+bool SDCardOverlayStorage::KeepWritesIn(const std::string& path)
+{
+  u64 kept = 0;  // the file's bytes up to the last whole write
+  if (::File::IOFile old(path, "rb"); old.IsOpen())
+  {
+    char magic[8];
+    if (old.ReadArray(magic, sizeof(magic)) && std::memcmp(magic, JOURNAL_MAGIC, 8) == 0)
+    {
+      kept = sizeof(magic);
+      const u64 end = old.GetSize();
+      std::vector<u8> bytes;
+      while (end - kept > JOURNAL_HEAD)
+      {
+        u64 offset;
+        u32 length;
+        if (!old.ReadArray(&offset, 1) || !old.ReadArray(&length, 1) ||
+            end - kept - JOURNAL_HEAD < length)
+        {
+          break;
+        }
+        bytes.resize(length);
+        if (!old.ReadBytes(bytes.data(), length) || !Lay(offset, bytes.data(), length))
+          break;
+        kept += JOURNAL_HEAD + length;
+      }
+    }
+  }
+  if (kept == 0)
+  {
+    return m_journal.Open(path, "wb") &&
+           m_journal.WriteBytes(JOURNAL_MAGIC, sizeof(JOURNAL_MAGIC)) && m_journal.Flush();
+  }
+  return m_journal.Open(path, "r+b") && m_journal.Resize(kept) &&
+         m_journal.Seek(static_cast<s64>(kept), ::File::SeekOrigin::Begin);
+}
+
 bool SDCardOverlayStorage::Write(u64 offset, const u8* src, u64 size)
+{
+  if (!Lay(offset, src, size))
+    return false;
+  if (m_journal.IsOpen() && size != 0)
+  {
+    const u32 length = static_cast<u32>(size);
+    if (!m_journal.WriteArray(&offset, 1) || !m_journal.WriteArray(&length, 1) ||
+        !m_journal.WriteBytes(src, size) || !m_journal.Flush())
+    {
+      ERROR_LOG_FMT(CORE, "SD card: the game's writes are no longer kept (the disk is full?)");
+      m_journal.Close();
+    }
+  }
+  return true;
+}
+
+bool SDCardOverlayStorage::Lay(u64 offset, const u8* src, u64 size)
 {
   if (offset > GetSize() || GetSize() - offset < size)
     return false;
@@ -330,6 +399,145 @@ bool SDCardOverlayStorage::Write(u64 offset, const u8* src, u64 size)
     std::memcpy(w->second.data() + (from - sector * SECTOR), src + (from - offset), to - from);
   }
   return true;
+}
+
+namespace
+{
+struct ListedCard
+{
+  std::string card, overlay, writes, textures;
+  u64 size = 0;
+  s64 time = 0;
+};
+
+std::mutex s_listed_mutex;
+// By card path (CardKey).
+std::map<std::string, std::shared_ptr<SDCardOverlayStorage>> s_listed_open;
+
+std::string CardKey(std::string path)
+{
+#ifdef _WIN32
+  std::ranges::replace(path, '\\', '/');
+  Common::ToLower(&path);
+#endif
+  return path;
+}
+
+std::optional<ListedCard> FindListed(const std::string& card_path)
+{
+  const std::string list = Config::Get(Config::MAIN_WII_SD_CARD_LIST);
+  if (list.empty())
+    return std::nullopt;
+  std::string text;
+  picojson::value root;
+  if (!::File::ReadFileToString(list, text) || !picojson::parse(root, text).empty() ||
+      !root.is<picojson::object>() || !root.get("cards").is<picojson::array>())
+  {
+    return std::nullopt;
+  }
+  const std::string key = CardKey(card_path);
+  for (const picojson::value& v : root.get("cards").get<picojson::array>())
+  {
+    const auto str = [&v](const char* name) {
+      return v.is<picojson::object>() && v.get(name).is<std::string>() ?
+                 v.get(name).get<std::string>() :
+                 std::string();
+    };
+    const auto num = [&v](const char* name) {
+      return v.get(name).is<double>() ? v.get(name).get<double>() : 0.0;
+    };
+    if (CardKey(str("card")) != key)
+      continue;
+    return ListedCard{str("card"),
+                      str("overlay"),
+                      str("writes"),
+                      str("textures"),
+                      static_cast<u64>(num("size")),
+                      static_cast<s64>(num("time"))};
+  }
+  return std::nullopt;
+}
+
+bool SameCard(const ListedCard& listed, const std::string& card_path)
+{
+#ifdef _WIN32
+  struct _stat64 st;
+  const bool ok = _wstat64(UTF8ToWString(card_path).c_str(), &st) == 0;
+#else
+  struct stat st;
+  const bool ok = stat(card_path.c_str(), &st) == 0;
+#endif
+  return ok && static_cast<u64>(st.st_size) == listed.size &&
+         static_cast<s64>(st.st_mtime) == listed.time;
+}
+
+// (under s_listed_mutex)
+std::shared_ptr<SDCardOverlayStorage> OpenListed(const std::string& card_path)
+{
+  const std::string key = CardKey(card_path);
+  if (const auto it = s_listed_open.find(key); it != s_listed_open.end())
+  {
+    if (it->second.use_count() > 1)
+      return it->second;
+    // Not in the slot: the launcher may have listed the card anew (its writes are in the file).
+    s_listed_open.erase(it);
+  }
+  const auto listed = FindListed(card_path);
+  if (!listed || listed->overlay.empty())
+    return nullptr;
+  std::shared_ptr<SDCardOverlayStorage> storage;
+  std::string error;
+  if (!SameCard(*listed, card_path))
+    error = "the card has changed since";
+  else
+    storage = SDCardOverlayStorage::Open(card_path, listed->overlay, &error);
+  if (storage)
+  {
+    if (!listed->writes.empty() && !storage->KeepWritesIn(listed->writes))
+      ERROR_LOG_FMT(CORE, "SD card: the game's writes can't be kept in {}", listed->writes);
+    NOTICE_LOG_FMT(CORE, "SD card: {} with {} ranges from {}", card_path, storage->RangeCount(),
+                   listed->overlay);
+  }
+  else
+  {
+    ERROR_LOG_FMT(CORE, "SD card: overlay {} not used for {}: {}", listed->overlay, card_path,
+                  error);
+    return nullptr;
+  }
+  s_listed_open.emplace(key, storage);
+  return storage;
+}
+}  // namespace
+
+std::shared_ptr<SDCardStorage> OpenListedSDCard(const std::string& card_path)
+{
+  std::lock_guard lock(s_listed_mutex);
+  return OpenListed(card_path);
+}
+
+void CloseListedSDCards()
+{
+  std::lock_guard lock(s_listed_mutex);
+  s_listed_open.clear();
+}
+
+std::string ListedSDCardStamp(const std::string& card_path)
+{
+  std::lock_guard lock(s_listed_mutex);
+  // (Opened here, the storage is the one the switch to the card then plays.)
+  const auto storage = OpenListed(card_path);
+  return storage ? fmt::format("overlay {:016x}", storage->Hash()) : std::string();
+}
+
+std::string ListedSDCardTextures(const std::string& card_path)
+{
+  const auto listed = FindListed(card_path);
+  if (!listed || listed->textures.find_first_of("/\\:") != std::string::npos ||
+      listed->textures.starts_with('.'))
+  {
+    return {};
+  }
+  return listed->textures;
 }
 
 static std::mutex s_session_storage_mutex;

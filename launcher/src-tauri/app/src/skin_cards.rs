@@ -1,0 +1,101 @@
+//! The player's skins on the Brawl builds' cards: ppo-skins' card lists (card_list.rs) as the Dolphin
+//! manager asks for them.
+
+use futures::future::BoxFuture;
+use futures::FutureExt;
+use ppo_dolphin::manager::{BuildCards, CardListUse, DolphinManager};
+use ppo_skins::card_list::{BuildCard, ListUse};
+use ppo_skins::library_setup::BuildsSource;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+/// The other Brawl builds the launcher installed: the games table's, on the card in the games folder.
+pub fn brawl_builds(dolphin: &DolphinManager) -> BuildsSource {
+    let games = PathBuf::from(dolphin.games_folder());
+    Arc::new(move || {
+        let mut out: Vec<BuildCard> = Vec::new();
+        for build in ppo_dolphin_mods::plus_family::plus_family_builds().iter().filter(|b| !b.retired()) {
+            let Some(id) = build.catalog_id.clone() else { continue };
+            let card = games.join(&id).join("sd.raw");
+            // (A game's releases of the table are one install: the first listed that has its folder.)
+            if out.iter().any(|b| b.id == id) || !ppo_common::fs_stat::is_file(&card) {
+                continue;
+            }
+            out.push(BuildCard { id, name: build.name.clone(), card, folder: build.folder.clone() });
+        }
+        out
+    })
+}
+
+/// ppo-skins' card lists for the Dolphin manager. One at a time: they write the same files.
+pub struct SkinCards {
+    user_data: PathBuf,
+    online_dir: PathBuf,
+    pplus_card: PathBuf,
+    builds: BuildsSource,
+    turn: Arc<std::sync::Mutex<()>>,
+}
+
+impl SkinCards {
+    pub fn new(user_data: PathBuf, dolphin: &DolphinManager, builds: BuildsSource) -> SkinCards {
+        SkinCards {
+            user_data,
+            online_dir: PathBuf::from(dolphin.netplay_online_dir()),
+            pplus_card: PathBuf::from(dolphin.plain_sd_card_image()),
+            builds,
+            turn: Arc::default(),
+        }
+    }
+}
+
+impl BuildCards for SkinCards {
+    fn list(&self, for_: CardListUse, card: Option<(String, String)>) -> BoxFuture<'static, Result<String, String>> {
+        let for_ = match for_ {
+            CardListUse::Play { running } => ListUse::Play { running },
+            CardListUse::Offline => ListUse::Offline,
+            CardListUse::Snapshot => ListUse::Snapshot,
+            CardListUse::Textures => ListUse::Textures,
+        };
+        let (user_data, online_dir, turn, others) = (self.user_data.clone(), self.online_dir.clone(), self.turn.clone(), self.builds.clone());
+        let pplus = BuildCard { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: self.pplus_card.clone(), folder: "Project+".into() };
+        async move {
+            tokio::task::spawn_blocking(move || {
+                let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
+                let mut builds = vec![pplus];
+                builds.extend(others());
+                if let Some((id, card)) = card {
+                    if let Some(b) = builds.iter_mut().find(|b| b.id == id) {
+                        b.card = card.into();
+                    }
+                }
+                ppo_skins::library_setup::card_list(&user_data, &online_dir, &builds, for_).map(|f| f.to_string_lossy().into_owned())
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        }
+        .boxed()
+    }
+
+    fn keep_written(&self) -> BoxFuture<'static, ()> {
+        let (user_data, turn) = (self.user_data.clone(), self.turn.clone());
+        async move {
+            let _ = tokio::task::spawn_blocking(move || {
+                let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
+                ppo_skins::card_list::keep_written(&user_data);
+            })
+            .await;
+        }
+        .boxed()
+    }
+
+    fn stamp(&self) -> BoxFuture<'static, String> {
+        let file = self.user_data.join("skins").join("library.json").to_string_lossy().into_owned();
+        async move {
+            match ppo_common::fs_stat::is_file(&file) {
+                true => ppo_dolphin_base::snapshot_makers::file_stamp(&file).await,
+                false => String::new(),
+            }
+        }
+        .boxed()
+    }
+}

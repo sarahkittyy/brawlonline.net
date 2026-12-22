@@ -1,10 +1,11 @@
 //! The playback Dolphin: replays, highlights, spectated games and renders.
 
 use super::closing::from_dolphin;
-use super::{error_text, map_delete, map_get, map_set, DolphinManager, Inner, ManagerResult, MessageBoxOptions, PlaybackEngine, LOG};
+use super::{error_text, CardListUse, map_delete, map_get, map_set, DolphinManager, Inner, ManagerResult, MessageBoxOptions, PlaybackEngine, LOG};
 use crate::instance::{random_command_id, start_now, PlaybackDolphinInstance, SpawnOptions};
 use futures::future::BoxFuture;
 use futures::FutureExt;
+use ppo_common::online_games::PPLUS_ONLINE_GAME;
 use ppo_common::file_exists::file_exists;
 use ppo_common::node_path;
 use ppo_common::test_mode::TestModeOptions;
@@ -569,8 +570,20 @@ impl DolphinManager {
             Some((m, _)) => find_mod_textures(m.launcher_path.as_deref(), m.sd_path.as_deref(), m.game_id.clone().flatten().as_deref(), playback_installation.user_folder())
                 .await
                 .map(|t| PlaybackTextures { load_path: t.load_path, prefetch: None }),
+            None => None,
+        };
+        let textures = match textures {
+            Some(own) => Some(own),
             None => find_playback_textures(netplay_installation.user_folder(), playback_installation.user_folder(), &GfxSettings).await,
         };
+        // Each build's own textures in that folder.
+        let own_card = sd_card_image.clone().filter(|_| textures.is_some()).and_then(|sd| {
+            let id = match &mod_card {
+                Some((_, card)) => card.build.catalog_id.clone()?,
+                None => PPLUS_ONLINE_GAME.to_owned(),
+            };
+            Some((id, sd))
+        });
         let test_mode = self.test_mode()?;
         let mut params = build_playback_dolphin_args(&PlaybackArgsInput {
             input: NetplayArgsInput {
@@ -582,6 +595,9 @@ impl DolphinManager {
             textures,
         })
         .map_err(from_dolphin)?;
+        if own_card.is_some() {
+            params.extend(self.build_cards_args(CardListUse::Textures, own_card).await);
+        }
         // A Multiview cell renders at its window's size (Auto, which follows a zoom), not at the player's
         // internal resolution: four games at it, each shown in a quarter of the window, loaded the PC (§2.7).
         if id.starts_with("multiview-") {

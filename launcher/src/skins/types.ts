@@ -71,7 +71,15 @@ export type LibrarySkin = {
   hasCsp: boolean;
   hasStc: boolean;
   hasBp: boolean;
+  /** The other builds it is on in (`BrawlBuild.id`), and the costume file's number it replaces there. */
+  replaces?: Record<string, number>;
 };
+
+/** Another Brawl build installed (its id in the games catalog). */
+export type BrawlBuild = { id: string; name: string };
+
+/** One of a build's costumes a skin may replace: its file's number, and whether the skin may show there online. */
+export type ReplaceSlot = { no: number; online: boolean };
 
 /** The skins, and the folder of their files (`<sha256>.pac`). */
 export type Library = { skins: LibrarySkin[]; folder: string };
@@ -130,6 +138,12 @@ export type SkinsApi = {
   importSkins(paths: string[]): Promise<ImportResult>;
   enableSkin(sha256: string, on: boolean): Promise<Library>;
   removeSkin(sha256: string): Promise<Library>;
+  /** The other Brawl builds installed. */
+  builds(): Promise<BrawlBuild[]>;
+  /** The costumes of `build` a skin may replace. */
+  replaceSlots(sha256: string, build: string): Promise<ReplaceSlot[]>;
+  /** Puts a skin in the place of a costume of `build` (`no` absent: the best one), or takes it off that build. */
+  replaceCostume(sha256: string, build: string, on: boolean, no?: number): Promise<Library>;
   /** A picture that came with a skin (a data: URL), or null. */
   skinPicture(sha256: string, kind: "csp" | "stc" | "bp"): Promise<string | null>;
   /** The Install list of a fighter (gmCharacterKind), page from 1. */

@@ -373,6 +373,12 @@ impl Fat32Volume {
         self.data_offset + (c as i64 - 2) * self.cluster_size()
     }
 
+    /// The cluster byte `offset` of the image is in (none: the file tables).
+    pub fn cluster_at(&self, offset: u64) -> Option<u32> {
+        let at = i64::try_from(offset).ok()? - self.data_offset;
+        (at >= 0).then(|| u32::try_from(at / self.cluster_size() + 2).ok()).flatten()
+    }
+
     fn limit(&self) -> i64 {
         (self.fat.len() as i64).min(self.cluster_count + 2)
     }

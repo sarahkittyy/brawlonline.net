@@ -248,23 +248,9 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             async move { updater.assert_up_to_date().await.map_err(adapters::launch_gate_error) }.boxed()
         }));
     }
-    // Play's Project+ reads the card through the player's own skins (ppo-skins library, card 2202).
-    {
-        let user_data = PathBuf::from(&user_data);
-        let online_dir = PathBuf::from(dolphin.netplay_online_dir());
-        dolphin.set_play_card_overlay(Arc::new(move |card: String| {
-            let (user_data, online_dir) = (user_data.clone(), online_dir.clone());
-            async move {
-                tokio::task::spawn_blocking(move || {
-                    ppo_skins::library_setup::play_overlay(&user_data, std::path::Path::new(&card), &online_dir)
-                        .map(|file| file.map(|f| f.to_string_lossy().into_owned()))
-                })
-                .await
-                .map_err(|e| e.to_string())?
-            }
-            .boxed()
-        }));
-    }
+    // The Brawl builds read their cards through the player's own skins (ppo-skins card_list.rs).
+    let brawl_builds = crate::skin_cards::brawl_builds(&dolphin);
+    dolphin.set_build_cards(Arc::new(crate::skin_cards::SkinCards::new(PathBuf::from(&user_data), &dolphin, brawl_builds.clone())));
     // The updater asks the Dolphin manager whether it is busy.
     {
         let dolphin = dolphin.clone();
@@ -437,7 +423,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         );
     }
     // The Skins tab (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures.
-    ppo_skins::setup::setup(registry, events.clone(), ppo_skins::setup::SkinsSetup { dolphin: Arc::new(dolphin.clone()), user_data: user_data.clone() });
+    ppo_skins::setup::setup(registry, events.clone(), ppo_skins::setup::SkinsSetup { dolphin: Arc::new(dolphin.clone()), user_data: user_data.clone(), builds: brawl_builds });
     {
         let ready = s.ready.wait();
         tokio::spawn(async move {

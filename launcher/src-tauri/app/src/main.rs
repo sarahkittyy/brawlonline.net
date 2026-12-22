@@ -29,6 +29,7 @@ mod protocols;
 mod shell;
 mod shutdown;
 mod single_instance;
+mod skin_cards;
 #[cfg(windows)]
 mod webview2_setup;
 #[cfg(windows)]

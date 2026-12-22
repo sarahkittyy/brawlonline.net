@@ -4,7 +4,9 @@
 
 pub mod align;
 pub mod brres_edit;
+pub mod card_list;
 pub mod card_overlay;
+pub mod card_writes;
 pub mod costume_check;
 pub mod costume_slots;
 pub mod extra_slots;
@@ -21,6 +23,7 @@ pub mod thumbnail_service;
 pub mod thumbnails;
 pub mod preview_replay;
 pub mod preview_service;
+pub mod replace;
 pub mod setup;
 pub mod stock;
 pub mod types;
