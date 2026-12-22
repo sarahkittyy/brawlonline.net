@@ -260,9 +260,11 @@ impl DolphinManager {
             let game = EmissaryGame {
                 boot_file: Some(boot_file.clone()),
                 codeset: Some(if offline { OFFLINE_CODESET } else { NETPLAY_CODESET }.to_owned()),
-                // Its settings on its card, as in Dolphin; its training menu is drawn after Brawl's frame-end token.
+                // Its settings on its card, as in Dolphin. Shown at Brawl's frame-end token as online (a frame
+                // sooner than at the copy): the recomp shows a menu drawn after the token at the copy by itself
+                // since v0.7.23 (bug report #663), as Dolphin does, and Play updates it to the latest first.
                 card_writes: true,
-                present_at_copy: true,
+                present_at_copy: false,
                 name: Some("Training Mode".into()),
                 on_close: on_close.clone(),
                 ..Default::default()

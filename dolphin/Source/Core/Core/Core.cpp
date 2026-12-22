@@ -72,6 +72,7 @@
 #include "Core/NetPlayProto.h"
 #include "BrawlOnline/Online/GameAlive.h"
 #include "Core/Rollback/DolphinEngine.h"
+#include "Core/Rollback/GameplayOnlineBackend.h"
 #include "Core/Rollback/MachineSDCard.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/MachineSession.h"
@@ -1116,6 +1117,13 @@ void DoFrameStep(Core::System& system)
   if (AchievementManager::GetInstance().IsHardcoreModeActive())
   {
     OSD::AddMessage("Frame stepping is disabled in RetroAchievements hardcore mode");
+    return;
+  }
+
+  // (It pauses first: MainWindow::Pause.)
+  if (Gprb::InOnlineSession())
+  {
+    OSD::AddMessage("Pausing is disabled in an online session");
     return;
   }
 

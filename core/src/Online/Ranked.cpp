@@ -115,7 +115,8 @@ bool s_desync_cancelled = false;
 // What the CSS still has to say about how the set ended (TakeEndNotice), or nullptr.
 const char* s_end_notice = nullptr;
 // The game has been sent to the stage select in this set (GP_FETCH_STEP answered with a stage
-// step). Leaving before that does not count (bug report #37): the "left" says so.
+// step) or shown its character step. Leaving before that does not count (bug report #37) where
+// GameSetup::LeaveIsFree says so: the "left" says so.
 bool s_stage_select = false;
 // The last ranked match left before its session started (OnCleanup): reported once.
 std::string s_left_before_session;
@@ -126,6 +127,7 @@ u64 s_reports_failed = 0;
 bool s_result_pending = false;
 std::optional<float> s_rating;  // newer than the user's, once a result arrived
 std::optional<u32> s_sets_played;
+std::optional<u8> s_rank;  // the rank badge a result gave (User.h RankBadge), with s_rating
 std::optional<float> s_change;
 // A set whose result was still on its way when a search started (OnSearch): its change is not
 // shown when it arrives.
@@ -250,6 +252,7 @@ Outcome FetchResult(const std::string& match_id)
 
   std::optional<float> after, change;
   std::optional<u32> sets;
+  u8 rank = 0;
   if (const auto r = o->find("rating"); r != o->end() && r->second.is<picojson::object>())
   {
     const auto& ro = r->second.get<picojson::object>();
@@ -259,6 +262,16 @@ Outcome FetchResult(const std::string& match_id)
       change = static_cast<float>(*v);
     if (const auto v = Number(ro, "setsPlayed"); v && *v >= 0)
       sets = static_cast<u32>(*v);
+    // `rank` (a server before it has none: no badge until the next /user read)
+    if (const auto k = ro.find("rank"); k != ro.end() && k->second.is<picojson::object>())
+    {
+      const auto& ko = k->second.get<picojson::object>();
+      const auto tier = ko.find("tier");
+      const auto division = Number(ko, "division");
+      if (tier != ko.end() && tier->second.is<std::string>())
+        rank = RankBadge(tier->second.get<std::string>(),
+                         division && *division >= 1 && *division <= 3 ? static_cast<int>(*division) : 0);
+    }
   }
   {
     std::lock_guard lk(s_mutex);
@@ -267,12 +280,15 @@ Outcome FetchResult(const std::string& match_id)
     if (match_id != s_change_dropped)
       s_change = change.value_or(0.0f);
     if (after)
+    {
       s_rating = after;
+      s_rank = rank;
+    }
     if (sets)
       s_sets_played = sets;
   }
   if (after && sets)
-    Client::GetUser().SetRankedRating(*after, static_cast<int>(*sets));
+    Client::GetUser().SetRankedRating(*after, static_cast<int>(*sets), rank);
   NOTICE_LOG_FMT(NETPLAY, "Ranked: set {} {}: rating {} ({:+.1f})", match_id, status,
                  after ? fmt::format("{:.1f}", *after) : std::string("unchanged"),
                  change.value_or(0.0f));
@@ -369,15 +385,17 @@ void EnqueueResult()
 
 // Under s_mutex. This player leaves a set that is not over: Slippi counts that as abandoning it.
 // Reported once, whichever way the player leaves (the menus, the game window closing, the app
-// quitting). Returns whether it was reported now.
-bool LeaveUnfinishedSet(const char* how)
+// quitting). Returns whether it was reported now. `leave_free`: GameSetup::LeaveIsFree() as it left.
+bool LeaveUnfinishedSet(const char* how, bool leave_free)
 {
   if (!s_active || s_set_over || s_peer_gone || s_left_reported)
     return false;
   s_left_reported = true;
   NOTICE_LOG_FMT(NETPLAY, "Ranked: leaving set {} before it is over ({}{})", s_match_id, how,
-                 s_stage_select ? "" : ", before the stage select");
-  EnqueueLeave(s_match_id, "left", !s_stage_select);
+                 s_stage_select ? "" :
+                 leave_free     ? ", before the stage select" :
+                                  ", before the stage select but with the opponent's name shown");
+  EnqueueLeave(s_match_id, "left", !s_stage_select && leave_free);
   return true;
 }
 }  // namespace
@@ -396,7 +414,7 @@ void OnSessionStart(const Match& match)
       if (state != Core::State::Stopping)
         return;
       std::lock_guard lk(s_mutex);
-      LeaveUnfinishedSet("the game is closing");
+      LeaveUnfinishedSet("the game is closing", GameSetup::LeaveIsFree());
     });
   }
   // Ranked's stage striking (GameSetup.h). Outside s_mutex: it talks to the session, which calls
@@ -449,9 +467,10 @@ void OnSessionStart(const Match& match)
     }
     GameSetup::Begin(local_port, match.starters, match.stages, mk_clause);
     // Ranked's in-game ports: the host 0, the joiner 1.
+    // (Blind: the opponent's name is "????" in the steps' lines: "Opponent: ???? - Press START".)
     std::array<std::string, GameSetup::MAX_PORTS> names;
     for (const auto& p : match.players)
-      names[p.is_local ? local_port : 1 - local_port] = p.display_name;
+      names[p.is_local ? local_port : 1 - local_port] = ShownName(match, p);
     GameSetup::SetPortNames(names);
   }
   else
@@ -710,12 +729,13 @@ void OnStageSelect()
 
 void OnCleanup(const Match* found)
 {
+  const bool leave_free = GameSetup::LeaveIsFree();
   GameSetup::End();
   std::lock_guard lk(s_mutex);
   s_reporting = false;
   if (s_active)
   {
-    if (LeaveUnfinishedSet("left the connection"))
+    if (LeaveUnfinishedSet("left the connection", leave_free))
       EnqueueResult();
     s_active = false;
     return;
@@ -758,6 +778,7 @@ RankInfo GetRankInfo()
   info.rating = s_rating.value_or(ui.ranked_rating);
   info.sets_played = s_sets_played.value_or(static_cast<u32>(std::max(ui.ranked_update_count, 0)));
   info.change = s_change;
+  info.rank = s_rating ? s_rank.value_or(0) : ui.ranked_rank;
   if (s_result_pending || user.GetFetchStatus() == UserFetchStatus::Fetching)
     info.state = RankInfo::State::Fetching;
   else if (s_rating || user.GetFetchStatus() == UserFetchStatus::Fetched)
@@ -782,14 +803,55 @@ void PollLauncherFile(const std::string& online_dir)
   const auto& o = v.get<picojson::object>();
   const auto version = o.find("version");
   const auto shown = o.find("shown");
+  const auto opponent = o.find("opponent");
+  const bool has_shown = shown != o.end() && shown->second.is<bool>();
+  const bool has_opponent = opponent != o.end() && opponent->second.is<std::string>();
   if (version == o.end() || !version->second.is<double>() || version->second.get<double>() != 1 ||
-      shown == o.end() || !shown->second.is<bool>())
+      (!has_shown && !has_opponent))
   {
-    WARN_LOG_FMT(BRAWLBACK, "rank-display.json: not version 1 with shown: ignored");
+    WARN_LOG_FMT(BRAWLBACK, "rank-display.json: not version 1 with shown or opponent: ignored");
     return;
   }
-  INFO_LOG_FMT(BRAWLBACK, "launcher: rank {}", shown->second.get<bool>() ? "shown" : "hidden");
-  Config::SetBaseOrCurrent(Config::ONLINE_SHOW_RANK, shown->second.get<bool>());
+  if (has_shown)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "launcher: rank {}", shown->second.get<bool>() ? "shown" : "hidden");
+    Config::SetBaseOrCurrent(Config::ONLINE_SHOW_RANK, shown->second.get<bool>());
+  }
+  if (has_opponent)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "launcher: Ranked opponent {}", opponent->second.get<std::string>());
+    Config::SetBaseOrCurrent(Config::ONLINE_RANKED_OPPONENT, opponent->second.get<std::string>());
+  }
+}
+
+OpponentView GetOpponentView()
+{
+  const std::string v = Config::Get(Config::ONLINE_RANKED_OPPONENT);
+  return v == "Blind" ? OpponentView::Blind : v == "NameOnly" ? OpponentView::NameOnly : OpponentView::Full;
+}
+
+static bool IsRankedMatch(const Match& match)
+{
+  return match.mode == static_cast<int>(Matchmaking::Mode::Ranked) && !match.set;
+}
+
+bool NameHidden(const Match& match, const PlayerInfo& p)
+{
+  return IsRankedMatch(match) && !p.is_local && GetOpponentView() == OpponentView::Blind;
+}
+
+std::string ShownName(const Match& match, const PlayerInfo& p)
+{
+  return NameHidden(match, p) ? std::string(BLIND_NAME) : p.display_name;
+}
+
+u8 ShownBadge(const Match& match, const PlayerInfo& p)
+{
+  if (!IsRankedMatch(match) || GetOpponentView() != OpponentView::Full)
+    return 0;
+  if (p.is_local && !Config::Get(Config::ONLINE_SHOW_RANK))
+    return 0;
+  return p.ranked_badge;
 }
 
 picojson::object Status()
@@ -828,7 +890,7 @@ void Shutdown()
   {
     std::unique_lock lk(s_mutex);
     // The app quits mid-set (Cmd-Q, the main window closed without a stop first): leave it too.
-    LeaveUnfinishedSet("the app is quitting");
+    LeaveUnfinishedSet("the app is quitting", GameSetup::LeaveIsFree());
     // The reports still to send get a short wait (a set's result is for the CSS: not fetched).
     std::erase_if(s_jobs, [](const Job& job) { return job.what.starts_with("result"); });
     if ((!s_jobs.empty() || s_job_running) && s_worker.joinable())

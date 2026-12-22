@@ -104,6 +104,9 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     endpoint!(ACCOUNTS_TWITCH_CONNECT, Some("uid"), |m, p| m.twitch_connect(&uid(&p)));
     endpoint!(ACCOUNTS_TWITCH_DISCONNECT, Some("uid"), |m, p| m.twitch_disconnect(&uid(&p)));
     endpoint!(ACCOUNTS_TWITCH_STREAMS, Some("uid"), |m, p| m.twitch_streams(&uid(&p)));
+    endpoint!(ACCOUNTS_DISCORD_LINK, Some("uid"), |m, p| m.discord_link(&uid(&p)));
+    endpoint!(ACCOUNTS_DISCORD_CONNECT, Some("uid"), |m, p| m.discord_connect(&uid(&p)));
+    endpoint!(ACCOUNTS_DISCORD_DISCONNECT, Some("uid"), |m, p| m.discord_disconnect(&uid(&p)));
     endpoint!(ACCOUNTS_LEADERBOARD, Some("limit"), |m, p| m.leaderboard(&LeaderboardQuery {
         limit: f(&p, "limit"),
         after: f(&p, "after"),

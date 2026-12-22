@@ -2,7 +2,9 @@
 //! Each name a player picks (sign-up, rename), each code start (`/v1/me/netplay`), each room name
 //! (`/v1/me/room-name`) and each social media username (`/v1/me/profile`) is checked against the
 //! rules in `name_filter_rules`, and one they flag is replaced by a kind one ("happy friend",
-//! `JOY#123`) before it is stored (a social media username is refused instead).
+//! `JOY#123`) before it is stored (a social media username is refused instead). A player's in-game
+//! name tag is never stored here: their game asks about it ([`check_tag`]) and plays without the
+//! name when it is flagged.
 //!
 //! The rules live in the database, not here, so the prompt and the words stay out of the public
 //! repository (Sarah's board, 2026-11-12); `pp-admin filter` adds, edits, tests and turns them on.
@@ -23,15 +25,21 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::Json;
 use rand::seq::SliceRandom;
-use serde_json::json;
+use serde::Deserialize;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use common::rooms::RoomKind;
 
+use crate::api::limit;
 use crate::config::SlurFilterConfig;
+use crate::error::{ApiError, ApiResult};
 use crate::store;
 use crate::AppState;
 
@@ -85,11 +93,19 @@ pub enum What {
     SocialHandle,
     /// A line in the launchers' global chat (`POST /v1/social/chat`): removed, not replaced.
     ChatMessage,
+    /// An in-game name tag (`POST /v1/tag-check`): hidden, not replaced.
+    NameTag,
 }
 
 impl What {
-    pub const ALL: [What; 5] =
-        [What::DisplayName, What::CodeStart, What::RoomName, What::SocialHandle, What::ChatMessage];
+    pub const ALL: [What; 6] = [
+        What::DisplayName,
+        What::CodeStart,
+        What::RoomName,
+        What::SocialHandle,
+        What::ChatMessage,
+        What::NameTag,
+    ];
 
     /// What the model is told it is reading.
     pub fn label(self) -> &'static str {
@@ -99,6 +115,7 @@ impl What {
             What::RoomName => "room name",
             What::SocialHandle => "social media username",
             What::ChatMessage => "chat message",
+            What::NameTag => "in-game name tag",
         }
     }
 
@@ -110,6 +127,7 @@ impl What {
             What::RoomName => "room",
             What::SocialHandle => "social",
             What::ChatMessage => "chat",
+            What::NameTag => "tag",
         }
     }
 
@@ -559,7 +577,11 @@ impl SlurFilter {
         match self.is_slur(what, text).await {
             Ok(false) => Screened::Clean,
             Ok(true) => Screened::Replace(match what {
-                What::DisplayName | What::RoomName | What::SocialHandle | What::ChatMessage => kind_name(),
+                What::DisplayName
+                | What::RoomName
+                | What::SocialHandle
+                | What::ChatMessage
+                | What::NameTag => kind_name(),
                 What::CodeStart => kind_prefix(),
             }),
             Err(e) => {
@@ -681,6 +703,72 @@ pub async fn screen_room_name(state: &AppState, name: &str) -> (String, bool) {
         Screened::Clean => (name.to_string(), false),
         Screened::Replace(kind) => (kind.to_string(), false),
         Screened::Unchecked => (name.to_string(), true),
+    }
+}
+
+/// The most characters a name tag has (the Brawl save's records, the game's `TAG_CHARS`).
+pub const TAG_CHARS: usize = 5;
+
+/// A name tag as the rules read it: Brawl's keyboard types full-width letters, digits and symbols
+/// (U+FF01-FF5E, the ideographic space), which are the ASCII ones here.
+pub fn plain_tag(tag: &str) -> String {
+    tag.chars()
+        .map(|c| match c {
+            '\u{FF01}'..='\u{FF5E}' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
+            '\u{3000}' => ' ',
+            c => c,
+        })
+        .collect()
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagCheckReq {
+    pub uid: String,
+    pub play_key: String,
+    /// The tag as the save has it.
+    pub tag: String,
+}
+
+/// `POST /v1/tag-check`: whether other players may see the caller's in-game name tag (bug report
+/// #936). The tag goes from player to player with the lock-in, so the player's own game asks
+/// before it sends the name (core `Online/TagCheck.h`). Answers `{"allowed": bool}`; 503
+/// `unchecked` when the model did not answer (the game shows the tag and asks again later). A
+/// flagged tag is in `audit_log` once per account (`user.name-tag`, `pp-admin user slur-log`).
+pub async fn check_tag(State(state): State<AppState>, Json(req): Json<TagCheckReq>) -> ApiResult<Json<Value>> {
+    let uid = crate::ranked::reporter(&state, &req.uid, &req.play_key).await?;
+    if req.tag.chars().count() > TAG_CHARS {
+        return Err(ApiError::bad_request("invalid_tag", "A name tag has at most 5 characters."));
+    }
+    let tag = plain_tag(&req.tag);
+    if tag.trim().is_empty() {
+        return Ok(Json(json!({"allowed": true})));
+    }
+    limit(&state, |l, now| l.tag_check.check(&uid, now)).map_err(ApiError::rate_limited)?;
+    let flagged = state.slur_filter.is_slur(What::NameTag, &tag).await.map_err(|e| {
+        tracing::warn!(%uid, "slur check of a name tag failed: {e:#}");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unchecked", "The name tag could not be checked.")
+    })?;
+    if flagged {
+        audit_tag(&state, uid, &tag).await;
+    }
+    Ok(Json(json!({"allowed": !flagged})))
+}
+
+/// Logs a hidden name tag, once per account and tag (its game asks again at every start).
+async fn audit_tag(state: &AppState, uid: Uuid, tag: &str) {
+    let known = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (SELECT 1 FROM audit_log
+                         WHERE action = 'user.name-tag' AND target = $1 AND detail->>'from' = $2)",
+    )
+    .bind(uid.to_string())
+    .bind(tag)
+    .fetch_one(&state.pool)
+    .await;
+    match known {
+        Ok(true) => {}
+        Ok(false) => audit_screened(state, "user.name-tag", uid, tag, "").await,
+        Err(e) => tracing::warn!(%uid, "reading the audit log failed: {e}"),
     }
 }
 
@@ -952,6 +1040,8 @@ mod tests {
         assert!(check_rule(RuleKind::Word, "--").is_err());
         assert!(check_rule(RuleKind::Ai, "  ").is_err());
         assert_eq!(What::parse("room"), Some(What::RoomName));
+        assert_eq!(plain_tag("ＡＢｃ１！"), "ABc1!");
+        assert_eq!(plain_tag("ア\u{3000}é"), "ア é");
         assert_eq!(RuleKind::parse("allow"), Some(RuleKind::Allow));
     }
 

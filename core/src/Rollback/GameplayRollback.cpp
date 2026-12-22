@@ -686,6 +686,48 @@ std::vector<Range> ResolveRegionSet(const Guest& g, const RegionSetSpec& spec)
   return merged;
 }
 
+std::vector<Range> SharedGranuleEdges(const std::vector<Range>& parts, const std::vector<Range>& set)
+{
+  constexpr u32 GRANULE = 64;  // ROLLBACK_PAGE_SIZE
+  std::vector<std::pair<u32, u32>> covered;
+  for (const Range& r : set)
+    covered.emplace_back(r.addr, r.size);
+  std::vector<Range> out;
+  for (const Range& p : parts)
+  {
+    if (p.size == 0)
+      continue;
+    const u32 end = p.addr + p.size;
+    if (const u32 first = p.addr & ~(GRANULE - 1); first != p.addr)
+      out.push_back({first, p.addr - first, "beside " + p.label});
+    if (const u32 last = (end + GRANULE - 1) & ~(GRANULE - 1); last != end)
+      out.push_back({end, last - end, "beside " + p.label});
+  }
+  return SubtractHoles(std::move(out), covered);
+}
+
+std::vector<Range> ResolveExclusions(const Guest& g, const RegionSetSpec& spec,
+                                     const std::vector<Range>& set)
+{
+  // The group address table ends at 0x9033EA64 and nw4r's first SeqSound begins there. That slot is
+  // the last one its pool of 8 hands out, so only 8 sequence sounds at once use it; then a load that
+  // took the whole granule put its first 0x1C bytes back too (its vtable, player and handles), a
+  // free slot's while SoundPlayer::Update still had the sound in its list, and the game called a
+  // null vtable (bug report #961). sndHeapSys's ranges leave out its SoundHeaps' mutexes the same way.
+  std::vector<Range> out = spec.exclude;
+  std::vector<Range> sound;
+  if (spec.sound_heaps)
+    sound = ReadSoundHeaps(g);
+  if (spec.sound_group_table)
+  {
+    for (auto& r : ReadSoundGroupTable(g))
+      sound.push_back(std::move(r));
+  }
+  for (auto& r : SharedGranuleEdges(sound, set))
+    out.push_back(std::move(r));
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Frame trace
 

@@ -139,8 +139,10 @@ public:
 
   void RegisterMMIO(MMIO::Mapping* mmio, u32 base, bool is_wii);
 
+  // path: the disc image's file (DVDThread keeps its drive awake), empty if unknown.
   void SetDisc(std::unique_ptr<DiscIO::VolumeDisc> disc,
-               std::optional<std::vector<std::string>> auto_disc_change_paths);
+               std::optional<std::vector<std::string>> auto_disc_change_paths,
+               std::string path = {});
   bool IsDiscInside() const;
   void EjectDisc(const Core::CPUThreadGuard& guard, EjectCause cause);
   void ChangeDisc(const Core::CPUThreadGuard& guard, const std::vector<std::string>& paths);

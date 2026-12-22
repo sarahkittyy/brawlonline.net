@@ -1273,6 +1273,13 @@ void Matchmaking::HandleMatchmaking()
         for (const auto& m : chat->second.get<picojson::array>())
           player.chat_messages.push_back(m.is<std::string>() ? m.get<std::string>() : "");
       }
+      // Ranked: the held rank (ours, rank.index: 0 Bronze 3 .. 18 Legendary; absent while placing).
+      const auto rank = el.find("rank");
+      if (rank != el.end() && rank->second.is<picojson::object>())
+      {
+        if (const auto index = GetInt(rank->second.get<picojson::object>(), "index", 0, 18))
+          player.ranked_badge = static_cast<u8>(*index + 1);
+      }
       if (player.port == 0)
       {
         ERROR_LOG_FMT(NETPLAY, "[Matchmaking] A player without a valid port in get-ticket-resp");

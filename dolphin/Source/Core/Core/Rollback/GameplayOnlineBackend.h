@@ -29,4 +29,10 @@ std::unique_ptr<Online::SessionBackend> MakeOnlineBackend();
 // default [Online] SessionBackend. It also makes emulation stopping (the game window closed)
 // leave a network session at once.
 void RegisterOnlineBackend();
+
+// Other players' games run with this one: a Brawl session (connecting to the end of its set, menus
+// included) or a whole-machine one. Dolphin's own pause, frame advance and slower speed are refused
+// then: they stop this machine only, and the others wait for its inputs (bug report #929: F10 as a
+// lag switch).
+bool InOnlineSession();
 }  // namespace Gprb

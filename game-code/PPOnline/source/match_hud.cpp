@@ -30,6 +30,7 @@
 #include "online_menu.h"
 #include "local_aspect.h"
 #include "ppom.h"
+#include "sss_portraits.h"
 #include "training_room.h"
 
 extern "C" {
@@ -254,15 +255,23 @@ namespace MatchHud {
             if (se.players[i].present) count++;
         }
         int k = -1;   // the player's panel: its place among the players present
+        // Ranked's Blind (card 2177): the opponent's name is "[Hidden]" here, on this machine only
+        // (SESSION keeps it, the same on both).
+        u8 hidden = se.mode == PPOM::MODE_RANKED ? SssPortraits::hiddenNames() : 0;
         for (int i = 0; i < n; i++) {
             const PPOM::SessionPlayer& pl = se.players[i];
             if (!pl.present) continue;
             k++;
             u16 name[PPOM::NAME_LEN + 1];
             int len = 0;
-            for (; len < PPOM::NAME_LEN && pl.name[len]; len++) {
-                u16 c = pl.name[len];
-                name[len] = c < 0x20 ? (u16)' ' : c;   // nothing the renderer reads as a command
+            if (hidden & (1 << i)) {
+                static const char HIDDEN[] = "[Hidden]";
+                for (; HIDDEN[len]; len++) name[len] = (u16)HIDDEN[len];
+            } else {
+                for (; len < PPOM::NAME_LEN && pl.name[len]; len++) {
+                    u16 c = pl.name[len];
+                    name[len] = c < 0x20 ? (u16)' ' : c;   // nothing the renderer reads as a command
+                }
             }
             name[len] = 0;
             if (!len) continue;
@@ -298,6 +307,16 @@ namespace MatchHud {
         if (!wholeScreen) LocalAspect::fit();
         s_gxLoadPosMtx(pos, 0);
         s_gxCurrentMtx(0);
+    }
+
+    void charWriterGX()
+    {
+        if (!s_constructed) {
+            s_cwCtor(s_cw);
+            s_constructed = true;
+        }
+        s_cwSetFont(s_cw, FONT_SYSTEM);
+        s_cwSetupGX(s_cw);
     }
 
     // ---- Unranked's quit hint, drawn as the pause screen's top -----------------------------------

@@ -27,6 +27,7 @@
 #include "Core/HotkeyManager.h"
 #include "Core/IOS/IOS.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
+#include "Core/Rollback/GameplayOnlineBackend.h"
 #include "Core/State.h"
 #include "Core/System.h"
 #include "Core/WiiUtils.h"
@@ -546,7 +547,8 @@ void HotkeyScheduler::Run()
       if (IsHotkey(HK_DECREASE_EMULATION_SPEED))
       {
         auto speed = Config::Get(Config::MAIN_EMULATION_SPEED) - 0.1;
-        if (speed > 0)
+        // (Not in an online session: it slows the other players' games too.)
+        if (speed > 0 && !Gprb::InOnlineSession())
         {
           speed = (speed >= 0.95 && speed <= 1.05) ? 1.0 : speed;
           Config::SetCurrent(Config::MAIN_EMULATION_SPEED, speed);

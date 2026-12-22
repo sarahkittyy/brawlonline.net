@@ -278,6 +278,7 @@ def _one_run(args, inp: Dict[str, Any], mode: str, run: int) -> Dict[str, Any]:
                                                         "resim_sound_allocs", "suppressed_sound_allocs",
                                                         "sound_reattached", "sound_reattach_gone", "sound_stopped",
                                                         "sound_stop_gone", "sound_gone_why", "sound_moved", "sound_stops_ignored",
+                                                        "sound_stops_for_slot",
                                                         "desyncs_detected", "desync_log", "region_bytes",
                                                         "region_ranges", "save_count", "save_us_total",
                                                         "save_us_max", "load_count", "load_us_total",

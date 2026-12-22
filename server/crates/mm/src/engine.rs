@@ -218,6 +218,10 @@ pub struct EngineConfig {
     /// `update_feed_dir` only: the recomp feed of the platforms without a `latest-emissary*.yml`
     /// ([`Engine::set_emissary_release`]). None: recomps are held to the Dolphin feeds.
     pub emissary_release_url: Option<String>,
+    /// The Android app's releases on GitHub (`versions::ANDROID_RELEASES_URL`), read with
+    /// `update_feed_dir` only ([`Engine::set_android_release`]). None: its games are held to the
+    /// Dolphin feeds.
+    pub android_releases_url: Option<String>,
     pub rulesets: Rulesets,
     /// The builds of the game that may play, each with its modes and stage lists.
     pub games: Games,
@@ -316,6 +320,7 @@ impl Default for EngineConfig {
             latest_version: None,
             update_feed_dir: None,
             emissary_release_url: None,
+            android_releases_url: None,
             rulesets: Rulesets::default(),
             games: Games::default(),
             published_games: true,
@@ -409,6 +414,8 @@ pub enum Input {
     /// [`Engine::set_emissary_release`], and a new version is told to the running recomps older
     /// than it (`emissary-update`).
     EmissaryRelease(crate::versions::EmissaryRelease),
+    /// The Brawl Online release of the Android app's newest release (`android_releases_url`).
+    AndroidRelease(String),
     /// accounts: a launcher invite to the P+ room `code` was accepted by `uid`, who may now join it
     /// while it is invite only ([`RoomBook::allow_invited`], `docs/design/rooms.md` §1.5).
     RoomInviteAccepted {
@@ -907,6 +914,8 @@ pub struct Engine {
     emissary_release: Option<Vec<(&'static str, String)>>,
     /// That release's own version (`v0.7.2`), for `emissary-update` and the recomp's refusals.
     emissary_tag: Option<String>,
+    /// The Android app's newest release (`android_releases_url`). None until it is first read.
+    android_release: Option<String>,
     geoip_read: Option<Instant>,
 }
 
@@ -1187,6 +1196,7 @@ impl Engine {
             feed_read: None,
             emissary_release: None,
             emissary_tag: None,
+            android_release: None,
             geoip_read: None,
         }
     }
@@ -1247,6 +1257,13 @@ impl Engine {
         self.merge_feed();
     }
 
+    /// The Brawl Online release of the Android app's newest release (`android_releases_url`): the
+    /// oldest its games may be, whatever the launcher's newest build is.
+    pub fn set_android_release(&mut self, version: String) {
+        self.android_release = Some(version);
+        self.merge_feed();
+    }
+
     fn on_emissary_release(&mut self, release: crate::versions::EmissaryRelease, out: &mut Vec<Output>) {
         let new_tag = release.tag.is_some() && release.tag != self.emissary_tag;
         self.emissary_tag = release.tag;
@@ -1295,10 +1312,12 @@ impl Engine {
     }
 
     /// What a game too old to play is told: [`msg::update_to`], or for a recomp
-    /// [`msg::update_emissary_to`] with its latest release's version.
+    /// [`msg::update_emissary_to`] with its latest release's version (not in the Android app,
+    /// which has releases of its own).
     fn update_message(&self, client: &ClientBuild, latest: &str) -> String {
         if client.engine == common::client_engine::EMISSARY {
-            msg::update_emissary_to(self.emissary_tag.as_deref())
+            let tag = self.emissary_tag.as_deref().filter(|_| client.platform != crate::versions::ANDROID);
+            msg::update_emissary_to(tag)
         } else {
             msg::update_to(latest)
         }
@@ -1308,6 +1327,9 @@ impl Engine {
         let mut feed = self.feed_files.clone();
         if let Some(pairs) = &self.emissary_release {
             feed = feed.with_emissary_release(pairs);
+        }
+        if let Some(v) = &self.android_release {
+            feed = feed.with_android_release(v);
         }
         if feed != self.feed {
             tracing::info!(%feed, "newest client builds");
@@ -1338,9 +1360,16 @@ impl Engine {
     fn outdated(&self, client: &ClientBuild) -> Option<String> {
         let have = parse_version(&client.app_version);
         // Until the recomp's release is first read (mm just started), a recomp is not held to the
-        // Dolphin feed, which a launcher release moves past every recomp build.
-        let release_unread = self.cfg.emissary_release_url.is_some() && self.emissary_release.is_none();
-        let required = if release_unread && client.engine == common::client_engine::EMISSARY {
+        // Dolphin feed, which a launcher release moves past every recomp build. The same for the
+        // Android app's games and its release.
+        let release_unread = if client.platform == crate::versions::ANDROID && self.cfg.android_releases_url.is_some() {
+            self.feed.android().is_none()
+        } else {
+            client.engine == common::client_engine::EMISSARY
+                && self.cfg.emissary_release_url.is_some()
+                && self.emissary_release.is_none()
+        };
+        let required = if release_unread {
             None
         } else {
             self.feed.required(&client.engine, &client.platform, &client.app_version)
@@ -1665,6 +1694,7 @@ impl Engine {
             }
             Input::MatchesRestored(rows) => self.on_matches_restored(now, rows, &mut out),
             Input::EmissaryRelease(release) => self.on_emissary_release(release, &mut out),
+            Input::AndroidRelease(version) => self.set_android_release(version),
             Input::RoomInviteAccepted { code, uid } => {
                 self.rooms.allow_invited(&code, uid);
             }
@@ -3635,10 +3665,17 @@ impl Engine {
                     .or_else(|| self.addr6_of(w.ipv6_token.as_deref()))
                     .map(common::probe6::endpoint_text),
                 chat_messages: common::DEFAULT_CHAT_MESSAGES.iter().map(|s| s.to_string()).collect(),
-                // Slippi sends each player's rank with a ranked match; the rating is all we have.
+                // Slippi sends each player's rank with a ranked match: ours is the rating, the sets and the
+                // held rank's index (its badge on the game's stage select; none while placing).
                 rank: (mode == Mode::Ranked).then(|| {
                     let (rating, sets) = w.user.ranked_standing(&w.ladder);
-                    Rank { rating: rating as f32, update_count: sets.max(0) as u32, global_placement: 0, regional_placement: 0 }
+                    Rank {
+                        rating: rating as f32,
+                        update_count: sets.max(0) as u32,
+                        global_placement: 0,
+                        regional_placement: 0,
+                        index: w.user.ranked_rank(&w.ladder).and_then(|r| u8::try_from(r).ok()),
+                    }
                 }),
                 is_bot: false,
             })
@@ -3978,6 +4015,8 @@ mod tests {
             ranked_cooldown_until: None,
             ranked_cooldown_reason: None,
             mod_ratings: Default::default(),
+            ranked_rank: None,
+            mod_ranks: Default::default(),
         }
     }
 
@@ -5930,7 +5969,10 @@ mod tests {
     #[test]
     fn ranked_pairs_close_ratings_and_sends_them() {
         let mut h = Harness::new(default_rules());
-        let u = h.rated(&[1400.0, 1900.0, 1500.0]);
+        let mut u = h.rated(&[1400.0, 1900.0, 1500.0]);
+        // The first holds Gold 1 (index 8); the third is still placing (no rank).
+        u[0].ranked_rank = Some(8);
+        h.add(&u[0]);
         for c in 1..=3 {
             h.connect(c, 41000 + c as u16);
         }
@@ -5953,6 +5995,9 @@ mod tests {
             let me = if p["uid"] == u[0].uid.to_string() { &u[0] } else { &u[2] };
             assert_eq!(p["rank"]["rating"].as_f64().unwrap(), me.rating);
             assert_eq!(p["rank"]["updateCount"], 12);
+            // The held rank's badge (Ranked's stage select), none while placing.
+            let index = if me.uid == u[0].uid { json!(8) } else { Value::Null };
+            assert_eq!(p["rank"]["index"], index, "{p}");
         }
         // The unmatched one keeps waiting, and never meets the Unranked queue.
         let v = h.users(1);
@@ -6472,6 +6517,49 @@ mod tests {
         assert!(sent(&out, 3)[0].get("error").is_none(), "{:?}", sent(&out, 3));
         let out = hello(&mut h, 4, &users[3], "3.4.0", "emissary");
         assert_eq!(sent(&out, 4)[0]["error"], msg::update_emissary_to(None));
+    }
+
+    /// With the Android app's GitHub releases read (production): a launcher release leaves phones
+    /// playing, in the app's recomp and its Dolphin, until the app has a newer release.
+    #[test]
+    fn the_android_app_plays_on_until_its_own_release() {
+        let mut h = Harness::new(EngineConfig {
+            emissary_release_url: Some("https://example.invalid/releases/latest".into()),
+            android_releases_url: Some("https://example.invalid/releases".into()),
+            ..Default::default()
+        });
+        h.e.set_feed_versions(FeedVersions::from_pairs(&[("win", "3.6.0"), ("mac", "3.6.0")]));
+        h.input(Input::EmissaryRelease(crate::versions::EmissaryRelease {
+            platforms: vec![("win", "3.6.0".into())],
+            tag: Some("v0.7.3".into()),
+        }));
+        let u = user("PH#1", "ph");
+        h.add(&u);
+        let mut conn = 0;
+        let mut refusal = |h: &mut Harness, engine: &str, platform: &str, version: &str| {
+            conn += 1;
+            let v = json!({
+                "type": "hello",
+                "user": {"uid": u.uid.to_string(), "playKey": h.secret.derive(u.uid, u.play_key_version)},
+                "appVersion": version, "platform": platform, "engine": engine, "engineVersion": "0.7.0",
+            });
+            h.connect(conn, conn as u16);
+            let out = h.raw(conn, v.to_string().as_bytes());
+            sent(&out, conn)[0].get("error").map(|e| e.as_str().unwrap().to_string())
+        };
+        // mm just started: the app's releases are not read yet.
+        assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), None);
+        assert_eq!(refusal(&mut h, "dolphin", "android", "3.5.0"), None);
+        // The app's newest release is 3.5.0, a launcher release behind.
+        h.input(Input::AndroidRelease("3.5.0".into()));
+        assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), None);
+        assert_eq!(refusal(&mut h, "dolphin", "android", "3.5.0"), None);
+        assert_eq!(refusal(&mut h, "dolphin", "android", "3.4.0"), Some(msg::update_to("3.5.0")));
+        assert_eq!(refusal(&mut h, "dolphin", "win", "3.5.0"), Some(msg::update_to("3.6.0")));
+        // The app catches up: its older version is refused, without the desktop recomp's version.
+        h.input(Input::AndroidRelease("3.6.0".into()));
+        assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), Some(msg::update_emissary_to(None)));
+        assert_eq!(refusal(&mut h, "emissary", "android", "3.6.0"), None);
     }
 
     /// A running recomp older than the latest release is told so (`emissary-update`) as it comes
@@ -8173,8 +8261,12 @@ mod tests {
         let mut cob = u.clone();
         for (x, r) in cob.iter_mut().zip([1600.0, 1650.0]) {
             x.mod_ratings.0.insert("cobalt-1.34".into(), (r, 7));
+            x.ranked_rank = Some(3);
             h.add(x);
         }
+        // Cobalt's held rank, not P+'s: the first Emerald 2 (index 10) there, the second placing.
+        cob[0].mod_ranks.0.insert("cobalt-1.34".into(), 10);
+        h.add(&cob[0]);
         h.connect(1, 41001);
         h.connect(2, 41002);
         assert!(matches(&h.ticket_of(1, &cob[0], "", 0, COBALT)).is_empty());
@@ -8187,6 +8279,8 @@ mod tests {
             let want = if p["uid"] == cob[0].uid.to_string() { 1600.0 } else { 1650.0 };
             assert_eq!(p["rank"]["rating"].as_f64().unwrap(), want);
             assert_eq!(p["rank"]["updateCount"], 7);
+            let index = if p["uid"] == cob[0].uid.to_string() { json!(10) } else { Value::Null };
+            assert_eq!(p["rank"]["index"], index, "{p}");
         }
         // A P+ ticket of the same player is held to the P+ rating; a game not played yet to the
         // default.

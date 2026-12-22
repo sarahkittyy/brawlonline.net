@@ -38,6 +38,11 @@ export const GameSettingsMessages = {
   pauseBehavior: () => "Pause Behavior",
   pauseBehaviorHold: () => "Hold",
   pauseBehaviorPress: () => "Press",
+  // Card 2177: the label is ours; the three options are Sarah's words.
+  rankedOpponent: () => "Ranked Opponent",
+  rankedOpponentFull: () => "Full",
+  rankedOpponentNameOnly: () => "Name Only",
+  rankedOpponentBlind: () => "Blind",
   geckoCodes: () => "Gecko Codes",
   disableScreenShake: () => "Disable Screen Shake",
   redFlashLCancel: () => "Red Flash on L-Cancel Failure",

@@ -9,7 +9,7 @@ use crate::app_updater::{AppUpdater, ProgressInfo};
 use crate::check_iso::{iso_game_data_reader, GameDataDolphin, IsoChecker};
 use crate::drawing_info::{describe_display_session, describe_displays, describe_gpu_status, DisplayLike};
 use crate::error::{MainError, MainResult};
-use crate::gpu_driver_events::{driver_events_text, kernel_gpu_events_text};
+use crate::gpu_driver_events::{driver_events_text, kernel_gpu_events_text, xorg_log_paths, xorg_log_text};
 use crate::logs_archive::{
     dolphin_user_files, emissary_files, folder_files, local_fields, logs_archive_buffer, mac_crash_reports, write_logs_archive, ArchiveFile,
     ArchiveSource, BUG_REPORT_MAX_FILE_BYTES, MAX_ARCHIVED_FILE_BYTES,
@@ -499,6 +499,11 @@ pub async fn log_files(deps: &MainSetup) -> Vec<ArchiveFile> {
     // And on Linux, which program's GPU work hung the GPU (bug report #412: Mesa closed Dolphin, "context is lost").
     if platform == "linux" {
         files.push(text("gpu-driver-events.txt", kernel_gpu_events_text().await));
+        // NVIDIA's X11 driver logs to the X server's log (bug report #960).
+        let paths = xorg_log_paths(&app.home_dir(), &app.env("DISPLAY").unwrap_or_default());
+        if let Some(log) = xorg_log_text(&paths, std::fs::read_to_string("/proc/uptime").ok().as_deref()) {
+            files.push(text("xorg-log.txt", log));
+        }
     }
     // What macOS saw of a crash (bug report #366: Dolphin crashed at start, before its log).
     if is_mac {

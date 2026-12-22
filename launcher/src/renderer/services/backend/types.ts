@@ -5,6 +5,7 @@ import type {
   AdminUser,
   AdminUserUpdate,
   CooldownNotice,
+  DiscordLink,
   LeaderboardPage,
   MatchHistoryFilter,
   MatchHistoryPage,
@@ -33,6 +34,7 @@ export type {
   AdminPlayer,
   AdminUser,
   AdminUserUpdate,
+  DiscordLink,
   LeaderboardEntry,
   LeaderboardPage,
   MatchHistoryFilter,
@@ -119,6 +121,12 @@ export interface BackendService {
   twitchConnectUrl(): Promise<string>;
   /** Disconnects the logged-in player's Twitch account. */
   disconnectTwitch(): Promise<void>;
+  /** The logged-in player's Discord connection (docs/design/coins-backend.md). */
+  fetchDiscordLink(): Promise<DiscordLink>;
+  /** The Discord sign-in address that connects the logged-in player's Discord account. */
+  discordConnectUrl(): Promise<string>;
+  /** Disconnects the logged-in player's Discord account. */
+  disconnectDiscord(): Promise<void>;
   /** The live streams of players playing Brawl Online, most viewers first. */
   fetchTwitchStreams(): Promise<TwitchStream[]>;
   /**

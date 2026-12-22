@@ -335,16 +335,18 @@ export const SpectateView = ({
               {status && <div className={styles.watchStatus}>{status}</div>}
               <span className={styles.grow} />
               {state.kind !== "logged-out" && onOpenMultiview && (
-                <Button
-                  size="small"
-                  color="secondary"
-                  variant={multiviewOpen ? "contained" : "outlined"}
-                  startIcon={<GridViewOutlinedIcon />}
-                  onClick={onOpenMultiview}
-                  data-testid="open-multiview"
-                >
-                  {Messages.multiview()}
-                </Button>
+                <Tooltip title={Messages.multiviewTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
+                  <Button
+                    size="small"
+                    color="secondary"
+                    variant={multiviewOpen ? "contained" : "outlined"}
+                    startIcon={<GridViewOutlinedIcon />}
+                    onClick={onOpenMultiview}
+                    data-testid="open-multiview"
+                  >
+                    {Messages.multiview()}
+                  </Button>
+                </Tooltip>
               )}
               {state.kind !== "logged-out" && (
                 <Tooltip title={Messages.autoPlayTooltip()} placement="top" enterDelay={400} disableInteractive={true}>

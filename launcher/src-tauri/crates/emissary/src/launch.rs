@@ -10,11 +10,10 @@
 //!   (`/Cobalt/NETPLAY.GCT`, the one P+'s Netplay Launcher loads for it in Dolphin), or the first
 //!   folder above it that has one (Combo Mode: files in `ComboMode+/rsbe`, codes in `ComboMode+`);
 //! - Project Punch (ppo-project-punch) is P+ offline on a card of its own: the Offline
-//!   Launcher's codeset (`/Project+/RSBE01.GCT`), the card written to as Dolphin writes it (its
-//!   settings), and each picture shown at the game's XFB copy (BRAWL_EARLY_PRESENT=0): its training
-//!   menu is drawn after Brawl's frame-end token, so a picture shown at the token never has it, and the
-//!   menu, which pauses the match, left the screen on "Ready" (Dolphin does the same for it:
-//!   docs/design/frame-end-present.md, "Overlays drawn after the token");
+//!   Launcher's codeset (`/Project+/RSBE01.GCT`) and the card written to as Dolphin writes it (its
+//!   settings). Its training menu is drawn after Brawl's frame-end token; the recomp shows such a
+//!   picture at the XFB copy by itself since v0.7.23, as Dolphin does (docs/design/frame-end-present.md,
+//!   "Overlays drawn after the token"), so Training Mode no longer asks for BRAWL_EARLY_PRESENT=0;
 //! - BRAWL_ONLINE_BOOT_FILE: the file the netplay Dolphin would boot for the game (P+'s Netplay
 //!   Launcher, or a mod's own), which the core names the game's build by (docs/design/pplus-mods.md
 //!   §2), so a recomp and a Dolphin on the same build are the same build to mm;
@@ -161,7 +160,7 @@ pub struct EmissaryLaunchInput {
     /// The game writes to its card (Project Punch's own card, as Dolphin lets it); otherwise its writes stay in memory.
     pub card_writes: bool,
     /// Each picture shown at the game's XFB copy, not at Brawl's frame-end token (BRAWL_EARLY_PRESENT=0):
-    /// for a game that draws after the token (Project Punch's training menu).
+    /// for a game that draws after the token on a recomp without the overlay fallback (before v0.7.23).
     pub present_at_copy: bool,
 }
 

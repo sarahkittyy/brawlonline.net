@@ -28,6 +28,7 @@
 #include "labels.h"
 #include "layout.h"
 #include "ppom.h"
+#include "rank_badge_art.h"
 #include "room_bar.h"
 #include "word_buttons.h"
 
@@ -51,6 +52,26 @@ extern "C" {
         char tag[5][112];
     };
     RoomBarDebug g_roomBar __attribute__((used));
+    // For tests: the Ranked rating's plate (rankPlate): the badge asked for (0 none), frames drawn,
+    // models made, the badge's box and the plate's (left, bottom, right, top; hand units), the look
+    // it is drawn in (room_bar.cpp LOOKS) and the number's width.
+    struct RankBadgeDebug {
+        u32 badge;
+        u32 drawn;
+        u32 made;
+        float box[4];
+        float plate[4];
+        u32 look;
+        float numberWidth;
+    };
+    RankBadgeDebug g_rankBadge __attribute__((used));
+    // The plate's look (hand units; a table so that tests can try other values): [0] the badge's
+    // size (about 40 of the screen's 480 lines), [1] the plate's height (about 4/5 of the status
+    // bar's), [2] the number's capitals, [3] the number's gap after the badge, [4] the plate's room
+    // after the number, [5] the pair's middle right of the free space's, [6] the plate's rim, [7] its
+    // ends' slant over its height (P+'s and Combo Mode's status bars' "/"), [8] the number's second
+    // stroke right of its first.
+    float g_rankPlate[9] = {4.15f, 2.50f, 1.50f, 0.50f, 0.62f, 0.99f, 0.21f, 0.38f, 0.09f};
 }
 
 namespace RoomBar {
@@ -778,10 +799,15 @@ namespace RoomBar {
     }
 
     // Each of our models' draws: the camera, the screen's edges and GX's state for the quads.
+    static bool camera(u8* scn);
     static bool begin(u8* scn)
     {
         if (!s.on || s.covered || !s.task) return false;
         if (*(u32*)(s.task + TASK_RULES_OPEN) != 0) return false;
+        return camera(scn);
+    }
+    static bool camera(u8* scn)
+    {
         // The camera: our model's view matrix over its own world matrix (ours sits off the screen).
         float inv[12], cam[12];
         if (!inverse(inv, (const float*)(scn + 0x3C))) return false;
@@ -885,6 +911,134 @@ namespace RoomBar {
     static Callback s_callback = {VTABLE};
     static Callback s_tipCallback = {TIP_VTABLE};
     static Callback s_tagsCallback = {TAGS_VTABLE};
+
+    // ---- The Ranked rating's plate (rankPlate) ------------------------------------------------------
+    // The badge and the rating on a plate in the build's own status bar's look (bug report #884): a
+    // small twin of the "Press START" bar beside it, its colours and its shape (P+'s and Combo
+    // Mode's slanted bar, vBrawl's white pill), the number in the bar's black, the badge over the
+    // plate's left end. A model of its own (made as the bar's, at the bar's priority) on any
+    // character select that asks for it. Not under P+'s rules menu.
+    struct PlateInk {
+        u32 rim, top, bottom, words;
+        bool pill;
+    };
+    // By LOOKS, then Cobalt's (sampled from each build's status bar at 2484 x 1440).
+    enum { INK_COBALT = 4 };
+    static const PlateInk PLATE_INK[5] = {
+        {0x202020FF, 0x80E0CEFF, 0x72A69DFF, 0x101010FF, false},
+        {0x202020FF, 0xF0F0F078, 0xF0F0F078, 0x101010FF, false},   // (Combo Mode's bar: white, half seen through)
+        {0x868B83FF, 0xFFFFFFFF, 0xECECECFF, 0x141414FF, true},
+        {0x101010FF, 0x8F8D90FF, 0x838287FF, 0x101010FF, false},
+        {0x202020FF, 0x6D9696FF, 0x6D9696FF, 0x101010FF, false},
+    };
+    // The plate's ink on this character select: its look's, but Cobalt's bar is P+'s in a greyer
+    // teal. Of the builds with Ranked, Cobalt alone has P+'s look and BrawlEx's 0x80 slots.
+    static int plateInk(int look)
+    {
+        return look == 0 && Build::slotCount() == 0x80 ? (int)INK_COBALT : look;
+    }
+    // REX's free space (its LEAVE's right edge to its status bar's slanted end, hand units): its
+    // status bar starts right after LEAVE, not where the own window's span is on the other builds.
+    static const float REX_SPAN[2] = {-34.0f, -20.0f};
+    static struct {
+        u8* task;
+        u8* obj;
+        int badge;        // 1..RankBadgeArt::COUNT; 0 none
+        int look;
+        int ink;          // PLATE_INK
+        char number[24];
+        float span[2];    // the free space's left and right (hand units)
+        u32 frame, drawnFrame;
+        bool failed;
+    } s_badge;
+
+    // A band of a plate whose left end runs from (x0, y0) to (x0 + slant, y1) and its right from
+    // (x1 - slant, y0) to (x1, y1): its part from ya to yb.
+    static void plateBand(float x0, float y0, float x1, float y1, float slant, float ya, float yb, u32 rgba)
+    {
+        const float h = y1 - y0;
+        if (h <= 0.0f || yb <= ya) return;
+        const float la = x0 + slant * (ya - y0) / h, lb = x0 + slant * (yb - y0) / h;
+        const float xs[4] = {lb, lb + (x1 - x0 - slant), la + (x1 - x0 - slant), la}, ys[4] = {yb, yb, ya, ya};
+        loadTexture(s_disc, DISC, DISC);
+        quad4(xs, ys, rgba, 0.5f, 0.5f, 0.5f, 0.5f);
+    }
+
+    static void drawBadge(u8* scn)
+    {
+        u8* task = s_badge.task;
+        if (s_badge.drawnFrame == s_badge.frame || s_badge.badge < 1 || s_badge.badge > RankBadgeArt::COUNT ||
+            !task || *(u32*)(task + TASK_RULES_OPEN) != 0 || !camera(scn))
+            return;
+        s_badge.drawnFrame = s_badge.frame;
+        makeTextures();
+        const float* k = g_rankPlate;
+        const PlateInk& ink = PLATE_INK[s_badge.ink];
+        const float mid = LOOKS[s_badge.look].mid;   // the status bar's middle line
+        const float B = k[0], H = k[1], gap = k[3], room = k[4], e = k[6];
+        const float slant = ink.pill ? 0.0f : H * k[7] * (PX / PY);
+        const float tw = text(s_badge.number, Labels::FONT_REGULAR, 0, 0, k[2], 1.0f, 0, false) + k[8];
+        // [badge][plate: under the badge's right half, the number, its room]
+        const float plateW = B * 0.5f + gap + tw + room + slant;
+        const float total = B * 0.5f + plateW;
+        const float* span = s_badge.look == 3 ? REX_SPAN : s_badge.span;
+        float left = (span[0] + span[1]) * 0.5f + k[5] - total * 0.5f;
+        if (left + total > span[1]) left = span[1] - total;
+        if (left < span[0]) left = span[0];
+        const float px0 = left + B * 0.5f, px1 = px0 + plateW, y0 = mid - H * 0.5f, y1 = mid + H * 0.5f;
+        const float ex = e * (PY / PX);   // the rim as wide as it is tall on the screen
+        if (ink.pill) {
+            const float ry = H * 0.5f, rx = ry * (PX / PY);
+            rounded(px0, y0, px1, y1, rx, ry, ink.rim);
+            const float iry = ry - e, irx = iry * (PX / PY);
+            rounded(px0 + ex, y0 + e, px1 - ex, y1 - e, irx, iry, ink.top);
+        } else {
+            // the rim, a frame (a face seen through shows what is behind it, not the rim): its top
+            // and bottom, then its ends along their slant
+            plateBand(px0, y0, px1, y1, slant, y0, y0 + e, ink.rim);
+            plateBand(px0, y0, px1, y1, slant, y1 - e, y1, ink.rim);
+            const float ya = y0 + e, yb = y1 - e;
+            const float la = px0 + slant * e / H, lb = px0 + slant * (H - e) / H, ra = la + (px1 - px0 - slant),
+                        rb = lb + (px1 - px0 - slant);
+            const float lx[4] = {lb, lb + ex, la + ex, la}, rx[4] = {rb - ex, rb, ra, ra - ex}, ey[4] = {yb, yb, ya, ya};
+            quad4(lx, ey, ink.rim, 0.5f, 0.5f, 0.5f, 0.5f);
+            quad4(rx, ey, ink.rim, 0.5f, 0.5f, 0.5f, 0.5f);
+            // the face: inside the rim, lighter above, as the status bar's
+            const float fx0 = px0 + ex + slant * e / H, fx1 = px1 - ex - slant * e / H;
+            const float fs = slant * (H - 2.0f * e) / H, split = y1 - e - (H - 2.0f * e) * 0.42f;
+            plateBand(fx0, y0 + e, fx1, y1 - e, fs, split, y1 - e, ink.top);
+            plateBand(fx0, y0 + e, fx1, y1 - e, fs, y0 + e, split, ink.bottom);
+        }
+        // (the regular font struck twice a little apart: the status bar's weight, between the
+        // regular font's and the bold one's)
+        for (int pass = 0; pass < 2; pass++)
+            text(s_badge.number, Labels::FONT_REGULAR, px0 + B * 0.5f + gap + pass * k[8], mid, k[2], 1.0f, ink.words,
+                 true);
+        loadTexture(RankBadgeArt::BADGES[s_badge.badge - 1], RankBadgeArt::SIZE, RankBadgeArt::SIZE,
+                    5 /* GX_TF_RGB5A3 */);
+        const float bx[4] = {left, left + B, left + B, left}, by[4] = {mid + B * 0.5f, mid + B * 0.5f, mid - B * 0.5f,
+                                                                     mid - B * 0.5f};
+        quad4(bx, by, WHITE, 0.0f, 0.0f, 1.0f, 1.0f);
+        G3D_INVALIDATE(0x7FF);
+        g_rankBadge.box[0] = left;
+        g_rankBadge.box[1] = mid - B * 0.5f;
+        g_rankBadge.box[2] = left + B;
+        g_rankBadge.box[3] = mid + B * 0.5f;
+        g_rankBadge.plate[0] = px0;
+        g_rankBadge.plate[1] = y0;
+        g_rankBadge.plate[2] = px1;
+        g_rankBadge.plate[3] = y1;
+        g_rankBadge.look = (u32)s_badge.look;
+        g_rankBadge.numberWidth = tw;
+        g_rankBadge.drawn++;
+    }
+    static void cbDrawBadge(Callback*, u32 timing, u8* scn, u32, void*)
+    {
+        if (timing == 4) drawBadge(scn);
+    }
+    static void* const BADGE_VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
+                                          (void*)cbDrawBadge, (void*)cbDrawBadge};
+    static Callback s_badgeCallback = {BADGE_VTABLE};
 
     // A model's draws to `cb` (once: the model keeps it).
     static void attach(u8* obj, Callback* cb)
@@ -1118,10 +1272,69 @@ namespace RoomBar {
         return pos[0] >= L.x0 && pos[1] >= L.y0 && pos[1] <= L.y1 ? -1 : 0;
     }
 
+    // The plate's model: a copy of the character select's rule line (every build has one; REX's
+    // has no ITEM until a room's buttons are read from the disc), off the screen: only its draws
+    // are wanted (the callback draws in the camera's units, wherever the model is).
+    static u8* makePlateModel(u8* task)
+    {
+        u8* rule = Build::cssModelOwn(task, Build::CSS_RULE);
+        if (!isPtr((u32)rule)) return NULL;
+        u8* obj = MU_CREATE(rule + 4, "MenSelchrRule_TopN", PRIORITY, NULL, 0x2A);
+        if (!isPtr((u32)obj)) return NULL;
+        u8* scn = *(u8**)(obj + 0x10);
+        if (!isPtr((u32)scn)) {
+            destroy(obj);
+            return NULL;
+        }
+        u8* group = *(u8**)(task + 0x6C);
+        if (isPtr((u32)group)) {
+            typedef bool (*InsertFn)(u8*, u32, u8*);
+            ((InsertFn)(*(u32*)(*(u32*)group + 0x34)))(group, *(u32*)(group + 0xE4), scn);
+        }
+        float far[3] = {500.0f, 500.0f, 0.0f};
+        SET_POS(obj, far);
+        return obj;
+    }
+
+    void rankPlate(int badge, const char* number, float spanLeft, float spanRight)
+    {
+        u8* task = cssTask();
+        if (task != s_badge.task) {
+            s_badge.task = task;
+            s_badge.obj = NULL;   // (the old one went with its task: taskGone)
+            s_badge.failed = false;
+        }
+        s_badge.badge = task && badge >= 1 && badge <= RankBadgeArt::COUNT ? badge : 0;
+        g_rankBadge.badge = (u32)s_badge.badge;
+        if (!s_badge.badge) return;
+        if (!s_badge.obj && !s_badge.failed) {
+            s_badge.obj = makePlateModel(task);
+            if (s_badge.obj) {
+                g_rankBadge.made++;
+            } else {
+                s_badge.failed = true;   // (no model to draw from on this task: no plate)
+            }
+        }
+        if (!s_badge.obj) return;
+        copy(s_badge.number, number, sizeof(s_badge.number));
+        s_badge.span[0] = spanLeft;
+        s_badge.span[1] = spanRight;
+        s_badge.look = lookOf(task);
+        s_badge.ink = plateInk(s_badge.look);
+        s_badge.frame++;
+        attach(s_badge.obj, &s_badgeCallback);
+    }
+
     // The task's destructor: our model goes with it (rules_button.cpp's hook calls this first; the
     // scene group is already gone, so it is deleted as the task deletes its own).
     void taskGone(u8* task)
     {
+        if (task && task == s_badge.task) {
+            if (s_badge.obj) destroy(s_badge.obj);
+            s_badge.obj = NULL;
+            s_badge.task = NULL;
+            s_badge.badge = 0;
+        }
         if (task && task == s.task && s.obj) {
             destroy(s.obj);
             if (s.tip) destroy(s.tip);

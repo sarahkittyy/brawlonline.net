@@ -55,6 +55,10 @@ pub const ROOMS_WINDOWS: [Window; 1] = [Window::new(60, MINUTE)];
 /// one asks the slur filter's model and is read by mm's account poll.
 pub const ROOM_NAME_WINDOWS: [Window; 2] = [Window::new(10, MINUTE), Window::new(60, HOUR)];
 
+/// In-game name tags checked per account (`POST /v1/tag-check`): 20 per minute and 100 per hour.
+/// The game asks once per tag and start; each new tag asks the slur filter's model.
+pub const TAG_CHECK_WINDOWS: [Window; 2] = [Window::new(20, MINUTE), Window::new(100, HOUR)];
+
 /// Rulesets published per account (`POST /v1/rulesets`): 10 per hour and 30 per day. Each one is
 /// a row that is never deleted, so the limit is the store's growth.
 pub const RULESET_PUBLISH_WINDOWS: [Window; 2] = [Window::new(10, HOUR), Window::new(30, DAY)];
@@ -72,6 +76,11 @@ pub const PROFILE_IP_WINDOWS: [Window; 2] = [Window::new(60, MINUTE), Window::ne
 /// Friend requests sent per account (`POST /v1/friends/requests`): 10 per minute and 30 per
 /// hour. Each can notify another player; the cap on waiting requests is `accounts::friends`.
 pub const FRIEND_REQUEST_WINDOWS: [Window; 2] = [Window::new(10, MINUTE), Window::new(30, HOUR)];
+
+/// Coin payments from the launcher per account (`POST /v1/me/coins/pay`): 10 per minute and 100 per
+/// hour. Each notifies nobody yet, but each is two ledger rows kept for good. The Discord bot's
+/// payments (`/v1/bot/coins/pay`) are not counted: Discord limits its commands.
+pub const COIN_PAY_WINDOWS: [Window; 2] = [Window::new(10, MINUTE), Window::new(100, HOUR)];
 
 /// Profile changes per account (`PUT /v1/me/profile`): 30 per minute and 300 per hour. Each social
 /// media username asks the slur filter's model.

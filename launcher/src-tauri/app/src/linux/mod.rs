@@ -36,15 +36,23 @@ pub const PROGRAM_NAME: &str = "brawl-online-launcher";
 /// `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` instead: the DMA-BUF renderer kept, with its frames handed
 /// over in shared memory rather than in GPU buffers, which is what WebKit's own NVIDIA patch does
 /// in 2.54 (Debian's, Gentoo's and openSUSE's packages carry it; Arch's does not). Before 2.54
-/// that patch turned the renderer off on NVIDIA, as this did and still does there. A
-/// value the player set is kept. Without a GPU the program may use (no DRM render node it can open:
+/// that patch turned the renderer off on NVIDIA, as this did and still does there. With
+/// Settings > Advanced > Hardware Acceleration off, NVIDIA gets `WEBKIT_DISABLE_DMABUF_RENDERER=1`
+/// at any version: with the shared-memory renderer and the web view's "never" policy the window
+/// stayed grey for good while the page's process ran (bug report #920, Bazzite, KDE on Wayland,
+/// WebKitGTK 2.54.3, launcher 0.2.64; not reproduced here, there is no NVIDIA card), while the
+/// variable with that policy is what every NVIDIA player had up to 0.2.62 (#862's player turned
+/// the setting off then on 2.54.5 and the page showed). `hardware_acceleration` is the setting as
+/// stored (`stored_hardware_acceleration`): WebKit reads these variables once, so a change takes
+/// effect at the next start, as Settings says. A value the player set is kept. Without a GPU the
+/// program may use (no DRM render node it can open:
 /// a virtual machine, a container, WSL), Mesa's llvmpipe draws, and WebKit's Skia painting through
 /// it takes 40 to 70 ms a frame for the page's shadows (Settings scrolled at 14 to 24 frames a
 /// second in WSLg); Skia's CPU painting (`WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`) keeps it near 60. `PPO_WEBKIT_RENDERER` can force a choice for a
 /// test: "default" (nothing set), "no-dmabuf", "shm" (WEBKIT_DMABUF_RENDERER_FORCE_SHM=1),
 /// "no-compositing" (WEBKIT_DISABLE_COMPOSITING_MODE=1),
 /// "software" (both, and LIBGL_ALWAYS_SOFTWARE=1), "cpu" (Skia's CPU painting).
-pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
+pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>, hardware_acceleration: bool) {
     let set_if_unset = |name: &str, value: &str| {
         if std::env::var_os(name).is_none() {
             // SAFETY: called first thing in main, before any other thread exists.
@@ -67,7 +75,7 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
         Some("cpu") => set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1"),
         _ => {
             if nvidia_driver() {
-                let (name, value) = nvidia_renderer_switch(webkit_major_minor());
+                let (name, value) = nvidia_renderer_switch(webkit_major_minor(), hardware_acceleration);
                 set_if_unset(name, value);
             }
             if !usable_render_node() || std::env::var_os("LIBGL_ALWAYS_SOFTWARE").is_some_and(|v| v != "0") {
@@ -252,13 +260,25 @@ fn webkit_major_minor() -> (u32, u32) {
     unsafe { (webkit2gtk::ffi::webkit_get_major_version(), webkit2gtk::ffi::webkit_get_minor_version()) }
 }
 
-/// The renderer's switch under NVIDIA's own driver, for a WebKitGTK version (`prepare`'s comment).
-fn nvidia_renderer_switch((major, minor): (u32, u32)) -> (&'static str, &'static str) {
-    if (major, minor) >= (2, 54) {
+/// The renderer's switch under NVIDIA's own driver, for a WebKitGTK version and Settings >
+/// Advanced > Hardware Acceleration (`prepare`'s comment).
+fn nvidia_renderer_switch((major, minor): (u32, u32), hardware_acceleration: bool) -> (&'static str, &'static str) {
+    if hardware_acceleration && (major, minor) >= (2, 54) {
         ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
     } else {
         ("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
     }
+}
+
+/// Settings > Advanced > Hardware Acceleration as stored in the profile folder's Settings file
+/// (`ppo_settings::settings_file`), read before the settings module starts: on unless it says
+/// `false`. Nothing is written (no file is made).
+pub fn stored_hardware_acceleration(user_data: &std::path::Path) -> bool {
+    std::fs::read(user_data.join(ppo_settings::settings_file::FILE_NAME))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|stored| stored["settings"]["hardwareAcceleration"].as_bool())
+        .unwrap_or(true)
 }
 
 /// Runs `work` on GTK's thread and waits for its answer (at most 10 s). On that thread already, it
@@ -357,11 +377,35 @@ mod tests {
 
     #[test]
     fn nvidia_keeps_compositing_from_webkit_2_54() {
-        assert_eq!(nvidia_renderer_switch((2, 42)), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
-        assert_eq!(nvidia_renderer_switch((2, 52)), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
-        assert_eq!(nvidia_renderer_switch((2, 54)), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
-        assert_eq!(nvidia_renderer_switch((2, 56)), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
-        assert_eq!(nvidia_renderer_switch((3, 0)), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+        assert_eq!(nvidia_renderer_switch((2, 42), true), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
+        assert_eq!(nvidia_renderer_switch((2, 52), true), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
+        assert_eq!(nvidia_renderer_switch((2, 54), true), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+        assert_eq!(nvidia_renderer_switch((2, 56), true), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+        assert_eq!(nvidia_renderer_switch((3, 0), true), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+    }
+
+    #[test]
+    fn nvidia_with_hardware_acceleration_off_turns_the_renderer_off() {
+        for version in [(2, 42), (2, 52), (2, 54), (3, 0)] {
+            assert_eq!(nvidia_renderer_switch(version, false), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
+        }
+    }
+
+    #[test]
+    fn hardware_acceleration_is_read_from_the_settings_file() {
+        let dir = std::env::temp_dir().join(format!("ppo-hw-accel-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Settings");
+        assert!(stored_hardware_acceleration(&dir), "no file: on");
+        std::fs::write(&file, r#"{ "settings": { "hardwareAcceleration": false } }"#).unwrap();
+        assert!(!stored_hardware_acceleration(&dir));
+        std::fs::write(&file, r#"{ "settings": { "hardwareAcceleration": true } }"#).unwrap();
+        assert!(stored_hardware_acceleration(&dir));
+        std::fs::write(&file, r#"{ "settings": {} }"#).unwrap();
+        assert!(stored_hardware_acceleration(&dir), "unset: on");
+        std::fs::write(&file, "not json").unwrap();
+        assert!(stored_hardware_acceleration(&dir), "unreadable: on");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

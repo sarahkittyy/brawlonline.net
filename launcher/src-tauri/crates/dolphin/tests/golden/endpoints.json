@@ -3274,7 +3274,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3337,7 +3337,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3404,7 +3404,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3446,7 +3446,7 @@
     ],
     [
      "userData/playback/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ]
    ]
   },
@@ -3476,7 +3476,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3518,7 +3518,7 @@
     ],
     [
      "userData/playback/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ]
    ]
   },
@@ -3550,7 +3550,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3592,7 +3592,7 @@
     ],
     [
      "userData/playback/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ]
    ]
   },
@@ -3632,7 +3632,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3674,7 +3674,7 @@
     ],
     [
      "userData/playback/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ]
    ]
   },
@@ -3714,7 +3714,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3781,7 +3781,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3846,7 +3846,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3921,7 +3921,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -3996,7 +3996,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -4071,7 +4071,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -4152,7 +4152,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -4230,7 +4230,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -4296,7 +4296,7 @@
     ],
     [
      "Main/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "Main/Game Files/User/Online/"
@@ -4413,7 +4413,7 @@
     ],
     [
      "With P+/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "With P+/Game Files/User/Launcher/"
@@ -4522,7 +4522,7 @@
     ],
     [
      "With P+/Game Files/User/Config/Dolphin.ini",
-     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "With P+/Game Files/User/Launcher/"

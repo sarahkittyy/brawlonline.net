@@ -1,40 +1,49 @@
 /* The rank chart (rank_chart.tsx): the "?" by the leaderboard's Rank head, and its popup of tier columns rising like
    steps. */
 
-/* The Rank head's word with the "?" out of the flow after it, so the word stays centred over the badges and the "?"
-   sits on the word's middle, whatever the head's font. */
+/* The Rank head's word with the "?" after it. The "?" takes no room in the line (its negative right margin undoes its
+   width and gap), so the word stays centred over the badges. */
 .head {
   position: relative;
 }
 
+/* Centred on the word's capitals, not on its line box: the menu font's box reaches far above its capitals, so a
+   top: 50% "?" stood high beside "Rank". The circle's bottom is lifted half a cap height less half its own height off
+   the baseline (0.35em where the cap unit is missing). */
 .help {
   all: unset;
-  position: absolute;
-  top: 50%;
-  left: 100%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
+  vertical-align: calc(0.35em - 7px);
+  vertical-align: calc(0.5cap - 7px);
   width: 14px;
   height: 14px;
-  margin-left: 5px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 1px solid var(--text-very-dim);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--text-dim);
+  margin: 0 -19px 0 5px;
+  color: var(--text-very-dim);
   cursor: pointer;
 }
 
+/* The circle and the "?" are one drawing, so the "?" is centred in it whatever the font (the menu font's own "?" sat
+   off centre). */
+.help svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.helpMark {
+  color: var(--text-dim);
+}
+
 .help:hover {
-  border-color: var(--text-dim);
+  color: var(--text-dim);
+}
+
+.help:hover .helpMark {
   color: var(--text-primary);
 }
 
 .help:focus-visible {
+  border-radius: 50%;
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }

@@ -458,6 +458,8 @@ struct LinkRoundTrip
   u32 samples = 0;
 };
 LinkRoundTrip GetLinkRoundTrip();
+// Another player has answered one of this session's pings: the link works both ways. No lock.
+bool PeerAnswered();
 
 // A player's cursor on an online stage select (the game's LOCAL ownCursor, PPOM v10; Sarah's
 // board, 2026-10-29: the players see each other's cursors where several are on it at once: a room

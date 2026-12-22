@@ -293,6 +293,13 @@ pub struct SettingsSchema {
     /// Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
     pub hold_to_pause: bool,
 
+    /// Game > "Ranked Opponent": what a Ranked match shows of the opponent (card 2177): "full" (the
+    /// default: their name and their rank badge on the stage select), "nameOnly" (their name, no
+    /// badges, this player's own neither) or "blind" (no badges, the opponent named ????, "[Hidden]"
+    /// under their damage). Room sets always show names. Synced to the netplay Dolphin.ini
+    /// `[Online] RankedOpponent` (Full / NameOnly / Blind); a running game takes it within a second.
+    pub ranked_opponent: String,
+
     /// Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game
     /// uploads its games' inputs for spectators (Ranked's always, listed only when a player allows
     /// it). Synced to Dolphin.ini `[Online] StreamGames`.
@@ -385,7 +392,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 54] = [
+pub const SETTINGS_KEYS: [&str; 55] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -413,6 +420,7 @@ pub const SETTINGS_KEYS: [&str; 54] = [
     "disableScreenShake",
     "redFlashLCancel",
     "holdToPause",
+    "rankedOpponent",
     "enableStreamGames",
     "netplayNetwork",
     "closeDolphinAfterSpectating",
@@ -477,6 +485,7 @@ impl SettingsSchema {
             disable_screen_shake: f(s, "disableScreenShake", &d.disable_screen_shake),
             red_flash_l_cancel: f(s, "redFlashLCancel", &d.red_flash_l_cancel),
             hold_to_pause: f(s, "holdToPause", &d.hold_to_pause),
+            ranked_opponent: f(s, "rankedOpponent", &d.ranked_opponent),
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
             netplay_network: f(s, "netplayNetwork", &d.netplay_network),
             close_dolphin_after_spectating: f(s, "closeDolphinAfterSpectating", &d.close_dolphin_after_spectating),

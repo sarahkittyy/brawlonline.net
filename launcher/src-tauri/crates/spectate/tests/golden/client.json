@@ -7612,7 +7612,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-3fa9c0d1e2b4-mitvfg1s\",\"queue\":[{\"path\":\"<dir>/Spectate/3fa9c0d1e2b4/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-3fa9c0d1e2b4-mitvfg1s\",\"queue\":[{\"path\":\"<dir>/Spectate/3fa9c0d1e2b4/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -7824,7 +7824,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -7949,7 +7949,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -8203,7 +8203,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -8275,7 +8275,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -8319,7 +8319,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":true,\"banner\":\"Waiting for the next live game...\"}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":true,\"banner\":\"Waiting for the next live game...\"}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -8390,7 +8390,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -8418,7 +8418,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-bbbbbbbbbbbb-mitvfg4k\",\"queue\":[{\"path\":\"<dir>/Spectate/bbbbbbbbbbbb/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -9121,7 +9121,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-3fa9c0d1e2b4-mitvfg1s\",\"queue\":[{\"path\":\"<dir>/Spectate/3fa9c0d1e2b4/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-3fa9c0d1e2b4-mitvfg1s\",\"queue\":[{\"path\":\"<dir>/Spectate/3fa9c0d1e2b4/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],
@@ -9172,7 +9172,7 @@
      ],
      "comms": [
       {
-       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-3fa9c0d1e2b4-mitvfg1s\",\"queue\":[{\"path\":\"<dir>/Spectate/3fa9c0d1e2b4/1.brep\"}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
+       "comm": "{\"mode\":\"mirror\",\"commandId\":\"spectate-3fa9c0d1e2b4-mitvfg1s\",\"queue\":[{\"path\":\"<dir>/Spectate/3fa9c0d1e2b4/1.brep\",\"cut\":true}],\"streamOver\":true,\"closeOnEnd\":false,\"autoPlay\":true,\"banner\":\"Waiting for the next live game...\"}",
        "build": "{\"$ppo\":\"undefined\"}"
       }
      ],

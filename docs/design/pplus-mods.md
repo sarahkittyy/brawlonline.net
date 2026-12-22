@@ -663,6 +663,15 @@ a Ranked game froze before GO on both machines once Zero's player held Z on the 
 the fighter's first Etc file under the missing name. Nothing for a fighter with one `Fit<Name>Etc.pac` for every
 costume, or without the alt costume. Of Cobalt X 1.35.2's fighters only Zero needs it.
 
+**Break the Targets without a list per fighter** (`dolphin_mods/src/target_stages.rs`, bug reports #672, #937 and
+#938). `StageFiles.asm` reads a stage's list from `stageslot/<kind>.asl`, but for Break the Targets (kind 0x38) from
+`stageslot/tBreak/<Fighter>.asl`, and never checks the read. vBrawl runs that code and has only `38.asl`: the last
+stage's param is read as the list, with a count of 0, so a loop runs 2^32 times (a freeze of 10 s and more on Dolphin,
+a crash on EmissaryRecomp), then the last stage loads again without targets. `target_stage_fix` gives the copy
+`38.asl` under the name of each fighter without a list: Brawl's, and the card's own (`fighter/<name>/Fit<Name>.pac`).
+Only for a card whose codes read those lists: vBrawl (all of them) and Cobalt X (its newcomers). P+ has them all;
+REX's codes do not read them. Other Games' offline boot keeps these files too.
+
 With Settings > Game > "Play Project+ with: EmissaryRecomp", Cobalt, Project+ Ex and REX play in
 the recomp instead, as Play does (`_launchEmissary`): the same card copy as its `sd.raw`, the
 folder's `NETPLAY.GCT` and `gc.txt` as its codes (`emissary/src/launch.rs`), and

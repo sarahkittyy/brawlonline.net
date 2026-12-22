@@ -47,6 +47,17 @@ const STICK_PX = 24;
  * from the server): the chat keeps up to 1000 lines, and drew every one of them.
  */
 export const CHAT_STEP = 60;
+/**
+ * WebKit (the launcher on Linux and macOS; its version in the user agent never changes) runs a wheel's smooth scroll to
+ * the place it set out for, whatever the page does to the scroll meanwhile. A message that came during one left the
+ * view a message short of the bottom, where it no longer followed; older lines drawn during one threw the view up by
+ * their height, again and again in a tall chat (bug report #963). There, both wait until the scroll has ended.
+ */
+const wheelRunsOn = () => /AppleWebKit\/605\./.test(navigator.userAgent);
+/** No scroll event for this long: the scroll has ended (after 120 ms one could still take the view back). */
+const SCROLL_ENDED_MS = 300;
+/** A turn of the wheel moves the view within this long (over half a second when the page is busy). */
+const WHEEL_STARTS_MS = 1000;
 
 /** The first line drawn: a line's key, or (when that line is gone) the first line from its time on. */
 type DrawnFrom = { key: string; at: number };
@@ -217,6 +228,10 @@ const ChatBody = () => {
   });
   /** The view's scroll at the last update or scroll. */
   const lastScroll = useRef(0);
+  /** The end of the scroll under way (only where wheelRunsOn). */
+  const scrollEnd = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The last line when the wheel last turned down: a scroll that gets to it got to the bottom, whatever came since. */
+  const wheelTo = useRef<HTMLElement | null>(null);
   const newest = useNewestGlobalId();
 
   const allLines = useSteadyLines(chat?.lines, ignored);
@@ -240,7 +255,8 @@ const ChatBody = () => {
   const loadOlder = useCallback(
     (atBottom: boolean) => {
       if (start > 0) {
-        if (!atBottom) {
+        // During a scroll that would undo keeping the view in place, they wait for its end.
+        if (!atBottom && scrollEnd.current === undefined) {
           const first = allLines[Math.max(0, start - CHAT_STEP)];
           setFrom({ key: first.key, at: first.at });
         }
@@ -259,7 +275,10 @@ const ChatBody = () => {
     }
     const was = firstLine.current;
     if (stuck.current) {
-      el.scrollTop = el.scrollHeight;
+      // A wheel's scroll still going would take the view back: it goes to the bottom at the scroll's end.
+      if (scrollEnd.current === undefined || !wheelTo.current) {
+        el.scrollTop = el.scrollHeight;
+      }
     } else if (was.key !== undefined && lines[0]?.key !== was.key && was.el?.isConnected) {
       // Older lines went in above. Chromium's scroll anchoring has already moved the view down by them, in step with
       // a wheel's smooth scroll still going (setting the scroll here would stop that scroll and put the view back to
@@ -279,9 +298,45 @@ const ChatBody = () => {
     }
   }, [lines, loadOlder]);
 
+  const onScrollEnd = () => {
+    scrollEnd.current = undefined;
+    wheelTo.current = null;
+    const el = viewRef.current;
+    if (el && stuck.current) {
+      el.scrollTop = el.scrollHeight;
+    } else if (el && nearTop(el)) {
+      loadOlder(false);
+    }
+  };
+  const scrollEnded = useRef(onScrollEnd);
+  scrollEnded.current = onScrollEnd;
+  useEffect(() => () => clearTimeout(scrollEnd.current), []);
+
+  const scrolling = (endsIn: number) => {
+    clearTimeout(scrollEnd.current);
+    scrollEnd.current = setTimeout(() => scrollEnded.current(), endsIn);
+  };
+
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const down = e.deltaY > 0;
+    // Down at the very bottom, nothing moves.
+    if (wheelRunsOn() && !(down && el.scrollHeight - el.scrollTop - el.clientHeight < 1)) {
+      wheelTo.current = down ? (el.lastElementChild as HTMLElement | null) : null;
+      scrolling(WHEEL_STARTS_MS);
+    }
+  };
+
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_PX;
+    if (wheelRunsOn()) {
+      scrolling(SCROLL_ENDED_MS);
+    }
+    const viewEnd = el.scrollTop + el.clientHeight;
+    const to = wheelTo.current?.isConnected ? wheelTo.current : null;
+    const bottom =
+      el.scrollHeight - viewEnd <= STICK_PX ||
+      (to !== null && to.offsetTop - el.offsetTop + to.offsetHeight - viewEnd <= STICK_PX);
     stuck.current = bottom;
     setAtBottom(bottom);
     // Back at the bottom, only the newest lines stay drawn; scrolled up, the first line drawn stays where it is.
@@ -346,7 +401,13 @@ const ChatBody = () => {
   return (
     <>
       <div className={styles.viewWrap}>
-        <div className={styles.lines} ref={viewRef} onScroll={onScroll} data-testid="global-chat-lines">
+        <div
+          className={styles.lines}
+          ref={viewRef}
+          onWheel={onWheel}
+          onScroll={onScroll}
+          data-testid="global-chat-lines"
+        >
           {lines.map((line) => (
             <ChatLineRow
               key={line.key}

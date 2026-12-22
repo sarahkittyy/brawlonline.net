@@ -145,6 +145,17 @@ constexpr u8 CHANNEL_SD = 3;       // the session's SD card: chunk requests and 
 // ("sg"). ENet gives a link the fewer channels of its two ends, so a build with four still links.
 constexpr u8 CHANNEL_SUGGEST = 4;
 constexpr u8 CHANNEL_COUNT = 5;
+// The links' MTU: ENet's smallest, so every datagram is at most 576 bytes of UDP payload (the
+// largest ENet makes is the MTU; two ends take the smaller of theirs, so an older build's link
+// gets it too). At ENet's default (1392) a path that loses large datagrams but carries small ones
+// passed the hello, GekkoNet's handshake and its input, and never the first reliable message
+// larger than one datagram: the first frame's checksums (boot_sums, ~3 KB). Every reliable
+// control message after it on that channel waited behind it, the start barrier's "started" and
+// "go" among them, so both starters of a lobby waited for each other at the first frame until
+// "Could not connect to the players" (bug report #904: NSMBW lobbies between Chile and Mexico, 4
+// of 4; the one the other player hosted ran on its side and stood still on this one). Online
+// sessions' control messages went to 548-byte datagrams for the same kind of path (#574).
+constexpr enet_uint32 LINK_MTU = ENET_PROTOCOL_MINIMUM_MTU;
 // A CHANNEL_SD packet: one of these, then a chunk request or a chunk, or (a joiner before it asks
 // to join) a request for the session card's manifest and file list, and those.
 constexpr u8 SD_REQUEST = 0;
@@ -2954,6 +2965,18 @@ bool TestBlocked(const ENetAddress& from)
 }
 
 // Tests (the harness): PPR_TEST_ROOM_WRONG_PORT=<connect code>[,...]: this player takes those room
+// Tests (the harness): PPR_TEST_MAX_DATAGRAM=<bytes>: every datagram that comes in with more UDP
+// payload than that is dropped, as on a path that loses large datagrams (bug report #904). Net
+// thread.
+bool TestTooLarge(size_t size)
+{
+  static const size_t max = [] {
+    const char* e = std::getenv("PPR_TEST_MAX_DATAGRAM");
+    return e && *e ? static_cast<size_t>(std::strtoull(e, nullptr, 10)) : size_t{0};
+  }();
+  return max != 0 && size > max;
+}
+
 // members' ports as one more than the server gave, as when a member's router gives the server one
 // port and this player another (bug report #724). Their own connections still come in.
 u16 TestWrongPort(const std::string& code, u16 port)
@@ -2971,7 +2994,7 @@ u16 TestWrongPort(const std::string& code, u16 port)
 // It reads the acknowledgements in it (OnAck) and leaves the datagram to ENet as ever.
 int ENET_CALLBACK InterceptAcks(ENetHost* host, ENetEvent*)
 {
-  if (TestBlocked(host->receivedAddress))
+  if (TestBlocked(host->receivedAddress) || TestTooLarge(host->receivedDataLength))
     return 1;
   const u8* d = host->receivedData;
   const size_t size = host->receivedDataLength;
@@ -3432,7 +3455,12 @@ void SendQueuedGekko(Clock::time_point now)
     PeerLink& p = s.peers[slot];
     if (!p.peer || !p.hello)
       continue;
-    ENetPacket* packet = enet_packet_create(data.data(), data.size(), ENET_PACKET_FLAG_UNSEQUENCED);
+    // One larger than a datagram (LINK_MTU; GekkoNet's input is run-length coded, so rarely) goes
+    // in unreliable pieces, not ENet's reliable ones (resent until they come, though GekkoNet
+    // sends its input again anyway).
+    ENetPacket* packet = enet_packet_create(
+        data.data(), data.size(),
+        ENET_PACKET_FLAG_UNSEQUENCED | ENET_PACKET_FLAG_UNRELIABLE_FRAGMENT);
     enet_peer_send(p.peer, CHANNEL_GEKKO, packet);
   }
   s.gekko_tx.clear();
@@ -4039,6 +4067,20 @@ void NetThread()
 }
 
 // A room session's IPv6 host (Online/Ipv6.h), beside the IPv4 one, on the same port number (net
+// The links' MTU (LINK_MTU; PPR_MACHINE_LINK_MTU=<bytes> sets another, 1392 = ENet's default as
+// before bug report #904).
+enet_uint32 LinkMtu()
+{
+  static const enet_uint32 mtu = [] {
+    const char* e = std::getenv("PPR_MACHINE_LINK_MTU");
+    const unsigned long long v = e && *e ? std::strtoull(e, nullptr, 10) : 0;
+    return v ? static_cast<enet_uint32>(std::clamp<unsigned long long>(
+                   v, ENET_PROTOCOL_MINIMUM_MTU, ENET_PROTOCOL_MAXIMUM_MTU)) :
+               LINK_MTU;
+  }();
+  return mtu;
+}
+
 // mutex held). Nothing if this machine has no IPv6 the internet can reach or mm none.
 void StartIpv6Host()
 {
@@ -4068,6 +4110,7 @@ void StartIpv6Host()
   }
   s.host6->intercept = InterceptAcks;
   s.qos6.emplace(static_cast<Online::MatchQoS::NativeSocket>(s.host6->socket), true);
+  s.host6->mtu = LinkMtu();
   s.server6 = *server;
   AddLog(fmt::format("IPv6: on {} beside IPv4", Common::ENet::EndpointText(s.host6->address)));
 }
@@ -4088,6 +4131,7 @@ bool StartNetwork()
   }
   s.host->intercept = InterceptAcks;
   s.qos4.emplace(static_cast<Online::MatchQoS::NativeSocket>(s.host->socket), false);
+  s.host->mtu = LinkMtu();
   StartIpv6Host();
   s.qos_bulk_until = {};
   s.streaming.emplace();

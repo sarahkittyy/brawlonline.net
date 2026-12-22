@@ -807,6 +807,31 @@ def test_lobby_starters_say_who_they_cannot_reach(backend: OnlineBackend,
     assert any("left before its game connected; starting without it" in _log(inst) for inst in (host, joiner))
 
 
+def test_lobby_starters_start_on_a_path_that_loses_large_datagrams(backend: OnlineBackend,
+                                                                  dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #904: on a path that carries small datagrams but loses large ones, the lobby's
+    starters linked, GekkoNet's handshake ran, and both then stood still at the first frame, each
+    "Waiting for" the other: the first frame's checksums (boot_sums, ~3 KB) went in full-size
+    datagrams that never came, and the start barrier's "started" and "go" waited behind them on the
+    reliable control channel. Here each drops every datagram over 1150 bytes (PPR_TEST_MAX_DATAGRAM,
+    the size #574's path lost). The links' datagrams are small (MachineSession.cpp LINK_MTU), so
+    the checksums come, both start, and they play. PPR_MACHINE_LINK_MTU=1392 (ENet's default, as
+    before) on both fails as the report did."""
+    env = {"env": {"PPR_TEST_MAX_DATAGRAM": "1150", **({"PPR_MACHINE_LINK_MTU": os.environ["PPR_MACHINE_LINK_MTU"]}
+                                                      if os.environ.get("PPR_MACHINE_LINK_MTU") else {})}}
+    host, joiner = _lobby_start(backend, dolphin, "big", env, env)
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 90, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    for inst, other in ((host, 2), (joiner, 1)):
+        log = _log(inst)
+        assert f"player {other}'s first frame is the same as this one's" in log, log[-3000:]
+        assert "Could not connect to the players" not in log, log[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+        assert status.get("players") == 3, status
+
+
 def test_a_lobby_starter_says_who_still_loads(backend: OnlineBackend,
                                               dolphin: Callable[..., DolphinInstance]) -> None:
     """Bug report #525: a lobby's starters linked, and one waited at its first frame for the

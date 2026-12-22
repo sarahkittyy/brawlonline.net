@@ -4,12 +4,14 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 // Settings > Social: chat (Show Chat, the Chat Key, the sounds' volume, the ignored players); Quick Chat's D-pad
 // messages (docs/design/quick-chat.md); who can watch the player's games (the Spectate tab, their Twitch account when
 // logged in on a server that can connect one, docs/design/twitch-live.md); their Discord activity
-// (renderer/lib/discord), and its two parts.
+// (renderer/lib/discord), and its two parts; their Discord account when logged in on a server that can connect one
+// (docs/design/coins-backend.md).
 import React from "react";
 
 import { DiscordIcon } from "@/components/discord_icon";
 import { TwitchConnection } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
+import { useDiscordLink } from "@/lib/discord/use_discord_link";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import {
   useDisableChat,
@@ -24,6 +26,7 @@ import { NotificationVolume } from "../appearance_settings/notification_volume/n
 import { ChatKeySetting } from "../game_settings/chat_key_setting";
 import { GameSettingsMessages } from "../game_settings/game_settings.messages";
 import { SettingBlock, SettingGroup, SettingNote, SettingRow, SettingToggle } from "../settings_kit";
+import { DiscordConnection } from "./discord_connection";
 import { IgnoredUsers } from "./ignored_users";
 import { QuickChatSetting } from "./quick_chat_setting";
 import { SocialSettingsMessages as Messages } from "./social_settings.messages";
@@ -84,13 +87,19 @@ export const SpectateGroup = React.memo(function SpectateGroup() {
   );
 });
 
-/** Discord: the player's activity there, and its two parts. */
+/** Discord: the player's Discord account, their activity there, and its two parts. */
 export const DiscordGroup = React.memo(function DiscordGroup() {
   const [discordActivity, setDiscordActivity] = useDiscordActivity();
   const [showPlayers, setShowPlayers] = useDiscordShowPlayers();
   const [buttons, setButtons] = useDiscordButtons();
+  const discordAvailable = useDiscordLink()?.available === true;
   return (
     <SettingGroup title={Messages.discord()}>
+      {discordAvailable && (
+        <SettingRow icon={<DiscordIcon />} label={Messages.discord()}>
+          <DiscordConnection />
+        </SettingRow>
+      )}
       <SettingToggle
         value={discordActivity}
         onChange={(checked) => void setDiscordActivity(checked)}

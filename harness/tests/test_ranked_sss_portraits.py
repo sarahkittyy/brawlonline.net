@@ -25,7 +25,7 @@ from ppharness import paths as ppharness_paths
 from ppharness import brawl as B
 from ppharness.instance import DolphinInstance
 
-from test_online_game import PLUGIN, Game, _boot, _both, _peer_shown, online_set
+from test_online_game import CMD_GET_MATCH_STATE, PLUGIN, Game, _boot, _both, _peer_shown, online_set
 from test_online_ranked import (SSS, STARTERS, _both_on, _paired, _search_ranked, _to_ranked_css,
                                 _wait, _wait_view, backend)  # noqa: F401
 
@@ -259,3 +259,58 @@ def test_ranked_mirror_keeps_the_costume(backend, dolphin: Callable[..., Dolphin
     print("mirror:", rep["setup"], rep.get("shades"))
     assert rep["checksums"]["mismatches"] == 0, rep
     assert all(sh["init"][:2] == [0, 3] for sh in rep["shades"]), rep["shades"]
+
+
+# After DEBUG_EXTRA's dropRead, retried, fallbacks and a pad: badge[2], hiddenNames, a pad (u8s),
+# badgeDrawn[2] (u32s), badgeAt[3] (floats).
+BADGES = DEBUG_EXTRA + 4
+
+
+def _badges(g: Game) -> dict[str, Any]:
+    v = struct.unpack(">4B2I3f", g.c.read_mem(_sym(g, "g_sssPortraits") + BADGES, 24))
+    return {"badge": v[0:2], "hidden": v[2], "drawn": v[4:6], "at": v[6:9]}
+
+
+@pytest.mark.slow
+def test_ranked_stage_select_rank_badges(backend, dolphin: Callable[..., DolphinInstance],
+                                         gpu_backend: str) -> None:
+    """Each card's plate shows the player's rank badge over its pencil (card 2177): A (Gold 2) and
+    B (Platinum 3, near enough to be paired) both placed. mm's ticket carries each player's held
+    rank (rank.index), Dolphin sends the badges in GameStep pvBadge. A's Ranked Opponent is Full:
+    both badges, its own on the left, drawn every frame. B's is Blind: no badges, the opponent's
+    name ???? (the CSS line and the plate) and their in-game port in hiddenNames (match_hud.cpp
+    writes [Hidden] under their damage)."""
+    test = "ranked-sss-badges"
+    ua, ub = backend.create_user("rsba", "RSBA"), backend.create_user("rsbb", "RSBB")
+    for u, rating, rank in ((ua, 1383, 7), (ub, 1460, 9)):   # Gold 2, Platinum 3 (ratings.rank)
+        backend.query(f"INSERT INTO ratings (uid, game, rating, sets_played, wins, losses, rank, rd) "
+                      f"VALUES ('{u.uid}', '', {rating}, 12, 8, 4, {rank}, 80)")
+    a = _boot(dolphin, "rsb-a", backend, ua, gpu_backend, test, "gameplay",
+              dolphin_ini={"Online": {"RankedOpponent": "Full"}})
+    b = _boot(dolphin, "rsb-b", backend, ub, gpu_backend, test, "gameplay",
+              dolphin_ini={"Online": {"RankedOpponent": "Blind"}})
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("ranked"), lambda: b.to_css("ranked"))
+    _to_ranked_css(a, b)
+    _search_ranked(a)
+    _search_ranked(b)
+    _peer_shown(a, ub)
+    _wait(lambda: (lambda r: r if r["cmd"] == CMD_GET_MATCH_STATE and r["mm_state"] == 4
+                   and r["peer_name"] == "????" else None)(b.response()), 60, "B told about ????")
+    _paired(a, b)
+    _wait_view(b, lambda v: v["type"] == 3 and v["text"].startswith("Opponent: ???? - "), "B's CSS line")
+
+    _both_on([a, b], SSS, "game 1: both on the stage select")
+    _both_shown(a, 0)
+    fb = _both_shown(b, 0)
+    _wait(lambda: _badges(a)["drawn"][0] > 0, 15, "A's badges drawn")
+    first = _badges(a)
+    B.step(a.c, 10)
+    ba, bb = _badges(a), _badges(b)
+    a.shot("g1-sss-full")
+    b.shot("g1-sss-blind")
+    assert ba["badge"] == (8, 10) and ba["hidden"] == 0, ba   # its own (Gold 2) on the left
+    assert ba["drawn"][0] > first["drawn"][0] and ba["drawn"][1] > first["drawn"][1], (first, ba)
+    assert bb["badge"] == (0, 0) and bb["drawn"] == (0, 0), bb
+    assert bb["hidden"] == 1 << fb["port"][1], (bb, fb)   # the opponent's in-game port

@@ -346,6 +346,31 @@ async fn writes_the_games_as_they_come_and_keeps_the_playback_dolphins_mirror_re
     t.finish().await;
 }
 
+// Bug report #909: a set watched between its games whose next game never came (its players had left). The stream's
+// end cuts that game, which has no file, so Dolphin stops waiting for it (it closes, or Auto play goes on) instead of
+// showing "Game found, waiting for data..." on the title screen for ever.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_streams_end_cuts_a_game_the_set_never_played() {
+    let server = Server::start().await;
+    let mut list = server.list();
+    list["games"][0]["game"] = json!({ "number": 1, "place": 1, "startedAt": "2026-12-20T12:51:00Z", "state": "between" });
+    server.set_list(list);
+    let t = make(&server, None, None);
+    let watching = t.watch(ME, STREAM);
+    connected(&server, 1).await;
+    server.send(welcome(&server, 0));
+    assert_eq!(watching.await.unwrap(), WatchResult::Ok);
+    assert_eq!(server.watch_urls()[0], format!("/v1/live/{STREAM}/watch?game=2&chunk=0&builds=1"));
+    let next = t.brep(STREAM, "2.brep");
+    wait_for("the next game's request", 1000, || t.last_comm_has(json!({ "queue": [{ "path": next }], "streamOver": false }))).await;
+    server.send(json!({ "type": "over" }));
+    wait_for("the stream over, the game cut", 1000, || {
+        t.last_comm_has(json!({ "queue": [{ "path": next, "cut": true }], "streamOver": true }))
+    })
+    .await;
+    t.finish().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn reconnects_from_the_chunk_after_the_newest_one() {
     let server = Server::start().await;

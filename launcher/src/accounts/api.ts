@@ -14,6 +14,9 @@ import {
   ipc_accountsCooldownNotice,
   ipc_accountsCreateRulesetDraft,
   ipc_accountsDeleteRulesetDraft,
+  ipc_accountsDiscordConnect,
+  ipc_accountsDiscordDisconnect,
+  ipc_accountsDiscordLink,
   ipc_accountsDismissCooldownNotice,
   ipc_accountsFriendsLeaderboard,
   ipc_accountsHasSession,
@@ -124,6 +127,15 @@ const accountsApi: AccountsApi = {
   },
   async twitchStreams(uid) {
     return unwrap(await ipc_accountsTwitchStreams.renderer!.trigger({ uid }));
+  },
+  async discordLink(uid) {
+    return unwrap(await ipc_accountsDiscordLink.renderer!.trigger({ uid }));
+  },
+  async discordConnect(uid) {
+    return unwrap(await ipc_accountsDiscordConnect.renderer!.trigger({ uid }));
+  },
+  async discordDisconnect(uid) {
+    unwrap(await ipc_accountsDiscordDisconnect.renderer!.trigger({ uid }));
   },
   async leaderboard(query) {
     return unwrap(await ipc_accountsLeaderboard.renderer!.trigger(query));

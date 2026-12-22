@@ -94,6 +94,10 @@ enum Cmd {
     /// Unranked's hidden rating, which only matchmaking reads (common::unranked).
     #[command(subcommand)]
     Unranked(UnrankedCmd),
+    /// Coins (internal name; docs/design/coins-backend.md): balances players pay each other from.
+    /// Only these commands add or take away coins. IDENT is a uid, an email or a connect code.
+    #[command(subcommand)]
+    Coins(CoinsCmd),
     /// The launchers' global chat (docs/design/global-chat.md). Deleting is the launcher's (an
     /// admin account's trash button), which tells every launcher.
     #[command(subcommand)]
@@ -258,6 +262,31 @@ enum ChatCmd {
         /// Only this player's (uid, email, name or connect code).
         ident: Option<String>,
         #[arg(long, default_value_t = 50)]
+        limit: i64,
+    },
+}
+
+#[derive(Subcommand)]
+enum CoinsCmd {
+    /// Add AMOUNT to a player's balance (audit-logged as coins.grant).
+    Grant {
+        ident: String,
+        amount: i64,
+        /// Why (kept on the ledger row and in audit_log; players don't see it).
+        note: Option<String>,
+    },
+    /// Take AMOUNT from a player's balance (audit-logged as coins.revoke); refused when the
+    /// balance is lower.
+    Revoke {
+        ident: String,
+        amount: i64,
+        /// Why (kept on the ledger row and in audit_log; players don't see it).
+        note: Option<String>,
+    },
+    /// A player's balance and latest ledger rows, newest first.
+    Show {
+        ident: String,
+        #[arg(long, default_value_t = 20)]
         limit: i64,
     },
 }
@@ -431,8 +460,8 @@ enum UserCmd {
         filter: Box<SlurFilterConfig>,
     },
     /// Every slur the filter replaced (sign-up, rename, code pick, room name, the late
-    /// re-check) or `slur-scan --apply` did, newest first: when, by whom, what was typed, what
-    /// it became, and the account's code and name now.
+    /// re-check; an in-game tag is hidden, so it became "") or `slur-scan --apply` did, newest
+    /// first: when, by whom, what was typed, what it became, and the account's code and name now.
     SlurLog {
         #[arg(long, default_value_t = 50)]
         limit: i64,
@@ -767,6 +796,63 @@ async fn main() -> anyhow::Result<()> {
                 );
             }
             println!("{} line(s)", rows.len());
+        }
+        Cmd::Coins(CoinsCmd::Grant { ident, amount, note }) => {
+            let u = find(&pool, &ident).await?;
+            let (id, balance) = accounts::coins::grant(&pool, u.uid, amount, &actor, note.as_deref())
+                .await
+                .map_err(|e| anyhow::anyhow!("not granted: {e}"))?;
+            println!(
+                "#{id}: {} ({}) +{amount}, balance {balance}",
+                u.display_name,
+                u.connect_code.as_deref().unwrap_or("-")
+            );
+        }
+        Cmd::Coins(CoinsCmd::Revoke { ident, amount, note }) => {
+            let u = find(&pool, &ident).await?;
+            let (id, balance) = accounts::coins::revoke(&pool, u.uid, amount, &actor, note.as_deref())
+                .await
+                .map_err(|e| anyhow::anyhow!("not revoked: {e}"))?;
+            println!(
+                "#{id}: {} ({}) -{amount}, balance {balance}",
+                u.display_name,
+                u.connect_code.as_deref().unwrap_or("-")
+            );
+        }
+        Cmd::Coins(CoinsCmd::Show { ident, limit }) => {
+            let u = find(&pool, &ident).await?;
+            let balance = accounts::coins::balance(&pool, u.uid).await?;
+            let discord: Option<(String, String)> =
+                sqlx::query_as("SELECT discord_id, username FROM discord_links WHERE uid = $1")
+                    .bind(u.uid)
+                    .fetch_optional(&pool)
+                    .await?;
+            println!("{} ({}) {}", u.display_name, u.connect_code.as_deref().unwrap_or("-"), u.uid);
+            println!("balance: {balance}");
+            match discord {
+                Some((id, name)) => println!("discord: {name} ({id})"),
+                None => println!("discord: not connected"),
+            }
+            for r in accounts::coins::history(&pool, u.uid, limit.clamp(1, 1000)).await? {
+                let other = match (r.counterparty, r.counterparty_name.as_deref()) {
+                    (Some(_), Some(name)) => {
+                        format!("  {} {name}", r.counterparty_code.as_deref().unwrap_or("-"))
+                    }
+                    (Some(uid), None) => format!("  {uid}"),
+                    (None, _) if r.kind.starts_with("pay") => "  (deleted account)".into(),
+                    (None, _) => String::new(),
+                };
+                println!(
+                    "#{:<7} {}  {:<7} {:>+12} -> {:<12} by {}{other}{}",
+                    r.id,
+                    r.created_at.format("%Y-%m-%d %H:%M UTC"),
+                    r.kind,
+                    r.delta,
+                    r.balance_after,
+                    r.actor,
+                    r.note.as_deref().map(|n| format!("  \"{n}\"")).unwrap_or_default(),
+                );
+            }
         }
         Cmd::Cooldown(CooldownCmd::List { ident, ended }) => {
             let uid = match ident {
@@ -1363,6 +1449,7 @@ async fn main() -> anyhow::Result<()> {
                     "user.rename" => "name",
                     "user.set_code" => "code",
                     "user.room-name" => "room name",
+                    "user.name-tag" => "in-game tag",
                     other => other,
                 };
                 println!(
@@ -1456,7 +1543,7 @@ async fn slur_scan(
             // Room names and social media usernames are checked when they are set
             // (`PUT /v1/me/room-name`, `PUT /v1/me/profile`), chat lines when they are sent
             // (`POST /v1/social/chat`); never asked here.
-            What::RoomName | What::SocialHandle | What::ChatMessage => continue,
+            What::RoomName | What::SocialHandle | What::ChatMessage | What::NameTag => continue,
         };
         match change {
             Some(to) => println!("{uid} {code:<10} {kind} {text:?} -> {to:?}"),

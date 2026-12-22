@@ -439,6 +439,39 @@ async fn racial_slurs_in_room_names_are_replaced() {
     s.shutdown().await;
 }
 
+/// An in-game name tag (bug report #936): the player's game asks whether it may be shown, in the
+/// full-width letters Brawl types; a hidden one is in the audit log once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn slurs_in_name_tags_are_hidden() {
+    let url = fake_deepinfra().await;
+    let s = Stack::start(StackOptions { slur_filter_url: Some(url), ..Default::default() }).await.unwrap();
+    let (_, user) = s.create_player("a@x.test", "alice", "ALIC").await;
+    let ask = |key: String, tag: &'static str| {
+        let (s, uid) = (&s, user.uid.clone());
+        async move { s.post("/v1/tag-check", None, json!({"uid": uid, "playKey": key, "tag": tag})).await }
+    };
+    let key = || user.play_key.clone();
+    for (tag, allowed) in [("ＮｏＴａｐ", true), ("", true), ("ＢＡＤＷ", false), ("ＢＡＤＷ", false)] {
+        let (st, body) = ask(key(), tag).await;
+        assert_eq!((st, body["allowed"].as_bool()), (200, Some(allowed)), "{tag}: {body}");
+    }
+    // The model does not answer: the game is told so, and asks again.
+    let (st, body) = ask(key(), "ＦＬＡＫ").await;
+    assert_eq!((st, body["error"]["code"].as_str()), (503, Some("unchecked")), "{body}");
+    assert_eq!(ask(key(), "ＦＬＡＫ").await.1["allowed"], false);
+    assert_eq!(ask(key(), "ＴＯＯＬＯＮ").await.0, 400);
+    assert_eq!(ask("wrong".into(), "ＮｏＴａｐ").await.0, 401);
+    let audits: Vec<(String, String)> = sqlx::query_as(
+        "SELECT target, detail->>'from' FROM audit_log WHERE action = 'user.name-tag' AND actor = 'slur-filter'
+          ORDER BY id",
+    )
+    .fetch_all(&s.pool)
+    .await
+    .unwrap();
+    assert_eq!(audits, [(user.uid.clone(), "BADW".to_string()), (user.uid.clone(), "FLAK".to_string())]);
+    s.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn racial_slurs_in_names_and_codes_are_replaced() {
     use accounts::slur_filter::{KIND_NAMES, KIND_PREFIXES};

@@ -28,6 +28,9 @@ export interface AccountData {
  */
 export type LauncherFont = "game" | "system" | "tf2" | `family:${string}`;
 
+/** Game > "Ranked Opponent" (card 2177): what a Ranked match shows of the opponent. */
+export type RankedOpponentView = "full" | "nameOnly" | "blind";
+
 /**
  * Settings Schema
  * This is the single source of truth for all application settings
@@ -125,6 +128,12 @@ export interface SettingsSchema {
   // player's screen, which Hold shows the same way (docs/game-code.md, Pause Behavior: Hold).
   // Synced to the netplay Dolphin.ini `[Online] HoldToPause`.
   holdToPause: boolean;
+
+  // Game > "Ranked Opponent" (card 2177): what a Ranked match shows of the opponent. "full" (the
+  // default): their name and their rank badge on the stage select; "nameOnly": their name, no badges
+  // (this player's own neither); "blind": no badges, the opponent named ????, "[Hidden]" under their
+  // damage. Room sets always show names. Synced to the netplay Dolphin.ini `[Online] RankedOpponent`.
+  rankedOpponent: RankedOpponentView;
 
   // Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game
   // uploads its games' inputs for spectators (Ranked's always, listed only when a player allows

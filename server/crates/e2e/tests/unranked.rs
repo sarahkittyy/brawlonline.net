@@ -9,9 +9,10 @@ use mm::engine::EngineConfig;
 use mm::ruleset::Rulesets;
 use mmclient::{SearchOptions, SearchResult, Status};
 
-/// The Unranked list of `config/rulesets.json` (srStageKind): the default ruleset's starters and
-/// counterpicks (the user's nine, 2026-10-12).
-const UNRANKED_STAGES: [u16; 9] = [0x01, 0x04, 0x09, 0x0C, 0x1F, 0x21, 0x23, 0x2D, 0x2E];
+/// The Unranked list (srStageKind): the nine (2026-10-12) and Unranked's extra five
+/// (`mm::ruleset::UNRANKED_EXTRA_STAGES`, 2026-11-02), in id order.
+const UNRANKED_STAGES: [u16; 14] =
+    [0x01, 0x02, 0x04, 0x05, 0x06, 0x09, 0x0C, 0x0D, 0x1C, 0x1F, 0x21, 0x23, 0x2D, 0x2E];
 
 async fn search(opts: SearchOptions) -> SearchResult {
     tokio::task::spawn_blocking(move || mmclient::search(&opts)).await.unwrap().unwrap()

@@ -40,6 +40,21 @@ std::string GetString(const picojson::object& o, const char* key)
   return it->second.get<std::string>();
 }
 
+// `rank.tier` of a users-rest answer as a badge (RankBadge).
+u8 RankBadgeIn(const picojson::object& rank)
+{
+  const auto it = rank.find("tier");
+  if (it == rank.end() || !it->second.is<picojson::object>())
+    return 0;
+  const auto& t = it->second.get<picojson::object>();
+  const auto tier = t.find("tier");
+  const auto division = t.find("division");
+  if (tier == t.end() || !tier->second.is<std::string>())
+    return 0;
+  const double d = division != t.end() && division->second.is<double>() ? division->second.get<double>() : 0.0;
+  return RankBadge(tier->second.get<std::string>(), std::isfinite(d) ? static_cast<int>(std::clamp(d, 0.0, 9.0)) : 0);
+}
+
 // Slippi's UserInfo::sanitize: a chat list that is not exactly 16 entries becomes the default.
 std::vector<std::string> ChatMessagesFrom(const picojson::object& o)
 {
@@ -196,6 +211,7 @@ void User::FetchFromServer(const std::string& uid)
       };
       m_info.ranked_rating = static_cast<float>(num("ratingOrdinal"));
       m_info.ranked_update_count = static_cast<int>(num("ratingUpdateCount"));
+      m_info.ranked_rank = RankBadgeIn(r);
       m_info.ranked_global_placement = static_cast<int>(num("dailyGlobalPlacement"));
       m_info.ranked_regional_placement = static_cast<int>(num("dailyRegionalPlacement"));
     }
@@ -273,11 +289,26 @@ void User::SetRankedGame(const std::string& game)
   });
 }
 
-void User::SetRankedRating(float rating, int sets_played)
+void User::SetRankedRating(float rating, int sets_played, u8 rank)
 {
   std::lock_guard lk(m_mutex);
   m_info.ranked_rating = rating;
   m_info.ranked_update_count = sets_played;
+  m_info.ranked_rank = rank;
+}
+
+u8 RankBadge(const std::string& tier, int division)
+{
+  // common::ranked::Tier, lowest first; each has divisions 3, 2, 1 (3 lowest) but Legendary.
+  static constexpr std::array<const char*, 6> DIVIDED = {"bronze", "silver", "gold", "emerald", "diamond", "master"};
+  if (tier == "legendary")
+    return 19;
+  for (size_t i = 0; i < DIVIDED.size(); i++)
+  {
+    if (tier == DIVIDED[i] && division >= 1 && division <= 3)
+      return static_cast<u8>(i * 3 + (3 - division) + 1);
+  }
+  return 0;
 }
 
 UserInfo User::GetUserInfo() const

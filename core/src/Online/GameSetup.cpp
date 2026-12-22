@@ -110,6 +110,8 @@ enum class PingResult
 struct PingCheck
 {
   bool on = false;  // Ranked's set
+  Clock::time_point connected_at;  // the set began (the players are connected)
+  std::optional<bool> lost_link_ends_it;  // LostLinkEndsPingCheck's answer, once asked
   bool started = false;
   Clock::time_point since;    // measuring since
   int own_ms = -1;            // this machine's, published (0: none measured)
@@ -750,7 +752,7 @@ bool PingCheckHolds(u32 game, const Extras& extras, const Gprb::Session::LinkRou
   v.may_lock = false;
   if (pc.ms < 0)
   {
-    // (No name yet: leaving is still free here, and the name would say whom it dodges.)
+    // (No name here: it comes with the character step.)
     v.text = "Checking the connection...";
     return true;
   }
@@ -930,6 +932,7 @@ void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpi
   std::lock_guard lk(s_mutex);
   s_both_pick_first = true;
   s_ping.on = true;
+  s_ping.connected_at = Clock::now();
 }
 
 void Begin(int local_port, const SetTicket& ticket, int host_port, bool alternate_stages)
@@ -1448,6 +1451,32 @@ View Current()
   return v;
 }
 
+// Under s_mutex: a leave of either player now is free (GameSetup.h LeaveIsFree).
+static bool LeaveIsFreeLocked()
+{
+  const PingCheck& pc = s_ping;
+  if (!s_active || !pc.on || pc.result == PingResult::Declined)
+    return true;
+  if (pc.result != PingResult::Pending)
+    return false;
+  return LeaveIsFreeInPingCheck(SecondsSince(pc.connected_at), Gprb::Session::PeerAnswered(),
+                                std::max(pc.own_ms, pc.ms) >= PING_CHECK_MS);
+}
+
+// Under s_mutex.
+static bool LostLinkEndsPingCheckLocked()
+{
+  PingCheck& pc = s_ping;
+  if (!s_active || !pc.on || pc.end_taken ||
+      (pc.result != PingResult::Pending && pc.result != PingResult::Declined))
+  {
+    return false;
+  }
+  if (!pc.lost_link_ends_it)
+    pc.lost_link_ends_it = LeaveIsFreeLocked();
+  return *pc.lost_link_ends_it;
+}
+
 std::optional<std::string> TakePingCheckEnd(bool link_lost)
 {
   std::lock_guard lk(s_mutex);
@@ -1460,7 +1489,7 @@ std::optional<std::string> TakePingCheckEnd(bool link_lost)
     pc.end_taken = true;
     return pc.end_text;
   }
-  if (pc.result == PingResult::Pending && link_lost)
+  if (pc.result == PingResult::Pending && link_lost && LostLinkEndsPingCheckLocked())
   {
     pc.end_taken = true;
     pc.result = PingResult::Declined;
@@ -1472,11 +1501,16 @@ std::optional<std::string> TakePingCheckEnd(bool link_lost)
   return std::nullopt;
 }
 
-bool PingCheckPending()
+bool LostLinkEndsPingCheck()
 {
   std::lock_guard lk(s_mutex);
-  return s_active && s_ping.on && !s_ping.end_taken &&
-         (s_ping.result == PingResult::Pending || s_ping.result == PingResult::Declined);
+  return LostLinkEndsPingCheckLocked();
+}
+
+bool LeaveIsFree()
+{
+  std::lock_guard lk(s_mutex);
+  return LeaveIsFreeLocked();
 }
 
 bool OpponentStalled()

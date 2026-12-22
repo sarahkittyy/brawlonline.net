@@ -528,7 +528,9 @@ the emissary branches, so a merge of main carries it). No box: the bar runs acro
 in from each side, scaled) over a dark fade drawn behind every window. Above the controls' row, the
 track (5 px, 7 px under the mouse) with what has played in the launcher's colour and a white knob
 ringed in it; each star's highlight is a gold span on the track with the star over its start (lit
-while hovered or playing); the desync mark is red; the playing highlight's end line stays white.
+while hovered or playing), solid up to the frame shown and faint past it (bug report #946: a
+translucent span over the played colour hid how far into it the frame shown was); the desync mark
+is red; the playing highlight's end line stays white.
 Hover tips (the time under the mouse, "Play this highlight (2:31)", "Clip end (2:33)") are boxes
 above the bar. The row: play / pause, -5 / +5 (as the Left / Right hotkeys), the time ("1:44" and
 "/ 4:05" dimmed), LIVE (red) or GO LIVE -14 s when spectating, "Seeking...", "Buffering..." or the
@@ -536,7 +538,9 @@ catch-up line when there is one, the speed when not 1x, then the title and the p
 dimmed), clipped before the right side: Clip (scissors), the list's count and buttons (|< <* *> >|),
 and the fold chevron at the right end. Folded: a 3 px line in the launcher's colour along the
 window's bottom and a chevron up at the bottom left. Clip mode: the bar outside the clip dimmed, a
-blue box over it with a grip at each end; the row says "Clip 2:13 - 2:33 (20 s)" and has Cancel
+blue box over it (the colour opposite the launcher's, gold for a blue launcher) with the knob and a
+grip at each end; the row keeps the time and frame and adds "Clip 2:13 - 2:33 (20 s)" (until bug
+report #946 clip mode had no knob and the clip's frames in place of the time), and has Cancel
 clip, Save as highlight (star) and Render (w/ Music) with a menu (the chevron right of it) for
 Render (No Music). Text is the chat's Noto Sans at 14.5 px (scaled). Every word is one the overlay
 or the launcher already had, but "Next game in {} s." (Sarah's wording).

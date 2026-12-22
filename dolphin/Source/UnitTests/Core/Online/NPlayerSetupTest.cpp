@@ -219,6 +219,24 @@ TEST(NPlayerSetup, HostileEndStateStaysInRange)
   EXPECT_EQ(o.pickers, 0);
 }
 
+// Ranked's ping check (bug report #962): once the opponent's name is on screen a leave counts.
+TEST(RankedPingCheck, LeavingIsFreeOnlyAtOnceAtAHighPingOrWhenStuck)
+{
+  // A search cancelled as its match was made (bug report #37).
+  EXPECT_TRUE(LeaveIsFreeInPingCheck(0.2, true, false));
+  // The report's: 3.4 s after connecting, at 49 ms.
+  EXPECT_FALSE(LeaveIsFreeInPingCheck(PING_CANCEL_SECONDS, true, false));
+  EXPECT_FALSE(LeaveIsFreeInPingCheck(3.4, true, false));
+  // Asked "Play anyway?": either player may still go.
+  EXPECT_TRUE(LeaveIsFreeInPingCheck(3.4, true, true));
+  // The other game never answers.
+  // (A game killed 3 s in is noticed 7.2 s later.)
+  EXPECT_FALSE(LeaveIsFreeInPingCheck(10.2, true, false));
+  EXPECT_TRUE(LeaveIsFreeInPingCheck(PING_STUCK_SECONDS, true, false));
+  // A link that never worked both ways.
+  EXPECT_TRUE(LeaveIsFreeInPingCheck(3.4, false, false));
+}
+
 TEST(NPlayerSetup, StagePick)
 {
   constexpr u16 X = 0xFFFF;

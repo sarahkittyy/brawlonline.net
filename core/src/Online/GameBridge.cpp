@@ -46,6 +46,7 @@
 #include "BrawlOnline/Online/Ranked.h"
 #include "BrawlOnline/Online/RecentCodes.h"
 #include "BrawlOnline/Online/Rooms.h"
+#include "BrawlOnline/Online/TagCheck.h"
 #include "Core/Online/SpecialAssets.h"
 #include "BrawlOnline/Online/User.h"
 #include "Core/PowerPC/MMU.h"
@@ -426,11 +427,15 @@ constexpr u8 PV_WII = 0x01;
 constexpr u32 CSQ_INDEX = 4, CSQ_INPUT = 8;
 // CodeSuggestion response payload: found, len, pad[2], index u32, code u16[9]
 constexpr u32 CS_INDEX = 4, CS_CODE = 8;
-// RankInfo response payload: state, hasChange, pad[2], rating f32, setsPlayed u32, change f32
+// RankInfo response payload: state, hasChange, rank (the badge), pad, rating f32, setsPlayed u32, change f32
 constexpr u32 RK_RATING = 4, RK_SETS = 8, RK_CHANGE = 12;
 // GameStep response payload: active, type, myTurn, count, toSss, mayLock, nKinds, seconds,
 // kinds[40], text u16[64]
 constexpr u32 GS_KINDS = 8, GS_MAX_KINDS = 40, GS_TEXT = 0x30, GS_TEXT_LEN = 64, GS_TIME_UP = 0xB0;
+// ... then the stage select players' badges (ppom.h GameStep pvBadge, by entry: User.h RankBadge,
+// 0 none) and the ports whose name the HUD shows as "[Hidden]" (hiddenNames, bit n = in-game port
+// n; Ranked's Blind). Card 2177; padding before it, so an older Dolphin sends zeros.
+constexpr u32 GS_PREVIEW_BADGES = 0xB1, GS_HIDDEN_NAMES = 0xB3;
 // ... then the stage select players of a 1v1 set (ppom.h GameStep pvCount / pvPort / pv): the
 // count at 0xB4, each entry's in-game port + 1 at 0xB5 (0: the entry's index, an older Dolphin),
 // and per player {present, charKind, costume, local, name u16[16]} from 0xB8.
@@ -517,6 +522,10 @@ u8 s_last_lock_kind = 0xFF;   // the character of the last lock-in (LastLockKind
 // The running session's players' names by in-game port, as SESSION orders them: Ranked's stage
 // select players (GameStepResponse).
 std::array<std::string, 4> s_port_names;
+// ... and as this player sees them (Ranked's Ranked Opponent, Ranked::OpponentView): the stage
+// select's badges by in-game port (0 none) and the ports whose name the HUD hides (bits).
+std::array<u8, 4> s_port_badges{};
+u8 s_hidden_ports = 0;
 bool s_was_disconnected = false;
 // Rooms: this player's colour in the room (kept for a room game whose connection to mm dropped).
 u8 s_room_team = 0xFF;
@@ -916,8 +925,8 @@ Response MatchStateResponse(const Client::MatchState& ms, bool just_started)
     {
       if (!p.is_local)
       {
-        peer_name = p.display_name;
-        peer_code = p.connect_code;
+        peer_name = Ranked::ShownName(*ms.match, p);
+        peer_code = Ranked::NameHidden(*ms.match, p) ? std::string() : p.connect_code;
         break;
       }
     }
@@ -950,6 +959,7 @@ Response OnlineStatusResponse()
     WriteU16Text(r.payload, OS_CODE, info.connect_code, CODE_LEN);
   }
   const std::u16string& tag = LastTag();
+  TagCheck::MayShow(tag);  // asked ahead: the CSS picks this tag, and the lock-in needs the answer
   for (size_t k = 0; k < tag.size(); ++k)
   {
     r.payload[OS_LAST_TAG + 2 * k] = static_cast<u8>(tag[k] >> 8);
@@ -1043,8 +1053,9 @@ void PutU32(std::vector<u8>& buf, u32 off, u32 v)
   buf[off + 3] = static_cast<u8>(v);
 }
 
-// Slippi's GET_RANK (the CSS rank box, RankInfo.c): this player's Elo rating and the change of
-// the last ranked set. There are no rank tiers.
+// Slippi's GET_RANK (the CSS rank box, RankInfo.c): this player's Elo rating, the change of the
+// last ranked set, and the rank badge beside the rating (payload byte 2, ppom.h RankInfo.rank; bug
+// report #884).
 // The launcher's Show Ranking off: no rating (state Unknown), so the CSS shows none.
 Response RankResponse()
 {
@@ -1054,12 +1065,14 @@ Response RankResponse()
   r.cmd = CMD_GET_RANK;
   r.payload[0] = static_cast<u8>(info.state);
   r.payload[1] = info.change ? 1 : 0;
+  r.payload[2] = info.rank;
   PutU32(r.payload, RK_RATING, std::bit_cast<u32>(info.rating));
   PutU32(r.payload, RK_SETS, info.sets_played);
   PutU32(r.payload, RK_CHANGE, std::bit_cast<u32>(info.change.value_or(0.0f)));
-  r.summary = fmt::format("GET_RANK state={} rating={:.1f} sets={}{}", u8(info.state), info.rating,
+  r.summary = fmt::format("GET_RANK state={} rating={:.1f} sets={}{}{}", u8(info.state), info.rating,
                           info.sets_played,
-                          info.change ? fmt::format(" change={:+.1f}", *info.change) : std::string());
+                          info.change ? fmt::format(" change={:+.1f}", *info.change) : std::string(),
+                          info.rank ? fmt::format(" rank={}", info.rank) : std::string());
   return r;
 }
 
@@ -1125,11 +1138,13 @@ Response GameStepResponse()
         r.payload[p + 3] = port == lobby.local_port ? 1 : 0;
         WriteU16Text(r.payload, p + 4, s_port_names[port], NAME_LEN);
         r.payload[GS_PREVIEW_PORTS + k] = static_cast<u8>(port + 1);
+        r.payload[GS_PREVIEW_BADGES + k] = port < 4 ? s_port_badges[port] : 0;
         previewed = static_cast<int>(k) + 1;
       }
     }
   }
   r.payload[GS_PREVIEW] = static_cast<u8>(previewed);
+  r.payload[GS_HIDDEN_NAMES] = v.active ? s_hidden_ports : 0;
   r.payload[GS_PING] = static_cast<u8>(v.ping_ms >> 8);
   r.payload[GS_PING + 1] = static_cast<u8>(v.ping_ms);
   r.payload[GS_PING + 2] = v.my_answer;
@@ -1543,9 +1558,10 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
         }
       }
       // Ranked's ping check ended the set (GameSetup.h: a player cancelled at a high round trip,
-      // or left before it was decided): void, nobody's fault. The connection closes and the game
-      // reads IDLE with the line in the error text and `percent` 1, as a 2v2 group's end: it
-      // searches again by itself, and that search keeps away from this opponent for a while.
+      // or left while leaving was free: LostLinkEndsPingCheck): void, nobody's fault. The
+      // connection closes and the game reads IDLE with the line in the error text and `percent` 1,
+      // as a 2v2 group's end: it searches again by itself, and that search keeps away from this
+      // opponent for a while.
       if (s_search_mode == u8(Matchmaking::Mode::Ranked) && ms.handoff == "started")
       {
         const auto d = ms.session.detail.find("disconnected");
@@ -2756,6 +2772,19 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     l.local_pad = R8(guard, loc.local + L_LOCK_PAD);
     // Set from the controller itself, whatever the game wrote there.
     l.port_values[PV_CONTROLLER] = l.local_pad >= 4 && l.local_pad < 8 ? PV_WII : 0;
+    // The tag's name, which goes out only once the server has seen it is no slur (TagCheck.h);
+    // its controls always do.
+    std::u16string tag;
+    for (int i = 0; (l.port_values[0] & 1) && i < TAG_CHARS; ++i)
+    {
+      const u16 c = static_cast<u16>(l.port_values[PV_TAG_NAME + 2 * i] << 8 |
+                                     l.port_values[PV_TAG_NAME + 2 * i + 1]);
+      if (c == 0)
+        break;
+      tag.push_back(static_cast<char16_t>(c));
+    }
+    if (!TagCheck::MayShow(tag))
+      std::fill_n(l.port_values.begin() + PV_TAG_NAME, 2 * TAG_CHARS, u8{0});
     // v9: the special-mode picks (the stamina HP, the All-Star roster), checked as a peer's are.
     if (loc.version >= 9)
     {
@@ -2787,21 +2816,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     {
       s_lock_seq = lock_seq;
       if (l.ready)
-      {
-        std::u16string tag;
-        if (l.port_values[0] & 1)
-        {
-          for (int i = 0; i < TAG_CHARS; ++i)
-          {
-            const u16 c = static_cast<u16>(l.port_values[PV_TAG_NAME + 2 * i] << 8 |
-                                           l.port_values[PV_TAG_NAME + 2 * i + 1]);
-            if (c == 0)
-              break;
-            tag.push_back(static_cast<char16_t>(c));
-          }
-        }
         SetLastTag(tag);
-      }
       std::lock_guard lk(s_mutex);
       if (l.ready && Gprb::PeerData::ValidCharKind(l.char_kind))
         s_last_lock_kind = l.char_kind;
@@ -2822,6 +2837,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   std::vector<std::string> names(SESSION_PLAYERS), codes(SESSION_PLAYERS);
   std::string peer_name;
   s_port_names = {};
+  s_port_badges = {};
+  s_hidden_ports = 0;
   // SESSION's rules: the running session's (its ticket's), else on the room CSS the room's
   // (what the RULES screens show and the next game will play).
   std::optional<MatchRules> rules = in_room ? room.view->rules : std::nullopt;
@@ -2894,12 +2911,20 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
       {
         if (!order[i])
           continue;
+        // SESSION keeps every name, the same on both machines (the HUD hides a Blind opponent's
+        // itself, GameStep hiddenNames); the stage select and the lines get them as this player
+        // sees them (Ranked::ShownName: "????").
         names[i] = order[i]->display_name;
         codes[i] = order[i]->connect_code;
         if (i < s_port_names.size())
-          s_port_names[i] = order[i]->display_name;
+        {
+          s_port_names[i] = Ranked::ShownName(*ms.match, *order[i]);
+          s_port_badges[i] = Ranked::ShownBadge(*ms.match, *order[i]);
+          if (Ranked::NameHidden(*ms.match, *order[i]))
+            s_hidden_ports |= static_cast<u8>(1 << i);
+        }
         if (!order[i]->is_local && peer_name.empty())
-          peer_name = order[i]->display_name;
+          peer_name = Ranked::ShownName(*ms.match, *order[i]);
       }
     }
   }
@@ -2923,9 +2948,9 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
       Chat::AddNotice(Gprb::Session::QUALITY_ABORT_TEXT);
       Ranked::OnQualityAbort(lobby.quality_cause, lobby.early);
     }
-    else if (!GameSetup::PingCheckPending())
+    else if (!GameSetup::LostLinkEndsPingCheck())
     {
-      // (In Ranked's ping check the set ends as declined instead: GET_MATCH_STATE.)
+      // (Ranked's ping check can end the set as declined instead: GET_MATCH_STATE.)
       Ranked::OnPeerGone(lobby.early);
     }
     s_hud_wait = s_was_in_match ? HUD_WAIT_FRAMES : -1;

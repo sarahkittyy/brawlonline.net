@@ -2,6 +2,7 @@ export const SpectateMessages = {
   liveGames: () => "Live games",
   autoPlay: () => "Auto play",
   multiview: () => "Multiview",
+  multiviewTooltip: () => "Drag and drop games on each corner to spectate multiple games at once.",
   autoPlayTooltip: () => "When a game you watch ends, start watching the newest live game.",
   loggedOut: () => "Log in to watch live games.",
   logIn: () => "Log in",

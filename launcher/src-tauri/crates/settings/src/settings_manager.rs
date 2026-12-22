@@ -394,6 +394,10 @@ impl SettingsManager {
         self.get().settings.hold_to_pause
     }
 
+    pub fn get_ranked_opponent(&self) -> String {
+        self.get().settings.ranked_opponent.clone()
+    }
+
     pub fn get_enable_stream_games(&self) -> bool {
         self.get().settings.enable_stream_games
     }

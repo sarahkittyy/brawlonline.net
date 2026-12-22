@@ -203,6 +203,10 @@ pub fn start_with_ipv6(
     if let Some(url) = engine_cfg.emissary_release_url.clone() {
         rt.spawn(watch_emissary_release(url, emissary_tx));
     }
+    let (android_tx, android_rx) = std_mpsc::channel::<String>();
+    if let Some(url) = engine_cfg.android_releases_url.clone() {
+        rt.spawn(watch_android_release(url, android_tx));
+    }
     // The games table mm plays, as the status listener's `GET /games` gives it.
     let games_json: SharedGamesJson = Arc::new(RwLock::new(engine_cfg.games.json()));
     let (games_tx, games_rx) = std_mpsc::channel::<Games>();
@@ -252,6 +256,7 @@ pub fn start_with_ipv6(
             restored: restored_rx,
             saved_rooms: rooms_rx,
             emissary_release: emissary_rx,
+            android_release: android_rx,
             room_invites: invites_rx,
             games: games_rx,
         };
@@ -991,6 +996,7 @@ struct LoopInputs {
     restored: std_mpsc::Receiver<Vec<db::RecentMatch>>,
     saved_rooms: std_mpsc::Receiver<Option<serde_json::Value>>,
     emissary_release: std_mpsc::Receiver<crate::versions::EmissaryRelease>,
+    android_release: std_mpsc::Receiver<String>,
     room_invites: std_mpsc::Receiver<RoomInvite>,
     games: std_mpsc::Receiver<Games>,
 }
@@ -1068,6 +1074,66 @@ async fn read_emissary_release(
     Ok(Some((release, new_etag)))
 }
 
+/// How often the Android app's releases are read. The list has download counts, so it changes (no
+/// 304) with every download, and its calls come out of the same 60 an hour as
+/// [`EMISSARY_RELEASE_EVERY`]'s: 6 at most. Reading a release late only lets the version before
+/// it play a few minutes longer.
+const ANDROID_RELEASE_EVERY: Duration = Duration::from_secs(600);
+
+/// Reads the Brawl Online release of the Android app's newest release
+/// ([`crate::versions::android_manifest_url`]) from `url`, GitHub's list of its releases, and sends
+/// it to the loop when it is another one. A failed read keeps the last.
+async fn watch_android_release(url: String, tx: std_mpsc::Sender<String>) {
+    let client = match reqwest::Client::builder().user_agent("brawl-online-mm").timeout(Duration::from_secs(20)).build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::warn!("Android release check off: {e}");
+            return;
+        }
+    };
+    let mut last: Option<String> = None;
+    loop {
+        match read_android_release(&client, &url).await {
+            Ok(version) if last.as_ref() != Some(&version) => {
+                tracing::info!(%version, "the Android app's newest release");
+                last = Some(version.clone());
+                if tx.send(version).is_err() {
+                    return;
+                }
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!(%url, "the Android app's newest release unread: {e}"),
+        }
+        tokio::time::sleep(ANDROID_RELEASE_EVERY).await;
+    }
+}
+
+async fn read_android_release(client: &reqwest::Client, url: &str) -> anyhow::Result<String> {
+    let resp = client.get(url).header("Accept", "application/vnd.github+json").send().await?.error_for_status()?;
+    let manifest_url = crate::versions::android_manifest_url(&resp.json().await?)
+        .ok_or_else(|| anyhow::anyhow!("no android-v* release with an APK and manifest-android.json"))?;
+    let bytes = client.get(&manifest_url).send().await?.error_for_status()?.bytes().await?;
+    anyhow::ensure!(bytes.len() <= 64 * 1024, "manifest-android.json is {} bytes", bytes.len());
+    // GitHub Actions' PowerShell may write it with a byte order mark.
+    let json = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+    crate::versions::emissary_manifest_version(&serde_json::from_slice(json)?)
+        .ok_or_else(|| anyhow::anyhow!("manifest-android.json names no brawlOnline version"))
+}
+
+#[cfg(test)]
+mod android_release_tests {
+    /// The real releases on GitHub, read as production's mm reads them.
+    #[tokio::test]
+    #[ignore = "reads GitHub"]
+    async fn reads_the_android_apps_newest_release() {
+        let client = reqwest::Client::builder().user_agent("brawl-online-mm").build().unwrap();
+        let version = super::read_android_release(&client, crate::versions::ANDROID_RELEASES_URL).await.unwrap();
+        println!("the Android app's newest release: {version}");
+        assert!(crate::engine::parse_version(&version) >= (0, 2, 64), "{version}");
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn event_loop(
     host: Host<EnetSocket>,
@@ -1088,6 +1154,7 @@ fn event_loop(
         restored,
         saved_rooms,
         emissary_release,
+        android_release,
         room_invites,
         games,
     } = inputs;
@@ -1169,6 +1236,10 @@ fn event_loop(
         while let Ok(rows) = restored.try_recv() {
             busy = true;
             lp.feed(Input::MatchesRestored(rows));
+        }
+        while let Ok(version) = android_release.try_recv() {
+            busy = true;
+            lp.feed(Input::AndroidRelease(version));
         }
         while let Ok(release) = emissary_release.try_recv() {
             busy = true;

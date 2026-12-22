@@ -271,6 +271,18 @@ impl AccountsManager {
         self.with_session(uid, |token| async move { undefined(self.0.client.twitch_disconnect(&token).await) }).await
     }
 
+    pub async fn discord_link(&self, uid: &str) -> Answer {
+        self.with_session(uid, |token| async move { self.0.client.discord_link(&token).await }).await
+    }
+
+    pub async fn discord_connect(&self, uid: &str) -> Answer {
+        self.with_session(uid, |token| async move { self.0.client.discord_connect(&token).await }).await
+    }
+
+    pub async fn discord_disconnect(&self, uid: &str) -> Answer {
+        self.with_session(uid, |token| async move { undefined(self.0.client.discord_disconnect(&token).await) }).await
+    }
+
     pub async fn twitch_streams(&self, uid: &str) -> Answer {
         self.with_session(uid, |token| async move { self.0.client.twitch_streams(&token).await }).await
     }

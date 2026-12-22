@@ -93,6 +93,7 @@ namespace OnlineMenu {
         char ownPrinted[24];                // what that window shows
         char rankText[24];                  // Ranked: the rating (GET_RANK), "" until known
         u32 rankFrames;                     // Ranked: frames until GET_RANK is asked again
+        u8 rankBadge;                       // Ranked: the rank badge beside it (rank_badge_art.h), 0 none
         PPOM::GameStep step;                // Ranked: the game setup step (GP_FETCH_STEP)
         char stepText[128];
         bool stepPending;
@@ -2256,8 +2257,20 @@ namespace OnlineMenu {
     // right of the build's own x1 (cssPlace() [4]).
     extern "C" float g_gamesLook[6] = {0.5f, 3.0f, 70.0f, 0.6f, 56.0f, -530.0f};
     static float s_ownBaseScale = 0.0f;
-    static float s_ownLook[3] = {0.0f, 0.0f, 0.0f};
+    static float s_ownLook[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     static int widestLine(const char* text);
+    // The Ranked rating on a plate in the build's status bar's look, its rank badge over the plate's
+    // left end (bug report #884; RoomBar::rankPlate draws them, the number too: the own window has
+    // nothing meanwhile), the pair in the own window's span (LEAVE's right edge to the bar's, the free
+    // space P+'s bar has there). g_rankLook: window units to the character select's hand units, which
+    // the plate is drawn in: hand x = [0] + x / [1] (measured on P+'s bar; the windows hang from the
+    // bar's rule model on every build).
+    extern "C" float g_rankLook[2] = {16.69f, 16.16f};
+    static bool badgeWanted(const char* text)
+    {
+        return s.mode == PPOM::MODE_RANKED && s.rankBadge != 0 && text == s.rankText && !roomCss() &&
+               !gamesButtonShown();
+    }
     // The own window's scale and place for `text`: two lines smaller. While the
     // games button shows, the window starts right of it and a wider text is drawn smaller to fit
     // (the window itself does not narrow it: "1523 (-114)" ran on over the button and LEAVE).
@@ -2274,11 +2287,14 @@ namespace OnlineMenu {
             const int widest = widestLine(text);
             if (widest > 0 && widest * scale > place[5] - x1) scale = (place[5] - x1) / (float)widest;
         }
-        if (scale == s_ownLook[0] && dy == s_ownLook[1] && x1 == s_ownLook[2]) return false;
+        const float x2 = place[5];
+        if (scale == s_ownLook[0] && dy == s_ownLook[1] && x1 == s_ownLook[2] && x2 == s_ownLook[3]) return false;
         s_ownLook[0] = scale;
         s_ownLook[1] = dy;
         s_ownLook[2] = x1;
+        s_ownLook[3] = x2;
         ws->x1 = x1;
+        ws->x2 = x2;
         ws->scaleX = ws->scaleY = scale;
         ws->y1 = s.windowY1 + place[6] + dy;
         ws->y2 = s.windowY2 + place[6] + dy;
@@ -2288,7 +2304,21 @@ namespace OnlineMenu {
     {
         return (WindowSetting*)(*(u32*)((u8*)s.cssMsg + 0xC) + 0x48 * OWN_WINDOW);
     }
+    static void showOwnText();
+    // The own window's text, or a Ranked rating's plate (g_rankLook).
     static void showOwnCode()
+    {
+        showOwnText();
+        const char* text = ownText();
+        if (!s.cssMsg || !s.ownShown || !badgeWanted(text)) {
+            RoomBar::rankPlate(0, NULL, 0.0f, 0.0f);
+            return;
+        }
+        const float* place = cssPlace();
+        RoomBar::rankPlate(s.rankBadge, text, g_rankLook[0] + place[4] / g_rankLook[1],
+                           g_rankLook[0] + place[5] / g_rankLook[1]);
+    }
+    static void showOwnText()
     {
         // The build's places changed (tests move them): every window of the bar again.
         if (cssPlaceChanged() && s.haveWindow && s.cssMsg) {
@@ -2299,7 +2329,8 @@ namespace OnlineMenu {
         const char* ownTextNow = ownText();
         RoomBar::code(roomCss() ? ownTextNow : "");
         // (the room's bar shows the code: the window has nothing)
-        const char* text = RoomBar::on() && ownTextNow[0] ? " " : ownTextNow;
+        // (a Ranked rating on its plate: rankPlate draws it)
+        const char* text = (RoomBar::on() && ownTextNow[0]) || badgeWanted(ownTextNow) ? " " : ownTextNow;
         if (!s.cssMsg) return;
         if (!text[0]) {
             // The room became invite only: its code goes (other empty texts keep what is shown).
@@ -2339,7 +2370,7 @@ namespace OnlineMenu {
         ws->y2 = s.windowY2 + place[6];
         if (place[13] != 1.0f) ws->scaleX = ws->scaleY = place[13];
         s_ownBaseScale = ws->scaleX;
-        s_ownLook[0] = s_ownLook[1] = s_ownLook[2] = -1.0f;
+        s_ownLook[0] = s_ownLook[1] = s_ownLook[2] = s_ownLook[3] = -1.0f;
         ownLook(ws, text);
         m->setAlignMode(OWN_WINDOW, MuMsg::Align_Right);
         m->setFontColor(OWN_WINDOW, 0xFF, 0xFF, 0xFF, 0xFF);
@@ -2679,6 +2710,7 @@ namespace OnlineMenu {
         s.pingNotice[0] = 0;
         s.pingNoticeFrames = 0;
         s.rankText[0] = 0;
+        s.rankBadge = 0;
         s.rankFrames = 0;   // Ranked: ask for the rating at once
         s.cssMsg = NULL;
         s.code[0] = 0;
@@ -3085,6 +3117,7 @@ namespace OnlineMenu {
     static const u32 PLACEMENT_SETS = 5;
     static void onRank(const PPOM::RankInfo& r)
     {
+        s.rankBadge = 0;
         if (r.state == PPOM::RANK_UNKNOWN || !(r.rating > -100000.0f && r.rating < 100000.0f)) {
             s.rankText[0] = 0;
             return;
@@ -3093,6 +3126,8 @@ namespace OnlineMenu {
             strcpy(s.rankText, r.state == PPOM::RANK_FETCHING ? "???? (...)" : "????");
             return;
         }
+        // (a badge only with a number: none while placing, as the launcher's ????)
+        s.rankBadge = r.rank <= 19 ? r.rank : 0;
         int rating = (int)(r.rating + (r.rating < 0 ? -0.5f : 0.5f));
         if (r.state == PPOM::RANK_FETCHING) {
             sprintf(s.rankText, "%d (...)", rating);

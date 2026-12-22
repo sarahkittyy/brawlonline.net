@@ -7,8 +7,10 @@ pub mod api;
 pub mod blog;
 pub mod bug_reports;
 pub mod changelog;
+pub mod coins;
 pub mod config;
 pub mod cursor;
+pub mod discord_link;
 pub mod error;
 pub mod feeds;
 pub mod friends;
@@ -49,7 +51,7 @@ use common::ratelimit::{
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
-    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS,
+    SIGNUP_IP_WINDOWS, TAG_CHECK_WINDOWS, FRIEND_REQUEST_WINDOWS, COIN_PAY_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -81,6 +83,8 @@ pub struct AppState {
     pub queue_eta: Arc<queue_stats::EtaCache>,
     /// Twitch connects and the live streams (`/v1/twitch/streams`), refreshed by [`twitch::poller`].
     pub twitch: Arc<twitch::TwitchHub>,
+    /// Discord connects waiting for Discord's sign-in (`/v1/me/discord/connect`).
+    pub discord: Arc<discord_link::DiscordHub>,
     /// The launchers' searches of several games (`/v1/me/search`, docs/design/every-game.md).
     pub search: Arc<search::SearchBook>,
 }
@@ -104,6 +108,7 @@ impl AppState {
             slur_filter,
             queue_eta: Arc::new(queue_stats::EtaCache::default()),
             twitch: Arc::new(twitch::TwitchHub::default()),
+            discord: Arc::new(discord_link::DiscordHub::default()),
             search: Arc::new(search::SearchBook::default()),
             cfg: Arc::new(cfg),
         })
@@ -130,6 +135,8 @@ pub struct Limits {
     pub rooms: RateLimiter<uuid::Uuid>,
     /// Room names set per account: [`ROOM_NAME_WINDOWS`].
     pub room_name: RateLimiter<uuid::Uuid>,
+    /// In-game name tags checked per account: [`TAG_CHECK_WINDOWS`].
+    pub tag_check: RateLimiter<uuid::Uuid>,
     /// Live game list requests per account: [`ROOMS_WINDOWS`] as well.
     pub live: RateLimiter<uuid::Uuid>,
     /// Rulesets published per account: [`RULESET_PUBLISH_WINDOWS`].
@@ -156,6 +163,8 @@ pub struct Limits {
     pub blog_ip: RateLimiter<IpAddr>,
     /// Friend requests sent per account: [`FRIEND_REQUEST_WINDOWS`].
     pub friend_requests: RateLimiter<uuid::Uuid>,
+    /// Coin payments from the launcher per account: [`COIN_PAY_WINDOWS`].
+    pub coin_pay: RateLimiter<uuid::Uuid>,
 }
 
 impl Limits {
@@ -176,6 +185,7 @@ impl Limits {
             history: RateLimiter::new(&HISTORY_WINDOWS),
             rooms: RateLimiter::new(&ROOMS_WINDOWS),
             room_name: RateLimiter::new(&ROOM_NAME_WINDOWS),
+            tag_check: RateLimiter::new(&TAG_CHECK_WINDOWS),
             live: RateLimiter::new(&ROOMS_WINDOWS),
             ruleset_publish: RateLimiter::new(&RULESET_PUBLISH_WINDOWS),
             ruleset_lookup_ip: RateLimiter::new(&RULESET_LOOKUP_IP_WINDOWS),
@@ -189,6 +199,7 @@ impl Limits {
             room_save_fetch: RateLimiter::new(&ROOM_SAVE_FETCH_WINDOWS),
             blog_ip: RateLimiter::new(&BLOG_IP_WINDOWS),
             friend_requests: RateLimiter::new(&FRIEND_REQUEST_WINDOWS),
+            coin_pay: RateLimiter::new(&COIN_PAY_WINDOWS),
         }
     }
 
@@ -280,6 +291,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/search", get(search::status).post(search::start).delete(search::cancel))
         .route("/v1/mod-rooms/{code}", get(rooms::mod_room))
         .route("/v1/me/room-name", put(rooms::set_room_name))
+        .route("/v1/tag-check", post(slur_filter::check_tag))
         .route("/v1/friends", get(friends::list))
         .route("/v1/friends/requests", post(friends::request))
         .route("/v1/friends/requests/{uid}", delete(friends::cancel))
@@ -300,6 +312,11 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/bot/chat", get(global_chat::bot_feed))
         .route("/v1/bot/bug-reports", get(bug_reports::bot_list))
         .route("/v1/bot/bug-reports/{id}/logs", get(bug_reports::bot_logs))
+        .route("/v1/bot/coins/top", get(coins::bot_top))
+        .route("/v1/bot/coins/pay", post(coins::bot_pay))
+        .route("/v1/bot/coins/{discord_id}", get(coins::bot_balance))
+        .route("/v1/me/coins", get(coins::me))
+        .route("/v1/me/coins/pay", post(coins::me_pay))
         .route("/v1/rulesets", get(rulesets::browse).post(rulesets::publish))
         .route("/v1/rulesets/{code}", get(rulesets::lookup))
         .route("/v1/rulesets/{code}/preview", get(rulesets::preview))
@@ -325,6 +342,9 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/twitch/connect", post(twitch::connect))
         .route("/v1/twitch/callback", get(twitch::callback))
         .route("/v1/twitch/streams", get(twitch::streams))
+        .route("/v1/me/discord", get(discord_link::me).delete(discord_link::disconnect))
+        .route("/v1/me/discord/connect", post(discord_link::connect))
+        .route("/v1/discord/callback", get(discord_link::callback))
         .route("/v1/live", get(live::list))
         .route("/v1/live/{id}/watch", get(live::watch))
         .route("/v1/live/{id}/chat", post(live::chat))

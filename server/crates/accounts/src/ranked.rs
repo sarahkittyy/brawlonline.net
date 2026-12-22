@@ -374,6 +374,9 @@ pub struct RatingChange {
     pub change: f64,
     /// Rated sets after this one (Slippi's `ratingUpdateCount`).
     pub sets_played: u32,
+    /// The rank after this set (null while placing): the badge the game shows beside the rating
+    /// (bug report #884), as `/user/{uid}`'s `rank.tier`.
+    pub rank: Option<RankView>,
 }
 
 /// Settles a ranked set if its reports decide it: closes the `mm_matches` row and applies the
@@ -678,8 +681,8 @@ async fn set_state(pool: &PgPool, match_id: &str, uid: Uuid, timing: Timing) -> 
         Ok(p) => ranked::resolve(p, row.created_at, &games, &leaves, &seen, Utc::now(), timing).wins().to_vec(),
         Err(_) => vec![0; row.players.len()],
     };
-    let event: Option<(f64, f64, i32)> = sqlx::query_as(
-        "SELECT rating_before, rating_after, sets_before FROM rating_events WHERE match_id = $1 AND uid = $2",
+    let event: Option<(f64, f64, i32, Option<i16>)> = sqlx::query_as(
+        "SELECT rating_before, rating_after, sets_before, rank_after FROM rating_events WHERE match_id = $1 AND uid = $2",
     )
     .bind(match_id)
     .bind(uid)
@@ -692,18 +695,19 @@ async fn set_state(pool: &PgPool, match_id: &str, uid: Uuid, timing: Timing) -> 
         wins,
         winner: row.winner,
         reason: row.end_reason,
-        rating: event.map(|(before, after, n)| RatingChange {
+        rating: event.map(|(before, after, n, rank)| RatingChange {
             before,
             after,
             change: after - before,
             sets_played: n.max(0) as u32 + 1,
+            rank: RankView::of(rank.and_then(Rank::from_index)),
         }),
     })
 }
 
 /// The play key check of the report endpoints: the account exists, the key is its current one,
 /// and it is not banned.
-async fn reporter(state: &AppState, uid: &str, play_key: &str) -> ApiResult<Uuid> {
+pub(crate) async fn reporter(state: &AppState, uid: &str, play_key: &str) -> ApiResult<Uuid> {
     let uid = Uuid::parse_str(uid.trim()).map_err(|_| ApiError::unauthorized())?;
     let user = store::user_by_uid(&state.pool, uid).await?.ok_or_else(ApiError::unauthorized)?;
     if play_key.is_empty() || play_key.len() > 128 || !state.secret.verify(uid, user.play_key_version, play_key) {

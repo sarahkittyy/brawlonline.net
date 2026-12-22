@@ -209,19 +209,20 @@ mod helpers {
         // Only on sqTraining's scSelctCharacter, names compared as text.
         assert_eq!(words[12..16], [0x30000000, 0x73715472, 0x30000004, 0x61696e69]);
         assert_eq!(words[28..32], [0x30000000, 0x73635365, 0x30000004, 0x6c637443]);
-        // Port 4 first (the first port holding a button wins): area 0's port, then the decision pad,
-        // then area 0 again, with no pointer check in the branch, which one endif closes.
+        // Port 4 first (the first port holding a button wins): area 0's port and its key repeat's pad
+        // mask (bug report #933), then the decision pad, then area 0 again, with no pointer check in
+        // the branch, which one endif closes.
         let port4 = words.iter().position(|w| *w == 0x2a5badc2).unwrap();
         assert_eq!(
-            words[port4..port4 + 20],
+            words[port4..port4 + 22],
             [
-                0x2a5badc2, 0xe0800000, 0x140001dc, 3, 0x48000000, 0x805a00e0, 0x58010000, 0x1c, 0x14000024, 3, 0x48000000, 0x805a0060, 0x58010000, 4, 0x58010000, 0x400,
-                0x58010000, 0x44, 0xe2000001, 0,
+                0x2a5badc2, 0xe0800000, 0x140001dc, 3, 0x10000008, 0x08, 0x48000000, 0x805a00e0, 0x58010000, 0x1c, 0x14000024, 3, 0x48000000, 0x805a0060, 0x58010000, 4,
+                0x58010000, 0x400, 0x58010000, 0x44, 0xe2000001, 0,
             ]
         );
         // Wii Remote 4 (pad 7, gfPadStatus 0x805BAEC0) is the first branch.
         let branches = &words[48..];
-        assert_eq!(branches[..4], [0x2a5baec2, 0xe0800000, 0x140001dc, 7]);
+        assert_eq!(branches[..6], [0x2a5baec2, 0xe0800000, 0x140001dc, 7, 0x10000008, 0x80]);
         assert_eq!(branches.iter().filter(|w| **w == 0xde000000).count(), 0);
         assert_eq!(branches.iter().filter(|w| **w == 0xe2000001).count(), 8);
         assert_eq!(words[words.len() - 2..], [0xe0000000, 0x80008000]);
@@ -236,7 +237,7 @@ mod helpers {
         assert_eq!(words[30..36], [0x2a5bae38, 0x00ffff00, 0x14000024, 4, 0xe2000001, 0]);
         // Wii Remote 1 holding a button (pad 4's +0x2) takes area 0's port and the decision pad.
         let at = words.iter().position(|w| *w == 0x2a5bae02).unwrap();
-        assert_eq!(words[at..at + 10], [0x2a5bae02, 0xe0800000, 0x140001dc, 4, 0x48000000, 0x805a00e0, 0x58010000, 0x1c, 0x14000024, 4]);
+        assert_eq!(words[at..at + 12], [0x2a5bae02, 0xe0800000, 0x140001dc, 4, 0x10000008, 0x10, 0x48000000, 0x805a00e0, 0x58010000, 0x1c, 0x14000024, 4]);
         // Every pad's error and buttons are checked; nothing past pad 7.
         for pad in 0..8u32 {
             assert!(words.contains(&(0x2a5bad38 + 0x40 * pad)), "pad {pad}'s error");
@@ -254,13 +255,14 @@ mod helpers {
         let codes = menu_pad_codes_bytes();
         let data = codeset(1);
         let body = &data[..data.len() - 8];
-        // #727's (GameCube ports only) and #613's (the first port only).
-        assert_eq!(older_menu_pad_codes().len(), 2);
+        // #749's (no tag list pad), #727's (GameCube ports only) and #613's (the first port only).
+        assert_eq!(older_menu_pad_codes().len(), 3);
         for older in older_menu_pad_codes() {
             let old = [body, older, &GCT_END].concat();
             assert_eq!(add_menu_pad_codes(&old), Some([body, codes, &GCT_END].concat()));
         }
-        assert!(older_menu_pad_codes()[0].starts_with(&older_menu_pad_codes()[1]));
+        assert!(older_menu_pad_codes()[1].starts_with(&older_menu_pad_codes()[2]));
+        assert_eq!(codes.len(), older_menu_pad_codes()[0].len() + 8 * 8);
         // A codeset the codes would push past 0x80560000 is left as it is.
         let big = [pattern(MAX_BOOST_CODESET - codes.len(), 5), GCT_END.to_vec()].concat();
         assert_eq!(add_menu_pad_codes(&big), None);
@@ -513,7 +515,7 @@ mod project_punch {
         let card = pp.card_image();
         let training = patch_boot_to_training(&codeset(3)).unwrap();
         let body = &training[..training.len() - 8];
-        write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[1], &GCT_END].concat())]);
+        write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[2], &GCT_END].concat())]);
 
         pp.card_for_play(None).await.unwrap();
         let versus = codeset(3);
@@ -528,11 +530,25 @@ mod project_punch {
         let card = pp.card_image();
         let training = patch_boot_to_training(&codeset(3)).unwrap();
         let body = &training[..training.len() - 8];
-        write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[0], &GCT_END].concat())]);
+        write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[1], &GCT_END].concat())]);
 
         pp.card_for_play(None).await.unwrap();
         let versus = codeset(3);
         assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([&versus[..versus.len() - 8], menu_pad_codes_bytes(), &GCT_END].concat()));
+    }
+
+    #[tokio::test]
+    async fn gives_a_card_with_749_s_codes_the_tag_list_s_pad_at_play_bug_report_933() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let card = pp.card_image();
+        let versus = codeset(3);
+        let body = &versus[..versus.len() - 8];
+        write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[0], &GCT_END].concat())]);
+
+        pp.card_for_play(None).await.unwrap();
+        assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([body, menu_pad_codes_bytes(), &GCT_END].concat()));
     }
 
     #[tokio::test]

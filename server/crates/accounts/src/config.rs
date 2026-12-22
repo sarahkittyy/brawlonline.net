@@ -241,6 +241,39 @@ impl Default for TwitchConfig {
     }
 }
 
+/// Discord connect (`crate::discord_link`, docs/design/coins-backend.md): which Discord account is
+/// whose, for the Discord bot. Off while DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET is unset.
+#[derive(Debug, Clone, Args)]
+pub struct DiscordConfig {
+    /// The Discord application's Client ID (discord.com/developers, OAuth2). Its Redirects must
+    /// include `<PUBLIC_BASE_URL>/v1/discord/callback`.
+    #[arg(long, env = "DISCORD_CLIENT_ID")]
+    pub discord_client_id: Option<String>,
+
+    /// The Discord application's Client Secret.
+    #[arg(long, env = "DISCORD_CLIENT_SECRET", hide_env_values = true)]
+    pub discord_client_secret: Option<Secret>,
+
+    /// Discord's sign-in page base (`/authorize`; overridable for tests).
+    #[arg(long, env = "DISCORD_AUTH_URL", default_value = "https://discord.com/oauth2")]
+    pub discord_auth_url: String,
+
+    /// Discord's API (`/oauth2/token`, `/oauth2/token/revoke`, `/users/@me`; overridable for tests).
+    #[arg(long, env = "DISCORD_API_URL", default_value = "https://discord.com/api")]
+    pub discord_api_url: String,
+}
+
+impl Default for DiscordConfig {
+    fn default() -> Self {
+        DiscordConfig {
+            discord_client_id: None,
+            discord_client_secret: None,
+            discord_auth_url: "http://127.0.0.1:9/never".into(),
+            discord_api_url: "http://127.0.0.1:9/never".into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Parser)]
 #[command(name = "accounts", about = "Accounts web service", version)]
 pub struct Config {
@@ -269,6 +302,9 @@ pub struct Config {
 
     #[command(flatten)]
     pub twitch: TwitchConfig,
+
+    #[command(flatten)]
+    pub discord: DiscordConfig,
 
     /// Require a verified email before a connect code and play key are issued.
     #[arg(long, env = "REQUIRE_EMAIL_VERIFICATION", default_value_t = true, action = clap::ArgAction::Set)]
@@ -397,6 +433,7 @@ impl Config {
             mail: MailConfig::for_tests(),
             slur_filter: SlurFilterConfig::default(),
             twitch: TwitchConfig::default(),
+            discord: DiscordConfig::default(),
             require_email_verification: true,
             latest_version: "0.1.0".into(),
             tournaments_url: String::new(),

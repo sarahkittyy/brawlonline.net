@@ -17,6 +17,12 @@
 //! that feed for each platform the release has a download for ([`emissary_release_platforms`]).
 //! So a launcher release does not make an unchanged recomp out of date: a recomp is held to the
 //! newest recomp release, which needs building again only when its core changes.
+//!
+//! The Android app (KittenBrix's, with a recomp and a Dolphin in it, both `platform: android`) is
+//! published hours after the launcher. Its games are held to its own newest release on GitHub
+//! ([`ANDROID_RELEASES_URL`], its `manifest-android.json`'s `brawlOnline`), so phones keep playing
+//! until there is a version for them to update to. A build that can't play the others is kept
+//! apart by `netcode`, as any other. [`ANDROID_FEED`] in the feed folder comes first.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -44,6 +50,37 @@ pub const EMISSARY_FEEDS: [(&str, &str); 4] = [
 /// EmissaryRecomp's latest release as GitHub's API describes it: the one launchers install
 /// (`launcher/src/dolphin/emissary`, `EMISSARY_REPO`).
 pub const EMISSARY_RELEASE_URL: &str = "https://api.github.com/repos/kalomaze/EmissaryRecomp/releases/latest";
+
+/// The platform the Android app's games report, whichever engine they are.
+pub const ANDROID: &str = "android";
+
+/// The Android app's feed file: `version:` is the oldest Brawl Online release its games may be.
+/// Not published; put in the feed folder by hand, it overrides the app's GitHub release.
+pub const ANDROID_FEED: &str = "latest-emissary-android.yml";
+
+/// The Android app's releases as GitHub's API lists them. The repository has the iOS app's too
+/// (`ios-v*`), and the list is not in the order they were published.
+pub const ANDROID_RELEASES_URL: &str = "https://api.github.com/repos/KittenBrix/brawlonline.net/releases?per_page=100";
+
+/// From GitHub's list of releases: the `manifest-android.json` address of the Android release
+/// published last (`android-v*`) that a phone can install: not a draft or a prerelease, with an APK.
+pub fn android_manifest_url(releases: &serde_json::Value) -> Option<String> {
+    let text = |v: &serde_json::Value, key: &str| Some(v.get(key)?.as_str()?.to_string());
+    let flag = |v: &serde_json::Value, key: &str| v.get(key).and_then(|f| f.as_bool()).unwrap_or(false);
+    (releases.as_array()?.iter())
+        .filter(|r| !flag(r, "draft") && !flag(r, "prerelease"))
+        .filter(|r| text(r, "tag_name").is_some_and(|t| t.starts_with("android-v")))
+        .filter_map(|r| {
+            let assets = r.get("assets")?.as_array()?;
+            assets.iter().find(|a| text(a, "name").is_some_and(|n| n.ends_with(".apk")))?;
+            let manifest = assets.iter().find(|a| text(a, "name").as_deref() == Some("manifest-android.json"))?;
+            let url = text(manifest, "browser_download_url").filter(|u| u.starts_with("https://"))?;
+            // "2026-12-21T17:10:41Z": sorts as text.
+            Some((text(r, "published_at")?, url))
+        })
+        .max()
+        .map(|(_, url)| url)
+}
 
 /// A recomp release's downloads per platform, as the launcher picks them (`assetPattern`). None
 /// for `linux-arm64`: its launcher would take the x86_64 download, which its core cannot be.
@@ -104,6 +141,8 @@ pub struct FeedVersions {
     by_platform: BTreeMap<&'static str, String>,
     /// [`EMISSARY_FEEDS`]' versions.
     emissary: BTreeMap<&'static str, String>,
+    /// The Android app's: [`ANDROID_FEED`], or its newest release.
+    android: Option<String>,
 }
 
 fn read_feeds(dir: &Path, feeds: &[(&'static str, &str)]) -> BTreeMap<&'static str, String> {
@@ -119,7 +158,11 @@ fn read_feeds(dir: &Path, feeds: &[(&'static str, &str)]) -> BTreeMap<&'static s
 impl FeedVersions {
     /// Reads the feeds in `dir`. A missing or unreadable feed is left out.
     pub fn read(dir: &Path) -> Self {
-        FeedVersions { by_platform: read_feeds(dir, &FEEDS), emissary: read_feeds(dir, &EMISSARY_FEEDS) }
+        FeedVersions {
+            by_platform: read_feeds(dir, &FEEDS),
+            emissary: read_feeds(dir, &EMISSARY_FEEDS),
+            android: read_feeds(dir, &[(ANDROID, ANDROID_FEED)]).remove(ANDROID),
+        }
     }
 
     pub fn from_pairs(pairs: &[(&str, &str)]) -> Self {
@@ -129,7 +172,7 @@ impl FeedVersions {
                 by_platform.insert(*p, version.to_string());
             }
         }
-        FeedVersions { by_platform, emissary: BTreeMap::new() }
+        FeedVersions { by_platform, ..Default::default() }
     }
 
     /// With the recomp's feeds of [`EMISSARY_FEEDS`] (platform, version).
@@ -151,8 +194,18 @@ impl FeedVersions {
         self
     }
 
+    /// With the Android app's newest release, unless [`ANDROID_FEED`] named a version.
+    pub fn with_android_release(mut self, version: &str) -> Self {
+        self.android.get_or_insert_with(|| version.to_string());
+        self
+    }
+
+    pub fn android(&self) -> Option<&str> {
+        self.android.as_deref()
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.by_platform.is_empty() && self.emissary.is_empty()
+        self.by_platform.is_empty() && self.emissary.is_empty() && self.android.is_none()
     }
 
     /// The version a build of `version` for `platform` must have: its own feed's. A build that
@@ -163,8 +216,12 @@ impl FeedVersions {
     /// build) has nothing to meet.
     ///
     /// `engine` ([`common::client_engine::name`]): an `emissary` build is held to its platform's
-    /// recomp feed when there is one; otherwise, and for any other engine, as our Dolphin.
+    /// recomp feed when there is one; otherwise, and for any other engine, as our Dolphin. The
+    /// Android app's games, of either engine, are held to the app's version once it is known.
     pub fn required(&self, engine: &str, platform: &str, version: &str) -> Option<&str> {
+        if let Some(v) = self.android().filter(|_| platform == ANDROID) {
+            return Some(v);
+        }
         if engine == common::client_engine::EMISSARY {
             if let Some(v) = self.emissary.get(platform) {
                 return Some(v);
@@ -189,6 +246,7 @@ impl std::fmt::Display for FeedVersions {
         }
         let parts: Vec<String> = (self.by_platform.iter().map(|(p, v)| format!("{p} {v}")))
             .chain(self.emissary.iter().map(|(p, v)| format!("emissary-{p} {v}")))
+            .chain(self.android.iter().map(|v| format!("{ANDROID} {v}")))
             .collect();
         f.write_str(&parts.join(", "))
     }
@@ -326,6 +384,53 @@ mod tests {
         assert_eq!(v.required("emissary", "linux", "0.2.9"), Some("0.2.10"), "the file's");
         assert_eq!(v.required("emissary", "mac", "0.2.9"), Some("0.2.12"), "no macOS download: the Dolphin feed");
         assert_eq!(v.required("dolphin", "win", "0.2.9"), Some("0.2.12"));
+    }
+
+    #[test]
+    fn the_android_app_is_held_to_its_own_release() {
+        let desktop = || FeedVersions::from_pairs(&[("win", "0.2.65"), ("mac", "0.2.65"), ("linux", "0.2.65")]);
+        let v = desktop().with_android_release("0.2.64");
+        for engine in ["emissary", "dolphin"] {
+            assert_eq!(v.required(engine, "android", "0.2.64"), Some("0.2.64"), "{engine}");
+            assert_eq!(v.required(engine, "android", "0.2.63"), Some("0.2.64"), "{engine}");
+            assert_eq!(v.required(engine, "win", "0.2.64"), Some("0.2.65"), "{engine}: desktops are not");
+        }
+        // It never stands in for a desktop build that names no platform.
+        assert_eq!(v.required("dolphin", "", "0.2.64"), Some("0.2.65"));
+        assert_eq!(v.to_string(), "linux 0.2.65, mac 0.2.65, win 0.2.65, android 0.2.64");
+        // Not known: as any platform without a feed.
+        assert_eq!(desktop().required("dolphin", "android", "0.2.64"), Some("0.2.65"));
+
+        // The file in the feed folder comes first.
+        let dir = std::env::temp_dir().join(format!("mm-feed-android-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(ANDROID_FEED), "version: 0.2.65\n").unwrap();
+        let v = FeedVersions::read(&dir).with_android_release("0.2.64");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(v.required("emissary", "android", "0.2.64"), Some("0.2.65"));
+    }
+
+    #[test]
+    fn the_newest_android_release_a_phone_can_install() {
+        let release = |tag: &str, published: &str, prerelease: bool, assets: &[&str]| {
+            let assets: Vec<_> = (assets.iter())
+                .map(|n| serde_json::json!({"name": n, "browser_download_url": format!("https://x/{tag}/{n}")}))
+                .collect();
+            serde_json::json!({"tag_name": tag, "draft": false, "prerelease": prerelease, "published_at": published, "assets": assets})
+        };
+        let full = ["a.apk", "manifest-android.json"];
+        // As GitHub lists them: not in order, the iOS app's among them.
+        let list = serde_json::json!([
+            release("ios-v0.2.66", "2026-12-23T20:00:00Z", false, &["a.ipa", "manifest-android.json"]),
+            release("android-v0.2.64-2", "2026-12-21T10:32:55Z", false, &full),
+            release("android-v0.2.64-10", "2026-12-21T17:10:41Z", false, &full),
+            release("android-v0.2.65", "2026-12-22T01:00:00Z", true, &full),
+            release("android-v0.2.65-1", "2026-12-22T02:00:00Z", false, &["manifest-android.json"]),
+            release("android-v0.2.64-3", "2026-12-21T12:00:00Z", false, &full),
+        ]);
+        assert_eq!(android_manifest_url(&list).as_deref(), Some("https://x/android-v0.2.64-10/manifest-android.json"));
+        assert_eq!(android_manifest_url(&serde_json::json!([])), None);
+        assert_eq!(android_manifest_url(&serde_json::json!({"message": "rate limit"})), None);
     }
 
     #[test]

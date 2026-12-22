@@ -25,6 +25,7 @@
 #include "BrawlOnline/Online/OnlineSession.h"
 #include "BrawlOnline/Online/Ranked.h"
 #include "BrawlOnline/Online/Rooms.h"
+#include "BrawlOnline/Online/TagCheck.h"
 #include "BrawlOnline/Online/User.h"
 
 namespace Online::Client
@@ -570,6 +571,7 @@ void Shutdown()
   // The online connection first: its thread reads the user.
   Rooms::Shutdown();
   Ranked::Shutdown();
+  TagCheck::Shutdown();
   std::unique_ptr<Matchmaking> mm;
   std::unique_ptr<User> user;
   std::vector<std::thread> threads;
@@ -653,6 +655,7 @@ picojson::object OnlineStatus()
   r["rank_state"] = picojson::value(static_cast<double>(rank.state));
   r["user_rating"] = picojson::value(static_cast<double>(rank.rating));
   r["sets_played"] = picojson::value(static_cast<double>(rank.sets_played));
+  r["rank_badge"] = picojson::value(static_cast<double>(rank.rank));
   o["ranked"] = picojson::value(r);
   return o;
 }

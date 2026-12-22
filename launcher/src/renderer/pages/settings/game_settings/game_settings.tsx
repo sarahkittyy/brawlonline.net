@@ -8,6 +8,7 @@ import Help from "@mui/icons-material/Help";
 import MusicNoteOutlinedIcon from "@mui/icons-material/MusicNoteOutlined";
 import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutline";
 import SpeedOutlinedIcon from "@mui/icons-material/SpeedOutlined";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import VolumeUpOutlinedIcon from "@mui/icons-material/VolumeUpOutlined";
 import CircularProgress from "@mui/material/CircularProgress";
 import React from "react";
@@ -20,6 +21,7 @@ import {
   useHoldToPause,
   useIsoPath,
   usePotatoMode,
+  useRankedOpponent,
 } from "@/lib/hooks/use_settings";
 
 import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_step/iso_file";
@@ -74,6 +76,7 @@ export const GameGroup = React.memo(() => {
   const [backgroundAudio, setBackgroundAudio] = useBackgroundAudio();
   const [potatoMode, setPotatoMode] = usePotatoMode();
   const [holdToPause, setHoldToPause] = useHoldToPause();
+  const [rankedOpponent, setRankedOpponent] = useRankedOpponent();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
   const playbackDolphinOpen = useDolphinStore((store) => store.playbackOpened);
   const closeDolphin = netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined;
@@ -157,6 +160,20 @@ export const GameGroup = React.memo(() => {
             { value: "press", label: Messages.pauseBehaviorPress() },
           ]}
           testId="pause-behavior"
+        />
+      </SettingRow>
+      {/* What a Ranked match shows of the opponent (card 2177); a running game takes it from its next stage select. */}
+      <SettingRow icon={<VisibilityOffOutlinedIcon />} label={Messages.rankedOpponent()}>
+        <SettingSegmented
+          aria-label={Messages.rankedOpponent()}
+          value={rankedOpponent}
+          onChange={(next) => void setRankedOpponent(next)}
+          options={[
+            { value: "full", label: Messages.rankedOpponentFull() },
+            { value: "nameOnly", label: Messages.rankedOpponentNameOnly() },
+            { value: "blind", label: Messages.rankedOpponentBlind() },
+          ]}
+          testId="ranked-opponent"
         />
       </SettingRow>
       <InputDisplaySetting />

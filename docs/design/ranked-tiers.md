@@ -2,6 +2,7 @@
 
 Status (2026-10-14):
 - **Built, committed locally, not pushed:** the server side (§6) and the badge in the launcher (Home ranked box, Leaderboard) and on the website (top 10).
+- **In game (bug report #884, 2026-12-20):** the player's own badge beside the rating on the Ranked CSS; both players' badges on a Ranked set's stage select, and the Ranked Opponent setting (card 2177, §5.2).
 - **Not started:** the rank-up and rank-down animations (§7).
 - **Cutoffs:** revised the same day, after the user's review (§2). Platinum is called **Emerald** (the user: it looks like emerald).
 
@@ -127,9 +128,15 @@ Each player has a **held rank**, which changes only after a rated set:
 Layerlab's license allows using and modifying the emblems in the project, but forbids redistributing the files, and this repository is public. Shipped inside the launcher and shown on the website is use in the product; a folder of PNGs in a public repository is the files themselves. So (the user, 2026-10-14):
 - **Not in git:** the badge folders (`rank_badge/images`, `website/assets/ranks`) are ignored. The commit that added them was dropped before it was pushed, so they are in no public history.
 - **Production keeps them:** `/var/lib/brawl-build-assets/rank-badges.tar.gz` on sarahvps2 (make_badges.py's output, laid out as in the repository), served at `https://brawlonline.net/build-assets/rank-badges` only with `Authorization: Bearer <token>`; anything else gets a 404, never cached. The token is in `/etc/nginx/snippets/brawl-online-build-assets-token.conf` (a regex map entry: a plain one overflows nginx's map hash) and in the repository secret `RANK_BADGES_TOKEN`.
-- **Builds fetch them:** `tools/rank-badges/fetch_badges.sh`, run by the client workflow's Linux, Windows and macOS jobs and the website workflow before they build. In CI a missing token fails the build, so a release never ships without the art. Without a token elsewhere (a fork, a fresh clone) it writes transparent placeholders, so everything still builds.
+- **Builds fetch them:** `tools/rank-badges/fetch_badges.sh`, run by the client workflow's plugin (through `game-code/build.sh`), Linux, Windows and macOS jobs and the website workflow before they build. In CI a missing token fails the build, so a release never ships without the art. Without a token elsewhere (a fork, a fresh clone) it writes transparent placeholders, so everything still builds.
 - **Staging** copies this checkout's copies into its worktree (and to the Mac).
 - **New art:** run make_badges.py, copy the output into the badge folders, then tar `launcher/src/renderer/components/rank_badge/images` and `website/assets/ranks` into a new `rank-badges.tar.gz` on sarahvps2 (CI fetches only when its checkout lacks them, which is every run).
+
+### 5.2 In game
+
+The Ranked CSS shows the player's own badge left of their rating (bug report #884; `docs/game-code.md` "Rank badge"). The server gives the rank in `/user/{uid}` (`rank.tier`, read at login) and in the set result (`rating.rank`, after each set); Dolphin passes it to the plugin as `GET_RANK`'s `rank` byte. The rating sits on a plate that copies the build's own status bar (P+'s slanted teal bar, vBrawl's white pill, and so on), with the badge over the plate's left end. The size (about 40 of 480 lines), the place (the pair centred in the free space between LEAVE and the status bar, a little right of the middle) and the plate are the user's picks from mockups. Not shown on the CSS: the opponent's badge, and any badge while placing (the rating is `????` then).
+
+A Ranked set's stage select shows both players' badges over the pencil on their card's plate, no number, 40 of 480 lines on P+'s cards (card 2177; `docs/game-code.md` "Rank badges"): mm's ticket carries each player's held rank (`rank.index`, the stored `ratings.rank`, absent while placing), so the opponent's badge comes with the match. Settings > Game > Ranked Opponent picks what the player sees of the opponent in Ranked: Full (name and badge), Name Only (no badges, the player's own included), Blind (no badges, the name `????` on the stage select and the CSS, "[Hidden]" in the match); the launcher's match history and set result still name them. The plugin's copy of the art is made at build time from the launcher's PNGs (`tools/gamecode/rank_badge_art.py`, run by `game-code/build.sh` after `fetch_badges.sh`) and is not in git either.
 
 ## 6. Server (built)
 

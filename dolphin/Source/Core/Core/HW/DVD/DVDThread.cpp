@@ -4,19 +4,34 @@
 #include "Core/HW/DVD/DVDThread.h"
 
 #include <chrono>
+#include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <random>
+#include <string>
 #include <utility>
 #include <vector>
 #include <thread>
+
+#ifdef _WIN32
+#include <Windows.h>
+#else
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "Common/ChunkFile.h"
 #include "Common/CommonTypes.h"
 #include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 #include "Common/SPSCQueue.h"
+#include "Common/StringUtil.h"
+#include "Common/Thread.h"
 #include "Common/Timer.h"
 
 #include "Core/ConfigManager.h"
@@ -54,13 +69,195 @@ void LogSlowRead(u64 dvd_offset, u32 length, u64 started_us)
                "may have been asleep)",
                length, dvd_offset, took_us / 1000);
 }
+
+// Keeping the disc image's drive awake (bug report #947: a player whose disc image is on a hard
+// drive had reads of it take 14-21 s, twice in the middle of an online match, where the game
+// waits for the read and the opponent's side gives up after 10 s; once at a load, and at Stops
+// that then took that long). Brawl rereads the same files at every load, so Windows serves them
+// from its file cache and the drive itself can go a long time without a read, spin down, and
+// make the next read the cache doesn't have (a stage's or a fighter's file, mid-match) wait for
+// it to spin up again. So while a disc is in, a thread of its own reads one block of the image
+// every few seconds, past the OS's file cache so the read reaches the drive, at a different
+// place each time so the drive's own cache doesn't answer it either. The read never holds up
+// the game: if the drive is asleep anyway, only this thread waits.
+constexpr auto KEEP_AWAKE_INTERVAL = std::chrono::seconds(10);
+// A multiple of every drive's sector size, as uncached reads need.
+constexpr u32 KEEP_AWAKE_BLOCK = 4096;
+
+// The disc image file opened for reads that bypass the OS's file cache.
+class UncachedFile
+{
+public:
+  UncachedFile() = default;
+  UncachedFile(const UncachedFile&) = delete;
+  UncachedFile& operator=(const UncachedFile&) = delete;
+
+  ~UncachedFile()
+  {
+#ifdef _WIN32
+    if (m_handle != INVALID_HANDLE_VALUE)
+      CloseHandle(m_handle);
+    if (m_buffer)
+      VirtualFree(m_buffer, 0, MEM_RELEASE);
+#else
+    if (m_fd >= 0)
+      close(m_fd);
+    std::free(m_buffer);
+#endif
+  }
+
+  // False if the path isn't a file that can be read this way (a folder of an extracted game, a
+  // platform without uncached reads, or a file smaller than one block).
+  bool Open(const std::string& path)
+  {
+#ifdef _WIN32
+    m_handle = CreateFileW(UTF8ToWString(path).c_str(), GENERIC_READ,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr);
+    if (m_handle == INVALID_HANDLE_VALUE)
+      return false;
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(m_handle, &size))
+      return false;
+    m_size = static_cast<u64>(size.QuadPart);
+    // Page-aligned, which is aligned to any sector size.
+    m_buffer = VirtualAlloc(nullptr, KEEP_AWAKE_BLOCK, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    return m_buffer != nullptr && m_size >= KEEP_AWAKE_BLOCK;
+#elif defined(__linux__) || defined(__APPLE__)
+#ifdef __linux__
+    m_fd = open(path.c_str(), O_RDONLY | O_DIRECT | O_CLOEXEC);
+#else
+    m_fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (m_fd >= 0 && fcntl(m_fd, F_NOCACHE, 1) == -1)
+      return false;
+#endif
+    if (m_fd < 0)
+      return false;
+    struct stat st{};
+    if (fstat(m_fd, &st) != 0 || !S_ISREG(st.st_mode))
+      return false;
+    m_size = static_cast<u64>(st.st_size);
+    if (posix_memalign(&m_buffer, KEEP_AWAKE_BLOCK, KEEP_AWAKE_BLOCK) != 0)
+    {
+      m_buffer = nullptr;
+      return false;
+    }
+    return m_size >= KEEP_AWAKE_BLOCK;
+#else
+    (void)path;
+    return false;
+#endif
+  }
+
+  // Reads the block at `block` (counted in KEEP_AWAKE_BLOCKs).
+  bool ReadBlock(u64 block)
+  {
+    const u64 offset = block * KEEP_AWAKE_BLOCK;
+#ifdef _WIN32
+    OVERLAPPED at{};
+    at.Offset = static_cast<DWORD>(offset);
+    at.OffsetHigh = static_cast<DWORD>(offset >> 32);
+    DWORD bytes = 0;
+    return ReadFile(m_handle, m_buffer, KEEP_AWAKE_BLOCK, &bytes, &at) && bytes > 0;
+#else
+    return pread(m_fd, m_buffer, KEEP_AWAKE_BLOCK, static_cast<off_t>(offset)) > 0;
+#endif
+  }
+
+  u64 Blocks() const { return m_size / KEEP_AWAKE_BLOCK; }
+
+private:
+#ifdef _WIN32
+  HANDLE m_handle = INVALID_HANDLE_VALUE;
+#else
+  int m_fd = -1;
+#endif
+  void* m_buffer = nullptr;
+  u64 m_size = 0;
+};
 }  // namespace
+
+struct DVDThread::KeepAwake
+{
+  // Guards stop; the loop waits on wake between reads.
+  std::mutex mutex;
+  std::condition_variable wake;
+  bool stop = false;
+};
+
+void DVDThread::KeepAwakeLoop(std::shared_ptr<KeepAwake> state, std::string path)
+{
+  Common::SetCurrentThreadName("DVD keep-awake");
+
+  UncachedFile file;
+  if (!file.Open(path))
+  {
+    INFO_LOG_FMT(CORE, "DVD: not keeping the disc image's drive awake: {} can't be read uncached",
+                 path);
+    return;
+  }
+
+  std::mt19937_64 rng(std::random_device{}());
+  u64 reads = 0;
+  std::unique_lock lock(state->mutex);
+  while (!state->wake.wait_for(lock, KEEP_AWAKE_INTERVAL, [&] { return state->stop; }))
+  {
+    lock.unlock();
+    const u64 started_us = Common::Timer::NowUs();
+    const bool ok = file.ReadBlock(rng() % file.Blocks());
+    const u64 took_us = Common::Timer::NowUs() - started_us;
+    lock.lock();
+    if (state->stop)
+      break;
+    ++reads;
+    if (!ok)
+    {
+      WARN_LOG_FMT(CORE, "DVD: stopped keeping the disc image's drive awake: a read of {} failed",
+                   path);
+      break;
+    }
+    // The first read may find the drive asleep from before the disc went in; a slow one after it
+    // means the drive stalls even with a read every 10 s (busy or failing rather than asleep).
+    if (took_us >= SLOW_READ_US)
+    {
+      WARN_LOG_FMT(CORE,
+                   "DVD: the read that keeps the disc image's drive awake took {} ms (read {} "
+                   "since the disc went in)",
+                   took_us / 1000, reads);
+    }
+  }
+}
+
+void DVDThread::StartKeepAwake(std::string path)
+{
+  StopKeepAwake();
+  if (path.empty())
+    return;
+  m_keep_awake = std::make_shared<KeepAwake>();
+  // Detached: a read the drive holds up for 20 s must not hold up stopping the emulation.
+  std::thread(KeepAwakeLoop, m_keep_awake, std::move(path)).detach();
+}
+
+void DVDThread::StopKeepAwake()
+{
+  if (!m_keep_awake)
+    return;
+  {
+    std::lock_guard lock(m_keep_awake->mutex);
+    m_keep_awake->stop = true;
+  }
+  m_keep_awake->wake.notify_all();
+  m_keep_awake.reset();
+}
 
 DVDThread::DVDThread(Core::System& system) : m_system(system)
 {
 }
 
-DVDThread::~DVDThread() = default;
+DVDThread::~DVDThread()
+{
+  StopKeepAwake();
+}
 
 void DVDThread::Start()
 {
@@ -82,6 +279,7 @@ void DVDThread::Stop()
   m_result_map.clear();
 
   m_disc.reset();
+  StopKeepAwake();
 }
 
 void DVDThread::DoState(PointerWrap& p)
@@ -148,10 +346,11 @@ void DVDThread::DoState(PointerWrap& p)
   // was made. Handling that properly may be more effort than it's worth.
 }
 
-void DVDThread::SetDisc(std::unique_ptr<DiscIO::Volume> disc)
+void DVDThread::SetDisc(std::unique_ptr<DiscIO::Volume> disc, std::string path)
 {
   WaitUntilIdle();
   m_disc = std::move(disc);
+  StartKeepAwake(m_disc ? std::move(path) : std::string{});
 }
 
 bool DVDThread::HasDisc() const

@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -62,7 +63,8 @@ public:
   void Stop();
   void DoState(PointerWrap& p);
 
-  void SetDisc(std::unique_ptr<DiscIO::Volume> disc);
+  // path: the disc image's file, whose drive is kept awake while the disc is in (empty: none).
+  void SetDisc(std::unique_ptr<DiscIO::Volume> disc, std::string path = {});
   bool HasDisc() const;
 
   bool HasWiiHashes() const;
@@ -84,8 +86,14 @@ public:
                               const DiscIO::Partition& partition, DVD::ReplyType reply_type,
                               s64 ticks_until_completion);
 
+  struct KeepAwake;
+
 private:
   void WaitUntilIdle();
+
+  static void KeepAwakeLoop(std::shared_ptr<KeepAwake> state, std::string path);
+  void StartKeepAwake(std::string path);
+  void StopKeepAwake();
 
   void StartReadInternal(bool copy_to_ram, u32 output_address, u64 dvd_offset, u32 length,
                          const DiscIO::Partition& partition, DVD::ReplyType reply_type,
@@ -132,6 +140,7 @@ private:
   std::map<u64, ReadResult> m_result_map;
 
   std::unique_ptr<DiscIO::Volume> m_disc;
+  std::shared_ptr<KeepAwake> m_keep_awake;
 
   FileMonitor::FileLogger m_file_logger;
 

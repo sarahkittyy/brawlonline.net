@@ -188,6 +188,9 @@ namespace MatchHud {
     void install(CoreApi* api);
     void show(bool on, bool desync, bool cancelled = false);
     bool shown();
+    // CharWriter's 2D GX state (fog off, the TEV swap tables, ...): the base a quad drawn from a
+    // model's draw callback sets its own state over (sss_portraits.cpp's rank badges).
+    void charWriterGX();
 }
 
 namespace NetMenu {

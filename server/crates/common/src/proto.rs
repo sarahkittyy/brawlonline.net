@@ -336,6 +336,10 @@ pub struct Rank {
     pub update_count: u32,
     pub global_placement: u16,
     pub regional_placement: u16,
+    /// Ours: the held rank, [`crate::ranked::Rank::index`] (0 Bronze 3 .. 18 Legendary); absent
+    /// while placing. The game shows its badge on Ranked's stage select (card 2177).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<u8>,
 }
 
 /// Truncates an error string to what the game can show (120 characters).

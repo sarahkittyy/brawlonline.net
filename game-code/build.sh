@@ -34,6 +34,11 @@ fi
 $MK -C PPOnlineLoader
 PY="${PYTHON:-$(command -v python || command -v python3)}"   # Debian/Ubuntu only have python3
 over=0
+# The rank badges the Ranked CSS draws (bug #884): not in git, so made here from the launcher's
+# copies, which fetch_badges.sh fetches (transparent placeholders without its token; in CI a missing
+# token fails it).
+bash ../tools/rank-badges/fetch_badges.sh
+"$PY" ../tools/gamecode/rank_badge_art.py
 $MK -C PPOnline
 "$PY" ../tools/gamecode/reltool.py pack PPOnlineLoader/PPOnlineLoader.rel PPOnline/PPOnlineMain.rel PPOnline/PPOnline.rel
 # Fail on references to symbols that are neither defined nor in the symbol maps (elf2rel only
