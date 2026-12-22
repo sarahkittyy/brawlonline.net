@@ -121,8 +121,15 @@ export type ModOnCode = ModCode & { source: ModCodeSource };
  * the player changes them, a launcher with other recommended codes puts its own on instead. */
 export type ModBuildCodes = { on: ModOnCode[]; yours: ModCode[]; changed?: boolean; recommended?: string };
 /** The Codes dialog's lists of a game (the database's are fetched when that section opens).
- * `ownFiles`: the ini files Your Dolphin's came from. */
-export type ModCodeLists = { own: ModCode[]; ownFiles: string[]; recommended: ModCode[]; dolphin: ModCode[] };
+ * `ownFiles`: the ini files Your Dolphin's came from. `exclusive`: the recommended codes (their
+ * names) that are never on with one that patches the same place. */
+export type ModCodeLists = {
+  own: ModCode[];
+  ownFiles: string[];
+  recommended: ModCode[];
+  dolphin: ModCode[];
+  exclusive?: string[];
+};
 
 /** `cardCodes`: the codeset the player picked (absent: the card's first). */
 export type ModBuildInput = Pick<ModBuild, "name" | "discPath" | "launcherPath" | "sdPath"> & {

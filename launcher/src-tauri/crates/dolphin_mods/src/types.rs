@@ -268,6 +268,9 @@ pub struct ModCodeLists {
     pub own_files: Vec<String>,
     pub recommended: Vec<ModCode>,
     pub dolphin: Vec<ModCode>,
+    /// The recommended codes (their names) that are never on with one that patches the same place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclusive: Vec<String>,
 }
 
 /// `Pick<ModBuild, "name" | "discPath" | "launcherPath" | "sdPath"> & { cardCodes? }`.

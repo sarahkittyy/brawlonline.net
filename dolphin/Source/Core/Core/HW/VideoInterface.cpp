@@ -958,6 +958,7 @@ void VideoInterfaceManager::Update(u64 ticks)
   if (is_at_field_boundary)
   {
     Core::Callback_NewField(m_system);
+    Machine::OnViField(false);
     Harness::OnVIField(m_system);
   }
 
@@ -994,14 +995,9 @@ void VideoInterfaceManager::Update(u64 ticks)
     m_half_line_count = 0;
   }
 
-  // Trigger the whole-machine VI-field boundary right when entering the new field's first
-  // half-line, so OnViBoundary (BoundarySleep + ReadLocalInput + RelatchInputs) runs before the
-  // guest CPU executes the VI retrace interrupt handler (VCT=1/HCT=1 or VCT=263/HCT=430).
-  // Guest-visible (PROTOCOL_VERSION 9).
+  // The field boundary before this half-line's retrace interrupt, for the one game that wants it.
   if (m_half_line_count == odd_field_begin || m_half_line_count == even_field_begin)
-  {
-    Machine::OnViField();
-  }
+    Machine::OnViField(true);
 
   if (!(m_half_line_count & 1))
   {

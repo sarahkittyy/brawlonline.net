@@ -21,6 +21,7 @@ export const CodesMessages = {
   none: () => "No codes for this game yet",
   notRunnable: () => "Has lines to fill in",
   noRoom: () => "No room for more codes",
+  clashes: (name: string) => `Can't be on with ${name}`,
   locked: () => "Leave the room to change them",
   show: () => "Show",
   edit: () => "Edit",

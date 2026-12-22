@@ -315,7 +315,11 @@ extern bool g_vi_boundary;
 // CPU core leaves for its CPU loop right after the hook, before counting the hook block's cycles,
 // and comes back to the hook (npc) at the same emulated time. Returns and clears the request.
 bool TakeHookYield();
-void OnViField();
+// The VI calls this at two points of each field, one half-line apart (31 us): `before_retrace` as it
+// enters the field's first half-line, before the game's retrace interrupt, and again once that
+// half-line has run. A session's boundary is at the second, but at the first in Melee 1.02 with the
+// code that reads its pads in the retrace interrupt (ReadsPadsAtRetrace).
+void OnViField(bool before_retrace);
 void OnViBoundary(Core::System& system);
 // Brawl's game-loop hooks (HLE) are for Brawl only: a disc whose ID starts with RSB, or a
 // launcher (.dol/.elf, an "ID-" game ID) of a Brawl build. Any other game's code sits there.

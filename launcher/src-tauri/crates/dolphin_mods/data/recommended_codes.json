@@ -263,10 +263,12 @@
   ],
   "GALE01r2": [
     {
-      "name": "Polling Drift Fix + VB",
-      "author": "Dan Salvato, tauKhan",
+      "name": "Input Lag Reduction",
+      "author": "tauKhan",
+      "notes": "Polling Drift Fix + VB, as in Slippi",
       "kind": "gecko",
       "on": true,
+      "exclusive": true,
       "lines": [
         "041A4C24 C0429A7C",
         "0401985C 3C60804C",

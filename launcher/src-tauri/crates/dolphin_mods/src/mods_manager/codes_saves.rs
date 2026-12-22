@@ -58,7 +58,7 @@ impl ModsManager {
         let own = own_dolphin_codes(self.code_folders(), game_id, revision_of(&build)).await;
         let dolphin = dolphin_codes(game_id, revision_of(&build));
         let yours = typed_codes(&codes).yours;
-        let lists = code_lists(&own, &dolphin, &yours, &recommended_codes(game_id, recommended_table()));
+        let lists = code_lists(&own, &dolphin, &yours, &recommended_codes(game_id, revision_of(&build), recommended_table()));
         Ok(CodeListsAnswer { codes, lists })
     }
 
@@ -203,7 +203,7 @@ impl ModsManager {
             return Ok(empty_codes());
         }
         let game_id = truthy_text(&build, "gameId").map(str::to_owned);
-        let recommended = game_id.as_deref().map(|g| recommended_codes(g, recommended_table())).unwrap_or_default();
+        let recommended = game_id.as_deref().map(|g| recommended_codes(g, revision_of(&build), recommended_table())).unwrap_or_default();
         if let Some(stored) = build.get("codes").filter(|v| truthy(Some(v))) {
             return match update_recommended(&typed_codes(stored), &recommended) {
                 None => Ok(stored.clone()),
