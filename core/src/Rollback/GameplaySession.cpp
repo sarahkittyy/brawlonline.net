@@ -5355,7 +5355,9 @@ static std::array<u8, MAX_LOBBY_PLAYERS> ReadScorePlaces(const Guest& g)
 // match's own copy, so a replay and a spectator read the same; board card, 2026-12-22): the
 // limit, each port's ledge grabs (the game's count, ReadLedgeGrabs) and the ports over it. A side
 // with a player over it loses the time-out, whatever its stocks and damage, unless every side
-// still in has one (then as without the limit). Only at a time-out (the tournament rule).
+// still in has one (then as without the limit). Only at a time-out (the tournament rule): not at
+// the game set of a sudden death after one (sd_stage), where Brawl's timer still reads 0 but a KO
+// ended the game, and the grabs went on counting in it.
 struct LedgeGrabCheck
 {
   u8 limit = 0;
@@ -5366,7 +5368,7 @@ LedgeGrabCheck CheckLedgeGrabs(const Guest& g)
 {
   LedgeGrabCheck c;
   const u8 limit = ReadSessionByte(g, Online::GameBridge::SESSION_LEDGE_GRAB_LIMIT);
-  if (limit == 0 || !StockTimeOut(g))
+  if (limit == 0 || s.sd_stage != 0 || !StockTimeOut(g))
     return c;
   c.limit = limit;
   c.grabs = ReadLedgeGrabs(g);
