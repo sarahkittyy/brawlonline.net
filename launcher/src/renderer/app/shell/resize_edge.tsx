@@ -3,32 +3,36 @@ import React, { useRef } from "react";
 import styles from "./resize_edge.module.css";
 
 export type EdgeSizes = {
-  /** The open width it starts at, and the least: dragged narrower than this, the column folds. */
+  /** The open width it starts at, and the least: dragged FOLD_BUFFER narrower than this, the column folds. */
   min: number;
   max: number;
   /** The folded column's width (where a drag from folded starts). */
   folded: number;
 };
 
+/** How far past its least open width a drag goes before the column folds: until then it stays at that width. */
+export const FOLD_BUFFER = 60;
+
 /** A stored width, within the column's sizes (an old or hand-edited value comes back in range). */
 export const clampWidth = (width: number, sizes: EdgeSizes) =>
   Number.isFinite(width) ? Math.round(Math.min(sizes.max, Math.max(sizes.min, width))) : sizes.min;
 
 /**
- * The width a drag gives the column: `null` folds it (narrower than its least open width), otherwise the open width
- * (at most its widest). `delta` is how far the edge moved outwards (away from the column's side of the window).
+ * The width a drag gives the column: `null` folds it (more than FOLD_BUFFER narrower than its least open width),
+ * otherwise the open width, from its least to its widest. `delta` is how far the edge moved outwards (away from the
+ * column's side of the window).
  */
 export const dragWidth = (startWidth: number, delta: number, sizes: EdgeSizes): number | null => {
   const width = startWidth + delta;
-  return width < sizes.min ? null : Math.round(Math.min(sizes.max, width));
+  return width < sizes.min - FOLD_BUFFER ? null : clampWidth(width, sizes);
 };
 
 /**
  * The drag edge between a side column and the page (the sidebar's right edge, the players rail's left): dragging it
- * makes the column wider, down to the width it opens at; narrower than that it snaps folded, and dragging a folded
- * column's edge back out past that width opens it again. A double click puts the open width back. It is a sibling of
- * the column (zero width in the row, its grip over both sides of the line), so the column's scrolling never moves it
- * and it stays mounted while the column swaps between its folded and open forms.
+ * makes the column wider, down to the width it opens at; it stays at that width for FOLD_BUFFER more, then snaps
+ * folded, and dragging a folded column's edge back out past the same point opens it again. A double click puts the
+ * open width back. It is a sibling of the column (zero width in the row, its grip over both sides of the line), so the
+ * column's scrolling never moves it and it stays mounted while the column swaps between its folded and open forms.
  */
 export const ResizeEdge = ({
   side,

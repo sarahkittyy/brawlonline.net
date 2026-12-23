@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type EdgeSizes, clampWidth, dragWidth, ResizeEdge } from "./resize_edge";
+import { type EdgeSizes, clampWidth, dragWidth, FOLD_BUFFER, ResizeEdge } from "./resize_edge";
 
 const sizes: EdgeSizes = { min: 216, max: 360, folded: 61 };
 
@@ -14,14 +14,16 @@ describe("dragWidth", () => {
     expect(dragWidth(216, 500, sizes)).toBe(360);
   });
 
-  it("folds narrower than the least open width", () => {
+  it("stays at the least open width through the buffer, then folds", () => {
     expect(dragWidth(216, 0, sizes)).toBe(216);
-    expect(dragWidth(216, -1, sizes)).toBeNull();
-    expect(dragWidth(300, -85, sizes)).toBeNull();
+    expect(dragWidth(216, -1, sizes)).toBe(216);
+    expect(dragWidth(300, -84 - FOLD_BUFFER, sizes)).toBe(216);
+    expect(dragWidth(300, -85 - FOLD_BUFFER, sizes)).toBeNull();
   });
 
-  it("opens a folded column once dragged out past the least open width", () => {
-    expect(dragWidth(61, 100, sizes)).toBeNull();
+  it("opens a folded column at the least width once dragged out into the buffer", () => {
+    expect(dragWidth(61, 154 - FOLD_BUFFER, sizes)).toBeNull();
+    expect(dragWidth(61, 155 - FOLD_BUFFER, sizes)).toBe(216);
     expect(dragWidth(61, 155, sizes)).toBe(216);
   });
 });
@@ -70,11 +72,13 @@ const drag = (from: number, ...to: number[]) => {
 const state = () => screen.getByTestId("state").textContent;
 
 describe("ResizeEdge", () => {
-  it("drags the sidebar's right edge wider, then snaps it folded below its least width", () => {
+  it("drags the sidebar's right edge wider, holds its least width, then snaps it folded", () => {
     render(<Column side="left" start={216} />);
     drag(216, 260, 300);
     expect(state()).toBe("300");
-    drag(300, 250, 200);
+    drag(300, 250, 180);
+    expect(state()).toBe("216");
+    drag(216, 180, 140);
     expect(state()).toBe("folded");
     expect(document.documentElement.hasAttribute("data-col-resize")).toBe(false);
   });
