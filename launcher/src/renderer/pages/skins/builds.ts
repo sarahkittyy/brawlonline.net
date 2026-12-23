@@ -18,6 +18,34 @@ export const extrasOf = (skins: Iterable<LibrarySkin>, kind: number) =>
   [...skins].filter((s) => s.kind === kind && s.enabled && s.replaces?.[PPLUS.id] === undefined);
 
 /**
+ * How many more skins like it the build has room for: in Project+ as extra costumes, elsewhere in the place of its own
+ * that no skin has. `places`: how many costumes of the build each skin may replace. Undefined: not known.
+ */
+export const roomFor = (
+  skin: LibrarySkin,
+  skins: LibrarySkin[],
+  build: string,
+  places: Record<string, number>,
+): number | undefined => {
+  if (build === PPLUS.id) {
+    return skin.room;
+  }
+  const of = places[skin.sha256];
+  const taken = skins.filter((s) => s.fighter === skin.fighter && isOn(s, build)).length;
+  return of === undefined ? undefined : Math.max(0, of - taken);
+};
+
+/**
+ * The switch of several skins: on when as many of them are as there is room for (then it turns them off), and `full`
+ * when none of those that are off fits.
+ */
+export const switchOf = (which: LibrarySkin[], build: string, room: (skin: LibrarySkin) => number | undefined) => {
+  const off = which.filter((s) => !isOn(s, build));
+  const full = off.every((s) => room(s) === 0);
+  return { on: full && off.length < which.length, full };
+};
+
+/**
  * Whether the skins `which` can be turned on in the build: "no" past what the game can have, or when their fighters have
  * no room for them all in Project+; "replace" when there is no room but the one skin can take a costume's place.
  */

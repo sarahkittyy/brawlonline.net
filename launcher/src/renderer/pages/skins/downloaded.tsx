@@ -18,7 +18,7 @@ import { ProgressRing } from "@/components/progress_ring/progress_ring";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
 import { BuildSelect } from "./build_select";
-import { hasFighter, isOn, PPLUS, turnOn } from "./builds";
+import { hasFighter, isOn, PPLUS, roomFor, turnOn } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
@@ -36,7 +36,7 @@ import { SkinsOn } from "./skins_on";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { useSkinsView } from "./skins_store";
-import { useOfflineOnly } from "./use_online";
+import { useInBuild } from "./use_online";
 import type { PictureArt } from "./use_picture_art";
 import { missingArt } from "./use_picture_art";
 import { splitName } from "./variant";
@@ -66,7 +66,7 @@ type Props = {
   art: PictureArt;
   isChanged: (build: string, skin: LibrarySkin) => boolean;
   onOpen: (skin: LibrarySkin) => void;
-  onToggle: (build: string, skins: LibrarySkin[], on: boolean) => void;
+  onToggle: (build: string, skins: LibrarySkin[], on: boolean) => Promise<void>;
   onReplace: (build: string, skin: LibrarySkin, no: number) => void;
   /** Asks where a skin goes in Project+. */
   onPlace: (skin: LibrarySkin) => void;
@@ -130,7 +130,7 @@ export const Downloaded = ({
     });
   }, [listed, openPacks]);
 
-  const isOfflineOnly = useOfflineOnly(skins, build);
+  const { isOffline, places } = useInBuild(skins, build);
   const { want } = shown;
   const onShown = useCallback(
     (first: number, end: number) =>
@@ -167,7 +167,8 @@ export const Downloaded = ({
       build={build}
       noFighter={!hasFighter(game, pack.skins[0])}
       shown={shown}
-      isOffline={isOfflineOnly}
+      isOffline={isOffline}
+      room={(skin) => roomFor(skin, skins, build, places)}
       isChanged={(skin) => isChanged(build, skin)}
       onOpen={() => show({ openPacks: open ? openPacks.filter((k) => k !== pack.key) : [...openPacks, pack.key] })}
       onToggle={(which, on) => onToggle(build, which, on)}
@@ -182,7 +183,7 @@ export const Downloaded = ({
       view={view}
       build={build}
       noFighter={!hasFighter(game, skin)}
-      offline={isOfflineOnly(skin)}
+      offline={isOffline(skin)}
       full={turnOn([skin], skins, build) === "no"}
       thumb={shown.thumbs[skin.sha256]}
       pictures={shown.pictures[skin.sha256]}
@@ -289,7 +290,7 @@ type ItemProps = {
   edit: PictureEdit;
   changed: boolean;
   onOpen: () => void;
-  onToggle: (on: boolean) => void;
+  onToggle: (on: boolean) => Promise<void>;
   onReplace: (no: number) => void;
   onPlace: () => void;
   onRemove: () => void;
@@ -349,18 +350,20 @@ const SkinItem = ({
       </span>
       <span className={styles.itemActions}>
         {!tiles && removeButton}
-        {on && pplus && <PlaceButton skin={skin} onClick={onPlace} />}
-        {ok && !noFighter && !pplus && replaces !== undefined && (
-          <ReplacedCostume
-            key={build}
-            skin={skin}
-            skins={skins}
-            build={build}
-            no={replaces}
-            marked={false}
-            onPick={onReplace}
-          />
-        )}
+        <span className={styles.itemPlace}>
+          {on && pplus && <PlaceButton skin={skin} onClick={onPlace} />}
+          {ok && !noFighter && !pplus && replaces !== undefined && (
+            <ReplacedCostume
+              key={build}
+              skin={skin}
+              skins={skins}
+              build={build}
+              no={replaces}
+              marked={false}
+              onPick={onReplace}
+            />
+          )}
+        </span>
         {ok && <SkinSwitch name={skin.name} on={on} disabled={noFighter || full} onToggle={onToggle} />}
       </span>
     </div>

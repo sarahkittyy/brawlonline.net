@@ -303,9 +303,12 @@ beside the tabs says "Only you see it."
     shows them all, with the filter greyed out. A mod that plays offline only says so in words on its picture.
 - **Downloaded** (`downloaded.tsx`): the player's skins under their fighters' heads, as tiles or a list, with the
   same fighter popover (only fighters with skins) and search, and the game its switches are for when there are
-  more. A pack's skin has the mod's name and its own under it. Remove shows on hover and focus.
+  more. A pack's skin has the mod's name and its own under it. Remove shows on hover and focus. In the list, the
+  marks, the costume's number and the switch are in the same columns in every row, whether a row has them or not.
   - The skins a fighter got from one download are one entry (`packs.ts`, `pack_item.tsx`): how many of them are on,
-    and a switch for all. It opens to list them after it, each with its own switch. A mod's skins go by its
+    and a switch for all. In another build than Project+ it turns on as many as the build has costumes left for, in
+    one step (`skins_turn`): none takes another skin's place. It is on while no more of them fit, and then turns
+    them off. The pack opens to list them after it, each with its own switch. A mod's skins go by its
     GameBanana id or link; those from files, by the mod's name in theirs ("Mod (Gold)", "Mod (Red)").
   - A skin that failed a check shows a blocked icon with a tooltip instead of the switch.
   - Until a picture is ready, a spinner shows. If none can be made, the skin's own portrait shows, or the

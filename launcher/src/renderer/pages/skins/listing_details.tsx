@@ -37,7 +37,7 @@ type Props = {
   onInstall: (shas?: string[]) => void;
   /** Takes these of its skins out of the library. */
   onUninstall: (shas: string[]) => void;
-  onToggle: (skins: LibrarySkin[], on: boolean) => void;
+  onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
 };
 
 /**
@@ -166,7 +166,7 @@ type CostumesProps = {
   onInstall: (skin: LibrarySkin) => void;
   onUninstall: (skin: LibrarySkin) => void;
   onPreview: (skin: LibrarySkin) => void;
-  onToggle: (skins: LibrarySkin[], on: boolean) => void;
+  onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
 };
 
 const Costumes = ({

@@ -136,9 +136,10 @@ beforeEach(() => {
   });
   skins.builds.mockImplementation(async () => [{ id: "cobalt-x", name: "Cobalt X" }]);
   // (Costume 5 has another skeleton; a skin that is off would take costume 2.)
-  skins.buildOnline.mockImplementation(async (build: string) =>
-    Object.fromEntries(lib.map((s) => [s.sha256, s.replaces?.[build] !== 5])),
-  );
+  skins.buildOnline.mockImplementation(async (build: string) => ({
+    online: Object.fromEntries(lib.map((s) => [s.sha256, s.replaces?.[build] !== 5])),
+    places: {},
+  }));
   skins.replaceSlots.mockImplementation(async () => [
     { no: 2, online: true },
     { no: 5, online: false },
@@ -228,7 +229,12 @@ describe("SkinsPage", () => {
       { id: "rex", name: "REX" },
     ]);
     const answers = new Map<string, (online: Record<string, boolean>) => void>();
-    skins.buildOnline.mockImplementation((build: string) => new Promise((resolve) => answers.set(build, resolve)));
+    skins.buildOnline.mockImplementation(
+      (build: string) =>
+        new Promise((resolve) =>
+          answers.set(build, (online: Record<string, boolean>) => resolve({ online, places: {} })),
+        ),
+    );
     library();
     await waitFor(() => expect(items()).toHaveLength(2));
     const marked = () => items().map((i) => within(i).queryByTestId("skin-offline-only") !== null);

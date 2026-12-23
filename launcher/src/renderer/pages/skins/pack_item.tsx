@@ -6,7 +6,7 @@ import type { LibrarySkin } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 
-import { isOn, turnOn } from "./builds";
+import { isOn, switchOf, turnOn } from "./builds";
 import type { SkinsPictures } from "./downloaded";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
 import type { SkinPack } from "./packs";
@@ -29,13 +29,15 @@ type Props = {
   noFighter: boolean;
   shown: SkinsPictures;
   isOffline: (skin: LibrarySkin) => boolean;
+  /** How many more skins like it fit (builds.ts `roomFor`). */
+  room: (skin: LibrarySkin) => number | undefined;
   isChanged: (skin: LibrarySkin) => boolean;
   onOpen: () => void;
-  onToggle: (skins: LibrarySkin[], on: boolean) => void;
+  onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
   onRemove: () => void;
 };
 
-/** The skins of one download as one entry: its switch is for all of them, and it opens to show each with its own. */
+/** The skins of one download as one entry: its switch is for all of them, or as many as fit, and it opens to show each with its own. */
 export const PackItem = ({
   pack,
   open,
@@ -45,6 +47,7 @@ export const PackItem = ({
   noFighter,
   shown,
   isOffline,
+  room,
   isChanged,
   onOpen,
   onToggle,
@@ -52,6 +55,7 @@ export const PackItem = ({
 }: Props) => {
   const usable = pack.skins.filter(skinUsable);
   const on = noFighter ? 0 : usable.filter((s) => isOn(s, build)).length;
+  const all = switchOf(usable, build, room);
   const removeButton = (
     <Tooltip title={Messages.remove()}>
       <IconButton size="small" className={styles.remove} aria-label={Messages.remove()} onClick={onRemove}>
@@ -96,12 +100,14 @@ export const PackItem = ({
       </span>
       <span className={styles.itemActions}>
         {!tiles && removeButton}
-        <ExpandMoreIcon className={styles.packArrow} />
+        <span className={styles.itemPlace}>
+          <ExpandMoreIcon className={styles.packArrow} />
+        </span>
         {usable.length > 0 && (
           <SkinSwitch
             name={pack.name}
-            on={on === usable.length}
-            disabled={noFighter || turnOn(usable, skins, build) === "no"}
+            on={!noFighter && all.on}
+            disabled={noFighter || all.full || turnOn(usable, skins, build) === "no"}
             onToggle={(next) => onToggle(usable, next)}
           />
         )}

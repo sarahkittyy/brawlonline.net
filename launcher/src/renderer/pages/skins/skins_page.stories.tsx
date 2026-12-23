@@ -42,6 +42,7 @@ const LIBRARY: LibrarySkin[] = [
   skin(6, "Odd skeleton", 0x07, {
     checks: { bones: "different", unpacked: 1, fits: true, verdict: "offlineOnly", findings: ["skeleton"] },
   }),
+  ...["00", "01", "02", "03"].map((no, i) => skin(8 + i, `Neon Mr. Game & Watch (${no})`, 0x14, { enabled: false })),
   ...Array.from({ length: 40 }, (_, i) => skin(16 + i, `Skin ${i + 1}`, [0x07, 0x13, 0x0d, 0x2a][i % 4])),
 ];
 
@@ -66,7 +67,7 @@ let thumbReady: ((sha256: string, url: string | null) => void) | null = null;
 
 const stub: Partial<SkinsApi> = {
   async library() {
-    return { skins: LIBRARY, folder: "C:/skins/library" };
+    return { skins: [...LIBRARY], folder: "C:/skins/library" };
   },
   async enableSkin(sha256, on) {
     const at = LIBRARY.findIndex((s) => s.sha256 === sha256);
@@ -80,7 +81,10 @@ const stub: Partial<SkinsApi> = {
     return [{ id: "cobalt-x", name: "Cobalt X" }];
   },
   async buildOnline() {
-    return {};
+    return {
+      online: Object.fromEntries(LIBRARY.map((s) => [s.sha256, s.kind !== 0x14])),
+      places: Object.fromEntries(LIBRARY.map((s) => [s.sha256, 2])),
+    };
   },
   async replaceSlots() {
     return [
@@ -91,6 +95,23 @@ const stub: Partial<SkinsApi> = {
   async replaceCostume(sha256, build, on, no = 0) {
     const at = LIBRARY.findIndex((s) => s.sha256 === sha256);
     LIBRARY[at] = { ...LIBRARY[at], replaces: on ? { [build]: no } : {} };
+    return { skins: [...LIBRARY], folder: "C:/skins/library" };
+  },
+  /** (As the launcher does: two of a fighter's costumes, a moment later.) */
+  async turnSkins(shas, build, on) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    for (const sha256 of shas) {
+      const at = LIBRARY.findIndex((s) => s.sha256 === sha256);
+      const taken = LIBRARY.filter((s) => s.kind === LIBRARY[at].kind).map((s) => s.replaces?.[build]);
+      const no = [0, 1].find((n) => !taken.includes(n));
+      if (build === "pplus") {
+        LIBRARY[at] = { ...LIBRARY[at], enabled: on };
+      } else if (!on) {
+        LIBRARY[at] = { ...LIBRARY[at], replaces: {} };
+      } else if (no !== undefined) {
+        LIBRARY[at] = { ...LIBRARY[at], replaces: { [build]: no } };
+      }
+    }
     return { skins: [...LIBRARY], folder: "C:/skins/library" };
   },
   async hdTexturesState() {

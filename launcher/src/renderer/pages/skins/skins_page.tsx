@@ -6,7 +6,7 @@ import Alert from "@mui/material/Alert";
 import type { BrawlBuild, Imported, ImportResult, Library, LibrarySkin, ListingItem, SkinsDisk } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isOn, PPLUS, turnOn } from "./builds";
 import { CostumePicker } from "./costume_picker";
@@ -64,7 +64,10 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   /** The entries being installed. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
+  /** The skins as last told: a switch's answer is compared with them. */
+  const told = useRef<LibrarySkin[]>([]);
   const apply = useCallback((lib: Library) => {
+    told.current = lib.skins;
     setSkins(lib.skins);
     setFolder(lib.folder);
     setReady(true);
@@ -183,6 +186,16 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
       return next;
     });
 
+  /** The library after a switch, which may have turned another skin off, or not all of a pack on. */
+  const switched = (build: string, lib: Library) => {
+    const was = new Map(told.current.map((s) => [s.sha256, isOn(s, build)]));
+    flip(
+      build,
+      lib.skins.filter((s) => was.has(s.sha256) && was.get(s.sha256) !== isOn(s, build)).map((s) => s.sha256),
+    );
+    apply(lib);
+  };
+
   const toggle = async (build: string, which: LibrarySkin[], on: boolean) => {
     // (No room after the fighter's costumes: it can take the place of one.)
     if (on && turnOn(which, skins, build) === "replace") {
@@ -190,17 +203,21 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
       return;
     }
     const turned = which.filter((s) => isOn(s, build) !== on).map((s) => s.sha256);
-    flip(build, turned);
-    let done = 0;
+    if (turned.length === 0) {
+      return;
+    }
+    const { enableSkin, replaceCostume, turnSkins, library } = window.launcher.skins;
     try {
-      for (const sha256 of turned) {
-        const { enableSkin, replaceCostume } = window.launcher.skins;
-        apply(await (build === PPLUS.id ? enableSkin(sha256, on) : replaceCostume(sha256, build, on)));
-        done += 1;
+      const [sha256] = turned;
+      if (turned.length > 1) {
+        switched(build, await turnSkins(turned, build, on));
+      } else {
+        switched(build, await (build === PPLUS.id ? enableSkin(sha256, on) : replaceCostume(sha256, build, on)));
       }
     } catch (e) {
-      flip(build, turned.slice(done));
       failed(e as Error);
+      // (Some of several may be on.)
+      await library().then((lib) => switched(build, lib), failed);
     }
   };
 
@@ -294,7 +311,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               isFull={(which) => turnOn(which, skins, PPLUS.id) === "no"}
               onOpen={(item) => setDetail({ listing: item })}
               onInstall={(item) => install(item)}
-              onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
+              onToggle={(which, on) => toggle(PPLUS.id, which, on)}
               onError={setError}
             />
           ) : tab === "downloaded" ? (
@@ -307,7 +324,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               art={art}
               isChanged={isChanged}
               onOpen={({ sha256 }) => setDetail({ sha256 })}
-              onToggle={(build, which, on) => void toggle(build, which, on)}
+              onToggle={toggle}
               onReplace={replace}
               onPlace={(skin) => setPlacing(skin.sha256)}
               onRemove={remove}
@@ -326,7 +343,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             onBack={() => setDetail(null)}
             onInstall={(shas) => install(listing, shas)}
             onUninstall={remove}
-            onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
+            onToggle={(which, on) => toggle(PPLUS.id, which, on)}
           />
         )}
         {open && (
@@ -341,7 +358,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             builds={builds}
             isChanged={(build) => isChanged(build, open)}
             onBack={() => setDetail(null)}
-            onToggle={(build, on) => void toggle(build, [open], on)}
+            onToggle={(build, on) => toggle(build, [open], on)}
             onReplace={(build, no) => replace(build, open, no)}
             onPlace={() => setPlacing(open.sha256)}
             onRemove={() => remove([open.sha256])}

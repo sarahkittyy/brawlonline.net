@@ -228,9 +228,9 @@ export type SkinsApi = {
   builds(): Promise<BrawlBuild[]>;
   /**
    * Whether each skin may show online in `build` (not Project+), by sha256: in the place of the costume it replaces, or
-   * would. Those that can't be used there are left out.
+   * would. Those that can't be used there are left out. `places`: how many of the build's costumes each may replace.
    */
-  buildOnline(build: string): Promise<Record<string, boolean>>;
+  buildOnline(build: string): Promise<{ online: Record<string, boolean>; places: Record<string, number> }>;
   /** The costumes of `build` a skin may replace. */
   replaceSlots(sha256: string, build: string): Promise<ReplaceSlot[]>;
   /**
@@ -238,6 +238,11 @@ export type SkinsApi = {
    * that build.
    */
   replaceCostume(sha256: string, build: string, on: boolean, no?: number): Promise<Library>;
+  /**
+   * Turns skins on or off in a build, Project+ too. On: as many as it has room for, in their order; none takes another
+   * skin's place.
+   */
+  turnSkins(shas: string[], build: string, on: boolean): Promise<Library>;
   /** Removes these skins. */
   removeSkins(shas: string[]): Promise<Library>;
   /** The pictures of these skins, of the library or of a mod looked at (its `key`). */

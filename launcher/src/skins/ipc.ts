@@ -81,7 +81,7 @@ export const ipc_skinsBuilds = makeEndpoint.main("skins_builds", <EmptyPayload>_
 export const ipc_skinsBuildOnline = makeEndpoint.main(
   "skins_buildOnline",
   <{ build: string }>_,
-  <{ online: Record<string, boolean> }>_,
+  <{ online: Record<string, boolean>; places: Record<string, number> }>_,
 );
 
 export const ipc_skinsReplaceSlots = makeEndpoint.main(
@@ -93,6 +93,12 @@ export const ipc_skinsReplaceSlots = makeEndpoint.main(
 export const ipc_skinsReplace = makeEndpoint.main(
   "skins_replace",
   <{ sha256: string; build: string; on: boolean; no?: number }>_,
+  <Library>_,
+);
+
+export const ipc_skinsTurn = makeEndpoint.main(
+  "skins_turn",
+  <{ shas: string[]; build: string; on: boolean }>_,
   <Library>_,
 );
 

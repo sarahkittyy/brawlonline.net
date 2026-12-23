@@ -35,7 +35,7 @@ type ListProps = {
   isFull: (skins: LibrarySkin[]) => boolean;
   onOpen: (item: ListingItem) => void;
   onInstall: (item: ListingItem) => void;
-  onToggle: (skins: LibrarySkin[], on: boolean) => void;
+  onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
   onError: (message: string) => void;
 };
 
@@ -204,7 +204,7 @@ type CardProps = {
   isFull: (skins: LibrarySkin[]) => boolean;
   onOpen: () => void;
   onInstall: () => void;
-  onToggle: (skins: LibrarySkin[], on: boolean) => void;
+  onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
 };
 
 const ListingCard = ({ item, badge, skins, busy, isFull, onOpen, onInstall, onToggle }: CardProps) => {
