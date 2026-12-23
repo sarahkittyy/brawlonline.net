@@ -81,6 +81,12 @@
   opacity: 0.35;
 }
 
+/* Holds the tooltip, as a full fighter's button is disabled and gets no pointer events. */
+.placeTip {
+  display: grid;
+  min-width: 0;
+}
+
 .placeExtra {
   border-style: dashed;
   border-color: var(--line);

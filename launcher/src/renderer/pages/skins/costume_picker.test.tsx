@@ -47,6 +47,9 @@ describe("the costume picker", () => {
     const { onReplace } = open(mine, [skin("a", { enabled: true }), skin("b", { enabled: true }), mine]);
     expect(screen.getByTestId("place-extra")).toHaveProperty("disabled", true);
     expect(screen.getByTestId("place-extra").textContent).toBe("2 / 2");
+    // Its tooltip shows even so.
+    fireEvent.mouseOver(screen.getByTestId("place-extra").parentElement!);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("New Costume");
     // Costumes that share a file are one choice.
     const group = await screen.findByTestId("place-0");
     expect(group.querySelectorAll("img")).toHaveLength(3);

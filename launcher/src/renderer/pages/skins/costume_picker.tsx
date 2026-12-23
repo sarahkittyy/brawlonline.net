@@ -4,6 +4,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import type { LibrarySkin, ReplaceSlot } from "@skins/types";
 import { clsx } from "clsx";
 import { useEffect, useState } from "react";
@@ -77,23 +78,27 @@ export const CostumePicker = ({ skin, skins, shown, onClose, onExtra, onReplace 
         </IconButton>
       </div>
       <div className={styles.pickerGrid}>
-        <button
-          type="button"
-          className={clsx(styles.place, styles.placeExtra)}
-          aria-pressed={extra}
-          aria-label={skin.name}
-          disabled={full}
-          onClick={onExtra}
-          data-testid="place-extra"
-        >
-          <span className={styles.placeFace}>{face(skin)}</span>
-          <span className={styles.placeBadge}>{extra ? <CheckIcon /> : <AddIcon />}</span>
-          {skin.room !== undefined && (
-            <span className={styles.placeCount}>
-              {used} / {used + skin.room}
-            </span>
-          )}
-        </button>
+        <Tooltip title={Messages.newCostume()}>
+          <span className={styles.placeTip}>
+            <button
+              type="button"
+              className={clsx(styles.place, styles.placeExtra)}
+              aria-pressed={extra}
+              aria-label={Messages.newCostume()}
+              disabled={full}
+              onClick={onExtra}
+              data-testid="place-extra"
+            >
+              <span className={styles.placeFace}>{face(skin)}</span>
+              <span className={styles.placeBadge}>{extra ? <CheckIcon /> : <AddIcon />}</span>
+              {skin.room !== undefined && (
+                <span className={styles.placeCount}>
+                  {used} / {used + skin.room}
+                </span>
+              )}
+            </button>
+          </span>
+        </Tooltip>
         {slots === null && (
           <span className={styles.pickerWait}>
             <CircularProgress size={28} />
