@@ -13,7 +13,7 @@ import { CoverShots } from "./cover_shots";
 import { FighterIcon, FighterPicker } from "./fighter";
 import { InstallButton } from "./install_button";
 import { ListingStats } from "./listing_stats";
-import { CheckedMark, UnusableMark } from "./marks";
+import { CheckedMark, OfflineMark, UnusableMark } from "./marks";
 import { errorText } from "./refusal";
 import { SearchBox } from "./search_box";
 import { SkinSwitch } from "./skin_switch";
@@ -209,6 +209,7 @@ type CardProps = {
 
 const ListingCard = ({ item, badge, skins, busy, room, onOpen, onInstall, onToggle }: CardProps) => {
   const usable = skins?.filter(skinUsable) ?? [];
+  const offline = item.checked === "offline";
   return (
     <div className={styles.card} data-testid="listing-item">
       <button type="button" className={styles.open} aria-label={item.name} onClick={onOpen}>
@@ -219,12 +220,17 @@ const ListingCard = ({ item, badge, skins, busy, room, onOpen, onInstall, onTogg
           <FighterIcon kind={item.kind} size={24} />
         </span>
       )}
+      {offline && (
+        <span className={styles.coverMark}>
+          <OfflineMark text={true} testId="listing-offline" />
+        </span>
+      )}
       <div className={styles.cardText}>
         <span className={styles.cardTitle}>
           <span className={styles.cardName} title={item.name}>
             {item.name}
           </span>
-          <CheckedMark checked={item.checked} />
+          {!offline && <CheckedMark checked={item.checked} />}
         </span>
         <span className={styles.author}>{item.author}</span>
         <span className={styles.cardFoot}>

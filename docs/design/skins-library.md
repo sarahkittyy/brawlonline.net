@@ -138,7 +138,8 @@ deleted before the next mod.
 - The list carries `CHECK_RULES`. A launcher with other rules has no use for it, so a change of the rules
   needs a new run (it checks every mod again) and the new list published with that launcher.
 - The launcher asks for the list at most once an hour and keeps the last one in
-  `<userData>/skins/checked.json`. Without a list nothing is marked and there is no filter.
+  `<userData>/skins/checked.json`. Without either it goes by the list it was built with (`BUILT_IN`), which is
+  what staging has, where nothing serves the website.
 - Opening and installing a mod runs the checks as before (§4.1): the list decides only what is shown.
 
 To bring it up to date (new and changed mods only; a stopped run goes on where it was):
@@ -257,7 +258,7 @@ beside the tabs says "Only you see it."
     entries' links are years old and many are dead.
   - **Verified** (§4.2): mods checked ahead have a mark, and the filter for the verified ones is on at first.
     With it on, further pages load until there are enough to show. A fighter without any verified mod
-    shows them all, with the filter greyed out.
+    shows them all, with the filter greyed out. A mod that plays offline only says so in words on its picture.
 - **Downloaded** (`downloaded.tsx`): the player's skins under their fighters' heads, as tiles or a list, with the
   same fighter popover (only fighters with skins) and search, and the game its switches are for when there are
   more. A pack's skin has the mod's name and its own under it. Remove shows on hover and focus.

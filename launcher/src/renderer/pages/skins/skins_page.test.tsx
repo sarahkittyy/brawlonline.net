@@ -510,6 +510,8 @@ describe("SkinsPage", () => {
       fireEvent.click(screen.getByTestId("skins-verified"));
       expect(names()).toEqual(["Mod 1", "Mod 2", "Mod 3", "Mod 4", "Mod 5"]);
       expect(screen.getAllByTestId("listing-offline")).toHaveLength(1);
+      // (In words, on the card itself.)
+      expect(within(screen.getAllByTestId("listing-item")[0]).getByText("Offline play only.")).toBeTruthy();
       expect(screen.getAllByTestId("listing-unusable")).toHaveLength(1);
     });
 

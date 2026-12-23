@@ -658,6 +658,22 @@
   pointer-events: none;
 }
 
+/* In words on the picture, across from the fighter: seen without pointing at anything. */
+.coverMark {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 72%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .cardText {
   flex: 1;
   display: flex;

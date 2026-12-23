@@ -24,6 +24,8 @@ pub const VERSION: u32 = 1;
 /// How often the published list is asked for again.
 const REFRESH: Duration = Duration::from_secs(60 * 60);
 const MAX_LIST: usize = 8 << 20;
+/// The list as it was when this launcher was built, for when the website has none this launcher can read.
+const BUILT_IN: &str = include_str!("../../../../../website/skins/checked.json");
 
 /// What a mod turned out to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -136,7 +138,7 @@ impl Checked {
         self.held.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// The newest list there is: asked for once an hour, else the one kept.
+    /// The newest list there is: asked for once an hour, else the one kept, else the launcher's own.
     async fn list(&self) -> Option<Arc<CheckedMods>> {
         let _turn = self.asking.lock().await;
         if self.held().asked.is_some_and(|at| at.elapsed() < REFRESH) {
@@ -164,7 +166,7 @@ impl Checked {
             }
             None => {
                 let before = self.held().list.clone();
-                before.or_else(|| std::fs::read(&self.kept).ok().and_then(|j| CheckedMods::read(&j)).map(Arc::new))
+                before.or_else(|| std::fs::read(&self.kept).ok().and_then(|j| CheckedMods::read(&j)).or_else(|| CheckedMods::read(BUILT_IN.as_bytes())).map(Arc::new))
             }
         };
         let mut held = self.held();
@@ -262,6 +264,16 @@ mod tests {
         l.rules += 1;
         assert_eq!(CheckedMods::read(l.write().as_bytes()), None);
         assert_eq!(CheckedMods::read(b"<html>"), None);
+    }
+
+    #[tokio::test]
+    async fn without_the_website_the_launchers_own_list_marks_the_mods() {
+        let own = CheckedMods::read(BUILT_IN.as_bytes()).expect("website/skins/checked.json is of other rules: run check_mods again");
+        let (id, offline) = own.mods.iter().find(|(_, m)| m.standing() == Standing::Offline).unwrap();
+        let dir = std::env::temp_dir().join(format!("ppo-checked-own-{}", std::process::id()));
+        let mut items = vec![item(&id.to_string(), offline.updated)];
+        assert!(Checked::new("http://127.0.0.1:9", &dir).mark(&mut items, &Files).await);
+        assert_eq!(items[0].checked, Some(Standing::Offline));
     }
 
     #[tokio::test]
