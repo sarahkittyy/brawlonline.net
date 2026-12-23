@@ -204,7 +204,7 @@ export const StageView = ({ state, art, place, onBack, onSong }: Props) => {
           <Switch
             size="small"
             checked={playsHere}
-            // (One of the player's that is off is switched on in Custom.)
+            // (One of the player's that is off is switched on in Songs.)
             disabled={row.silent}
             onChange={(_, checked) => void changeMusic({ op: "on", lists, key: row.key, on: checked })}
             inputProps={{ "aria-label": row.title }}

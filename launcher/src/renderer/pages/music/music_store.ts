@@ -13,7 +13,7 @@ import { useSkinsView } from "../skins/skins_store";
 import { MusicMessages as Messages } from "./music_page.messages";
 import { placesOf } from "./stages";
 
-export type MusicView = "stages" | "custom" | "playlists" | "install";
+export type MusicView = "stages" | "songs" | "playlists" | "install";
 
 /**
  * The Music tab's state: the build shown, and what the launcher says of its music after each change. The build and what
@@ -170,7 +170,7 @@ export const songsCame = async (songs: MusicSong[], here: boolean) => {
   useMusic.setState({ pending: true, error: null });
   if (!place) {
     useMusic.setState({
-      view: "custom",
+      view: "songs",
       stage: null,
       playlist: null,
       song: songs.length === 1 ? songs[0].id : null,

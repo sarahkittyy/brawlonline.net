@@ -221,7 +221,7 @@ describe("the Music tab", () => {
   it("an own song's page puts it on a stage with all its layouts", async () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
-    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.click(screen.getByRole("button", { name: "Songs" }));
     fireEvent.click(within(screen.getByTestId("music-song-b2")).getByText("Molgera"));
     fireEvent.click(within(await screen.findByTestId("music-song-page")).getByRole("button", { name: "Battlefield" }));
     await waitFor(() =>
@@ -232,7 +232,7 @@ describe("the Music tab", () => {
   it("an own song's page puts it on every stage", async () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
-    useMusic.setState({ view: "custom", song: "b2" });
+    useMusic.setState({ view: "songs", song: "b2" });
     fireEvent.click(within(await screen.findByTestId("music-song-page")).getByRole("checkbox", { name: "All" }));
     await waitFor(() => expect(changes).toEqual([{ op: "add", lists: everyList(), key: "c:b2" }]));
   });
@@ -243,7 +243,7 @@ describe("the Music tab", () => {
   it("puts a song in several playlists from its row, and in a new one", async () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
-    view("Custom");
+    view("Songs");
     fireEvent.click(screen.getByRole("button", { name: "Playlists: Molgera" }));
     const calm = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Calm" });
     await menu();
@@ -351,9 +351,9 @@ describe("the Music tab", () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
     await (window as any).launcher.music.change("pplus", { op: "playlist", lists: ["Smashville"], id: "p1", on: true });
-    useMusic.setState({ view: "custom", song: "a1" });
+    useMusic.setState({ view: "songs", song: "a1" });
     await songsCame([], false);
-    useMusic.setState({ view: "custom", song: "a1" });
+    useMusic.setState({ view: "songs", song: "a1" });
     const tile = within(await screen.findByTestId("music-song-page")).getByRole("button", { name: "Smashville" });
     expect(tile.getAttribute("aria-pressed")).toBe("false");
     expect(tile.querySelector("u")).toBeTruthy();
@@ -364,14 +364,14 @@ describe("the Music tab", () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
     expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
-    expect(screen.queryByText("Custom")).toBeNull();
+    expect(screen.queryByText("Songs")).toBeNull();
   });
 
   it("has the switch for all of the player's songs over them, and Undo by the line about changes", async () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.click(screen.getByRole("button", { name: "Songs" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "All" }));
     await waitFor(() => expect(changes).toContainEqual({ op: "customOff", off: true }));
     await waitFor(() =>

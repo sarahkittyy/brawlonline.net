@@ -82,12 +82,12 @@ turning it on gives it a normal id.
 ## 2. The page
 
 Music is a tab of the **Skins** page: Install | Downloaded | Textures | Music. Inside it are four views: **Stages**,
-**Custom**, **Playlists**, **Install**, with the page's own search and game picker (the game picked is the one Downloaded and Textures
+**Songs**, **Playlists**, **Install**, with the page's own search and game picker (the game picked is the one Downloaded and Textures
 have too).
 
 The page's one **Import**, **Link** and drop take songs as well as skins and textures, and nobody is asked which it is:
 a song file, a GameBanana sound, or an archive or folder that has songs and no skin. From the Music tab, songs come first
-of what has both. A song brought in while a stage or a playlist is open goes there, else it opens in Custom.
+of what has both. A song brought in while a stage or a playlist is open goes there, else it opens in Songs.
 
 One colour means "yours" everywhere: amber, with the person icon the Skins page uses. Built-in songs are the theme
 colour.
@@ -126,8 +126,8 @@ on all of them, so one song for a whole stage is one choice. Its list has the so
 - **Off** songs are below the line. Dragging a song there, or its switch, turns it off. The last song that is on can't
   be turned off.
 - **Balance**: every song that is on gets the same chance.
-- **Reset to default**: this list as the build ships it. Custom songs leave the list and stay in Custom.
-- **Add**: pick from Custom, import a file, or take a song of another stage.
+- **Reset to default**: this list as the build ships it. Custom songs leave the list and stay in Songs.
+- **Add**: pick from Songs, import a file, or take a song of another stage.
 - A song's menu: One track, Replace, Reset, and for a custom song Edit and Remove. (One track in the menu is the
   two-click way to a single song.)
 
@@ -151,7 +151,7 @@ struck through. Reset on the row undoes it.
   never plays over it. The custom song has a **Last stock** slot for a second file, written as its own `_b`.
 - The built-in file is never overwritten.
 
-### 2.5 Custom (`out/custom.png`, `out/song.png`)
+### 2.5 Songs (`out/custom.png`, `out/song.png`)
 
 Every custom song: play, waveform, author, length, size, the stages it is on, a switch (off everywhere, places
 kept) and remove. **All**, over their switches, turns all of them off for the picked game. Files can be dropped anywhere
@@ -167,7 +167,7 @@ stages it plays on. Clicking stages puts the song on them, and **All** on every 
 A playlist is a list of the player's own songs, for every game. A stage keeps the playlist, not a copy of its songs: a
 song that joins or leaves it does so on every stage that has it.
 
-- **Songs into playlists**: each song in Custom, and its own page, has a button with a tick for every playlist and **New
+- **Songs into playlists**: each song in Songs, and its own page, has a button with a tick for every playlist and **New
   playlist**. The menu stays open, for several. The button is amber when the song is in one.
 - **A playlist's page**: its name, its songs, and the stages it is on, as on a song's page. **Add** lists the player's songs,
   and stays open too.
@@ -292,7 +292,7 @@ costs no disk space beyond the songs.
 ### 5.3 Someone who only replaces songs
 
 A 3-minute song is about 7 MB, so some 120 full-length ones fit in one game. Before that nobody sees anything about room.
-Songs in Custom that are on no list take none.
+Those in Songs that are on no list take none.
 
 ### 5.4 EmissaryRecomp
 

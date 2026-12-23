@@ -31,7 +31,7 @@ import { StagesView } from "./stages_view";
 
 const VIEWS: { id: MusicView; label: () => string }[] = [
   { id: "stages", label: Messages.stages },
-  { id: "custom", label: Messages.custom },
+  { id: "songs", label: Messages.songs },
   { id: "playlists", label: Messages.playlists },
   { id: "install", label: Messages.install },
 ];
@@ -158,7 +158,7 @@ export const MusicPage = () => {
           />
         ) : tab === "stages" ? (
           <StagesView state={state} art={art} places={places} search={search} onOpen={openStage} />
-        ) : tab === "custom" ? (
+        ) : tab === "songs" ? (
           <CustomView state={state} art={art} places={places} search={search} onSong={openSong} />
         ) : tab === "playlists" ? (
           <PlaylistsView state={state} art={art} places={places} search={search} />

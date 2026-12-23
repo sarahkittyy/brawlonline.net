@@ -1,8 +1,8 @@
 export const MusicMessages = {
-  // Reused: stages, custom (stage lists), install, importFile, link, search, newest, installed (skins), add, edit,
+  // Reused: stages, install, importFile, link, search, newest, installed (skins), add, edit,
   // remove, replace, reset, off, name, save, close, all, menu, undo, play, pause, retry.
   stages: () => "Stages",
-  custom: () => "Custom",
+  songs: () => "Songs",
   install: () => "Install",
   importFile: () => "Import file",
   search: () => "Search",
