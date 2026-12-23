@@ -93,7 +93,7 @@ export function createApp({ services }: { services: Services }): {
     {
       // docs/design/skins.md: costume previews rendered by the game, the Project+ HD textures.
       subpath: "skins",
-      title: () => Messages.cosmetics(),
+      title: () => Messages.skins(),
       Component: SkinsPage,
       Icon: CheckroomOutlinedIcon,
       Badge: BetaBadge,

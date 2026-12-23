@@ -11,7 +11,7 @@ import styles from "./sidebar.module.css";
 /** Away from their pages the sidebar's counts are read slowly; their own pages poll faster (the query is shared). */
 const BADGE_POLL_MS = 20_000;
 
-/** Cosmetics is still in beta: a small mark right after its name, not shown folded. */
+/** Skins is still in beta: a small mark right after its name, not shown folded. */
 export const BetaBadge = () => <span className={styles.beta}>{Messages.beta()}</span>;
 
 /** Other Games' public rooms. */

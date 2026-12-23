@@ -14,7 +14,7 @@ export const SkinsPageMessages = {
   // Reused: link (rulesets), offlineOnly (Project Punch).
   link: () => "Link",
   offlineOnly: () => "Offline play only.",
-  // Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets), skins (the sidebar).
+  // Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets).
   openFolder: () => "Open folder",
   clear: () => "Clear",
   search: () => "Search",

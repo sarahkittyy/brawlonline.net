@@ -1,6 +1,6 @@
 # Skins
 
-The launcher's Skins tab (named Cosmetics in the launcher, with a beta mark in the sidebar): a fighter's costumes shown the way the game draws them, walking on a
+The launcher's Skins tab (its page is titled Cosmetics; the sidebar says Skins, with a beta mark): a fighter's costumes shown the way the game draws them, walking on a
 stage; a costume file tried in a slot before it is installed; and the Project+ HD texture pack in
 one click. Branch `skins-preview` (2026-12-13, board card). Not on main and not released.
 
