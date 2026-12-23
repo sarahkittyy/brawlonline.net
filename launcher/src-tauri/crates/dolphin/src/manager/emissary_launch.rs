@@ -5,6 +5,7 @@ use crate::instance::{start_now, DolphinInstance, SpawnOptions};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 use ppo_common::node_path;
+use ppo_common::online_games::PPLUS_ONLINE_GAME;
 use ppo_dolphin_base::config::config::PartialSyncedDolphinSettings;
 use ppo_dolphin_base::config::ini_file::IniFile;
 use ppo_dolphin_base::crash_log::try_keep_emissary_log;
@@ -189,7 +190,9 @@ impl DolphinManager {
                 present_at_copy: false,
             };
             let log = |message: &str| LOG.info(format!("(playback) {message}"));
+            let build = input.folder.as_deref().and_then(|f| ppo_dolphin_mods::plus_family::plus_family_builds().iter().find(|b| b.folder == f).and_then(|b| b.catalog_id.clone()));
             let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
+            self.share_textures(&mut env, sd_card_image, build).await;
             self.write_background_audio(&input.user_data).await;
             if root.starts_with("multiview-") {
                 self.write_multiview_window(&input.user_data, root).await;
@@ -208,6 +211,25 @@ impl DolphinManager {
                 LOG.error(format!("Playing back in Dolphin, not EmissaryRecomp: {}", err.message));
                 None
             }
+        }
+    }
+
+    /// EmissaryRecomp shows the custom textures the netplay Dolphin does, of the build whose card plays, and of the one
+    /// a game switch goes to: the list of their folders and the card it starts with. Nothing while Load Custom Textures
+    /// is off. An older recomp ignores both.
+    async fn share_textures(&self, env: &mut Vec<(String, String)>, sd_card_image: &str, build: Option<String>) {
+        let Some(cards) = self.state().build_cards.clone() else { return };
+        if ppo_dolphin_mods::mod_textures::read_hires_textures_setting(&self.netplay_user_folder()).await != Some(true) {
+            return;
+        }
+        let own = build.unwrap_or_else(|| PPLUS_ONLINE_GAME.to_owned());
+        match cards.texture_folders(Some((own, sd_card_image.to_owned()))).await {
+            Ok(Some(file)) => {
+                set_env(env, "BRAWL_TEXTURE_FOLDERS", file);
+                set_env(env, "BRAWL_TEXTURE_CARD", sd_card_image.to_owned());
+            }
+            Ok(None) => {}
+            Err(err) => LOG.warn(format!("EmissaryRecomp starts without the custom textures: {err}")),
         }
     }
 
@@ -285,6 +307,7 @@ impl DolphinManager {
         };
         let log = |message: &str| LOG.info(message);
         let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
+        self.share_textures(&mut env, sd_card_image, game.catalog_id.clone()).await;
         self.write_background_audio(&input.user_data).await;
         // Dolphin's Controllers window, which the recomp opens over the game (its Controls menu): the
         // netplay Dolphin, on the same User folder, as configureDolphin starts it.

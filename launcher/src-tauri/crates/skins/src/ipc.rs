@@ -15,8 +15,14 @@ pub const SKINS_HD_INSTALL: &str = "skins_hdInstall";
 pub const SKINS_HD_CANCEL: &str = "skins_hdCancel";
 /// `{}` → `{ success: true }`
 pub const SKINS_HD_REMOVE: &str = "skins_hdRemove";
-/// `{ on }` → `{ success: true }`
-pub const SKINS_SET_CUSTOM_TEXTURES: &str = "skins_setCustomTextures";
+/// `{ folder, name, on }` → `{ success: true }`: a pack's switch. `folder` empty: Project+'s HD textures.
+pub const SKINS_TEXTURE_SET: &str = "skins_textureSet";
+/// `{}` → `{ packs: TexturePack[] }`: the player's own (texture_packs.rs).
+pub const SKINS_TEXTURES: &str = "skins_textures";
+/// `{ path, build }` → `{ success: true }`: a folder, zip, RAR or 7z copied in as a pack of `build`, and on.
+pub const SKINS_TEXTURE_IMPORT: &str = "skins_textureImport";
+/// `{ folder, name }` → `{ success: true }`
+pub const SKINS_TEXTURE_REMOVE: &str = "skins_textureRemove";
 /// To the page: `{ progress: HdTexturesProgress }`
 pub const SKINS_HD_PROGRESS: &str = "skins_hdProgress";
 
@@ -37,12 +43,24 @@ pub const SKINS_REPLACE_SLOTS: &str = "skins_replaceSlots";
 pub const SKINS_REPLACE: &str = "skins_replace";
 /// `{ sha256 }` → `{ skins, folder }`
 pub const SKINS_LIBRARY_REMOVE: &str = "skins_libraryRemove";
-/// `{ sha256, kind: "csp" | "stc" | "bp" }` → `{ url: string | null }` (a data: URL)
-pub const SKINS_LIBRARY_PICTURE: &str = "skins_libraryPicture";
+/// `{ shas }` → `{ skins, folder }`: these removed.
+pub const SKINS_LIBRARY_CLEAR: &str = "skins_libraryClear";
+/// `{ shas, looked? }` → `{ pictures: { [sha256]: { csp, stc, bp: { url, own } | null } } }` (data: URLs):
+/// a skin's portrait, stock icon and battle portrait; those it came without are Project+'s of the
+/// costume it stands for (`own` false). `looked`: of a mod looked at (its `key`), not the library's.
+pub const SKINS_LIBRARY_PICTURES: &str = "skins_libraryPictures";
+/// `{}` → `{ skins, cache }`: bytes on disk of the library, and of what is made again when needed
+/// (thumbnails, mods looked at).
+pub const SKINS_DISK: &str = "skins_disk";
+/// `{}` → `{ success: true }`: `cache` emptied.
+pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
 /// `{ kind, page, sort: "popular" | "new", source?: "gamebanana" | "brawlMart" }` →
 /// `{ page: ListingPage }`
 pub const SKINS_LISTING: &str = "skins_listing";
-/// `{ source?, id, name, author? }` → `{ result: ImportResult }`
+/// `{ source?, id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
+/// installed (looked.rs).
+pub const SKINS_LISTING_LOOK: &str = "skins_listingLook";
+/// `{ source?, id, name, author?, shas? }` → `{ result: ImportResult }`. `shas`: only these of it.
 pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
 /// `{ url }`: a link (GameBanana, Brawl Mart, MediaFire, Dropbox, a file) installed.
 pub const SKINS_IMPORT_LINK: &str = "skins_importLink";

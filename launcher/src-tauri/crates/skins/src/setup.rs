@@ -1,6 +1,7 @@
 //! The Skins tab's endpoints. What they need of the Dolphin manager is the `SkinsDolphin` trait.
 
-use crate::hd_textures::{install_hd_textures, installed, remove_hd_textures};
+use crate::hd_textures::{install_hd_textures, installed, remove_hd_textures, PPLUS_HD_PACK};
+use crate::texture_packs;
 use crate::ipc::*;
 use crate::preview_service::{PreviewDeps, SkinPreviewService, SUPERSEDED};
 use crate::types::{HdTexturesPhase, HdTexturesProgress, HdTexturesState, SkinPreviewRequest};
@@ -9,6 +10,7 @@ use ppo_common::node_path;
 use ppo_core::Scope;
 use ppo_dolphin_base::netplay_args::CardOverlay;
 use ppo_dolphin_base::render_queue::RenderDolphin;
+use ppo_dolphin_install::disk_space::ensure_free_space;
 use ppo_dolphin_install::fetch::AbortController;
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
 use serde::Deserialize;
@@ -59,8 +61,48 @@ struct PreviewPayload {
 }
 
 #[derive(Deserialize)]
-struct OnPayload {
+struct TextureSetPayload {
+    folder: String,
+    name: String,
     on: bool,
+}
+
+#[derive(Deserialize)]
+struct TextureImportPayload {
+    path: String,
+    build: String,
+}
+
+#[derive(Deserialize)]
+struct TexturePayload {
+    folder: String,
+    name: String,
+}
+
+/// What the HD textures take unpacked, before they are there to measure.
+const HD_PACK_BYTES: u64 = 602_603_376;
+
+/// Runs file work off the async threads.
+async fn files<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, IpcError> {
+    tokio::task::spawn_blocking(f).await.map_err(|e| IpcError::new(e.to_string()))?.map_err(IpcError::new)
+}
+
+/// A pack's switch: the pack in or out of what the games read, and Dolphin's custom textures on for one
+/// that goes on (the packs that setting kept off stay off).
+async fn set_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, on: bool) -> Result<(), IpcError> {
+    let user = d.netplay_user_folder();
+    let showing = d.custom_textures_on().await;
+    files(move || {
+        if on && !showing {
+            texture_packs::keep_others_off(&user, &folder, &name)?;
+        }
+        texture_packs::move_pack(&user, &folder, &name, on)
+    })
+    .await?;
+    if on && !showing {
+        d.set_custom_textures(true).await.map_err(ipc_error)?;
+    }
+    Ok(())
 }
 
 struct Hd {
@@ -153,7 +195,14 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
         let (h, d) = (h.clone(), d.clone());
         async move {
             let user = d.netplay_user_folder();
-            let state = HdTexturesState { installed: installed(&user), enabled: d.custom_textures_on().await };
+            let showing = d.custom_textures_on().await;
+            let state = files(move || {
+                Ok(match installed(&user) {
+                    Some((dir, on)) => HdTexturesState { installed: true, enabled: on && showing, size: texture_packs::measure(std::path::Path::new(&dir)).1 },
+                    None => HdTexturesState { installed: false, enabled: false, size: HD_PACK_BYTES },
+                })
+            })
+            .await?;
             let progress = h.lock().unwrap().progress.clone();
             Ok(json!({ "state": state, "progress": progress }))
         }
@@ -184,9 +233,13 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
                         sp2(HdTexturesProgress { state: HdTexturesPhase::Installing, current, total, error: None });
                     }
                 };
-                let mut result = install_hd_textures(&user, &signal, &mut on_progress).await;
+                let mut result = match ensure_free_space(&user, HD_PACK_BYTES as f64, "The Project+ HD textures", None).await {
+                    Ok(()) => install_hd_textures(&user, &signal, &mut on_progress).await,
+                    Err(e) => Err(e.message),
+                };
                 if result.is_ok() {
-                    result = d.set_custom_textures(true).await;
+                    let folder = crate::card_list::texture_folder(crate::library::PPLUS);
+                    result = set_pack(&d, folder, PPLUS_HD_PACK.folder.to_owned(), true).await.map_err(|e| e.to_string());
                 }
                 match result {
                     Ok(()) => {
@@ -233,10 +286,57 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
     });
 
     let d = dolphin.clone();
-    registry.handle(SKINS_SET_CUSTOM_TEXTURES, move |OnPayload { on }| {
+    registry.handle(SKINS_TEXTURE_SET, move |TextureSetPayload { folder, name, on }| {
         let d = d.clone();
         async move {
-            d.set_custom_textures(on).await.map_err(ipc_error)?;
+            let (folder, name) = if folder.is_empty() {
+                (crate::card_list::texture_folder(crate::library::PPLUS), PPLUS_HD_PACK.folder.to_owned())
+            } else {
+                (folder, name)
+            };
+            set_pack(&d, folder, name, on).await?;
+            Ok(Success::OK)
+        }
+    });
+
+    let d = dolphin.clone();
+    registry.handle(SKINS_TEXTURES, move |_: Empty| {
+        let d = d.clone();
+        async move {
+            let (user, showing) = (d.netplay_user_folder(), d.custom_textures_on().await);
+            let packs = files(move || Ok(texture_packs::list(&user, showing))).await?;
+            Ok(json!({ "packs": packs }))
+        }
+    });
+
+    let d = dolphin.clone();
+    let builds = deps.builds.clone();
+    registry.handle(SKINS_TEXTURE_IMPORT, move |TextureImportPayload { path, build }| {
+        let (d, builds) = (d.clone(), builds.clone());
+        async move {
+            if build != crate::library::PPLUS && !builds().iter().any(|b| b.id == build) {
+                return Err(ipc_error("This game is not installed.".into()));
+            }
+            let user = d.netplay_user_folder();
+            let folder = crate::card_list::texture_folder(&build);
+            let handle = tokio::runtime::Handle::current();
+            let u = user.clone();
+            let name = files(move || {
+                let room = |bytes: u64| handle.block_on(ensure_free_space(&u, bytes as f64, "The textures", None)).map_err(|e| e.message);
+                texture_packs::import(&u, &build, std::path::Path::new(&path), &room)
+            })
+            .await?;
+            LOG.info(format!("Texture pack added: {folder}/{name}"));
+            set_pack(&d, folder, name, true).await?;
+            Ok(Success::OK)
+        }
+    });
+
+    let d = dolphin.clone();
+    registry.handle(SKINS_TEXTURE_REMOVE, move |TexturePayload { folder, name }| {
+        let user = d.netplay_user_folder();
+        async move {
+            files(move || texture_packs::remove(&user, &folder, &name)).await?;
             Ok(Success::OK)
         }
     });

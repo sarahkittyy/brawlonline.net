@@ -1,3 +1,4 @@
+import { formatBytes } from "@common/disk_space";
 import { characterStockKeys } from "@common/game_characters";
 import BlockIcon from "@mui/icons-material/Block";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -30,6 +31,7 @@ import type {
   ListingSort,
   ListingSource,
   ReplaceSlot,
+  SkinsDisk,
 } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { clsx } from "clsx";
@@ -37,6 +39,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CharacterIcon } from "@/components/profile/character_icon";
 
+import { PPLUS } from "./builds";
+import { ClearMenu } from "./clear_menu";
+import { ListingDetails } from "./listing_details";
+import { refusalText } from "./refusal";
+import { SkinPictureRow, useSkinPictures } from "./skin_pictures";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { VirtualGrid } from "./virtual_grid";
@@ -46,6 +53,8 @@ export type LibraryView = "tiles" | "list";
 
 /** A tile, and a row of the list. */
 const TILE = { width: 168, height: 236 };
+/** A skin's tile has its pictures too. */
+const SKIN_TILE_HEIGHT = 292;
 const ROW = { height: 64 };
 const GAP = 10;
 
@@ -57,9 +66,6 @@ type Props = {
   /** Stock icons are in the asset cache (else the fighters' names show). */
   icons: boolean;
 };
-
-/** Project+, where a skin is a costume of its own; in every other build it replaces one of the build's. */
-const PPLUS: BrawlBuild = { id: "pplus", name: "Project+" };
 
 /** The Install list's sources, by the sites' own names. */
 const SOURCES: { source: ListingSource; label: string }[] = [
@@ -89,12 +95,6 @@ const ClientSideMark = () => (
   </Tooltip>
 );
 
-/** Why an import added nothing, in a line. */
-const refusalText = (result: ImportResult) => {
-  const r = result.refused[0];
-  return !r || r.reason === "noCostume" ? Messages.noCostume() : r.detail;
-};
-
 /**
  * The player's skins (docs/design/skins-library.md): Install (a site's skins of the fighter, a page at a time as
  * the list scrolls) and Downloaded (the library, every fighter's), as tiles or a list. A switch turns a skin on: it
@@ -114,6 +114,7 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
   const [build, setBuild] = useState(PPLUS.id);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [disk, setDisk] = useState<SkinsDisk>({ skins: 0, cache: 0 });
   const fileInput = useRef<HTMLInputElement>(null);
 
   const apply = useCallback((lib: { skins: LibrarySkin[]; folder: string }) => {
@@ -125,6 +126,9 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
     void window.launcher.skins.library().then(apply);
     void window.launcher.skins.builds().then(setBuilds);
   }, [apply]);
+
+  const measure = useCallback(() => void window.launcher.skins.disk().then(setDisk), []);
+  useEffect(measure, [measure, skins]);
 
   const added = (result: ImportResult) => {
     if (result.added.length === 0) {
@@ -179,6 +183,12 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
       .then(apply)
       .catch((e: Error) => setError(e.message));
 
+  const removeAll = (shas: string[]) =>
+    void window.launcher.skins
+      .removeSkins(shas)
+      .then(apply)
+      .catch((e: Error) => setError(e.message));
+
   const ordered = useMemo(() => [...skins].sort((a, b) => a.kind - b.kind || a.addedAt - b.addedAt), [skins]);
   const installedItems = useMemo(
     () => new Set(skins.flatMap((s) => (skinSourceKey(s) ? [skinSourceKey(s)!] : []))),
@@ -200,7 +210,11 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
             data-testid="skins-tab-downloaded"
             label={
               <span>
-                {Messages.downloaded()} <span className={styles.count}>{skins.length}</span>
+                {Messages.downloaded()}{" "}
+                <span className={styles.count}>
+                  {skins.length}
+                  {disk.skins > 0 && ` · ${formatBytes(disk.skins)}`}
+                </span>
               </span>
             }
           />
@@ -241,6 +255,14 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
         >
           <ViewListIcon fontSize="small" />
         </IconButton>
+        {tab === "downloaded" && (
+          <ClearMenu
+            skins={skins}
+            disk={disk}
+            onRemove={removeAll}
+            onClearCache={() => void window.launcher.skins.clearCache().then(measure)}
+          />
+        )}
         <Tooltip title={Messages.importFile()}>
           <span>
             <IconButton size="small" disabled={importing} onClick={() => fileInput.current?.click()}>
@@ -287,6 +309,8 @@ export const SkinsLibrary = ({ kind, onPreview, icons }: Props) => {
           kind={kind}
           view={view}
           installed={installedItems}
+          skins={skins}
+          onPreview={onPreview}
           onInstalled={added}
           onError={(e) => setError(e)}
         />
@@ -388,18 +412,14 @@ const Downloaded = ({
   onPreview,
 }: DownloadedProps) => {
   const { thumbs, want } = useThumbnails();
-  const usable = useMemo(() => skins.filter(skinUsable), [skins]);
+  const { pictures, want: wantPictures } = useSkinPictures();
   const shown = useCallback(
-    (first: number, end: number) =>
-      want(
-        skins
-          .slice(first, end)
-          .filter(skinUsable)
-          .map((s) => s.sha256),
-      ),
-    // (`usable` changes with `skins`.)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [skins, want, usable],
+    (first: number, end: number) => {
+      const inView = skins.slice(first, end);
+      want(inView.filter(skinUsable).map((s) => s.sha256));
+      wantPictures(inView.map((s) => s.sha256));
+    },
+    [skins, want, wantPictures],
   );
 
   const tile = (skin: LibrarySkin) => {
@@ -467,6 +487,7 @@ const Downloaded = ({
             {skin.name}
           </span>
         </div>
+        <SkinPictureRow pictures={pictures[skin.sha256]} />
         <div className={styles.itemActions}>{actions}</div>
       </div>
     );
@@ -476,7 +497,7 @@ const Downloaded = ({
     <VirtualGrid
       items={skins}
       width={view === "tiles" ? TILE.width : 0}
-      height={view === "tiles" ? TILE.height : ROW.height}
+      height={view === "tiles" ? SKIN_TILE_HEIGHT : ROW.height}
       gap={GAP}
       itemKey={(s) => s.sha256}
       render={tile}
@@ -490,6 +511,8 @@ type InstallProps = {
   view: LibraryView;
   /** What the library has, by `sourceKey`. */
   installed: Set<string>;
+  skins: LibrarySkin[];
+  onPreview: (skin: LibrarySkin, file: string) => void;
   onInstalled: (result: ImportResult) => Promise<void>;
   onError: (message: string) => void;
 };
@@ -498,7 +521,10 @@ type InstallProps = {
  * A fighter's skins to install, GameBanana's or Brawl Mart's, the next page fetched as the list's end comes into view.
  * A link from anywhere else is installed the same way.
  */
-const Install = ({ kind, view, installed, onInstalled, onError }: InstallProps) => {
+const Install = ({ kind, view, installed, skins, onPreview, onInstalled, onError }: InstallProps) => {
+  /** The entry whose costumes show (listing_details.tsx). */
+  const [open, setOpen] = useState<ListingItem | null>(null);
+  const have = useMemo(() => new Set(skins.map((s) => s.sha256)), [skins]);
   const [source, setSource] = useState<ListingSource>("gamebanana");
   const [sort, setSort] = useState<ListingSort>("popular");
   const [items, setItems] = useState<ListingItem[]>([]);
@@ -576,9 +602,14 @@ const Install = ({ kind, view, installed, onInstalled, onError }: InstallProps) 
     const key = sourceKey(item.source, item.id);
     return (
       <div className={view === "tiles" ? styles.tile : styles.row} data-testid="listing-item">
-        <div className={clsx(styles.thumb, styles.cover)}>
+        <button
+          type="button"
+          className={clsx(styles.thumb, styles.cover)}
+          aria-label={item.name}
+          onClick={() => setOpen(item)}
+        >
           {item.thumb && <img src={item.thumb} alt="" loading="lazy" draggable={false} />}
-        </div>
+        </button>
         <div className={styles.itemText}>
           <span className={styles.itemName} title={item.name}>
             {item.name}
@@ -662,6 +693,18 @@ const Install = ({ kind, view, installed, onInstalled, onError }: InstallProps) 
         render={tile}
         onShown={shown}
       />
+      {open && (
+        <ListingDetails
+          item={open}
+          have={have}
+          onClose={() => setOpen(null)}
+          onInstalled={onInstalled}
+          onPreview={(skin, file) => {
+            setOpen(null);
+            onPreview(skin, file);
+          }}
+        />
+      )}
     </>
   );
 };

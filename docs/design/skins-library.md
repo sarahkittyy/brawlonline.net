@@ -107,6 +107,15 @@ These run on import, against the stock costume of the base slot on the player's 
   pictures moved along). A skin now refused is turned off. Each
   skin is checked once per rules and basis.
 
+### 4.1 Looked at before installing (`looked.rs`)
+
+Clicking a mod in the listing downloads it and puts it through everything an install does, into a small
+library of its own: `<userData>/skins/looked/<source>-<mod>-<file>/`. The page then shows each costume
+in it with the checks' verdict and its pictures, and installs all of them or the chosen ones from
+there, with no second download. A mod's file never changes under its id, so it is looked at once per
+machine, and its skins are checked again when the rules or the card change (§4). All of them together keep
+to 128 MB; the ones opened longest ago go first.
+
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
 The library shows each skin as the game draws it, using the same reasoning as the live preview
@@ -168,6 +177,14 @@ button stops it, so the 700 MB Dolphin runs only while someone is looking.
   library show "Installed".
 - A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only.").
 - Tiles or list view; import is an icon button.
+- **A skin's pictures** (`skin_pictures.tsx`): its CSS portrait, stock icon and battle portrait, in the
+  library and in a mod's dialog. A picture the mod has shows as it is. For one it lacks, the
+  costume's own picture shows dimmed: it is what the game shows (`stock_pictures.rs` reads it from the card).
+- **A mod's dialog** (`listing_details.tsx`): opened by clicking its picture in the listing (§4.1).
+- **Texture packs** (skins.md §4): the HD textures and the player's own, each with a switch, its size and
+  Remove.
+- **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
+  skins, or the cache (pictures and looked-at mods, both made again when needed).
 - Both tabs use `VirtualGrid`, so only the rows in view are in the DOM. Pictures are requested for
   those rows only, and the listing loads more pages on scroll. The listing's images use
   `loading="lazy"` and only come from `images.gamebanana.com`.
@@ -224,7 +241,7 @@ model, so it can't replace the overlay. Every Brawl build has the game ID RSBE01
 `Load/Textures/RSBE01`. A build now has its own folder beside it, `Load/Textures/RSBE01-<id>`
 (`RSBE01-pplus`, `RSBE01-cobalt-x`, ...; the list's `textures`), whose textures are found first. The
 shared folder still applies to every build, so nothing a player has there is lost. The Project+ HD
-pack installs into `RSBE01-pplus`.
+pack installs into `RSBE01-pplus`. The player's own packs and EmissaryRecomp: skins.md §4.1 and §4.2.
 
 ## 8. Online
 
@@ -283,6 +300,7 @@ card through its own file layer, has no overlay.
   - blank-stage editing, including the nested packed ARC
   - keying and the cache
   - multipart reading
+  - texture packs, mods looked at, and the costumes' own pictures
   - GameBanana parsing
 - `harness/tests/test_skin_library.py` (slow, in game) checks that extra slots appear on the CSS
   and that a match loads the skin's file number.
@@ -478,14 +496,34 @@ and `picture_matches` now read names as words: the kind from the name (`stc`, `s
 `icon`, `InfStc`; `csp`, `MenSelchrFaceB`; `bp`, `portrait`, `battle`, `InfFace`) or from a folder
 that names one kind only, HD versions left out; a numbered costume takes the picture with its
 number (`Fox_06_CSP.png`), and the game's texture names give the slot (`InfStc.061`: CharNo*10 +
-slot + 1, or cosmetic*50 + slot + 1).
+slot + 1, or cosmetic*50 + slot + 1). A picture no costume matches in full goes to the one
+costume whose variant has its word (`0Xcat_CSP` to `0X [CatShine]`), and to none when two do. Of several
+pictures for one costume, one of the game's own size wins over the pack's larger renders.
 
 On the 13 sample mods: 23 of 33 safe costumes have a CSP, 17 a stock icon, 21 a battle portrait.
 Sizes: CSP 7.4-49.3 KB (average 40.6), stock icon 1.0-2.1 KB, portrait 7.1-8.4 KB. The 10 with
 none: Adventure Fox's archive has only the costume, and Karas Knight's pictures are renders in a
-separate pack. Not done: pictures made from the game's render for such skins.
+separate pack. For those the page shows the costume's own pictures (§6). Not done: pictures made from the game's render for such skins.
 
-### 11.3 Fixes
+### 11.3 A list of checked mods (proposed, not built)
+
+The page can't say while browsing whether a mod will work: it finds out when the mod is opened (§4.1). A
+list made ahead would tell it. On 27 of the most downloaded mods of six fighters (22 December):
+
+| | |
+| --- | --- |
+| Every costume safe online | 8 mods |
+| Offline play only (another skeleton) | 15 mods |
+| Nothing usable (over the memory limit, or no costume) | 4 mods |
+| Download | 268 MB, 10 MB a mod on average (the median is 6) |
+| Check | about 2 s a costume and core, most of it packing |
+
+GameBanana has about 1,500 fighter skins, so a first pass is about 15 GB and an hour or two on one PC, and
+afterwards only new files. The mods aren't kept or hosted: the result is a JSON file of verdicts per file
+id (fighter, costumes, online or not, which pictures), around 100 KB packed. The launcher's own check
+stays the one that decides, as a mod's file id is all the list knows it by.
+
+### 11.4 Fixes
 
 - Skins checked again (§4): a skin added before a card or disc was set stayed offline only.
 - The library's tabs keep whole labels (the toolbar wraps); without the game's icons the fighter

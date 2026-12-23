@@ -192,7 +192,7 @@ pub fn picture_suffix(kind: &str) -> Option<&'static str> {
 }
 
 /// Why an import added nothing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "reason")]
 pub enum ImportRefusal {
     /// No costume of a fighter this build has.
@@ -202,12 +202,32 @@ pub enum ImportRefusal {
 }
 
 /// What one import did.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportResult {
     /// The skins added (or already there).
     pub added: Vec<LibrarySkin>,
     pub refused: Vec<ImportRefusal>,
+}
+
+/// `make` of each of `all`, in order, on half the computer's cores (4 at most: a game may be running).
+fn on_some_cores<T: Sync, R: Send>(all: &[T], make: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4).min(all.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let made = std::sync::Mutex::new(Vec::with_capacity(all.len()));
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(one) = all.get(i) else { return };
+                let r = make(i, one);
+                made.lock().unwrap_or_else(|e| e.into_inner()).push((i, r));
+            });
+        }
+    });
+    let mut made = made.into_inner().unwrap_or_else(|e| e.into_inner());
+    made.sort_by_key(|m| m.0);
+    made.into_iter().map(|m| m.1).collect()
 }
 
 impl Library {
@@ -335,11 +355,14 @@ impl Library {
         let several = found.len() > 1;
         ppo_common::fs_stat::create_dir_all(self.files())
             .map_err(|e| format!("Could not make the skins folder: {e}"))?;
-        for f in found {
-            // Kept LZ77-packed, as the game's own costumes are (most then fit online), and aligned
-            // with the stock skeleton when only float noise kept it off (pack.rs prepare_costume).
-            let base_slot = base_slot_for(vol.as_ref(), f.fighter, &f.variant);
-            let (pac, report) = prepare_costume(&f.pac, &f.path, f.fighter, base_slot, stock.as_ref().map(|s| s as &dyn Stock));
+        let base_slots: Vec<u32> = found.iter().map(|f| base_slot_for(vol.as_ref(), f.fighter, &f.variant)).collect();
+        // Kept LZ77-packed, as the game's own costumes are (most then fit online), and aligned with the
+        // stock skeleton when only float noise kept it off (pack.rs prepare_costume). Packing takes
+        // about 2 s a costume, so several are made at once.
+        let prepared = on_some_cores(&found, |i, f| {
+            prepare_costume(&f.pac, &f.path, f.fighter, base_slots[i], stock.as_ref().map(|s| s as &dyn Stock))
+        });
+        for ((f, base_slot), (pac, report)) in found.into_iter().zip(base_slots).zip(prepared) {
             let costume = match read_costume(&pac) {
                 Ok(c) => c,
                 Err(detail) => {
@@ -563,6 +586,35 @@ impl Library {
             .ok_or("No such skin")?
             .name = name.to_string();
         self.save()
+    }
+
+    /// Adds skins of another library (looked.rs), these or all: what is here of them now.
+    pub fn take(&mut self, from: &Library, shas: Option<&[String]>) -> Result<Vec<LibrarySkin>, String> {
+        let mut out = Vec::new();
+        ppo_common::fs_stat::create_dir_all(self.files()).map_err(|e| format!("Could not make the skins folder: {e}"))?;
+        for skin in from.all().iter().filter(|s| shas.is_none_or(|w| w.contains(&s.sha256))) {
+            if self.get(&skin.sha256).is_none() {
+                std::fs::copy(from.pac_path(&skin.sha256), self.pac_path(&skin.sha256)).map_err(|e| format!("Could not save the skin: {e}"))?;
+                for kind in ["csp", "stc", "bp"] {
+                    if let (Some(a), Some(b)) = (from.picture_path(&skin.sha256, kind), self.picture_path(&skin.sha256, kind)) {
+                        let _ = std::fs::copy(a, b);
+                    }
+                }
+                self.skins.push(LibrarySkin { added_at: now_ms(), ..skin.clone() });
+            }
+            out.extend(self.get(&skin.sha256).cloned());
+        }
+        self.save()?;
+        Ok(out)
+    }
+
+    /// Removes these skins and their files.
+    pub fn remove_all(&mut self, shas: &[String]) -> Result<(), String> {
+        let gone: Vec<String> = self.skins.iter().filter(|s| shas.contains(&s.sha256)).map(|s| s.sha256.clone()).collect();
+        for sha in &gone {
+            self.remove(sha)?;
+        }
+        Ok(())
     }
 
     /// Removes a skin and its files.

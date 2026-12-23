@@ -1,0 +1,205 @@
+import { formatBytes } from "@common/disk_space";
+import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import FolderOpenIcon from "@mui/icons-material/FolderOpen";
+import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
+import LinearProgress from "@mui/material/LinearProgress";
+import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
+import Switch from "@mui/material/Switch";
+import Tooltip from "@mui/material/Tooltip";
+import type { BrawlBuild, HdTexturesProgress, HdTexturesState, TexturePack } from "@skins/types";
+import { useCallback, useEffect, useState } from "react";
+
+import { PPLUS } from "./builds";
+import { SkinsPageMessages as Messages } from "./skins_page.messages";
+import styles from "./skins_page.module.css";
+
+const ARCHIVES = ["zip", "rar", "7z"];
+
+/**
+ * Packs of custom textures (docs/design/skins.md §4), each with a switch: Project+'s HD textures, installed in one
+ * click, and the player's own, a folder or an archive put in for one game. They show in Dolphin, replays and
+ * EmissaryRecomp from the next game start.
+ */
+export const TexturePacks = () => {
+  const [packs, setPacks] = useState<TexturePack[]>([]);
+  const [builds, setBuilds] = useState<BrawlBuild[]>([]);
+  /** The game a pack is put in for. */
+  const [build, setBuild] = useState(PPLUS.id);
+  const [hd, setHd] = useState<HdTexturesState | null>(null);
+  const [progress, setProgress] = useState<HdTexturesProgress>({ state: "idle", current: 0, total: 0 });
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const [{ progress: p, ...state }, own] = await Promise.all([
+      window.launcher.skins.hdTexturesState(),
+      window.launcher.skins.texturePacks(),
+    ]);
+    setHd(state);
+    setProgress(p);
+    setPacks(own);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    void window.launcher.skins.builds().then(setBuilds);
+    return window.launcher.skins.onHdTexturesProgress((p) => {
+      setProgress(p);
+      if (p.state !== "installing") {
+        void refresh();
+      }
+    });
+  }, [refresh]);
+
+  const run = (work: Promise<void>) => {
+    setError(null);
+    return work.catch((e: Error) => setError(e.message)).then(refresh);
+  };
+
+  const add = async (from: "file" | "folder") => {
+    const picked = await window.launcher.common.showOpenDialog(
+      from === "file"
+        ? { properties: ["openFile"], filters: [{ name: ARCHIVES.join(", "), extensions: ARCHIVES }] }
+        : { properties: ["openDirectory"] },
+    );
+    const path = picked.filePaths[0];
+    if (picked.canceled || !path) {
+      return;
+    }
+    setImporting(true);
+    await run(window.launcher.skins.importTexturePack(path, build)).finally(() => setImporting(false));
+  };
+
+  if (!hd) {
+    return null;
+  }
+  const installing = progress.state === "installing";
+  const gameName = (id: string) => [PPLUS, ...builds].find((b) => b.id === id)?.name ?? id;
+
+  return (
+    <div className={styles.packs} data-testid="texture-packs">
+      <div className={styles.pack} data-testid="hd-textures">
+        <span className={styles.packName}>{Messages.hdTextures()}</span>
+        {installing ? (
+          <>
+            <LinearProgress
+              className={styles.progress}
+              variant={progress.total > 0 ? "determinate" : "indeterminate"}
+              value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
+            />
+            <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
+              {Messages.cancel()}
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className={styles.packMeta}>{formatBytes(hd.size)}</span>
+            {hd.installed ? (
+              <PackActions
+                name={Messages.hdTextures()}
+                enabled={hd.enabled}
+                onToggle={(on) => void run(window.launcher.skins.setHdTextures(on))}
+                onRemove={() => void run(window.launcher.skins.removeHdTextures())}
+              />
+            ) : (
+              <Button variant="contained" size="small" onClick={() => void window.launcher.skins.installHdTextures()}>
+                {progress.state === "error" ? Messages.retry() : Messages.install()}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+      {packs.map((pack) => (
+        <div key={`${pack.folder}/${pack.name}`} className={styles.pack} data-testid="texture-pack">
+          <span className={styles.packName} title={pack.name}>
+            {pack.name}
+          </span>
+          {pack.build && builds.length > 0 && <span className={styles.packMeta}>{gameName(pack.build)}</span>}
+          <span className={styles.packMeta}>{formatBytes(pack.size)}</span>
+          <PackActions
+            name={pack.name}
+            enabled={pack.enabled}
+            onToggle={(on) => void run(window.launcher.skins.setTexturePack(pack, on))}
+            onRemove={pack.own ? () => void run(window.launcher.skins.removeTexturePack(pack)) : undefined}
+            onOpen={() => void window.launcher.shell.openPath(pack.path)}
+          />
+        </div>
+      ))}
+      {progress.state === "error" && <Alert severity="error">{progress.error}</Alert>}
+      {error && (
+        <Alert severity="error" onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      <div className={styles.packAdd}>
+        {builds.length > 0 && (
+          <Select
+            size="small"
+            variant="standard"
+            disableUnderline={true}
+            value={build}
+            onChange={(e) => setBuild(e.target.value)}
+            inputProps={{ "data-testid": "texture-build" }}
+          >
+            {[PPLUS, ...builds].map((b) => (
+              <MenuItem key={b.id} value={b.id}>
+                {b.name}
+              </MenuItem>
+            ))}
+          </Select>
+        )}
+        {importing ? (
+          <CircularProgress size={18} />
+        ) : (
+          <>
+            <Tooltip title={Messages.importFile()}>
+              <IconButton size="small" aria-label={Messages.importFile()} onClick={() => void add("file")}>
+                <UploadFileOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title={Messages.importFolder()}>
+              <IconButton size="small" aria-label={Messages.importFolder()} onClick={() => void add("folder")}>
+                <CreateNewFolderOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+type PackActionsProps = {
+  name: string;
+  enabled: boolean;
+  onToggle: (on: boolean) => void;
+  /** Absent: the player put it there by hand, and only they delete it. */
+  onRemove?: () => void;
+  onOpen?: () => void;
+};
+
+const PackActions = ({ name, enabled, onToggle, onRemove, onOpen }: PackActionsProps) => (
+  <>
+    <Switch size="small" checked={enabled} onChange={(_, on) => onToggle(on)} inputProps={{ "aria-label": name }} />
+    {onOpen && (
+      <Tooltip title={Messages.openFolder()}>
+        <IconButton size="small" aria-label={Messages.openFolder()} onClick={onOpen}>
+          <FolderOpenIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    )}
+    {onRemove && (
+      <Tooltip title={Messages.remove()}>
+        <IconButton size="small" aria-label={Messages.remove()} onClick={onRemove}>
+          <DeleteOutlineIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    )}
+  </>
+);

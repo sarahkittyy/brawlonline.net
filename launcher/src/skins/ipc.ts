@@ -10,9 +10,13 @@ import type {
   ListingPage,
   ListingSort,
   ListingSource,
+  LookedMod,
   ReplaceSlot,
+  SkinPictures,
   SkinPreviewRequest,
   SkinPreviewResult,
+  SkinsDisk,
+  TexturePack,
 } from "./types";
 
 export const ipc_skinsSlotCount = makeEndpoint.main("skins_slotCount", <{ kind: number }>_, <{ count: number }>_);
@@ -37,9 +41,24 @@ export const ipc_skinsHdCancel = makeEndpoint.main("skins_hdCancel", <EmptyPaylo
 
 export const ipc_skinsHdRemove = makeEndpoint.main("skins_hdRemove", <EmptyPayload>_, <SuccessPayload>_);
 
-export const ipc_skinsSetCustomTextures = makeEndpoint.main(
-  "skins_setCustomTextures",
-  <{ on: boolean }>_,
+/** `folder` empty: Project+'s HD textures. */
+export const ipc_skinsTextureSet = makeEndpoint.main(
+  "skins_textureSet",
+  <{ folder: string; name: string; on: boolean }>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_skinsTextures = makeEndpoint.main("skins_textures", <EmptyPayload>_, <{ packs: TexturePack[] }>_);
+
+export const ipc_skinsTextureImport = makeEndpoint.main(
+  "skins_textureImport",
+  <{ path: string; build: string }>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_skinsTextureRemove = makeEndpoint.main(
+  "skins_textureRemove",
+  <{ folder: string; name: string }>_,
   <SuccessPayload>_,
 );
 
@@ -75,11 +94,17 @@ export const ipc_skinsReplace = makeEndpoint.main(
   <Library>_,
 );
 
-export const ipc_skinsLibraryPicture = makeEndpoint.main(
-  "skins_libraryPicture",
-  <{ sha256: string; kind: string }>_,
-  <{ url: string | null }>_,
+export const ipc_skinsLibraryClear = makeEndpoint.main("skins_libraryClear", <{ shas: string[] }>_, <Library>_);
+
+export const ipc_skinsLibraryPictures = makeEndpoint.main(
+  "skins_libraryPictures",
+  <{ shas: string[]; looked?: string }>_,
+  <{ pictures: Record<string, SkinPictures> }>_,
 );
+
+export const ipc_skinsDisk = makeEndpoint.main("skins_disk", <EmptyPayload>_, <SkinsDisk>_);
+
+export const ipc_skinsClearCache = makeEndpoint.main("skins_clearCache", <EmptyPayload>_, <SuccessPayload>_);
 
 export const ipc_skinsListing = makeEndpoint.main(
   "skins_listing",
@@ -87,9 +112,15 @@ export const ipc_skinsListing = makeEndpoint.main(
   <{ page: ListingPage }>_,
 );
 
+export const ipc_skinsListingLook = makeEndpoint.main(
+  "skins_listingLook",
+  <{ source: ListingSource; id: string; name: string; author?: string }>_,
+  <LookedMod>_,
+);
+
 export const ipc_skinsListingInstall = makeEndpoint.main(
   "skins_listingInstall",
-  <{ source: ListingSource; id: string; name: string; author?: string }>_,
+  <{ source: ListingSource; id: string; name: string; author?: string; shas?: string[] }>_,
   <{ result: ImportResult }>_,
 );
 

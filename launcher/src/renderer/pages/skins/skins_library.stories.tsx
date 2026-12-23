@@ -1,10 +1,12 @@
-import type { LibrarySkin, ListingItem, SkinsApi } from "@skins/types";
+import type { LibrarySkin, ListingItem, SkinPictures, SkinsApi } from "@skins/types";
 
 import { SkinsLibrary } from "./skins_library";
 
 // The library's thumbnails are made by the game (ppo-skins thumbnail_service.rs), so here the tiles show the
 // fighters' icons unless THUMBS names pictures to show (a folder served with the stories).
 const THUMBS: Record<string, string> = {};
+/** Skins' pictures, named the same way. */
+const PICTURES: Record<string, SkinPictures> = {};
 
 const skin = (n: number, name: string, kind: number, over: Partial<LibrarySkin> = {}): LibrarySkin => ({
   sha256: n.toString(16).padStart(64, "0"),
@@ -80,6 +82,25 @@ const stub: Partial<SkinsApi> = {
   },
   async importSkins() {
     return { added: [], refused: [{ reason: "noCostume" }] };
+  },
+  async removeSkins() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async skinPictures(shas) {
+    return Object.fromEntries(shas.map((s) => [s, PICTURES[s] ?? { csp: null, stc: null, bp: null }]));
+  },
+  async disk() {
+    return { skins: 27_400_000, cache: 41_000_000 };
+  },
+  async clearCache() {},
+  async lookAtListing(item) {
+    const skins = [
+      skin(100, item.name, 0, { checks: SAFE, hasCsp: true, hasStc: true }),
+      skin(101, `${item.name} (Tall)`, 0, {
+        checks: { bones: "different", unpacked: 1, fits: true, verdict: "offlineOnly", findings: ["skeleton"] },
+      }),
+    ];
+    return { key: "x", folder: "C:/skins/looked", result: { added: skins, refused: [] } };
   },
   async listing() {
     return { items: LISTING, more: false };

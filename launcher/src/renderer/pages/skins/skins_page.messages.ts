@@ -16,6 +16,9 @@ export const SkinsPageMessages = {
   // Reused: link (rulesets), offlineOnly (Project Punch).
   link: () => "Link",
   offlineOnly: () => "Offline play only.",
+  // Reused: openFolder (settings), clear (mods).
+  openFolder: () => "Open folder",
+  clear: () => "Clear",
   // New (card 2202).
   downloaded: () => "Downloaded",
   tiles: () => "Tiles",
@@ -24,4 +27,10 @@ export const SkinsPageMessages = {
   noCostume: () => "No costume of a fighter found.",
   // New, phase 2 (card 2202).
   clientSide: () => "Only you see it.",
+  // New (card 2305).
+  importFolder: () => "Import folder",
+  preview: () => "Preview",
+  removeOff: (count: number) => `Remove skins that are off (${count})`,
+  removeAll: (count: number) => `Remove all skins (${count})`,
+  clearCache: (size: string) => `Clear cache (${size})`,
 };

@@ -2,14 +2,10 @@ import { characterStockKeys } from "@common/game_characters";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
-import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
-import LinearProgress from "@mui/material/LinearProgress";
-import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import { PREVIEW_KINDS } from "@skins/kinds";
-import type { HdTexturesProgress, HdTexturesState } from "@skins/types";
 import { clsx } from "clsx";
 import { useEffect, useRef, useState } from "react";
 
@@ -18,12 +14,13 @@ import { CharacterIcon, useHasStockIcons } from "@/components/profile/character_
 import { SkinsLibrary } from "./skins_library";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
+import { TexturePacks } from "./texture_packs";
 
 /**
  * The Skins tab (docs/design/skins.md, docs/design/skins-library.md): the player's skins (Install and Downloaded,
  * skins_library.tsx); a fighter's costumes as the game shows them, walking on a stage (a preview match in the render
  * Dolphin, started by a pick and stopped when closed, its picture live; a pick swaps the fighter in it, ppo-skins
- * preview_service.rs); a costume file tried in a slot; and the Project+ HD textures.
+ * preview_service.rs); a costume file tried in a slot; and texture packs (texture_packs.tsx).
  */
 /** What a pick answers when a newer one came while it waited (ppo-skins preview_service.rs). */
 const SUPERSEDED = "superseded";
@@ -175,70 +172,8 @@ export const SkinsPage = () => {
             setPreviewing(true);
           }}
         />
-        <HdTextures />
+        <TexturePacks />
       </div>
-    </div>
-  );
-};
-
-/** Project+'s HD texture pack: Install (with its progress), then on/off and Remove. */
-const HdTextures = () => {
-  const [state, setState] = useState<HdTexturesState | null>(null);
-  const [progress, setProgress] = useState<HdTexturesProgress>({ state: "idle", current: 0, total: 0 });
-
-  const refresh = () =>
-    void window.launcher.skins.hdTexturesState().then(({ progress: p, ...s }) => {
-      setState(s);
-      setProgress(p);
-    });
-
-  useEffect(() => {
-    refresh();
-    return window.launcher.skins.onHdTexturesProgress((p) => {
-      setProgress(p);
-      if (p.state !== "installing") {
-        refresh();
-      }
-    });
-  }, []);
-
-  if (!state) {
-    return null;
-  }
-  const installing = progress.state === "installing";
-  return (
-    <div className={styles.hd} data-testid="hd-textures">
-      <span className={styles.hdTitle}>{Messages.hdTextures()}</span>
-      {installing && (
-        <>
-          <LinearProgress
-            className={styles.progress}
-            variant={progress.total > 0 ? "determinate" : "indeterminate"}
-            value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
-          />
-          <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
-            {Messages.cancel()}
-          </Button>
-        </>
-      )}
-      {!installing && progress.state === "error" && <Alert severity="error">{progress.error}</Alert>}
-      {!installing && !state.installed && (
-        <Button variant="contained" size="small" onClick={() => void window.launcher.skins.installHdTextures()}>
-          {progress.state === "error" ? Messages.retry() : Messages.install()}
-        </Button>
-      )}
-      {!installing && state.installed && (
-        <>
-          <Switch
-            checked={state.enabled}
-            onChange={(_, on) => void window.launcher.skins.setCustomTextures(on).then(refresh)}
-            inputProps={{ "aria-label": Messages.hdTextures() }}
-          />
-          <Button size="small" onClick={() => void window.launcher.skins.removeHdTextures().then(refresh)}>
-            {Messages.remove()}
-          </Button>
-        </>
-      )}
     </div>
   );
 };

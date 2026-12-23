@@ -166,6 +166,17 @@ pub enum PictureKind {
     Portrait,
 }
 
+impl PictureKind {
+    /// As the game has them.
+    fn size(self) -> (u32, u32) {
+        match self {
+            PictureKind::Csp => (128, 160),
+            PictureKind::Stock => (32, 32),
+            PictureKind::Portrait => (96, 112),
+        }
+    }
+}
+
 /// A path's words: lower case, split at everything not a letter or digit ("Fox_06_ST.png" ->
 /// fox, 06, st, png).
 fn tokens(s: &str) -> Vec<String> {
@@ -209,7 +220,9 @@ fn picture_kind(path: &str) -> Option<PictureKind> {
 /// the cosmetic id*50 + slot + 1 of P+'s longer lists).
 fn picture_number(name: &[String], fighter: &Fighter) -> Option<u32> {
     let game = name.first().is_some_and(|t| matches!(t.as_str(), "menselchrfaceb" | "infstc" | "infface"));
-    let n: u32 = name.iter().find(|t| t.chars().all(|c| c.is_ascii_digit()) && t.len() <= 4)?.parse().ok()?;
+    // ("00s_STC": the stock icon of 00.)
+    let number = |t: &str| t.len() <= 4 && t.chars().all(|c| c.is_ascii_digit());
+    let n: u32 = name.iter().map(|t| t.strip_suffix('s').unwrap_or(t)).find(|t| number(t))?.parse().ok()?;
     if !game {
         return Some(n);
     }
@@ -238,6 +251,16 @@ fn picture_matches(name: &[String], fighter: &Fighter, variant: &str) -> bool {
     // with Gold (the caller takes the longest variant that matches: Metal64 over Metal).
     let joined: String = name.iter().take_while(|t| !is_kind_word(t)).map(String::as_str).collect();
     joined.starts_with(&want) || joined.ends_with(&want) || name.contains(&want)
+}
+
+/// Whether a picture's name has part of the variant's (`0Xcat_CSP` for `0X [CatShine]`, `0Xstars_STC`
+/// for `0X [SuperStar]`). For pictures no costume matches in full, when it says so of one only.
+fn picture_hints(name: &[String], fighter: &Fighter, variant: &str) -> bool {
+    let joined: String = name.iter().take_while(|t| !is_kind_word(t)).map(String::as_str).collect();
+    let part = joined.trim_start_matches(|c: char| c.is_ascii_digit() || c == 'x');
+    let want = words(variant);
+    let has = |p: &str| p.len() >= 3 && p != words(fighter.name) && want.contains(p);
+    has(part) || part.strip_suffix('s').is_some_and(has)
 }
 
 fn is_kind_word(t: &str) -> bool {
@@ -373,7 +396,11 @@ pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
             .filter(|(_, f)| picture_matches(&name, f.fighter, &f.variant))
             .max_by_key(|(_, f)| f.variant.len())
             .map(|(i, _)| i)
-            .or(if single { Some(0) } else { None });
+            .or(if single { Some(0) } else { None })
+            .or_else(|| {
+                let mut hinted = found.iter().enumerate().filter(|(_, f)| picture_hints(&name, f.fighter, &f.variant));
+                hinted.next().map(|(i, _)| i).filter(|_| hinted.next().is_none())
+            });
         let Some(i) = pick else { continue };
         let target = &mut found[i];
         let slot = match kind {
@@ -381,9 +408,13 @@ pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
             PictureKind::Stock => &mut target.stc,
             PictureKind::Portrait => &mut target.bp,
         };
-        if slot.is_none() {
+        // The first, but one of the game's own size over any other (packs have their renders too).
+        let of_the_game = |img: &Image| (img.width, img.height) == kind.size();
+        if slot.as_ref().is_none_or(|have| !of_the_game(have)) {
             if let Ok(img) = decode_png(&file.data) {
-                *slot = Some(img);
+                if slot.is_none() || of_the_game(&img) {
+                    *slot = Some(img);
+                }
             }
         }
     }
@@ -428,6 +459,37 @@ mod tests {
             path: path.into(),
             data,
         }
+    }
+
+    #[test]
+    fn pictures_with_part_of_the_variants_name() {
+        let found = find_skins(vec![
+            file("FitMario0X [CatShine].pac", vec![1]),
+            file("FitMario0X [SuperStar].pac", vec![2]),
+            file("FitMario0X [PiantaGreen].pac", vec![3]),
+            file("FitMario0X [PiantaRed].pac", vec![4]),
+            file("Cosmetics/SD/0Xcat_CSP.png", png(128, 160)),
+            file("Cosmetics/SD/0Xstars_STC.png", png(32, 32)),
+            file("Cosmetics/SD/0Xpianta_CSP.png", png(128, 160)),
+            file("Cosmetics/SD/02_CSP.png", png(128, 160)),
+            file("Cosmetics/SD/Mario_BP.png", png(48, 56)),
+        ]);
+        let has: Vec<_> = found.iter().map(|f| (f.csp.is_some(), f.stc.is_some(), f.bp.is_some())).collect();
+        assert_eq!(has, [(true, false, false), (false, true, false), (false, false, false), (false, false, false)]);
+    }
+
+    #[test]
+    fn the_pictures_of_the_games_size_win() {
+        let found = find_skins(vec![
+            file("FitMario00.pac", vec![1]),
+            file("FitMario01.pac", vec![2]),
+            file("Renders/Stock Heads/00s.png", png(200, 300)),
+            file("SD/00s_STC.png", png(32, 32)),
+            file("SD/later/00s_STC.png", png(64, 64)),
+            file("Renders/Stock Heads/01s.png", png(200, 300)),
+        ]);
+        let sizes: Vec<_> = found.iter().map(|f| f.stc.as_ref().map(|i| (i.width, i.height))).collect();
+        assert_eq!(sizes, [Some((32, 32)), Some((200, 300))]);
     }
 
     #[test]

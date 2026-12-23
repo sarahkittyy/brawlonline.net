@@ -1,6 +1,8 @@
 /* eslint-disable import/no-default-export */
 import {
   ipc_skinsBuilds,
+  ipc_skinsClearCache,
+  ipc_skinsDisk,
   ipc_skinsHdCancel,
   ipc_skinsHdInstall,
   ipc_skinsHdProgressEvent,
@@ -8,18 +10,23 @@ import {
   ipc_skinsHdState,
   ipc_skinsImportLink,
   ipc_skinsLibrary,
+  ipc_skinsLibraryClear,
   ipc_skinsLibraryEnable,
   ipc_skinsLibraryImport,
-  ipc_skinsLibraryPicture,
+  ipc_skinsLibraryPictures,
   ipc_skinsLibraryRemove,
   ipc_skinsListing,
   ipc_skinsListingInstall,
+  ipc_skinsListingLook,
   ipc_skinsPreview,
   ipc_skinsReplace,
   ipc_skinsReplaceSlots,
-  ipc_skinsSetCustomTextures,
   ipc_skinsSlotCount,
   ipc_skinsStopPreview,
+  ipc_skinsTextureImport,
+  ipc_skinsTextureRemove,
+  ipc_skinsTextures,
+  ipc_skinsTextureSet,
   ipc_skinsThumbReadyEvent,
   ipc_skinsThumbs,
 } from "./ipc";
@@ -50,8 +57,21 @@ const skinsApi: SkinsApi = {
   async removeHdTextures() {
     await ipc_skinsHdRemove.renderer!.trigger({});
   },
-  async setCustomTextures(on) {
-    await ipc_skinsSetCustomTextures.renderer!.trigger({ on });
+  async setHdTextures(on) {
+    await ipc_skinsTextureSet.renderer!.trigger({ folder: "", name: "", on });
+  },
+  async texturePacks() {
+    const { result } = await ipc_skinsTextures.renderer!.trigger({});
+    return result.packs;
+  },
+  async importTexturePack(path, build) {
+    await ipc_skinsTextureImport.renderer!.trigger({ path, build });
+  },
+  async setTexturePack({ folder, name }, on) {
+    await ipc_skinsTextureSet.renderer!.trigger({ folder, name, on });
+  },
+  async removeTexturePack({ folder, name }) {
+    await ipc_skinsTextureRemove.renderer!.trigger({ folder, name });
   },
   onHdTexturesProgress(handle) {
     const { destroy } = ipc_skinsHdProgressEvent.renderer!.handle(async ({ progress }) => {
@@ -87,20 +107,41 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsReplace.renderer!.trigger({ sha256, build, on, no });
     return result;
   },
-  async skinPicture(sha256, kind) {
-    const { result } = await ipc_skinsLibraryPicture.renderer!.trigger({ sha256, kind });
-    return result.url;
+  async removeSkins(shas) {
+    const { result } = await ipc_skinsLibraryClear.renderer!.trigger({ shas });
+    return result;
+  },
+  async skinPictures(shas, looked) {
+    const { result } = await ipc_skinsLibraryPictures.renderer!.trigger({ shas, looked });
+    return result.pictures;
+  },
+  async disk() {
+    const { result } = await ipc_skinsDisk.renderer!.trigger({});
+    return result;
+  },
+  async clearCache() {
+    await ipc_skinsClearCache.renderer!.trigger({});
   },
   async listing(kind, page, sort, source) {
     const { result } = await ipc_skinsListing.renderer!.trigger({ kind, page, sort, source });
     return result.page;
   },
-  async installListing(item) {
+  async lookAtListing(item) {
+    const { result } = await ipc_skinsListingLook.renderer!.trigger({
+      source: item.source,
+      id: item.id,
+      name: item.name,
+      author: item.author || undefined,
+    });
+    return result;
+  },
+  async installListing(item, shas) {
     const { result } = await ipc_skinsListingInstall.renderer!.trigger({
       source: item.source,
       id: item.id,
       name: item.name,
       author: item.author || undefined,
+      shas,
     });
     return result.result;
   },

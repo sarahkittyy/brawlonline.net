@@ -2,8 +2,26 @@
 // Project+ HD texture pack.
 export type HdTexturesState = {
   installed: boolean;
-  /** Dolphin's custom textures are on (they show in game). */
+  /** The pack is on, and Dolphin's custom textures are (it shows in game). */
   enabled: boolean;
+  /** The bytes it takes, or will once installed. */
+  size: number;
+};
+
+/** A pack of custom textures of the player's own (ppo-skins texture_packs.rs). */
+export type TexturePack = {
+  /** Its folder in Dolphin's `Load/Textures`. */
+  folder: string;
+  /** The game it shows in (`BrawlBuild.id`); empty: every Brawl build. */
+  build: string;
+  name: string;
+  size: number;
+  files: number;
+  enabled: boolean;
+  /** The launcher made it, and may delete it. */
+  own: boolean;
+  /** Where it is now. */
+  path: string;
 };
 
 export type SkinPreviewRequest = {
@@ -86,6 +104,18 @@ export type Library = { skins: LibrarySkin[]; folder: string };
 
 export type ImportRefusal = { reason: "noCostume" } | { reason: "notACostume"; path: string; detail: string };
 
+/** A skin's picture (a data: URL). `own`: it came with the skin; else Project+'s of the costume it stands for. */
+export type SkinPicture = { url: string; own: boolean };
+
+/** Its portrait on the character select screen, stock icon and battle portrait. */
+export type SkinPictures = Record<"csp" | "stc" | "bp", SkinPicture | null>;
+
+/** A mod looked at before it is installed (ppo-skins looked.rs): its skins as an install would have them. */
+export type LookedMod = { key: string; folder: string; result: ImportResult };
+
+/** Bytes on disk: the library, and what is made again when needed (thumbnails, mods looked at). */
+export type SkinsDisk = { skins: number; cache: number };
+
 export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
 
 /** Where the Install list comes from. */
@@ -130,7 +160,14 @@ export type SkinsApi = {
   installHdTextures(): Promise<void>;
   cancelHdTextures(): Promise<void>;
   removeHdTextures(): Promise<void>;
-  setCustomTextures(on: boolean): Promise<void>;
+  /** Project+'s HD textures on or off. */
+  setHdTextures(on: boolean): Promise<void>;
+  /** The player's own texture packs. */
+  texturePacks(): Promise<TexturePack[]>;
+  /** Copies a folder, zip, RAR or 7z in as a pack of `build`, and turns it on. */
+  importTexturePack(path: string, build: string): Promise<void>;
+  setTexturePack(pack: TexturePack, on: boolean): Promise<void>;
+  removeTexturePack(pack: TexturePack): Promise<void>;
   onHdTexturesProgress(handle: (progress: HdTexturesProgress) => void): () => void;
   /** The library, in the order added. */
   library(): Promise<Library>;
@@ -144,11 +181,19 @@ export type SkinsApi = {
   replaceSlots(sha256: string, build: string): Promise<ReplaceSlot[]>;
   /** Puts a skin in the place of a costume of `build` (`no` absent: the best one), or takes it off that build. */
   replaceCostume(sha256: string, build: string, on: boolean, no?: number): Promise<Library>;
-  /** A picture that came with a skin (a data: URL), or null. */
-  skinPicture(sha256: string, kind: "csp" | "stc" | "bp"): Promise<string | null>;
+  /** Removes these skins. */
+  removeSkins(shas: string[]): Promise<Library>;
+  /** The pictures of these skins, of the library or of a mod looked at (its `key`). */
+  skinPictures(shas: string[], looked?: string): Promise<Record<string, SkinPictures>>;
+  disk(): Promise<SkinsDisk>;
+  /** Deletes `SkinsDisk.cache`. */
+  clearCache(): Promise<void>;
   /** The Install list of a fighter (gmCharacterKind), page from 1. */
   listing(kind: number, page: number, sort: ListingSort, source: ListingSource): Promise<ListingPage>;
-  installListing(item: ListingItem): Promise<ImportResult>;
+  /** Downloads and checks an entry without installing it. */
+  lookAtListing(item: ListingItem): Promise<LookedMod>;
+  /** Installs an entry; `shas`: only these of its skins. */
+  installListing(item: ListingItem, shas?: string[]): Promise<ImportResult>;
   /** Installs a link (GameBanana, Brawl Mart, MediaFire, Dropbox, Drive, a file's) . */
   importLink(url: string): Promise<ImportResult>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */

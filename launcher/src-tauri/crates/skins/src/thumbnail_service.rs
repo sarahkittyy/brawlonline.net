@@ -175,6 +175,13 @@ impl ThumbnailService {
         self.cache.remove(sha256);
     }
 
+    /// Empties the cache (not while thumbnails are being made: they are written there).
+    pub fn clear(&self) {
+        if !self.running.load(Ordering::SeqCst) {
+            let _ = std::fs::remove_dir_all(self.cache.dir());
+        }
+    }
+
     /// Makes the thumbnails of `shas` not made yet, these first (in their order): each comes
     /// through `on_ready`. Answers the ones already made.
     pub fn request(self: &Arc<Self>, shas: &[String]) -> BTreeMap<String, Vec<u8>> {

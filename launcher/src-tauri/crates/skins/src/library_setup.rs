@@ -8,7 +8,9 @@ use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{find_skins, ArchiveFile};
 use crate::ipc::*;
-use crate::library::{ImportResult, Library, SkinSource, PPLUS};
+use crate::library::{ImportResult, Library, LibrarySkin, SkinSource, PPLUS};
+use crate::looked;
+use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_mod, readable_name, BrawlMart, Gamebanana, ListingFile, ListingSort, SkinListing, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
@@ -216,6 +218,9 @@ struct InstallPayload {
     name: String,
     #[serde(default)]
     author: Option<String>,
+    /// Only these of its skins.
+    #[serde(default)]
+    shas: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -229,9 +234,11 @@ struct ThumbsPayload {
 }
 
 #[derive(Deserialize)]
-struct PicturePayload {
-    sha256: String,
-    kind: String,
+struct PicturesPayload {
+    shas: Vec<String>,
+    /// A mod looked at (looked.rs), whose skins they are.
+    #[serde(default)]
+    looked: Option<String>,
 }
 
 fn png_url(png: &[u8]) -> String {
@@ -305,6 +312,60 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
     }
 }
 
+/// The entry `id` of a list, downloaded and checked, or as it was found before (looked.rs): its key
+/// there, its library and what an install of all of it answers.
+async fn look_at(u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
+    let lst = listing_for(p.source.as_deref());
+    let files = lst.files(&p.id).await.map_err(IpcError::new)?;
+    let file = best_file(&files).ok_or_else(|| IpcError::new("This link only opens in a browser."))?.clone();
+    // (A new version of a mod is another file. Brawl Mart's files have no number: the entry's own.)
+    let key = format!("{}-{}-{}", p.source.as_deref().unwrap_or("gamebanana"), p.id, file.id);
+    let (u, card) = (u.to_owned(), PathBuf::from(card));
+    let before = {
+        let _turn = LOOKS.lock().await;
+        let (u, key, card) = (u.clone(), key.clone(), card.clone());
+        tokio::task::spawn_blocking(move || looked::kept(&u, &key, &card, disc_of_settings())).await.map_err(|e| IpcError::new(e.to_string()))?
+    };
+    if let Some((lib, result)) = before {
+        return Ok((key, lib, result));
+    }
+    let bytes = lst.download(&file, MAX_DOWNLOAD).await.map_err(IpcError::new)?;
+    if !readable_name(&file.name) && ppo_mod_pack::archive::format_of(&bytes) == ppo_mod_pack::archive::Format::File {
+        return Err(IpcError::new("No costume of a fighter found."));
+    }
+    let (source, name, author, k) = (lst.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
+    let _turn = LOOKS.lock().await;
+    let (lib, result) = tokio::task::spawn_blocking(move || {
+        let found = find_skins(files_of(&file.name, bytes)?);
+        looked::look(&u, &k, found, &card, disc_of_settings(), source, &name, author.as_deref())
+    })
+    .await
+    .map_err(|e| IpcError::new(e.to_string()))?
+    .map_err(IpcError::new)?;
+    Ok((key, lib, result))
+}
+
+/// The pictures of `skins`, of the library `lib`: each its own, else Project+'s of the costume it stands for.
+fn pictures_json(lib: &Library, skins: &[LibrarySkin], stock: &StockPictures, card: &Path) -> Value {
+    let costumes: Vec<(u32, u32)> = skins.iter().filter(|s| !(s.has_csp && s.has_stc && s.has_bp)).map(|s| (s.kind, s.base_slot)).collect();
+    let stock = stock.of(card, &costumes);
+    let mut out = serde_json::Map::new();
+    for s in skins {
+        let base = stock.get(&(s.kind, s.base_slot));
+        let mut one = serde_json::Map::new();
+        for (i, (kind, has)) in [("csp", s.has_csp), ("stc", s.has_stc), ("bp", s.has_bp)].into_iter().enumerate() {
+            let own = has.then(|| lib.picture_path(&s.sha256, kind).and_then(|p| std::fs::read(p).ok())).flatten();
+            one.insert(kind.into(), match (own, base.and_then(|b| b[i].as_ref())) {
+                (Some(png), _) => json!({ "url": png_url(&png), "own": true }),
+                (None, Some(png)) => json!({ "url": png_url(png), "own": false }),
+                (None, None) => Value::Null,
+            });
+        }
+        out.insert(s.sha256.clone(), Value::Object(one));
+    }
+    Value::Object(out)
+}
+
 /// Adds what was fetched to the library (and credits its author).
 async fn add_fetched(l: &Lock, u: &Path, card: String, got: Fetched) -> Result<ImportResult, IpcError> {
     let Fetched { bytes, file_name, source, name, author } = got;
@@ -325,6 +386,9 @@ async fn add_fetched(l: &Lock, u: &Path, card: String, got: Fetched) -> Result<I
 
 /// Serializes the library's changes (each a read, a change and a save of the manifest).
 type Lock = Arc<tokio::sync::Mutex<()>>;
+
+/// Held while a mod is looked at (looked.rs): it has a library of its own, so the player's isn't kept waiting.
+static LOOKS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn with_library<T: Send + 'static>(
     lock: &Lock,
@@ -480,16 +544,23 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
-    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
-    registry.handle(SKINS_LISTING_INSTALL, move |InstallPayload { source, id, name, author }| {
-        let (l, u, card, lst) = (l.clone(), u.clone(), card(), listing_for(source.as_deref()));
+    let (u, card) = (user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_LISTING_LOOK, move |p: InstallPayload| {
+        let (u, card) = (u.clone(), card());
         async move {
-            let files = lst.files(&id).await.map_err(IpcError::new)?;
-            let file = best_file(&files).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
-            let bytes = lst.download(file, MAX_DOWNLOAD).await.map_err(IpcError::new)?;
-            let got = Fetched { bytes, file_name: file.name.clone(), source: lst.source_of(&id, file), name, author };
-            let result = add_fetched(&l, &u, card, got).await?;
-            LOG.info(format!("Installed {} {id}: {} skins ({} refused)", source.as_deref().unwrap_or("gamebanana"), result.added.len(), result.refused.len()));
+            let (key, lib, result) = look_at(&u, card, &p).await?;
+            LOG.info(format!("Looked at {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
+            Ok(json!({ "key": key, "folder": lib.files().to_string_lossy(), "result": result }))
+        }
+    });
+
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_LISTING_INSTALL, move |p: InstallPayload| {
+        let (l, u, card) = (l.clone(), u.clone(), card());
+        async move {
+            let (key, from, mut result) = look_at(&u, card, &p).await?;
+            result.added = with_library(&l, &u, move |lib| lib.take(&from, p.shas.as_deref())).await?;
+            LOG.info(format!("Installed {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
             Ok(json!({ "result": result }))
         }
     });
@@ -516,16 +587,59 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
+    let (u, card, stock) = (user_data.clone(), deps.card.clone(), Arc::new(StockPictures::default()));
+    registry.handle(SKINS_LIBRARY_PICTURES, move |PicturesPayload { shas, looked }| {
+        let (u, card, stock) = (u.clone(), card(), stock.clone());
+        async move {
+            let pictures = tokio::task::spawn_blocking(move || {
+                let lib = Library::open(&looked.map_or(u.clone(), |key| looked::dir_of(&u, &key)));
+                let skins: Vec<LibrarySkin> = shas.iter().filter_map(|s| lib.get(s).cloned()).collect();
+                pictures_json(&lib, &skins, &stock, Path::new(&card))
+            })
+            .await
+            .map_err(|e| IpcError::new(e.to_string()))?;
+            Ok(json!({ "pictures": pictures }))
+        }
+    });
+
+    let (l, u, t) = (lock.clone(), user_data.clone(), thumbs.clone());
+    registry.handle(SKINS_LIBRARY_CLEAR, move |ThumbsPayload { shas }| {
+        let (l, u, t) = (l.clone(), u.clone(), t.clone());
+        async move {
+            for sha in &shas {
+                t.forget(sha);
+            }
+            with_library(&l, &u, move |lib| {
+                lib.remove_all(&shas)?;
+                Ok(skins_json(lib))
+            })
+            .await
+        }
+    });
+
     let u = user_data.clone();
-    registry.handle(SKINS_LIBRARY_PICTURE, move |PicturePayload { sha256, kind }| {
+    registry.handle(SKINS_DISK, move |_: ppo_ipc::Empty| {
         let u = u.clone();
         async move {
-            let path = Library::open(&u).picture_path(&sha256, &kind);
-            let url = match path {
-                Some(p) => tokio::fs::read(p).await.ok().map(|png| png_url(&png)),
-                None => None,
-            };
-            Ok(json!({ "url": url }))
+            let (skins, cache) = tokio::task::spawn_blocking(move || {
+                let size = |dir: PathBuf| crate::texture_packs::measure(&dir).1;
+                let skins = u.join("skins");
+                (size(skins.join("library")), size(skins.join("thumbs")) + size(looked::looked_dir(&u)))
+            })
+            .await
+            .map_err(|e| IpcError::new(e.to_string()))?;
+            Ok(json!({ "skins": skins, "cache": cache }))
+        }
+    });
+
+    let (l, u, t) = (lock.clone(), user_data.clone(), thumbs.clone());
+    registry.handle(SKINS_CLEAR_CACHE, move |_: ppo_ipc::Empty| {
+        let (l, u, t) = (l.clone(), u.clone(), t.clone());
+        async move {
+            let (_turn, _looks) = (l.lock().await, LOOKS.lock().await);
+            t.clear();
+            let _ = tokio::fs::remove_dir_all(looked::looked_dir(&u)).await;
+            Ok(ppo_ipc::Success::OK)
         }
     });
 

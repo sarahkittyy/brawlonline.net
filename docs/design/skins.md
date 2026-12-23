@@ -181,21 +181,57 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   a changed upload is refused. Names leaving the folder are refused. Then the netplay Dolphin's
   custom textures are turned on (GFX.ini `[Settings] HiresTextures`), and replays and renders use
   the pack too (playback_textures). Measured: 39 s on this connection.
-- On/off switches that setting; Remove deletes only the pack's folder.
-- EmissaryRecomp is not covered yet: it reads `UserData/texture_replacements`, which the launcher
-  would link to the same folder.
+- Before it downloads, the free disk space is checked against what the pack takes (602,603,376 bytes).
+- On/off and Remove work as for any texture pack (§4.1); Remove deletes only the pack's folder.
+
+### 4.1 The player's own texture packs
+
+`crates/skins/src/texture_packs.rs`; on the page, `pages/skins/texture_packs.tsx`.
+
+- A pack is a folder of a build's texture folder: `<netplay User>/Load/Textures/RSBE01-<build>/<name>`
+  (skins-library.md §7.3). It is imported from a folder, a zip, a RAR or a 7z: every `.dds` and `.png`
+  with a Dolphin texture name is copied, with its folders kept. A zip is read from the file; a RAR or 7z is
+  unpacked in memory, up to 512 MB.
+- **On and off.** Dolphin has one setting for all textures (`HiresTextures`). Each pack has a
+  switch of its own: a pack that is off is moved to `<netplay User>/Load/TexturesOff/<the same>`, where
+  nothing reads it. Both are on one disk, so it is a rename. Turning a pack on turns the setting on;
+  when the setting was off, the packs beside it are moved off first, so only the asked one comes on.
+- **Removing.** The launcher deletes only packs it made (`brawlonline-pack.json` in the folder).
+  What a player put in `Load/Textures/RSBE01` by hand is listed as one pack for every Brawl build, with a
+  switch and Open folder.
+- These are the netplay Dolphin's own folders, in the launcher's data. A Dolphin the player installed
+  apart from the launcher is not touched.
+
+### 4.2 EmissaryRecomp
+
+The recomp reads the same files; nothing is copied. The launcher gives it, only while custom textures
+are on (`emissary_launch.rs share_textures`):
+
+- `BRAWL_TEXTURE_FOLDERS`: a file (`<userData>/skins/cards/textures.txt`) of lines `<card>\t<folder>`.
+  A line without a card is for every game.
+- `BRAWL_TEXTURE_CARD`: the card it starts with.
+
+It indexes every folder at the start and shows those of the game that runs, so a switch to another game
+in place changes the textures too: the static textures it kept are let go at the switch. What a player
+has in the recomp's own `UserData/texture_replacements` comes first, as before. A recomp older than
+this ignores both, and shows no packs.
 
 ## 5. What this branch does not do yet
 
 - The live preview of other mods. A skin in another Brawl build's costume plays in the game
   (skins-library.md §7.2), but it is previewed in Project+.
-- CSS portraits and stock icons of a tried skin, adding costumes past a fighter's list, skins
+- CSS portraits and stock icons of a tried skin in the live preview, adding costumes past a fighter's list, skins
   online (both players fetching a skin), and import checks.
 - The Dolphin changes need a Dolphin release before the launcher's previews work for players; the
   current bundled Dolphin refuses a preview replay ("the replay's match setup is damaged").
 
 ## 6. Tests
 
+- `harness/tests/test_recomp_textures.py`: a texture of a pack is drawn by EmissaryRecomp in the game the
+  pack is for; after a switch to Cobalt in place, Cobalt's pack shows and Project+'s doesn't (needs
+  `PPHARNESS_SG_COBALT` and `PPHARNESS_SG_COBALT_BOOT`).
+- `cargo run -p ppo-skins --example try_mods`: the HD pack, a pack of one's own, and mods, without the
+  launcher.
 - `harness/tests/test_skin_preview.py`: a preview replay with a walking tape (preview mode without
   the loop) walks left and back to where it started with the other two fighters taken out; the
   plugin taken off the card and given back only through an overlay plays the preview (Dolphin

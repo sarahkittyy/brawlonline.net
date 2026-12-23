@@ -33,7 +33,7 @@ pub const PPLUS_HD_PACK: HdPack = HdPack {
 };
 
 /// Written in the pack's folder once every texture is there.
-const DONE_FILE: &str = "brawlonline-pack.json";
+const DONE_FILE: &str = crate::texture_packs::PACK_FILE;
 
 pub fn pack_folder(netplay_user: &str) -> String {
     node_path::join(&[netplay_user, "Load", "Textures", &crate::card_list::texture_folder(crate::library::PPLUS), PPLUS_HD_PACK.folder])
@@ -71,8 +71,16 @@ pub fn pack_items(zip: &RemoteZip, prefix: &str, dest: &str) -> Result<Vec<Extra
     Ok(items)
 }
 
-pub fn installed(netplay_user: &str) -> bool {
-    ppo_common::fs_stat::is_file(node_path::join(&[&pack_folder(netplay_user), DONE_FILE]))
+/// Where it is while it is off (texture_packs.rs `move_pack`).
+fn off_folder(netplay_user: &str) -> String {
+    node_path::join(&[netplay_user, "Load", "TexturesOff", &crate::card_list::texture_folder(crate::library::PPLUS), PPLUS_HD_PACK.folder])
+}
+
+/// The whole pack's folder, and whether it is where the games read it.
+pub fn installed(netplay_user: &str) -> Option<(String, bool)> {
+    [(pack_folder(netplay_user), true), (off_folder(netplay_user), false)]
+        .into_iter()
+        .find(|(dir, _)| ppo_common::fs_stat::is_file(node_path::join(&[dir, DONE_FILE])))
 }
 
 /// Downloads and unpacks the pack. `on_progress`: bytes of the archive read so far, of the total.
@@ -98,10 +106,13 @@ pub async fn install_hd_textures(netplay_user: &str, signal: &AbortSignal, on_pr
 
 /// Deletes the pack (only its folder; another pack the player put in `Load/Textures` stays).
 pub async fn remove_hd_textures(netplay_user: &str) -> Result<(), String> {
-    match tokio::fs::remove_dir_all(pack_folder(netplay_user)).await {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-        _ => Ok(()),
+    for dir in [pack_folder(netplay_user), off_folder(netplay_user)] {
+        match tokio::fs::remove_dir_all(dir).await {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+            _ => {}
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
