@@ -373,7 +373,7 @@ enum UserCmd {
         #[command(flatten)]
         mail: Box<MailConfig>,
     },
-    /// Ban an account (permanent unless --days). Ends its sessions and rotates its play key, and
+    /// Ban an account (permanent unless --days). The player sees the time left and the --reason at login. Ends its sessions and rotates its play key, and
     /// within seconds takes it out of its room (forfeiting a set that is on), queue, chat and
     /// running game; its launcher logs out and its game stops reconnecting.
     Ban {

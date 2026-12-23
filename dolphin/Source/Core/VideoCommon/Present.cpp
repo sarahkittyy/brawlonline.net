@@ -292,7 +292,9 @@ void Presenter::ImmediateSwapEntry(RcTcacheEntry entry, const MathUtil::Rectangl
 {
   if (!entry)
     return;
-  if (m_immediate_swap_happened_this_field.exchange(true, std::memory_order_relaxed) &&
+  const bool subframe_correction = Rollback::PresentStats::IsCurrentPresentSubframeCorrection();
+  if (!subframe_correction &&
+      m_immediate_swap_happened_this_field.exchange(true, std::memory_order_relaxed) &&
       Config::Get(Config::GFX_HACK_CAP_IMMEDIATE_XFB))
   {
     return;
@@ -323,11 +325,14 @@ void Presenter::ImmediateSwapEntry(RcTcacheEntry entry, const MathUtil::Rectangl
 
   m_last_swap_ticks = ticks;
   Present(&present_info);
-  ProcessFrameDumping(ticks);
+  if (!subframe_correction)
+    ProcessFrameDumping(ticks);
   Rollback::PresentStats::OnPresent(false);
-  Rollback::PresentStats::FrameEndTrace('P', 1);
+  Rollback::PresentStats::FrameEndTrace('P', subframe_correction ? 2 : 1);
 
-  video_events.after_present_event.Trigger(present_info);
+  // A correction is the frame shown again, not one more: the FPS counter does not count it.
+  if (!subframe_correction)
+    video_events.after_present_event.Trigger(present_info);
 }
 
 void Presenter::RedrawLastFrame(bool dump)

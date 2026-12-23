@@ -75,6 +75,12 @@ function ruleRows(r: Ruleset): [string, string][] {
         ? [Messages.mkStageClause(), onOff(m.mkStageClause ?? false)]
         : [Messages.damageGauge(), onOff(m.damageGauge ?? true)],
     );
+    if (mkStageClause(r.game)) {
+      rows.push([Messages.icsFdClause(), onOff(m.icsFdClause ?? false)]);
+    }
+  }
+  if (m.ledgeGrabLimit) {
+    rows.push([Messages.ledgeGrabLimit(), String(m.ledgeGrabLimit)]);
   }
   return rows;
 }

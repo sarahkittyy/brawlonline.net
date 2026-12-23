@@ -495,10 +495,8 @@ namespace Build {
         return *(u8**)(task + CSS_MODEL_V32[which]);
     }
 
-    int randomCss()
+    int randomPool(u8* pool)
     {
-        typedef int (*RandiFn)(int);
-        u8 pool[CSS_IDS];
         int n = 0;
         u8* task = cssTask();
         // BrawlEx's own random list where the character select has its roster file (build_parts.h).
@@ -525,6 +523,14 @@ namespace Build {
                 if (drawable(css)) pool[n++] = (u8)css;
             }
         }
+        return n;
+    }
+
+    int randomCss()
+    {
+        typedef int (*RandiFn)(int);
+        u8 pool[CSS_IDS];
+        int n = randomPool(pool);
         if (n == 0) return 0;
         int i = ((RandiFn)0x8003FC7C)(n);
         return pool[(u32)i % (u32)n];
@@ -699,6 +705,11 @@ namespace Build {
     // (build.h) A branch at P+'s "Reflect is Bunny" hook in sqSpMelee (sora_scene, loaded for good).
     static const u32 PPLUS_SPECIAL_HOOK = 0x806DF23C;
     bool pplusSpecial() { return (*(const u32*)PPLUS_SPECIAL_HOOK >> 26) == 18; }
+
+    // (build.h) A branch at P+'s Teams.asm hook in sqVsMelee::setupMelee (sora_scene, loaded for
+    // good); Brawl's own code there is the `lbz` of gmSelCharData+0x33.
+    static const u32 TEAM_KINDS_HOOK = 0x806DCEF8;
+    bool teamKinds() { return (*(const u32*)TEAM_KINDS_HOOK >> 26) == 18; }
 
     // (build.h) P+'s "Ignore Damage Gauge Setting" (Project+/L-Cancel.asm): `li r3, 1` over the
     // game's own code at 0x8005063C, so the damage is shown whatever the set rule's +0xC says.

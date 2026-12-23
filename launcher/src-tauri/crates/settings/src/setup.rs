@@ -1337,7 +1337,7 @@ mod tests {
         assert_eq!(launcher.own_folder_calls.lock().unwrap().len(), 1);
 
         // The netplay Dolphin closes: checked with the folders listed now; nothing to add.
-        launcher.asked.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent { exit_code: Some(0) })));
+        launcher.asked.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent { exit_code: Some(0), slow_disc: false })));
         settle(&launcher).await;
         ppo_common::assert_json_eq!(launcher.own_folder_calls.lock().unwrap()[1], json!(["/netplay/User", "D:\\Replays", own]));
         ppo_common::assert_json_eq!(updates_told(&launcher.told), Vec::<Value>::new());
@@ -1346,7 +1346,7 @@ mod tests {
         // The list could not be saved: an error in the log, not an unhandled rejection.
         *launcher.own_folder.lock().unwrap() = Some(vec!["/netplay/User/Replays".into()]);
         launcher.store.refuse.store(true, Ordering::SeqCst);
-        launcher.asked.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent { exit_code: None })));
+        launcher.asked.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent { exit_code: None, slow_disc: false })));
         settle(&launcher).await;
         assert_eq!(logged(&captured, Level::Error), vec!["Error: EPERM: operation not permitted, open 'Settings'"]);
     }

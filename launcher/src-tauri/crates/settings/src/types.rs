@@ -335,6 +335,8 @@ pub struct SettingsSchema {
     pub clip_resolution: f64,
     /// Replays > Highlights' starred rows, by favoriteKey (src/renderer/.../highlights/favorites.ts): replay path, kind, start frame.
     pub favorite_highlights: Vec<String>,
+    /// Replays' starred games, by path (src/renderer/pages/match_history/favorite_replays.tsx).
+    pub favorite_replays: Vec<String>,
     /// Replays > Highlights > Manual Clips: the seek bar's clips, oldest first.
     /// Each a `ManualClip` of `@replays/highlights/types` as it is stored.
     pub manual_clips: Vec<Value>,
@@ -392,7 +394,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 55] = [
+pub const SETTINGS_KEYS: [&str; 56] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -431,6 +433,7 @@ pub const SETTINGS_KEYS: [&str; 55] = [
     "clipsFolder",
     "clipResolution",
     "favoriteHighlights",
+    "favoriteReplays",
     "manualClips",
     "autoUpdateLauncher",
     "hardwareAcceleration",
@@ -496,6 +499,7 @@ impl SettingsSchema {
             clips_folder: f(s, "clipsFolder", &d.clips_folder),
             clip_resolution: f(s, "clipResolution", &d.clip_resolution),
             favorite_highlights: f(s, "favoriteHighlights", &d.favorite_highlights),
+            favorite_replays: f(s, "favoriteReplays", &d.favorite_replays),
             manual_clips: f(s, "manualClips", &d.manual_clips),
             auto_update_launcher: f(s, "autoUpdateLauncher", &d.auto_update_launcher),
             hardware_acceleration: f(s, "hardwareAcceleration", &d.hardware_acceleration),

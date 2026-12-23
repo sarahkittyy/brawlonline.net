@@ -320,12 +320,15 @@ const EXCLUDED = new Set(
   libsystemd.so.0 libdbus-1.so.3`.split(/\s+/),
 );
 const EXCLUDED_PATTERNS = [/^libxcb-(dri2|dri3|glx|present|sync|xfixes|randr)\.so/, /^libLLVM/, /^libdrm_/, /^libnvidia/, /^libgallium/, /^libEGL_/, /^libGLX_/];
-// Of those, the ones the copy needs (elf: libdw, which GStreamer needs; zstd: libdw and libtiff) that a
-// system can still lack: NixOS's appimage-run has neither (nixpkgs' build-support/appimage library list;
-// "libelf.so.1: cannot open shared object file" at start, launcher 0.2.57). They are copied too, each in
-// fallback/<name>/, a folder the wrapper adds after everything else in LD_LIBRARY_PATH only when the system
-// has no such library (ldconfig, else the usual folders): a system that has one keeps its own for its Mesa.
-const FALLBACK = new Set(["libelf.so.1", "libzstd.so.1"]);
+// Of those, the ones the copy needs (elf: libdw, which GStreamer needs; zstd: libdw, libtiff and libsystemd;
+// systemd: WebKit and JavaScriptCore, which log to its journal, and PulseAudio's client) that a system can
+// still lack: NixOS's appimage-run has neither of the first two (nixpkgs' build-support/appimage library list;
+// "libelf.so.1: cannot open shared object file" at start, launcher 0.2.57), and a system with another init
+// (Void, Artix, Gentoo with OpenRC) has no libsystemd (GitHub issue #105, launcher 0.2.64). They are copied
+// too, each in fallback/<name>/, a folder the wrapper adds after everything else in LD_LIBRARY_PATH only when
+// the system has no such library (ldconfig, else the usual folders): a system that has one keeps its own (its
+// Mesa's, its running systemd's).
+const FALLBACK = new Set(["libelf.so.1", "libzstd.so.1", "libsystemd.so.0"]);
 
 // The GStreamer plugins WebKit plays the page's sounds with (the chat and invite sounds are WAV files,
 // played by <audio>, and Web Audio): playbin and its decoders, the audio sinks (PulseAudio, which

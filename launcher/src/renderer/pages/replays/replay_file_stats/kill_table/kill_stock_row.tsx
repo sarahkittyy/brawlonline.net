@@ -34,9 +34,9 @@ export const KillStockRow = ({ event, filePath, onPlay }: Props) => {
           start
         ) : (
           <Tooltip title="Play from here">
-            <span onClick={playFromHere} className={styles.playFromHere}>
+            <button type="button" onClick={playFromHere} className={styles.playFromHere}>
               {start}
-            </span>
+            </button>
           </Tooltip>
         )}
       </T.TableCell>

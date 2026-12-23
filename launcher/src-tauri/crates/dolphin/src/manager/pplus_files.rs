@@ -11,7 +11,7 @@ use std::sync::Weak;
 use ppo_common::node_path;
 use ppo_common::online_games::{online_game, PPLUS_ONLINE_GAME};
 use ppo_common::test_mode::{read_test_mode, TestModeOptions};
-use ppo_dolphin_base::crash_log::{is_abnormal_exit, try_keep_crash_log};
+use ppo_dolphin_base::crash_log::{is_abnormal_exit, slow_disc_ms, try_keep_crash_log, SLOW_DISC_MS};
 use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
 use ppo_dolphin_install::local_installation::LocalDolphinInstallation;
 use ppo_dolphin_install::paths::project_plus_store_folder;
@@ -236,6 +236,17 @@ impl DolphinManager {
         self.state().mod_boot_install = Some(promise.clone());
         task.start();
         promise.await
+    }
+
+    /// Whether the run that just ended waited long for the disc image's drive (its log says so): the
+    /// player saw a black or frozen game (bug report #974), whatever the exit code.
+    pub(crate) async fn had_slow_disc(&self, user_folder: &str) -> bool {
+        let took = slow_disc_ms(&node_path::join(&[user_folder, "Logs"])).await;
+        if took < SLOW_DISC_MS {
+            return false;
+        }
+        LOG.warn(format!("The game waited {:.1} s in all for slow reads of the disc image: its drive is asleep, busy or failing", took as f64 / 1000.0));
+        true
     }
 
     /// After a run that ended abnormally, keeps its log out of Dolphin's two-run rotation (crash_log).

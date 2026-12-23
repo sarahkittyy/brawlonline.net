@@ -80,6 +80,22 @@ pub struct MatchRules {
     /// hash of every ruleset from before it stays the same (an older client refuses rules with it).
     #[serde(skip_serializing_if = "is_false")]
     pub mk_stage_clause: bool,
+    /// The Ice Climbers' Final Destination clause (vBrawl's; board card, 2026-12-22): in a game of
+    /// a set (or a struck game) where one side plays Ice Climbers and the other has none, Final
+    /// Destination is not played and the Ice Climbers side's first strike or ban is spent on it
+    /// (a side that only picks in that game just cannot pick it). With it, Meta Knight against
+    /// Ice Climbers is no MK stage clause game (the usual steps). Set in the launcher only (the
+    /// game's rules menu has no line for it: a room's rules edited there keep it). Not written
+    /// when off (an older client refuses rules with it).
+    #[serde(skip_serializing_if = "is_false")]
+    pub ics_fd_clause: bool,
+    /// The ledge grab limit (LGL), 0 off: a game that ends on time with a player over it (the
+    /// game's own count of their ledge grabs, as its results show it) is lost by that player's
+    /// side, whatever the stocks and damage; a team loses when either player is over. When both
+    /// sides have a player over it, the time-out is decided as without it. Set in the launcher
+    /// only, as `ics_fd_clause`. Not written when 0.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub ledge_grab_limit: u8,
     /// RULES' STOCK CONTROL (P+'s rename of Brawl's handicap): each player picks their own stock
     /// count on their panel's STOCKS box; a player who picks none plays `stocks`. Stock matches
     /// only, as P+'s menu (the box is hidden in time and coin). Not written when off, so that the
@@ -101,6 +117,10 @@ pub struct MatchRules {
 
 fn is_false(b: &bool) -> bool {
     !*b
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
 }
 
 fn is_true(b: &bool) -> bool {
@@ -274,6 +294,8 @@ impl Default for MatchRules {
             score_display: false,
             damage_gauge: true,
             mk_stage_clause: false,
+            ics_fd_clause: false,
+            ledge_grab_limit: 0,
             stock_control: false,
             special: SpecialRules::default(),
             stamina_type: 1,
@@ -769,6 +791,13 @@ mod tests {
         let mk = serde_json::to_value(MatchRules { mk_stage_clause: true, ..Default::default() }).unwrap();
         assert_eq!(mk["mkStageClause"], serde_json::json!(true));
         assert!(serde_json::to_value(MatchRules::default()).unwrap().get("mkStageClause").is_none());
+        // The Ice Climbers clause and the ledge grab limit, the same: written only when on.
+        let lgl = MatchRules { ics_fd_clause: true, ledge_grab_limit: 30, ..Default::default() };
+        let v = serde_json::to_value(&lgl).unwrap();
+        assert_eq!((&v["icsFdClause"], &v["ledgeGrabLimit"]), (&serde_json::json!(true), &serde_json::json!(30)));
+        assert_eq!(serde_json::from_value::<MatchRules>(v).unwrap(), lgl);
+        let off = serde_json::to_value(MatchRules::default()).unwrap();
+        assert!(off.get("icsFdClause").is_none() && off.get("ledgeGrabLimit").is_none());
         let brawl = MatchRules { score_display: true, damage_gauge: false, ..Default::default() };
         let v = serde_json::to_value(&brawl).unwrap();
         assert_eq!((&v["scoreDisplay"], &v["damageGauge"]), (&serde_json::json!(true), &serde_json::json!(false)));

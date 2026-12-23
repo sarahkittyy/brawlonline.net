@@ -1143,6 +1143,8 @@ fn room_game_defaults(games: &Games, rulesets: &Rulesets) -> HashMap<String, cra
                 hazards: common::rooms::hazards_of(g.layout.as_ref()),
                 stage_select: g.stage_select.clone(),
                 mk_stage_clause: games.rules(g, Mode::Ranked, rulesets).rules.mk_stage_clause,
+                ics_fd_clause: games.rules(g, Mode::Ranked, rulesets).rules.ics_fd_clause,
+                ledge_grab_limit: games.rules(g, Mode::Ranked, rulesets).rules.ledge_grab_limit,
             };
             (g.id.clone(), d)
         })

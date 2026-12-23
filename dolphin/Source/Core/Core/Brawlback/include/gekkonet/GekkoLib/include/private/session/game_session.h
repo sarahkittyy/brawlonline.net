@@ -63,6 +63,8 @@ namespace Gekko {
 
         GekkoGameEvent** UpdateSession(i32* count) override;
 
+        GekkoGameEvent** UpdateRollbackOnly(i32* count) override;
+
         GekkoSessionEvent** Events(i32* count) override;
 
         f32 FramesAhead() override;

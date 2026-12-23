@@ -52,13 +52,38 @@ struct Format
   // Meta Knight, or neither: the game's usual steps. A team of two with one or two Meta Knights
   // is a Meta Knight side.
   bool mk_clause = false;
+  // The Ice Climbers' Final Destination clause (the rules' icsFdClause; vBrawl's, board card
+  // 2026-12-22): in a game where one side plays Ice Climbers and the other does not, Final
+  // Destination is not played, and the Ice Climbers side's first strike or ban is spent on it
+  // (made for it; a side that only picks in that game just cannot pick it). A team with Ice
+  // Climbers is an Ice Climbers side; both sides with them (the ditto): the usual steps. With it
+  // on, Meta Knight against Ice Climbers is no MK stage clause game: the usual steps and this.
+  bool ics_clause = false;
 };
 
-// Meta Knight's gmCharacterKind (Brawl's, every build's).
+// Meta Knight's and the Ice Climbers' gmCharacterKind (Brawl's, every build's; 0x11, P+'s Popo
+// alone, is no Ice Climbers), and Final Destination's srStageKind (every Brawl build's).
 constexpr u8 KIND_META_KNIGHT = 0x18;
-// The MK stage clause's picker (Format::mk_clause): the side (0 / 1) without a Meta Knight when
-// the other has one; -1 when the clause is off or does not apply (both sides or neither).
+constexpr u8 KIND_ICE_CLIMBERS = 0x10;
+constexpr u8 STAGE_FINAL_DESTINATION = 0x02;
+
+// A game's character clauses, from both sides' characters (CharacterClauses).
+struct Clauses
+{
+  // The MK stage clause: the side (0 / 1) that picks the stage from every stage of the set, or -1.
+  int free_picker = -1;
+  // The Ice Climbers' clause: the side (0 / 1) whose first strike or ban is Final Destination,
+  // which the game never plays, or -1.
+  int fd_side = -1;
+  Clauses() = default;
+  // NOLINTNEXTLINE(google-explicit-constructor): a free picker alone (the MK stage clause's).
+  Clauses(int picker) : free_picker(picker) {}
+  bool operator==(const Clauses&) const = default;
+};
+// The game's clauses (Format::mk_clause, Format::ics_clause; -1 each when off or not applying).
 // `side_chars`: each side's players' characters (gmCharacterKind).
+Clauses CharacterClauses(const Format& f, const std::array<std::vector<u8>, 2>& side_chars);
+// CharacterClauses' free picker alone.
 int MkClausePicker(const Format& f, const std::array<std::vector<u8>, 2>& side_chars);
 
 // Ranked's (Slippi's) format over these lists.
@@ -95,10 +120,11 @@ struct Steps
 
 // The steps of `game` (1-based) with both players' actions applied, in order: `actions[p]` is
 // in-game port p's struck / banned / picked stages. A stage that is not selectable is ignored (a
-// peer's bad action). `free_picker` (MkClausePicker, 0 / 1): that side picks the stage from every
-// stage of the set, one step and nothing else.
+// peer's bad action). `clauses` (CharacterClauses): with a free picker (0 / 1) that side picks the
+// stage from every stage of the set, one step and nothing else; with an fd_side, that side's first
+// strike or ban is Final Destination (made for it, not in its actions), and a pick never is.
 Steps EvaluateSteps(const Format& f, const SetState& set, u32 game,
-                    const std::array<const std::vector<u8>*, 2>& actions, int free_picker = -1);
+                    const std::array<const std::vector<u8>*, 2>& actions, Clauses clauses = {});
 // Someone has won the set (never with best_of 0).
 bool SetOver(const Format& f, const SetState& set);
 // The striking order's first player for `game`.
@@ -131,18 +157,18 @@ struct SharedSteps
 
 // The host takes every press of `presses` (per port, in its order) not taken yet. `side_of_port`
 // is each port's side (-1: no player of the set). Returns the presses it dropped (port, press).
-// `free_picker`: EvaluateSteps'.
+// `clauses`: EvaluateSteps'.
 std::vector<std::pair<int, Press>>
 TakePresses(const Format& f, const SetState& set, u32 game,
             const std::array<int, MAX_PORTS_SHARED>& side_of_port,
             const std::array<std::vector<Press>, MAX_PORTS_SHARED>& presses, SharedSteps& host,
-            int free_picker = -1);
+            Clauses clauses = {});
 
 // What a player of `side` shows: the host's lists with its own presses the host has not taken yet
 // (`pending`) applied where they still fit the step they were made for.
 std::array<std::vector<u8>, 2> WithPending(const Format& f, const SetState& set, u32 game, int side,
                                            const std::array<std::vector<u8>, 2>& host,
-                                           const std::vector<Press>& pending, int free_picker = -1);
+                                           const std::vector<Press>& pending, Clauses clauses = {});
 
 // A room's set as the server starts its session (get-ticket-resp `set`, ours; the server's
 // common::proto::SetTicket): the format, the score so far and the set's game the session starts

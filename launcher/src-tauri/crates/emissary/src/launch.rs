@@ -371,7 +371,13 @@ pub fn emissary_config(existing: &str, game_folder: &str) -> String {
 }
 
 async fn link_or_replace(target: &str, link: &str) -> EmissaryResult<()> {
-    let _ = ppo_common::node_fs::unlink_path(link).await;
+    // Held by a program that lets nobody delete it: the game itself, started outside the launcher (from its own
+    // file or a taskbar pin), which the launcher can't see running (bug report #979).
+    if let Err(err) = ppo_common::node_fs::unlink_path(link).await {
+        if err.code == "EBUSY" {
+            return Err(EmissaryError::plain("Emissary is already open. Close it first."));
+        }
+    }
     if let Err(err) = tokio::fs::hard_link(target, link).await {
         let node = ppo_common::node_error::NodeError::from_io_dest(&err, "link", target, link);
         return Err(EmissaryError::plain(format!(

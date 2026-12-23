@@ -2776,7 +2776,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -2790,7 +2790,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -2803,7 +2803,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -2817,7 +2817,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -2830,7 +2830,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -2844,7 +2844,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -2857,7 +2857,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -2871,7 +2871,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3030,7 +3030,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3044,7 +3044,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3057,7 +3057,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3071,7 +3071,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3084,7 +3084,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3098,7 +3098,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3192,7 +3192,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3206,7 +3206,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3219,7 +3219,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3233,7 +3233,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3246,7 +3246,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3260,7 +3260,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3300,7 +3300,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3314,7 +3314,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3327,7 +3327,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3341,7 +3341,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3354,7 +3354,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3368,7 +3368,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3489,7 +3489,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3503,7 +3503,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3516,7 +3516,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3530,7 +3530,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3543,7 +3543,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3557,7 +3557,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3570,7 +3570,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3584,7 +3584,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3597,7 +3597,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
   },
   {
    "file": "rev1.iso",
@@ -3611,7 +3611,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
   },
   {
    "file": "rev1.iso",
@@ -3624,7 +3624,7 @@
     "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
     "cached": false
    },
-   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "rev1.iso",
@@ -3638,7 +3638,7 @@
     "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3651,7 +3651,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3665,7 +3665,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3678,7 +3678,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3692,7 +3692,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3705,7 +3705,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3719,7 +3719,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3732,7 +3732,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3746,7 +3746,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3905,7 +3905,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3919,7 +3919,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3932,7 +3932,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3946,7 +3946,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3959,7 +3959,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -3973,7 +3973,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4067,7 +4067,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4081,7 +4081,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4094,7 +4094,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4108,7 +4108,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4121,7 +4121,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4135,7 +4135,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4175,7 +4175,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4189,7 +4189,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4202,7 +4202,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4216,7 +4216,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4229,7 +4229,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4243,7 +4243,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4364,7 +4364,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4378,7 +4378,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4391,7 +4391,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4405,7 +4405,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4418,7 +4418,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4432,7 +4432,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4445,7 +4445,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4459,7 +4459,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4472,7 +4472,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4486,7 +4486,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4499,7 +4499,7 @@
     "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
     "cached": false
    },
-   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   },
   {
    "file": "RSBE01.wbfs",
@@ -4513,7 +4513,7 @@
     "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
     "cached": false
    },
-   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 4,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
   }
  ]
 }

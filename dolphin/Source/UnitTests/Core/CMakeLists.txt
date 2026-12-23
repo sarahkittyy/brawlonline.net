@@ -103,6 +103,12 @@ add_dolphin_test(JitCodeRecordTest Rollback/JitCodeRecordTest.cpp)
 # The present hold's offset from the recent frames' arrivals, stalls left out (Core/Rollback/
 # PresentStats.h, bug report #314).
 add_dolphin_test(PresentHoldTest Rollback/PresentHoldTest.cpp)
+# High-FPS subframe visual corrections: display/VSync gate, slack budget, and rollback-only GekkoNet.
+add_dolphin_test(SubframeVisualTest Rollback/SubframeVisualTest.cpp)
+target_include_directories(SubframeVisualTest PRIVATE
+  ${CMAKE_SOURCE_DIR}/Source/Core/Core/Brawlback/include/gekkonet/GekkoLib/include
+)
+target_compile_definitions(SubframeVisualTest PRIVATE GEKKONET_STATIC GEKKONET_NO_ASIO)
 # The rollback job pool (Core/Rollback/job.h) stopped and started again (GitHub issue #3).
 add_dolphin_test(JobPoolTest Rollback/JobPoolTest.cpp)
 # A room's codes as the launcher gives them (Machine::ParseCodes, docs/design/room-codes.md).

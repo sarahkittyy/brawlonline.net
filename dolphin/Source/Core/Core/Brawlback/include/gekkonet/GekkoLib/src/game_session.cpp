@@ -345,6 +345,17 @@ GekkoGameEvent** Gekko::GameSession::UpdateSession(i32* count)
     return _game_events.Data();
 }
 
+GekkoGameEvent** Gekko::GameSession::UpdateRollbackOnly(i32* count)
+{
+    _game_events.Clear();
+    if (_started && RollbackPending()) {
+        _game_events.Reset();
+        HandleRollback();
+    }
+    *count = _game_events.Count();
+    return _game_events.Data();
+}
+
 GekkoSessionEvent** Gekko::GameSession::Events(i32* count)
 {
     *count = (i32)_msg.session_events.GetRecentEvents().size();

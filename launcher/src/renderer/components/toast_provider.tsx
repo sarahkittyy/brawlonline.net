@@ -17,6 +17,7 @@ const CustomSnackbarContent = forwardRef<HTMLDivElement, CustomContentProps>((pr
         sx={{
           maxWidth: 500,
           width: "100%",
+          whiteSpace: "pre-line",
         }}
       >
         {message}

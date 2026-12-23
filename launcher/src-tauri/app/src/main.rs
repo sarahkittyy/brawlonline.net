@@ -12,6 +12,7 @@ mod dialog;
 mod dropped_files;
 mod env;
 mod file_drag;
+mod gamecube_adapter;
 mod host;
 mod install_modules;
 mod interface_zoom;
@@ -145,8 +146,9 @@ fn main() {
     let mut registry = ppo_ipc::Registry::new();
     shell::register(&mut registry);
     life::register(&mut registry, pending_links.clone(), platform_log.clone());
-    let services = Arc::new(host::services::HostServices::new(env.app_info.clone(), argv.clone(), env.test_mode, env.launcher_dir.clone(), env.node_env_production));
     let app_events = Arc::new(install_modules::AppEvents::default());
+    gamecube_adapter::register(&mut registry, ppo_ipc::Events::new(app_events.clone()));
+    let services = Arc::new(host::services::HostServices::new(env.app_info.clone(), argv.clone(), env.test_mode, env.launcher_dir.clone(), env.node_env_production));
     // The replay database's later steps wait for the app to be ready: the backup's file calls and
     // the driver's start (ppo_database::start; released in `setup` below), so their lines come after
     // `ready` in main.log.

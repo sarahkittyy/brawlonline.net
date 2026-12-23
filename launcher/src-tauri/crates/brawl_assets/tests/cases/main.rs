@@ -13,6 +13,7 @@ mod gx;
 mod integration;
 mod items;
 mod lz77;
+mod mod_characters;
 mod png;
 mod rfnt;
 mod sounds;

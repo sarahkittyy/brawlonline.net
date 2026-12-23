@@ -212,6 +212,14 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
             onChange={(timeMinutes) => setRules({ timeMinutes })}
           />
         </Row>
+        <Row label={Messages.ledgeGrabLimit()} help={Messages.ledgeGrabLimitHelp()}>
+          <NumberInput
+            value={r.rules.ledgeGrabLimit ?? 0}
+            min={0}
+            max={255}
+            onChange={(ledgeGrabLimit) => setRules({ ledgeGrabLimit })}
+          />
+        </Row>
         <Row label={Messages.damageRatio()}>
           <TextField
             select={true}
@@ -260,12 +268,20 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
               />
             </Row>
             {mkStageClause(r.game) ? (
-              <Row label={Messages.mkStageClause()} help={Messages.mkStageClauseHelp()}>
-                <Switch
-                  checked={r.rules.mkStageClause ?? false}
-                  onChange={(e) => setRules({ mkStageClause: e.target.checked })}
-                />
-              </Row>
+              <>
+                <Row label={Messages.mkStageClause()} help={Messages.mkStageClauseHelp()}>
+                  <Switch
+                    checked={r.rules.mkStageClause ?? false}
+                    onChange={(e) => setRules({ mkStageClause: e.target.checked })}
+                  />
+                </Row>
+                <Row label={Messages.icsFdClause()} help={Messages.icsFdClauseHelp()}>
+                  <Switch
+                    checked={r.rules.icsFdClause ?? false}
+                    onChange={(e) => setRules({ icsFdClause: e.target.checked })}
+                  />
+                </Row>
+              </>
             ) : (
               <Row label={Messages.damageGauge()}>
                 <Switch

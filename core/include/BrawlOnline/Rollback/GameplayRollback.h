@@ -89,6 +89,9 @@ constexpr u32 SCM_STATE_FLAGS = 0xD8;
 constexpr u8 SCM_GAME_SET_FLAG = 0x80;
 constexpr u32 OPR_REMAINING_FRAMES = 0xE0;  // m_remainingFrameTime: the match timer, in frames
 constexpr u32 MM_TIME_LIMIT = 0x20;         // gmGlobalModeMelee: the time limit (s32 frames, 0 none)
+// ftOwner's data: the ledge grabs so far (u32; one per catch of a ledge, 0x74 CliffCatch: found on
+// P+ v3.2 and vBrawl by diffing the data across catches, 2026-12-22; jumps and landings leave it).
+constexpr u32 OWNER_LEDGE_GRABS = 0x8F0;
 // scMelee's stOperatorInfoMelee (its gfTask name at +0) and its flags byte: 0x80 running, 0x40 stop
 // requested, 0x30 the pause screen's L+R+A+START quit (sora_melee text+0x256F80), 0x20 its other
 // quit (+0x256FB0).
@@ -141,6 +144,10 @@ std::vector<ModuleSection> ReadModuleSections(const Guest& g);
 // zeroes when not resolvable). The same fields Rollback::CalculateDesyncChecksums hashes.
 using FighterFields = std::array<std::array<u32, 6>, 4>;
 FighterFields ReadFighterFields(const Guest& g);
+// Each port's ledge grabs so far in the match, the game's own count (its results' "ledge grabs";
+// ftOwner data +0x8F0, OWNER_LEDGE_GRABS), by player number as ReadFighterFields; 0 for a port
+// without a fighter.
+std::array<u32, 4> ReadLedgeGrabs(const Guest& g);
 u32 FightersCrc(const FighterFields& f);
 
 // scMelee's stOperatorRuleMelee "is game set" byte (0 if not in a match).
@@ -150,6 +157,13 @@ bool IsGameSet(const Guest& g);
 // the last stocks, or a time-out tie). Brawl then rebuilds the stage and the tied fighters in the
 // same scene, and the match ends at the sudden death's own game set.
 bool SuddenDeathFollows(const Guest& g);
+// The result info's byte SuddenDeathFollows (and the game's isSuddenDeath) reads: the players, or
+// in a team battle the teams, ranked first. Writing 1 there at a tie's game set ends the match
+// without its sudden death (the game reads it about 2 s later, as the scene leaves the game set).
+std::optional<u32> RankedFirstAddr(const Guest& g);
+// A stock match (gmGlobalModeMelee +0x09, its top 3 bits 1) whose time limit ran out: the game
+// set is a time-out (stOperatorRuleMelee m_remainingFrameTime 0 with a time limit).
+bool StockTimeOut(const Guest& g);
 // The match scene shows a game set (scMelee's own flag): also a sudden death's, where the rule's
 // game set byte has stayed set since the tie.
 bool SceneShowsGameSet(const Guest& g);

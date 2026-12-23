@@ -2,19 +2,21 @@ import type { FileResult, MatchReplay, PlayerInfo } from "@replays/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react";
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useSettings } from "@/lib/hooks/use_settings";
 import { RATING_DOWN_COLOR, RATING_UP_COLOR } from "@/lib/ranked_format";
 import { LeaderboardRow } from "@/pages/leaderboard/leaderboard_page";
 import type { MatchHistoryItem } from "@/services/backend/types";
 
+import { fileNameOf, withStar } from "./favorite_replays";
 import { MatchRow } from "./match_history_page";
 import type { MatchSet } from "./match_sets";
 import { condenseRoomRuns } from "./room_runs";
 
 // The replays cell reads the replay folders from the settings store, which loads window.launcher's settings.
 vi.mock("@/lib/hooks/use_settings", () => {
-  const state = { settings: { rootSlpPath: "", extraSlpPaths: [] as string[] } };
+  const state = { settings: { rootSlpPath: "", extraSlpPaths: [] as string[], favoriteReplays: [] as string[] } };
   const useSettings = Object.assign((select: (s: typeof state) => unknown) => select(state), { getState: () => state });
   return { useSettings };
 });
@@ -141,6 +143,47 @@ const rankedSet: MatchHistoryItem = {
   winner: "me",
   endReason: null,
 };
+
+describe("the star", () => {
+  const starOf = (container: HTMLElement, at = 0) => container.querySelectorAll("button[aria-pressed]")[at];
+  const setWith = (games: FileResult[]): MatchSet => ({ ...setOf(rankedSet), games });
+  const row = (set: MatchSet, open = false) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MatchRow set={set} me={ME} myUid="me" open={open} />
+      </QueryClientProvider>,
+    );
+  const settings = useSettings.getState().settings;
+  afterEach(() => {
+    settings.favoriteReplays = [];
+  });
+
+  it("is hollow on a set with no starred game, and gold with one", () => {
+    const set = setWith([gameFile(1), gameFile(2)]);
+    const plain = row(set);
+    expect(starOf(plain.container).getAttribute("aria-pressed")).toBe("false");
+    plain.unmount();
+    settings.favoriteReplays = [gameFile(2).fullPath];
+    const { container } = row(set, true);
+    // The set's, then each game's.
+    expect([0, 1, 2].map((i) => starOf(container, i).getAttribute("aria-pressed"))).toEqual(["true", "false", "true"]);
+  });
+
+  it("is on a set of one game, and not on a set with no games here", () => {
+    expect(starOf(row(setWith([gameFile(1)])).container)).toBeTruthy();
+    expect(starOf(row(setWith([])).container)).toBeUndefined();
+  });
+
+  it("stars every game of a set, and clears them all", () => {
+    expect(withStar(["x", "b"], ["a", "b"], true)).toEqual(["x", "a", "b"]);
+    expect(withStar(["x", "b"], ["a", "b"], false)).toEqual(["x"]);
+  });
+
+  it("finds a starred path's file by its name", () => {
+    expect(fileNameOf("C:\\r\\2026-12\\Game 1.brep")).toBe("Game 1.brep");
+    expect(fileNameOf("/home/a/r/we\\ird.brep")).toBe("we\\ird.brep");
+  });
+});
 
 describe("MatchRow", () => {
   it("says the games of a set that are not on this computer", () => {

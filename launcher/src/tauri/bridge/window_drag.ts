@@ -1,11 +1,13 @@
 /**
  * macOS: a press on the page's empty space drags the window (bug report #778). The window has no
- * title bar there, and WebKit has no `-webkit-app-region`, which marked that space under Electron;
- * the page marks it with `data-window-drag` too, and the app starts the window's drag
+ * title bar there; the page marks that space with `data-window-drag`, and the app starts the window's drag
  * (src-tauri/app/src/mac/window_drag.rs); a double click there is a title bar's (zoom, by the
  * system's setting). Elsewhere the window keeps its title bar: nothing.
  *
- * As `-webkit-app-region` counted (every element no-drag but those marked, styles.scss):
+ * Not with `-webkit-app-region`: WebKit has none, and Chromium tells the browser process of every
+ * element that has it, again in each frame that moves one. With every element `no-drag` (as under
+ * Electron) that was 400 KB a frame in a long Replays list: scrolling lagged, and the page hung.
+ *
  * - `data-window-drag=""`: the element's own space, not its children's.
  * - `data-window-drag="strip"` (window_drag_strip.tsx, `pointer-events: none`): its whole box,
  *   over whatever came before it in the page, but not under what comes after (the chat's windows,

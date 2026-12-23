@@ -18,6 +18,7 @@ import debounce from "lodash/debounce";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useMatch, useResolvedPath } from "react-router-dom";
 
+import { ControllerToggle } from "@/app/controller/controller_toggle";
 import { ActivateOnlineDialog } from "@/app/header/activate_online_dialog";
 import { BugReportButton } from "@/app/header/bug_report/bug_report_button";
 import { HeaderMessages } from "@/app/header/header.messages";
@@ -67,8 +68,8 @@ const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61 };
 
 /** The spacer's least height between the pages and the bottom group (sidebar.module.css .spacer). */
 const SPACER_MIN = 12;
-/** The folded tools as a column (6 px over five 30 px buttons) less as the menu button (6 px over one). */
-const TOOLS_SAVED = 4 * 30;
+/** The folded tools as a column (6 px over six 30 px buttons) less as the menu button (6 px over one). */
+const TOOLS_SAVED = 5 * 30;
 
 export type NavItem = {
   subpath: string;
@@ -83,14 +84,14 @@ export type NavItem = {
  * (it checks for updates, as Slippi's logo does), a set-up step or a launcher update while there is one (the old
  * Play button's states), the pages with their names, the tournaments trophy while the server names a page, the
  * player's search or match (QueueBox), the player's card (their own profile) and the tools: Settings, Theme Color,
- * Report a bug, Discord and the notification sounds.
+ * Report a bug, Discord, the notification sounds and controller mode.
  *
  * It folds as the players rail does, to a column as wide as the folded rail (§14): the logo (the app icon's ball; it
  * still checks for updates), a ring for a set-up step or a launcher update, the pages' icons with their names in
  * tooltips, the player's stock icon in the card's box, and the tools one under another. In a window too short for
- * that column the tools are one menu button whose popup rolls up over everything with the five in it; the bottom
+ * that column the tools are one menu button whose popup rolls up over everything with the six in it; the bottom
  * group (the arrows, the search, the card, the tools) always shows and only the pages' icons scroll, faded where they
- * are cut off (at smaller heights a menu button opens a vertical pop-up over everything with the 5 buttons).
+ * are cut off (at smaller heights a menu button opens a vertical pop-up over everything with the 6 buttons).
  */
 export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const openLogin = useLoginModal((store) => store.openModal);
@@ -284,8 +285,8 @@ const useFoldedFit = (folded: boolean) => {
 };
 
 /**
- * Settings, Theme Color, Report a bug, Discord and the bell; in a column (folded, or the folded menu's popup) the other
- * way up, the bell on top and Settings at the bottom.
+ * Settings, Theme Color, Report a bug, Discord, the bell and controller mode; in a column (folded, or the folded menu's
+ * popup) the other way up, controller mode on top and Settings at the bottom.
  */
 const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings: () => void }) => {
   // Settings glows until Add-ons has been seen, the first step of EmissaryRecomp's hint (use_emissary_hint.ts).
@@ -314,13 +315,14 @@ const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings:
       </IconButton>
     </Tooltip>,
     <SoundsToggle key="sounds" placement={placement} />,
+    <ControllerToggle key="controller" placement={placement} />,
   ];
   // Beside the column (tooltips at the right) = a column.
   return <>{placement === "right" ? tools.reverse() : tools}</>;
 };
 
 /**
- * The folded tools in a short window: a menu button whose popup rolls up over everything with the five in a column.
+ * The folded tools in a short window: a menu button whose popup rolls up over everything with the six in a column.
  * A pick closes it; the popup stays mounted so Report a bug's dialog (inside its button) stays open.
  */
 const ToolsMenu = ({ openSettings }: { openSettings: () => void }) => {

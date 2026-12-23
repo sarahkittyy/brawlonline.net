@@ -72,6 +72,17 @@ export type MatchRules = {
    */
   mkStageClause?: boolean;
   /**
+   * The Ice Climbers clause (vBrawl's Ranked: game_special.ts mkStageClause's games): in a set's game where one side
+   * plays Ice Climbers and the other has none, Final Destination is never played and the Ice Climbers side's first
+   * strike or ban goes to it. The server writes it only when on.
+   */
+  icsFdClause?: boolean;
+  /**
+   * The ledge grab limit (0 none): at a stock match's time-out, a player (or a team, by either player) that grabbed the
+   * ledge more times than this loses to one that did not; nothing else. The server writes it only when not 0.
+   */
+  ledgeGrabLimit?: number;
+  /**
    * P+'s STOCK CONTROL: each player picks their own stock count on their panel's STOCKS box (none picked: `stocks`).
    * Stock matches only. The server writes it only when on, so older rulesets (and their hashes) stay the same.
    */
@@ -200,6 +211,8 @@ export function defaultMatchRules(): MatchRules {
     scoreDisplay: false,
     damageGauge: true,
     mkStageClause: false,
+    icsFdClause: false,
+    ledgeGrabLimit: 0,
     stockControl: false,
     special: {},
     staminaType: 1,
@@ -260,6 +273,9 @@ export function newRuleset(game?: string): Ruleset {
         autoLCancel: gameAutoLCancel(game),
         // (vBrawl's Ranked and rooms play the MK stage clause)
         mkStageClause: gameMkStageClause(game),
+        // (and its Ranked the Ice Climbers clause and a ledge grab limit of 30)
+        icsFdClause: gameMkStageClause(game),
+        ledgeGrabLimit: gameMkStageClause(game) ? 30 : 0,
       },
     };
   }
@@ -554,7 +570,8 @@ export function rulesetFromJson(text: string): Ruleset {
  * know) still takes every ruleset that does not use them.
  */
 export function rulesetForServer(r: Ruleset): Ruleset {
-  const { special, staminaType, scoreDisplay, damageGauge, mkStageClause, ...rules } = r.rules;
+  const { special, staminaType, scoreDisplay, damageGauge, mkStageClause, icsFdClause, ledgeGrabLimit, ...rules } =
+    r.rules;
   const on = specialOn(special);
   // (`game` only when set, as the server writes it: P+'s rulesets and their hashes stay the same)
   const { game, ...rest } = r;
@@ -569,6 +586,8 @@ export function rulesetForServer(r: Ruleset): Ruleset {
       ...(scoreDisplay ? { scoreDisplay } : {}),
       ...(damageGauge === false ? { damageGauge } : {}),
       ...(mkStageClause ? { mkStageClause } : {}),
+      ...(icsFdClause ? { icsFdClause } : {}),
+      ...(ledgeGrabLimit ? { ledgeGrabLimit } : {}),
     },
   };
 }
@@ -630,12 +649,16 @@ function checkTypes(r: Ruleset): string | null {
       m.scoreDisplay ?? false,
       m.damageGauge ?? true,
       m.mkStageClause ?? false,
+      m.icsFdClause ?? false,
     ].every((b) => typeof b === "boolean")
   ) {
     return "a rule";
   }
   if (!isIntArray(m.itemSwitch) || m.itemSwitch.length !== 8 || m.itemSwitch.some((b) => b < 0 || b > 255)) {
     return "itemSwitch";
+  }
+  if (!isInt(m.ledgeGrabLimit ?? 0) || (m.ledgeGrabLimit ?? 0) < 0 || (m.ledgeGrabLimit ?? 0) > 255) {
+    return "ledgeGrabLimit";
   }
   if (!isIntArray(m.hazardStages ?? [])) {
     return "hazardStages";

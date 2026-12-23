@@ -597,6 +597,11 @@ struct GameResult
   u32 frames = 0;  // game frames the match ran
   // Desync: the session's last one allowed (SetDesyncLimit): not played again, the set is over.
   bool cancelled = false;
+  // A stock match's time-out under a ledge grab limit (MatchRules::ledge_grab_limit): the limit,
+  // each port's ledge grabs (the game's count) and the ports over it (bits). 0 limit otherwise.
+  u8 ledge_grab_limit = 0;
+  std::array<u32, MAX_LOBBY_PLAYERS> ledge_grabs{};
+  u8 ledge_grab_over = 0;
 };
 // Called on the CPU thread for every such game; must not block. nullptr removes it.
 void SetGameResultCallback(std::function<void(const GameResult&)> callback);
@@ -920,4 +925,8 @@ void OnStageCreate(const Core::CPUThreadGuard& guard);
 // HLE hook at the stage file's load (sora_melee 0x80949C20, where P+'s stage file hook branches
 // off): a stage whose substage P+ picks at random gets the session's agreed one (PinSubstage).
 void OnStageFileLoad(const Core::CPUThreadGuard& guard);
+// Pure slack/gain predicate for high-FPS subframe visual corrections (unit-testable):
+// returns true when re-running `frames` and rendering the corrected current frame will finish
+// early enough before the next frame's due time (`remaining_ms`) to beat frame F+1 cleanly.
+bool SubframeCorrectionWorthwhile(int frames, double remaining_ms, double burst_ms_per_frame);
 }  // namespace Gprb::Session

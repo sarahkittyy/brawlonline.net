@@ -230,6 +230,19 @@ pub struct SessionFilter {
     pub negate: Option<bool>,
 }
 
+/// Filter for the replay's file (file.name, with its extension), whatever folder it is in: Replays' starred games.
+/// No name keeps no game.
+///
+/// Examples:
+/// - { fileNames: ["2026-12-17 0227 Ranked G1 - Alice vs Bob.brep"] } = that game
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileNameFilter {
+    pub file_names: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub negate: Option<bool>,
+}
+
 /// Filter for the game a replay was played on (game.game_build, "<folder>:<hash>"; common/game_stages.ts gameFilterOf
 /// makes one from games): any of Project+ (no build, or P+'s folder), these builds, or any build in these folders.
 ///
@@ -257,6 +270,8 @@ pub enum ReplayFilter {
     Duration(DurationFilter),
     #[serde(rename = "session")]
     Session(SessionFilter),
+    #[serde(rename = "fileName")]
+    FileName(FileNameFilter),
     #[serde(rename = "player")]
     Player(PlayerFilter),
     #[serde(rename = "gameMode")]

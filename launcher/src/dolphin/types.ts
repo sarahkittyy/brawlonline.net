@@ -370,6 +370,8 @@ export type DolphinNetplayClosedEvent = {
   type: DolphinEventType.CLOSED;
   dolphinType: DolphinLaunchType.NETPLAY;
   exitCode: number | null;
+  /** The run waited long for reads of the disc image: its drive is asleep, busy or failing. */
+  slowDisc?: boolean;
 };
 
 export type DolphinPlaybackClosedEvent = {

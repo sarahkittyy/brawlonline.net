@@ -4,6 +4,7 @@
 #include "DiscIO/VolumeVerifier.h"
 
 #include <algorithm>
+#include <array>
 #include <future>
 #include <memory>
 #include <optional>
@@ -1301,7 +1302,32 @@ VolumeVerifier::GetBlockErrors(const Partition& partition) const
   if (used == m_block_errors.end())
     return std::nullopt;
   const auto unused = m_unused_block_errors.find(partition);
-  return BlockErrors{used->second, unused == m_unused_block_errors.end() ? 0 : unused->second};
+  BlockErrors errors{used->second, unused == m_unused_block_errors.end() ? 0 : unused->second};
+
+  // Process stops at the end of the image, so the groups past it (or cut by it) were never read: an
+  // image cut short (a download that stopped) had no errors at all. The scrubber's table ends with
+  // the image too and calls everything past it free, so there a block counts as used up to the end
+  // of the partition's last file. (An NFS image's size is only a lower bound.)
+  if (m_data_size_type != DataSizeType::LowerBound && m_group_index < m_groups.size())
+  {
+    const u64 image_end = m_volume.GetDataSize();
+    const u64 used_end = GetBiggestReferencedOffset(m_volume, std::array{partition});
+    for (size_t i = m_group_index; i < m_groups.size(); ++i)
+    {
+      const GroupToVerify& group = m_groups[i];
+      if (group.partition != partition)
+        continue;
+      u64 block_offset = group.offset;
+      for (size_t block = group.block_index_start; block < group.block_index_end;
+           ++block, block_offset += VolumeWii::BLOCK_TOTAL_SIZE)
+      {
+        const bool is_used = block_offset < image_end ? !m_scrubber.CanBlockBeScrubbed(block_offset) :
+                                                        block_offset < used_end;
+        ++(is_used ? errors.used : errors.unused);
+      }
+    }
+  }
+  return errors;
 }
 
 u64 VolumeVerifier::GetBytesProcessed() const

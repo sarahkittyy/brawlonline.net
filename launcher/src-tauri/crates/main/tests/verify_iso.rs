@@ -257,6 +257,31 @@ async fn checks_again_a_v2_rejection_not_a_v2_acceptance() {
     assert_eq!(kept.valid, IsoValidity::Valid);
 }
 
+/// Bug report #975: DolphinTool accepted a plain image cut short (a download that stopped).
+#[tokio::test]
+async fn checks_again_an_accepted_plain_image_smaller_than_the_disc() {
+    let dir = Scratch::new("ppo-iso-");
+    let iso = dir.write("brawl.iso", &container(b"RSBE01\x00\x02"));
+    let rvz = dir.write("brawl.rvz", &container(b"RVZ\x01"));
+    let cache = dir.path("cache.json");
+    let cut_short = || game_data(GameData { used_block_errors: Some(JsNumber(9.0)), game_data: None, ..base_data() });
+    for v in [2, 3] {
+        let entry = |p: &str, valid: &str, format: &str| {
+            let (size, mtime) = stat_json(p);
+            json!({ "v": v, "size": size, "mtimeMs": mtime, "valid": valid, "detail": format!("{size} bytes, {format}, game ID RSBE01") })
+        };
+        let mut old = serde_json::Map::new();
+        old.insert(iso.clone(), entry(&iso, "VALID", "plain image"));
+        old.insert(rvz.clone(), entry(&rvz, "VALID", "RVZ"));
+        std::fs::write(&cache, serde_json::to_string(&old).unwrap()).unwrap();
+        let rechecked = verify_iso_cached(&iso, &cache, None, Some(cut_short())).await.unwrap();
+        assert!(!rechecked.cached);
+        assert_eq!(rechecked.valid, IsoValidity::Invalid);
+        assert!(verify_iso_cached(&iso, &cache, None, Some(cut_short())).await.unwrap().cached);
+        assert!(verify_iso_cached(&rvz, &cache, None, Some(cut_short())).await.unwrap().cached);
+    }
+}
+
 // Hashing an 8.5 GB image takes a while: opt in with PPO_TEST_REAL_ISO=<path to a Brawl ISO>.
 #[tokio::test]
 async fn accepts_a_real_brawl_image() {

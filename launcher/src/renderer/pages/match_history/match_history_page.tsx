@@ -13,8 +13,6 @@ import PlaylistPlayIcon from "@mui/icons-material/PlaylistPlay";
 import StarIcon from "@mui/icons-material/Star";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { FileResult, GameEnding, MatchReplay, PlayerInfo } from "@replays/types";
@@ -71,6 +69,8 @@ import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { useServices } from "@/services";
 import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer } from "@/services/backend/types";
 
+import { FavoriteStar, fileNameOf } from "./favorite_replays";
+import { type ListMode, ListModeSelect, LOCAL_MODES } from "./list_mode_select";
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
 import styles from "./match_history_page.module.css";
 import type { MatchSet, Me } from "./match_sets";
@@ -113,12 +113,6 @@ const setPlayers = (players: TaggedPlayer[]) => useListView.setState({ players }
 const setMode = (mode: ListMode) => useListView.setState({ mode });
 
 /**
- * The list's tab: the server's sets of a mode, or the spectated games kept here (bug report #855: the Replays page's
- * folder list had them apart; a clipped spectated game's copy is in <Root Replay Folder>/Spectated).
- */
-type ListMode = MatchHistoryFilter | "spectated";
-
-/**
  * Matches & Replays (docs/design/match-history-and-replays.md): the player's sets, newest first, each the server's
  * match with its games on this computer as stage tiles; opened, the games' replays as the Replays list showed them.
  * Games of no server match (another account's, a friend's folder) are sets of their own among them; logged out, the
@@ -130,8 +124,9 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   const me: Me = useMemo(() => ({ uid: user?.uid, code }), [user?.uid, code]);
   const navigate = useNavigate();
   const players = useListView((store) => store.players);
-  const mode = useListView((store) => store.mode);
+  const picked = useListView((store) => store.mode);
   const uid = user?.uid;
+  const mode = uid || LOCAL_MODES.includes(picked) ? picked : "all";
 
   return (
     <div className={styles.page}>
@@ -150,30 +145,16 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
         </Button>
         <FolderButtons row={true} />
       </div>
-      {uid ? (
-        <div className={styles.filters}>
-          <PlayerFilter value={players} onChange={setPlayers} />
-          <span style={{ flex: 1 }} />
-          <ToggleButtonGroup
-            size="small"
-            exclusive={true}
-            sx={{ "& .MuiToggleButton-root": { textTransform: "none", py: "3px", px: "10px", lineHeight: 1.4 } }}
-            value={mode}
-            onChange={(_, value: ListMode | null) => value && setMode(value)}
-          >
-            <ToggleButton value="all">{Messages.all()}</ToggleButton>
-            <ToggleButton value="ranked">{Messages.ranked()}</ToggleButton>
-            <ToggleButton value="unranked">{Messages.unranked()}</ToggleButton>
-            <ToggleButton value="rooms">{Messages.rooms()}</ToggleButton>
-            <ToggleButton value="twos">{Messages.twos()}</ToggleButton>
-            <ToggleButton value="spectated">{Messages.spectated()}</ToggleButton>
-          </ToggleButtonGroup>
-        </div>
-      ) : null}
-      {!uid ? (
-        <LocalSets me={me} />
+      <div className={styles.filters}>
+        <ListModeSelect value={mode} onChange={setMode} only={uid ? undefined : LOCAL_MODES} />
+        {uid ? <PlayerFilter value={players} onChange={setPlayers} /> : null}
+      </div>
+      {mode === "favorites" ? (
+        <FavoriteSets me={me} myUid={uid} players={uid ? players : undefined} />
       ) : mode === "spectated" ? (
-        <LocalSets me={me} myUid={uid} players={players} spectated={true} />
+        <SpectatedSets me={me} myUid={uid} players={uid ? players : undefined} />
+      ) : !uid ? (
+        <EveryLocalSet me={me} />
       ) : (
         <MatchHistory uid={uid} me={me} players={players} mode={mode} />
       )}
@@ -302,25 +283,70 @@ const MatchHistory = ({
   );
 };
 
-/**
- * The sets of the games on this computer alone: logged out, every one; in the Spectated tab, the spectated ones (with
- * every tagged player).
- */
+type LocalListProps = { me: Me; myUid?: string; players?: TaggedPlayer[] };
+
+const useCodes = (players: TaggedPlayer[] | undefined) =>
+  useMemo(() => (players ?? []).map((p) => p.connectCode), [players]);
+
+/** Logged out: every game on this computer. */
+const EveryLocalSet = ({ me }: { me: Me }) => (
+  <LocalSets
+    me={me}
+    games={useLocalOnlyGames(true, [])}
+    listId="local"
+    empty={ReplayBrowserMessages.noSlpFilesFound()}
+  />
+);
+
+/** The spectated games here, with every tagged player. */
+const SpectatedSets = ({ me, myUid, players }: LocalListProps) => {
+  const codes = useCodes(players);
+  const games = useLocalOnlyGames(true, [], codes, true);
+  return (
+    <LocalSets
+      me={me}
+      myUid={myUid}
+      games={games}
+      listId={`spectated:${codes.join(",")}`}
+      empty={ReplayBrowserMessages.noSlpFilesFound()}
+    />
+  );
+};
+
+/** The sets with a starred game (bug report #965), spectated ones too, with every tagged player. */
+const FavoriteSets = ({ me, myUid, players }: LocalListProps) => {
+  const codes = useCodes(players);
+  const games = useFavoriteGames(codes);
+  if (!games) {
+    return null;
+  }
+  return (
+    <LocalSets
+      me={me}
+      myUid={myUid}
+      games={games}
+      listId={`favorites:${codes.join(",")}`}
+      empty={codes.length > 0 ? ReplayBrowserMessages.noSlpFilesFound() : Messages.noFavorites()}
+    />
+  );
+};
+
+/** Sets of games on this computer alone. */
 const LocalSets = ({
   me,
   myUid,
-  players = [],
-  spectated,
+  games,
+  listId,
+  empty,
 }: {
   me: Me;
   myUid?: string;
-  players?: TaggedPlayer[];
-  spectated?: boolean;
+  games: FileResult[];
+  listId: string;
+  /** Said when there are none. */
+  empty: string;
 }) => {
-  const codes = useMemo(() => players.map((p) => p.connectCode), [players]);
-  const local = useLocalOnlyGames(true, [], codes, spectated);
-  const sets = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: local, complete: true }), [local]);
-  const listId = spectated ? `spectated:${codes.join(",")}` : "local";
+  const sets = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: games, complete: true }), [games]);
   return (
     <div style={{ flex: 1, minHeight: 0 }}>
       <InfiniteScrollContainer
@@ -333,7 +359,7 @@ const LocalSets = ({
         <SetList sets={sets} me={me} myUid={myUid} />
         {sets.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
-            {ReplayBrowserMessages.noSlpFilesFound()}
+            {empty}
           </Typography>
         )}
       </InfiniteScrollContainer>
@@ -464,6 +490,46 @@ const useLocalOnlyGames = (
   return enabled ? data ?? [] : [];
 };
 
+/** Games asked for at once in Favorites (listGames' most). */
+const FAVORITE_GAMES = 2000;
+
+/**
+ * The games here of every set with a starred game, with every player of `codes` (undefined until known). The ones
+ * unstarred while the list is open stay in it (starred again in a click), as on the Highlights page.
+ */
+const useFavoriteGames = (codes: readonly string[]): FileResult[] | undefined => {
+  const { replayService } = useServices();
+  const folders = useReplayFolders();
+  const favorites = useSettings((store) => store.settings.favoriteReplays);
+  const [opened] = useState(favorites);
+  const paths = useMemo(() => [...new Set([...opened, ...favorites])].sort(), [opened, favorites]);
+  const { data } = useQuery({
+    queryKey: ["favoriteGames", paths, codes, folders],
+    queryFn: async () => {
+      if (paths.length === 0) {
+        return [];
+      }
+      // (Indexes the folders, as the lookup by match does.)
+      await replayService.findReplaysForMatches([], folders);
+      const fileNames = [...new Set(paths.map(fileNameOf))];
+      const named = await replayService.listGames(
+        [{ type: "fileName", fileNames }, ...codes.map((connectCode) => ({ type: "player" as const, connectCode }))],
+        FAVORITE_GAMES,
+      );
+      // (Another folder's file of the same name is not starred.)
+      const starred = named.filter((g) => paths.includes(g.fullPath));
+      const sessionIds = [...new Set(starred.map((g) => g.game.sessionId ?? ""))].filter(Boolean);
+      const sets =
+        sessionIds.length > 0 ? await replayService.listGames([{ type: "session", sessionIds }], FAVORITE_GAMES) : [];
+      const listed = new Set(sets.map((g) => g.fullPath));
+      return [...sets, ...starred.filter((g) => !listed.has(g.fullPath))];
+    },
+    refetchOnWindowFocus: "always",
+    placeholderData: (previous) => previous,
+  });
+  return data;
+};
+
 /** How the room games joined to a room run here ended (roomRunsOf): a quit, mostly, which the score's note names. */
 const useJoinedEndings = (games: FileResult[]): Record<string, MatchReplay[]> | undefined => {
   const { replayService } = useServices();
@@ -589,8 +655,8 @@ function setScore(
 }
 
 /**
- * A set: the mode and time, the other players, the score, a stage tile for each game here, Play (the set's games in
- * order) and the arrow that lists its games. A set of one game here has no arrow (OneGameSet).
+ * A set: the mode and time, the other players, the score, a stage tile for each game here, the star, Play (the set's
+ * games in order) and the arrow that lists its games. A set of one game here has no arrow (OneGameSet).
  */
 export const MatchRow = React.memo(function MatchRow({
   set,
@@ -653,6 +719,7 @@ export const MatchRow = React.memo(function MatchRow({
         <div className={styles.setButtons} onClick={(e) => e.stopPropagation()}>
           {set.games.length > 0 && (
             <>
+              <FavoriteStar games={set.games} />
               <Tooltip title={HighlightListMessages.play()}>
                 <IconButton size="small" onClick={() => void playInList(paths, paths[0])}>
                   <PlaylistPlayIcon />
@@ -673,7 +740,7 @@ export const MatchRow = React.memo(function MatchRow({
 /**
  * A set with one game here: nothing to open, so the game's line is the row, and it looks like one: flat and lower than
  * a set's card, its stage's picture faded in behind its right side (the stage's name on hover) where a set has its
- * tiles, the game's length (or the render's progress, a click cancels it), then Render (as a set's games have it),
+ * tiles, the game's length (or the render's progress, a click cancels it), then the star, Render (as a set's games have it),
  * Practice in Training (a Project+ game's, as a set's games have it), Play and the "..." menu (Reveal location, Delete)
  * where a set has Play and the arrow. A click opens the game's stats page.
  */
@@ -712,7 +779,7 @@ const OneGameSet = ({
       <div
         className={styles.setRow}
         // Only a click on the row itself: the menu and a player's hover card are portals, whose clicks React bubbles.
-        onClick={(e) => e.currentTarget.contains(e.target as Node) && actions.select(0)}
+        {...rowButton((e) => e.currentTarget.contains(e.target as Node) && actions.select(0))}
         data-part="game"
       >
         {set.item ? (
@@ -738,6 +805,7 @@ const OneGameSet = ({
           </div>
         </Tooltip>
         <div className={styles.setButtons} onClick={(e) => e.stopPropagation()}>
+          <FavoriteStar games={set.games} />
           <Tooltip title={renderLabelOf(render)}>
             <IconButton size="small" onClick={(e) => actions.openRender(0, e.currentTarget)}>
               <RenderVideoIcon />
@@ -949,6 +1017,7 @@ const StageTile = ({ game, me, className }: { game: FileResult; me: Me; classNam
               stock={iconOf(p.characterId, p.characterColor)}
               size={16}
               className={p.isWinner ? undefined : styles.tileLoser}
+              named={false}
             />
           ))}
         </div>
@@ -1020,6 +1089,7 @@ function useGameActions(games: FileResult[]) {
           showSuccess(ReplayBrowserMessages.filesDeleted(1));
           void queryClient.invalidateQueries({ queryKey: ["setGames"] });
           void queryClient.invalidateQueries({ queryKey: ["localOnlyGames"] });
+          void queryClient.invalidateQueries({ queryKey: ["favoriteGames"] });
           void queryClient.invalidateQueries({ queryKey: ["replayCount"] });
         })
         .catch(showError);
@@ -1097,7 +1167,7 @@ function useGameActions(games: FileResult[]) {
 
 /**
  * An opened set's games, one line each: its number, stage, characters (the player's first, the losers greyed),
- * length, Render, the "..." menu and Play. Play keeps the set as the playback's << >>; a click opens the game's stats
+ * length, the star, Render, the "..." menu and Play. Play keeps the set as the playback's << >>; a click opens the game's stats
  * page, which steps through the set.
  */
 const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
@@ -1121,6 +1191,18 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
     </div>
   );
 };
+
+/** A row with buttons of its own that is clicked as one itself: also with the keyboard and in controller mode. */
+const rowButton = (onClick: (event: React.MouseEvent<HTMLElement>) => void) => ({
+  role: "button",
+  tabIndex: 0,
+  onClick,
+  onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Enter" && event.target === event.currentTarget) {
+      event.currentTarget.click();
+    }
+  },
+});
 
 /** One game of an opened set. */
 const SetGame = ({
@@ -1155,7 +1237,7 @@ const SetGame = ({
   const practicable = isPracticable(file);
   const renderLabel = renderLabelOf(render);
   return (
-    <div className={clsx(styles.game, playing && styles.gamePlaying)} onClick={onSelect} data-part="game">
+    <div className={clsx(styles.game, playing && styles.gamePlaying)} {...rowButton(onSelect)} data-part="game">
       <span className={styles.gameNumber}>G{number}</span>
       {picture ? <img className={styles.gameStage} src={picture} alt="" draggable={false} /> : <span />}
       <span className={styles.gameStageName}>{stage?.name ?? ReplayFileMessages.unknownStage()}</span>
@@ -1175,10 +1257,11 @@ const SetGame = ({
           </React.Fragment>
         ))}
       </span>
-      <span className={styles.small}>
+      <span className={clsx(styles.small, styles.gameLength)}>
         {game.lastFrame != null ? convertFrameCountToDurationString(game.lastFrame, "long") : null}
       </span>
       <span className={styles.gameButtons} onClick={(e) => e.stopPropagation()}>
+        <FavoriteStar games={[file]} fontSize="small" />
         <Tooltip title={renderLabel}>
           <IconButton size="small" onClick={(e) => onRender(e.currentTarget)}>
             <RenderVideoIcon fontSize="small" />

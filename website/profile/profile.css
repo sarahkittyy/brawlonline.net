@@ -157,6 +157,21 @@ main {
 .who[data-tier="legendary"] .standing { color: #f4785e; }
 .who[data-tier="none"] .standing { color: var(--dim); }
 
+/* "(Peak: <badge>)" after the rank, when a higher one was held. */
+.peak {
+  margin-left: 4px;
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.peak img {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
 h2 {
   margin: 0 0 12px;
   font-size: 12px;

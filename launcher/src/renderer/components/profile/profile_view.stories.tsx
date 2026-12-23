@@ -68,6 +68,17 @@ export const Placed = () => (
   </Frame>
 );
 
+/** A higher rank held before: its badge after the rank. */
+export const Peak = () => (
+  <Frame>
+    <ProfileView
+      profile={{ ...gold, ranked: { ...gold.ranked, peakRank: { tier: "diamond", division: 3 } } }}
+      actions={<Buttons />}
+      onCopyLink={() => undefined}
+    />
+  </Frame>
+);
+
 /** The top tier has no division. */
 export const Legendary = () => (
   <Frame>

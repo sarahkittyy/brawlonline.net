@@ -193,6 +193,24 @@ TEST(MatchRules, MkStageClause)
   EXPECT_FALSE(Parse(R"({"mkStageClause": 1})").rules);
 }
 
+TEST(MatchRules, IceClimbersClauseAndLedgeGrabLimit)
+{
+  // vBrawl's (2026-12-22): each sent only when on; neither is in the game's rules menu.
+  EXPECT_EQ(ToJson(MatchRules{}).count("icsFdClause"), 0u);
+  EXPECT_EQ(ToJson(MatchRules{}).count("ledgeGrabLimit"), 0u);
+  const auto p = Parse(R"({"icsFdClause": true, "ledgeGrabLimit": 30})");
+  ASSERT_TRUE(p.rules) << p.detail;
+  EXPECT_TRUE(p.rules->ics_fd_clause);
+  EXPECT_EQ(p.rules->ledge_grab_limit, 30);
+  const auto back = Parse(picojson::value(ToJson(*p.rules)).serialize());
+  ASSERT_TRUE(back.rules) << back.detail;
+  EXPECT_EQ(*back.rules, *p.rules);
+  EXPECT_FALSE(Parse(R"({"icsFdClause": 1})").rules);
+  EXPECT_FALSE(Parse(R"({"ledgeGrabLimit": 256})").rules);
+  EXPECT_FALSE(Parse(R"({"ledgeGrabLimit": 2.5})").rules);
+  EXPECT_FALSE(Parse(R"({"ledgeGrabLimit": -1})").rules);
+}
+
 TEST(MatchRules, HazardStages)
 {
   // The stages whose hazards are the other way from `hazards` (Fountain of Dreams in Ranked,

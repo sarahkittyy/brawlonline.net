@@ -229,22 +229,43 @@ bool SetOver(const Format& f, const SetState& set)
   return set.wins[0] >= need || set.wins[1] >= need;
 }
 
+Clauses CharacterClauses(const Format& f, const std::array<std::vector<u8>, 2>& side_chars)
+{
+  Clauses c;
+  const auto has = [&side_chars](int side, u8 kind) {
+    const std::vector<u8>& chars = side_chars[side];
+    return std::find(chars.begin(), chars.end(), kind) != chars.end();
+  };
+  const std::array<bool, 2> mk{has(0, KIND_META_KNIGHT), has(1, KIND_META_KNIGHT)};
+  const std::array<bool, 2> ics{has(0, KIND_ICE_CLIMBERS), has(1, KIND_ICE_CLIMBERS)};
+  if (f.mk_clause && mk[0] != mk[1])
+  {
+    const int picker = mk[0] ? 1 : 0;
+    // Meta Knight against Ice Climbers, with their clause: no free pick (the usual steps).
+    if (!(f.ics_clause && ics[picker]))
+    {
+      c.free_picker = picker;
+      return c;
+    }
+  }
+  if (f.ics_clause && ics[0] != ics[1])
+    c.fd_side = ics[0] ? 0 : 1;
+  return c;
+}
+
 int MkClausePicker(const Format& f, const std::array<std::vector<u8>, 2>& side_chars)
 {
-  if (!f.mk_clause)
-    return -1;
-  const auto mk = [](const std::vector<u8>& chars) {
-    return std::find(chars.begin(), chars.end(), KIND_META_KNIGHT) != chars.end();
-  };
-  const bool mk0 = mk(side_chars[0]), mk1 = mk(side_chars[1]);
-  return mk0 == mk1 ? -1 : mk0 ? 1 : 0;
+  return CharacterClauses(f, side_chars).free_picker;
 }
 
 Steps EvaluateSteps(const Format& f, const SetState& set, u32 game,
-                    const std::array<const std::vector<u8>*, 2>& actions, int free_picker)
+                    const std::array<const std::vector<u8>*, 2>& actions, Clauses clauses)
 {
   Steps e;
+  const int free_picker = clauses.free_picker;
   const bool free_pick = free_picker == 0 || free_picker == 1;
+  // The Ice Climbers' clause (not in a free pick: the picker may take any stage).
+  const int fd_side = !free_pick && (clauses.fd_side == 0 || clauses.fd_side == 1) ? clauses.fd_side : -1;
   e.striking = !free_pick && (game <= 1 || set.last_winner > 1 || f.strike_every_game);
   // The MK stage clause: every stage of the set (the counterpicks, then any starter they lack).
   std::vector<u16> every;
@@ -289,6 +310,21 @@ Steps EvaluateSteps(const Format& f, const SetState& set, u32 game,
       continue;
     e.remaining.push_back(static_cast<u8>(k));
   }
+  // The Ice Climbers' clause: Final Destination is struck for their side by its first strike or
+  // ban, which is one stage shorter (gone when it was one stage); with none, it is just gone.
+  if (fd_side >= 0)
+  {
+    const auto fd = std::find(e.remaining.begin(), e.remaining.end(), STAGE_FINAL_DESTINATION);
+    if (fd != e.remaining.end())
+    {
+      e.remaining.erase(fd);
+      const auto first = std::find_if(e.steps.begin(), e.steps.end(), [fd_side](const StepInfo& st) {
+        return st.player == fd_side && st.type == StepType::Strike;
+      });
+      if (first != e.steps.end() && --first->count == 0)
+        e.steps.erase(first);
+    }
+  }
   std::array<size_t, 2> idx{};
   static const std::vector<u8> none;
   for (size_t i = 0; i < e.steps.size(); ++i)
@@ -325,9 +361,9 @@ namespace
 // Applies `p` (a press of `side`) to `lists` when the steps are on its step, its side's turn, and
 // the stage can be chosen. True when it counted.
 bool Apply(const Format& f, const SetState& set, u32 game, int side, const Press& p,
-           std::array<std::vector<u8>, 2>& lists, int free_picker)
+           std::array<std::vector<u8>, 2>& lists, Clauses clauses)
 {
-  const Steps e = EvaluateSteps(f, set, game, {&lists[0], &lists[1]}, free_picker);
+  const Steps e = EvaluateSteps(f, set, game, {&lists[0], &lists[1]}, clauses);
   if (e.step_idx < 0 || e.step_idx != p.step || e.steps[e.step_idx].player != side ||
       std::find(e.remaining.begin(), e.remaining.end(), p.stage) == e.remaining.end() ||
       lists[side].size() >= 64)
@@ -343,7 +379,7 @@ std::vector<std::pair<int, Press>>
 TakePresses(const Format& f, const SetState& set, u32 game,
             const std::array<int, MAX_PORTS_SHARED>& side_of_port,
             const std::array<std::vector<Press>, MAX_PORTS_SHARED>& presses, SharedSteps& host,
-            int free_picker)
+            Clauses clauses)
 {
   std::vector<std::pair<int, Press>> dropped;
   for (bool any = true; any;)
@@ -356,7 +392,7 @@ TakePresses(const Format& f, const SetState& set, u32 game,
       const Press p = presses[port][host.taken[port]++];
       any = true;
       const int side = side_of_port[port];
-      if (side < 0 || side > 1 || !Apply(f, set, game, side, p, host.actions, free_picker))
+      if (side < 0 || side > 1 || !Apply(f, set, game, side, p, host.actions, clauses))
         dropped.emplace_back(port, p);
     }
   }
@@ -365,13 +401,13 @@ TakePresses(const Format& f, const SetState& set, u32 game,
 
 std::array<std::vector<u8>, 2> WithPending(const Format& f, const SetState& set, u32 game, int side,
                                            const std::array<std::vector<u8>, 2>& host,
-                                           const std::vector<Press>& pending, int free_picker)
+                                           const std::vector<Press>& pending, Clauses clauses)
 {
   std::array<std::vector<u8>, 2> lists = host;
   if (side < 0 || side > 1)
     return lists;
   for (const Press& p : pending)
-    Apply(f, set, game, side, p, lists, free_picker);
+    Apply(f, set, game, side, p, lists, clauses);
   return lists;
 }
 }  // namespace Online::GameSetup

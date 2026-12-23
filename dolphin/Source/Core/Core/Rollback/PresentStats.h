@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 #include <string_view>
@@ -91,6 +92,51 @@ void OnDisplayedFrameStart(bool after_resimulation);
 // `picture_confirmed`).
 void TagDisplayedFrame(s64 pass_frame, s64 picture_frame, s64 picture_confirmed,
                        bool after_resimulation);
+
+// Subframe visual corrections: mid-sleep rollback-only pass of frame F presented immediately on
+// high-refresh / non-blocking displays without waiting for frame F+1.
+// Display refresh rate of the render window (0 = unknown; updated from Qt on Show/Move/Resize).
+void SetDisplayRefreshHz(double hz);
+// Pure display/VSync/backpressure policy (unit-testable). `env_override`: -1 auto, 0 off, 1 on.
+bool SubframeCorrectionAllowedFor(double display_hz, bool vsync_active, int env_override,
+                                  bool backpressure_active);
+// Pauses the corrections on a PC that cannot show them in time (a swap that blocks, a GPU without
+// the headroom). Pictures come late now and then on any PC, so one is not a reason:
+// STRIKES of them within WINDOW are, those within GAP of each other being one stall. A pause that
+// comes soon after the last one is twice as long, up to PAUSE_MAX. Not thread safe.
+class SubframeBrake
+{
+public:
+  using TimePoint = std::chrono::steady_clock::time_point;
+  static constexpr int STRIKES = 3;
+  static constexpr auto WINDOW = std::chrono::seconds(2);
+  static constexpr auto GAP = std::chrono::milliseconds(250);
+  static constexpr auto PAUSE_FIRST = std::chrono::seconds(5);
+  static constexpr auto PAUSE_MAX = std::chrono::seconds(60);
+  static constexpr auto PAUSE_FORGET = std::chrono::seconds(60);
+
+  // A correction was slow to show, or the picture after one was late. Returns the pause this one starts, if any.
+  std::optional<std::chrono::seconds> OnLate(TimePoint now);
+  bool Paused(TimePoint now) const { return m_paused_until && now < *m_paused_until; }
+  void Reset() { *this = {}; }
+
+private:
+  int m_strikes = 0;
+  TimePoint m_first_strike{}, m_last_strike{};
+  std::optional<TimePoint> m_paused_until;
+  std::chrono::seconds m_pause{};
+};
+// CPU thread, as a match starts: the brake released, and whether corrections are on is logged.
+void StartSubframeCorrections();
+// Whether a subframe visual correction may present now (FrameEndShows, display/VSync gate,
+// no active clip render, no present hold in progress, and the brake released).
+bool SubframeCorrectionAllowed();
+// CPU thread: mark the final pass of a subframe correction burst so its frame-end token presents
+// immediately without present-hold or 59.94 Hz cadence accounting.
+void SetSubframeCorrectionPass(bool on);
+void TagSubframeCorrection(s64 pass_frame, s64 confirmed);
+// GPU thread: whether the present in progress is a subframe visual correction.
+bool IsCurrentPresentSubframeCorrection();
 
 // Video thread: the presenter showed a frame (`duplicate`: the same XFB as the previous one).
 void OnPresent(bool duplicate);
@@ -188,6 +234,9 @@ struct Stats
   u64 duplicate_presents = 0;        // of those, the same XFB as the previous present
   u64 frame_end_presents = 0;        // of those, at the frame's end (FrameEndShows)
   u64 frame_end_fallbacks = 0;       // XFB copies shown at the copy: no frame end since the last
+  u64 subframe_presents = 0;         // mid-sleep subframe visual correction presents
+  u64 subframe_skipped = 0;          // subframe corrections skipped due to GPU backlog
+  u64 subframe_backoffs = 0;         // pauses of the corrections (SubframeBrake)
   u64 backlog_skipped = 0;           // paced pictures not shown: SkipBackloggedPresent
   u64 displayed_frames = 0;          // displayed frames of the rollback loop
   u64 displayed_frames_after_resim = 0;

@@ -229,8 +229,8 @@ export type SocialEvent =
   | { type: "account" }
   /** A Ranked set changed the player's rating (won, lost or abandoned): read it again (rating_sync.tsx). */
   | { type: "rating" }
-  /** The account was banned: the stream is over, and the session too. */
-  | { type: "banned" }
+  /** The account was banned: the stream is over, and the session too. `message`: the server's text (time left, reason). */
+  | { type: "banned"; message?: string }
   /** Someone asked the player to be friends (also in `requestPopups`). */
   | { type: "friend-request"; player: Friend }
   /** Someone accepted the player's friend request. */

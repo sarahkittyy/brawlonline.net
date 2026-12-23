@@ -500,8 +500,12 @@ pub enum SocialEvent {
     Account,
     /// A Ranked set changed the player's rating (won, lost or abandoned): read it again.
     Rating,
-    /// The account was banned: the stream is over, and the session too.
-    Banned,
+    /// The account was banned: the stream is over, and the session too. `message` is the server's
+    /// text, with the time left and the reason on lines of their own (none from an older server).
+    Banned {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+    },
     /// Someone asked the player to be friends (also in `requestPopups`).
     FriendRequest {
         player: Friend,

@@ -1,6 +1,7 @@
 import React from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
+import { ControllerHints } from "@/app/controller/controller_hints";
 import { LoginDialog } from "@/app/header/login_dialog";
 import { PlayersRail } from "@/app/shell/players_rail";
 import type { NavItem } from "@/app/shell/sidebar";
@@ -97,6 +98,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             </Routes>
           </PageEnter>
         </main>
+        <ControllerHints />
         {/* Over the pages' top padding, under the chat's windows (after it, they win). */}
         <WindowDragStrip height={16} />
         <SocialRoot />

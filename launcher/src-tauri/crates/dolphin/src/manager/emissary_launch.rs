@@ -342,6 +342,7 @@ impl DolphinManager {
                 };
                 manager.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent {
                     exit_code: if on_purpose { Some(0) } else { super::configure::closed_code(exit_code) },
+                    slow_disc: false,
                 })));
                 {
                     let mut state = manager.state();

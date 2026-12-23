@@ -86,9 +86,10 @@ u32 s_resume_game = 0;
 u16 s_resume_stage = NO_STAGE;
 u16 s_resume_asl = 0;
 View s_last_view;  // the last Current() (harness)
-// The MK stage clause (Format::mk_clause): the last game it was logged for, and its picker then.
+// The character clauses (Format::mk_clause, ics_clause): the last game they were logged for, and
+// the game's clauses then.
 u32 s_mk_logged_game = 0;
-int s_mk_picker = -1;
+Clauses s_mk_clauses;
 std::mt19937 s_rng{std::random_device{}()};
 
 // Ranked's ping check (GameSetup.h). The round trip is measured from the first Current() with the
@@ -305,17 +306,17 @@ Locks PlayerLocks()
   return out;
 }
 
-// Under s_mutex: the MK stage clause's picker for the session's `game` (SetFormat.h
-// MkClausePicker: -1 none, also without the clause); nullopt while a player's character for the
+// Under s_mutex: the character clauses of the session's `game` (SetFormat.h CharacterClauses:
+// none without them); nullopt while a player's character for the
 // game is not known yet, when the stage steps wait. Every machine has the same lock-ins, so every
 // machine finds the same steps. A player's character is their lock-in for the game (the
 // characters come before the stages: a room's game 1 readied with them, games 2+ chose them in
 // the character step); after a draw the last game's, which are kept (the CSS locks in again only
 // once the stage is decided). A team with a Meta Knight is a Meta Knight side.
-std::optional<int> FreePicker(u32 game, const Locks& locks)
+std::optional<Clauses> GameClauses(u32 game, const Locks& locks)
 {
-  if (!s_format.mk_clause)
-    return -1;
+  if (!s_format.mk_clause && !s_format.ics_clause)
+    return Clauses{};
   std::array<std::vector<u8>, 2> chars;
   for (int side = 0; side < 2; ++side)
   {
@@ -331,7 +332,7 @@ std::optional<int> FreePicker(u32 game, const Locks& locks)
       chars[side].push_back(l.char_kind);
     }
   }
-  return MkClausePicker(s_format, chars);
+  return CharacterClauses(s_format, chars);
 }
 
 // Under s_mutex: the session's `game` is the one this player acts in (its own actions start over;
@@ -350,8 +351,8 @@ bool EnterGame(u32 game)
 }
 
 // Under s_mutex, host of a set of two-player sides: takes every player's new presses for `game`
-// (`free_picker`: FreePicker's; none yet: the presses wait).
-void HostTake(u32 game, const Extras& extras, std::optional<int> free_picker)
+// (`clauses`: GameClauses'; none yet: the presses wait).
+void HostTake(u32 game, const Extras& extras, std::optional<Clauses> clauses)
 {
   if (s_host_game != game)
   {
@@ -360,7 +361,7 @@ void HostTake(u32 game, const Extras& extras, std::optional<int> free_picker)
     if (game == 1)
       s_host.actions = s_seed;
   }
-  if (!free_picker)
+  if (!clauses)
     return;
   std::array<std::vector<Press>, MAX_PORTS> presses;
   std::array<int, MAX_PORTS> side_of{-1, -1, -1, -1};
@@ -378,7 +379,7 @@ void HostTake(u32 game, const Extras& extras, std::optional<int> free_picker)
                                      PressesFrom(extras[p], game);
   }
   for (const auto& [port, press] :
-       TakePresses(s_format, s_set, s_first_game - 1 + game, side_of, presses, s_host, *free_picker))
+       TakePresses(s_format, s_set, s_first_game - 1 + game, side_of, presses, s_host, *clauses))
   {
     INFO_LOG_FMT(NETPLAY, "GameSetup: game {}: P{}'s {:#x} for step {} dropped", game, port + 1,
                  press.stage, press.step);
@@ -400,15 +401,15 @@ std::vector<u8> SideActions(int side, u32 game, const Extras& extras)
 }
 
 // Under s_mutex: the lists every machine plays for the session's `game`: 1v1 each player's own;
-// sides of two the host's (the host takes the new presses first; `free_picker` as HostTake's).
-std::array<std::vector<u8>, 2> SideLists(u32 game, const Extras& extras, std::optional<int> free_picker)
+// sides of two the host's (the host takes the new presses first; `clauses` as HostTake's).
+std::array<std::vector<u8>, 2> SideLists(u32 game, const Extras& extras, std::optional<Clauses> clauses)
 {
   if (!Shared())
     return {SideActions(0, game, extras), SideActions(1, game, extras)};
   std::array<std::vector<u8>, 2> lists;
   if (IsHost())
   {
-    HostTake(game, extras, free_picker);
+    HostTake(game, extras, clauses);
     lists = s_host.actions;
   }
   else if (const auto h = HostStepsFrom(extras[s_host_port], game))
@@ -426,9 +427,9 @@ std::array<std::vector<u8>, 2> SideLists(u32 game, const Extras& extras, std::op
 // Under s_mutex: what this player shows: the lists played, and (sides of two, not the host) its
 // own presses the host has not answered yet on top. A press the host answered without playing
 // its stage was overruled (the partner was first): noted for the status line.
-std::array<std::vector<u8>, 2> ShownLists(u32 game, const Extras& extras, int free_picker)
+std::array<std::vector<u8>, 2> ShownLists(u32 game, const Extras& extras, Clauses clauses)
 {
-  std::array<std::vector<u8>, 2> lists = SideLists(game, extras, free_picker);
+  std::array<std::vector<u8>, 2> lists = SideLists(game, extras, clauses);
   if (!Shared() || IsHost() || s_act_game != game)
     return lists;
   const auto h = HostStepsFrom(extras[s_host_port], game);
@@ -445,23 +446,23 @@ std::array<std::vector<u8>, 2> ShownLists(u32 game, const Extras& extras, int fr
   }
   s_seen_taken = std::max(s_seen_taken, taken);
   const std::vector<Press> pending(s_presses.begin() + taken, s_presses.end());
-  return WithPending(s_format, s_set, s_first_game - 1 + game, s_local, lists, pending, free_picker);
+  return WithPending(s_format, s_set, s_first_game - 1 + game, s_local, lists, pending, clauses);
 }
 
 // Under s_mutex. The steps of the session's `game` as played (SetFormat.cpp): the set's game
-// number decides striking and the first striker; `free_picker` is the MK stage clause's
-// (FreePicker).
-Steps Evaluate(u32 game, const Extras& extras, int free_picker)
+// number decides striking and the first striker; `clauses` are the character clauses
+// (GameClauses).
+Steps Evaluate(u32 game, const Extras& extras, Clauses clauses)
 {
-  const auto lists = SideLists(game, extras, free_picker);
-  return EvaluateSteps(s_format, s_set, s_first_game - 1 + game, {&lists[0], &lists[1]}, free_picker);
+  const auto lists = SideLists(game, extras, clauses);
+  return EvaluateSteps(s_format, s_set, s_first_game - 1 + game, {&lists[0], &lists[1]}, clauses);
 }
 
 // Under s_mutex. The steps as this player shows them (its pending presses included).
-Steps EvaluateShown(u32 game, const Extras& extras, int free_picker)
+Steps EvaluateShown(u32 game, const Extras& extras, Clauses clauses)
 {
-  const auto lists = ShownLists(game, extras, free_picker);
-  return EvaluateSteps(s_format, s_set, s_first_game - 1 + game, {&lists[0], &lists[1]}, free_picker);
+  const auto lists = ShownLists(game, extras, clauses);
+  return EvaluateSteps(s_format, s_set, s_first_game - 1 + game, {&lists[0], &lists[1]}, clauses);
 }
 
 picojson::value KindsJson(const std::vector<u8>& kinds)
@@ -828,13 +829,13 @@ Gprb::Session::StageDecision Decide(u32 game)
     d.asl = s_resume_asl;
     return d;
   }
-  const std::optional<int> free_picker = FreePicker(game, locks);
-  if (!free_picker)
+  const std::optional<Clauses> clauses = GameClauses(game, locks);
+  if (!clauses)
   {
     d.wait = true;
     return d;
   }
-  const Steps e = Evaluate(game, extras, *free_picker);
+  const Steps e = Evaluate(game, extras, *clauses);
   if (e.step_idx >= 0 || e.stage == NO_STAGE)
   {
     d.wait = true;
@@ -888,7 +889,8 @@ std::optional<Format> OwnFallback(const std::vector<u16>& starters,
 }
 }  // namespace
 
-void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpicks, bool mk_clause)
+void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpicks, bool mk_clause,
+           bool ics_clause)
 {
   // Striking 1-2-1 leaves one of exactly five; a game 2+ needs a stage after the two bans and
   // Dave's rule. Both machines get the same lists from the server, so both fall back alike.
@@ -928,6 +930,7 @@ void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpi
                                counterpicks.empty() ? Gprb::Session::DefaultStages() :
                                                       std::move(counterpicks));
   format.mk_clause = mk_clause;
+  format.ics_clause = ics_clause;
   Begin(local_port, std::move(format));
   std::lock_guard lk(s_mutex);
   s_both_pick_first = true;
@@ -993,7 +996,7 @@ std::optional<StepReport> TakeStepReport()
     return std::nullopt;
   StepReport r;
   r.set_game = s_first_game - 1 + lobby.game;
-  r.actions = SideLists(lobby.game, extras, FreePicker(lobby.game, locks));
+  r.actions = SideLists(lobby.game, extras, GameClauses(lobby.game, locks));
   r.match_started = lobby.in_match;
   if (s_reported && s_reported->set_game == r.set_game && s_reported->actions == r.actions &&
       s_reported->match_started == r.match_started)
@@ -1013,6 +1016,7 @@ bool SetDone()
 void Begin(int local_port, Format format)
 {
   const bool mk_clause = format.mk_clause;  // (kept by a fallback below)
+  const bool ics_clause = format.ics_clause;
   if (const auto why = CheckFormat(format))
   {
     WARN_LOG_FMT(NETPLAY, "GameSetup: the set's format cannot be played ({}); Ranked's instead",
@@ -1033,6 +1037,7 @@ void Begin(int local_port, Format format)
     }
   }
   format.mk_clause = mk_clause;
+  format.ics_clause = ics_clause;
   const int best_of = format.best_of;
   {
     std::lock_guard lk(s_mutex);
@@ -1067,12 +1072,12 @@ void Begin(int local_port, Format format)
     s_pick_asl = 0;
     s_ping = PingCheck{};
     s_mk_logged_game = 0;
-    s_mk_picker = -1;
+    s_mk_clauses = {};
   }
   Gprb::Session::SetLocalExtra({});
   Gprb::Session::SetStageDecider(Decide);
-  NOTICE_LOG_FMT(NETPLAY, "GameSetup: set (best of {}), player {}{}", best_of, local_port + 1,
-                 mk_clause ? ", MK stage clause" : "");
+  NOTICE_LOG_FMT(NETPLAY, "GameSetup: set (best of {}), player {}{}{}", best_of, local_port + 1,
+                 mk_clause ? ", MK stage clause" : "", ics_clause ? ", Ice Climbers clause" : "");
 }
 
 void End()
@@ -1173,11 +1178,11 @@ bool Act(u8 kind, u16 asl)
     // No stage before the characters (a stage select still open from before).
     if (CharsPending(game, locks))
       return false;
-    const std::optional<int> free_picker = FreePicker(game, locks);
-    if (!free_picker)
+    const std::optional<Clauses> clauses = GameClauses(game, locks);
+    if (!clauses)
       return false;
     EnterGame(game);
-    const Steps e = EvaluateShown(game, extras, *free_picker);
+    const Steps e = EvaluateShown(game, extras, *clauses);
     if (e.step_idx < 0 || e.steps[e.step_idx].player != s_local ||
         std::find(e.remaining.begin(), e.remaining.end(), kind) == e.remaining.end() ||
         (Shared() ? s_presses.size() : s_actions.size()) >= MAX_ACTIONS)
@@ -1192,7 +1197,7 @@ bool Act(u8 kind, u16 asl)
       // Shown at once; it counts once the host's machine takes it (the host's own at once).
       s_presses.push_back({static_cast<u8>(e.step_idx), kind});
       if (IsHost())
-        HostTake(game, extras, *free_picker);
+        HostTake(game, extras, *clauses);
     }
     else
     {
@@ -1348,7 +1353,7 @@ View Current()
       }
       v.may_lock = v.my_turn;
     }
-    else if (const std::optional<int> free_picker = FreePicker(game, locks); !free_picker)
+    else if (const std::optional<Clauses> clauses = GameClauses(game, locks); !clauses)
     {
       // The MK stage clause decides the steps from the characters: until every player is locked
       // in for this game (a room's game played again after a quit: each START), no stage steps.
@@ -1363,15 +1368,19 @@ View Current()
     }
     else
     {
-      if (*free_picker != s_mk_picker || s_mk_logged_game != game)
+      if (*clauses != s_mk_clauses || s_mk_logged_game != game)
       {
         s_mk_logged_game = game;
-        s_mk_picker = *free_picker;
-        if (*free_picker >= 0)
+        s_mk_clauses = *clauses;
+        if (clauses->free_picker >= 0)
           NOTICE_LOG_FMT(NETPLAY, "GameSetup: game {}: MK stage clause, side {} picks any stage", game,
-                         *free_picker);
+                         clauses->free_picker);
+        if (clauses->fd_side >= 0)
+          NOTICE_LOG_FMT(NETPLAY,
+                         "GameSetup: game {}: Ice Climbers clause, side {} strikes Final Destination",
+                         game, clauses->fd_side);
       }
-      Steps e = EvaluateShown(game, extras, *free_picker);
+      Steps e = EvaluateShown(game, extras, *clauses);
       if (e.step_idx >= 0)
       {
         const StepInfo& st = e.steps[e.step_idx];
@@ -1388,7 +1397,7 @@ View Current()
           ++s_auto_actions;
           NOTICE_LOG_FMT(NETPLAY, "GameSetup: game {}: time is up, {} {:#x} for side {}", game,
                          st.type == StepType::Pick ? "picked" : "struck", k, st.player);
-          e = EvaluateShown(game, extras, *free_picker);
+          e = EvaluateShown(game, extras, *clauses);
         }
       }
       v.selectable = e.remaining;
@@ -1540,7 +1549,9 @@ picojson::object Status()
   o["host_lists"] = picojson::value(picojson::array{KindsJson(s_host.actions[0]), KindsJson(s_host.actions[1])});
   o["opponent_stalled"] = picojson::value(s_opponent_stalled);
   o["mk_clause"] = picojson::value(s_format.mk_clause);
-  o["mk_picker"] = picojson::value(static_cast<double>(s_mk_picker));
+  o["mk_picker"] = picojson::value(static_cast<double>(s_mk_clauses.free_picker));
+  o["ics_clause"] = picojson::value(s_format.ics_clause);
+  o["fd_side"] = picojson::value(static_cast<double>(s_mk_clauses.fd_side));
   picojson::object ping;
   ping["on"] = picojson::value(s_ping.on);
   ping["own_ms"] = picojson::value(static_cast<double>(s_ping.own_ms));
@@ -1652,6 +1663,7 @@ Outcome DecideOutcome(bool teams, const std::array<PortEnd, MAX_PORTS>& ports)
     double damage = 0;
     u8 last_out = 0;     // the latest elimination of its players
     u8 score_place = 0;  // the best of its players' (0: none)
+    bool over = false;   // a player of it over the ledge grab limit at a time-out
   };
   std::array<Side, MAX_PORTS> sides{};
   std::array<int, MAX_PORTS> side_of{-1, -1, -1, -1};
@@ -1685,6 +1697,7 @@ Outcome DecideOutcome(bool teams, const std::array<PortEnd, MAX_PORTS>& ports)
         side.score_place = p.score_place;
     }
     side.last_out = std::max(side.last_out, p.out);
+    side.over = side.over || p.over_ledge_grabs;
   }
   Outcome o;
   if (n == 0)
@@ -1695,6 +1708,9 @@ Outcome DecideOutcome(bool teams, const std::array<PortEnd, MAX_PORTS>& ports)
       return a.in ? -1 : 1;
     if (a.in)
     {
+      // A time-out: a side with a player over the ledge grab limit loses to one without.
+      if (a.over != b.over)
+        return a.over ? 1 : -1;
       if (a.score_place != 0 && b.score_place != 0)
       {
         // On the clock: the game's own place by score; a tie on it stays a tie (as on the game's
