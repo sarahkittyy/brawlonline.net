@@ -1121,6 +1121,15 @@
   transition: transform var(--dur-small) var(--ease-standard);
 }
 
+/* (What it is in lies over the button that opens the pack: a click on the arrow is for that one.) */
+.skinPack .itemActions {
+  pointer-events: none;
+}
+
+.skinPack .itemActions :is(button, input) {
+  pointer-events: auto;
+}
+
 .open[aria-expanded="true"] ~ .itemActions .packArrow {
   transform: rotate(180deg);
 }
