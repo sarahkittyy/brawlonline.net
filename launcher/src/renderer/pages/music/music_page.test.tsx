@@ -180,6 +180,18 @@ describe("the Music tab", () => {
     expect(screen.queryByText("Custom")).toBeNull();
   });
 
+  it("has the switch for all of the player's songs over them, and Undo by the line about changes", async () => {
+    render(<MusicPage />);
+    await screen.findByTestId("music-stage-1");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "All" }));
+    await waitFor(() => expect(changes).toContainEqual({ op: "customOff", off: true }));
+    await waitFor(() =>
+      expect(within(screen.getByTestId("music-song-b2")).getByRole<HTMLInputElement>("checkbox").disabled).toBe(true),
+    );
+  });
+
   it("puts songs that were brought in on the open stage, else among the player's", async () => {
     await openBattlefield();
     await songsCame([HIP_SHOP], true);

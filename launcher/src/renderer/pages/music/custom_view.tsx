@@ -3,12 +3,13 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import IconButton from "@mui/material/IconButton";
 import Switch from "@mui/material/Switch";
+import Tooltip from "@mui/material/Tooltip";
 import type { MusicArt, MusicSong, MusicState } from "@music/types";
 import { clsx } from "clsx";
 
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
-import { clock, withSongs } from "./music_store";
+import { changeMusic, clock, withSongs } from "./music_store";
 import { PlayButton, Wave } from "./parts";
 import { ImportButton, SONG_FILES_TEXT } from "./song_picker";
 import type { Place } from "./stages";
@@ -40,6 +41,16 @@ export const CustomView = ({ state, art, places, search, onSong }: Props) => {
           <em>{SONG_FILES_TEXT}</em>
         </div>
       )}
+      {state.songs.length > 0 && (
+        <label className={styles.allSongs}>
+          {Messages.all()}
+          <Switch
+            size="small"
+            checked={!state.customOff}
+            onChange={(_, on) => void changeMusic({ op: "customOff", off: !on })}
+          />
+        </label>
+      )}
       {songs.map((s) => (
         <Song
           key={s.id}
@@ -57,7 +68,10 @@ export const CustomView = ({ state, art, places, search, onSong }: Props) => {
 type SongProps = { state: MusicState; art: MusicArt | null; song: MusicSong; at: Place[]; onOpen: () => void };
 
 const Song = ({ state, art, song, at, onOpen }: SongProps) => (
-  <div className={clsx(styles.song, !song.on && styles.songOff)} data-testid={`music-song-${song.id}`}>
+  <div
+    className={clsx(styles.song, (!song.on || state.customOff) && styles.songOff)}
+    data-testid={`music-song-${song.id}`}
+  >
     <PlayButton id={`c:${song.id}`} title={song.name} mine={true} build={state.build} />
     <button type="button" className={styles.songText} onClick={onOpen}>
       <b>{song.name}</b>
@@ -70,15 +84,18 @@ const Song = ({ state, art, song, at, onOpen }: SongProps) => (
     <div className={styles.smallWave}>
       <Wave song={song} count={60} />
     </div>
-    <div className={styles.at} title={at.map((p) => p.name).join(", ")}>
-      {at.slice(0, MOST_PICTURES).map((p) => (
-        <i key={p.id} style={{ backgroundImage: pictureOf(art, p) }} />
-      ))}
-      {at.length > MOST_PICTURES && <b>+{at.length - MOST_PICTURES}</b>}
-    </div>
+    <Tooltip title={at.map((p) => p.name).join(", ")}>
+      <div className={styles.at}>
+        {at.slice(0, MOST_PICTURES).map((p) => (
+          <i key={p.id} style={{ backgroundImage: pictureOf(art, p) }} />
+        ))}
+        {at.length > MOST_PICTURES && <b>+{at.length - MOST_PICTURES}</b>}
+      </div>
+    </Tooltip>
     <Switch
       size="small"
       checked={song.on}
+      disabled={state.customOff}
       onChange={(_, on) => void withSongs(() => window.launcher.music.editSong(song.id, { on }))}
       inputProps={{ "aria-label": song.name }}
     />

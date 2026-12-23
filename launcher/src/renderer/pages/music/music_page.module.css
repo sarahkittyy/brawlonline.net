@@ -35,22 +35,11 @@
   min-width: 0;
 }
 
-.changes {
-  display: flex;
-}
-
 .field > div {
   height: 34px;
   font-size: 13px;
 }
 
-.customSwitch {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.customSwitch svg,
 .mineText {
   color: var(--mine);
 }
@@ -62,7 +51,11 @@
 }
 
 .pending {
-  margin: -4px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin: -8px 0 6px;
   color: var(--dim);
   font-size: 12px;
 }
@@ -534,6 +527,19 @@ span.grip {
   color: var(--dim);
   font-size: 12px;
   font-style: normal;
+}
+
+/* The switch for all of them, over theirs (two icon buttons from the end). */
+.allSongs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding-right: 96px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .song,

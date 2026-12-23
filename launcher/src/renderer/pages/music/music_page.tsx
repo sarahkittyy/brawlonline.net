@@ -1,14 +1,8 @@
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import PersonIcon from "@mui/icons-material/Person";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
-import UndoIcon from "@mui/icons-material/Undo";
 import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
-import Switch from "@mui/material/Switch";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-
-import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
 
 import { BuildSelect } from "../skins/build_select";
 import { SearchBox } from "../skins/search_box";
@@ -19,7 +13,7 @@ import { InstallView } from "./install_view";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import type { MusicView } from "./music_store";
-import { changeMusic, loadMusic, setMusicError, undoMusic, useMusic } from "./music_store";
+import { loadMusic, setMusicError, undoMusic, useMusic } from "./music_store";
 import { PlayerBar } from "./parts";
 import { stopPlayer } from "./player";
 import { SongView } from "./song_view";
@@ -43,7 +37,6 @@ export const MusicPage = () => {
   const build = useSkinsView((s) => s.build);
   const { state, art, pending, error, view: picked, stage, song: songId, search } = useMusic();
   const [sort, setSort] = useState<"added" | "likes">("added");
-  const [resetting, setResetting] = useState(false);
 
   useEffect(() => void loadMusic(build), [build]);
   useEffect(() => stopPlayer, []);
@@ -54,6 +47,7 @@ export const MusicPage = () => {
   const tab = views.some((v) => v.id === picked) ? picked : "stages";
   const place = tab === "stages" ? places.find((p) => p.id === stage) : undefined;
   const song = state?.songs.find((s) => s.id === songId);
+  const canUndo = tab !== "install" && Boolean(state?.undos);
   const openStage = (id: string | null) => useMusic.setState({ stage: id });
   const openSong = (id: string | null) => useMusic.setState({ song: id });
 
@@ -107,46 +101,22 @@ export const MusicPage = () => {
             </button>
           </div>
         )}
-        {state?.custom && tab !== "install" && (
-          <label className={styles.customSwitch} title={Messages.custom()}>
-            <PersonIcon fontSize="small" />
-            <Switch
-              size="small"
-              checked={!state.customOff}
-              inputProps={{ "aria-label": Messages.custom() }}
-              onChange={(_, on) => void changeMusic({ op: "customOff", off: !on })}
-            />
-          </label>
-        )}
-        {tab !== "install" && (
-          <div className={styles.changes}>
-            <IconButton
-              size="small"
-              title={Messages.undo()}
-              aria-label={Messages.undo()}
-              disabled={!state?.undos}
-              onClick={undoMusic}
-            >
-              <UndoIcon fontSize="small" />
-            </IconButton>
-            <IconButton
-              size="small"
-              title={Messages.resetToDefault()}
-              aria-label={Messages.resetToDefault()}
-              disabled={!state || !Object.values(state.lists).some((l) => l.changed)}
-              onClick={() => setResetting(true)}
-            >
-              <RestartAltIcon fontSize="small" />
-            </IconButton>
-          </div>
-        )}
       </div>
       {error && (
         <Alert severity="error" className={styles.error} onClose={() => setMusicError(null)}>
           {error}
         </Alert>
       )}
-      {pending && <div className={styles.pending}>{Messages.nextStart()}</div>}
+      {(pending || canUndo) && (
+        <div className={styles.pending}>
+          {Messages.nextStart()}
+          {canUndo && (
+            <Button size="small" onClick={undoMusic}>
+              {Messages.undo()}
+            </Button>
+          )}
+        </div>
+      )}
       <div
         ref={view}
         className={styles.view}
@@ -178,13 +148,6 @@ export const MusicPage = () => {
         )}
       </div>
       <PlayerBar build={build} />
-      <ConfirmationModal
-        open={resetting}
-        title={Messages.resetToDefault()}
-        confirmText={Messages.reset()}
-        onClose={() => setResetting(false)}
-        onSubmit={() => void changeMusic({ op: "resetAll" })}
-      />
     </div>
   );
 };

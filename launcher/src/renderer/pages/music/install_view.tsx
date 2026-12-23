@@ -3,6 +3,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import type { MusicListingItem, MusicState } from "@music/types";
 import { useEffect, useState } from "react";
 
@@ -63,20 +64,23 @@ export const InstallView = ({ state, search, sort, onSong }: Props) => {
           ) : (
             <span className={styles.play} />
           )}
-          <b title={i.name}>{i.name}</b>
+          <Tooltip title={i.name}>
+            <b>{i.name}</b>
+          </Tooltip>
           <span className={styles.by}>{i.author}</span>
           <span className={styles.likes}>
             <FavoriteBorderIcon fontSize="inherit" />
             {i.likes}
           </span>
-          <IconButton
-            size="small"
-            title={Messages.openInBrowser()}
-            aria-label={`${Messages.openInBrowser()}: ${i.name}`}
-            onClick={() => void window.launcher.shell.openExternal(i.page)}
-          >
-            <OpenInNewIcon fontSize="small" />
-          </IconButton>
+          <Tooltip title={Messages.openInBrowser()}>
+            <IconButton
+              size="small"
+              aria-label={`${Messages.openInBrowser()}: ${i.name}`}
+              onClick={() => void window.launcher.shell.openExternal(i.page)}
+            >
+              <OpenInNewIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
           <Button
             size="small"
             className={styles.install}

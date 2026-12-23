@@ -1,6 +1,6 @@
 export const MusicMessages = {
   // Reused: stages, custom (stage lists), install, importFile, link, search, newest, installed (skins), add, edit,
-  // remove, replace, reset, resetToDefault (hotkeys), off, name, save, close, all, menu, undo, play, pause, retry.
+  // remove, replace, reset, off, name, save, close, all, menu, undo, play, pause, retry.
   stages: () => "Stages",
   custom: () => "Custom",
   install: () => "Install",
@@ -13,7 +13,6 @@ export const MusicMessages = {
   remove: () => "Remove",
   replace: () => "Replace",
   reset: () => "Reset",
-  resetToDefault: () => "Reset to default",
   cancel: () => "Cancel",
   off: () => "Off",
   name: () => "Name",

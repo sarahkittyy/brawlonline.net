@@ -5,6 +5,7 @@ import VolumeUpIcon from "@mui/icons-material/VolumeUp";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Slider from "@mui/material/Slider";
+import Tooltip from "@mui/material/Tooltip";
 import type { MusicRow, MusicSong } from "@music/types";
 import { clsx } from "clsx";
 import { useEffect, useRef, useState } from "react";
@@ -144,15 +145,18 @@ export const PlayerBar = ({ build }: { build: string }) => {
       <span className={styles.time}>
         {clock(at)} / {clock(seconds)}
       </span>
-      <IconButton
-        size="small"
-        title={Messages.loop()}
-        aria-label={Messages.loop()}
-        disabled={!loop || state === "loading"}
-        onClick={() => loop && seek(Math.max(loop[0], loop[1] - 4))}
-      >
-        <RepeatIcon fontSize="small" />
-      </IconButton>
+      <Tooltip title={Messages.loop()}>
+        <span>
+          <IconButton
+            size="small"
+            aria-label={Messages.loop()}
+            disabled={!loop || state === "loading"}
+            onClick={() => loop && seek(Math.max(loop[0], loop[1] - 4))}
+          >
+            <RepeatIcon fontSize="small" />
+          </IconButton>
+        </span>
+      </Tooltip>
       <VolumeUpIcon fontSize="small" className={styles.dim} />
       <Slider
         className={styles.volume}

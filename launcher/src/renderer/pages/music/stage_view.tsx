@@ -18,6 +18,7 @@ import Slider from "@mui/material/Slider";
 import Switch from "@mui/material/Switch";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
 import type { MusicArt, MusicRow, MusicState } from "@music/types";
 import { clsx } from "clsx";
 import { useRef, useState } from "react";
@@ -174,10 +175,12 @@ export const StageView = ({ state, art, place, onBack, onSong }: Props) => {
           <span className={styles.grip} />
         )}
         <PlayButton id={playKey(row)} title={row.title} mine={Boolean(row.song)} build={state.build} />
-        <div className={styles.rowTitle} title={row.was ? `${row.title} (${row.was})` : row.title}>
-          <span>{row.title}</span>
-          {row.was && <s>{row.was}</s>}
-        </div>
+        <Tooltip title={row.was ? `${row.title} (${row.was})` : row.title} placement="bottom-start">
+          <div className={styles.rowTitle}>
+            <span>{row.title}</span>
+            {row.was && <s>{row.was}</s>}
+          </div>
+        </Tooltip>
         {one === null && playsHere && on.length > 1 && (
           <Slider
             className={styles.odds}

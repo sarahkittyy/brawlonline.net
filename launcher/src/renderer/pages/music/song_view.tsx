@@ -10,6 +10,7 @@ import IconButton from "@mui/material/IconButton";
 import Slider from "@mui/material/Slider";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import type { MusicArt, MusicSong, MusicSongEdit, MusicState } from "@music/types";
 import { clsx } from "clsx";
 import { useEffect, useRef, useState } from "react";
@@ -126,14 +127,15 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
           onKeyDown={(e) => e.key === "Enter" && rename()}
         />
         {song.page && (
-          <IconButton
-            size="small"
-            title={Messages.openInBrowser()}
-            aria-label={Messages.openInBrowser()}
-            onClick={() => void window.launcher.shell.openExternal(song.page)}
-          >
-            <OpenInNewIcon fontSize="small" />
-          </IconButton>
+          <Tooltip title={Messages.openInBrowser()}>
+            <IconButton
+              size="small"
+              aria-label={Messages.openInBrowser()}
+              onClick={() => void window.launcher.shell.openExternal(song.page)}
+            >
+              <OpenInNewIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
         )}
         <IconButton
           size="small"
@@ -230,24 +232,24 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
           <div className={styles.label}>{Messages.stages()}</div>
           <div className={styles.pickStages}>
             {places.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                title={p.name}
-                aria-label={p.name}
-                aria-pressed={here.has(p.id)}
-                style={{ backgroundImage: pictureOf(art, p) }}
-                onClick={() =>
-                  void changeMusic({
-                    op: here.has(p.id) ? "remove" : "add",
-                    lists: p.layouts.map((l) => l.list),
-                    key: id,
-                  })
-                }
-              >
-                {(!art || p.icon === null) && p.name}
-                {here.has(p.id) && <CheckIcon />}
-              </button>
+              <Tooltip key={p.id} title={p.name}>
+                <button
+                  type="button"
+                  aria-label={p.name}
+                  aria-pressed={here.has(p.id)}
+                  style={{ backgroundImage: pictureOf(art, p) }}
+                  onClick={() =>
+                    void changeMusic({
+                      op: here.has(p.id) ? "remove" : "add",
+                      lists: p.layouts.map((l) => l.list),
+                      key: id,
+                    })
+                  }
+                >
+                  {(!art || p.icon === null) && p.name}
+                  {here.has(p.id) && <CheckIcon />}
+                </button>
+              </Tooltip>
             ))}
           </div>
         </>

@@ -103,8 +103,6 @@ the L, R and Z layouts along the top; the launcher extracts only the small icons
 - A stage with one track shows its title on the picture.
 - **Hover** opens the card into its song list with chances and play buttons. **Click** opens the stage.
 - **Search** finds stages and songs: a song's name leaves the stages that have it.
-- **Custom** is the switch for all custom songs at once. **Reset to default** resets every stage, after a
-  confirmation.
 - The game picker chooses the build. Each build has its own changes; the custom songs are shared.
 - The menu's list is a card after the stages.
 
@@ -126,8 +124,8 @@ on all of them, so one song for a whole stage is one choice. Its list has the so
 - A song's menu: One track, Replace, Reset, and for a custom song Edit and Remove. (One track in the menu is the
   two-click way to a single song.)
 
-Every change is saved at once, and Undo takes back the last ones. The page says that changes play from the next game
-start.
+Every change is saved at once. A line under the filters says that changes play from the next game start, and its
+**Undo** takes back the last ones.
 
 ### 2.3 One track (`out/one.png`)
 
@@ -149,7 +147,8 @@ struck through. Reset on the row undoes it.
 ### 2.5 Custom (`out/custom.png`, `out/song.png`)
 
 Every custom song: play, waveform, author, length, size, the stages it is on, a switch (off everywhere, places
-kept) and remove. Files can be dropped anywhere on the page.
+kept) and remove. **All**, over their switches, turns all of them off for the picked game. Files can be dropped anywhere
+on the page.
 
 A song's own page has its name (the game shows it as the match starts), the loop, the volume, the last-stock file and the
 stages it plays on. Clicking stages is the fast way to put one song on many.
