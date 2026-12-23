@@ -70,8 +70,7 @@ What the launcher's crates share.
   the file that was there before; a 206 answer to a request without `Range` whose range starts at 0 is taken
   as a continuation and appended. `DownloadProgress::total` is `Number()` of the header (NaN, a fraction, a
   negative number or infinity as written); `total_bytes` is the whole number.
-- `node_fetch` is ppo-http's undici: its TLS ClientHello and TLS error texts are rustls', and only a name's
-  first address is tried. `NODE_EXTRA_CA_CERTS` is not read.
+- `node_fetch` is ppo-http's undici: its TLS ClientHello and TLS error texts are rustls'. `NODE_EXTRA_CA_CERTS` is not read.
 - `node_fs::rm_recursive_force` deletes a folder's children one after the other: after a failure the error
   is the first in folder order. `node_fs::cp_recursive` does not walk up the destination's parents to see
   whether one is the source through a link, and does not copy a Windows folder's read-only attribute.

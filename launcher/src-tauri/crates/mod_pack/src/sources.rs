@@ -8,9 +8,13 @@
 //! - Any other link to a file (`.zip`, `.rar`, `.7z`, `.pac`, `.pcs`) is fetched as it is; anything
 //!   else is only opened in the browser.
 
+use ppo_common::fetch_error::{fetch_error_message, JsError};
 use ppo_common::node_fetch::NodeFetch;
+use ppo_core::Scope;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+
+const LOG: Scope = Scope::new("mods");
 
 /// The largest file fetched (a costume pack is a few MB; packs with HD portraits tens).
 pub const MAX_DOWNLOAD: u64 = 64 * 1024 * 1024;
@@ -202,8 +206,17 @@ pub async fn get_telling(url: &str, max: u64, on_bytes: Option<&OnBytes>) -> Res
 async fn get_within(url: &str, max: u64, stall: Duration, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
     let headers = vec![("user-agent".to_owned(), "Mozilla/5.0 (compatible; BrawlOnline)".to_owned())];
     let host = host_and_path(url).map(|(h, _)| h).unwrap_or_default();
-    let silent = || format!("{host} stopped answering");
-    let answer = tokio::time::timeout(stall, NodeFetch.get_with(url, headers)).await.map_err(|_| silent())?.map_err(|_| silent())?;
+    let gone_quiet = || format!("{host} stopped answering");
+    // (The page says only that; the log says why.)
+    let silent = |_| {
+        LOG.warn(format!("{host}: nothing for {} s", stall.as_secs()));
+        gone_quiet()
+    };
+    let failed = |err: JsError| {
+        LOG.warn(format!("{host}: {}", fetch_error_message(&err)));
+        gone_quiet()
+    };
+    let answer = tokio::time::timeout(stall, NodeFetch.get_with(url, headers)).await.map_err(silent)?.map_err(failed)?;
     if matches!(answer.status, 404 | 410) {
         return Err(GONE.into());
     }
@@ -217,7 +230,7 @@ async fn get_within(url: &str, max: u64, stall: Duration, on_bytes: Option<&OnBy
     let name = name_of(answer.header("content-disposition").as_deref(), if answer.url.is_empty() { url } else { &answer.url });
     let mut bytes = Vec::new();
     if let Some(mut body) = answer.body {
-        while let Some(chunk) = tokio::time::timeout(stall, body.chunk()).await.map_err(|_| silent())?.map_err(|_| silent())? {
+        while let Some(chunk) = tokio::time::timeout(stall, body.chunk()).await.map_err(silent)?.map_err(failed)? {
             bytes.extend_from_slice(&chunk);
             if bytes.len() as u64 > max {
                 return Err("The file is too large.".into());

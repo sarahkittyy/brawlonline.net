@@ -176,7 +176,7 @@ pub enum ConnectError {
     Connect(std::net::SocketAddr, io::Error),
     /// The time was up. `attempted` names what was tried as undici's ConnectTimeoutError does: "attempted address:
     /// <host>:<port>" for an address or a name with one address (the name as written), "attempted addresses:
-    /// <ip>:<port>" for a name with more (Node's socket lists each it tried; only the first is tried here).
+    /// <ip>:<port>, <ip>:<port>" for a name with more, each that was tried.
     Timeout { attempted: String },
     Tls(io::Error),
     /// The local socket (`socketPath`) could not be opened: its path and the error.
@@ -338,6 +338,66 @@ pub mod libuv {
     }
 }
 
+/// How long an address has before the next one is tried beside it (Node's `autoSelectFamilyAttemptTimeout`).
+const NEXT_ADDRESS_AFTER: Duration = Duration::from_millis(250);
+
+/// The addresses in the order they are tried: the resolver's, the two families in turns (as Node's
+/// `autoSelectFamily` sorts them).
+fn in_turns(addresses: &[std::net::SocketAddr]) -> Vec<std::net::SocketAddr> {
+    let Some(first) = addresses.first() else {
+        return Vec::new();
+    };
+    let (same, other): (Vec<_>, Vec<_>) = addresses.iter().copied().partition(|a| a.is_ipv4() == first.is_ipv4());
+    let (mut same, mut other) = (same.into_iter(), other.into_iter());
+    let mut order = Vec::with_capacity(addresses.len());
+    loop {
+        let (a, b) = (same.next(), other.next());
+        if a.is_none() && b.is_none() {
+            return order;
+        }
+        order.extend(a.into_iter().chain(b));
+    }
+}
+
+/// The first connection made to any of `addresses`: the next is tried once the one before has failed, or beside it
+/// after [`NEXT_ADDRESS_AFTER`]. (Node gives the one before up then; here a slow one may still win.) Fails with
+/// the first address's error when every one failed, with None at `deadline`. `tried` is told each address tried.
+async fn first_to_connect<T, F, Fut>(
+    addresses: &[std::net::SocketAddr],
+    deadline: tokio::time::Instant,
+    tried: &mut Vec<std::net::SocketAddr>,
+    attempt: F,
+) -> Result<T, Option<(std::net::SocketAddr, io::Error)>>
+where
+    T: Send + 'static,
+    F: Fn(std::net::SocketAddr) -> Fut,
+    Fut: std::future::Future<Output = io::Result<T>> + Send + 'static,
+{
+    let mut waiting = in_turns(addresses).into_iter();
+    // (The attempts still running end when this is dropped.)
+    let mut running = tokio::task::JoinSet::new();
+    let mut failed: Vec<(std::net::SocketAddr, io::Error)> = Vec::new();
+    loop {
+        if let Some(address) = waiting.next() {
+            tried.push(address);
+            let connecting = attempt(address);
+            running.spawn(async move { (address, connecting.await) });
+        }
+        let until = if waiting.len() > 0 { deadline.min(tokio::time::Instant::now() + NEXT_ADDRESS_AFTER) } else { deadline };
+        match tokio::time::timeout_at(until, running.join_next()).await {
+            Ok(Some(Ok((_, Ok(made))))) => return Ok(made),
+            Ok(Some(Ok((address, Err(err))))) => failed.push((address, err)),
+            Ok(Some(Err(_))) => {}
+            Ok(None) => {
+                let first = failed.iter().position(|(a, _)| Some(a) == tried.first()).unwrap_or(0);
+                return Err((!failed.is_empty()).then(|| failed.swap_remove(first)));
+            }
+            Err(_) if until == deadline => return Err(None),
+            Err(_) => {}
+        }
+    }
+}
+
 /// A TCP connection (and TLS over it when `tls` is given) to `host`:`port`, made by `connector`. `timeout` is on
 /// the TCP connection, and also on the TLS handshake when `tls_in_timeout` (undici's connect timeout ends at
 /// `secureConnect`).
@@ -347,22 +407,22 @@ pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, tim
         Ok(found) => found.collect(),
         Err(_) => return Err(ConnectError::NotFound),
     };
-    // Node 20 tries the addresses in the resolver's order (autoSelectFamily is turned off by the launcher's
-    // callers' tests only); the first is taken here.
-    let Some(address) = addresses.first().copied() else {
+    if addresses.is_empty() {
         return Err(ConnectError::NotFound);
-    };
-    let literal = bare.parse::<std::net::IpAddr>().is_ok();
-    let attempted = if literal || addresses.len() == 1 {
+    }
+    let alone = addresses.len() == 1;
+    let deadline = tokio::time::Instant::now() + timeout;
+    let mut tried = Vec::new();
+    let first = first_to_connect(&addresses, deadline, &mut tried, |address| tcp_connect(address, connector)).await;
+    let attempted = if alone {
         format!("attempted address: {host}:{port}")
     } else {
-        format!("attempted addresses: {}:{}", address.ip(), address.port())
+        format!("attempted addresses: {}", tried.iter().map(|a| format!("{}:{}", a.ip(), a.port())).collect::<Vec<_>>().join(", "))
     };
-    let deadline = tokio::time::Instant::now() + timeout;
-    let tcp = match tokio::time::timeout_at(deadline, tcp_connect(address, connector)).await {
-        Err(_) => return Err(ConnectError::Timeout { attempted }),
-        Ok(Err(err)) => return Err(ConnectError::Connect(address, err)),
-        Ok(Ok(tcp)) => tcp,
+    let tcp = match first {
+        Ok(tcp) => tcp,
+        Err(None) => return Err(ConnectError::Timeout { attempted }),
+        Err(Some((address, err))) => return Err(ConnectError::Connect(address, err)),
     };
     let _ = tcp.set_nodelay(true);
     let Some(config) = tls else {
@@ -443,5 +503,70 @@ impl Pool {
         }
         let now = Instant::now();
         self.idle.lock().unwrap().entry(origin.to_owned()).or_default().push(Idle { conn, from: now + self.settle, until: now + keep });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::SocketAddr;
+
+    fn addresses(list: &[&str]) -> Vec<SocketAddr> {
+        list.iter().map(|a| a.parse().unwrap()).collect()
+    }
+
+    const NAMES: [&str; 4] = ["[2606::1]:443", "[2606::2]:443", "1.0.0.1:443", "1.0.0.2:443"];
+
+    fn refused() -> io::Error {
+        io::Error::from(io::ErrorKind::ConnectionRefused)
+    }
+
+    #[test]
+    fn the_families_take_turns() {
+        assert_eq!(in_turns(&addresses(&NAMES)), addresses(&["[2606::1]:443", "1.0.0.1:443", "[2606::2]:443", "1.0.0.2:443"]));
+        assert_eq!(in_turns(&addresses(&NAMES[2..])), addresses(&NAMES[2..]));
+    }
+
+    /// IPv6 that goes nowhere (its connections are never answered) costs a moment, not the whole request.
+    #[tokio::test(start_paused = true)]
+    async fn an_address_that_never_answers_is_passed_by() {
+        let start = tokio::time::Instant::now();
+        let mut tried = Vec::new();
+        let got = first_to_connect(&addresses(&NAMES), start + Duration::from_secs(10), &mut tried, |a| async move {
+            if a.is_ipv6() {
+                std::future::pending::<()>().await;
+            }
+            Ok(a)
+        })
+        .await;
+        assert_eq!(got.unwrap(), "1.0.0.1:443".parse().unwrap());
+        assert_eq!(start.elapsed(), NEXT_ADDRESS_AFTER);
+        assert_eq!(tried.len(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_first_address_still_wins() {
+        let start = tokio::time::Instant::now();
+        let got = first_to_connect(&addresses(&NAMES), start + Duration::from_secs(10), &mut Vec::new(), |a| async move {
+            tokio::time::sleep(Duration::from_millis(if a.is_ipv6() { 400 } else { 5000 })).await;
+            Ok(a)
+        })
+        .await;
+        assert_eq!(got.unwrap(), "[2606::1]:443".parse().unwrap());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn when_none_connects() {
+        let start = tokio::time::Instant::now();
+        let end = start + Duration::from_secs(10);
+        // Every one refused: the next is tried at once, and the first one's error is told.
+        let mut tried = Vec::new();
+        let err = first_to_connect::<(), _, _>(&addresses(&NAMES), end, &mut tried, |_| async { Err(refused()) }).await.unwrap_err();
+        assert_eq!(err.unwrap().0, "[2606::1]:443".parse().unwrap());
+        assert_eq!((start.elapsed(), tried.len()), (Duration::ZERO, 4));
+        // None answers: the time is up.
+        let err = first_to_connect::<(), _, _>(&addresses(&NAMES), end, &mut Vec::new(), |_| std::future::pending()).await.unwrap_err();
+        assert!(err.is_none());
+        assert_eq!(start.elapsed(), Duration::from_secs(10));
     }
 }

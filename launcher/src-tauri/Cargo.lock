@@ -4113,6 +4113,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "ppo-common",
+ "ppo-core",
  "rar-reader",
  "serde",
  "serde_json",

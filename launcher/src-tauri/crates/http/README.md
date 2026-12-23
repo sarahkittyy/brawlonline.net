@@ -59,8 +59,9 @@ PROPFIND without a body), or `transfer-encoding: chunked` for a stream.
   the answer (undici: a tick after), not for a request made at once.
 - Time limits: the 10 s connect timeout covers the TCP connection and the TLS handshake: `fetch failed`,
   cause `ConnectTimeoutError: Connect Timeout Error (attempted address: <host>:<port>, timeout: 10000ms)`,
-  `UND_ERR_CONNECT_TIMEOUT` (only the first address of a name is tried, so a name with several says
-  `attempted addresses: <ip>:<port>,` with that one). A caller's `AbortSignal.timeout` that ends first gives
+  `UND_ERR_CONNECT_TIMEOUT` (a name with several addresses says `attempted addresses: <ip>:<port>,
+  <ip>:<port>`). A name's addresses are tried in the resolver's order, IPv6 and IPv4 in turns, the next when one
+  fails or 250 ms after it (Node's `autoSelectFamily`, but a slow one is not given up). A caller's `AbortSignal.timeout` that ends first gives
   its `TimeoutError` (code 23), before the answer or while the body comes. No whole head 300 s after the
   request was sent (over TLS: after the handshake) is `fetch failed`, cause `HeadersTimeoutError: Headers
   Timeout Error`, `UND_ERR_HEADERS_TIMEOUT`; 300 s without a piece of the body is `terminated` on the body's
