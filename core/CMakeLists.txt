@@ -25,6 +25,7 @@ add_library(brawl_online_core STATIC
   include/BrawlOnline/Online/RoomMessages.h
   include/BrawlOnline/Online/RoomWatch.h
   include/BrawlOnline/Online/Rooms.h
+  include/BrawlOnline/Online/ConnectOrder.h
   include/BrawlOnline/Online/SetFormat.h
   include/BrawlOnline/Online/Spectate.h
   include/BrawlOnline/Online/SearchGames.h

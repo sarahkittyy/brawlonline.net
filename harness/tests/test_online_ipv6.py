@@ -151,6 +151,35 @@ def test_both_blocked_fails_as_before(backend6: OnlineBackend,
         inst.wait_for_log(r"\[Matchmaking\] IPv6: no connection to \[::1\]:\d+ either", timeout=40)
         inst.wait_for_log(r"Connection attempt failed, looking for someone else", timeout=10)
         assert inst.client.mm_status()["state"] != "connection_success"
+    # Direct searches again, and the next connect knows this one failed (ConnectOrder.h).
+    for inst in (a, b):
+        inst.wait_for_log(r"\[Matchmaking\] 1 failed connect\(s\) in a row with", timeout=40)
+    for i in (a, b):
+        i.client.mm_cancel()
+
+
+@pytest.mark.parametrize("failures", [1, 2, 3])
+def test_one_side_waits_after_a_failed_connect(backend4: OnlineBackend,
+                                               dolphin: Callable[..., DolphinInstance],
+                                               failures: int) -> None:
+    """After a failed connect one of the two holds its connect until the other's packets reach it
+    (ConnectOrder.h, bug report #990: a carrier NAT that must let its own player's packets out
+    first). Exactly one waits, it hears the other well before PEER_FIRST_MS, and both connect."""
+    ua = backend4.create_user(f"quy{failures}", "QUY" + "ABC"[failures - 1])
+    ub = backend4.create_user(f"rex{failures}", "REX" + "ABC"[failures - 1])
+    env = {"PPR_TEST_FAILED_CONNECTS": str(failures)}
+    a = _launch(dolphin, f"order-{failures}-a", backend4, ua, env=env)
+    b = _launch(dolphin, f"order-{failures}-b", backend4, ub, env=env)
+    sa, sb = _search(a, b, ua, ub)
+    for st in (sa, sb):
+        assert st["connect_attempts"] == 1
+        assert st["match"]["connect_ms"] < 900, st["match"]
+    logs = [_log(a), _log(b)]
+    line = f"{failures} failed connect(s) in a row with"
+    assert all(line in log for log in logs)
+    waits = ["waits up to 1000 ms for theirs to reach us" in log for log in logs]
+    assert sorted(waits) == [False, True], logs
+    assert "Nothing yet from" not in logs[waits.index(True)]
     for i in (a, b):
         i.client.mm_cancel()
 

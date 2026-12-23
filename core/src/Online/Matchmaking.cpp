@@ -11,7 +11,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <map>
+#include <mutex>
 #include <optional>
+#include <string>
 #include <thread>
 #include <utility>
 
@@ -27,6 +30,7 @@
 #include "Common/UPnP.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Engine.h"
+#include "BrawlOnline/Online/ConnectOrder.h"
 #include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/SearchGames.h"
 #include "BrawlOnline/Online/GameBridge.h"
@@ -142,6 +146,39 @@ constexpr u64 OPEN_LEAD_MS = 100;
 // peers connected, with 192 ms only the nearer one. The peers (an AT&T line in the US, a carrier
 // NAT in Tajikistan) need no update. Hearing the peer ends the wait for it; so does connecting.
 constexpr u64 PEER_FIRST_MS = 1000;
+
+// The players whose P2P connect with us failed, by uid, and how many times in a row (this run of
+// the game): the next try changes whose packets leave first (ConnectOrder.h). A Linux-type NAT
+// that gets a peer's packet before ours to it left gives ours a new port, which the peer's router
+// drops, and neither side hears anything. OpenOurRouter prevents it in a home router, not in a
+// carrier NAT past it, and since each side starts when the server's answer reaches it, the same
+// one is early every time. Bug report #990: VELV#391 (home router, 121 ms from the server) and
+// RAV#65 (carrier NAT, a Greek line like one 146 ms away) failed 10 of 10 room games, while a
+// third player with an open port connected to both every time; the same with a carrier NAT of
+// network namespaces, where it connects once the early side waits.
+std::mutex s_failed_connects_mutex;  // a 2v2 party's pair room connects beside its search
+std::map<std::string, u32> s_failed_connects;
+// A connect that ended without the player after this long counts as failed too: the other side's
+// ran out first, and the room called the game off (P2P_CONNECT_TIMEOUT_MS).
+constexpr u64 CONNECT_FAILED_AFTER_MS = 4000;
+
+u32 FailedConnects(const std::string& uid)
+{
+  std::lock_guard lk(s_failed_connects_mutex);
+  const auto it = s_failed_connects.find(uid);
+  return it != s_failed_connects.end() ? it->second : 0;
+}
+
+void NoteConnect(const std::string& uid, bool connected)
+{
+  if (uid.empty())
+    return;
+  std::lock_guard lk(s_failed_connects_mutex);
+  if (connected)
+    s_failed_connects.erase(uid);
+  else
+    s_failed_connects[uid]++;
+}
 
 // IPv6 (Online/Ipv6.h): a player reached over IPv6 is used only if IPv4 has not connected to it
 // this long into the connect. Prod's IPv4 connects (1680 in bug reports up to #276): half within
@@ -1685,13 +1722,33 @@ void Matchmaking::HandleConnecting()
   std::vector<ENetAddress> remote_addrs;
   // Our connect to these waits for their packets (PEER_FIRST_MS); servers[i] is null until then.
   std::vector<bool> held;
+  // Tests (PPR_TEST_FAILED_CONNECTS=N): as if the last N connects with every player had failed,
+  // players on this machine included.
+  const char* const test_failures = std::getenv("PPR_TEST_FAILED_CONNECTS");
   for (size_t i = 0; i < match.remotes.size(); i++)
   {
     const auto& r = match.remotes[i];
     ENetAddress addr{};
     enet_address_set_host(&addr, r.ip.c_str());
     addr.port = r.port;
-    held.push_back(m_carrier_changed_port && at_internet_address(i, addr));
+    // After a failed connect with this player, one of the two waits for the other's packets.
+    const size_t p = RemotePlayer(match, i);
+    const auto self = std::find_if(match.players.begin(), match.players.end(),
+                                   [](const PlayerInfo& info) { return info.is_local; });
+    u32 failures = 0;
+    if (test_failures)
+      failures = static_cast<u32>(std::atoi(test_failures));
+    else if (p < match.players.size())
+      failures = FailedConnects(match.players[p].uid);
+    const bool our_turn = self != match.players.end() && p < match.players.size() &&
+                          LetsPeerSendFirst(match.match_id, *self, match.players[p], failures);
+    held.push_back((m_carrier_changed_port || our_turn) &&
+                   (test_failures || at_internet_address(i, addr)));
+    if (failures > 0)
+    {
+      INFO_LOG_FMT(NETPLAY, "[Matchmaking] {} failed connect(s) in a row with {}: {} first",
+                   failures, r.ToString(), held.back() ? "their packets" : "ours");
+    }
     ENetPeer* peer = nullptr;
     if (!held.back())
     {
@@ -1703,6 +1760,12 @@ void Matchmaking::HandleConnecting()
         SetError(ErrorSource::Client, "Couldn't create peer.");
         return;
       }
+    }
+    else if (!m_carrier_changed_port)
+    {
+      INFO_LOG_FMT(NETPLAY,
+                   "[Matchmaking] Our connect to {} waits up to {} ms for theirs to reach us",
+                   r.ToString(), PEER_FIRST_MS);
     }
     else
     {
@@ -1895,11 +1958,24 @@ void Matchmaking::HandleConnecting()
     // Return to the start to get a new ticket to find someone else we can hopefully connect with
     m_state = State::Initializing;
   };
+  // How the connect ended for each player, for the next try with them (s_failed_connects).
+  const auto note_connects = [&] {
+    for (size_t i = 0; i < remote_player_count; i++)
+    {
+      const size_t p = RemotePlayer(match, i);
+      if (p < match.players.size())
+        NoteConnect(match.players[p].uid, connections[i] || connections6[i]);
+    }
+  };
   while (!connected)
   {
     // Deal with class shut down
     if (m_state != State::OpponentConnecting || m_is_mm_terminated)
+    {
+      if (Common::Timer::NowMs() - start_time >= CONNECT_FAILED_AFTER_MS)
+        note_connects();
       return;
+    }
 
     // A held connect leaves once the peer was heard (its packets got in, so ours now leave from
     // the port it sent to), or PEER_FIRST_MS on without it, as it would have at the start.
@@ -2133,6 +2209,7 @@ void Matchmaking::HandleConnecting()
     if (all_connected)
     {
       INFO_LOG_FMT(NETPLAY, "Online connection successful!");
+      note_connects();
       connected = true;
       break;
     }
@@ -2147,6 +2224,7 @@ void Matchmaking::HandleConnecting()
           failed_connections.push_back(static_cast<int>(i));
       }
       INFO_LOG_FMT(NETPLAY, "Online connection failed");
+      note_connects();
       LogFailedConnect(match, client.get(), servers, remote_addrs, connections,
                        m_router_changed_port, m_upnp_mapped);
       for (size_t i = 0; dual && i < remote_player_count; i++)

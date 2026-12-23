@@ -129,6 +129,8 @@ add_dolphin_test(MatchQoSTest Online/MatchQoSTest.cpp)
 add_dolphin_test(MatchRulesTest Online/MatchRulesTest.cpp)
 add_dolphin_test(GameBuildTest Online/GameBuildTest.cpp)
 add_dolphin_test(SpecialAssetsTest Online/SpecialAssetsTest.cpp)
+# Who sends first when a P2P connect is tried again (BrawlOnline/Online/ConnectOrder).
+add_dolphin_test(ConnectOrderTest Online/ConnectOrderTest.cpp)
 # Sets: the stage steps of a set's format (Core/Online/SetFormat).
 add_dolphin_test(SetFormatTest Online/SetFormatTest.cpp)
 # Chat: the text cleaner, the crypto, and the chat state against hostile messages (Core/Online/Chat*),
