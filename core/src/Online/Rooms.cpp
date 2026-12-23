@@ -11,6 +11,7 @@
 #include <ctime>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <set>
 #include <thread>
@@ -1191,6 +1192,7 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
   const int offline_now = Gprb::OfflineInputDelayFrames();
   const int machine_delay = Machine::CurrentInputDelay();
   const int current = machine_delay >= 0 ? machine_delay : Gprb::Session::CurrentInputDelay();
+  const std::optional<bool> focused = BrawlOnline::GetEngine().WindowFocused();
   // The running Unranked / Ranked search, for the launcher's queue box (asked before s_mutex: the
   // client and the build have locks of their own): its mode, the games it plays (SearchGames: the
   // list's, this game first; this game alone with "this game only").
@@ -1260,6 +1262,8 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
     o["screen"] = picojson::value(name);
     o["room"] = s.phase == Phase::In && s.view ? picojson::value(s.view->code) : picojson::value();
     o["pid"] = picojson::value(static_cast<double>(Pid()));
+    if (focused)
+      o["focused"] = picojson::value(*focused);
     o["lastRequest"] = s.last_request;
     // (and when it started)
     if (searching_queue)

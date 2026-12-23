@@ -90,6 +90,12 @@ public:
   virtual void RestoreGuestRegs(const GuestRegs& in) = 0;
   // The emulated CPU (or the game's thread) is running, not paused or stopped.
   virtual bool CpuRunning() const = 0;
+  // The game's window is the one in front (game-status.json `focused`, by which the launcher plays its
+  // match-found and room-joined sounds only to a player who is looking elsewhere). Asked from the rooms
+  // thread. None: an engine that does not say. (BRAWL_ONLINE_ENGINE_WINDOW_FOCUS: an engine built
+  // against older cores can leave its override out.)
+#define BRAWL_ONLINE_ENGINE_WINDOW_FOCUS 1
+  virtual std::optional<bool> WindowFocused() const { return std::nullopt; }
 
   // ---- Emulated time and the session's pacing ----
   // The names and types are Dolphin's CoreTiming / SystemTimers / VideoInterface ones (Dolphin's

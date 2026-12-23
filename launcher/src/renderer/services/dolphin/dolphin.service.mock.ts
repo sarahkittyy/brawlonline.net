@@ -221,6 +221,10 @@ class MockDolphinClient implements DolphinService {
     return;
   }
 
+  async netplayFocused(): Promise<boolean | null> {
+    return false;
+  }
+
   @delayAndMaybeError(SHOULD_ERROR)
   async prepareRoomLaunch(_code: string, _ruleset?: string, _isPrivate?: boolean): Promise<{ id: string }> {
     return { id: "mock-request" };

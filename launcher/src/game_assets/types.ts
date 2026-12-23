@@ -36,7 +36,7 @@ export type GameAssetManifest = {
   stocks: Record<string, { file: string; origin: string }>;
   /**
    * Sound effects as 16-bit PCM WAVs, by role: "chat-message" (Fox's shine as P+ plays it), "invite" (star KO
-   * twinkle), "match-found" (the Challenger Approaching siren). Play `${GAME_ASSET_BASE_URL}${sounds[role].file}`, e.g. game-asset://cache/sounds/chat-message.wav.
+   * twinkle), "match-found" (the Challenger Approaching siren), "room-joined" (the Wi-Fi connected jingle). Play `${GAME_ASSET_BASE_URL}${sounds[role].file}`, e.g. game-asset://cache/sounds/chat-message.wav.
    * Absent in caches extracted before sounds existed until the manager fills them in.
    */
   sounds?: Record<string, { file: string; origin: string; durationMs: number; sound?: string }>;

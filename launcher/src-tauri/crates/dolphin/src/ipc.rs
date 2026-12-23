@@ -38,6 +38,8 @@ pub const PREPARE_SEARCH_GAMES: &str = "prepareSearchGames";
 pub const GAME_SWITCH_REQUEST: &str = "gameSwitchRequest";
 /// Closes the netplay game for that switch (as for a Brawlback match).
 pub const CLOSE_NETPLAY_FOR_SWITCH: &str = "closeNetplayForSwitch";
+/// Whether the netplay game's window is the one in front (game-status.json `focused`), or null when it doesn't say.
+pub const NETPLAY_FOCUSED: &str = "netplayFocused";
 /// A room in the list was clicked while the game may be running (docs/rooms-protocol.md).
 pub const JOIN_ROOM_IN_GAME: &str = "joinRoomInGame";
 /// Writes the room request a game that is about to start reads once it reaches the menus.
@@ -54,7 +56,7 @@ pub const INSTALL_ROSETTA: &str = "installRosetta";
 pub const DOLPHIN_EVENT: &str = "dolphin_dolphinEvent";
 
 /// Every handler channel, in the page's ipc.ts order.
-pub const CHANNELS: [&str; 34] = [
+pub const CHANNELS: [&str; 35] = [
     DOWNLOAD_DOLPHIN,
     CONFIGURE_DOLPHIN,
     HARD_RESET_DOLPHIN,
@@ -83,6 +85,7 @@ pub const CHANNELS: [&str; 34] = [
     PREPARE_SEARCH_GAMES,
     GAME_SWITCH_REQUEST,
     CLOSE_NETPLAY_FOR_SWITCH,
+    NETPLAY_FOCUSED,
     JOIN_ROOM_IN_GAME,
     PREPARE_ROOM_LAUNCH,
     CANCEL_ROOM_LAUNCH,

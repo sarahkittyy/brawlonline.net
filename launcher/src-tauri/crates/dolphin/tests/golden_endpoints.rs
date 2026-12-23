@@ -291,6 +291,7 @@ async fn every_channel_answers_as_recorded() {
     r.invoke("prepareSearchGames", json!({ "ids": ["pplus", "nothing"], "looks": { "pplus": { "color": "#fff" } } })).await;
     r.invoke("gameSwitchRequest", json!({})).await;
     r.invoke("closeNetplayForSwitch", json!({})).await;
+    r.invoke("netplayFocused", json!({})).await;
 
     r.invoke("joinRoomInGame", json!({ "code": "not a code" })).await;
     r.invoke("joinRoomInGame", json!({ "code": "AB#1" })).await;

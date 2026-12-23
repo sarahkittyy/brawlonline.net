@@ -38,7 +38,7 @@ use crate::wav::encode_wav;
 ///  textures: background, backgroundTile, button, buttonSelected, panel, cursor
 ///  fonts:    menuFont, titleFont, smallFont
 ///  stocks:   character keys from catalog `STOCK_CHARACTERS` (e.g. "mario", "roy", "knuckles")
-///  sounds:   chat-message, invite, match-found (sounds/<role>.wav, 16-bit PCM)
+///  sounds:   chat-message, invite, match-found, room-joined (sounds/<role>.wav, 16-bit PCM)
 ///  items:    ITEM SWITCH bits, "0".."52" (items/<bit>.png, P+'s SD only; items.rs)
 ///  stages:   P+ stage ids (stages/<id>.png, the stage select's icons, P+'s SD only; stages.rs)
 /// All paths are relative to the cache directory and use forward slashes.

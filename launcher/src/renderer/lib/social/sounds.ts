@@ -6,7 +6,7 @@ import { assetUrl, useGameAssets } from "@/styles/game_theme";
 import { volumeOf } from "./volume";
 
 /** The sounds extracted from the player's own disc (src/brawl_assets/catalog.ts, SOUND_ROLES). */
-export type SoundRole = "chat-message" | "invite" | "match-found";
+export type SoundRole = "chat-message" | "invite" | "match-found" | "room-joined";
 
 const players = new Map<string, HTMLAudioElement>();
 
