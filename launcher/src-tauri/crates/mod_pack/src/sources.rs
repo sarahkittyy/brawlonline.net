@@ -7,7 +7,7 @@
 //! - Brawl Mart (`brawlm.art`), an archive of the old Brawl Vault: no API; its search and mod pages are
 //!   server-rendered, and their React flight data carries each entry's fields
 //!   ([`parse_mart_search`], [`parse_mart_mod`]). An entry's download is the link its author
-//!   submitted, years ago: MediaFire pages are read for their file's address, Dropbox links asked for
+//!   submitted, years ago, and for many a copy of the file on archive.org ([`MartMod`]): MediaFire pages are read for their file's address, Dropbox links asked for
 //!   the file, direct links taken as they are; anything else is only opened in the browser.
 //! - Any other link to a file (`.zip`, `.rar`, `.7z`, `.pac`, `.pcs`) is fetched as it is.
 
@@ -71,8 +71,10 @@ pub fn parse_source(text: &str) -> Option<SourceRef> {
     let (host, path) = host_and_path(text)?;
     match host.as_str() {
         "gamebanana.com" => {
-            if let Some(id) = number_after(&path, "/mods/") {
-                return Some(SourceRef::Gamebanana { mod_id: id, file_id: None });
+            // ("/mods/download/<mod id>#FileInfo_<file id>": the mod's list of files, at one of them.)
+            if let Some(id) = number_after(&path, "/mods/").or_else(|| number_after(&path, "/mods/download/")) {
+                let file_id = path.split_once("#FileInfo_").and_then(|(_, n)| n.parse().ok());
+                return Some(SourceRef::Gamebanana { mod_id: id, file_id });
             }
             if let Some(file) = number_after(&path, "/dl/") {
                 return Some(SourceRef::Gamebanana { mod_id: 0, file_id: Some(file) });
@@ -111,11 +113,11 @@ pub fn resolve(url: &str) -> Resolve {
     match host.as_str() {
         "gamebanana.com" if path.starts_with("/dl/") => Resolve::File(url.to_owned()),
         "mediafire.com" => Resolve::Page(url.to_owned()),
-        h if h == "dropbox.com" || h == "dl.dropboxusercontent.com" => {
+        "dropbox.com" | "dl.dropbox.com" | "dl.dropboxusercontent.com" => {
             let base = url.split('#').next().unwrap_or(url);
             let file = if base.contains("dl=0") {
                 base.replace("dl=0", "dl=1")
-            } else if base.contains("dl=1") || h != "dropbox.com" {
+            } else if base.contains("dl=1") || host != "dropbox.com" {
                 base.to_owned()
             } else if base.contains('?') {
                 format!("{base}&dl=1")
@@ -124,11 +126,11 @@ pub fn resolve(url: &str) -> Resolve {
             };
             Resolve::File(file)
         }
-        "drive.google.com" => {
+        "drive.google.com" if !path.starts_with("/folderview") => {
             let id = path.strip_prefix("/file/d/").and_then(|r| r.split('/').next()).map(str::to_owned).or_else(|| {
                 url.split(['?', '&']).find_map(|p| p.strip_prefix("id=")).map(|s| s.split('#').next().unwrap_or(s).to_owned())
             });
-            id.map_or(Resolve::Browser, |id| Resolve::File(format!("https://drive.google.com/uc?export=download&id={id}")))
+            id.map_or(Resolve::Browser, |id| Resolve::File(format!("https://drive.usercontent.google.com/download?id={id}&export=download&confirm=t")))
         }
         _ if file_like => Resolve::File(url.to_owned()),
         _ => Resolve::Browser,
@@ -194,6 +196,10 @@ fn percent_decode(s: &str) -> String {
 
 /// How long a host may send nothing. (A download of GameBanana's that stopped halfway waited for ever.)
 const STALL: Duration = Duration::from_secs(30);
+/// The same for a host when there is another copy to turn to.
+const STALL_WITH_COPY: Duration = Duration::from_secs(8);
+
+const GONE: &str = "The file is gone from its host.";
 
 /// Told how a download goes: the bytes here, and of how many (0: the host doesn't say).
 pub type OnBytes = std::sync::Arc<dyn Fn(u64, u64) + Send + Sync>;
@@ -211,8 +217,11 @@ pub async fn get_telling(url: &str, max: u64, on_bytes: Option<&OnBytes>) -> Res
 async fn get_within(url: &str, max: u64, stall: Duration, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
     let headers = vec![("user-agent".to_owned(), "Mozilla/5.0 (compatible; BrawlOnline)".to_owned())];
     let host = host_and_path(url).map(|(h, _)| h).unwrap_or_default();
-    let stalled = |_| format!("{host} stopped answering");
-    let answer = tokio::time::timeout(stall, NodeFetch.get_with(url, headers)).await.map_err(stalled)?.map_err(|e| format!("{e:?}"))?;
+    let silent = || format!("{host} stopped answering");
+    let answer = tokio::time::timeout(stall, NodeFetch.get_with(url, headers)).await.map_err(|_| silent())?.map_err(|_| silent())?;
+    if matches!(answer.status, 404 | 410) {
+        return Err(GONE.into());
+    }
     if !answer.ok() {
         return Err(format!("{host} answered {}", answer.status));
     }
@@ -223,7 +232,7 @@ async fn get_within(url: &str, max: u64, stall: Duration, on_bytes: Option<&OnBy
     let name = name_of(answer.header("content-disposition").as_deref(), if answer.url.is_empty() { url } else { &answer.url });
     let mut bytes = Vec::new();
     if let Some(mut body) = answer.body {
-        while let Some(chunk) = tokio::time::timeout(stall, body.chunk()).await.map_err(stalled)?.map_err(|e| format!("{e:?}"))? {
+        while let Some(chunk) = tokio::time::timeout(stall, body.chunk()).await.map_err(|_| silent())?.map_err(|_| silent())? {
             bytes.extend_from_slice(&chunk);
             if bytes.len() as u64 > max {
                 return Err("The file is too large.".into());
@@ -243,14 +252,40 @@ pub async fn fetch_link(url: &str) -> Result<Fetched, String> {
 
 /// [`fetch_link`], telling `on_bytes` how the file's download goes.
 pub async fn fetch_link_telling(url: &str, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
-    match resolve(url) {
-        Resolve::File(file) => get_telling(&file, MAX_DOWNLOAD, on_bytes).await,
+    fetch_link_within(url, STALL, on_bytes).await
+}
+
+async fn fetch_link_within(url: &str, stall: Duration, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
+    let file = match resolve(url) {
+        Resolve::File(file) => file,
         Resolve::Page(page) => {
-            let html = get(&page, MAX_PAGE).await?;
-            let file = file_in_page(&String::from_utf8_lossy(&html.bytes)).ok_or("The file is gone from its host.")?;
-            get_telling(&file, MAX_DOWNLOAD, on_bytes).await
+            let html = get_within(&page, MAX_PAGE, stall, None).await?;
+            file_in_page(&String::from_utf8_lossy(&html.bytes)).ok_or(GONE)?
         }
-        Resolve::Browser => Err("This link only opens in a browser.".into()),
+        Resolve::Browser => return Err("This link only opens in a browser.".into()),
+    };
+    let got = get_within(&file, MAX_DOWNLOAD, stall, on_bytes).await?;
+    // (Dropbox and Google Drive answer 200 with a page that says so.)
+    if is_page(&got.bytes) {
+        return Err(GONE.into());
+    }
+    Ok(got)
+}
+
+/// `bytes` are a web page, not a file.
+fn is_page(bytes: &[u8]) -> bool {
+    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(256)]).trim_start_matches('\u{feff}').trim_start().to_lowercase();
+    start.starts_with("<!doctype html") || start.starts_with("<html")
+}
+
+/// Fetches the file of a link, or its `copy` when the link gives none.
+pub async fn fetch_link_or_copy(url: &str, copy: Option<&str>, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
+    let Some(copy) = copy else {
+        return fetch_link_telling(url, on_bytes).await;
+    };
+    match fetch_link_within(url, STALL_WITH_COPY, on_bytes).await {
+        Ok(got) => Ok(got),
+        Err(_) => fetch_link_telling(copy, on_bytes).await,
     }
 }
 
@@ -348,18 +383,30 @@ pub fn parse_mart_search(html: &str) -> (Vec<MartItem>, u64) {
     (items, total)
 }
 
-/// The download link of a mod page (its "Download" heading's first link) and its title.
-pub fn parse_mart_mod(html: &str) -> Option<(String, String)> {
+/// What a mod page of Brawl Mart gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MartMod {
+    pub title: String,
+    /// The link its author submitted (may be dead).
+    pub link: String,
+    /// The copy of the file on archive.org, if there is one (a zip around it).
+    pub copy: Option<String>,
+}
+
+/// A mod page's title and the links under its "Download" heading: the author's, then the "Archive" one.
+pub fn parse_mart_mod(html: &str) -> Option<MartMod> {
     let at = html.find(">Download</h3>")?;
-    let href = html[at..].find("href=\"").map(|h| at + h + 6)?;
-    let end = html[href..].find('"').map(|e| href + e)?;
-    let link = html[href..end].replace("&amp;", "&");
+    let under = &html[at..];
+    let under = &under[..under.find("</div>").unwrap_or(under.len())];
+    let mut links = under.split("href=\"").skip(1).filter_map(|l| Some(l.split_once('"')?.0.replace("&amp;", "&")));
+    let link = links.next()?;
+    let copy = links.find(|l| l.starts_with("https://archive.org/download/"));
     let title = html
         .find("<title>")
         .and_then(|t| html[t + 7..].find("</title>").map(|e| &html[t + 7..t + 7 + e]))
         .map(|t| t.rsplit_once(" — Brawl Mart").or_else(|| t.rsplit_once(" - Brawl Mart")).map_or(t, |(a, _)| a).trim().to_owned())
         .unwrap_or_default();
-    Some((link, title))
+    Some(MartMod { title, link, copy })
 }
 
 #[cfg(test)]
@@ -386,9 +433,40 @@ mod tests {
         host.abort();
     }
 
+    /// A host that gives each of `answers` once, in turn.
+    async fn host_of(answers: Vec<Vec<u8>>) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let at = format!("http://{}", server.local_addr().unwrap());
+        tokio::spawn(async move {
+            for a in answers {
+                let (mut c, _) = server.accept().await.unwrap();
+                let _ = c.read(&mut [0; 2048]).await;
+                let head = format!("HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: {}\r\n\r\n", a.len());
+                c.write_all(head.as_bytes()).await.unwrap();
+                c.write_all(&a).await.unwrap();
+            }
+        });
+        at
+    }
+
+    #[tokio::test]
+    async fn a_dead_links_copy_is_fetched() {
+        let page = b"\n<!DOCTYPE html><html>Gone</html>".to_vec();
+        let at = host_of(vec![page.clone(), b"PK copy".to_vec(), page, b"PK own".to_vec()]).await;
+        let (own, copy) = (format!("{at}/a.zip"), format!("{at}/copy.zip"));
+        assert_eq!(fetch_link_or_copy(&own, Some(&copy), None).await.unwrap().bytes, b"PK copy");
+        assert_eq!(fetch_link_or_copy(&own, None, None).await.err().as_deref(), Some(GONE));
+        assert_eq!(fetch_link_or_copy(&own, Some(&copy), None).await.unwrap().bytes, b"PK own");
+    }
+
     #[test]
     fn reads_pasted_links() {
         assert_eq!(parse_source("https://gamebanana.com/mods/247084"), Some(SourceRef::Gamebanana { mod_id: 247084, file_id: None }));
+        assert_eq!(
+            parse_source("https://gamebanana.com/mods/download/742771#FileInfo_1895786"),
+            Some(SourceRef::Gamebanana { mod_id: 742771, file_id: Some(1895786) })
+        );
         assert_eq!(parse_source("gb:12"), Some(SourceRef::Gamebanana { mod_id: 12, file_id: None }));
         assert_eq!(parse_source("https://gamebanana.com/dl/489230"), Some(SourceRef::Gamebanana { mod_id: 0, file_id: Some(489230) }));
         assert_eq!(
@@ -413,9 +491,11 @@ mod tests {
         assert_eq!(resolve("https://www.dropbox.com/s/83j/cosmicmario.zip"), Resolve::File("https://www.dropbox.com/s/83j/cosmicmario.zip?dl=1".into()));
         assert_eq!(
             resolve("https://drive.google.com/file/d/AbC_1/view?usp=sharing"),
-            Resolve::File("https://drive.google.com/uc?export=download&id=AbC_1".into())
+            Resolve::File("https://drive.usercontent.google.com/download?id=AbC_1&export=download&confirm=t".into())
         );
         assert_eq!(resolve("https://archive.org/download/x/Mario.rar"), Resolve::File("https://archive.org/download/x/Mario.rar".into()));
+        assert_eq!(resolve("https://drive.google.com/folderview?id=AbC_1"), Resolve::Browser);
+        assert_eq!(resolve("https://dl.dropbox.com/s/k8y/Over 9000?dl=0"), Resolve::File("https://dl.dropbox.com/s/k8y/Over 9000?dl=1".into()));
         assert_eq!(resolve("http://www.box.net/shared/xedlge1x34"), Resolve::Browser);
         assert_eq!(resolve("http://forums.kc-mm.com/index.php?topic=1"), Resolve::Browser);
     }
@@ -460,7 +540,11 @@ mod tests {
         let page = r#"<title>Striker Mario — Brawl Mart</title><h3 class="x">Download</h3><div><a href="http://www.mediafire.com/download/g06/Mario+Strikers.zip" target="_blank" title="Original download link">"#;
         assert_eq!(
             parse_mart_mod(page),
-            Some(("http://www.mediafire.com/download/g06/Mario+Strikers.zip".into(), "Striker Mario".into()))
+            Some(MartMod { title: "Striker Mario".into(), link: "http://www.mediafire.com/download/g06/Mario+Strikers.zip".into(), copy: None })
         );
+        let page = r#"<h3>Download</h3><div><a href="http://dl.dropbox.com/u/5/x.zip?a=1&amp;b=2">Mod</a><a href="https://archive.org/download/kc-mm_1320/download.zip">Archive</a></div></div><a href="/mod/1/x">"#;
+        let both = parse_mart_mod(page).unwrap();
+        assert_eq!(both.link, "http://dl.dropbox.com/u/5/x.zip?a=1&b=2");
+        assert_eq!(both.copy.as_deref(), Some("https://archive.org/download/kc-mm_1320/download.zip"));
     }
 }

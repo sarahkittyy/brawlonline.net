@@ -19,6 +19,7 @@ import type { BrawlBuild, HdTexturesProgress, HdTexturesState, TexturePack } fro
 import { useCallback, useEffect, useState } from "react";
 
 import { PPLUS } from "./builds";
+import { errorText } from "./refusal";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
@@ -62,7 +63,7 @@ export const TexturePacks = () => {
 
   const run = (work: Promise<void>) => {
     setError(null);
-    return work.catch((e: Error) => setError(e.message)).then(refresh);
+    return work.catch((e: Error) => setError(errorText(e))).then(refresh);
   };
 
   const add = async (from: "file" | "folder") => {

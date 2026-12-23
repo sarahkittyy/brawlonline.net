@@ -59,7 +59,7 @@ async fn check(bench: Arc<Bench>, item: &ListingItem, before: Option<&CheckedMod
     let Some(file) = best_file(&files).cloned() else { return Ok((entry, 0)) };
     (entry.file, entry.md5) = (file.id, file.md5.clone());
     let bytes = match tried("download", || Gamebanana.download(&file, MAX_DOWNLOAD, None)).await {
-        Ok(b) => b,
+        Ok(got) => got.bytes,
         Err(e) if e == "The file is too large." => return Ok((entry, 0)),
         Err(e) => return Err(e),
     };

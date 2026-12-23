@@ -14,6 +14,7 @@ import { FighterIcon, FighterPicker } from "./fighter";
 import { InstallButton } from "./install_button";
 import { ListingStats } from "./listing_stats";
 import { CheckedMark, UnusableMark } from "./marks";
+import { errorText } from "./refusal";
 import { SearchBox } from "./search_box";
 import { SkinSwitch } from "./skin_switch";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
@@ -186,7 +187,7 @@ const useListing = ({ kind, query, source, sort, onError }: Asked & { onError: (
         .catch((e: Error) => {
           if (turn.current === asked) {
             setState((was) => ({ ...was, more: false, loading: false }));
-            onError(e.message);
+            onError(errorText(e));
           }
         });
     },

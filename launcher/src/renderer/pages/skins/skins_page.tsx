@@ -17,7 +17,7 @@ import { LinkButton } from "./link_button";
 import { ListingDetails } from "./listing_details";
 import { useListingProgressEvents } from "./listing_progress";
 import { ClientSideMark } from "./marks";
-import { refusalText } from "./refusal";
+import { errorText, refusalText } from "./refusal";
 import { SkinDetails } from "./skin_details";
 import { useSkinPictures } from "./skin_pictures";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
@@ -67,7 +67,7 @@ export const SkinsPage = () => {
     setFolder(lib.folder);
     setReady(true);
   }, []);
-  const failed = useCallback((e: Error) => setError(e.message), []);
+  const failed = useCallback((e: Error) => setError(errorText(e)), []);
 
   useEffect(() => {
     void window.launcher.skins.library().then(apply);

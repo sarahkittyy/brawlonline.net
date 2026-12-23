@@ -7,7 +7,8 @@
 //! An archive is hostile data: nothing is written to disk, names are only matched (never used as
 //! paths), only the entries `want` asks for are unpacked, and every size is held to [`Limits`]
 //! before and while it is unpacked. An archive inside the archive is read too, one level deep (packs
-//! sometimes ship a zip per build inside a rar).
+//! sometimes ship a zip per build inside a rar); an archive that is all another one holds is read as that
+//! other one (archive.org's copies of the Brawl Vault are each a zip around the file as it was).
 
 use std::io::{Cursor, Read};
 
@@ -86,15 +87,26 @@ fn is_archive_name(path: &str) -> bool {
 
 /// Reads `bytes` (named `name`, for a bare file): the entries `want(path, size)` asks for, unpacked.
 /// Archives inside it are read when `want` asks for them by their own name (or always, when they end
-/// in .zip/.rar/.7z), one level deep.
+/// in .zip/.rar/.7z), one level deep, not counting one wrapper around everything.
 pub fn read(bytes: &[u8], name: &str, want: &dyn Fn(&str, u64) -> bool, limits: Limits) -> Result<Archive, String> {
     if bytes.len() as u64 > limits.max_archive {
         return Err("The file is too large.".into());
     }
     let mut out = Archive::default();
     let mut total = 0u64;
-    read_level(bytes, name, want, limits, &mut out, &mut total, 0)?;
+    read_level(bytes, name, want, limits, &mut out, &mut total, Level::Outer)?;
     Ok(out)
+}
+
+/// Which archive is being read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    /// The file itself.
+    Outer,
+    /// The only thing in it: read as if it were the file.
+    Wrapped,
+    /// One among other things; those in it are not read.
+    Inner,
 }
 
 fn read_level(
@@ -104,11 +116,11 @@ fn read_level(
     limits: Limits,
     out: &mut Archive,
     total: &mut u64,
-    depth: u8,
+    level: Level,
 ) -> Result<(), String> {
     let format = format_of(bytes);
     out.formats.push(format);
-    let inner_want = |path: &str, size: u64| want(path, size) || (depth == 0 && is_archive_name(path));
+    let inner_want = |path: &str, size: u64| want(path, size) || (level != Level::Inner && is_archive_name(path));
     let found = match format {
         Format::File => {
             if want(name, bytes.len() as u64) {
@@ -122,11 +134,12 @@ fn read_level(
         Format::Rar => read_rar(bytes, &inner_want, limits, total, &mut out.skipped)?,
         Format::SevenZip => read_7z(bytes, &inner_want, limits, total, &mut out.skipped)?,
     };
+    let next = if level == Level::Outer && found.len() == 1 && out.skipped.is_empty() { Level::Wrapped } else { Level::Inner };
     for e in found {
-        let nested = format != Format::File && depth == 0 && format_of(&e.data) != Format::File && is_archive_name(&e.path);
+        let nested = format != Format::File && level != Level::Inner && format_of(&e.data) != Format::File && is_archive_name(&e.path);
         if nested {
             let mut inner = Archive::default();
-            match read_level(&e.data, &e.path, want, limits, &mut inner, total, depth + 1) {
+            match read_level(&e.data, &e.path, want, limits, &mut inner, total, next) {
                 Ok(()) => {
                     let prefix = e.path.clone();
                     out.entries.extend(inner.entries.into_iter().map(|i| Entry { path: format!("{prefix}/{}", i.path), data: i.data }));
@@ -448,6 +461,20 @@ mod tests {
         let a = read(&outer, "x.zip", &pacs, Limits::default()).unwrap();
         let names: Vec<_> = a.entries.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(names, ["P+ version.zip/FitMarioY.pac", "FitMarioZ.pac"]);
+    }
+
+    #[test]
+    fn a_wrapper_is_no_level() {
+        let build = zip_of(&[("FitMarioY.pac", b"inner", true)]);
+        let pack = zip_of(&[("P+ version.zip", &build, false), ("FitMarioZ.pac", b"outer", false)]);
+        let names = |zip: &[u8]| -> Vec<String> {
+            read(zip, "download.zip", &pacs, Limits::default()).unwrap().entries.into_iter().map(|e| e.path).collect()
+        };
+        let copy = zip_of(&[("download/", b"", false), ("download/Pack.zip", &pack, false)]);
+        assert_eq!(names(&copy), ["download/Pack.zip/P+ version.zip/FitMarioY.pac", "download/Pack.zip/FitMarioZ.pac"]);
+        // Only one wrapper, and only when there is nothing beside it.
+        assert_eq!(names(&zip_of(&[("a.zip", &zip_of(&[("b.zip", &pack, false)]), false)])), ["a.zip/b.zip/FitMarioZ.pac"]);
+        assert_eq!(names(&zip_of(&[("Pack.zip", &pack, false), ("readme.txt", b"hi", false)])), ["Pack.zip/FitMarioZ.pac"]);
     }
 
     #[test]

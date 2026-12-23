@@ -207,7 +207,7 @@ mod tests {
     use futures::future::BoxFuture;
 
     fn file(id: u64, md5: &str) -> ListingFile {
-        ListingFile { id, name: "Skin.zip".into(), size: 1, url: String::new(), readable: true, md5: md5.into() }
+        ListingFile { id, name: "Skin.zip".into(), size: 1, url: String::new(), readable: true, md5: md5.into(), copy: None }
     }
 
     fn item(id: &str, updated: u64) -> ListingItem {
@@ -233,7 +233,7 @@ mod tests {
             };
             Box::pin(async move { files })
         }
-        fn download(&self, _: &ListingFile, _: u64, _: Option<ppo_mod_pack::sources::OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>> {
+        fn download(&self, _: &ListingFile, _: u64, _: Option<ppo_mod_pack::sources::OnBytes>) -> BoxFuture<'_, Result<ppo_mod_pack::sources::Fetched, String>> {
             unreachable!()
         }
         fn page(&self, _: &str) -> String {

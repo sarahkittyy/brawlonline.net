@@ -405,6 +405,24 @@ describe("SkinsPage", () => {
     expect(within(page).getByRole<HTMLButtonElement>("button", { name: "Install" }).disabled).toBe(false);
   });
 
+  it("says in plain words why a mod can't be installed", async () => {
+    skins.lookAtListing.mockRejectedValueOnce(
+      new Error("Error invoking remote method 'skins_listingLook': Error: The file is gone from its host."),
+    );
+    render(<SkinsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The file is gone from its host.");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    const detail = "the costume unpacks to 1014848 bytes, more than allowed";
+    skins.lookAtListing.mockResolvedValueOnce({
+      key: "gamebanana-247084-1",
+      folder: "C:/u/skins/looked/x/skins/library",
+      result: { added: [], refused: [{ reason: "notACostume", path: "FitPeach05.pac", detail }] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Can't be used with this fighter.");
+  });
+
   it("installs a mod from its page without waiting for the look at it", async () => {
     render(<SkinsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));

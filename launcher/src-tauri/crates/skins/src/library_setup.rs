@@ -9,13 +9,13 @@ use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{find_skins, ArchiveFile};
 use crate::ipc::*;
-use crate::library::{ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
+use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
 use crate::looked;
 use crate::stock_pictures::StockPictures;
-use crate::listing::{gamebanana_mod, readable_name, BrawlMart, Gamebanana, ListingFile, ListingSort, SkinListing, MAX_DOWNLOAD};
+use crate::listing::{gamebanana_mod, mart_files, readable_name, BrawlMart, Gamebanana, ListingFile, ListingSort, SkinListing, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
-use ppo_mod_pack::sources::{fetch_link, parse_mart_mod, parse_source, OnBytes, SourceRef};
+use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
 use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
 use ppo_core::Scope;
@@ -298,7 +298,7 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
                 None => best_file(&files),
             }
             .ok_or("No file of this mod can be read")?;
-            let bytes = Gamebanana.download(file, MAX_DOWNLOAD, None).await?;
+            let bytes = Gamebanana.download(file, MAX_DOWNLOAD, None).await?.bytes;
             let source = Gamebanana.source_of(&mod_id.to_string(), file);
             Ok(Fetched { bytes, file_name: file.name.clone(), source, name, author: Some(author) })
         }
@@ -309,9 +309,9 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
         }
         SourceRef::BrawlMart { id, share } => {
             let page = format!("https://brawlm.art/mod/{id}/{share}");
-            let html = ppo_mod_pack::sources::get(&page, 4 * 1024 * 1024).await?;
-            let (link, title) = parse_mart_mod(&String::from_utf8_lossy(&html.bytes)).ok_or("No download on this page")?;
-            let got = fetch_link(&link).await?;
+            let (title, files) = mart_files(&page).await?;
+            let file = best_file(&files).ok_or("This link only opens in a browser.")?;
+            let got = BrawlMart.download(file, MAX_DOWNLOAD, None).await?;
             let source = SkinSource::BrawlMart { id: id.clone(), share: share.clone(), page };
             Ok(Fetched { bytes: got.bytes, file_name: got.name, source, name: title, author: None })
         }
@@ -413,8 +413,10 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     let (t, size) = (tell.clone(), file.size);
     // (GameBanana's list has the size; for Brawl Mart's files it is the host's to say.)
     let on_bytes: OnBytes = Arc::new(move |here, of| t.downloaded(here, if of > 0 { of } else { size }));
-    let bytes = lst.download(&file, MAX_DOWNLOAD, Some(on_bytes)).await.map_err(IpcError::new)?;
-    if !readable_name(&file.name) && ppo_mod_pack::archive::format_of(&bytes) == ppo_mod_pack::archive::Format::File {
+    let got = lst.download(&file, MAX_DOWNLOAD, Some(on_bytes)).await.map_err(IpcError::new)?;
+    // (The host's name of it: a link of Brawl Mart's often has none, and a costume alone is known by its name.)
+    let (bytes, file_name) = (got.bytes, if readable_name(&got.name) { got.name } else { file.name.clone() });
+    if !readable_name(&file_name) && ppo_mod_pack::archive::format_of(&bytes) == ppo_mod_pack::archive::Format::File {
         return Err(IpcError::new("No costume of a fighter found."));
     }
     let (source, name, author, k) = (lst.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
@@ -422,7 +424,7 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     let on_costume: OnCostume = Arc::new(move |done, of| t.checked(done, of));
     let _turn = LOOKS.lock().await;
     let (lib, result) = tokio::task::spawn_blocking(move || {
-        let found = find_skins(files_of(&file.name, bytes)?);
+        let found = find_skins(files_of(&file_name, bytes)?);
         looked::look(&u, &k, found, &card, disc_of_settings(), source, &name, author.as_deref(), Some(on_costume))
     })
     .await
@@ -641,6 +643,11 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         async move {
             let (key, lib, result) = look_at(&e, &u, card, &p).await?;
             LOG.info(format!("Looked at {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
+            for r in &result.refused {
+                if let ImportRefusal::NotACostume { path, detail } = r {
+                    LOG.info(format!("Refused {path}: {detail}"));
+                }
+            }
             Ok(json!({ "key": key, "folder": lib.files().to_string_lossy(), "result": result }))
         }
     });
@@ -773,7 +780,7 @@ mod tests {
         let best = |names: &[&str]| {
             let files: Vec<ListingFile> = names
                 .iter()
-                .map(|n| ListingFile { id: 0, name: n.to_string(), size: 1, url: String::new(), readable: !n.ends_with(".txt"), md5: String::new() })
+                .map(|n| ListingFile { id: 0, name: n.to_string(), size: 1, url: String::new(), readable: !n.ends_with(".txt"), md5: String::new(), copy: None })
                 .collect();
             best_file(&files).map(|f| f.name.clone())
         };

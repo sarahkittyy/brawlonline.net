@@ -16,7 +16,7 @@ import { FighterIcon, fighterName } from "./fighter";
 import { InstallButton } from "./install_button";
 import { ListingStats } from "./listing_stats";
 import { CheckedMark, ClientSideMark, OfflineMark, UnusableMark } from "./marks";
-import { refusalText } from "./refusal";
+import { errorText, refusalText } from "./refusal";
 import { SkinPictureRow, useSkinPictures } from "./skin_pictures";
 import { SkinSwitch } from "./skin_switch";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
@@ -50,7 +50,7 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }
     window.launcher.skins
       .lookAtListing(item)
       .then((l) => live && setLooked(l))
-      .catch((e: Error) => live && setError(e.message));
+      .catch((e: Error) => live && setError(errorText(e)));
     return () => {
       live = false;
     };

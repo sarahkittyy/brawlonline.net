@@ -5,7 +5,7 @@
 
 use crate::fighters::{by_cosmetic, FIGHTERS};
 use futures::future::BoxFuture;
-use ppo_mod_pack::sources::{get_telling, OnBytes};
+use ppo_mod_pack::sources::{fetch_link_or_copy, get_telling, parse_mart_mod, parse_source, resolve, Fetched, MartMod, OnBytes, Resolve, SourceRef};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -70,6 +70,8 @@ pub struct ListingFile {
     pub readable: bool,
     /// The source's MD5 of it, or empty.
     pub md5: String,
+    /// Where a copy of it is, for when `url` gives nothing.
+    pub copy: Option<String>,
 }
 
 /// How the list is sorted.
@@ -88,7 +90,7 @@ pub trait SkinListing: Send + Sync {
     /// An entry's files.
     fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>>;
     /// A file's bytes (at most `max`), `on_bytes` told how it goes.
-    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>>;
+    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Fetched, String>>;
     /// The page an entry's skins credit (`SkinSource`'s `page`).
     fn page(&self, id: &str) -> String;
     /// Where an installed skin of entry `id`, file `file`, came from.
@@ -236,6 +238,7 @@ pub fn parse_gamebanana_files(json: &Value) -> Vec<ListingFile> {
                 size: num_of(f, "_nFilesize"),
                 md5: str_of(f, "_sMd5Checksum").to_lowercase(),
                 url: format!("https://gamebanana.com/dl/{id}"),
+                copy: None,
             })
         })
         .collect()
@@ -282,13 +285,13 @@ impl SkinListing for Gamebanana {
         })
     }
 
-    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>> {
+    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Fetched, String>> {
         let url = file.url.clone();
         Box::pin(async move {
             if !url.starts_with("https://gamebanana.com/dl/") {
                 return Err("Not a GameBanana file".into());
             }
-            get_telling(&url, max, on_bytes.as_ref()).await.map(|f| f.bytes)
+            get_telling(&url, max, on_bytes.as_ref()).await
         })
     }
 
@@ -402,6 +405,30 @@ fn mart_item(m: ppo_mod_pack::sources::MartItem) -> ListingItem {
     }
 }
 
+/// The title of the entry at `page` and its file; those of its mod, when its link is to one of GameBanana's.
+pub async fn mart_files(page: &str) -> Result<(String, Vec<ListingFile>), String> {
+    let html = ppo_mod_pack::sources::get(page, 4 * 1024 * 1024).await?;
+    let MartMod { title, link, copy } = parse_mart_mod(&String::from_utf8_lossy(&html.bytes)).ok_or("No download on this page")?;
+    if let Some(SourceRef::Gamebanana { mod_id: mod_id @ 1.., file_id }) = parse_source(&link) {
+        // (A mod taken down there may still have its copy.)
+        if let Ok((_, _, mut files)) = gamebanana_mod(mod_id).await {
+            files.retain(|f| f.readable && file_id.is_none_or(|id| f.id == id));
+            if !files.is_empty() {
+                return Ok((title, files));
+            }
+        }
+    }
+    Ok((title, vec![mart_file(link, copy)]))
+}
+
+fn mart_file(link: String, copy: Option<String>) -> ListingFile {
+    let name = link.split(['?', '#']).next().unwrap_or(&link).rsplit('/').next().unwrap_or_default().replace('+', " ");
+    // A MediaFire or Dropbox page names its file only once it is fetched.
+    let named = readable_name(&name) || !name.contains('.');
+    let readable = copy.is_some() || (named && resolve(&link) != Resolve::Browser);
+    ListingFile { id: 0, name, size: 0, url: link, readable, md5: String::new(), copy }
+}
+
 impl SkinListing for BrawlMart {
     fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
         let search = search.trim().to_owned();
@@ -426,25 +453,17 @@ impl SkinListing for BrawlMart {
 
     fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>> {
         let page = self.page(id);
-        Box::pin(async move {
-            let html = ppo_mod_pack::sources::get(&page, 4 * 1024 * 1024).await?;
-            let (link, _) = ppo_mod_pack::sources::parse_mart_mod(&String::from_utf8_lossy(&html.bytes)).ok_or("No download on this page")?;
-            let fetchable = ppo_mod_pack::sources::resolve(&link) != ppo_mod_pack::sources::Resolve::Browser;
-            let name = link.split(['?', '#']).next().unwrap_or(&link).rsplit('/').next().unwrap_or_default().replace('+', " ");
-            // A MediaFire or Dropbox page names its file only once it is fetched.
-            let readable = fetchable && (readable_name(&name) || !name.contains('.'));
-            Ok(vec![ListingFile { id: 0, name, size: 0, url: link, readable, md5: String::new() }])
-        })
+        Box::pin(async move { mart_files(&page).await.map(|(_, files)| files) })
     }
 
-    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>> {
-        let url = file.url.clone();
+    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Fetched, String>> {
+        let (url, copy) = (file.url.clone(), file.copy.clone());
         Box::pin(async move {
-            let got = ppo_mod_pack::sources::fetch_link_telling(&url, on_bytes.as_ref()).await?;
+            let got = fetch_link_or_copy(&url, copy.as_deref(), on_bytes.as_ref()).await?;
             if got.bytes.len() as u64 > max {
                 return Err("The file is too large.".into());
             }
-            Ok(got.bytes)
+            Ok(got)
         })
     }
 
@@ -474,6 +493,15 @@ mod tests {
     }
 
     #[test]
+    fn a_brawl_mart_entry_with_a_copy_can_be_read() {
+        let copy = Some("https://archive.org/download/kc-mm_16663/download.zip".to_owned());
+        let readable = |link: &str, copy: &Option<String>| mart_file(link.into(), copy.clone()).readable;
+        assert!(readable("http://www.mediafire.com/?y3mm3hmjjtj", &None));
+        assert!(!readable("https://mega.nz/file/15kETLZR#L4e2r4", &None));
+        assert!(readable("https://mega.nz/file/15kETLZR#L4e2r4", &copy));
+    }
+
+    #[test]
     fn brawl_mart_entries_keep_their_share_key() {
         let item = mart_item(ppo_mod_pack::sources::MartItem {
             id: "821".into(),
@@ -490,7 +518,7 @@ mod tests {
         assert_eq!((item.source, item.id.as_str()), ("brawlMart", "821/tG13g"));
         assert_eq!(item.page, "https://brawlm.art/mod/821/tG13g");
         assert_eq!(item.thumb.as_deref(), Some("https://i.imgur.com/X3P.jpg"));
-        let file = ListingFile { id: 0, name: "x.zip".into(), size: 0, url: String::new(), readable: true, md5: String::new() };
+        let file = ListingFile { id: 0, name: "x.zip".into(), size: 0, url: String::new(), readable: true, md5: String::new(), copy: None };
         let page = "https://brawlm.art/mod/821/tG13g".to_owned();
         assert_eq!(BrawlMart.source_of("821/tG13g", &file), crate::library::SkinSource::BrawlMart { id: "821".into(), share: "tG13g".into(), page });
     }
