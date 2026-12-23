@@ -263,6 +263,8 @@ pub struct TestHooks {
     /// Stands in for dolphin_install's `sd_card_in_place::prepare_card_in_place` (given the card).
     pub prepare_card_in_place:
         Option<Arc<dyn Fn(String) -> cards::HookFuture<ppo_dolphin_install::sd_card_in_place::InPlaceResult> + Send + Sync>>,
+    /// The Project+ releases Play knows a card by (dolphin_install's `pplus_builds`): a test's card has made-up codes.
+    pub pplus_builds: Option<Arc<[ppo_dolphin_install::pplus_builds::PPlusBuild]>>,
     /// The fetch of the Project+ versions store (pplus_versions), so that no test reads the hosted index.
     pub pplus_versions_fetch: Option<Arc<dyn ppo_dolphin_install::fetch::Fetch>>,
     /// Waited for by Play's close listener between taking the instance out and logging its exit

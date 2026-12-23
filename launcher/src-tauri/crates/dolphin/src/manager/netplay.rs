@@ -16,7 +16,7 @@ use ppo_dolphin_base::types::{
 };
 use ppo_dolphin_install::disk_space::{as_disk_space_error, is_disk_full};
 use ppo_dolphin_install::paths::project_plus_store_folder;
-use ppo_dolphin_install::pplus_builds::other_project_plus_build;
+use ppo_dolphin_install::pplus_builds::{other_project_plus_build, pplus_build_name};
 use ppo_dolphin_install::pplus_release::{ensure_netplay_save, set_aside_project_plus_card};
 use ppo_dolphin_install::InstallError;
 use ppo_settings::types::PlayProjectPlusWith;
@@ -68,9 +68,9 @@ impl DolphinManager {
         let _turn = self.0.sd_card_starts.lock().await;
         let installation = self.get_installation(DolphinLaunchType::Netplay);
         let release = self.pplus_release()?.version;
-        if let Some(other) = other_project_plus_build(&installation.sd_card_image(), &release, None).await {
+        if let Some(other) = other_project_plus_build(&installation.sd_card_image(), &release, self.hooks().pplus_builds.as_deref()).await {
             let kept = set_aside_project_plus_card(installation.user_folder(), &other).await?;
-            LOG.warn(format!("The SD card was on Project+ {other}, not {release}: kept as {kept}; getting {release}"));
+            LOG.warn(format!("The SD card was on {}, not {release}: kept as {kept}; getting {release}", pplus_build_name(&other)));
         }
         let result = self.ensure_project_plus_files(&installation).await;
         let result = match result {
@@ -128,10 +128,10 @@ impl DolphinManager {
             }
             self.on_complete(DolphinLaunchType::Netplay, self.cached_version(DolphinLaunchType::Netplay));
             netplay_installation.assert_project_plus_files().await?;
-            // Players on different Project+ releases desync at once (bug report #74).
+            // Players on different Project+ releases, or with codes of their own, desync at once (bug report #74).
             let release = self.pplus_release()?.version;
-            if let Some(other) = other_project_plus_build(&netplay_installation.sd_card_image(), &release, None).await {
-                LOG.warn(format!("Not starting the game: the SD card is on Project+ {other}, not {release}"));
+            if let Some(other) = other_project_plus_build(&netplay_installation.sd_card_image(), &release, self.hooks().pplus_builds.as_deref()).await {
+                LOG.warn(format!("Not starting the game: the SD card is on {}, not {release}", pplus_build_name(&other)));
                 return Ok(NetplayLaunchResult::WrongPPlusBuild { card_release: other, release });
             }
             let store_dir = project_plus_store_folder(&self.netplay_folder());

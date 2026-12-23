@@ -1207,7 +1207,8 @@ impl DolphinEvent {
 }
 
 /// What Play did: started the netplay Dolphin, or not because the SD card is on another Project+
-/// release (`cardRelease`) than the launcher's (`release`; ppo-dolphin-install's pplus_builds).
+/// release (`cardRelease`; "custom": its codes are no release's) than the launcher's (`release`;
+/// ppo-dolphin-install's pplus_builds).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status")]
 pub enum NetplayLaunchResult {

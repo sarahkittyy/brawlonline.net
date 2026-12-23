@@ -32,6 +32,7 @@ use ppo_common::node_error::NodeError;
 use ppo_common::{js, node_path};
 use ppo_dolphin_install::disk_space::{as_disk_space_error, ensure_free_space};
 use ppo_dolphin_install::paths::PLUGIN_SD_PATH;
+use ppo_dolphin_install::pplus_builds::pplus_build_name;
 use ppo_dolphin_install::stream_zip::StreamZip;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -864,7 +865,7 @@ impl ProjectPunch {
         let source_size = source_stat.len();
         let pplus_release = (self.0.opts.pplus_release)();
         if let Some(other) = (self.0.opts.other_pplus_build)(source.clone(), pplus_release.clone()).await {
-            return Err(PpError::punch(format!("Project+'s SD card is on Project+ {other}, not {pplus_release}. Press Play first.")));
+            return Err(PpError::punch(format!("Project+'s SD card is on {}, not {pplus_release}. Press Play first.", pplus_build_name(&other))));
         }
         let before = self.read_manifest().await;
         let card_size = ppo_common::fs_stat::metadata_async(self.card_image()).await.map_or(0, |m| m.len());

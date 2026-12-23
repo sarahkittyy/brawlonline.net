@@ -469,7 +469,8 @@ export type DolphinEvent = DolphinEventMap[DolphinEventType];
 /** What Settings > Dolphin's game files move did; `error` carries the reason to show. */
 /**
  * What Play did: started the netplay Dolphin, or not because the SD card is on another Project+
- * release (`cardRelease`) than the launcher's (`release`; dolphin_install's pplus_builds.rs).
+ * release (`cardRelease`; "custom": its codes are no release's) than the launcher's (`release`;
+ * dolphin_install's pplus_builds.rs).
  */
 export type NetplayLaunchResult =
   /** `emissaryFallback`: Settings > Game says EmissaryRecomp, but Dolphin plays (why). */

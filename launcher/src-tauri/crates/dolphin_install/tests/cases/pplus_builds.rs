@@ -20,6 +20,7 @@ fn builds() -> Vec<PPlusBuild> {
         release: release.to_owned(),
         published_at: published_at.to_owned(),
         netplay_gct: sha256(codes),
+        netboost_gct: None,
         info_version: Some(info_version.to_owned()),
     };
     vec![
@@ -82,12 +83,33 @@ async fn names_an_unknown_older_card_by_its_info_xml_version() {
 }
 
 #[tokio::test]
-async fn leaves_a_players_own_codes_on_the_launchers_version_alone() {
+async fn refuses_codes_that_are_no_releases_whatever_info_xml_says() {
     let (_dir, sd) = sd();
     card(&sd, &[("/Project+/NETPLAY.GCT", b"my own codes"), ("/Project+/info.xml", &info("3.2"))]);
-    assert_eq!(other(&sd, "v3.2.1").await, None);
+    assert_eq!(other(&sd, "v3.2.1").await.as_deref(), Some(CUSTOM_PPLUS_BUILD));
+    card(&sd, &[("/Project+/NETPLAY.GCT", b"my own codes"), ("/Project+/info.xml", &info("3.3"))]);
+    assert_eq!(other(&sd, "v3.2.1").await.as_deref(), Some(CUSTOM_PPLUS_BUILD));
     card(&sd, &[("/Project+/NETPLAY.GCT", b"my own codes")]);
-    assert_eq!(other(&sd, "v3.2.1").await, None);
+    assert_eq!(other(&sd, "v3.2.1").await.as_deref(), Some(CUSTOM_PPLUS_BUILD));
+}
+
+#[tokio::test]
+async fn refuses_the_releases_netplay_codes_with_another_netboost() {
+    let (_dir, sd) = sd();
+    let mut builds = builds();
+    builds[2].netboost_gct = Some(sha256(b"boost 3.2.1"));
+    for (boost, want) in [(Some(&b"boost 3.2.1"[..]), None), (Some(b"my own boost"), Some(CUSTOM_PPLUS_BUILD)), (None, Some(CUSTOM_PPLUS_BUILD))] {
+        let mut files = vec![("/Project+/NETPLAY.GCT", OURS)];
+        files.extend(boost.map(|boost| ("/Project+/NETBOOST.GCT", boost)));
+        card(&sd, &files);
+        assert_eq!(other_project_plus_build(&sd, "v3.2.1", Some(&builds)).await.as_deref(), want);
+    }
+}
+
+#[test]
+fn names_a_build_in_a_sentence() {
+    assert_eq!(pplus_build_name("v3.1.5"), "Project+ v3.1.5");
+    assert_eq!(pplus_build_name(CUSTOM_PPLUS_BUILD), "a custom build");
 }
 
 #[tokio::test]
@@ -104,7 +126,8 @@ async fn leaves_unreadable_cards_and_unknown_launcher_releases_to_the_other_chec
 
 #[test]
 fn knows_the_launchers_release() {
-    assert!(pplus_builds().iter().any(|b| b.release == crate::PPLUS_RELEASE_VERSION));
+    let ours = pplus_builds().iter().find(|b| b.release == crate::PPLUS_RELEASE_VERSION).unwrap();
+    assert!(ours.netboost_gct.is_some());
 }
 
 #[test]

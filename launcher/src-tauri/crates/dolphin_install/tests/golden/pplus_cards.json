@@ -569,7 +569,7 @@
   {
    "name": "otherProjectPlusBuild a release's own, older, real builds",
    "card": 0,
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild the release's own v3.2.1",
@@ -592,7 +592,7 @@
   {
    "name": "otherProjectPlusBuild the release's own, real builds",
    "card": 1,
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild another release's v3.2.1",
@@ -615,7 +615,7 @@
   {
    "name": "otherProjectPlusBuild another release's, real builds",
    "card": 2,
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info older v3.2.1",
@@ -627,7 +627,7 @@
    "name": "otherProjectPlusBuild own codes, info older v2.0.0",
    "card": 3,
    "release": "v2.0.0",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info older v9.9.9",
@@ -644,13 +644,13 @@
    "name": "otherProjectPlusBuild own codes, info same v3.2.1",
    "card": 4,
    "release": "v3.2.1",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info same v2.0.0",
    "card": 4,
    "release": "v2.0.0",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info same v9.9.9",
@@ -661,19 +661,19 @@
   {
    "name": "otherProjectPlusBuild own codes, info same, real builds",
    "card": 4,
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info newer v3.2.1",
    "card": 5,
    "release": "v3.2.1",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info newer v2.0.0",
    "card": 5,
    "release": "v2.0.0",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info newer v9.9.9",
@@ -684,7 +684,7 @@
   {
    "name": "otherProjectPlusBuild own codes, info newer, real builds",
    "card": 5,
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info with v v3.2.1",
@@ -696,7 +696,7 @@
    "name": "otherProjectPlusBuild own codes, info with v v2.0.0",
    "card": 6,
    "release": "v2.0.0",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info with v v9.9.9",
@@ -713,13 +713,13 @@
    "name": "otherProjectPlusBuild own codes, no info v3.2.1",
    "card": 7,
    "release": "v3.2.1",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, no info v2.0.0",
    "card": 7,
    "release": "v2.0.0",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, no info v9.9.9",
@@ -730,19 +730,19 @@
   {
    "name": "otherProjectPlusBuild own codes, no info, real builds",
    "card": 7,
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info without version v3.2.1",
    "card": 8,
    "release": "v3.2.1",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info without version v2.0.0",
    "card": 8,
    "release": "v2.0.0",
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild own codes, info without version v9.9.9",
@@ -753,7 +753,7 @@
   {
    "name": "otherProjectPlusBuild own codes, info without version, real builds",
    "card": 8,
-   "result": null
+   "result": "custom"
   },
   {
    "name": "otherProjectPlusBuild no NETPLAY.GCT v3.2.1",
