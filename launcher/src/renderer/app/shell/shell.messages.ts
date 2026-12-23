@@ -1,6 +1,6 @@
 /** The sidebar and the players rail (docs/design/launcher-redesign.md). Every label is one the launcher already had. */
 export const ShellMessages = {
-  beta: () => "Beta",
+  beta: () => "BETA",
   // The Home tab names they replace (pages/home/home_page.messages.ts, mods.messages.ts) and Play's name.
   play: () => "Play",
   otherGames: () => "Games",
