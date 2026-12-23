@@ -11,7 +11,7 @@
 //! Windows only: the golden file's paths and stamps are a Windows launcher's.
 #![cfg(windows)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
@@ -415,10 +415,18 @@ fn difference(got: &str, want: &str) -> String {
 }
 
 /// Compares the parts of a step's outcome, each as its JSON text (the keys' order is part of it).
+/// While recording ([`record_the_service_answers`]): the answers that differ, by the address of the golden's value.
+static RECORDED: Mutex<Option<HashMap<usize, Value>>> = Mutex::new(None);
+
 fn compare(what: &str, got: &Value, want: &Value, keys: &[&str], wrong: &mut Vec<String>) {
     for key in keys {
-        let (got, want) = (js::json_stringify(&got[*key]), js::json_stringify(&want[*key]));
+        let (answer, expected) = (&got[*key], want.get(*key));
+        let (got, want) = (js::json_stringify(answer), js::json_stringify(&want[*key]));
         if got != want {
+            if let (Some(recorded), Some(expected)) = (RECORDED.lock().unwrap().as_mut(), expected) {
+                recorded.insert(std::ptr::from_ref(expected) as usize, answer.clone());
+                continue;
+            }
             wrong.push(format!("{what}: {key} differs {}", difference(&got, &want)));
         }
     }
@@ -648,8 +656,49 @@ async fn manager_case(world: &World, index: usize, case: &Value, captured: &Capt
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_service_does_what_the_typescript_does() {
+    replay(&golden("service")).await;
+}
+
+/// Rewrites the recorded answers that differ with this crate's, after a change to the catalog's roles (its first use:
+/// the sounds of bug report #950). Only with `PPO_GOLDEN_RECORD=1`, in a process of its own (the logs have one sink):
+/// `cargo test -p ppo-game-assets --test goldens -- --ignored record_the_service_answers`. Read the diff: it is
+/// whatever the service does now.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "writes the golden file: PPO_GOLDEN_RECORD=1 after a change to the catalog's roles"]
+async fn record_the_service_answers() {
+    if std::env::var_os("PPO_GOLDEN_RECORD").is_none() {
+        return;
+    }
     let golden = golden("service");
-    let world = World::new(&golden);
+    *RECORDED.lock().unwrap() = Some(HashMap::new());
+    replay(&golden).await;
+    let recorded = RECORDED.lock().unwrap().take().unwrap();
+    let mut out = golden.clone();
+    put_recorded(&golden, &mut out, &recorded);
+    let mut text = Vec::new();
+    let pretty = serde_json::ser::PrettyFormatter::with_indent(b" ");
+    serde::Serialize::serialize(&out, &mut serde_json::Serializer::with_formatter(&mut text, pretty)).unwrap();
+    text.push(b'\n');
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join("service.json");
+    std::fs::write(&path, text).unwrap();
+    println!("{} answers rewritten in {}", recorded.len(), path.display());
+}
+
+/// `out` (a copy of `golden`) with the recorded answers in the places their addresses in `golden` say.
+fn put_recorded(golden: &Value, out: &mut Value, recorded: &HashMap<usize, Value>) {
+    if let Some(answer) = recorded.get(&(std::ptr::from_ref(golden) as usize)) {
+        *out = answer.clone();
+        return;
+    }
+    match (golden, out) {
+        (Value::Array(from), Value::Array(to)) => from.iter().zip(to).for_each(|(f, t)| put_recorded(f, t, recorded)),
+        (Value::Object(from), Value::Object(to)) => from.iter().for_each(|(k, f)| put_recorded(f, &mut to[k], recorded)),
+        _ => {}
+    }
+}
+
+async fn replay(golden: &Value) {
+    let world = World::new(golden);
     // (One sink for the process: this is the only test of this binary that logs.)
     let captured = ppo_core::log::capture();
     let mut wrong = Vec::new();
