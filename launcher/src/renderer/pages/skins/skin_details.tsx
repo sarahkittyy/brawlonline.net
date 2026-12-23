@@ -23,6 +23,8 @@ import { Viewer } from "./viewer";
 
 type Props = {
   skin: LibrarySkin;
+  /** The library. */
+  skins: LibrarySkin[];
   /** Its file. */
   file: string;
   /** The game's picture of it: undefined while it is being made, null when it can't be. */
@@ -41,6 +43,7 @@ type Props = {
 /** A skin of the library: what the game shows of it, and a switch for each of the player's Brawl builds. */
 export const SkinDetails = ({
   skin,
+  skins,
   file,
   thumb,
   pictures,
@@ -99,7 +102,7 @@ export const SkinDetails = ({
                 <span className={styles.gameName}>{name}</span>
                 {isChanged(id) && <NextStartMark name={skin.name} />}
                 {no !== undefined && (
-                  <ReplacedCostume skin={skin} build={id} no={no} onPick={(n) => onReplace(id, n)} />
+                  <ReplacedCostume skin={skin} skins={skins} build={id} no={no} onPick={(n) => onReplace(id, n)} />
                 )}
                 <SkinSwitch
                   name={name}

@@ -307,6 +307,7 @@ export const SkinsPage = () => {
           <SkinDetails
             key={open.sha256}
             skin={open}
+            skins={skins}
             file={`${folder}/${open.sha256}.pac`}
             thumb={thumbs[open.sha256]}
             pictures={pictures[open.sha256]}

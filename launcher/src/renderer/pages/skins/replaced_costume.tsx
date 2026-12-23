@@ -7,10 +7,20 @@ import { useEffect, useState } from "react";
 import { OfflineMark } from "./marks";
 import styles from "./skins_page.module.css";
 
-type Props = { skin: LibrarySkin; build: string; no: number; onPick: (no: number) => void };
+type Props = {
+  skin: LibrarySkin;
+  /** The library: a costume another of its skins replaces is that skin's. */
+  skins: LibrarySkin[];
+  build: string;
+  no: number;
+  onPick: (no: number) => void;
+};
 
-/** The costume a skin replaces in a build, by its file's number; the others it may replace, when opened. */
-export const ReplacedCostume = ({ skin, build, no, onPick }: Props) => {
+/**
+ * The costume a skin replaces in a build, by its file's number; the others it may replace, when opened. One that
+ * another skin has can't be picked, and says whose it is.
+ */
+export const ReplacedCostume = ({ skin, skins, build, no, onPick }: Props) => {
   const [slots, setSlots] = useState<ReplaceSlot[]>([{ no, online: true }]);
   const { sha256 } = skin;
   useEffect(() => {
@@ -20,6 +30,8 @@ export const ReplacedCostume = ({ skin, build, no, onPick }: Props) => {
       live = false;
     };
   }, [sha256, build]);
+  const holder = (n: number) =>
+    skins.find((s) => s.fighter === skin.fighter && s.sha256 !== sha256 && s.replaces?.[build] === n);
   const offline = slots.some((s) => s.no === no && !s.online);
   return (
     <>
@@ -32,12 +44,16 @@ export const ReplacedCostume = ({ skin, build, no, onPick }: Props) => {
         onChange={(e) => onPick(Number(e.target.value))}
         inputProps={{ "data-testid": "skin-replaces" }}
       >
-        {slots.map((s) => (
-          <MenuItem key={s.no} value={String(s.no)}>
-            {String(s.no).padStart(2, "0")}
-            {!s.online && <WifiOffIcon fontSize="inherit" className={styles.slotOffline} />}
-          </MenuItem>
-        ))}
+        {slots.map((s) => {
+          const other = holder(s.no);
+          return (
+            <MenuItem key={s.no} value={String(s.no)} disabled={other !== undefined}>
+              {String(s.no).padStart(2, "0")}
+              {!s.online && <WifiOffIcon fontSize="inherit" className={styles.slotOffline} />}
+              {other && <span style={{ marginLeft: 10 }}>{other.name}</span>}
+            </MenuItem>
+          );
+        })}
       </Select>
     </>
   );

@@ -133,6 +133,7 @@ export const Downloaded = ({
   const item = (skin: LibrarySkin) => (
     <SkinItem
       skin={skin}
+      skins={skins}
       view={view}
       build={build}
       thumb={shown.thumbs[skin.sha256]}
@@ -215,6 +216,7 @@ export const Downloaded = ({
 
 type ItemProps = {
   skin: LibrarySkin;
+  skins: LibrarySkin[];
   view: View;
   build: string;
   thumb: string | null | undefined;
@@ -228,6 +230,7 @@ type ItemProps = {
 
 const SkinItem = ({
   skin,
+  skins,
   view,
   build,
   thumb,
@@ -279,7 +282,9 @@ const SkinItem = ({
       </span>
       <span className={styles.itemActions}>
         {!tiles && removeButton}
-        {ok && replaces !== undefined && <ReplacedCostume skin={skin} build={build} no={replaces} onPick={onReplace} />}
+        {ok && replaces !== undefined && (
+          <ReplacedCostume skin={skin} skins={skins} build={build} no={replaces} onPick={onReplace} />
+        )}
         {ok && <SkinSwitch name={skin.name} on={on} onToggle={onToggle} />}
       </span>
     </div>
