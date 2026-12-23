@@ -373,8 +373,18 @@ fn quarantined_executable_message(source_dir: &str, dest_dir: &str, manifest: &D
     )
 }
 
-/// A copy refused because Windows (or the antivirus hooked into it) calls the file a virus.
-fn copy_refused_error(err: InstallError, from: &str, platform: Platform) -> InstallError {
+/// A copy Windows refused, because it (or the antivirus hooked into it) calls the file a virus, or
+/// with "access denied". The old file is out of the way by then (`move_aside`), so what denies it is
+/// most likely a security program that guards the name (bug report #1001: Dolphin.exe, DolphinTool.exe
+/// and Qt's DLLs denied although none was there; the player had only excluded "the install folder").
+fn copy_refused_error(err: InstallError, from: &str, source_dir: &str, dest_dir: &str, platform: Platform) -> InstallError {
+    if platform == Platform::Windows && matches!(err.code(), "EPERM" | "EACCES") {
+        return InstallError::new(format!(
+            "Windows did not let the launcher write {} into {dest_dir}: an antivirus or another security program is probably blocking it, which some do even while they are turned off. Add both {dest_dir} and {source_dir} to its exclusions, restart your computer, then start the launcher again. ({})",
+            node_path::basename(from),
+            err.message
+        ));
+    }
     if platform == Platform::Windows && err.code() == "UNKNOWN" {
         return InstallError::new(format!(
             "Windows refused to copy {from}: an antivirus is probably blocking it as a false positive. Allow Brawl Online in it (restore {} if it was quarantined), then try again. ({})",
@@ -614,6 +624,8 @@ pub async fn install_bundled_dolphin(opts: InstallBundledDolphin<'_>) -> Install
     struct Copy<'c, 'r> {
         platform: Platform,
         copy_file: Option<&'c CopyFileFn>,
+        source_dir: &'c str,
+        dest_dir: &'c str,
         done: &'c mut f64,
         total: f64,
         report: &'c mut (dyn FnMut(f64) + Send + 'r),
@@ -636,7 +648,7 @@ pub async fn install_bundled_dolphin(opts: InstallBundledDolphin<'_>) -> Install
                     Some(copy_file) => copy_file(from.clone(), to.clone()).await,
                     None => fsx::copy_file(&from, &to).await,
                 };
-                copied.map_err(|err| copy_refused_error(err, &from, c.platform))?;
+                copied.map_err(|err| copy_refused_error(err, &from, c.source_dir, c.dest_dir, c.platform))?;
                 fsx::chmod_like(&to, &st).await?;
                 *c.done += st.len() as f64 + PROGRESS_BYTES_PER_FILE;
                 (c.report)(c.done.min(c.total));
@@ -645,7 +657,7 @@ pub async fn install_bundled_dolphin(opts: InstallBundledDolphin<'_>) -> Install
         })
     }
     {
-        let mut c = Copy { platform, copy_file, done: &mut done, total, report: &mut report };
+        let mut c = Copy { platform, copy_file, source_dir, dest_dir, done: &mut done, total, report: &mut report };
         for name in &manifest.entries {
             copy(&mut c, node_path::join(&[source_dir, name]), node_path::join(&[dest_dir, name])).await?;
         }

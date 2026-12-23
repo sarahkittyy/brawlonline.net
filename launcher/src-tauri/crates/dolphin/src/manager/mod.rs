@@ -338,6 +338,10 @@ pub(crate) struct State {
     pub bundled_install: Option<Promise<Result<(), InstallError>>>,
     /// Whether bundledInstall finished: one that did is redone when the executable has gone since.
     pub bundled_install_done: bool,
+    /// Whether an install of the bundled Dolphin has failed since the launcher started.
+    pub bundled_install_failed: bool,
+    /// Whether the page was told that the bundled Dolphin installs (see `bundled_dolphin_ready`).
+    pub bundled_install_shown: bool,
     /// Whether the bundled Dolphin of another release (_otherReleaseBundledDolphin) was logged.
     pub other_release_logged: bool,
     pub project_plus_install: Option<Promise<Result<(), InstallError>>>,
@@ -401,6 +405,8 @@ impl State {
             version_probes: HashMap::new(),
             bundled_install: None,
             bundled_install_done: false,
+            bundled_install_failed: false,
+            bundled_install_shown: false,
             other_release_logged: false,
             project_plus_install: None,
             mod_boot_install: None,

@@ -1,4 +1,4 @@
-import { isDiskSpaceError } from "@common/disk_space";
+import { isWordedInstallError } from "@common/install_error";
 import type { DolphinService, RenderJobInfo, RenderRequest, ReplayListPlay, ReplayQueueItem } from "@dolphin/types";
 import { DolphinLaunchType } from "@dolphin/types";
 import type { HighlightListView, HighlightPlayItem } from "@replays/highlights/types";
@@ -62,7 +62,7 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
           log.error(err);
           const dolphinTypeName =
             dolphinType === DolphinLaunchType.NETPLAY ? Messages.netplayDolphin() : Messages.playbackDolphin();
-          showError(isDiskSpaceError(err) ? err : Messages.failedToInstallDolphin(dolphinTypeName));
+          showError(isWordedInstallError(err) ? err : Messages.failedToInstallDolphin(dolphinTypeName));
         });
       }),
     );

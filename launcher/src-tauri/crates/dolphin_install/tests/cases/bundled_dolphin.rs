@@ -237,6 +237,16 @@ async fn names_the_antivirus_when_the_bundle_lost_its_dolphin_executable_or_wind
         err.message
     );
 
+    // Access denied (bug report #1001) names both folders to exclude.
+    let copy_file: Box<CopyFileFn> = Box::new(|_: String, _: String| -> BoxFuture<'static, InstallResult<()>> {
+        Box::pin(async { Err(InstallError::new("EPERM: operation not permitted, copyfile").with_code("EPERM")) })
+    });
+    let err = message_of(
+        install_bundled_dolphin(InstallBundledDolphin { platform: Platform::Windows, copy_file: Some(&*copy_file), ..c.opts(&src) }).await,
+    );
+    assert!(err.message.contains(&format!("write Dolphin.exe into {}: an antivirus", c.dest)), "{}", err.message);
+    assert!(err.message.contains(&format!("Add both {} and {src} to its exclusions", c.dest)), "{}", err.message);
+
     std::fs::remove_file(join(&[&src, "Dolphin.exe"])).unwrap();
     let logs = Logs::default();
     let sink = logs.sink();

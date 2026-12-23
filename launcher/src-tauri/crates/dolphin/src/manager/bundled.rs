@@ -36,6 +36,7 @@ impl DolphinManager {
                     return;
                 };
                 if !started.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    manager.state().bundled_install_shown = true;
                     manager.on_start(DolphinLaunchType::Netplay);
                 }
                 manager.on_progress(DolphinLaunchType::Netplay, current, total, Some(DolphinSetupPhase::InstallDolphin));
@@ -65,7 +66,9 @@ impl DolphinManager {
                 }
                 Err(err) => {
                     if let Some(manager) = manager {
-                        manager.state().bundled_install = None;
+                        let mut state = manager.state();
+                        state.bundled_install = None;
+                        state.bundled_install_failed = true;
                     }
                     Err(err)
                 }
@@ -96,11 +99,20 @@ impl DolphinManager {
     /// Waits for the bundled Dolphin's install, starting it if it has not started. The theme
     /// extraction runs DolphinTool from the install folder, and the install cannot replace a running
     /// DolphinTool on Windows. Never throws: a failed install is reported by the Dolphin set-up.
+    ///
+    /// After a failed install this starts another one, with no set-up around it to tell the page that
+    /// it ended: Play then stayed on "Installing Dolphin 0%" until the launcher was closed (bug report
+    /// #1001). So this ends what the page shows, except while the first set-up may still go on.
     pub async fn bundled_dolphin_ready(&self) {
         if let Some(hook) = self.hooks().bundled_dolphin_ready {
             return hook().await;
         }
-        let _ = self.install_bundled_dolphin().await;
+        let failed_before = self.state().bundled_install_failed;
+        let failed = self.install_bundled_dolphin().await.is_err();
+        let shown = std::mem::take(&mut self.state().bundled_install_shown);
+        if shown && (failed || failed_before) {
+            self.on_complete(DolphinLaunchType::Netplay, self.cached_version(DolphinLaunchType::Netplay));
+        }
     }
 
     /// Start-up's install of the bundled Dolphin removes the old build before it copies the new one,
