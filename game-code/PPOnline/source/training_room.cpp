@@ -77,6 +77,10 @@ namespace TrainingRoom {
     // others not), and nothing on the way into the match sets them back: the match then made no
     // fighters at all. So they are kept from before the room and put back after it.
     static const u32 SLOT_FLAGS = 0x5D, SLOT_USED = 0x04, SLOT_UNUSED = 0x08;
+    // What a slot has loaded: its state (0 nothing, 2 loading, 3 loaded), the fighter and the
+    // costume's file number, which the game compares with the match's player to keep it or load again
+    // (0x809463BC..0x80946444).
+    static const u32 SLOT_STATE = 0x44, SLOT_KIND = 0x5A, SLOT_COLOUR = 0x5B;
     static u8 s_slotFlags[7];
     static bool s_haveSlotFlags;
 
@@ -93,6 +97,12 @@ namespace TrainingRoom {
             return isPtr(p) ? (u8*)p : NULL;
         }
         return NULL;
+    }
+
+    bool slotHolds(int slot, u8 kind, u8 file)
+    {
+        const u8* p = meleeSlot(slot);
+        return p && (p[SLOT_STATE] == 2 || p[SLOT_STATE] == 3) && p[SLOT_KIND] == kind && (p[SLOT_COLOUR] & 0x7F) == file;
     }
 
     static void keepSlotFlags()
@@ -536,7 +546,11 @@ namespace TrainingRoom {
         u8* rec = (u8*)selp + 0xB8;
         rec[0x00] = li.charKind;
         rec[0x01] = 0;                                   // human
-        rec[0x05] = li.costume & PPOM::COSTUME_COLOUR;   // colour
+        // The colour. In a skin (Skins) its own extra slot, which the CSS's fighter already is and
+        // only this machine sees here: the lock-in has the stock slot it stands in for, so the
+        // room showed that one and the skin looked as if it did not load (bug reports #992, #993).
+        const u8 own = PPOM::g_block.skins.ownSlot;
+        rec[0x05] = own && !(li.costume & PPOM::COSTUME_ALTS) ? own : li.costume & PPOM::COSTUME_COLOUR;
         // P+'s alt (hold Z / R on the search's START) from the lock-in, and none in the other
         // slots: P+ sets the costume from its alt words every frame, and the room's fighter (slot
         // 0) wore whatever alt the last online match had left on that slot (bug report #38).

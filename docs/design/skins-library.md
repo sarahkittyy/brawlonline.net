@@ -519,6 +519,11 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
   the match the plugin lends the player's own port a record named with a reserved marker: `U+E001,
   U+E000|S` for CSS slot S (`FitFox$E001E014.pac`). The launcher puts that file on Play's card
   (`online/play_files.rs`), within the free space of the card as made larger (§7.1) less 8 MB.
+- **The waiting room** is this machine's alone, so its fighter keeps the extra slot itself (`training_room.cpp
+  fillPlayer`), not the lock-in's stock one.
+- **From game 2 on** the game loads the last match's P2 into slot 1 as the CSS is left, in the stock costume. The match
+  setup asks the slots what they hold (`TrainingRoom::slotHolds`) and has a kept one load again when its tag changed.
+  Until 2026-12-23 it took slot 0 for the only loaded one, and a P2's skin was gone after game 1.
 - **Overlay v2** (Dolphin's `SDCardStorage`): those files' bytes come from the library's files, read
   when the game reads them, so the overlay does not hold them a second time.
 - **Not safe online** (`checks.verdict` other than `safe`, or no room on the card): `online` is false

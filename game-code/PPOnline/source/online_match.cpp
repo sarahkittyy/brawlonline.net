@@ -605,16 +605,29 @@ namespace OnlineMatch {
             if (ownSlot && me < se.numPlayers && se.players[me].present && !skinned &&
                 (se.players[me].pv.flags & PPOM::PV_TAG))
                 tags[me] = OnlineMenu::lockedTagRecord();
-            // The only fighter loaded before an online match is the lock-in's in slot 0 (the
-            // online CSS's panel 1, the waiting room's fighter): slot 0 keeps it when its player
-            // has that character in that costume. A replay's playback keeps the old rule (a slot
-            // whose byte changes loads again) for its recorder's slot, the only one it had; the
-            // other players' slots load theirs from scratch (bug report #590).
+            // The fighters loaded before an online match: the lock-in's in slot 0 (the online CSS's
+            // panel 1, the waiting room's fighter), which keeps it when its player has that
+            // character in that costume (not in a skin: that is the extra slot's, and the match has
+            // the stock one), and from game 2 on the last match's P2 in slot 1, which the game loads
+            // as the CSS is left. A P2 in a skin (or a tag costume) had it in game 1 and the stock
+            // costume in every game after, their slot's reload byte never set (bug reports #992,
+            // #993). So the slots are asked. A replay's playback keeps the old rule (a slot whose
+            // byte changes loads again) for its recorder's slot, the only one it had; the other
+            // players' slots load theirs from scratch (bug report #590).
             const PPOM::LockIn& li = PPOM::g_block.local.lockIn;
+            const bool inSkin = PPOM::g_block.skins.ownSlot && !(li.costume & PPOM::COSTUME_ALTS);
             const bool keeps0 = se.numPlayers > 0 && se.players[0].present && se.players[0].charKind == li.charKind &&
                                 costume[0] == (li.costume & PPOM::COSTUME_COLOUR) &&
-                                alt[0] == (li.costume & PPOM::COSTUME_ALTS);
-            setTagCostumes(tags, renamed, replay ? (me < 4 ? (u8)(1u << me) : 0) : keeps0 ? 1 : 0);
+                                alt[0] == (li.costume & PPOM::COSTUME_ALTS) && !inSkin;
+            u8 kept = keeps0 ? 1 : 0;
+            for (int i = 0; i < se.numPlayers && i < 4; i++) {
+                if (!se.players[i].present) continue;
+                // (P+'s alts are files 62 and 61.)
+                const u8 file = alt[i] == PPOM::COSTUME_ALT_Z ? 62 : alt[i] == PPOM::COSTUME_ALT_R ? 61
+                                : costumeFile(se.players[i].charKind, costume[i]);
+                if (TrainingRoom::slotHolds(i, se.players[i].charKind, file)) kept |= (u8)(1u << i);
+            }
+            setTagCostumes(tags, renamed, replay ? (me < 4 ? (u8)(1u << me) : 0) : kept);
         }
         // P+'s team battle kind (Project+/Teams.asm, which its CSS writes here from task+0x5CB): 1
         // its plain team battle, 2 its rainbow one, where Fighter::start and ::restart give each
