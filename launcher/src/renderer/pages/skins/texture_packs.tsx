@@ -69,66 +69,79 @@ export const TexturePacks = ({ builds, added }: Props) => {
     return null;
   }
   const installing = progress.state === "installing";
+  /** Until they are installed, the HD textures are only a small button over the list. */
+  const hdListed = hd.installed || installing;
   const gameName = (id: string) => [PPLUS, ...builds].find((b) => b.id === id)?.name ?? id;
 
   return (
     <div className={styles.textures} data-testid="texture-packs">
-      {builds.length > 0 && (
+      {(builds.length > 0 || !hdListed) && (
         <div className={styles.filters}>
-          <Select
-            size="small"
-            className={styles.buildSelect}
-            value={build}
-            onChange={(e) => show({ build: e.target.value })}
-            inputProps={{ "data-testid": "texture-build" }}
-          >
-            {[PPLUS, ...builds].map((b) => (
-              <MenuItem key={b.id} value={b.id}>
-                {b.name}
-              </MenuItem>
-            ))}
-          </Select>
-        </div>
-      )}
-      <div className={styles.packs}>
-        <div className={styles.pack} data-testid="hd-textures">
-          <HdIcon className={styles.packIcon} />
-          <div className={styles.packText}>
-            <span className={styles.packName}>{Messages.hdTextures()}</span>
-            {installing ? (
-              <LinearProgress
-                className={styles.progress}
-                variant={progress.total > 0 ? "determinate" : "indeterminate"}
-                value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
-              />
-            ) : (
-              <span className={styles.packMeta}>{formatBytes(hd.size)}</span>
-            )}
-          </div>
-          <div className={styles.packActions}>
-            {installing ? (
-              <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
-                {Messages.cancel()}
-              </Button>
-            ) : hd.installed ? (
-              <PackActions
-                name={Messages.hdTextures()}
-                enabled={hd.enabled}
-                onToggle={(on) => void run(window.launcher.skins.setHdTextures(on))}
-                onRemove={() => void run(window.launcher.skins.removeHdTextures())}
-              />
-            ) : (
+          {builds.length > 0 && (
+            <Select
+              size="small"
+              className={styles.buildSelect}
+              value={build}
+              onChange={(e) => show({ build: e.target.value })}
+              inputProps={{ "data-testid": "texture-build" }}
+            >
+              {[PPLUS, ...builds].map((b) => (
+                <MenuItem key={b.id} value={b.id}>
+                  {b.name}
+                </MenuItem>
+              ))}
+            </Select>
+          )}
+          {!hdListed && (
+            <Tooltip title={progress.state === "error" ? Messages.retry() : Messages.install()} describeChild={true}>
               <Button
-                variant="contained"
+                size="small"
+                variant="outlined"
+                className={styles.headButton}
                 startIcon={<DownloadIcon />}
                 onClick={() => void window.launcher.skins.installHdTextures()}
+                data-testid="hd-textures-install"
               >
-                {progress.state === "error" ? Messages.retry() : Messages.install()}
+                {Messages.hdTextures()}
+                <span className={styles.buttonSize}>{formatBytes(hd.size)}</span>
               </Button>
-            )}
+            </Tooltip>
+          )}
+        </div>
+      )}
+      {hdListed && (
+        <div className={styles.packs}>
+          <div className={styles.pack} data-testid="hd-textures">
+            <HdIcon className={styles.packIcon} />
+            <div className={styles.packText}>
+              <span className={styles.packName}>{Messages.hdTextures()}</span>
+              {installing ? (
+                <LinearProgress
+                  className={styles.progress}
+                  variant={progress.total > 0 ? "determinate" : "indeterminate"}
+                  value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
+                />
+              ) : (
+                <span className={styles.packMeta}>{formatBytes(hd.size)}</span>
+              )}
+            </div>
+            <div className={styles.packActions}>
+              {installing ? (
+                <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
+                  {Messages.cancel()}
+                </Button>
+              ) : (
+                <PackActions
+                  name={Messages.hdTextures()}
+                  enabled={hd.enabled}
+                  onToggle={(on) => void run(window.launcher.skins.setHdTextures(on))}
+                  onRemove={() => void run(window.launcher.skins.removeHdTextures())}
+                />
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
       {progress.state === "error" && <Alert severity="error">{progress.error}</Alert>}
       {packs.length > 0 && (
         <div className={styles.packs}>

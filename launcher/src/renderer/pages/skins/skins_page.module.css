@@ -1397,6 +1397,13 @@
   color: var(--text-dim);
 }
 
+.buttonSize {
+  margin-left: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
 .packFacts {
   display: flex;
   gap: 12px;

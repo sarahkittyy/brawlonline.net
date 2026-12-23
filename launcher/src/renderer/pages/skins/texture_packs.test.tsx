@@ -1,5 +1,5 @@
-import type { TexturePack } from "@skins/types";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { HdTexturesProgress, TexturePack } from "@skins/types";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSkinsView } from "./skins_store";
@@ -29,6 +29,7 @@ const { skins, openPath } = vi.hoisted(() => {
     removeTexturePack: vi.fn(),
     setHdTextures: vi.fn(),
     removeHdTextures: vi.fn(),
+    installHdTextures: vi.fn(async () => undefined),
   };
   const openPath = vi.fn(async () => "");
   (window as any).launcher = { skins, shell: { openPath } };
@@ -69,6 +70,33 @@ describe("TexturePacks", () => {
     expect(within(hd).getByText("602 MB")).toBeTruthy();
     fireEvent.click(within(hd).getByRole("checkbox"));
     await waitFor(() => expect(skins.setHdTextures).toHaveBeenCalledWith(false));
+  });
+
+  it("offers the HD textures as a small button until they are installed, then lists them", async () => {
+    let installed = false;
+    let tell: (p: HdTexturesProgress) => void = () => undefined;
+    skins.onHdTexturesProgress.mockImplementation(((handle: typeof tell) => {
+      tell = handle;
+      return () => undefined;
+    }) as any);
+    skins.hdTexturesState.mockImplementation(async () => ({
+      installed,
+      enabled: installed,
+      size: 602_000_000,
+      progress: { state: "idle", current: 0, total: 0 },
+    }));
+    render(<TexturePacks builds={[]} added={0} />);
+    const button = await screen.findByTestId("hd-textures-install");
+    expect(within(button).getByText("602 MB")).toBeTruthy();
+    expect(screen.queryByTestId("hd-textures")).toBeNull();
+    fireEvent.click(button);
+    expect(skins.installHdTextures).toHaveBeenCalledTimes(1);
+    act(() => tell({ state: "installing", current: 1, total: 2 }));
+    expect(screen.queryByTestId("hd-textures-install")).toBeNull();
+    expect(within(screen.getByTestId("hd-textures")).getByRole("button", { name: "Cancel" })).toBeTruthy();
+    installed = true;
+    act(() => tell({ state: "idle", current: 0, total: 0 }));
+    expect(await within(await screen.findByTestId("hd-textures")).findByRole("checkbox")).toBeTruthy();
   });
 
   it("has the game textures are brought in for, and reads the list again when some were", async () => {
