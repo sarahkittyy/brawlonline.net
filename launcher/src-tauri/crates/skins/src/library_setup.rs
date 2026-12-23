@@ -495,11 +495,13 @@ struct Telling {
     id: String,
     /// The last one told.
     percent: std::sync::atomic::AtomicU32,
+    /// It failed or was cancelled (its costumes may still be being checked): nothing more is told.
+    over: std::sync::atomic::AtomicBool,
 }
 
 impl Telling {
     fn new(events: &Events, p: &InstallPayload) -> Arc<Telling> {
-        Arc::new(Telling { events: events.clone(), id: p.id.clone(), percent: 0.into() })
+        Arc::new(Telling { events: events.clone(), id: p.id.clone(), percent: 0.into(), over: false.into() })
     }
 
     fn send(&self, progress: Option<f64>) {
@@ -509,6 +511,9 @@ impl Telling {
     /// `part` of the way there (never back: costumes are checked on several threads).
     fn at(&self, part: f64) {
         let percent = (part.clamp(0.0, 1.0) * 100.0) as u32;
+        if self.over.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         if self.percent.fetch_max(percent, std::sync::atomic::Ordering::Relaxed) < percent {
             self.send(Some(f64::from(percent) / 100.0));
         }
@@ -522,6 +527,62 @@ impl Telling {
 
     fn checked(&self, done: usize, of: usize) {
         self.at(DOWNLOAD_PART + (1.0 - DOWNLOAD_PART) * done as f64 / of.max(1) as f64);
+    }
+}
+
+/// A look under way: one that doesn't get to [`Looking::done`] (it failed, or its future was dropped by a cancel)
+/// takes the page's number back.
+struct Looking(Arc<Telling>);
+
+impl Looking {
+    fn done(self) {
+        self.0.at(1.0);
+        self.0.over.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl Drop for Looking {
+    fn drop(&mut self) {
+        if !self.0.over.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            self.0.send(None);
+        }
+    }
+}
+
+/// The installs under way, by entry, each with what cancels it.
+#[derive(Clone, Default)]
+struct Installs(Arc<std::sync::Mutex<BTreeMap<String, Arc<tokio::sync::Notify>>>>);
+
+impl Installs {
+    fn all(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Arc<tokio::sync::Notify>>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn begin(&self, entry: &str) -> Arc<tokio::sync::Notify> {
+        let cancelled = Arc::<tokio::sync::Notify>::default();
+        self.all().insert(entry.to_owned(), cancelled.clone());
+        cancelled
+    }
+
+    fn cancel(&self, entry: &str) {
+        if let Some(cancelled) = self.all().get(entry) {
+            cancelled.notify_one();
+        }
+    }
+
+    /// What `work` answers, or nothing once the entry's install is cancelled: `work` is dropped where it is.
+    async fn unless_cancelled<T>(&self, entry: &str, cancelled: Arc<tokio::sync::Notify>, work: impl std::future::Future<Output = T>) -> Option<T> {
+        let got = tokio::select! {
+            biased;
+            () = cancelled.notified() => None,
+            got = work => Some(got),
+        };
+        let mut all = self.all();
+        // (Not the one of a newer install.)
+        if all.get(entry).is_some_and(|c| Arc::ptr_eq(c, &cancelled)) {
+            all.remove(entry);
+        }
+        got
     }
 }
 
@@ -545,13 +606,10 @@ fn turn_of(entry: &str) -> Arc<tokio::sync::Mutex<()>> {
 async fn look_at(events: &Events, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
     let turn = turn_of(&p.id);
     let _turn = turn.lock().await;
-    let tell = Telling::new(events, p);
-    let looked = look_at_now(&tell, u, card, p).await;
-    match &looked {
-        Ok(_) => tell.at(1.0),
-        Err(_) => tell.send(None),
-    }
-    looked
+    let looking = Looking(Telling::new(events, p));
+    let looked = look_at_now(&looking.0, u, card, p).await?;
+    looking.done();
+    Ok(looked)
 }
 
 async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
@@ -560,10 +618,17 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     // (A new version of a mod is another file.)
     let key = format!("{GAMEBANANA}-{}-{}", p.id, file.id);
     let (u, card) = (u.to_owned(), PathBuf::from(card));
+    // (The turn goes with the work: that goes on when an install is cancelled, and the next must not meet it in the
+    // same folder.)
     let before = {
-        let _turn = LOOKS.lock().await;
+        let turn = LOOKS.lock().await;
         let (u, key, card) = (u.clone(), key.clone(), card.clone());
-        tokio::task::spawn_blocking(move || looked::kept(&u, &key, &card, disc_of_settings())).await.map_err(|e| IpcError::new(e.to_string()))?
+        tokio::task::spawn_blocking(move || {
+            let _turn = turn;
+            looked::kept(&u, &key, &card, disc_of_settings())
+        })
+        .await
+        .map_err(|e| IpcError::new(e.to_string()))?
     };
     if let Some((lib, result)) = before {
         return Ok((key, lib, result));
@@ -580,8 +645,9 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     let (source, name, author, k) = (Gamebanana.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
     let t = tell.clone();
     let on_costume: OnCostume = Arc::new(move |done, of| t.checked(done, of));
-    let _turn = LOOKS.lock().await;
+    let turn = LOOKS.lock().await;
     let (lib, result) = tokio::task::spawn_blocking(move || {
+        let _turn = turn;
         let found = find_skins(files_of(&file.name, bytes)?);
         looked::look(&u, &k, found, &card, disc_of_settings(), source, &name, author.as_deref(), Some(on_costume))
     })
@@ -943,15 +1009,27 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     });
 
     let (l, u, card, e, t) = (lock.clone(), user_data.clone(), deps.card.clone(), events.clone(), thumbs.clone());
+    let installs = Installs::default();
+    let i = installs.clone();
     registry.handle(SKINS_LISTING_INSTALL, move |p: InstallPayload| {
         let (l, u, card, e, t) = (l.clone(), u.clone(), card(), e.clone(), t.clone());
+        let (i, cancelled) = (i.clone(), i.begin(&p.id));
         async move {
-            let (key, from, mut result) = look_at(&e, &u, card, &p).await?;
+            let Some(looked) = i.unless_cancelled(&p.id, cancelled, look_at(&e, &u, card, &p)).await else {
+                LOG.info(format!("The install of {GAMEBANANA}-{} was cancelled", p.id));
+                return Ok(json!({ "result": null }));
+            };
+            let (key, from, mut result) = looked?;
             result.added = with_library(&l, &u, move |lib| lib.take(&from, p.shas.as_deref())).await?;
             LOG.info(format!("Installed {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
             t.added(&result);
             Ok(json!({ "result": result }))
         }
+    });
+
+    registry.handle(SKINS_LISTING_CANCEL, move |AboutPayload { id }| {
+        installs.cancel(&id);
+        async move { Ok(ppo_ipc::Success::OK) }
     });
 
     let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
@@ -1087,6 +1165,35 @@ mod tests {
             v["progress"].clone()
         }).collect();
         assert_eq!(told, [json!(0.35), json!(0.7), json!(1.0)]);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_install_is_dropped_where_it_is_and_the_page_is_told_once() {
+        let sent = Arc::new(ppo_ipc::RecordedEvents::default());
+        let p: InstallPayload = serde_json::from_value(json!({ "id": "5", "name": "Mario" })).unwrap();
+        let (installs, tell) = (Installs::default(), Telling::new(&Events::new(sent.clone()), &p));
+        let progress = || sent.take().into_iter().map(|(_, v)| v["progress"].clone()).collect::<Vec<_>>();
+
+        let cancelled = installs.begin("5");
+        let work = async {
+            let _looking = Looking(tell.clone());
+            tell.downloaded(500, 1000);
+            // (Another entry's, then its own.)
+            installs.cancel("6");
+            installs.cancel("5");
+            std::future::pending::<()>().await;
+        };
+        assert!(installs.unless_cancelled("5", cancelled, work).await.is_none());
+        // Its costumes may still be being checked.
+        tell.checked(1, 2);
+        assert_eq!(progress(), [json!(0.35), Value::Null]);
+
+        // Installed again, it isn't cancelled by that, and one that is through is no longer listed.
+        let (cancelled, tell) = (installs.begin("5"), Telling::new(&Events::new(sent.clone()), &p));
+        let work = async { Looking(tell).done() };
+        assert!(installs.unless_cancelled("5", cancelled, work).await.is_some());
+        assert_eq!(progress(), [json!(1.0)]);
+        assert!(installs.all().is_empty());
     }
 
     /// A frame of the live view: a fighter on the key colour.

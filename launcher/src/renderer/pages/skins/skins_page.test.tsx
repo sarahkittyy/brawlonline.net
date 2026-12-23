@@ -63,6 +63,7 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     importFiles: vi.fn(),
     listing: vi.fn(),
     installListing: vi.fn(),
+    cancelListing: vi.fn(),
     importLink: vi.fn(),
     thumbnails: vi.fn(),
     onThumbnail: vi.fn(),
@@ -718,6 +719,31 @@ describe("SkinsPage", () => {
     });
     expect(screen.queryByTestId("install-percent")).toBeNull();
     expect(within(page).getByRole<HTMLButtonElement>("button", { name: "Install" }).disabled).toBe(false);
+  });
+
+  it("cancels an install with a click on its progress", async () => {
+    let done: (r: ImportResult | null) => void = () => undefined;
+    skins.installListing.mockImplementation(() => new Promise((resolve) => (done = resolve)));
+    render(<SkinsPage />);
+    const entry = await screen.findByTestId("listing-item");
+    fireEvent.click(within(entry).getByRole("button", { name: "Install" }));
+    act(() => progressHandler!("gamebanana", "247084", 0.42));
+    const button = within(entry).getByRole("button", { name: "Cancel" });
+    // The pointer that pressed Install still sees the number; a double click there installs.
+    expect(button.className).not.toMatch(/cancellable/);
+    fireEvent.click(button, { detail: 2 });
+    expect(skins.cancelListing).not.toHaveBeenCalled();
+    fireEvent.pointerLeave(button);
+    expect(button.className).toMatch(/cancellable/);
+    fireEvent.click(button, { detail: 1 });
+    expect(skins.cancelListing).toHaveBeenCalledWith(LISTING.items[0]);
+    // It can be installed again, and nothing is said to be wrong.
+    await act(async () => {
+      progressHandler!("gamebanana", "247084", null);
+      done(null);
+    });
+    expect(within(entry).getByRole<HTMLButtonElement>("button", { name: "Install" }).disabled).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says in plain words why a mod can't be installed", async () => {

@@ -269,9 +269,11 @@ export type SkinsApi = {
   aboutMod(id: string): Promise<AboutMod>;
   /** Downloads and checks an entry without installing it. */
   lookAtListing(item: ListingItem): Promise<LookedMod>;
-  /** Installs an entry; `shas`: only these of its skins. */
-  installListing(item: ListingItem, shas?: string[]): Promise<ImportResult>;
-  /** An entry looked at or installed is this far (0..1; null: it failed). */
+  /** Installs an entry; `shas`: only these of its skins. Null: it was cancelled. */
+  installListing(item: ListingItem, shas?: string[]): Promise<ImportResult | null>;
+  /** Stops the entry's install. */
+  cancelListing(item: ListingItem): Promise<void>;
+  /** An entry looked at or installed is this far (0..1; null: it failed or was cancelled). */
   onListingProgress(handle: (source: ListingSource, id: string, progress: number | null) => void): () => void;
   /** Brings in a link the same way (GameBanana, MediaFire, Dropbox, Drive, a file's). */
   importLink(url: string, build: string, music: boolean): Promise<Imported>;

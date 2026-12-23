@@ -292,7 +292,9 @@ beside the tabs says "Only you see it."
   likes, an "Installed" note with the skin's switch once it is in the library, or the Install button.
   - While a mod installs, its button fills up and says how many percent are done, here and on the mod's own page:
     70 for the download, 30 for the costumes' checks (`skins_listingProgress`; `install_button.tsx`). An install
-    pressed while the mod's page is still looking at it joins that download (`turn_of`).
+    pressed while the mod's page is still looking at it joins that download (`turn_of`). Pointed at, the button is
+    Cancel (`skins_listingCancel`): the download stops, unless the mod's page is looking at it too. Checks under way
+    run to their end, but nothing goes in the library; installed again, the mod is there already.
   - The fighter (`fighter.tsx`, a popover of the stock icons) is All at first, and an X on it goes back to All. GameBanana lists every fighter's
     from the parent category 10131, and entries of no fighter of Project+'s are left out.
   - Search: `_aFilters[Generic_Name]=contains,<word>`.

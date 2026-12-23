@@ -156,8 +156,10 @@ export const ipc_skinsListingLook = makeEndpoint.main(
 export const ipc_skinsListingInstall = makeEndpoint.main(
   "skins_listingInstall",
   <{ id: string; name: string; author?: string; shas?: string[] }>_,
-  <{ result: ImportResult }>_,
+  <{ result: ImportResult | null }>_,
 );
+
+export const ipc_skinsListingCancel = makeEndpoint.main("skins_listingCancel", <{ id: string }>_, <SuccessPayload>_);
 
 export const ipc_skinsImportLink = makeEndpoint.main(
   "skins_importLink",

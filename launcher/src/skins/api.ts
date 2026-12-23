@@ -18,6 +18,7 @@ import {
   ipc_skinsLibraryPictures,
   ipc_skinsLibraryRemove,
   ipc_skinsListing,
+  ipc_skinsListingCancel,
   ipc_skinsListingInstall,
   ipc_skinsListingLook,
   ipc_skinsListingProgressEvent,
@@ -180,6 +181,9 @@ const skinsApi: SkinsApi = {
       shas,
     });
     return result.result;
+  },
+  async cancelListing(item) {
+    await ipc_skinsListingCancel.renderer!.trigger({ id: item.id });
   },
   onListingProgress(handle) {
     const { destroy } = ipc_skinsListingProgressEvent.renderer!.handle(async ({ source, id, progress }) => {

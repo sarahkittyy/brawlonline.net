@@ -185,7 +185,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     setBusy((was) => new Set(was).add(key));
     window.launcher.skins
       .installListing(item, shas)
-      .then(added)
+      .then((result) => (result ? added(result) : undefined))
       .catch(failed)
       .finally(() =>
         setBusy((was) => {

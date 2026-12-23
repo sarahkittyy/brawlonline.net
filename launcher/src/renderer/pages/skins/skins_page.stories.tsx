@@ -168,6 +168,7 @@ const stub: Partial<SkinsApi> = {
   async listing() {
     return { items: LISTING, more: false, checked: true };
   },
+  async cancelListing() {},
   async installListing({ source, id }) {
     for (let done = 1; done <= 100; done++) {
       await new Promise((resolve) => setTimeout(resolve, 60));

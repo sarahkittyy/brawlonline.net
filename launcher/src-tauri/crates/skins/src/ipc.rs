@@ -81,10 +81,12 @@ pub const SKINS_ABOUT_MOD: &str = "skins_aboutMod";
 /// `{ id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
 /// installed (looked.rs).
 pub const SKINS_LISTING_LOOK: &str = "skins_listingLook";
-/// `{ id, name, author?, shas? }` → `{ result: ImportResult }`. `shas`: only these of it.
+/// `{ id, name, author?, shas? }` → `{ result: ImportResult | null }` (null: cancelled). `shas`: only these of it.
 pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
+/// `{ id }` → `{ success: true }`: the entry's install stops, unless its skins are being put in the library already.
+pub const SKINS_LISTING_CANCEL: &str = "skins_listingCancel";
 /// To the page: `{ source, id, progress: number | null }`: how much of an entry being looked at or
-/// installed is downloaded and checked (0..1; null: it failed).
+/// installed is downloaded and checked (0..1; null: it failed or was cancelled).
 pub const SKINS_LISTING_PROGRESS: &str = "skins_listingProgress";
 /// `{ url, build }`: a link (GameBanana, MediaFire, Dropbox, a file) brought in the same way.
 pub const SKINS_IMPORT_LINK: &str = "skins_importLink";

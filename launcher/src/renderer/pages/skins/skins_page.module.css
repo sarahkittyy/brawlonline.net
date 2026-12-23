@@ -750,7 +750,7 @@
   padding: 0 12px 0 8px !important;
 }
 
-.card:hover .install:not(:disabled) {
+.card:hover .install:not(:disabled, .installing) {
   border-color: var(--accent-primary) !important;
   color: #fff !important;
   background: var(--accent-primary-dark) !important;
@@ -766,7 +766,7 @@
   box-shadow: inset 0 0 0 1px var(--accent-primary) !important;
 }
 
-.installing > :not(.installFill) {
+.installing > :is(.installIcon, .installLabel) {
   position: relative;
 }
 
@@ -795,8 +795,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+.installIcon > *,
 .installLabel > * {
   grid-area: 1 / 1;
+}
+
+/* (Out of the way, so the button stays as wide as it was.) */
+.installLabel > .installCancel {
+  justify-self: center;
+  width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* Pointed at while it installs: what a click does, in place of the ring and the number. */
+.installCancel,
+.cancellable:hover :is(.installIcon, .installLabel) > * {
+  visibility: hidden !important;
+}
+
+.cancellable:hover :is(.installIcon, .installLabel) > .installCancel {
+  visibility: visible !important;
 }
 
 .author {
