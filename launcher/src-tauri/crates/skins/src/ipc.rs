@@ -19,9 +19,6 @@ pub const SKINS_HD_REMOVE: &str = "skins_hdRemove";
 pub const SKINS_TEXTURE_SET: &str = "skins_textureSet";
 /// `{}` → `{ packs: TexturePack[] }`: the player's own (texture_packs.rs).
 pub const SKINS_TEXTURES: &str = "skins_textures";
-/// `{ path, build }` → `{ result: ImportResult }`: a folder, zip, RAR or 7z copied in as a pack of `build`, and
-/// on. The skins made of it (texture_skins.rs): Project+'s costumes it repaints.
-pub const SKINS_TEXTURE_IMPORT: &str = "skins_textureImport";
 /// `{ folder, name }` → `{ success: true }`
 pub const SKINS_TEXTURE_REMOVE: &str = "skins_textureRemove";
 /// To the page: `{ progress: HdTexturesProgress }`
@@ -31,7 +28,8 @@ pub const SKINS_HD_PROGRESS: &str = "skins_hdProgress";
 
 /// `{}` → `{ skins: LibrarySkin[], folder }` (the folder of the skins' files)
 pub const SKINS_LIBRARY: &str = "skins_library";
-/// `{ paths }` (.zip or costume files) → `{ result: ImportResult }`
+/// `{ paths, build }` → `{ result: ImportResult, packs }` (bring_in.rs): files or folders brought in, whatever is in
+/// them. The skins added, and how many texture packs of the game `build` were.
 pub const SKINS_LIBRARY_IMPORT: &str = "skins_libraryImport";
 /// `{ sha256, on }` → `{ skins, folder }`
 pub const SKINS_LIBRARY_ENABLE: &str = "skins_libraryEnable";
@@ -66,7 +64,7 @@ pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
 /// To the page: `{ source, id, progress: number | null }`: how much of an entry being looked at or
 /// installed is downloaded and checked (0..1; null: it failed).
 pub const SKINS_LISTING_PROGRESS: &str = "skins_listingProgress";
-/// `{ url }`: a link (GameBanana, MediaFire, Dropbox, a file) installed.
+/// `{ url, build }`: a link (GameBanana, MediaFire, Dropbox, a file) brought in the same way.
 pub const SKINS_IMPORT_LINK: &str = "skins_importLink";
 /// `{ shas }` → `{ thumbs: { [sha256]: url } }`: the ones made; the rest are made, these first, each
 /// coming as SKINS_THUMB_READY.

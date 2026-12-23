@@ -1405,14 +1405,6 @@
   border-radius: 2px;
 }
 
-.packAdd {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 /* ---- a file dragged over the page ---- */
 .drop {
   position: absolute;

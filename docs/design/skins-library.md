@@ -168,6 +168,22 @@ player has.
 The tool's texture packs are folders of `Load/Textures/RSBE01`, which the Textures tab switches as one.
 Packs put there while it is off join the others when it goes on again (`texture_packs.rs` `merge`).
 
+### 4.4 One import (`bring_in.rs`)
+
+A player has "a skin", and can't tell whether it is a costume file or a folder of textures (board card 2352). So
+there is one import, Link and Import (a file or a folder) in the page's head, the same on every tab, and it takes
+whatever is in them (`skins_libraryImport`, `skins_importLink`):
+
+- costume files (`.pac`, `.pcs`), in an archive or a folder, become skins with the pictures beside them;
+- textures that repaint a costume of Project+ become skins (§7.4), any others a texture pack (skins.md §4.1) of the
+  game picked on the tab, Project+ on Install;
+- both at once: the costume files are the skins. Their textures become a pack, unless they repaint a costume of
+  Project+: then they are the same skin once more, for Dolphin's texture folder, and are left out;
+- loose texture files dropped together are one pack, named after their folder.
+
+The page then opens where it went: Downloaded for a skin, Textures for a pack. An error or a refusal shows only
+when nothing came of it. An archive of more than 64 MB is read for its textures alone.
+
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
 The library shows each skin as the game draws it, using the same reasoning as the live preview
@@ -224,7 +240,7 @@ button stops it, so the 700 MB Dolphin runs only while someone is looking.
 
 ## 6. The page (`pages/skins/skins_page.tsx`)
 
-Three tabs in one head, with Link and Import file at its end; files can also be dropped anywhere on the page.
+Three tabs in one head, with Link and Import at its end (§4.4); files can also be dropped anywhere on the page.
 `skins_store.ts` keeps what was showing (tab, fighter, search, source) while the launcher runs. The person icon
 beside the tabs says "Only you see it."
 
@@ -265,7 +281,7 @@ beside the tabs says "Only you see it."
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
   skins, or the cache (pictures and looked-at mods, both made again when needed).
 - **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns
-  as it widens. Under 760 px Link and Import file are icons; under 680 the filters take two rows and a skin's own
+  as it widens. Under 760 px Link and Import are icons; under 680 the filters take two rows and a skin's own
   page one column.
 - The lists use `VirtualGrid`, so only the rows in view are in the DOM. Pictures are requested for
   those rows only, and the listing loads more pages on scroll. The listing's images only come from
@@ -354,7 +370,7 @@ pack installs into `RSBE01-pplus`. The player's own packs and EmissaryRecomp: sk
 ### 7.4 Texture packs that are costumes (`texture_skins.rs`, `texture_encode.rs`)
 
 Many "skins" are given out as a loose folder of textures (board card 2352: an Ivysaur, 16 PNGs). As a
-texture pack it repaints the stock costume it was drawn for, in every match. Imported on the Textures tab
+texture pack it repaints the stock costume it was drawn for, in every match. Imported (§4.4)
 for Project+, the costumes such a pack repaints become skins of their own instead.
 
 **What a pack is for.** Dolphin names a texture `tex1_<w>x<h>[_m]_<hash>[_<palette hash>]_<GX format>`, the

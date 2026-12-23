@@ -1,43 +1,42 @@
 import { formatBytes } from "@common/disk_space";
-import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import HdIcon from "@mui/icons-material/Hd";
 import TextureIcon from "@mui/icons-material/Texture";
-import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
-import type { BrawlBuild, HdTexturesProgress, HdTexturesState, ImportResult, TexturePack } from "@skins/types";
+import type { BrawlBuild, HdTexturesProgress, HdTexturesState, TexturePack } from "@skins/types";
 import { useCallback, useEffect, useState } from "react";
 
 import { PPLUS } from "./builds";
 import { errorText } from "./refusal";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
+import { useSkinsView } from "./skins_store";
 
-const ARCHIVES = ["zip", "rar", "7z"];
+type Props = {
+  builds: BrawlBuild[];
+  /** How many were brought in: the list is read again when it changes. */
+  added: number;
+};
 
 /**
  * Packs of custom textures (docs/design/skins.md §4), each with a switch: Project+'s HD textures, installed in one
- * click, and the player's own, a folder or an archive put in for one game. They show in Dolphin, replays and
- * EmissaryRecomp from the next game start. The costumes a pack for Project+ repaints become skins instead (`onSkins`).
+ * click, and the player's own, brought in with the page's import for the game picked here. They show in Dolphin,
+ * replays and EmissaryRecomp from the next game start.
  */
-export const TexturePacks = ({ onSkins }: { onSkins: (result: ImportResult) => void }) => {
+export const TexturePacks = ({ builds, added }: Props) => {
+  const { build, show } = useSkinsView();
   const [packs, setPacks] = useState<TexturePack[]>([]);
-  const [builds, setBuilds] = useState<BrawlBuild[]>([]);
-  /** The game a pack is put in for. */
-  const [build, setBuild] = useState(PPLUS.id);
   const [hd, setHd] = useState<HdTexturesState | null>(null);
   const [progress, setProgress] = useState<HdTexturesProgress>({ state: "idle", current: 0, total: 0 });
-  const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -51,8 +50,6 @@ export const TexturePacks = ({ onSkins }: { onSkins: (result: ImportResult) => v
   }, []);
 
   useEffect(() => {
-    void refresh();
-    void window.launcher.skins.builds().then(setBuilds);
     return window.launcher.skins.onHdTexturesProgress((p) => {
       setProgress(p);
       if (p.state !== "installing") {
@@ -61,28 +58,11 @@ export const TexturePacks = ({ onSkins }: { onSkins: (result: ImportResult) => v
     });
   }, [refresh]);
 
+  useEffect(() => void refresh(), [refresh, added]);
+
   const run = (work: Promise<unknown>) => {
     setError(null);
     return work.catch((e: Error) => setError(errorText(e))).then(refresh);
-  };
-
-  const add = async (from: "file" | "folder") => {
-    const picked = await window.launcher.common.showOpenDialog(
-      from === "file"
-        ? { properties: ["openFile"], filters: [{ name: ARCHIVES.join(", "), extensions: ARCHIVES }] }
-        : { properties: ["openDirectory"] },
-    );
-    const path = picked.filePaths[0];
-    if (picked.canceled || !path) {
-      return;
-    }
-    setImporting(true);
-    const made = window.launcher.skins.importTexturePack(path, build).then((result) => {
-      if (result.added.length > 0) {
-        onSkins(result);
-      }
-    });
-    await run(made).finally(() => setImporting(false));
   };
 
   if (!hd) {
@@ -93,6 +73,23 @@ export const TexturePacks = ({ onSkins }: { onSkins: (result: ImportResult) => v
 
   return (
     <div className={styles.textures} data-testid="texture-packs">
+      {builds.length > 0 && (
+        <div className={styles.filters}>
+          <Select
+            size="small"
+            className={styles.buildSelect}
+            value={build}
+            onChange={(e) => show({ build: e.target.value })}
+            inputProps={{ "data-testid": "texture-build" }}
+          >
+            {[PPLUS, ...builds].map((b) => (
+              <MenuItem key={b.id} value={b.id}>
+                {b.name}
+              </MenuItem>
+            ))}
+          </Select>
+        </div>
+      )}
       <div className={styles.packs}>
         <div className={styles.pack} data-testid="hd-textures">
           <HdIcon className={styles.packIcon} />
@@ -165,39 +162,6 @@ export const TexturePacks = ({ onSkins }: { onSkins: (result: ImportResult) => v
           {error}
         </Alert>
       )}
-      <div className={styles.packAdd}>
-        {builds.length > 0 && (
-          <Select
-            size="small"
-            className={styles.buildSelect}
-            value={build}
-            onChange={(e) => setBuild(e.target.value)}
-            inputProps={{ "data-testid": "texture-build" }}
-          >
-            {[PPLUS, ...builds].map((b) => (
-              <MenuItem key={b.id} value={b.id}>
-                {b.name}
-              </MenuItem>
-            ))}
-          </Select>
-        )}
-        <Button
-          variant="outlined"
-          startIcon={importing ? <CircularProgress size={16} /> : <UploadFileOutlinedIcon />}
-          disabled={importing}
-          onClick={() => void add("file")}
-        >
-          {Messages.importFile()}
-        </Button>
-        <Button
-          variant="outlined"
-          startIcon={<CreateNewFolderOutlinedIcon />}
-          disabled={importing}
-          onClick={() => void add("folder")}
-        >
-          {Messages.importFolder()}
-        </Button>
-      </div>
     </div>
   );
 };

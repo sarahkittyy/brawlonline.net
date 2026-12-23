@@ -24,7 +24,6 @@ import {
   ipc_skinsReplaceSlots,
   ipc_skinsSlotCount,
   ipc_skinsStopPreview,
-  ipc_skinsTextureImport,
   ipc_skinsTextureRemove,
   ipc_skinsTextures,
   ipc_skinsTextureSet,
@@ -65,10 +64,6 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsTextures.renderer!.trigger({});
     return result.packs;
   },
-  async importTexturePack(path, build) {
-    const { result } = await ipc_skinsTextureImport.renderer!.trigger({ path, build });
-    return result.result;
-  },
   async setTexturePack({ folder, name }, on) {
     await ipc_skinsTextureSet.renderer!.trigger({ folder, name, on });
   },
@@ -85,9 +80,9 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsLibrary.renderer!.trigger({});
     return result;
   },
-  async importSkins(paths) {
-    const { result } = await ipc_skinsLibraryImport.renderer!.trigger({ paths });
-    return result.result;
+  async importFiles(paths, build) {
+    const { result } = await ipc_skinsLibraryImport.renderer!.trigger({ paths, build });
+    return { ...result.result, packs: result.packs };
   },
   async enableSkin(sha256, on) {
     const { result } = await ipc_skinsLibraryEnable.renderer!.trigger({ sha256, on });
@@ -151,9 +146,9 @@ const skinsApi: SkinsApi = {
     });
     return destroy;
   },
-  async importLink(url) {
-    const { result } = await ipc_skinsImportLink.renderer!.trigger({ url });
-    return result.result;
+  async importLink(url, build) {
+    const { result } = await ipc_skinsImportLink.renderer!.trigger({ url, build });
+    return { ...result.result, packs: result.packs };
   },
   async thumbnails(shas) {
     const { result } = await ipc_skinsThumbs.renderer!.trigger({ shas });

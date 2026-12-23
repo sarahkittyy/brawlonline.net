@@ -3,6 +3,7 @@
 //! in a slot through an SD card overlay (the card is never written), and the Project+ HD textures.
 
 pub mod align;
+pub mod bring_in;
 pub mod brres_edit;
 pub mod card_list;
 pub mod card_overlay;

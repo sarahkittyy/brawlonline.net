@@ -120,6 +120,9 @@ export type SkinsDisk = { skins: number; cache: number };
 
 export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
 
+/** What was brought in: skins, and how many texture packs. */
+export type Imported = ImportResult & { packs: number };
+
 /** Where the Install list comes from. */
 export type ListingSource = "gamebanana";
 
@@ -183,18 +186,16 @@ export type SkinsApi = {
   setHdTextures(on: boolean): Promise<void>;
   /** The player's own texture packs. */
   texturePacks(): Promise<TexturePack[]>;
-  /**
-   * Copies a folder, zip, RAR or 7z in as a pack of `build`, and turns it on. In Project+ the costumes it repaints
-   * become skins (texture_skins.rs), which it answers; what else it has stays a pack.
-   */
-  importTexturePack(path: string, build: string): Promise<ImportResult>;
   setTexturePack(pack: TexturePack, on: boolean): Promise<void>;
   removeTexturePack(pack: TexturePack): Promise<void>;
   onHdTexturesProgress(handle: (progress: HdTexturesProgress) => void): () => void;
   /** The library, in the order added. */
   library(): Promise<Library>;
-  /** Adds the skins in these files (.zip, or costume files). */
-  importSkins(paths: string[]): Promise<ImportResult>;
+  /**
+   * Brings in files or folders, whatever is in them (ppo-skins bring_in.rs): costume files and textures that repaint a
+   * costume become skins, other textures a texture pack of `build`.
+   */
+  importFiles(paths: string[], build: string): Promise<Imported>;
   enableSkin(sha256: string, on: boolean): Promise<Library>;
   removeSkin(sha256: string): Promise<Library>;
   /** The other Brawl builds installed. */
@@ -219,8 +220,8 @@ export type SkinsApi = {
   installListing(item: ListingItem, shas?: string[]): Promise<ImportResult>;
   /** An entry looked at or installed is this far (0..1; null: it failed). */
   onListingProgress(handle: (source: ListingSource, id: string, progress: number | null) => void): () => void;
-  /** Installs a link (GameBanana, MediaFire, Dropbox, Drive, a file's). */
-  importLink(url: string): Promise<ImportResult>;
+  /** Brings in a link the same way (GameBanana, MediaFire, Dropbox, Drive, a file's). */
+  importLink(url: string, build: string): Promise<Imported>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */
   thumbnails(shas: string[]): Promise<Record<string, string>>;
   onThumbnail(handle: (sha256: string, url: string | null) => void): () => void;

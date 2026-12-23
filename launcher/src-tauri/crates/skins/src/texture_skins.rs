@@ -728,7 +728,7 @@ pub fn prune(user: &str, lib: &Library) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ppo_common::fs_stat::{exists, is_dir, is_file};
     use crate::brres_edit::{new_brres, NewTexture};
@@ -751,12 +751,12 @@ mod tests {
     }
 
     /// A picture of 8x8 squares of these two colours.
-    fn squares(size: u32, a: [u8; 3], b: [u8; 3]) -> Image {
+    pub(crate) fn squares(size: u32, a: [u8; 3], b: [u8; 3]) -> Image {
         let px = |x: u32, y: u32| if (x * 8 / size + y * 8 / size).is_multiple_of(2) { a } else { b };
         Image { width: size, height: size, rgba: (0..size * size).flat_map(|i| { let c = px(i % size, i / size); [c[0], c[1], c[2], 255] }).collect() }
     }
 
-    fn cmpr(name: &str, img: &Image) -> NewTexture {
+    pub(crate) fn cmpr(name: &str, img: &Image) -> NewTexture {
         let data = encode(gx_format::CMPR, img).unwrap();
         NewTexture { name: name.into(), source: TextureSource::Pixels { format: gx_format::CMPR, width: img.width as u16, height: img.height as u16, data } }
     }
@@ -766,7 +766,7 @@ mod tests {
     }
 
     /// A costume with these textures.
-    fn with(textures: &[NewTexture]) -> Vec<u8> {
+    pub(crate) fn with(textures: &[NewTexture]) -> Vec<u8> {
         let mut arc = costume(&bones(3), 0);
         arc.resize(arc.len().div_ceil(0x20) * 0x20, 0);
         let brres = new_brres(textures).unwrap();
@@ -789,13 +789,13 @@ mod tests {
         sharp_names(&f, (t.width, t.height), t.format, &file[t.first_level()], colours).remove(0).0
     }
 
-    struct Rig {
-        dir: PathBuf,
-        card: PathBuf,
-        user: String,
+    pub(crate) struct Rig {
+        pub dir: PathBuf,
+        pub card: PathBuf,
+        pub user: String,
         lib: Library,
         /// The names of the second costume's textures, and its portrait's.
-        names: BTreeMap<&'static str, String>,
+        pub names: BTreeMap<&'static str, String>,
     }
 
     const RED: [u8; 3] = [200, 20, 20];
@@ -803,7 +803,7 @@ mod tests {
     const DARK: [u8; 3] = [10, 10, 10];
 
     /// Two Marios with a body and a hat of their own and the same eyes.
-    fn rig(name: &str) -> Rig {
+    pub(crate) fn rig(name: &str) -> Rig {
         let dir = temp_dir(name);
         let card = dir.join("sd.raw");
         make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();

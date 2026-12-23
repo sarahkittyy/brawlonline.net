@@ -50,12 +50,6 @@ export const ipc_skinsTextureSet = makeEndpoint.main(
 
 export const ipc_skinsTextures = makeEndpoint.main("skins_textures", <EmptyPayload>_, <{ packs: TexturePack[] }>_);
 
-export const ipc_skinsTextureImport = makeEndpoint.main(
-  "skins_textureImport",
-  <{ path: string; build: string }>_,
-  <{ result: ImportResult }>_,
-);
-
 export const ipc_skinsTextureRemove = makeEndpoint.main(
   "skins_textureRemove",
   <{ folder: string; name: string }>_,
@@ -68,8 +62,8 @@ export const ipc_skinsLibrary = makeEndpoint.main("skins_library", <EmptyPayload
 
 export const ipc_skinsLibraryImport = makeEndpoint.main(
   "skins_libraryImport",
-  <{ paths: string[] }>_,
-  <{ result: ImportResult }>_,
+  <{ paths: string[]; build: string }>_,
+  <{ result: ImportResult; packs: number }>_,
 );
 
 export const ipc_skinsLibraryEnable = makeEndpoint.main(
@@ -126,8 +120,8 @@ export const ipc_skinsListingInstall = makeEndpoint.main(
 
 export const ipc_skinsImportLink = makeEndpoint.main(
   "skins_importLink",
-  <{ url: string }>_,
-  <{ result: ImportResult }>_,
+  <{ url: string; build: string }>_,
+  <{ result: ImportResult; packs: number }>_,
 );
 
 export const ipc_skinsThumbs = makeEndpoint.main(

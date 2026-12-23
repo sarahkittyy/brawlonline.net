@@ -36,9 +36,6 @@ const stub: Partial<SkinsApi> = {
   async removeTexturePack(pack) {
     packs = packs.filter((p) => p.name !== pack.name);
   },
-  async builds() {
-    return [{ id: "cobalt-x", name: "Cobalt X" }];
-  },
   onHdTexturesProgress: () => () => undefined,
 };
 
@@ -51,6 +48,6 @@ export default {
 
 export const Packs = () => (
   <div style={{ width: 860, padding: 16 }}>
-    <TexturePacks onSkins={() => undefined} />
+    <TexturePacks builds={[{ id: "cobalt-x", name: "Cobalt X" }]} added={0} />
   </div>
 );

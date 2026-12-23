@@ -1,4 +1,4 @@
-import type { ImportResult, LibrarySkin, ListingItem, ListingPage } from "@skins/types";
+import type { Imported, ImportResult, LibrarySkin, ListingItem, ListingPage } from "@skins/types";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -50,7 +50,7 @@ const LISTING: ListingPage = {
   checked: false,
 };
 
-const { skins, openExternal } = vi.hoisted(() => {
+const { skins, openExternal, showOpenDialog } = vi.hoisted(() => {
   const skins = {
     library: vi.fn(),
     enableSkin: vi.fn(),
@@ -58,7 +58,7 @@ const { skins, openExternal } = vi.hoisted(() => {
     builds: vi.fn(),
     replaceSlots: vi.fn(),
     replaceCostume: vi.fn(),
-    importSkins: vi.fn(),
+    importFiles: vi.fn(),
     listing: vi.fn(),
     installListing: vi.fn(),
     importLink: vi.fn(),
@@ -73,15 +73,19 @@ const { skins, openExternal } = vi.hoisted(() => {
     preview: vi.fn(),
     stopPreview: vi.fn(),
     hdTextures: vi.fn(),
-    onHdTexturesProgress: vi.fn(),
+    onHdTexturesProgress: vi.fn(() => () => undefined),
+    hdTexturesState: vi.fn(),
+    texturePacks: vi.fn(),
   };
   const openExternal = vi.fn(async (_url: string) => undefined);
+  const showOpenDialog = vi.fn();
   (window as any).launcher = {
     skins,
+    common: { showOpenDialog },
     shell: { openExternal },
     utils: { getFilePath: (f: File) => `C:/skins/${f.name}` },
   };
-  return { skins, openExternal };
+  return { skins, openExternal, showOpenDialog };
 });
 
 let progressHandler: ((source: string, id: string, progress: number | null) => void) | null = null;
@@ -137,14 +141,26 @@ beforeEach(() => {
   skins.stopPreview.mockImplementation(async () => undefined);
   skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
   skins.importLink.mockImplementation(
-    async (): Promise<ImportResult> => ({ added: [skin({ sha256: "d".repeat(64), name: "Linked" })], refused: [] }),
+    async (): Promise<Imported> => ({
+      added: [skin({ sha256: "d".repeat(64), name: "Linked" })],
+      refused: [],
+      packs: 0,
+    }),
   );
   skins.installListing.mockImplementation(
     async (): Promise<ImportResult> => ({ added: [skin({ sha256: "c".repeat(64), name: "Gold Mario" })], refused: [] }),
   );
-  skins.importSkins.mockImplementation(
-    async (): Promise<ImportResult> => ({ added: [], refused: [{ reason: "noCostume" }] }),
+  skins.importFiles.mockImplementation(
+    async (): Promise<Imported> => ({ added: [], refused: [{ reason: "noCostume" }], packs: 0 }),
   );
+  skins.onHdTexturesProgress.mockImplementation(() => () => undefined);
+  skins.hdTexturesState.mockImplementation(async () => ({
+    installed: false,
+    enabled: false,
+    size: 1,
+    progress: { state: "idle", current: 0, total: 0 },
+  }));
+  skins.texturePacks.mockImplementation(async () => []);
 });
 
 afterEach(cleanup);
@@ -514,14 +530,41 @@ describe("SkinsPage", () => {
       target: { value: " https://gamebanana.com/mods/1 " },
     });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(skins.importLink).toHaveBeenCalledWith("https://gamebanana.com/mods/1"));
+    await waitFor(() => expect(skins.importLink).toHaveBeenCalledWith("https://gamebanana.com/mods/1", "pplus"));
   });
 
   it("says why an import added nothing", async () => {
     library();
     const input = screen.getByTestId("skins-import-input") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(["x"], "readme.zip")] } });
-    await waitFor(() => expect(skins.importSkins).toHaveBeenCalledWith(["C:/skins/readme.zip"]));
+    await waitFor(() => expect(skins.importFiles).toHaveBeenCalledWith(["C:/skins/readme.zip"], "pplus"));
     expect(await screen.findByText("No costume of a fighter found.")).toBeTruthy();
+  });
+
+  it("brings in a folder from any tab, and shows where it went", async () => {
+    render(<SkinsPage />);
+    const folder = () => {
+      fireEvent.click(screen.getByTestId("skins-import"));
+      fireEvent.click(screen.getByText("Import folder"));
+    };
+    showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    folder();
+    await act(async () => undefined);
+    expect(skins.importFiles).not.toHaveBeenCalled();
+
+    // Textures only: the Textures tab, its list read again.
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["C:/mods/HUD"] });
+    skins.importFiles.mockResolvedValueOnce({ added: [], refused: [], packs: 1 });
+    folder();
+    await waitFor(() => expect(skins.importFiles).toHaveBeenCalledWith(["C:/mods/HUD"], "pplus"));
+    expect(await screen.findByTestId("texture-packs")).toBeTruthy();
+
+    // From there, for the game picked: a costume, in Downloaded.
+    fireEvent.change(await screen.findByTestId("texture-build"), { target: { value: "cobalt-x" } });
+    skins.importFiles.mockResolvedValueOnce({ added: [METAL], refused: [], packs: 0 });
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>("skins-import").disabled).toBe(false));
+    folder();
+    await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/mods/HUD"], "cobalt-x"));
+    await waitFor(() => expect(useSkinsView.getState()).toMatchObject({ tab: "downloaded", kind: METAL.kind }));
   });
 });

@@ -70,12 +70,6 @@ struct TextureSetPayload {
 }
 
 #[derive(Deserialize)]
-struct TextureImportPayload {
-    path: String,
-    build: String,
-}
-
-#[derive(Deserialize)]
 struct TexturePayload {
     folder: String,
     name: String,
@@ -85,7 +79,7 @@ struct TexturePayload {
 const HD_PACK_BYTES: u64 = 602_603_376;
 
 /// Runs file work off the async threads.
-async fn files<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, IpcError> {
+pub(crate) async fn files<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, IpcError> {
     tokio::task::spawn_blocking(f).await.map_err(|e| IpcError::new(e.to_string()))?.map_err(IpcError::new)
 }
 
@@ -108,7 +102,7 @@ async fn set_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, on: b
 }
 
 /// A new pack shown; without one (`there`), Dolphin's custom textures alone go on.
-async fn show_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, there: bool) -> Result<(), IpcError> {
+pub(crate) async fn show_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, there: bool) -> Result<(), IpcError> {
     if there {
         return set_pack(d, folder, name, true).await;
     }
@@ -125,7 +119,7 @@ struct Hd {
     abort: Option<AbortController>,
 }
 
-fn ipc_error(message: String) -> IpcError {
+pub(crate) fn ipc_error(message: String) -> IpcError {
     IpcError::new(message)
 }
 
@@ -326,46 +320,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
         }
     });
 
-    let d = dolphin.clone();
-    let builds = deps.builds.clone();
-    registry.handle(SKINS_TEXTURE_IMPORT, move |TextureImportPayload { path, build }| {
-        let (d, builds, shelf) = (d.clone(), builds.clone(), shelf.clone());
-        async move {
-            if build != crate::library::PPLUS && !builds().iter().any(|b| b.id == build) {
-                return Err(ipc_error("This game is not installed.".into()));
-            }
-            let user = d.netplay_user_folder();
-            let folder = crate::card_list::texture_folder(&build);
-            let handle = tokio::runtime::Handle::current();
-            let u = user.clone();
-            // The extra slots skins go in are Project+'s: another game's pack stays one.
-            let pplus = build == crate::library::PPLUS;
-            let name = files(move || {
-                let room = |bytes: u64| handle.block_on(ensure_free_space(&u, bytes as f64, "The textures", None)).map_err(|e| e.message);
-                texture_packs::import(&u, &build, std::path::Path::new(&path), &room)
-            })
-            .await?;
-            LOG.info(format!("Texture pack added: {folder}/{name}"));
-            let mut result = crate::library::ImportResult::default();
-            let mut left = true;
-            if pplus {
-                let dir = std::path::Path::new(&user).join("Load").join("Textures").join(&folder).join(&name);
-                match shelf.take_textures(dir, name.clone(), user).await {
-                    Ok(added) => {
-                        for why in &added.kept {
-                            LOG.info(format!("{name} stays a texture pack: {why}"));
-                        }
-                        LOG.info(format!("{name}: {} skins{}", added.result.added.len(), if added.left { ", and textures" } else { "" }));
-                        (result, left) = (added.result, added.left);
-                    }
-                    Err(e) => LOG.warn(format!("No skins made of {name}: {e}")),
-                }
-            }
-            // (The pack, or the skins' own sharp pictures.)
-            show_pack(&d, folder, name, left).await?;
-            Ok(json!({ "result": result }))
-        }
-    });
+    crate::bring_in::setup(registry, dolphin.clone(), shelf, deps.builds.clone());
 
     let d = dolphin.clone();
     registry.handle(SKINS_TEXTURE_REMOVE, move |TexturePayload { folder, name }| {

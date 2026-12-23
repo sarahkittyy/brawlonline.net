@@ -17,7 +17,7 @@ export const useSkinsView = create(
       sort: "popular" as ListingSort,
       /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
-      /** The game Downloaded's switches are for (`BrawlBuild.id`). */
+      /** The game Downloaded's switches are for, and textures are brought in for (`BrawlBuild.id`). */
       build: PPLUS.id,
     },
     (set) => ({ show: (next: Partial<SkinsView>) => set(next) }),

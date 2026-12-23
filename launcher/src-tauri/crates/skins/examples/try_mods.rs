@@ -2,15 +2,44 @@
 //!
 //!     cargo run -p ppo-skins --example try_mods -- hd <netplay User>            Project+'s HD textures installed
 //!     ... -- pack <netplay User> <build> <folder or archive>                    a texture pack of one's own
-//!     ... -- skins <netplay User> <user_data> <card> [--disc <dir>] <folder or archive>   the same, its costumes made skins (texture_skins.rs)
+//!     ... -- import <netplay User> <user_data> <file, folder or link>...         what the page's import does with them (bring_in.rs)
 //!     ... -- folders <netplay User> <build>=<card>...                           what EmissaryRecomp is told (stdout)
 //!     ... -- stock <card> <kind> <slot> <out>                                   a costume's own pictures (PNG)
 //!     ... -- look <user_data> <card> [--disc <dir>] <mod file>...               a mod checked, not installed (looked.rs)
 
+use futures::future::BoxFuture;
+use ppo_dolphin_base::netplay_args::CardOverlay;
+use ppo_dolphin_base::render_queue::RenderDolphin;
 use ppo_skins::card_list::BuildCard;
 use ppo_skins::library::SkinSource;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
+
+/// The netplay Dolphin's User folder (its card is `Wii/sd.raw`), and no Dolphin.
+struct NoDolphin(String);
+
+impl ppo_skins::setup::SkinsDolphin for NoDolphin {
+    fn netplay_user_folder(&self) -> String {
+        self.0.clone()
+    }
+    fn launch_skin_preview_dolphin(&self, _: Option<CardOverlay>) -> Arc<dyn RenderDolphin> {
+        unreachable!()
+    }
+    fn launch_skin_thumbs_dolphin(&self, _: CardOverlay) -> Arc<dyn RenderDolphin> {
+        unreachable!()
+    }
+    /// (So no thumbnail is made.)
+    fn render_busy(&self) -> bool {
+        true
+    }
+    fn custom_textures_on(&self) -> BoxFuture<'static, bool> {
+        Box::pin(async { true })
+    }
+    fn set_custom_textures(&self, _: bool) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+}
 
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -31,23 +60,37 @@ fn main() -> Result<(), String> {
         }
         "pack" => {
             let at = Instant::now();
-            let name = ppo_skins::texture_packs::import(&of(1)?, &of(2)?, Path::new(&of(3)?), &|_| Ok(()))?;
+            let name = ppo_skins::texture_packs::import(&of(1)?, &of(2)?, &[PathBuf::from(of(3)?)], None, &|_| Ok(()))?;
             println!("{name} in {:.1} s", at.elapsed().as_secs_f32());
         }
-        "skins" => {
-            let (user, user_data, card, from) = (of(1)?, PathBuf::from(of(2)?), PathBuf::from(of(3)?), PathBuf::from(of(4)?));
-            let name = ppo_skins::texture_packs::import(&user, "pplus", &from, &|_| Ok(()))?;
-            let dir = Path::new(&user).join("Load").join("Textures").join("RSBE01-pplus").join(&name);
-            let disc = disc.as_deref().map(|d| ppo_skins::pack::disc_reader(d, None));
-            let at = Instant::now();
-            let mut lib = ppo_skins::library::Library::open(&user_data).with_disc(disc.clone());
-            let added = ppo_skins::texture_skins::add(&mut lib, &dir, &name, &card, disc.as_ref(), &user)?;
-            println!("{:.1} s; {}", at.elapsed().as_secs_f32(), if added.left { "a texture pack is left" } else { "no texture is left" });
-            for s in &added.result.added {
-                println!("{} (kind {:#x}, slot {}): {:?} {:?}, csp {} stc {} bp {}, {}", s.name, s.kind, s.base_slot, s.checks.verdict, s.checks.findings, s.has_csp, s.has_stc, s.has_bp, s.sha256);
-            }
-            for why in &added.kept {
-                println!("kept: {why}");
+        "import" => {
+            let run = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+            let _in = run.enter();
+            let mut registry = ppo_ipc::Registry::new();
+            let setup = ppo_skins::setup::SkinsSetup {
+                dolphin: Arc::new(NoDolphin(of(1)?)),
+                user_data: of(2)?,
+                builds: Arc::new(Vec::new),
+                website: String::new(),
+            };
+            ppo_skins::setup::setup(&mut registry, ppo_ipc::Events::new(ppo_ipc::RecordedEvents::new()), setup);
+            for path in &args[3..] {
+                let at = Instant::now();
+                let call = if path.starts_with("https://") {
+                    registry.invoke(ppo_skins::ipc::SKINS_IMPORT_LINK, serde_json::json!({ "url": path, "build": "pplus" }))
+                } else {
+                    registry.invoke(ppo_skins::ipc::SKINS_LIBRARY_IMPORT, serde_json::json!({ "paths": [path], "build": "pplus" }))
+                };
+                let call = call.ok_or("no import")?;
+                match run.block_on(call) {
+                    Ok(v) => {
+                        println!("{path}: {} texture packs, refused {}, {:.1} s", v["packs"], v["result"]["refused"], at.elapsed().as_secs_f32());
+                        for s in v["result"]["added"].as_array().into_iter().flatten() {
+                            println!("  {} (kind {}, slot {}): {}, on {}", s["name"], s["kind"], s["baseSlot"], s["checks"]["verdict"], s["enabled"]);
+                        }
+                    }
+                    Err(e) => println!("{path}: {e}"),
+                }
             }
         }
         "folders" => {

@@ -38,4 +38,6 @@ export const SkinsPageMessages = {
   clearCache: (size: string) => `Clear cache (${size})`,
   // New (card 2343).
   textures: () => "Textures",
+  // New (card 2352).
+  import: () => "Import",
 };

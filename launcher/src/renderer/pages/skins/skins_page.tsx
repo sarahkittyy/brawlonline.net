@@ -3,15 +3,14 @@ import DownloadIcon from "@mui/icons-material/Download";
 import TextureIcon from "@mui/icons-material/Texture";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
-import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
-import type { BrawlBuild, ImportResult, Library, LibrarySkin, ListingItem, SkinsDisk } from "@skins/types";
+import type { BrawlBuild, Imported, ImportResult, Library, LibrarySkin, ListingItem, SkinsDisk } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { isOn, PPLUS, skinRoom } from "./builds";
 import { Downloaded } from "./downloaded";
+import { ImportButton } from "./import_button";
 import { InstallList } from "./install_list";
 import { LinkButton } from "./link_button";
 import { ListingDetails } from "./listing_details";
@@ -34,8 +33,6 @@ const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
   { id: "textures", label: Messages.textures, icon: <TextureIcon /> },
 ];
 
-const ARCHIVES = ".zip,.rar,.7z,.pac,.pcs";
-
 /** A build's switch of a skin, in `changed`. */
 const changeKey = (build: string, sha256: string) => `${build}:${sha256}`;
 
@@ -46,7 +43,7 @@ type Detail = { listing: ListingItem } | { sha256: string };
  * texture packs. A skin opens on a page of its own over its list.
  */
 export const SkinsPage = () => {
-  const { tab, show } = useSkinsView();
+  const { tab, build, show } = useSkinsView();
   const [skins, setSkins] = useState<LibrarySkin[]>([]);
   const [folder, setFolder] = useState("");
   const [ready, setReady] = useState(false);
@@ -58,9 +55,10 @@ export const SkinsPage = () => {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [importing, setImporting] = useState(false);
   const [dropping, setDropping] = useState(false);
+  /** Texture packs brought in since the page opened. */
+  const [packs, setPacks] = useState(0);
   /** The entries being installed. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const apply = useCallback((lib: Library) => {
     setSkins(lib.skins);
@@ -103,25 +101,41 @@ export const SkinsPage = () => {
     [apply],
   );
 
-  /** A file or a link brought in: shown where it is now. */
-  const broughtIn = (result: ImportResult) => {
+  /** The game textures are brought in for: the one picked on the tab. (Install is Project+'s.) */
+  const buildFor = tab === "install" ? PPLUS.id : build;
+
+  /** Files, a folder or a link brought in: shown where it is now. */
+  const broughtIn = (result: Imported) => {
+    setPacks((n) => n + result.packs);
     if (result.added.length > 0) {
       setDetail(null);
       show({ tab: "downloaded", kind: result.added[0].kind, search: "" });
+    } else if (result.packs > 0) {
+      setDetail(null);
+      setError(null);
+      show({ tab: "textures", build: buildFor });
+      return undefined;
     }
     return added(result);
   };
 
-  const importFiles = (files: File[]) => {
-    if (files.length === 0) {
+  const importPaths = (paths: string[]) => {
+    if (paths.length === 0) {
       return;
     }
     setImporting(true);
     window.launcher.skins
-      .importSkins(files.map((f) => window.launcher.utils.getFilePath(f)))
+      .importFiles(paths, buildFor)
       .then(broughtIn)
       .catch(failed)
       .finally(() => setImporting(false));
+  };
+  const importFiles = (files: File[]) => importPaths(files.map((f) => window.launcher.utils.getFilePath(f)));
+  const importFolder = async () => {
+    const picked = await window.launcher.common.showOpenDialog({ properties: ["openDirectory"] });
+    if (!picked.canceled) {
+      importPaths(picked.filePaths);
+    }
   };
 
   const install = (item: ListingItem, shas?: string[]) => {
@@ -179,13 +193,12 @@ export const SkinsPage = () => {
   };
 
   const isChanged = (build: string, skin: LibrarySkin) => changed.has(changeKey(build, skin.sha256));
-  const takesFiles = tab !== "textures";
   return (
     <div
       className={styles.page}
       data-testid="skins-page"
       onDragOver={(e) => {
-        if (takesFiles && e.dataTransfer.types.includes("Files")) {
+        if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
           setDropping(true);
         }
@@ -196,7 +209,7 @@ export const SkinsPage = () => {
         }
       }}
       onDrop={(e) => {
-        if (takesFiles && e.dataTransfer.types.includes("Files")) {
+        if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
           setDropping(false);
           importFiles(Array.from(e.dataTransfer.files));
@@ -230,34 +243,12 @@ export const SkinsPage = () => {
           <span className={styles.headMarkText}>{Messages.clientSide()}</span>
         </span>
         <span className={styles.spacer} />
-        {takesFiles && (
-          <div className={styles.headButtons}>
-            <LinkButton onInstall={(url) => window.launcher.skins.importLink(url).then(broughtIn).catch(failed)} />
-            <Button
-              size="small"
-              variant="outlined"
-              className={styles.headButton}
-              startIcon={importing ? <CircularProgress size={16} /> : <UploadFileOutlinedIcon />}
-              disabled={importing}
-              onClick={() => fileInput.current?.click()}
-            >
-              {Messages.importFile()}
-            </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept={ARCHIVES}
-              multiple={true}
-              hidden={true}
-              data-testid="skins-import-input"
-              onChange={(e) => {
-                const files = Array.from(e.target.files ?? []);
-                e.target.value = "";
-                importFiles(files);
-              }}
-            />
-          </div>
-        )}
+        <div className={styles.headButtons}>
+          <LinkButton
+            onInstall={(url) => window.launcher.skins.importLink(url, buildFor).then(broughtIn).catch(failed)}
+          />
+          <ImportButton busy={importing} onFiles={importFiles} onFolder={() => void importFolder().catch(failed)} />
+        </div>
       </div>
       {error && (
         <Alert severity="warning" className={styles.alert} onClose={() => setError(null)}>
@@ -292,7 +283,7 @@ export const SkinsPage = () => {
               onClearCache={() => void window.launcher.skins.clearCache().then(measure)}
             />
           ) : (
-            <TexturePacks onSkins={(result) => void broughtIn(result)} />
+            <TexturePacks builds={builds} added={packs} />
           )}
         </div>
         {listing && (
@@ -326,7 +317,7 @@ export const SkinsPage = () => {
       {dropping && (
         <div className={styles.drop}>
           <UploadFileOutlinedIcon />
-          {Messages.importFile()}
+          {Messages.import()}
         </div>
       )}
     </div>

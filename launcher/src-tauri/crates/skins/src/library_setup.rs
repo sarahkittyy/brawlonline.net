@@ -7,7 +7,7 @@ use crate::checked::Checked;
 use crate::card_overlay::{play_room, write_play_overlay};
 use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind};
-use crate::import::{find_skins, ArchiveFile};
+use crate::import::{find_skins, ArchiveFile, Found};
 use crate::ipc::*;
 use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
 use crate::looked;
@@ -27,9 +27,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const LOG: Scope = Scope::new("skins/library");
-
-/// The largest file imported (a pack of many costumes is a few MB).
-const MAX_IMPORT: u64 = 64 * 1024 * 1024;
 
 /// Whether Play's Project+ gets the library's skins. On: the lock-in carries the stock slot an extra
 /// slot stands for, so another machine never looks for a costume it doesn't have, and a skin only
@@ -173,11 +170,6 @@ fn replace_slots(library: &Library, build: &BuildCard, sha256: &str) -> Result<(
 
 
 #[derive(Deserialize)]
-struct ImportPayload {
-    paths: Vec<String>,
-}
-
-#[derive(Deserialize)]
 struct EnablePayload {
     sha256: String,
     on: bool,
@@ -225,11 +217,6 @@ struct InstallPayload {
     /// Only these of its skins.
     #[serde(default)]
     shas: Option<Vec<String>>,
-}
-
-#[derive(Deserialize)]
-struct LinkPayload {
-    url: String,
 }
 
 #[derive(Deserialize)]
@@ -453,7 +440,7 @@ async fn add_fetched(l: &Lock, u: &Path, card: String, got: Fetched) -> Result<I
 /// Serializes the library's changes (each a read, a change and a save of the manifest).
 type Lock = Arc<tokio::sync::Mutex<()>>;
 
-/// The library, for the texture packs' endpoints (setup.rs).
+/// The library, for what is imported (bring_in.rs).
 #[derive(Clone)]
 pub struct Shelf {
     lock: Lock,
@@ -471,6 +458,44 @@ impl Shelf {
                 .await?;
         self.thumbs.added(&added.result);
         Ok(added)
+    }
+
+    /// Whether the texture pack in `dir` repaints costumes of Project+.
+    pub async fn repaints(&self, dir: PathBuf) -> Result<bool, IpcError> {
+        let card = PathBuf::from((self.card)());
+        tokio::task::spawn_blocking(move || !texture_skins::look(&dir, &card, disc_of_settings().as_ref()).skins.is_empty())
+            .await
+            .map_err(|e| IpcError::new(e.to_string()))
+    }
+
+    /// Adds the skins found in `from`, a file or a folder.
+    pub async fn add_found(&self, found: Vec<Found>, from: &Path) -> Result<ImportResult, IpcError> {
+        let card = (self.card)();
+        let name = if ppo_common::fs_stat::is_dir(from) { from.file_name() } else { from.file_stem() };
+        let name = name.unwrap_or_default().to_string_lossy().into_owned();
+        let result = with_library(&self.lock, &self.user_data, move |lib| lib.add(found, Some(Path::new(&card)), SkinSource::File, &name)).await?;
+        self.thumbs.added(&result);
+        Ok(result)
+    }
+
+    /// Fetches a link and adds the skins in it: the mod's name (else the file's), its bytes, and what was added.
+    pub async fn add_link(&self, url: &str) -> Result<(String, Vec<u8>, Result<ImportResult, IpcError>), IpcError> {
+        let src = parse_source(url).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
+        let got = fetch_source(&src).await.map_err(IpcError::new)?;
+        let file = Path::new(&got.file_name).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let name = if got.name.is_empty() { file } else { got.name.clone() };
+        let bytes = got.bytes.clone();
+        let result = add_fetched(&self.lock, &self.user_data, (self.card)(), got).await;
+        if let Ok(result) = &result {
+            self.thumbs.added(result);
+        }
+        Ok((name, bytes, result))
+    }
+
+    /// A file of the launcher's to unpack from, for one import.
+    pub fn scratch(&self, what: &str) -> PathBuf {
+        let no = chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default();
+        self.user_data.join("skins").join(format!("{what}-{no}.tmp"))
     }
 }
 
@@ -495,7 +520,7 @@ fn skins_json(library: &Library) -> Value {
     json!({ "skins": library.all(), "folder": library.files().to_string_lossy() })
 }
 
-/// Registers the endpoints; answers the library for the texture packs'.
+/// Registers the endpoints; answers the library for the imports'.
 pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Shelf {
     let _ = DISC.set(deps.disc.clone());
     let lock: Lock = Arc::new(tokio::sync::Mutex::new(()));
@@ -523,34 +548,6 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                 Ok(skins_json(lib))
             })
             .await
-        }
-    });
-
-    let (l, u, card, t) = (lock.clone(), user_data.clone(), deps.card.clone(), thumbs.clone());
-    registry.handle(SKINS_LIBRARY_IMPORT, move |ImportPayload { paths }| {
-        let (l, u, card, t) = (l.clone(), u.clone(), card(), t.clone());
-        async move {
-            let mut result = ImportResult::default();
-            for path in paths {
-                let size = ppo_common::fs_stat::metadata_async(&path).await.map_err(|e| IpcError::new(e.to_string()))?.len();
-                if size > MAX_IMPORT {
-                    return Err(IpcError::new("The file is too large."));
-                }
-                let data = tokio::fs::read(&path).await.map_err(|e| IpcError::new(e.to_string()))?;
-                let name = Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let stem = Path::new(&name).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let card = card.clone();
-                let one = with_library(&l, &u, move |lib| {
-                    let found = find_skins(files_of(&name, data)?);
-                    lib.add(found, Some(Path::new(&card)), SkinSource::File, &stem)
-                })
-                .await?;
-                result.added.extend(one.added);
-                result.refused.extend(one.refused);
-            }
-            LOG.info(format!("Imported {} skins ({} refused)", result.added.len(), result.refused.len()));
-            t.added(&result);
-            Ok(json!({ "result": result }))
         }
     });
 
@@ -660,19 +657,6 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             let (key, from, mut result) = look_at(&e, &u, card, &p).await?;
             result.added = with_library(&l, &u, move |lib| lib.take(&from, p.shas.as_deref())).await?;
             LOG.info(format!("Installed {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
-            t.added(&result);
-            Ok(json!({ "result": result }))
-        }
-    });
-
-    let (l, u, card, t) = (lock.clone(), user_data.clone(), deps.card.clone(), thumbs.clone());
-    registry.handle(SKINS_IMPORT_LINK, move |LinkPayload { url }| {
-        let (l, u, card, t) = (l.clone(), u.clone(), card(), t.clone());
-        async move {
-            let src = parse_source(&url).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
-            let got = fetch_source(&src).await.map_err(IpcError::new)?;
-            let result = add_fetched(&l, &u, card, got).await?;
-            LOG.info(format!("Imported a link: {} skins ({} refused)", result.added.len(), result.refused.len()));
             t.added(&result);
             Ok(json!({ "result": result }))
         }

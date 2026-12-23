@@ -180,6 +180,14 @@ pub fn remove(user: &str, folder: &str, name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Nothing to import.
+pub const NO_TEXTURES: &str = "No textures found.";
+
+/// A loose texture, not a folder or an archive of them.
+pub fn is_texture_file(path: &Path) -> bool {
+    is_texture(&path.to_string_lossy()) && !is_dir(path)
+}
+
 /// A texture as Dolphin names it (`tex1_...`), a .png or .dds.
 fn is_texture(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_lowercase();
@@ -275,30 +283,38 @@ fn from_zip(file: &mut std::fs::File, room: &dyn Fn(u64) -> Result<(), String>, 
     Ok(())
 }
 
-/// A pack's name from what it came in, as a folder name; ` 2`, ` 3` when there is one.
-fn free_name(user: &str, folder: &str, path: &Path) -> Result<String, String> {
-    let stem = if is_dir(path) { path.file_name() } else { path.file_stem() };
-    let clean: String = stem.unwrap_or_default().to_string_lossy().chars().map(|c| if (c as u32) < 32 || "<>:\"/\\|?*".contains(c) { ' ' } else { c }).take(80).collect();
+/// A pack's name as a folder name; ` 2`, ` 3` when there is one.
+fn free_name(user: &str, folder: &str, name: &str) -> Result<String, String> {
+    let clean: String = name.chars().map(|c| if (c as u32) < 32 || "<>:\"/\\|?*".contains(c) { ' ' } else { c }).take(80).collect();
     let base = clean.trim().trim_matches('.').trim();
     let base = if base.is_empty() { "Textures" } else { base };
     let taken = |name: &str| places(user, folder, name).is_ok_and(|(a, b)| ppo_common::fs_stat::exists(a) || ppo_common::fs_stat::exists(b));
     (1..1000).map(|i| if i == 1 { base.to_owned() } else { format!("{base} {i}") }).find(|n| !taken(n)).ok_or_else(|| "No such texture pack".into())
 }
 
-/// Copies the textures of `from` (a folder, a zip, RAR or 7z) in as a pack of `build`: its name. `room`
-/// says whether that many bytes fit. The pack is there whole or not at all.
-pub fn import(user: &str, build: &str, from: &Path, room: &dyn Fn(u64) -> Result<(), String>) -> Result<String, String> {
+/// Copies the textures of `from` (a folder, a zip, RAR or 7z; or loose ones) in as a pack of `build`: its name,
+/// `name` or what they came in. `room` says whether that many bytes fit. The pack is there whole or not at all.
+pub fn import(user: &str, build: &str, from: &[PathBuf], name: Option<&str>, room: &dyn Fn(u64) -> Result<(), String>) -> Result<String, String> {
     let folder = texture_folder(build);
-    let name = free_name(user, &folder, from)?;
+    let all = from;
+    let from: &Path = from.first().ok_or(NO_TEXTURES)?;
+    let loose = is_texture_file(from);
+    let came_in = if loose { from.parent().and_then(Path::file_name) } else if is_dir(from) { from.file_name() } else { from.file_stem() };
+    let name = free_name(user, &folder, name.unwrap_or(&came_in.unwrap_or_default().to_string_lossy()))?;
     let (there, _) = places(user, &folder, &name)?;
     let part = off_dir(user).join(&folder).join(format!(".{name}"));
     let _ = std::fs::remove_dir_all(&part);
     ppo_common::fs_stat::create_dir_all(&part).map_err(|e| e.to_string())?;
     let mut w = Writer { dir: &part, written: 0 };
     let made = (|| {
-        if is_dir(from) {
+        if loose || is_dir(from) {
             let mut files = Vec::new();
-            folder_textures(from, "", &mut files);
+            if loose {
+                let size = |p: &Path| ppo_common::fs_stat::metadata(p).map_or(0, |m| m.len());
+                files.extend(all.iter().map(|p| (p.clone(), p.file_name().unwrap_or_default().to_string_lossy().into_owned(), size(p))));
+            } else {
+                folder_textures(from, "", &mut files);
+            }
             room(files.iter().map(|f| f.2).sum())?;
             for (path, rel, size) in files {
                 w.put(&rel, &mut std::fs::File::open(&path).map_err(|e| format!("{}: {e}", path.display()))?, size)?;
@@ -323,7 +339,7 @@ pub fn import(user: &str, build: &str, from: &Path, room: &dyn Fn(u64) -> Result
             }
         }
         if w.written == 0 {
-            return Err("No textures found.".into());
+            return Err(NO_TEXTURES.into());
         }
         let about = serde_json::json!({ "from": from.file_name().unwrap_or_default().to_string_lossy(), "at": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true) });
         std::fs::write(part.join(PACK_FILE), about.to_string()).map_err(|e| e.to_string())?;
@@ -414,7 +430,7 @@ mod tests {
             ("My pack/readme.txt", b"no"),
             ("My pack/Load/Textures/RSBE01/../../../tex1_8x8_bb_14.dds", b"out"),
         ]));
-        let name = import(&user, "pplus", &file, FIT).unwrap();
+        let name = import(&user, "pplus", std::slice::from_ref(&file), None, FIT).unwrap();
         assert_eq!(name, "My pack");
         let on = on_dir(&user).join("RSBE01-pplus").join("My pack");
         assert_eq!(std::fs::read(on.join("hud").join("tex1_8x8_aa_14.dds")).unwrap(), b"one");
@@ -427,7 +443,7 @@ mod tests {
         move_pack(&user, "RSBE01-pplus", "My pack", true).unwrap();
         assert!(list(&user, true)[0].enabled);
         // The same again is a second pack.
-        assert_eq!(import(&user, "pplus", &file, FIT).unwrap(), "My pack 2");
+        assert_eq!(import(&user, "pplus", std::slice::from_ref(&file), None, FIT).unwrap(), "My pack 2");
         remove(&user, "RSBE01-pplus", "My pack").unwrap();
         assert_eq!(list(&user, true).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
@@ -439,10 +455,10 @@ mod tests {
         let user = dir.join("User").to_string_lossy().into_owned();
         put(dir.join("Pack").join("a").join("tex1_8x8_aa_14.png"), b"png");
         put(dir.join("Empty").join("picture.png"), b"png");
-        assert_eq!(import(&user, "cobalt-x", &dir.join("Pack"), FIT).unwrap(), "Pack");
+        assert_eq!(import(&user, "cobalt-x", &[dir.join("Pack")], None, FIT).unwrap(), "Pack");
         assert!(ppo_common::fs_stat::is_file(on_dir(&user).join("RSBE01-cobalt-x").join("Pack").join("a").join("tex1_8x8_aa_14.png")));
-        assert_eq!(import(&user, "pplus", &dir.join("Empty"), FIT).unwrap_err(), "No textures found.");
-        assert_eq!(import(&user, "pplus", &dir.join("Pack"), &|_| Err("full".into())).unwrap_err(), "full");
+        assert_eq!(import(&user, "pplus", &[dir.join("Empty")], None, FIT).unwrap_err(), "No textures found.");
+        assert_eq!(import(&user, "pplus", &[dir.join("Pack")], None, &|_| Err("full".into())).unwrap_err(), "full");
         // Neither left anything behind.
         assert_eq!(list(&user, true).len(), 1);
         assert_eq!(measure(&off_dir(&user)), (0, 0));
@@ -455,7 +471,7 @@ mod tests {
         let user = dir.join("User").to_string_lossy().into_owned();
         put(on_dir(&user).join(SHARED).join("tex1_8x8_aa_14.png"), b"png");
         put(dir.join("Pack").join("tex1_8x8_bb_14.png"), b"png");
-        import(&user, "pplus", &dir.join("Pack"), FIT).unwrap();
+        import(&user, "pplus", &[dir.join("Pack")], None, FIT).unwrap();
         let shared = list(&user, false).into_iter().find(|p| p.folder == SHARED).unwrap();
         assert_eq!((shared.build.as_str(), shared.own, shared.enabled), ("", false, false));
         // Dolphin's setting goes on for the pack: what it kept off stays off.

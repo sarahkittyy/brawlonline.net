@@ -86,8 +86,15 @@ const stub: Partial<SkinsApi> = {
     LIBRARY[at] = { ...LIBRARY[at], replaces: on ? { [build]: no } : {} };
     return { skins: [...LIBRARY], folder: "C:/skins/library" };
   },
-  async importSkins() {
-    return { added: [], refused: [{ reason: "noCostume" }] };
+  async hdTexturesState() {
+    return { installed: true, enabled: true, size: 602_603_376, progress: { state: "idle", current: 0, total: 0 } };
+  },
+  async texturePacks() {
+    return [];
+  },
+  onHdTexturesProgress: () => () => undefined,
+  async importFiles() {
+    return { added: [], refused: [{ reason: "noCostume" }], packs: 0 };
   },
   async removeSkins() {
     return { skins: LIBRARY, folder: "C:/skins/library" };
@@ -156,4 +163,5 @@ const Page = ({ tab, width = 900 }: { tab: SkinsTab; width?: number }) => {
 
 export const Install = () => <Page tab="install" />;
 export const Downloaded = () => <Page tab="downloaded" />;
+export const Textures = () => <Page tab="textures" />;
 export const Narrow = () => <Page tab="downloaded" width={560} />;
