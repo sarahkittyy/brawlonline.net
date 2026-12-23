@@ -77,6 +77,12 @@ export const ipc_skinsLibraryRemove = makeEndpoint.main("skins_libraryRemove", <
 
 export const ipc_skinsBuilds = makeEndpoint.main("skins_builds", <EmptyPayload>_, <{ builds: BrawlBuild[] }>_);
 
+export const ipc_skinsBuildOnline = makeEndpoint.main(
+  "skins_buildOnline",
+  <{ build: string }>_,
+  <{ online: Record<string, boolean> }>_,
+);
+
 export const ipc_skinsReplaceSlots = makeEndpoint.main(
   "skins_replaceSlots",
   <{ sha256: string; build: string }>_,

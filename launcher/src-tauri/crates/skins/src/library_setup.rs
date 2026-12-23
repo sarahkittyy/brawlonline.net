@@ -2,12 +2,13 @@
 //! (library.rs), the Install list (listing.rs), thumbnails (thumbnail_service.rs), and the card list
 //! a Dolphin starts with (`card_list`; card_list.rs), with Project+'s overlay (`play_overlay`).
 
+use crate::build_online::online_in;
 use crate::card_list::{write_list, BuildCard, ListUse};
 use crate::checked::Checked;
 use crate::card_overlay::{play_room, write_play_overlay, CardFile};
 use crate::costume_slots::costume_file_no;
 use crate::extra_slots::{overlay_files, read_fighter, replace_pictures, ReplacedLook, SkinData, PPLUS_ROOT};
-use crate::fighters::{by_cosmetic, by_kind, missing_from};
+use crate::fighters::{by_cosmetic, by_kind, missing_from, Fighter};
 use crate::import::{find_skins, ArchiveFile, Found};
 use crate::ipc::*;
 use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
@@ -16,6 +17,7 @@ use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_about, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
+use crate::pack::DiscRead;
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
 use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
@@ -210,12 +212,17 @@ pub fn use_disc(disc: DiscSource) {
     let _ = DISC.set(disc);
 }
 
-fn disc_of_settings() -> Option<crate::pack::DiscRead> {
+fn disc_of_settings() -> Option<DiscRead> {
     DISC.get().and_then(|d| d()).map(|(disc, tool)| crate::pack::disc_reader(&disc, Some(&tool)))
 }
 
 fn open_library(user_data: &Path) -> Library {
     Library::open(user_data).with_disc(disc_of_settings())
+}
+
+/// The costumes of `fighter` that `build` has, `vol` being its card.
+pub(crate) fn build_costumes(vol: &Fat32Volume, build: &BuildCard, fighter: &'static Fighter, disc: Option<&DiscRead>) -> Result<BuildCostumes, String> {
+    BuildCostumes::read(vol, &format!("/{}", build.folder), fighter, disc, None)
 }
 
 /// The costumes of `build` that the skin `sha256` may replace, and the number its file is named after.
@@ -227,7 +234,7 @@ fn replace_slots(library: &Library, build: &BuildCard, sha256: &str) -> Result<(
     }
     let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
     let vol = open_card(&build.card)?;
-    let costumes = BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc_of_settings().as_ref(), None)?;
+    let costumes = build_costumes(&vol, build, fighter, disc_of_settings().as_ref())?;
     Ok((costumes.slots(&pac), named_number(skin.origin.as_deref(), fighter)))
 }
 
@@ -264,6 +271,11 @@ struct EnablePayload {
 #[derive(Deserialize)]
 struct ShaPayload {
     sha256: String,
+}
+
+#[derive(Deserialize)]
+struct BuildPayload {
+    build: String,
 }
 
 #[derive(Deserialize)]
@@ -684,6 +696,20 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         let builds = deps.builds.clone();
         move |id: &str| builds().into_iter().find(|b| b.id == id && b.id != PPLUS).ok_or_else(|| IpcError::new("This game is not installed."))
     };
+    let (u, of) = (user_data.clone(), build_of.clone());
+    registry.handle(SKINS_BUILD_ONLINE, move |BuildPayload { build }| {
+        let (u, build) = (u.clone(), of(&build));
+        async move {
+            let build = build?;
+            // (Without the library's turn: it only reads, and a switch isn't kept waiting.)
+            let online = tokio::task::spawn_blocking(move || online_in(&Library::open(&u), &build, disc_of_settings().as_ref()))
+                .await
+                .map_err(|e| IpcError::new(e.to_string()))?
+                .map_err(IpcError::new)?;
+            Ok(json!({ "online": online }))
+        }
+    });
+
     let stock = Arc::new(StockPictures::default());
     let (l, u, of, card, st) = (lock.clone(), user_data.clone(), build_of.clone(), deps.card.clone(), stock.clone());
     registry.handle(SKINS_REPLACE_SLOTS, move |ReplaceSlotsPayload { sha256, build }| {

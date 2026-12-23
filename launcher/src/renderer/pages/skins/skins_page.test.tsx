@@ -56,6 +56,7 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     enableSkin: vi.fn(),
     removeSkin: vi.fn(),
     builds: vi.fn(),
+    buildOnline: vi.fn(),
     replaceSlots: vi.fn(),
     replaceCostume: vi.fn(),
     importFiles: vi.fn(),
@@ -122,6 +123,10 @@ beforeEach(() => {
     ),
   );
   skins.builds.mockImplementation(async () => [{ id: "cobalt-x", name: "Cobalt X" }]);
+  // (Costume 5 has another skeleton; a skin that is off would take costume 2.)
+  skins.buildOnline.mockImplementation(async (build: string) =>
+    Object.fromEntries(lib.map((s) => [s.sha256, s.replaces?.[build] !== 5])),
+  );
   skins.replaceSlots.mockImplementation(async () => [
     { no: 2, online: true },
     { no: 5, online: false },
@@ -199,6 +204,40 @@ describe("SkinsPage", () => {
     fireEvent.change(screen.getByTestId("skins-build"), { target: { value: "pplus" } });
     expect(within(items()[0]).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
     expect(screen.queryByTestId("skin-next-start")).toBeNull();
+  });
+
+  it("marks the skins that play offline only in the game picked", async () => {
+    const checks = (verdict: "safe" | "offlineOnly") => ({ bones: "same" as const, unpacked: 1, fits: true, verdict });
+    const safe = skin({ checks: checks("safe") });
+    const odd = skin({ sha256: "b".repeat(64), name: "Odd Mario", addedAt: 2, checks: checks("offlineOnly") });
+    skins.library.mockImplementation(async () => ({ skins: [safe, odd], folder: "" }));
+    skins.builds.mockImplementation(async () => [
+      { id: "cobalt-x", name: "Cobalt X" },
+      { id: "rex", name: "REX" },
+    ]);
+    const answers = new Map<string, (online: Record<string, boolean>) => void>();
+    skins.buildOnline.mockImplementation((build: string) => new Promise((resolve) => answers.set(build, resolve)));
+    library();
+    await waitFor(() => expect(items()).toHaveLength(2));
+    const marked = () => items().map((i) => within(i).queryByTestId("skin-offline-only") !== null);
+    const pick = async (build: string) =>
+      fireEvent.change(await screen.findByTestId("skins-build"), { target: { value: build } });
+    expect(marked()).toEqual([false, true]);
+
+    // Turned off in both: marked for the costume each would take.
+    await pick("cobalt-x");
+    expect(marked()).toEqual([false, false]);
+    await act(async () => answers.get("cobalt-x")!({ [safe.sha256]: false, [odd.sha256]: true }));
+    expect(marked()).toEqual([true, false]);
+
+    // (Not the last game's while this one's are read.)
+    await pick("rex");
+    expect(marked()).toEqual([false, false]);
+    await act(async () => answers.get("rex")!({ [safe.sha256]: true, [odd.sha256]: false }));
+    expect(marked()).toEqual([false, true]);
+
+    await pick("pplus");
+    expect(marked()).toEqual([false, true]);
   });
 
   it("offers a skin no switch in a game without its fighter", async () => {

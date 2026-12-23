@@ -222,6 +222,11 @@ export type SkinsApi = {
   removeSkin(sha256: string): Promise<Library>;
   /** The other Brawl builds installed. */
   builds(): Promise<BrawlBuild[]>;
+  /**
+   * Whether each skin may show online in `build` (not Project+), by sha256: in the place of the costume it replaces, or
+   * would. Those that can't be used there are left out.
+   */
+  buildOnline(build: string): Promise<Record<string, boolean>>;
   /** The costumes of `build` a skin may replace. */
   replaceSlots(sha256: string, build: string): Promise<ReplaceSlot[]>;
   /**

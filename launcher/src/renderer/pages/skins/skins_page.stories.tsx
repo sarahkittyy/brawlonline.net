@@ -75,6 +75,9 @@ const stub: Partial<SkinsApi> = {
   async builds() {
     return [{ id: "cobalt-x", name: "Cobalt X" }];
   },
+  async buildOnline() {
+    return {};
+  },
   async replaceSlots() {
     return [
       { no: 0, online: true },

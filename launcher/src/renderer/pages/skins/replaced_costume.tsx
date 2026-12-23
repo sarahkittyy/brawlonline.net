@@ -13,6 +13,8 @@ type Props = {
   skins: LibrarySkin[];
   build: string;
   no: number;
+  /** With the offline mark beside it. (Downloaded has it among the skin's marks.) */
+  marked?: boolean;
   onPick: (no: number) => void;
 };
 
@@ -20,7 +22,7 @@ type Props = {
  * The costume a skin replaces in a build, by its file's number; the others it may replace, when opened. One that
  * another skin has can't be picked, and says whose it is.
  */
-export const ReplacedCostume = ({ skin, skins, build, no, onPick }: Props) => {
+export const ReplacedCostume = ({ skin, skins, build, no, marked = true, onPick }: Props) => {
   const [slots, setSlots] = useState<ReplaceSlot[]>([{ no, online: true }]);
   const { sha256 } = skin;
   useEffect(() => {
@@ -35,7 +37,7 @@ export const ReplacedCostume = ({ skin, skins, build, no, onPick }: Props) => {
   const offline = slots.some((s) => s.no === no && !s.online);
   return (
     <>
-      {offline && <OfflineMark />}
+      {marked && offline && <OfflineMark />}
       <Select
         size="small"
         className={styles.slot}

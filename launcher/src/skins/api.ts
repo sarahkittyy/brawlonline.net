@@ -1,6 +1,7 @@
 /* eslint-disable import/no-default-export */
 import {
   ipc_skinsAboutMod,
+  ipc_skinsBuildOnline,
   ipc_skinsBuilds,
   ipc_skinsClearCache,
   ipc_skinsDisk,
@@ -96,6 +97,10 @@ const skinsApi: SkinsApi = {
   async builds() {
     const { result } = await ipc_skinsBuilds.renderer!.trigger({});
     return result.builds;
+  },
+  async buildOnline(build) {
+    const { result } = await ipc_skinsBuildOnline.renderer!.trigger({ build });
+    return result.online;
   },
   async replaceSlots(sha256, build) {
     const { result } = await ipc_skinsReplaceSlots.renderer!.trigger({ sha256, build });

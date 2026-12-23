@@ -9,7 +9,7 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
-import { skinOnline, skinUsable } from "@skins/types";
+import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useMemo } from "react";
 
@@ -33,6 +33,7 @@ import { SkinsOn } from "./skins_on";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { useSkinsView } from "./skins_store";
+import { useOfflineOnly } from "./use_online";
 import { splitName } from "./variant";
 import { VirtualGrid } from "./virtual_grid";
 
@@ -122,6 +123,7 @@ export const Downloaded = ({
     });
   }, [listed, openPacks]);
 
+  const isOfflineOnly = useOfflineOnly(skins, build);
   const { want } = shown;
   const onShown = useCallback(
     (first: number, end: number) =>
@@ -155,7 +157,7 @@ export const Downloaded = ({
       build={build}
       noFighter={!hasFighter(game, pack.skins[0])}
       shown={shown}
-      isOffline={(skin) => showsOffline(skin, build)}
+      isOffline={isOfflineOnly}
       isChanged={(skin) => isChanged(build, skin)}
       onOpen={() => show({ openPacks: open ? openPacks.filter((k) => k !== pack.key) : [...openPacks, pack.key] })}
       onToggle={(which, on) => onToggle(build, which, on)}
@@ -170,6 +172,7 @@ export const Downloaded = ({
       view={view}
       build={build}
       noFighter={!hasFighter(game, skin)}
+      offline={isOfflineOnly(skin)}
       full={turnOn([skin], skins, build) === "no"}
       thumb={shown.thumbs[skin.sha256]}
       pictures={shown.pictures[skin.sha256]}
@@ -239,10 +242,6 @@ export const Downloaded = ({
   );
 };
 
-/** Whether a skin is marked as one for offline play. */
-const showsOffline = (skin: LibrarySkin, build: string) =>
-  build === PPLUS.id && skinUsable(skin) && !!skin.checks.verdict && !skinOnline(skin);
-
 type ItemProps = {
   skin: LibrarySkin;
   /** The open pack it is listed in. */
@@ -252,6 +251,8 @@ type ItemProps = {
   build: string;
   /** The build has no such fighter: its switch is greyed out. */
   noFighter: boolean;
+  /** It plays offline only in the build. */
+  offline: boolean;
   /** It can't be turned on: too many are. */
   full: boolean;
   thumb: string | null | undefined;
@@ -271,6 +272,7 @@ const SkinItem = ({
   view,
   build,
   noFighter,
+  offline,
   full,
   thumb,
   pictures,
@@ -310,7 +312,7 @@ const SkinItem = ({
       </span>
       <span className={styles.itemMarks}>
         {!ok && <UnusableMark />}
-        {showsOffline(skin, build) && <OfflineMark />}
+        {offline && <OfflineMark />}
         {changed && <NextStartMark name={skin.name} />}
         {tiles && removeButton}
       </span>
@@ -318,7 +320,15 @@ const SkinItem = ({
         {!tiles && removeButton}
         {on && pplus && <PlaceButton skin={skin} onClick={onPlace} />}
         {ok && !noFighter && !pplus && replaces !== undefined && (
-          <ReplacedCostume skin={skin} skins={skins} build={build} no={replaces} onPick={onReplace} />
+          <ReplacedCostume
+            key={build}
+            skin={skin}
+            skins={skins}
+            build={build}
+            no={replaces}
+            marked={false}
+            onPick={onReplace}
+          />
         )}
         {ok && <SkinSwitch name={skin.name} on={on} disabled={noFighter || full} onToggle={onToggle} />}
       </span>

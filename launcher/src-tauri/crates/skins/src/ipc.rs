@@ -35,6 +35,9 @@ pub const SKINS_LIBRARY_IMPORT: &str = "skins_libraryImport";
 pub const SKINS_LIBRARY_ENABLE: &str = "skins_libraryEnable";
 /// `{}` → `{ builds: { id, name }[] }`: the other Brawl builds installed.
 pub const SKINS_BUILDS: &str = "skins_builds";
+/// `{ build }` → `{ online: { [sha256]: boolean } }`: whether each skin may show online in that build, in the place of
+/// the costume it replaces or would replace; not those that can't be used there.
+pub const SKINS_BUILD_ONLINE: &str = "skins_buildOnline";
 /// `{ sha256, build }` → `{ slots: { no, online }[] }`: that build's costumes the skin may replace.
 pub const SKINS_REPLACE_SLOTS: &str = "skins_replaceSlots";
 /// `{ sha256, build, on, no? }` → `{ skins, folder }`: the skin in the place of a costume of that build

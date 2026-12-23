@@ -286,7 +286,9 @@ beside the tabs says "Only you see it."
   - A mod's (`listing_details.tsx`, §4.1): Install works at once; each costume has its verdict, and can be
     previewed or installed alone.
   - A skin's (`skin_details.tsx`): its pictures in the game, and a switch for each of the player's Brawl builds.
-- A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only.").
+- A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only."). In Downloaded that is so for the
+  game picked there: in another build than Project+ it is up to the costume the skin replaces, or would if it were
+  turned on (`build_online.rs`).
 - **A skin's pictures** (`skin_pictures.tsx`): its CSS portrait, stock icon and battle portrait. A picture the mod
   has shows as it is. For one it lacks, the costume's own picture shows dimmed: it is what the game shows
   (`stock_pictures.rs` reads it from the card).
