@@ -9,12 +9,13 @@ import Tooltip from "@mui/material/Tooltip";
 import React, { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { GlobalChatBody } from "@/components/social/global_chat";
+import { GLOBAL_CHAT_DEFAULT_SHARE, GLOBAL_CHAT_HEIGHT_KEY, GlobalChatBody } from "@/components/social/global_chat";
 import { getTopFocusable } from "@/lib/hooks/spatial_nav";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useControllerFocus } from "@/lib/hooks/use_controller_focus";
 import { useGamepadNav } from "@/lib/hooks/use_gamepad_nav";
 import { useLastPage } from "@/lib/hooks/use_last_page";
+import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useGlobalUnread } from "@/lib/social/global_chat_seen";
 import { useFriendsModal } from "@/lib/social/use_friends_modal";
 import { useSocial } from "@/lib/social/use_social";
@@ -23,6 +24,7 @@ import { useSettingsControllerMode } from "@/pages/settings/use_settings_control
 
 import { ControllerFocusRing } from "./controller_focus_ring";
 import styles from "./global_controller_host.module.css";
+import { clampWidth, RAIL_SIZES, RAIL_WIDTH_KEY, ResizeEdge } from "./shell/resize_edge";
 
 const noop = () => {};
 
@@ -47,7 +49,50 @@ export const GlobalControllerHost = React.memo(function GlobalControllerHost() {
   const badgeCount = incoming + unreadChat;
 
   const [controllerMode] = useSettingsControllerMode();
+  const [storedRailWidth, setRailWidth] = useLocalStorage(RAIL_WIDTH_KEY, RAIL_SIZES.min);
+  const railWidth = clampWidth(storedRailWidth, RAIL_SIZES);
+  const railCssWidth = `min(${railWidth}px, 92vw)`;
+  const [chatShare, setChatShare] = useLocalStorage<number>(GLOBAL_CHAT_HEIGHT_KEY, GLOBAL_CHAT_DEFAULT_SHARE);
+  const heightShare = Number.isFinite(chatShare) ? Math.min(0.9, Math.max(0.1, chatShare)) : GLOBAL_CHAT_DEFAULT_SHARE;
+  const drawerBodyRef = React.useRef<HTMLDivElement>(null);
+  const chatPaneRef = React.useRef<HTMLDivElement>(null);
   const inSettings = location.pathname.startsWith("/settings");
+
+  const startChatDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pane = chatPaneRef.current;
+    const body = drawerBodyRef.current;
+    if (!pane || !body) {
+      return;
+    }
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const startY = e.clientY;
+    const startHeight = pane.getBoundingClientRect().height;
+    const bodyHeight = body.getBoundingClientRect().height;
+    const move = (ev: PointerEvent) => {
+      if (bodyHeight <= 0) {
+        return;
+      }
+      const nextHeight = startHeight - (ev.clientY - startY);
+      setChatShare(Math.min(0.9, Math.max(0.1, nextHeight / bodyHeight)));
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--right-drawer-width", railCssWidth);
+    return () => {
+      document.documentElement.style.removeProperty("--right-drawer-width");
+    };
+  }, [railCssWidth]);
 
   useEffect(() => {
     document.documentElement.toggleAttribute("data-right-drawer-open", controllerMode && open);
@@ -159,13 +204,25 @@ export const GlobalControllerHost = React.memo(function GlobalControllerHost() {
           </button>
         </Tooltip>
       )}
+      {controllerMode && open && (
+        <div className={styles.drawerResize} style={{ right: railCssWidth }}>
+          <ResizeEdge
+            side="right"
+            width={railWidth}
+            folded={false}
+            sizes={{ ...RAIL_SIZES, foldSnap: 0 }}
+            testId="social-drawer-edge"
+            onChange={(next) => setRailWidth(next ?? RAIL_SIZES.min)}
+          />
+        </div>
+      )}
       {controllerMode && (
         <Drawer
           variant="persistent"
           anchor="right"
           open={open}
           onClose={closeModal}
-          PaperProps={{ ref: drawerPaperRef, className: styles.drawerPaper }}
+          PaperProps={{ ref: drawerPaperRef, className: styles.drawerPaper, style: { width: railCssWidth } }}
           SlideProps={{ onEntered: focusFirstInDrawer }}
           data-testid="global-social-drawer"
         >
@@ -187,11 +244,24 @@ export const GlobalControllerHost = React.memo(function GlobalControllerHost() {
               </IconButton>
             </div>
           </div>
-          <div className={styles.drawerBody}>
+          <div ref={drawerBodyRef} className={styles.drawerBody}>
             <div className={styles.friendsPane}>
               <OnlinePlayers initialTab={tab} className={styles.friendsBlock} />
             </div>
-            <div className={styles.chatPane} data-nav-row="">
+            <div
+              ref={chatPaneRef}
+              className={styles.chatPane}
+              style={{ height: `${heightShare * 100}%` }}
+              data-nav-row=""
+            >
+              <div
+                className={styles.chatResize}
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize Global Chat"
+                onPointerDown={startChatDrag}
+                data-testid="global-chat-drawer-resize"
+              />
               <div className={styles.chatHeader}>
                 <ForumOutlinedIcon fontSize="small" />
                 <span>Global Chat</span>

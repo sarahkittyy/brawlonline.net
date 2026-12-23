@@ -163,7 +163,11 @@ main:not([data-self-scroll]) {
 }
 
 :root[data-right-drawer-open] #app {
-  width: calc(100% - min(390px, 92vw));
+  width: calc(100% - var(--right-drawer-width, min(272px, 92vw)));
+}
+
+:root[data-col-resize] #app {
+  transition: none;
 }
 
 @media (width <= 900px) {

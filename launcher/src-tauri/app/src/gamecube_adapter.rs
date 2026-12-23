@@ -29,6 +29,10 @@ struct PortState {
     dir: Option<&'static str>,
     #[serde(rename = "cDir")]
     c_dir: Option<&'static str>,
+    #[serde(rename = "stickX")]
+    stick_x: i8,
+    #[serde(rename = "stickY")]
+    stick_y: i8,
     confirm: bool,
     back: bool,
     friends: bool,
@@ -190,6 +194,19 @@ fn decode_report(data: &[u8]) -> AdapterState {
             None
         };
 
+        let norm_axis = |raw: i16| -> i8 {
+            if raw.abs() < 14 {
+                0
+            } else {
+                // Quantize slightly so resting sensor noise does not spam IPC events.
+                let scaled = (raw as f32 / 100.0).clamp(-1.0, 1.0);
+                let pct = (scaled * 100.0).round() as i8;
+                (pct / 3) * 3
+            }
+        };
+        let norm_x = norm_axis(stick_x);
+        let norm_y = norm_axis(stick_y);
+
         let confirm = (b0 & 0x01) != 0; // A
         let back = (b0 & 0x02) != 0; // B
         let friends = (b0 & 0x08) != 0; // Y
@@ -197,7 +214,20 @@ fn decode_report(data: &[u8]) -> AdapterState {
         let prev_tab = (b1 & 0x08) != 0 || trig_l > TRIGGER_THRESHOLD; // L
         let next_tab = (b1 & 0x04) != 0 || (b1 & 0x02) != 0 || trig_r > TRIGGER_THRESHOLD; // R or Z
 
-        ports.push(PortState { port, connected, dir, c_dir, confirm, back, friends, menu, prev_tab, next_tab });
+        ports.push(PortState {
+            port,
+            connected,
+            dir,
+            c_dir,
+            stick_x: norm_x,
+            stick_y: norm_y,
+            confirm,
+            back,
+            friends,
+            menu,
+            prev_tab,
+            next_tab,
+        });
     }
     AdapterState { connected: !ports.is_empty(), ports }
 }

@@ -63,7 +63,7 @@ import { useServices } from "@/services";
 import { FriendsToolButton } from "./friends_tool_button";
 import logo from "./images/logo.png";
 import { QueueBox } from "./queue_box";
-import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
+import { clampWidth, ResizeEdge, SIDEBAR_SIZES, SIDEBAR_WIDTH_KEY } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
 import styles from "./sidebar.module.css";
 import { LauncherUpdateRing, SetupRing } from "./update_ring";
@@ -74,9 +74,6 @@ const isMac = window.launcher.bootstrap.isMac;
 /** Open, or folded to its icons; remembered on this computer. */
 type SidebarChoice = "open" | "folded";
 const SIDEBAR_KEY = "SIDEBAR";
-/** The open width, dragged on its right edge (resize_edge.tsx): the width it had before is the least. */
-const SIDEBAR_WIDTH_KEY = "SIDEBAR_WIDTH";
-const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61, foldSnap: 60 };
 
 /** The spacer's least height between the pages and the bottom group (sidebar.module.css .spacer). */
 const SPACER_MIN = 12;
@@ -558,7 +555,20 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
                   <SettingsOutlinedIcon />
                 </IconButton>
               </Tooltip>
+              <ThemeColorButton placement="top" />
               <BugReportButton placement="top" />
+              <Tooltip title={HeaderMessages.discord()} placement="top" disableInteractive={true}>
+                <IconButton
+                  component="a"
+                  href={DISCORD_INVITE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={HeaderMessages.discord()}
+                >
+                  <DiscordIcon />
+                </IconButton>
+              </Tooltip>
+              <SoundsToggle placement="top" />
             </div>
             <div className={styles.pillUser}>
               {currentUser ? (

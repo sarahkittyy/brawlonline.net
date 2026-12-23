@@ -12,6 +12,7 @@ import log from "electron-log";
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { readControllerStick } from "@/lib/hooks/use_gamepad_nav";
 import { useLauncherFont, useThemeColor } from "@/lib/hooks/use_settings";
 import { launcherFontFamily, launcherFontOf } from "@/styles/game_theme";
 import { useDefaultThemeColor, useShownLauncherFont, useThemeColorDraft } from "@/styles/game_theme_provider";
@@ -194,6 +195,8 @@ const ThemeColorPickerPanel = () => {
   const wheelRef = React.useRef<HTMLDivElement>(null);
   const dragging = React.useRef(false);
   const [wheelEditing, setWheelEditing] = React.useState(false);
+  const positionRef = React.useRef(position);
+  positionRef.current = position;
 
   // When opened via controller, focus the color wheel and enter cursor-editing mode immediately.
   React.useEffect(() => {
@@ -372,6 +375,39 @@ const ThemeColorPickerPanel = () => {
       wheel.removeEventListener("ppo-wheel-toggle", onToggle);
     };
   }, [moveWheel2D]);
+
+  // Smooth 60fps 360-degree analog stick movement while editing the color wheel.
+  React.useEffect(() => {
+    if (!wheelEditing) {
+      return;
+    }
+    let rafId = 0;
+    let lastTime = performance.now();
+    const SPEED = 0.85;
+    const step = (now: number) => {
+      rafId = requestAnimationFrame(step);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+      if (document.hidden || !document.hasFocus()) {
+        return;
+      }
+      const { x: sx, y: sy } = readControllerStick();
+      if (sx === 0 && sy === 0) {
+        return;
+      }
+      const cur = positionRef.current;
+      const rad = (cur.h * Math.PI) / 180;
+      const nextX = Math.cos(rad) * cur.r + sx * SPEED * dt;
+      const nextY = Math.sin(rad) * cur.r + sy * SPEED * dt;
+      const r = Math.min(1, Math.hypot(nextX, nextY));
+      const h = r > 0.001 ? ((Math.atan2(nextY, nextX) * 180) / Math.PI + 360) % 360 : cur.h;
+      const next = { ...cur, h, r };
+      positionRef.current = next;
+      pick(next);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [wheelEditing, pick]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const dirMap: Record<string, "left" | "right" | "up" | "down"> = {

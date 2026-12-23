@@ -13,6 +13,7 @@ import React from "react";
 import { useLocation } from "react-router-dom";
 
 import { MenuPanelContent } from "@/app/left_menu_drawer";
+import { clampWidth, ResizeEdge, SIDEBAR_SIZES, SIDEBAR_WIDTH_KEY } from "@/app/shell/resize_edge";
 import { WindowDragStrip } from "@/app/shell/window_drag_strip";
 import { BuildInfo } from "@/components/build_info/build_info";
 import hintStyles from "@/lib/emissary/emissary_hint.module.css";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/hooks/spatial_nav";
 import type { GamepadDirection } from "@/lib/hooks/use_gamepad_nav";
 import { useGamepadNav } from "@/lib/hooks/use_gamepad_nav";
+import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useTabMemory } from "@/lib/hooks/use_tab_memory";
@@ -131,6 +133,8 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
   const addonsGlows = useEmissaryHintGlows();
   const setLastTab = useTabMemory((s) => s.setLastTab);
   const [controllerMode] = useSettingsControllerMode();
+  const [storedSidebarWidth, setSidebarWidth] = useLocalStorage(SIDEBAR_WIDTH_KEY, SIDEBAR_SIZES.min);
+  const sidebarWidth = clampWidth(storedSidebarWidth, SIDEBAR_SIZES);
 
   const navBox = React.useRef<HTMLElement>(null);
   const pillBox = React.useRef<HTMLElement>(null);
@@ -697,11 +701,16 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
       className={clsx(styles.window, isMac && styles.mac, controllerMode && styles.controllerWindow, "ppoPageEnter")}
     >
       {controllerMode ? (
-        <nav ref={navBox} className={clsx(styles.side, styles.controllerSide)} id="settings-view">
+        <nav
+          ref={navBox}
+          className={clsx(styles.side, styles.controllerSide)}
+          style={{ width: sidebarWidth }}
+          id="settings-view"
+        >
           <MenuPanelContent onClose={close} />
         </nav>
       ) : (
-        <nav ref={navBox} className={styles.side} id="settings-view">
+        <nav ref={navBox} className={styles.side} style={{ width: sidebarWidth }} id="settings-view">
           {searchBar}
           {entries.filter((item) => !isAside(item)).map(entry)}
           <div className={styles.fill} />
@@ -720,6 +729,14 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
           )}
         </nav>
       )}
+      <ResizeEdge
+        side="left"
+        width={sidebarWidth}
+        folded={false}
+        sizes={{ ...SIDEBAR_SIZES, foldSnap: 0 }}
+        testId="settings-sidebar-edge"
+        onChange={(next) => setSidebarWidth(next ?? SIDEBAR_SIZES.min)}
+      />
       <div className={styles.controllerContent}>
         <div
           ref={scrollBox}

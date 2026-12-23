@@ -585,9 +585,9 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   max-width: 100%;
-  padding: 5px 8px;
+  padding: 7px 12px;
   box-sizing: border-box;
   overflow: visible;
   scrollbar-width: none;
@@ -610,7 +610,7 @@
 .pillNav {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   flex: none;
 }
 
@@ -619,8 +619,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 46px;
+  height: 46px;
   box-sizing: border-box;
   border-radius: 999px;
   color: var(--text-secondary);
@@ -630,6 +630,10 @@
     background-color var(--dur-hover) var(--ease-standard),
     color var(--dur-hover) var(--ease-standard),
     box-shadow var(--dur-hover) var(--ease-standard);
+}
+
+.pillItem .navIcon {
+  font-size: 24px !important;
 }
 
 .pillItem:hover {
@@ -657,43 +661,49 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   flex: none;
 }
 
 .pillTools > button,
 .pillTools > a {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
-  color: var(--text-secondary);
+  color: var(--off-white);
+  opacity: 0.6;
+}
+
+.pillTools svg {
+  font-size: 23px;
 }
 
 .pillTools button:hover,
 .pillTools a:hover {
-  color: var(--text-primary);
+  color: var(--off-white);
+  opacity: 1;
 }
 
 .pillDivider {
   flex: none;
   width: 1px;
-  height: 22px;
-  margin: 0 4px;
+  height: 28px;
+  margin: 0 6px;
   background-color: var(--line-soft);
 }
 
 .pillShoulder {
   flex: none;
-  padding: 2px 6px;
+  padding: 3px 8px;
   margin: 0 2px;
   border: 1px solid var(--line-soft);
   border-radius: 6px;
   background-color: var(--backdrop);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  line-height: 16px;
+  line-height: 18px;
   user-select: none;
 }
 
@@ -702,12 +712,12 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 16px;
+  min-height: 18px;
   flex-wrap: wrap;
 }
 
 .pillLabel {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -715,12 +725,14 @@
 }
 
 .pillHint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   letter-spacing: 0.02em;
 }
 
 .pillLogo button {
+  width: 46px !important;
+  height: 46px !important;
   border-radius: 999px !important;
 }
 
@@ -733,8 +745,8 @@
 
 .pillUser button,
 .pillUser .logInIcon {
-  width: 38px !important;
-  height: 38px !important;
+  width: 46px !important;
+  height: 46px !important;
   margin: 0 !important;
   padding: 0 !important;
   justify-content: center;
@@ -754,16 +766,16 @@
 
 .pillItem .badge {
   position: absolute;
-  top: -5px;
+  top: -6px;
   left: 50%;
   right: auto;
   transform: translateX(-50%);
   gap: 3px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 14px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  line-height: 16px;
   margin: 0;
   white-space: nowrap;
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--card) 92%, black);
@@ -775,7 +787,7 @@
 }
 
 :root[data-game-frames] .pillItemOn .badge {
-  top: -12px;
+  top: -13px;
 }
 
 :root[data-gamepad-active] .navItem:focus-visible {

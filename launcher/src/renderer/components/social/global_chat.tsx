@@ -28,8 +28,8 @@ import socialStyles from "./social.module.css";
 /** Folded to its header, remembered on this computer (open by default). */
 export const GLOBAL_CHAT_FOLDED_KEY = "GLOBAL_CHAT_FOLDED";
 /** Its share of the rail's height, as the player dragged it. */
-const HEIGHT_KEY = "GLOBAL_CHAT_HEIGHT";
-const DEFAULT_SHARE = 0.45;
+export const GLOBAL_CHAT_HEIGHT_KEY = "GLOBAL_CHAT_HEIGHT";
+export const GLOBAL_CHAT_DEFAULT_SHARE = 0.45;
 /** Longest message, in code points (the cleaner's limit). */
 const MAX_INPUT = 100;
 /**
@@ -120,7 +120,7 @@ export const timeOf = (at: number, now = Date.now()) => {
  */
 export const GlobalChat = React.memo(function GlobalChat() {
   const [folded, setFolded] = useLocalStorage<boolean>(GLOBAL_CHAT_FOLDED_KEY, false);
-  const [share, setShare] = useLocalStorage<number>(HEIGHT_KEY, DEFAULT_SHARE);
+  const [share, setShare] = useLocalStorage<number>(GLOBAL_CHAT_HEIGHT_KEY, GLOBAL_CHAT_DEFAULT_SHARE);
   const unread = useGlobalUnread();
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -150,7 +150,7 @@ export const GlobalChat = React.memo(function GlobalChat() {
     handle.addEventListener("pointercancel", up);
   };
 
-  const heightShare = Number.isFinite(share) ? share : DEFAULT_SHARE;
+  const heightShare = Number.isFinite(share) ? share : GLOBAL_CHAT_DEFAULT_SHARE;
   return (
     <section
       ref={sectionRef}

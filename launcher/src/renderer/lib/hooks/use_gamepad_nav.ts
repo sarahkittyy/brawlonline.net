@@ -25,6 +25,8 @@ type NativeGcPort = {
   connected: boolean;
   dir: GamepadDirection | null;
   cDir?: GamepadDirection | null;
+  stickX?: number;
+  stickY?: number;
   confirm: boolean;
   back: boolean;
   friends: boolean;
@@ -354,6 +356,65 @@ const readActiveSnapshot = (): PadSnapshot => {
   return emptySnapshot;
 };
 
+/**
+ * Reads continuous 2D left-stick input (x right, y up, range -1..1) with a smooth radial deadzone
+ * for buttery analog controls like the Theme Color wheel. Falls back to D-pad direction if pressed.
+ */
+export const readControllerStick = (): { x: number; y: number } => {
+  const applyRadialDeadzone = (rawX: number, rawY: number, dz: number): { x: number; y: number } => {
+    const mag = Math.hypot(rawX, rawY);
+    if (mag <= dz) {
+      return { x: 0, y: 0 };
+    }
+    const scaled = Math.min(1, (mag - dz) / (1 - dz));
+    const factor = scaled / mag;
+    return { x: rawX * factor, y: rawY * factor };
+  };
+
+  if (latestNativeGc.connected) {
+    for (const port of latestNativeGc.ports) {
+      const analog = applyRadialDeadzone((port.stickX ?? 0) / 100, (port.stickY ?? 0) / 100, 0.14);
+      if (analog.x !== 0 || analog.y !== 0) {
+        return analog;
+      }
+      if (port.dir === "left") {
+        return { x: -0.85, y: 0 };
+      }
+      if (port.dir === "right") {
+        return { x: 0.85, y: 0 };
+      }
+      if (port.dir === "up") {
+        return { x: 0, y: 0.85 };
+      }
+      if (port.dir === "down") {
+        return { x: 0, y: -0.85 };
+      }
+    }
+  }
+
+  for (const pad of readGamepads()) {
+    const analog = applyRadialDeadzone(pad.axes[0] ?? 0, -(pad.axes[1] ?? 0), 0.16);
+    if (analog.x !== 0 || analog.y !== 0) {
+      return analog;
+    }
+    const hat = pad.mapping !== "standard" ? hatDirection(pad.axes[9]) : null;
+    if (pad.buttons[12]?.pressed || hat === "up") {
+      return { x: 0, y: 0.85 };
+    }
+    if (pad.buttons[13]?.pressed || hat === "down") {
+      return { x: 0, y: -0.85 };
+    }
+    if (pad.buttons[14]?.pressed || hat === "left") {
+      return { x: -0.85, y: 0 };
+    }
+    if (pad.buttons[15]?.pressed || hat === "right") {
+      return { x: 0.85, y: 0 };
+    }
+  }
+
+  return { x: 0, y: 0 };
+};
+
 const currentNavState = (): GamepadNavState => {
   const webPads = readGamepads();
   const connected = webPads.length > 0 || latestNativeGc.connected;
@@ -493,7 +554,12 @@ export function useGamepadNav(options: UseGamepadNavOptions): GamepadNavState {
         }
       };
 
-      if (snap.dir !== lastDir) {
+      const editingWheel =
+        document.activeElement instanceof HTMLElement && document.activeElement.hasAttribute("data-wheel-editing");
+
+      if (editingWheel) {
+        lastDir = snap.dir;
+      } else if (snap.dir !== lastDir) {
         lastDir = snap.dir;
         if (snap.dir !== null) {
           moveAndSync(snap.dir);

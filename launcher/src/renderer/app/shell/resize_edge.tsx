@@ -12,6 +12,14 @@ export type EdgeSizes = {
   foldSnap?: number;
 };
 
+/** Shared storage key and bounds for the left sidebar across main views and Settings. */
+export const SIDEBAR_WIDTH_KEY = "SIDEBAR_WIDTH";
+export const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61, foldSnap: 60 };
+
+/** Shared storage key and bounds for the right players/social panel across desktop and controller mode. */
+export const RAIL_WIDTH_KEY = "PLAYERS_RAIL_WIDTH";
+export const RAIL_SIZES: EdgeSizes = { min: 272, max: 480, folded: 60, foldSnap: 60 };
+
 /** A stored width, within the column's sizes (an old or hand-edited value comes back in range). */
 export const clampWidth = (width: number, sizes: EdgeSizes) =>
   Number.isFinite(width) ? Math.round(Math.min(sizes.max, Math.max(sizes.min, width))) : sizes.min;

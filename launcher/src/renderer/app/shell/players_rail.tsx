@@ -22,16 +22,13 @@ import { useTwitchStreams } from "@/lib/twitch/use_twitch";
 import { type PanelTab, OnlinePlayers, TAB_KEY } from "@/pages/home/overview/online_players/online_players";
 
 import styles from "./players_rail.module.css";
-import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
+import { clampWidth, RAIL_SIZES, RAIL_WIDTH_KEY, ResizeEdge } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
 import { WindowDragStrip } from "./window_drag_strip";
 
 /** The player's choice, remembered on this computer: `auto` folds the rail in a narrow window. */
 type RailChoice = "auto" | "open" | "folded";
 const RAIL_KEY = "PLAYERS_RAIL";
-/** The open width, dragged on its left edge (resize_edge.tsx): the width it had before is the least. */
-const RAIL_WIDTH_KEY = "PLAYERS_RAIL_WIDTH";
-const RAIL_SIZES: EdgeSizes = { min: 272, max: 480, folded: 60, foldSnap: 60 };
 
 /** Narrower than this, the rail folds by itself (until the player opens it). */
 const NARROW = "(max-width: 1149px)";
