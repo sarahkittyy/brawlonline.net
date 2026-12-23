@@ -1,5 +1,11 @@
 import type { ReplayFilter } from "@database/filters/types";
-import type { AllHighlightsEvent, GameHighlights, ReplayHighlights } from "@replays/highlights/types";
+import type {
+  AllHighlightsEvent,
+  GameHighlights,
+  HighlightStringsFound,
+  HighlightStringsProgress,
+  ReplayHighlights,
+} from "@replays/highlights/types";
 import type {
   FileResult,
   FolderResult,
@@ -116,6 +122,26 @@ class MockReplayClient implements ReplayService {
   }
 
   onAllHighlights(_handle: (event: AllHighlightsEvent) => void): () => void {
+    return () => void 0;
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async findHighlightStrings(): Promise<HighlightStringsProgress> {
+    return { done: 1, total: 1 };
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async searchHighlightStrings(): Promise<HighlightStringsFound> {
+    const { games } = await this.getAllHighlights();
+    return { games, capped: false };
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async starredHighlightStrings(): Promise<HighlightStringsFound> {
+    return { games: [], capped: false };
+  }
+
+  onHighlightStrings(_handle: (progress: HighlightStringsProgress) => void): () => void {
     return () => void 0;
   }
 

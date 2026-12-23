@@ -21,7 +21,7 @@ use ppo_common::{js_date, node_path};
 const LOG: Scope = Scope::new("highlights");
 
 /// A pause between two replays found in the background, so other work (playing a replay, a game) goes first.
-const BETWEEN_REPLAYS_MS: u64 = 50;
+pub const BETWEEN_REPLAYS_MS: u64 = 50;
 /// Folders this deep below a replay folder are not looked in.
 const MAX_DEPTH: usize = 4;
 

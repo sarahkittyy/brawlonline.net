@@ -102,7 +102,11 @@ pub fn rebase_replay_paths_on(db: &Connection, from: &str, to: &str) -> Result<(
 pub async fn rebase_replay_paths(db: &Database, folder_move: &FolderMove) -> Result<(), DatabaseError> {
     let from = node_path::resolve(&[&folder_move.from]);
     let to = node_path::resolve(&[&folder_move.to]);
-    db.call(move |db| rebase_replay_paths_on(db, &from, &to)).await
+    db.call(move |db| {
+        rebase_replay_paths_on(db, &from, &to)?;
+        crate::highlights::strings::rebase(db, &from, &to)
+    })
+    .await
 }
 
 #[cfg(test)]

@@ -1,23 +1,27 @@
 /* eslint-disable import/no-default-export */
 import type { ReplayFilter } from "@database/filters/types";
 
-import type { AllHighlightsEvent } from "./highlights/types";
+import type { AllHighlightsEvent, HighlightStringSearch, HighlightStringsProgress } from "./highlights/types";
 import {
   ipc_allHighlightsEvent,
   ipc_calculateGameStats,
   ipc_calculateStadiumStats,
   ipc_deleteReplays,
+  ipc_findHighlightStrings,
   ipc_findReplaysForMatches,
   ipc_getAllFilePaths,
   ipc_getAllHighlights,
   ipc_getReplayHighlights,
+  ipc_highlightStringsEvent,
   ipc_initializeFolderTree,
   ipc_listGames,
   ipc_loadProgressUpdatedEvent,
   ipc_replayVersionCounts,
   ipc_searchGames,
+  ipc_searchHighlightStrings,
   ipc_searchPlayers,
   ipc_selectTreeFolder,
+  ipc_starredHighlightStrings,
   ipc_statsPageRequestedEvent,
 } from "./ipc";
 import type { Progress, ReplayService, SearchGamesOptions } from "./types";
@@ -77,6 +81,24 @@ const replayApi: ReplayService = {
   onAllHighlights(handle: (event: AllHighlightsEvent) => void) {
     const { destroy } = ipc_allHighlightsEvent.renderer!.handle(async (event) => {
       handle(event);
+    });
+    return destroy;
+  },
+  async findHighlightStrings() {
+    const { result } = await ipc_findHighlightStrings.renderer!.trigger({});
+    return result;
+  },
+  async searchHighlightStrings(search: HighlightStringSearch) {
+    const { result } = await ipc_searchHighlightStrings.renderer!.trigger(search);
+    return result;
+  },
+  async starredHighlightStrings(starred: { path: string; startFrame: number }[]) {
+    const { result } = await ipc_starredHighlightStrings.renderer!.trigger({ starred });
+    return result;
+  },
+  onHighlightStrings(handle: (progress: HighlightStringsProgress) => void) {
+    const { destroy } = ipc_highlightStringsEvent.renderer!.handle(async (progress) => {
+      handle(progress);
     });
     return destroy;
   },

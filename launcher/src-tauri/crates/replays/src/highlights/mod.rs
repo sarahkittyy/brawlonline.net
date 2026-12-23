@@ -10,4 +10,6 @@ pub mod manual_clips;
 pub mod match_frames;
 pub mod replay_frames;
 pub mod replay_marks;
+pub mod string_search;
+pub mod strings;
 pub mod types;

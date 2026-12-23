@@ -1,0 +1,186 @@
+.box {
+  position: relative;
+  flex: none;
+}
+
+.button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.button:hover,
+.button[aria-expanded="true"] {
+  background: var(--raised-hover);
+}
+
+.button:focus-visible,
+.clear:focus-visible,
+.pick:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button svg {
+  font-size: 18px;
+  color: var(--text-dim);
+}
+
+/* On: room for the X at its end. */
+.button.on {
+  padding-right: 32px;
+  border-color: var(--accent-primary);
+}
+
+.button.on svg {
+  color: var(--accent-primary);
+}
+
+.clear {
+  all: unset;
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.clear:hover {
+  color: var(--text-primary);
+  background: rgb(255 255 255 / 12%);
+}
+
+.clear svg {
+  font-size: 16px;
+}
+
+.paper {
+  margin-top: 6px;
+  box-sizing: border-box;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+}
+
+.panel {
+  padding: 14px 16px 10px;
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pick {
+  all: unset;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 26px;
+  cursor: pointer;
+}
+
+.pick:hover {
+  background: var(--raised-hover);
+}
+
+.pick.picked {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+}
+
+.kill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  cursor: pointer;
+}
+
+.label {
+  font-size: 13px;
+}
+
+/* A limit: its name and value on one line, the slider under them. */
+.limit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  padding-top: 3px;
+}
+
+.value {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.value.set {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* (Its ends inside the panel: the thumb hangs over them.) */
+.slider {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(100% - 12px);
+  padding: 9px 0;
+}
+
+/* No limit: not lit, so the ones that are set stand out. */
+.slider.free {
+  color: var(--text-dim);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.count {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A narrow toolbar: the icon alone, as the other buttons of it. */
+@container (max-width: 700px) {
+  .name {
+    display: none;
+  }
+
+  .button {
+    padding: 0 8px;
+  }
+
+  .button.on {
+    padding-right: 30px;
+  }
+}

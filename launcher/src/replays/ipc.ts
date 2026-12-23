@@ -3,7 +3,14 @@ import type { StadiumStatsType, StatsType } from "@slippi/slippi-js/node";
 import type { EmptyPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { AllHighlightsEvent, GameHighlights, ReplayHighlights } from "./highlights/types";
+import type {
+  AllHighlightsEvent,
+  GameHighlights,
+  HighlightStringSearch,
+  HighlightStringsFound,
+  HighlightStringsProgress,
+  ReplayHighlights,
+} from "./highlights/types";
 import type {
   FileResult,
   FolderResult,
@@ -84,7 +91,28 @@ export const ipc_getAllHighlights = makeEndpoint.main(
   <{ games: GameHighlights[]; pending: number; total: number }>_,
 );
 
+/** Finds the strings the Highlights tab's filter looks through, in the background (ipc_highlightStringsEvent). */
+export const ipc_findHighlightStrings = makeEndpoint.main(
+  "findHighlightStrings",
+  <EmptyPayload>_,
+  <HighlightStringsProgress>_,
+);
+
+export const ipc_searchHighlightStrings = makeEndpoint.main(
+  "searchHighlightStrings",
+  <HighlightStringSearch>_,
+  <HighlightStringsFound>_,
+);
+
+export const ipc_starredHighlightStrings = makeEndpoint.main(
+  "starredHighlightStrings",
+  <{ starred: { path: string; startFrame: number }[] }>_,
+  <HighlightStringsFound>_,
+);
+
 // Events
+
+export const ipc_highlightStringsEvent = makeEndpoint.renderer("replays_highlightStrings", <HighlightStringsProgress>_);
 
 export const ipc_allHighlightsEvent = makeEndpoint.renderer("replays_allHighlights", <AllHighlightsEvent>_);
 

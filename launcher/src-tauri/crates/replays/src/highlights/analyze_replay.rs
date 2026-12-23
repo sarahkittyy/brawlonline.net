@@ -1,7 +1,8 @@
 //! A replay's highlights and clips, from its timeline.
 
-use super::detect_highlights::{find_conversions, is_highlight, DetectOptions, DETECTOR_VERSION};
+use super::detect_highlights::{find_conversions, is_highlight, Conversion, DetectOptions, DETECTOR_VERSION};
 use super::lrz_clips::find_lrz_clips;
+use super::strings::FoundString;
 use super::replay_frames::{read_timeline, ReadTimelineError, Timeline};
 use super::types::{Form, HighlightPlayer, Keys, ReplayClip, ReplayHighlight, ReplayHighlights, StockChange};
 use crate::js::{math_round, sort_by_number};
@@ -93,29 +94,43 @@ fn stock_changes(t: &Timeline) -> Vec<StockChange> {
 pub fn analyze_timeline(t: &Timeline, options: &AnalyzeOptions) -> ReplayHighlights {
     let port = |index: usize| t.players[index].port;
     let last = t.frames as i64 - 1;
-    let highlights = if options.highlights {
-        let mut found: Vec<_> = find_conversions(t, DetectOptions::default()).into_iter().filter(is_highlight).collect();
-        sort_by_number(&mut found, |a, b| b.score - a.score);
-        found
+    let row = |c: &Conversion| {
+        let first_hit = c.hits[0].frame as i64;
+        let forms = forms_during(t, first_hit, c.end_frame as i64);
+        ReplayHighlight {
+            kind: "highlight".into(),
+            attacker_port: port(c.attacker.max(0) as usize),
+            victim_port: port(c.victim),
+            first_hit_frame: t.first_frame + first_hit,
+            start_frame: t.first_frame + (first_hit - PRE_FRAMES as i64).max(1),
+            end_frame: t.first_frame + (c.end_frame as i64 + POST_FRAMES as i64).min(last),
+            kill: c.kill,
+            forms: if forms.is_empty() { None } else { Some(forms) },
+            score: math_round(c.score * 100.0) / 100.0,
+        }
+    };
+    let (highlights, strings) = if options.highlights {
+        let mut found = find_conversions(t, DetectOptions::default());
+        // (Two moves or more, and the zero-to-deaths of one: a single hit is no string.)
+        let strings = found
             .iter()
-            .map(|c| {
-                let first_hit = c.hits[0].frame as i64;
-                let forms = forms_during(t, first_hit, c.end_frame as i64);
-                ReplayHighlight {
-                    kind: "highlight".into(),
-                    attacker_port: port(c.attacker.max(0) as usize),
-                    victim_port: port(c.victim),
-                    first_hit_frame: t.first_frame + first_hit,
-                    start_frame: t.first_frame + (first_hit - PRE_FRAMES as i64).max(1),
-                    end_frame: t.first_frame + (c.end_frame as i64 + POST_FRAMES as i64).min(last),
-                    kill: c.kill,
-                    forms: if forms.is_empty() { None } else { Some(forms) },
-                    score: math_round(c.score * 100.0) / 100.0,
-                }
+            .filter(|c| c.moves >= 2 || is_highlight(c))
+            .map(|c| FoundString {
+                highlight: row(c),
+                moves: c.moves as i64,
+                move_kinds: c.move_kinds as i64,
+                damage: c.damage,
+                start_percent: c.start_percent,
+                densest_moves_1s: c.densest_moves_1s as i64,
+                inputs_per_s: c.attacker_inputs_per_s,
+                whiffs: c.whiffs as i64,
             })
-            .collect()
+            .collect();
+        found.retain(is_highlight);
+        sort_by_number(&mut found, |a, b| b.score - a.score);
+        (found.iter().map(row).collect(), strings)
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     let clip_players: Vec<usize> = match options.clip_players {
         ClipPlayers::All => t.players.iter().map(|p| p.index).collect(),
@@ -159,6 +174,7 @@ pub fn analyze_timeline(t: &Timeline, options: &AnalyzeOptions) -> ReplayHighlig
         error: None,
         keys: Keys::Analyzed,
         stored: None,
+        strings,
     }
 }
 

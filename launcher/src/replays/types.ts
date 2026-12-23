@@ -1,7 +1,14 @@
 import type { ReplayFilter } from "@database/filters/types";
 import type { StadiumStatsType, StatsType } from "@slippi/slippi-js";
 
-import type { AllHighlightsEvent, GameHighlights, ReplayHighlights } from "./highlights/types";
+import type {
+  AllHighlightsEvent,
+  GameHighlights,
+  HighlightStringSearch,
+  HighlightStringsFound,
+  HighlightStringsProgress,
+  ReplayHighlights,
+} from "./highlights/types";
 
 /** The stats call's error for a file that is not ours (.brep has stats: the replays crate's stats/brawl_stats.rs). */
 export const STATS_NOT_AVAILABLE = "Stats are not available for this replay format yet.";
@@ -170,6 +177,15 @@ export interface ReplayService {
    */
   getAllHighlights(): Promise<{ games: GameHighlights[]; pending: number; total: number }>;
   onAllHighlights(handle: (event: AllHighlightsEvent) => void): () => void;
+  /**
+   * The Highlights tab's filter: finds every string of hits in the replays not looked at for it yet, one at a time,
+   * newest first, with how far that is as `onHighlightStrings` events; a search is of those found.
+   */
+  findHighlightStrings(): Promise<HighlightStringsProgress>;
+  searchHighlightStrings(search: HighlightStringSearch): Promise<HighlightStringsFound>;
+  /** The starred highlights the filter found (the detector's own are in getAllHighlights). */
+  starredHighlightStrings(starred: { path: string; startFrame: number }[]): Promise<HighlightStringsFound>;
+  onHighlightStrings(handle: (progress: HighlightStringsProgress) => void): () => void;
   onReplayLoadProgressUpdate(handle: (progress: Progress) => void): () => void;
   /** `play`: main left the replay for the renderer to play (with_replay_version.ts asks first). */
   onStatsPageRequest(handle: (filePath: string, play?: boolean) => void): () => void;

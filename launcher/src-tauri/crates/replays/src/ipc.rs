@@ -35,17 +35,31 @@ pub const LIST_GAMES: &str = "listGames";
 pub const GET_REPLAY_HIGHLIGHTS: &str = "getReplayHighlights";
 /// `{}` → `{ games, pending, total }`
 pub const GET_ALL_HIGHLIGHTS: &str = "getAllHighlights";
+/// `{}` → `StringsProgress`: finds the strings the Highlights tab's filter looks through (highlights/string_search.rs).
+pub const FIND_HIGHLIGHT_STRINGS: &str = "findHighlightStrings";
+/// `StringSearch` → `StringsFound`
+pub const SEARCH_HIGHLIGHT_STRINGS: &str = "searchHighlightStrings";
+/// `{ starred }` → `StringsFound`
+pub const STARRED_HIGHLIGHT_STRINGS: &str = "starredHighlightStrings";
 
 // Events
 
 /// `AllHighlightsEvent`
 pub const ALL_HIGHLIGHTS_EVENT: &str = "replays_allHighlights";
+/// `StringsProgress`
+pub const HIGHLIGHT_STRINGS_EVENT: &str = "replays_highlightStrings";
 /// `Progress`
 pub const LOAD_PROGRESS_UPDATED_EVENT: &str = "replays_loadProgressUpdated";
 /// `{ filePath, play? }`. `play`: main didn't play it (its release's files or its mod are not
 /// here): the renderer plays it, asking first. (Sent by the launcher's file opening, not by this
 /// module.)
 pub const STATS_PAGE_REQUESTED_EVENT: &str = "replays_showStatsPage";
+
+/// `{ starred }`: the highlights starred, for those of them the filter found.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StarredStrings {
+    pub starred: Vec<crate::highlights::strings::StarredString>,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SearchPlayers {

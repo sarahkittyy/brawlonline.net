@@ -139,6 +139,40 @@ export type GameHighlights = {
   highlights: ReplayHighlights;
 };
 
+/**
+ * What the Highlights tab's filter asks of a string of hits (the replays crate's highlights/strings.rs); a limit left
+ * out is none, and nothing at all is the detector's own list.
+ */
+export type HighlightCriteria = {
+  kill?: true;
+  minMoves?: number;
+  minDamage?: number;
+  /** The victim's damage before the first hit. */
+  maxStartPercent?: number;
+  /** The most moves landed within one second. */
+  minMovesInSecond?: number;
+  minInputsPerSecond?: number;
+  minDifferentMoves?: number;
+  /** The attacker's attacks that hit nothing. */
+  maxMissed?: number;
+};
+
+export type HighlightStringSearch = {
+  criteria: HighlightCriteria;
+  whose: "all" | "mine" | "opponents";
+  /** Which are answered first, when there are more than an answer has. */
+  order: "newest" | "best";
+};
+
+export type HighlightStringsFound = {
+  games: GameHighlights[];
+  /** More fit than were answered. */
+  capped: boolean;
+};
+
+/** How many of the replays the filter's strings have been found in. */
+export type HighlightStringsProgress = { done: number; total: number };
+
 /** The Highlights tab's fill: a replay done (`game` when it has any), and how many of all. */
 export type AllHighlightsEvent = {
   game?: GameHighlights;

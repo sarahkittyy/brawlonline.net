@@ -4,6 +4,7 @@
 //!
 //! The page's copy of these types is launcher/src/replays/highlights/types.ts.
 
+use super::strings::FoundString;
 use crate::js;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -126,6 +127,9 @@ pub struct ReplayHighlights {
     /// The cache's JSON this was read from: what is passed on.
     #[serde(skip)]
     pub stored: Option<Map<String, Value>>,
+    /// Every string found, for the Highlights tab's filter (strings.rs keeps them): not the page's, nor the cache's.
+    #[serde(skip)]
+    pub strings: Vec<FoundString>,
 }
 
 /// The order of a [`ReplayHighlights`]'s keys.
@@ -156,6 +160,7 @@ impl ReplayHighlights {
             error: None,
             keys: Keys::Empty,
             stored: None,
+            strings: Vec::new(),
         }
     }
 

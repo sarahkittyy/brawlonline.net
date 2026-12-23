@@ -656,3 +656,31 @@ each clip once (a watched game's copy is found by its source file, named by the 
 Checked by `harness/tests/test_room_watch.py::test_a_sitter_watches_the_rooms_game` (game 1 clipped
 and its file whole after the game; game 2 not clipped, never written) and the launcher's
 `room_watch_files` / `manual_clips` tests.
+
+## 14. The Highlights tab's filter (2026-12-23)
+
+Filters, at the end of the toolbar, lists the highlights that fit the player's own idea of one in place of the
+detector's. Quick picks (Combos, KOs, Zero to death, Fast, No missed attacks) set some of the limits under them, alone or
+together; the limits are a KO at the end, moves, damage, the victim's % at the start, the most moves within one second,
+inputs per second, different moves and missed attacks. There is no search button: the list and its count follow each change, a
+slider's once it is let go. It is kept (`highlightFilter` in the page's local storage) until Reset or the button's X,
+which go back to the detector's list. It is this tab's alone: a replay's own page and its seek bar keep the detector's
+highlights. Clips are never left out by it; the clips', manual clips' and Favorites' lists have it greyed.
+
+The detector's results can't be filtered for this: they are the strings with a tag only (about 3 a game), without what was
+measured. More than half of the KOs of 3 moves or more have no tag. So every string of 2 moves or more (about 20 a game),
+and every highlight, is kept with its numbers:
+
+| Where | What |
+|---|---|
+| `highlights/strings.rs` | `highlight_string_files` and `highlight_strings` in replays.sqlite: a replay's strings, and what its rows show of the game. Made when first used, not by a migration: an older launcher takes a database with a migration it doesn't know for a broken one. `STRINGS_VERSION` is bumped when what is kept, or how strings are found, changes. |
+| `highlights/string_search.rs` | Finds the strings of the replays not looked at yet, newest first, one at a time in the background; and the searches. |
+| `highlight_filter.tsx`, `use_filtered_highlights.ts` | The menu, and the page's side of a search. |
+
+A replay looked at for its highlights has its strings kept from the same reading. The older ones are read again the
+first time the filter's menu is opened, so someone who never uses it pays nothing (0.13 s a replay in a debug build, and the pause
+of 50 ms after each); closing the launcher loses nothing. While that goes on the list is searched for again every 3 s,
+under the bar that counts the replays. A search is of the table alone and reads no replay. An answer has 20,000 strings at
+most, the first in the list's order; the count then has a "+".
+
+Favorites also has the starred highlights only the filter finds, whether it is on or not (`starredHighlightStrings`).

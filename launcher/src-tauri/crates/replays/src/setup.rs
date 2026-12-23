@@ -25,6 +25,8 @@ use crate::folder_tree_service::FolderTreeService;
 use crate::highlights::all_highlights::AllHighlights;
 use crate::highlights::highlight_service::{DatabasePromise, HighlightService, HighlightSettings};
 use crate::highlights::manual_clips::{ManualClips, ManualClipsDeps, SavedClip};
+use crate::highlights::string_search::HighlightStrings;
+use crate::highlights::strings::StringSearch;
 use crate::highlights::replay_marks::{request_marks, PlaybackMark};
 use crate::highlights::types::ManualClip;
 use crate::ipc::*;
@@ -239,6 +241,9 @@ pub fn setup_with_pool(
     let highlight_service = HighlightService::new(database, move || highlight_settings());
 
     let replay_folders = deps.replay_folders;
+    let (folders, to_page) = (replay_folders.clone(), events.clone());
+    let strings =
+        HighlightStrings::new(highlight_service.clone(), move || folders(), move |progress| to_page.emit(HIGHLIGHT_STRINGS_EVENT, progress));
     let to_page = events.clone();
     let all_highlights =
         Arc::new(AllHighlights::new(highlight_service.clone(), move || replay_folders(), move |event| to_page.emit(ALL_HIGHLIGHTS_EVENT, event)));
@@ -276,6 +281,21 @@ pub fn setup_with_pool(
             let payload = payload::of(&raw);
             payload::hashed(&payload, all_highlights.list().await)
         }
+    });
+
+    let of_strings = strings.clone();
+    registry.handle(FIND_HIGHLIGHT_STRINGS, move |_: Value| {
+        let strings = of_strings.clone();
+        async move { strings.start().await.map_err(thrown) }
+    });
+    let of_strings = strings.clone();
+    registry.handle(SEARCH_HIGHLIGHT_STRINGS, move |search: StringSearch| {
+        let strings = of_strings.clone();
+        async move { strings.search(search).await.map_err(thrown) }
+    });
+    registry.handle(STARRED_HIGHLIGHT_STRINGS, move |payload: StarredStrings| {
+        let strings = strings.clone();
+        async move { strings.starred(payload.starred).await.map_err(thrown) }
     });
 
     let service = highlight_service.clone();

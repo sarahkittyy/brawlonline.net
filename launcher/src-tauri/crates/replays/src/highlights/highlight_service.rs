@@ -156,6 +156,12 @@ async fn stat(full_path: &str) -> Result<(f64, f64), NodeFsError> {
     Ok((metadata.len() as f64, mtime.floor()))
 }
 
+/// `stat`'s numbers, read on the calling thread.
+pub fn size_and_time(full_path: &str) -> std::io::Result<(f64, f64)> {
+    let metadata = ppo_common::fs_stat::metadata(full_path)?;
+    Ok((metadata.len() as f64, metadata.modified().map(time_ms).unwrap_or(0.0).floor()))
+}
+
 /// `readReplayHeader(fullPath).then((h) => h.meta, () => null)`.
 async fn read_meta(full_path: &str) -> Option<ReplayMeta> {
     let path = full_path.to_string();
@@ -481,7 +487,13 @@ impl HighlightService {
             return Ok(hit);
         }
         let result = match self.analyze(full_path, options).await {
-            Ok(result) => result,
+            Ok(mut result) => {
+                if options.highlights {
+                    self.keep_strings(full_path, size, mtime, &result).await;
+                    result.strings = Vec::new();
+                }
+                result
+            }
             // An older replay (no fighter memory) or a damaged one: nothing to list, and not asked again.
             Err(err) => ReplayHighlights { error: Some(err.message().to_string()), ..empty },
         };
@@ -512,6 +524,44 @@ impl HighlightService {
             LOG.warn(format!("highlight cache: {err}"));
         }
         Ok(result)
+    }
+
+    /// Runs `f` on the replay database.
+    pub(super) async fn call<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(&ppo_database::Connection) -> Result<T, DatabaseError> + Send + 'static,
+    ) -> Result<T, HighlightsError> {
+        let db = self.inner.db.clone().await.map_err(HighlightsError::Database)?;
+        db.call(f).await.map_err(HighlightsError::Database)
+    }
+
+    async fn keep_strings(&self, full_path: &str, size: f64, mtime: f64, found: &ReplayHighlights) {
+        let (path, found) = (full_path.to_string(), found.clone());
+        let date_path = path.clone();
+        let date = tokio::task::spawn_blocking(move || super::all_highlights::replay_date(&date_path)).await.unwrap_or_default();
+        if let Err(err) = self.call(move |db| super::strings::keep(db, &path, size, mtime, &date, &found)).await {
+            LOG.warn(format!("strings of {full_path}: {err}"));
+        }
+    }
+
+    /// Finds and keeps a replay's strings for the Highlights tab's filter (strings.rs), unless they are kept already.
+    pub async fn find_strings(&self, full_path: &str) -> Result<(), HighlightsError> {
+        let (size, mtime) = stat(full_path).await.map_err(HighlightsError::Fs)?;
+        let path = full_path.to_string();
+        let kept = move |db: &ppo_database::Connection| Ok(super::strings::known_one(db, &path)? == Some((size, mtime)));
+        // A replay whose highlights aren't known either gets both from one reading (load, above).
+        let highlights = self.get_highlights(full_path).await?;
+        if self.call(kept).await? {
+            return Ok(());
+        }
+        let options = AnalyzeOptions { highlights: true, clips: false, clip_players: CLIP_PLAYERS, clip_buttons: None };
+        let found = match highlights.error.as_deref().is_none_or(str::is_empty) {
+            true => self.analyze(full_path, options).await.unwrap_or(ReplayHighlights::empty(DETECTOR_VERSION)),
+            // (Not to be read: no strings, and not tried again.)
+            false => ReplayHighlights::empty(DETECTOR_VERSION),
+        };
+        self.keep_strings(full_path, size, mtime, &found).await;
+        Ok(())
     }
 
     /// A replay's stats for its stats page (stats/brawl_stats.rs), in turn with the highlights.
