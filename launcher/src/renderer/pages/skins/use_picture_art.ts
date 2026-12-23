@@ -7,7 +7,11 @@ import { SkinsPageMessages as Messages } from "./skins_page.messages";
 
 /** The pictures a skin came without, of those the game can show it for. */
 export const missingArt = (skin: LibrarySkin): PictureKind[] => {
-  const has: Record<PictureKind, boolean> = { csp: skin.hasCsp, bp: skin.hasBp, stc: skin.hasStc };
+  const has: Record<PictureKind, boolean> = {
+    csp: skin.hasCsp,
+    bp: skin.hasBp,
+    stc: skin.hasStc,
+  };
   return skinUsable(skin) ? (Object.keys(has) as PictureKind[]).filter((kind) => !has[kind]) : [];
 };
 
@@ -25,6 +29,8 @@ type Page = {
 /** The player's own pictures for their skins, uploaded or made of the skin. */
 export const usePictureArt = (page: Page) => {
   const [making, setMaking] = useState<Making>({});
+  /** The skins the game was asked for since it last had none to make, and whether each is done. */
+  const [asked, setAsked] = useState<Record<string, boolean>>({});
   // (The page's handlers are new at each render, and the event is listened to once.)
   const latest = useRef(page);
   latest.current = page;
@@ -41,7 +47,10 @@ export const usePictureArt = (page: Page) => {
 
   const busy = useCallback(
     (sha256: string, kinds: PictureKind[]) =>
-      setMaking((was) => ({ ...was, [sha256]: [...new Set([...(was[sha256] ?? []), ...kinds])] })),
+      setMaking((was) => ({
+        ...was,
+        [sha256]: [...new Set([...(was[sha256] ?? []), ...kinds])],
+      })),
     [],
   );
   const free = useCallback(
@@ -60,6 +69,10 @@ export const usePictureArt = (page: Page) => {
       window.launcher.skins.onPicturesMade((sha256, made) => {
         free(sha256, inGame.current[sha256] ?? []);
         delete inGame.current[sha256];
+        setAsked((was) => {
+          const now = sha256 in was ? { ...was, [sha256]: true } : was;
+          return Object.values(now).every(Boolean) ? {} : now;
+        });
         if (made) {
           void changed(sha256, window.launcher.skins.library());
         } else {
@@ -75,8 +88,16 @@ export const usePictureArt = (page: Page) => {
         inGame.current[sha256] = [...(inGame.current[sha256] ?? []), ...kinds];
         busy(sha256, kinds);
       });
+      setAsked((was) => ({
+        ...was,
+        ...Object.fromEntries(wanted.map(({ sha256 }) => [sha256, false])),
+      }));
       window.launcher.skins.makePictures(wanted).catch((e: Error) => {
         wanted.forEach(({ sha256, kinds }) => free(sha256, kinds));
+        setAsked((was) => {
+          const left = Object.entries(was).filter(([sha256]) => !wanted.some((w) => w.sha256 === sha256));
+          return left.every(([, done]) => done) ? {} : Object.fromEntries(left);
+        });
         latest.current.onError(e);
       });
     },
@@ -111,7 +132,11 @@ export const usePictureArt = (page: Page) => {
     [make],
   );
 
-  return { making, edit, makeMissing };
+  const all = Object.values(asked);
+  /** How far the game is with the skins it makes pictures of (0 to 1), while it makes any. */
+  const progress = all.length > 0 ? all.filter(Boolean).length / all.length : undefined;
+
+  return { making, progress, edit, makeMissing };
 };
 
 export type PictureArt = ReturnType<typeof usePictureArt>;

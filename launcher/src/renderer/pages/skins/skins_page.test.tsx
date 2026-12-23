@@ -521,11 +521,19 @@ describe("SkinsPage", () => {
       { sha256: "f".repeat(64), kinds: ["bp", "stc"] },
     ]);
     expect(screen.getByTestId<HTMLButtonElement>("skins-generate").disabled).toBe(true);
+    // Its ring turns while the game starts, then fills with each skin made.
+    const filled = () =>
+      Array.from(screen.getByTestId("skins-generate").querySelectorAll('[role="progressbar"]'))
+        .at(-1)
+        ?.getAttribute("aria-valuenow");
+    expect(filled()).toBeNull();
     expect(screen.queryByTestId("skin-next-start")).toBeNull();
     // One that is on has them from the next game start.
     await act(async () => madeHandler?.("f".repeat(64), true));
     await waitFor(() => expect(screen.getAllByTestId("skin-next-start")).toHaveLength(1));
+    expect(filled()).toBe("50");
     await act(async () => madeHandler?.(METAL.sha256, false));
+    expect(filled()).toBeUndefined();
     expect(screen.getByText("Something went wrong.")).toBeTruthy();
     expect(screen.getByTestId<HTMLButtonElement>("skins-generate").disabled).toBe(false);
   });

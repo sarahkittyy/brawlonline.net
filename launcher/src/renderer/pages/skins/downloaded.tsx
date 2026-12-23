@@ -7,7 +7,6 @@ import GridViewIcon from "@mui/icons-material/GridView";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
@@ -15,6 +14,7 @@ import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useMemo } from "react";
 
+import { ProgressRing } from "@/components/progress_ring/progress_ring";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
 import { BuildSelect } from "./build_select";
@@ -154,7 +154,8 @@ export const Downloaded = ({
     ) : null;
   }
 
-  const making = listed.some((s) => art.making[s.sha256]);
+  const making = art.progress !== undefined && listed.some((s) => art.making[s.sha256]);
+  const percent = making ? Math.floor((art.progress ?? 0) * 100) : 0;
   const without = listed.filter((s) => !art.making[s.sha256] && missingArt(s).length > 0);
   const game = builds.find((b) => b.id === build);
   const packItem = (pack: SkinPack, open: boolean) => (
@@ -204,7 +205,7 @@ export const Downloaded = ({
         )}
         <span className={styles.spacer} />
         {(making || without.length > 0) && (
-          <Tooltip title={Messages.generateMissing()}>
+          <Tooltip title={making ? `${Messages.generateMissing()} ${percent}%` : Messages.generateMissing()}>
             <span>
               <IconButton
                 size="small"
@@ -214,7 +215,9 @@ export const Downloaded = ({
                 onClick={() => art.makeMissing(without)}
                 data-testid="skins-generate"
               >
-                {making ? <CircularProgress size={18} /> : <AutoFixHighIcon fontSize="small" />}
+                {/* (It turns until the first is made: the game has to start.) */}
+                {making && <ProgressRing value={percent || undefined} size="100%" />}
+                <AutoFixHighIcon fontSize="small" />
               </IconButton>
             </span>
           </Tooltip>
