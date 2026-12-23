@@ -117,6 +117,8 @@ fn makers(dir: &str, state: &Shared) -> SnapshotMakers {
 
 async fn pass(m: &SnapshotMakers) {
     m.kick();
+    m.look_ended().await;
+    // (A launch after it: the next makers wait for the idle time again.)
     m.stop().await;
 }
 

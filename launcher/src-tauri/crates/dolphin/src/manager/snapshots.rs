@@ -427,7 +427,10 @@ impl DolphinManager {
         }
         let mut targets = Vec::new();
         for id in ids {
-            if self.state().netplay_dolphin_instance.is_some() {
+            // A launch waits for this look to end: not for every other game's card too.
+            let makers = self.state().snapshot_makers.clone();
+            let stopped = makers.is_some_and(|m| m.look_stopped());
+            if stopped || self.state().netplay_dolphin_instance.is_some() {
                 // (A partial list: never one to settle on.)
                 trouble = true;
                 break;

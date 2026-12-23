@@ -185,7 +185,7 @@ async fn run(call: &str, dir: &str, logged: &Arc<Mutex<Vec<String>>>) -> Result<
                 now: Some(Arc::new(|| 0)),
             });
             makers.kick();
-            makers.stop().await;
+            makers.look_ended().await;
             Ok(None)
         }
         other => panic!("no call {other}"),

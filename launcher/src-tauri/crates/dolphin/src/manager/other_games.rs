@@ -462,6 +462,7 @@ impl DolphinManager {
     /// and its character select's games button changes. A game that can't be set up is left out. Returns the names of
     /// the games in the list. Empty `ids`: the list is cleared (a Launch or a search of one game).
     pub async fn prepare_search_games(&self, ids: &[String], looks: &HashMap<String, SearchGameLook>) -> ManagerResult<Vec<String>> {
+        self.hold_snapshot_makers();
         let mut games: Vec<serde_json::Value> = Vec::new();
         let mut names: Vec<String> = Vec::new();
         let dir = self.netplay_online_dir();

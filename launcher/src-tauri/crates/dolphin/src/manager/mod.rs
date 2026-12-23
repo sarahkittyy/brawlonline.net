@@ -732,6 +732,16 @@ impl DolphinManager {
         }
     }
 
+    /// A Play press has begun: no snapshot maker runs or starts from here on, not only from its launch (the steps
+    /// before it prepare the same cards, and a maker that started meanwhile held the launch up).
+    pub(crate) fn hold_snapshot_makers(&self) {
+        // (The lock is let go first: a look asks for it.)
+        let makers = self.state().snapshot_makers.clone();
+        if let Some(makers) = makers {
+            makers.hold();
+        }
+    }
+
     /// `this.launchGate()`: a running snapshot maker stops first, then the gate set (if any).
     pub(crate) async fn launch_gate(&self) -> ManagerResult<()> {
         let (makers, gate) = {

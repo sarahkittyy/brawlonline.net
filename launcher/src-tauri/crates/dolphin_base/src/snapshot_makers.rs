@@ -509,6 +509,17 @@ struct State {
     last_busy: i64,
     /// The last whole look, when it left nothing to do (SnapshotMakersOptions::fingerprint).
     settled: Option<Settled>,
+    /// How many times the makers were told to stop, and that count as the look running now began: a look told to stop
+    /// starts no maker, whatever it was at (setting the games up, reading what goes into a snapshot).
+    stops: u64,
+    look_began: u64,
+}
+
+impl State {
+    /// The look running now was told to stop.
+    fn look_stopped(&self) -> bool {
+        self.stops != self.look_began
+    }
 }
 
 struct Inner {
@@ -545,6 +556,7 @@ impl Inner {
         if state.pass.is_some() {
             return;
         }
+        state.look_began = state.stops;
         let me = self.clone();
         // (The pass is cleared under the lock held here: never before it is set below.)
         let task = tokio::spawn(async move {
@@ -566,6 +578,7 @@ impl Inner {
         let now = self.now();
         let mut state = self.state.lock().unwrap();
         state.last_busy = now;
+        state.stops += 1;
         if let Some(running) = &state.running {
             running.abort();
         }
@@ -657,7 +670,7 @@ impl Inner {
         let targets = (self.opts.targets)().await?;
         let mut record = self.read_record().await;
         for target in targets.iter().cloned() {
-            if !self.idle() {
+            if !self.idle() || self.state.lock().unwrap().look_stopped() {
                 return Ok(());
             }
             // Seen before its stamp is taken: a change from here on is a change to the next look.
@@ -696,6 +709,11 @@ impl Inner {
             {
                 let now = self.now();
                 let mut state = self.state.lock().unwrap();
+                // A launch came while the inputs were read: under the lock that `stop_now` aborts `running` under, so
+                // it either stops the look here or finds the maker to end.
+                if state.look_stopped() {
+                    return Ok(());
+                }
                 state.last_run.insert(id.clone(), now);
                 state.running = Some(controller.clone());
             }
@@ -780,6 +798,25 @@ impl SnapshotMakers {
     /// Looks for snapshots to make now (nothing when busy or already looking).
     pub fn kick(&self) {
         self.inner.kick();
+    }
+
+    /// A Play press, before its launch: the maker running stops at once and none starts for `idle_ms`. Not waited for
+    /// (`stop` does, at the launch itself).
+    pub fn hold(&self) {
+        let _ = self.inner.stop_now();
+    }
+
+    /// The look running now was told to stop: setting up more games for it is work for nothing, and the launch waits.
+    pub fn look_stopped(&self) -> bool {
+        self.inner.state.lock().unwrap().look_stopped()
+    }
+
+    /// Resolves once the look running now has ended by itself, its makers with it (tests).
+    pub async fn look_ended(&self) {
+        let pass = self.inner.state.lock().unwrap().pass.clone();
+        if let Some(pass) = pass {
+            pass.await;
+        }
     }
 
     /// A launch: the maker running stops at once (its snapshot is not kept); resolves once it has.

@@ -141,7 +141,7 @@ impl Rig {
     /// One look, waited for.
     async fn look(&self) {
         self.makers.kick();
-        // (stop() waits for the look; nothing runs a maker that a stop would end here but the tests that hold one.)
+        self.makers.look_ended().await;
         self.makers.stop().await;
     }
 

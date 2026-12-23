@@ -34,6 +34,8 @@ pub struct Host {
     pub shutdown: crate::shutdown::Shutdown,
     /// What the crates' setups ask of the app (host/services.rs).
     pub services: Arc<services::HostServices>,
+    /// The watch of a running start (life.rs `watch_starts`), from the moment the app is ready.
+    pub start_watch: OnceLock<ppo_main::start_watch::StartWatch>,
     /// The modules (install_modules.rs), once they are set up.
     modules: OnceLock<Arc<crate::install_modules::Modules>>,
 }
@@ -134,6 +136,7 @@ impl Host {
             links,
             shutdown: crate::shutdown::Shutdown::new(),
             services,
+            start_watch: OnceLock::new(),
             modules: OnceLock::new(),
         }
     }
@@ -180,6 +183,8 @@ impl Host {
     pub async fn invoke(&self, channel: &str, payload: Value) -> Result<Value, String> {
         // (electron-log's channel is not an endpoint: its answer goes back as it is.)
         let endpoint = channel != ppo_platform::log::renderer::CHANNEL;
+        // Among the calls waiting that a start getting nowhere lists, until it is answered.
+        let _waiting = self.start_watch.get().map(|watch| watch.call(channel));
         match self.registry.invoke(channel, payload) {
             // (A slow one is named in main.log: hang_watch::watch_call.)
             Some(answer) => match ppo_main::hang_watch::watch_call(|line| IPC_LOG.warn(line), channel, ppo_main::hang_watch::SLOW_CALL_MS, answer).await {

@@ -104,6 +104,13 @@ pub fn register(registry: &mut Registry) {
         }
     });
     registry.on_send("ppo:firstPaint", |_| crate::window::first_paint());
+    // A start the page runs (Play, a room): `{ what, step }` every few seconds, null at its end
+    // (src/renderer/lib/dolphin/start_watch.ts, ppo_main::start_watch).
+    registry.on_send("ppo:start", |args| {
+        let Some(watch) = crate::window::app().and_then(|(_, host)| host.start_watch.get()) else { return };
+        let start = args.first().and_then(|start| Some((start["what"].as_str()?, start["step"].as_str().unwrap_or(""))));
+        watch.told(start);
+    });
     // The bridge's own, on macOS: a press on the page's empty space, which drags the window
     // (src/tauri/bridge/window_drag.ts, mac/window_drag.rs). Elsewhere the window has its title bar.
     // A double click there is a title bar's.

@@ -7,12 +7,26 @@ import log from "electron-log";
  */
 export const START_SLOW_MS = 20_000;
 
+/**
+ * How often the app is told that a start still runs, and its step. A page that has stopped can't say so itself: the
+ * app does, once it hears nothing for a while (src-tauri/crates/main/src/start_watch.rs; bug report #991).
+ */
+export const START_BEAT_MS = 5_000;
+
 let step: string | null = null;
 let depth = 0;
+let running: string | null = null;
+
+/** Tells the app of the start running now, or of its end. (Tests and stories have no app.) */
+const tellApp = () =>
+  window.launcher?.common?.tellStart?.(running === null ? null : { what: running, step: step ?? "" });
 
 /** The step the start running now waits at (a start inside another one names its steps in the outer one's line). */
 export function startStep(name: string): void {
   step = name;
+  if (running !== null) {
+    tellApp();
+  }
 }
 
 /**
@@ -26,6 +40,9 @@ export async function watchStart<T>(what: string, run: () => Promise<T>): Promis
   }
   depth++;
   step = null;
+  running = what;
+  tellApp();
+  const beat = setInterval(tellApp, START_BEAT_MS);
   const at = Date.now();
   let slow = false;
   const timer = setTimeout(() => {
@@ -36,6 +53,9 @@ export async function watchStart<T>(what: string, run: () => Promise<T>): Promis
     return await run();
   } finally {
     clearTimeout(timer);
+    clearInterval(beat);
+    running = null;
+    tellApp();
     depth--;
     if (slow) {
       const took = ((Date.now() - at) / 1000).toFixed(1);

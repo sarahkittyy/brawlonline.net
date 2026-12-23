@@ -1,7 +1,7 @@
 import log from "electron-log";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { START_SLOW_MS, startStep, watchStart } from "./start_watch";
+import { START_BEAT_MS, START_SLOW_MS, startStep, watchStart } from "./start_watch";
 
 vi.mock("electron-log", () => ({ default: { warn: vi.fn() } }));
 
@@ -47,6 +47,26 @@ describe("watchStart", () => {
     expect(warned()[1]).toBe(
       "Play Unranked of 4 games: done after 118.0 s, the last step the running game's answer (joinRoomInGame)",
     );
+  });
+
+  it("tells the app of each step, every few seconds, and of the end", async () => {
+    const tellStart = vi.fn();
+    vi.stubGlobal("launcher", { common: { tellStart } });
+    let finish = () => {};
+    const done = watchStart("Play Unranked of REX", async () => {
+      startStep("the switch to rex-0.5 (setGame)");
+      await new Promise<void>((resolve) => (finish = resolve));
+    });
+    const at = { what: "Play Unranked of REX", step: "the switch to rex-0.5 (setGame)" };
+    expect(tellStart.mock.calls).toEqual([[{ ...at, step: "" }], [at]]);
+    await vi.advanceTimersByTimeAsync(2 * START_BEAT_MS);
+    expect(tellStart.mock.calls.slice(2)).toEqual([[at], [at]]);
+    finish();
+    await done;
+    expect(tellStart).toHaveBeenLastCalledWith(null);
+    await vi.advanceTimersByTimeAsync(3 * START_BEAT_MS);
+    expect(tellStart).toHaveBeenCalledTimes(5);
+    vi.unstubAllGlobals();
   });
 
   it("watches the next start afresh after one that failed", async () => {

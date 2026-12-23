@@ -824,6 +824,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         async move {
             let code_value = jp::destructure(&p, "code")?;
             let (ruleset_value, is_private) = (jp::prop(&p, "ruleset"), jp::prop(&p, "isPrivate"));
+            m.hold_snapshot_makers();
             let online_dir = m.netplay_online_dir();
             ppo_common::fs_stat::create_dir_all_async(&online_dir).await.map_err(|err| ipc_error(InstallError::io(&err, "mkdir", &online_dir)))?;
             // writeRoomRequest's checks, in its order, on the values as they came.

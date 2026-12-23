@@ -35,6 +35,10 @@ export default {
   onDragStart(filePaths: string[]) {
     send("onDragStart", filePaths);
   },
+  /** The start running now and the step it waits at, null once it has ended (start_watch.ts; the app watches it too). */
+  tellStart(start: { what: string; step: string } | null) {
+    send("ppo:start", start);
+  },
   async checkValidIso(path: string) {
     const { result } = await ipc_checkValidIso.renderer!.trigger({ path });
     return result;

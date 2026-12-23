@@ -52,6 +52,9 @@ pub fn quit(app: &AppHandle, host: &Arc<Host>, info: QuitInfo) {
     if !host.shutdown.begin() {
         return;
     }
+    if let Some(watch) = host.start_watch.get() {
+        watch.closing();
+    }
     // A start from now on takes the profile itself, as Chromium's on Linux does (the AppImage
     // update starts the new launcher during this quit).
     #[cfg(target_os = "linux")]
@@ -117,6 +120,39 @@ pub fn end_when_idle(runtime: tokio::runtime::Handle, log: Arc<ppo_platform::log
     });
 }
 
+/// The watch of a running start: main.log says when the page, the window thread or the runtime has stopped under one.
+fn watch_starts(app: &AppHandle) -> ppo_main::start_watch::StartWatch {
+    use ppo_main::start_watch::{Limits, Probes, StartWatch};
+    let runtime = tauri::async_runtime::handle().inner().clone();
+    let (for_window, for_page) = (app.clone(), app.clone());
+    StartWatch::new(
+        Arc::new(|message: &str| LOG.warn(message)),
+        Probes {
+            on_runtime: Box::new(move |answer| drop(runtime.spawn(async move { answer() }))),
+            on_window_thread: Box::new(move |answer| {
+                let app = for_window.clone();
+                let _ = for_window.run_on_main_thread(move || {
+                    let Some(window) = crate::window::main_window(&app) else { return answer("no window".into()) };
+                    let shown = if window.is_visible().unwrap_or(false) { "shown" } else { "hidden" };
+                    let minimized = if window.is_minimized().unwrap_or(false) { ", minimized" } else { "" };
+                    let focused = if window.is_focused().unwrap_or(false) { "focused" } else { "not focused" };
+                    answer(format!("{shown}{minimized}, {focused}"));
+                });
+            }),
+            in_page: Box::new(move |answer| {
+                let Some(window) = crate::window::main_window(&for_page) else { return };
+                let answer = std::sync::Mutex::new(Some(answer));
+                let _ = window.eval_with_callback("document.visibilityState", move |text| {
+                    if let Some(answer) = answer.lock().unwrap().take() {
+                        answer(text);
+                    }
+                });
+            }),
+        },
+        Limits::default(),
+    )
+}
+
 /// The launcher from the moment the app is ready. `argv`: this start's command line. `second`: the
 /// command lines of later starts (single_instance.rs), each with what to tell once it is handled.
 pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut second: tokio::sync::mpsc::UnboundedReceiver<(SecondInstance, std::sync::mpsc::Sender<()>)>) {
@@ -132,6 +168,7 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
             Arc::new(move |work| window_thread.run_on_main_thread(work).is_ok()),
             Default::default(),
         );
+        let _ = host.start_watch.set(watch_starts(&app));
     }
     tauri::async_runtime::spawn(async move {
         // The pending update's check, then the launch version (for the changelog), before the window.
