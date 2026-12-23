@@ -23,9 +23,9 @@ export const PunishRow = ({ punish, filePath, onPlay }: Props) => {
     <T.TableRow>
       <T.TableCell>
         <Tooltip title="Play from here">
-          <span onClick={playFromHere} className={styles.playFromHere}>
+          <button type="button" onClick={playFromHere} className={styles.playFromHere}>
             {start}
-          </span>
+          </button>
         </Tooltip>
       </T.TableCell>
       <T.TableCell>{end}</T.TableCell>

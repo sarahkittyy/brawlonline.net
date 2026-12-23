@@ -1,12 +1,16 @@
 //! Which Project+ release a player's SD card is on. P+ writes no version on the
 //! card that tells its releases apart (info.xml says "3.2" on both v3.2.0 and v3.2.1), so a card is
-//! known by the sha256 of its /Project+/NETPLAY.GCT, the netplay codeset every release changes.
+//! known by the sha256 of its /Project+/NETPLAY.GCT, the netplay codeset every release changes (and of
+//! /Project+/NETBOOST.GCT, the codes the netplay boot loads after it, where the list has it).
 //! data/pplus_build_fingerprints.json lists every release of P+'s GitHub repository (made from
 //! its releases' cards).
 //!
 //! Play refuses a card on another release than the launcher's (bug report #74, 2026-10-21: a player
 //! had made their P+ v3.1.5-2601 folder the game files folder, and every game desynced): the player
-//! is offered the launcher's release instead (pplus_release replaceProjectPlusCard).
+//! is offered the launcher's release instead (pplus_release replaceProjectPlusCard). A card whose codes
+//! are no release's is refused the same way: the community's own builds of P+ (2026-12: SG Build, whose
+//! info.xml says "3.2" too) change codes, stages and fighters, and the server cannot tell their players
+//! from P+'s, so they met P+ players in every queue.
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -27,11 +31,15 @@ pub struct PPlusBuild {
     pub published_at: String,
     /// sha256 of the card's /Project+/NETPLAY.GCT.
     pub netplay_gct: String,
+    /// sha256 of the card's /Project+/NETBOOST.GCT; `None`: not looked at (only the pinned release's is).
+    #[serde(default)]
+    pub netboost_gct: Option<String>,
     /// info.xml's <version>, as P+ wrote it ("3.2").
     pub info_version: Option<String>,
 }
 
 pub const PPLUS_PROBE_PATH: &str = "/Project+/NETPLAY.GCT";
+pub const PPLUS_NETBOOST_PATH: &str = "/Project+/NETBOOST.GCT";
 pub const PPLUS_INFO_PATH: &str = "/Project+/info.xml";
 
 /// `PPLUS_BUILDS`.
@@ -112,31 +120,49 @@ pub fn compare_versions(a: &str, b: &str) -> i32 {
     0
 }
 
+/// What [`other_project_plus_build`] calls a card whose codes are no release's (a regional build, a
+/// player's own codes): the page words it (pplus_build_dialog.tsx `CUSTOM_BUILD`), and the card is kept
+/// as `sd (Project+ custom).raw`.
+pub const CUSTOM_PPLUS_BUILD: &str = "custom";
+
+/// `build` ([`other_project_plus_build`]'s answer) in a sentence: "Project+ v3.1.5", "a custom build".
+pub fn pplus_build_name(build: &str) -> String {
+    if build == CUSTOM_PPLUS_BUILD {
+        "a custom build".to_owned()
+    } else {
+        format!("Project+ {build}")
+    }
+}
+
 /// The Project+ release `card` is on when it is not `release`, the one the launcher plays, else `None`.
 /// A card whose NETPLAY.GCT is a release's own is that release (the first of those that share it:
-/// v3.1.5-2601 has v3.1.5's game files).
-/// Any other NETPLAY.GCT is a player's own codes: refused only when info.xml says an older version
-/// than `release`'s ("v3.1"), so a player's codes on the right release still play. A card that
-/// cannot be read is left to the other checks (`None`).
+/// v3.1.5-2601 has v3.1.5's game files). Any other NETPLAY.GCT, or a NETBOOST.GCT that is not
+/// `release`'s, is no release: named by info.xml's version when that is older than `release`'s ("v3.1"),
+/// else [`CUSTOM_PPLUS_BUILD`]. A card that cannot be read, or has no NETPLAY.GCT, is left to the other
+/// checks (`None`).
 ///
 /// `builds`: `None` is [`pplus_builds`].
 pub async fn other_project_plus_build(card: &str, release: &str, builds: Option<&[PPlusBuild]>) -> Option<String> {
     let builds = builds.unwrap_or_else(|| pplus_builds());
     let card = card.to_owned();
-    let read = blocking(move || -> InstallResult<(Vec<u8>, Option<Vec<u8>>)> {
+    type CardFiles = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
+    let read = blocking(move || -> InstallResult<CardFiles> {
         let mut image = FatImage::open(&card)?;
         let gct = image.read_file(PPLUS_PROBE_PATH)?;
+        let boost = if image.exists(PPLUS_NETBOOST_PATH)? { Some(image.read_file(PPLUS_NETBOOST_PATH)?) } else { None };
         let info = if image.exists(PPLUS_INFO_PATH)? { Some(image.read_file(PPLUS_INFO_PATH)?) } else { None };
-        Ok((gct, info))
+        Ok((gct, boost, info))
     })
     .await;
-    let (gct, info) = read.ok()?;
+    let (gct, boost, info) = read.ok()?;
     // a release we have no fingerprint of (a test override): nothing to compare
     let ours = builds.iter().find(|b| b.release == release)?;
     let hash = sha256_hex(&gct);
     let mut same: Vec<&PPlusBuild> = builds.iter().filter(|b| b.netplay_gct == hash).collect();
     if same.iter().any(|b| b.release == release) {
-        return None;
+        let boost = boost.map(|boost| sha256_hex(&boost));
+        let own_boost = ours.netboost_gct.is_some() && boost != ours.netboost_gct;
+        return own_boost.then(|| CUSTOM_PPLUS_BUILD.to_owned());
     }
     if !same.is_empty() {
         // (localeCompare of two dates as "2025-10-12": the order of their characters)
@@ -148,6 +174,6 @@ pub async fn other_project_plus_build(card: &str, release: &str, builds: Option<
         (Some(info_version), Some(ours_version)) if compare_versions(&info_version, ours_version) < 0 => {
             Some(format!("v{}", info_version.strip_prefix(['v', 'V']).unwrap_or(&info_version)))
         }
-        _ => None,
+        _ => Some(CUSTOM_PPLUS_BUILD.to_owned()),
     }
 }

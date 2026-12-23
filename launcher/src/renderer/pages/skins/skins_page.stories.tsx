@@ -1,0 +1,194 @@
+import type { LibrarySkin, ListingItem, SkinPictures, SkinsApi } from "@skins/types";
+
+import { fixtureApi, fixtureState } from "../music/fixture";
+import { SkinsPage } from "./skins_page";
+import type { SkinsTab } from "./skins_store";
+import { useSkinsView } from "./skins_store";
+
+// The library's thumbnails are made by the game (ppo-skins thumbnail_service.rs), so here the tiles show the
+// fighters' icons unless THUMBS names pictures to show (a folder served with the stories).
+const THUMBS: Record<string, string> = {};
+/** Skins' pictures, named the same way. */
+const PICTURES: Record<string, SkinPictures> = {};
+
+const skin = (n: number, name: string, kind: number, over: Partial<LibrarySkin> = {}): LibrarySkin => ({
+  sha256: n.toString(16).padStart(64, "0"),
+  size: 600000,
+  build: "pplus",
+  fighter: kind,
+  kind,
+  baseSlot: 0,
+  enabled: n % 3 === 0,
+  name,
+  source: { kind: "file" },
+  addedAt: n,
+  checks: { bones: "same", unpacked: 1700000, fits: true },
+  hasCsp: false,
+  hasStc: false,
+  hasBp: false,
+  ...over,
+});
+
+const SAFE = { bones: "same", unpacked: 1700000, fits: true, verdict: "safe" } as const;
+
+const LIBRARY: LibrarySkin[] = [
+  skin(1, "Mario (card 00)", 0, { checks: SAFE }),
+  skin(2, "Fire Mario (card 06)", 0, { checks: SAFE }),
+  skin(3, "Metal Mario (Gold)", 0, { checks: SAFE }),
+  skin(4, "Metal Mario (Metal)", 0),
+  skin(5, "Metal Mario (Metal64)", 0),
+  skin(6, "Odd skeleton", 0x07, {
+    checks: { bones: "different", unpacked: 1, fits: true, verdict: "offlineOnly", findings: ["skeleton"] },
+  }),
+  ...Array.from({ length: 40 }, (_, i) => skin(16 + i, `Skin ${i + 1}`, [0x07, 0x13, 0x0d, 0x2a][i % 4])),
+];
+
+const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
+  source: "gamebanana",
+  id: String(1000 + i),
+  name: ["Metal Mario", "Dr. Mario", "Builder Mario", "Wario colours"][i % 4] + (i > 3 ? ` ${i}` : ""),
+  author: "someone",
+  thumb: null,
+  shots: [],
+  kind: [0, 0, 0, 0x15][i % 4],
+  page: `https://gamebanana.com/mods/${1000 + i}`,
+  downloads: 10000 - i * 250,
+  likes: 30 - i,
+  updated: 0,
+  checked: i % 5 === 3 ? "offline" : "verified",
+}));
+
+let listingProgress: Parameters<SkinsApi["onListingProgress"]>[0] | null = null;
+let picturesMade: Parameters<SkinsApi["onPicturesMade"]>[0] | null = null;
+let thumbReady: ((sha256: string, url: string | null) => void) | null = null;
+
+const stub: Partial<SkinsApi> = {
+  async library() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async enableSkin(sha256, on) {
+    const at = LIBRARY.findIndex((s) => s.sha256 === sha256);
+    LIBRARY[at] = { ...LIBRARY[at], enabled: on };
+    return { skins: [...LIBRARY], folder: "C:/skins/library" };
+  },
+  async removeSkin() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async builds() {
+    return [{ id: "cobalt-x", name: "Cobalt X" }];
+  },
+  async buildOnline() {
+    return {};
+  },
+  async replaceSlots() {
+    return [
+      { no: 0, online: true },
+      { no: 1, online: false },
+    ];
+  },
+  async replaceCostume(sha256, build, on, no = 0) {
+    const at = LIBRARY.findIndex((s) => s.sha256 === sha256);
+    LIBRARY[at] = { ...LIBRARY[at], replaces: on ? { [build]: no } : {} };
+    return { skins: [...LIBRARY], folder: "C:/skins/library" };
+  },
+  async hdTexturesState() {
+    return { installed: true, enabled: true, size: 602_603_376, progress: { state: "idle", current: 0, total: 0 } };
+  },
+  async texturePacks() {
+    return [];
+  },
+  onHdTexturesProgress: () => () => undefined,
+  async importFiles() {
+    return { added: [], refused: [{ reason: "noCostume" }], packs: 0, songs: [], refusedSongs: [] };
+  },
+  async removeSkins() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async skinPictures(shas) {
+    return Object.fromEntries(shas.map((s) => [s, PICTURES[s] ?? { csp: null, stc: null, bp: null }]));
+  },
+  async setPicture() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async resetPicture() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async makePictures(wanted) {
+    wanted.forEach(({ sha256 }, i) => setTimeout(() => picturesMade?.(sha256, true), 2000 * (i + 1)));
+  },
+  onPicturesMade(handle) {
+    picturesMade = handle;
+    return () => undefined;
+  },
+  async disk() {
+    return { skins: 27_400_000, cache: 41_000_000 };
+  },
+  async clearCache() {},
+  async aboutMod() {
+    return {
+      authorPage: "https://gamebanana.com/members/1",
+      description:
+        "Mario, in metal.<br><br>Two sets of costumes:<br><ul><li>Gold</li><li>Metal</li><li>Metal64</li></ul><br>Thanks to everyone who helped with the textures!",
+    };
+  },
+  async lookAtListing(item) {
+    const skins = [
+      skin(100, item.name, 0, { checks: SAFE, hasCsp: true, hasStc: true }),
+      skin(101, `${item.name} (Tall)`, 0, {
+        checks: { bones: "different", unpacked: 1, fits: true, verdict: "offlineOnly", findings: ["skeleton"] },
+      }),
+    ];
+    return { key: "x", folder: "C:/skins/looked", result: { added: skins, refused: [] } };
+  },
+  async listing() {
+    return { items: LISTING, more: false, checked: true };
+  },
+  async installListing({ source, id }) {
+    for (let done = 1; done <= 100; done++) {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      listingProgress?.(source, id, done / 100);
+    }
+    return { added: [], refused: [{ reason: "noCostume" }] };
+  },
+  onListingProgress(handle) {
+    listingProgress = handle;
+    return () => undefined;
+  },
+  async thumbnails(shas) {
+    // (Those without a picture: "could not be made", so their tiles show the fighter's icon.)
+    setTimeout(() => shas.filter((s) => !THUMBS[s]).forEach((s) => thumbReady?.(s, null)), 300);
+    return Object.fromEntries(shas.flatMap((s) => (THUMBS[s] ? [[s, THUMBS[s]]] : [])));
+  },
+  onThumbnail(handle) {
+    thumbReady = handle;
+    return () => undefined;
+  },
+};
+
+(window as any).launcher = {
+  ...(window as any).launcher,
+  skins: stub,
+  music: fixtureApi(fixtureState()),
+  shell: { openExternal: async () => undefined },
+  utils: { getFilePath: () => "" },
+};
+
+export default {
+  title: "pages/Skins/Page",
+  component: SkinsPage,
+};
+
+const Page = ({ tab, width = 900 }: { tab: SkinsTab; width?: number }) => {
+  useSkinsView.setState({ tab });
+  return (
+    <div style={{ display: "flex", height: 640, width }}>
+      <SkinsPage />
+    </div>
+  );
+};
+
+export const Install = () => <Page tab="install" />;
+export const Downloaded = () => <Page tab="downloaded" />;
+export const Textures = () => <Page tab="textures" />;
+export const Music = () => <Page tab="music" />;
+export const Narrow = () => <Page tab="downloaded" width={560} />;

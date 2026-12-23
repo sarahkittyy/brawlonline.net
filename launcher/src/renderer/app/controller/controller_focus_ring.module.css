@@ -1,0 +1,24 @@
+.ring {
+  position: fixed;
+  z-index: 99999;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2.5px solid #fff;
+  box-shadow:
+    0 0 0 2.5px var(--accent-primary),
+    0 0 18px color-mix(in srgb, var(--accent-primary) 82%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  transition:
+    top 110ms cubic-bezier(0.2, 0, 0, 1),
+    left 110ms cubic-bezier(0.2, 0, 0, 1),
+    width 110ms cubic-bezier(0.2, 0, 0, 1),
+    height 110ms cubic-bezier(0.2, 0, 0, 1),
+    border-radius 110ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    transition: none;
+  }
+}

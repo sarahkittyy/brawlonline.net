@@ -1,8 +1,8 @@
 //! Discord connect (docs/design/coins-backend.md): players connect their Discord account through
 //! Discord's own sign-in, so the Discord bot knows which Brawl Online account a Discord user is (its
-//! coin commands, [`crate::coins`]). A Discord username typed into the profile (`profiles.discord`)
-//! is a link only, anyone can type anyone's, and is left as it is: a connection doesn't change it or
-//! what the profile shows.
+//! coin commands, [`crate::coins`]). The profile shows the connected account. A Discord username
+//! typed into the profile before (`profiles.discord`; anyone can type anyone's) stays there until
+//! its player connects, which replaces it for good: disconnecting leaves no Discord on the profile.
 //!
 //! Connecting mirrors Twitch's ([`crate::twitch`]): OAuth2's authorization code flow with the
 //! `identify` scope only. The launcher asks `POST /v1/me/discord/connect` for an address and opens
@@ -178,11 +178,16 @@ pub async fn connect(State(state): State<AppState>, headers: HeaderMap) -> ApiRe
     Ok(Json(json!({"url": url.as_str()})))
 }
 
-/// `DELETE /v1/me/discord`: the account's Discord account is no longer connected (the profile's
-/// typed Discord username stays; the balance stays with the account).
+/// `DELETE /v1/me/discord`: the account's Discord account is no longer connected nor on its profile
+/// (one an older launcher typed meanwhile goes too; the balance stays with the account).
 pub async fn disconnect(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
     let user = current_user(&state, &headers).await?;
-    sqlx::query("DELETE FROM discord_links WHERE uid = $1").bind(user.uid).execute(&state.pool).await?;
+    let mut tx = state.pool.begin().await?;
+    let gone = sqlx::query("DELETE FROM discord_links WHERE uid = $1").bind(user.uid).execute(&mut *tx).await?;
+    if gone.rows_affected() > 0 {
+        forget_typed(&mut tx, user.uid).await?;
+    }
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -299,8 +304,17 @@ async fn fake_user(pool: &PgPool, uid: Uuid) -> anyhow::Result<DiscordUser> {
     Ok(DiscordUser { id: format!("staging-{uid}"), username, global_name: Some(name), avatar: None })
 }
 
-/// Keeps `uid`'s Discord account (moved from another Brawl Online account that had it). The
-/// profile's typed Discord username is not touched.
+/// Empties the profile's typed Discord username: the connection takes its place.
+async fn forget_typed(tx: &mut sqlx::PgConnection, uid: Uuid) -> sqlx::Result<()> {
+    sqlx::query("UPDATE profiles SET discord = NULL, updated_at = now() WHERE uid = $1 AND discord IS NOT NULL")
+        .bind(uid)
+        .execute(tx)
+        .await?;
+    Ok(())
+}
+
+/// Keeps `uid`'s Discord account (moved from another Brawl Online account that had it), in place of
+/// the profile's typed Discord username.
 pub async fn store_link(pool: &PgPool, uid: Uuid, who: &DiscordUser) -> sqlx::Result<()> {
     let mut tx = pool.begin().await?;
     sqlx::query("DELETE FROM discord_links WHERE discord_id = $1 AND uid <> $2")
@@ -320,6 +334,7 @@ pub async fn store_link(pool: &PgPool, uid: Uuid, who: &DiscordUser) -> sqlx::Re
     .bind(&who.avatar)
     .execute(&mut *tx)
     .await?;
+    forget_typed(&mut tx, uid).await?;
     tx.commit().await
 }
 

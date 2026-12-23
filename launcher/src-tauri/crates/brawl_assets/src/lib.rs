@@ -18,6 +18,7 @@ pub mod font;
 pub mod formats;
 pub mod items;
 pub mod js;
+pub mod mod_characters;
 pub mod node_path;
 pub mod png;
 pub mod sounds;

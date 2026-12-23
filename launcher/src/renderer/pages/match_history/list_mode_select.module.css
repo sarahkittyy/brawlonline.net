@@ -1,0 +1,21 @@
+/* One width for every mode, so the search beside it doesn't move when another is picked. */
+.select {
+  flex: none;
+  width: 160px;
+
+  /* As tall as the search (its font sets that), but not as one with players tagged on two lines. */
+  align-self: stretch;
+  min-height: 34px;
+  max-height: 42px;
+  font-size: 13px;
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mode svg {
+  color: var(--text-dim);
+}

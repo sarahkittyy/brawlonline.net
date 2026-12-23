@@ -1,6 +1,9 @@
 export const PPlusBuildDialogMessages = {
   title: () => "This is not the correct P+ build",
   explain: (cardRelease: string, release: string) => "You're on version {0}, this game runs on version {1}.",
+  explainCustom: (release: string) => "You're on a custom build, this game runs on version {0}.",
+  custom: () => "custom",
+  aCustomBuild: () => "a custom build",
   kept: (cardRelease: string) => "Your {0} SD card is kept next to the new one.",
   cancel: () => "Cancel",
   download: (release: string) => "Download {0}",

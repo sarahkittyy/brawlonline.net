@@ -215,6 +215,11 @@ pub trait BuildCards: Send + Sync {
     /// Writes the list a Dolphin starts with; its file. `card`: the build (its id in the games
     /// catalog, "pplus") and the card it plays, when that isn't the installed game's own.
     fn list(&self, for_: CardListUse, card: Option<(String, String)>) -> BoxFuture<'static, Result<String, String>>;
+    /// EmissaryRecomp's list (`BRAWL_SD_CARD_LIST`) beside the one `list` answered.
+    fn recomp_list(&self, file: &str) -> String;
+    /// The builds' folders of custom textures, as a file EmissaryRecomp reads (`BRAWL_TEXTURE_FOLDERS`); None without
+    /// any. `card` as `list`'s.
+    fn texture_folders(&self, card: Option<(String, String)>) -> BoxFuture<'static, Result<Option<String>, String>>;
     /// Puts what the game saved in the last Dolphin on its card. No Dolphin has a card open.
     fn keep_written(&self) -> BoxFuture<'static, ()>;
     /// Changes when the skins do (a file's size and time).
@@ -258,6 +263,8 @@ pub struct TestHooks {
     /// Stands in for dolphin_install's `sd_card_in_place::prepare_card_in_place` (given the card).
     pub prepare_card_in_place:
         Option<Arc<dyn Fn(String) -> cards::HookFuture<ppo_dolphin_install::sd_card_in_place::InPlaceResult> + Send + Sync>>,
+    /// The Project+ releases Play knows a card by (dolphin_install's `pplus_builds`): a test's card has made-up codes.
+    pub pplus_builds: Option<Arc<[ppo_dolphin_install::pplus_builds::PPlusBuild]>>,
     /// The fetch of the Project+ versions store (pplus_versions), so that no test reads the hosted index.
     pub pplus_versions_fetch: Option<Arc<dyn ppo_dolphin_install::fetch::Fetch>>,
     /// Waited for by Play's close listener between taking the instance out and logging its exit

@@ -8,6 +8,7 @@ import { clsx } from "clsx";
 import { type LauncherUpdateAction } from "@/app/header/play_button/launcher_update";
 import { setupPhaseLabel, updateVersionsLine } from "@/app/header/play_button/play_button";
 import { PlayButtonMessages } from "@/app/header/play_button/play_button.messages";
+import { ProgressRing } from "@/components/progress_ring/progress_ring";
 
 import styles from "./update_ring.module.css";
 
@@ -41,7 +42,7 @@ export const LauncherUpdateRing = ({ update }: { update: LauncherUpdateAction })
           aria-label={`${PlayButtonMessages.update()} ${versions}`}
           data-testid={product ? "emissary-update-ring" : "update-ring"}
         >
-          {downloading && <Ring value={percent} />}
+          {downloading && <ProgressRing value={percent} size={36} />}
           {disabled && <CircularProgress className={styles.fill} size={36} thickness={3} />}
           <DownloadRoundedIcon className={styles.icon} />
         </ButtonBase>
@@ -67,16 +68,13 @@ export const SetupRing = ({
   return (
     <Tooltip title={label} placement="right" disableInteractive={true}>
       <span className={styles.ring} role="progressbar" aria-label={label} data-testid="setup-ring">
-        {step ? <Ring value={percent} /> : <CircularProgress className={styles.fill} size={36} thickness={3} />}
+        {step ? (
+          <ProgressRing value={percent} size={36} />
+        ) : (
+          <CircularProgress className={styles.fill} size={36} thickness={3} />
+        )}
         <DownloadRoundedIcon className={styles.icon} />
       </span>
     </Tooltip>
   );
 };
-
-const Ring = ({ value }: { value: number }) => (
-  <>
-    <CircularProgress className={styles.track} variant="determinate" value={100} size={36} thickness={3} />
-    <CircularProgress className={styles.fill} variant="determinate" value={value} size={36} thickness={3} />
-  </>
-);

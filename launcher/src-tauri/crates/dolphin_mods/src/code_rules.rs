@@ -156,6 +156,45 @@ pub fn fits_room<C: CodeParts>(codes: &[C]) -> bool {
         && length(&codes_json(codes.iter().map(|c| (c.name(), c.kind(), c.lines())))) <= MAX_ROOM_CODES_JSON
 }
 
+/// The addresses a code patches, from its plain writes and its hooks (`(start, bytes)`); ones it
+/// works out as it runs are not known.
+fn patches<C: CodeParts>(code: &C) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < code.lines().len() {
+        let line = normalize_line(&code.lines()[i], code.kind());
+        i += 1;
+        let words = line.as_deref().and_then(|l| l.split_once(' ')).and_then(|(a, b)| Some((u32::from_str_radix(a, 16).ok()?, u32::from_str_radix(b, 16).ok()?)));
+        let Some((a, b)) = words else { continue };
+        let at = 0x8000_0000 | (a & 0x01FF_FFFF);
+        let gecko = code.kind() == ModCodeKind::Gecko;
+        match (a >> 24) & 0xFE {
+            0x00 => out.push((at, (b >> 16) + 1)),
+            0x02 => out.push((at, ((b >> 16) + 1) * 2)),
+            0x04 => out.push((at, 4)),
+            // A string, its bytes in the lines after.
+            0x06 if gecko => {
+                out.push((at, b));
+                i += b.div_ceil(8) as usize;
+            }
+            0xC2 if gecko => {
+                out.push((at, 4));
+                i += b as usize;
+            }
+            0xC6 if gecko => out.push((at, 4)),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Whether two codes patch the same place: only one of them would work, or neither (Melee with
+/// Input Lag Reduction and Netplay Community Settings runs at 2 to 3 times its speed).
+pub fn clash<A: CodeParts, B: CodeParts>(a: &A, b: &B) -> bool {
+    let theirs = patches(b);
+    patches(a).iter().any(|&(s, n)| theirs.iter().any(|&(t, m)| u64::from(s) < u64::from(t) + u64::from(m) && u64::from(t) < u64::from(s) + u64::from(n)))
+}
+
 /// A code a room's Dolphin runs (`{ name, kind, lines }`): `code_keys::RoomCode`.
 pub use crate::code_keys::RoomCode;
 

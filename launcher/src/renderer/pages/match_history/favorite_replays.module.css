@@ -1,0 +1,4 @@
+/* (Twice: over MUI's own IconButton styles.) The highlights' star's gold. */
+.starred.starred {
+  color: #f5c518;
+}

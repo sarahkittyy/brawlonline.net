@@ -168,6 +168,8 @@ export interface SettingsSchema {
   clipResolution: number;
   /** Replays > Highlights' starred rows, by favoriteKey (src/renderer/.../highlights/favorites.ts): replay path, kind, start frame. */
   favoriteHighlights: string[];
+  /** Replays' starred games, by path (src/renderer/pages/match_history/favorite_replays.tsx). */
+  favoriteReplays: string[];
   /** Replays > Highlights > Manual Clips: the seek bar's clips (replays/highlights/manual_clips.ts), oldest first. */
   manualClips: ManualClip[];
 

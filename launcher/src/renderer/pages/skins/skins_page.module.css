@@ -1,74 +1,1288 @@
+/* The Skins page (skins_page.tsx): one head, then a list that has the rest of the page and scrolls by itself. The page
+   is a container: what is beside the list gives way as it narrows (the queries at the end). */
 .page {
+  position: relative;
   display: flex;
-  gap: 20px;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: 20px;
+  padding: 20px 28px 0;
   box-sizing: border-box;
-  overflow: auto;
+  container-type: inline-size;
 }
 
-.fighters {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 40px);
-  gap: 4px;
-  align-content: start;
-  flex: 0 0 300px;
+.head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
 }
 
-.fighter {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 2px solid transparent;
+.title {
+  margin: 0;
+  font-size: 28px;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.headMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.headButtons {
+  display: flex;
+  gap: 8px;
+}
+
+.headButton {
+  height: 34px;
+  border-color: var(--line) !important;
+  color: var(--text-primary) !important;
+  white-space: nowrap;
+}
+
+.headButton:hover {
+  background: var(--raised) !important;
+}
+
+.alert {
+  flex: none;
+  margin-bottom: 12px;
+}
+
+/* ---- the tabs, and the small choices built the same way ---- */
+.tabs,
+.seg {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--shell);
+}
+
+.tab,
+.seg button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    color var(--dur-hover) var(--ease-standard);
+}
+
+.tab {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 14px;
+}
+
+.filterIcon {
+  color: var(--text-secondary) !important;
+}
+
+.filterIcon:hover {
+  color: var(--text-primary) !important;
+}
+
+.tab svg,
+.seg svg {
+  font-size: 18px;
+}
+
+.tab:hover,
+.seg button:hover {
+  color: var(--text-primary);
+}
+
+.tab[aria-selected="true"] {
+  color: #fff;
+  background: var(--accent-primary-dark);
+}
+
+.seg button[aria-pressed="true"] {
+  color: var(--text-primary);
+  background: var(--raised-hover);
+}
+
+.tabCount {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: rgb(255 255 255 / 12%);
+}
+
+/* ---- the filters ---- */
+.filters {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+}
+
+.picker {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 178px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: none;
+  background: var(--raised);
+  font-size: 14px;
   cursor: pointer;
 }
 
-.tagged {
+.picker:hover,
+.picker[aria-expanded="true"] {
+  background: var(--raised-hover);
+}
+
+.picker > svg:first-child {
+  font-size: 22px;
+  color: var(--text-secondary);
+}
+
+.pickerName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickerArrow {
+  flex: none;
+  font-size: 20px !important;
+  color: var(--text-dim);
+  transition: transform var(--dur-small) var(--ease-standard);
+}
+
+.picker[aria-expanded="true"] .pickerArrow {
+  transform: rotate(180deg);
+}
+
+.pickerPaper {
+  margin-top: 6px;
+  padding: 10px;
+  box-sizing: border-box;
+  width: 468px;
+  max-width: calc(100vw - 32px);
+}
+
+.pickerAll,
+.pickerFighter {
+  all: unset;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pickerAll {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  font-size: 14px;
 }
 
-.tagged .fighter {
-  width: auto;
-  min-width: 40px;
-  padding: 0 4px;
+.pickerAll svg {
+  color: var(--text-secondary);
 }
 
-.fighter:hover {
+.pickerGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 2px;
+}
+
+/* Before the game's stock icons are there: the fighters' names. */
+.pickerNames {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+
+.pickerFighter {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.pickerAll:hover,
+.pickerFighter:hover:not(:disabled) {
+  background: rgb(255 255 255 / 8%);
+}
+
+.pickerFighter:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+.pickerOn {
+  border-color: var(--accent-primary-bright);
   background: rgb(255 255 255 / 6%);
 }
 
-.picked {
-  border-color: var(--mui-palette-primary-main, #fff);
+.search {
+  flex: 1 1 170px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 130px;
+  max-width: 320px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--shell);
+  color: var(--text-dim);
 }
 
-.main {
+.search:focus-within {
+  border-color: var(--accent-primary);
+}
+
+.search > svg {
+  flex: none;
+  font-size: 18px;
+}
+
+.search input {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+  user-select: text;
+}
+
+.search input::placeholder,
+.linkForm input::placeholder {
+  color: var(--text-dim);
+}
+
+.search button {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.search button:hover {
+  color: var(--text-primary);
+  background: var(--raised);
+}
+
+.search button svg {
+  font-size: 16px;
+}
+
+/* On or off, beside the filters. */
+.chip {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.chip svg {
+  font-size: 18px;
+}
+
+.chip:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--raised);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+  background: color-mix(in oklab, var(--accent-primary) 22%, transparent);
+}
+
+.chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.buildSelect {
+  flex: none;
+  height: 34px;
+  max-width: 230px;
+  font-size: 13px;
+}
+
+.buildOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.buildName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+/* The keyboard's place, on everything here that is a plain button. */
+.tab:focus-visible,
+.seg button:focus-visible,
+.picker:focus-visible,
+.pickerAll:focus-visible,
+.pickerFighter:focus-visible,
+.chip:focus-visible,
+.search button:focus-visible,
+.stripStill:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: 1px;
+}
+
+.linkPaper {
+  margin-top: 6px;
+  padding: 10px;
+}
+
+.linkForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.linkForm input {
+  all: unset;
+  width: 280px;
+  max-width: 50vw;
+  height: 34px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--shell);
+  user-select: text;
+}
+
+.linkForm input:focus {
+  border-color: var(--accent-primary);
+}
+
+/* ---- the lists ---- */
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.lists {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  flex: 1 1 0;
+  height: 100%;
+}
+
+.under {
+  visibility: hidden;
+}
+
+/* How many skins are on in the game, under the list. */
+.skinsOn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.skinsOn svg {
+  font-size: 18px;
+}
+
+.skinsOnGame {
+  white-space: nowrap;
+}
+
+.skinsOnBar {
+  flex: 1;
+  min-width: 60px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.skinsOnBar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent-primary);
+}
+
+.skinsOn[data-full] .skinsOnBar > div {
+  background: #e6b450;
+}
+
+.skinsOnCount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The scroll bar is in the page's own margin, so the cards end where the head does. */
+.virtual {
+  flex: 1;
+  min-height: 0;
+  margin: -4px -24px 0 -4px;
+  padding: 4px 16px 20px 4px;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+}
+
+.cell {
+  position: absolute;
+}
+
+.sectionHead {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.sectionHead::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 4px;
+  background: var(--line-soft);
+}
+
+.sectionName {
+  font-size: 16px;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding-bottom: 60px;
+}
+
+.empty > svg {
+  font-size: 72px;
+  color: var(--text-very-dim);
+}
+
+.skeletons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  overflow: hidden;
+}
+
+.skeleton {
+  aspect-ratio: 200 / 208;
+  border-radius: 10px;
+  background: var(--card);
+  animation: skeleton 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton {
+  from {
+    opacity: 0.45;
+  }
+}
+
+/* ---- a mod to install ---- */
+.card,
+.tile,
+.row {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard);
+}
+
+.card:hover,
+.tile:hover,
+.row:hover {
+  border-color: var(--line);
+  background: var(--tile-hover);
+}
+
+.card:has(.open:focus-visible),
+.tile:has(.open:focus-visible),
+.row:has(.open:focus-visible) {
+  border-color: var(--accent-primary-bright);
+  box-shadow: 0 0 0 1px var(--accent-primary-bright);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The whole card opens the skin's page; what else can be pressed lies over it. */
+.open {
+  all: unset;
+  display: block;
+  cursor: pointer;
+}
+
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--page) 62%, black);
+}
+
+.cover img:not([class]) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: ppoFade var(--dur-small) var(--ease-enter);
+}
+
+.dots {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 55%);
+  transform: translateX(-50%);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 40%);
+}
+
+.dotOn {
+  background: #fff;
+}
+
+/* On a picture: a dark disc, so it reads over any screenshot. */
+.badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 62%);
+  pointer-events: none;
+}
+
+/* In words on the picture, across from the fighter: seen without pointing at anything. */
+.coverMark {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 72%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cardText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  max-width: 900px;
+  min-height: 0;
+  padding: 8px 10px 8px 12px;
+}
+
+.cardName,
+.itemName > span,
+.gameName,
+.packName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cardTitle .mark {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.cardTitle .mark svg {
+  font-size: 17px;
+}
+
+.cardName {
+  font-size: 14px;
+  line-height: 19px;
+}
+
+/* A grid has a dozen of these: the pictures speak first, and the button fills in under the pointer. */
+.install {
+  height: 32px;
+  padding: 0 12px 0 8px !important;
+}
+
+.card:hover .install:not(:disabled) {
+  border-color: var(--accent-primary) !important;
+  color: #fff !important;
+  background: var(--accent-primary-dark) !important;
+}
+
+/* While it installs: filled from the left as far as it is, the number in the word's place. */
+.installing {
+  position: relative;
+  overflow: hidden;
+  color: #fff !important;
+  background: transparent !important;
+  border-color: var(--accent-primary) !important;
+  box-shadow: inset 0 0 0 1px var(--accent-primary) !important;
+}
+
+.installing > :not(.installFill) {
+  position: relative;
+}
+
+.installFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent-primary-dark);
+  transition: width 150ms linear;
+}
+
+.installIcon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+.buttons .installIcon {
+  margin: 0 6px 0 -6px;
+}
+
+.installLabel {
+  display: inline-grid;
+  justify-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.installLabel > * {
+  grid-area: 1 / 1;
+}
+
+.author {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.stat svg {
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.cardAction {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+}
+
+.cardAction button {
+  gap: 4px;
+}
+
+.installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: #8fd394;
+}
+
+.installed svg {
+  font-size: 16px;
+}
+
+/* ---- the marks ---- */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.mark svg {
+  font-size: 19px;
+}
+
+.markLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.markLine svg {
+  flex: none;
+  font-size: 18px;
+}
+
+.good {
+  color: #8fd394;
+}
+
+.warn {
+  color: #ffc46b;
+}
+
+.bad {
+  color: #f08a8a;
+}
+
+.accent {
+  color: var(--accent-primary-bright);
+}
+
+/* ---- a skin of the player's ---- */
+.tile {
+  display: grid;
+  grid-template: minmax(0, 1fr) 52px / minmax(0, 1fr) auto;
+}
+
+/* Off, its picture steps back; on, the tile is outlined in the theme's colour. */
+.tile .thumb,
+.row .thumb {
+  opacity: 0.75;
+  transition: opacity var(--dur-hover) var(--ease-standard);
+}
+
+.on .thumb,
+.tile:hover .thumb,
+.row:hover .thumb {
+  opacity: 1;
+}
+
+.on,
+.on:hover {
+  border-color: var(--accent-primary);
+}
+
+.unusable .thumb,
+.unusable .pictures {
+  opacity: 0.4;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tile .thumb {
+  grid-area: 1 / 1 / 2 / 3;
+  margin-right: 52px;
+  padding: 8px 0 4px 8px;
+}
+
+.thumb .portrait,
+.stage > .portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.thumb img:not([class]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  animation: ppoFade var(--dur-small) var(--ease-enter);
+}
+
+.tile .pictures {
+  grid-area: 1 / 2;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: auto;
+  padding: 0 8px 0 0;
+  gap: 6px;
+}
+
+.itemName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.variant {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.tile .itemName {
+  grid-area: 2 / 1;
+  align-self: center;
+  padding-left: 12px;
+  font-size: 13px;
+}
+
+.tile .itemActions {
+  grid-area: 2 / 2;
+  padding-right: 6px;
+}
+
+.itemMarks {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.itemMarks:empty {
+  display: none;
+}
+
+.tile .itemMarks {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+}
+
+.itemActions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.remove {
+  color: var(--text-dim) !important;
+  opacity: 0;
+}
+
+.tile:hover .remove,
+.row:hover .remove,
+.tile:focus-within .remove,
+.row:focus-within .remove {
+  opacity: 1;
+}
+
+.remove:hover {
+  color: #f08a8a !important;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px 0 6px;
+}
+
+.row .thumb {
+  flex: none;
+  width: 56px;
+  height: 52px;
+}
+
+.row .itemName {
+  flex: 1;
+  font-size: 14px;
+}
+
+/* ---- the skins of one download (pack_item.tsx) ---- */
+.faces {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tile .faces {
+  grid-area: 1 / 1 / 2 / 3;
+  padding: 26px 10px 4px;
+}
+
+.faces .thumb {
+  flex: 1 1 0;
+  padding: 0;
+  margin: 0;
+}
+
+.tile .faces .thumb + .thumb {
+  margin-left: -14px;
+}
+
+.row .faces {
+  flex: none;
+  gap: 2px;
+}
+
+.row .faces .thumb {
+  flex: none;
+  width: 44px;
+}
+
+.packArrow {
+  flex: none;
+  font-size: 22px !important;
+  color: var(--text-secondary);
+  pointer-events: none;
+  transition: transform var(--dur-small) var(--ease-standard);
+}
+
+.open[aria-expanded="true"] ~ .itemActions .packArrow {
+  transform: rotate(180deg);
+}
+
+/* Open, it and its skins after it are of one colour. */
+.skinPack:has(.open[aria-expanded="true"]),
+.inPack {
+  background: color-mix(in oklab, var(--accent-primary) 14%, var(--card));
+}
+
+.row.inPack {
+  margin-left: 28px;
+}
+
+/* ---- a skin's pictures as the game shows them (skin_pictures.tsx) ---- */
+.pictures {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.picture {
+  position: relative;
+  display: grid;
+  place-items: end center;
+}
+
+.picture:empty {
+  display: none;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.csp {
+  width: 40px;
+  height: 50px;
+}
+
+.bp {
+  width: 43px;
+  height: 50px;
+}
+
+.stc {
+  width: 28px;
+  height: 28px;
+}
+
+.row .csp,
+.row .bp {
+  width: auto;
+  height: 46px;
+}
+
+.row .csp img,
+.row .bp img {
+  width: auto;
+  height: 46px;
+}
+
+.large {
+  gap: 14px;
+}
+
+.large .csp {
+  width: 96px;
+  height: 120px;
+}
+
+.large .bp {
+  width: 103px;
+  height: 120px;
+}
+
+.large .stc {
+  width: 48px;
+  height: 48px;
+}
+
+/* The default costume's: the skin came without one. */
+.default {
+  opacity: 0.35;
+}
+
+/* Over the whole picture (a stock icon is small), above the tile's own button. */
+.pictureEdit,
+.pictureBusy {
+  position: absolute;
+  inset: -2px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.pictureEdit {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-standard);
+}
+
+.pictureEdit svg {
+  font-size: 18px;
+}
+
+.large .csp .pictureEdit svg,
+.large .bp .pictureEdit svg {
+  font-size: 26px;
+}
+
+.pictureEdit:hover,
+.pictureEdit:focus-visible,
+.pictureEdit[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.pictureEdit:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+}
+
+
+/* ---- a skin's own page (detail_frame.tsx) ---- */
+.detail {
+  position: absolute;
+  inset: 0 -24px 0 -4px;
+  display: flex;
+  flex-direction: column;
+  animation: ppoRise var(--dur-small) var(--ease-enter) backwards;
+}
+
+.crumbs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.detailBody {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+  gap: 24px;
+  align-items: start;
+  min-height: 0;
+  padding: 0 16px 20px 4px;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+}
+
+/* The pictures, and what the author wrote under them: they stay while a long list of costumes scrolls. */
+.shown {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: calc(100vh - 260px);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  box-sizing: border-box;
+  background: var(--shell);
+  overflow: hidden;
+}
+
+.still,
+.waiting {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: ppoFade var(--dur-small) var(--ease-enter);
+}
+
+.waiting {
+  opacity: 0.35;
 }
 
 /* The game's 854x480 picture, zoomed on the fighter: the HUD (the bottom sixth) is left out. */
-.stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #000;
-}
-
-.stage img {
+.live {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -81,237 +1295,402 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgb(0 0 0 / 35%);
 }
 
-.slots {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.slot {
-  min-width: 34px;
-  height: 30px;
-  border: 1px solid rgb(255 255 255 / 20%);
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.slot[aria-pressed="true"] {
-  border-color: var(--mui-palette-primary-main, #fff);
-  background: rgb(255 255 255 / 8%);
-}
-
-.hd {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 4%);
-}
-
-.hdTitle {
-  flex: 1 1 auto;
-  font-weight: 600;
-}
-
-.progress {
-  flex: 1 1 200px;
-}
-
-.closeStage {
+/* On the picture: the game's own button, whose dark frame reads over any screenshot. */
+.previewButton {
   position: absolute !important;
-  top: 6px;
-  right: 6px;
-  background: rgb(0 0 0 / 45%) !important;
+  left: 10px;
+  bottom: 10px;
 }
 
-/* The library (skins_library.tsx): Install / Downloaded, as tiles or a list. */
-.library {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-height: 360px;
+.previewButton svg {
+  font-size: 24px !important;
+  margin: 0 -5px 0 -4px;
 }
 
-.toolbar {
+.strip {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-/* The tabs keep their labels whole; the buttons beside them go to the next line when the page is
-   narrow. */
-.tabs {
-  flex: 0 0 auto;
-  min-height: 40px;
-}
-
-.spacer {
-  flex: 1 1 auto;
-}
-
-.count {
-  margin-left: 4px;
-  opacity: 0.6;
-}
-
-.sortBar {
-  display: flex;
-  align-items: center;
   gap: 8px;
 }
 
-.virtual {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 300px;
-  overflow: auto;
-}
-
-.tile,
-.row {
-  display: flex;
+.stripStill {
+  height: 50px;
+  border: 2px solid var(--line-soft);
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--page) 62%, black);
   box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 4%);
-  overflow: hidden;
-}
-
-.tile {
-  flex-direction: column;
-}
-
-.row {
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  padding-right: 8px;
-}
-
-.unusable {
-  opacity: 0.6;
-}
-
-.thumb {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
+  width: 80px;
   padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  cursor: pointer;
   overflow: hidden;
+  cursor: pointer;
 }
 
-.thumb:disabled {
-  cursor: default;
-}
-
-.tile .thumb {
-  width: 100%;
-  height: 168px;
-}
-
-.row .thumb {
-  width: 64px;
-  height: 64px;
-}
-
-.thumb img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.tile .cover {
-  /* (The listing's tiles have a line more: the picture gives way.) */
-  flex: 1 1 0;
-  height: auto;
-  min-height: 0;
-}
-
-.cover img {
+.stripStill img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.itemText {
+.stripStill:hover {
+  border-color: var(--line);
+}
+
+.stripStill.stripOn {
+  border-color: var(--accent-primary-bright);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-body, inherit);
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.credit {
+  color: inherit;
+  text-decoration: none;
+}
+
+.credit:hover,
+.credit:focus-visible {
+  text-decoration: underline;
+}
+
+.credit .creditIcon {
+  margin-left: 6px;
+  font-size: 18px;
+  vertical-align: -2px;
+  color: var(--text-dim);
+}
+
+.credit:hover .creditIcon {
+  color: inherit;
+}
+
+.about .variant {
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.about .author {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.about .stats {
+  gap: 14px;
+  font-size: 13px;
+}
+
+.buttons,
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.buttons {
+  gap: 8px;
+}
+
+.buttons button {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.portraits {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+/* Along the bottom of the pictures' card. */
+.generate {
+  height: 38px;
+  margin: 0 -16px !important;
+  border-top: 1px solid var(--line-soft) !important;
+  border-radius: 0 0 9px 9px !important;
+  text-transform: none !important;
+}
+
+.looking {
+  display: grid;
+  place-items: center;
+  height: 120px;
+}
+
+.costumes,
+.games,
+.packs {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.costumes > * + *,
+.games > * + *,
+.packs > * + * {
+  border-top: 1px solid var(--line-soft);
+}
+
+.costume,
+.game,
+.pack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 8px 0 12px;
+  font-size: 14px;
+}
+
+.costume {
+  min-height: 60px;
+}
+
+.costume[data-playing] {
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+  background: var(--tile-hover);
+}
+
+.game {
+  min-height: 46px;
+}
+
+.costumeName,
+.gameName {
+  flex: 1;
+}
+
+/* What tells a pack's costumes apart is all here: two lines of it, whole words or not. */
+.costumeName {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The costume a skin replaces: a number in the row's own size, on the line of the marks beside it. */
+.slot {
+  font-size: 14px !important;
+}
+
+.slot [role="combobox"] {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.slotOffline {
+  margin-left: 6px;
+  color: #ffc46b;
+}
+
+/* ---- texture packs (texture_packs.tsx) ---- */
+.textures {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  width: 100%;
+  max-width: 900px;
+  padding-bottom: 20px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.packs {
+  flex: none;
+}
+
+.pack {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 60px;
+  padding: 8px 12px 8px 16px;
+}
+
+.packIcon {
+  flex: none;
+  font-size: 26px !important;
+  color: color-mix(in oklab, var(--accent-primary) 70%, white);
+}
+
+.packText {
+  flex: 1 1 160px;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 4px 8px 0;
 }
 
-.row .itemText {
-  flex: 1 1 auto;
-  padding: 0;
+.packName {
+  font-size: 15px;
 }
 
-.itemName {
-  overflow: hidden;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.packMeta {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
 }
 
-.itemMeta {
+.buttonSize {
+  margin-left: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.packFacts {
+  display: flex;
+  gap: 12px;
+}
+
+.packActions {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  overflow: hidden;
-  font-size: 0.8em;
-  white-space: nowrap;
-  opacity: 0.7;
+  gap: 4px;
+  margin-left: auto;
 }
 
-.downloads {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+.progress {
+  margin-top: 8px;
+  border-radius: 2px;
 }
 
-.itemActions {
+/* ---- a file dragged over the page ---- */
+.drop {
+  position: absolute;
+  inset: 12px;
+  z-index: 5;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  margin-top: auto;
-  padding: 0 4px 4px;
+  justify-content: center;
+  gap: 12px;
+  border: 2px dashed var(--accent-primary-bright);
+  border-radius: 14px;
+  font-size: 18px;
+  background: color-mix(in oklab, var(--backdrop) 88%, transparent);
+  pointer-events: none;
 }
 
-.row .itemActions {
-  margin-top: 0;
-  padding: 0;
+.drop svg {
+  font-size: 56px;
 }
 
-.pending {
-  opacity: 0.8;
+/* ---- narrower ---- */
+@container (max-width: 1060px) {
+  .headMarkText {
+    display: none;
+  }
 }
 
-.mark {
-  opacity: 0.7;
+/* The tabs under the title, once, before the row is too full: nothing in the head wraps by itself as it narrows, so the
+   buttons stay where they are, with their words. */
+@container (min-width: 520.02px) and (max-width: 940px) {
+  .head {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+  }
+
+  .tabs {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .head > .spacer {
+    display: none;
+  }
+
+  .headButtons {
+    grid-column: 4;
+  }
 }
 
-.sources {
-  flex-shrink: 0;
-  white-space: nowrap;
+@container (max-width: 760px) {
+  .picker {
+    width: 150px;
+  }
+
+  .detailBody {
+    grid-template-columns: minmax(0, 1.35fr) minmax(270px, 1fr);
+    gap: 18px;
+  }
+
+  .costume .bp {
+    display: none;
+  }
 }
 
-.linkField {
-  flex: 0 1 240px;
-  min-width: 120px;
+/* The search has the rest of the first row, and the other filters the second. */
+@container (max-width: 680px) {
+  .headMark,
+  .tab > svg {
+    display: none;
+  }
+
+  .search {
+    flex-basis: calc(100% - 160px);
+    max-width: none;
+  }
+
+  .detailBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: what the author wrote goes last, under the buttons. */
+  .shown {
+    display: contents;
+  }
+
+  .shown > :not(.viewer) {
+    order: 1;
+  }
+
+  .stage {
+    max-height: 46vh;
+  }
+}
+
+/* The tabs across the page. (The buttons have a line of their own where the title leaves them no room.) */
+@container (max-width: 520px) {
+  .tabs {
+    order: 1;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .tab {
+    flex: 1 1 auto;
+  }
 }

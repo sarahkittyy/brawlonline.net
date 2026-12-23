@@ -74,6 +74,47 @@ export function fitsRoom(codes: ModCode[]): boolean {
   );
 }
 
+/** The addresses a code patches, from its plain writes and its hooks ([start, bytes]); ones it works
+ * out as it runs are not known. */
+function patches(code: Pick<ModCode, "kind" | "lines">): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < code.lines.length; i++) {
+    const line = normalizeLine(code.lines[i], code.kind);
+    if (!line || !HEX_LINE.test(line)) {
+      continue;
+    }
+    const a = parseInt(line.slice(0, 8), 16);
+    const b = parseInt(line.slice(9), 16);
+    const at = a % 0x2000000;
+    const repeats = Math.floor(b / 0x10000) + 1;
+    const type = Math.floor(a / 0x2000000) * 2;
+    if (type === 0x00) {
+      out.push([at, repeats]);
+    } else if (type === 0x02) {
+      out.push([at, repeats * 2]);
+    } else if (type === 0x04) {
+      out.push([at, 4]);
+    } else if (code.kind === "gecko" && type === 0x06) {
+      // A string, its bytes in the lines after.
+      out.push([at, b]);
+      i += Math.ceil(b / 8);
+    } else if (code.kind === "gecko" && type === 0xc2) {
+      out.push([at, 4]);
+      i += b;
+    } else if (code.kind === "gecko" && type === 0xc6) {
+      out.push([at, 4]);
+    }
+  }
+  return out;
+}
+
+/** Whether two codes patch the same place: only one of them would work, or neither (Melee with Input
+ * Lag Reduction and Netplay Community Settings runs at 2 to 3 times its speed). */
+export function clash(a: Pick<ModCode, "kind" | "lines">, b: Pick<ModCode, "kind" | "lines">): boolean {
+  const theirs = patches(b);
+  return patches(a).some(([s, n]) => theirs.some(([t, m]) => s < t + m && t < s + n));
+}
+
 /** What a room's Dolphin runs (`--mods-room`'s "codes", MachineSession.cpp ParseCodes). */
 export function roomCodes(
   codes: ModBuildCodes | undefined,

@@ -7,7 +7,8 @@
 //!
 //! `--build <id> <folder> <card>`: another build in the list; each skin takes the place of its costume `--no <n>`, else
 //! of the one it is named after (or the best one). `--tool <DolphinTool>`: `--disc` is an image. `--offline`: the list of a game alone. `--keep`, without skins: what the game saved in the
-//! last Dolphin goes on the card (`keep_written`).
+//! last Dolphin goes on the card (`keep_written`). `--pplus-no <n>`: in Project+ the skins take the place of its
+//! costume file `n`, instead of being extra costumes.
 //!
 //! Prints each skin's verdict and the own slots the game is told about.
 
@@ -44,6 +45,10 @@ fn main() -> Result<(), String> {
     let no = args.iter().position(|a| a == "--no").map(|i| {
         args.remove(i);
         args.remove(i).parse::<u32>().expect("--no <n>")
+    });
+    let pplus_no = args.iter().position(|a| a == "--pplus-no").map(|i| {
+        args.remove(i);
+        args.remove(i).parse::<u32>().expect("--pplus-no <n>")
     });
     if args.get(1).is_some_and(|a| a == "--keep") {
         ppo_skins::card_list::keep_written(Path::new(&args[0]));
@@ -90,15 +95,17 @@ fn main() -> Result<(), String> {
                 let read = std::time::Instant::now();
                 let pac = std::fs::read(lib.pac_path(&s.sha256)).map_err(|e| e.to_string())?;
                 let disc = disc.as_deref().map(|d| disc_reader(d, tool.as_deref()));
-                let costumes = BuildCostumes::read(&vol, &format!("/{folder}"), fighter, disc.as_ref())?;
+                let costumes = BuildCostumes::read(&vol, &format!("/{folder}"), fighter, disc.as_ref(), None)?;
                 let slots = costumes.slots(&pac);
                 let taken = lib.replaced(id, s.fighter, &s.sha256);
                 let no = no.or(default_slot(&slots, named_number(s.origin.as_deref(), fighter), &taken));
                 println!("{}: {slots:?} -> {no:?} in {:?}", costumes.describe(), read.elapsed());
                 lib.set_replace(&s.sha256, id, no)?;
             }
-            if s.checks.usable() {
-                lib.set_enabled(&s.sha256, true)?;
+            match pplus_no {
+                Some(no) => lib.set_replace(&s.sha256, "pplus", Some(no))?,
+                None if s.checks.usable() => lib.set_enabled(&s.sha256, true)?,
+                None => {}
             }
         }
         for r in &result.refused {

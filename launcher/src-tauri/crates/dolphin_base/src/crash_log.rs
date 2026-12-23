@@ -13,6 +13,39 @@ pub fn is_abnormal_exit(exit_code: Option<i64>, signal: Option<&str>) -> bool {
     exit_code != Some(0) || signal.is_some()
 }
 
+/// A run that waited this long in all for reads of the disc image tells the player about the drive.
+/// A drive that was asleep takes ~10 s once; more than that is one that keeps the game waiting.
+pub const SLOW_DISC_MS: u64 = 15_000;
+
+/// How much of the end of dolphin.log [`slow_disc_ms`] reads.
+const SLOW_DISC_LOG_BYTES: u64 = 8 * 1024 * 1024;
+
+/// How long the run's reads of the disc image that took a second or more took in all, from the lines
+/// Dolphin's DVDThread writes for them (`DVD: reading 31744 bytes at 0x7c00 of the disc image took
+/// 17484 ms (...)`). The game waits for each one. 0 without a log.
+pub async fn slow_disc_ms(logs_folder: &str) -> u64 {
+    let path = node_path::join(&[logs_folder, "dolphin.log"]);
+    tokio::task::spawn_blocking(move || {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut file = std::fs::File::open(path)?;
+        let size = file.metadata()?.len();
+        file.seek(SeekFrom::Start(size.saturating_sub(SLOW_DISC_LOG_BYTES)))?;
+        let mut bytes = Vec::new();
+        file.take(SLOW_DISC_LOG_BYTES).read_to_end(&mut bytes)?;
+        Ok::<u64, std::io::Error>(String::from_utf8_lossy(&bytes).lines().filter_map(slow_read_ms).sum())
+    })
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or(0)
+}
+
+fn slow_read_ms(line: &str) -> Option<u64> {
+    let (_, read) = line.split_once("DVD: reading ")?;
+    let (_, took) = read.split_once(" of the disc image took ")?;
+    took.split_once(" ms")?.0.parse().ok()
+}
+
 fn stamp(date: &DateTime<Local>) -> String {
     format!(
         "{}-{:02}-{:02}-{:02}{:02}{:02}",

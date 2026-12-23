@@ -6,6 +6,8 @@ other machine plays the base slot, and the game stays the same on both.
   overlay with the extra slot and the online marker file, Online/skins.json), picks it and plays a Direct
   game against game-b, which has no skins. The lock-in carries the base slot; game-a lends its own port
   the skin's marker file, game-b loads the stock costume; the confirmed frames agree to the end.
+- test_a_skin_in_a_costumes_place_in_a_direct_game: the skin in the place of one of Fox's costumes in
+  Project+, which both players pick.
 - test_own_skin_and_its_pictures: the launcher's part played by hand (own_skin_setup: the marker file on
   the card, skins.json, the pictures file), so it needs no skin from outside. In an Unranked game the
   owner's machine shows the skin with its battle portrait and stock icons on its own port; the other
@@ -39,6 +41,7 @@ import pytest
 from ppharness import brawl as B
 from ppharness.backend import OnlineBackend
 from ppharness.instance import DolphinInstance
+from ppharness.recomp import game_output
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_online import _wait  # noqa: E402
@@ -215,6 +218,50 @@ def test_client_side_skin_in_a_direct_game(backend: OnlineBackend, dolphin: Call
         g.c.mm_cancel()
 
 
+def test_a_skin_in_a_costumes_place_in_a_direct_game(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                                     gpu_backend: str) -> None:
+    """game-a's skin takes the place of Fox's costume 06 in Project+ (CSS slot 6), with its pictures. Both players
+    pick that costume: game-a's machine shows the skin on both, game-b's Project+'s own, and the confirmed
+    frames agree. The game is told of no extra slot: the lock-in carries the costume itself."""
+    skin = _skin()
+    test = "skin-replace"
+    out = ARTIFACTS / test
+    user_data = out / "launcher-user-data"
+    shutil.rmtree(user_data, ignore_errors=True)
+    user_data.mkdir(parents=True)
+    cards = user_data / "skins" / "cards" / "play.json"
+    slot = 6
+
+    def set_up(d: Path) -> None:
+        report = _play_setup(user_data, d / "Wii" / "sd.raw", d / "Online", skin, "--pplus-no", "6")
+        print(report)
+        assert "1 costumes replaced" in report, report
+        assert json.loads(cards.read_text())["cards"][0]["overlay"], report
+        assert json.loads((d / "Online" / "skins.json").read_text())["own"] == []
+
+    def pick(g: Any) -> None:
+        pick_slot(g, slot)
+        g.shot("css-costume")
+
+    a, b, ua, ub = _connected_direct(
+        backend, dolphin, gpu_backend, test, ("skra", "skrb"),
+        dolphin_ini=({"Core": {"WiiSDCardList": str(cards)}}, None),
+        before_launch=(set_up, None), on_css=(pick, pick))
+    for g in (a, b):
+        assert ppom.read_local(g.c, ppom.find_block(g.c))["lock"]["costume"] == slot, g.name
+    _wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" and online_set.gstatus(g.c)["current_frame"] > 400
+                      for g in (a, b)), 240, "the fight on both")
+    for g in (a, b):
+        g.shot("match")
+    rep = online_set.play_set([a, b], games=1, mode="direct", panels={g.name: g.panel for g in (a, b)})
+    game = rep["games"][0]
+    print("checksums", game["checksums"])
+    assert game["checksums"]["mismatches"] == 0 and game["checksums"]["compared"] > 300, game["checksums"]
+    for g in (a, b):
+        assert not online_set.gstatus(g.c)["desyncs_detected"], g.name
+        g.c.mm_cancel()
+
+
 def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                    gpu_backend: str) -> None:
     """A locks in Fox's CSS slot 3, which their launcher gave a skin standing for stock slot 1. The
@@ -268,9 +315,10 @@ def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[...
 
 
 def _overlaid(inst: DolphinInstance, card: str) -> bool:
-    """Dolphin opened `card` through an overlay of the launcher's list (its log)."""
-    log = inst.log_path.read_text(encoding="utf-8", errors="replace").replace("\\", "/")
-    return f"SD card: {card} with ".replace("\\", "/") in log
+    """The game opened `card` through an overlay of the launcher's list (Dolphin's log, or EmissaryRecomp's)."""
+    log = game_output(inst).replace("\\", "/")
+    at = str(card).replace("\\", "/")
+    return f"SD card: {at} with " in log or f"[sd] '{at}' with " in log
 
 
 def test_skins_across_a_game_switch(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
@@ -319,7 +367,7 @@ def test_skins_across_a_game_switch(backend: OnlineBackend, dolphin: Callable[..
         "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
                   {"key": cobalt_key, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
     _at_menus(a)
-    assert _overlaid(a.inst, pplus_card)
+    assert _overlaid(a.inst, str(Path(a.inst.user_dir) / "Wii" / "sd.raw"))   # (as the list names it)
     b = _boot_game(dolphin, "sk-sw-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
     _at_menus(b)
     _queue(b, "unranked")

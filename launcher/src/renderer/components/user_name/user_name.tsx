@@ -91,7 +91,11 @@ export const UserName = ({
     report: menuReport,
   });
   let name = (
-    <span className={clsx(styles.name, classes?.name)} onContextMenu={onContextMenu}>
+    <span
+      className={clsx(styles.name, classes?.name)}
+      onContextMenu={onContextMenu}
+      data-player-menu={onContextMenu ? "" : undefined}
+    >
       {user.displayName}
     </span>
   );

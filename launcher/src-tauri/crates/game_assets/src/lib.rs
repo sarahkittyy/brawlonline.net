@@ -57,6 +57,7 @@
 
 pub mod extractor;
 pub mod game_assets_manager;
+pub mod game_character_icons;
 pub mod game_stage_icons;
 pub mod ipc;
 pub mod js;

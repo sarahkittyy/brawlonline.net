@@ -36,7 +36,7 @@ export type GameAssetManifest = {
   stocks: Record<string, { file: string; origin: string }>;
   /**
    * Sound effects as 16-bit PCM WAVs, by role: "chat-message" (Fox's shine as P+ plays it), "invite" (star KO
-   * twinkle), "match-found" (the Challenger Approaching siren). Play `${GAME_ASSET_BASE_URL}${sounds[role].file}`, e.g. game-asset://cache/sounds/chat-message.wav.
+   * twinkle), "match-found" (the Challenger Approaching siren), "room-joined" (the Wi-Fi connected jingle). Play `${GAME_ASSET_BASE_URL}${sounds[role].file}`, e.g. game-asset://cache/sounds/chat-message.wav.
    * Absent in caches extracted before sounds existed until the manager fills them in.
    */
   sounds?: Record<string, { file: string; origin: string; durationMs: number; sound?: string }>;
@@ -69,6 +69,9 @@ export type GameAssetsState = {
   error?: string;
 };
 
+/** One extracted character from a BrawlEx mod card: its cached portrait path and display name (from CosmeticXX.dat). */
+export type GameCharacterIconEntry = { file: string; name?: string };
+
 export interface GameAssetsApi {
   getState(): Promise<GameAssetsState>;
   /** Re-extract from the current disc and SD card. */
@@ -76,4 +79,6 @@ export interface GameAssetsApi {
   onStateChange(handle: (state: GameAssetsState) => void): () => void;
   /** A plugin game's stage select icons from the player's card of it (ipc.ts ipc_getGameStageIcons). */
   gameStageIcons(game: string): Promise<Record<string, string> | null>;
+  /** A BrawlEx mod's character portraits and names from the player's card of it (ipc.ts ipc_getGameCharacterIcons). */
+  gameCharacterIcons(game: string): Promise<Record<string, GameCharacterIconEntry> | null>;
 }

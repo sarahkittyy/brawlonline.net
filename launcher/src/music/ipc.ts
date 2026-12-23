@@ -9,6 +9,7 @@ import type {
   MusicListingItem,
   MusicPlayRequest,
   MusicSongEdit,
+  MusicSound,
   MusicState,
 } from "./types";
 
@@ -48,4 +49,11 @@ export const ipc_musicListing = makeEndpoint.main(
 
 export const ipc_musicInstall = makeEndpoint.main("music_install", <{ id: number }>_, <MusicAdded>_);
 
-export const ipc_musicLink = makeEndpoint.main("music_link", <{ url: string }>_, <MusicAdded>_);
+// The song that plays, in the launcher's own process (src-tauri/app/src/song_player.rs). `played` false: the page plays
+// it.
+
+export const ipc_musicStart = makeEndpoint.main("music_start", <MusicSound>_, <{ played: boolean }>_);
+
+export const ipc_musicVolume = makeEndpoint.main("music_volume", <{ volume: number }>_, <SuccessPayload>_);
+
+export const ipc_musicStop = makeEndpoint.main("music_stop", <{ no: number }>_, <SuccessPayload>_);

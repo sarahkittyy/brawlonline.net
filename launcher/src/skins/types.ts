@@ -1,9 +1,29 @@
+import type { MusicSong } from "@music/types";
+
 // The Skins tab (docs/design/skins.md): a fighter's costumes shown live by the game, and the
 // Project+ HD texture pack.
 export type HdTexturesState = {
   installed: boolean;
-  /** Dolphin's custom textures are on (they show in game). */
+  /** The pack is on, and Dolphin's custom textures are (it shows in game). */
   enabled: boolean;
+  /** The bytes it takes, or will once installed. */
+  size: number;
+};
+
+/** A pack of custom textures of the player's own (ppo-skins texture_packs.rs). */
+export type TexturePack = {
+  /** Its folder in Dolphin's `Load/Textures`. */
+  folder: string;
+  /** The game it shows in (`BrawlBuild.id`); empty: every Brawl build. */
+  build: string;
+  name: string;
+  size: number;
+  files: number;
+  enabled: boolean;
+  /** The launcher made it, and may delete it. */
+  own: boolean;
+  /** Where it is now. */
+  path: string;
 };
 
 export type SkinPreviewRequest = {
@@ -32,7 +52,6 @@ export type BoneCheck = "same" | "different" | "unknown";
 export type SkinSource =
   | { kind: "file" }
   | { kind: "gamebanana"; modId: number; fileId: number; page: string }
-  | { kind: "brawlMart"; id: string; share: string; page: string }
   | { kind: "url"; url: string };
 
 /** The checks' verdict (ppo-mod-pack verify.rs). */
@@ -71,42 +90,95 @@ export type LibrarySkin = {
   hasCsp: boolean;
   hasStc: boolean;
   hasBp: boolean;
-  /** The other builds it is on in (`BrawlBuild.id`), and the costume file's number it replaces there. */
+  /**
+   * The other builds it is on in (`BrawlBuild.id`), and the costume file's number it replaces there; "pplus" while it
+   * takes a costume's place in Project+ instead of being an extra one.
+   */
   replaces?: Record<string, number>;
+  /** How many more skins like it Project+ has room for as extra costumes (unknown without the card). */
+  room?: number;
 };
 
-/** Another Brawl build installed (its id in the games catalog). */
-export type BrawlBuild = { id: string; name: string };
+/**
+ * Another Brawl build installed (its id in the games catalog). `without`: Project+'s fighters it has not as fighters of
+ * their own (gmCharacterKind; ppo-skins fighters.rs).
+ */
+export type BrawlBuild = { id: string; name: string; without?: number[] };
 
 /** One of a build's costumes a skin may replace: its file's number, and whether the skin may show there online. */
-export type ReplaceSlot = { no: number; online: boolean };
+export type ReplaceSlot = {
+  no: number;
+  online: boolean;
+  /** Project+'s: the costumes on the character select screen that load the file, and their portraits (data: URLs). */
+  css?: number[];
+  portraits?: string[];
+};
+
+/** The most skins on in one game (ppo-skins library.rs). */
+export const MAX_SKINS_ON = 64;
 
 /** The skins, and the folder of their files (`<sha256>.pac`). */
 export type Library = { skins: LibrarySkin[]; folder: string };
 
 export type ImportRefusal = { reason: "noCostume" } | { reason: "notACostume"; path: string; detail: string };
 
+/**
+ * A skin's picture (a data: URL). `own`: the skin's; else Project+'s of the costume it stands for. `custom`: the
+ * player put it there, uploaded or made of the skin; `before` is what a reset brings back.
+ */
+export type SkinPicture = { url: string; own: boolean; custom?: boolean; before?: SkinPicture | null };
+
+/** Its portrait on the character select screen, stock icon and battle portrait. */
+export type PictureKind = "csp" | "stc" | "bp";
+export type SkinPictures = Record<PictureKind, SkinPicture | null>;
+
+/** A mod looked at before it is installed (ppo-skins looked.rs): its skins as an install would have them. */
+export type LookedMod = { key: string; folder: string; result: ImportResult };
+
+/** Bytes on disk: the library, and what is made again when needed (thumbnails, mods looked at). */
+export type SkinsDisk = { skins: number; cache: number };
+
 export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
 
+/** What was brought in: skins, how many texture packs, and songs (and why others were not taken). */
+export type Imported = ImportResult & { packs: number; songs: MusicSong[]; refusedSongs: string[] };
+
 /** Where the Install list comes from. */
-export type ListingSource = "gamebanana" | "brawlMart";
+export type ListingSource = "gamebanana";
+
+/** A screenshot: a small one for a strip of them, and the whole picture. */
+export type ListingShot = { small: string; full: string };
 
 /** An entry of the Install list. */
 export type ListingItem = {
   source: ListingSource;
-  /** The source's id (GameBanana's mod id, Brawl Mart's "id/share"). */
+  /** The source's id (GameBanana's mod id). */
   id: string;
   name: string;
   author: string;
+  /** The fighter it is for (gmCharacterKind), when the source says. */
+  kind: number | null;
   thumb: string | null;
+  /** Its screenshots, the first one first. */
+  shots: ListingShot[];
   page: string;
   downloads: number;
   likes: number;
   /** Seconds since 1970. */
   updated: number;
+  /** What our own check of the mod's file found (checked.rs), null when it isn't known. */
+  checked: ListingChecked | null;
 };
 
-export type ListingPage = { items: ListingItem[]; more: boolean };
+/** Every costume plays online; some do; they play offline only; none can be used. */
+export type ListingChecked = "verified" | "partly" | "offline" | "unusable";
+
+export type ListingPage = {
+  items: ListingItem[];
+  more: boolean;
+  /** There is a list of checked mods. */
+  checked: boolean;
+};
 
 export type ListingSort = "popular" | "new";
 
@@ -120,6 +192,13 @@ export const skinUsable = (skin: LibrarySkin) =>
 /** It plays online (library.rs SkinChecks::online): exactly the stock skeleton, sizes within online play's. */
 export const skinOnline = (skin: LibrarySkin) => skin.checks.verdict === "safe";
 
+export type AboutMod = {
+  /** The page of who made it. */
+  authorPage: string | null;
+  /** What they wrote about it: HTML, as the site has it (only ever shown as text: description_blocks.ts). */
+  description: string;
+};
+
 export type SkinsApi = {
   /** How many costumes `kind` has on the character select screen (0: none, or no card). */
   slotCount(kind: number): Promise<number>;
@@ -130,27 +209,65 @@ export type SkinsApi = {
   installHdTextures(): Promise<void>;
   cancelHdTextures(): Promise<void>;
   removeHdTextures(): Promise<void>;
-  setCustomTextures(on: boolean): Promise<void>;
+  /** Project+'s HD textures on or off. */
+  setHdTextures(on: boolean): Promise<void>;
+  /** The player's own texture packs. */
+  texturePacks(): Promise<TexturePack[]>;
+  setTexturePack(pack: TexturePack, on: boolean): Promise<void>;
+  removeTexturePack(pack: TexturePack): Promise<void>;
   onHdTexturesProgress(handle: (progress: HdTexturesProgress) => void): () => void;
   /** The library, in the order added. */
   library(): Promise<Library>;
-  /** Adds the skins in these files (.zip, or costume files). */
-  importSkins(paths: string[]): Promise<ImportResult>;
+  /**
+   * Brings in files or folders, whatever is in them (ppo-skins bring_in.rs): costume files and textures that repaint a
+   * costume become skins, other textures a texture pack of `build`, and songs the Music tab's (`music`: those first).
+   */
+  importFiles(paths: string[], build: string, music: boolean): Promise<Imported>;
+  /** Turns a skin on in Project+ as an extra costume, or off. */
   enableSkin(sha256: string, on: boolean): Promise<Library>;
   removeSkin(sha256: string): Promise<Library>;
   /** The other Brawl builds installed. */
   builds(): Promise<BrawlBuild[]>;
+  /**
+   * Whether each skin may show online in `build` (not Project+), by sha256: in the place of the costume it replaces, or
+   * would. Those that can't be used there are left out.
+   */
+  buildOnline(build: string): Promise<Record<string, boolean>>;
   /** The costumes of `build` a skin may replace. */
   replaceSlots(sha256: string, build: string): Promise<ReplaceSlot[]>;
-  /** Puts a skin in the place of a costume of `build` (`no` absent: the best one), or takes it off that build. */
+  /**
+   * Puts a skin in the place of a costume of `build` (`no` absent: the best one; Project+ needs one), or takes it off
+   * that build.
+   */
   replaceCostume(sha256: string, build: string, on: boolean, no?: number): Promise<Library>;
-  /** A picture that came with a skin (a data: URL), or null. */
-  skinPicture(sha256: string, kind: "csp" | "stc" | "bp"): Promise<string | null>;
-  /** The Install list of a fighter (gmCharacterKind), page from 1. */
-  listing(kind: number, page: number, sort: ListingSort, source: ListingSource): Promise<ListingPage>;
-  installListing(item: ListingItem): Promise<ImportResult>;
-  /** Installs a link (GameBanana, Brawl Mart, MediaFire, Dropbox, Drive, a file's) . */
-  importLink(url: string): Promise<ImportResult>;
+  /** Removes these skins. */
+  removeSkins(shas: string[]): Promise<Library>;
+  /** The pictures of these skins, of the library or of a mod looked at (its `key`). */
+  skinPictures(shas: string[], looked?: string): Promise<Record<string, SkinPictures>>;
+  /** Gives a skin a picture out of a file (PNG or JPEG). */
+  setPicture(sha256: string, kind: PictureKind, path: string): Promise<Library>;
+  /** Takes the player's picture off a skin: it has the one it came with again, or none. */
+  resetPicture(sha256: string, kind: PictureKind): Promise<Library>;
+  /** Makes these pictures of these skins, in the game; each skin's come to `onPicturesMade`. */
+  makePictures(wanted: { sha256: string; kinds: PictureKind[] }[]): Promise<void>;
+  /** A skin has the pictures asked for (`made` false: they could not be made). */
+  onPicturesMade(handle: (sha256: string, made: boolean) => void): () => void;
+  disk(): Promise<SkinsDisk>;
+  /** Deletes `SkinsDisk.cache`. */
+  clearCache(): Promise<void>;
+  /** The Install list of a fighter (gmCharacterKind; null: every fighter), of the names with `search` in them, page
+   * from 1. */
+  listing(kind: number | null, search: string, page: number, sort: ListingSort): Promise<ListingPage>;
+  /** What the site a mod is from says of it (`id`: GameBanana's mod id). */
+  aboutMod(id: string): Promise<AboutMod>;
+  /** Downloads and checks an entry without installing it. */
+  lookAtListing(item: ListingItem): Promise<LookedMod>;
+  /** Installs an entry; `shas`: only these of its skins. */
+  installListing(item: ListingItem, shas?: string[]): Promise<ImportResult>;
+  /** An entry looked at or installed is this far (0..1; null: it failed). */
+  onListingProgress(handle: (source: ListingSource, id: string, progress: number | null) => void): () => void;
+  /** Brings in a link the same way (GameBanana, MediaFire, Dropbox, Drive, a file's). */
+  importLink(url: string, build: string, music: boolean): Promise<Imported>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */
   thumbnails(shas: string[]): Promise<Record<string, string>>;
   onThumbnail(handle: (sha256: string, url: string | null) => void): () => void;

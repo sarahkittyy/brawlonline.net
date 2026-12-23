@@ -1,0 +1,63 @@
+import BlockIcon from "@mui/icons-material/Block";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import VerifiedIcon from "@mui/icons-material/Verified";
+import WifiOffIcon from "@mui/icons-material/WifiOff";
+import Tooltip from "@mui/material/Tooltip";
+import type { ListingChecked } from "@skins/types";
+import { clsx } from "clsx";
+
+import { SkinsPageMessages as Messages } from "./skins_page.messages";
+import styles from "./skins_page.module.css";
+
+/** `text`: with its words beside it (a skin's own page), else on hover. */
+type MarkProps = { text?: boolean; testId?: string };
+
+const withText = (label: string, icon: React.ReactElement, text?: boolean, tone?: string) =>
+  text ? (
+    <span className={clsx(styles.markLine, tone)}>
+      {icon}
+      {label}
+    </span>
+  ) : (
+    <Tooltip title={label}>
+      <span className={clsx(styles.mark, tone)} role="img" aria-label={label}>
+        {icon}
+      </span>
+    </Tooltip>
+  );
+
+export const VerifiedMark = ({ text }: MarkProps) =>
+  withText(Messages.verified(), <VerifiedIcon data-testid="listing-verified" />, text, styles.good);
+
+export const OfflineMark = ({ text, testId = "skin-offline-only" }: MarkProps) =>
+  withText(Messages.offlineOnly(), <WifiOffIcon data-testid={testId} />, text, styles.warn);
+
+export const UnusableMark = ({ text, testId = "skin-unusable" }: MarkProps) =>
+  withText(Messages.cantUse(), <BlockIcon data-testid={testId} />, text, styles.bad);
+
+/** Only this machine shows the player's skins, and plays their music. */
+export const ClientSideMark = ({ text, music }: MarkProps & { music?: boolean }) =>
+  withText(
+    music ? Messages.onlyYouHear() : Messages.clientSide(),
+    <PersonOutlineIcon data-testid="skin-client-side" />,
+    text,
+  );
+
+/** Turned on or off since the page opened: it changes at the next game start. */
+export const NextStartMark = ({ name, text }: MarkProps & { name: string }) =>
+  withText(Messages.nextStart(name), <RestartAltIcon data-testid="skin-next-start" />, text, styles.accent);
+
+/** What our own check found of a mod in the list. */
+export const CheckedMark = ({ checked, text }: MarkProps & { checked: ListingChecked | null }) => {
+  switch (checked) {
+    case "verified":
+      return <VerifiedMark text={text} />;
+    case "offline":
+      return <OfflineMark text={text} testId="listing-offline" />;
+    case "unusable":
+      return <UnusableMark text={text} testId="listing-unusable" />;
+    default: // (partly: opening the mod shows which costumes)
+      return null;
+  }
+};

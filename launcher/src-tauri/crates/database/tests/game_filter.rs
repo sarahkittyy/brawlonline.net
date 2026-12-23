@@ -96,3 +96,10 @@ fn lists_nothing_for_a_game_no_replay_is_of() {
     assert_eq!(games.listed(&["vbrawl-v4"]), [] as [&str; 0]);
     assert_eq!(games.listed(&["no-such-game"]), [] as [&str; 0]);
 }
+
+#[test]
+fn lists_the_games_of_the_files_named() {
+    let games = Games::new();
+    assert_eq!(games.names(json!({ "type": "fileName", "fileNames": ["rex", "pplus", "gone"] })), ["pplus", "rex"]);
+    assert_eq!(games.names(json!({ "type": "fileName", "fileNames": [] })), [] as [&str; 0]);
+}

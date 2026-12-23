@@ -5,9 +5,10 @@
 //! as Project+ ships it LZ77-compressed (type 0x11) or plain. What is checked:
 //!
 //! - sizes, from what the game's memory holds (docs/design/skins-library.md §11): the file as stored
-//!   at most [`MAX_STORED`] (it is copied whole into the Network heap to be unpacked), unpacked at
-//!   most [`max_unpacked`] of its fighter (the room beside the fighter's own files in its port's
-//!   fighter resource heap);
+//!   at most [`MAX_STORED`] (it is copied whole into the Network heap to be unpacked), unpacked and
+//!   with its models built at most [`max_memory`] of its fighter (the room beside the fighter's own
+//!   files in its port's fighter resource heap; over it the fighter is not drawn, and online the
+//!   game goes another way than on the other machines);
 //! - LZ77 0x10/0x11: inflated with bounds, the output exactly the header's size, the input used up
 //!   but for a little padding;
 //! - the ARC: at most [`MAX_ENTRIES`] entries, each inside the file; an entry is empty, a BRRES, or
@@ -20,10 +21,13 @@
 //!   the same model, no loops.
 //!
 //! The skeleton of each model is kept as canonical bytes ([`Model::skeleton`]): bone names,
-//! parents, transform flags, billboard mode, scale/rotation/translation and both matrices, so a
-//! check can require a skin to have exactly the stock skeleton of the costume it stands in for.
-//! Mesh, materials and textures may differ; the bones' bounding boxes and visibility bits (which
-//! follow the mesh) are left out.
+//! parents, transform flags, billboard mode and scale/rotation/translation, so a
+//! check can require a skin to have exactly the stock skeleton of the costume it stands in for, and with
+//! it the same scaling rule ([`Model::scaling_rule`]) and an order of placing the bones that says the same
+//! as they do ([`Model::order`]).
+//! Mesh, materials and textures may differ, and so may what of a bone's record follows the mesh: its
+//! bounding box, visibility bits and bind matrices (blended vertices are drawn by them; the bones
+//! themselves are placed by their values and the animations).
 //!
 //! What this does not prove: that every field of a model the game reads (materials, shaders, the
 //! objects' display lists) is sane. It bounds what can be wrong.
@@ -36,77 +40,76 @@ use std::fmt;
 /// test_skin_big_online.py); this leaves about 90 KiB of it online for what the plugin may add later.
 /// P+ 3.2.1's largest stock costume, `FitSamus27.pac`, is 1,096,170 bytes.
 pub const MAX_STORED: usize = 0x12_C000;
-/// The largest a costume may unpack to for each fighter (Masquerade cosmetic id): the fighter's
-/// costume and its resident files (moveset, motions, effects) share the port's fighter resource heap
-/// of 0x553400 bytes. Measured in P+ 3.2.1 matches of four (harness tests/test_skin_memory.py):
-/// the room is costume 0's unpacked size plus the heap's free block with it loaded, the least seen
-/// (items on or off; the results screen keeps the match's heaps). The limit is the room less
-/// 64 KiB, and never less than the fighter's largest stock costume (which P+ itself loads); Kirby's
-/// room depends on the other fighters (what Kirby copies), so its limit is its largest stock
-/// costume.
-const FIGHTER_MAX_UNPACKED: [usize; 43] = [
-    2_042_816, //  0 mario: room 2_108_352, largest stock 902_720
-    1_771_040, //  1 donkey: room 1_836_576, largest stock 1_330_336
-    2_051_584, //  2 link: room 2_117_120, largest stock 1_111_200
-    1_947_552, //  3 samus: room 2_013_088, largest stock 1_567_072
-    2_252_032, //  4 szerosuit: room 2_317_568, largest stock 1_170_464
-    2_305_024, //  5 yoshi: room 2_370_560, largest stock 961_504
-    603_168, //  6 kirby: room 709_312, largest stock 603_168
-    1_329_088, //  7 fox: room 1_390_112, largest stock 1_329_088
-    1_689_600, //  8 pikachu: room 1_755_136, largest stock 850_848
-    2_304_256, //  9 luigi: room 2_369_792, largest stock 1_124_128
-    1_627_488, // 10 captain: room 1_693_024, largest stock 1_357_984
-    1_533_472, // 11 ness: room 1_599_008, largest stock 1_216_160
-    1_860_320, // 12 koopa: room 1_925_856, largest stock 781_472
-    1_003_488, // 13 peach: room 1_069_024, largest stock 974_272
-    1_056_160, // 14 zelda: room 1_121_696, largest stock 759_968
-    2_229_792, // 15 sheik: room 2_295_328, largest stock 1_363_616
-    2_542_144, // 16 popo: room 2_607_680, largest stock 1_110_720
-    1_913_184, // 17 marth: room 1_978_720, largest stock 1_140_896
-    3_122_848, // 18 gamewatch: room 3_188_384, largest stock 1_384_832
-    1_951_840, // 19 falco: room 2_017_376, largest stock 1_292_736
-    1_120_224, // 20 ganon: room 1_185_760, largest stock 1_073_824
-    1_236_672, // 21 wario: room 1_282_976, largest stock 1_236_672
-    2_058_240, // 22 metaknight: room 2_123_776, largest stock 1_187_456
-    1_389_408, // 23 pit: room 1_454_944, largest stock 1_099_232
-    2_482_208, // 24 pikmin: room 2_547_744, largest stock 1_669_440
-    1_188_448, // 25 lucas: room 1_253_984, largest stock 1_082_144
-    1_417_824, // 26 diddy: room 1_483_360, largest stock 848_928
+/// The most a costume of each fighter (Masquerade cosmetic id) may take of its port's fighter resource
+/// heap ([`Costume::memory`]): 0x553400 bytes shared with the fighter's resident files (moveset, motions,
+/// effects). Measured in P+ 3.2.1 matches of four (harness tests/test_skin_memory.py): the room is what
+/// costume 0 takes plus the heap's free block with it loaded, the least seen (items on or off; the
+/// results screen keeps the match's heaps). The limit is the room less 16 KiB, and never less than the
+/// fighter's largest stock costume takes (which P+ itself loads; Sonic's leaves 22 KB). Kirby's room
+/// depends on the other fighters (what Kirby copies), so there it is less 64 KiB.
+const FIGHTER_MEMORY: [usize; 43] = [
+    2_261_152, //  0 mario: room 2_277_560, largest stock 1_092_376
+    1_992_064, //  1 donkey: room 2_008_472, largest stock 1_533_384
+    2_303_488, //  2 link: room 2_319_872, largest stock 1_313_952
+    2_237_728, //  3 samus: room 2_254_120, largest stock 1_885_496
+    2_537_504, //  4 szerosuit: room 2_553_888, largest stock 1_406_784
+    2_555_488, //  5 yoshi: room 2_571_896, largest stock 1_181_296
+    787_616, //  6 kirby: room 853_176, largest stock 745_424
+    1_661_920, //  7 fox: room 1_678_304, largest stock 1_617_280
+    1_870_400, //  8 pikachu: room 1_886_800, largest stock 1_000_168
+    2_529_920, //  9 luigi: room 2_546_312, largest stock 1_300_648
+    1_865_408, // 10 captain: room 1_881_808, largest stock 1_546_768
+    1_777_664, // 11 ness: room 1_794_064, largest stock 1_411_216
+    2_121_696, // 12 koopa: room 2_138_080, largest stock 993_696
+    1_253_216, // 13 peach: room 1_269_608, largest stock 1_192_824
+    1_296_768, // 14 zelda: room 1_313_168, largest stock 951_440
+    2_441_696, // 15 sheik: room 2_458_080, largest stock 1_526_368
+    2_839_936, // 16 popo: room 2_856_320, largest stock 1_369_072
+    2_220_576, // 17 marth: room 2_236_984, largest stock 1_366_992
+    3_690_144, // 18 gamewatch: room 3_706_544, largest stock 1_947_528
+    2_242_944, // 19 falco: room 2_259_352, largest stock 1_534_712
+    1_321_184, // 20 ganon: room 1_337_592, largest stock 1_258_784
+    1_416_544, // 21 wario: room 1_430_744, largest stock 1_416_544
+    2_341_280, // 22 metaknight: room 2_357_688, largest stock 1_426_488
+    1_759_648, // 23 pit: room 1_776_056, largest stock 1_420_344
+    2_654_688, // 24 pikmin: room 2_671_080, largest stock 1_860_152
+    1_393_664, // 25 lucas: room 1_410_056, largest stock 1_238_216
+    1_638_400, // 26 diddy: room 1_654_800, largest stock 1_014_192
     0, // 27 Pokémon Trainer: none in Project+
-    1_932_864, // 28 pokelizardon: room 1_998_400, largest stock 685_600
-    1_828_128, // 29 pokezenigame: room 1_893_664, largest stock 715_680
-    2_294_272, // 30 pokefushigisou: room 2_359_808, largest stock 700_544
-    1_348_544, // 31 dedede: room 1_414_080, largest stock 1_067_072
-    1_667_616, // 32 lucario: room 1_689_568, largest stock 1_667_616
-    2_201_120, // 33 ike: room 2_266_656, largest stock 1_520_160
-    2_951_616, // 34 robot: room 3_017_152, largest stock 1_385_088
-    2_641_792, // 35 purin: room 2_707_328, largest stock 620_192
-    1_468_480, // 36 toonlink: room 1_534_016, largest stock 971_552
-    1_578_240, // 37 wolf: room 1_643_776, largest stock 1_419_584
-    1_062_624, // 38 snake: room 1_128_160, largest stock 890_784
-    944_672, // 39 sonic: room 974_528, largest stock 944_672
-    1_839_648, // 40 mewtwo: room 1_905_184, largest stock 1_112_736
-    1_307_584, // 41 roy: room 1_373_120, largest stock 1_003_808
-    1_272_224, // 42 knuckles: room 1_337_760, largest stock 1_016_736
+    2_093_216, // 28 pokelizardon: room 2_109_608, largest stock 862_640
+    1_994_368, // 29 pokezenigame: room 2_010_776, largest stock 837_792
+    2_500_256, // 30 pokefushigisou: room 2_516_640, largest stock 861_888
+    1_642_816, // 31 dedede: room 1_659_200, largest stock 1_312_192
+    1_888_256, // 32 lucario: room 1_904_656, largest stock 1_882_704
+    2_532_256, // 33 ike: room 2_548_656, largest stock 1_823_208
+    3_171_904, // 34 robot: room 3_188_304, largest stock 1_654_688
+    2_782_976, // 35 purin: room 2_799_360, largest stock 716_512
+    1_645_664, // 36 toonlink: room 1_662_056, largest stock 1_149_592
+    1_939_712, // 37 wolf: room 1_956_112, largest stock 1_731_920
+    1_365_568, // 38 snake: room 1_381_960, largest stock 1_144_584
+    1_226_304, // 39 sonic: room 1_242_688, largest stock 1_220_304
+    2_029_440, // 40 mewtwo: room 2_045_832, largest stock 1_292_176
+    1_594_240, // 41 roy: room 1_610_632, largest stock 1_276_200
+    1_577_888, // 42 knuckles: room 1_594_296, largest stock 1_275_072
 ];
-/// The largest any costume may unpack to ([`FIGHTER_MAX_UNPACKED`]'s largest), the bound of
-/// [`check_costume`] when the fighter isn't known.
-pub const MAX_UNPACKED: usize = {
+/// The most any costume may take ([`FIGHTER_MEMORY`]'s largest), the bound of [`check_costume`] when the
+/// fighter isn't known.
+pub const MAX_MEMORY: usize = {
     let mut max = 0;
     let mut i = 0;
-    while i < FIGHTER_MAX_UNPACKED.len() {
-        if FIGHTER_MAX_UNPACKED[i] > max {
-            max = FIGHTER_MAX_UNPACKED[i];
+    while i < FIGHTER_MEMORY.len() {
+        if FIGHTER_MEMORY[i] > max {
+            max = FIGHTER_MEMORY[i];
         }
         i += 1;
     }
     max
 };
 
-/// The largest a costume of the fighter with Masquerade cosmetic id `cosmetic` may unpack to; None
-/// for an id that is no fighter.
-pub fn max_unpacked(cosmetic: u8) -> Option<usize> {
-    FIGHTER_MAX_UNPACKED.get(usize::from(cosmetic)).copied().filter(|&n| n > 0)
+/// The most a costume of the fighter with Masquerade cosmetic id `cosmetic` may take of its memory
+/// ([`Costume::memory`]); None for an id that is no fighter.
+pub fn max_memory(cosmetic: u8) -> Option<usize> {
+    FIGHTER_MEMORY.get(usize::from(cosmetic)).copied().filter(|&n| n > 0)
 }
 /// Stock costumes have up to 68 entries (Pokémon Trainer's).
 pub const MAX_ENTRIES: usize = 256;
@@ -123,6 +126,8 @@ const KINDS: [&[u8; 4]; 10] =
     [b"MDL0", b"TEX0", b"PLT0", b"CHR0", b"CLR0", b"SRT0", b"PAT0", b"VIS0", b"SHP0", b"SCN0"];
 /// MDL0 version 9 (every stock costume's) has 11 sections; the bones are section 1.
 const MDL0_SECTIONS: usize = 11;
+/// Where such a model's info block is: after the header, the sections' offsets and its name.
+pub const MDL0_INFO: usize = 0x10 + MDL0_SECTIONS * 4 + 4;
 const BONE_SIZE: usize = 0xD0;
 
 /// Why a file is refused.
@@ -130,8 +135,10 @@ const BONE_SIZE: usize = 0xD0;
 pub enum Refusal {
     /// The stored file is larger than [`MAX_STORED`] (its size).
     TooLarge(usize),
-    /// Unpacked larger than [`MAX_UNPACKED`] or than the caller's limit (its unpacked size).
+    /// Unpacked larger than [`MAX_MEMORY`] or than the caller's limit (its unpacked size).
     UnpackedTooLarge(usize),
+    /// Unpacked it would fit, but not with its models built ([`Costume::memory`]).
+    ModelTooLarge(usize),
     /// The LZ77 stream is broken.
     Compression(&'static str),
     /// Not an ARC archive (after inflating).
@@ -147,6 +154,7 @@ impl fmt::Display for Refusal {
         match self {
             Refusal::TooLarge(n) => write!(f, "the file is {n} bytes, more than {MAX_STORED}"),
             Refusal::UnpackedTooLarge(n) => write!(f, "the costume unpacks to {n} bytes, more than allowed"),
+            Refusal::ModelTooLarge(n) => write!(f, "the costume takes {n} bytes with its model built, more than allowed"),
             Refusal::Compression(why) => write!(f, "the compression is broken: {why}"),
             Refusal::NotArc => write!(f, "not a costume file (no ARC archive)"),
             Refusal::Malformed(why) => write!(f, "malformed: {why}"),
@@ -166,6 +174,14 @@ pub struct Model {
     pub bones: usize,
     /// The skeleton's canonical bytes (see the crate's doc).
     pub skeleton: Vec<u8>,
+    /// How a bone's scale reaches its children (0 as it is, 1 Softimage's, 2 Maya's): with animations
+    /// that scale bones, another rule puts the bones elsewhere.
+    pub scaling_rule: u32,
+    /// The order the game places the bones in (NodeTree) says what their records say; else how not. (Not
+    /// looked at for a shadow.)
+    pub order: Result<(), String>,
+    /// Bytes the game takes to build it ([`built_size`]).
+    pub built: usize,
 }
 
 /// A costume that passed the checks.
@@ -182,6 +198,12 @@ pub struct Costume {
 }
 
 impl Costume {
+    /// Bytes it takes of the fighter's heap in a match: the unpacked file and its built models (the
+    /// shadows' are built elsewhere).
+    pub fn memory(&self) -> usize {
+        self.unpacked + self.models.iter().filter(|m| !is_shadow(&m.name)).map(|m| m.built).sum::<usize>()
+    }
+
     /// The bone names and parents of every model as one string of bytes, for a server to keep a
     /// hash of (what skeleton a skin has, without the card to compare it with).
     pub fn skeleton_bytes(&self) -> Vec<u8> {
@@ -196,6 +218,11 @@ impl Costume {
     }
 }
 
+/// A shadow's model, by its name ("FitMarioShd", "WpnFoxBlasterShd").
+pub fn is_shadow(model: &str) -> bool {
+    model.contains("Shd")
+}
+
 /// The unpacked size an LZ77-compressed costume's header gives; None for anything else (a plain
 /// ARC's unpacked size is its file size). Reads only the first 8 bytes.
 pub fn unpacked_size(head: &[u8]) -> Option<usize> {
@@ -207,35 +234,39 @@ pub fn unpacked_size(head: &[u8]) -> Option<usize> {
 
 /// Checks `bytes` (a costume file as the game loads it) with the global limits (any fighter's).
 pub fn check_costume(bytes: &[u8]) -> Result<Costume, Refusal> {
-    check_costume_within(bytes, MAX_UNPACKED)
+    check_costume_within(bytes, MAX_MEMORY)
 }
 
 /// Checks `bytes`, a costume of the fighter with Masquerade cosmetic id `cosmetic`, with that
-/// fighter's unpacked limit ([`max_unpacked`]); a costume of an id that is no fighter is refused.
+/// fighter's limit ([`max_memory`]); a costume of an id that is no fighter is refused.
 pub fn check_costume_for(bytes: &[u8], cosmetic: u8) -> Result<Costume, Refusal> {
-    let max = max_unpacked(cosmetic).ok_or_else(|| bad(format!("{cosmetic} is not a fighter")))?;
+    let max = max_memory(cosmetic).ok_or_else(|| bad(format!("{cosmetic} is not a fighter")))?;
     check_costume_within(bytes, max)
 }
 
-/// [`check_costume`] with a lower unpacked limit. `max_unpacked` above [`MAX_UNPACKED`] counts as
-/// [`MAX_UNPACKED`].
-pub fn check_costume_within(bytes: &[u8], max_unpacked: usize) -> Result<Costume, Refusal> {
-    let max_unpacked = max_unpacked.min(MAX_UNPACKED);
+/// [`check_costume`] with a lower limit of what it may take ([`Costume::memory`]). `max` above
+/// [`MAX_MEMORY`] counts as [`MAX_MEMORY`].
+pub fn check_costume_within(bytes: &[u8], max: usize) -> Result<Costume, Refusal> {
+    let max = max.min(MAX_MEMORY);
     if bytes.len() > MAX_STORED {
         return Err(Refusal::TooLarge(bytes.len()));
     }
     let compressed = matches!(bytes.first(), Some(0x10 | 0x11));
     let inflated;
     let arc: &[u8] = if compressed {
-        inflated = inflate(bytes, max_unpacked)?;
+        inflated = inflate(bytes, max)?;
         &inflated
     } else {
-        if bytes.len() > max_unpacked {
+        if bytes.len() > max {
             return Err(Refusal::UnpackedTooLarge(bytes.len()));
         }
         bytes
     };
-    Ok(Costume { stored: bytes.len(), compressed, ..check_unpacked(arc)? })
+    let costume = Costume { stored: bytes.len(), compressed, ..check_unpacked(arc)? };
+    match costume.memory() {
+        n if n > max => Err(Refusal::ModelTooLarge(n)),
+        _ => Ok(costume),
+    }
 }
 
 /// The checks of an unpacked costume (an ARC) alone, whatever its sizes: for a caller that has its own
@@ -261,6 +292,12 @@ pub fn same_skeletons(skin: &Costume, stock: &Costume) -> Result<(), String> {
         if a.skeleton != b.skeleton {
             let bone = first_different_bone(&a.skeleton, &b.skeleton);
             return Err(format!("model {} ({}): bone {} differs from the stock costume's", i + 1, a.name, bone));
+        }
+        if let Err(e) = &a.order {
+            return Err(format!("model {} ({}): {e}", i + 1, a.name));
+        }
+        if a.scaling_rule != b.scaling_rule {
+            return Err(format!("model {} ({}) scales its bones by rule {}, the stock costume's by {}", i + 1, a.name, a.scaling_rule, b.scaling_rule));
         }
     }
     if skin.misc != stock.misc {
@@ -515,9 +552,7 @@ fn check_brres(b: &[u8], entry: usize, models: &mut Vec<Model>) -> Result<(), St
             }
             let sub = &b[f..f + size];
             let r = match &tag {
-                b"MDL0" => check_mdl0(sub, (b, f)).map(|(bones, skeleton)| {
-                    models.push(Model { entry, name: name.clone(), bones, skeleton });
-                }),
+                b"MDL0" => check_mdl0(sub, (b, f), is_shadow(&name)).map(|m| models.push(Model { entry, name: name.clone(), ..m })),
                 b"TEX0" => check_tex0(sub),
                 b"PLT0" => check_plt0(sub),
                 _ => Ok(()),
@@ -596,20 +631,21 @@ fn check_plt0(p: &[u8]) -> Result<(), String> {
 // MDL0
 
 /// Each bone's canonical record after its name: parent index (i32), transform flags (u32),
-/// billboard mode (u32), scale/rotation/translation (0x24) and both matrices (0x60).
-const BONE_FIXED: usize = 4 + 4 + 4 + 0x24 + 0x60;
+/// billboard mode (u32) and scale/rotation/translation (0x24).
+const BONE_FIXED: usize = 4 + 4 + 4 + 0x24;
 /// Bone flags that change how it transforms (the higher ones follow the mesh: visible, has geometry,
 /// has a billboard parent).
 const BONE_TRANSFORM_FLAGS: u32 = 0xFF;
 
-/// Checks a model; its bone count and canonical skeleton.
-fn check_mdl0(m: &[u8], brres: (&[u8], usize)) -> Result<(usize, Vec<u8>), String> {
+/// Checks a model; what is kept of it (its entry and name are the caller's to fill in).
+fn check_mdl0(m: &[u8], brres: (&[u8], usize), shadow: bool) -> Result<Model, String> {
     let version = u32_at(m, 8).unwrap_or(0);
     if version != 9 {
         return Err(format!("model version {version} (costumes are version 9)"));
     }
-    let mut bones = Vec::new();
-    for section in 0..MDL0_SECTIONS {
+    let (mut bones, mut tree) = (Vec::new(), None);
+    let mut lists: [Vec<usize>; MDL0_SECTIONS] = Default::default();
+    for (section, list) in lists.iter_mut().enumerate() {
         let off = i32_at(m, 0x10 + section * 4).ok_or("short header")?;
         if off == 0 {
             continue;
@@ -618,7 +654,8 @@ fn check_mdl0(m: &[u8], brres: (&[u8], usize)) -> Result<(usize, Vec<u8>), Strin
         let entries = group(m, g, brres).map_err(|e| format!("section {section}: {e}"))?;
         for (name, at) in &entries {
             match section {
-                // Definitions: byte code (bounds only).
+                // Definitions: byte code (bounds only, but for the bones' order).
+                0 if name == "NodeTree" => tree = Some(*at),
                 0 => {}
                 // Textures and palettes: lists of (material, reference) offsets.
                 9 | 10 => {
@@ -640,6 +677,7 @@ fn check_mdl0(m: &[u8], brres: (&[u8], usize)) -> Result<(usize, Vec<u8>), Strin
                 }
             }
         }
+        *list = entries.iter().map(|e| e.1).collect();
         if section == 1 {
             bones = entries;
         }
@@ -650,10 +688,81 @@ fn check_mdl0(m: &[u8], brres: (&[u8], usize)) -> Result<(usize, Vec<u8>), Strin
     if bones.len() > MAX_BONES {
         return Err(format!("{} bones", bones.len()));
     }
-    skeleton(m, &bones, brres)
+    let bones = bones_by_number(m, &bones, brres)?;
+    // (Two of Peach's stock shadows have an order that isn't their bones': nothing but the picture goes
+    // by a shadow's.)
+    let order = if shadow { Ok(()) } else { tree.ok_or("no order to place its bones in".into()).and_then(|at| check_tree(m, at, &bones)) };
+    let scaling_rule = u32_at(m, MDL0_INFO + 8).filter(|&r| r <= 2).ok_or("its scaling rule")?;
+    Ok(Model { entry: 0, name: String::new(), bones: bones.len(), skeleton: skeleton(m, &bones), scaling_rule, order, built: built_size(m, &lists)? })
 }
 
-fn skeleton(m: &[u8], bones: &[(String, usize)], brres: (&[u8], usize)) -> Result<(usize, Vec<u8>), String> {
+/// What the game takes of the fighter's heap to build a model, beside the file: a copy of every
+/// vertex, normal and colour list the objects use, each matrix twice (in the world and as seen) with what the
+/// normals and environment maps need of it, and a copy of each material. Measured in matches of four
+/// with 34 skins of Sonic, Mario, Marth and Link (docs/design/skins-library.md §11.1): never over
+/// this, and at most 1 KiB under.
+fn built_size(m: &[u8], lists: &[Vec<usize>; MDL0_SECTIONS]) -> Result<usize, String> {
+    const PER_MATRIX: usize = 136;
+    const PER_MATRIX_MAPPED: usize = 48;
+    const PER_MATERIAL: usize = 1200;
+    const MORE: usize = 1024;
+    let matrices = u32_at(m, MDL0_INFO + 0x1C).filter(|&n| n <= 0x1_0000).ok_or("its number of matrices")? as usize;
+    let mapped = m.get(MDL0_INFO + 0x21).is_some_and(|&f| f != 0);
+    let mut size = MORE + matrices * (PER_MATRIX + if mapped { PER_MATRIX_MAPPED } else { 0 }) + lists[6].len() * PER_MATERIAL;
+    // Positions, normals, two colours: where an object names the list, and the section it is in.
+    for (section, fields) in [(2, &[0x48][..]), (3, &[0x4A]), (4, &[0x4C, 0x4E])] {
+        for &list in &lists[section] {
+            let id = u32_at(m, list + 0x10).ok_or("a list is outside")?;
+            if lists[8].iter().any(|o| fields.iter().any(|f| u16_at(m, o + f).map(u32::from) == Some(id))) {
+                size += u32_at(m, list).unwrap_or(0) as usize;
+            }
+        }
+    }
+    Ok(size)
+}
+
+/// The bones' order (byte code): the game places each bone at its turn, from the matrix of the parent
+/// this list gives it, which must be the one its record has. Every bone has one turn, after its
+/// parent's.
+fn check_tree(m: &[u8], mut at: usize, bones: &[Bone]) -> Result<(), String> {
+    let mut placed = vec![false; bones.len()];
+    loop {
+        match *m.get(at).ok_or("the bones' order runs outside")? {
+            0 => at += 1,
+            1 => break,
+            2 => {
+                let (bone, from) = u16_at(m, at + 1).zip(u16_at(m, at + 3)).ok_or("the bones' order runs outside")?;
+                let b = bones.get(usize::from(bone)).ok_or(format!("the bones' order has a bone {bone}"))?;
+                if std::mem::replace(&mut placed[usize::from(bone)], true) {
+                    return Err(format!("the bones' order has bone {bone} twice"));
+                }
+                // (A root has no parent to be placed from.)
+                if let Ok(p) = usize::try_from(b.parent) {
+                    if bones[p].matrix != i32::from(from) || !placed[p] {
+                        return Err(format!("the bones' order places bone {bone} from another than its parent"));
+                    }
+                }
+                at += 5;
+            }
+            c => return Err(format!("the bones' order has a command {c}")),
+        }
+    }
+    match placed.iter().position(|p| !p) {
+        Some(i) => Err(format!("the bones' order leaves out bone {i}")),
+        None => Ok(()),
+    }
+}
+
+/// A bone's record.
+struct Bone<'a> {
+    at: usize,
+    name: &'a [u8],
+    parent: i32,
+    /// The number of its matrix, which the mesh and its children go by.
+    matrix: i32,
+}
+
+fn bones_by_number<'a>(m: &[u8], bones: &[(String, usize)], brres: (&'a [u8], usize)) -> Result<Vec<Bone<'a>>, String> {
     let n = bones.len();
     // index -> (bone offset, its name)
     let mut by_index: Vec<Option<(usize, &[u8])>> = vec![None; n];
@@ -694,18 +803,28 @@ fn skeleton(m: &[u8], bones: &[(String, usize)], brres: (&[u8], usize)) -> Resul
             at = parents[at as usize];
         }
     }
-    let mut out = Vec::with_capacity(n * (16 + BONE_FIXED));
-    for (i, b) in by_index.iter().enumerate() {
-        let (at, name) = b.expect("checked above");
-        out.extend_from_slice(name);
+    let mut matrices: Vec<i32> = offsets.iter().map(|at| i32_at(m, at + 0x10).unwrap_or(-1)).collect();
+    let out = by_index.iter().zip(&parents).zip(&matrices).filter_map(|((b, &parent), &matrix)| b.map(|(at, name)| Bone { at, name, parent, matrix })).collect();
+    matrices.sort_unstable();
+    if matrices.first().is_none_or(|&i| i < 0) || matrices.windows(2).any(|w| w[0] == w[1]) {
+        return Err("two bones with one matrix".into());
+    }
+    Ok(out)
+}
+
+/// The canonical bytes of a model's bones (the crate's doc).
+fn skeleton(m: &[u8], bones: &[Bone]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bones.len() * (16 + BONE_FIXED));
+    for b in bones {
+        let at = b.at;
+        out.extend_from_slice(b.name);
         out.push(0);
-        out.extend_from_slice(&parents[i].to_be_bytes());
+        out.extend_from_slice(&b.parent.to_be_bytes());
         out.extend_from_slice(&(u32_at(m, at + 0x14).unwrap_or(0) & BONE_TRANSFORM_FLAGS).to_be_bytes());
         out.extend_from_slice(&u32_at(m, at + 0x18).unwrap_or(0).to_be_bytes());
         out.extend_from_slice(&m[at + 0x20..at + 0x44]);
-        out.extend_from_slice(&m[at + 0x70..at + 0xD0]);
     }
-    Ok((n, out))
+    out
 }
 
 #[cfg(any(test, feature = "fixtures"))]

@@ -2,17 +2,24 @@ import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
+  AboutMod,
   BrawlBuild,
   HdTexturesProgress,
   HdTexturesState,
+  Imported,
   ImportResult,
   Library,
   ListingPage,
   ListingSort,
   ListingSource,
+  LookedMod,
+  PictureKind,
   ReplaceSlot,
+  SkinPictures,
   SkinPreviewRequest,
   SkinPreviewResult,
+  SkinsDisk,
+  TexturePack,
 } from "./types";
 
 export const ipc_skinsSlotCount = makeEndpoint.main("skins_slotCount", <{ kind: number }>_, <{ count: number }>_);
@@ -37,9 +44,18 @@ export const ipc_skinsHdCancel = makeEndpoint.main("skins_hdCancel", <EmptyPaylo
 
 export const ipc_skinsHdRemove = makeEndpoint.main("skins_hdRemove", <EmptyPayload>_, <SuccessPayload>_);
 
-export const ipc_skinsSetCustomTextures = makeEndpoint.main(
-  "skins_setCustomTextures",
-  <{ on: boolean }>_,
+/** `folder` empty: Project+'s HD textures. */
+export const ipc_skinsTextureSet = makeEndpoint.main(
+  "skins_textureSet",
+  <{ folder: string; name: string; on: boolean }>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_skinsTextures = makeEndpoint.main("skins_textures", <EmptyPayload>_, <{ packs: TexturePack[] }>_);
+
+export const ipc_skinsTextureRemove = makeEndpoint.main(
+  "skins_textureRemove",
+  <{ folder: string; name: string }>_,
   <SuccessPayload>_,
 );
 
@@ -49,8 +65,8 @@ export const ipc_skinsLibrary = makeEndpoint.main("skins_library", <EmptyPayload
 
 export const ipc_skinsLibraryImport = makeEndpoint.main(
   "skins_libraryImport",
-  <{ paths: string[] }>_,
-  <{ result: ImportResult }>_,
+  <{ paths: string[]; build: string; music: boolean }>_,
+  <{ result: ImportResult } & Omit<Imported, keyof ImportResult>>_,
 );
 
 export const ipc_skinsLibraryEnable = makeEndpoint.main(
@@ -62,6 +78,12 @@ export const ipc_skinsLibraryEnable = makeEndpoint.main(
 export const ipc_skinsLibraryRemove = makeEndpoint.main("skins_libraryRemove", <{ sha256: string }>_, <Library>_);
 
 export const ipc_skinsBuilds = makeEndpoint.main("skins_builds", <EmptyPayload>_, <{ builds: BrawlBuild[] }>_);
+
+export const ipc_skinsBuildOnline = makeEndpoint.main(
+  "skins_buildOnline",
+  <{ build: string }>_,
+  <{ online: Record<string, boolean> }>_,
+);
 
 export const ipc_skinsReplaceSlots = makeEndpoint.main(
   "skins_replaceSlots",
@@ -75,28 +97,60 @@ export const ipc_skinsReplace = makeEndpoint.main(
   <Library>_,
 );
 
-export const ipc_skinsLibraryPicture = makeEndpoint.main(
-  "skins_libraryPicture",
-  <{ sha256: string; kind: string }>_,
-  <{ url: string | null }>_,
+export const ipc_skinsLibraryClear = makeEndpoint.main("skins_libraryClear", <{ shas: string[] }>_, <Library>_);
+
+export const ipc_skinsLibraryPictures = makeEndpoint.main(
+  "skins_libraryPictures",
+  <{ shas: string[]; looked?: string }>_,
+  <{ pictures: Record<string, SkinPictures> }>_,
 );
+
+export const ipc_skinsPictureSet = makeEndpoint.main(
+  "skins_pictureSet",
+  <{ sha256: string; kind: PictureKind; path: string }>_,
+  <Library>_,
+);
+
+export const ipc_skinsPictureReset = makeEndpoint.main(
+  "skins_pictureReset",
+  <{ sha256: string; kind: PictureKind }>_,
+  <Library>_,
+);
+
+export const ipc_skinsPicturesMake = makeEndpoint.main(
+  "skins_picturesMake",
+  <{ wanted: { sha256: string; kinds: PictureKind[] }[] }>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_skinsDisk = makeEndpoint.main("skins_disk", <EmptyPayload>_, <SkinsDisk>_);
+
+export const ipc_skinsClearCache = makeEndpoint.main("skins_clearCache", <EmptyPayload>_, <SuccessPayload>_);
 
 export const ipc_skinsListing = makeEndpoint.main(
   "skins_listing",
-  <{ kind: number; page: number; sort: ListingSort; source: ListingSource }>_,
+  <{ kind: number | null; search: string; page: number; sort: ListingSort }>_,
   <{ page: ListingPage }>_,
+);
+
+export const ipc_skinsAboutMod = makeEndpoint.main("skins_aboutMod", <{ id: string }>_, <{ about: AboutMod }>_);
+
+export const ipc_skinsListingLook = makeEndpoint.main(
+  "skins_listingLook",
+  <{ id: string; name: string; author?: string }>_,
+  <LookedMod>_,
 );
 
 export const ipc_skinsListingInstall = makeEndpoint.main(
   "skins_listingInstall",
-  <{ source: ListingSource; id: string; name: string; author?: string }>_,
+  <{ id: string; name: string; author?: string; shas?: string[] }>_,
   <{ result: ImportResult }>_,
 );
 
 export const ipc_skinsImportLink = makeEndpoint.main(
   "skins_importLink",
-  <{ url: string }>_,
-  <{ result: ImportResult }>_,
+  <{ url: string; build: string; music: boolean }>_,
+  <{ result: ImportResult } & Omit<Imported, keyof ImportResult>>_,
 );
 
 export const ipc_skinsThumbs = makeEndpoint.main(
@@ -110,6 +164,18 @@ export const ipc_skinsThumbs = makeEndpoint.main(
 export const ipc_skinsThumbReadyEvent = makeEndpoint.renderer(
   "skins_thumbReady",
   <{ sha256: string; url: string | null }>_,
+);
+
+/** The pictures asked for of a skin are made, or could not be. */
+export const ipc_skinsPicturesMadeEvent = makeEndpoint.renderer(
+  "skins_picturesMade",
+  <{ sha256: string; made: boolean }>_,
+);
+
+/** How much of an entry being looked at or installed is downloaded and checked (0..1; null: it failed). */
+export const ipc_skinsListingProgressEvent = makeEndpoint.renderer(
+  "skins_listingProgress",
+  <{ source: ListingSource; id: string; progress: number | null }>_,
 );
 
 export const ipc_skinsHdProgressEvent = makeEndpoint.renderer("skins_hdProgress", <{ progress: HdTexturesProgress }>_);

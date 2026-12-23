@@ -18,7 +18,8 @@ import { importSongs } from "./music_store";
 import { PlayButton } from "./parts";
 
 /** The sound files a song can come from (ppo-music audio.rs, and archives of them). */
-export const SONG_FILES = ".mp3,.wav,.ogg,.flac,.m4a,.aac,.brstm,.zip,.7z,.rar";
+export const SONGS = ".mp3,.wav,.ogg,.flac,.m4a,.aac,.brstm";
+export const SONG_FILES = `${SONGS},.zip,.7z,.rar`;
 export const SONG_FILES_TEXT = "MP3 · WAV · OGG · FLAC · M4A · BRSTM";
 
 const MOST_SHOWN = 200;

@@ -50,6 +50,15 @@ const fn fp(
     }
 }
 
+impl Fighter {
+    /// The number of CSS slot `slot`'s battle portrait (`info/portrite/InfFace<n>.brres`) and stock icon
+    /// (`InfStc.<n>`): they go by CharNo as the CSS portraits do, fifty to a fighter, and not by the
+    /// cosmetic id, which for most from Zero Suit Samus on is another fighter's number.
+    pub fn picture(&self, slot: u32) -> u32 {
+        u32::from(self.char_no) * 50 + slot + 1
+    }
+}
+
 pub const FIGHTERS: [Fighter; 42] = [
     f(0x00, 0, "mario", "Mario", 0),
     f(0x01, 1, "donkey", "Donkey", 1),
@@ -104,6 +113,17 @@ pub fn by_kind(kind: u32) -> Option<&'static Fighter> {
 
 pub fn by_cosmetic(cosmetic: u32) -> Option<&'static Fighter> {
     FIGHTERS.iter().find(|f| u32::from(f.cosmetic) == cosmetic)
+}
+
+/// The fighters above (gmCharacterKind) that another build, by its catalog id, has not as fighters of
+/// their own: a skin of theirs has no place there. Brawl's Pokémon are the Pokémon Trainer's (their
+/// costume files are on its disc all the same); every other build has them as Project+ does.
+pub fn missing_from(build: &str) -> &'static [u8] {
+    match build {
+        "vbrawl" => &[0x1e, 0x20, 0x22, 0x32, 0x33, 0x35],
+        "combo-mode" => &[0x32],
+        _ => &[],
+    }
 }
 
 /// The file numbers a skin of `kind` may be loaded as, best first, given the number of the slot it

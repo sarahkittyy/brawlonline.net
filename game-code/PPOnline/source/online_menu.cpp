@@ -31,6 +31,7 @@
 #include "word_buttons.h"
 #include "labels.h"
 #include "layout.h"
+#include "random_filter.h"
 #include "stage_legal.h"
 #include "skins.h"
 
@@ -47,6 +48,7 @@ extern "C" {
     // 1 while the player is locked in on the online CSS (searching, connecting, connected or an
     // error not yet cleared): the CSS hooks below then ignore A/B on the character.
     u8 g_onlineCssLock = 0;
+    const u8* g_drawArea = NULL;
     // A team room's CSS (tickRoom): A on the local panel picks the next team (cssPanelClick
     // notes it in g_cssPanelTeam, tickRoom sends it).
     u8 g_cssTeamRoom = 0;
@@ -469,10 +471,14 @@ namespace OnlineMenu {
     // The character only once the coin is put down: with the coin in the hand (+0x1F8) or flying
     // to its place (+0x1F9), +0x1B8 is the portrait the hand is over, and START readied the player
     // with whatever the hand was passing (the user's, 2026-10-18).
+    extern "C" const u8* g_drawArea;      // the local panel while it shows a random filter's draw (showDraw)
+    static int s_drawCostume = 0;         // RANDOM's colour number, back on the panel after it
+    static bool s_drawLocked = false;     // the lock-in is a random filter's draw (lockIn)
     static int placedChar(const u8* area)
     {
         if (!area) return -1;
         if (area[0x1F8] || area[0x1F9]) return -1;
+        if (area == g_drawArea) return Build::CSS_RANDOM;
         int c = *(const int*)(area + 0x1B8);
         return (c >= 0 && c < Build::CSS_IDS && c != Build::CSS_NONE) ? c : -1;
     }
@@ -535,16 +541,20 @@ namespace OnlineMenu {
         return Skins::lockCostume(kind, area ? *(int*)(area + 0x1BC) : -1);
     }
 
+    static int panelPad(const u8* area);
+
     // The gmCharacterKind of a CSS id (the build's table, through the game's own conversion);
     // Random is drawn here, so that the lock-in Dolphin sends is a real character, as Slippi
-    // resolves random before it sends its selections. The draw is from what the build's own RANDOM
-    // draws from (Build::randomCss), not from a list of P+'s: a mod's characters are in it.
+    // resolves random before it sends its selections. The draw is from this controller's random
+    // filter when set, else from what the build's own RANDOM draws from (Build::randomPool), not
+    // from a list of P+'s: a mod's characters are in it.
     // Pokémon Trainer's slot with no Pokémon picked on its card (Brawl's own character select)
     // is the Pokémon the panel drew, as the game plays it (Build::trainerPokemon).
     static int resolveCss(int css)
     {
         if (css != Build::CSS_RANDOM) return Build::trainerPokemon(playerArea(), css);
-        return Build::randomCss();
+        int pad = panelPad(playerArea());
+        return RandomFilter::roll(pad >= 0 ? pad : (int)s.startPad);
     }
     static u8 charKindOf(int css)
     {
@@ -850,7 +860,17 @@ namespace OnlineMenu {
         if (allStar) allStarRoster(ex, css, costume);
         saveAllStarTables(allStar);
         Skins::takeOwn(true);
-        PPOM::writeLockIn(true, (u8)coin, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
+        // RANDOM with a random filter on (random_filter.cpp) locks in as the character drawn, for
+        // every player and in every mode: a filter of one character would be a pick only its
+        // player knows, while stages are struck or picked against it. showDraw puts it on the
+        // player's own panel too. Without a filter the draw stays hidden, RANDOM to everyone. (An
+        // All-Star roster draws each of its RANDOMs on its own: this draw is not in it.)
+        const int pad = panelPad(playerArea());
+        const bool revealFiltered = coin == Build::CSS_RANDOM && !allStar &&
+                                    RandomFilter::hasPool(pad >= 0 ? pad : (int)s.startPad);
+        const u8 lockCss = (u8)(revealFiltered ? css : coin);
+        s_drawLocked = revealFiltered;
+        PPOM::writeLockIn(true, lockCss, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
                           (u8)game, &pv, s.startPad, &ex);
         if (picked >= 0) rememberPanel(playerArea(), LOCAL_PORT, s.startAlt);
         s.lockedGame = game;
@@ -869,6 +889,33 @@ namespace OnlineMenu {
         s.lockedGame = 0;
         s.lockStage = 0xFFFF;
         OnlineMatch::clearPickedStage();
+    }
+
+    // The character a random filter drew, on the player's own panel while they are locked in with it
+    // (lockIn's revealFiltered): its picture and name in place of RANDOM's. The panel holds that
+    // character meanwhile (P+ loads a portrait a few frames later, for the character the panel has
+    // by then), and placedChar goes on giving RANDOM for it: the coin is still on '?', the pick
+    // kept for the next CSS and the next lock-in's draw are RANDOM's, and a lock-in taken back
+    // shows RANDOM again.
+    static void showDraw()
+    {
+        const PPOM::LockIn& l = PPOM::g_block.local.lockIn;
+        u8* area = playerArea();
+        if (!area) return;
+        const bool onRandom = placedChar(area) == Build::CSS_RANDOM;
+        // (Combo Mode's Ven also locks in as himself with the coin on '?': no draw, and his panel put
+        // back to RANDOM afterwards lost him.)
+        const bool want = l.ready && s_drawLocked && onRandom && l.cssChar != Build::CSS_RANDOM &&
+                          l.cssChar != Build::CSS_NONE && l.cssChar != 0xFF;
+        if (want && g_drawArea != area) {
+            s_drawCostume = *(int*)(area + 0x1BC);
+            g_drawArea = area;
+            RoomCss::showMyDraw(l.cssChar, l.costume & PPOM::COSTUME_COLOUR);
+        } else if (!want && g_drawArea) {
+            const bool shown = g_drawArea == area && onRandom;   // (else the coin was taken up)
+            g_drawArea = NULL;
+            if (shown) RoomCss::showMyDraw(Build::CSS_RANDOM, s_drawCostume);
+        }
     }
 
     // Back from the stage select with the pick (the loser's, Direct's and a room's): the lock-in
@@ -2575,6 +2622,48 @@ namespace OnlineMenu {
             "bctr\n\t");
     }
 
+    // Every frame the character select looks up the tile a placed coin is on (r31) and gives the
+    // panel (r27) that character when it has another: sel_char+0x6D24 `lwz r0,0x1B8(r27)`, the
+    // panel's. While the panel shows a random filter's draw (showDraw) the coin is on '?', and the
+    // answer is RANDOM, so the game leaves the panel alone. Back at +0x6D28, the compare.
+    __attribute__((naked)) void cssCoinTile()
+    {
+        asm volatile(
+            "lis 12, g_drawArea@ha\n\t"
+            "lwz 12, g_drawArea@l(12)\n\t"
+            "lwz 0, 0x1B8(27)\n\t"
+            "cmplw 12, 27\n\t"
+            "bne 1f\n\t"
+            "li 0, 0x29\n\t"
+            "1:\n\t"
+            "lis 12, 0x8068\n\t"
+            "ori 12, 12, 0x95EC\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
+    // Every frame too, placed coins are kept apart, each inside the tile of its panel's character
+    // (r5): with a random filter's draw on the panel the coin went from '?' to that character's
+    // tile, and stayed there with the lock-in taken back. sel_char+0xA2E0 `cmpwi r5,0x28`, the
+    // instruction after the load of the character (P+ has a hook on the load); the coin is r23,
+    // its panel +0x14. Back at +0xA2E4.
+    __attribute__((naked)) void cssCoinHome()
+    {
+        asm volatile(
+            "lis 12, g_drawArea@ha\n\t"
+            "lwz 12, g_drawArea@l(12)\n\t"
+            "lwz 11, 0x14(23)\n\t"
+            "cmplw 12, 11\n\t"
+            "bne 1f\n\t"
+            "li 5, 0x29\n\t"
+            "1:\n\t"
+            "lis 12, 0x8069\n\t"
+            "addi 12, 12, -0x3458\n\t"
+            "mtctr 12\n\t"
+            "cmpwi 5, 0x28\n\t"
+            "bctr\n\t");
+    }
+
     // setCharPic(area, css, kind, costume, isTeam, team, teamSet), sel_char+0x14B68 (0x8069742C)
     // `stwu r1,-0x80(r1)`, its first instruction: online, isTeam (r7) 0, so the portrait is the
     // costume's (with isTeam it is findCharTeamColorNo's, the team's). Back at +0x14B6C.
@@ -2682,6 +2771,13 @@ namespace OnlineMenu {
         return s.phase == PH_SEARCHING || s.phase == PH_CONNECTING || s.phase == PH_ERROR;
     }
 
+    bool randomFilterBlocked()
+    {
+        if (!g_onlineCss || s.mode < 0) return false;
+        return g_onlineCssLock != 0 || s.playback || s.pingUp || s.lastButtons == 0xFFFFFFFF ||
+               CodeEntry::active() || RoomRules::isOpen();
+    }
+
     void install(CoreApi* api)
     {
         CodeEntry::install(api);
@@ -2694,6 +2790,8 @@ namespace OnlineMenu {
         api->sySimpleHookRel(0x7CCC, reinterpret_cast<void*>(cssSwitchButtons), 10);
         api->sySimpleHookRel(0x88B4, reinterpret_cast<void*>(cssPanelClick), 10);
         api->sySimpleHookRel(0x14B68, reinterpret_cast<void*>(cssCharPic), 10);
+        api->sySimpleHookRel(0x6D24, reinterpret_cast<void*>(cssCoinTile), 10);
+        api->sySimpleHookRel(0xA2E0, reinterpret_cast<void*>(cssCoinHome), 10);
         api->sySimpleHookRel(0xDDB0, reinterpret_cast<void*>(cssReadyBanner), 10);
         RulesButton::install(api);
     }
@@ -5453,6 +5551,89 @@ namespace OnlineMenu {
         }
     }
 
+    // The hand that does not obey, written to the log (bug report #966, SAPH#72: "cursor can
+    // sometimes lock making you unable to change characters", in a room, back from a game: the
+    // token went up and came down on the same character 3.3 s later, the hand over no other one in
+    // between; never reproduced, and the log had nothing of the hand). Each once per visit to the
+    // CSS, with all of it (reportHand):
+    //  - "still": a stick held and the hand not moving, away from the CSS's edge there, 45 frames;
+    //  - "busy": the hand waiting on its token or an animation (modes 1-3) for 120 frames;
+    //  - "apart": the token in the hand and not under it for 45 frames.
+    // It changes nothing. The hand and the token, in the CSS's units (game-code.md "Rooms").
+    static const u32 HAND_X = 0x90, HAND_Y = 0x94;
+    static const float HAND_MAX_X = 32.0f, HAND_MAX_Y = 21.5f;   // sel_char's own limits (.rodata +0x58)
+    enum { HAND_STILL = 1, HAND_BUSY = 2, HAND_APART = 4 };
+    static u8 s_handStill, s_handBusy, s_handApart;   // frames so far
+    static u8 s_handTold;                             // HAND_*: written on this CSS
+    static float s_handX, s_handY;                    // the last frame's
+
+    static void reportHand(const char* what, const u8* area, const u8* hand, const u8* coin, const u8* at)
+    {
+        const u8* ps = padSystem();
+        OSReport("css hand %s: mode %d target %d at %d,%d button %d hidden %d; token held %d state %d at %d,%d; "
+                 "panel kind %d char %x up %d placing %d pad %d type %d; locked %d\n",
+                 what, *(const int*)(hand + HAND_MODE), *(const int*)(hand + 0x80), (int)(*(const float*)(hand + HAND_X) * 10.0f),
+                 (int)(*(const float*)(hand + HAND_Y) * 10.0f), *(const int*)(hand + 0xAC), hand[0xDC],
+                 *(const u32*)(coin + 0x10) == (u32)hand, *(const int*)(coin + 0x18), at ? (int)(*(const float*)(at + 0x3C) * 10.0f) : 0,
+                 at ? (int)(*(const float*)(at + 0x40) * 10.0f) : 0, *(const int*)area, *(const int*)(area + 0x1B8),
+                 area[0x1F8], area[0x1F9], *(const int*)(area + 0x1DC), *(const int*)(area + 0x1E0), g_onlineCssLock);
+        for (int p = 0; ps && p < PADS; p++) {
+            const u8* st = ps + 0x244 + 0x40 * p;
+            if (*(const s8*)(st + 0x38) == -1) continue;
+            OSReport("css hand %s: pad %d error %d type %d buttons %x stick %d,%d\n", what, p, *(const s8*)(st + 0x38),
+                     *(const int*)(st + 0x3C), *(const u32*)st, *(const s8*)(st + 0x30), *(const s8*)(st + 0x31));
+        }
+    }
+
+    // A frame of one of them: true when it has lasted `frames` and is not written yet.
+    static bool handLasts(bool now, u8& count, int frames, u8 bit)
+    {
+        if (!now) {
+            count = 0;
+            return false;
+        }
+        if (count < 255) count++;
+        if (count < frames || (s_handTold & bit)) return false;
+        s_handTold |= bit;
+        return true;
+    }
+
+    static void watchHand()
+    {
+        const u8* area = playerArea();
+        const u8* hand = area ? *(const u8* const*)(area + 0x1A8) : NULL;
+        const u8* coin = area ? *(const u8* const*)(area + 0x1AC) : NULL;
+        const u8* ps = padSystem();
+        if (!isPtr((u32)hand) || !isPtr((u32)coin) || !ps) return;
+        const float x = *(const float*)(hand + HAND_X), y = *(const float*)(hand + HAND_Y);
+        const bool moved = x != s_handX || y != s_handY;
+        s_handX = x;
+        s_handY = y;
+        const int mode = *(const int*)(hand + HAND_MODE);
+        // The lists (modes 4-9), the keypad and a menu over the CSS hold the hand by design.
+        if (mode > 3 || hand[0xDC] || CodeEntry::active()) {
+            s_handStill = s_handBusy = s_handApart = 0;
+            return;
+        }
+        bool pushed = false;
+        for (int p = 0; p < PADS && !pushed; p++) {
+            const u8* st = ps + 0x244 + 0x40 * p;
+            const s8 sx = *(const s8*)(st + 0x30), sy = *(const s8*)(st + 0x31);
+            pushed = (sx >= STICK_SIDE && x < HAND_MAX_X) || (sx <= -STICK_SIDE && x > -HAND_MAX_X) ||
+                     (sy >= STICK_SIDE && y < HAND_MAX_Y) || (sy <= -STICK_SIDE && y > -HAND_MAX_Y);
+        }
+        const u8* at = *(const u8* const*)(coin + 4);
+        if (!isPtr((u32)at)) at = NULL;
+        bool apart = false;
+        if (at && mode == 0 && area[0x1F8]) {
+            const float dx = *(const float*)(at + 0x3C) - x, dy = *(const float*)(at + 0x40) - y;
+            apart = dx > 10.0f || dx < -10.0f || dy > 10.0f || dy < -10.0f;
+        }
+        if (handLasts(pushed && !moved, s_handStill, 45, HAND_STILL)) reportHand("still", area, hand, coin, at);
+        if (handLasts(mode != 0, s_handBusy, 120, HAND_BUSY)) reportHand("busy", area, hand, coin, at);
+        if (handLasts(apart, s_handApart, 45, HAND_APART)) reportHand("apart", area, hand, coin, at);
+    }
+
     bool pingPopup(PingPopup* out)
     {
         if (!s.pingUp || !pingPopupStep() || !g_onlineCss) return false;
@@ -5534,6 +5715,7 @@ namespace OnlineMenu {
                 s.haveWindow = false;
                 s.ownShown = false;
                 s.roomBtnsShown = false;
+                g_drawArea = NULL;
             }
             if (strcmp(scene, "muMenuMain") == 0) {
                 // Slippi sends CLEANUP_CONNECTION whenever the menus load (OnMenuLoad.asm:73-92):
@@ -5608,6 +5790,7 @@ namespace OnlineMenu {
             s.startOnLanding = false;
             s_tagReplug = 0;
             s_padTiltKnown = false;
+            s_handStill = s_handBusy = s_handApart = s_handTold = 0;
             PPOM::g_block.debug.scratch[1] = 0;
             return;
         }
@@ -5680,6 +5863,7 @@ namespace OnlineMenu {
             }
             return;
         }
+        watchHand();
         startWithCoinUp(pressed, b);
         // After a pair room whose search goes on (searching again): back to the waiting room, as
         // after the search's START.
@@ -5769,6 +5953,7 @@ namespace OnlineMenu {
                 if (s.mode == PPOM::MODE_TWOS) tickTwosLobby();
             }
         }
+        showDraw();
         followLocalSlot(pressed);   // the slot colour lines for the local panel's slot
         g_onlineCssLock = (lockedIn() || waitsForCharTurn() || resumeStep()) ? 1 : 0;
         PPOM::g_block.debug.scratch[1] = (u32)g_onlineCssLock | ((u32)s.phase << 4);   // harness/tests

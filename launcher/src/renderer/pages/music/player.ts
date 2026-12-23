@@ -5,7 +5,8 @@ import { assetUrl } from "@/styles/game_theme";
 
 /**
  * Plays the songs of the Music tab, one at a time, looped as the game loops them: at the sample, from the loop's end to
- * its start (an <audio> element can't).
+ * its start (an <audio> element can't). The launcher's own process plays them on Windows (song_player.rs: the volume
+ * mixer keeps its volume), the page elsewhere.
  */
 
 type Loop = [number, number];
@@ -41,16 +42,93 @@ export const usePlayer = create<Playing>(() => ({
   error: null,
 }));
 
-let context: AudioContext | null = null;
-let output: GainNode | null = null;
-let source: AudioBufferSourceNode | null = null;
-let buffer: AudioBuffer | null = null;
+/** What makes the sound. */
+type Output = {
+  /** False when it can't: another output plays it. */
+  start(url: string, at: number, loop: Loop | null, volume: number): Promise<boolean>;
+  setVolume(volume: number): void;
+  stop(): void;
+};
+
+const launcher = (): Output => {
+  // (More than any number of the page before this one, after a reload.)
+  let no = Date.now();
+  return {
+    start: (url, at, loop, volume) =>
+      window.launcher.music.start({ no: ++no, url, at, loop, volume }).catch(() => false),
+    setVolume: (volume) => void window.launcher.music.setVolume(volume),
+    stop: () => void window.launcher.music.stop(++no),
+  };
+};
+
+const page = (): Output => {
+  let context: AudioContext | null = null;
+  let output: GainNode | null = null;
+  let source: AudioBufferSourceNode | null = null;
+  let last: { url: string; buffer: AudioBuffer } | null = null;
+  let turn = 0;
+  const stop = () => {
+    turn++;
+    source?.stop();
+    source?.disconnect();
+    source = null;
+  };
+  return {
+    async start(url, at, loop, volume) {
+      // (No audio in the page on a Linux without GStreamer's sink: sounds.ts.)
+      if (typeof AudioContext !== "function") {
+        return false;
+      }
+      stop();
+      const now = turn;
+      context ??= new AudioContext();
+      if (last?.url !== url) {
+        const file = await fetch(url).then((r) => r.arrayBuffer());
+        last = { url, buffer: await context.decodeAudioData(file) };
+      }
+      await context.resume();
+      if (turn !== now) {
+        return true;
+      }
+      if (!output) {
+        output = context.createGain();
+        output.connect(context.destination);
+      }
+      source = context.createBufferSource();
+      source.buffer = last.buffer;
+      if (loop) {
+        source.loop = true;
+        [source.loopStart, source.loopEnd] = loop;
+      }
+      output.gain.value = volume;
+      source.connect(output);
+      source.start(0, at);
+      return true;
+    },
+    setVolume(volume) {
+      if (output) {
+        output.gain.value = volume;
+      }
+    },
+    stop,
+  };
+};
+
+const outputs = [launcher(), page()];
+/** The one that plays: the first that could. */
+let output = outputs[0];
+
+let url = "";
 let gain = 1;
-/** Where the song was at the context's time `since`. */
+/** Where the song was at the time `since`. */
 let from = 0;
 let since = 0;
+let end: ReturnType<typeof setTimeout> | undefined;
 /** The newest play: an older one that was still loading does nothing. */
 let turn = 0;
+/** The start that waits for the one before it: a bar that is dragged asks for many. */
+let next: (() => Promise<void>) | null = null;
+let starting = false;
 
 /** Where a song that has played on to `at` is, in a loop. */
 export const looped = (at: number, loop: Loop | null, seconds: number) => {
@@ -62,44 +140,65 @@ export const looped = (at: number, loop: Loop | null, seconds: number) => {
 
 export const playerPosition = () => {
   const { state, loop, seconds } = usePlayer.getState();
-  return state === "playing" && context ? looped(from + context.currentTime - since, loop, seconds) : from;
+  return state === "playing" ? looped(from + (performance.now() - since) / 1000, loop, seconds) : from;
 };
 
-const stopSource = () => {
-  if (source) {
-    source.onended = null;
-    source.stop();
-    source.disconnect();
-    source = null;
+const setPosition = (at: number) => {
+  from = at;
+  since = performance.now();
+  clearTimeout(end);
+  const { state, loop, seconds } = usePlayer.getState();
+  if (state === "playing" && !loop) {
+    end = setTimeout(() => {
+      from = 0;
+      usePlayer.setState({ state: "paused" });
+    }, (seconds - at) * 1000);
   }
+};
+
+const silence = () => {
+  next = null;
+  clearTimeout(end);
+  output.stop();
+};
+
+const run = async () => {
+  starting = true;
+  while (next) {
+    const start = next;
+    next = null;
+    await start();
+  }
+  starting = false;
 };
 
 const startAt = (at: number) => {
-  if (!context || !output || !buffer) {
-    return;
-  }
-  stopSource();
-  const { loop, volume } = usePlayer.getState();
-  const node = context.createBufferSource();
-  node.buffer = buffer;
-  if (loop) {
-    node.loop = true;
-    [node.loopStart, node.loopEnd] = loop;
-  }
-  output.gain.value = volume * gain;
-  node.connect(output);
-  node.onended = () => {
-    if (source === node) {
-      source = null;
-      from = 0;
+  const mine = ++turn;
+  usePlayer.setState({ state: "playing" });
+  setPosition(at);
+  next = async () => {
+    const { loop, volume } = usePlayer.getState();
+    for (const one of outputs.slice(outputs.indexOf(output))) {
+      if (await one.start(url, at, loop, volume * gain).catch(() => false)) {
+        output = one;
+        if (turn === mine) {
+          // (It is heard from now on, not from when it was asked for.)
+          setPosition(at);
+        } else if (usePlayer.getState().state !== "playing" && !next) {
+          one.stop();
+        }
+        return;
+      }
+    }
+    if (turn === mine) {
+      silence();
+      from = at;
       usePlayer.setState({ state: "paused" });
     }
   };
-  node.start(0, at);
-  source = node;
-  from = at;
-  since = context.currentTime;
-  usePlayer.setState({ state: "playing" });
+  if (!starting) {
+    void run();
+  }
 };
 
 /** Plays `what`, or pauses and goes on when it is the one that plays (`id`). */
@@ -108,35 +207,24 @@ export const togglePlay = async (id: string, title: string, mine: boolean, what:
   if (now.id === id && now.state !== "stopped") {
     if (now.state === "playing") {
       from = playerPosition();
-      stopSource();
+      turn++;
+      silence();
       usePlayer.setState({ state: "paused" });
     } else if (now.state === "paused") {
       startAt(from);
     }
     return;
   }
-  // (No audio in the page on a Linux without GStreamer's sink: sounds.ts.)
-  if (typeof AudioContext !== "function") {
-    return;
-  }
   const mineNow = ++turn;
-  stopSource();
+  silence();
   from = 0;
   usePlayer.setState({ id, title, mine, state: "loading", seconds: 0, loop: null, error: null });
   try {
     const heard = await window.launcher.music.play(what);
-    const file = await fetch(assetUrl(heard.file)).then((r) => r.arrayBuffer());
-    context ??= new AudioContext();
-    if (!output) {
-      output = context.createGain();
-      output.connect(context.destination);
-    }
-    const decoded = await context.decodeAudioData(file);
     if (turn !== mineNow) {
       return;
     }
-    await context.resume();
-    buffer = decoded;
+    url = assetUrl(heard.file);
     gain = heard.gain;
     usePlayer.setState({ seconds: heard.seconds, loop: heard.loop });
     startAt(0);
@@ -169,15 +257,18 @@ export const setPlayerLoop = (loop: Loop | null) => {
 export const setPlayerVolume = (volume: number) => {
   localStorage.setItem(VOLUME_KEY, String(volume));
   usePlayer.setState({ volume });
-  if (output) {
-    output.gain.value = volume * gain;
-  }
+  output.setVolume(volume * gain);
 };
 
 export const stopPlayer = () => {
+  if (usePlayer.getState().id === null) {
+    return;
+  }
   turn++;
-  stopSource();
-  buffer = null;
+  silence();
   from = 0;
   usePlayer.setState({ id: null, state: "stopped", seconds: 0, loop: null, error: null });
 };
+
+// (The launcher's process goes on playing when the page is loaded again.)
+window.addEventListener("pagehide", stopPlayer);

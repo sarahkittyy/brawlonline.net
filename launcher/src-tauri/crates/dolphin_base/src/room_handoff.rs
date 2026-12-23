@@ -117,6 +117,11 @@ impl GameStatus {
         self.0.get("room").and_then(Value::as_str)
     }
 
+    /// Whether the game's window is the one in front, when it says.
+    pub fn focused(&self) -> Option<bool> {
+        self.0.get("focused").and_then(Value::as_bool)
+    }
+
     pub fn updated_at(&self) -> Option<&str> {
         self.0.get("updatedAt").and_then(Value::as_str)
     }

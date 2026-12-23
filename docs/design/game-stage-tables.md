@@ -29,24 +29,44 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
   build's `menu2/sc_selmap.pac` when a stage of that game is first shown (about 0.5 s), into
   `<asset cache>/theme/games/<game>/stages/<id>.png`, again when the card changes. Without a card of it, no icons.
 - **Discord:** the stage art assets are P+'s, so another game's stage shows the logo with its own name.
-- **Characters** (2026-12-09, for Spectate's stock icons): `launcher/src/common/game_characters.ts`
-  (`gameCharacterStock`) gives a game's character P+'s stock icon when P+ has that character, else none, and Spectate
-  shows the game's picture, in a circle as the hover card's game, in its place. A mod's kinds below 0x40 are P+'s: each card's BrawlEx
-  `SlotConfig/SlotXX.dat` puts the vanilla kinds on the vanilla fighters and 0x32/0x33/0x35 on Roy, Mewtwo and
-  Knuckles, as P+ does (REX, Raturdays and Cobalt alike); their other kinds there (0x34 Lyn, 0x36-0x3A Dr. Mario, Mega
-  Man X, Ridley, Waluigi, Isaac in REX) P+ has not. From 0x40 the kind is also the id of its
-  `CosmeticConfig/CosmeticXX.dat`, whose name (at 0x20) is the one the character select shows; prod's REX games
-  confirm it (one player's 79/92/139/151 are Cloud, Squall, Sephiroth and Zack). The tables list the fighters from
-  0x40 whose name is a P+ character's or a form of one (Metal Mario, Mega Lucario, Giant D.K., Super Sonic, Suitless
-  Samus). The fighter behind a cosmetic can be another (REX's Cloud runs on Ike's fighter, 0x22), so the name and
-  not the fighter decides. Cobalt 1.34's cosmetics are 1.35's; vBrawl V4 has no BrawlEx fighters; P+ Ex is not read
-  (none past 0x40). The cards were read with 7-Zip (`pf/BrawlEx/CosmeticConfig` and `SlotConfig` out of `sd.raw`).
-  Replays show the same pictures (Replays by game, below). Discord's names are still P+'s, and a mod's own fighter
-  has none there. In the game (the character step's "picked" line, a .brep's file name and INFO, the replay
-  overlay) the core names a mod's own fighter from the card it runs (bug report #723, `GameBuild::CharacterName`):
-  the same CosmeticConfig names, and below 0x40 the CosmeticXX that the kind's CSS slot names
-  (`CSSSlotConfig/CSSSlotXX.dat`, kind at 0x10, cosmetic at 0x13: REX's 0x34 Lyn, 0x36-0x3A Dr. Mario, Mega Man X,
-  Ridley, Waluigi, Isaac), else its own number's (REX's L-load 0x3F Young Link).
+- **Characters** (the tables 2026-12-09; portraits 2026-12-22, AlephZeroChill's PR #92), on Spectate, Replays and
+  Highlights:
+  - **From the mod's own card:** `GameCharacterIcons`
+    (`launcher/src-tauri/crates/game_assets/src/game_character_icons.rs`; the reader is
+    `brawl_assets/src/mod_characters.rs`) reads every character's portrait and name when one of that mod's characters is
+    first shown (0.3 to 1.1 s, in the background; about 0.5 MB a mod), into
+    `<asset cache>/theme/games/<game>/characters/<card>/<kind>.png`, with `characters.json` saying which card they came
+    from. A changed card is read again, into a new `<card>` folder, since the page keeps pictures by their address. The
+    page asks again when an icon is first shown 15 s or more after the last time, so a mod installed or updated while
+    the launcher is open needs no restart. The games are the table's (`games_catalog::is_mod`), so a new release of a
+    mod needs no launcher update.
+  - **The reading**, as the core's `GameBuild::MakeCharacterNames`: `BrawlEx/CSSSlotConfig/CSSSlotXX.dat` (edit flags at
+    0x0F, kind at 0x10, cosmetic slot at 0x13, costumes from 0x20) and `BrawlEx/CosmeticConfig/CosmeticXX.dat` (cosmetic
+    id at 0x10, name at 0x20) give the kind's cosmetic id, and the portrait is
+    `info/portrite/InfFace<id * 50 + costume + 1>.brres` (48x56). The mods' `StockFaceTex` has only P+'s characters. A
+    card without BrawlEx (vBrawl) has none. Cobalt 1.35.2 has 118, REX 157, R+ 162, Combo Mode 78; Cobalt's 14 without a
+    portrait are not on its character select.
+  - **An older release's games** (a Cobalt 1.35 replay with 1.35.2 installed) use the card of the release with the same
+    tables (`find_game_card`), for the stage icons too.
+  - **The name** is the icon's tooltip (`CharacterNameTooltip`) and is in rendered clips' file names. Project+'s
+    characters have theirs too; their icons are the stock icons, as before.
+  - **Without a card of the mod:** `launcher/src/common/game_characters.ts` (`gameCharacterStock`) gives P+'s stock icon
+    when P+ has that character, else none, and the game's picture shows in a circle in its place. A mod's kinds below
+    0x40 are P+'s: each card's BrawlEx `SlotConfig/SlotXX.dat` puts the vanilla kinds on the vanilla fighters and
+    0x32/0x33/0x35 on Roy, Mewtwo and Knuckles, as P+ does (REX, Raturdays and Cobalt alike); their other kinds there
+    (0x34 Lyn, 0x36-0x3A Dr. Mario, Mega Man X, Ridley, Waluigi, Isaac in REX) P+ has not. From 0x40 the kind is also
+    the id of its `CosmeticConfig/CosmeticXX.dat`, whose name (at 0x20) is the one the character select shows; prod's
+    REX games confirm it (one player's 79/92/139/151 are Cloud, Squall, Sephiroth and Zack). The tables list the
+    fighters from 0x40 whose name is a P+ character's or a form of one (Metal Mario, Mega Lucario, Giant D.K., Super
+    Sonic, Suitless Samus). The fighter behind a cosmetic can be another (REX's Cloud runs on Ike's fighter, 0x22), so
+    the name and not the fighter decides. Cobalt 1.34's cosmetics are 1.35's; vBrawl V4 has no BrawlEx fighters; P+ Ex
+    is not read (none past 0x40). The cards were read with 7-Zip (`pf/BrawlEx/CosmeticConfig` and `SlotConfig` out of
+    `sd.raw`).
+  - **Elsewhere:** Discord's names are still P+'s, and a mod's own fighter has none there. In the game (the character
+    step's "picked" line, a .brep's file name and INFO, the replay overlay) the core names a mod's own fighter from the
+    card it runs (bug report #723, `GameBuild::CharacterName`): the same CosmeticConfig names, and below 0x40 the
+    CosmeticXX that the kind's CSS slot names (`CSSSlotConfig/CSSSlotXX.dat`, kind at 0x10, cosmetic at 0x13: REX's 0x34
+    Lyn, 0x36-0x3A Dr. Mario, Mega Man X, Ridley, Waluigi, Isaac), else its own number's (REX's L-load 0x3F Young Link).
 
 ## Replays by game
 
@@ -64,9 +84,10 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
   own, not Home's ticks (shared by the two tabs, kept until the launcher closes). None with one game's replays. Kept
   as the games left out (a negated `game` filter), so a replay of a build no game names is always listed. The
   folder's builds come with each search's first page (`gameBuilds`).
-- **A mod's own fighter** (REX's Cloud, kinds P+ has no icon for) shows the game's picture in a circle (`GameArt`
-  `round`, as the hover card's game) in place of a stock icon on a replay's row, its stats page and its highlights' rows, as on Spectate (`useRecordingCharacterIcon`,
-  `replay_games.tsx`); a P+ character in a mod's game keeps P+'s icon.
+- **A mod's characters** show their portraits from the player's card of the mod on a replay's row, its stats page and
+  its highlights' rows, as on Spectate (`useRecordingCharacterIcon`, `replay_games.tsx`; Characters, above). Without
+  that card: P+'s icon for a P+ character, and for the mod's own (REX's Cloud) the game's picture in a circle
+  (`GameArt` `round`, as the hover card's game).
 - **The Stats tab** of a mod's game shows the L-cancel row and the wavedash and waveland counts only when someone in
   the game did one (vBrawl has neither, and showed "0% (0 / 0)" and zeros); Project+'s always shows them.
 

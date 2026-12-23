@@ -104,11 +104,20 @@ pub async fn sound(id: u64) -> Result<Got, String> {
     Ok(Got { bytes: got.bytes, file: text(file, "_sFile"), from })
 }
 
+/// GameBanana's id of the sound a link is of.
+fn sound_id(url: &str) -> Option<u64> {
+    url.split_once("gamebanana.com/sounds/")?.1.split(['/', '?', '#']).next()?.parse().ok()
+}
+
+/// Whether a link is a sound's page, or a song itself.
+pub fn is_song_link(url: &str) -> bool {
+    sound_id(url).is_some() || crate::library::is_song(url.split(['?', '#']).next().unwrap_or_default())
+}
+
 /// The song (or archive of songs) a pasted link stands for.
 pub async fn link(url: &str) -> Result<Got, String> {
     let url = url.trim();
-    let id = url.split_once("gamebanana.com/sounds/").and_then(|(_, r)| r.split(['/', '?', '#']).next()?.parse::<u64>().ok());
-    if let Some(id) = id {
+    if let Some(id) = sound_id(url) {
         return sound(id).await;
     }
     match parse_source(url) {
@@ -138,6 +147,8 @@ mod tests {
         assert!(!done && items.len() == 2);
         assert_eq!((items[0].id, items[0].name.as_str(), items[0].author.as_str(), items[0].likes), (96261, "Junior Street", "Someone", 3));
         assert!(items[0].preview.is_some() && items[1].preview.is_none());
+        assert!(is_song_link("https://gamebanana.com/sounds/96261?x") && is_song_link("https://a.net/b.MP3?dl=1"));
+        assert!(!is_song_link("https://gamebanana.com/mods/96261") && !is_song_link("https://a.net/b.zip"));
         assert!(readable("a.7z") && readable("b.BRSTM") && !readable("c.exe"));
     }
 }

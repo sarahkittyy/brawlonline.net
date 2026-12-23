@@ -53,6 +53,7 @@ vi.mock("@/services", () => ({
       updateProfile,
       fetchTwitchLink: async () => ({ available: false, linked: null, handle: null }),
       fetchTwitchStreams: async () => [],
+      fetchDiscordLink: async () => ({ available: false, linked: null }),
     },
   }),
 }));
@@ -121,6 +122,20 @@ describe("profiles per game", () => {
     await waitFor(() => expect(view.getByTestId("profile-standing").textContent).toBe("Not ranked yet"));
     expect(fetchProfile).toHaveBeenLastCalledWith("them", "rex-0.5");
     expect(pressed(view)).toEqual(["profile-ranked-game-rex-0.5"]);
+  });
+
+  it("shows the highest rank held after the rank, for the game that has one above it", async () => {
+    RANKED[""].peakRank = { tier: "emerald", division: 1 };
+    try {
+      const view = open("them", "");
+      await waitFor(() => expect(view.getByTestId("profile-peak").textContent).toBe("(Peak:)"));
+      expect(view.getByTestId("profile-peak").querySelector("img")?.alt).toBe("Emerald 1");
+      fireEvent.click(view.getByTestId("profile-ranked-game-vbrawl-v4"));
+      await waitFor(() => expect(view.getByTestId("profile-standing").textContent).toBe("Diamond 3"));
+      expect(view.queryByTestId("profile-peak")).toBeNull();
+    } finally {
+      delete RANKED[""].peakRank;
+    }
   });
 
   it("opens on the game it is opened for (the leaderboard's), whatever the player picked", async () => {

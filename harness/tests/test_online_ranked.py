@@ -837,6 +837,44 @@ def test_ranked_after_a_set_cut_short(backend: OnlineBackend, dolphin: Callable[
 
 
 @pytest.mark.slow
+def test_ranked_opponent_leaving_on_the_css_is_their_leave(backend: OnlineBackend,
+                                                           dolphin: Callable[..., DolphinInstance],
+                                                           gpu_backend: str) -> None:
+    """Bug report #983: the opponent left on the character select and the player who stayed lost the
+    set. The leave arrived after the frame's look at the session and before the same frame's
+    GET_MATCH_STATE, whose cleanup then reported the set as left by the player who stayed; that
+    report reached the server 50 ms before the leaver's own. PPR_TEST_LATE_PEER_GONE makes every
+    leave arrive just then. The player who stays must report "opponent_left" and win the set."""
+    test = "ranked-late-peer-gone"
+    ua, ub = backend.create_user("lpga", "LPGA"), backend.create_user("lpgb", "LPGB")
+    a = _boot(dolphin, "rkl-a", backend, ua, gpu_backend, test, "gameplay",
+              env={"PPR_TEST_LATE_PEER_GONE": "1"})
+    b = _boot(dolphin, "rkl-b", backend, ub, gpu_backend, test, "gameplay")
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("ranked"), lambda: b.to_css("ranked"))
+    _search_ranked(a)
+    _search_ranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    _paired(a, b)
+    match_id = a.c.mm_status()["match"]["match_id"]
+    a.steps("wait 60")   # the opponent's name on screen: leaving counts from here
+    b.c.call("emu_stop")
+
+    _wait(lambda: a.c.mm_status()["state"] == "idle", 30, "A's connection cleaned up")
+    log = _wait(lambda: (lambda t: t if "Ranked: leave reported" in t else None)(_log(a)), 30, "A's report")
+    assert "PPR_TEST_LATE_PEER_GONE: the leave is seen next frame" in log, log[-3000:]
+    assert f"Ranked: the opponent left set {match_id}" in log, log[-3000:]
+    assert "Ranked: leaving set" not in log, log[-3000:]
+    res = _wait(lambda: (lambda r: r if r["status"] != "ASSIGNED" else None)(
+        backend._http("GET", f"/v1/ranked/result?matchId={match_id}&uid={ua.uid}")), 60, "the set settled")
+    assert res["status"] == "ABANDONED" and res["winner"] == ua.uid and res["rating"]["change"] > 0, res
+    server = re.sub(r"\x1b\[[0-9;]*m", "", backend.log_text("accounts"))
+    assert re.search(rf'ranked leave reported.*uid={ua.uid}.*kind="?opponent_left"?', server), server[-3000:]
+
+
+@pytest.mark.slow
 def test_ranked_result_on_its_way_shows_on_the_css(backend: OnlineBackend,
                                                    dolphin: Callable[..., DolphinInstance],
                                                    gpu_backend: str) -> None:

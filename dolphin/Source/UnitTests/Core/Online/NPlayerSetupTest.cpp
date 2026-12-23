@@ -183,6 +183,26 @@ TEST(NPlayerSetup, TeamsLosingTeamsLowerPortPicks)
   EXPECT_EQ(o.place[3], 3);
 }
 
+TEST(NPlayerSetup, LedgeGrabLimitAtATimeOut)
+{
+  // A player over the ledge grab limit at a time-out (board card, 2026-12-22) loses their side the
+  // game, whatever the stocks and damage; a team loses when either player is over, also one who is
+  // out; both sides over: stocks, then damage, as without it.
+  const auto over = [](PortEnd p) {
+    p.over_ledge_grabs = true;
+    return p;
+  };
+  Outcome o = DecideOutcome(false, {over(In(3, 0)), In(1, 120), {}, {}});
+  EXPECT_EQ(o.winner, 1);
+  EXPECT_EQ(o.pickers, 0b0001);
+  o = DecideOutcome(false, {over(In(3, 0)), over(In(1, 120)), {}, {}});
+  EXPECT_EQ(o.winner, 0);
+  o = DecideOutcome(true, {In(3, 0, R), In(1, 50, B), over(Out(1, R)), In(1, 50, B)});
+  EXPECT_EQ(o.winner, 1);  // red has more stocks, but its eliminated P3 was over the limit
+  o = DecideOutcome(true, {over(In(2, 0, R)), In(1, 50, B), In(1, 0, R), over(In(1, 50, B))});
+  EXPECT_EQ(o.winner, 0);  // both teams over: red's 3 stocks against 2
+}
+
 TEST(NPlayerSetup, OnTheClockTheScorePlaces)
 {
   // Bug report #599: a time match ended P1 0%, P2 0%, P3 56.9%, P4 89% with scores -4, -1, +7,

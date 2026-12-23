@@ -46,17 +46,11 @@
 
 /* macOS draws its window buttons over the top left (titleBarStyle hiddenInset): room for them. With no title bar, the
    sidebar's empty space drags the window (GitHub #56): the strip by the window buttons (sidebar.tsx), the logo's row
-   around the logo, and the gap between the pages and the bottom group. Its buttons don't (styles.scss: every element
-   is no-drag). WebKit has no -webkit-app-region: sidebar.tsx marks the same space with data-window-drag, which the
-   launcher's bridge goes by (src/tauri/bridge/window_drag.ts). */
+   around the logo, and the gap between the pages and the bottom group. Its buttons don't.
+   sidebar.tsx marks that space with data-window-drag (src/tauri/bridge/window_drag.ts). */
 .mac {
   position: relative;
   padding-top: 34px;
-}
-
-.mac .logoRow,
-.mac .spacer {
-  -webkit-app-region: drag;
 }
 
 .logoRow {
@@ -123,7 +117,6 @@
   color: var(--off-white);
   padding: 2px 10px;
   border-radius: 6px;
-  -webkit-app-region: no-drag;
 }
 
 .logo:hover {
@@ -279,6 +272,30 @@
   background-color: #e5534b;
 }
 
+/* A page still in beta (nav_badges.tsx): right after its name, smaller than a count. The fonts draw a name's letters
+   about 1 px below the middle of its line, so the mark is moved down to be level with them. */
+.beta {
+  position: relative;
+  top: 1px;
+  flex: none;
+  margin-left: -5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 15px;
+  color: var(--text-secondary);
+  background-color: var(--raised);
+}
+
+.on .beta {
+  color: #fff;
+  background-color: rgb(0 0 0 / 25%);
+}
+
+.folded .beta {
+  display: none;
+}
+
 .spacer {
   flex: 1;
   min-height: 12px;
@@ -303,7 +320,7 @@
   padding: 5px;
 }
 
-/* The tools' menu popup (short windows, folded): the five in a column over everything, rolled up from the button. */
+/* The tools' menu popup (short windows, folded): the six in a column over everything, rolled up from the button. */
 .toolsPopup {
   margin-top: -4px;
   padding: 4px;
@@ -349,8 +366,13 @@
   background-color: var(--raised-hover) !important;
 }
 
+/* Six across the narrowest sidebar (191 px inside its padding). */
+.tools a {
+  padding: 5px;
+}
+
 .tools button {
-  padding: 6px;
+  padding: 5px;
   opacity: 0.6;
   color: var(--off-white);
 }
@@ -509,4 +531,105 @@
 :root[data-game-frames] .nav[data-indicator] .on {
   background: none;
   border-image: none;
+}
+
+/* ---- The bar (page_bar.tsx): controller mode's sidebar, the folded one lying under the page ---- */
+.barRow {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 6px 16px 4px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  height: 60px;
+  box-sizing: border-box;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background-color: var(--shell);
+  box-shadow: var(--shell-shadow);
+}
+
+.barLine {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background-color: var(--line-soft);
+}
+
+.bar .status {
+  margin: 0;
+}
+
+/* (The pages scroll sideways when the bar is out of room; the padding keeps their corner counts inside.) */
+.bar .nav {
+  flex-direction: row;
+  min-width: 0;
+  padding: 7px 6px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.bar .navItem {
+  flex: none;
+}
+
+/* The open page: its icon and its name, its count after the name. */
+:root .bar.folded .navItem.on {
+  width: auto;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+:root[data-game-frames] .bar.folded .navItem.on {
+  padding: 0 5px;
+}
+
+.bar.folded .on .badge {
+  position: static;
+  margin-left: 0;
+  box-shadow: none;
+  background-color: rgb(0 0 0 / 25%);
+}
+
+.bar .tools {
+  flex: none;
+  flex-direction: row;
+  padding: 0;
+}
+
+/* The search and the player's card stand in the sidebar's column with room under them; here they stand in line. */
+.bar > :not(.nav, .barLine) {
+  flex: none;
+  margin-bottom: 0 !important;
+}
+
+/* Round, as the bar's ends are. */
+.bar .navItem,
+.bar .indicator,
+.bar .logInIcon,
+.bar [data-testid="user-card"] {
+  border-radius: 999px !important;
+}
+
+/* The search or match (queue_box.tsx), side by side as the bar is. */
+.bar [data-testid^="queue-box"] {
+  flex-flow: row nowrap;
+  gap: 8px;
+  width: auto;
+  height: 42px;
+  padding: 0 12px;
+}
+
+:root[data-game-frames] .bar [data-testid^="queue-box"][data-state="playing"] {
+  width: auto;
+  gap: 6px;
+  padding: 0 5px;
 }

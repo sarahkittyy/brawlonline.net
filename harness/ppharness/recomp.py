@@ -394,6 +394,12 @@ class RecompInstance(DolphinInstance):
             # (SW_SHOWNA), so a test's window never pulls the keyboard from the window in use.
             "SDL_WINDOW_ACTIVATE_WHEN_SHOWN": "0",
         })
+        # The launcher's list of cards with skins ([Core] WiiSDCardList), as the recomp gets it (ppo-skins
+        # card_list.rs recomp_list).
+        cards = self.config.dolphin_ini.get("Core", {}).get("WiiSDCardList")
+        if cards:
+            self.env["BRAWL_SD_CARD_LIST"] = str(Path(cards).with_suffix(".cards.txt"))
+            self.env.setdefault("BRAWL_SD_CARD", str(d / "Wii" / "sd.raw"))
         # A playback instance's comm file (Dolphin's `-i <comm.json>`, the launcher's playback Dolphin):
         # the recomp follows it from BRAWL_ONLINE_REPLAY_COMM.
         extra = list(self.config.extra_args)

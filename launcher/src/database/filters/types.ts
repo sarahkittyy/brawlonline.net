@@ -191,6 +191,19 @@ export type SessionFilter = {
 };
 
 /**
+ * Filter for the replay's file (file.name, with its extension), whatever folder it is in: Replays' starred games. No
+ * name keeps no game.
+ *
+ * Examples:
+ * - { fileNames: ["2026-12-17 0227 Ranked G1 - Alice vs Bob.brep"] } = that game
+ */
+export type FileNameFilter = {
+  type: "fileName";
+  fileNames: string[];
+  negate?: boolean;
+};
+
+/**
  * Filter for the game a replay was played on (game.game_build, "<folder>:<hash>"; common/game_stages.ts gameFilterOf
  * makes one from games): any of Project+ (no build, or P+'s folder), these builds, or any build in these folders.
  *
@@ -210,6 +223,7 @@ export type ReplayFilter =
   | GameFilter
   | DurationFilter
   | SessionFilter
+  | FileNameFilter
   | PlayerFilter
   | GameModeFilter
   | StageFilter

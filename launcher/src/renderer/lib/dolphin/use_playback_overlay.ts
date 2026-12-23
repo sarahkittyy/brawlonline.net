@@ -10,6 +10,7 @@
  *
  * Mounted once for the whole window (app/create.tsx).
  */
+import { gameOfBuild } from "@common/game_stages";
 import type { DolphinService, PlaybackOverlayFile, PlaybackOverlayToast, RenderJobInfo } from "@dolphin/types";
 import { DolphinEventType, DolphinLaunchType, ROOM_WATCH_INSTANCE_ID } from "@dolphin/types";
 import type { HighlightPlayer } from "@replays/highlights/types";
@@ -17,6 +18,7 @@ import { useEffect, useRef } from "react";
 
 import { useDolphinActions } from "@/lib/dolphin/use_dolphin_actions";
 import { useSettingsStore } from "@/lib/hooks/use_settings";
+import { loadGameCharacterIcons } from "@/lib/utils";
 import { HighlightListMessages as Messages } from "@/pages/replays/replay_file_stats/highlights/highlight_list.messages";
 import { renderStatusText } from "@/pages/replays/replay_file_stats/highlights/render_jobs";
 import { clipVideoName, replayDateOf } from "@/pages/replays/replay_file_stats/highlights/render_names";
@@ -133,17 +135,21 @@ export const usePlaybackOverlay = () => {
       const path = clip?.path ?? ask.path;
       let name = [replayDateOf(path), "Clip"].filter(Boolean).join(" ");
       if (clip) {
+        // (No icon of the game may have been shown yet: the characters' names come with them.)
+        await loadGameCharacterIcons(gameOfBuild(clip.gameBuild));
         const players = new Map<number, HighlightPlayer>(clip.players.map((p) => [p.port, p]));
         name = clipVideoName(
           { kind: "manual", startFrame: ask.startFrame, endFrame: ask.endFrame, savedAt: clip.savedAt },
           players,
           path,
+          gameOfBuild(clip.gameBuild),
         );
       } else if (ask.clip === false) {
         const found = await replayRef.current.getHighlights(path).catch(() => null);
         const row = found ? findHighlight(found, ask) : null;
         if (found && row) {
-          name = clipVideoName(row, new Map(found.players.map((p) => [p.port, p])), path);
+          await loadGameCharacterIcons(gameOfBuild(found.gameBuild));
+          name = clipVideoName(row, new Map(found.players.map((p) => [p.port, p])), path, gameOfBuild(found.gameBuild));
         }
       }
       const label = ask.label || Messages.manualClip(clipLength(ask.startFrame, ask.endFrame));

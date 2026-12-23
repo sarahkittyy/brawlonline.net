@@ -184,8 +184,10 @@ impl DolphinManager {
                     state.netplay_other_game = None;
                     state.netplay_plus_family = None;
                 }
+                let slow_disc = manager.had_slow_disc(&user_folder).await;
                 manager.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent {
                     exit_code: super::configure::closed_code(exit_code),
+                    slow_disc,
                 })));
                 LOG.warn(format!("Dolphin (Brawl Mods) exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
                 manager.netplay_exit_logged(&closed);
@@ -312,8 +314,10 @@ impl DolphinManager {
                     state.netplay_other_game = None;
                     state.netplay_plus_family = None;
                 }
+                let slow_disc = manager.had_slow_disc(&user_folder).await;
                 manager.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent {
                     exit_code: super::configure::closed_code(exit_code),
+                    slow_disc,
                 })));
                 LOG.warn(format!("Dolphin (Project Punch) exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
                 manager.netplay_exit_logged(&closed);
@@ -389,6 +393,18 @@ impl DolphinManager {
         }
         let mode = if s.get("mode").and_then(|m| m.as_str()) == Some("ranked") { "ranked" } else { "unranked" };
         Some(GameSwitchRequest { game_id, mode: mode.to_owned(), at: at.to_owned() })
+    }
+
+    /// Whether the netplay game's window is the one in front (game-status.json `focused`): false with no game open,
+    /// `None` when the open one doesn't say (one still starting, or from before the field).
+    pub async fn netplay_focused(&self) -> Option<bool> {
+        if !self.is_netplay_running() {
+            return Some(false);
+        }
+        match read_game_status(&self.netplay_online_dir(), now_ms()).await {
+            StatusRead::Fresh { status } => status.focused(),
+            _ => None,
+        }
     }
 
     /// Game `id` (mm's) ready to play online as Play would set it up: its card with the online plugin, its boot file and
@@ -629,8 +645,10 @@ impl DolphinManager {
                     state.netplay_start = None;
                     on_purpose
                 };
+                let slow_disc = !on_purpose && manager.had_slow_disc(&user_folder).await;
                 manager.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent {
                     exit_code: if on_purpose { Some(0) } else { super::configure::closed_code(exit_code) },
+                    slow_disc,
                 })));
                 // A room request the game never picked up must not act on the next start.
                 let online = manager.netplay_online_dir();

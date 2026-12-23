@@ -329,8 +329,12 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
                 });
             }
         }
+        WindowEvent::Focused(focused) => {
+            crate::gamecube_adapter::set_focused(*focused);
+        }
         // The window is gone. (`DID_FINISH_LOAD` stays set.)
         WindowEvent::Destroyed => {
+            crate::gamecube_adapter::set_focused(false);
             *ZOOM.lock().unwrap() = None;
             OPENING.store(false, Ordering::SeqCst);
             // Multiview is filled from this window's Spectate: it goes with it.

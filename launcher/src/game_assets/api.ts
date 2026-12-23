@@ -3,6 +3,7 @@ import {
   ipc_extractGameAssets,
   ipc_gameAssetsStateChangedEvent,
   ipc_getGameAssetsState,
+  ipc_getGameCharacterIcons,
   ipc_getGameStageIcons,
 } from "./ipc";
 import type { GameAssetsApi } from "./types";
@@ -19,6 +20,10 @@ const gameAssetsApi: GameAssetsApi = {
   async gameStageIcons(game) {
     const { result } = await ipc_getGameStageIcons.renderer!.trigger({ game });
     return result.stages;
+  },
+  async gameCharacterIcons(game) {
+    const { result } = await ipc_getGameCharacterIcons.renderer!.trigger({ game });
+    return result.characters;
   },
   onStateChange(handle) {
     const { destroy } = ipc_gameAssetsStateChangedEvent.renderer!.handle(async ({ state }) => {

@@ -3,6 +3,7 @@ import log from "electron-log";
 
 import { useRosettaDialog } from "@/components/rosetta_install_dialog/use_rosetta_dialog";
 import { handleDolphinExitCode } from "@/lib/dolphin/handle_dolphin_exit_code";
+import { HandleDolphinExitCodeMessages } from "@/lib/dolphin/handle_dolphin_exit_code.messages";
 import { DLL_EXIT_CODES, missingDllMessage } from "@/lib/dolphin/missing_dll_message";
 import {
   DolphinStatus,
@@ -24,8 +25,17 @@ export function installDolphinListeners({
 }) {
   const { showError, showWarning } = notificationService;
 
-  dolphinService.onEvent(DolphinEventType.CLOSED, ({ dolphinType, exitCode }) => {
+  dolphinService.onEvent(DolphinEventType.CLOSED, (event) => {
+    const { dolphinType, exitCode } = event;
     setDolphinOpened(dolphinType, false);
+
+    // The game was black or frozen while it waited for the disc image's drive, and a player who
+    // closes it then can get any exit code. (A missing DLL ends Dolphin before it writes a log:
+    // the log is then the run before's.)
+    if ("slowDisc" in event && event.slowDisc && !DLL_EXIT_CODES.includes(exitCode ?? 0)) {
+      showError(HandleDolphinExitCodeMessages.slowDiscDrive());
+      return;
+    }
 
     // Check if it exited cleanly
     const errMsg = handleDolphinExitCode(exitCode);

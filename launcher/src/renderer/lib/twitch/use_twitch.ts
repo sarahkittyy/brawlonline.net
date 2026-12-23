@@ -138,6 +138,7 @@ export const useTwitchActions = () => {
         showError(err);
       } finally {
         await queryClient.invalidateQueries({ queryKey: ["twitchLink", uid] });
+        await queryClient.invalidateQueries({ queryKey: ["profile", uid] });
         await queryClient.invalidateQueries({ queryKey: ["twitchStreams"] });
       }
     },

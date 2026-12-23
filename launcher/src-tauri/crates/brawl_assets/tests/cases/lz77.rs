@@ -61,6 +61,64 @@ fn round_trips_through_the_greedy_compressors() {
     }
 }
 
+/// The longest match of all, the nearest of those as long, looked for one place at a time.
+fn longest(data: &[u8], pos: usize, max_len: usize) -> (usize, usize) {
+    let mut best = (0, 0);
+    for cand in (pos.saturating_sub(0x1000)..pos).rev() {
+        let l = (0..max_len.min(data.len() - pos)).take_while(|&l| data[cand + l] == data[pos + l]).count();
+        if l > best.0 {
+            best = (l, pos - cand);
+        }
+    }
+    best
+}
+
+#[test]
+fn the_compressor_takes_the_longest_match_at_every_place() {
+    // Few different bytes, repeats at the window's edge (0x1000), a long run, one to the end.
+    let mut seed = 7u32;
+    let mut noise = |n: usize, of: u32| -> Vec<u8> {
+        (0..n)
+            .map(|_| {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                ((seed >> 16) % of) as u8
+            })
+            .collect()
+    };
+    let block = noise(0x1000, 251);
+    let mut data = [block.clone(), block.clone(), vec![9], block, noise(3000, 3)].concat();
+    data.extend(vec![0u8; 3000]);
+    data.extend(noise(500, 2));
+    data.extend(vec![0u8; 2500]);
+    let packed = compress_lz77(&data, true);
+    assert_eq!(decompress(&packed).unwrap(), data);
+    let (mut at, mut pos) = (4, 0);
+    while pos < data.len() {
+        let flags = packed[at];
+        at += 1;
+        for bit in (0..8).rev() {
+            if pos >= data.len() {
+                break;
+            }
+            let best = longest(&data, pos, 0x10110);
+            if flags >> bit & 1 == 0 {
+                assert!(best.0 < 3, "a match of {} missed at {pos}", best.0);
+                (at, pos) = (at + 1, pos + 1);
+                continue;
+            }
+            let b = |i: usize| packed[at + i] as usize;
+            let (len, low, size) = match b(0) >> 4 {
+                0 => ((b(0) & 15) << 4 | b(1) >> 4, 1, 3),
+                1 => ((b(0) & 15) << 12 | b(1) << 4 | b(2) >> 4, 2, 4),
+                n => (n, 0, 2),
+            };
+            let len = len + [1, 0x11, 0x111][low];
+            assert_eq!((len, ((b(low) & 15) << 8 | b(low + 1)) + 1), best, "at {pos}");
+            (at, pos) = (at + size, pos + len);
+        }
+    }
+}
+
 #[test]
 fn rejects_truncated_input_and_bad_back_references() {
     assert!(decompress(&[0x10, 0x10, 0x00, 0x00, 0x00, 0x41]).is_err());

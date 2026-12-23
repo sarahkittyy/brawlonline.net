@@ -167,8 +167,10 @@ launcher never starts a mod in one (section 4).
 ```
 
 - The first entry is the default, P+. No `game` (every build before the field) is P+, and so is
-  any codeset in P+'s folder: players' own P+ codesets played before this, at their own risk, and
-  still do. Nothing changes for P+.
+  any codeset in P+'s folder: the server does not look at which. The launcher does (since
+  2026-12-23): Play refuses a P+ card whose `NETPLAY.GCT` or `NETBOOST.GCT` is not the pinned
+  release's ("This is not the correct P+ build", `dolphin_install/src/pplus_builds.rs`), so a
+  community build of P+ in P+'s folder no longer meets P+ players. Files under `pf/` are not checked.
 - A mod must be listed with the exact hash of its release (`codes`: one per boot file, the Netplay
   and the Offline Launcher's). Anything else is refused at `hello` and at a ticket: "This version
   of Cobalt can't play online here yet." A new release of a mod plays once its entry is added, as

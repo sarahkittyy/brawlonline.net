@@ -192,13 +192,13 @@ fn table() -> serde_json::Value {
 }
 
 fn v1() -> Vec<IniCode> {
-    recommended_codes("STKE08", &table())
+    recommended_codes("STKE08", None, &table())
 }
 
 fn v2() -> Vec<IniCode> {
     let mut t = table();
     t["STKE08"].as_array_mut().unwrap().push(json!({ "name": "Skip Intro", "kind": "gecko", "on": true, "lines": ["04000014 00000001"] }));
-    recommended_codes("STKE08", &t)
+    recommended_codes("STKE08", None, &t)
 }
 
 const MINE: &str = "[Gecko]\n+$Mine\n04000000 00000001";
@@ -213,10 +213,15 @@ fn are_the_launchers_list_for_the_games_exact_id_each_on_by_default_or_not() {
             json!({ "name": "Optional", "kind": "gecko", "lines": ["04000010 00000001"], "enabled": false }),
         ]
     );
-    assert_eq!(recommended_codes("STKJ08", &table()), vec![]);
+    assert_eq!(recommended_codes("STKJ08", None, &table()), vec![]);
     // Tatsunoko vs. Capcom (US) has them in the launcher's own list.
-    assert!(recommended_codes("STKE08", recommended_table()).iter().filter(|c| c.enabled).count() > 0);
-    assert!(recommended_codes("STKE08", recommended_table()).iter().all(|c| is_runnable(c.kind, &c.lines)));
+    assert!(recommended_codes("STKE08", None, recommended_table()).iter().filter(|c| c.enabled).count() > 0);
+    assert!(recommended_codes("STKE08", None, recommended_table()).iter().all(|c| is_runnable(c.kind, &c.lines)));
+    // Melee 1.02 only: another revision has other code at those addresses.
+    assert_eq!(recommended_codes("GALE01", Some(2.0), recommended_table()).iter().filter(|c| c.enabled).count(), 1);
+    assert_eq!(recommended_codes("GALE01", Some(0.0), recommended_table()), vec![]);
+    assert_eq!(recommended_codes("GALE01", None, recommended_table()), vec![]);
+    assert_eq!(recommended_codes("GALP01", Some(2.0), recommended_table()), vec![]);
     // The key changes only with the ones on by default.
     let off_changed: Vec<IniCode> = v1().into_iter().map(|c| if c.enabled { c } else { IniCode { lines: vec!["04000018 00000001".into()], ..c } }).collect();
     assert_eq!(recommended_key(&off_changed), recommended_key(&v1()));
@@ -254,6 +259,30 @@ fn come_with_an_update_while_the_player_never_changed_the_games_codes() {
     assert_eq!(none.on.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), vec!["Mine"]);
     assert_eq!(none.recommended, None);
     assert!(serde_json::to_value(&none).unwrap().get("recommended").is_none());
+}
+
+/// Melee 1.02's Input Lag Reduction never comes on beside a code that patches the same place (the
+/// two run the game at 2 to 3 times its speed), and the player's own choice is the one that stays.
+#[test]
+fn an_exclusive_one_gives_way_to_a_code_that_patches_the_same_place() {
+    let melee = recommended_codes("GALE01", Some(2.0), recommended_table());
+    let dolphin = dolphin_codes("GALE01", Some(2.0));
+    let none = parse_ini_codes("");
+    let clashing: Vec<&str> = dolphin.codes.iter().filter(|c| clash(*c, &melee[0])).map(|c| c.name.as_str()).collect();
+    assert_eq!(clashing, vec!["Netplay Community Settings", "Increase Input Timing Accuracy"]);
+    assert_eq!(names_sources(&starting_codes(&none, &dolphin, &melee)), ns(&[("Input Lag Reduction", ModCodeSource::Recommended)]));
+    // One of Dolphin's, on in the player's own Dolphin.
+    let on_there = parse_ini_codes("[Gecko_Enabled]\n$Netplay Community Settings");
+    assert_eq!(names_sources(&starting_codes(&on_there, &dolphin, &melee)), ns(&[("Netplay Community Settings", ModCodeSource::Dolphin)]));
+    // One of the player's own, in a game from before the update; and one that patches elsewhere.
+    for (line, beside) in [("04019860 4BFFFD9D", false), ("C2376200 00000001", false), ("04019864 00000000", true)] {
+        let own = parse_ini_codes(&format!("[Gecko]\n+$Mine\n{line}\n60000000 00000000"));
+        let before = starting_codes(&own, &none, &[]);
+        let after = update_recommended(&before, &melee).unwrap();
+        assert_eq!(after.on.len(), if beside { 2 } else { 1 }, "{line}");
+        assert_eq!(after.on[0].name, "Mine");
+    }
+    assert_eq!(code_lists(&own_of(none, &[]), &dolphin, &[], &melee).exclusive, vec!["Input Lag Reduction"]);
 }
 
 #[test]

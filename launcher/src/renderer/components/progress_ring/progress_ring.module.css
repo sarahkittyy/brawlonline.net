@@ -1,0 +1,14 @@
+/* The ring's empty part and its fill: both a full circle around the button's edge. */
+.track,
+.fill {
+  position: absolute;
+  inset: 0;
+}
+
+.track {
+  color: var(--raised-hover) !important;
+}
+
+.fill {
+  color: var(--accent-primary) !important;
+}

@@ -370,6 +370,8 @@ export type DolphinNetplayClosedEvent = {
   type: DolphinEventType.CLOSED;
   dolphinType: DolphinLaunchType.NETPLAY;
   exitCode: number | null;
+  /** The run waited long for reads of the disc image: its drive is asleep, busy or failing. */
+  slowDisc?: boolean;
 };
 
 export type DolphinPlaybackClosedEvent = {
@@ -467,7 +469,8 @@ export type DolphinEvent = DolphinEventMap[DolphinEventType];
 /** What Settings > Dolphin's game files move did; `error` carries the reason to show. */
 /**
  * What Play did: started the netplay Dolphin, or not because the SD card is on another Project+
- * release (`cardRelease`) than the launcher's (`release`; dolphin_install's pplus_builds.rs).
+ * release (`cardRelease`; "custom": its codes are no release's) than the launcher's (`release`;
+ * dolphin_install's pplus_builds.rs).
  */
 export type NetplayLaunchResult =
   /** `emissaryFallback`: Settings > Game says EmissaryRecomp, but Dolphin plays (why). */
@@ -591,6 +594,8 @@ export interface DolphinService {
   gameSwitchRequest(): Promise<{ gameId: string; mode: "unranked" | "ranked"; at: string } | null>;
   /** Closes the netplay game for that switch. */
   closeNetplayForSwitch(): Promise<void>;
+  /** Whether the netplay game's window is the one in front: false with no game open, null when it doesn't say. */
+  netplayFocused(): Promise<boolean | null>;
   /** Leaves a room request (a create with its ruleset code, if any) for the game that Play is about to start. */
   prepareRoomLaunch(code: string, ruleset?: string, isPrivate?: boolean): Promise<{ id: string }>;
   /** Takes a prepared room request back. */

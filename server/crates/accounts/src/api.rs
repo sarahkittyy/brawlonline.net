@@ -198,13 +198,7 @@ pub async fn current_user(state: &AppState, headers: &HeaderMap) -> ApiResult<Us
 }
 
 fn banned_error(u: &UserRow) -> ApiError {
-    let until = u.banned_until.unwrap_or_else(store::permanent_ban);
-    let msg = if until >= store::permanent_ban() {
-        "This account is banned".to_string()
-    } else {
-        format!("This account is banned until {}", until.format("%Y-%m-%d %H:%M UTC"))
-    };
-    ApiError::forbidden("banned", msg)
+    ApiError::forbidden("banned", u.ban_message())
 }
 
 fn link(state: &AppState, path: &str, token: &str) -> String {

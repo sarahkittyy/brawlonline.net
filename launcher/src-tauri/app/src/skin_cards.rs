@@ -35,6 +35,7 @@ pub struct SkinCards {
     user_data: PathBuf,
     online_dir: PathBuf,
     pplus_card: PathBuf,
+    netplay_user: String,
     builds: BuildsSource,
     music: Arc<Music>,
     turn: Arc<std::sync::Mutex<()>>,
@@ -46,11 +47,28 @@ impl SkinCards {
             user_data,
             online_dir: PathBuf::from(dolphin.netplay_online_dir()),
             pplus_card: PathBuf::from(dolphin.plain_sd_card_image()),
+            netplay_user: dolphin.netplay_user_folder(),
             builds,
             music,
             turn: Arc::default(),
         }
     }
+
+    fn pplus(&self) -> BuildCard {
+        BuildCard { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: self.pplus_card.clone(), folder: "Project+".into() }
+    }
+}
+
+/// Every build with its card; `card`: one that plays another card than its own.
+fn builds_with(pplus: BuildCard, others: Vec<BuildCard>, card: Option<(String, String)>) -> Vec<BuildCard> {
+    let mut builds = vec![pplus];
+    builds.extend(others);
+    if let Some((id, card)) = card {
+        if let Some(b) = builds.iter_mut().find(|b| b.id == id) {
+            b.card = card.into();
+        }
+    }
+    builds
 }
 
 impl BuildCards for SkinCards {
@@ -63,17 +81,11 @@ impl BuildCards for SkinCards {
         };
         let (user_data, online_dir, turn, others) = (self.user_data.clone(), self.online_dir.clone(), self.turn.clone(), self.builds.clone());
         let music = self.music.clone();
-        let pplus = BuildCard { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: self.pplus_card.clone(), folder: "Project+".into() };
+        let pplus = self.pplus();
         async move {
             tokio::task::spawn_blocking(move || {
                 let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
-                let mut builds = vec![pplus];
-                builds.extend(others());
-                if let Some((id, card)) = card {
-                    if let Some(b) = builds.iter_mut().find(|b| b.id == id) {
-                        b.card = card.into();
-                    }
-                }
+                let builds = builds_with(pplus, others(), card);
                 let more = |b: &BuildCard| {
                     let build = Build { id: b.id.clone(), name: b.name.clone(), card: b.card.clone(), folder: b.folder.clone() };
                     // (Music that can't be read leaves the game's own.)
@@ -84,6 +96,31 @@ impl BuildCards for SkinCards {
                     PlayerFiles { files, hosted }
                 };
                 ppo_skins::library_setup::card_list(&user_data, &online_dir, &builds, for_, &more).map(|f| f.to_string_lossy().into_owned())
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        }
+        .boxed()
+    }
+
+    fn recomp_list(&self, file: &str) -> String {
+        ppo_skins::card_list::recomp_list(std::path::Path::new(file)).to_string_lossy().into_owned()
+    }
+
+    fn texture_folders(&self, card: Option<(String, String)>) -> BoxFuture<'static, Result<Option<String>, String>> {
+        let (user_data, user, turn, others) = (self.user_data.clone(), self.netplay_user.clone(), self.turn.clone(), self.builds.clone());
+        let pplus = self.pplus();
+        async move {
+            tokio::task::spawn_blocking(move || {
+                let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
+                let text = ppo_skins::texture_packs::texture_folders(&user, &builds_with(pplus, others(), card));
+                if text.is_empty() {
+                    return Ok(None);
+                }
+                let dir = ppo_skins::card_list::cards_dir(&user_data);
+                let file = dir.join("textures.txt");
+                ppo_common::fs_stat::create_dir_all(&dir).and_then(|()| std::fs::write(&file, text)).map_err(|e| format!("{}: {e}", file.display()))?;
+                Ok(Some(file.to_string_lossy().into_owned()))
             })
             .await
             .map_err(|e| e.to_string())?

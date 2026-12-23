@@ -1847,6 +1847,72 @@ def test_team_room_costumes_on_a_joiners_panel(game: Game) -> None:
 
 
 
+def test_a_hand_that_does_not_obey_is_logged(game: Game) -> None:
+    """Bug report #966 (2026-12-22): "cursor can sometimes lock making you unable to change
+    characters", never reproduced, and the log had nothing of the hand. The plugin writes the hand,
+    the token and the controllers to the log when a stick is held and the hand stays where it is, when the
+    hand waits on its token for 2 s, and when the token in the hand is not under it; each once per
+    visit to the character select, and nothing while the hand is used as it should be."""
+    g = game
+    g.c.game_bridge_config(enabled=False)
+    create_room(g)
+    log = g.inst.user_dir / "Logs" / "dolphin.log"
+
+    def told(what: str) -> int:
+        time.sleep(0.5)
+        return log.read_text(encoding="utf-8", errors="replace").count(f"css hand {what}: mode")
+
+    def put(a: int, v: int) -> None:
+        g.c.write_mem(a, struct.pack(">I", v))
+
+    # Used as it should be: across the grid, the token put down and taken back, a stick held against
+    # the edge.
+    g.hand_to(*FOX, tol=0.6)
+    g.tap("A")
+    g.wait(60)
+    g.tap("B")
+    g.wait(60)
+    g.c.pad_set(0, main=(255, 128))
+    g.wait(150)
+    g.c.pad_set(0)
+    g.wait(10)
+    assert (told("still"), told("busy"), told("apart")) == (0, 0, 0)
+
+    area = g.area(0)
+    hand, coin = g.u32(area + 0x1A8), g.u32(area + 0x1AC)
+    assert g.u32(hand + 0xA0) == coin, "the token is not in the hand"
+    g.hand_to(0.0, 10.0, tol=2.5)
+    # The hand on a controller nobody holds, while another one's stick is held.
+    g.c.pad_set(1)
+    g.c.pad_set(0, main=(255, 128))
+    g.wait(3)
+    put(area + 0x1DC, 1)
+    g.wait(120)
+    assert told("still") == 1
+    put(area + 0x1DC, 0)
+    g.c.pad_set(0)
+    g.wait(10)
+    # The panel made another kind (+0 = 1): Brawl moves neither its hand nor its token then.
+    put(area, 1)
+    at = g.u32(coin + 4)
+    x = struct.unpack(">f", g.c.read_mem(at + 0x3C, 4))[0]
+    g.c.write_mem(at + 0x3C, struct.pack(">f", x + 20.0))
+    g.wait(120)
+    assert told("apart") == 1
+    put(hand + 0xA4, 1)
+    g.wait(300)
+    assert told("busy") == 1
+    put(hand + 0xA4, 0)
+    put(area, 0)
+    g.wait(30)
+    assert (told("still"), told("busy"), told("apart")) == (1, 1, 1)
+    x0 = g.hand()[0]
+    g.c.pad_set(0, main=(1, 128))
+    g.wait(10)
+    g.c.pad_set(0)
+    assert g.hand()[0] < x0 - 3, "the hand does not move any more"
+
+
 SLOT_COLOUR_LINES = 0x804E02F4      # P+'s slot colour lines (online_menu.cpp): value +8, default +0x10
 PLAYER_KIND_BUTTON = 0x1C           # the hand's +0xAC on the local card's player box
 RED, BLUE, YELLOW, GREEN = 0, 1, 2, 3   # P+'s slot colours 0-3, the ports' own

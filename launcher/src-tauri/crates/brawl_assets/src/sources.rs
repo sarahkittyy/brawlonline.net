@@ -316,6 +316,21 @@ impl SdSource {
     pub fn from_fat_at(fat: FatImage, label: &str, root: &str) -> SdSource {
         SdSource { label: label.to_string(), fat: Some(fat), folder: None, root: root.to_string() }
     }
+
+    /// The names of a folder's files; none for a folder that is not there.
+    pub fn list(&mut self, rel_dir: &str) -> Result<Vec<String>> {
+        let full = format!("{}/{}", self.root.trim_end_matches('/'), normalize_rel(rel_dir));
+        if let Some(fat) = &mut self.fat {
+            return match fat.stat(&full)? {
+                Some(e) if e.is_directory => Ok(fat.readdir(&full)?.into_iter().filter(|e| !e.is_directory).map(|e| e.name).collect()),
+                _ => Ok(Vec::new()),
+            };
+        }
+        let folder = self.folder.as_deref().unwrap_or("");
+        let dir = join_rel(folder, &full.split('/').filter(|s| !s.is_empty()).collect::<Vec<_>>());
+        let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(Vec::new()) };
+        Ok(entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_file())).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+    }
 }
 
 impl GameFileSource for SdSource {

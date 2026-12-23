@@ -18,6 +18,7 @@
 #include "Common/CommonTypes.h"
 #include "Common/Logging/Log.h"
 #include "Common/Swap.h"
+#include "BrawlOnline/Rollback/GameplayRollback.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/CoreTiming.h"
@@ -355,6 +356,7 @@ void SerialInterfaceManager::RegisterMMIO(MMIO::Mapping* mmio, u32 base)
                      auto& si = system.GetSerialInterface();
                      si.m_status_reg.hex &= clear_rdst;
                      si.UpdateInterrupts();
+                     Gprb::HostPadTaken(static_cast<int>(i));
                      return si.m_channel[i].in_hi.hex;
                    }),
                    MMIO::DirectWrite<u32>(&m_channel[i].in_hi.hex));

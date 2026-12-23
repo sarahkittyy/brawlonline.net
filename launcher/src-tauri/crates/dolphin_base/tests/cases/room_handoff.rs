@@ -5,8 +5,8 @@ use ppo_dolphin_base::hand_off_target::{QUEUE_RANKED_PAIRED, QUEUE_UNRANKED_PAIR
 use ppo_dolphin_base::js::{date_now, date_parse, to_iso_string};
 use ppo_dolphin_base::room_handoff::{
     clear_room_request, hand_off_room, is_connect_code, is_room_code, is_ruleset_code, read_game_status, request_path,
-    status_path, write_room_request, HandOffOptions, RoomHandOffResult, CREATE_ROOM, QUEUE_RANKED, QUEUE_UNRANKED,
-    STATUS_FRESH_MS,
+    status_path, write_room_request, GameStatus, HandOffOptions, RoomHandOffResult, CREATE_ROOM, QUEUE_RANKED,
+    QUEUE_UNRANKED, STATUS_FRESH_MS,
 };
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -273,6 +273,14 @@ async fn reads_the_status_missing_stale_or_fresh() {
     write_status(&dir, json!({ "state": "busy" }));
     assert_eq!(read_game_status(&dir, date_now()).await.kind(), "fresh");
     assert_eq!(read_game_status(&dir, date_now() + STATUS_FRESH_MS + 1000).await.kind(), "stale");
+}
+
+#[test]
+fn says_whether_the_games_window_is_in_front_when_the_game_does() {
+    let focused = |s: Value| GameStatus(s.as_object().unwrap().clone()).focused();
+    assert_eq!(focused(json!({ "state": "idle", "focused": true })), Some(true));
+    assert_eq!(focused(json!({ "state": "busy", "focused": false })), Some(false));
+    assert_eq!(focused(json!({ "state": "idle" })), None);
 }
 
 #[tokio::test]

@@ -19,18 +19,10 @@
   outline: 2px solid var(--accent-primary);
 }
 
-/* The ring's empty part and its fill: both a full circle around the button's edge. */
-.track,
+/* A step without a percentage: the circle turns (progress_ring.tsx has the one that fills). */
 .fill {
   position: absolute;
   inset: 0;
-}
-
-.track {
-  color: var(--raised-hover) !important;
-}
-
-.fill {
   color: var(--accent-primary) !important;
 }
 

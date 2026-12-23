@@ -28,7 +28,7 @@ and MUI parts; numbers made up; drawn before the one-row change, so they show a 
 | A catalog game's older release | `<games>/<id>/releases/<release>/` | a replay's "Download and play" (`with_replay_version.ts` `downloadReplayMod`, `mod-releases.md` 3) | nowhere |
 | P+ older release's files | `<netplay>/pplus-versions/blobs/` | **automatically**: the P+ card update keeps the files it overwrites (`keepReplacedFiles`); or the replay dialog's download / "I have Project+ X on this PC" | Settings > Replays (size) |
 | P+ older release's replay card (2 GB) | `<netplay>/pplus-versions/cards/<release>/` | **automatically** when a replay of that release is played and its files are here (no question asked then) | Settings > Replays (in the size) |
-| A P+ card set aside | `<User>/Wii/sd (Project+ vX).raw` (2 GB each) | "This is not the correct P+ build" > Download (`setAsideProjectPlusCard`) | nowhere |
+| A P+ card set aside | `<User>/Wii/sd (Project+ vX).raw` (2 GB each; `(Project+ custom)`: codes of no release) | "This is not the correct P+ build" > Download (`setAsideProjectPlusCard`) | nowhere |
 
 A catalog mod's update writes over its card (`sd.raw.next` renamed over `sd.raw`), so a mod's old release is never
 kept by an update; it comes back only through a replay. P+ is the other way round: its update keeps the old files.

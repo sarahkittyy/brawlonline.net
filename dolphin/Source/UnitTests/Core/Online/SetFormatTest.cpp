@@ -401,3 +401,98 @@ TEST(SetFormat, MkStageClause)
   e = EvaluateSteps(f, {}, 1, {&host.actions[0], &host.actions[1]}, 1);
   EXPECT_EQ(e.stage, 0x23);
 }
+
+TEST(SetFormat, IceClimbersClause)
+{
+  // vBrawl's lists: starters BF, FD, Smashville, Yoshi's Island, Lylat; the counterpicks with PS1,
+  // Frigate, Halberd, Delfino.
+  const std::vector<u16> starters{0x01, 0x02, 0x21, 0x0D, 0x13};
+  const std::vector<u16> all{0x2E, 0x0C, 0x0E, 0x03, 0x01, 0x02, 0x21, 0x0D, 0x13};
+  Format f = RankedFormat(starters, all);
+  constexpr u8 MK = KIND_META_KNIGHT, ICS = KIND_ICE_CLIMBERS, FOX = 0x07, POPO = 0x11;
+  const auto clauses = [&f](std::vector<u8> a, std::vector<u8> b) { return CharacterClauses(f, {{a, b}}); };
+  // Off: nothing.
+  EXPECT_EQ(clauses({ICS}, {FOX}), Clauses{});
+  f.ics_clause = true;
+  EXPECT_EQ(clauses({ICS}, {FOX}).fd_side, 0);
+  EXPECT_EQ(clauses({FOX}, {ICS}).fd_side, 1);
+  EXPECT_EQ(clauses({ICS}, {ICS}), Clauses{});      // the ditto: Final Destination as usual
+  EXPECT_EQ(clauses({POPO}, {FOX}), Clauses{});     // P+'s Popo alone is no Ice Climbers
+  EXPECT_EQ(clauses({ICS, FOX}, {FOX, FOX}).fd_side, 0);  // a team with Ice Climbers
+  EXPECT_EQ(clauses({ICS, FOX}, {ICS, MK}).fd_side, -1);  // one on each team: a ditto
+  // Meta Knight against Ice Climbers: no free pick, the Ice Climbers' clause.
+  f.mk_clause = true;
+  EXPECT_EQ(clauses({MK}, {ICS}).free_picker, -1);
+  EXPECT_EQ(clauses({MK}, {ICS}).fd_side, 1);
+  EXPECT_EQ(clauses({MK, FOX}, {ICS, FOX}).fd_side, 1);
+  // Meta Knight with Ice Climbers against neither: the MK stage clause only (the picker may take
+  // Final Destination).
+  EXPECT_EQ(clauses({MK, ICS}, {FOX, FOX}), Clauses(1));
+  // Without the Ice Climbers' clause, Meta Knight against Ice Climbers is an MK clause game.
+  f.ics_clause = false;
+  EXPECT_EQ(clauses({MK}, {ICS}), Clauses(1));
+  f.ics_clause = true;
+
+  Clauses ics0;
+  ics0.fd_side = 0;
+  Clauses ics1;
+  ics1.fd_side = 1;
+  // Game 1, the Ice Climbers strike first: their first strike was Final Destination, so their
+  // first step is gone; the opponent strikes 2, they strike 1, one stage is left.
+  Steps e = EvaluateSteps(f, {}, 1, {nullptr, nullptr}, ics0);
+  ASSERT_EQ(e.steps.size(), 2u);
+  EXPECT_EQ(e.steps[0].player, 1);
+  EXPECT_EQ(e.steps[0].count, 2);
+  EXPECT_EQ(e.steps[1].player, 0);
+  EXPECT_EQ(e.steps[1].count, 1);
+  EXPECT_EQ(std::count(e.remaining.begin(), e.remaining.end(), 0x02), 0);
+  EXPECT_EQ(e.remaining.size(), 4u);
+  std::vector<u8> s0{0x13}, s1{0x01, 0x21};
+  e = EvaluateSteps(f, {}, 1, {&s0, &s1}, ics0);
+  EXPECT_EQ(e.step_idx, -1);
+  EXPECT_EQ(e.stage, 0x0D);
+  // The Ice Climbers strike second: their two strikes are one (Final Destination was the other).
+  e = EvaluateSteps(f, {}, 1, {nullptr, nullptr}, ics1);
+  ASSERT_EQ(e.steps.size(), 3u);
+  EXPECT_EQ(e.steps[0].count, 1);
+  EXPECT_EQ(e.steps[1].player, 1);
+  EXPECT_EQ(e.steps[1].count, 1);
+  EXPECT_EQ(e.steps[2].count, 1);
+  // Final Destination itself is not selectable: a press on it is ignored.
+  std::vector<u8> fd{0x02};
+  e = EvaluateSteps(f, {}, 1, {&fd, nullptr}, ics1);
+  EXPECT_EQ(e.step_idx, 0);
+  EXPECT_EQ(e.left, 1);
+
+  // Game 2, the Ice Climbers won game 1: their two bans are Final Destination and one more.
+  SetState set;
+  set.wins = {1, 0};
+  set.last_winner = 0;
+  set.last_win_stage = {0x01, 0xFFFF};
+  e = EvaluateSteps(f, set, 2, {nullptr, nullptr}, ics0);
+  ASSERT_EQ(e.steps.size(), 2u);
+  EXPECT_EQ(e.steps[0].player, 0);
+  EXPECT_EQ(e.steps[0].type, StepType::Strike);
+  EXPECT_EQ(e.steps[0].count, 1);
+  EXPECT_EQ(std::count(e.remaining.begin(), e.remaining.end(), 0x02), 0);
+  // The Ice Climbers lost game 1: the winner bans two as usual, Final Destination cannot be picked.
+  set.last_winner = 1;
+  set.wins = {0, 1};
+  set.last_win_stage = {0xFFFF, 0x01};
+  e = EvaluateSteps(f, set, 2, {nullptr, nullptr}, ics0);
+  ASSERT_EQ(e.steps.size(), 2u);
+  EXPECT_EQ(e.steps[0].player, 1);
+  EXPECT_EQ(e.steps[0].count, 2);
+  EXPECT_EQ(std::count(e.remaining.begin(), e.remaining.end(), 0x02), 0);
+  std::vector<u8> bans{0x2E, 0x0C}, pick_fd{0x02}, pick_bf{0x01};
+  e = EvaluateSteps(f, set, 2, {&pick_fd, &bans}, ics0);
+  EXPECT_EQ(e.step_idx, 1);  // Final Destination is no pick
+  e = EvaluateSteps(f, set, 2, {&pick_bf, &bans}, ics0);
+  EXPECT_EQ(e.stage, 0x01);
+  // An MK clause free pick (Meta Knight with Ice Climbers against neither) keeps Final Destination.
+  Clauses both;
+  both.free_picker = 1;
+  both.fd_side = 0;
+  e = EvaluateSteps(f, set, 2, {nullptr, nullptr}, both);
+  EXPECT_EQ(std::count(e.remaining.begin(), e.remaining.end(), 0x02), 1);
+}

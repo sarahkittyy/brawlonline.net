@@ -597,6 +597,11 @@ struct GameResult
   u32 frames = 0;  // game frames the match ran
   // Desync: the session's last one allowed (SetDesyncLimit): not played again, the set is over.
   bool cancelled = false;
+  // A stock match's time-out under a ledge grab limit (MatchRules::ledge_grab_limit): the limit,
+  // each port's ledge grabs (the game's count) and the ports over it (bits). 0 limit otherwise.
+  u8 ledge_grab_limit = 0;
+  std::array<u32, MAX_LOBBY_PLAYERS> ledge_grabs{};
+  u8 ledge_grab_over = 0;
 };
 // Called on the CPU thread for every such game; must not block. nullptr removes it.
 void SetGameResultCallback(std::function<void(const GameResult&)> callback);

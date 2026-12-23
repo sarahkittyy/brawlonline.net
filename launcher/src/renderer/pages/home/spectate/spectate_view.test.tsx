@@ -4,11 +4,12 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ROWS_STEP } from "@/lib/hooks/use_rows_shown";
+import { resetGameCharacterIcons } from "@/lib/utils";
 import { useGameAssets } from "@/styles/game_theme";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
 import type { SpectateListState } from "./spectate_view";
-import { gameClock, pickFeatured, setScore, SpectateView } from "./spectate_view";
+import { gameClock, pickedGamesOf, pickFeatured, setScore, SpectateView } from "./spectate_view";
 
 const fetchProfile = vi.fn(async (uid: string) => ({
   uid,
@@ -100,7 +101,10 @@ const view = (state: SpectateListState, props: Partial<Parameters<typeof Spectat
 
 describe("SpectateView", () => {
   // (Menus and tooltips render into the body: one view at a time.)
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    resetGameCharacterIcons();
+  });
 
   const stream = (uid: string, viewers: number) => ({
     uid,
@@ -598,6 +602,34 @@ describe("SpectateView", () => {
     expect(onPickedGamesChange).toHaveBeenLastCalledWith([]);
   });
 
+  it("opens with the games the page remembered picked", () => {
+    const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
+    const onPickedGamesChange = vi.fn();
+    const v = view({ kind: "ready", games: [...games, rex] }, { initialPickedGames: ["rex-0.5"], onPickedGamesChange });
+    expect(v.getByTestId("live-game-filter-rex-0.5").getAttribute("aria-pressed")).toBe("true");
+    expect(v.getAllByRole("listitem")).toHaveLength(1);
+    expect(onPickedGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+  });
+
+  it("says so, with a Reset, when no picked game is live under another game's featured game", () => {
+    const v = view({ kind: "ready", games }, { initialPickedGames: ["rex-0.5"], showFeatured: true });
+    expect(v.getByTestId("featured-game")).toBeTruthy();
+    expect(v.queryAllByRole("listitem")).toHaveLength(0);
+    expect(v.getByText("No live games right now.")).toBeTruthy();
+    fireEvent.click(v.getByTestId("live-games-empty-reset"));
+    expect(v.getAllByRole("listitem").length).toBe(games.length - 1);
+  });
+
+  it("opens a remembered retired release as the game's release now, without games the table no longer has", () => {
+    expect(pickedGamesOf(["cobalt-1.35", "cobalt-1.34", "rex-0.5", "pplus", "pex-1.8", "gone-1.0"])).toEqual([
+      "cobalt-1.35.2",
+      "rex-0.5",
+      "pplus",
+      "pex-1.8",
+    ]);
+    expect(pickedGamesOf({ a: 1 })).toEqual([]);
+  });
+
   it("has no game filter while every live game is one game's", () => {
     expect(view({ kind: "ready", games }).queryByTestId("live-game-filter")).toBeNull();
   });
@@ -645,6 +677,70 @@ describe("SpectateView", () => {
     const tile = v.getByTestId("stage-placeholder");
     expect(tile.querySelector("svg")).not.toBeNull();
     expect(tile.style.getPropertyValue("--game")).toBe("#7b55bc");
+  });
+
+  it("shows extracted character portraits and names from the player's mod card when available", async () => {
+    resetGameCharacterIcons();
+    const prevLauncher = window.launcher;
+    const gameCharacterIcons = vi.fn(async (id: string) =>
+      id === "rex-raturdays-1.2.0"
+        ? {
+            "79": { file: "games/rex-raturdays-1.2.0/characters/79.png", name: "Cloud" },
+            "154": { file: "games/rex-raturdays-1.2.0/characters/154.png", name: "Excitebike" },
+          }
+        : null,
+    );
+    window.launcher = {
+      ...prevLauncher,
+      gameAssets: {
+        ...(prevLauncher?.gameAssets ?? ({} as never)),
+        gameStageIcons: vi.fn(async () => null),
+        gameCharacterIcons,
+      },
+    };
+    const raturdays = game("eeeeeeeeeeee", "2026-10-14T02:07:00Z", {
+      build: "rex-raturdays-1.2.0",
+      players: [
+        { uid: "c", displayName: "cloud", connectCode: "CL#1", characterId: 79, costume: 0, teamId: null, wins: 0 },
+        { uid: "e", displayName: "bike", connectCode: "EB#1", characterId: 154, costume: 0, teamId: null, wins: 0 },
+      ],
+    });
+    try {
+      useGameAssets.setState({
+        state: { manifest: { extractedAt: "2026-12-09T00:00:00Z", stocks: {} } } as never,
+      });
+      const v = view({ kind: "ready", games: [raturdays] }, { gameArt: (g) => <i data-testid={`art-${g}`} /> });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(gameCharacterIcons).toHaveBeenCalledWith("rex-raturdays-1.2.0");
+      expect(v.queryAllByTestId("stock-placeholder")).toHaveLength(0);
+      const imgs = Array.from(v.container.querySelectorAll("img"));
+      expect(
+        imgs.map((img) => ({
+          src: img.getAttribute("src"),
+          name: img.getAttribute("aria-label"),
+          alt: img.getAttribute("alt"),
+        })),
+      ).toEqual(
+        expect.arrayContaining([
+          { src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/79.png", name: "Cloud", alt: "Cloud" },
+          {
+            src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/154.png",
+            name: "Excitebike",
+            alt: "Excitebike",
+          },
+        ]),
+      );
+      // (Our tooltip, not the browser's.)
+      expect(imgs.some((img) => img.hasAttribute("title"))).toBe(false);
+      fireEvent.mouseOver(screen.getAllByAltText("Cloud")[0]);
+      expect((await screen.findByRole("tooltip")).textContent).toBe("Cloud");
+    } finally {
+      window.launcher = prevLauncher;
+      useGameAssets.setState({ state: null });
+      resetGameCharacterIcons();
+    }
   });
 
   it("ticks the games' clocks without drawing the rows again", () => {

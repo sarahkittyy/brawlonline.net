@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
+#include <optional>
 
 #include "AudioCommon/AudioCommon.h"
 #include "AudioCommon/SoundStream.h"
@@ -16,6 +17,7 @@
 #include "Core/HW/CPU.h"
 #include "Core/HW/SystemTimers.h"
 #include "Core/HW/VideoInterface.h"
+#include "Core/Host.h"
 #include "Core/Online/GameSwitch.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
@@ -39,6 +41,8 @@ public:
   {
     return {"dolphin", Common::GetScmDescStr()};
   }
+
+  std::optional<bool> WindowFocused() const override { return Host_RendererHasFocus(); }
 
   void ContinueFrame() override
   {

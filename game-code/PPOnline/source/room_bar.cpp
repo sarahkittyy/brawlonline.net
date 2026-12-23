@@ -799,14 +799,16 @@ namespace RoomBar {
     }
 
     // Each of our models' draws: the camera, the screen's edges and GX's state for the quads.
-    static bool camera(u8* scn);
+    static bool camera(u8* scn, float z = 0);
     static bool begin(u8* scn)
     {
         if (!s.on || s.covered || !s.task) return false;
         if (*(u32*)(s.task + TASK_RULES_OPEN) != 0) return false;
         return camera(scn);
     }
-    static bool camera(u8* scn)
+    // `z`: how far before the screen's plane what follows is drawn. Not 0: it is under what is drawn
+    // already and nearer (the hands, in the opaque pass before).
+    static bool camera(u8* scn, float z)
     {
         // The camera: our model's view matrix over its own world matrix (ours sits off the screen).
         float inv[12], cam[12];
@@ -827,7 +829,8 @@ namespace RoomBar {
         }
         SETUP_2D_TEX();
         SET_CULL(0);
-        SET_Z_MODE(0, 7 /* GX_ALWAYS */, 0);
+        SET_Z_MODE(z != 0, z != 0 ? 3 /* GX_LEQUAL */ : 7 /* GX_ALWAYS */, 0);
+        for (int i = 0; i < 3; i++) cam[4 * i + 3] += cam[4 * i + 2] * z;
         LOAD_POS_MTX(cam, 0);
         SET_CURRENT_MTX(0);
         s_loaded = NULL;
@@ -1325,10 +1328,93 @@ namespace RoomBar {
         attach(s_badge.obj, &s_badgeCallback);
     }
 
+    // ---- The random filters' counts on '?' (random_filter.cpp) ----------------------------------------
+    // A disc in the player's colour for each player with a filter, how many characters are in it in
+    // white, at '?''s corners: P1's left and P2's right at its top, P3's and P4's at its bottom.
+    // Over the grid (22-72), under the coins and the hands. The tile is Brawl's own rect of it.
+    static const u32 PLAYER_INK[4] = {0xD62828FFu, 0x2F5BE0FFu, 0xC99700FFu, 0x1F9A46FFu};
+    static struct {
+        u8* task;
+        u8* obj;
+        bool failed;
+        u32 frame, drawnFrame;
+        int counts[4], colours[4];
+        float tile[4];   // left, right, top, bottom
+    } s_counts;
+
+    static void drawCounts(u8* scn)
+    {
+        if (s_counts.drawnFrame == s_counts.frame || !s_counts.task ||
+            *(u32*)(s_counts.task + TASK_RULES_OPEN) != 0 || !camera(scn, 0.5f))
+            return;
+        s_counts.drawnFrame = s_counts.frame;
+        makeTextures();
+        const float* t = s_counts.tile;
+        const float cx = (t[0] + t[1]) * 0.5f, cy = (t[2] + t[3]) * 0.5f;
+        const float hw = (t[1] - t[0]) * 0.5f, hh = (t[2] - t[3]) * 0.5f;
+        float r = hh * 0.45f;
+        if (r < 0.9f) r = 0.9f;
+        if (r > 1.35f) r = 1.35f;
+        const float rim = r * 0.16f, across = PX / PY;
+        for (int i = 0; i < 4; i++) {
+            int n = s_counts.counts[i];
+            if (n <= 0) continue;
+            if (n > 999) n = 999;
+            char num[4];
+            int len = 0;
+            if (n >= 100) num[len++] = (char)('0' + n / 100);
+            if (n >= 10) num[len++] = (char)('0' + n / 10 % 10);
+            num[len++] = (char)('0' + n % 10);
+            num[len] = 0;
+            const float x = cx + (i & 1 ? hw : -hw) * 0.6f, y = cy + (i & 2 ? -hh : hh) * 0.6f;
+            disc(x, y, (r + rim) * across, r + rim, WHITE);
+            disc(x, y, r * across, r, PLAYER_INK[s_counts.colours[i] & 3]);
+            const float cap = r * 1.02f, squeeze = len == 1 ? 1.0f : len == 2 ? 0.86f : 0.62f;
+            const float w = text(num, Labels::FONT_BOLD, 0, 0, cap, squeeze, 0, false);
+            text(num, Labels::FONT_BOLD, x - w * 0.5f, y, cap, squeeze, WHITE, true);
+        }
+        G3D_INVALIDATE(0x7FF);
+    }
+    static void cbDrawCounts(Callback*, u32 timing, u8* scn, u32, void*)
+    {
+        if (timing == 4) drawCounts(scn);
+    }
+    static void* const COUNTS_VTABLE[8] = {NULL, NULL, (void*)cbDtor, (void*)cbNop, (void*)cbNop, (void*)cbNop,
+                                           (void*)cbDrawCounts, (void*)cbDrawCounts};
+    static Callback s_countsCallback = {COUNTS_VTABLE};
+
+    void filterCounts(u8* task, const int* counts, const int* colours)
+    {
+        if (task != s_counts.task) {
+            s_counts.task = task;
+            s_counts.obj = NULL;   // (the old one went with its task: taskGone)
+            s_counts.failed = false;
+        }
+        if (!task || (counts[0] <= 0 && counts[1] <= 0 && counts[2] <= 0 && counts[3] <= 0)) return;
+        typedef int (*IconOfFn)(u8*, int);
+        typedef void (*TileRectFn)(u8*, float*, int);
+        if (((IconOfFn)0x80690318)(task, Build::CSS_RANDOM) < 0) return;   // (a grid without '?')
+        ((TileRectFn)0x80690484)(task, s_counts.tile, Build::CSS_RANDOM);
+        if (!s_counts.obj && !s_counts.failed) {
+            s_counts.obj = makePlateModel(task);
+            if (!s_counts.obj) s_counts.failed = true;
+        }
+        if (!s_counts.obj) return;
+        memcpy(s_counts.counts, counts, sizeof(s_counts.counts));
+        memcpy(s_counts.colours, colours, sizeof(s_counts.colours));
+        s_counts.frame++;
+        attach(s_counts.obj, &s_countsCallback);
+    }
+
     // The task's destructor: our model goes with it (rules_button.cpp's hook calls this first; the
     // scene group is already gone, so it is deleted as the task deletes its own).
     void taskGone(u8* task)
     {
+        if (task && task == s_counts.task) {
+            if (s_counts.obj) destroy(s_counts.obj);
+            s_counts.obj = NULL;
+            s_counts.task = NULL;
+        }
         if (task && task == s_badge.task) {
             if (s_badge.obj) destroy(s_badge.obj);
             s_badge.obj = NULL;

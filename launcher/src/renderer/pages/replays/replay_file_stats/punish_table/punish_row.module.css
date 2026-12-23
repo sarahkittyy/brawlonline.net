@@ -1,3 +1,11 @@
+.playFromHere {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
 .playFromHere:hover {
   cursor: pointer;
   text-decoration: underline;

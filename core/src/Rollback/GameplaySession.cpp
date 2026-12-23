@@ -19,10 +19,13 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <SFML/Network/IpAddress.hpp>
@@ -843,6 +846,8 @@ struct State
   // the match (Brawl plays one sudden death, it does not ask again).
   s64 sd_tie_frame = -1;
   s64 sd_clear_frame = -1;
+  // The time-out game set the session decided without a sudden death (logged once).
+  s64 timeout_decided_frame = -1;
   int sd_stage = 0;
   // Set when a network session ends inside the match scene (game set): the next match is armed
   // only after the scene was left, so the old match's last frames are not taken for a new one.
@@ -882,6 +887,20 @@ struct State
   // A replay's keyframes: the sounds allocated when each was taken ({sound object, sound id}). A
   // seek stops the sounds playing that the state it puts back does not have (bug report #225).
   std::map<s64, std::vector<std::pair<u32, u32>>> snd_at_key;
+  // The item tunes (Hammer, Golden Hammer, Super Star) and the Final Smash songs, as sndSystem
+  // keeps them, before each recent frame's newest run (ReadTunes) and at each keyframe.
+  struct TuneState
+  {
+    s64 frame = -1;
+    std::array<u32, 9> globals{};  // TUNE_GLOBALS
+    std::array<std::array<u32, 7>, 32> entries{};  // the handle table, without the handles
+  };
+  std::array<TuneState, 64> tunes;
+  std::map<s64, TuneState> tunes_at_key;
+  bool tune_restored = false;  // RestoreTunes changed something: SettleTunes has to look
+  u32 tune_undone = 0xFFFFFFFF;  // the tune whose stop (or pause for another tune) it undid
+  u32 tune_restarting = 0;     // the table handle a guest call starts a tune on (SettleTunes)
+  u64 tune_restores = 0, tune_restarts = 0;
   u32 snd_reattach = 0;        // the sound the current detail_SetupSound re-attaches
   u64 snd_reattach_gen = 0;
   u32 snd_player = 0;          // SoundArchivePlayer (from detail_SetupSound)
@@ -1162,6 +1181,10 @@ bool HandleCountdownInput(int slot, const picojson::object& o);
 void CountdownInputReset();
 // Sound bookkeeping (defined with OnSoundAlloc below).
 bool RunSoundStops(const Core::CPUThreadGuard& guard);
+bool DedupeSounds();
+std::optional<State::TuneState> ReadTunes(Core::System& system, s64 frame);
+void RestoreTunes(Core::System& system, const State::TuneState& then);
+void StopOtherTunes(Core::System& system, const State::TuneState& then);
 void CommitSoundPass();
 std::vector<std::pair<u32, u32>> AllocatedSounds(const Core::CPUThreadGuard& guard);
 bool PauseResimAudio();
@@ -5206,6 +5229,7 @@ void ResetRunStats()
   s.sd_tie_frame = -1;
   s.sd_clear_frame = -1;
   s.sd_stage = 0;
+  s.timeout_decided_frame = -1;
   s.local_quit_frame = -1;
   s.sound_allocs = s.resim_sound_allocs = s.suppressed_sound_allocs = 0;
   for (auto& v : s.snd_played)
@@ -5219,6 +5243,13 @@ void ResetRunStats()
   s.audio_pass_resim = false;
   s.snd_gen.clear();
   s.snd_at_key.clear();
+  for (auto& t : s.tunes)
+    t.frame = -1;
+  s.tunes_at_key.clear();
+  s.tune_restored = false;
+  s.tune_undone = 0xFFFFFFFF;
+  s.tune_restarting = 0;
+  s.tune_restores = s.tune_restarts = 0;
   s.snd_reattach = 0;
   s.snd_to_stop.clear();
   s.sound_reattached = s.sound_reattach_gone = s.sound_stopped = s.sound_stop_gone = 0;
@@ -5361,6 +5392,35 @@ static std::array<u8, MAX_LOBBY_PLAYERS> ReadScorePlaces(const Guest& g)
   return place;
 }
 
+// A stock match's time-out under the rules' ledge grab limit (SESSION_LEDGE_GRAB_LIMIT, the
+// match's own copy, so a replay and a spectator read the same; board card, 2026-12-22): the
+// limit, each port's ledge grabs (the game's count, ReadLedgeGrabs) and the ports over it. A side
+// with a player over it loses the time-out, whatever its stocks and damage, unless every side
+// still in has one (then as without the limit). Only at a time-out (the tournament rule): not at
+// the game set of a sudden death after one (sd_stage), where Brawl's timer still reads 0 but a KO
+// ended the game, and the grabs went on counting in it.
+struct LedgeGrabCheck
+{
+  u8 limit = 0;
+  std::array<u32, 4> grabs{};
+  u8 over = 0;
+};
+LedgeGrabCheck CheckLedgeGrabs(const Guest& g)
+{
+  LedgeGrabCheck c;
+  const u8 limit = ReadSessionByte(g, Online::GameBridge::SESSION_LEDGE_GRAB_LIMIT);
+  if (limit == 0 || s.sd_stage != 0 || !StockTimeOut(g))
+    return c;
+  c.limit = limit;
+  c.grabs = ReadLedgeGrabs(g);
+  for (int port = 0; port < 4; ++port)
+  {
+    if ((s.match_ports & (1u << port)) && c.grabs[port] > limit)
+      c.over |= static_cast<u8>(1u << port);
+  }
+  return c;
+}
+
 GameResult ReadGameResult(Core::System& system)
 {
   const Guest g = GuestOf(system);
@@ -5373,6 +5433,11 @@ GameResult ReadGameResult(Core::System& system)
   const auto f = ReadFighterFields(g);
   const auto teams = MatchTeams(g);
   const auto score_place = ReadScorePlaces(g);
+  const LedgeGrabCheck lgl = CheckLedgeGrabs(g);
+  r.ledge_grab_limit = lgl.limit;
+  r.ledge_grab_over = lgl.over;
+  for (int port = 0; port < 4 && port < MAX_LOBBY_PLAYERS; ++port)
+    r.ledge_grabs[port] = lgl.grabs[port];
   const u32 session = Online::GameBridge::SessionAddress();
   std::array<Online::GameSetup::PortEnd, Online::GameSetup::MAX_PORTS> ends{};
   bool team_battle = false;
@@ -5399,6 +5464,7 @@ GameResult ReadGameResult(Core::System& system)
     e.stocks = r.stocks[port];
     e.damage = r.damage[port];
     e.score_place = score_place[port];
+    e.over_ledge_grabs = (lgl.over >> port) & 1;
     if (const u8* out = session ? g.Ptr(session + Online::GameBridge::SESSION_PLAYERS_OFF +
                                             port * Online::GameBridge::SESSION_PLAYER_SIZE +
                                             Online::GameBridge::SESSION_PLAYER_OUT,
@@ -5419,11 +5485,13 @@ GameResult ReadGameResult(Core::System& system)
     const s32 sa = r.stocks[a], sb = r.stocks[b];
     const float da = r.damage[a], db = r.damage[b];
     const u8 pa = score_place[a], pb = score_place[b];
-    // On the clock the score first (bug report #599: the fighters have no stocks, -1, and the
-    // less damaged player won). Both out of stocks (a double KO where the game has no sudden
-    // death; both -1 in a tie on the clock): a draw, whatever the damage the fighters were left
-    // with.
-    r.winner = static_cast<u8>(pa && pb && pa != pb ? (pa < pb ? a : b) :
+    const bool oa = (lgl.over >> a) & 1, ob = (lgl.over >> b) & 1;
+    // A time-out under a ledge grab limit with one player over it: the other wins. On the clock
+    // the score first (bug report #599: the fighters have no stocks, -1, and the less damaged
+    // player won). Both out of stocks (a double KO where the game has no sudden death; both -1 in
+    // a tie on the clock): a draw, whatever the damage the fighters were left with.
+    r.winner = static_cast<u8>(oa != ob                 ? (oa ? b : a) :
+                               pa && pb && pa != pb ? (pa < pb ? a : b) :
                                sa != sb       ? (sa > sb ? a : b) :
                                sa <= 0        ? 0xFE :
                                da != db       ? (da < db ? a : b) :
@@ -5733,6 +5801,16 @@ void EndRunning(Core::System& system, const std::string& reason)
           who += fmt::format(" P{} {}/{}", port + 1, r.stocks[port], r.damage[port]);
           if (r.num_players > 2)
             who += fmt::format(" place {}", r.place[port]);
+        }
+      }
+      if (r.ledge_grab_limit != 0)
+      {
+        who += fmt::format("; time-out, ledge grabs (limit {}):", r.ledge_grab_limit);
+        for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+        {
+          if (r.present[port])
+            who += fmt::format(" P{} {}{}", port + 1, r.ledge_grabs[port],
+                               (r.ledge_grab_over >> port) & 1 ? " over" : "");
         }
       }
       INFO_LOG_FMT(BRAWLBACK, "gprb lobby: game {} winner {} stage pickers {:#x} (stocks/damage:{})",
@@ -9416,6 +9494,7 @@ void PlaybackSeek(Core::System& system)
     s.sd_tie_frame = -1;
     s.sd_clear_frame = -1;
     s.sd_stage = 0;
+    s.timeout_decided_frame = -1;
     s.snd_max_frame = *key - 1;
     for (auto& v : s.snd_played)
       v.clear();
@@ -9439,6 +9518,18 @@ void PlaybackSeek(Core::System& system)
         }
       }
     }
+    // The item tunes go back with the game state, as in a rollback; the frame that "ran last" is
+    // the one before the keyframe, so the next loop top settles them.
+    for (auto& t : s.tunes)
+      t.frame = -1;
+    if (const auto at = s.tunes_at_key.find(*key); at != s.tunes_at_key.end())
+    {
+      // (A tune playing now that is another than the one then can have the same sound object and
+      // id, which the check above takes for the same sound.)
+      StopOtherTunes(system, at->second);
+      RestoreTunes(system, at->second);
+    }
+    s.snd_frame = *key - 1;
     s.queued_save = {};
     INFO_LOG_FMT(BRAWLBACK, "replay: seek to frame {}: keyframe {}, {} frames to run", target, *key,
                  target - *key);
@@ -9606,6 +9697,8 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
     {
       s.pb_keys->Capture(system, f);
       s.snd_at_key[f] = AllocatedSounds(Core::CPUThreadGuard(system));
+      if (const auto tunes = ReadTunes(system, f))
+        s.tunes_at_key[f] = *tunes;
     }
   }
   PadSlots slots = file.pads[PadIndex(pb)];
@@ -9944,7 +10037,30 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
     bool game_set = false;
     if (s.sd_stage == 0)
     {
-      const bool tie = rule_set && SuddenDeathFollows(g);
+      bool tie = rule_set && SuddenDeathFollows(g);
+      // A time-out the game calls a tie (Brawl: the same stocks, whatever the damage, as vBrawl
+      // plays it) that our rule decides (a ledge grab limit with one side over it, then the
+      // stocks, then the damage: ReadGameResult) ends there, as tournaments decide a time-out:
+      // the game is told one is ranked first, so it ends the match without a sudden death (it
+      // reads that about 2 s after the game set). A function of this frame's state, so every
+      // machine, re-run, replay and spectator does the same. Only an exact tie plays it.
+      if (tie && StockTimeOut(g))
+      {
+        const GameResult decided = ReadGameResult(system);
+        const auto at = RankedFirstAddr(g);
+        if (decided.winner < MAX_LOBBY_PLAYERS && at)
+        {
+          PowerPC::MMU::HostWrite<u8>(guard, 1, *at);
+          tie = false;
+          if (s.timeout_decided_frame != prev_frame && !s.resim_pass)
+          {
+            s.timeout_decided_frame = prev_frame;
+            INFO_LOG_FMT(BRAWLBACK, "gprb: time-out at frame {} decided without sudden death: P{} wins{}",
+                         prev_frame, decided.winner + 1,
+                         decided.ledge_grab_over ? " (ledge grab limit)" : "");
+          }
+        }
+      }
       if (!tie)
         s.sd_tie_frame = -1;
       else if (s.sd_tie_frame < 0 || prev_frame < s.sd_tie_frame)
@@ -10046,6 +10162,17 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
     // Sound bookkeeping: is this the first run of this frame?
     const s64 f = static_cast<s64>(s.ops.adv_frame[i]);
     const size_t slot = static_cast<size_t>(f) % s.snd_played.size();
+    if (DedupeSounds())
+    {
+      // The first frame after a load: the tunes as they were before it ran the last time.
+      State::TuneState& tunes = s.tunes[static_cast<size_t>(f) % s.tunes.size()];
+      if (f <= s.snd_frame && tunes.frame == f)
+        RestoreTunes(system, tunes);
+      if (const auto now = ReadTunes(system, f))
+        tunes = *now;
+      else
+        tunes.frame = -1;
+    }
     s.snd_frame = f;
     ++s.pass_serial;
     s.snd_first_run = f > s.snd_max_frame;
@@ -11576,6 +11703,8 @@ picojson::value Status()
   o["sound_stopped"] = picojson::value(static_cast<double>(s.sound_stopped));
   o["sound_stop_gone"] = picojson::value(static_cast<double>(s.sound_stop_gone));
   o["sound_moved"] = picojson::value(static_cast<double>(s.sound_moved));
+  o["tune_restores"] = picojson::value(static_cast<double>(s.tune_restores));
+  o["tune_restarts"] = picojson::value(static_cast<double>(s.tune_restarts));
   o["sound_stops_ignored"] = picojson::value(static_cast<double>(s.sound_stops_ignored));
   o["sound_stops_for_slot"] = picojson::value(static_cast<double>(s.sound_stops_for_slot));
   o["io_waits"] = picojson::value(static_cast<double>(s.io_waits));
@@ -12781,7 +12910,8 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     KeepButtonsAfterEnd(system, pad);
 
   // Sounds of mispredicted runs are stopped here, between passes (guest calls that return here).
-  if (s.gcall_active || (s.phase == Phase::Running && !s.snd_to_stop.empty()))
+  if (s.gcall_active ||
+      (s.phase == Phase::Running && (!s.snd_to_stop.empty() || s.tune_restored)))
   {
     if (RunSoundStops(guard))
       return true;
@@ -14006,6 +14136,233 @@ void CutStaleHandles(const Core::CPUThreadGuard& guard, u32 sound)
   }
 }
 
+// The item tunes (Hammer, Golden Hammer, Super Star: snd_seq_item_*) and the Final Smash songs
+// (snd_bgm_seq_*). sndSystem::playSE starts them as sequence sounds with a kind (2 and 1) and
+// keeps count of who plays each: a tune that plays already is not started again, its table entry
+// only counts one user more, and stopping it takes one off; the last one stops the sound. While
+// one plays, the stage song is down to a share of its volume (20 %, or silent for kind 1).
+//
+// All of that is the sound system's, outside the set, while the fighter's work variable that says
+// it started a tune is in it. So a re-run of the frame where a hammer was picked up found the tune
+// playing and only counted one user more: the bookkeeping saw a sound the re-run did not start and
+// faded it out, and the one stop at the hammer's end left the count above 0. No tune, and the
+// stage song at 20 % for the rest of the match (bug report #967).
+//
+// Now what sndSystem knows about the tunes goes back with the frame: read before each frame runs,
+// put back before a re-run's first frame. The re-run then starts and stops them as the first run
+// did, and the bookkeeping matches their sounds like any other's. The handles are not put back
+// (they follow the live sounds), and what the restore cannot undo, a tune faded out and the song's
+// volume, is set right once the re-runs are through (SettleTunes).
+constexpr u32 SND_TABLE = 0x2D4;  // sndSystem: 32 entries: the SoundHandle, then the 7 words below
+constexpr u32 SND_TABLE_ENTRY = 0x20;
+constexpr size_t TUNE_SERIAL = 0, TUNE_ID = 2, TUNE_KIND = 3, TUNE_USERS = 6;  // users: high half
+// The song's share, the current tune's kind and serial, the serials of the tunes under it.
+constexpr std::array<u32, 9> TUNE_GLOBALS{0x704, 0xBAC, 0xBB0, 0xBB4, 0xBB8,
+                                            0xBBC, 0xBC0, 0xBC4, 0xBC8};
+constexpr size_t TUNE_CURRENT = 2;  // of TUNE_GLOBALS
+constexpr u32 SND_SONG_HANDLE = 0x6E0;
+constexpr std::array<u32, 4> SND_SONG_VOLUMES{0x700, 0x704, 0x708, 0x714};
+constexpr std::array<u32, 2> SND_SE_VOLUMES{0x70C, 0x718};
+constexpr u32 SND_MUSIC_ON = 0x6EF;       // u8; 0: sndSystem leaves the song's volume alone
+constexpr u32 SND_STARTABLE = 0x198;      // sndSystem: nw4r::snd::SoundStartable
+constexpr u32 SND_START_SOUND = 0x801CBFB0;  // (startable, handle, id, 0, 0, 0): 0 started
+constexpr u32 SND_FADING_OUT = 0x69;      // BasicSound, u8: Stop with a fade was called
+constexpr u32 SND_VOLUME = 0x7C;          // BasicSound: from, to (f32), frames, frames done (s32)
+constexpr u32 SONG_FADE_FRAMES = 45;      // sndSystem's own when a tune ends
+constexpr u32 NO_TUNE = 0xFFFFFFFF;
+
+bool IsTune(const std::array<u32, 7>& e)
+{
+  return e[TUNE_ID] != NO_TUNE && (e[TUNE_KIND] == 1 || e[TUNE_KIND] == 2) &&
+         (e[TUNE_USERS] >> 16) != 0;
+}
+
+std::optional<State::TuneState> ReadTunes(Core::System& system, s64 frame)
+{
+  const Guest g = GuestOf(system);
+  const auto snd = g.Ptr32(Addr::SND_SYSTEM_PTR);
+  const u8* p = snd ? g.Ptr(*snd, TUNE_GLOBALS.back() + 4) : nullptr;
+  if (!p)
+    return std::nullopt;
+  State::TuneState out;
+  out.frame = frame;
+  for (size_t i = 0; i < TUNE_GLOBALS.size(); ++i)
+    out.globals[i] = Common::swap32(p + TUNE_GLOBALS[i]);
+  for (size_t i = 0; i < out.entries.size(); ++i)
+  {
+    for (size_t w = 0; w < out.entries[i].size(); ++w)
+      out.entries[i][w] = Common::swap32(p + SND_TABLE + i * SND_TABLE_ENTRY + 4 + w * 4);
+  }
+  return out;
+}
+
+// Unlinks a table handle and its sound from each other; the sound plays on.
+void DetachTableHandle(Core::System& system, u32 handle)
+{
+  const Guest g = GuestOf(system);
+  const auto sound = g.Ptr32(handle);
+  if (sound && g.U32(*sound + SND_GENERAL_HANDLE) == handle)
+    WriteU32(system, *sound + SND_GENERAL_HANDLE, 0);
+  WriteU32(system, handle, 0);
+}
+
+void RestoreTunes(Core::System& system, const State::TuneState& then)
+{
+  const auto now = ReadTunes(system, then.frame);
+  if (!now)
+    return;
+  const u32 snd = *GuestOf(system).Ptr32(Addr::SND_SYSTEM_PTR);
+  bool changed = false;
+  for (size_t i = 0; i < then.entries.size(); ++i)
+  {
+    auto e = then.entries[i];
+    const auto& live = now->entries[i];
+    if (e == live || (!IsTune(e) && !IsTune(live)))
+      continue;
+    const u32 entry = snd + SND_TABLE + static_cast<u32>(i) * SND_TABLE_ENTRY;
+    if (!IsTune(e))
+    {
+      // The tune took a free slot since: free again. (Not what a sound before it left there.)
+      e = {NO_TUNE, NO_TUNE, NO_TUNE, 0, 0x40, 0, live[TUNE_USERS] & 0xFFFF};
+    }
+    // Another sound than the entry's: the re-run links it to a handle of its own when it starts
+    // it (OnSoundAlloc), or it is stopped as mispredicted.
+    if (!IsTune(e) || !IsTune(live) || e[TUNE_SERIAL] != live[TUNE_SERIAL])
+      DetachTableHandle(system, entry);
+    for (size_t w = 0; w < e.size(); ++w)
+      WriteU32(system, entry + 4 + static_cast<u32>(w) * 4, e[w]);
+    changed = true;
+  }
+  for (size_t i = 0; i < TUNE_GLOBALS.size(); ++i)
+  {
+    if (then.globals[i] == now->globals[i])
+      continue;
+    WriteU32(system, snd + TUNE_GLOBALS[i], then.globals[i]);
+    changed = true;
+  }
+  if (!changed)
+    return;
+  if (then.globals[TUNE_CURRENT] != now->globals[TUNE_CURRENT])
+    s.tune_undone = then.globals[TUNE_CURRENT];
+  s.tune_restored = true;
+  ++s.tune_restores;
+}
+
+// A replay seek: the tunes playing now that are not the ones of `then` are stopped at the next loop
+// top. (In a rollback their start is in a re-run frame, and the bookkeeping sees to them.)
+void StopOtherTunes(Core::System& system, const State::TuneState& then)
+{
+  const auto now = ReadTunes(system, then.frame);
+  if (!now)
+    return;
+  const Guest g = GuestOf(system);
+  const u32 snd = *g.Ptr32(Addr::SND_SYSTEM_PTR);
+  for (size_t i = 0; i < now->entries.size(); ++i)
+  {
+    const auto& live = now->entries[i];
+    if (!IsTune(live) || (IsTune(then.entries[i]) &&
+                          then.entries[i][TUNE_SERIAL] == live[TUNE_SERIAL]))
+    {
+      continue;
+    }
+    const auto sound = g.Ptr32(snd + SND_TABLE + static_cast<u32>(i) * SND_TABLE_ENTRY);
+    if (const auto gen = sound ? s.snd_gen.find(*sound) : s.snd_gen.end(); gen != s.snd_gen.end())
+      s.snd_to_stop.push_back({live[TUNE_ID], *sound, 0, gen->second});
+  }
+}
+
+// Sets a sound's volume as BasicSound::SetVolume(volume, frames) does.
+void SetSoundVolume(Core::System& system, u32 sound, float volume, u32 frames)
+{
+  const Guest g = GuestOf(system);
+  std::array<u32, 4> v{};
+  for (u32 i = 0; i < v.size(); ++i)
+    v[i] = g.U32(sound + SND_VOLUME + i * 4).value_or(0);
+  float from = std::bit_cast<float>(v[1]);
+  if (const s32 length = static_cast<s32>(v[2]), done = static_cast<s32>(v[3]); done < length)
+  {
+    const float start = std::bit_cast<float>(v[0]);
+    from = start + (from - start) * static_cast<float>(done) / static_cast<float>(length);
+  }
+  WriteU32(system, sound + SND_VOLUME, std::bit_cast<u32>(from));
+  WriteU32(system, sound + SND_VOLUME + 4, std::bit_cast<u32>(std::clamp(volume, 0.0f, 1.0f)));
+  WriteU32(system, sound + SND_VOLUME + 8, frames);
+  WriteU32(system, sound + SND_VOLUME + 12, 0);
+}
+
+float SoundVolumeProduct(const Guest& g, u32 snd, std::span<const u32> factors)
+{
+  float v = 1.0f;
+  for (const u32 off : factors)
+    v *= std::bit_cast<float>(g.U32(snd + off).value_or(0));
+  return v;
+}
+
+// Loop top, once the newest frame has run again after a restore: the song's volume is the one the
+// tunes' state asks for, and the current tune sounds: started again if a run that was undone had
+// stopped it. Returns true while the guest call that starts it is made (as RunSoundStops).
+bool SettleTunes(const Core::CPUThreadGuard& guard)
+{
+  auto& system = guard.GetSystem();
+  s.tune_restored = false;
+  const u32 undone = std::exchange(s.tune_undone, NO_TUNE);
+  const auto now = ReadTunes(system, s.snd_frame);
+  if (!now)
+    return false;
+  const Guest g = GuestOf(system);
+  const u32 snd = *g.Ptr32(Addr::SND_SYSTEM_PTR);
+  const u8* music = g.Ptr(snd + SND_MUSIC_ON, 1);
+  if (const auto song = g.Ptr32(snd + SND_SONG_HANDLE); song && music && *music)
+  {
+    const float want = SoundVolumeProduct(g, snd, SND_SONG_VOLUMES);
+    const float target = std::bit_cast<float>(g.U32(*song + SND_VOLUME + 4).value_or(0));
+    if (std::isfinite(want) && std::abs(std::clamp(want, 0.0f, 1.0f) - target) > 0.001f)
+      SetSoundVolume(system, *song, want, SONG_FADE_FRAMES);
+  }
+  const u32 current = now->globals[TUNE_CURRENT];
+  const u32 slot = current & 0xFF;
+  if (current == NO_TUNE || slot >= now->entries.size() || !IsTune(now->entries[slot]) ||
+      now->entries[slot][TUNE_SERIAL] != current)
+  {
+    return false;
+  }
+  const u32 handle = snd + SND_TABLE + slot * SND_TABLE_ENTRY;
+  const auto sound = g.Ptr32(handle);
+  const u8* fading = sound ? g.Ptr(*sound + SND_FADING_OUT, 1) : nullptr;
+  if (sound ? !fading || !*fading : current != undone)
+    return false;
+  DetachTableHandle(system, handle);
+  SaveGuestRegs(&s.gcall_saved);
+  BrawlOnline::GetEngine().CallFromLoopTop(
+      SND_START_SOUND, {snd + SND_STARTABLE, handle, now->entries[slot][TUNE_ID], 0, 0, 0});
+  s.gcall_active = true;
+  s.tune_restarting = handle;
+  ++s.tune_restarts;
+  return true;
+}
+
+// The guest call returned: the tune's volume, and its new sound in place of the old one in the
+// recent frames' lists, so that a re-run of the frame that started it finds the one that plays.
+void TuneRestarted(Core::System& system, u32 handle)
+{
+  const Guest g = GuestOf(system);
+  const auto snd = g.Ptr32(Addr::SND_SYSTEM_PTR);
+  const auto sound = g.Ptr32(handle);
+  if (!snd || !sound)
+    return;
+  SetSoundVolume(system, *sound, SoundVolumeProduct(g, *snd, SND_SE_VOLUMES), 0);
+  const u64 gen = ++s.snd_gen[*sound];
+  const u32 id = g.U32(*sound + SND_ID).value_or(0);
+  for (auto& played : s.snd_played)
+  {
+    for (auto& e : played)
+    {
+      if (e.id == id)
+        e = {id, *sound, handle, gen};
+    }
+  }
+}
+
 // Loop top: stop the queued sounds of mispredicted runs, one guest call of
 // BasicSound::Stop(SND_STOP_FADE_FRAMES) each. The call returns to the loop top, where this runs
 // again, restores the registers and goes on. Returns true while a call is being made (the hook
@@ -14016,6 +14373,8 @@ bool RunSoundStops(const Core::CPUThreadGuard& guard)
   {
     RestoreGuestRegs(s.gcall_saved);
     s.gcall_active = false;
+    if (const u32 handle = std::exchange(s.tune_restarting, 0))
+      TuneRestarted(guard.GetSystem(), handle);
   }
   while (!s.snd_to_stop.empty())
   {
@@ -14036,6 +14395,9 @@ bool RunSoundStops(const Core::CPUThreadGuard& guard)
     ++s.sound_stopped;
     return true;
   }
+  // The newest frame has run (again): no re-run is left that starts or stops a tune.
+  if (s.tune_restored && s.snd_frame == s.snd_max_frame)
+    return SettleTunes(guard);
   return false;
 }
 }  // namespace

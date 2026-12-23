@@ -101,9 +101,11 @@
           ? ["MK Stage Clause", onOff(rules.mkStageClause)]
           : ["Damage gauge", onOff(rules.damageGauge !== false)],
       );
+      if (MK_STAGE_CLAUSE.includes(game)) rows.push(["Ice Climbers Clause", onOff(rules.icsFdClause)]);
     } else {
       rows.push(["Auto L-cancel", onOff(rules.autoLCancel)], ["Input assist", onOff(rules.inputAssist)]);
     }
+    if (rules.ledgeGrabLimit) rows.push(["Ledge grab limit", String(rules.ledgeGrabLimit)]);
     return rows;
   }
 

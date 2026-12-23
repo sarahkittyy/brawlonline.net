@@ -34,10 +34,12 @@ export const CustomView = ({ state, art, places, search, onSong }: Props) => {
   const songs = state.songs.filter((s) => `${s.name} ${s.author}`.toLowerCase().includes(words));
   return (
     <div className={styles.custom} data-testid="music-custom">
-      <div className={styles.drop}>
-        <ImportButton onAdded={(ids) => ids.length === 1 && onSong(ids[0])} />
-        <em>{SONG_FILES_TEXT}</em>
-      </div>
+      {state.songs.length === 0 && (
+        <div className={styles.drop}>
+          <ImportButton onAdded={(ids) => ids.length === 1 && onSong(ids[0])} />
+          <em>{SONG_FILES_TEXT}</em>
+        </div>
+      )}
       {songs.map((s) => (
         <Song
           key={s.id}

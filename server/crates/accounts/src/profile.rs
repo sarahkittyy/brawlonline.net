@@ -167,11 +167,21 @@ pub struct Social {
     pub display: String,
     /// The account's page; null for Discord (a username, not a page).
     pub url: Option<String>,
+    /// A Discord username that was typed, not connected (anyone can type anyone's): the logo's
+    /// tooltip says so. Sent only when true.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unverified: bool,
 }
 
 impl Social {
     fn of(platform: Platform, handle: String) -> Social {
-        Social { platform: platform.key(), display: platform.display(&handle), url: platform.url(&handle), handle }
+        Social {
+            platform: platform.key(),
+            display: platform.display(&handle),
+            url: platform.url(&handle),
+            handle,
+            unverified: false,
+        }
     }
 }
 
@@ -243,6 +253,8 @@ async fn profile_row<'e, E: sqlx::PgExecutor<'e>>(pool: E, uid: Uuid) -> sqlx::R
 pub struct ProfileRanked {
     /// The rank held (docs/design/ranked-tiers.md); null while placing.
     pub rank: Option<RankView>,
+    /// The highest rank held, when it is above `rank`; null otherwise and while placing.
+    pub peak_rank: Option<RankView>,
     /// The Elo rating; null while placing (nobody sees it until then, `????` in the launcher).
     pub rating: Option<f64>,
     /// Rated sets played.
@@ -306,8 +318,14 @@ async fn profile_ranked(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<Pr
     let tier = crate::ranked::tier_state(pool, uid, game).await?;
     let (wins, losses) = crate::ranked::record(pool, uid, game).await?;
     let placed = ranked::placed(standing.sets_played);
+    let rank = tier.rank.filter(|_| placed);
+    let peak = match rank {
+        Some(held) => crate::ranked::peak_rank(pool, uid, game).await?.filter(|&peak| peak > held),
+        None => None,
+    };
     Ok(ProfileRanked {
-        rank: RankView::of(tier.rank.filter(|_| placed)),
+        rank: RankView::of(rank),
+        peak_rank: RankView::of(peak),
         rating: placed.then_some(standing.rating),
         sets_played: standing.sets_played,
         sets_to_place: ranked::sets_to_place(standing.sets_played),
@@ -457,12 +475,17 @@ pub async fn update(
 pub type Cleared = Vec<(&'static str, String)>;
 
 /// Empties the account's social media accounts (`pp-admin user clear-socials`, the launcher admin's
-/// rename box), in the caller's transaction: every handle on its profile and its Twitch connection. Answers what it removed, the
-/// connected Twitch login as `twitch` (a typed Twitch handle as `twitch-typed` when it differs).
+/// rename box), in the caller's transaction: every handle on its profile and its Twitch and Discord
+/// connections. Answers what it removed, a connected account as `twitch` or `discord` (a typed one
+/// as `twitch-typed` or `discord-typed` when it differs).
 /// The live list drops a stream at its next refresh, or at once through [`crate::twitch::forget`].
 pub async fn clear_socials(tx: &mut sqlx::PgConnection, uid: Uuid) -> sqlx::Result<Cleared> {
     let stored = profile_row(&mut *tx, uid).await?;
-    let linked: Option<String> = sqlx::query_scalar("DELETE FROM twitch_links WHERE uid = $1 RETURNING login")
+    let twitch: Option<String> = sqlx::query_scalar("DELETE FROM twitch_links WHERE uid = $1 RETURNING login")
+        .bind(uid)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let discord: Option<String> = sqlx::query_scalar("DELETE FROM discord_links WHERE uid = $1 RETURNING username")
         .bind(uid)
         .fetch_optional(&mut *tx)
         .await?;
@@ -476,15 +499,17 @@ pub async fn clear_socials(tx: &mut sqlx::PgConnection, uid: Uuid) -> sqlx::Resu
     .await?;
     let mut cleared = Cleared::new();
     for (p, h) in Platform::ALL.into_iter().zip(stored.handles) {
-        if p == Platform::Twitch {
-            if let Some(l) = &linked {
-                cleared.push(("twitch", l.clone()));
-            }
-            if let Some(h) = h.filter(|h| Some(h) != linked.as_ref()) {
-                cleared.push(("twitch-typed", h));
-            }
-        } else if let Some(h) = h {
-            cleared.push((p.key(), h));
+        let (linked, typed_key) = match p {
+            Platform::Twitch => (twitch.as_ref(), "twitch-typed"),
+            // A Discord username typed with no connection is what the profile showed.
+            Platform::Discord if discord.is_some() => (discord.as_ref(), "discord-typed"),
+            _ => (None, p.key()),
+        };
+        if let Some(l) = linked {
+            cleared.push((p.key(), l.clone()));
+        }
+        if let Some(h) = h.filter(|h| Some(h) != linked) {
+            cleared.push((typed_key, h));
         }
     }
     Ok(cleared)
@@ -498,13 +523,30 @@ pub async fn socials_of(pool: &PgPool, uid: Uuid) -> sqlx::Result<Vec<Social>> {
 
 /// The stored handles as a profile shows them. Twitch is the connected account only
 /// (docs/design/twitch-live.md): anyone can type anyone's handle, so a typed one is kept only as
-/// the launcher's hint to connect and never shown.
+/// the launcher's hint to connect and never shown. Discord is the connected account too
+/// ([`crate::discord_link`]), else the username typed before it could be connected: that one stays,
+/// [`Social::unverified`], until its player connects.
 async fn shown_socials(pool: &PgPool, uid: Uuid, mut handles: [Option<String>; 6]) -> sqlx::Result<Vec<Social>> {
     if let Some(i) = Platform::ALL.iter().position(|p| *p == Platform::Twitch) {
         handles[i] =
             sqlx::query_scalar("SELECT login FROM twitch_links WHERE uid = $1").bind(uid).fetch_optional(pool).await?;
     }
-    Ok(Platform::ALL.into_iter().zip(handles).filter_map(|(p, h)| Some(Social::of(p, h?))).collect())
+    let mut discord_linked = false;
+    if let Some(i) = Platform::ALL.iter().position(|p| *p == Platform::Discord) {
+        let linked: Option<String> = sqlx::query_scalar("SELECT username FROM discord_links WHERE uid = $1")
+            .bind(uid)
+            .fetch_optional(pool)
+            .await?;
+        discord_linked = linked.is_some();
+        if discord_linked {
+            handles[i] = linked;
+        }
+    }
+    let shown = Platform::ALL.into_iter().zip(handles).filter_map(|(p, h)| {
+        let unverified = p == Platform::Discord && !discord_linked;
+        Some(Social { unverified, ..Social::of(p, h?) })
+    });
+    Ok(shown.collect())
 }
 
 /// The body of `PUT /v1/me/profile`. `country: null` removes the country; a missing field is left
@@ -763,6 +805,18 @@ fn badge_html(r: &ProfileRanked) -> String {
     String::new()
 }
 
+/// After the rank's name, the highest rank held when it is above it: "(Peak: <badge>)", its name on hover.
+fn peak_html(r: &ProfileRanked) -> String {
+    let Some(peak) = &r.peak_rank else {
+        return String::new();
+    };
+    let name = esc(&rank_name(peak));
+    format!(
+        " <span class=\"peak\">(Peak: <img src=\"{}\" alt=\"{name}\" title=\"{name}\" width=\"20\" height=\"20\">)</span>",
+        badge_path(peak)
+    )
+}
+
 fn stat(label: &str, value: &str) -> String {
     format!("<div><dt>{}</dt><dd>{}</dd></div>", esc(label), esc(value))
 }
@@ -848,7 +902,7 @@ pub fn page_html(p: &Profile, base: &str) -> String {
       <h1 class=\"name\">{badges}{name}</h1>
       <p class=\"code\">{code}</p>
 {country}
-      <p class=\"standing\">{standing}</p>
+      <p class=\"standing\">{standing}{peak}</p>
     </div>
   </section>
 {about}  <section class=\"card\">
@@ -867,6 +921,7 @@ pub fn page_html(p: &Profile, base: &str) -> String {
         tier = r.rank.as_ref().map_or("none", |k| k.tier),
         badge = badge_html(r),
         standing = esc(&standing_text(r)),
+        peak = peak_html(r),
         about = about_html(p),
         country = country_html(p),
         socials = socials_html(p),
@@ -959,7 +1014,8 @@ fn socials_html(p: &Profile) -> String {
                 "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"{}\"/></svg>",
                 social_icon_path(platform)
             );
-            let label = esc(&format!("{}: {}", platform.name(), s.display));
+            let unverified = if s.unverified { " (unverified)" } else { "" };
+            let label = esc(&format!("{}: {}{unverified}", platform.name(), s.display));
             Some(match &s.url {
                 Some(url) => format!(
                     "<li><a href=\"{}\" title=\"{label}\" aria-label=\"{label}\" rel=\"me nofollow noopener\">{icon}</a></li>",
@@ -1038,6 +1094,7 @@ mod tests {
             link: Some("https://brawlonline.net/profile/sond-810".into()),
             ranked: ProfileRanked {
                 rank,
+                peak_rank: None,
                 rating,
                 sets_played: sets,
                 sets_to_place: ranked::sets_to_place(sets),
@@ -1057,6 +1114,7 @@ mod tests {
             primary_game: String::new(),
             primary_ranked: ProfileRanked {
                 rank: None,
+                peak_rank: None,
                 rating: None,
                 sets_played: 0,
                 sets_to_place: ranked::sets_to_place(0),
@@ -1110,6 +1168,20 @@ mod tests {
     }
 
     #[test]
+    fn page_shows_the_peak_rank_after_the_rank() {
+        let mut p = profile(Some(RankView { tier: "gold", division: Some(1) }), Some(1418.2), 54);
+        assert!(!page_html(&p, "").contains("Peak"));
+        p.ranked.peak_rank = Some(RankView { tier: "diamond", division: Some(3) });
+        let html = page_html(&p, "");
+        assert!(
+            html.contains(
+                "Gold 1 <span class=\"peak\">(Peak: <img src=\"/assets/ranks/diamond-3.png\" alt=\"Diamond 3\" title=\"Diamond 3\""
+            ),
+            "{html}"
+        );
+    }
+
+    #[test]
     fn page_shows_mains_country_and_socials_when_set() {
         let mut p = profile(None, None, 0);
         let html = page_html(&p, "");
@@ -1117,7 +1189,7 @@ mod tests {
         p.mains = vec!["marth".into(), "random".into()];
         p.country = Some("gb-eng".into());
         p.socials = vec![
-            Social::of(Platform::Discord, "sarah<kitty>".into()),
+            Social { unverified: true, ..Social::of(Platform::Discord, "sarah<kitty>".into()) },
             Social::of(Platform::Twitch, "sarahkitty".into()),
         ];
         let html = page_html(&p, "");
@@ -1131,6 +1203,7 @@ mod tests {
         assert!(html.find("class=\"code\"").unwrap() < html.find("class=\"country\"").unwrap());
         assert!(html.contains("<h2>Socials</h2>"));
         assert!(html.contains("<a href=\"https://twitch.tv/sarahkitty\" title=\"Twitch: @sarahkitty\""));
+        assert!(html.contains("title=\"Discord: sarah&lt;kitty&gt; (unverified)\""), "{html}");
         assert!(html.contains("<span>sarah&lt;kitty&gt;</span>"));
     }
 

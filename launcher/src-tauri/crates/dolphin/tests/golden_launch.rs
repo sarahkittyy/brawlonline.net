@@ -691,6 +691,17 @@ impl Fetch for GitHub {
 /// "Play Project+ with: EmissaryRecomp" with a ready install made up here (the recording's EmissaryRecomp plays).
 async fn emissary_plays(r: &mut Run) {
     r.installed().await;
+    // the card's made-up codes are the release's here
+    r.manager.set_test_hooks(ppo_dolphin::manager::TestHooks {
+        pplus_builds: Some(Arc::new([ppo_dolphin_install::pplus_builds::PPlusBuild {
+            release: "v3.2.1".into(),
+            published_at: "2026-10-19".into(),
+            netplay_gct: ppo_dolphin_install::sd_card::sha256(b"the netplay codes"),
+            netboost_gct: None,
+            info_version: Some("3.2".into()),
+        }])),
+        ..Default::default()
+    });
     r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
     r.set("playProjectPlusWith", json!("emissary")).await;
     let card = r.at(&["userData", "netplay", "User", "Wii", "sd.raw"]);
@@ -864,6 +875,7 @@ async fn emissary_plays(r: &mut Run) {
     };
     r.record("emissary plays: its program gone, Dolphin plays", o);
     close(r, "emissary plays: that Dolphin closes", go.clone()).await;
+    r.manager.set_test_hooks(ppo_dolphin::manager::TestHooks::default());
 }
 
 /// A server for the test mode's Project+ release: each request is told in `calls` as `fetch <url>`, held until
@@ -1024,8 +1036,8 @@ async fn repair(r: &mut Run) {
     r.host.env.lock().unwrap().remove("PPO_BUNDLED_DOLPHIN");
 }
 
-/// A card whose NETPLAY.GCT is no release's: refused when its info.xml names an older version than v3.2.1's,
-/// played when it names the same.
+/// A card whose NETPLAY.GCT is no release's: refused, whether its info.xml names an older version than v3.2.1's
+/// or the same.
 async fn other_build(r: &mut Run) {
     let go = r.at(&["bin", "go-other"]);
     for (name, version) in [("an older Project+", "3.0"), ("the same Project+ with the player's own codes", "3.2")] {

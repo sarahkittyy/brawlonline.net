@@ -22,6 +22,7 @@ use serde_json::Value;
 
 use crate::extractor::{disc_input, extract_game_assets, fill_missing_game_assets, game_assets_need_fill, thrown};
 use crate::game_assets_manager::{source_resolver, DiscSource, GameAssetsManager, Sources};
+use crate::game_character_icons::GameCharacterIcons;
 use crate::game_stage_icons::{string_of, FindCard, GameStageIcons};
 use ppo_common::js_value::JsValue;
 use crate::ipc::*;
@@ -312,6 +313,28 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
         move |payload: Value| {
             let manager = manager.clone();
             async move { js_payload::hashed(&js_payload::of(&payload), StateAnswer { state: manager.get_state() }) }
+        }
+    });
+    let character_icons = {
+        let manager = manager.clone();
+        GameCharacterIcons::new(
+            cache_dir.clone(),
+            find_game_card.clone(),
+            Arc::new(move || {
+                let manager = manager.clone();
+                async move { manager.idle().await }.boxed()
+            }),
+        )
+    };
+    registry.handle_wire(GET_GAME_CHARACTER_ICONS, move |payload: Value| {
+        let character_icons = character_icons.clone();
+        async move {
+            let game = payload.get("game").and_then(Value::as_str).unwrap_or_default().to_owned();
+            let characters = character_icons.get(&game).await.unwrap_or_else(|err| {
+                LOG.warn(format!("Could not read {game}'s character icons: {}", err.message));
+                Value::Null
+            });
+            js_payload::hashed(&js_payload::of(&payload), serde_json::json!({ "characters": characters }))
         }
     });
     let stage_icons = GameStageIcons::new(

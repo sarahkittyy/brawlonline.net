@@ -2,11 +2,12 @@
 //! each Brawl build its card, the overlay with the player's skins, the file the game's own writes are
 //! kept in, and the build's folder of custom textures. Every build in one list, because a search of
 //! several games switches between them in the same Dolphin. In `<userData>/skins/cards/`:
-//! `<build>.overlay`, `<build>.writes`, `play.json` (or another use's).
+//! `<build>.overlay`, `<build>.writes`, `play.json` (or another use's). EmissaryRecomp reads the same
+//! overlays from a list of its own beside it ([`recomp_list`]).
 
-use crate::card_overlay::{write_card_overlay_v2, CardFile, VirtualFile};
+use crate::card_overlay::{write_play_overlay, CardFile, VirtualFile};
 use crate::card_writes::{put_on_card, JOURNAL_MAGIC};
-use crate::fighters::by_cosmetic;
+use crate::fighters::{by_cosmetic, missing_from};
 use crate::library::{Library, PPLUS};
 use crate::pack::DiscRead;
 use crate::replace::BuildCostumes;
@@ -29,10 +30,11 @@ pub struct BuildCard {
     pub folder: String,
 }
 
-/// More of the player's files for a build's card, beside the skins: their music (ppo-music).
+/// Files of the player's that go on a build's card with its skins: their music (ppo-music).
 #[derive(Debug, Clone, Default)]
 pub struct PlayerFiles {
     pub files: Vec<CardFile>,
+    /// Read from this machine as the game reads them.
     pub hosted: Vec<VirtualFile>,
 }
 
@@ -92,6 +94,17 @@ pub fn cards_dir(user_data: &Path) -> PathBuf {
     user_data.join("skins").join("cards")
 }
 
+/// EmissaryRecomp's list (its `BRAWL_SD_CARD_LIST`) of the same cards as the list `file`: a line
+/// `<card>\t<size>\t<time, in seconds>\t<overlay>\t<writes>` for each card with an overlay.
+pub fn recomp_list(file: &Path) -> PathBuf {
+    file.with_extension("cards.txt")
+}
+
+fn recomp_lines(list: &List) -> String {
+    let with_skins = list.cards.iter().filter(|c| !c.overlay.is_empty());
+    with_skins.map(|c| format!("{}\t{}\t{}\t{}\t{}\n", c.card, c.size, c.time, c.overlay, c.writes)).collect()
+}
+
 fn card_stamp(card: &Path) -> Option<(u64, u64)> {
     let meta = ppo_common::fs_stat::metadata(card).ok()?;
     let time = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
@@ -118,9 +131,9 @@ fn replaced_files(library: &Library, build: &BuildCard, disc: Option<&DiscRead>,
     let mut out = Vec::new();
     let mut costumes: Option<(u32, BuildCostumes)> = None;
     for (skin, no) in wanted {
-        let Some(fighter) = by_cosmetic(skin.fighter) else { continue };
+        let Some(fighter) = by_cosmetic(skin.fighter).filter(|f| !missing_from(&build.id).contains(&f.kind)) else { continue };
         if costumes.as_ref().is_none_or(|(f, _)| *f != skin.fighter) {
-            costumes = Some((skin.fighter, BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc)?));
+            costumes = Some((skin.fighter, BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc, None)?));
         }
         let of = &costumes.as_ref().unwrap().1;
         let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
@@ -170,8 +183,8 @@ pub fn write_list(
             let kind = if use_ == ListUse::Snapshot { "snapshot.overlay" } else { "overlay" };
             let overlay = dir.join(format!("{}.{kind}", build.id));
             let make = |more: &PlayerFiles| {
-                // (Project+ offline, from Other Games, has no skins.)
                 let mut files = match (build.id == PPLUS, use_) {
+                    // (Project+ offline, from Other Games, has no skins.)
                     (true, ListUse::Offline) => Vec::new(),
                     (true, _) => return pplus(build, &overlay, more),
                     _ => replaced_files(library, build, disc, use_ != ListUse::Offline)?,
@@ -183,7 +196,7 @@ pub fn write_list(
                 if files.is_empty() && more.hosted.is_empty() {
                     return Ok(false);
                 }
-                write_card_overlay_v2(&build.card, &files, &more.hosted, &overlay).map(|()| true)
+                write_play_overlay(&build.card, &files, &more.hosted, &overlay).map(|()| true)
             };
             let more = more(build);
             let made = make(&more).or_else(|e| {
@@ -210,6 +223,7 @@ pub fn write_list(
         list.cards.push(entry);
     }
     write_whole(&file, &serde_json::to_vec_pretty(&list).map_err(|e| e.to_string())?)?;
+    write_whole(&recomp_list(&file), recomp_lines(&list).as_bytes())?;
     Ok(file)
 }
 
@@ -287,9 +301,23 @@ mod tests {
         let e = entry(ListUse::Play { running: false }, &lib);
         let overlay = std::fs::read(&e.overlay).unwrap();
         assert!(e.writes.ends_with("cobalt-x.writes"));
+        // EmissaryRecomp's list: the same card and overlay, and nothing without skins.
+        let recomp = |name: &str| std::fs::read_to_string(recomp_list(&dir.join("skins/cards").join(name))).unwrap();
+        assert_eq!(recomp("play.json"), format!("{}\t{}\t{}\t{}\t{}\n", e.card, e.size, e.time, e.overlay, e.writes));
         let s = entry(ListUse::Snapshot, &lib);
         assert!(s.writes.is_empty() && std::fs::read(&s.overlay).unwrap() == overlay);
         assert_eq!(entry(ListUse::Textures, &lib).overlay, "");
+        assert_eq!(recomp("textures.json"), "");
+
+        // A game without the fighter: nothing, though the card has such files.
+        let brawl = [BuildCard { id: "vbrawl".into(), ..builds[0].clone() }];
+        let ivysaur = find_skins(vec![ArchiveFile { path: "FitPokeFushigisou00.pac".into(), data: skin_file(0, 8) }]);
+        let ivysaur = lib.add(ivysaur, None, SkinSource::File, "Ivysaur").unwrap().added[0].clone();
+        assert_eq!(ivysaur.kind, 0x22);
+        lib.set_replace(&ivysaur.sha256, "vbrawl", Some(0)).unwrap();
+        assert!(replaced_files(&lib, &brawl[0], None, false).unwrap().is_empty());
+        lib.set_replace(&sha, "vbrawl", Some(0)).unwrap();
+        assert_eq!(replaced_files(&lib, &brawl[0], None, false).unwrap().len(), 1);
 
         // While the Dolphin that reads it is open, a card keeps its overlay.
         std::fs::write(&e.writes, JOURNAL_MAGIC).unwrap();
@@ -311,6 +339,10 @@ mod tests {
             let e = read_list(&write_list(&dir, &lib, &builds, None, use_, &none, &more).unwrap()).cards.remove(0);
             assert_eq!(!e.overlay.is_empty(), has);
         }
+        // Without its music when that can't be put there.
+        let gone = |b: &BuildCard| PlayerFiles { hosted: vec![VirtualFile { size: u32::MAX, ..more(b).hosted.remove(0) }], ..more(b) };
+        let e2 = read_list(&write_list(&dir, &lib, &builds, None, ListUse::Offline, &none, &gone).unwrap()).cards.remove(0);
+        assert_eq!(e2.overlay, "");
 
         // Writes for a card that changed since are kept aside.
         std::fs::write(dir.join("skins/cards/play.json"), serde_json::to_vec(&List { version: 1, cards: vec![Entry { time_ms: 5, ..e.clone() }] }).unwrap()).unwrap();

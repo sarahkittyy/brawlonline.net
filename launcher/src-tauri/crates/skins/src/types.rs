@@ -17,8 +17,10 @@ pub struct SkinPreviewRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct HdTexturesState {
     pub installed: bool,
-    /// Dolphin's custom textures are on (they show in game).
+    /// The pack is on, and Dolphin's custom textures are (it shows in game).
     pub enabled: bool,
+    /// The bytes it takes, or will once installed.
+    pub size: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

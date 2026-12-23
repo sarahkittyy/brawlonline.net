@@ -12,9 +12,10 @@ use crate::costume_slots::costume_file_path;
 use crate::extra_slots::{
     place, read_fighter, CardFighter, Image, PlaceError, Placement, SlotRequest, PPLUS_ROOT,
 };
+use crate::costume_slots::MAX_SLOTS;
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{decode_png, encode_png, Found};
-use crate::pack::{base_slot_for, prepare_costume, skin_name, verify_costume, CardAndDisc, DiscRead};
+use crate::pack::{base_slot_for, prepare_for_card, skin_name, verify_costume, CardAndDisc, DiscRead};
 use crate::stock::Stock;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 pub use ppo_mod_pack::verify::Verdict;
@@ -37,13 +38,6 @@ pub enum SkinSource {
     Gamebanana {
         mod_id: u64,
         file_id: u64,
-        page: String,
-    },
-    /// Downloaded from a Brawl Mart entry (its id and share key, the entry's page).
-    #[serde(rename_all = "camelCase")]
-    BrawlMart {
-        id: String,
-        share: String,
         page: String,
     },
     /// Downloaded from a link.
@@ -75,9 +69,11 @@ pub struct SkinChecks {
     pub basis: u8,
 }
 
-/// Bumped when the checks change (1: skin_check's per-fighter memory limits): skins checked under
-/// older rules are checked again ([`Library::recheck`]).
-pub const CHECK_RULES: u32 = 1;
+/// Bumped when the checks change (1: skin_check's per-fighter memory limits; 2: the memory a built model
+/// takes, the scaling rule and the bones' order, and skins fitted to a stock costume by more than float
+/// noise, align.rs): skins checked under older rules are checked again ([`Library::recheck`]), and the list
+/// of checked mods is made again (examples/check_mods.rs).
+pub const CHECK_RULES: u32 = 2;
 
 impl SkinChecks {
     /// It may be enabled: the game loads it and it fits (offline; [`SkinChecks::online`] says whether
@@ -128,6 +124,11 @@ pub struct LibrarySkin {
     pub has_stc: bool,
     #[serde(default)]
     pub has_bp: bool,
+    /// The pictures the player gave it, by kind (art.rs), and when they last changed (milliseconds since 1970).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pictures_at: Option<u64>,
     /// Who made it, as its source credits them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
@@ -135,9 +136,22 @@ pub struct LibrarySkin {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
     /// The other builds it is on in (their catalog ids), and the number of the costume file it
-    /// replaces there (replace.rs). `enabled` is Project+'s alone.
+    /// replaces there (replace.rs). `enabled` is Project+'s: the skin is an extra costume there, or takes the
+    /// place of the one that [`PPLUS`] has here.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub replaces: BTreeMap<String, u32>,
+}
+
+impl LibrarySkin {
+    fn slot_request(&self) -> SlotRequest {
+        SlotRequest { sha256: self.sha256.clone(), kind: self.kind, base_slot: self.base_slot }
+    }
+}
+
+/// These fighters as the card has them (the ones it has).
+fn read_fighters(vol: &Fat32Volume, kinds: impl Iterator<Item = u32>) -> BTreeMap<u32, CardFighter> {
+    let kinds: std::collections::BTreeSet<u32> = kinds.collect();
+    kinds.into_iter().filter_map(|k| Some((k, read_fighter(vol, PPLUS_ROOT, k).ok()?))).collect()
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -158,7 +172,11 @@ pub struct Library {
     skins: Vec<LibrarySkin>,
     /// The Brawl disc, for the stock costumes the card leaves to it ([`CardAndDisc`]).
     disc: Option<DiscRead>,
+    on_costume: Option<OnCostume>,
 }
+
+/// Told as [`Library::add`] gets through what was found: the costumes done, and of how many.
+pub type OnCostume = std::sync::Arc<dyn Fn(usize, usize) + Send + Sync>;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -174,7 +192,7 @@ fn valid_sha(s: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -187,12 +205,19 @@ pub fn picture_suffix(kind: &str) -> Option<&'static str> {
         "csp" => Some("csp.png"),
         "stc" => Some("stc.png"),
         "bp" => Some("bp.png"),
+        // Its mod's own, while the player's is in its place (art.rs).
+        "csp.mod" => Some("csp.mod.png"),
+        "stc.mod" => Some("stc.mod.png"),
+        "bp.mod" => Some("bp.mod.png"),
         _ => None,
     }
 }
 
+/// The picture files a skin may have.
+const PICTURE_FILES: [&str; 6] = ["csp", "stc", "bp", "csp.mod", "stc.mod", "bp.mod"];
+
 /// Why an import added nothing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "reason")]
 pub enum ImportRefusal {
     /// No costume of a fighter this build has.
@@ -202,13 +227,39 @@ pub enum ImportRefusal {
 }
 
 /// What one import did.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportResult {
     /// The skins added (or already there).
     pub added: Vec<LibrarySkin>,
     pub refused: Vec<ImportRefusal>,
 }
+
+/// `make` of each of `all`, in order, on half the computer's cores (4 at most: a game may be running).
+pub(crate) fn on_some_cores<T: Sync, R: Send>(all: &[T], make: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4).min(all.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let made = std::sync::Mutex::new(Vec::with_capacity(all.len()));
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(one) = all.get(i) else { return };
+                let r = make(i, one);
+                made.lock().unwrap_or_else(|e| e.into_inner()).push((i, r));
+            });
+        }
+    });
+    let mut made = made.into_inner().unwrap_or_else(|e| e.into_inner());
+    made.sort_by_key(|m| m.0);
+    made.into_iter().map(|m| m.1).collect()
+}
+
+/// The most skins on in one game. The game knows a Project+ skin's slot from a map of this many (core
+/// Online::Skins::MAX_OWN, the plugin's SKIN_MAP): a slot missing there would reach the other players
+/// online as one they don't have. All of them fit on every build's card as Play makes it (card_overlay.rs).
+pub const MAX_SKINS_ON: usize = 64;
+const TOO_MANY_ON: &str = "64 skins are on.";
 
 impl Library {
     /// The build's stock costumes on `card` (and the disc).
@@ -219,6 +270,12 @@ impl Library {
     /// Checks stock costumes the card lacks against the Brawl disc's (`disc`).
     pub fn with_disc(mut self, disc: Option<DiscRead>) -> Library {
         self.disc = disc;
+        self
+    }
+
+    /// Tells `on_costume` how [`Library::add`] goes.
+    pub fn telling(mut self, on_costume: Option<OnCostume>) -> Library {
+        self.on_costume = on_costume;
         self
     }
 
@@ -243,7 +300,7 @@ impl Library {
             },
             Err(_) => Vec::new(),
         };
-        Library { folder, skins, disc: None }
+        Library { folder, skins, disc: None, on_costume: None }
     }
 
     pub fn files(&self) -> PathBuf {
@@ -335,11 +392,20 @@ impl Library {
         let several = found.len() > 1;
         ppo_common::fs_stat::create_dir_all(self.files())
             .map_err(|e| format!("Could not make the skins folder: {e}"))?;
-        for f in found {
-            // Kept LZ77-packed, as the game's own costumes are (most then fit online), and aligned
-            // with the stock skeleton when only float noise kept it off (pack.rs prepare_costume).
-            let base_slot = base_slot_for(vol.as_ref(), f.fighter, &f.variant);
-            let (pac, report) = prepare_costume(&f.pac, &f.path, f.fighter, base_slot, stock.as_ref().map(|s| s as &dyn Stock));
+        let base_slots: Vec<u32> = found.iter().map(|f| base_slot_for(vol.as_ref(), f.fighter, &f.variant)).collect();
+        // Kept LZ77-packed, as the game's own costumes are (most then fit online), and aligned with the
+        // stock skeleton when only float noise kept it off (pack.rs prepare_for_card). Packing takes
+        // about 2 s a costume, so several are made at once.
+        let done = std::sync::atomic::AtomicUsize::new(0);
+        let prepared = on_some_cores(&found, |i, f| {
+            let made = prepare_for_card(&f.pac, &f.path, f.fighter, base_slots[i], stock.as_ref().map(|s| s as &dyn Stock));
+            let done = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            if let Some(tell) = &self.on_costume {
+                tell(done, found.len());
+            }
+            made
+        });
+        for (f, (pac, report, base_slot)) in found.into_iter().zip(prepared) {
             let costume = match read_costume(&pac) {
                 Ok(c) => c,
                 Err(detail) => {
@@ -370,7 +436,7 @@ impl Library {
             );
             checks.verdict = Some(report.verdict);
             checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
-            checks.basis = self.basis(vol.as_ref());
+            checks.basis = self.basis_of(vol.as_ref(), &checks);
             std::fs::write(self.pac_path(&sha), &pac)
                 .map_err(|e| format!("Could not save the skin: {e}"))?;
             let mut pictures = [false; 3];
@@ -401,6 +467,8 @@ impl Library {
                 has_csp: pictures[0],
                 has_stc: pictures[1],
                 has_bp: pictures[2],
+                custom: Vec::new(),
+                pictures_at: None,
                 checks,
                 author: None,
                 origin: Some(f.path.clone()),
@@ -413,8 +481,15 @@ impl Library {
         Ok(result)
     }
 
-    /// Turns a skin on or off (a skin whose checks failed stays off).
+    /// How many skins are on in `build`, but for the skin `sha256`.
+    fn others_on(&self, build: &str, sha256: &str) -> usize {
+        let on = |s: &LibrarySkin| if build == PPLUS { s.enabled } else { s.replaces.contains_key(build) };
+        self.skins.iter().filter(|s| s.sha256 != sha256 && on(s)).count()
+    }
+
+    /// Turns a skin on or off (a skin whose checks failed stays off, and so does one past [`MAX_SKINS_ON`]).
     pub fn set_enabled(&mut self, sha256: &str, on: bool) -> Result<(), String> {
+        let full = self.others_on(PPLUS, sha256) >= MAX_SKINS_ON;
         let skin = self
             .skins
             .iter_mut()
@@ -423,7 +498,11 @@ impl Library {
         if on && !skin.checks.usable() {
             return Err("This skin can't be used".into());
         }
+        if on && full {
+            return Err(TOO_MANY_ON.into());
+        }
         skin.enabled = on;
+        skin.replaces.remove(PPLUS);
         if !on {
             skin.slot = None;
             skin.file_no = None;
@@ -432,20 +511,29 @@ impl Library {
     }
 
     /// Puts a skin in the place of `build`'s costume `no` of its fighter, instead of another skin
-    /// there; `None` takes it off that build.
+    /// there; `None` takes it off that build. (`no`: the number in the costume file's name.)
     pub fn set_replace(&mut self, sha256: &str, build: &str, no: Option<u32>) -> Result<(), String> {
         let skin = self.get(sha256).ok_or("No such skin")?;
         if no.is_some() && !skin.checks.usable() {
             return Err("This skin can't be used".into());
         }
         let fighter = skin.fighter;
+        // (One that takes another skin's place adds none.)
+        let takes = |s: &LibrarySkin| s.fighter == fighter && s.replaces.get(build) == no.as_ref();
+        if no.is_some() && self.others_on(build, sha256) >= MAX_SKINS_ON && !self.skins.iter().any(|s| s.sha256 != sha256 && takes(s)) {
+            return Err(TOO_MANY_ON.into());
+        }
         for s in &mut self.skins {
             let same_place = no.is_some() && s.fighter == fighter && s.replaces.get(build) == no.as_ref();
             if s.sha256 == sha256 || same_place {
                 s.replaces.remove(build);
+                if build == PPLUS {
+                    (s.enabled, s.slot, s.file_no) = (false, None, None);
+                }
             }
             if let (true, Some(no)) = (s.sha256 == sha256, no) {
                 s.replaces.insert(build.to_owned(), no);
+                s.enabled |= build == PPLUS;
             }
         }
         self.save()
@@ -474,6 +562,15 @@ impl Library {
             (None, _) => 0,
             (Some(_), None) => 1,
             (Some(_), Some(_)) => 2,
+        }
+    }
+
+    /// The basis of these checks. A costume that found no stock one to be compared with on a card that is
+    /// there (another tool replaced them) is checked again each time: they may be back.
+    fn basis_of(&self, vol: Option<&Fat32Volume>, checks: &SkinChecks) -> u8 {
+        match self.basis(vol) {
+            2 if checks.findings.iter().any(|f| f == "noCard") => 1,
+            basis => basis,
         }
     }
 
@@ -507,29 +604,30 @@ impl Library {
             let skin = self.skins[i].clone();
             let Some(fighter) = by_cosmetic(skin.fighter) else { continue };
             let Ok(pac) = std::fs::read(self.pac_path(&skin.sha256)) else { continue };
-            let (mut new_pac, mut report) = prepare_costume(&pac, "library", fighter, skin.base_slot, stock);
+            let (mut new_pac, mut report, base_slot) = prepare_for_card(&pac, "library", fighter, skin.base_slot, stock);
             let mut new_sha = skin.sha256.clone();
             if new_pac != pac {
                 new_sha = sha256_hex(&new_pac);
                 if self.get(&new_sha).is_some() {
                     // The aligned skin is in the library already: this one stays as it is.
-                    report = verify_costume(&pac, "library", fighter, skin.base_slot, stock);
+                    report = verify_costume(&pac, "library", fighter, base_slot, stock);
                     new_pac = pac.clone();
                     new_sha = skin.sha256.clone();
                 }
             }
             let mut checks = match read_costume(&new_pac) {
-                Ok(c) => check(vol.as_ref(), skin.kind, skin.base_slot, &c.bones, c.unpacked.len() as u64),
+                Ok(c) => check(vol.as_ref(), skin.kind, base_slot, &c.bones, c.unpacked.len() as u64),
                 Err(_) => skin.checks.clone(),
             };
             checks.verdict = Some(report.verdict);
             checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
             checks.rules = CHECK_RULES;
-            checks.basis = basis;
+            checks.basis = self.basis_of(vol.as_ref(), &checks);
             let mut new = skin.clone();
+            new.base_slot = base_slot;
             if new_sha != skin.sha256 {
                 std::fs::write(self.pac_path(&new_sha), &new_pac).map_err(|e| format!("Could not save the skin: {e}"))?;
-                for kind in ["csp", "stc", "bp"] {
+                for kind in PICTURE_FILES {
                     if let (Some(from), Some(to)) = (self.picture_path(&skin.sha256, kind), self.picture_path(&new_sha, kind)) {
                         let _ = std::fs::rename(from, to);
                     }
@@ -541,6 +639,7 @@ impl Library {
             new.checks = checks;
             if !new.checks.usable() {
                 new.enabled = false;
+                new.replaces.remove(PPLUS);
             }
             if new.sha256 != skin.sha256 || new.enabled != skin.enabled || new.checks.verdict != skin.checks.verdict || new.checks.fits != skin.checks.fits {
                 changed += 1;
@@ -549,6 +648,12 @@ impl Library {
         }
         self.save()?;
         Ok(changed)
+    }
+
+    /// Changes a skin's entry.
+    pub(crate) fn change(&mut self, sha256: &str, how: impl FnOnce(&mut LibrarySkin)) -> Result<(), String> {
+        how(self.skins.iter_mut().find(|s| s.sha256 == sha256).ok_or("No such skin")?);
+        self.save()
     }
 
     /// Renames a skin.
@@ -565,6 +670,35 @@ impl Library {
         self.save()
     }
 
+    /// Adds skins of another library (looked.rs), these or all: what is here of them now.
+    pub fn take(&mut self, from: &Library, shas: Option<&[String]>) -> Result<Vec<LibrarySkin>, String> {
+        let mut out = Vec::new();
+        ppo_common::fs_stat::create_dir_all(self.files()).map_err(|e| format!("Could not make the skins folder: {e}"))?;
+        for skin in from.all().iter().filter(|s| shas.is_none_or(|w| w.contains(&s.sha256))) {
+            if self.get(&skin.sha256).is_none() {
+                std::fs::copy(from.pac_path(&skin.sha256), self.pac_path(&skin.sha256)).map_err(|e| format!("Could not save the skin: {e}"))?;
+                for kind in PICTURE_FILES {
+                    if let (Some(a), Some(b)) = (from.picture_path(&skin.sha256, kind), self.picture_path(&skin.sha256, kind)) {
+                        let _ = std::fs::copy(a, b);
+                    }
+                }
+                self.skins.push(LibrarySkin { added_at: now_ms(), ..skin.clone() });
+            }
+            out.extend(self.get(&skin.sha256).cloned());
+        }
+        self.save()?;
+        Ok(out)
+    }
+
+    /// Removes these skins and their files.
+    pub fn remove_all(&mut self, shas: &[String]) -> Result<(), String> {
+        let gone: Vec<String> = self.skins.iter().filter(|s| shas.contains(&s.sha256)).map(|s| s.sha256.clone()).collect();
+        for sha in &gone {
+            self.remove(sha)?;
+        }
+        Ok(())
+    }
+
     /// Removes a skin and its files.
     pub fn remove(&mut self, sha256: &str) -> Result<(), String> {
         let before = self.skins.len();
@@ -573,7 +707,7 @@ impl Library {
             return Ok(());
         }
         let _ = std::fs::remove_file(self.pac_path(sha256));
-        for kind in ["csp", "stc", "bp"] {
+        for kind in PICTURE_FILES {
             if let Some(p) = self.picture_path(sha256, kind) {
                 let _ = std::fs::remove_file(p);
             }
@@ -581,7 +715,57 @@ impl Library {
         self.save()
     }
 
-    /// Works out every enabled skin's CSS slot and file number on `card` (in the order they were
+    /// The skins that are extra costumes of Project+, in the order they were added.
+    fn extras(&self) -> Vec<SlotRequest> {
+        let extra = |s: &&LibrarySkin| s.enabled && s.build == PPLUS && !s.replaces.contains_key(PPLUS);
+        self.skins.iter().filter(extra).map(LibrarySkin::slot_request).collect()
+    }
+
+    /// How many more skins like each one Project+ has room for on `card`, on top of its own costumes. (Nothing
+    /// without the card.)
+    pub fn extra_room(&self, card: &Path) -> BTreeMap<String, usize> {
+        let Ok(vol) = Fat32Volume::open(card) else { return BTreeMap::new() };
+        let on = self.extras();
+        let fighters = read_fighters(&vol, self.skins.iter().map(|s| s.kind));
+        // (The same for each skin that stands for the same costume.)
+        let mut known: BTreeMap<(u32, u32), usize> = BTreeMap::new();
+        let mut out = BTreeMap::new();
+        for s in self.skins.iter().filter(|s| fighters.contains_key(&s.kind)) {
+            let room = *known.entry((s.kind, s.base_slot)).or_insert_with(|| {
+                let more = std::iter::repeat_n(s.slot_request(), MAX_SLOTS);
+                let all: Vec<SlotRequest> = on.iter().cloned().chain(more).collect();
+                let own = all.len() - MAX_SLOTS;
+                place(&fighters, &all)[own..].iter().filter(|p| p.1.is_ok()).count()
+            });
+            out.insert(s.sha256.clone(), room);
+        }
+        out
+    }
+
+    /// Turns off the skins that are on but that Project+ has no room for: they don't show in the game.
+    pub fn drop_unplaced(&mut self, card: &Path) -> Result<usize, String> {
+        let on = self.extras();
+        if on.is_empty() {
+            return Ok(0);
+        }
+        let vol = Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+        let placed = place(&read_fighters(&vol, on.iter().map(|r| r.kind)), &on);
+        let full: Vec<String> = placed.into_iter().filter(|p| p.1 == Err(PlaceError::Full)).map(|p| p.0).collect();
+        if !full.is_empty() {
+            for s in self.skins.iter_mut().filter(|s| full.contains(&s.sha256)) {
+                (s.enabled, s.slot, s.file_no) = (false, None, None);
+            }
+            self.save()?;
+        }
+        Ok(full.len())
+    }
+
+    /// The skins on in Project+ in the place of one of its costumes, and the number of its file.
+    pub fn replacing(&self) -> Vec<(&LibrarySkin, u32)> {
+        self.skins.iter().filter(|s| s.enabled).filter_map(|s| Some((s, *s.replaces.get(PPLUS)?))).collect()
+    }
+
+    /// Works out every extra skin's CSS slot and file number on `card` (in the order they were
     /// added) and saves them: what the game will have at its next start. Answers the placements.
     pub fn assign(
         &mut self,
@@ -589,24 +773,8 @@ impl Library {
     ) -> Result<(BTreeMap<u32, CardFighter>, Vec<Placement>), String> {
         let vol =
             Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
-        let requests: Vec<SlotRequest> = self
-            .skins
-            .iter()
-            .filter(|s| s.enabled && s.build == PPLUS)
-            .map(|s| SlotRequest {
-                sha256: s.sha256.clone(),
-                kind: s.kind,
-                base_slot: s.base_slot,
-            })
-            .collect();
-        let mut fighters = BTreeMap::new();
-        for r in &requests {
-            if let std::collections::btree_map::Entry::Vacant(e) = fighters.entry(r.kind) {
-                if let Ok(f) = read_fighter(&vol, PPLUS_ROOT, r.kind) {
-                    e.insert(f);
-                }
-            }
-        }
+        let requests = self.extras();
+        let fighters = read_fighters(&vol, requests.iter().map(|r| r.kind));
         let placed: BTreeMap<String, Result<Placement, PlaceError>> =
             place(&fighters, &requests).into_iter().collect();
         let mut out = Vec::new();
@@ -637,9 +805,10 @@ impl Library {
     }
 }
 
-/// Within what the game's memory holds for a costume of the fighter `kind` (skin_check's limit).
+/// Within what the game's memory holds for a costume of the fighter `kind` (skin_check's limit), as far as the
+/// file goes: what its model takes on top is the verdict's to say.
 fn fits_fighter(kind: u32, unpacked: u64) -> bool {
-    by_kind(kind).and_then(|f| skin_check::max_unpacked(f.cosmetic)).is_some_and(|max| unpacked <= max as u64)
+    by_kind(kind).and_then(|f| skin_check::max_memory(f.cosmetic)).is_some_and(|max| unpacked <= max as u64)
 }
 
 /// The checks of a skin of `kind` standing for base slot `base_slot`, against the card's costume
@@ -758,6 +927,31 @@ mod tests {
     }
 
     #[test]
+    fn sixty_four_skins_on_a_game_at_most() {
+        let dir = tmp("most");
+        let mut lib = Library::open(&dir);
+        let found: Vec<Found> = (0..=MAX_SKINS_ON).map(|i| found(&format!("S{i}"), i as f32 / 10.0)).collect();
+        let shas: Vec<String> = lib.add(found, None, SkinSource::File, "").unwrap().added.into_iter().map(|s| s.sha256).collect();
+        assert_eq!(lib.all().len(), MAX_SKINS_ON + 1);
+        let (last, first) = (&shas[MAX_SKINS_ON], &shas[..MAX_SKINS_ON]);
+        for (i, sha) in first.iter().enumerate() {
+            lib.set_enabled(sha, true).unwrap();
+            lib.set_replace(sha, "cobalt-x", Some(i as u32)).unwrap();
+        }
+        assert_eq!(lib.set_enabled(last, true).unwrap_err(), TOO_MANY_ON);
+        assert_eq!(lib.set_replace(last, "cobalt-x", Some(90)).unwrap_err(), TOO_MANY_ON);
+        assert!(!lib.get(last).unwrap().enabled);
+        // On already, in another skin's place, in another game, or once one is off: fine.
+        lib.set_enabled(&first[0], true).unwrap();
+        lib.set_replace(last, "cobalt-x", Some(3)).unwrap();
+        assert!(!lib.get(&first[3]).unwrap().replaces.contains_key("cobalt-x"));
+        lib.set_replace(last, "vbrawl", Some(0)).unwrap();
+        lib.set_enabled(&first[0], false).unwrap();
+        lib.set_enabled(last, true).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_damaged_manifest_is_kept_aside() {
         let dir = tmp("bad");
         ppo_common::fs_stat::create_dir_all(dir.join("skins")).unwrap();
@@ -821,6 +1015,13 @@ mod tests {
         // Checked once: the same card again changes nothing, and it is kept.
         assert_eq!(lib.recheck(Some(&card)).unwrap(), 0);
         assert_eq!(Library::open(&dir).get(&r.added[0].sha256).unwrap().checks.verdict, Some(Verdict::Safe));
+        // On a Project+ card a costume that is not Project+'s own is no stock one.
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        vol.write_file("/Project+/NETPLAY.GCT", b"codes").unwrap();
+        vol.close().unwrap();
+        let mut other = Library::open(&dir.join("other"));
+        let r2 = other.add(vec![found("Gold", 1.0)], Some(&card), SkinSource::File, "").unwrap();
+        assert_eq!((r2.added[0].checks.verdict, r2.added[0].checks.findings.clone()), (Some(Verdict::OfflineOnly), vec!["noCard".to_string()]));
         // Skins checked under older rules are checked again.
         lib.skins[1].checks.rules = 0;
         lib.skins[1].checks.fits = false;

@@ -62,7 +62,10 @@ fn sizes_are_capped() {
     assert_eq!(check_costume(&big), Err(Refusal::TooLarge(MAX_STORED + 1)));
     let file = costume(&bones(2), 0);
     assert_eq!(check_costume_within(&file, file.len() - 1), Err(Refusal::UnpackedTooLarge(file.len())));
-    assert!(check_costume_within(&file, file.len()).is_ok());
+    let most = check_costume(&file).unwrap().memory();
+    assert!(most > file.len());
+    assert!(check_costume_within(&file, most).is_ok());
+    assert_eq!(check_costume_within(&file, most - 1), Err(Refusal::ModelTooLarge(most)));
     let packed = lz11_literals(&file);
     assert_eq!(check_costume_within(&packed, 100), Err(Refusal::UnpackedTooLarge(file.len())));
 }
@@ -70,11 +73,11 @@ fn sizes_are_capped() {
 #[test]
 fn each_fighter_has_its_own_unpacked_limit() {
     // Marth (17) has room past his largest stock costume (1,140,896); Fox (7) has none.
-    assert!(max_unpacked(17).unwrap() > 1_800_000);
-    assert_eq!(max_unpacked(7), Some(1_329_088));
-    assert_eq!(max_unpacked(27), None, "Pokémon Trainer");
-    assert_eq!(max_unpacked(43), None);
-    assert_eq!(MAX_UNPACKED, (0..43).filter_map(max_unpacked).max().unwrap());
+    assert!(max_memory(17).unwrap() > 2_000_000);
+    assert_eq!(max_memory(7), Some(1_661_920));
+    assert_eq!(max_memory(27), None, "Pokémon Trainer");
+    assert_eq!(max_memory(43), None);
+    assert_eq!(MAX_MEMORY, (0..43).filter_map(max_memory).max().unwrap());
     let file = costume(&bones(2), 0);
     assert!(check_costume_for(&file, 7).is_ok());
     assert!(matches!(check_costume_for(&file, 27), Err(Refusal::Malformed(_))));
@@ -155,6 +158,14 @@ fn model_problems_are_refused() {
     let b2 = bone_at(&twice, 2);
     put32(&mut twice, b2 + 0x0C, 1);
     assert!(matches!(check_costume(&twice), Err(Refusal::Malformed(m)) if m.contains("two bones numbered 1")));
+    // The order the game places the bones in: one from another parent, one twice, one before its parent.
+    let tree = file.windows(5).position(|w| w == [2, 0, 1, 0, 0]).unwrap();
+    for (at, value, why) in [(9, 0, "another than its parent"), (2, 0, "bone 0 twice"), (2, 2, "another than its parent"), (5, 1, "leaves out bone 2"), (5, 9, "a command 9")] {
+        let mut order = file.clone();
+        order[tree + at] = value;
+        let order = check_costume(&order).unwrap();
+        assert!(same_skeletons(&order, &check_costume(&file).unwrap()).is_err_and(|e| e.contains(why)), "{why}");
+    }
     // A bone block whose back offset is wrong.
     let mut back = file.clone();
     let b1 = bone_at(&back, 1);
@@ -181,6 +192,12 @@ fn skeletons_compare_bone_by_bone() {
     parent[3].parent = 0;
     let parent = check_costume(&costume(&parent, 0x11)).unwrap();
     assert!(same_skeletons(&parent, &stock).unwrap_err().contains("bone WaistN"));
+    // Another scaling rule.
+    let mut ruled = costume(&bones(4), 0x11);
+    let info = ruled.windows(4).position(|w| w == b"MDL0").unwrap() + MDL0_INFO;
+    put32(&mut ruled, info + 8, 2);
+    let ruled = check_costume(&ruled).unwrap();
+    assert!(same_skeletons(&ruled, &stock).unwrap_err().contains("by rule 2"));
     // Another bone count.
     let fewer = check_costume(&costume(&bones(3), 0x11)).unwrap();
     assert!(same_skeletons(&fewer, &stock).unwrap_err().contains("3 bones"));
@@ -191,6 +208,27 @@ fn skeletons_compare_bone_by_bone() {
     // Bytes for the server's record: names and skeletons only.
     assert_eq!(recolour.skeleton_bytes(), stock.skeleton_bytes());
     assert_ne!(moved.skeleton_bytes(), stock.skeleton_bytes());
+}
+
+/// What the game needs to build a model counts, but for a shadow's (docs/design/skins-library.md §11.1).
+#[test]
+fn a_built_model_takes_memory() {
+    let file = costume(&bones(4), 0);
+    let empty = check_costume(&file).unwrap();
+    assert_eq!(empty.memory(), empty.unpacked + empty.models[0].built);
+    let info = file.windows(4).position(|w| w == b"MDL0").unwrap() + MDL0_INFO;
+    let mut more = file.clone();
+    put32(&mut more, info + 0x1C, 1000);
+    let plain = check_costume(&more).unwrap();
+    assert_eq!(plain.memory() - empty.memory(), 136_000);
+    more[info + 0x21] = 1;
+    assert_eq!(check_costume(&more).unwrap().memory() - empty.memory(), 184_000);
+    // Peach's limit: her file is within it, but not with so many matrices.
+    put32(&mut more, info + 0x1C, 10_000);
+    assert!(matches!(check_costume_for(&more, 13), Err(Refusal::ModelTooLarge(n)) if n > 1_840_000));
+    let name = more.windows(6).position(|w| w == b"Model\0").unwrap();
+    more[name..name + 5].copy_from_slice(b"MyShd");
+    assert!(check_costume_for(&more, 13).is_ok());
 }
 
 /// Every costume file under `SKIN_CHECK_DIR` (`<dir>/<fighter folder>/Fit*.pac`, e.g. extracted

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UserName } from "@/components/user_name/user_name";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
-import type { PlayerProfile, ProfileUpdate, TwitchLink } from "@/services/backend/types";
+import type { DiscordLink, PlayerProfile, ProfileUpdate, TwitchLink } from "@/services/backend/types";
 import { useGameAssets } from "@/styles/game_theme";
 
 import { ProfileDialog } from "./profile_dialog";
@@ -54,6 +54,12 @@ const disconnectTwitch = vi.fn(async () => {
   twitch = { ...twitch, linked: null };
 });
 const fetchTwitchStreams = vi.fn(async () => []);
+let discord: DiscordLink = { available: true, linked: null };
+const fetchDiscordLink = vi.fn(async () => discord);
+const discordConnectUrl = vi.fn(async () => "https://discord.com/oauth2/authorize?state=x");
+const disconnectDiscord = vi.fn(async () => {
+  discord = { ...discord, linked: null };
+});
 vi.mock("@/services", () => ({
   useServices: () => ({
     backendService: {
@@ -64,6 +70,9 @@ vi.mock("@/services", () => ({
       twitchConnectUrl,
       disconnectTwitch,
       fetchTwitchStreams,
+      fetchDiscordLink,
+      discordConnectUrl,
+      disconnectDiscord,
     },
   }),
 }));
@@ -255,5 +264,36 @@ describe("profile edit mode", () => {
     expect(connected.textContent).toContain("sarahkitty");
     fireEvent.click(again.getByText("Disconnect"));
     await waitFor(() => expect(disconnectTwitch).toHaveBeenCalled());
+  });
+
+  it("connects Discord as Twitch; a username typed before stays on the profile until then", async () => {
+    twitch = { available: false, linked: null, handle: null };
+    discord = { available: true, linked: null };
+    stored = {
+      ...base,
+      socials: [{ platform: "discord", handle: "typed", display: "typed", url: null, unverified: true }],
+    };
+    const view = open();
+    fireEvent.click(await view.findByTestId("profile-edit"));
+    expect(view.queryByTestId("social-input-discord")).toBeNull();
+    const connect = await view.findByTestId("discord-connect");
+    expect(connect.textContent).toBe("Connect account");
+    // Leaving edit mode without connecting: nothing saved, the typed username still there.
+    fireEvent.click(view.getByTestId("profile-edit"));
+    const row = await view.findByTestId("profile-socials");
+    expect(row.querySelector("button")!.getAttribute("aria-label")).toBe("Discord: typed (unverified)");
+    expect(updateProfile).not.toHaveBeenCalled();
+    fireEvent.click(view.getByTestId("profile-edit"));
+    fireEvent.click(await view.findByTestId("discord-connect"));
+    await waitFor(() => expect(openExternal).toHaveBeenCalledWith("https://discord.com/oauth2/authorize?state=x"));
+    // Discord sent the player back: the next read shows the account, and the profile is read again.
+    const reads = fetchProfile.mock.calls.length;
+    discord = { available: true, linked: { id: "8", username: "sarahkitty", globalName: "Sarah", avatar: null } };
+    const connected = await view.findByTestId("discord-connected", undefined, { timeout: 5_000 });
+    expect(connected.textContent).toContain("sarahkitty");
+    await waitFor(() => expect(fetchProfile.mock.calls.length).toBeGreaterThan(reads));
+    fireEvent.click(view.getByText("Disconnect"));
+    await waitFor(() => expect(disconnectDiscord).toHaveBeenCalled());
+    await view.findByTestId("discord-connect");
   });
 });

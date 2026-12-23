@@ -1,7 +1,10 @@
 import type { HighlightPlayer, ReplayHighlight } from "@replays/highlights/types";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { clipVideoName, highlightPlayers } from "./render_names";
+import { loadGameCharacterIcons, resetGameCharacterIcons } from "@/lib/utils";
+import { useGameAssets } from "@/styles/game_theme";
+
+import { clipVideoName, comboVideoName, highlightPlayers } from "./render_names";
 
 const player = (port: number, displayName: string, characterId: number): HighlightPlayer => ({
   port,
@@ -46,5 +49,50 @@ describe("highlight players", () => {
       "2026-11-21 2010 amy (Sheik) vs t3o7 (Lucas)",
     );
     expect(clipVideoName(row(), players, file)).toBe("2026-11-21 2010 amy (Zelda) vs t3o7 (Lucas)");
+  });
+
+  it("uses extracted mod character names in clip and combo filenames", async () => {
+    resetGameCharacterIcons();
+    const prevLauncher = window.launcher;
+    window.launcher = {
+      ...prevLauncher,
+      gameAssets: {
+        ...(prevLauncher?.gameAssets ?? ({} as never)),
+        gameCharacterIcons: vi.fn(async (id: string) =>
+          id === "rex-raturdays-1.2.0"
+            ? {
+                "79": { file: "games/rex-raturdays-1.2.0/characters/79.png", name: "Cloud" },
+                "154": { file: "games/rex-raturdays-1.2.0/characters/154.png", name: "Excitebike" },
+              }
+            : null,
+        ),
+      },
+    };
+    const modPlayers = new Map([
+      [1, player(1, "amy", 79)],
+      [2, player(2, "t3o7", 154)],
+    ]);
+    const file = "2026-11-21 2010 game.brep";
+    try {
+      // Without the mod's card cached, mod-only slots omit the character name rather than mislabeling them.
+      expect(clipVideoName(row(), modPlayers, file, "rex-raturdays-1.2.0")).toBe("2026-11-21 2010 amy vs t3o7");
+
+      useGameAssets.setState({
+        state: { manifest: { extractedAt: "2026-12-09T00:00:00Z", stocks: {} } } as never,
+      });
+      // (As the playback window's Render does, where no icon of the game may have been shown.)
+      await loadGameCharacterIcons("rex-raturdays-1.2.0");
+
+      expect(clipVideoName(row(), modPlayers, file, "rex-raturdays-1.2.0")).toBe(
+        "2026-11-21 2010 amy (Cloud) vs t3o7 (Excitebike)",
+      );
+      expect(comboVideoName([...modPlayers.values()], 3, file, "rex-raturdays-1.2.0")).toBe(
+        "2026-11-21 2010 amy (Cloud) vs t3o7 (Excitebike) - combo movie (3)",
+      );
+    } finally {
+      window.launcher = prevLauncher;
+      useGameAssets.setState({ state: null });
+      resetGameCharacterIcons();
+    }
   });
 });

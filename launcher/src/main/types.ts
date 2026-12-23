@@ -66,3 +66,15 @@ export type NetplayNetwork = {
   /** "a.b.c.d/prefix": the value the setting keeps (Dolphin's `[Online] LanIP`). */
   cidr: string;
 };
+
+/** What the app tells controller mode (src-tauri/app/src/gamecube_adapter.rs). */
+export type ControllerState = {
+  /** A game (or a replay, or Dolphin's settings) the launcher started is open: no controller moves the launcher then. */
+  gameOpen: boolean;
+  /** The GameCube adapter (Wii U mode): read here, open in another program, or not there (or not looked for now). */
+  adapter: "none" | "reading" | "inUse";
+  /** The controllers plugged into the adapter. */
+  controllers: number;
+  /** What is held on any of them (lib/controller/controller_pads.ts readAdapter). */
+  buttons: number;
+};

@@ -111,6 +111,8 @@ dialog (for screenshots).
    older release, counted from the newest.
 3. Once the plugin runs on the new release, add it to `PLAYABLE_PPLUS_RELEASES`. If the plugin
    stops supporting an old release, drop that one: its replays then say so instead of playing wrong.
+4. Run `tools/pplus_packs/stock_costumes.py <DIR>/releases/<release>.json`: the skin library's list of
+   Project+'s own costumes (skins-library.md §4.3). A test of ppo-skins fails until it is the launcher's release.
 
 ## Not done
 

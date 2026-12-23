@@ -19,6 +19,14 @@ export const Ask = () => {
   return <PPlusBuildDialog />;
 };
 
+export const AskCustom = () => {
+  React.useEffect(
+    () => usePPlusBuildDialog.setState({ build: { ...build, cardRelease: "custom" }, view: { kind: "ask" } }),
+    [],
+  );
+  return <PPlusBuildDialog />;
+};
+
 export const Downloading = () => {
   React.useEffect(() => {
     useDolphinStore.setState({

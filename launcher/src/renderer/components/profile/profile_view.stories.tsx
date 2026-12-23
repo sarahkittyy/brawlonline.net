@@ -1,8 +1,12 @@
 import Paper from "@mui/material/Paper";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 import { DEV_BADGE, STAR_BADGE, STORY_ICONS, TROPHY_BADGE } from "@/components/name_badges/story_badges";
-import type { PlayerProfile } from "@/services/backend/types";
+import { useAccount } from "@/lib/hooks/use_account";
+import { createServiceProvider } from "@/services";
+import type { DiscordLink, PlayerProfile, TwitchLink } from "@/services/backend/types";
+import type { Services } from "@/services/types";
 import { useGameAssets } from "@/styles/game_theme";
 
 import styles from "./profile.module.css";
@@ -65,6 +69,17 @@ const Buttons = () => <ProfileButtons ignored={false} onMessage={() => undefined
 export const Placed = () => (
   <Frame>
     <ProfileView profile={gold} actions={<Buttons />} onCopyLink={() => undefined} />
+  </Frame>
+);
+
+/** A higher rank held before: its badge after the rank. */
+export const Peak = () => (
+  <Frame>
+    <ProfileView
+      profile={{ ...gold, ranked: { ...gold.ranked, peakRank: { tier: "diamond", division: 3 } } }}
+      actions={<Buttons />}
+      onCopyLink={() => undefined}
+    />
   </Frame>
 );
 
@@ -197,26 +212,98 @@ export const Badges = () => (
   </Frame>
 );
 
+/** The player's own connections, for edit mode's Twitch and Discord rows (nothing connects here). */
+const Connections = ({
+  twitch = null,
+  discord = null,
+  children,
+}: {
+  twitch?: TwitchLink["linked"];
+  discord?: DiscordLink["linked"];
+  children: React.ReactNode;
+}) => {
+  const [{ ServiceProvider, client }] = useState(() => {
+    useAccount.setState({ user: { uid: "them" } } as any);
+    const services = {
+      notificationService: { showError: () => undefined },
+      backendService: {
+        fetchTwitchLink: async () => ({ available: true, linked: twitch, handle: null }),
+        fetchDiscordLink: async () => ({ available: true, linked: discord }),
+      },
+    } as unknown as Services;
+    return { ...createServiceProvider({ services }), client: new QueryClient() };
+  });
+  return (
+    <QueryClientProvider client={client}>
+      <ServiceProvider>{children}</ServiceProvider>
+    </QueryClientProvider>
+  );
+};
+
 /** Edit mode on the player's own profile (nothing is saved here). */
 export const Editing = () => (
+  <Connections>
+    <Frame>
+      <ProfileView
+        profile={{ ...gold, mains: ["marth"], country: null, socials: [] }}
+        editing={{ rename: async () => undefined, save: async () => undefined }}
+        onCopyLink={() => undefined}
+      />
+    </Frame>
+  </Connections>
+);
+
+const TYPED_DISCORD: PlayerProfile["socials"] = [
+  { platform: "discord", handle: "sonder", display: "sonder", url: null, unverified: true },
+];
+
+/** A Discord username typed before Discord could be connected: the logo's tooltip says it is unverified. */
+export const TypedDiscord = () => (
   <Frame>
-    <ProfileView
-      profile={{ ...gold, mains: ["marth"], country: null, socials: [] }}
-      editing={{ rename: async () => undefined, save: async () => undefined }}
-      onCopyLink={() => undefined}
-    />
+    <ProfileView profile={{ ...gold, socials: TYPED_DISCORD }} actions={<Buttons />} onCopyLink={() => undefined} />
   </Frame>
+);
+
+/** Edit mode with a typed Discord username: the row is Connect account, as with none. */
+export const EditingTypedDiscord = () => (
+  <Connections>
+    <Frame>
+      <ProfileView
+        profile={{ ...gold, mains: ["marth"], country: null, socials: TYPED_DISCORD }}
+        editing={{ rename: async () => undefined, save: async () => undefined }}
+        onCopyLink={() => undefined}
+      />
+    </Frame>
+  </Connections>
+);
+
+/** Edit mode with Twitch and Discord connected. */
+export const EditingConnected = () => (
+  <Connections
+    twitch={{ login: "sonder", displayName: "Sonder" }}
+    discord={{ id: "8", username: "sonder", globalName: "Sonder", avatar: null }}
+  >
+    <Frame>
+      <ProfileView
+        profile={{ ...gold, mains: ["marth"], country: null, socials: [] }}
+        editing={{ rename: async () => undefined, save: async () => undefined }}
+        onCopyLink={() => undefined}
+      />
+    </Frame>
+  </Connections>
 );
 
 /** Edit mode with a custom main icon: it stays first; the picker edits only the player's own mains. */
 export const EditingWithMainIcon = () => (
-  <Frame stocks={true}>
-    <ProfileView
-      profile={{ ...gold, mains: ["fox", "falco"], country: "se", socials: [], mainIcon: STORY_ICONS.heart }}
-      editing={{ rename: async () => undefined, save: async () => undefined }}
-      onCopyLink={() => undefined}
-    />
-  </Frame>
+  <Connections>
+    <Frame stocks={true}>
+      <ProfileView
+        profile={{ ...gold, mains: ["fox", "falco"], country: "se", socials: [], mainIcon: STORY_ICONS.heart }}
+        editing={{ rename: async () => undefined, save: async () => undefined }}
+        onCopyLink={() => undefined}
+      />
+    </Frame>
+  </Connections>
 );
 
 /**
@@ -238,12 +325,14 @@ export const RankedGamesEditing = () => {
   const [selected, setSelected] = useState("vbrawl-v4");
   const games = useMemo(() => ({ selected, onPick: setSelected }), [selected]);
   return (
-    <Frame>
-      <ProfileView
-        profile={{ ...gold, mains: [], primaryGame: "vbrawl-v4", socials: [] }}
-        games={games}
-        editing={{ rename: async () => undefined, save: async () => undefined }}
-      />
-    </Frame>
+    <Connections>
+      <Frame>
+        <ProfileView
+          profile={{ ...gold, mains: [], primaryGame: "vbrawl-v4", socials: [] }}
+          games={games}
+          editing={{ rename: async () => undefined, save: async () => undefined }}
+        />
+      </Frame>
+    </Connections>
   );
 };

@@ -85,6 +85,9 @@ export type MusicPlayRequest = { build: string; key: string } | { whole: string 
 /** A song decoded into the asset cache; `gain`: how loud the game plays it. */
 export type MusicHeard = { file: string; seconds: number; loop: [number, number] | null; gain: number };
 
+/** A song to start: calls are numbered, and one older than the last that was done does nothing. */
+export type MusicSound = { no: number; url: string; at: number; loop: [number, number] | null; volume: number };
+
 export type MusicAdded = { added: MusicSong[]; refused: string[] };
 
 export type MusicListingItem = {
@@ -112,5 +115,8 @@ export type MusicApi = {
   play(what: MusicPlayRequest): Promise<MusicHeard>;
   listing(): Promise<MusicListingItem[]>;
   install(id: number): Promise<MusicAdded>;
-  installLink(url: string): Promise<MusicAdded>;
+  /** Starts a song in the launcher's own process; false when the page has to play it. */
+  start(sound: MusicSound): Promise<boolean>;
+  setVolume(volume: number): Promise<void>;
+  stop(no: number): Promise<void>;
 };

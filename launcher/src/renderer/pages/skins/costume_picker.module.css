@@ -1,0 +1,178 @@
+/* Where a skin goes in Project+ (costume_picker.tsx). */
+.picker {
+  width: 640px;
+  max-width: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+}
+
+.pickerHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px 14px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pickerName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.pickerGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 10px;
+  min-height: 0;
+  padding: 18px;
+  overflow: hidden auto;
+}
+
+.pickerWait {
+  grid-column: 2 / -1;
+  display: grid;
+  place-items: center;
+}
+
+.place {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  min-width: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard);
+}
+
+.place:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--tile-hover);
+}
+
+.place:focus-visible {
+  border-color: var(--accent-primary-bright);
+  box-shadow: 0 0 0 1px var(--accent-primary-bright);
+}
+
+.place[aria-pressed="true"],
+.place[aria-pressed="true"]:hover {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 1px var(--accent-primary);
+}
+
+.place:disabled {
+  cursor: default;
+}
+
+.place:disabled .placeFace {
+  opacity: 0.35;
+}
+
+/* Holds the tooltip, as a full fighter's button is disabled and gets no pointer events. */
+.placeTip {
+  display: grid;
+  min-width: 0;
+}
+
+.placeExtra {
+  border-style: dashed;
+  border-color: var(--line);
+}
+
+/* Costumes that share a file: a row of their own, as they change together. */
+.placeGroup {
+  grid-column: 1 / -1;
+  gap: 4px;
+  padding: 4px;
+}
+
+.placeFace {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+
+.placeGroup .placeFace {
+  width: 60px;
+}
+
+.placeFace img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+/* The skin in the costume's place, while it is pointed at or once it is there. */
+.placeNew {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--tile-hover);
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-standard);
+}
+
+.place:hover:not(:disabled) .placeNew,
+.place:focus-visible .placeNew,
+.place[aria-pressed="true"] .placeNew {
+  opacity: 1;
+}
+
+.placeBadge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: var(--page);
+}
+
+.place:disabled .placeBadge {
+  background: var(--line);
+}
+
+.placeBadge svg {
+  font-size: 15px;
+}
+
+.placeMark {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
+.placeCount {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in oklab, var(--page) 78%, transparent);
+  color: var(--text-secondary);
+}

@@ -108,6 +108,18 @@ pub async fn record(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<(u32, 
     Ok(row.map(|(w, l)| (w.max(0) as u32, l.max(0) as u32)).unwrap_or_default())
 }
 
+/// The highest rank the player has held in a game's Ranked, the one they first placed at included; `None` before
+/// they place. Read from the rating history, so a voided set or a cutoff change corrects it too.
+pub async fn peak_rank(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<Option<Rank>> {
+    let peak: Option<i16> =
+        sqlx::query_scalar("SELECT max(rank_after) FROM rating_events WHERE uid = $1 AND game = $2")
+            .bind(uid)
+            .bind(game)
+            .fetch_one(pool)
+            .await?;
+    Ok(peak.and_then(Rank::from_index))
+}
+
 /// `ratings.rank` and `ratings.rd` as a [`TierState`] (a NULL rd: not filled yet, a new player's).
 pub(crate) fn stored_tier(rank: Option<i16>, rd: Option<f64>) -> TierState {
     TierState { rd: rd.unwrap_or(ranked::RD_START), rank: rank.and_then(Rank::from_index) }

@@ -178,7 +178,8 @@ pub trait AppForMain: Send + Sync {
     /// `screen.getAllDisplays()` and the display of the first visible window; `None` when reading them fails.
     fn displays(&self) -> Option<(Vec<DisplayLike>, Option<DisplayLike>)>;
     /// Linux: the CPU's clocks and limits, the power profile, charger and battery, the AMD GPUs' power caps
-    /// ([`crate::power_info::linux_power_line`]); `None` elsewhere.
+    /// ([`crate::power_info::linux_power_line`]). Windows: the CPU's clocks and limit, the charger, battery and
+    /// battery saver (`windows_power_line`). `None` elsewhere.
     fn power_state(&self) -> Option<String>;
     fn show_save_dialog(&self, options: SaveDialogOptions) -> BoxFuture<'static, MainResult<SaveDialogResult>>;
     /// `shell.showItemInFolder(path)`.

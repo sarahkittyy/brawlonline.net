@@ -567,8 +567,8 @@ impl ppo_skins::setup::SkinsDolphin for DolphinManager {
         DolphinManager::launch_skin_preview_dolphin(self, overlay)
     }
 
-    fn launch_skin_thumbs_dolphin(&self, overlay: ppo_dolphin_base::netplay_args::CardOverlay) -> Arc<dyn ppo_dolphin_base::render_queue::RenderDolphin> {
-        DolphinManager::launch_skin_thumbs_dolphin(self, overlay)
+    fn launch_skin_thumbs_dolphin(&self, overlay: ppo_dolphin_base::netplay_args::CardOverlay, lines: u32) -> Arc<dyn ppo_dolphin_base::render_queue::RenderDolphin> {
+        DolphinManager::launch_skin_thumbs_dolphin(self, overlay, lines)
     }
 
     fn render_busy(&self) -> bool {

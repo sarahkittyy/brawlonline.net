@@ -1,4 +1,4 @@
-import { fitsRoom, isRunnable, looksLikeActionReplay, parsePastedCode } from "@dolphin/mods/code_rules";
+import { clash, fitsRoom, isRunnable, looksLikeActionReplay, parsePastedCode } from "@dolphin/mods/code_rules";
 import type { ModBuild, ModBuildCodes, ModCode, ModCodeLists, ModCodeSource, ModOnCode } from "@dolphin/mods/types";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CodeRoundedIcon from "@mui/icons-material/CodeRounded";
@@ -252,19 +252,33 @@ export const CodesDialog = ({
       onChange({ ...codes, on: [...codes.on, added] });
     }
   };
+  const isExclusive = (source: ModCodeSource, code: ModCode) =>
+    source === "recommended" && (lists?.exclusive ?? []).includes(code.name);
+  // The one on that this code can't be on with, if there is one.
+  const clashing = (source: ModCodeSource, code: ModCode) =>
+    codes.on.find((o) => (isExclusive(source, code) || isExclusive(o.source, o)) && clash(o, code));
   const blocked = (source: ModCodeSource, code: ModCode): string | null => {
     if (!isRunnable(code)) {
       return Messages.notRunnable();
     }
-    return isOn(codes, source, code) || fitsRoom([...codes.on, code]) ? null : Messages.noRoom();
+    if (isOn(codes, source, code)) {
+      return null;
+    }
+    const other = clashing(source, code);
+    if (other) {
+      return Messages.clashes(other.name);
+    }
+    return fitsRoom([...codes.on, code]) ? null : Messages.noRoom();
   };
   const saveCode = (code: ModCode) => {
     const old = editing?.code;
     const yours = old ? codes.yours.map((c) => (sameCode(c, old) ? code : c)) : [...codes.yours, code];
     let on = codes.on;
     if (old && isOn(codes, "yours", old)) {
-      on = on.map((o) => (o.source === "yours" && sameCode(o, old) ? { ...code, source: "yours" as const } : o));
-    } else if (!old && fitsRoom([...on, code])) {
+      on = clashing("yours", code)
+        ? on.filter((o) => !(o.source === "yours" && sameCode(o, old)))
+        : on.map((o) => (o.source === "yours" && sameCode(o, old) ? { ...code, source: "yours" as const } : o));
+    } else if (!old && !clashing("yours", code) && fitsRoom([...on, code])) {
       // A new code is on at once: it was pasted to be played.
       on = [...on, { ...code, source: "yours" as const }];
     }

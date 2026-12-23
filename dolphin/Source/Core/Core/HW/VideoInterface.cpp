@@ -38,6 +38,7 @@
 #include "VideoCommon/VideoBackendBase.h"
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/VideoEvents.h"
+#include <Core/Rollback/MachineSession.h>
 #include <Core/Rollback/PresentStats.h>
 #include <Core/Rollback/RollbackManager.h>
 
@@ -957,6 +958,7 @@ void VideoInterfaceManager::Update(u64 ticks)
   if (is_at_field_boundary)
   {
     Core::Callback_NewField(m_system);
+    Machine::OnViField(false);
     Harness::OnVIField(m_system);
   }
 
@@ -992,6 +994,10 @@ void VideoInterfaceManager::Update(u64 ticks)
   {
     m_half_line_count = 0;
   }
+
+  // The field boundary before this half-line's retrace interrupt, for the one game that wants it.
+  if (m_half_line_count == odd_field_begin || m_half_line_count == even_field_begin)
+    Machine::OnViField(true);
 
   if (!(m_half_line_count & 1))
   {

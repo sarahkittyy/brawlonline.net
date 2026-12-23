@@ -66,6 +66,10 @@ constexpr u32 SESSION_QUIT_STAYS = 0x21C;
 //   cleared at its setup): a 2v2 leaver who was already out of stocks is not (their team's result,
 //   docs/design/2v2.md). RoomPlay's first reserved byte.
 constexpr u32 SESSION_LEFT_WITH_STOCKS = 0x277;
+// - SESSION_LEDGE_GRAB_LIMIT: u8, the rules' ledge grab limit (MatchRules::ledge_grab_limit, 0 off;
+//   ppom.h Special.ledgeGrabLimit), written by Dolphin with the rules: the gameplay session reads
+//   it from the match's own state at a time-out, so a replay or a spectator decides the same.
+constexpr u32 SESSION_LEDGE_GRAB_LIMIT = 0x2E9;
 constexpr u32 SESSION_QUIT_BY = 0x21D;
 constexpr u32 SESSION_QUIT_RUNBACK = 0x21E;
 // A game played again after a desync (Gprb::Session::Restore; docs/game-code.md, desync

@@ -53,7 +53,50 @@ const Dialog = ({ locked = false }: { locked?: boolean }) => {
   );
 };
 
+const inputLag = {
+  name: "Input Lag Reduction",
+  author: "tauKhan",
+  notes: "Polling Drift Fix + VB, as in Slippi",
+  kind: "gecko" as const,
+  lines: ["041A4C24 C0429A7C", "0401985C 3C60804C", "04019860 91231F5C"],
+};
+
+/** Two of Dolphin's codes for Melee patch the same place as Input Lag Reduction. */
+const MeleeDialog = () => {
+  const [codes, setCodes] = useState<ModBuildCodes>({ on: [{ ...inputLag, source: "recommended" }], yours: [] });
+  return (
+    <CodesDialog
+      open={true}
+      game="Super Smash Bros. Melee"
+      gameId="GALE01"
+      codes={codes}
+      lists={{
+        own: [],
+        ownFiles: [],
+        recommended: [inputLag],
+        dolphin: [
+          { name: "Netplay Community Settings", kind: "gecko", lines: ["04019860 4BFFFD9D"] },
+          {
+            name: "Increase Input Timing Accuracy",
+            author: "Dan Salvato",
+            kind: "gecko",
+            lines: ["04019860 4BFFFD9D"],
+          },
+          { name: "Disable Dreamland's Wind", kind: "gecko", lines: ["04211444 60000000"] },
+        ],
+        exclusive: [inputLag.name],
+      }}
+      database={{ kind: "idle" }}
+      locked={false}
+      onChange={setCodes}
+      onLoadDatabase={noop}
+      onClose={noop}
+    />
+  );
+};
+
 export const Recommended = () => <Dialog />;
+export const Melee = () => <MeleeDialog />;
 export const Locked = () => <Dialog locked={true} />;
 
 export const ButtonAndChip = () => (

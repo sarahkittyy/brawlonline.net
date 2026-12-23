@@ -138,7 +138,7 @@ export const HighlightList = ({ filePath, pplusRelease }: { filePath: string; pp
           : null
       }
       hideRows={entries.length === 0}
-      comboName={(chosen) => comboVideoName(data.players, chosen.length, filePath)}
+      comboName={(chosen) => comboVideoName(data.players, chosen.length, filePath, gameOfBuild(data.gameBuild))}
     />
   );
 };
@@ -317,7 +317,14 @@ export const HighlightRows = ({
           })),
           names: asCombo
             ? [comboName(chosen)]
-            : chosen.map((e) => clipVideoName(e.row, new Map(e.game.players.map((p) => [p.port, p])), e.path)),
+            : chosen.map((e) =>
+                clipVideoName(
+                  e.row,
+                  new Map(e.game.players.map((p) => [p.port, p])),
+                  e.path,
+                  gameOfBuild(e.game.gameBuild),
+                ),
+              ),
           music,
           combo: asCombo,
         });
@@ -551,7 +558,7 @@ export const comboOfManyName = (chosen: HighlightEntry[]) => {
   const paths = new Set(chosen.map((e) => e.path));
   if (paths.size === 1) {
     const e = chosen[0];
-    return comboVideoName(e.game.players, chosen.length, e.path);
+    return comboVideoName(e.game.players, chosen.length, e.path, gameOfBuild(e.game.gameBuild));
   }
   return multiGameComboName(chosen.length, new Date());
 };

@@ -10,6 +10,7 @@ import {
   ipc_checkForUpdate,
   ipc_checkValidIso,
   ipc_clearTempFolder,
+  ipc_controllerStateEvent,
   ipc_downloadLogs,
   ipc_installUpdate,
   ipc_isoVerificationProgressEvent,
@@ -20,13 +21,15 @@ import {
   ipc_listNetplayNetworks,
   ipc_listSystemFonts,
   ipc_openInNewBrowserWindow,
+  ipc_playSound,
   ipc_requiredLauncherUpdate,
   ipc_runNetworkDiagnostics,
   ipc_sendBugReport,
+  ipc_setControllerMode,
   ipc_showOpenDialog,
   ipc_takeBrawlLinks,
 } from "./ipc";
-import type { OpenDialogOptions } from "./types";
+import type { ControllerState, OpenDialogOptions } from "./types";
 
 export default {
   onDragStart(filePaths: string[]) {
@@ -127,6 +130,22 @@ export default {
   onAppUpdateFailed(handle: () => void) {
     const { destroy } = ipc_launcherUpdateFailedEvent.renderer!.handle(async () => {
       handle();
+    });
+    return destroy;
+  },
+  /** Plays a sound of the asset cache (`assetUrl`) at 0-1 in the launcher's own process; false when the page has to. */
+  async playSound(url: string, volume: number): Promise<boolean> {
+    const { result } = await ipc_playSound.renderer!.trigger({ url, volume });
+    return result.played;
+  },
+  /** Controller mode on or off; answers how things are now (`onControllerState` tells every change). */
+  async setControllerMode(on: boolean): Promise<ControllerState> {
+    const { result } = await ipc_setControllerMode.renderer!.trigger({ on });
+    return result;
+  },
+  onControllerState(handle: (state: ControllerState) => void) {
+    const { destroy } = ipc_controllerStateEvent.renderer!.handle(async (state) => {
+      handle(state);
     });
     return destroy;
   },

@@ -35,8 +35,16 @@ pub fn host_path(dir: &Path, sha256: &str) -> PathBuf {
     dir.join(format!("{sha256}.brres"))
 }
 
-pub fn has(dir: &Path, sha256: &str) -> bool {
-    ppo_common::fs_stat::exists(host_path(dir, sha256))
+/// It is made, and of the skin's pictures as they are (`since`: when they last changed, milliseconds since 1970).
+pub fn has(dir: &Path, sha256: &str, since: Option<u64>) -> bool {
+    let made = ppo_common::fs_stat::metadata(host_path(dir, sha256)).ok().and_then(|m| m.modified().ok());
+    let made = made.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+    made.is_some_and(|t| t.as_millis() as u64 >= since.unwrap_or(0))
+}
+
+/// Deletes a skin's file; as [`prune`], only while no game runs.
+pub fn remove(dir: &Path, sha256: &str) {
+    let _ = std::fs::remove_file(host_path(dir, sha256));
 }
 
 /// Writes a pictures file (beside, then renamed: the game never reads half of one).
@@ -121,9 +129,12 @@ mod tests {
         let (a, b) = ("a".repeat(64), "b".repeat(64));
         write(&dir, &a, b"bres1").unwrap();
         write(&dir, &b, b"bres2").unwrap();
-        assert!(has(&dir, &a) && has(&dir, &b));
+        assert!(has(&dir, &a, None) && has(&dir, &b, Some(1)));
+        assert!(!has(&dir, &a, Some(u64::MAX)), "of the pictures it had before");
         prune(&dir, &[a.clone()].into_iter().collect());
-        assert!(has(&dir, &a) && !has(&dir, &b));
+        assert!(has(&dir, &a, None) && !has(&dir, &b, None));
+        remove(&dir, &a);
+        assert!(!has(&dir, &a, None));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

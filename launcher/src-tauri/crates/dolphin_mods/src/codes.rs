@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
-use crate::code_rules::{codes_json, fits_room, is_runnable, normalize_line, split_lines, CodeParts};
+use crate::code_rules::{clash, codes_json, fits_room, is_runnable, normalize_line, split_lines, CodeParts};
 use crate::save_import::blocking;
 use crate::types::{ModBuildCodes, ModCode, ModCodeKind, ModCodeLists, ModCodeSource, ModOnCode};
 
@@ -50,6 +50,9 @@ pub struct IniCode {
     pub author: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// A recommended code that is never on with one that patches the same place ([`clash`]).
+    #[serde(skip)]
+    pub exclusive: bool,
 }
 
 impl IniCode {
@@ -170,7 +173,7 @@ pub fn parse_ini_codes(text: &str) -> IniCodes {
             // Gecko: "Name [author]" (Dolphin stops the name at '['); an AR code's name is all of it.
             let (name, author) = if kind == ModCodeKind::Gecko { name_and_author(title) } else { (title, None) };
             let author = author.map(trim).filter(|a| !a.is_empty());
-            code = Some(IniCode { name: trim(name).to_owned(), kind, lines: Vec::new(), enabled: on, author: author.map(str::to_owned), notes: None });
+            code = Some(IniCode { name: trim(name).to_owned(), kind, lines: Vec::new(), enabled: on, author: author.map(str::to_owned), notes: None, exclusive: false });
             continue;
         }
         let Some(c) = code.as_mut() else { continue };
@@ -224,11 +227,14 @@ fn truthy(v: &Value) -> bool {
 }
 
 /// Brawl Online's recommended codes for the game (`table`: normally
-/// recommended_codes.json, [`recommended_table`]), by its exact ID, each with whether a game starts
-/// with it on.
-pub fn recommended_codes(game_id: &str, table: &Value) -> Vec<IniCode> {
-    let Some(list) = table.get(game_id).and_then(Value::as_array) else { return Vec::new() };
-    list.iter()
+/// recommended_codes.json, [`recommended_table`]), by its exact ID and its ID with the
+/// disc's revision (`GALE01r2`), each with whether a game starts with it on.
+pub fn recommended_codes(game_id: &str, revision: Option<f64>, table: &Value) -> Vec<IniCode> {
+    let mut keys = vec![game_id.to_owned()];
+    keys.extend(revision.map(|r| format!("{game_id}r{r}")));
+    keys.iter()
+        .filter_map(|k| table.get(k).and_then(Value::as_array))
+        .flatten()
         .map(|c| IniCode {
             name: c["name"].as_str().unwrap_or_default().to_owned(),
             kind: if c["kind"] == "ar" { ModCodeKind::Ar } else { ModCodeKind::Gecko },
@@ -236,6 +242,7 @@ pub fn recommended_codes(game_id: &str, table: &Value) -> Vec<IniCode> {
             enabled: c["on"] == Value::Bool(true),
             author: if truthy(&c["author"]) { c["author"].as_str().map(str::to_owned) } else { None },
             notes: if truthy(&c["notes"]) { c["notes"].as_str().map(str::to_owned) } else { None },
+            exclusive: c["exclusive"] == Value::Bool(true),
         })
         .collect()
 }
@@ -374,11 +381,18 @@ pub fn code_lists(own: &OwnCodes, dolphin: &IniCodes, yours: &[ModCode], recomme
             dolphin_list.push(c);
         }
     }
-    ModCodeLists { own: own_codes, own_files: own.files.clone(), recommended: recommended_list, dolphin: dolphin_list }
+    let exclusive = recommended.iter().filter(|c| c.exclusive).map(|c| c.name.clone()).collect();
+    ModCodeLists { own: own_codes, own_files: own.files.clone(), recommended: recommended_list, dolphin: dolphin_list, exclusive }
 }
 
 fn on_code(code: ModCode, source: ModCodeSource) -> ModOnCode {
     ModOnCode { name: code.name, kind: code.kind, lines: code.lines, author: code.author, notes: code.notes, source }
+}
+
+/// Whether a recommended code can come on beside these: not when it is there already, nor when it is
+/// exclusive and one of them patches the same place.
+fn can_come_on(c: &IniCode, on: &[ModOnCode]) -> bool {
+    is_runnable(c.kind, &c.lines) && !on.iter().any(|o| same_code(o, c) || (c.exclusive && clash(o, c)))
 }
 
 /// The codes a game starts with: the ones on in the player's own Dolphin (Dolphin's rule: a code
@@ -413,6 +427,12 @@ pub fn starting_codes(own: &IniCodes, dolphin: &IniCodes, recommended: &[IniCode
             add(&mut on, c, ModCodeSource::Dolphin);
         }
     }
+    // The player's own choice stays on: an exclusive recommended code gives way to it.
+    for c in recommended.iter().filter(|c| c.exclusive) {
+        if on.iter().any(|o| o.source != ModCodeSource::Recommended && clash(o, c)) {
+            on.retain(|o| o.source != ModCodeSource::Recommended || !same_code(o, c));
+        }
+    }
     ModBuildCodes { on: fit_room(on), yours: Vec::new(), changed: Some(false), recommended: recommended_key(recommended) }
 }
 
@@ -430,9 +450,8 @@ pub fn update_recommended(codes: &ModBuildCodes, recommended: &[IniCode]) -> Opt
     }
     let mut on: Vec<ModOnCode> = codes.on.iter().filter(|c| c.source != ModCodeSource::Recommended).cloned().collect();
     for c in recommended {
-        let code = c.plain();
-        if c.enabled && is_runnable(code.kind, &code.lines) && !on.iter().any(|o| same_code(o, &code)) {
-            on.push(on_code(code, ModCodeSource::Recommended));
+        if c.enabled && can_come_on(c, &on) {
+            on.push(on_code(c.plain(), ModCodeSource::Recommended));
         }
     }
     Some(ModBuildCodes { on: fit_room(on), yours: codes.yours.clone(), changed: Some(false), recommended: key })

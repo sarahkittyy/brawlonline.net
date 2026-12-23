@@ -32,5 +32,6 @@ export const MatchHistoryPageMessages = {
       .filter(Boolean)
       .join(" · "),
   noMatches: () => "No matches yet.",
+  noFavorites: () => "No favorites yet. Click the star on a replay to add it here.",
   rulesetPage: (code: string) => `Ruleset ${code} on the website`,
 };

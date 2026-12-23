@@ -136,6 +136,33 @@ async fn rating_event(pool: &PgPool, uid: Uuid, at: chrono::DateTime<Utc>, rank_
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_profile_shows_the_highest_rank_held_when_it_is_above_the_rank() {
+    let stack = Stack::start(StackOptions::default()).await.unwrap();
+    let (_, a) = stack.create_player("peak-a@example.test", "alpha", "ALPH").await;
+    let placed = PLACEMENT_SETS as i32;
+    let t0 = Utc::now() - Duration::hours(3);
+    let peak = |p: &Value| p["ranked"]["peakRank"].clone();
+    // Placing: none.
+    rating_event(&stack.pool, uuid(&a), t0, None).await;
+    set_rating(&stack.pool, uuid(&a), 1400.0, 1, None).await;
+    assert!(peak(&profile(&stack, &a.uid).await.1).is_null());
+    // Placed at Diamond 3, the highest: nothing above the rank.
+    rating_event(&stack.pool, uuid(&a), t0 + Duration::minutes(1), Some(12)).await;
+    set_rating(&stack.pool, uuid(&a), 1640.0, placed, Some(12)).await;
+    assert!(peak(&profile(&stack, &a.uid).await.1).is_null());
+    // Down to Gold 1: the first placement counts.
+    rating_event(&stack.pool, uuid(&a), t0 + Duration::minutes(2), Some(8)).await;
+    set_rating(&stack.pool, uuid(&a), 1418.2, placed + 9, Some(8)).await;
+    let (_, p) = profile(&stack, &a.uid).await;
+    assert_eq!(p["ranked"]["rank"], json!({"tier": "gold", "division": 1}));
+    assert_eq!(peak(&p), json!({"tier": "diamond", "division": 3}));
+    // Another game's Ranked has its own.
+    let (_, other) = stack.get(&format!("/v1/profiles/{}?game=vbrawl-v4", a.uid), None).await;
+    assert!(peak(&other).is_null(), "{other}");
+    stack.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn match_history_shows_each_players_rank_then() {
     let stack = Stack::start(StackOptions::default()).await.unwrap();
     let (sa, a) = stack.create_player("hist-a@example.test", "alpha", "ALPH").await;
@@ -205,7 +232,7 @@ async fn players_set_their_mains_country_and_socials() {
     assert_eq!(
         p["socials"],
         json!([
-            {"platform": "discord", "handle": "sarahkittyy", "display": "sarahkittyy", "url": null},
+            {"platform": "discord", "handle": "sarahkittyy", "display": "sarahkittyy", "url": null, "unverified": true},
             {"platform": "youtube", "handle": "@sarah", "display": "@sarah", "url": "https://youtube.com/@sarah"},
         ])
     );

@@ -508,8 +508,9 @@ async fn corpus(pool: &PgPool) -> anyhow::Result<Vec<Entry>> {
         Option<String>,
     );
     let socials: Vec<Socials> = sqlx::query_as(
-        "SELECT u.connect_code, p.discord, p.twitter, p.twitch, p.youtube, p.tiktok, p.instagram
-           FROM profiles p JOIN users u USING (uid)",
+        "SELECT u.connect_code, COALESCE(l.username, p.discord), p.twitter, p.twitch, p.youtube, p.tiktok, p.instagram
+           FROM users u LEFT JOIN profiles p USING (uid) LEFT JOIN discord_links l USING (uid)
+          WHERE p.uid IS NOT NULL OR l.uid IS NOT NULL",
     )
     .fetch_all(pool)
     .await?;

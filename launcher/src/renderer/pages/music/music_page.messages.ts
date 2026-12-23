@@ -5,7 +5,6 @@ export const MusicMessages = {
   custom: () => "Custom",
   install: () => "Install",
   importFile: () => "Import file",
-  link: () => "Link",
   search: () => "Search",
   newest: () => "Newest",
   installed: () => "Installed",

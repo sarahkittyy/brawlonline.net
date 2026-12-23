@@ -5,13 +5,15 @@ import {
   ipc_musicImport,
   ipc_musicInstall,
   ipc_musicLastStock,
-  ipc_musicLink,
   ipc_musicListing,
   ipc_musicPlay,
   ipc_musicRemove,
   ipc_musicSong,
+  ipc_musicStart,
   ipc_musicState,
+  ipc_musicStop,
   ipc_musicUndo,
+  ipc_musicVolume,
 } from "./ipc";
 import type { MusicApi } from "./types";
 
@@ -57,9 +59,15 @@ const musicApi: MusicApi = {
     const { result } = await ipc_musicInstall.renderer!.trigger({ id });
     return result;
   },
-  async installLink(url) {
-    const { result } = await ipc_musicLink.renderer!.trigger({ url });
-    return result;
+  async start(sound) {
+    const { result } = await ipc_musicStart.renderer!.trigger(sound);
+    return result.played;
+  },
+  async setVolume(volume) {
+    await ipc_musicVolume.renderer!.trigger({ volume });
+  },
+  async stop(no) {
+    await ipc_musicStop.renderer!.trigger({ no });
   },
 };
 

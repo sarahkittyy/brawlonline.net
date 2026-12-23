@@ -73,7 +73,8 @@ ParsedRules ParseRules(const picojson::object& resp)
                                           "itemFrequency", "itemSwitch", "hazards",
                                           "autoLCancel",   "inputAssist", "stockControl",
                                           "hazardStages",  "special",    "staminaType",
-                                          "scoreDisplay",  "damageGauge", "mkStageClause"};
+                                          "scoreDisplay",  "damageGauge", "mkStageClause",
+                                          "icsFdClause",   "ledgeGrabLimit"};
   for (const auto& [key, value] : o)
   {
     if (std::find(std::begin(KNOWN), std::end(KNOWN), key) == std::end(KNOWN))
@@ -125,8 +126,11 @@ ParsedRules ParseRules(const picojson::object& resp)
   const auto score_display = GetFlag(o, "scoreDisplay", r.score_display, &out.detail);
   const auto damage_gauge = GetFlag(o, "damageGauge", r.damage_gauge, &out.detail);
   const auto mk_clause = GetFlag(o, "mkStageClause", r.mk_stage_clause, &out.detail);
+  const auto ics_clause = GetFlag(o, "icsFdClause", r.ics_fd_clause, &out.detail);
+  const auto lgl = GetByte(o, "ledgeGrabLimit", 0, 0xFF, r.ledge_grab_limit, &out.detail);
   if (!stocks || !time || !frequency || !team_attack || !hazards || !alc || !assist ||
-      !stock_control || !stamina_type || !score_display || !damage_gauge || !mk_clause)
+      !stock_control || !stamina_type || !score_display || !damage_gauge || !mk_clause ||
+      !ics_clause || !lgl)
   {
     return fail(INVALID_TEXT);
   }
@@ -142,6 +146,8 @@ ParsedRules ParseRules(const picojson::object& resp)
   r.score_display = *score_display;
   r.damage_gauge = *damage_gauge;
   r.mk_stage_clause = *mk_clause;
+  r.ics_fd_clause = *ics_clause;
+  r.ledge_grab_limit = *lgl;
 
   if (const auto d = o.find("damageRatio"); d != o.end())
   {
@@ -381,6 +387,10 @@ picojson::object ToJson(const MatchRules& r)
     o["damageGauge"] = picojson::value(false);
   if (r.mk_stage_clause)
     o["mkStageClause"] = picojson::value(true);
+  if (r.ics_fd_clause)
+    o["icsFdClause"] = picojson::value(true);
+  if (r.ledge_grab_limit != 0)
+    o["ledgeGrabLimit"] = picojson::value(static_cast<double>(r.ledge_grab_limit));
   picojson::object special;
   for (size_t i = 0; i < r.special.size(); ++i)
   {

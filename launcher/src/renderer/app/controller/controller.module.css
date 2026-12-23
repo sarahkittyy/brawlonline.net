@@ -1,0 +1,62 @@
+/* The sidebar's controller button (controller_toggle.tsx): lit while the mode is on, the green dot while a controller is
+   read, paler while a game or another program has it. */
+.toggle {
+  position: relative;
+}
+
+.toggle.on {
+  color: var(--accent-primary-bright) !important;
+  opacity: 1 !important;
+}
+
+.toggle.on.resting {
+  opacity: 0.55 !important;
+}
+
+.dot {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #6fd08c;
+  border: 2px solid var(--shell);
+}
+
+/* What the buttons do, between the page and the bar while a controller moves the launcher (controller_hints.tsx): a line
+   of its own, so it covers nothing. */
+.hints {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 28px;
+  padding: 0 20px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+}

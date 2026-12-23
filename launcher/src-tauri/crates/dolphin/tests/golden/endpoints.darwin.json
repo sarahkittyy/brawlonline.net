@@ -30,6 +30,7 @@
     "prepareSearchGames",
     "gameSwitchRequest",
     "closeNetplayForSwitch",
+    "netplayFocused",
     "joinRoomInGame",
     "prepareRoomLaunch",
     "cancelRoomLaunch",
@@ -2301,6 +2302,65 @@
    "payload": {},
    "result": {
     "success": true
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "Main/"
+    ],
+    [
+     "Main/Game Files/"
+    ],
+    [
+     "Main/Game Files/User/"
+    ],
+    [
+     "Main/Game Files/User/Config/"
+    ],
+    [
+     "Main/Game Files/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "Main/Game Files/User/Online/"
+    ],
+    [
+     "Main/Game Files/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "Main/Game Files/pplus/"
+    ],
+    [
+     "Main/Game Files/pplus/removed.json",
+     "{\n  \"release\": \"v3.2.1\",\n  \"removedAt\": \"<time>\"\n}\n"
+    ],
+    [
+     "Main/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "netplayFocused",
+   "payload": {},
+   "result": {
+    "focused": false
    },
    "events": [],
    "opened": [],

@@ -734,6 +734,8 @@ impl DolphinManager {
         };
         let log = |message: &str| LOG.info(format!("(snapshot maker) {message}"));
         let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
+        // The player's skins, as the game that switches to this snapshot has them.
+        self.share_skins(&mut env, CardListUse::Snapshot, &target.card, None).await;
         // A copy of the player's save, never theirs (prepareEmissaryLaunch links it): the maker writes nothing of theirs.
         let maker_nand = node_path::join(&[&user_data, "NAND"]);
         unlink_brawl_save(&maker_nand).await.map_err(from_emissary)?;

@@ -53,6 +53,8 @@ describe("rulesets", () => {
       scoreDisplay: false,
       damageGauge: true,
       mkStageClause: false,
+      icsFdClause: false,
+      ledgeGrabLimit: 0,
       stockControl: false,
       special: {},
       staminaType: 1,
@@ -190,6 +192,17 @@ describe("rulesets", () => {
     expect(() => rulesetFromJson(`{"rules": {"mkStageClause": 1}}`)).toThrow("bad value");
     expect(newRuleset("vbrawl-v4").rules.mkStageClause).toBe(true);
     expect(newRuleset("combo-1.2.1").rules.mkStageClause).toBe(false);
+    // The Ice Climbers clause and the ledge grab limit, the same; a new vBrawl ruleset has both (its Ranked's).
+    expect("icsFdClause" in rulesetForServer(weekly()).rules).toBe(false);
+    expect("ledgeGrabLimit" in rulesetForServer(weekly()).rules).toBe(false);
+    const vb = weekly({ rules: { ...defaultRuleset().rules, icsFdClause: true, ledgeGrabLimit: 30 } });
+    expect(rulesetForServer(vb).rules).toMatchObject({ icsFdClause: true, ledgeGrabLimit: 30 });
+    expect(rulesetFromJson(rulesetToJson(vb))).toEqual(vb);
+    expect(() => rulesetFromJson(`{"rules": {"icsFdClause": 1}}`)).toThrow("bad value");
+    expect(() => rulesetFromJson(`{"rules": {"ledgeGrabLimit": 300}}`)).toThrow("bad value");
+    expect(() => rulesetFromJson(`{"rules": {"ledgeGrabLimit": 1.5}}`)).toThrow("bad value");
+    expect(newRuleset("vbrawl-v4").rules).toMatchObject({ icsFdClause: true, ledgeGrabLimit: 30 });
+    expect(newRuleset("combo-1.2.1").rules).toMatchObject({ icsFdClause: false, ledgeGrabLimit: 0 });
     // Alternate stages too: written only when on, read back.
     expect("alternateStages" in JSON.parse(text)).toBe(false);
     const alts = weekly({ alternateStages: true });
@@ -271,7 +284,7 @@ describe("rulesets", () => {
       starters: [25, 33, 1, 46, 74],
       counterpicks: [35, 12, 2, 30],
     });
-    expect(newRuleset("vbrawl-v4").stages).toEqual({ starters: [1, 2, 33, 13, 19], counterpicks: [46, 25, 3, 14, 12] });
+    expect(newRuleset("vbrawl-v4").stages).toEqual({ starters: [1, 2, 33, 13, 19], counterpicks: [46, 12, 14, 3] });
     // Auto L-cancel as mm plays the game: on for Cobalt 1.35, off elsewhere (P+ default's).
     expect(newRuleset("cobalt-1.35").rules.autoLCancel).toBe(true);
     for (const game of ["rex-0.5", "vbrawl-v4", "pplus", undefined]) {

@@ -10,6 +10,9 @@ use crate::tlst::FIRST_CARD_ID;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_core::Scope;
 use ppo_ipc::{Empty, IpcError, Registry, Success};
+use futures::future::BoxFuture;
+use futures::FutureExt;
+use ppo_skins::bring_in::{BroughtSongs, Songs};
 use ppo_skins::card_overlay::{CardFile, VirtualFile};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -26,6 +29,20 @@ const KEPT: usize = 12;
 const UNDOS: usize = 50;
 /// The largest file imported.
 const MAX_IMPORT: u64 = 256 * 1024 * 1024;
+/// The files looked at in a folder that is imported.
+const MAX_FOLDER: usize = 20_000;
+
+/// The room music leaves on a game's card for the player's skins: all that can be on in a game at once
+/// (ppo-skins library.rs, MAX_SKINS_ON) take some 200 MB.
+const SKINS_ROOM: u64 = 256 * 1024 * 1024;
+
+/// The bytes of songs of the player's that fit on `card` as Play makes it, larger than it is: some
+/// 5 hours on Project+'s.
+fn music_room(card: &Path) -> Result<u64, String> {
+    let room = ppo_skins::card_overlay::play_room(card)?;
+    // (Half of it on a card that can't be made that much larger.)
+    Ok(room - SKINS_ROOM.min(room / 2))
+}
 
 /// A Brawl build on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,11 +119,6 @@ struct PlayPayload {
 struct InstallPayload {
     id: u64,
 }
-#[derive(Deserialize)]
-struct LinkPayload {
-    url: String,
-}
-
 /// A song to hear: its sound, its loop in seconds, how loud the game plays it (0-1).
 struct Heard {
     pcm: Pcm,
@@ -194,9 +206,8 @@ impl Music {
                 let songs = self.library();
                 let taken = |m: &GameMusic| m.card_files(&card, &songs).1.iter().map(|f| u64::from(f.size)).sum::<u64>();
                 music.apply(&card, &songs, op)?;
-                // (A P+ card has room for some 15 hours: ppo-skins makes a full one larger.)
                 let now = taken(&music);
-                if now > taken(&was) && now > ppo_skins::card_overlay::room_for_files(&build.card)? {
+                if now > taken(&was) && now > music_room(&build.card)? {
                     return Err("There is no room for this song on the game's SD card.".into());
                 }
                 if music != was {
@@ -317,20 +328,25 @@ impl Music {
         Ok(json!({ "folder": format!("music/stages/{}", build.id), "names": names }))
     }
 
-    fn add(&self, got: listing::Got) -> Result<Value, String> {
+    fn add(&self, got: listing::Got) -> Result<(Vec<Song>, Vec<String>), String> {
         let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
-        self.library().add(got.bytes, &got.file, &got.from).map(added_json)
+        self.library().add(got.bytes, &got.file, &got.from)
     }
 
+    /// The songs of files, archives and folders.
     pub fn import(&self, paths: &[String]) -> Result<Value, String> {
+        self.import_all(paths).map(added_json)
+    }
+
+    fn import_all(&self, paths: &[String]) -> Result<(Vec<Song>, Vec<String>), String> {
         let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
         let (mut added, mut refused) = (Vec::new(), Vec::new());
         let mut songs = self.library();
-        for path in paths {
-            let name = Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let one = ppo_common::fs_stat::metadata(path)
+        for path in paths.iter().map(PathBuf::from).flat_map(files_in) {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let one = ppo_common::fs_stat::metadata(&path)
                 .map_err(|e| e.to_string())
-                .and_then(|m| if m.len() > MAX_IMPORT { Err("The file is too large.".into()) } else { std::fs::read(path).map_err(|e| e.to_string()) })
+                .and_then(|m| if m.len() > MAX_IMPORT { Err("The file is too large.".into()) } else { std::fs::read(&path).map_err(|e| e.to_string()) })
                 .and_then(|bytes| songs.add(bytes, &name, &Default::default()));
             match one {
                 Ok((a, r)) => {
@@ -340,7 +356,7 @@ impl Music {
                 Err(e) => refused.push(format!("{name}: {e}")),
             }
         }
-        Ok(added_json((added, refused)))
+        Ok((added, refused))
     }
 
     fn remove(&self, id: &str) -> Result<(), String> {
@@ -354,6 +370,58 @@ impl Music {
             }
         }
         self.library().remove(id)
+    }
+}
+
+/// The songs of a folder and those below it; a file is itself.
+fn files_in(path: PathBuf) -> Vec<PathBuf> {
+    if !ppo_common::fs_stat::is_dir(&path) {
+        return vec![path];
+    }
+    let (mut out, mut folders) = (Vec::new(), vec![path]);
+    let mut seen = 0;
+    while let Some(dir) = folders.pop() {
+        for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            seen += 1;
+            match f.file_type() {
+                _ if seen > MAX_FOLDER => break,
+                Ok(t) if t.is_dir() => folders.push(f.path()),
+                Ok(t) if t.is_file() && crate::library::is_song(&f.file_name().to_string_lossy()) => out.push(f.path()),
+                _ => {}
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// What the Skins page brings in (ppo-skins bring_in.rs).
+pub struct PageSongs(pub Arc<Music>);
+
+fn brought((added, refused): (Vec<Song>, Vec<String>)) -> BroughtSongs {
+    BroughtSongs { added: added.iter().map(|s| json!(s)).collect(), refused }
+}
+
+impl Songs for PageSongs {
+    fn is_song(&self, name: &str) -> bool {
+        crate::library::is_song(name)
+    }
+    fn import(&self, path: &Path) -> Result<BroughtSongs, String> {
+        self.0.import_all(&[path.to_string_lossy().into_owned()]).map(brought)
+    }
+    fn add(&self, name: &str, bytes: Vec<u8>) -> Result<BroughtSongs, String> {
+        self.0.add(listing::Got { bytes, file: name.to_owned(), from: Default::default() }).map(brought)
+    }
+    fn is_link(&self, url: &str) -> bool {
+        listing::is_song_link(url)
+    }
+    fn link(&self, url: &str) -> BoxFuture<'static, Result<BroughtSongs, String>> {
+        let (music, url) = (self.0.clone(), url.to_owned());
+        async move {
+            let got = listing::link(&url).await?;
+            tokio::task::spawn_blocking(move || music.add(got).map(brought)).await.map_err(|e| e.to_string())?
+        }
+        .boxed()
     }
 }
 
@@ -457,15 +525,7 @@ pub fn setup(registry: &mut Registry, music: &Arc<Music>) {
         let m = m.clone();
         async move {
             let got = listing::sound(id).await.map_err(IpcError::new)?;
-            blocking(move || m.add(got)).await
-        }
-    });
-    let m = music.clone();
-    registry.handle("music_link", move |LinkPayload { url }| {
-        let m = m.clone();
-        async move {
-            let got = listing::link(&url).await.map_err(IpcError::new)?;
-            blocking(move || m.add(got)).await
+            blocking(move || m.add(got).map(added_json)).await
         }
     });
 }
@@ -503,6 +563,12 @@ mod tests {
         let wav = ppo_brawl_assets::wav::encode_wav(32000.0, &crate::brstm::tests::tones(1.0).channels).unwrap();
         std::fs::write(dir.join("a.wav"), wav).unwrap();
         let got = music.import(&[dir.join("a.wav").to_string_lossy().into_owned(), "nothing.wav".into()]).unwrap();
+        // (A folder is searched for songs.)
+        std::fs::create_dir_all(dir.join("mine/below")).unwrap();
+        std::fs::copy(dir.join("a.wav"), dir.join("mine/below/b.wav")).unwrap();
+        std::fs::write(dir.join("mine/readme.txt"), "").unwrap();
+        let of_folder = PageSongs(music.clone()).import(&dir.join("mine")).unwrap();
+        assert_eq!((&of_folder.added[0]["id"], of_folder.added.len(), of_folder.refused.len()), (&got["added"][0]["id"], 1, 0));
         let id = got["added"][0]["id"].as_str().unwrap().to_owned();
         assert_eq!(got["refused"].as_array().unwrap().len(), 1);
         music.change("pplus", Some(Op::Add { lists: vec!["Menu".into()], key: format!("c:{id}") })).unwrap();

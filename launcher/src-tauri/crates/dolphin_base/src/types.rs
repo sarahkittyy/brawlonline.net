@@ -1005,6 +1005,10 @@ pub enum DolphinErrorType {
 pub struct DolphinNetplayClosedEvent {
     /// A Windows exit code is a DWORD (a crash is 3221225477), which Node reports as it is.
     pub exit_code: Option<i64>,
+    /// The run waited long for reads of the disc image (`crash_log::slow_disc_ms`): its drive is
+    /// asleep, busy or failing. The key is written only when true.
+    #[serde(default)]
+    pub slow_disc: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1042,9 +1046,12 @@ impl Serialize for DolphinClosedEvent {
         use serde::ser::SerializeMap;
         match self {
             DolphinClosedEvent::Netplay(event) => {
-                let mut map = serializer.serialize_map(Some(2))?;
+                let mut map = serializer.serialize_map(None)?;
                 map.serialize_entry("dolphinType", "netplay")?;
                 map.serialize_entry("exitCode", &event.exit_code)?;
+                if event.slow_disc {
+                    map.serialize_entry("slowDisc", &true)?;
+                }
                 map.end()
             }
             DolphinClosedEvent::Playback(event) => {
@@ -1200,7 +1207,8 @@ impl DolphinEvent {
 }
 
 /// What Play did: started the netplay Dolphin, or not because the SD card is on another Project+
-/// release (`cardRelease`) than the launcher's (`release`; ppo-dolphin-install's pplus_builds).
+/// release (`cardRelease`; "custom": its codes are no release's) than the launcher's (`release`;
+/// ppo-dolphin-install's pplus_builds).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status")]
 pub enum NetplayLaunchResult {

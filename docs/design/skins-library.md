@@ -15,10 +15,10 @@ commit that made this branch client-side is one removal, so reverting it brings 
 
 | Question | Decision |
 | --- | --- |
-| Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs), a link, or the Install tab's listings: GameBanana's key-less `apiv11` and Brawl Mart, behind a trait (`listing.rs` `SkinListing`), so another source can be added. |
+| Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs), a link, or the Install tab's list: GameBanana's key-less `apiv11`, behind a trait (`listing.rs` `SkinListing`), so another source can be added. |
 | Who sees them | The player, on their own machine. Our server takes no part: nothing is uploaded, and no other machine is told of a skin (§8). |
 | What is stored | The costume file LZ77-packed (a plain ARC is packed like the game's own) and, when only float noise kept its skeleton off the stock one's, aligned with it (§10.3); named by the SHA-256 of what is stored, plus the CSS portrait, stock icon and battle portrait PNGs the pack had. |
-| How the game gets them | An SD card overlay (`Dolphin.Core.WiiSDCardOverlay`) that the Play Dolphin boots with. The player's card is never written. |
+| How the game gets them | An SD card overlay that Play's Dolphin or EmissaryRecomp reads the card through (§7.1). The player's card is never written. |
 | Which slots | New slots appended after the card's own slots in Masquerade's list. Each one loads a file number the card does not use (§3). |
 | When changes apply | The next time the game starts. The overlay is read at boot. |
 | Pictures | Rendered by the game itself, keyed out, and cached as PNGs (§5). The live view stays as the detail view. |
@@ -29,7 +29,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
 - `<userData>/skins/library/<sha256>.pac` is the costume as imported. This can be LZ77 0x10 or
   0x11, or a plain ARC. An uncompressed ARC loads fine from the card; this was checked in game.
   The SHA is of these bytes, which are the bytes the game loads.
-- Optional pictures: `<sha256>.csp.png`, `.stc.png` and `.bp.png`.
+- Optional pictures: `<sha256>.csp.png`, `.stc.png` and `.bp.png`. When the player gave the skin another (§5.1),
+  the mod's is kept beside it as `<sha256>.<kind>.mod.png`.
 - The manifest is `<userData>/skins/library.json`: `{ "v": 1, "skins": [LibrarySkin…] }`. If the
   manifest is damaged, it is moved aside to `library.json.bad` and the library starts empty.
 - `LibrarySkin` (camelCase) has these fields:
@@ -41,6 +42,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
   - `slot` and `fileNo`: set only while the skin is enabled, and local to this machine
   - `enabled`, `name`, `source` (`file` or `gamebanana` with mod id, file id and page), `addedAt`
   - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`
+  - `custom`: the kinds of picture the player gave it (`csp`, `stc`, `bp`); `picturesAt`: when one last changed
+    (milliseconds), so the pictures file for matches (§8) is made again
 - Importing (`import.rs`):
   - Reads zip archives (stored and deflated entries), checking each entry's CRC, and finds `Fit<Name>….pac`
     costumes.
@@ -63,6 +66,9 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - Each enabled skin of a fighter appends one pair in `addedAt` order. The pair's colour is the
   base slot's, so the slot is `card list length + index`. Mario on 3.2.1 has 18 slots, which
   leaves 32 free.
+- A game has at most 64 skins on (`library.rs MAX_SKINS_ON`), Project+ and the other builds each. The map of
+  extra slots in the plugin and the core has 64 entries (§8), and an extra slot missing from it would go to the
+  opponent as it is. `set_enabled` and `set_replace` refuse one more; `place` stops there too.
 - The file number is one the card does not use for that fighter: no Fit file, not in its list,
   and not in its companions' lists. Numbers start at 50 and go up to 99. Two fighters are
   different:
@@ -70,10 +76,19 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
     n % 16 == 15.
   - **Game & Watch**: one model per range of numbers, so a whole free range (30 or 40) is used,
     which allows at most two extra slots.
+- **Room.** Each skin comes to the page with `room`, how many more like it fit (`Library::extra_room`): 32 to 35
+  for most fighters on 3.2.1, 2 for Game & Watch, 0 for Wario in the classic suit, whose six numbers Project+ has
+  taken. A skin that finds no room is turned off (`drop_unplaced`), so none is on that isn't in the game.
 - Files that follow a costume's number are copied from the base slot under the new number:
   Kirby's hat of the fighter (when the card has numbered hats), and the partner's costume (Sheik
   for Zelda and back, Zero Suit Samus, Wario-Man, Giga Bowser). The game waits for good on a file
   it can't open.
+  - **The model beside the body** (`Fit<Name>Etc<NN>.pac`: Peach's parasol and Toad, Link's hookshot; also
+    Ganondorf, Pit, Dedede, R.O.B. and Knuckles) is asked for by the costume's number or by the first of its ten,
+    so it is copied for both (`beside_body`). Until 2026-12-23 it was not, and a skin of these fighters never
+    finished loading.
+  - Two fighters that carry each other's files never get the same number: a Samus skin's copy for Zero Suit Samus
+    would otherwise overwrite a Zero Suit Samus skin (`place`, by folder).
 - The overlay also carries:
   - the CSP brres with one texture per new slot
   - `InfFace<n>.brres` (battle portrait)
@@ -94,9 +109,10 @@ These run on import, against the stock costume of the base slot on the player's 
 - **Bones**: names, parents, and the bind pose's scale, rotation and translation are compared
   with the stock costume's. The result is `same`, `different` or `unknown` when there is no stock
   costume. A skin whose skeleton is different would animate as a bent mesh.
-- **Size**: `fits` is true when the costume unpacks to at most its fighter's limit,
-  `skin_check::max_unpacked` (§11.1: what the fighter's resource heap leaves beside the fighter's
-  own files, measured). The same limit holds online and offline.
+- **Size**: the costume, unpacked and with its model built, takes at most its fighter's limit,
+  `skin_check::max_memory` (§11.1: what the fighter's resource heap leaves beside the fighter's
+  own files, measured). The same limit holds online and offline. (`fits` says so of the file alone; the
+  verdict of the whole.)
 - A skin that fails either check stays in the library, marked as not usable, and can't be
   enabled. `set_enabled` refuses it, so the overlay only ever carries skins that passed.
 - **Checked again** (`Library::recheck`): the checks keep the rules they were made under
@@ -106,6 +122,86 @@ These run on import, against the stock costume of the base slot on the player's 
   is there now. A skin the stock skeleton now aligns is kept aligned (new sha256, its
   pictures moved along). A skin now refused is turned off. Each
   skin is checked once per rules and basis.
+
+### 4.1 Looked at before installing (`looked.rs`)
+
+Clicking a mod in the listing downloads it and puts it through everything an install does, into a small
+library of its own: `<userData>/skins/looked/<source>-<mod>-<file>/`. The page then shows each costume
+in it with the checks' verdict and its pictures, and installs all of them or the chosen ones from
+there, with no second download. A mod's file never changes under its id, so it is looked at once per
+machine, and its skins are checked again when the rules or the card change (§4). All of them together keep
+to 128 MB; the ones opened longest ago go first.
+
+A mod's page, installed or not, also asks GameBanana for what its author wrote and for the author's page
+(`skins_aboutMod`), each time it opens. The description is HTML by a stranger: `description_blocks.ts` takes
+only its text and lists out of it, so no picture, link or script of it reaches the page. It goes under the
+pictures (in one column, under the costumes), where nothing moves when it arrives. Offline there is none.
+
+### 4.2 Checked ahead (`checked.rs`)
+
+The Install list says which mods work before one is opened: `examples/check_mods.rs` puts every fighter skin on
+GameBanana through the launcher's own checks and writes what it found to `website/skins/checked.json`, which
+the website serves. Only the results are kept: a download stays in memory, and what the check unpacks is
+deleted before the next mod.
+
+- **An entry** (one line a mod) has the file's number on GameBanana, its MD5 (the download must have it), the
+  mod's date, and how many costumes are in it, play online and play offline only.
+- **Standing**: verified (every costume plays online), partly (some do; the page has no mark for it, and
+  opening the mod shows which), offline (what works plays offline only), unusable. A mod that isn't in
+  the list has none.
+- **An update isn't verified.** A mod whose date is the one in the entry is known. For any other date, the
+  launcher asks GameBanana for the mod's files (once per mod and date), and the entry counts only when
+  the file an install would take (`best_file`) has the same number and MD5. An edited description
+  therefore keeps its mark, and a new upload loses it until the next run.
+- The list carries `CHECK_RULES`. A launcher with other rules has no use for it, so a change of the rules
+  needs a new run (it checks every mod again) and the new list published with that launcher.
+- The launcher asks for the list at most once an hour and keeps the last one in
+  `<userData>/skins/checked.json`. Without either it goes by the list it was built with (`BUILT_IN`), which is
+  what staging has, where nothing serves the website.
+- Opening and installing a mod runs the checks as before (§4.1): the list decides only what is shown.
+
+To bring it up to date (new and changed mods only; a stopped run goes on where it was):
+
+    cd launcher/src-tauri
+    cargo run --release -p ppo-skins --example check_mods -- ../../website/skins/checked.json <P+ sd.raw> <extracted disc>
+
+then commit the file; the website's deploy publishes it. Numbers: §11.3.
+
+### 4.3 Cards another tool changed (`stock.rs`)
+
+Players come from other skin tools. The P+ Modding Tool (github.com/LastZodiac/P-Modding-Tool) writes its
+skins on the Project+ card itself, in the place of Project+'s costumes, and allows bones up to 0.01 off.
+Such skins keep working beside ours: they stay in their slots, ours go after the list. But they are never
+a stock costume to check against, or a skin aligned with one would play online with bones no other
+player has.
+
+- `stock_costumes.txt` has the sha256 (16 digits) of each of the release's 750 numbered costume files.
+  `CardStock` compares the card's file with it before it is a base. It applies to a card that has
+  `/Project+/NETPLAY.GCT`.
+- A file where Project+ has none (Fox's first six): the disc's costume is the base, as on a clean card.
+- A replaced file of Project+'s: the skin stands for another costume of the fighter that is still
+  Project+'s, one of the same team colour first, that it is safe with (`pack::prepare_for_card`). Its own
+  pictures, when the mod has none, are then that costume's too.
+- None left: offline only (`noCard`), and checked again each time until one is back.
+
+The tool's texture packs are folders of `Load/Textures/RSBE01`, which the Textures tab switches as one.
+Packs put there while it is off join the others when it goes on again (`texture_packs.rs` `merge`).
+
+### 4.4 One import (`bring_in.rs`)
+
+A player has "a skin", and can't tell whether it is a costume file or a folder of textures (board card 2352). So
+there is one import, Link and Import (a file or a folder) in the page's head, the same on every tab, and it takes
+whatever is in them (`skins_libraryImport`, `skins_importLink`):
+
+- costume files (`.pac`, `.pcs`), in an archive or a folder, become skins with the pictures beside them;
+- textures that repaint a costume of Project+ become skins (§7.4), any others a texture pack (skins.md §4.1) of the
+  game picked on the tab, Project+ on Install;
+- both at once: the costume files are the skins. Their textures become a pack, unless they repaint a costume of
+  Project+: then they are the same skin once more, for Dolphin's texture folder, and are left out;
+- loose texture files dropped together are one pack, named after their folder.
+
+The page then opens where it went: Downloaded for a skin, Textures for a pack. An error or a refusal shows only
+when nothing came of it. An archive of more than 64 MB is read for its textures alone.
 
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
@@ -133,7 +229,11 @@ How it works:
   - specks dropped
   - cropped and fitted bottom-centred into 192×240
 - Shots are taken in batches of 24, with the ones the page shows first at the front of the queue.
-- Rendering waits while the render queue (replay and clip videos) or the live preview is busy.
+- Each picture goes to the page as soon as it is made, not with its batch.
+- A skin's picture is made as soon as the skin is added, so it is usually there before the
+  Downloaded tab is opened.
+- Rendering waits while the render queue (replay and clip videos) or the live preview is busy. One
+  that starts in the middle of a batch takes the Dolphin over; the rest of the batch is made after it.
 
 Measured with `harness/tests/test_skin_thumbs.py`, 1280×720 at IR 2:
 
@@ -144,9 +244,11 @@ Measured with `harness/tests/test_skin_thumbs.py`, 1280×720 at IR 2:
 | Key + PNG encode | 8–12 ms |
 | PNG at 192×240 | 45–48 KB |
 | Dolphin working set | 710 MB (peak 716) |
-| Blank-stage overlay, first build (release) | 16.9 s, then cached per card file |
+| Blank-stage overlay, first build (release) | 0.3 s, then cached per card file |
 
-So a library of 30 skins takes about 20 s, once.
+As the launcher makes them (`--example thumb_times`, five Ness skins, nothing cached): the first
+picture 4.9 s after it is asked for, then one every 0.7 s. So a library of 30 skins takes about
+25 s, once.
 
 The cache is `<userData>/skins/thumbs/<sha>.png`, limited to 32 MB, which is about 700 pictures.
 The least recently used pictures go first, and a read refreshes a picture's time. Removing a skin
@@ -155,22 +257,87 @@ removes its picture.
 The live view stays as the detail view. Clicking a picture starts it for that skin, and a close
 button stops it, so the 700 MB Dolphin runs only while someone is looking.
 
-## 6. The page (`pages/skins/skins_library.tsx`)
+### 5.1 A skin's own pictures: uploaded or made (`art.rs`, `portraits.rs`, `posed_model.rs`)
 
-- **Downloaded** (the default tab) shows every skin, grouped by fighter.
-  - Each skin has its picture, an on/off switch and a remove button.
+Many skins come without a CSS portrait, stock icon or battle portrait. The player can give a skin one of their own,
+or have the launcher make it. Either is kept as the skin's picture (§2), so the game shows it from the next start,
+and Reset to default brings back the mod's, or none.
+
+- **Uploaded** (`skins_pictureSet`): a PNG or JPEG of up to 32 MB. One of the picture's shape fills it, an opaque one
+  of another shape is cut to its middle, and one with see-through parts is kept whole, standing on the bottom.
+- **Made** (`skins_picturesMake`, told by `skins_picturesMade`): the thumbnail Dolphin photographs the skin in
+  1920×1080, before any thumbnail that waits, 8 skins to a start.
+  - Two swaps for each skin (`posed_model.rs`): its body turned towards the camera, then only its head. The turn is
+    set on the model's `YRotN`, which is renamed with it: the animation finds bones by name and would undo it. For
+    the head, every triangle that isn't of the head's bones (`HeadN`, `Head1N`, else `NeckN`) becomes a point.
+  - Five frames of each, within the first 0.4 s: 0.55 s after a swap the game puts "P1" over the fighter. The frame
+    most like the others is used, which passes over a blink.
+  - `portraits.rs` makes the pictures out of these: the whole fighter; its head and shoulders, by the head's place;
+    and the head alone in a black line. Kirby, Jigglypuff and Meta Knight are all head: their icon and
+    battle portrait are the whole fighter.
+  - 7 s for the first skin, then about 3 s each. Checked on Project+'s own costume of every fighter
+    (`--example thumb_times` with a folder after its arguments).
+  - A skin whose picture doesn't come is tried once more, in another Dolphin. When the picture stream ends (Dolphin
+    closed, or hung up on a viewer that took nothing for a second), the skins left go on in another too.
+- Pictures are kept at twice the game's sizes: 256×320, 192×224 and 64×64.
+
+## 6. The page (`pages/skins/skins_page.tsx`)
+
+Three tabs in one head, with Link and Import at its end (§4.4); files can also be dropped anywhere on the page.
+`skins_store.ts` keeps what was showing (tab, fighter, search, source) while the launcher runs. The person icon
+beside the tabs says "Only you see it."
+
+- **Install** (the default tab, `install_list.tsx`): cards with the mod's screenshots (they step on hover), its
+  likes, an "Installed" note with the skin's switch once it is in the library, or the Install button.
+  - While a mod installs, its button fills up and says how many percent are done, here and on the mod's own page:
+    70 for the download, 30 for the costumes' checks (`skins_listingProgress`; `install_button.tsx`). An install
+    pressed while the mod's page is still looking at it joins that download (`turn_of`).
+  - The fighter (`fighter.tsx`, a popover of the stock icons) is All at first. GameBanana lists every fighter's
+    from the parent category 10131, and entries of no fighter of Project+'s are left out.
+  - Search: `_aFilters[Generic_Name]=contains,<word>`.
+  - Why a mod can't be installed is one of the page's own sentences; the launcher's log has the details.
+  - Most downloaded first, with a Newest toggle. Brawl Mart was a second source until 2026-12-23: most of its
+    entries' links are years old and many are dead.
+  - **Verified** (§4.2): mods checked ahead have a mark, and the filter for the verified ones is on at first.
+    With it on, further pages load until there are enough to show. A fighter without any verified mod
+    shows them all, with the filter greyed out. A mod that plays offline only says so in words on its picture.
+- **Downloaded** (`downloaded.tsx`): the player's skins under their fighters' heads, as tiles or a list, with the
+  same fighter popover (only fighters with skins) and search, and the game its switches are for when there are
+  more. A pack's skin has the mod's name and its own under it. Remove shows on hover and focus.
+  - The skins a fighter got from one download are one entry (`packs.ts`, `pack_item.tsx`): how many of them are on,
+    and a switch for all. It opens to list them after it, each with its own switch. A mod's skins go by its
+    GameBanana id or link; those from files, by the mod's name in theirs ("Mod (Gold)", "Mod (Red)").
   - A skin that failed a check shows a blocked icon with a tooltip instead of the switch.
-  - Until a picture is ready, a spinner shows. If no picture can be made, the fighter's icon
-    shows.
-- **Install** lists the selected fighter's skins on GameBanana (first) or Brawl Mart, most downloaded
-  first, with a Newest toggle. A link field installs from a pasted link. A person icon says "Only you
-  see it." Each item has an "open in browser" button and an Install button. Mods already in the
-  library show "Installed".
-- A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only.").
-- Tiles or list view; import is an icon button.
-- Both tabs use `VirtualGrid`, so only the rows in view are in the DOM. Pictures are requested for
-  those rows only, and the listing loads more pages on scroll. The listing's images use
-  `loading="lazy"` and only come from `images.gamebanana.com`.
+  - Until a picture is ready, a spinner shows. If none can be made, the skin's own portrait shows, or the
+    fighter's icon.
+  - Under the list, `skins_on.tsx` counts the skins that are on in the game against the 64 it can have. At 64 the
+    switches that are off are disabled, on every tab. A mod's switch in Install turns on all of its skins, so it
+    is disabled when they don't all fit, in the game or on their fighter (`builds.ts turnOn`).
+- **Textures** (`texture_packs.tsx`, skins.md §4): the HD textures and the player's own packs, each with a
+  switch, its size and Remove.
+- **A page of its own** (`detail_frame.tsx`) opens over the list, which keeps its place; the arrow or Escape goes
+  back. On the left are the pictures and the live preview (`viewer.tsx`, a Dolphin started by Preview only).
+  - A mod's (`listing_details.tsx`, §4.1): Install works at once; each costume has its verdict, and can be
+    previewed or installed alone.
+  - A skin's (`skin_details.tsx`): its pictures in the game, and a switch for each of the player's Brawl builds.
+- A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only."). In Downloaded that is so for the
+  game picked there: in another build than Project+ it is up to the costume the skin replaces, or would if it were
+  turned on (`build_online.rs`).
+- **A skin's pictures** (`skin_pictures.tsx`): its CSS portrait, stock icon and battle portrait. A picture the mod
+  has shows as it is. For one it lacks, the costume's own picture shows dimmed: it is what the game shows
+  (`stock_pictures.rs` reads it from the card).
+  - In the library each has a gear on hover or focus (`picture_menu.tsx`): Upload your own, Auto generate, and Reset
+    to default once it is the player's (§5.1), which shows at once (the page has the picture under it, `before`). While one is made it has a spinner (`use_picture_art.ts`).
+  - Generate missing art, on a skin's page and in Downloaded's toolbar (for the skins listed), makes the ones they
+    came without. It closes the live preview, which would keep the Dolphin.
+- **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
+  skins, or the cache (pictures and looked-at mods, both made again when needed).
+- **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns
+  as it widens. Under 760 px Link and Import are icons; under 680 the filters take two rows and a skin's own
+  page one column.
+- The lists use `VirtualGrid`, so only the rows in view are in the DOM. Pictures are requested for
+  those rows only, and the listing loads more pages on scroll. The listing's images only come from
+  `images.gamebanana.com`.
 - **Apply on next start**: changing a switch shows a restart icon. Its tooltip is the existing
   add-ons string for a change that applies at the next start. Nothing restarts a running game.
 
@@ -192,17 +359,37 @@ started with a list, `[Core] WiiSDCardList`:
 - An overlay has no dates of its own (`MADE`), so the same skins on the same card make the same
   bytes. A game-switch snapshot's fingerprint has the overlay's hash: a snapshot made with other
   skins is not used.
+- **A larger card.** Cards are nearly full: the launcher's own downloads on 2026-12-23 had this much free, and a
+  Project+ skin takes 0.5 to 1.2 MB, twice when it is safe online (§8).
+
+  | Card | Size | Free |
+  | --- | --- | --- |
+  | Project+ 3.2.1 | 2,000 MB | 47 MB |
+  | Cobalt | 8,192 MB | 78 MB |
+  | Combo Mode | 3,800 MB | 231 MB |
+  | REX | 8,192 MB | 181 MB |
+  | Raturdays | 5,376 MB | 7 MB |
+  | vBrawl | 670 MB | 7 MB |
+  | P+TMM training pack | 2,000 MB | 46 MB |
+
+  So Play's overlays show the game a card up to 1 GB larger (`card_overlay.rs GROW_BYTES`, `write_play_overlay`;
+  overlay version 3, skins.md §3.3). The image keeps its size. A FAT32 card has two equal file tables, one after
+  the other: they become one table of twice the size, so the data starts where it did and no file moves. A card
+  whose table has entries to spare (Raturdays) keeps both. vBrawl's grows by about 670 MB, all its table has
+  room for. Previews and thumbnails keep the card's own size.
 - **What the game saves.** Dolphin appends every write of the game to the build's `.writes` file
   (`BOSDWRT1`, then offset, length and bytes of each). When that Dolphin is gone, or before the next
   start, the launcher puts the files that changed on the card (`put_on_card`): replays, photos,
   stage builder stages, never a file of the overlay. If the card itself changed meanwhile, the
   writes are kept aside as `<build>-<time>.writes.kept` and the card is left alone.
-- **More than skins.** `PlayerFiles` takes other files for the card; the player's music comes this way
-  (`docs/design/music.md` §5). With music, Project+ by itself has an overlay too.
-- **A larger card** (overlay version 3). When the files don't fit with 64 MB left for the game's saves,
-  the game sees a card larger than the file, up to twice as much (`music.md` §5.2). The file and its
-  free space, which plugin updates use, are not touched.
 - The previews and the thumbnail maker (skins.md §1, §5) keep the older `[Core] WiiSDCardOverlay`.
+- **EmissaryRecomp** reads the same overlays (recomp `src/hle/storage/sd_overlay.cpp`), in Play, in the
+  mods and in its snapshot makers. It has no JSON reader, so `<list>.cards.txt` is written beside each
+  list, a line `<card>\t<size>\t<time>\t<overlay>\t<writes>` per card with an overlay
+  (`recomp_list`). It gets `BRAWL_SD_CARD_LIST` (that file) and `BRAWL_SD_CARD` (the card it starts
+  on, which it opens as `UserData/sd.raw`). What the game writes on a card is dropped when it closes,
+  as it was without skins, so its `.writes` file stays empty: it only tells the launcher that the
+  card's overlay is in use.
 
 ### 7.2 Skins in other builds (`replace.rs`)
 
@@ -213,14 +400,37 @@ file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
 
 - The file is written in the form that build's own file has (packed or plain ARC).
 - A skin may be as large as that fighter's largest costume in that build.
-- **Online**, only with the skeleton of exactly the costume it replaces (float noise aligned, §10.3).
+- **Online**, only with the skeleton of exactly the costume it replaces (fitted as in §10.3; a model only this build's
+  costume has, as Mario's water pump in vBrawl, is added), and when it takes no more memory (§11.1) than the largest of
+  the build's own costumes of the fighter.
   A skin in another costume's place is on this machine alone: the others see the build's own.
 - **A game started alone** (Other Games) takes any usable skin.
 - **Rooms** run the whole machine on the host's card, so no skins there.
 - The number offered first is the one in the mod's own file name, else the first that can go online.
+- A costume another skin replaces in that game is shown with that skin's name and can't be picked.
+- A game without the fighter has no switch for the skin (`fighters.rs missing_from`): Brawl, whose three Pokémon are
+  the Pokémon Trainer's and which has no Roy, Mewtwo or Knuckles, and Combo Mode, which has no Roy.
 - Only the 42 fighters of Project+ are known (not the newcomers of Cobalt and REX), and only the games
   the launcher downloaded (`<netplay>/games/<id>/sd.raw`), not a card the player added.
 - The pictures (CSS, HUD) stay the replaced costume's.
+
+### 7.2.1 In the place of a Project+ costume
+
+By choice, or when there is no room for an extra costume (§3), a skin takes the place of one of Project+'s own the
+same way (`replaces["pplus"]`, the number in the costume file's name; `library_setup.rs replace_costumes`).
+
+- Everyone who plays that costume has the skin on this machine, online too, so only a costume of exactly the skin's
+  skeleton can be replaced, and only while the card has Project+'s own file there (`stock.rs`). A skin for offline
+  play only can therefore be an extra costume but never take a place.
+- The costume's file number stays what it is on every machine; the lock-in carries the costume itself and
+  `skins.json` has no entry for the skin.
+- The skin's portrait, stock icon and battle portrait take the costume's place too (`replace_pictures`); one it
+  lacks stays the costume's.
+- Game & Watch's costumes 0-15 share one file and 20-23 another, so replacing one replaces its whole group.
+- `costume_picker.tsx`: the first tile is the extra costume with how many of the fighter's are used, the others are
+  the fighter's costumes. The arrows beside a skin's switch open it, and so does the switch of a skin without room.
+- Tested in a Direct game where both players pick the replaced costume (`test_skin_online.py`): the one machine
+  shows the skin on both, the other the stock costume, 3,169 checksums compared and none different.
 
 ### 7.3 Textures per build
 
@@ -229,7 +439,37 @@ model, so it can't replace the overlay. Every Brawl build has the game ID RSBE01
 `Load/Textures/RSBE01`. A build now has its own folder beside it, `Load/Textures/RSBE01-<id>`
 (`RSBE01-pplus`, `RSBE01-cobalt-x`, ...; the list's `textures`), whose textures are found first. The
 shared folder still applies to every build, so nothing a player has there is lost. The Project+ HD
-pack installs into `RSBE01-pplus`.
+pack installs into `RSBE01-pplus`. The player's own packs and EmissaryRecomp: skins.md §4.1 and §4.2.
+
+### 7.4 Texture packs that are costumes (`texture_skins.rs`, `texture_encode.rs`)
+
+Many "skins" are given out as a loose folder of textures (board card 2352: an Ivysaur, 16 PNGs). As a
+texture pack it repaints the stock costume it was drawn for, in every match. Imported (§4.4)
+for Project+, the costumes such a pack repaints become skins of their own instead.
+
+**What a pack is for.** Dolphin names a texture `tex1_<w>x<h>[_m]_<hash>[_<palette hash>]_<GX format>`, the
+hashes (XXH64) being of the game's own bytes. Every costume's textures on the card are hashed the same way,
+so the names alone say which costumes a pack repaints, and what in it is something else. A palette's hash
+tells apart costumes that share a picture and differ in colours. Textures that several costumes have go to
+the one the rest of the pack is for.
+
+**The skin** is the stock `.pac` with the pictures painted into its textures, each scaled to the size and
+encoded in the format it has there (`.dds` is read too: BC1, BC2, BC3, BC7 and 32-bit). Nothing else in the
+file changes, so the skeleton is the stock one's and the skin may show online (§8). The portrait and the
+stock icon come from the pack when it has them.
+
+**The sharp pictures** are kept as custom textures under the names of the skin's own new textures, in
+`Load/Textures/RSBE01-pplus/.skins/<sha256>/`, so they show on that skin alone and the stock costume stays as
+it is. The Textures tab doesn't list the folder; removing the skin removes its pictures.
+
+**What stays a texture pack**, as before (the log says why):
+
+- textures of anything but costumes; in a mixed pack the costumes become skins and the rest stays a pack;
+- sharper copies of the game's own textures: compared at 8x8, less than 4% apart (an HD pack is no new costume);
+- textures several costumes have when nothing in the pack says which is meant;
+- packs of more than 20 costumes or 1500 textures, and a costume whose skin can't be turned on;
+- every other build's packs: a skin there replaces a costume (§7.2), it has no extra slots;
+- packs imported before this, and packs whose hashes are of another version's costumes.
 
 ## 8. Online
 
@@ -248,7 +488,7 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
   for a port whose tag record has that name, and the plain costume when there is no such file. For
   the match the plugin lends the player's own port a record named with a reserved marker: `U+E001,
   U+E000|S` for CSS slot S (`FitFox$E001E014.pac`). The launcher puts that file on Play's card
-  (`online/play_files.rs`), within what the card can be made to hold (§7.1).
+  (`online/play_files.rs`), within the free space of the card as made larger (§7.1) less 8 MB.
 - **Overlay v2** (Dolphin's `SDCardStorage`): those files' bytes come from the library's files, read
   when the game reads them, so the overlay does not hold them a second time.
 - **Not safe online** (`checks.verdict` other than `safe`, or no room on the card): `online` is false
@@ -274,8 +514,7 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
 - `PPO_SKINS_IN_GAME=0` turns the whole Play overlay off.
 
 Not built: the stage select's cards, the results screen's and the pause's pictures of a skinned port;
-companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online; EmissaryRecomp, which reads the
-card through its own file layer, has no overlay.
+companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online.
 
 ## 9. Tests
 
@@ -286,10 +525,13 @@ card through its own file layer, has no overlay.
   - the C8 pictures
   - blank-stage editing, including the nested packed ARC
   - keying and the cache
+  - pictures uploaded, made and reset, and the model with only its head
   - multipart reading
+  - texture packs, mods looked at, and the costumes' own pictures
   - GameBanana parsing
+  - the list of mods checked ahead, and which file of a mod is taken
 - `harness/tests/test_skin_library.py` (slow, in game) checks that extra slots appear on the CSS
-  and that a match loads the skin's file number.
+  and that a match loads the skin's file number and shows its battle portrait and stock icon, for Mario and Fox.
 - `harness/tests/test_skin_thumbs.py` (slow, in game) renders pictures and asserts each shot
   takes under 3 s. It writes `run/artifacts/skin_thumbs/`.
 - `cargo test -p ppo-skins --lib online` (the card's file plan, `skins.json`, pictures files),
@@ -297,15 +539,17 @@ card through its own file layer, has no overlay.
 - `harness/tests/test_skin_online.py` (slow, in game): an own skin in a Direct and an Unranked game
   (§10.5); a switch from Project+ to Cobalt with skins in both; the card left as it is
   with a skin on; vBrawl alone with a skin in a costume's place. `test_skin_big_online.py`: the largest skins (§11.1).
-- `pages/skins/skins_library.test.tsx` (vitest) covers:
+- `pages/skins/skins_page.test.tsx` (vitest) covers:
   - the list, and which skins' pictures are asked for
   - switching a skin on and the next-start mark
   - previewing and removing a skin
   - tiles and list views
-  - installing from the listing
+  - installing from the listing and from a mod's page, one fighter's list and the search
+  - the groups by fighter, and the empty library
   - an import that added nothing
+  - the Verified filter
 
-  The Storybook story `pages/Skins/Library` renders the page.
+  The Storybook story `pages/Skins/Page` renders the page.
 
 ## 10. Packs and verification (card 2202)
 
@@ -327,7 +571,7 @@ The launcher is GPL-3.0. Archive readers:
 | 7z | `sevenz-rust2` 0.29 | Apache-2.0 | LZMA/LZMA2, PPMd, BZip2, Deflate (default features off) |
 
 Limits: 256 MB archive, 32 MB per entry, 256 MB in total, 20,000 entries, and one nested archive
-deep. Only wanted entries are unpacked (.pac, .pcs, and .png pictures that aren't Dolphin
+deep (a wrapper around a single archive isn't counted). Only wanted entries are unpacked (.pac, .pcs, and .png pictures that aren't Dolphin
 textures). A damaged entry is listed as skipped.
 
 ### 10.3 What makes a costume safe online
@@ -335,7 +579,8 @@ textures). A damaged entry is listed as skipped.
 `pack::prepare_costume` gives each costume one of three verdicts:
 
 - **Safe**: it passes `skin_check` (sizes within online play's, structure in bounds). Its skeleton is also byte for byte the stock costume's for
-  the slot it stands in for.
+  the slot it stands in for: names, parents, flags, billboard modes, scale, rotation and translation, and the
+  model's scaling rule. The order the game places the bones in (`NodeTree`) must say the same as the bones.
 - **Offline only**: the game loads it, but it has another skeleton. No card to compare with also
   gives this verdict.
 - **Refused**: the game can't read the file, or it is larger than the game's memory holds for the
@@ -347,25 +592,30 @@ Findings carry codes (`tooLarge`, `skeleton`, `noCard`, `structure`, `aligned`).
 skin plays online only when it is Safe. It shows on its owner's machine while the other machine
 plays the base slot, so the two simulations must be the same.
 
-**Alignment** (`align.rs`). Most skins re-export the stock model from a 3D tool, which writes the
-same bones with float noise:
+**Fitting** (`align.rs fit`). Most skins are the stock model exported again from a 3D tool, or were made for
+Brawl's own costume, and differ from Project+'s in what no one sees. What is stored and played is the fitted
+file, and the strict check runs on it again. Fitting writes the stock costume's:
 
-- 1e-6 in the matrices, and up to a few thousandths in a translation
-- -0.0 for 0.0
-- 360 for 0, and -180 for 180 degrees
-- the 0x1F "fixed transform" flags recomputed
+- **bone values** (flags, billboard mode, scale, rotation, translation) where the bones have the same names and
+  parents. Every value must be within 0.01 + 0.1 % (translation and scale) and 0.1 degree (rotation) with no flags
+  but 0x1F apart, or every bone, and any point 2 units from one, must stand within 0.05 units (a fighter is about 15
+  tall) of the stock costume's. That takes in float noise, -0.0, 360 for 0 degrees, and a turn written with other
+  angles. The root's scale isn't compared: the game sets the root to the fighter's size, and tools that work in inches
+  leave 1/2.54 there.
+- **scaling rule**: skins of Sonic, Marth, Donkey Kong and others often have rule 0 where Project+ has Maya's (2). In
+  an animation that scales a bone the bones after it would stand elsewhere, and so would their hitboxes.
+- **models**: one the stock costume lacks is left out (the water pump `WpnMarioPump`, which Project+'s Mario hasn't).
+  A shadow with other bones becomes the stock costume's shadow, and so does the misc data.
 
-Strict equality made almost every real skin offline only: Metal Mario had 182 -0/0 floats, a
-360-degree rotation and 5 bones with other flags. Alignment writes the stock costume's bone
-records (flags, SRT, matrices) into such a skin, and the strict check then runs again. It applies
-only when all of these hold:
+**The bind matrices stay the skin's own** and aren't compared. Only the drawing of blended vertices goes by them, and
+the mesh was made for them. Until rules 2 the stock costume's were written over them, which tore the mesh of skins whose
+matrices differ (two Mario skins seen beside their originals in a match; some 20 mods have such matrices).
 
-- the models, bone names, parents and billboard modes are the stock's
-- no flags other than 0x1F differ
-- every value is within 0.01 + 0.1 % (translation and scale) and 0.1 degree (rotation)
+A moved face bone, bones of other names or another number of them stay offline only.
 
-A moved face bone or another model count stays offline only. `skin_check` is unchanged (strict):
-what is stored and played is the aligned file.
+**Another costume to stand for** (`pack::prepare_for_card`). A skin whose skeleton isn't the costume's its file is named
+after is tried with the fighter's others, those of the same team colour first: Wario's classic outfit and biker jacket
+have different bones, and so have Luigi's, Roy's and Samus's added costumes. The other players see the one it stands for.
 
 **Stock from the disc** (`pack::CardAndDisc`). The P+ card holds only files that differ from the
 disc. Fox's slots 0-5 load the disc's FitFox00-05, which are plain ARCs larger than any Fox file
@@ -436,13 +686,32 @@ list in matches of four):
 The rule, the same in `skin_check` and the launcher's verifier:
 
 - stored at most `MAX_STORED` = 1,228,800 bytes (about 90 KiB of the online Network heap left);
-- unpacked at most `max_unpacked(fighter)` = the fighter's room less 64 KiB, rounded down to 32
-  bytes, and never less than its largest stock costume. Kirby's is its largest stock costume
-  (603,168). The table is `FIGHTER_MAX_UNPACKED` in skin_check (each with its room and largest
-  stock); the largest is Game & Watch's 3,122,848.
+- unpacked and with its models built (`Costume::memory`) at most `max_memory(fighter)` = the fighter's
+  room less 16 KiB, rounded down to 32 bytes, and never less than what its largest stock costume takes.
+  Kirby's is less 64 KiB, for fighters to copy that take more than those measured. The table is
+  `FIGHTER_MEMORY` in skin_check (each with its room and largest stock); the largest is Game & Watch's
+  3,690,144. (The margin was 64 KiB for all while the built model wasn't counted.)
 - Larger is **refused**, online and offline (finding `tooLarge`). There is no offline-only size.
 
-Proof (`harness/tests/test_skin_big_online.py`): the launcher's example `pad_costume` grows a stock
+**What a built model takes** (rules 2). The game builds the model in the same heap, beside the file, and until rules 2
+that wasn't counted: a Sonic skin whose file was within the limit left too little for its model, was invisible, and online
+the match desynced. Read from the heap's blocks with 34 skins of Sonic, Mario, Marth and Link (matches of four, 57,000 to
+500,000 bytes a model), it is:
+
+- the position, normal and colour lists its objects use, copied whole;
+- 136 bytes a matrix (`numPosNrmMtx`: the bones and every blend of them), 184 where the model maps normals to textures;
+- 1,200 bytes a material;
+- 0.6 to 0.95 KB more (1 KiB counted).
+
+Shadows' models aren't in this heap. A fighter's room is therefore costume 0's file and built model plus the free
+block with it loaded. Sonic has the least to spare: the largest of Project+'s own costumes leaves 22 KB.
+
+Online dittos of stock costumes padded to within 4 KiB of these limits (`test_skin_big_online.py`), no mismatches: Sonic
+(6,726 frames compared, 16 KB of the heap left), Peach (1,258, 13 to 20 KB), Ganondorf (4,852, 16 KB), Jigglypuff (2,647, 9
+to 17 KB) and Kirby (3,471, 154 KB). Fitted skins from GameBanana, one a player, likewise: Mario, Marth, Link, Sonic, Yoshi,
+Luigi, Samus and Roy, 556 to 7,298 frames each.
+
+Proof, before the built model was counted (`harness/tests/test_skin_big_online.py`): the launcher's example `pad_costume` grows a stock
 costume to within 4 KiB of both limits (an extra BRRES of textures no model uses: noise for the
 stored size, zeros for the unpacked size), so its skeleton is the stock one and it passes as
 safe. Two players pick the same fighter, each with such a skin of it, and play an Unranked game to
@@ -482,15 +751,42 @@ and `picture_matches` now read names as words: the kind from the name (`stc`, `s
 `icon`, `InfStc`; `csp`, `MenSelchrFaceB`; `bp`, `portrait`, `battle`, `InfFace`) or from a folder
 that names one kind only, HD versions left out; a numbered costume takes the picture with its
 number (`Fox_06_CSP.png`), and the game's texture names give the slot (`InfStc.061`: CharNo*10 +
-slot + 1, or cosmetic*50 + slot + 1).
+slot + 1, or CharNo*50 + slot + 1). A picture no costume matches in full goes to the one
+costume whose variant has its word (`0Xcat_CSP` to `0X [CatShine]`), and to none when two do. Of several
+pictures for one costume, one of the game's own size wins over the pack's larger renders.
 
 On the 13 sample mods: 23 of 33 safe costumes have a CSP, 17 a stock icon, 21 a battle portrait.
 Sizes: CSP 7.4-49.3 KB (average 40.6), stock icon 1.0-2.1 KB, portrait 7.1-8.4 KB. The 10 with
 none: Adventure Fox's archive has only the costume, and Karas Knight's pictures are renders in a
-separate pack. Not done: pictures made from the game's render for such skins.
+separate pack. For those the page shows the costume's own pictures (§6). Not done: pictures made from the game's render for such skins.
 
-### 11.3 Fixes
+### 11.3 The list of checked mods (§4.2)
+
+Every fighter skin on GameBanana, 1,211 mods with 3,677 usable costumes:
+
+| | Rules 1 (22 December 2026) | Rules 2 (23 December 2026) |
+| --- | --- | --- |
+| Verified: every costume plays online | 466 mods | 734 mods |
+| Partly | 63 | 56 |
+| Offline play only | 491 | 243 |
+| Unusable | 191 | 178 |
+| Costumes that play online | 1,881 | 2,832 |
+
+- Rules 2 count a built model's memory and fit more skins (§10.3, §11.1). Two verified mods became unusable: with their
+  models built, a Zelda and a Peach leave 8 to 12 KB of the fighter's memory.
+- Offline only, in a sample taken by mod: about two thirds have a bone moved, renamed or in another place, a quarter another
+  number of bones, the rest other models.
+- Unusable: mostly mods without a costume of a fighter the game has (added characters, alternate forms, texture-only), the
+  rest over the memory limit.
+- One mod isn't checked: its file is gone (404).
+- A full run downloads 6.3 GB and took 8 minutes (55 for the first, on a PC that was also running tests). A later one takes 45 s
+  at most to read GameBanana's lists, then only the new and changed mods.
+- `checked.json` is 150 KB, 43 KB as gzip.
+
+### 11.4 Fixes
 
 - Skins checked again (§4): a skin added before a card or disc was set stayed offline only.
-- The library's tabs keep whole labels (the toolbar wraps); without the game's icons the fighter
-  grid is a wrapping row of name tags.
+- A download whose host sends nothing for 30 s is given up; it waited for ever before.
+- Battle portraits and stock icons go by CharNo * 50 (`Fighter::picture`). They were read and written by the
+  cosmetic id, which for most from Zero Suit Samus on is another fighter's number: a Ness skin without pictures had
+  Bowser's on the page, and in a match a skin's own never showed for most fighters.

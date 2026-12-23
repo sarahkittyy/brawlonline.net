@@ -85,13 +85,14 @@ fn rebase_all(p: &str, moves: &[FolderMove]) -> String {
     moves.iter().fold(p.to_owned(), |current, move_| rebase_path(&current, move_).unwrap_or(current))
 }
 
-/// `Pick<SettingsSchema, "extraSlpPaths" | "clipsFolder" | "favoriteHighlights" | "manualClips">`.
+/// `Pick<SettingsSchema, "extraSlpPaths" | "clipsFolder" | "favoriteHighlights" | "favoriteReplays" | "manualClips">`.
 /// A manual clip is the setting's object as stored (`ManualClip`).
 #[derive(Debug, Clone, Copy)]
 pub struct RebaseSettingsInput<'a> {
     pub extra_slp_paths: &'a [String],
     pub clips_folder: Option<&'a str>,
     pub favorite_highlights: &'a [String],
+    pub favorite_replays: &'a [String],
     pub manual_clips: &'a [Value],
 }
 
@@ -101,6 +102,7 @@ impl<'a> From<&'a SettingsSchema> for RebaseSettingsInput<'a> {
             extra_slp_paths: &settings.extra_slp_paths,
             clips_folder: settings.clips_folder.as_deref(),
             favorite_highlights: &settings.favorite_highlights,
+            favorite_replays: &settings.favorite_replays,
             manual_clips: &settings.manual_clips,
         }
     }
@@ -108,7 +110,7 @@ impl<'a> From<&'a SettingsSchema> for RebaseSettingsInput<'a> {
 
 /// The settings that hold paths of moved folders, changed to the new paths: the other replay
 /// folders (Dolphin's own one is in the game files' User folder), the clips folder, the starred
-/// highlights (keyed by replay path, favorites.ts) and the manual clips. Empty when none does.
+/// highlights (keyed by replay path, favorites.ts) and replays, and the manual clips. Empty when none does.
 ///
 /// A manual clip whose `path` is not a text is left as it is here; [`try_rebase_settings`] throws
 /// JavaScript's TypeError for it.
@@ -162,6 +164,10 @@ fn rebase_settings_with(settings: RebaseSettingsInput<'_>, moves: &[FolderMove],
         .collect();
     if favorite_highlights.iter().zip(settings.favorite_highlights).any(|(k, was)| k != was) {
         updates.push(SettingUpdate::new("favoriteHighlights", favorite_highlights));
+    }
+    let favorite_replays: Vec<String> = settings.favorite_replays.iter().map(|p| rebase_all(p, moves)).collect();
+    if favorite_replays.iter().zip(settings.favorite_replays).any(|(p, was)| p != was) {
+        updates.push(SettingUpdate::new("favoriteReplays", favorite_replays));
     }
     let mut any_clip_moved = false;
     let manual_clips: Vec<Value> = settings

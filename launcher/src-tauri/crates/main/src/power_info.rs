@@ -1,4 +1,10 @@
-//! What holds a Linux PC's speed back, for system.txt in bug reports (bug report #814, launcher 0.2.58,
+//! What holds a PC's speed back, for system.txt in bug reports.
+//!
+//! Windows (bug report #981, launcher 0.2.64, a Ryzen 9 5900HS laptop: after hours at 60 FPS every game ran at
+//! exactly 30, in slow motion, and the boots took three times as long; nothing in the zip said whether the
+//! laptop had been unplugged): the CPU's clocks, the charger, the battery and the battery saver.
+//!
+//! Linux, for system.txt in bug reports (bug report #814, launcher 0.2.58,
 //! ROG Ally Z1 on SteamOS: EmissaryRecomp ran at about half speed, its game thread, GX thread and Mesa's
 //! shader compiles all about four times slower than on a Steam Deck, which a CPU and GPU held at low
 //! clocks explains; nothing in the zip said whether Steam's TDP or clock limits, a power profile or the
@@ -167,9 +173,110 @@ pub fn describe_linux_power(read: &dyn Fn(&str) -> Option<String>, list: &dyn Fn
     parts.join("; ")
 }
 
+/// What Windows says of the PC's power: `GetSystemPowerStatus` and, for each CPU thread,
+/// `CallNtPowerInformation(ProcessorInformation)`'s clocks (now, limit, highest) in MHz.
+#[derive(Debug, Default, Clone)]
+pub struct WindowsPower {
+    /// `ACLineStatus`: 0 on battery, 1 plugged in, 255 unknown.
+    pub ac_line: u8,
+    /// `BatteryFlag`: 8 charging, 128 no battery, 255 unknown.
+    pub battery_flag: u8,
+    /// `BatteryLifePercent`: 255 unknown.
+    pub battery_percent: u8,
+    /// `SystemStatusFlag`: 1 with the battery saver on.
+    pub battery_saver: u8,
+    pub clocks: Vec<(u32, u32, u32)>,
+}
+
+/// On one line, as [`describe_linux_power`]'s.
+pub fn describe_windows_power(power: Option<&WindowsPower>) -> String {
+    let Some(power) = power else { return "unknown".to_string() };
+    let mut parts = Vec::new();
+    let now = power.clocks.iter().map(|c| c.0).max().unwrap_or(0);
+    let limit = power.clocks.iter().map(|c| c.1).max().unwrap_or(0);
+    let top = power.clocks.iter().map(|c| c.2).max().unwrap_or(0);
+    parts.push(if top == 0 { "CPU clocks unknown".to_string() } else { format!("CPU now {now} MHz fastest, limit {limit} of {top} MHz") });
+    match power.ac_line {
+        0 => parts.push("not plugged in".to_string()),
+        1 => parts.push("plugged in".to_string()),
+        _ => {}
+    }
+    if power.battery_flag == 255 {
+        parts.push("battery unknown".to_string());
+    } else if power.battery_flag & 128 != 0 {
+        parts.push("no battery".to_string());
+    } else {
+        let percent = if power.battery_percent <= 100 { format!(" {} %", power.battery_percent) } else { String::new() };
+        let charging = if power.battery_flag & 8 != 0 { " charging" } else { "" };
+        parts.push(format!("battery{percent}{charging}"));
+    }
+    if power.battery_saver == 1 {
+        parts.push("battery saver on".to_string());
+    }
+    parts.join("; ")
+}
+
+/// The Power line of system.txt on this PC (Windows).
+#[cfg(windows)]
+pub fn windows_power_line() -> String {
+    describe_windows_power(read_windows_power().as_ref())
+}
+
+#[cfg(windows)]
+fn read_windows_power() -> Option<WindowsPower> {
+    use windows_sys::Win32::System::Power::{CallNtPowerInformation, GetSystemPowerStatus, ProcessorInformation, SYSTEM_POWER_STATUS};
+
+    // SAFETY: a plain struct of numbers the call fills.
+    let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    if unsafe { GetSystemPowerStatus(&mut status) } == 0 {
+        return None;
+    }
+    // PROCESSOR_POWER_INFORMATION for each thread of this processor group (64 at most): Number, MaxMhz,
+    // CurrentMhz, MhzLimit, MaxIdleState, CurrentIdleState. Those past the PC's threads stay 0.
+    let mut info = [[0u32; 6]; 64];
+    // SAFETY: `info` has room for the bytes given.
+    let result = unsafe {
+        CallNtPowerInformation(ProcessorInformation, std::ptr::null(), 0, info.as_mut_ptr().cast(), std::mem::size_of_val(&info) as u32)
+    };
+    let clocks = if result == 0 { info.iter().filter(|cpu| cpu[1] != 0).map(|cpu| (cpu[2], cpu[3], cpu[1])).collect() } else { Vec::new() };
+    Some(WindowsPower {
+        ac_line: status.ACLineStatus,
+        battery_flag: status.BatteryFlag,
+        battery_percent: status.BatteryLifePercent,
+        battery_saver: status.SystemStatusFlag,
+        clocks,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_windows_laptop_on_battery() {
+        let laptop = WindowsPower { ac_line: 0, battery_flag: 0, battery_percent: 57, battery_saver: 1, clocks: vec![(1400, 2000, 3300), (1600, 2000, 3300)] };
+        assert_eq!(
+            describe_windows_power(Some(&laptop)),
+            "CPU now 1600 MHz fastest, limit 2000 of 3300 MHz; not plugged in; battery 57 %; battery saver on"
+        );
+        let charging = WindowsPower { ac_line: 1, battery_flag: 8, battery_saver: 0, clocks: Vec::new(), ..laptop };
+        assert_eq!(describe_windows_power(Some(&charging)), "CPU clocks unknown; plugged in; battery 57 % charging");
+    }
+
+    #[test]
+    fn a_windows_desktop() {
+        let desktop = WindowsPower { ac_line: 1, battery_flag: 128, battery_percent: 255, battery_saver: 0, clocks: vec![(4200, 4200, 4200)] };
+        assert_eq!(describe_windows_power(Some(&desktop)), "CPU now 4200 MHz fastest, limit 4200 of 4200 MHz; plugged in; no battery");
+        assert_eq!(describe_windows_power(None), "unknown");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn this_pc_is_read() {
+        let line = windows_power_line();
+        println!("{line}");
+        assert!(line.starts_with("CPU now "), "{line}");
+    }
     use std::collections::BTreeMap;
 
     /// A sysfs of files and their texts; a folder lists the names under it.

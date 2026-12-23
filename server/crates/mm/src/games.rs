@@ -704,7 +704,9 @@ mod tests {
     /// vBrawl V4 is vanilla Brawl's stages in vanilla's slots (its pf/stage/switch/SwitchFF.rss
     /// pages through their slot table; names from pf/stage/stageslot/<kind>.asl): P+ put its own
     /// stages in vanilla slots, so P+'s lists name other stages there (0x09 is Pirate Ship, 0x2E
-    /// Pokémon Stadium 1, 0x14 Pokémon Stadium 2). Its lists are vanilla Brawl's competitive ones.
+    /// Pokémon Stadium 1, 0x14 Pokémon Stadium 2). Its lists are vanilla Brawl's competitive ones
+    /// (a Brawl player's list from a board card, 2026-12-22: no Castle Siege in Ranked; Unranked
+    /// and Direct add Castle Siege and PictoChat, never Pokémon Stadium 2).
     #[test]
     fn vbrawl_plays_vanilla_stages() {
         let g = Games::default();
@@ -712,17 +714,28 @@ mod tests {
         let vb = g.get("vbrawl-v4");
         assert_eq!(vb.stage_select.len(), 41);
         // Starters Battlefield, Final Destination, Smashville, Yoshi's Island, Lylat Cruise;
-        // counterpicks Pokémon Stadium 1, Castle Siege, Delfino Plaza, Halberd, Frigate Orpheon.
+        // counterpicks Pokémon Stadium 1, Frigate Orpheon, Halberd, Delfino Plaza.
         assert_eq!(vb.starters, [0x01, 0x02, 0x21, 0x0D, 0x13]);
         let ranked = g.rules(vb, Mode::Ranked, &shared);
         assert_eq!(ranked.starters, vb.starters);
-        assert_eq!(ranked.stages.len(), 10);
+        assert_eq!(ranked.stages.len(), 9);
         let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !vb.starters.contains(s)).collect();
-        assert_eq!(counterpicks, [0x2E, 0x19, 0x03, 0x0E, 0x0C]);
+        assert_eq!(counterpicks, [0x2E, 0x0C, 0x0E, 0x03]);
         assert_eq!(vb.counterpicks, counterpicks);
-        // Unranked adds Pokémon Stadium 2. No Fountain of Dreams: no stage keeps its hazards.
-        assert!(g.rules(vb, Mode::Unranked, &shared).stages.contains(&0x14));
+        // 2v2 plays Ranked's stages; Unranked and Direct add Castle Siege 0x19 and PictoChat 0x24.
+        let mut ranked_sorted = ranked.stages.clone();
+        ranked_sorted.sort_unstable();
+        for (mode, extra) in [(Mode::Twos, &[][..]), (Mode::Unranked, &[0x19, 0x24][..]), (Mode::Direct, &[0x19, 0x24][..])] {
+            let mut want = ranked_sorted.clone();
+            want.extend_from_slice(extra);
+            want.sort_unstable();
+            let mut got = g.rules(vb, mode, &shared).stages;
+            got.sort_unstable();
+            assert_eq!(got, want, "{mode:?}");
+        }
+        // No Pokémon Stadium 2 anywhere. No Fountain of Dreams: no stage keeps its hazards.
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
+            assert!(!g.rules(vb, mode, &shared).stages.contains(&0x14), "{mode:?}: Pokémon Stadium 2");
             let r = g.rules(vb, mode, &shared);
             assert!(r.rules.hazard_stages.is_empty(), "{mode:?}");
             assert!(!r.stages.contains(&0x09), "{mode:?}: Pirate Ship");
@@ -732,6 +745,18 @@ mod tests {
         assert!(ranked.rules.mk_stage_clause);
         for mode in [Mode::Unranked, Mode::Direct, Mode::Twos] {
             assert!(!g.rules(vb, mode, &shared).rules.mk_stage_clause, "{mode:?}");
+        }
+        // The Ice Climbers clause with it, and a ledge grab limit of 30 in every mode (board card,
+        // 2026-12-22); no other game has either.
+        assert!(ranked.rules.ics_fd_clause);
+        for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
+            assert_eq!(g.rules(vb, mode, &shared).rules.ledge_grab_limit, 30, "{mode:?}");
+        }
+        for other in g.all().iter().filter(|o| o.id != vb.id) {
+            for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct] {
+                let r = g.rules(other, mode, &shared).rules;
+                assert!(!r.ics_fd_clause && r.ledge_grab_limit == 0, "{} {mode:?}", other.id);
+            }
         }
         assert_eq!(vb.layout.as_ref().and_then(|l| l.mk_clause), Some([1.0]));
         for other in g.all().iter().filter(|o| o.id != vb.id) {

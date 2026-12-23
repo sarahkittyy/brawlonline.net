@@ -1012,6 +1012,172 @@ def test_random_draws_only_the_roster(backend: OnlineBackend, dolphin: Callable[
     assert not off, (off, [hex(k) for k in drawn])
 
 
+def _hover_css_slot(g: Game, port: int, css_id: int) -> None:
+    """Place the coin on `css_id` (via `css_pick_character`) and lift it with a short B so the
+    hand hovers `css_id` with the coin in hand."""
+    for _ in range(4):   # (a short B can be missed on a busy PC)
+        picked = B.css_pick_character(g.c, 0, css_id, pad_port=port)
+        assert picked.placed and picked.character == css_id
+        B.tap(g.c, port, ["B"], hold=2, release=8)
+        a = B.read_css_area(g.c.read_mem, 0)
+        if a and a.in_hand and not a.placed and a.character == css_id:
+            return
+    raise AssertionError(a)
+
+
+def _filter_pool(g: Game, pad: int) -> set[int]:
+    """The CSS ids in controller `pad`'s random filter (random_filter.h State.pools)."""
+    from test_ranked_sss_portraits import _sym
+    m = g.c.read_mem(_sym(g, "g_randomFilter") + 32 * pad, 32)
+    return {i for i in range(256) if m[i >> 3] >> (i & 7) & 1}
+
+
+def test_per_port_random_filter(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                gpu_backend: str) -> None:
+    """Per-port random character filter (random_filter.cpp): with the coin in hand, L tapped over a
+    character toggles it in that controller's pool and over '?' clears the pool; each controller
+    has its own, and an empty one is the full roster. Only L alone, let go on the same tile, counts:
+    not P+'s Code Menu combo, an L held while A places the coin, or an L held long. A draw from a
+    pool locks in as the character drawn (LockIn.cssChar), so every player sees it, and the
+    player's own panel shows it while locked in; the coin stays on '?'. Without a pool the draw
+    stays RANDOM. The game's randi is left alone: with it overwritten the game crashed after a few
+    draws, with or without the filter."""
+    u = backend.create_user("randf", "RNDF")
+    g = _boot(dolphin, "randfilter", backend, u, gpu_backend, "random-filter", "record",
+              standard_controllers=(0, 2))
+    _shots("random-filter", g)
+    g.to_main_menu()
+    g.to_online_page()
+    g.to_css("unranked")
+    blk = ppom.find_block(g.c)
+    kinds = _slot_kinds(g)
+    mario, fox = B.CSS_ID["mario"], B.CSS_ID["fox"]
+    from test_ranked_sss_portraits import _sym
+
+    def l_tap(port: int, css: int) -> None:
+        _hover_css_slot(g, port, css)
+        B.tap(g.c, port, ["L"], hold=3, release=10)
+
+    def draw(port: int, label: str) -> int:
+        """Lock in on '?', check who sees what, cancel. The CSS id locked in."""
+        picked = B.css_pick_character(g.c, 0, B.CSS_RANDOM, pad_port=port)
+        assert picked.placed and picked.character == B.CSS_RANDOM
+        g.steps("wait 10")
+        n = g.finds()
+        B.tap(g.c, port, ["START"])
+        _wait(lambda: g.finds() > n, 10, f"{label}: FIND_OPPONENT")
+        g.steps("wait 12")
+        lock = ppom.read_local(g.c, blk)["lock"]
+        g.shot(label)
+        assert lock["ready"], (label, lock)
+        if _filter_pool(g, port):
+            assert lock["css"] in _filter_pool(g, port) and lock["char_kind"] == kinds[lock["css"]], (label, lock)
+        else:
+            assert lock["css"] == B.CSS_RANDOM and lock["char_kind"] != 0xFF, (label, lock)
+        _cancel_search(g, label)
+        back = B.read_css_area(g.c.read_mem, 0)
+        assert back and back.character == B.CSS_RANDOM, (label, back)
+        return lock["css"]
+
+    l_tap(0, mario)
+    l_tap(0, fox)
+    assert _filter_pool(g, 0) == {mario, fox}
+    # Shown on the grid (filter_view.cpp) while L is held: every icon but theirs and '?' in grey.
+    g.c.pad_set(0, {"buttons": ["L"], "l": 255})
+    g.steps("wait 50")
+    icons, grey = struct.unpack(">2I", g.c.read_mem(_sym(g, "g_filterView"), 8))
+    g.shot("held")
+    assert icons > 30 and grey == icons - 3, (icons, grey)
+    B.neutral(g.c, 0)
+    g.steps("wait 60")
+    assert g.c.read_u32(_sym(g, "g_filterView") + 4) == 0
+    draw(0, "two")
+
+    # Not taps: the Code Menu's combo, L held while A places the coin, L held for a second.
+    _hover_css_slot(g, 0, mario)
+    g.c.pad_script(0, [{"buttons": ["L", "R"], "l": 255, "r": 255, "hold": 6},
+                       {"buttons": ["L", "R", "DDOWN"], "l": 255, "r": 255, "hold": 4}, {"hold": 20}])
+    g.steps("wait 40")
+    assert _filter_pool(g, 0) == {mario, fox}, "the Code Menu's combo"
+    _hover_css_slot(g, 0, mario)
+    g.c.pad_script(0, [{"buttons": ["L"], "hold": 8}, {"buttons": ["L", "A"], "hold": 4},
+                       {"buttons": ["L"], "hold": 4}, {"hold": 20}])
+    g.steps("wait 45")
+    assert _filter_pool(g, 0) == {mario, fox}, "L held while A places the coin"
+    _hover_css_slot(g, 0, mario)
+    B.tap(g.c, 0, ["L"], hold=60, release=10)
+    assert _filter_pool(g, 0) == {mario, fox}, "L held for a second"
+
+    l_tap(0, mario)
+    assert _filter_pool(g, 0) == {fox}
+    assert draw(0, "one") == fox
+
+    # Pad 2 takes the panel over with its own, empty pool.
+    B.tap(g.c, 2, ["B"], hold=1, release=10)
+    assert draw(2, "other-pad") == B.CSS_RANDOM
+
+    l_tap(0, B.CSS_RANDOM)
+    assert _filter_pool(g, 0) == set()
+    assert draw(0, "cleared") == B.CSS_RANDOM
+
+    # Ranked: the same.
+    B.tap(g.c, 0, ["B"], hold=110, release=15)
+    B.wait_scene(g.c, [B.Scene.MAIN_MENU], 800)
+    B.step(g.c, 60)
+    B.tap(g.c, 0, ["DRIGHT"], hold=4, release=20)
+    B.tap(g.c, 0, ["A"], hold=4, release=20)
+    B.wait_scene(g.c, [B.Scene.CSS], 800)
+    B.step(g.c, 90)
+    assert draw(0, "ranked-no-filter") == B.CSS_RANDOM
+    l_tap(0, fox)
+    assert draw(0, "ranked-filter") == fox
+
+
+def test_random_filter_off_the_grid(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                    gpu_backend: str) -> None:
+    """P+'s Melee Random (the coin put down where no tile is: a random character at once) draws from
+    the controller's random filter too (random_filter.cpp pponline_filterSetChar, inside setChar,
+    which P+'s AsyncRSP plugin replaces). No filter: several characters; Fox alone: always Fox."""
+    u = backend.create_user("rando", "RNDO")
+    g = _boot(dolphin, "randgrid", backend, u, gpu_backend, "random-off-grid", "record")
+    _shots("random-off-grid", g)
+    g.to_main_menu()
+    g.to_online_page()
+    g.to_css("unranked")
+    fox = B.CSS_ID["fox"]
+    _hover_css_slot(g, 0, fox)
+    area = B.read_css_area(g.c.read_mem, 0)
+    hand = g.c.read_u32(area.area + 0x1A8)
+
+    def drops(n: int) -> list[int]:
+        got = []
+        for i in range(n):
+            a = B.read_css_area(g.c.read_mem, 0)
+            if a.placed:
+                B.tap(g.c, 0, ["B"], hold=2, release=12)
+            g.c.write_mem(hand + 0x90, struct.pack(">ff", (-34, -30, 30, 34)[i % 4], (14, 6)[i // 4 % 2]))
+            for _ in range(10):   # (until the game has moved it: a busy PC lags behind the steps)
+                g.steps("wait 8")
+                a = B.read_css_area(g.c.read_mem, 0)
+                if a.character == 0x28:
+                    break
+            assert a.in_hand and a.character == 0x28, ("a place off the grid", a)
+            B.tap(g.c, 0, ["A"], hold=3, release=40)
+            a = B.read_css_area(g.c.read_mem, 0)
+            assert a.placed, a
+            got.append(a.character)
+        return got
+
+    free = drops(8)
+    assert len(set(free)) > 1, free
+    _hover_css_slot(g, 0, fox)
+    B.tap(g.c, 0, ["L"], hold=3, release=10)
+    assert _filter_pool(g, 0) == {fox}
+    filtered = drops(8)
+    print("off the grid:", free, filtered, flush=True)
+    assert filtered == [fox] * 8, filtered
+
+
 @pytest.mark.mods_only
 @pytest.mark.slow
 def test_l_loads_play_and_come_back_after_the_match(backend: OnlineBackend,

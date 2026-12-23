@@ -63,7 +63,7 @@ const PPLUS_ITEM: GameItem = {
 const RANKED_GAME_SIZE = 30;
 
 /** A game's picture as Home's chips show it: Project+'s logo, a mod's from the catalog (none until it is read). */
-export const RankedGameArt = ({ game, size }: { game: RankedGame; size: number }) => {
+export const RankedGameArt = ({ game, size }: { game: Pick<RankedGame, "name" | "catalogId">; size: number }) => {
   useEffect(() => watchGames(), []);
   const entry = useGames((s) =>
     game.catalogId ? s.state?.games.find((e) => e.game.id === game.catalogId) : undefined,

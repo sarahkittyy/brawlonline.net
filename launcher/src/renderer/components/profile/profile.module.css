@@ -94,6 +94,8 @@
 }
 
 .standing {
+  display: flex;
+  align-items: center;
   margin-top: 6px;
   font-weight: 600;
 }
@@ -106,6 +108,22 @@
 .who[data-tier="master"] .standing { color: #b98af0; }
 .who[data-tier="legendary"] .standing { color: #f4785e; }
 .who[data-tier="none"] .standing { color: var(--text-secondary); }
+
+/* "(Peak: <badge>)" after the rank, when a higher one was held. */
+.peak {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.peakBadge {
+  display: inline-flex;
+  margin: 0 1px 0 4px;
+}
 
 .section {
   padding-top: 14px;
@@ -849,7 +867,7 @@
   display: flex;
 }
 
-/* Edit mode's Twitch row (profile_view.tsx TwitchField): a box shaped as the text boxes above and below it. Not
+/* Edit mode's Twitch and Discord rows (profile_view.tsx ConnectField): a box shaped as the text boxes above and below it. Not
    connected, the whole box is Connect account; connected, the account with Disconnect at its right. */
 .socialConnect,
 .socialLinked {

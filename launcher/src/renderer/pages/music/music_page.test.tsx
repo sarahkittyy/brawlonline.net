@@ -2,19 +2,23 @@ import type { MusicChange } from "@music/types";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fixtureApi, fixtureState } from "./fixture";
+import { useSkinsView } from "../skins/skins_store";
+import { fixtureApi, fixtureState, HIP_SHOP } from "./fixture";
 import { MusicPage } from "./music_page";
-import { oddsForOrder, playing, useMusic } from "./music_store";
-import { looped } from "./player";
+import { oddsForOrder, playing, songsCame, useMusic } from "./music_store";
+import { looped, playerPosition, usePlayer } from "./player";
 import { together } from "./stage_view";
 import { placesOf } from "./stages";
 
 let changes: MusicChange[] = [];
+const fresh = useMusic.getState();
+const freshPage = useSkinsView.getState();
 
 beforeEach(() => {
   changes = [];
   localStorage.clear();
-  useMusic.setState({ build: "pplus", state: null, art: null, pending: false, error: null });
+  useMusic.setState(fresh, true);
+  useSkinsView.setState(freshPage, true);
   (window as any).launcher = {
     music: fixtureApi(fixtureState(), changes),
     utils: { getFilePath: (f: File) => `C:/songs/${f.name}` },
@@ -174,6 +178,50 @@ describe("the Music tab", () => {
     await screen.findByTestId("music-stage-1");
     expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
     expect(screen.queryByText("Custom")).toBeNull();
+  });
+
+  it("puts songs that were brought in on the open stage, else among the player's", async () => {
+    await openBattlefield();
+    await songsCame([HIP_SHOP], true);
+    expect(changes).toEqual([
+      { op: "add", lists: ["Battlefield", "Battlefield_L", "Battlefield_R"], key: `c:${HIP_SHOP.id}` },
+    ]);
+    // From another tab the stage left open doesn't count.
+    await songsCame([HIP_SHOP], false);
+    expect(await screen.findByTestId("music-song-page")).toBeTruthy();
+    expect(changes).toHaveLength(1);
+    // A game that can't play them: Project+'s.
+    useSkinsView.getState().show({ build: "vbrawl" });
+    (window as any).launcher.music.state = async (build: string) => ({
+      ...fixtureState(),
+      build,
+      custom: build !== "vbrawl",
+    });
+    await songsCame([HIP_SHOP], true);
+    expect(useSkinsView.getState().build).toBe("pplus");
+  });
+
+  it("plays in the launcher's process, the last place asked for", async () => {
+    const start = vi.fn(async () => true);
+    const stop = vi.fn(async () => undefined);
+    Object.assign((window as any).launcher.music, { start, stop });
+    await openBattlefield();
+    fireEvent.click(screen.getByRole("button", { name: "Play: Hip Shop" }));
+    await waitFor(() => expect(usePlayer.getState().state).toBe("playing"));
+    expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ at: 0, loop: [11.5, 121.8], volume: 0.5 }));
+    const bar = screen.getByRole("slider", { name: "Hip Shop" });
+    for (let i = 0; i < 4; i++) {
+      fireEvent.keyDown(bar, { key: "ArrowRight" });
+    }
+    await waitFor(() => expect(Math.floor((start.mock.lastCall as any)[0].at)).toBeGreaterThanOrEqual(5));
+    fireEvent.click(within(screen.getByTestId("music-player")).getByRole("button", { name: "Pause: Hip Shop" }));
+    expect(stop).toHaveBeenCalled();
+    const at = playerPosition();
+    expect(usePlayer.getState().state).toBe("paused");
+    expect(at).toBeGreaterThanOrEqual(5);
+    // Numbered, so that a call that comes late does nothing.
+    const numbers = [...start.mock.calls.map((c: any) => c[0].no), (stop.mock.lastCall as any)[0]];
+    expect([...numbers].sort((a, b) => a - b)).toEqual(numbers);
   });
 
   it("says why a change was refused", async () => {

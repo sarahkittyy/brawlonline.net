@@ -108,6 +108,8 @@ export const fixtureApi = (state: MusicState, changes: MusicChange[] = []): Musi
         added: 1000 - i,
       })),
     install: async () => ({ added: [], refused: [] }),
-    installLink: async () => ({ added: [], refused: [] }),
+    start: async () => true,
+    setVolume: async () => undefined,
+    stop: async () => undefined,
   };
 };

@@ -14,7 +14,6 @@
   height: 100%;
 }
 
-.bar,
 .actions,
 .label,
 .songHead {
@@ -23,63 +22,23 @@
   gap: 10px;
 }
 
-.bar {
-  flex-wrap: wrap;
-  padding: 12px 24px;
-}
-
 .grow {
   flex: 1;
 }
 
-.bar {
-  gap: 6px;
+.changes {
+  display: flex;
 }
 
-.bar > :first-child {
-  margin-left: -18px;
-}
-
-.field > div,
-.builds > div,
-.search > div {
+.field > div {
   height: 34px;
   font-size: 13px;
-}
-
-.builds {
-  max-width: 118px;
-}
-
-.builds [role="combobox"] {
-  padding: 0 26px 0 10px;
-}
-
-.search > div {
-  padding: 0 8px;
-}
-
-.search input {
-  padding-right: 0;
-}
-
-.search {
-  flex: 6 1 80px;
-  min-width: 80px;
-  max-width: 170px;
-}
-
-.bar button[value] {
-  height: 34px;
-  padding: 0 8px;
-  font-size: 12px;
 }
 
 .customSwitch {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
 }
 
 .customSwitch svg,
@@ -88,12 +47,13 @@
 }
 
 .error {
-  margin: 0 24px 8px;
+  flex: none;
+  margin-bottom: 12px;
   white-space: pre-line;
 }
 
 .pending {
-  padding: 0 24px 8px;
+  margin: -4px 0 10px;
   color: var(--dim);
   font-size: 12px;
 }
@@ -102,6 +62,10 @@
   position: relative;
   flex: 1;
   min-height: 0;
+
+  /* (To the window's edges, for the scroll bar and a stage's picture.) */
+  margin: 0 -28px;
+  padding: 0 28px;
   overflow: auto;
 }
 
@@ -151,7 +115,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 14px;
-  padding: 2px 24px 24px;
+  padding: 2px 0 24px;
 }
 
 .card {
@@ -292,7 +256,8 @@
   gap: 8px 14px;
   min-height: 132px;
   box-sizing: border-box;
-  padding: 52px 24px 12px;
+  margin: 0 -28px;
+  padding: 52px 28px 12px;
   background: center 42% / cover;
   isolation: isolate;
 }
@@ -315,7 +280,7 @@
 .back {
   position: absolute !important;
   top: 14px;
-  left: 18px;
+  left: 22px;
   background: rgb(12 15 29 / 72%) !important;
 }
 
@@ -366,15 +331,15 @@
 }
 
 .actions {
-  padding: 10px 24px 8px;
+  padding: 10px 0 8px;
 }
 
 .bigMix {
-  margin: 0 24px 8px;
+  margin-bottom: 8px;
 }
 
 .rows {
-  padding: 0 24px 24px;
+  padding-bottom: 24px;
 }
 
 .row {
@@ -542,11 +507,7 @@ span.grip {
 /* The player's songs */
 .custom,
 .songPage {
-  padding: 2px 24px 24px;
-}
-
-.custom .actions {
-  padding: 0 0 10px;
+  padding: 2px 0 24px;
 }
 
 .drop {
@@ -756,12 +717,6 @@ span.grip {
   width: 92px;
 }
 
-.link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* The player */
 .player {
   display: flex;
@@ -769,7 +724,8 @@ span.grip {
   align-items: center;
   gap: 10px;
   min-height: 52px;
-  padding: 0 24px 0 18px;
+  margin: 0 -28px;
+  padding: 0 28px 0 22px;
   border-top: 1px solid var(--edge);
   background: var(--surface-2, #161a2c);
   font-size: 13px;

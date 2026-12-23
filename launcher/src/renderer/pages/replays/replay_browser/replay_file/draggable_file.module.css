@@ -6,5 +6,4 @@
 
 .isDraggable {
   -webkit-user-drag: element;
-  -webkit-app-region: no-drag;
 }

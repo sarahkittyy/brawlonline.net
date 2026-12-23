@@ -135,8 +135,8 @@ public:
   const Result& GetResult() const;
 
   // Brawl Online (DolphinTool gamedata): after Finish, how many of a partition's blocks failed
-  // their hash check, those the game uses and those a scrubber may drop; nullopt for a partition
-  // whose blocks were not checked.
+  // their hash check or are missing (the image ends before them), those the game uses and those a
+  // scrubber may drop; nullopt for a partition whose blocks were not checked.
   struct BlockErrors
   {
     size_t used = 0;

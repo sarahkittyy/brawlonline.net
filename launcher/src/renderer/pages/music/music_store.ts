@@ -1,8 +1,22 @@
 import type { MusicArt, MusicChange, MusicRow, MusicSong, MusicState } from "@music/types";
 import { create } from "zustand";
 
-/** The Music tab's state: the build shown, and what the launcher says of its music after each change. */
+import { useSkinsView } from "../skins/skins_store";
+import { MusicMessages as Messages } from "./music_page.messages";
+import { placesOf } from "./stages";
+
+export type MusicView = "stages" | "custom" | "install";
+
+/**
+ * The Music tab's state: the build shown, and what the launcher says of its music after each change. The build and what
+ * was open are kept while the launcher runs, as the page's other tabs are.
+ */
 type Store = {
+  view: MusicView;
+  /** The stage that is open, and the song over it. */
+  stage: string | null;
+  song: string | null;
+  search: string;
   build: string;
   state: MusicState | null;
   art: MusicArt | null;
@@ -11,11 +25,14 @@ type Store = {
   error: string | null;
 };
 
-const BUILD_KEY = "music-build";
-export const PPLUS = "pplus";
+const PPLUS = "pplus";
 
 export const useMusic = create<Store>(() => ({
-  build: localStorage.getItem(BUILD_KEY) ?? PPLUS,
+  view: "stages",
+  stage: null,
+  song: null,
+  search: "",
+  build: PPLUS,
   state: null,
   art: null,
   pending: false,
@@ -32,7 +49,6 @@ export const loadMusic = async (build = useMusic.getState().build): Promise<void
   if (was !== build) {
     useMusic.setState({ build, state: null, art: null });
   }
-  localStorage.setItem(BUILD_KEY, build);
   try {
     const state = await window.launcher.music.state(build);
     if (useMusic.getState().build !== build) {
@@ -46,10 +62,6 @@ export const loadMusic = async (build = useMusic.getState().build): Promise<void
       }
     }
   } catch (e) {
-    // (The build kept from last time is not installed any more.)
-    if (build !== PPLUS) {
-      return loadMusic(PPLUS);
-    }
     setMusicError(e);
   }
 };
@@ -94,6 +106,29 @@ export const importSongs = async (paths: string[]): Promise<MusicSong[]> => {
     setMusicError(got.refused.join("\n"));
   }
   return got?.added ?? [];
+};
+
+/**
+ * Songs the page brought in, in the library by now: on the stage that is open (`here`: on the Music tab), else shown
+ * among the player's.
+ */
+export const songsCame = async (songs: MusicSong[], here: boolean) => {
+  await loadMusic(useSkinsView.getState().build);
+  if (useMusic.getState().state?.custom === false) {
+    // (A game that can't play them.)
+    useSkinsView.getState().show({ build: PPLUS });
+    await loadMusic(PPLUS);
+  }
+  const { state, stage, song } = useMusic.getState();
+  const place = here && state && !song ? placesOf(state, Messages.menu()).find((p) => p.id === stage) : undefined;
+  useMusic.setState({ pending: true, error: null });
+  if (!place) {
+    useMusic.setState({ view: "custom", stage: null, song: songs.length === 1 ? songs[0].id : null, search: "" });
+    return;
+  }
+  for (const s of songs) {
+    await changeMusic({ op: "add", lists: place.layouts.map((l) => l.list), key: `c:${s.id}` });
+  }
 };
 
 export const plays = (r: MusicRow) => r.on && !r.silent;

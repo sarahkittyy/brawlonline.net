@@ -374,6 +374,11 @@ def server_env(cfg: dict) -> dict[str, str]:
         # mm's while the file is there: `server seed-fake` writes it, `--remove` deletes it.
         "STAGING_FAKE_STATE": str(FAKE_STATE),
     })
+    # Discord connect through real Discord: the application's keys in config.json (docs/staging.md,
+    # "Discord connect"). Without them accounts connects a made-up Discord account.
+    if cfg.get("discord_client_id") and cfg.get("discord_client_secret"):
+        env["DISCORD_CLIENT_ID"] = str(cfg["discord_client_id"])
+        env["DISCORD_CLIENT_SECRET"] = cfg["discord_client_secret"]
     return env
 
 
@@ -1997,13 +2002,15 @@ def mac_build(args: argparse.Namespace) -> None:
     run([ssh_tool(cfg, "scp"), "-q", "-i", key, "-o", "BatchMode=yes", str(badges),
          f"{cfg['mac_user']}@{cfg['mac_host']}:{MAC_DIR}/rank-badges.tar"], log=log)
     # 3. Dolphin and the launcher with CI's own scripts, ad-hoc signed (no identity, no notary).
+    # (checkout -f: src/ is only ever built in, and a build can rewrite a tracked file, as npm did to
+    # a package-lock.json, which stops the checkout of a commit that changes or deletes that file)
     h = MAC_HOME
     script = f"""
 cd {h}
 [ -d src/.git ] || git clone -q repo.git src
 cd src
 git fetch -q origin staging
-git checkout -q --detach {sha}
+git checkout -q -f --detach {sha}
 rm -rf launcher/src/renderer/components/rank_badge/images website/assets/ranks
 tar -xf {h}/rank-badges.tar
 export QT_DIR={cfg['mac_qt']} CI_CACHE={h}/cache JOBS=$(sysctl -n hw.ncpu)

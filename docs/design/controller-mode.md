@@ -1,0 +1,64 @@
+# Controller mode
+
+The launcher's menus moved with a controller. Off until the player turns it on with the controller button among the
+sidebar's tools; nothing of it runs while it is off. From n0rth-dakota's PR #104, reworked.
+
+While it is on, the sidebar is a bar under the page (`app/shell/page_bar.tsx`, from the PR's bottom bar): the same pages,
+search, player's card and tools as the folded sidebar, from the same components, so a new page or tool is in both. The
+open page has its name, the others their icon; with a controller there, LB and RB (or what it calls them) stand at the
+ends of the pages. In a page column under 960 px the tools are one menu button. The bar has a line of its own and covers
+nothing; the players' column and the pages stay as they are. The controller button in it brings the sidebar back.
+
+There is also a ring around what the next press is for, and, while a controller is there, a line over the bar with what
+the other buttons do. The ring goes away on a click or a key.
+
+| Button (Xbox / GameCube) | Does |
+| --- | --- |
+| Stick, D-pad | Moves to the nearest control in that direction, down from the page's last one to the bar; changes a slider |
+| A | Clicks it |
+| B | Escape: closes the pop-up on top, else goes back, else to the bar |
+| X | Right click: the row's player menu |
+| Y | To the players' column and back |
+| LB, RB / L, R | The page before, the page after |
+| Start | Settings and back |
+
+Text is typed on the keyboard.
+
+## New pages and pop-ups
+
+They need no code for controllers, as long as:
+
+- What can be clicked is a real `<button>`, a link or a form control, not a `<div onClick>`. (The keyboard needs that
+  too.)
+- What shows only under the mouse shows with the focus too (`:focus-within`), and is hidden with `opacity`,
+  `visibility` or `display`, not by its colour.
+- A pop-up is one of MUI's (Dialog, Menu, Select, Popover), so the moves stay inside of it and Escape closes it.
+- A name with a player menu carries `data-player-menu` (`UserName` does).
+
+`tools/staging/controller_walk.py --port <port>` checks it on the real pages with a simulated controller: it names each
+control no press leads to and each thing only the mouse can click.
+
+The code: `renderer/lib/controller` (`controller_pads.ts` reads the controllers, `spatial_nav.ts` finds the next
+control, `controller_nav.ts` does what a press does) and `renderer/app/controller` (the button, the ring, the hints).
+
+## The GameCube adapter
+
+The browser reads every controller but the GameCube adapter (WUP-028), which answers one program at a time: while the
+launcher has it open, Dolphin and EmissaryRecomp can't. The launcher reads it on Windows only, in
+`app/src/gamecube_adapter.rs`, by these rules:
+
+1. It has the adapter only while controller mode is on, its window has the focus and no game it started is open.
+2. It lets go before it starts any game, and waits until it has (`ppo_common::controller_gate`, taken by every start of
+   Dolphin, EmissaryRecomp and Brawlback; at most 1 s). It takes the adapter back when that program has ended.
+3. When another program has the adapter, the launcher leaves it alone and says so on the button. It asks again
+   once a second for 3 s, then when its window gets the focus or the adapter is plugged in.
+
+A game started outside of the launcher gets the adapter when its window takes the focus from the launcher's. Dolphin
+tries every 500 ms. EmissaryRecomp tries every second (SDL's patch "GameCube adapter waited for"); versions before that
+tried only once, when they started.
+
+While a game is open the launcher ignores every controller, so a match does not move its menus. A replay or a render in
+Dolphin counts as a game here.
+
+Mac and Linux: ordinary controllers only. Asking whether the adapter is taken works there too (Mac: exclusive access;
+Linux: the interface is busy), but was never tried with an adapter.

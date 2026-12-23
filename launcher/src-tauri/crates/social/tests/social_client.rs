@@ -986,6 +986,16 @@ async fn passes_an_account_change_on_and_stops_for_good_on_a_ban() {
     fx.finish().await;
 }
 
+#[tokio::test]
+async fn passes_the_servers_words_for_a_ban_on() {
+    let fx = Fixture::new().await;
+    let event = json!({ "type": "banned", "message": "This account is banned.\nTime: 24h\nReason: Quitting" });
+    fx.server.send(event.clone()).await;
+    fx.until(|s| s.status == SocialStatus::Off).await;
+    ppo_common::assert_json_eq!(fx.events().pop().unwrap(), event);
+    fx.finish().await;
+}
+
 // ------------------------------------------- social client: friends and the account's ignore list
 
 fn carol() -> Value {

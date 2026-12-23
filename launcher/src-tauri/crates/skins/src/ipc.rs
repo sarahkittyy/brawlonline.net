@@ -15,8 +15,12 @@ pub const SKINS_HD_INSTALL: &str = "skins_hdInstall";
 pub const SKINS_HD_CANCEL: &str = "skins_hdCancel";
 /// `{}` → `{ success: true }`
 pub const SKINS_HD_REMOVE: &str = "skins_hdRemove";
-/// `{ on }` → `{ success: true }`
-pub const SKINS_SET_CUSTOM_TEXTURES: &str = "skins_setCustomTextures";
+/// `{ folder, name, on }` → `{ success: true }`: a pack's switch. `folder` empty: Project+'s HD textures.
+pub const SKINS_TEXTURE_SET: &str = "skins_textureSet";
+/// `{}` → `{ packs: TexturePack[] }`: the player's own (texture_packs.rs).
+pub const SKINS_TEXTURES: &str = "skins_textures";
+/// `{ folder, name }` → `{ success: true }`
+pub const SKINS_TEXTURE_REMOVE: &str = "skins_textureRemove";
 /// To the page: `{ progress: HdTexturesProgress }`
 pub const SKINS_HD_PROGRESS: &str = "skins_hdProgress";
 
@@ -24,12 +28,17 @@ pub const SKINS_HD_PROGRESS: &str = "skins_hdProgress";
 
 /// `{}` → `{ skins: LibrarySkin[], folder }` (the folder of the skins' files)
 pub const SKINS_LIBRARY: &str = "skins_library";
-/// `{ paths }` (.zip or costume files) → `{ result: ImportResult }`
+/// `{ paths, build, music }` → `{ result: ImportResult, packs, songs: MusicSong[], refusedSongs: string[] }`
+/// (bring_in.rs): files or folders brought in, whatever is in them. The skins added, how many texture packs of the
+/// game `build` were, and the songs (`music`: those first, from the Music tab).
 pub const SKINS_LIBRARY_IMPORT: &str = "skins_libraryImport";
 /// `{ sha256, on }` → `{ skins, folder }`
 pub const SKINS_LIBRARY_ENABLE: &str = "skins_libraryEnable";
 /// `{}` → `{ builds: { id, name }[] }`: the other Brawl builds installed.
 pub const SKINS_BUILDS: &str = "skins_builds";
+/// `{ build }` → `{ online: { [sha256]: boolean } }`: whether each skin may show online in that build, in the place of
+/// the costume it replaces or would replace; not those that can't be used there.
+pub const SKINS_BUILD_ONLINE: &str = "skins_buildOnline";
 /// `{ sha256, build }` → `{ slots: { no, online }[] }`: that build's costumes the skin may replace.
 pub const SKINS_REPLACE_SLOTS: &str = "skins_replaceSlots";
 /// `{ sha256, build, on, no? }` → `{ skins, folder }`: the skin in the place of a costume of that build
@@ -37,14 +46,40 @@ pub const SKINS_REPLACE_SLOTS: &str = "skins_replaceSlots";
 pub const SKINS_REPLACE: &str = "skins_replace";
 /// `{ sha256 }` → `{ skins, folder }`
 pub const SKINS_LIBRARY_REMOVE: &str = "skins_libraryRemove";
-/// `{ sha256, kind: "csp" | "stc" | "bp" }` → `{ url: string | null }` (a data: URL)
-pub const SKINS_LIBRARY_PICTURE: &str = "skins_libraryPicture";
-/// `{ kind, page, sort: "popular" | "new", source?: "gamebanana" | "brawlMart" }` →
-/// `{ page: ListingPage }`
+/// `{ shas }` → `{ skins, folder }`: these removed.
+pub const SKINS_LIBRARY_CLEAR: &str = "skins_libraryClear";
+/// `{ shas, looked? }` → `{ pictures: { [sha256]: { csp, stc, bp: { url, own } | null } } }` (data: URLs):
+/// a skin's portrait, stock icon and battle portrait; those it came without are Project+'s of the
+/// costume it stands for (`own` false). `looked`: of a mod looked at (its `key`), not the library's.
+pub const SKINS_LIBRARY_PICTURES: &str = "skins_libraryPictures";
+/// `{ sha256, kind, path }` → `{ skins, folder }`: a picture file as the skin's `kind` (csp, stc, bp; art.rs).
+pub const SKINS_PICTURE_SET: &str = "skins_pictureSet";
+/// `{ sha256, kind }` → `{ skins, folder }`: the player's picture off, its mod's back.
+pub const SKINS_PICTURE_RESET: &str = "skins_pictureReset";
+/// `{ wanted: { sha256, kinds }[] }` → `{ success: true }`: these pictures made of the skins, each skin's coming as
+/// SKINS_PICTURES_MADE.
+pub const SKINS_PICTURES_MAKE: &str = "skins_picturesMake";
+/// To the page: `{ sha256, made }` (false: they could not be).
+pub const SKINS_PICTURES_MADE: &str = "skins_picturesMade";
+/// `{}` → `{ skins, cache }`: bytes on disk of the library, and of what is made again when needed
+/// (thumbnails, mods looked at).
+pub const SKINS_DISK: &str = "skins_disk";
+/// `{}` → `{ success: true }`: `cache` emptied.
+pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
+/// `{ kind, search?, page, sort: "popular" | "new" }` →
+/// `{ page: ListingPage }`. `kind` null: every fighter's.
 pub const SKINS_LISTING: &str = "skins_listing";
-/// `{ source?, id, name, author? }` → `{ result: ImportResult }`
+/// `{ id }` → `{ about: AboutMod }`: what GameBanana says of this mod (listing.rs).
+pub const SKINS_ABOUT_MOD: &str = "skins_aboutMod";
+/// `{ id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
+/// installed (looked.rs).
+pub const SKINS_LISTING_LOOK: &str = "skins_listingLook";
+/// `{ id, name, author?, shas? }` → `{ result: ImportResult }`. `shas`: only these of it.
 pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
-/// `{ url }`: a link (GameBanana, Brawl Mart, MediaFire, Dropbox, a file) installed.
+/// To the page: `{ source, id, progress: number | null }`: how much of an entry being looked at or
+/// installed is downloaded and checked (0..1; null: it failed).
+pub const SKINS_LISTING_PROGRESS: &str = "skins_listingProgress";
+/// `{ url, build }`: a link (GameBanana, MediaFire, Dropbox, a file) brought in the same way.
 pub const SKINS_IMPORT_LINK: &str = "skins_importLink";
 /// `{ shas }` → `{ thumbs: { [sha256]: url } }`: the ones made; the rest are made, these first, each
 /// coming as SKINS_THUMB_READY.

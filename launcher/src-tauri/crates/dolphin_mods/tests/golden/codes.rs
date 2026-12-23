@@ -74,12 +74,12 @@ fn inis_and_tables() {
         assert_eq!(text(&ini_json(&dolphin_codes(case["id"].as_str().unwrap(), None))), text(&case["parsed"]));
     }
     for case in g["recommended"].as_array().unwrap() {
-        let r = recommended_codes(case["id"].as_str().unwrap(), recommended_table());
+        let r = recommended_codes(case["id"].as_str().unwrap(), None, recommended_table());
         assert_eq!(text(&r), text(&case["codes"]));
         ppo_common::assert_json_eq!(json!(recommended_key(&r)), case["key"]);
     }
     for case in g["customRecommended"].as_array().unwrap() {
-        let r = recommended_codes("X", &case["table"]);
+        let r = recommended_codes("X", None, &case["table"]);
         assert_eq!(text(&r), text(&case["codes"]));
         ppo_common::assert_json_eq!(json!(recommended_key(&r)), case["key"]);
     }
@@ -120,10 +120,10 @@ fn lists_starts_updates_and_checks() {
     let custom = g["customRecommended"].as_array().unwrap();
     let recs: Vec<Vec<IniCode>> = vec![
         vec![],
-        recommended_codes("X", &custom[0]["table"]),
-        recommended_codes("X", &custom[1]["table"]),
-        recommended_codes("STKE08", recommended_table()),
-        recommended_codes("RSBE01", recommended_table()),
+        recommended_codes("X", None, &custom[0]["table"]),
+        recommended_codes("X", None, &custom[1]["table"]),
+        recommended_codes("STKE08", None, recommended_table()),
+        recommended_codes("RSBE01", None, recommended_table()),
     ];
     for case in g["combos"].as_array().unwrap() {
         let own = parse_ini_codes(case["ownText"].as_str().unwrap());

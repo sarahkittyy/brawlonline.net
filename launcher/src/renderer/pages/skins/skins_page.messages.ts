@@ -4,18 +4,23 @@ export const SkinsPageMessages = {
   cancel: () => "Cancel",
   remove: () => "Remove",
   retry: () => "Retry",
-  tryFile: () => "Try a costume file",
-  // The library (skins_library.tsx). Reused from other pages: importFile (addons settings), installed (addons
-  // settings), newest (spectate), openInBrowser (profile), close (games tab), nextStart (addons settings' staged).
+  // Reused from other pages: importFile (addons settings), installed (addons settings), newest (spectate),
+  // openInBrowser (profile), nextStart (addons settings' staged).
   importFile: () => "Import file",
   installed: () => "Installed",
   newest: () => "Newest",
   openInBrowser: () => "Open in your browser",
-  close: () => "Close",
   nextStart: (name: string) => `${name} is downloaded and plays the next time the game starts.`,
   // Reused: link (rulesets), offlineOnly (Project Punch).
   link: () => "Link",
   offlineOnly: () => "Offline play only.",
+  // Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets).
+  openFolder: () => "Open folder",
+  clear: () => "Clear",
+  search: () => "Search",
+  all: () => "All",
+  back: () => "Back",
+  skins: () => "Cosmetics",
   // New (card 2202).
   downloaded: () => "Downloaded",
   tiles: () => "Tiles",
@@ -24,4 +29,32 @@ export const SkinsPageMessages = {
   noCostume: () => "No costume of a fighter found.",
   // New, phase 2 (card 2202).
   clientSide: () => "Only you see it.",
+  // New (card 2305).
+  importFolder: () => "Import folder",
+  preview: () => "Preview",
+  removeOff: (count: number) => `Remove skins that are off (${count})`,
+  removeAll: (count: number) => `Remove all skins (${count})`,
+  verified: () => "Verified",
+  clearCache: (size: string) => `Clear cache (${size})`,
+  // New (card 2343).
+  textures: () => "Textures",
+  // New (card 2310).
+  music: () => "Music",
+  onlyYouHear: () => "Only you hear it.",
+  // New (card 2352).
+  import: () => "Import",
+  // New (card 2364).
+  replaceCostume: () => "Replace a costume",
+  // New (board card): the picker's extra costume.
+  newCostume: () => "New Costume",
+  // New (board card): an installed mod's Install button.
+  uninstall: () => "Uninstall",
+  // New (card 2363): a skin's pictures.
+  edit: () => "Edit",
+  uploadOwn: () => "Upload your own",
+  autoGenerate: () => "Auto generate",
+  generateMissing: () => "Generate missing art",
+  // Reused: resetToDefault (settings), somethingWentWrong (not found page).
+  resetToDefault: () => "Reset to default",
+  somethingWentWrong: () => "Something went wrong.",
 };

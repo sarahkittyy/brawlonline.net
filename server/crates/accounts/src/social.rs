@@ -775,11 +775,16 @@ impl SocialHub {
     }
 
     /// Accounts changed in the database (`common::db::changed_users`). A banned one's stream gets
-    /// `banned` and ends, and the rest see it go offline. A renamed one (or one with a new connect code,
+    /// `banned` (with its message, [`crate::store::ban_message`], where `ban_messages` has one) and ends, and the rest see it go offline. A renamed one (or one with a new connect code,
     /// the slur filter's) is listed again with the new name (`online`), and its own launcher gets `account` to read `/v1/me` again (its name,
     /// and the `user.json` its game reads). A mute changes nothing here: [`Self::dm`] reads it from
     /// the sender's account with each DM, and the muted player must not be able to tell.
-    pub fn accounts_changed(&self, users: &[common::db::MmUser], wall: chrono::DateTime<chrono::Utc>) {
+    pub fn accounts_changed(
+        &self,
+        users: &[common::db::MmUser],
+        ban_messages: &HashMap<uuid::Uuid, String>,
+        wall: chrono::DateTime<chrono::Utc>,
+    ) {
         let mut hub = self.hub.lock().unwrap();
         for u in users {
             let uid = u.uid.to_string();
@@ -787,7 +792,11 @@ impl SocialHub {
                 let Some(old) = hub.clients.remove(&uid) else { continue };
                 tracing::info!(%uid, "account banned: social stream ended");
                 // Its stream ends once the event is read (the sender goes with `old`).
-                let _ = old.tx.try_send(json!({"type": "banned"}).to_string());
+                let mut event = json!({"type": "banned"});
+                if let Some(message) = ban_messages.get(&u.uid) {
+                    event["message"] = json!(message);
+                }
+                let _ = old.tx.try_send(event.to_string());
                 hub.pending.retain(|(from, to), _| *from != uid && *to != uid);
                 Self::broadcast(&mut hub, &uid, &json!({"type": "offline", "uid": uid}).to_string());
                 continue;
@@ -1318,7 +1327,18 @@ pub async fn account_watcher(state: AppState) {
             Ok(Ok((users, now))) => {
                 since = now - common::db::ACCOUNT_POLL_OVERLAP;
                 if !users.is_empty() {
-                    state.social.accounts_changed(&users, chrono::Utc::now());
+                    let wall = chrono::Utc::now();
+                    let banned: Vec<uuid::Uuid> = users.iter().filter(|u| u.is_banned(wall)).map(|u| u.uid).collect();
+                    let mut ban_messages = HashMap::new();
+                    for uid in state.social.connected(&banned) {
+                        match crate::store::user_by_uid(&state.pool, uid).await {
+                            Ok(Some(u)) if u.is_banned() => drop(ban_messages.insert(uid, u.ban_message())),
+                            Ok(_) => {}
+                            // The launcher has its own words for a ban without a message.
+                            Err(e) => tracing::warn!("reading a banned account's reason failed: {e}"),
+                        }
+                    }
+                    state.social.accounts_changed(&users, &ban_messages, wall);
                     // pp-admin's badges and main icons (`icons.rs`) touch the account too.
                     let uids: Vec<uuid::Uuid> = users.iter().map(|u| u.uid).collect();
                     let online = state.social.connected(&uids);
@@ -1518,16 +1538,23 @@ mod tests {
         let (_, mut rb) = hub.connect(b.clone(), now).unwrap();
         while ra.try_recv().is_ok() {}
         while rb.try_recv().is_ok() {}
-        hub.accounts_changed(&[account(&b, "Bee", false), account(&a, &a.display_name, false)], chrono::Utc::now());
+        let none = HashMap::new();
+        hub.accounts_changed(
+            &[account(&b, "Bee", false), account(&a, &a.display_name, false)],
+            &none,
+            chrono::Utc::now(),
+        );
         let ev = next(&mut ra);
         assert_eq!((ev["type"].as_str(), ev["member"]["displayName"].as_str()), (Some("online"), Some("Bee")));
         assert!(ra.try_recv().is_err(), "nothing for an unchanged account");
         assert_eq!(next(&mut rb), json!({"type": "account"}));
         // Seen again by the next look: nothing.
-        hub.accounts_changed(&[account(&b, "Bee", false)], chrono::Utc::now());
+        hub.accounts_changed(&[account(&b, "Bee", false)], &none, chrono::Utc::now());
         assert!(ra.try_recv().is_err() && rb.try_recv().is_err());
-        hub.accounts_changed(&[account(&b, "Bee", true)], chrono::Utc::now());
-        assert_eq!(next(&mut rb), json!({"type": "banned"}));
+        let message = "This account is banned.\nTime: 24h".to_string();
+        let messages = HashMap::from([(b.uid.parse().unwrap(), message.clone())]);
+        hub.accounts_changed(&[account(&b, "Bee", true)], &messages, chrono::Utc::now());
+        assert_eq!(next(&mut rb), json!({"type": "banned", "message": message}));
         assert!(rb.try_recv().is_err(), "its stream is over");
         assert_eq!(next(&mut ra), json!({"type": "offline", "uid": b.uid}));
         assert_eq!(hub.online_count(), 1);

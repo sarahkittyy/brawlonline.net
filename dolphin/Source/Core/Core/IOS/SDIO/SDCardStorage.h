@@ -65,10 +65,10 @@ private:
 // the files: (u64 offset, u32 length, u32 file index, u64 offset in the file); a file index of
 // 0xFFFFFFFF is literal bytes as in version 1 (the launcher's skins of the player,
 // docs/design/skins-library.md §8). Those files are read when the game reads their range: a missing
-// or short file reads as zeros. Version 3 ("BOSDOVL3") is version 2 with the card's size (u64) after
-// the counts, at least the image's: past the image's end the card is empty but for the ranges (the
-// launcher makes a full card larger for what the player adds to it, docs/design/music.md). The game's
-// own writes (none unless [Core] WiiSDCardAllowWrites) land
+// or short file reads as zeros. Version 3 ("BOSDOVL3", u32 range count, u32 file count, u64 the
+// card's size, then as version 2) is a card larger than its image, which keeps room for skins on the
+// builds' nearly full cards: past the image's end it is zeros, and a file index of 0xFFFFFFFE is a
+// range of zeros with nothing after it. The game's own writes (none unless [Core] WiiSDCardAllowWrites) land
 // in memory and are gone when it closes.
 class SDCardOverlayStorage final : public SDCardStorage
 {
@@ -99,13 +99,12 @@ private:
 
   static constexpr u64 SECTOR = 512;
   SDCardFileStorage m_base;
-  u64 m_base_size = 0;
-  u64 m_size = 0;  // the card's: m_base_size, or more (version 3)
   static constexpr u32 LITERAL = 0xFFFFFFFF;
+  static constexpr u32 ZEROS = 0xFFFFFFFE;
   struct Range
   {
     u64 length = 0;
-    u32 file = LITERAL;    // index into m_files, or LITERAL: `bytes`
+    u32 file = LITERAL;    // index into m_files, or LITERAL: `bytes`, or ZEROS
     u64 file_offset = 0;
     std::vector<u8> bytes;
   };
@@ -114,6 +113,7 @@ private:
   std::vector<std::string> m_files;
   std::map<u64, std::array<u8, SECTOR>> m_written;  // by sector
   u64 m_hash = 0;
+  u64 m_size = 0;  // the card's, at least its image's
   ::File::IOFile m_journal;
 };
 

@@ -182,7 +182,71 @@ fn expand_rle(src: &[u8], start: usize, size: usize) -> Result<Vec<u8>> {
     Ok(dst)
 }
 
-/// Greedy LZ77 compressor (type 0x10, or 0x11 when `extended`). Intended for tests/tooling.
+/// How far back a match may start.
+const WINDOW: usize = 0x1000;
+const NONE: u32 = u32::MAX;
+
+/// The places of the window whose next three bytes are alike (by a hash), the nearest first.
+struct Places {
+    /// By hash: the last place.
+    last: Vec<u32>,
+    /// By place in the window: the one before it of the same hash.
+    before: Vec<u32>,
+}
+
+impl Places {
+    fn new() -> Places {
+        Places { last: vec![NONE; 1 << 15], before: vec![NONE; WINDOW] }
+    }
+
+    fn hash(data: &[u8], at: usize) -> usize {
+        let v = u32::from(data[at]) | u32::from(data[at + 1]) << 8 | u32::from(data[at + 2]) << 16;
+        (v.wrapping_mul(0x9E37_79B1) >> 17) as usize
+    }
+
+    fn add(&mut self, data: &[u8], at: usize) {
+        if at + 3 <= data.len() {
+            let h = Places::hash(data, at);
+            self.before[at % WINDOW] = self.last[h];
+            self.last[h] = at as u32;
+        }
+    }
+
+    /// The longest match of three bytes or more for `pos` (of those, the nearest): its length and distance.
+    fn longest(&self, data: &[u8], pos: usize, max_len: usize) -> Option<(usize, usize)> {
+        let max_len = max_len.min(data.len() - pos);
+        if max_len < 3 {
+            return None;
+        }
+        let here = &data[pos..pos + max_len];
+        let mut best: Option<(usize, usize)> = None;
+        let mut len = 2;
+        let mut cand = self.last[Places::hash(data, pos)];
+        while cand != NONE && pos - cand as usize <= WINDOW {
+            let c = cand as usize;
+            // (Longer than the best only if it has the byte after it too.)
+            if data[c + len] == here[len] {
+                let l = here.iter().zip(&data[c..]).take_while(|(a, b)| a == b).count();
+                if l > len {
+                    len = l;
+                    best = Some((l, pos - c));
+                    if l == max_len {
+                        break;
+                    }
+                }
+            }
+            let next = self.before[c % WINDOW];
+            // (A place that left the window was written over by a later one.)
+            if next == NONE || next >= cand {
+                break;
+            }
+            cand = next;
+        }
+        best
+    }
+}
+
+/// Greedy LZ77 compressor (type 0x10, or 0x11 when `extended`).
 pub fn compress_lz77(data: &[u8], extended: bool) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
     let size = data.len();
@@ -195,7 +259,7 @@ pub fn compress_lz77(data: &[u8], extended: bool) -> Vec<u8> {
         out.extend_from_slice(&[tag, 0, 0, 0, s32 as u8, (s32 >> 8) as u8, (s32 >> 16) as u8, (s32 >> 24) as u8]);
     }
     let max_len = if extended { 0x10110 } else { 18 };
-    let min_len = 3;
+    let mut places = Places::new();
     let mut pos = 0usize;
     while pos < size {
         let flag_index = out.len();
@@ -203,25 +267,8 @@ pub fn compress_lz77(data: &[u8], extended: bool) -> Vec<u8> {
         let mut flags = 0u8;
         let mut bit = 7i32;
         while bit >= 0 && pos < size {
-            let mut best_len = 0usize;
-            let mut best_disp = 0usize;
-            let window_start = pos.saturating_sub(0x1000);
-            let mut cand = pos;
-            while cand > window_start {
-                cand -= 1;
-                let mut l = 0usize;
-                while l < max_len && pos + l < size && data[cand + l] == data[pos + l] {
-                    l += 1;
-                }
-                if l > best_len {
-                    best_len = l;
-                    best_disp = pos - cand;
-                    if l == max_len {
-                        break;
-                    }
-                }
-            }
-            if best_len >= min_len {
+            let from = pos;
+            if let Some((best_len, best_disp)) = places.longest(data, pos, max_len) {
                 flags |= 1 << bit;
                 let disp = best_disp - 1;
                 if !extended {
@@ -245,6 +292,7 @@ pub fn compress_lz77(data: &[u8], extended: bool) -> Vec<u8> {
                 out.push(data[pos]);
                 pos += 1;
             }
+            (from..pos).for_each(|at| places.add(data, at));
             bit -= 1;
         }
         out[flag_index] = flags;

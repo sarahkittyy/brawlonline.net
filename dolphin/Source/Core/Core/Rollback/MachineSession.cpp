@@ -202,8 +202,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // (Jit64::mfspr: the second read is a cycle later), 6 since each pass puts its GameCube pads into
 // the SI's channels at its start (RelatchAtPassStart), 7 since a Wii Remote nobody plays does not
 // answer the game's page (WiimoteAnswers), 8 since Sonic Riders Tournament Edition's skinning loop
-// runs in C++ (HLE_RidersSkin). Players of different versions refuse each other's joins.
-constexpr int PROTOCOL_VERSION = 8;
+// runs in C++ (HLE_RidersSkin), 9 since the field boundary comes before the retrace interrupt in
+// Melee with Input Lag Reduction (ReadsPadsAtRetrace). Players of different versions refuse each
+// other's joins.
+constexpr int PROTOCOL_VERSION = 9;
 // A session clock (Options::rtc), seconds since 1970: from 2000-01-01, the console's epoch, to
 // 2100-01-01.
 constexpr u64 RTC_MIN = 946684800;
@@ -6630,6 +6632,37 @@ bool UnpackCodes(std::span<const u8> in, std::vector<Gecko::GeckoCode>* gecko,
   return pos == in.size();
 }
 
+// The launcher's "Input Lag Reduction" for Melee 1.02 (tauKhan's Polling Drift Fix + VB, also in
+// Slippi's codes): Melee reads its pads in its retrace interrupt.
+constexpr std::array<std::pair<u32, u32>, 14> MELEE_RETRACE_PADS = {{
+    {0x041A4C24, 0xC0429A7C},
+    {0x0401985C, 0x3C60804C},
+    {0x04019860, 0x91231F5C},
+    {0xC2376200, 0x00000003},
+    {0x2C1DFFFF, 0x41820008},
+    {0x48000008, 0x93A2C150},
+    {0x60000000, 0x00000000},
+    {0xC21A5018, 0x00000005},
+    {0x3B5A0001, 0x8002C150},
+    {0x2C00FFFF, 0x38000000},
+    {0x9002C150, 0x3D80801A},
+    {0x618C5078, 0x7D8903A6},
+    {0x4D820420, 0x00000000},
+    {0x04218D68, 0xC8228000},
+}};
+// The session's codes have it (UseCodes).
+bool s_melee_retrace_pads = false;
+
+// The code by its lines, whatever its name, also as a part of a longer one.
+bool HasMeleeRetracePads(const std::vector<Gecko::GeckoCode>& gecko)
+{
+  return std::ranges::any_of(gecko, [](const Gecko::GeckoCode& c) {
+    return !std::ranges::search(c.codes, MELEE_RETRACE_PADS, [](const auto& line, const auto& ours) {
+              return line.address == ours.first && line.data == ours.second;
+            }).empty();
+  });
+}
+
 // This machine runs these codes, and only these, from now on: Dolphin's netplay path for a host's
 // codes (the session layer's SESSION_CODE_SYNC_OVERRIDE, set by MakeNetSettings, makes PatchEngine
 // take the synced codes over the game's inis at boot).
@@ -6639,6 +6672,7 @@ void UseCodes(std::vector<Gecko::GeckoCode> gecko, std::vector<ActionReplay::ARC
     c.enabled = true;
   for (ActionReplay::ARCode& c : ar)
     c.enabled = true;
+  s_melee_retrace_pads = HasMeleeRetracePads(gecko);
   Gecko::UpdateSyncedCodes(gecko);
   Gecko::SetSyncedCodesAsActive();
   ActionReplay::UpdateSyncedCodes(ar);
@@ -11427,9 +11461,23 @@ void LatchBootInput(Core::System& system)
 
 bool g_vi_boundary = false;
 
-void OnViField()
+// Whether the game reads its pads in its retrace interrupt: Melee 1.02 with Input Lag Reduction,
+// and nothing else. The boundary sleeps ~14 ms and then reads the player's controller. After the
+// interrupt, that input came too late for such a game's read, which took the frame before's. Every
+// other game keeps the boundary after it: a game that sends its finished picture to the screen in
+// the interrupt (Melee without the code, Double Dash) would show it those ~14 ms later. The
+// session's codes and disc are the same on every machine, so they all choose the same.
+bool ReadsPadsAtRetrace()
 {
-  if (IsArmed())
+  if (!s_melee_retrace_pads)
+    return false;
+  const SConfig& config = SConfig::GetInstance();
+  return config.GetGameID() == "GALE01" && config.GetRevision() == 2;
+}
+
+void OnViField(bool before_retrace)
+{
+  if (IsArmed() && before_retrace == ReadsPadsAtRetrace())
     g_vi_boundary = true;
 }
 

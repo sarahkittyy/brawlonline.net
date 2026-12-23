@@ -51,12 +51,14 @@
     "release": "v3.2.1",
     "publishedAt": "2026-10-19",
     "netplayGct": "be11a32696e6c5e6b4dde6351eddde251d2cec468dc2a801bd6a50d0d9ec2b58",
+    "netboostGct": "cac7e1ee6ac590c3d357ec5022a8da78e1a07cd32635e37050cb170488aba793",
     "infoVersion": "3.2"
   },
   {
     "release": "v3.2.1b",
     "publishedAt": "2026-10-21",
     "netplayGct": "be11a32696e6c5e6b4dde6351eddde251d2cec468dc2a801bd6a50d0d9ec2b58",
+    "netboostGct": "cac7e1ee6ac590c3d357ec5022a8da78e1a07cd32635e37050cb170488aba793",
     "infoVersion": "3.2"
   }
 ]

@@ -4,3 +4,4 @@
 mod common;
 
 mod game_assets;
+mod game_character_icons;

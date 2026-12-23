@@ -75,10 +75,10 @@ struct View
 
 // The ranked set starts: this player's in-game port (0 host, 1 joiner) and the stage lists.
 // Empty or unusable lists (not five starters, fewer than four counterpicks) fall back to P+'s
-// starters / the legal list. Game 1 starts with the blind character step. `mk_clause`: the rules'
-// MK stage clause (Format::mk_clause).
+// starters / the legal list. Game 1 starts with the blind character step. `mk_clause`,
+// `ics_clause`: the rules' MK stage clause and Ice Climbers clause (Format::mk_clause, ics_clause).
 void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpicks,
-           bool mk_clause = false);
+           bool mk_clause = false, bool ics_clause = false);
 // A set in another format (SetFormat.h: a room's set, a ruleset's). A format that cannot be played
 // (CheckFormat) is logged and Ranked's is used, the same on every machine.
 void Begin(int local_port, Format format);
@@ -246,6 +246,9 @@ struct PortEnd
   // A match on the clock (time, coin): the game's own place by its score (gmResultInfo), 1 =
   // first; 0 in a stock match, which places by stocks.
   u8 score_place = 0;
+  // A stock match's time-out with this player over the rules' ledge grab limit: their side ranks
+  // below every side still in that has nobody over it.
+  bool over_ledge_grabs = false;
 };
 struct Outcome
 {

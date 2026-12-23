@@ -112,6 +112,8 @@ pub fn default_match_rules() -> Value {
         "scoreDisplay": false,
         "damageGauge": true,
         "mkStageClause": false,
+        "icsFdClause": false,
+        "ledgeGrabLimit": 0,
         "stockControl": false,
         "special": {},
         "staminaType": 1,
@@ -196,13 +198,16 @@ pub fn ruleset_for_server(r: &Value) -> Result<Value, IpcError> {
         let what = if rules.is_some() { "null" } else { "undefined" };
         return Err(IpcError::named("TypeError", format!("Cannot destructure property 'special' of 'r.rules' as it is {what}.")));
     };
-    // const { special, staminaType, scoreDisplay, damageGauge, mkStageClause, ...rules } = r.rules;
+    // const { special, staminaType, scoreDisplay, damageGauge, mkStageClause, icsFdClause, ledgeGrabLimit, ...rules } =
+    //   r.rules;
     let mut out_rules = spread(rules);
     let special = out_rules.shift_remove("special");
     let stamina_type = out_rules.shift_remove("staminaType");
     let score_display = out_rules.shift_remove("scoreDisplay");
     let damage_gauge = out_rules.shift_remove("damageGauge");
     let mk_stage_clause = out_rules.shift_remove("mkStageClause");
+    let ics_fd_clause = out_rules.shift_remove("icsFdClause");
+    let ledge_grab_limit = out_rules.shift_remove("ledgeGrabLimit");
     let on = special_on(special.as_ref());
     if !on.is_empty() {
         out_rules.insert("special".to_owned(), Value::Object(on));
@@ -220,6 +225,12 @@ pub fn ruleset_for_server(r: &Value) -> Result<Value, IpcError> {
     }
     if let Some(mk_stage_clause) = mk_stage_clause.filter(|v| truthy(Some(v))) {
         out_rules.insert("mkStageClause".to_owned(), mk_stage_clause);
+    }
+    if let Some(ics_fd_clause) = ics_fd_clause.filter(|v| truthy(Some(v))) {
+        out_rules.insert("icsFdClause".to_owned(), ics_fd_clause);
+    }
+    if let Some(ledge_grab_limit) = ledge_grab_limit.filter(|v| truthy(Some(v))) {
+        out_rules.insert("ledgeGrabLimit".to_owned(), ledge_grab_limit);
     }
     // (`game` only when set, as the server writes it: P+'s rulesets and their hashes stay the same)
     let mut out = spread(r);
@@ -282,6 +293,8 @@ mod tests {
                 "scoreDisplay": false,
                 "damageGauge": true,
                 "mkStageClause": false,
+                "icsFdClause": false,
+                "ledgeGrabLimit": 0,
                 "stockControl": false,
                 "special": {},
                 "staminaType": 1,
@@ -310,6 +323,14 @@ mod tests {
         assert!(plain["rules"].get("mkStageClause").is_none());
         let mk = weekly(json!({ "mkStageClause": true }), json!({}));
         assert_eq!(ruleset_for_server(&mk).unwrap()["rules"]["mkStageClause"], true);
+        // The Ice Climbers clause and the ledge grab limit, the same: only when on.
+        assert!(plain["rules"].get("icsFdClause").is_none() && plain["rules"].get("ledgeGrabLimit").is_none());
+        let vb = weekly(json!({ "icsFdClause": true, "ledgeGrabLimit": 30 }), json!({}));
+        let sent = ruleset_for_server(&vb).unwrap();
+        assert_eq!((sent["rules"]["icsFdClause"].clone(), sent["rules"]["ledgeGrabLimit"].clone()), (json!(true), json!(30)));
+        let off = weekly(json!({ "icsFdClause": false, "ledgeGrabLimit": 0 }), json!({}));
+        let sent = ruleset_for_server(&off).unwrap();
+        assert!(sent["rules"].get("icsFdClause").is_none() && sent["rules"].get("ledgeGrabLimit").is_none());
     }
 
     #[test]

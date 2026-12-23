@@ -536,6 +536,50 @@ TEST_F(HostPadReadTest, APassIsCheckedAgainstTheReadItsUpdateLowGCTook)
   EXPECT_EQ(stats.decode_mismatched, 1u);
 }
 
+// Bug report #986: the poll can also come inside updateLowGC, after PADRead took the port's read
+// from the SI (the other ports, updateLowGC's own work). The pad alarm and the polls run at the
+// same rate, so once they meet there they do for many frames: the player's stick moved for 10 of
+// them and the decode was off, two frames more input delay for the rest of the match.
+TEST_F(HostPadReadTest, APollInsideUpdateLowGCIsNotThePass)
+{
+  auto& memory = m_system.GetMemory();
+  auto& ct = m_system.GetCoreTiming();
+  Gprb::SetHostPadsScheduled(true);
+  Gprb::TakeHostPadReadStats();
+  Gprb::HostPadOriginReported(0, 0x80, 0x80, 0x80, 0x80, 0, 0);
+  const auto poll = [&](u8 stick_x) {
+    GCPadStatus st = Pad(PAD_BUTTON_B);
+    st.stickX = stick_x;
+    Harness::Internal::PadSet(0, st);
+    std::this_thread::sleep_for(2ms);
+    ct.ResetThrottleToNow();
+    Read();
+    return st;
+  };
+  const auto pass = [&](const GCPadStatus& st) {
+    std::array<u8, Gprb::Addr::PAD_STRIDE> slot{};
+    Gprb::HostDecodePadSlot(st, {0x80, 0x80, 0x80, 0x80, 0, 0}, 0, slot.data());
+    memory.CopyToEmu(Gprb::Addr::PAD_STATUS, slot.data(), slot.size());
+    Gprb::PadsOnPadThreadUpdated(m_system);
+  };
+  // More frames than turn the decode off (10), the stick moving at every poll.
+  for (int i = 0; i < 20; ++i)
+  {
+    const GCPadStatus taken = poll(static_cast<u8>(130 + 4 * i));
+    Gprb::HostPadTaken(0);                    // PADRead: the port's input register
+    poll(static_cast<u8>(132 + 4 * i));       // the poll, still in updateLowGC
+    Gprb::PadsOnPadRead();                    // updateLowGC returns
+    pass(taken);
+  }
+  const Gprb::HostPadReadStats stats = Gprb::TakeHostPadReadStats();
+  EXPECT_EQ(stats.decode_checked, 20u);
+  EXPECT_EQ(stats.decode_mismatched, 0u);
+  EXPECT_EQ(stats.pass_older, 20u);
+  std::array<u8, Gprb::Addr::PAD_STRIDE> pad{};
+  std::chrono::steady_clock::time_point at{};
+  EXPECT_TRUE(Gprb::PadsHostDecoded(0, &pad, &at));
+}
+
 // Bug report #182: in a match whose pause is off (Ranked, Teams) P+'s "Hold Start to Pause v3"
 // (a hook at 0x801E6D24 on the pad read's store of the buttons) takes a held START out of the
 // read until the channel's hold timer reaches 50, and the plugin sets the timers back to 0 every

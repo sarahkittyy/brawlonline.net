@@ -2,8 +2,8 @@ use crate::kysely::{Expr, SelectQueryBuilder};
 use crate::sqlite::{Param, Statement};
 
 use super::types::{
-    DateFilter, DurationFilter, GameFilter, GameModeFilter, MatchupFilter, PlayerFilter, RankedFilter, ReplayFilter,
-    SessionFilter, StageFilter, TeamsFilter, TextSearchFilter, STADIUM_GAME_MODES,
+    DateFilter, DurationFilter, FileNameFilter, GameFilter, GameModeFilter, MatchupFilter, PlayerFilter, RankedFilter,
+    ReplayFilter, SessionFilter, StageFilter, TeamsFilter, TextSearchFilter, STADIUM_GAME_MODES,
 };
 
 /// Duration offset in frames.
@@ -47,6 +47,7 @@ fn apply_filter(query: SelectQueryBuilder, filter: &ReplayFilter) -> SelectQuery
         ReplayFilter::Ranked(filter) => apply_ranked_filter(query, filter),
         ReplayFilter::Teams(filter) => apply_teams_filter(query, filter),
         ReplayFilter::Session(filter) => apply_session_filter(query, filter),
+        ReplayFilter::FileName(filter) => apply_file_name_filter(query, filter),
         ReplayFilter::Game(filter) => apply_game_filter(query, filter),
         ReplayFilter::Unknown => query,
     }
@@ -397,6 +398,11 @@ fn apply_session_filter(query: SelectQueryBuilder, filter: &SessionFilter) -> Se
         ]));
     }
     query.where_(Expr::in_list("game.session_id", "in", session_ids()))
+}
+
+fn apply_file_name_filter(query: SelectQueryBuilder, filter: &FileNameFilter) -> SelectQueryBuilder {
+    let operator = if truthy(filter.negate) { "not in" } else { "in" };
+    query.where_(Expr::in_list("file.name", operator, filter.file_names.iter().map(|name| Param::text(name.as_str())).collect()))
 }
 
 /// Apply teams filter to query

@@ -1,13 +1,15 @@
 # Skins page: a page of its own for browsing, and a preview without Dolphin
 
-Status: design, mockups and a renderer prototype, 2026-12-21 (board card 2231). Nothing is built in the launcher
-yet. It builds on branch `skins` (d6fc15c00) and its docs there: `docs/design/skins.md` (the page and the Dolphin
+Status: the page (§2, step 1 of §5) is built, 2026-12-22 (board card 2343); what it is now is in
+`skins-library.md` §6. The viewer without Dolphin (§3) and the ranged fetches are not: a skin's page has the live
+Dolphin preview, started by a button, and texture packs are the page's third tab. Design, mockups and a renderer
+prototype are of 2026-12-21 (board card 2231). It builds on branch `skins` (d6fc15c00) and its docs there: `docs/design/skins.md` (the page and the Dolphin
 preview), `skins-library.md` (installing, checks, thumbnails) and `skins-sync.md` (skins online).
 
 The first version of the feature is the player's own skins only (branch `skins-client`, `skins-library.md`; board
 card 2305). For it, this design loses what belongs to the catalog: the Requests tab, the Brawl Online source, the
 globe mark, Show Skins and Skin Cache. `skins-sync.md` and the catalog itself are on branch `skins`. Without those
-two settings Settings > Skins would hold only Project+ HD textures, so where they go is open.
+two settings Settings > Skins would hold only Project+ HD textures, so they are a tab of the page.
 
 Mockups, data and the prototype are not in git:
 - `run/design/skins-browse/skins.html` (`?v=browse|picker|detail|downloaded`; `render.sh` writes `out/*.png`),
@@ -49,7 +51,7 @@ A filter row, then a grid.
   icons. All lists every fighter's skins: GameBanana's parent category Costumes (10131, 1,526 mods on 2026-12-21)
   instead of one fighter's category. That category also holds costumes for fighters from other builds (Cloud),
   so only P+ fighters' subcategories are shown.
-- **Source**: Brawl Online / GameBanana / Brawl Mart, as now.
+- **Source**: Brawl Online / GameBanana.
 - **Sort**: Newest, as now (the listing's Popular sort needs its word reviewed before it shows).
 - **Search**: GameBanana's `apiv11/Util/Search/Results?_sModelName=Mod&_idGameRow=5678&_sSearchString=` (checked:
   "shrek" answers Human Shrek, Shrek, Puss in Boots). `Mod/Index` ignores `_sSearchString`.
@@ -57,7 +59,7 @@ A filter row, then a grid.
 The grid has 3 columns at the default window and adds columns as the page widens (minimum card width 220 px).
 A card shows a 16:9 picture, the name, the author, the likes and who sees the skin. The person icon means only you
 see it (an outside site's skin). The globe means everyone in the match sees it (a Brawl Online catalog skin).
-GameBanana and Brawl Mart cards use the site's own screenshots, which is what their authors chose to show. Hovering
+GameBanana's cards use the site's own screenshots, which is what their authors chose to show. Hovering
 a card steps through its screenshots and shows Install. Catalog cards show our render (§3). The list loads a page
 at a time as it scrolls, as now.
 
@@ -67,9 +69,9 @@ Clicking a card opens the skin's page in place, with a back arrow to the list.
 
 - **Left**: the viewer. It shows the costume in 3D in its idle animation: drag to turn, a pause button and a turn
   button. Under it is a strip with the 3D view first, then the site's screenshots.
-- **Right**: the name, the author, the likes, Install and Open in your browser. Under them is the list of the
-  mod's costumes, each with its render and its verdict: the person icon, the globe, or the block icon with
-  "Can't be used with this fighter."
+- **Right**: the name (a link to the mod's page, with the open icon beside it), the author (a link to theirs), the
+  likes and Install. Under them is the list of the mod's costumes, each with its render and its verdict: the person
+  icon, the globe, or the block icon with "Can't be used with this fighter."
 
 To show 3D and verdicts before Install, the page needs a costume's bytes, not the whole archive. The curator idea
 in research/09-skins.md §12 applies here. Read the zip's central directory with an HTTP Range request
