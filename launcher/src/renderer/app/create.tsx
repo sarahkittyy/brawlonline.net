@@ -42,7 +42,7 @@ import { CreateAppMessages as Messages } from "./create.messages";
 import { BetaBadge, OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
 import { ShellMessages } from "./shell/shell.messages";
 
-const CosmeticsPage = () => <SkinsPage launch={<HomeLaunchButton />} />;
+const SkinsRoute = () => <SkinsPage launch={<HomeLaunchButton />} />;
 
 export function createApp({ services }: { services: Services }): {
   App: React.ComponentType;
@@ -97,7 +97,7 @@ export function createApp({ services }: { services: Services }): {
       // docs/design/skins.md: costume previews rendered by the game, the Project+ HD textures.
       subpath: "skins",
       title: () => Messages.skins(),
-      Component: CosmeticsPage,
+      Component: SkinsRoute,
       Icon: CheckroomOutlinedIcon,
       Badge: BetaBadge,
     },
