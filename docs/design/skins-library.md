@@ -71,8 +71,9 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
   extra slots in the plugin and the core has 64 entries (§8), and an extra slot missing from it would go to the
   opponent as it is. `set_enabled` and `set_replace` refuse one more; `place` stops there too.
 - The file number is one the card does not use for that fighter: no Fit file, not in its list,
-  and not in its companions' lists. Numbers start at 50 and go up to 99. Two fighters are
-  different:
+  and not in its companions' lists. Numbers start at 50 and go up to 99, without 61 and 62: Project+ loads
+  the hidden costumes AltR and AltZ by those (`AltCostume.asm`), so until 2026-12-23 a fighter's 12th and 13th
+  skins showed as them. Two fighters are different:
   - **Wario**: 6..11 when the base is the classic suit, otherwise 48..99 without numbers where
     n % 16 == 15.
   - **Game & Watch**: one model per range of numbers, so a whole free range (30 or 40) is used,

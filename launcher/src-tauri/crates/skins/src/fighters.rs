@@ -126,6 +126,10 @@ pub fn missing_from(build: &str) -> &'static [u8] {
     }
 }
 
+/// The numbers Project+ loads its hidden costumes by, whoever the fighter: 61 is `Fit<Name>AltR.pac` and 62
+/// `AltZ.pac` (its AltCostume.asm), never a numbered file.
+const HIDDEN_COSTUMES: [u32; 2] = [61, 62];
+
 /// The file numbers a skin of `kind` may be loaded as, best first, given the number of the slot it
 /// stands for (`base_no`). Numbers above 99 have three digits, which P+'s names don't (its
 /// `_IDs and Info.txt`: "no later than 0x62-0x63").
@@ -135,12 +139,13 @@ pub fn missing_from(build: &str) -> &'static [u8] {
 /// - Game & Watch has one model per range of numbers (costume_slots.rs): a skin is the model of a
 ///   range the card has no file for, 30-39 (file 02) or 40 on (file 03), so two at most.
 /// - The rest from 50: P+ and the disc use 0-41.
+/// - Never one of [`HIDDEN_COSTUMES`]: the skin's slot would show that costume.
 pub fn candidate_numbers(kind: u32, base_no: u32) -> Vec<u32> {
     match kind as u8 {
         WARIO if (6..=11).contains(&base_no) => (6..=11).collect(),
-        WARIO => (48..=99).filter(|n| n % 16 != 15).collect(),
+        WARIO => (48..=99).filter(|n| n % 16 != 15 && !HIDDEN_COSTUMES.contains(n)).collect(),
         GAME_WATCH => vec![30, 40],
-        _ => (50..=99).collect(),
+        _ => (50..=99).filter(|n| !HIDDEN_COSTUMES.contains(n)).collect(),
     }
 }
 
@@ -167,5 +172,15 @@ mod tests {
         let biker = candidate_numbers(0x17, 0);
         assert!(!biker.contains(&63) && !biker.contains(&47) && biker.contains(&48));
         assert_eq!(candidate_numbers(0, 0).first(), Some(&50));
+    }
+
+    #[test]
+    fn no_skin_has_the_number_of_a_hidden_costume() {
+        for kind in preview_kinds() {
+            let numbers = candidate_numbers(u32::from(kind), 0);
+            assert!(!numbers.contains(&61) && !numbers.contains(&62), "{kind:#x}");
+        }
+        // The 12th and 13th skins of a fighter go past them.
+        assert_eq!(candidate_numbers(1, 0)[10..13], [60, 63, 64]);
     }
 }
