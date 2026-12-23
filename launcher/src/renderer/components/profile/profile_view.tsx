@@ -16,6 +16,7 @@ import { RankBadge } from "@/components/rank_badge/rank_badge";
 import { RankBadgeMessages } from "@/components/rank_badge/rank_badge.messages";
 import { TwitchStreamPanel } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
+import { useDiscordLink, useDiscordLinkActions } from "@/lib/discord/use_discord_link";
 import { formatPosition, formatRating, HIDDEN_RATING } from "@/lib/ranked_format";
 import { useTwitchActions, useTwitchLink } from "@/lib/twitch/use_twitch";
 import { validateDisplayName } from "@/lib/validate/validate";
@@ -476,7 +477,11 @@ const SocialsRow = ({ socials, onCopyText }: { socials: ProfileSocial[]; onCopyT
   </div>
 );
 
-/** Edit mode: each platform's logo and a text box (username, @username or link); leaving it or Enter saves it, blank removes it. */
+/**
+ * Edit mode: each platform's logo and a text box (username, @username or link); leaving it or Enter saves it, blank
+ * removes it. Twitch and Discord are connected, never typed (docs/design/twitch-live.md, coins-backend.md): anyone could
+ * type anyone's.
+ */
 const SocialsEditor = ({
   socials,
   save,
@@ -488,9 +493,10 @@ const SocialsEditor = ({
 }) => (
   <div className={styles.socialsEditor} data-testid="profile-socials-editor">
     {SOCIAL_PLATFORMS.map(({ platform, name, placeholder }) =>
-      // Twitch is connected, never typed (docs/design/twitch-live.md): anyone could type anyone's.
       platform === "twitch" ? (
         <TwitchField key={platform} name={name} glow={twitchGlow} />
+      ) : platform === "discord" ? (
+        <DiscordField key={platform} name={name} />
       ) : (
         <SocialField
           key={platform}
@@ -553,39 +559,66 @@ const SocialField = ({
 };
 
 /**
- * Edit mode's Twitch row, in the other rows' shape (the logo, then a box as wide as their text boxes): Connect account,
- * which opens Twitch's sign-in, or the connected account with Disconnect. No row while the server can't connect one.
+ * Edit mode's row of an account that is connected, in the other rows' shape (the logo, then a box as wide as their text
+ * boxes): Connect account, which opens the platform's sign-in, or the connected account with Disconnect.
  */
+const ConnectField = ({
+  platform,
+  name,
+  linked,
+  actions,
+  glow = false,
+}: {
+  platform: SocialPlatform;
+  name: string;
+  /** The connected account's name, null for none. */
+  linked: string | null;
+  actions: { connect: () => Promise<void>; disconnect: () => Promise<void>; waiting: boolean };
+  glow?: boolean;
+}) => (
+  <div className={styles.socialField} title={name}>
+    <SocialIcon platform={platform} size={18} />
+    {linked != null ? (
+      <div className={clsx(styles.socialInput, styles.socialLinked)} data-testid={`${platform}-connected`}>
+        <span className={styles.socialLinkedName}>{linked}</span>
+        <button type="button" className={styles.socialBoxAction} onClick={() => void actions.disconnect()}>
+          {TwitchMessages.disconnect()}
+        </button>
+      </div>
+    ) : (
+      <button
+        type="button"
+        className={clsx(styles.socialInput, styles.socialConnect, glow && styles.socialConnectGlow)}
+        onClick={() => void actions.connect()}
+        disabled={actions.waiting}
+        data-testid={`${platform}-connect`}
+      >
+        {actions.waiting && <CircularProgress size={11} color="inherit" />}
+        {TwitchMessages.connectAccount()}
+      </button>
+    )}
+  </div>
+);
+
+/** Edit mode's Twitch row. No row while the server can't connect one. */
 const TwitchField = ({ name, glow }: { name: string; glow: boolean }) => {
   const link = useTwitchLink();
-  const { connect, disconnect, waiting } = useTwitchActions();
-  if (!link?.available) {
-    return null;
-  }
-  return (
-    <div className={styles.socialField} title={name}>
-      <SocialIcon platform="twitch" size={18} />
-      {link.linked ? (
-        <div className={clsx(styles.socialInput, styles.socialLinked)} data-testid="twitch-connected">
-          <span className={styles.socialLinkedName}>{link.linked.login}</span>
-          <button type="button" className={styles.socialBoxAction} onClick={() => void disconnect()}>
-            {TwitchMessages.disconnect()}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className={clsx(styles.socialInput, styles.socialConnect, glow && styles.socialConnectGlow)}
-          onClick={() => void connect()}
-          disabled={waiting}
-          data-testid="twitch-connect"
-        >
-          {waiting && <CircularProgress size={11} color="inherit" />}
-          {TwitchMessages.connectAccount()}
-        </button>
-      )}
-    </div>
-  );
+  const actions = useTwitchActions();
+  return link?.available ? (
+    <ConnectField platform="twitch" name={name} linked={link.linked?.login ?? null} actions={actions} glow={glow} />
+  ) : null;
+};
+
+/**
+ * Edit mode's Discord row, as Twitch's. A username typed before Discord could be connected stays on the profile until
+ * the player connects.
+ */
+const DiscordField = ({ name }: { name: string }) => {
+  const link = useDiscordLink();
+  const actions = useDiscordLinkActions();
+  return link?.available ? (
+    <ConnectField platform="discord" name={name} linked={link.linked?.username ?? null} actions={actions} />
+  ) : null;
 };
 
 /** The profile's web page: its address (opens in the browser) and a copy button. */

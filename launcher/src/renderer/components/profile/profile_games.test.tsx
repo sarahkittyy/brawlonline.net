@@ -53,6 +53,7 @@ vi.mock("@/services", () => ({
       updateProfile,
       fetchTwitchLink: async () => ({ available: false, linked: null, handle: null }),
       fetchTwitchStreams: async () => [],
+      fetchDiscordLink: async () => ({ available: false, linked: null }),
     },
   }),
 }));

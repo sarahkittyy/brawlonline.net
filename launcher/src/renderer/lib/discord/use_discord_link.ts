@@ -11,7 +11,7 @@ import { useServices } from "@/services";
 /**
  * The logged-in player's Discord connection, made through Discord's own sign-in (docs/design/coins-backend.md), as
  * Twitch's is (lib/twitch/use_twitch.ts): Connect opens the sign-in in the browser, and the connection is read every
- * few seconds until it shows.
+ * few seconds until it shows. The profile shows the connected account.
  */
 
 /** While a connect waits for Discord's sign-in in the browser, the connection is read this often. */
@@ -27,9 +27,10 @@ const useConnectWait = create(
   })),
 );
 
-/** The logged-in player's Discord connection (undefined until read, and while logged out). */
+/** The logged-in player's Discord connection (undefined until read, and while logged out). Once connected, the profile is read again. */
 export const useDiscordLink = (): DiscordLink | undefined => {
   const { backendService } = useServices();
+  const queryClient = useQueryClient();
   const uid = useAccount((s) => s.user?.uid);
   const since = useConnectWait((s) => s.since);
   const stop = useConnectWait((s) => s.stop);
@@ -49,12 +50,13 @@ export const useDiscordLink = (): DiscordLink | undefined => {
     }
     if (linked) {
       stop();
+      void queryClient.invalidateQueries({ queryKey: ["profile", uid] });
       return;
     }
     const left = since + CONNECT_WAIT_MS - Date.now();
     const timer = setTimeout(stop, Math.max(0, left));
     return () => clearTimeout(timer);
-  }, [since, linked, stop]);
+  }, [since, linked, stop, queryClient, uid]);
   return data;
 };
 
@@ -84,6 +86,7 @@ export const useDiscordLinkActions = () => {
         showError(err);
       } finally {
         await queryClient.invalidateQueries({ queryKey: ["discordLink", uid] });
+        await queryClient.invalidateQueries({ queryKey: ["profile", uid] });
       }
     },
   };

@@ -465,12 +465,17 @@ pub async fn update(
 pub type Cleared = Vec<(&'static str, String)>;
 
 /// Empties the account's social media accounts (`pp-admin user clear-socials`, the launcher admin's
-/// rename box), in the caller's transaction: every handle on its profile and its Twitch connection. Answers what it removed, the
-/// connected Twitch login as `twitch` (a typed Twitch handle as `twitch-typed` when it differs).
+/// rename box), in the caller's transaction: every handle on its profile and its Twitch and Discord
+/// connections. Answers what it removed, a connected account as `twitch` or `discord` (a typed one
+/// as `twitch-typed` or `discord-typed` when it differs).
 /// The live list drops a stream at its next refresh, or at once through [`crate::twitch::forget`].
 pub async fn clear_socials(tx: &mut sqlx::PgConnection, uid: Uuid) -> sqlx::Result<Cleared> {
     let stored = profile_row(&mut *tx, uid).await?;
-    let linked: Option<String> = sqlx::query_scalar("DELETE FROM twitch_links WHERE uid = $1 RETURNING login")
+    let twitch: Option<String> = sqlx::query_scalar("DELETE FROM twitch_links WHERE uid = $1 RETURNING login")
+        .bind(uid)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let discord: Option<String> = sqlx::query_scalar("DELETE FROM discord_links WHERE uid = $1 RETURNING username")
         .bind(uid)
         .fetch_optional(&mut *tx)
         .await?;
@@ -484,15 +489,17 @@ pub async fn clear_socials(tx: &mut sqlx::PgConnection, uid: Uuid) -> sqlx::Resu
     .await?;
     let mut cleared = Cleared::new();
     for (p, h) in Platform::ALL.into_iter().zip(stored.handles) {
-        if p == Platform::Twitch {
-            if let Some(l) = &linked {
-                cleared.push(("twitch", l.clone()));
-            }
-            if let Some(h) = h.filter(|h| Some(h) != linked.as_ref()) {
-                cleared.push(("twitch-typed", h));
-            }
-        } else if let Some(h) = h {
-            cleared.push((p.key(), h));
+        let (linked, typed_key) = match p {
+            Platform::Twitch => (twitch.as_ref(), "twitch-typed"),
+            // A Discord username typed with no connection is what the profile showed.
+            Platform::Discord if discord.is_some() => (discord.as_ref(), "discord-typed"),
+            _ => (None, p.key()),
+        };
+        if let Some(l) = linked {
+            cleared.push((p.key(), l.clone()));
+        }
+        if let Some(h) = h.filter(|h| Some(h) != linked) {
+            cleared.push((typed_key, h));
         }
     }
     Ok(cleared)
@@ -506,11 +513,22 @@ pub async fn socials_of(pool: &PgPool, uid: Uuid) -> sqlx::Result<Vec<Social>> {
 
 /// The stored handles as a profile shows them. Twitch is the connected account only
 /// (docs/design/twitch-live.md): anyone can type anyone's handle, so a typed one is kept only as
-/// the launcher's hint to connect and never shown.
+/// the launcher's hint to connect and never shown. Discord is the connected account too
+/// ([`crate::discord_link`]), else the username typed before it could be connected: that one stays
+/// until its player connects.
 async fn shown_socials(pool: &PgPool, uid: Uuid, mut handles: [Option<String>; 6]) -> sqlx::Result<Vec<Social>> {
     if let Some(i) = Platform::ALL.iter().position(|p| *p == Platform::Twitch) {
         handles[i] =
             sqlx::query_scalar("SELECT login FROM twitch_links WHERE uid = $1").bind(uid).fetch_optional(pool).await?;
+    }
+    if let Some(i) = Platform::ALL.iter().position(|p| *p == Platform::Discord) {
+        let linked: Option<String> = sqlx::query_scalar("SELECT username FROM discord_links WHERE uid = $1")
+            .bind(uid)
+            .fetch_optional(pool)
+            .await?;
+        if linked.is_some() {
+            handles[i] = linked;
+        }
     }
     Ok(Platform::ALL.into_iter().zip(handles).filter_map(|(p, h)| Some(Social::of(p, h?))).collect())
 }

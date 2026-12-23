@@ -356,7 +356,7 @@ enum BugCmd {
 enum UserCmd {
     List,
     /// Every account with a connect code and not banned, one JSON object a line: uid, code, name
-    /// and the Discord username on its profile (or null). The agent board's `@` autocomplete for
+    /// and the Discord username its profile shows, connected or typed (or null). The agent board's `@` autocomplete for
     /// patch notes reads it (docs/design/changelog.md, "Mentions").
     Directory,
     Show {
@@ -1171,8 +1171,8 @@ async fn main() -> anyhow::Result<()> {
         }
         Cmd::User(UserCmd::Directory) => {
             let rows: Vec<(uuid::Uuid, String, String, Option<String>)> = sqlx::query_as(
-                "SELECT u.uid, u.connect_code, u.display_name, NULLIF(p.discord, '')
-                   FROM users u LEFT JOIN profiles p ON p.uid = u.uid
+                "SELECT u.uid, u.connect_code, u.display_name, COALESCE(l.username, NULLIF(p.discord, ''))
+                   FROM users u LEFT JOIN profiles p ON p.uid = u.uid LEFT JOIN discord_links l ON l.uid = u.uid
                   WHERE u.connect_code IS NOT NULL AND (u.banned_until IS NULL OR u.banned_until <= now())
                   ORDER BY u.created_at",
             )

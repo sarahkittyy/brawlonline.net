@@ -867,7 +867,7 @@
   display: flex;
 }
 
-/* Edit mode's Twitch row (profile_view.tsx TwitchField): a box shaped as the text boxes above and below it. Not
+/* Edit mode's Twitch and Discord rows (profile_view.tsx ConnectField): a box shaped as the text boxes above and below it. Not
    connected, the whole box is Connect account; connected, the account with Disconnect at its right. */
 .socialConnect,
 .socialLinked {

@@ -31,11 +31,13 @@ Table `discord_links` (migration 0067): `uid` (primary key), `discord_id` (the s
 account per Discord account: connecting a Discord account that another account had moves it (that account loses
 it), as Twitch's does. Coins never move with it.
 
-The profile's typed Discord username (`profiles.discord`) and how profiles show Discord are unchanged: a
-connection neither fills nor replaces it. (For Twitch the profile shows only the connected account; whether
-Discord does the same is open.) `pp-admin user clear-socials` does not remove a Discord connection.
+Profiles show the connected Discord account. A username typed before Discord could be connected
+(`profiles.discord`) is still shown until its player connects; connecting empties it, so disconnecting leaves no
+Discord on the profile. (Twitch differs: a typed handle is never shown.) `pp-admin user clear-socials` removes the
+connection with the rest, as Twitch's.
 
-Launcher: Settings > Social > Discord has a Discord row while the server can connect (`available`): Connect
+Launcher: the profile's edit mode has a Discord row in place of its text box, the same as Twitch's (Connect account,
+or the connected username and Disconnect; `components/profile/profile_view.tsx`), and Settings > Social > Discord has a Discord row while the server can connect (`available`): Connect
 account, or the connected username and Disconnect, as Twitch's row and with its words (no new text). Connecting
 opens the address in the browser and reads `GET /v1/me/discord` every 3 s for up to 5 minutes until the account
 shows (`renderer/lib/discord/use_discord_link.ts`, `pages/settings/social_settings/discord_connection.tsx`; IPC

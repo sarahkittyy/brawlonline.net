@@ -1,7 +1,8 @@
 //! Discord connect (docs/design/coins-backend.md) against a stand-in for Discord: the sign-in
 //! address, connecting through the code, the token revoked, a refused sign-in, a state used once,
-//! moving a Discord account to another Brawl Online account, the profile's typed Discord username
-//! left alone, disconnecting, and 503 without Discord's keys.
+//! moving a Discord account to another Brawl Online account, the profile showing the connected
+//! account in place of a typed username (which stays until then), disconnecting, and 503 without
+//! Discord's keys.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -76,6 +77,14 @@ async fn fake_discord() -> (String, Shared) {
     (format!("http://{addr}"), seen)
 }
 
+/// The Discord username `uid`'s profile shows, null for none.
+async fn shown(stack: &Stack, uid: &str) -> Value {
+    let (st, p) = stack.get(&format!("/v1/profiles/{uid}"), None).await;
+    assert_eq!(st, 200, "{p}");
+    let socials = p["socials"].as_array().unwrap();
+    socials.iter().find(|s| s["platform"] == "discord").map_or(Value::Null, |s| s["handle"].clone())
+}
+
 /// A fresh connect's `state` for `session`.
 async fn connect_state(stack: &Stack, session: &str) -> String {
     let (st, body) = stack.post("/v1/me/discord/connect", Some(session), json!({})).await;
@@ -96,7 +105,7 @@ async fn a_player_connects_their_discord_account() {
     let (discord, seen) = fake_discord().await;
     let stack = Stack::start(StackOptions { discord_url: Some(discord.clone()), ..Default::default() }).await.unwrap();
     let (session, user) = stack.create_player("knux@x.test", "Knuckles", "KNUX").await;
-    // A typed Discord username on the profile, which connecting leaves alone.
+    // A Discord username typed on the profile, which stays until its player connects.
     let (st, body) = stack.put("/v1/me/profile", Some(&session), json!({"socials": {"discord": "typed.knux"}})).await;
     assert_eq!(st, 200, "{body}");
     let (st, me) = stack.get("/v1/me/discord", Some(&session)).await;
@@ -127,6 +136,9 @@ async fn a_player_connects_their_discord_account() {
     assert_eq!(callback(&stack, &bad, "nope", "").await.0, 502);
     assert_eq!(callback(&stack, "made-up", "good", "").await.0, 400);
     assert_eq!(stack.get("/v1/me/discord", Some(&session)).await.1["linked"], Value::Null);
+    let (st, _) = stack.delete("/v1/me/discord", Some(&session)).await;
+    assert_eq!(st, 204);
+    assert_eq!(shown(&stack, &user.uid).await, "typed.knux", "not connected: the typed username stays");
 
     // Discord sends the player back with the code: connected, once, the token revoked.
     let (st, text) = callback(&stack, &state, "good", "").await;
@@ -140,9 +152,7 @@ async fn a_player_connects_their_discord_account() {
         json!({"id": "80351110224678912", "username": "knuckles", "globalName": "Knuckles",
                "avatar": "8342729096ea3675442027381ff50dfe"})
     );
-    let (_, profile) = stack.get(&format!("/v1/profiles/{}", user.uid), None).await;
-    let socials = profile["socials"].to_string();
-    assert!(socials.contains("typed.knux") && !socials.contains("\"knuckles\""), "the typed handle stays: {profile}");
+    assert_eq!(shown(&stack, &user.uid).await, "knuckles", "the connected account, not the typed username");
 
     // Connecting again with another Discord account replaces the first.
     let s = connect_state(&stack, &session).await;
@@ -150,13 +160,16 @@ async fn a_player_connects_their_discord_account() {
     let (_, me) = stack.get("/v1/me/discord", Some(&session)).await;
     assert_eq!(me["linked"]["id"], "90351110224678913");
     assert_eq!(me["linked"]["globalName"], Value::Null);
+    assert_eq!(shown(&stack, &user.uid).await, "tails");
 
     // The same Discord account connected from another Brawl Online account moves there.
-    let (session2, _) = stack.create_player("tails@x.test", "Tails", "TAIL").await;
+    let (session2, user2) = stack.create_player("tails@x.test", "Tails", "TAIL").await;
     let s = connect_state(&stack, &session2).await;
     assert_eq!(callback(&stack, &s, "other", "").await.0, 200);
     assert_eq!(stack.get("/v1/me/discord", Some(&session2)).await.1["linked"]["username"], "tails");
     assert_eq!(stack.get("/v1/me/discord", Some(&session)).await.1["linked"], Value::Null, "moved away");
+    assert_eq!(shown(&stack, &user2.uid).await, "tails");
+    assert_eq!(shown(&stack, &user.uid).await, Value::Null, "moved away, and the typed username is gone");
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM discord_links").fetch_one(&stack.pool).await.unwrap();
     assert_eq!(n, 1);
 
@@ -171,12 +184,14 @@ async fn a_player_connects_their_discord_account() {
     assert_eq!(callback(&stack, &s, "good", "").await.0, 403);
     assert_eq!(stack.get("/v1/me/discord", Some(&session)).await.1["linked"], Value::Null);
 
-    // Disconnected: gone, the profile's typed username still there.
+    // Disconnected: gone from the profile too, with a username an older launcher typed meanwhile.
+    let (st, body) = stack.put("/v1/me/profile", Some(&session2), json!({"socials": {"discord": "typed.tails"}})).await;
+    assert_eq!(st, 200, "{body}");
+    assert_eq!(shown(&stack, &user2.uid).await, "tails", "the connection is what shows");
     let (st, _) = stack.delete("/v1/me/discord", Some(&session2)).await;
     assert_eq!(st, 204);
     assert_eq!(stack.get("/v1/me/discord", Some(&session2)).await.1["linked"], Value::Null);
-    let (_, profile) = stack.get(&format!("/v1/profiles/{}", user.uid), None).await;
-    assert!(profile["socials"].to_string().contains("typed.knux"), "{profile}");
+    assert_eq!(shown(&stack, &user2.uid).await, Value::Null);
     stack.shutdown().await;
 }
 

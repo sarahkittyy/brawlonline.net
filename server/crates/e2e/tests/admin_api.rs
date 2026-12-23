@@ -268,6 +268,19 @@ async fn admins_lock_and_clear_socials() {
     let (st, body) = s.put("/v1/me/profile", Some(&alice), json!({"socials": {"discord": "alice.d"}})).await;
     assert_eq!((st, body["error"]["code"].as_str()), (403, Some("socials_locked")), "{body}");
 
+    // A connected Discord account is cleared as Twitch's is.
+    sqlx::query("INSERT INTO discord_links (uid, discord_id, username) VALUES ($1::uuid, '88', 'alice.real')")
+        .bind(&alice_json.uid)
+        .execute(&s.pool)
+        .await
+        .unwrap();
+    let (_, body) = s.get(&user, Some(&sarah)).await;
+    assert_eq!(body["socials"], json!([{"platform": "discord", "display": "alice.real"}]), "{body}");
+    let (st, body) = s.put(&user, Some(&sarah), json!({"clearSocials": true})).await;
+    assert_eq!((st, &body["socials"]), (200, &json!([])), "{body}");
+    let links: i64 = sqlx::query_scalar("SELECT count(*) FROM discord_links").fetch_one(&s.pool).await.unwrap();
+    assert_eq!(links, 0);
+
     // Unlocked: she sets them again.
     let (st, body) = s.put(&user, Some(&sarah), json!({"socialsLocked": false})).await;
     assert_eq!((st, &body["socialsLocked"]), (200, &json!(false)), "{body}");
@@ -278,6 +291,9 @@ async fn admins_lock_and_clear_socials() {
     assert_eq!(audits(&s, "user.unlock_socials").await.len(), 1);
     assert_eq!(
         audits(&s, "user.clear_socials").await,
-        vec![(actor, json!({"cleared": {"discord": "alice.d", "twitch": "alicetv"}}))]
+        vec![
+            (actor.clone(), json!({"cleared": {"discord": "alice.d", "twitch": "alicetv"}})),
+            (actor, json!({"cleared": {"discord": "alice.real"}})),
+        ]
     );
 }
