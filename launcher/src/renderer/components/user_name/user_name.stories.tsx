@@ -46,6 +46,7 @@ const badged: PlayerProfile = {
   link: null,
   ranked: {
     rank: { tier: "gold", division: 2 },
+    peakRank: { tier: "emerald", division: 3 },
     rating: 1523.44,
     setsPlayed: 54,
     setsToPlace: 0,

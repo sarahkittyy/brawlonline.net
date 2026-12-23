@@ -194,6 +194,25 @@ describe("profiles per game", () => {
     expect(fetchProfile).toHaveBeenLastCalledWith("them", "cobalt-1.34");
   });
 
+  it("hover card: the highest rank held after the rank", async () => {
+    RANKED[""].peakRank = { tier: "emerald", division: 1 };
+    try {
+      const view = render(
+        <QueryClientProvider client={client()}>
+          <ProfileGameContext.Provider value="">
+            <UserName user={{ uid: "them", displayName: "Sonder" }} />
+          </ProfileGameContext.Provider>
+        </QueryClientProvider>,
+      );
+      fireEvent.mouseOver(view.getByText("Sonder"));
+      const peak = await view.findByTestId("profile-peak", undefined, { timeout: 3000 });
+      expect(peak.textContent).toBe("(Peak:)");
+      expect(peak.querySelector("img")?.alt).toBe("Emerald 1");
+    } finally {
+      delete RANKED[""].peakRank;
+    }
+  });
+
   it("hover card: opens for the keyboard's focus, not for the controller's ring", async () => {
     const view = render(
       <QueryClientProvider client={client()}>

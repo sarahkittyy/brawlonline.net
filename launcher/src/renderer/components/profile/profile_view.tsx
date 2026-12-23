@@ -29,6 +29,7 @@ import type {
 } from "@/services/backend/types";
 
 import { CharacterIcon, useHasStockIcons } from "./character_icon";
+import { PeakRank } from "./peak_rank";
 import { CountryPicker, MainsPicker } from "./pickers";
 import { ProfileMessages as Messages } from "./profile.messages";
 import styles from "./profile.module.css";
@@ -144,15 +145,7 @@ export const ProfileView = React.memo(function ProfileView({
           )}
           <div className={styles.standing} data-testid="profile-standing">
             {standing}
-            {r.peakRank && (
-              <span className={styles.peak} data-testid="profile-peak">
-                ({Messages.peak()}
-                <span className={styles.peakBadge}>
-                  <RankBadge rank={r.peakRank} size="inline" />
-                </span>
-                )
-              </span>
-            )}
+            <PeakRank ranked={r} />
           </div>
         </div>
       </div>

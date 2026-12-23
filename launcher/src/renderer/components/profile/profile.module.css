@@ -743,6 +743,21 @@
   color: var(--text-secondary);
 }
 
+/* The rank and, when a higher one was held, "(Peak: [badge])", smaller than the dialog's. */
+.miniStanding {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.miniStanding .peak {
+  --rank-badge-inline-size: 16px;
+
+  height: 16px;
+  margin-left: 6px;
+  font-size: 12px;
+}
+
 .miniRating {
   color: var(--text-primary);
 }

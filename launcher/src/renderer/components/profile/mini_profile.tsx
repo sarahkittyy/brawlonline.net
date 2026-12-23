@@ -17,6 +17,7 @@ import { useTwitchStream } from "@/lib/twitch/use_twitch";
 import { useServices } from "@/services";
 
 import { CharacterIcon, useHasStockIcons } from "./character_icon";
+import { PeakRank } from "./peak_rank";
 import { ProfileMessages as Messages } from "./profile.messages";
 import styles from "./profile.module.css";
 import { ProfileGameContext, RankedGameDot, rankedGameOf } from "./ranked_games";
@@ -26,8 +27,8 @@ const CARD_MAINS = 8;
 
 /**
  * A name's hover card (docs/design/profiles.md §8): after a short pause on the name, a small profile floats beside it
- * (badge, the admin-given badges and name, code, flag, rank and rating, mains with an admin's custom main icon first,
- * the player's Twitch stream while they're live). The rank is of the game the player picked for their profile
+ * (badge, the admin-given badges and name, code, flag, rank, highest rank and rating, mains with an admin's custom
+ * main icon first, the player's Twitch stream while they're live). The rank is of the game the player picked for their profile
  * (§11, Project+ until they pick), or of the leaderboard's game on the leaderboard (ProfileGameContext); that game's
  * picture, in a circle, is at the bottom right of the profile part (the mains' row, else the rank's), above the stream. The profile is fetched the first time and kept a few minutes, as
  * the profile dialog's.
@@ -116,12 +117,13 @@ export const MiniProfile = ({ uid, game = null }: { uid: string; game?: string |
         </div>
       </div>
       <div className={styles.miniRank}>
-        <span>
+        <span className={styles.miniStanding}>
           {r.rank
             ? RankBadgeMessages.rankName(r.rank)
             : placing
             ? Messages.placing(r.setsToPlace)
             : Messages.notRanked()}
+          <PeakRank ranked={r} />
         </span>
         <span className={styles.miniRankEnd}>
           {(r.rating != null || r.setsPlayed > 0) && (

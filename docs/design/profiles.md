@@ -174,6 +174,6 @@ A profile shows the Ranked of every game with a ladder, not Project+'s alone. Sa
 
 ## 12. Highest rank (2026-12-22)
 
-A profile (the launcher's dialog and the web page) shows the highest rank the player has held in that game's Ranked after the rank: "Gold 1 (Peak: [badge])", the peak's name on hover. It shows only when it is above the rank now, and never while placing. The rank a player first places at counts.
+A profile (the launcher's dialog, a name's hover card and the web page) shows the highest rank the player has held in that game's Ranked after the rank: "Gold 1 (Peak: [badge])", the peak's name on hover. It shows only when it is above the rank now, and never while placing. The rank a player first places at counts.
 
-`ranked.peakRank` in `GET /v1/profiles/<id>` is the highest `rank_after` in the player's `rating_events` for the game, null unless it is above `rank`. Nothing is stored for it, so a voided set or a cutoff change corrects it too. The link preview and the hover card don't have it.
+`ranked.peakRank` in `GET /v1/profiles/<id>` is the highest `rank_after` in the player's `rating_events` for the game, null unless it is above `rank`. Nothing is stored for it, so a voided set or a cutoff change corrects it too. The link preview doesn't have it.
