@@ -108,19 +108,19 @@ export const ipc_skinsClearCache = makeEndpoint.main("skins_clearCache", <EmptyP
 
 export const ipc_skinsListing = makeEndpoint.main(
   "skins_listing",
-  <{ kind: number | null; search: string; page: number; sort: ListingSort; source: ListingSource }>_,
+  <{ kind: number | null; search: string; page: number; sort: ListingSort }>_,
   <{ page: ListingPage }>_,
 );
 
 export const ipc_skinsListingLook = makeEndpoint.main(
   "skins_listingLook",
-  <{ source: ListingSource; id: string; name: string; author?: string }>_,
+  <{ id: string; name: string; author?: string }>_,
   <LookedMod>_,
 );
 
 export const ipc_skinsListingInstall = makeEndpoint.main(
   "skins_listingInstall",
-  <{ source: ListingSource; id: string; name: string; author?: string; shas?: string[] }>_,
+  <{ id: string; name: string; author?: string; shas?: string[] }>_,
   <{ result: ImportResult }>_,
 );
 

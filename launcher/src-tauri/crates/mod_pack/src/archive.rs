@@ -8,7 +8,7 @@
 //! paths), only the entries `want` asks for are unpacked, and every size is held to [`Limits`]
 //! before and while it is unpacked. An archive inside the archive is read too, one level deep (packs
 //! sometimes ship a zip per build inside a rar); an archive that is all another one holds is read as that
-//! other one (archive.org's copies of the Brawl Vault are each a zip around the file as it was).
+//! other one (some are zipped twice).
 
 use std::io::{Cursor, Read};
 

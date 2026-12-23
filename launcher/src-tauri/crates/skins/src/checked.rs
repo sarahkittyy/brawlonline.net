@@ -207,7 +207,7 @@ mod tests {
     use futures::future::BoxFuture;
 
     fn file(id: u64, md5: &str) -> ListingFile {
-        ListingFile { id, name: "Skin.zip".into(), size: 1, url: String::new(), readable: true, md5: md5.into(), copy: None }
+        ListingFile { id, name: "Skin.zip".into(), size: 1, url: String::new(), readable: true, md5: md5.into() }
     }
 
     fn item(id: &str, updated: u64) -> ListingItem {

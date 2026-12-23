@@ -15,7 +15,7 @@ commit that made this branch client-side is one removal, so reverting it brings 
 
 | Question | Decision |
 | --- | --- |
-| Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs), a link, or the Install tab's listings: GameBanana's key-less `apiv11` and Brawl Mart, behind a trait (`listing.rs` `SkinListing`), so another source can be added. |
+| Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs), a link, or the Install tab's list: GameBanana's key-less `apiv11`, behind a trait (`listing.rs` `SkinListing`), so another source can be added. |
 | Who sees them | The player, on their own machine. Our server takes no part: nothing is uploaded, and no other machine is told of a skin (§8). |
 | What is stored | The costume file LZ77-packed (a plain ARC is packed like the game's own) and, when only float noise kept its skeleton off the stock one's, aligned with it (§10.3); named by the SHA-256 of what is stored, plus the CSS portrait, stock icon and battle portrait PNGs the pack had. |
 | How the game gets them | An SD card overlay (`Dolphin.Core.WiiSDCardOverlay`) that the Play Dolphin boots with. The player's card is never written. |
@@ -205,15 +205,11 @@ beside the tabs says "Only you see it."
     70 for the download, 30 for the costumes' checks (`skins_listingProgress`; `install_button.tsx`). An install
     pressed while the mod's page is still looking at it joins that download (`turn_of`).
   - The fighter (`fighter.tsx`, a popover of the stock icons) is All at first. GameBanana lists every fighter's
-    from the parent category 10131, and entries of no fighter of Project+'s are left out; Brawl Mart searches
-    without a fighter.
-  - Search: `_aFilters[Generic_Name]=contains,<word>` on GameBanana, `q=` on Brawl Mart.
-  - A Brawl Mart entry's file (`listing.rs` `mart_files`): its page gives the author's link and, for about half,
-    archive.org's copy of the file. The author's is tried first, being faster, then the copy. A link to a
-    GameBanana mod is read as that mod. Of 91 entries (2026-12-23) 75 download; the others' files are gone,
-    over 64 MB, or only a browser opens them (Mega, a Google Drive folder).
+    from the parent category 10131, and entries of no fighter of Project+'s are left out.
+  - Search: `_aFilters[Generic_Name]=contains,<word>`.
   - Why a mod can't be installed is one of the page's own sentences; the launcher's log has the details.
-  - GameBanana (first) or Brawl Mart, most downloaded first, with a Newest toggle.
+  - Most downloaded first, with a Newest toggle. Brawl Mart was a second source until 2026-12-23: most of its
+    entries' links are years old and many are dead.
   - **Verified** (§4.2): mods checked ahead have a mark, and the filter for the verified ones is on at first.
     With it on, further pages load until there are enough to show. A fighter without any verified mod
     shows them all, with the filter greyed out.
@@ -399,7 +395,7 @@ The launcher is GPL-3.0. Archive readers:
 | 7z | `sevenz-rust2` 0.29 | Apache-2.0 | LZMA/LZMA2, PPMd, BZip2, Deflate (default features off) |
 
 Limits: 256 MB archive, 32 MB per entry, 256 MB in total, 20,000 entries, and one nested archive
-deep (a wrapper around a single archive, as archive.org's copies are, isn't counted). Only wanted entries are unpacked (.pac, .pcs, and .png pictures that aren't Dolphin
+deep (a wrapper around a single archive isn't counted). Only wanted entries are unpacked (.pac, .pcs, and .png pictures that aren't Dolphin
 textures). A damaged entry is listed as skipped.
 
 ### 10.3 What makes a costume safe online

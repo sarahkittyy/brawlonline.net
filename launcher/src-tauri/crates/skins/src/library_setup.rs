@@ -12,7 +12,7 @@ use crate::ipc::*;
 use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
 use crate::looked;
 use crate::stock_pictures::StockPictures;
-use crate::listing::{gamebanana_mod, mart_files, readable_name, BrawlMart, Gamebanana, ListingFile, ListingSort, SkinListing, MAX_DOWNLOAD};
+use crate::listing::{gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
@@ -212,15 +212,10 @@ struct ListingPayload {
     page: u32,
     #[serde(default)]
     sort: ListingSort,
-    /// "gamebanana" (the default) or "brawlMart".
-    #[serde(default)]
-    source: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct InstallPayload {
-    #[serde(default)]
-    source: Option<String>,
     id: String,
     name: String,
     #[serde(default)]
@@ -256,13 +251,6 @@ fn png_url(png: &[u8]) -> String {
 pub fn files_of(name: &str, data: Vec<u8>) -> Result<Vec<ArchiveFile>, String> {
     let read = ppo_mod_pack::archive::read(&data, name, &crate::pack::wanted, ppo_mod_pack::archive::Limits::default())?;
     Ok(read.entries.into_iter().map(|e| ArchiveFile { path: e.path, data: e.data }).collect())
-}
-
-fn listing_for(source: Option<&str>) -> Arc<dyn SkinListing> {
-    match source {
-        Some("brawlMart") => Arc::new(BrawlMart),
-        _ => Arc::new(Gamebanana),
-    }
 }
 
 /// The file of an entry to install: a readable one, the Project+ one first, then vBrawl's; last the ones
@@ -307,14 +295,6 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
             let url = format!("https://gamebanana.com/dl/{file}");
             Ok(Fetched { bytes: got.bytes, file_name: got.name, source: SkinSource::Url { url }, name: String::new(), author: None })
         }
-        SourceRef::BrawlMart { id, share } => {
-            let page = format!("https://brawlm.art/mod/{id}/{share}");
-            let (title, files) = mart_files(&page).await?;
-            let file = best_file(&files).ok_or("This link only opens in a browser.")?;
-            let got = BrawlMart.download(file, MAX_DOWNLOAD, None).await?;
-            let source = SkinSource::BrawlMart { id: id.clone(), share: share.clone(), page };
-            Ok(Fetched { bytes: got.bytes, file_name: got.name, source, name: title, author: None })
-        }
         SourceRef::Url { url } => {
             let got = fetch_link(url).await?;
             let stem = Path::new(&got.name).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -330,7 +310,6 @@ const DOWNLOAD_PART: f64 = 0.7;
 /// Tells the page how far an entry is (SKINS_LISTING_PROGRESS), once for each percent.
 struct Telling {
     events: Events,
-    source: String,
     id: String,
     /// The last one told.
     percent: std::sync::atomic::AtomicU32,
@@ -338,12 +317,11 @@ struct Telling {
 
 impl Telling {
     fn new(events: &Events, p: &InstallPayload) -> Arc<Telling> {
-        let source = p.source.as_deref().unwrap_or("gamebanana").to_owned();
-        Arc::new(Telling { events: events.clone(), source, id: p.id.clone(), percent: 0.into() })
+        Arc::new(Telling { events: events.clone(), id: p.id.clone(), percent: 0.into() })
     }
 
     fn send(&self, progress: Option<f64>) {
-        self.events.emit(SKINS_LISTING_PROGRESS, json!({ "source": self.source, "id": self.id, "progress": progress }));
+        self.events.emit(SKINS_LISTING_PROGRESS, json!({ "source": GAMEBANANA, "id": self.id, "progress": progress }));
     }
 
     /// `part` of the way there (never back: costumes are checked on several threads).
@@ -383,7 +361,7 @@ fn turn_of(entry: &str) -> Arc<tokio::sync::Mutex<()>> {
 /// The entry `id` of a list, downloaded and checked, or as it was found before (looked.rs): its key
 /// there, its library and what an install of all of it answers. The page is told how it goes.
 async fn look_at(events: &Events, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
-    let turn = turn_of(&format!("{}-{}", p.source.as_deref().unwrap_or("gamebanana"), p.id));
+    let turn = turn_of(&p.id);
     let _turn = turn.lock().await;
     let tell = Telling::new(events, p);
     let looked = look_at_now(&tell, u, card, p).await;
@@ -395,11 +373,10 @@ async fn look_at(events: &Events, u: &Path, card: String, p: &InstallPayload) ->
 }
 
 async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
-    let lst = listing_for(p.source.as_deref());
-    let files = lst.files(&p.id).await.map_err(IpcError::new)?;
+    let files = Gamebanana.files(&p.id).await.map_err(IpcError::new)?;
     let file = best_file(&files).ok_or_else(|| IpcError::new("This link only opens in a browser."))?.clone();
-    // (A new version of a mod is another file. Brawl Mart's files have no number: the entry's own.)
-    let key = format!("{}-{}-{}", p.source.as_deref().unwrap_or("gamebanana"), p.id, file.id);
+    // (A new version of a mod is another file.)
+    let key = format!("{GAMEBANANA}-{}-{}", p.id, file.id);
     let (u, card) = (u.to_owned(), PathBuf::from(card));
     let before = {
         let _turn = LOOKS.lock().await;
@@ -411,20 +388,19 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     }
     tell.send(Some(0.0));
     let (t, size) = (tell.clone(), file.size);
-    // (GameBanana's list has the size; for Brawl Mart's files it is the host's to say.)
+    // (The host may not say the size; the list has it.)
     let on_bytes: OnBytes = Arc::new(move |here, of| t.downloaded(here, if of > 0 { of } else { size }));
-    let got = lst.download(&file, MAX_DOWNLOAD, Some(on_bytes)).await.map_err(IpcError::new)?;
-    // (The host's name of it: a link of Brawl Mart's often has none, and a costume alone is known by its name.)
-    let (bytes, file_name) = (got.bytes, if readable_name(&got.name) { got.name } else { file.name.clone() });
-    if !readable_name(&file_name) && ppo_mod_pack::archive::format_of(&bytes) == ppo_mod_pack::archive::Format::File {
+    let got = Gamebanana.download(&file, MAX_DOWNLOAD, Some(on_bytes)).await.map_err(IpcError::new)?;
+    let bytes = got.bytes;
+    if !readable_name(&file.name) && ppo_mod_pack::archive::format_of(&bytes) == ppo_mod_pack::archive::Format::File {
         return Err(IpcError::new("No costume of a fighter found."));
     }
-    let (source, name, author, k) = (lst.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
+    let (source, name, author, k) = (Gamebanana.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
     let t = tell.clone();
     let on_costume: OnCostume = Arc::new(move |done, of| t.checked(done, of));
     let _turn = LOOKS.lock().await;
     let (lib, result) = tokio::task::spawn_blocking(move || {
-        let found = find_skins(files_of(&file_name, bytes)?);
+        let found = find_skins(files_of(&file.name, bytes)?);
         looked::look(&u, &k, found, &card, disc_of_settings(), source, &name, author.as_deref(), Some(on_costume))
     })
     .await
@@ -624,15 +600,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
     });
 
     let checked = Arc::new(Checked::new(&deps.website, &user_data));
-    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, source }| {
-        let (lst, checked) = (listing_for(source.as_deref()), checked.clone());
+    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort }| {
+        let checked = checked.clone();
         async move {
             let fighter = match kind {
                 Some(k) => Some(u32::from(by_kind(k).ok_or_else(|| IpcError::new("Unknown fighter"))?.cosmetic)),
                 None => None,
             };
-            let mut page = lst.list(fighter, search.as_deref().unwrap_or(""), page, sort).await.map_err(IpcError::new)?;
-            page.checked = source.as_deref() != Some("brawlMart") && checked.mark(&mut page.items, lst.as_ref()).await;
+            let mut page = Gamebanana.list(fighter, search.as_deref().unwrap_or(""), page, sort).await.map_err(IpcError::new)?;
+            page.checked = checked.mark(&mut page.items, &Gamebanana).await;
             Ok(json!({ "page": page }))
         }
     });
@@ -780,7 +756,7 @@ mod tests {
         let best = |names: &[&str]| {
             let files: Vec<ListingFile> = names
                 .iter()
-                .map(|n| ListingFile { id: 0, name: n.to_string(), size: 1, url: String::new(), readable: !n.ends_with(".txt"), md5: String::new(), copy: None })
+                .map(|n| ListingFile { id: 0, name: n.to_string(), size: 1, url: String::new(), readable: !n.ends_with(".txt"), md5: String::new() })
                 .collect();
             best_file(&files).map(|f| f.name.clone())
         };

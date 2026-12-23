@@ -1,11 +1,10 @@
 //! Where the Skins page's Install list comes from (docs/design/skins-library.md §3, §10.1):
 //! GameBanana's public API (apiv11, no key), Super Smash Bros. Brawl's Skins > Costumes section, one
-//! category a fighter; and Brawl Mart (brawlm.art), the Brawl Vault's archive, read from its pages
-//! (ppo-mod-pack's `sources`). A source is a [`SkinListing`].
+//! category a fighter. A source is a [`SkinListing`].
 
-use crate::fighters::{by_cosmetic, FIGHTERS};
+use crate::fighters::FIGHTERS;
 use futures::future::BoxFuture;
-use ppo_mod_pack::sources::{fetch_link_or_copy, get_telling, parse_mart_mod, parse_source, resolve, Fetched, MartMod, OnBytes, Resolve, SourceRef};
+use ppo_mod_pack::sources::{get_telling, Fetched, OnBytes};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -13,9 +12,9 @@ use serde_json::Value;
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListingItem {
-    /// Which source: "gamebanana" or "brawlMart".
+    /// Which source: [`GAMEBANANA`].
     pub source: &'static str,
-    /// The source's id of it (GameBanana's mod id; Brawl Mart's entry id and share key, "821/tG13g").
+    /// The source's id of it (GameBanana's mod id).
     pub id: String,
     pub name: String,
     pub author: String,
@@ -70,8 +69,6 @@ pub struct ListingFile {
     pub readable: bool,
     /// The source's MD5 of it, or empty.
     pub md5: String,
-    /// Where a copy of it is, for when `url` gives nothing.
-    pub copy: Option<String>,
 }
 
 /// How the list is sorted.
@@ -164,6 +161,9 @@ pub const PER_PAGE: u32 = 50;
 /// A file larger than this is not downloaded (a costume pack is a few MB).
 pub const MAX_DOWNLOAD: u64 = 64 * 1024 * 1024;
 
+/// What GameBanana is called in items, keys and events.
+pub const GAMEBANANA: &str = "gamebanana";
+
 /// GameBanana's apiv11.
 pub struct Gamebanana;
 
@@ -203,7 +203,7 @@ pub fn parse_gamebanana_index(json: &Value) -> ListingPage {
                 .take(MAX_SHOTS)
                 .collect();
             Some(ListingItem {
-                source: "gamebanana",
+                source: GAMEBANANA,
                 id: id.to_string(),
                 name: str_of(r, "_sName"),
                 author: r.pointer("/_aSubmitter/_sName").and_then(Value::as_str).unwrap_or_default().to_owned(),
@@ -238,7 +238,6 @@ pub fn parse_gamebanana_files(json: &Value) -> Vec<ListingFile> {
                 size: num_of(f, "_nFilesize"),
                 md5: str_of(f, "_sMd5Checksum").to_lowercase(),
                 url: format!("https://gamebanana.com/dl/{id}"),
-                copy: None,
             })
         })
         .collect()
@@ -318,165 +317,6 @@ pub async fn gamebanana_mod(id: u64) -> Result<(String, String, Vec<ListingFile>
     Ok((str_of(&json, "_sName"), author, parse_gamebanana_files(&json)))
 }
 
-/// Brawl Mart's names of a fighter (Masquerade id): its search's `tier3`. P+'s newcomers (Mewtwo
-/// aside) have none: Brawl Mart is Brawl's.
-pub fn brawl_mart_names(fighter: u32) -> &'static [&'static str] {
-    match fighter {
-        0 => &["Mario"],
-        1 => &["Donkey Kong"],
-        2 => &["Link"],
-        3 => &["Samus"],
-        4 => &["Zero Suit Samus"],
-        5 => &["Yoshi"],
-        6 => &["Kirby"],
-        7 => &["Fox"],
-        8 => &["Pikachu"],
-        9 => &["Luigi"],
-        10 => &["Captain Falcon"],
-        11 => &["Ness"],
-        12 => &["Bowser"],
-        13 => &["Peach"],
-        14 => &["Zelda"],
-        15 => &["Sheik"],
-        16 => &["Ice Climbers"],
-        17 => &["Marth"],
-        18 => &["Mr. Game and Watch"],
-        19 => &["Falco"],
-        20 => &["Ganondorf"],
-        21 => &["Wario (Classic)", "Wario (Ware)"],
-        22 => &["Meta Knight"],
-        23 => &["Pit"],
-        24 => &["Olimar"],
-        25 => &["Lucas"],
-        26 => &["Diddy Kong"],
-        28 => &["Charizard"],
-        29 => &["Squirtle"],
-        30 => &["Ivysaur"],
-        31 => &["King Dedede"],
-        32 => &["Lucario"],
-        33 => &["Ike"],
-        34 => &["R.O.B."],
-        35 => &["Jigglypuff"],
-        36 => &["Toon Link"],
-        37 => &["Wolf"],
-        38 => &["Solid Snake"],
-        39 => &["Sonic"],
-        40 => &["Mewtwo"],
-        _ => &[],
-    }
-}
-
-/// Brawl Mart (brawlm.art): its search pages, its entries' submitted links.
-pub struct BrawlMart;
-
-/// Brawl Mart's entries per search page.
-const MART_PER_PAGE: u64 = 21;
-
-/// The fighter (gmCharacterKind) an entry's kinds name ("Character › Texture › Mario").
-fn mart_kind(types: &[String]) -> Option<u8> {
-    let named = types.iter().filter_map(|t| t.rsplit(" › ").next());
-    named.flat_map(|n| FIGHTERS.iter().filter(move |f| brawl_mart_names(u32::from(f.cosmetic)).contains(&n))).next().map(|f| f.kind)
-}
-
-fn mart_item(m: ppo_mod_pack::sources::MartItem) -> ListingItem {
-    // Pictures only from an image host that serves them over https itself (imgur); the Vault's old
-    // hosts are mostly gone or plain http.
-    let shots: Vec<ListingShot> = m
-        .previews
-        .iter()
-        .map(|p| p.replace("http://i.imgur.com/", "https://i.imgur.com/"))
-        .filter(|p| p.starts_with("https://i.imgur.com/"))
-        .take(MAX_SHOTS)
-        .map(|p| ListingShot { small: p.clone(), full: p })
-        .collect();
-    ListingItem {
-        source: "brawlMart",
-        page: format!("https://brawlm.art/mod/{}/{}", m.id, m.share),
-        id: format!("{}/{}", m.id, m.share),
-        name: m.title,
-        author: m.author,
-        kind: mart_kind(&m.types),
-        thumb: shots.first().map(|s| s.full.clone()),
-        shots,
-        downloads: m.downloads,
-        likes: 0,
-        updated: 0,
-        checked: None,
-    }
-}
-
-/// The title of the entry at `page` and its file; those of its mod, when its link is to one of GameBanana's.
-pub async fn mart_files(page: &str) -> Result<(String, Vec<ListingFile>), String> {
-    let html = ppo_mod_pack::sources::get(page, 4 * 1024 * 1024).await?;
-    let MartMod { title, link, copy } = parse_mart_mod(&String::from_utf8_lossy(&html.bytes)).ok_or("No download on this page")?;
-    if let Some(SourceRef::Gamebanana { mod_id: mod_id @ 1.., file_id }) = parse_source(&link) {
-        // (A mod taken down there may still have its copy.)
-        if let Ok((_, _, mut files)) = gamebanana_mod(mod_id).await {
-            files.retain(|f| f.readable && file_id.is_none_or(|id| f.id == id));
-            if !files.is_empty() {
-                return Ok((title, files));
-            }
-        }
-    }
-    Ok((title, vec![mart_file(link, copy)]))
-}
-
-fn mart_file(link: String, copy: Option<String>) -> ListingFile {
-    let name = link.split(['?', '#']).next().unwrap_or(&link).rsplit('/').next().unwrap_or_default().replace('+', " ");
-    // A MediaFire or Dropbox page names its file only once it is fetched.
-    let named = readable_name(&name) || !name.contains('.');
-    let readable = copy.is_some() || (named && resolve(&link) != Resolve::Browser);
-    ListingFile { id: 0, name, size: 0, url: link, readable, md5: String::new(), copy }
-}
-
-impl SkinListing for BrawlMart {
-    fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
-        let search = search.trim().to_owned();
-        Box::pin(async move {
-            let names = fighter.map_or(&[][..], brawl_mart_names);
-            if fighter.is_some() && names.is_empty() {
-                return Ok(ListingPage { items: Vec::new(), more: false, checked: false });
-            }
-            let url = ppo_mod_pack::sources::mart_search_url(names, &search, page.max(1), sort == ListingSort::New);
-            let html = ppo_mod_pack::sources::get(&url, 4 * 1024 * 1024).await?;
-            let (items, total) = ppo_mod_pack::sources::parse_mart_search(&String::from_utf8_lossy(&html.bytes));
-            let more = u64::from(page.max(1)) * MART_PER_PAGE < total;
-            let mut items: Vec<ListingItem> = items.into_iter().map(mart_item).collect();
-            match fighter.and_then(by_cosmetic) {
-                // (An entry for several fighters is listed under each.)
-                Some(f) => items.iter_mut().for_each(|i| i.kind = Some(f.kind)),
-                None => items.retain(|i| i.kind.is_some()),
-            }
-            Ok(ListingPage { items, more, checked: false })
-        })
-    }
-
-    fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>> {
-        let page = self.page(id);
-        Box::pin(async move { mart_files(&page).await.map(|(_, files)| files) })
-    }
-
-    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Fetched, String>> {
-        let (url, copy) = (file.url.clone(), file.copy.clone());
-        Box::pin(async move {
-            let got = fetch_link_or_copy(&url, copy.as_deref(), on_bytes.as_ref()).await?;
-            if got.bytes.len() as u64 > max {
-                return Err("The file is too large.".into());
-            }
-            Ok(got)
-        })
-    }
-
-    fn page(&self, id: &str) -> String {
-        format!("https://brawlm.art/mod/{id}")
-    }
-
-    fn source_of(&self, id: &str, _file: &ListingFile) -> crate::library::SkinSource {
-        let (entry, share) = id.split_once('/').unwrap_or((id, ""));
-        crate::library::SkinSource::BrawlMart { id: entry.to_owned(), share: share.to_owned(), page: self.page(id) }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -487,40 +327,7 @@ mod tests {
     fn every_fighter_has_a_category() {
         for f in FIGHTERS.iter() {
             assert!(gamebanana_category(u32::from(f.cosmetic)).is_some(), "{}", f.name);
-            // Brawl Mart has Brawl's fighters and Mewtwo.
-            assert_eq!(brawl_mart_names(u32::from(f.cosmetic)).is_empty(), [41, 42].contains(&f.cosmetic), "{}", f.name);
         }
-    }
-
-    #[test]
-    fn a_brawl_mart_entry_with_a_copy_can_be_read() {
-        let copy = Some("https://archive.org/download/kc-mm_16663/download.zip".to_owned());
-        let readable = |link: &str, copy: &Option<String>| mart_file(link.into(), copy.clone()).readable;
-        assert!(readable("http://www.mediafire.com/?y3mm3hmjjtj", &None));
-        assert!(!readable("https://mega.nz/file/15kETLZR#L4e2r4", &None));
-        assert!(readable("https://mega.nz/file/15kETLZR#L4e2r4", &copy));
-    }
-
-    #[test]
-    fn brawl_mart_entries_keep_their_share_key() {
-        let item = mart_item(ppo_mod_pack::sources::MartItem {
-            id: "821".into(),
-            share: "tG13g".into(),
-            title: "Striker Mario".into(),
-            author: "marvin".into(),
-            downloads: 3056,
-            download_link: "http://www.mediafire.com/download/g06/x.zip".into(),
-            previews: vec!["http://s571.photobucket.com/a.jpg".into(), "http://i.imgur.com/X3P.jpg".into()],
-            types: vec!["Character › Texture › Mario".into()],
-        });
-        assert_eq!(item.kind, Some(0));
-        assert_eq!(item.shots.len(), 1);
-        assert_eq!((item.source, item.id.as_str()), ("brawlMart", "821/tG13g"));
-        assert_eq!(item.page, "https://brawlm.art/mod/821/tG13g");
-        assert_eq!(item.thumb.as_deref(), Some("https://i.imgur.com/X3P.jpg"));
-        let file = ListingFile { id: 0, name: "x.zip".into(), size: 0, url: String::new(), readable: true, md5: String::new(), copy: None };
-        let page = "https://brawlm.art/mod/821/tG13g".to_owned();
-        assert_eq!(BrawlMart.source_of("821/tG13g", &file), crate::library::SkinSource::BrawlMart { id: "821".into(), share: "tG13g".into(), page });
     }
 
     #[test]

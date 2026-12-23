@@ -3,7 +3,7 @@ import NewReleasesIcon from "@mui/icons-material/NewReleasesOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import VerifiedIcon from "@mui/icons-material/Verified";
 import Button from "@mui/material/Button";
-import type { LibrarySkin, ListingItem, ListingSort, ListingSource } from "@skins/types";
+import type { LibrarySkin, ListingItem, ListingSort } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -23,12 +23,6 @@ import { useSkinsView } from "./skins_store";
 import { sourceKey } from "./source_key";
 import { VirtualGrid } from "./virtual_grid";
 
-/** The list's sources, by the sites' own names. */
-const SOURCES: { source: ListingSource; label: string }[] = [
-  { source: "gamebanana", label: "GameBanana" },
-  { source: "brawlMart", label: "Brawl Mart" },
-];
-
 const CARD = { minWidth: 200, gap: 14, text: 96 };
 const cardHeight = (width: number) => (width * 9) / 16 + CARD.text;
 
@@ -44,13 +38,13 @@ type ListProps = {
 };
 
 /**
- * Skins to install, GameBanana's or Brawl Mart's: a fighter's or every fighter's, by name, the next page fetched as the
+ * GameBanana's skins to install: a fighter's or every fighter's, by name, the next page fetched as the
  * list's end comes near.
  */
 export const InstallList = ({ installed, busy, onOpen, onInstall, onToggle, onError }: ListProps) => {
-  const { kind, search, source, sort, verifiedOnly, show } = useSkinsView();
+  const { kind, search, sort, verifiedOnly, show } = useSkinsView();
   const query = useSearchText(search);
-  const { items, more, checked, loading, next } = useListing({ kind, query, source, sort, onError });
+  const { items, more, checked, loading, next } = useListing({ kind, query, sort, onError });
 
   // (A list with no verified mod at all shows whole.)
   const verified = useMemo(() => items.filter((i) => i.checked === "verified"), [items]);
@@ -74,19 +68,6 @@ export const InstallList = ({ installed, busy, onOpen, onInstall, onToggle, onEr
       <div className={styles.filters}>
         <FighterPicker value={kind} onChange={(k) => show({ kind: k })} />
         <SearchBox value={search} onChange={(s) => show({ search: s })} />
-        <div className={styles.seg}>
-          {SOURCES.map(({ source: s, label }) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={s === source}
-              onClick={() => show({ source: s })}
-              data-testid={`skins-source-${s}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <button
           type="button"
           className={styles.chip}
@@ -97,7 +78,7 @@ export const InstallList = ({ installed, busy, onOpen, onInstall, onToggle, onEr
           <NewReleasesIcon />
           {Messages.newest()}
         </button>
-        {(checked || (loading && source === "gamebanana")) && (
+        {(checked || loading) && (
           <button
             type="button"
             className={styles.chip}
@@ -125,7 +106,7 @@ export const InstallList = ({ installed, busy, onOpen, onInstall, onToggle, onEr
       ) : (
         <VirtualGrid
           // (Another list starts at its top.)
-          key={`${kind} ${query} ${source} ${sort} ${filtering}`}
+          key={`${kind} ${query} ${sort} ${filtering}`}
           sections={sections}
           minWidth={CARD.minWidth}
           height={cardHeight}
@@ -152,10 +133,10 @@ export const InstallList = ({ installed, busy, onOpen, onInstall, onToggle, onEr
   );
 };
 
-type Asked = { kind: number | null; query: string; source: ListingSource; sort: ListingSort };
+type Asked = { kind: number | null; query: string; sort: ListingSort };
 
 /** The list asked for, page by page; `next` fetches the page after, when there is one and none is on its way. */
-const useListing = ({ kind, query, source, sort, onError }: Asked & { onError: (message: string) => void }) => {
+const useListing = ({ kind, query, sort, onError }: Asked & { onError: (message: string) => void }) => {
   const [state, setState] = useState({
     items: [] as ListingItem[],
     page: 0,
@@ -171,7 +152,7 @@ const useListing = ({ kind, query, source, sort, onError }: Asked & { onError: (
       const asked = turn.current;
       setState((was) => ({ ...was, loading: true }));
       window.launcher.skins
-        .listing(kind, query, page, sort, source)
+        .listing(kind, query, page, sort)
         .then((p) => {
           if (turn.current === asked) {
             setState((was) => ({
@@ -191,12 +172,12 @@ const useListing = ({ kind, query, source, sort, onError }: Asked & { onError: (
           }
         });
     },
-    [kind, query, sort, source, onError],
+    [kind, query, sort, onError],
   );
 
   useEffect(() => {
     turn.current += 1;
-    // (The filter's chip stays while the same source's next list is on its way.)
+    // (The filter's chip stays while the next list is on its way.)
     setState((was) => ({ items: [], page: 0, more: true, checked: was.checked, loading: true }));
     load(1);
   }, [load]);

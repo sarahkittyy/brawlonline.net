@@ -51,7 +51,7 @@ A filter row, then a grid.
   icons. All lists every fighter's skins: GameBanana's parent category Costumes (10131, 1,526 mods on 2026-12-21)
   instead of one fighter's category. That category also holds costumes for fighters from other builds (Cloud),
   so only P+ fighters' subcategories are shown.
-- **Source**: Brawl Online / GameBanana / Brawl Mart, as now.
+- **Source**: Brawl Online / GameBanana.
 - **Sort**: Newest, as now (the listing's Popular sort needs its word reviewed before it shows).
 - **Search**: GameBanana's `apiv11/Util/Search/Results?_sModelName=Mod&_idGameRow=5678&_sSearchString=` (checked:
   "shrek" answers Human Shrek, Shrek, Puss in Boots). `Mod/Index` ignores `_sSearchString`.
@@ -59,7 +59,7 @@ A filter row, then a grid.
 The grid has 3 columns at the default window and adds columns as the page widens (minimum card width 220 px).
 A card shows a 16:9 picture, the name, the author, the likes and who sees the skin. The person icon means only you
 see it (an outside site's skin). The globe means everyone in the match sees it (a Brawl Online catalog skin).
-GameBanana and Brawl Mart cards use the site's own screenshots, which is what their authors chose to show. Hovering
+GameBanana's cards use the site's own screenshots, which is what their authors chose to show. Hovering
 a card steps through its screenshots and shows Install. Catalog cards show our render (§3). The list loads a page
 at a time as it scrolls, as now.
 

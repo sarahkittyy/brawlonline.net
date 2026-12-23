@@ -50,7 +50,6 @@ export type BoneCheck = "same" | "different" | "unknown";
 export type SkinSource =
   | { kind: "file" }
   | { kind: "gamebanana"; modId: number; fileId: number; page: string }
-  | { kind: "brawlMart"; id: string; share: string; page: string }
   | { kind: "url"; url: string };
 
 /** The checks' verdict (ppo-mod-pack verify.rs). */
@@ -119,7 +118,7 @@ export type SkinsDisk = { skins: number; cache: number };
 export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
 
 /** Where the Install list comes from. */
-export type ListingSource = "gamebanana" | "brawlMart";
+export type ListingSource = "gamebanana";
 
 /** A screenshot: a small one for a strip of them, and the whole picture. */
 export type ListingShot = { small: string; full: string };
@@ -127,7 +126,7 @@ export type ListingShot = { small: string; full: string };
 /** An entry of the Install list. */
 export type ListingItem = {
   source: ListingSource;
-  /** The source's id (GameBanana's mod id, Brawl Mart's "id/share"). */
+  /** The source's id (GameBanana's mod id). */
   id: string;
   name: string;
   author: string;
@@ -151,7 +150,7 @@ export type ListingChecked = "verified" | "partly" | "offline" | "unusable";
 export type ListingPage = {
   items: ListingItem[];
   more: boolean;
-  /** There is a list of checked mods for this source. */
+  /** There is a list of checked mods. */
   checked: boolean;
 };
 
@@ -207,20 +206,14 @@ export type SkinsApi = {
   clearCache(): Promise<void>;
   /** The Install list of a fighter (gmCharacterKind; null: every fighter), of the names with `search` in them, page
    * from 1. */
-  listing(
-    kind: number | null,
-    search: string,
-    page: number,
-    sort: ListingSort,
-    source: ListingSource,
-  ): Promise<ListingPage>;
+  listing(kind: number | null, search: string, page: number, sort: ListingSort): Promise<ListingPage>;
   /** Downloads and checks an entry without installing it. */
   lookAtListing(item: ListingItem): Promise<LookedMod>;
   /** Installs an entry; `shas`: only these of its skins. */
   installListing(item: ListingItem, shas?: string[]): Promise<ImportResult>;
   /** An entry looked at or installed is this far (0..1; null: it failed). */
   onListingProgress(handle: (source: ListingSource, id: string, progress: number | null) => void): () => void;
-  /** Installs a link (GameBanana, Brawl Mart, MediaFire, Dropbox, Drive, a file's) . */
+  /** Installs a link (GameBanana, MediaFire, Dropbox, Drive, a file's). */
   importLink(url: string): Promise<ImportResult>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */
   thumbnails(shas: string[]): Promise<Record<string, string>>;

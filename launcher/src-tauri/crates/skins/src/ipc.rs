@@ -54,18 +54,18 @@ pub const SKINS_LIBRARY_PICTURES: &str = "skins_libraryPictures";
 pub const SKINS_DISK: &str = "skins_disk";
 /// `{}` → `{ success: true }`: `cache` emptied.
 pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
-/// `{ kind, search?, page, sort: "popular" | "new", source?: "gamebanana" | "brawlMart" }` →
+/// `{ kind, search?, page, sort: "popular" | "new" }` →
 /// `{ page: ListingPage }`. `kind` null: every fighter's.
 pub const SKINS_LISTING: &str = "skins_listing";
-/// `{ source?, id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
+/// `{ id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
 /// installed (looked.rs).
 pub const SKINS_LISTING_LOOK: &str = "skins_listingLook";
-/// `{ source?, id, name, author?, shas? }` → `{ result: ImportResult }`. `shas`: only these of it.
+/// `{ id, name, author?, shas? }` → `{ result: ImportResult }`. `shas`: only these of it.
 pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
 /// To the page: `{ source, id, progress: number | null }`: how much of an entry being looked at or
 /// installed is downloaded and checked (0..1; null: it failed).
 pub const SKINS_LISTING_PROGRESS: &str = "skins_listingProgress";
-/// `{ url }`: a link (GameBanana, Brawl Mart, MediaFire, Dropbox, a file) installed.
+/// `{ url }`: a link (GameBanana, MediaFire, Dropbox, a file) installed.
 pub const SKINS_IMPORT_LINK: &str = "skins_importLink";
 /// `{ shas }` → `{ thumbs: { [sha256]: url } }`: the ones made; the rest are made, these first, each
 /// coming as SKINS_THUMB_READY.

@@ -1,4 +1,4 @@
-import type { ListingSort, ListingSource } from "@skins/types";
+import type { ListingSort } from "@skins/types";
 import { create } from "zustand";
 import { combine } from "zustand/middleware";
 
@@ -14,9 +14,8 @@ export const useSkinsView = create(
       /** The fighter whose skins show (gmCharacterKind); null: every fighter's. */
       kind: null as number | null,
       search: "",
-      source: "gamebanana" as ListingSource,
       sort: "popular" as ListingSort,
-      /** Only the mods our own check passed, when there is a list of them for the source. */
+      /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
       /** The game Downloaded's switches are for (`BrawlBuild.id`). */
       build: PPLUS.id,
@@ -29,7 +28,6 @@ type SkinsView = {
   tab: SkinsTab;
   kind: number | null;
   search: string;
-  source: ListingSource;
   sort: ListingSort;
   verifiedOnly: boolean;
   build: string;

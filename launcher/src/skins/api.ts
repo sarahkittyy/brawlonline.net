@@ -123,13 +123,12 @@ const skinsApi: SkinsApi = {
   async clearCache() {
     await ipc_skinsClearCache.renderer!.trigger({});
   },
-  async listing(kind, search, page, sort, source) {
-    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, search, page, sort, source });
+  async listing(kind, search, page, sort) {
+    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, search, page, sort });
     return result.page;
   },
   async lookAtListing(item) {
     const { result } = await ipc_skinsListingLook.renderer!.trigger({
-      source: item.source,
       id: item.id,
       name: item.name,
       author: item.author || undefined,
@@ -138,7 +137,6 @@ const skinsApi: SkinsApi = {
   },
   async installListing(item, shas) {
     const { result } = await ipc_skinsListingInstall.renderer!.trigger({
-      source: item.source,
       id: item.id,
       name: item.name,
       author: item.author || undefined,

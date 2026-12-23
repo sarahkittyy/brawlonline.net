@@ -132,9 +132,7 @@ beforeEach(() => {
     progressHandler = h;
     return () => undefined;
   });
-  skins.listing.mockImplementation(async (_k: number | null, _q: string, _p: number, _s: string, source: string) =>
-    source === "gamebanana" ? LISTING : { items: [], more: false, checked: false },
-  );
+  skins.listing.mockImplementation(async () => LISTING);
   skins.preview.mockImplementation(async () => ({ ok: true, url: "http://127.0.0.1:1/live" }));
   skins.stopPreview.mockImplementation(async () => undefined);
   skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
@@ -267,12 +265,9 @@ describe("SkinsPage", () => {
     expect(within(other).getByRole("checkbox")).toBeTruthy();
   });
 
-  it("installs from GameBanana or Brawl Mart, and turns what it installed on from there", async () => {
+  it("installs from GameBanana, and turns what it installed on from there", async () => {
     render(<SkinsPage />);
-    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(null, "", 1, "popular", "gamebanana"));
-    fireEvent.click(screen.getByTestId("skins-source-brawlMart"));
-    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(null, "", 1, "popular", "brawlMart"));
-    fireEvent.click(screen.getByTestId("skins-source-gamebanana"));
+    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(null, "", 1, "popular"));
     const entry = await screen.findByTestId("listing-item");
     const gold = skin({
       sha256: "c".repeat(64),
@@ -297,9 +292,9 @@ describe("SkinsPage", () => {
     await screen.findByTestId("listing-item");
     fireEvent.click(screen.getByTestId("skins-fighter"));
     fireEvent.click(await screen.findByRole("button", { name: "Mario" }));
-    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(0, "", 1, "popular", "gamebanana"));
+    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(0, "", 1, "popular"));
     fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "gold" } });
-    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(0, "gold", 1, "popular", "gamebanana"));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(0, "gold", 1, "popular"));
   });
 
   it("groups the player's skins by fighter, and finds one by its name", async () => {
@@ -498,10 +493,10 @@ describe("SkinsPage", () => {
     fireEvent.click(screen.getByTestId("skins-link"));
     const input = await screen.findByTestId("skins-link-input");
     fireEvent.change(input, {
-      target: { value: " https://brawlm.art/mod/1/x " },
+      target: { value: " https://gamebanana.com/mods/1 " },
     });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(skins.importLink).toHaveBeenCalledWith("https://brawlm.art/mod/1/x"));
+    await waitFor(() => expect(skins.importLink).toHaveBeenCalledWith("https://gamebanana.com/mods/1"));
   });
 
   it("says why an import added nothing", async () => {

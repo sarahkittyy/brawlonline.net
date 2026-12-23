@@ -8,8 +8,6 @@ export const entryOf = ({ source }: LibrarySkin) => {
   switch (source.kind) {
     case "gamebanana":
       return sourceKey("gamebanana", source.modId);
-    case "brawlMart":
-      return sourceKey("brawlMart", `${source.id}/${source.share}`);
     default:
       return null;
   }

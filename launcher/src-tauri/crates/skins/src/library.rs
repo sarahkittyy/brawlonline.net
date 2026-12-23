@@ -39,13 +39,6 @@ pub enum SkinSource {
         file_id: u64,
         page: String,
     },
-    /// Downloaded from a Brawl Mart entry (its id and share key, the entry's page).
-    #[serde(rename_all = "camelCase")]
-    BrawlMart {
-        id: String,
-        share: String,
-        page: String,
-    },
     /// Downloaded from a link.
     Url { url: String },
 }
