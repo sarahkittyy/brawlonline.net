@@ -121,19 +121,13 @@ describe("the Music tab", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   };
 
-  it("sets one song on every stage at once, and takes it back", async () => {
+  it("adds a song to every stage at once", async () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
-    expect((bulk("One track") as HTMLButtonElement).disabled).toBe(true);
+    expect(within(screen.getByTestId("music-bulk")).queryByRole("button")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "All" }));
     expect(screen.getByTestId("music-ticked").textContent).toBe("3");
-    fireEvent.click(bulk("One track"));
-    // (Molgera is off in Custom: it would not play.)
-    expect(
-      within(await screen.findByRole("dialog")).queryByRole("button", {
-        name: "Molgera",
-      }),
-    ).toBeNull();
+    fireEvent.click(bulk("Add"));
     await pickSong("Smashville");
     const lists = everyList();
     expect([...lists].sort()).toEqual([
@@ -143,11 +137,7 @@ describe("the Music tab", () => {
       "Final_Destination",
       "Smashville",
     ]);
-    expect(changes).toEqual([{ op: "one", lists, key: "d:2745" }]);
-    expect(within(screen.getByTestId("music-stage-1")).getByText("Smashville")).toBeTruthy();
-    fireEvent.click(bulk("One track"));
-    await pickSong("Off");
-    expect(changes[1]).toEqual({ op: "one", lists, key: null });
+    expect(changes).toEqual([{ op: "add", lists, key: "d:2745" }]);
   });
 
   it("ticks stages by their cards, several with Shift, and adds a song to those", async () => {

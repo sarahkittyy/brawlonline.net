@@ -121,6 +121,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+
+  /* (As high with Add in it as without.) */
+  min-height: 50px;
+  box-sizing: border-box;
   margin: 0 -28px 10px;
   padding: 2px 28px 8px;
   border-bottom: 1px solid var(--line-soft);

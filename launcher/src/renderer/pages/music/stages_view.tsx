@@ -1,10 +1,8 @@
 import AddIcon from "@mui/icons-material/Add";
-import BalanceIcon from "@mui/icons-material/Balance";
 import CloseIcon from "@mui/icons-material/Close";
 import LooksOneOutlinedIcon from "@mui/icons-material/LooksOneOutlined";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import PersonIcon from "@mui/icons-material/Person";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
@@ -32,8 +30,8 @@ type CardProps = Pick<Props, "state" | "art"> & {
 };
 
 /**
- * Every stage with how its songs share it; hovering one lists them. Ticked ones (all layouts of each) are changed
- * together by the bar over them.
+ * Every stage with how its songs share it; hovering one lists them. A song can be added to
+ * all the ticked ones (every layout of each) at once.
  */
 export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
   const words = search.trim().toLowerCase();
@@ -45,7 +43,7 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
       p.layouts.some((l) => state.lists[l.list].rows.some((r) => r.title.toLowerCase().includes(words))),
   );
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const [picking, setPicking] = useState<"one" | "add" | null>(null);
+  const [adding, setAdding] = useState(false);
   // (Where a range ticked with Shift starts.)
   const last = useRef<string | null>(null);
   const chosen = places.filter((p) => ticked.has(p.id));
@@ -66,26 +64,20 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
 
   const ticking = chosen.length > 0;
   useEffect(() => {
-    if (!ticking || picking) {
+    if (!ticking || adding) {
       return undefined;
     }
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setTicked(new Set());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ticking, picking]);
+  }, [ticking, adding]);
 
-  const pick = (key: string | null) => {
-    setPicking(null);
-    void changeMusic(picking === "add" && key !== null ? { op: "add", lists, key } : { op: "one", lists, key });
-  };
-  // Not offered: to add, a song that all of them have; to play alone, one of the player's that is off.
+  // (A song that all of them have is not offered.)
   const has = () =>
     new Set(
-      picking === "add"
-        ? state.lists[lists[0]].rows
-            .map((r) => r.key)
-            .filter((k) => lists.every((l) => state.lists[l].rows.some((r) => r.key === k)))
-        : state.songs.filter((s) => !s.on || state.customOff).map((s) => `c:${s.id}`),
+      state.lists[lists[0]].rows
+        .map((r) => r.key)
+        .filter((k) => lists.every((l) => state.lists[l].rows.some((r) => r.key === k))),
     );
 
   return (
@@ -112,45 +104,12 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
               <CloseIcon fontSize="small" />
             </IconButton>
             <b data-testid="music-ticked">{chosen.length}</b>
+            <span className={styles.grow} />
+            <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+              {Messages.add()}
+            </Button>
           </>
         )}
-        <span className={styles.grow} />
-        <Button
-          size="small"
-          variant="contained"
-          startIcon={<LooksOneOutlinedIcon />}
-          disabled={!ticking}
-          onClick={() => setPicking("one")}
-        >
-          {Messages.oneTrack()}
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<AddIcon />}
-          disabled={!ticking}
-          onClick={() => setPicking("add")}
-        >
-          {Messages.add()}
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<BalanceIcon />}
-          disabled={!ticking}
-          onClick={() => void changeMusic({ op: "balance", lists })}
-        >
-          {Messages.balance()}
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<RestartAltIcon />}
-          disabled={!lists.some((l) => state.lists[l].changed)}
-          onClick={() => void changeMusic({ op: "reset", lists })}
-        >
-          {Messages.reset()}
-        </Button>
       </div>
       <div className={clsx(styles.grid, ticking && styles.ticking)} data-testid="music-stages">
         {shown.map((p) => (
@@ -166,20 +125,17 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
           />
         ))}
       </div>
-      {picking && (
+      {adding && (
         <SongPicker
           state={state}
-          title={`${picking === "one" ? Messages.oneTrack() : Messages.add()} (${chosen.length})`}
+          title={`${Messages.add()} (${chosen.length})`}
           has={has()}
-          onPick={pick}
-          onClose={() => setPicking(null)}
-        >
-          {picking === "one" && lists.some((l) => state.lists[l].one !== null) && (
-            <Button size="small" variant="outlined" onClick={() => pick(null)}>
-              {Messages.off()}
-            </Button>
-          )}
-        </SongPicker>
+          onPick={(key) => {
+            setAdding(false);
+            void changeMusic({ op: "add", lists, key });
+          }}
+          onClose={() => setAdding(false)}
+        />
       )}
     </>
   );
