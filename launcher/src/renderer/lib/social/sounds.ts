@@ -28,12 +28,33 @@ export function playSound(role: SoundRole, opts: { preview?: boolean; volume?: n
   if (volume === 0) {
     return;
   }
+  const url = assetUrl(entry.file);
+  if (!window.launcher.bootstrap.isWindows) {
+    playInPage(role, url, volume);
+    return;
+  }
+  // In the launcher's own process: a sound of the page's is WebView2's in Windows' volume mixer, with its icon and a
+  // volume that is lost at each WebView2 update.
+  window.launcher.common
+    .playSound(url, volume)
+    .catch((err) => {
+      log.warn(`Could not play ${role} in the launcher`, err);
+      return false;
+    })
+    .then((played) => {
+      if (!played) {
+        playInPage(role, url, volume);
+      }
+    })
+    .catch(log.warn);
+}
+
+function playInPage(role: SoundRole, url: string, volume: number) {
   // No Audio in the page: Linux without GStreamer's autoaudiosink, where playing one crashes the web view's page
   // process (src-tauri app/src/linux/webview.rs NO_AUDIO_SHIM).
   if (typeof Audio !== "function") {
     return;
   }
-  const url = assetUrl(entry.file);
   let audio = players.get(url);
   if (!audio) {
     audio = new Audio(url);

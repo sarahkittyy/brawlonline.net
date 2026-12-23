@@ -61,6 +61,12 @@ export const ipc_listNetplayNetworks = makeEndpoint.main(
 /** The installed fonts' family names, for the theme picker's Pick Your Own list (src-tauri/crates/main/src/system_fonts.rs). */
 export const ipc_listSystemFonts = makeEndpoint.main("listSystemFonts", <EmptyPayload>_, <{ families: string[] }>_);
 
+/**
+ * Windows: plays a sound of the asset cache in the launcher's own process, for its icon and its own volume in the volume
+ * mixer (src-tauri/app/src/notification_sounds.rs). `played` false: the page plays it.
+ */
+export const ipc_playSound = makeEndpoint.main("playSound", <{ url: string; volume: number }>_, <{ played: boolean }>_);
+
 /** Controller mode on or off (src-tauri/app/src/gamecube_adapter.rs): while it is on, the app may read a GameCube adapter. */
 export const ipc_setControllerMode = makeEndpoint.main("setControllerMode", <{ on: boolean }>_, <ControllerState>_);
 

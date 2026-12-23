@@ -21,6 +21,7 @@ import {
   ipc_listNetplayNetworks,
   ipc_listSystemFonts,
   ipc_openInNewBrowserWindow,
+  ipc_playSound,
   ipc_requiredLauncherUpdate,
   ipc_runNetworkDiagnostics,
   ipc_sendBugReport,
@@ -131,6 +132,11 @@ export default {
       handle();
     });
     return destroy;
+  },
+  /** Plays a sound of the asset cache (`assetUrl`) at 0-1 in the launcher's own process; false when the page has to. */
+  async playSound(url: string, volume: number): Promise<boolean> {
+    const { result } = await ipc_playSound.renderer!.trigger({ url, volume });
+    return result.played;
   },
   /** Controller mode on or off; answers how things are now (`onControllerState` tells every change). */
   async setControllerMode(on: boolean): Promise<ControllerState> {

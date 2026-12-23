@@ -26,6 +26,7 @@ mod linux;
 mod mac;
 mod menu;
 mod multiview_window;
+mod notification_sounds;
 mod protocols;
 mod shell;
 mod shutdown;
@@ -145,6 +146,7 @@ fn main() {
     let pending_links = Arc::new(links::PendingLinks::default());
     let mut registry = ppo_ipc::Registry::new();
     shell::register(&mut registry);
+    notification_sounds::register(&mut registry);
     life::register(&mut registry, pending_links.clone(), platform_log.clone());
     let app_events = Arc::new(install_modules::AppEvents::default());
     gamecube_adapter::register(&mut registry, ppo_ipc::Events::new(app_events.clone()));
