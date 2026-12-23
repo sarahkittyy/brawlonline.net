@@ -31,6 +31,9 @@ export const placesOf = (state: MusicState, menu: string): Place[] => {
   return places;
 };
 
+/** Every list of `places`, once. */
+export const listsOf = (places: Place[]): string[] => [...new Set(places.flatMap((p) => p.layouts.map((l) => l.list)))];
+
 /** The place's picture, or that of the layout with `button`; undefined when the card has none. */
 export const pictureOf = (art: MusicArt | null, place: Place, button?: string): string | undefined => {
   const name = button ? `${place.icon}_${button}` : String(place.icon);

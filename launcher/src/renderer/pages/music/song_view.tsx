@@ -6,6 +6,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
 import Slider from "@mui/material/Slider";
 import Switch from "@mui/material/Switch";
@@ -23,7 +24,7 @@ import { PlayButton, usePosition, Wave } from "./parts";
 import { seekPlayer, setPlayerLoop, usePlayer } from "./player";
 import { pathsOf, SONG_FILES } from "./song_picker";
 import type { Place } from "./stages";
-import { pictureOf } from "./stages";
+import { listsOf, MENU, pictureOf } from "./stages";
 
 /** The shortest loop that can be set, in seconds. */
 const SHORTEST = 1;
@@ -46,6 +47,8 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
   const heard = usePlayer((s) => s.id === id);
   const [at] = usePosition();
   const here = new Set(placesWith(state, places, song.id).map((p) => p.id));
+  const stages = places.filter((p) => p.id !== MENU);
+  const everyStage = stages.every((p) => here.has(p.id));
 
   useEffect(() => setLoop(song.loop), [song.loop]);
 
@@ -229,7 +232,24 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
 
       {state.custom && (
         <>
-          <div className={styles.label}>{Messages.stages()}</div>
+          <div className={styles.label}>
+            {Messages.stages()}
+            <label className={styles.allStages}>
+              <Checkbox
+                size="small"
+                checked={everyStage}
+                indeterminate={!everyStage && stages.some((p) => here.has(p.id))}
+                onChange={() =>
+                  void changeMusic({
+                    op: everyStage ? "remove" : "add",
+                    lists: listsOf(stages),
+                    key: id,
+                  })
+                }
+              />
+              {Messages.all()}
+            </label>
+          </div>
           <div className={styles.pickStages}>
             {places.map((p) => (
               <Tooltip key={p.id} title={p.name}>

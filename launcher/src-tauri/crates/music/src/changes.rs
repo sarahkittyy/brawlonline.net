@@ -297,7 +297,7 @@ impl GameMusic {
         for list in next.lists.keys() {
             let too_long = next.entries(card, songs, list).is_some_and(|e| tlst::write(&e).is_none());
             if too_long && self.lists.get(list) != next.lists.get(list) {
-                return Err("This list is full.".into());
+                return Err(format!("This list is full: {}.", list.replace('_', " ")));
             }
         }
         *self = next;
@@ -642,7 +642,7 @@ mod tests {
         for i in 0..60 {
             let song = add_song(&mut r.songs, &format!("{i} {}", "x".repeat(110)), 0.11 + f64::from(i) * 0.001).id;
             if let Err(e) = r.music.apply(&r.card, &r.songs, Op::Add { lists: l(&["Menu"]), key: custom_key(&song) }) {
-                assert_eq!(e, "This list is full.");
+                assert_eq!(e, "This list is full: Menu.");
                 full = true;
                 break;
             }

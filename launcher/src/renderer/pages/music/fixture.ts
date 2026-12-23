@@ -71,14 +71,24 @@ export const fixtureState = (): MusicState => ({
 /** The api over `state`; `changes` gets what the page asks for. */
 export const fixtureApi = (state: MusicState, changes: MusicChange[] = []): MusicApi => {
   const rowsOf = (lists: string[]) => lists.flatMap((l) => state.lists[l].rows);
+  const titleOf = (key: string) =>
+    state.songs.find((s) => `c:${s.id}` === key)?.name ??
+    rowsOf(Object.keys(state.lists)).find((r) => r.key === key)!.title;
   const change = (c: MusicChange) => {
     changes.push(c);
     if (c.op === "odds") {
       rowsOf(c.lists).forEach((r) => (r.odds = c.odds[r.key] ?? r.odds));
     } else if (c.op === "on") {
       rowsOf(c.lists).forEach((r) => (r.on = r.key === c.key ? c.on : r.on));
-    } else if (c.op === "one") {
-      c.lists.forEach((l) => (state.lists[l].one = c.key));
+    } else if (c.op === "one" || c.op === "add") {
+      for (const l of c.lists.map((name) => state.lists[name])) {
+        // (A song that one of the lists has not joins it.)
+        if (c.key !== null && !l.rows.some((r) => r.key === c.key)) {
+          l.rows.push({ ...row(c.key, titleOf(c.key)), added: true });
+        }
+        l.one = c.op === "one" ? c.key : l.one;
+        l.changed = true;
+      }
     } else if (c.op === "balance") {
       rowsOf(c.lists).forEach((r) => (r.odds = 40));
       c.lists.forEach((l) => (state.lists[l].one = null));

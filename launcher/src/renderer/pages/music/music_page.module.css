@@ -112,7 +112,39 @@
   background: var(--mine);
 }
 
-/* Every stage */
+/* Every stage. The bar for the ticked ones stays at the top as they scroll under it. */
+.bulk {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 -28px 10px;
+  padding: 2px 28px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--page);
+}
+
+.bulk label,
+.allStages {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bulk label {
+  margin-left: -9px;
+}
+
+.bulk b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -144,6 +176,27 @@
   min-height: 132px;
   outline: 2px solid var(--accent);
   box-shadow: 0 14px 34px rgb(0 0 0 / 60%);
+}
+
+.ticked .cardInner {
+  outline: 2px solid var(--accent);
+}
+
+/* (Over a bright picture too.) */
+.card .tick {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px;
+  border-radius: 5px;
+  background: rgb(12 15 29 / 72%);
+  opacity: 0;
+}
+
+.card:hover .tick,
+.card:focus-within .tick,
+.ticking .tick {
+  opacity: 1;
 }
 
 .picture {

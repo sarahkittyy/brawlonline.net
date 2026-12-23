@@ -105,6 +105,14 @@ the L, R and Z layouts along the top; the launcher extracts only the small icons
 - **Search** finds stages and songs: a song's name leaves the stages that have it.
 - The game picker chooses the build. Each build has its own changes; the custom songs are shared.
 - The menu's list is a card after the stages.
+- **Many stages at once**: each card has a checkbox (shown on hover), and the bar over the grid has **All**. The bar's
+  One track, Add, Balance and Reset change every layout of the ticked stages in one change, so one Undo takes it back.
+  - While something is ticked, a click on a card ticks it instead of opening it, Shift+click ticks a range, and the X or Esc
+    clears all.
+  - All ticks what the search leaves, and what was ticked before stays: "mario", All, "zelda", All. It never ticks the
+    menu's card, which can be ticked by hand.
+  - One track's dialog also has Off, once a ticked stage has one track. It doesn't list custom songs that are off,
+    which would not play.
 
 ### 2.2 One stage (`out/stage.png`)
 
@@ -151,7 +159,7 @@ kept) and remove. **All**, over their switches, turns all of them off for the pi
 on the page.
 
 A song's own page has its name (the game shows it as the match starts), the loop, the volume, the last-stock file and the
-stages it plays on. Clicking stages is the fast way to put one song on many.
+stages it plays on. Clicking stages puts the song on them, and **All** on every stage.
 
 **Loop** plays the last seconds and then the start of the loop, so the seam can be heard.
 
