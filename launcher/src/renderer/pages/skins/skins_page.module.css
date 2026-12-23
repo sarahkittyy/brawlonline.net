@@ -379,9 +379,7 @@
 .pickerFighter:focus-visible,
 .chip:focus-visible,
 .search button:focus-visible,
-.stripStill:focus-visible,
-.stripPreview:focus-visible,
-.previewButton:focus-visible {
+.stripStill:focus-visible {
   outline: 2px solid var(--accent-primary-bright);
   outline-offset: 1px;
 }
@@ -1122,32 +1120,16 @@
   place-items: center;
 }
 
-.previewButton,
-.stripPreview {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
+/* On the picture: the game's own button, whose dark frame reads over any screenshot. */
 .previewButton {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  height: 36px;
-  padding: 0 14px 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgb(0 0 0 / 60%);
+  position: absolute !important;
+  left: 10px;
+  bottom: 10px;
 }
 
-.previewButton:hover {
-  border-color: var(--accent-primary);
+.previewButton svg {
+  font-size: 24px !important;
+  margin: 0 -5px 0 -4px;
 }
 
 .strip {
@@ -1156,19 +1138,11 @@
   gap: 8px;
 }
 
-.stripStill,
-.stripPreview {
+.stripStill {
   height: 50px;
   border: 2px solid var(--line-soft);
   border-radius: 7px;
   background: color-mix(in oklab, var(--page) 62%, black);
-}
-
-.stripPreview {
-  padding: 0 12px 0 6px;
-}
-
-.stripStill {
   box-sizing: border-box;
   width: 80px;
   padding: 0;
@@ -1183,13 +1157,11 @@
   object-fit: cover;
 }
 
-.stripStill:hover,
-.stripPreview:hover {
+.stripStill:hover {
   border-color: var(--line);
 }
 
-.stripStill.stripOn,
-.stripPreview.stripOn {
+.stripStill.stripOn {
   border-color: var(--accent-primary-bright);
 }
 

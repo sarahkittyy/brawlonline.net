@@ -1,5 +1,6 @@
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import type { SkinPreviewRequest } from "@skins/types";
 import { clsx } from "clsx";
@@ -99,22 +100,21 @@ export const Viewer = ({ stills, placeholder, pick, onPreview, onStill }: Props)
         ) : (
           placeholder
         )}
-        {!pick && onPreview && stills.length < 2 && <PreviewButton onClick={onPreview} />}
+        {!pick && onPreview && (
+          <Button
+            variant="contained"
+            size="small"
+            className={styles.previewButton}
+            startIcon={<PlayArrowRoundedIcon />}
+            onClick={onPreview}
+          >
+            {Messages.preview()}
+          </Button>
+        )}
       </div>
       {error && <Alert severity="error">{error}</Alert>}
       {(stills.length > 1 || (stills.length === 1 && pick)) && (
         <div className={styles.strip}>
-          {onPreview && (
-            <button
-              type="button"
-              className={clsx(styles.stripPreview, pick && styles.stripOn)}
-              aria-pressed={pick !== null}
-              onClick={onPreview}
-            >
-              <PlayArrowIcon />
-              {Messages.preview()}
-            </button>
-          )}
           {stills.map((s, i) => (
             <button
               key={s.key}
@@ -135,10 +135,3 @@ export const Viewer = ({ stills, placeholder, pick, onPreview, onStill }: Props)
     </div>
   );
 };
-
-const PreviewButton = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className={styles.previewButton} onClick={onClick}>
-    <PlayArrowIcon />
-    {Messages.preview()}
-  </button>
-);
