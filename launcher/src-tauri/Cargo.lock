@@ -4161,6 +4161,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "futures",
+ "md-5",
  "mozjpeg",
  "png",
  "ppo-brawl-assets",

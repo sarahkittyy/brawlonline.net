@@ -50,6 +50,7 @@ const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
   downloads: 10000 - i * 250,
   likes: 30 - i,
   updated: 0,
+  checked: i % 5 === 3 ? "offline" : "verified",
 }));
 
 let thumbReady: ((sha256: string, url: string | null) => void) | null = null;
@@ -103,7 +104,7 @@ const stub: Partial<SkinsApi> = {
     return { key: "x", folder: "C:/skins/looked", result: { added: skins, refused: [] } };
   },
   async listing() {
-    return { items: LISTING, more: false };
+    return { items: LISTING, more: false, checked: true };
   },
   async installListing() {
     return { added: [], refused: [] };

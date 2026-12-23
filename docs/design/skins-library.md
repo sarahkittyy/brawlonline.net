@@ -116,6 +116,35 @@ there, with no second download. A mod's file never changes under its id, so it i
 machine, and its skins are checked again when the rules or the card change (§4). All of them together keep
 to 128 MB; the ones opened longest ago go first.
 
+### 4.2 Checked ahead (`checked.rs`)
+
+The Install list says which mods work before one is opened: `examples/check_mods.rs` puts every fighter skin on
+GameBanana through the launcher's own checks and writes what it found to `website/skins/checked.json`, which
+the website serves. Only the results are kept: a download stays in memory, and what the check unpacks is
+deleted before the next mod.
+
+- **An entry** (one line a mod) has the file's number on GameBanana, its MD5 (the download must have it), the
+  mod's date, and how many costumes are in it, play online and play offline only.
+- **Standing**: verified (every costume plays online), partly (some do; the page has no mark for it, and
+  opening the mod shows which), offline (what works plays offline only), unusable. A mod that isn't in
+  the list has none.
+- **An update isn't verified.** A mod whose date is the one in the entry is known. For any other date, the
+  launcher asks GameBanana for the mod's files (once per mod and date), and the entry counts only when
+  the file an install would take (`best_file`) has the same number and MD5. An edited description
+  therefore keeps its mark, and a new upload loses it until the next run.
+- The list carries `CHECK_RULES`. A launcher with other rules has no use for it, so a change of the rules
+  needs a new run (it checks every mod again) and the new list published with that launcher.
+- The launcher asks for the list at most once an hour and keeps the last one in
+  `<userData>/skins/checked.json`. Without a list nothing is marked and there is no filter.
+- Opening and installing a mod runs the checks as before (§4.1): the list decides only what is shown.
+
+To bring it up to date (new and changed mods only; a stopped run goes on where it was):
+
+    cd launcher/src-tauri
+    cargo run --release -p ppo-skins --example check_mods -- ../../website/skins/checked.json <P+ sd.raw> <extracted disc>
+
+then commit the file; the website's deploy publishes it. Numbers: §11.3.
+
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
 The library shows each skin as the game draws it, using the same reasoning as the live preview
@@ -175,6 +204,9 @@ button stops it, so the 700 MB Dolphin runs only while someone is looking.
   first, with a Newest toggle. A link field installs from a pasted link. A person icon says "Only you
   see it." Each item has an "open in browser" button and an Install button. Mods already in the
   library show "Installed".
+- **Verified** (§4.2): mods checked ahead have a mark, and the filter for the verified ones is on at first.
+  With it on, further pages load until there are enough to show. A fighter without any verified mod
+  shows them all, with the filter greyed out.
 - A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only.").
 - Tiles or list view; import is an icon button.
 - **A skin's pictures** (`skin_pictures.tsx`): its CSS portrait, stock icon and battle portrait, in the
@@ -302,6 +334,7 @@ card through its own file layer, has no overlay.
   - multipart reading
   - texture packs, mods looked at, and the costumes' own pictures
   - GameBanana parsing
+  - the list of mods checked ahead, and which file of a mod is taken
 - `harness/tests/test_skin_library.py` (slow, in game) checks that extra slots appear on the CSS
   and that a match loads the skin's file number.
 - `harness/tests/test_skin_thumbs.py` (slow, in game) renders pictures and asserts each shot
@@ -318,6 +351,7 @@ card through its own file layer, has no overlay.
   - tiles and list views
   - installing from the listing
   - an import that added nothing
+  - the Verified filter
 
   The Storybook story `pages/Skins/Library` renders the page.
 

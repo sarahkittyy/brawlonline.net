@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// One entry of the list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListingItem {
     /// Which source: "gamebanana" or "brawlMart".
@@ -26,6 +26,8 @@ pub struct ListingItem {
     pub likes: u64,
     /// Seconds since 1970.
     pub updated: u64,
+    /// What our own check of it found (checked.rs), of the file it has now.
+    pub checked: Option<crate::checked::Standing>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -34,6 +36,8 @@ pub struct ListingPage {
     pub items: Vec<ListingItem>,
     /// There are more pages.
     pub more: bool,
+    /// There is a list of checked mods, and the items say what it knows of them.
+    pub checked: bool,
 }
 
 /// A file of an entry.
@@ -48,6 +52,8 @@ pub struct ListingFile {
     /// An archive or costume the launcher reads (.zip, .rar, .7z, .pac, .pcs) from a host it can
     /// fetch from.
     pub readable: bool,
+    /// The source's MD5 of it, or empty.
+    pub md5: String,
 }
 
 /// How the list is sorted.
@@ -123,14 +129,15 @@ pub fn gamebanana_category(fighter: u32) -> Option<u64> {
 }
 
 const API: &str = "https://gamebanana.com/apiv11";
-pub const PER_PAGE: u32 = 30;
+/// (The most GameBanana gives.)
+pub const PER_PAGE: u32 = 50;
 /// A file larger than this is not downloaded (a costume pack is a few MB).
 pub const MAX_DOWNLOAD: u64 = 64 * 1024 * 1024;
 
 /// GameBanana's apiv11.
 pub struct Gamebanana;
 
-async fn get(url: &str, max: u64) -> Result<Vec<u8>, String> {
+pub(crate) async fn get(url: &str, max: u64) -> Result<Vec<u8>, String> {
     let answer = NodeFetch.get_with(url, Vec::new()).await.map_err(|e| format!("{e:?}"))?;
     if !answer.ok() {
         return Err(format!("{} answered {}", url.split('/').nth(2).unwrap_or(""), answer.status));
@@ -183,11 +190,12 @@ pub fn parse_gamebanana_index(json: &Value) -> ListingPage {
                 downloads: num_of(r, "_nDownloadCount"),
                 likes: num_of(r, "_nLikeCount"),
                 updated: num_of(r, "_tsDateModified").max(num_of(r, "_tsDateAdded")),
+                checked: None,
             })
         })
         .collect();
     let more = !json.pointer("/_aMetadata/_bIsComplete").and_then(Value::as_bool).unwrap_or(true);
-    ListingPage { items, more }
+    ListingPage { items, more, checked: false }
 }
 
 /// GameBanana's answer to `Mod/<id>?_csvProperties=_aFiles`.
@@ -204,6 +212,7 @@ pub fn parse_gamebanana_files(json: &Value) -> Vec<ListingFile> {
                 readable: readable_name(&name),
                 name,
                 size: num_of(f, "_nFilesize"),
+                md5: str_of(f, "_sMd5Checksum").to_lowercase(),
                 url: format!("https://gamebanana.com/dl/{id}"),
             })
         })
@@ -342,6 +351,7 @@ fn mart_item(m: ppo_mod_pack::sources::MartItem) -> ListingItem {
         downloads: m.downloads,
         likes: 0,
         updated: 0,
+        checked: None,
     }
 }
 
@@ -350,13 +360,13 @@ impl SkinListing for BrawlMart {
         Box::pin(async move {
             let names = brawl_mart_names(fighter);
             if names.is_empty() {
-                return Ok(ListingPage { items: Vec::new(), more: false });
+                return Ok(ListingPage { items: Vec::new(), more: false, checked: false });
             }
             let url = ppo_mod_pack::sources::mart_search_url(names, page.max(1), sort == ListingSort::New);
             let html = ppo_mod_pack::sources::get(&url, 4 * 1024 * 1024).await?;
             let (items, total) = ppo_mod_pack::sources::parse_mart_search(&String::from_utf8_lossy(&html.bytes));
             let more = u64::from(page.max(1)) * MART_PER_PAGE < total;
-            Ok(ListingPage { items: items.into_iter().map(mart_item).collect(), more })
+            Ok(ListingPage { items: items.into_iter().map(mart_item).collect(), more, checked: false })
         })
     }
 
@@ -369,7 +379,7 @@ impl SkinListing for BrawlMart {
             let name = link.split(['?', '#']).next().unwrap_or(&link).rsplit('/').next().unwrap_or_default().replace('+', " ");
             // A MediaFire or Dropbox page names its file only once it is fetched.
             let readable = fetchable && (readable_name(&name) || !name.contains('.'));
-            Ok(vec![ListingFile { id: 0, name, size: 0, url: link, readable }])
+            Ok(vec![ListingFile { id: 0, name, size: 0, url: link, readable, md5: String::new() }])
         })
     }
 
@@ -424,7 +434,7 @@ mod tests {
         assert_eq!((item.source, item.id.as_str()), ("brawlMart", "821/tG13g"));
         assert_eq!(item.page, "https://brawlm.art/mod/821/tG13g");
         assert_eq!(item.thumb.as_deref(), Some("https://i.imgur.com/X3P.jpg"));
-        let file = ListingFile { id: 0, name: "x.zip".into(), size: 0, url: String::new(), readable: true };
+        let file = ListingFile { id: 0, name: "x.zip".into(), size: 0, url: String::new(), readable: true, md5: String::new() };
         let page = "https://brawlm.art/mod/821/tG13g".to_owned();
         assert_eq!(BrawlMart.source_of("821/tG13g", &file), crate::library::SkinSource::BrawlMart { id: "821".into(), share: "tG13g".into(), page });
     }

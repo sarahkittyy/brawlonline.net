@@ -1,4 +1,4 @@
-import type { ImportResult, LibrarySkin, ListingPage } from "@skins/types";
+import type { ImportResult, LibrarySkin, ListingItem, ListingPage } from "@skins/types";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,9 +40,11 @@ const LISTING: ListingPage = {
       downloads: 1234,
       likes: 5,
       updated: 1,
+      checked: null,
     },
   ],
   more: false,
+  checked: false,
 };
 
 const { skins, openExternal } = vi.hoisted(() => {
@@ -114,7 +116,7 @@ beforeEach(() => {
     return () => undefined;
   });
   skins.listing.mockImplementation(async (_k: number, _p: number, _s: string, source: string) =>
-    source === "gamebanana" ? LISTING : { items: [], more: false },
+    source === "gamebanana" ? LISTING : { items: [], more: false, checked: false },
   );
   skins.importLink.mockImplementation(
     async (): Promise<ImportResult> => ({ added: [skin({ sha256: "d".repeat(64), name: "Linked" })], refused: [] }),
@@ -292,6 +294,50 @@ describe("SkinsLibrary", () => {
     // One of the two.
     fireEvent.click(within(costumes[1]).getByRole("button", { name: "Install" }));
     await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], [other.sha256]));
+  });
+
+  describe("the mods checked ahead", () => {
+    const mod = (id: number, checked: ListingItem["checked"]): ListingItem => ({
+      ...LISTING.items[0],
+      id: String(id),
+      name: `Mod ${id}`,
+      checked,
+    });
+    const pages = (...all: ListingItem[][]) =>
+      skins.listing.mockImplementation(async (_k: number, page: number) => ({
+        items: all[page - 1],
+        more: page < all.length,
+        checked: true,
+      }));
+    const names = () => screen.queryAllByTestId("listing-item").map((e) => within(e).getByText(/^Mod/).textContent);
+    const open = () => {
+      render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
+      fireEvent.click(screen.getByTestId("skins-tab-install"));
+    };
+
+    it("shows the verified ones first, from every page, and the rest when asked", async () => {
+      pages([mod(1, "offline"), mod(2, "unusable")], [mod(3, "verified"), mod(4, "partly")], [mod(5, "verified")]);
+      open();
+      await waitFor(() => expect(names()).toEqual(["Mod 3", "Mod 5"]));
+      expect(screen.getAllByTestId("listing-verified")).toHaveLength(2);
+      fireEvent.click(screen.getByTestId("skins-verified"));
+      expect(names()).toEqual(["Mod 1", "Mod 2", "Mod 3", "Mod 4", "Mod 5"]);
+      expect(screen.getAllByTestId("listing-offline")).toHaveLength(1);
+      expect(screen.getAllByTestId("listing-unusable")).toHaveLength(1);
+    });
+
+    it("shows all of a fighter's when none is verified", async () => {
+      pages([mod(1, "offline")], [mod(2, null)]);
+      open();
+      await waitFor(() => expect(names()).toEqual(["Mod 1", "Mod 2"]));
+      expect((screen.getByTestId("skins-verified") as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("has no filter without a list of checked mods", async () => {
+      open();
+      await waitFor(() => expect(screen.getAllByTestId("listing-item")).toHaveLength(1));
+      expect(screen.queryByTestId("skins-verified")).toBeNull();
+    });
   });
 
   it("clears out the skins that are off, and the cache", async () => {

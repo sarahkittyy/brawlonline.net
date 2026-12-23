@@ -3,6 +3,7 @@
 //! a Dolphin starts with (`card_list`; card_list.rs), with Project+'s overlay (`play_overlay`).
 
 use crate::card_list::{write_list, BuildCard, ListUse};
+use crate::checked::Checked;
 use crate::card_overlay::write_card_overlay_v2;
 use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind};
@@ -127,6 +128,8 @@ pub struct LibrarySetup {
     pub user_data: PathBuf,
     /// The launcher's Project+ card.
     pub card: Arc<dyn Fn() -> String + Send + Sync>,
+    /// The website's address (checked.rs).
+    pub website: String,
     /// The other Brawl builds installed.
     pub builds: BuildsSource,
     pub launch_thumbs: crate::thumbnail_service::LaunchThumbs,
@@ -246,7 +249,7 @@ fn png_url(png: &[u8]) -> String {
 }
 
 /// The costumes and pictures of one archive (zip, RAR, 7z) or costume file.
-fn files_of(name: &str, data: Vec<u8>) -> Result<Vec<ArchiveFile>, String> {
+pub fn files_of(name: &str, data: Vec<u8>) -> Result<Vec<ArchiveFile>, String> {
     let read = ppo_mod_pack::archive::read(&data, name, &crate::pack::wanted, ppo_mod_pack::archive::Limits::default())?;
     Ok(read.entries.into_iter().map(|e| ArchiveFile { path: e.path, data: e.data }).collect())
 }
@@ -258,11 +261,16 @@ fn listing_for(source: Option<&str>) -> Arc<dyn SkinListing> {
     }
 }
 
-/// The file of an entry to install: a readable one, the Project+ one first (vBrawl's last).
-fn best_file(files: &[ListingFile]) -> Option<&ListingFile> {
+/// The file of an entry to install: a readable one, the Project+ one first, then vBrawl's; last the ones
+/// with no costume in them by their name (a BrawlCrate CSS project, Dolphin textures).
+pub fn best_file(files: &[ListingFile]) -> Option<&ListingFile> {
     let rank = |f: &ListingFile| {
         let low = f.name.to_lowercase();
-        i8::from(low.contains("vbrawl") || low.contains("brawl_") || low.contains("vanilla")) - i8::from(low.contains("p+") || low.contains("pplus") || low.contains("project"))
+        let has = |words: &[&str]| words.iter().any(|w| low.contains(w));
+        if has(&["csproject", "cssproject", "css_project", "css-project", "dolphin", "texture"]) {
+            return 2;
+        }
+        i8::from(has(&["vbrawl", "brawl_", "vanilla"])) - i8::from(has(&["p+", "pplus", "project"]))
     };
     files.iter().filter(|f| f.readable).min_by_key(|f| rank(f))
 }
@@ -535,11 +543,13 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
+    let checked = Arc::new(Checked::new(&deps.website, &user_data));
     registry.handle(SKINS_LISTING, move |ListingPayload { kind, page, sort, source }| {
-        let lst = listing_for(source.as_deref());
+        let (lst, checked) = (listing_for(source.as_deref()), checked.clone());
         async move {
             let fighter = by_kind(kind).ok_or_else(|| IpcError::new("Unknown fighter"))?;
-            let page = lst.list(u32::from(fighter.cosmetic), page, sort).await.map_err(IpcError::new)?;
+            let mut page = lst.list(u32::from(fighter.cosmetic), page, sort).await.map_err(IpcError::new)?;
+            page.checked = source.as_deref() != Some("brawlMart") && checked.mark(&mut page.items, lst.as_ref()).await;
             Ok(json!({ "page": page }))
         }
     });
@@ -644,4 +654,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
     });
 
     thumbs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_with_the_costume_is_installed() {
+        let best = |names: &[&str]| {
+            let files: Vec<ListingFile> = names
+                .iter()
+                .map(|n| ListingFile { id: 0, name: n.to_string(), size: 1, url: String::new(), readable: !n.ends_with(".txt"), md5: String::new() })
+                .collect();
+            best_file(&files).map(|f| f.name.clone())
+        };
+        assert_eq!(best(&["mario_vbrawl.zip", "mario.zip", "mario_projectm.zip"]).as_deref(), Some("mario_projectm.zip"));
+        assert_eq!(best(&["shellmet_mario_csproject.zip", "shellmet_mario.zip"]).as_deref(), Some("shellmet_mario.zip"));
+        assert_eq!(best(&["icemario_blue_dolphin.zip", "iceflowermariowii.zip"]).as_deref(), Some("iceflowermariowii.zip"));
+        assert_eq!(best(&["notes.txt"]), None);
+    }
 }

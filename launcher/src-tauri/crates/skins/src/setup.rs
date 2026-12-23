@@ -48,6 +48,8 @@ pub struct SkinsSetup {
     pub user_data: String,
     /// The other Brawl builds installed.
     pub builds: crate::library_setup::BuildsSource,
+    /// The website's address.
+    pub website: String,
 }
 
 #[derive(Deserialize)]
@@ -139,6 +141,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
                 render_busy: Arc::new(move || d6.render_busy() || p.is_live()),
                 disc: Arc::new(move || d7.disc()),
                 builds: deps.builds.clone(),
+                website: deps.website.clone(),
             },
         );
     }

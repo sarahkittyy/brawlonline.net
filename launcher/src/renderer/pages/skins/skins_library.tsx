@@ -8,6 +8,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import VerifiedIcon from "@mui/icons-material/Verified";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import WifiOffIcon from "@mui/icons-material/WifiOff";
 import Alert from "@mui/material/Alert";
@@ -27,6 +28,7 @@ import type {
   BrawlBuild,
   ImportResult,
   LibrarySkin,
+  ListingChecked,
   ListingItem,
   ListingSort,
   ListingSource,
@@ -506,6 +508,32 @@ const Downloaded = ({
   );
 };
 
+/** What our own check found of a mod in the list. */
+const CheckedMark = ({ checked }: { checked: ListingChecked | null }) => {
+  switch (checked) {
+    case "verified":
+      return (
+        <Tooltip title={Messages.verified()}>
+          <VerifiedIcon fontSize="small" color="success" className={styles.checked} data-testid="listing-verified" />
+        </Tooltip>
+      );
+    case "offline":
+      return (
+        <Tooltip title={Messages.offlineOnly()}>
+          <WifiOffIcon fontSize="small" className={clsx(styles.mark, styles.checked)} data-testid="listing-offline" />
+        </Tooltip>
+      );
+    case "unusable":
+      return (
+        <Tooltip title={Messages.cantUse()}>
+          <BlockIcon fontSize="small" color="disabled" className={styles.checked} data-testid="listing-unusable" />
+        </Tooltip>
+      );
+    default: // (partly: opening the mod shows which costumes)
+      return null;
+  }
+};
+
 type InstallProps = {
   kind: number;
   view: LibraryView;
@@ -530,6 +558,9 @@ const Install = ({ kind, view, installed, skins, onPreview, onInstalled, onError
   const [items, setItems] = useState<ListingItem[]>([]);
   const [page, setPage] = useState(0);
   const [more, setMore] = useState(true);
+  /** Only the mods our own check passed, when there is a list of them for this source. */
+  const [verifiedOnly, setVerifiedOnly] = useState(true);
+  const [hasChecked, setHasChecked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [link, setLink] = useState("");
@@ -545,6 +576,7 @@ const Install = ({ kind, view, installed, skins, onPreview, onInstalled, onError
           );
           setPage(next);
           setMore(p.more);
+          setHasChecked(p.checked);
         })
         .catch((e: Error) => {
           setMore(false);
@@ -558,17 +590,25 @@ const Install = ({ kind, view, installed, skins, onPreview, onInstalled, onError
   useEffect(() => {
     setItems([]);
     setPage(0);
+    setHasChecked(false);
     load(1, sort, source);
   }, [load, sort, source]);
 
-  const shown = useCallback(
-    (_first: number, end: number) => {
-      if (end >= items.length && more && !loading && page > 0) {
-        load(page + 1, sort, source);
-      }
-    },
-    [items.length, more, loading, page, load, sort, source],
-  );
+  // (A fighter with no verified mod at all has the whole list.)
+  const verified = useMemo(() => items.filter((i) => i.checked === "verified"), [items]);
+  const noneVerified = !more && !loading && verified.length === 0;
+  const filtering = hasChecked && verifiedOnly && !noneVerified;
+  const listed = filtering ? verified : items;
+
+  /** How far down the list is in view. */
+  const [seen, setSeen] = useState(0);
+  const shown = useCallback((_first: number, end: number) => setSeen(end), []);
+  // (A page of which the filter leaves nothing gives the list nothing new to show: the next one all the same.)
+  useEffect(() => {
+    if (seen >= listed.length && more && !loading && page > 0) {
+      load(page + 1, sort, source);
+    }
+  }, [seen, listed.length, more, loading, page, load, sort, source]);
 
   const working = (key: string, run: () => Promise<void>) => {
     setBusy((was) => new Set(was).add(key));
@@ -625,6 +665,7 @@ const Install = ({ kind, view, installed, skins, onPreview, onInstalled, onError
           </span>
         </div>
         <div className={styles.itemActions}>
+          <CheckedMark checked={item.checked} />
           {item.page && (
             <Tooltip title={Messages.openInBrowser()}>
               <IconButton size="small" onClick={() => void window.launcher.shell.openExternal(item.page)}>
@@ -668,6 +709,19 @@ const Install = ({ kind, view, installed, skins, onPreview, onInstalled, onError
         >
           {Messages.newest()}
         </ToggleButton>
+        {hasChecked && (
+          <ToggleButton
+            size="small"
+            value="verified"
+            selected={filtering}
+            disabled={noneVerified}
+            onChange={() => setVerifiedOnly((on) => !on)}
+            data-testid="skins-verified"
+          >
+            <VerifiedIcon fontSize="small" className={styles.toggleIcon} />
+            {Messages.verified()}
+          </ToggleButton>
+        )}
         {loading && <CircularProgress size={16} />}
         <span className={styles.spacer} />
         <TextField
@@ -685,7 +739,7 @@ const Install = ({ kind, view, installed, skins, onPreview, onInstalled, onError
         </Button>
       </div>
       <VirtualGrid
-        items={items}
+        items={listed}
         width={view === "tiles" ? TILE.width : 0}
         height={view === "tiles" ? TILE.height : ROW.height}
         gap={GAP}

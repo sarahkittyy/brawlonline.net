@@ -134,9 +134,19 @@ export type ListingItem = {
   likes: number;
   /** Seconds since 1970. */
   updated: number;
+  /** What our own check of the mod's file found (checked.rs), null when it isn't known. */
+  checked: ListingChecked | null;
 };
 
-export type ListingPage = { items: ListingItem[]; more: boolean };
+/** Every costume plays online; some do; they play offline only; none can be used. */
+export type ListingChecked = "verified" | "partly" | "offline" | "unusable";
+
+export type ListingPage = {
+  items: ListingItem[];
+  more: boolean;
+  /** There is a list of checked mods for this source. */
+  checked: boolean;
+};
 
 export type ListingSort = "popular" | "new";
 

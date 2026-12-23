@@ -32,5 +32,6 @@ export const SkinsPageMessages = {
   preview: () => "Preview",
   removeOff: (count: number) => `Remove skins that are off (${count})`,
   removeAll: (count: number) => `Remove all skins (${count})`,
+  verified: () => "Verified",
   clearCache: (size: string) => `Clear cache (${size})`,
 };
