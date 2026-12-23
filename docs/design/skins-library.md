@@ -356,8 +356,8 @@ beside the tabs says "Only you see it."
   - Generate missing art, on a skin's page and in Downloaded's toolbar (for the skins listed), makes the ones they
     came without. It closes the live preview, which would keep the Dolphin. While they are made the button is Cancel
     (`skins_picturesCancel`): the skins not photographed yet are left out, and the Dolphin closes when none are left.
-  - The Auto switch beside that button (`use_auto_art.ts`; off at first) makes missing art by itself: the whole
-    library's when it is turned on, then that of each skin that comes. It does so once for a skin: one whose art was
+  - The Auto switch beside that button (`use_auto_art.ts`; on at first) makes missing art by itself: the whole
+    library's, then that of each skin that comes. It does so once for a skin: one whose art was
     cancelled, reset, or could not be made is left to the button, until the switch is turned off and on. What it asks
     for waits while a game is open (`auto` of `skins_picturesMake`), also in the middle of a batch.
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all

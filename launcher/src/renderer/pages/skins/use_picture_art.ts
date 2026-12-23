@@ -183,11 +183,16 @@ export const usePictureArt = (page: ArtPage) => {
 
   /** Makes what these skins came without; `auto`: by itself, so not while a game is open. */
   const makeMissing = useCallback(
-    (skins: LibrarySkin[], auto = false) =>
-      make(
-        skins.map((s) => ({ sha256: s.sha256, kinds: missingArt(s) })).filter((w) => w.kinds.length > 0),
-        auto,
-      ),
+    (skins: LibrarySkin[], auto = false) => {
+      // (`making` can be drawn late: Auto would ask again for one the game has yet to make.)
+      const wanted = skins
+        .filter((s) => !auto || !inGame.current[s.sha256])
+        .map((s) => ({ sha256: s.sha256, kinds: missingArt(s) }))
+        .filter((w) => w.kinds.length > 0);
+      if (wanted.length > 0) {
+        make(wanted, auto);
+      }
+    },
     [make],
   );
 

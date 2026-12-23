@@ -120,6 +120,8 @@ const fresh = useSkinsView.getState();
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  // (On at first: it would make the art of every test's skins.)
+  localStorage.setItem("skins-auto-art", "false");
   useSkinsView.setState(fresh, true);
   let lib = [METAL, ODD];
   skins.library.mockImplementation(async () => ({ skins: lib, folder: "C:/u/skins/library" }));
@@ -680,12 +682,12 @@ describe("SkinsPage", () => {
     }));
     const all = ["csp", "bp", "stc"];
     const auto = () => within(screen.getByTestId("skins-generate-auto")).getByRole("checkbox");
+    localStorage.removeItem("skins-auto-art");
     library();
     await waitFor(() => expect(items()).toHaveLength(3));
-    expect(skins.makePictures).not.toHaveBeenCalled();
 
-    // Turned on: those of the whole library.
-    fireEvent.click(auto());
+    // On at first: those of the whole library.
+    expect((auto() as HTMLInputElement).checked).toBe(true);
     expect(skins.makePictures.mock.calls).toEqual([
       [
         [
@@ -700,7 +702,7 @@ describe("SkinsPage", () => {
     await act(async () => madeHandler?.(half.sha256, true));
     await act(async () => madeHandler?.(METAL.sha256, false));
     expect(screen.queryByText("Something went wrong.")).toBeNull();
-    expect(skins.makePictures).toHaveBeenCalledTimes(1);
+    expect(skins.makePictures.mock.calls.slice(1)).toEqual([]);
     // (The button still makes it.)
     expect((screen.getByTestId("skins-generate") as HTMLButtonElement).disabled).toBe(false);
 
