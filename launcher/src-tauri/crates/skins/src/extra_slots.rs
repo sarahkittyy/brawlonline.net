@@ -294,6 +294,77 @@ pub struct SkinData {
     pub bp: Option<Image>,
 }
 
+/// A battle portrait's file with the picture `img`, as the stock file `base` is made: a file of its own (the
+/// game reads it into a buffer its own files fit).
+fn battle_portrait(base: &[u8], img: &Image) -> Result<Vec<u8>, String> {
+    use ppo_brawl_assets::formats::brres::{parse_brres, parse_tex0};
+    let tex = parse_brres(base)
+        .ok()
+        .and_then(|b| b.files.into_iter().find(|x| x.tag == "TEX0"))
+        .ok_or("The battle portrait has no texture")?;
+    let size = parse_tex0(&tex.data, &tex.name).map_err(|e| e.to_string())?;
+    new_brres(&[NewTexture { name: tex.name, source: img.pixels(size.width, size.height) }])
+}
+
+/// The pictures of a skin in the place of a costume of the build's.
+pub struct ReplacedLook {
+    pub kind: u32,
+    /// The CSS slots that load the costume's file (Game & Watch's share theirs).
+    pub slots: Vec<u32>,
+    pub csp: Option<Image>,
+    pub stc: Option<Image>,
+    pub bp: Option<Image>,
+}
+
+/// Gives the slots of `looks` the skins' own pictures, in `files` (what the card gets already, which may have the
+/// same files for extra slots) or in the card's own files. A picture a skin lacks stays the costume's.
+pub fn replace_pictures(vol: &Fat32Volume, root: &str, files: &mut Vec<CardFile>, looks: &[ReplacedLook]) -> Result<(), String> {
+    // `img` as the textures `names` of the file at `path`: the first has the pixels, the others share them.
+    let mut set = |path: String, names: Vec<String>, img: &Image, (w, h): (u32, u32)| -> Result<(), String> {
+        let at = files.iter().position(|f| f.path == path);
+        let old = match at {
+            Some(i) => std::mem::take(&mut files[i].data),
+            None => match vol.read_file(&path) {
+                Ok(data) => data,
+                Err(_) => return Ok(()),
+            },
+        };
+        let Some((first, others)) = names.split_first() else { return Ok(()) };
+        let mut data = add_textures(&old, &[NewTexture { name: first.clone(), source: img.pixels(w, h) }])?;
+        if !others.is_empty() {
+            let copies: Vec<NewTexture> = others.iter().map(|n| NewTexture { name: n.clone(), source: TextureSource::CopyOf(first.clone()) }).collect();
+            data = add_textures(&data, &copies)?;
+        }
+        match at {
+            Some(i) => files[i].data = data,
+            None => files.push(CardFile { path, data }),
+        }
+        Ok(())
+    };
+    let mut faces = Vec::new();
+    for look in looks {
+        let f = by_kind(look.kind).ok_or("Unknown fighter")?;
+        if let Some(img) = &look.csp {
+            let names = look.slots.iter().map(|s| format!("MenSelchrFaceB.{:03}", u32::from(f.char_no) * 10 + 1 + s)).collect();
+            set(format!("{root}/pf/menu/common/char_bust_tex/MenSelchrFaceB{:02}0.brres", f.char_no), names, img, (128, 160))?;
+        }
+        if let Some(img) = &look.stc {
+            let names = look.slots.iter().map(|s| format!("InfStc.{:04}", f.picture(*s))).collect();
+            set(format!("{root}/pf/menu/common/StockFaceTex.brres"), names, img, (32, 32))?;
+        }
+        if let Some(img) = &look.bp {
+            for slot in &look.slots {
+                let path = format!("{root}/pf/info/portrite/InfFace{:04}.brres", f.picture(*slot));
+                if let Ok(base) = vol.read_file(&path) {
+                    faces.push(CardFile { data: battle_portrait(&base, img)?, path });
+                }
+            }
+        }
+    }
+    files.extend(faces);
+    Ok(())
+}
+
 /// The files the card gets for `skins` (placed on this card).
 pub fn overlay_files(
     vol: &Fat32Volume,
@@ -411,20 +482,7 @@ pub fn overlay_files(
             };
             if let Ok(base) = read(&face(p.base_slot)) {
                 let data = match &s.bp {
-                    Some(img) => {
-                        let tex = ppo_brawl_assets::formats::brres::parse_brres(&base)
-                            .ok()
-                            .and_then(|b| b.files.into_iter().find(|x| x.tag == "TEX0"))
-                            .ok_or("The battle portrait has no texture")?;
-                        let size =
-                            ppo_brawl_assets::formats::brres::parse_tex0(&tex.data, &tex.name)
-                                .map_err(|e| e.to_string())?;
-                        // A file of its own (the game reads it into a buffer its own files fit).
-                        new_brres(&[NewTexture {
-                            name: tex.name,
-                            source: img.pixels(size.width, size.height),
-                        }])?
-                    }
+                    Some(img) => battle_portrait(&base, img)?,
                     None => base,
                 };
                 files.push(CardFile {

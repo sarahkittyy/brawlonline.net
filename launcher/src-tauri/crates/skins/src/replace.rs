@@ -7,15 +7,20 @@
 //! Online it needs exactly the skeleton of the costume it replaces, as in Project+ (pack.rs). A
 //! build's memory limits aren't measured as Project+'s are (skin_check), so a skin may be as large
 //! as the largest costume the build itself has of the fighter.
+//!
+//! In Project+, where a skin is an extra costume by default (extra_slots.rs), a skin the player puts in a
+//! costume's place goes the same way, within Project+'s measured limits.
 
 use crate::card_overlay::CardFile;
 use crate::costume_check::unpack;
+use crate::extra_slots::PPLUS_ROOT;
 use crate::fighters::Fighter;
 use crate::pack::{packed_costume, DiscRead};
+use crate::stock::{origin, Origin, CODESET};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use serde::Serialize;
 use skin_check::Costume;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The costumes of a fighter that Brawl's disc has at most (`FitMario06.pac`).
 const DISC_NUMBERS: std::ops::RangeInclusive<u32> = 0..=6;
@@ -36,6 +41,8 @@ pub struct BuildCostumes {
     folder: String,
     /// By number: the card's path (as the card spells it), and the file.
     files: BTreeMap<u32, (String, Vec<u8>)>,
+    /// Another tool's files in the place of Project+'s (stock.rs): not what the other players have.
+    foreign: BTreeSet<u32>,
     largest: usize,
 }
 
@@ -59,20 +66,27 @@ fn unpacked_len(pac: &[u8]) -> usize {
 
 impl BuildCostumes {
     /// `root`: the build's folder on the card ("/Cobalt"). The disc's costumes count where the card
-    /// has none of that number: the build then loads the disc's.
-    pub fn read(vol: &Fat32Volume, root: &str, fighter: &'static Fighter, disc: Option<&DiscRead>) -> Result<BuildCostumes, String> {
+    /// has none of that number: the build then loads the disc's. `only`: the numbers the build uses, when known.
+    pub fn read(vol: &Fat32Volume, root: &str, fighter: &'static Fighter, disc: Option<&DiscRead>, only: Option<&BTreeSet<u32>>) -> Result<BuildCostumes, String> {
         let folder = format!("{root}/pf/fighter/{}", fighter.folder);
+        let used = |no: &u32| only.is_none_or(|o| o.contains(no));
         let mut files = BTreeMap::new();
+        let mut foreign = BTreeSet::new();
+        let pplus = root == PPLUS_ROOT && matches!(vol.lookup(CODESET), Ok(Some(_)));
         if let Some(dir) = vol.lookup(&folder).map_err(|e| e.to_string())?.filter(|d| d.is_directory) {
             for e in vol.list_dir(dir.first_cluster).map_err(|e| e.to_string())? {
-                let Some(no) = number_of(&e.name, fighter).filter(|_| !e.is_directory) else { continue };
+                let Some(no) = number_of(&e.name, fighter).filter(|no| !e.is_directory && used(no)) else { continue };
                 let path = format!("{folder}/{}", e.name);
-                files.insert(no, (path.clone(), vol.read_file(&path).map_err(|e| e.to_string())?));
+                let pac = vol.read_file(&path).map_err(|e| e.to_string())?;
+                if pplus && origin(&path, &pac) != Origin::Stock {
+                    foreign.insert(no);
+                }
+                files.insert(no, (path, pac));
             }
         }
         if let Some(disc) = disc {
             // (Side by side: from an image, each file is a DolphinTool of its own.)
-            let missing: Vec<u32> = DISC_NUMBERS.filter(|no| !files.contains_key(no)).collect();
+            let missing: Vec<u32> = DISC_NUMBERS.filter(|no| used(no) && !files.contains_key(no)).collect();
             let name = |no: u32| format!("Fit{}{no:02}.pac", fighter.name);
             let read: Vec<Option<Vec<u8>>> = std::thread::scope(|s| {
                 let running: Vec<_> = missing.iter().map(|&no| s.spawn(move || disc(&format!("fighter/{}/{}", fighter.folder, name(no))))).collect();
@@ -84,12 +98,14 @@ impl BuildCostumes {
                 }
             }
         }
-        let largest = files.values().map(|(_, pac)| unpacked_len(pac)).max().unwrap_or(0);
-        Ok(BuildCostumes { fighter, folder, files, largest })
+        let own = files.values().map(|(_, pac)| unpacked_len(pac)).max().unwrap_or(0);
+        let measured = Some(fighter.cosmetic).filter(|_| root == PPLUS_ROOT).and_then(skin_check::max_unpacked);
+        Ok(BuildCostumes { fighter, folder, files, foreign, largest: measured.map_or(own, |m| m.max(own)) })
     }
 
     fn stock(&self, no: u32) -> Option<Costume> {
-        skin_check::check_unpacked(&unpack(&self.files.get(&no)?.1).ok()?).ok()
+        let (_, pac) = self.files.get(&no).filter(|_| !self.foreign.contains(&no))?;
+        skin_check::check_unpacked(&unpack(pac).ok()?).ok()
     }
 
     /// `skin` (an unpacked costume and its checks) in the place of costume `no`: what the file holds,
@@ -166,7 +182,7 @@ mod tests {
         vol.write_file("/Cobalt/pf/fighter/mario/FitMarioMotionEtc.pac", b"x").unwrap();
         vol.write_file("/Cobalt/pf/fighter/mario/FitMario$FF33.pac", b"x").unwrap();
         let disc: DiscRead = std::sync::Arc::new(|p: &str| (p == "fighter/mario/FitMario02.pac").then(|| unpack(&stock_file(0)).unwrap()));
-        let c = BuildCostumes::read(&vol, "/Cobalt", &FIGHTERS[0], Some(&disc)).unwrap();
+        let c = BuildCostumes::read(&vol, "/Cobalt", &FIGHTERS[0], Some(&disc), None).unwrap();
         let slot = |no, online| ReplaceSlot { no, online };
         assert_eq!(c.slots(&skin_file(0, 9)), [slot(0, true), slot(2, true), slot(3, false)]);
         assert_eq!(c.slots(&skin_file(1, 9)), [slot(0, false), slot(2, false), slot(3, true)]);

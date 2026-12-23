@@ -27,7 +27,7 @@ pub trait Stock: Send + Sync {
 /// release's name (tools/pplus_packs/stock_costumes.py, run for each new release).
 const STOCK_COSTUMES: &str = include_str!("stock_costumes.txt");
 /// A card with this file is Project+'s, so its costumes can be compared with the release's.
-const CODESET: &str = "/Project+/NETPLAY.GCT";
+pub(crate) const CODESET: &str = "/Project+/NETPLAY.GCT";
 
 static STOCK_SHAS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| STOCK_COSTUMES.lines().filter_map(|l| l.split_once(' ')).collect());
 

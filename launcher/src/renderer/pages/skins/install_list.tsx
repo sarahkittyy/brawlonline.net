@@ -31,8 +31,8 @@ type ListProps = {
   installed: Map<string, LibrarySkin[]>;
   /** The entries being installed (`sourceKey`). */
   busy: ReadonlySet<string>;
-  /** How many more skins can be on. */
-  room: number;
+  /** Whether there is no room for these to be on. */
+  isFull: (skins: LibrarySkin[]) => boolean;
   onOpen: (item: ListingItem) => void;
   onInstall: (item: ListingItem) => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => void;
@@ -43,7 +43,7 @@ type ListProps = {
  * GameBanana's skins to install: a fighter's or every fighter's, by name, the next page fetched as the
  * list's end comes near.
  */
-export const InstallList = ({ installed, busy, room, onOpen, onInstall, onToggle, onError }: ListProps) => {
+export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onToggle, onError }: ListProps) => {
   const { kind, search, sort, verifiedOnly, show } = useSkinsView();
   const query = useSearchText(search);
   const { items, more, checked, loading, next } = useListing({ kind, query, sort, onError });
@@ -123,7 +123,7 @@ export const InstallList = ({ installed, busy, room, onOpen, onInstall, onToggle
                 badge={kind === null}
                 skins={installed.get(key)}
                 busy={busy.has(key)}
-                room={room}
+                isFull={isFull}
                 onOpen={() => onOpen(item)}
                 onInstall={() => onInstall(item)}
                 onToggle={onToggle}
@@ -201,13 +201,13 @@ type CardProps = {
   /** The library's skins of it, once installed. */
   skins?: LibrarySkin[];
   busy: boolean;
-  room: number;
+  isFull: (skins: LibrarySkin[]) => boolean;
   onOpen: () => void;
   onInstall: () => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => void;
 };
 
-const ListingCard = ({ item, badge, skins, busy, room, onOpen, onInstall, onToggle }: CardProps) => {
+const ListingCard = ({ item, badge, skins, busy, isFull, onOpen, onInstall, onToggle }: CardProps) => {
   const usable = skins?.filter(skinUsable) ?? [];
   const offline = item.checked === "offline";
   return (
@@ -255,8 +255,7 @@ const ListingCard = ({ item, badge, skins, busy, room, onOpen, onInstall, onTogg
                   <SkinSwitch
                     name={item.name}
                     on={usable.every((s) => s.enabled)}
-                    room={room}
-                    adds={usable.filter((s) => !s.enabled).length}
+                    disabled={isFull(usable)}
                     onToggle={(on) => onToggle(usable, on)}
                   />
                 ) : (

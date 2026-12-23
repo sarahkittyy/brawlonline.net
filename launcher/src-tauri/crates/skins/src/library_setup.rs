@@ -4,8 +4,9 @@
 
 use crate::card_list::{write_list, BuildCard, ListUse};
 use crate::checked::Checked;
-use crate::card_overlay::{play_room, write_play_overlay};
-use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
+use crate::card_overlay::{play_room, write_play_overlay, CardFile};
+use crate::costume_slots::costume_file_no;
+use crate::extra_slots::{overlay_files, read_fighter, replace_pictures, ReplacedLook, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind, missing_from};
 use crate::import::{find_skins, ArchiveFile, Found};
 use crate::ipc::*;
@@ -21,8 +22,10 @@ use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry};
+use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::collections::btree_map::{BTreeMap, Entry};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -47,7 +50,7 @@ pub fn card_list(user_data: &Path, online_dir: &Path, builds: &[BuildCard], use_
 }
 
 /// The overlay Play starts Project+ with, written to `out`: the enabled
-/// skins in extra slots of `card` (while [`skins_in_game`]), and under the names the game plugin's tag
+/// skins in extra slots of `card` or in its costumes' places (while [`skins_in_game`]), and under the names the game plugin's tag
 /// records open online (online::play_files). `Online/skins.json` in `online_dir` tells the game of
 /// those slots. False when no skin is on.
 pub fn play_overlay(user_data: &Path, card: &Path, online_dir: &Path, out: &Path) -> Result<bool, String> {
@@ -70,19 +73,24 @@ fn make_overlay(user_data: &Path, card: &Path, out: &Path) -> Result<Option<Vec<
     if !skins_in_game() || !library.all().iter().any(|s| s.enabled) {
         return Ok(None);
     }
-    let (fighters, placements) = library.assign(card)?;
-    if placements.is_empty() {
-        return Ok(None);
+    match library.drop_unplaced(card)? {
+        0 => {}
+        n => LOG.warn(format!("Play: no room for {n} skins, turned off")),
     }
-    let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+    let (fighters, placements) = library.assign(card)?;
+    let vol = open_card(card)?;
     let mut skins = Vec::new();
     for p in &placements {
         let pac = std::fs::read(library.pac_path(&p.sha256)).map_err(|e| e.to_string())?;
         let [csp, stc, bp] = library.pictures(&p.sha256);
         skins.push(SkinData { placement: p.clone(), pac, csp, stc, bp });
     }
-    let files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
+    let mut files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
     LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
+    replace_costumes(&library, &vol, &mut files)?;
+    if files.is_empty() {
+        return Ok(None);
+    }
     // The same skins under their marker names, for online matches, with CARD_MARGIN left for the game's own
     // writes (or a quarter of what is free on a fuller card, one that can't be made larger).
     let free = play_room(card)?;
@@ -95,6 +103,58 @@ fn make_overlay(user_data: &Path, card: &Path, out: &Path) -> Result<Option<Vec<
     write_play_overlay(card, &files, &play.virtual_files, out)?;
     LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len()));
     Ok(Some(play.own))
+}
+
+/// Puts the skins that take the place of a costume of Project+'s in `files`, with their pictures. Everyone who
+/// plays that costume has the skin here, so only skins that may show online there do.
+fn replace_costumes(library: &Library, vol: &Fat32Volume, files: &mut Vec<CardFile>) -> Result<(), String> {
+    let mut looks = Vec::new();
+    let mut costumes: BTreeMap<u32, PplusCostumes> = BTreeMap::new();
+    for (skin, no) in library.replacing() {
+        let of = match costumes.entry(skin.kind) {
+            Entry::Occupied(e) => e.into_mut(),
+            Entry::Vacant(e) => e.insert(PplusCostumes::read(vol, skin.kind)?),
+        };
+        let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
+        match of.costumes.file_for(&pac, no) {
+            Some((file, true)) => {
+                files.push(file);
+                let [csp, stc, bp] = library.pictures(&skin.sha256);
+                looks.push(ReplacedLook { kind: skin.kind, slots: of.css_slots(no), csp, stc, bp });
+            }
+            _ => LOG.warn(format!("Play: {} can't replace costume {no} of {}", skin.name, of.costumes.describe())),
+        }
+    }
+    if !looks.is_empty() {
+        LOG.info(format!("Play: {} costumes replaced", looks.len()));
+    }
+    replace_pictures(vol, PPLUS_ROOT, files, &looks)
+}
+
+/// A fighter's costume files in Project+, and the CSS slots that load them.
+struct PplusCostumes {
+    costumes: BuildCostumes,
+    /// The number in the name of each CSS slot's file.
+    files: Vec<u32>,
+}
+
+impl PplusCostumes {
+    fn read(vol: &Fat32Volume, kind: u32) -> Result<PplusCostumes, String> {
+        let fighter = by_kind(kind).ok_or("Unknown fighter")?;
+        let list = read_fighter(vol, PPLUS_ROOT, kind)?.list;
+        let files: Vec<u32> = list.iter().map(|p| costume_file_no(kind, u32::from(p.1))).collect();
+        let only = files.iter().copied().collect();
+        let costumes = BuildCostumes::read(vol, PPLUS_ROOT, fighter, disc_of_settings().as_ref(), Some(&only))?;
+        Ok(PplusCostumes { costumes, files })
+    }
+
+    fn css_slots(&self, no: u32) -> Vec<u32> {
+        (0..).zip(&self.files).filter(|(_, n)| **n == no).map(|(slot, _)| slot).collect()
+    }
+}
+
+fn open_card(card: &Path) -> Result<Fat32Volume, String> {
+    Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))
 }
 
 /// The pictures files for a match (online::pictures) of the skins turned on that have pictures and
@@ -166,9 +226,32 @@ fn replace_slots(library: &Library, build: &BuildCard, sha256: &str) -> Result<(
         return Ok((Vec::new(), None));
     }
     let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
-    let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(&build.card).map_err(|e| format!("Could not read the SD card: {e}"))?;
-    let costumes = BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc_of_settings().as_ref())?;
+    let vol = open_card(&build.card)?;
+    let costumes = BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc_of_settings().as_ref(), None)?;
     Ok((costumes.slots(&pac), named_number(skin.origin.as_deref(), fighter)))
+}
+
+/// The costumes of Project+ that the skin `sha256` may replace, in the order of the character select screen, each
+/// with the portraits of the CSS slots that load it.
+fn pplus_slots(library: &Library, card: &Path, stock: &StockPictures, sha256: &str) -> Result<Value, String> {
+    let skin = library.get(sha256).ok_or("No such skin")?;
+    let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
+    let of = PplusCostumes::read(&open_card(card)?, skin.kind)?;
+    let mut slots: Vec<(Vec<u32>, ReplaceSlot)> = of.costumes.slots(&pac).into_iter().map(|s| (of.css_slots(s.no), s)).collect();
+    slots.sort_by_key(|(css, _)| css.first().copied());
+    let all: Vec<(u32, u32)> = slots.iter().flat_map(|(css, _)| css).map(|s| (skin.kind, *s)).collect();
+    let pictures = stock.of(card, &all);
+    let portrait = |css: &u32| pictures.get(&(skin.kind, *css)).and_then(|p| p[0].as_ref()).map(|png| png_url(png));
+    let one = |(css, s): &(Vec<u32>, ReplaceSlot)| json!({ "no": s.no, "online": s.online, "css": css, "portraits": css.iter().filter_map(portrait).collect::<Vec<_>>() });
+    Ok(slots.iter().map(one).collect())
+}
+
+/// Whether the skin `sha256` may take the place of Project+'s costume `no`.
+fn may_replace(library: &Library, card: &Path, sha256: &str, no: u32) -> Result<bool, String> {
+    let skin = library.get(sha256).ok_or("No such skin")?;
+    let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
+    let of = PplusCostumes::read(&open_card(card)?, skin.kind)?;
+    Ok(of.costumes.file_for(&pac, no).is_some_and(|(_, online)| online))
 }
 
 
@@ -523,9 +606,22 @@ async fn with_library<T: Send + 'static>(
         .map_err(IpcError::new)
 }
 
-/// The skins, and the folder their files are in (`<sha256>.pac`: the live preview tries one).
-fn skins_json(library: &Library) -> Value {
-    json!({ "skins": library.all(), "folder": library.files().to_string_lossy() })
+/// The skins, each with the `room` Project+ has for more like it, and the folder their files are in
+/// (`<sha256>.pac`: the live preview tries one).
+fn skins_json(library: &Library, card: &str) -> Value {
+    let room = library.extra_room(Path::new(card));
+    let skins: Vec<Value> = library
+        .all()
+        .iter()
+        .map(|s| {
+            let mut one = json!(s);
+            if let Some(n) = room.get(&s.sha256) {
+                one["room"] = json!(n);
+            }
+            one
+        })
+        .collect();
+    json!({ "skins": skins, "folder": library.files().to_string_lossy() })
 }
 
 /// Registers the endpoints; answers the library for the imports'.
@@ -553,19 +649,26 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                 if let Err(e) = lib.recheck(Some(Path::new(&card))) {
                     LOG.warn(format!("Skins not checked again: {e}"));
                 }
-                Ok(skins_json(lib))
+                if let Err(e) = lib.drop_unplaced(Path::new(&card)) {
+                    LOG.warn(format!("Room for the skins not checked: {e}"));
+                }
+                Ok(skins_json(lib, &card))
             })
             .await
         }
     });
 
-    let (l, u) = (lock.clone(), user_data.clone());
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
     registry.handle(SKINS_LIBRARY_ENABLE, move |EnablePayload { sha256, on }| {
-        let (l, u) = (l.clone(), u.clone());
+        let (l, u, card) = (l.clone(), u.clone(), card());
         async move {
             with_library(&l, &u, move |lib| {
+                let extra = lib.get(&sha256).is_some_and(|s| s.enabled && !s.replaces.contains_key(PPLUS));
+                if on && !extra && lib.extra_room(Path::new(&card)).get(&sha256) == Some(&0) {
+                    return Err("There is no room for more skins of this fighter.".into());
+                }
                 lib.set_enabled(&sha256, on)?;
-                Ok(skins_json(lib))
+                Ok(skins_json(lib, &card))
             })
             .await
         }
@@ -581,20 +684,37 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         let builds = deps.builds.clone();
         move |id: &str| builds().into_iter().find(|b| b.id == id && b.id != PPLUS).ok_or_else(|| IpcError::new("This game is not installed."))
     };
-    let (l, u, of) = (lock.clone(), user_data.clone(), build_of.clone());
+    let stock = Arc::new(StockPictures::default());
+    let (l, u, of, card, st) = (lock.clone(), user_data.clone(), build_of.clone(), deps.card.clone(), stock.clone());
     registry.handle(SKINS_REPLACE_SLOTS, move |ReplaceSlotsPayload { sha256, build }| {
-        let (l, u, build) = (l.clone(), u.clone(), of(&build));
+        let pplus = build == PPLUS;
+        let (l, u, build, card, st) = (l.clone(), u.clone(), of(&build), card(), st.clone());
         async move {
+            if pplus {
+                let slots = with_library(&l, &u, move |lib| pplus_slots(lib, Path::new(&card), &st, &sha256)).await?;
+                return Ok(json!({ "slots": slots }));
+            }
             let build = build?;
             let slots = with_library(&l, &u, move |lib| replace_slots(lib, &build, &sha256)).await?.0;
             Ok(json!({ "slots": slots }))
         }
     });
 
-    let (l, u, of) = (lock.clone(), user_data.clone(), build_of);
+    let (l, u, of, card) = (lock.clone(), user_data.clone(), build_of, deps.card.clone());
     registry.handle(SKINS_REPLACE, move |ReplacePayload { sha256, build, on, no }| {
-        let (l, u, build) = (l.clone(), u.clone(), of(&build));
+        let pplus = build == PPLUS;
+        let (l, u, build, card) = (l.clone(), u.clone(), of(&build), card());
         async move {
+            if let (true, true, Some(no)) = (pplus, on, no) {
+                return with_library(&l, &u, move |lib| {
+                    if !may_replace(lib, Path::new(&card), &sha256, no)? {
+                        return Err("Can't be used with this fighter.".into());
+                    }
+                    lib.set_replace(&sha256, PPLUS, Some(no))?;
+                    Ok(skins_json(lib, &card))
+                })
+                .await;
+            }
             let build = build?;
             with_library(&l, &u, move |lib| {
                 let no = if on {
@@ -609,21 +729,21 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                     None
                 };
                 lib.set_replace(&sha256, &build.id, no)?;
-                Ok(skins_json(lib))
+                Ok(skins_json(lib, &card))
             })
             .await
         }
     });
 
-    let (l, u, t, user) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.netplay_user.clone());
+    let (l, u, t, user, card) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.netplay_user.clone(), deps.card.clone());
     registry.handle(SKINS_LIBRARY_REMOVE, move |ShaPayload { sha256 }| {
-        let (l, u, t, user) = (l.clone(), u.clone(), t.clone(), user());
+        let (l, u, t, user, card) = (l.clone(), u.clone(), t.clone(), user(), card());
         async move {
             t.forget(&sha256);
             with_library(&l, &u, move |lib| {
                 lib.remove(&sha256)?;
                 texture_skins::prune(&user, lib);
-                Ok(skins_json(lib))
+                Ok(skins_json(lib, &card))
             })
             .await
         }
@@ -685,7 +805,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    let (u, card, stock) = (user_data.clone(), deps.card.clone(), Arc::new(StockPictures::default()));
+    let (u, card) = (user_data.clone(), deps.card.clone());
     registry.handle(SKINS_LIBRARY_PICTURES, move |PicturesPayload { shas, looked }| {
         let (u, card, stock) = (u.clone(), card(), stock.clone());
         async move {
@@ -700,9 +820,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    let (l, u, t, user) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.netplay_user.clone());
+    let (l, u, t, user, card) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.netplay_user.clone(), deps.card.clone());
     registry.handle(SKINS_LIBRARY_CLEAR, move |ThumbsPayload { shas }| {
-        let (l, u, t, user) = (l.clone(), u.clone(), t.clone(), user());
+        let (l, u, t, user, card) = (l.clone(), u.clone(), t.clone(), user(), card());
         async move {
             for sha in &shas {
                 t.forget(sha);
@@ -710,7 +830,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             with_library(&l, &u, move |lib| {
                 lib.remove_all(&shas)?;
                 texture_skins::prune(&user, lib);
-                Ok(skins_json(lib))
+                Ok(skins_json(lib, &card))
             })
             .await
         }
@@ -774,6 +894,131 @@ mod tests {
         assert!(!Arc::ptr_eq(&a, &turn_of("gamebanana-6")));
         let _held = a.try_lock().unwrap();
         assert!(b.try_lock().is_err());
+    }
+
+    /// A Project+ card with Mario's costumes 00 and 06 (another skeleton) and Game & Watch's 0, 1 and 20.
+    fn card(dir: &Path) -> PathBuf {
+        use crate::stock::tests::stock_file;
+        use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
+        let card = dir.join("sd.raw");
+        make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        let masq = |list: &[u8]| {
+            let mut m = [list, &[0x0c, 0]].concat();
+            m.resize(102, 0);
+            m
+        };
+        let image = |c: u8| crate::extra_slots::Image { width: 32, height: 32, rgba: [c, 0, 0, 255].repeat(32 * 32) };
+        let textures = |names: &[&str]| {
+            let of = |n: &&str| crate::brres_edit::NewTexture { name: n.to_string(), source: image(0).pixels(32, 32) };
+            crate::brres_edit::new_brres(&names.iter().map(of).collect::<Vec<_>>()).unwrap()
+        };
+        for (path, data) in [
+            ("pf/info/costumeslots/00.masq", masq(&[0, 0, 9, 6])),
+            ("pf/fighter/mario/FitMario00.pac", stock_file(0)),
+            ("pf/fighter/mario/FitMario06.pac", stock_file(1)),
+            ("pf/info/costumeslots/18.masq", masq(&[0, 0, 1, 1, 2, 20])),
+            ("pf/fighter/gamewatch/FitGameWatch00.pac", stock_file(0)),
+            ("pf/fighter/gamewatch/FitGameWatch01.pac", stock_file(0)),
+            ("pf/menu/common/char_bust_tex/MenSelchrFaceB000.brres", textures(&["MenSelchrFaceB.001", "MenSelchrFaceB.002"])),
+            ("pf/menu/common/StockFaceTex.brres", textures(&["InfStc.0001", "InfStc.0002"])),
+            ("pf/info/portrite/InfFace0002.brres", textures(&["InfFace.0002"])),
+        ] {
+            vol.write_file(&format!("/Project+/{path}"), &data).unwrap();
+        }
+        vol.close().unwrap();
+        card
+    }
+
+    fn library(dir: &Path, card: &Path, file: &str, count: u8) -> (Library, Vec<String>) {
+        let mut lib = Library::open(dir);
+        let mut shas = Vec::new();
+        for i in 1..=count {
+            let found = find_skins(vec![ArchiveFile { path: format!("{file}.pac"), data: crate::stock::tests::skin_file(0, i) }]);
+            shas.extend(lib.add(found, Some(card), SkinSource::File, "Skin").unwrap().added.into_iter().map(|s| s.sha256));
+        }
+        (lib, shas)
+    }
+
+    #[test]
+    fn game_and_watch_has_room_for_two_and_a_third_takes_a_costumes_place() {
+        let dir = crate::online::testing::temp_dir("room");
+        let card = card(&dir);
+        let (mut lib, shas) = library(&dir, &card, "FitGameWatch00", 3);
+        assert_eq!(shas.len(), 3);
+        let room = |lib: &Library| lib.extra_room(&card)[&shas[2]];
+        assert_eq!(room(&lib), 2);
+        lib.set_enabled(&shas[0], true).unwrap();
+        lib.set_enabled(&shas[1], true).unwrap();
+        assert_eq!(room(&lib), 0);
+        assert_eq!(skins_json(&lib, &card.to_string_lossy())["skins"][2]["room"], json!(0));
+        // His first two costumes share their file.
+        let of = PplusCostumes::read(&open_card(&card).unwrap(), 0x14).unwrap();
+        assert_eq!((of.css_slots(0), of.css_slots(1)), (vec![0, 1], vec![2]));
+        // One turned on all the same is off again: it isn't in the game. In a costume's place it is.
+        lib.set_enabled(&shas[2], true).unwrap();
+        assert_eq!(lib.drop_unplaced(&card).unwrap(), 1);
+        assert!(!lib.get(&shas[2]).unwrap().enabled);
+        lib.set_replace(&shas[2], PPLUS, Some(1)).unwrap();
+        assert_eq!(lib.drop_unplaced(&card).unwrap(), 0);
+        assert!(lib.get(&shas[2]).unwrap().enabled && room(&lib) == 0);
+        assert_eq!(lib.assign(&card).unwrap().1.len(), 2);
+        // An extra one put in a costume's place makes room; another skin there is off then.
+        lib.set_replace(&shas[0], PPLUS, Some(1)).unwrap();
+        assert_eq!(room(&lib), 1);
+        assert!(!lib.get(&shas[2]).unwrap().enabled);
+        lib.set_enabled(&shas[0], false).unwrap();
+        assert!(lib.replacing().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_skin_takes_the_place_of_a_project_plus_costume_with_its_pictures() {
+        use ppo_brawl_assets::formats::brres::parse_brres;
+        let dir = crate::online::testing::temp_dir("replace-pplus");
+        let card = card(&dir);
+        let (mut lib, shas) = library(&dir, &card, "FitMario00", 1);
+        let vol = open_card(&card).unwrap();
+        // Everyone in that costume has it here, so only one with the same skeleton can be replaced.
+        let slots = pplus_slots(&lib, &card, &StockPictures::default(), &shas[0]).unwrap();
+        let one = |i: usize| (slots[i]["no"].clone(), slots[i]["online"].clone(), slots[i]["css"].clone(), slots[i]["portraits"].as_array().unwrap().len());
+        assert_eq!([one(0), one(1)], [(json!(0), json!(true), json!([0]), 1), (json!(6), json!(false), json!([1]), 1)]);
+        assert!(may_replace(&lib, &card, &shas[0], 0).unwrap() && !may_replace(&lib, &card, &shas[0], 6).unwrap());
+        let replaced = |lib: &Library, vol: &Fat32Volume| {
+            let mut files = Vec::new();
+            replace_costumes(lib, vol, &mut files).unwrap();
+            files
+        };
+        lib.set_replace(&shas[0], PPLUS, Some(6)).unwrap();
+        assert!(replaced(&lib, &vol).is_empty());
+        lib.set_replace(&shas[0], PPLUS, Some(0)).unwrap();
+        let files = replaced(&lib, &vol);
+        assert!(files.len() == 1 && files[0].path == "/Project+/pf/fighter/mario/FitMario00.pac");
+        assert!(files[0].data == std::fs::read(lib.pac_path(&shas[0])).unwrap());
+        // Nor one another tool changed: the other players have Project+'s.
+        let mut w = Fat32Volume::open_with(&card, true).unwrap();
+        w.write_file(crate::stock::CODESET, b"x").unwrap();
+        w.close().unwrap();
+        let vol = open_card(&card).unwrap();
+        assert!(replaced(&lib, &vol).is_empty());
+
+        // Costume 06 is CSS slot 1: its portrait, stock icon and battle portrait, and nobody else's.
+        let red = crate::extra_slots::Image { width: 32, height: 32, rgba: [255, 0, 0, 255].repeat(32 * 32) };
+        let of = PplusCostumes::read(&vol, 0).unwrap();
+        let mut files = Vec::new();
+        let look = ReplacedLook { kind: 0, slots: of.css_slots(6), csp: Some(red.clone()), stc: Some(red.clone()), bp: Some(red) };
+        replace_pictures(&vol, PPLUS_ROOT, &mut files, &[look]).unwrap();
+        let tex = |data: &[u8], name: &str| parse_brres(data).unwrap().files.into_iter().find(|f| f.tag == "TEX0" && f.name == name).unwrap().data;
+        assert_eq!(files.len(), 3);
+        for f in &files {
+            let old = vol.read_file(&f.path).unwrap();
+            match f.path.rsplit('/').next().unwrap() {
+                "InfFace0002.brres" => assert_eq!(f.data.len(), old.len()),
+                "StockFaceTex.brres" => assert!(tex(&f.data, "InfStc.0001") == tex(&old, "InfStc.0001") && f.data.len() > old.len()),
+                _ => assert!(tex(&f.data, "MenSelchrFaceB.001") == tex(&old, "MenSelchrFaceB.001") && tex(&f.data, "MenSelchrFaceB.002") != tex(&old, "MenSelchrFaceB.002")),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

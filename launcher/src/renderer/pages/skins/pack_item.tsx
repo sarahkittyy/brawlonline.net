@@ -6,7 +6,7 @@ import type { LibrarySkin } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 
-import { isOn, skinRoom } from "./builds";
+import { isOn, turnOn } from "./builds";
 import type { SkinsPictures } from "./downloaded";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
 import type { SkinPack } from "./packs";
@@ -101,9 +101,7 @@ export const PackItem = ({
           <SkinSwitch
             name={pack.name}
             on={on === usable.length}
-            noFighter={noFighter}
-            room={skinRoom(skins, build)}
-            adds={usable.length - on}
+            disabled={noFighter || turnOn(usable, skins, build) === "no"}
             onToggle={(next) => onToggle(usable, next)}
           />
         )}

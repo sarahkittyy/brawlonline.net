@@ -12,6 +12,7 @@ use crate::costume_slots::costume_file_path;
 use crate::extra_slots::{
     place, read_fighter, CardFighter, Image, PlaceError, Placement, SlotRequest, PPLUS_ROOT,
 };
+use crate::costume_slots::MAX_SLOTS;
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{decode_png, encode_png, Found};
 use crate::pack::{base_slot_for, prepare_for_card, skin_name, verify_costume, CardAndDisc, DiscRead};
@@ -128,9 +129,22 @@ pub struct LibrarySkin {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
     /// The other builds it is on in (their catalog ids), and the number of the costume file it
-    /// replaces there (replace.rs). `enabled` is Project+'s alone.
+    /// replaces there (replace.rs). `enabled` is Project+'s: the skin is an extra costume there, or takes the
+    /// place of the one that [`PPLUS`] has here.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub replaces: BTreeMap<String, u32>,
+}
+
+impl LibrarySkin {
+    fn slot_request(&self) -> SlotRequest {
+        SlotRequest { sha256: self.sha256.clone(), kind: self.kind, base_slot: self.base_slot }
+    }
+}
+
+/// These fighters as the card has them (the ones it has).
+fn read_fighters(vol: &Fat32Volume, kinds: impl Iterator<Item = u32>) -> BTreeMap<u32, CardFighter> {
+    let kinds: std::collections::BTreeSet<u32> = kinds.collect();
+    kinds.into_iter().filter_map(|k| Some((k, read_fighter(vol, PPLUS_ROOT, k).ok()?))).collect()
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -472,6 +486,7 @@ impl Library {
             return Err(TOO_MANY_ON.into());
         }
         skin.enabled = on;
+        skin.replaces.remove(PPLUS);
         if !on {
             skin.slot = None;
             skin.file_no = None;
@@ -480,7 +495,7 @@ impl Library {
     }
 
     /// Puts a skin in the place of `build`'s costume `no` of its fighter, instead of another skin
-    /// there; `None` takes it off that build.
+    /// there; `None` takes it off that build. (`no`: the number in the costume file's name.)
     pub fn set_replace(&mut self, sha256: &str, build: &str, no: Option<u32>) -> Result<(), String> {
         let skin = self.get(sha256).ok_or("No such skin")?;
         if no.is_some() && !skin.checks.usable() {
@@ -496,9 +511,13 @@ impl Library {
             let same_place = no.is_some() && s.fighter == fighter && s.replaces.get(build) == no.as_ref();
             if s.sha256 == sha256 || same_place {
                 s.replaces.remove(build);
+                if build == PPLUS {
+                    (s.enabled, s.slot, s.file_no) = (false, None, None);
+                }
             }
             if let (true, Some(no)) = (s.sha256 == sha256, no) {
                 s.replaces.insert(build.to_owned(), no);
+                s.enabled |= build == PPLUS;
             }
         }
         self.save()
@@ -604,6 +623,7 @@ impl Library {
             new.checks = checks;
             if !new.checks.usable() {
                 new.enabled = false;
+                new.replaces.remove(PPLUS);
             }
             if new.sha256 != skin.sha256 || new.enabled != skin.enabled || new.checks.verdict != skin.checks.verdict || new.checks.fits != skin.checks.fits {
                 changed += 1;
@@ -673,7 +693,57 @@ impl Library {
         self.save()
     }
 
-    /// Works out every enabled skin's CSS slot and file number on `card` (in the order they were
+    /// The skins that are extra costumes of Project+, in the order they were added.
+    fn extras(&self) -> Vec<SlotRequest> {
+        let extra = |s: &&LibrarySkin| s.enabled && s.build == PPLUS && !s.replaces.contains_key(PPLUS);
+        self.skins.iter().filter(extra).map(LibrarySkin::slot_request).collect()
+    }
+
+    /// How many more skins like each one Project+ has room for on `card`, on top of its own costumes. (Nothing
+    /// without the card.)
+    pub fn extra_room(&self, card: &Path) -> BTreeMap<String, usize> {
+        let Ok(vol) = Fat32Volume::open(card) else { return BTreeMap::new() };
+        let on = self.extras();
+        let fighters = read_fighters(&vol, self.skins.iter().map(|s| s.kind));
+        // (The same for each skin that stands for the same costume.)
+        let mut known: BTreeMap<(u32, u32), usize> = BTreeMap::new();
+        let mut out = BTreeMap::new();
+        for s in self.skins.iter().filter(|s| fighters.contains_key(&s.kind)) {
+            let room = *known.entry((s.kind, s.base_slot)).or_insert_with(|| {
+                let more = std::iter::repeat_n(s.slot_request(), MAX_SLOTS);
+                let all: Vec<SlotRequest> = on.iter().cloned().chain(more).collect();
+                let own = all.len() - MAX_SLOTS;
+                place(&fighters, &all)[own..].iter().filter(|p| p.1.is_ok()).count()
+            });
+            out.insert(s.sha256.clone(), room);
+        }
+        out
+    }
+
+    /// Turns off the skins that are on but that Project+ has no room for: they don't show in the game.
+    pub fn drop_unplaced(&mut self, card: &Path) -> Result<usize, String> {
+        let on = self.extras();
+        if on.is_empty() {
+            return Ok(0);
+        }
+        let vol = Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+        let placed = place(&read_fighters(&vol, on.iter().map(|r| r.kind)), &on);
+        let full: Vec<String> = placed.into_iter().filter(|p| p.1 == Err(PlaceError::Full)).map(|p| p.0).collect();
+        if !full.is_empty() {
+            for s in self.skins.iter_mut().filter(|s| full.contains(&s.sha256)) {
+                (s.enabled, s.slot, s.file_no) = (false, None, None);
+            }
+            self.save()?;
+        }
+        Ok(full.len())
+    }
+
+    /// The skins on in Project+ in the place of one of its costumes, and the number of its file.
+    pub fn replacing(&self) -> Vec<(&LibrarySkin, u32)> {
+        self.skins.iter().filter(|s| s.enabled).filter_map(|s| Some((s, *s.replaces.get(PPLUS)?))).collect()
+    }
+
+    /// Works out every extra skin's CSS slot and file number on `card` (in the order they were
     /// added) and saves them: what the game will have at its next start. Answers the placements.
     pub fn assign(
         &mut self,
@@ -681,24 +751,8 @@ impl Library {
     ) -> Result<(BTreeMap<u32, CardFighter>, Vec<Placement>), String> {
         let vol =
             Fat32Volume::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
-        let requests: Vec<SlotRequest> = self
-            .skins
-            .iter()
-            .filter(|s| s.enabled && s.build == PPLUS)
-            .map(|s| SlotRequest {
-                sha256: s.sha256.clone(),
-                kind: s.kind,
-                base_slot: s.base_slot,
-            })
-            .collect();
-        let mut fighters = BTreeMap::new();
-        for r in &requests {
-            if let std::collections::btree_map::Entry::Vacant(e) = fighters.entry(r.kind) {
-                if let Ok(f) = read_fighter(&vol, PPLUS_ROOT, r.kind) {
-                    e.insert(f);
-                }
-            }
-        }
+        let requests = self.extras();
+        let fighters = read_fighters(&vol, requests.iter().map(|r| r.kind));
         let placed: BTreeMap<String, Result<Placement, PlaceError>> =
             place(&fighters, &requests).into_iter().collect();
         let mut out = Vec::new();

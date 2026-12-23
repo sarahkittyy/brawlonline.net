@@ -101,13 +101,18 @@ fn game_watch_file(n: u32) -> u32 {
     }
 }
 
+/// The number in the name of the file that a fighter's file number `n` loads.
+pub fn costume_file_no(kind: u32, n: u32) -> u32 {
+    if kind == u32::from(GAME_WATCH) { game_watch_file(n) } else { n }
+}
+
 /// The costume file of a fighter's file number `n` on a card whose game folder is `root`.
 pub fn costume_file_path(root: &str, kind: u32, n: u32) -> Option<String> {
     let f = fighter(kind)?;
     if n > 99 {
         return None;
     }
-    let file = if f.0 == GAME_WATCH { game_watch_file(n) } else { n };
+    let file = costume_file_no(kind, n);
     Some(format!("{root}/pf/fighter/{}/Fit{}{file:02}.pac", f.2, f.3))
 }
 

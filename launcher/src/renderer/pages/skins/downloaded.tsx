@@ -16,13 +16,14 @@ import { useCallback, useMemo } from "react";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
 import { BuildSelect } from "./build_select";
-import { hasFighter, isOn, PPLUS, skinRoom } from "./builds";
+import { hasFighter, isOn, PPLUS, turnOn } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
 import { PACK_FACES, PackItem } from "./pack_item";
 import type { PackLine, SkinPack } from "./packs";
 import { nameInPack, packLines } from "./packs";
+import { PlaceButton } from "./place_button";
 import { ReplacedCostume } from "./replaced_costume";
 import { SearchBox } from "./search_box";
 import { SkinPictureRow } from "./skin_pictures";
@@ -60,14 +61,16 @@ type Props = {
   onOpen: (skin: LibrarySkin) => void;
   onToggle: (build: string, skins: LibrarySkin[], on: boolean) => void;
   onReplace: (build: string, skin: LibrarySkin, no: number) => void;
+  /** Asks where a skin goes in Project+. */
+  onPlace: (skin: LibrarySkin) => void;
   onRemove: (shas: string[]) => void;
   onClearCache: () => void;
 };
 
 /**
  * The player's skins by fighter, as tiles or a list. A switch turns a skin on: it is an extra costume on the character
- * select screen from the next game start. In the other Brawl builds (the game picked in the toolbar) it takes the
- * place of one of the build's costumes instead.
+ * select screen from the next game start, or takes the place of one of the fighter's (costume_picker.tsx). In the
+ * other Brawl builds (the game picked in the toolbar) it takes the place of one of the build's costumes instead.
  */
 export const Downloaded = ({
   skins,
@@ -79,6 +82,7 @@ export const Downloaded = ({
   onOpen,
   onToggle,
   onReplace,
+  onPlace,
   onRemove,
   onClearCache,
 }: Props) => {
@@ -141,7 +145,6 @@ export const Downloaded = ({
     ) : null;
   }
 
-  const room = skinRoom(skins, build);
   const game = builds.find((b) => b.id === build);
   const packItem = (pack: SkinPack, open: boolean) => (
     <PackItem
@@ -167,13 +170,14 @@ export const Downloaded = ({
       view={view}
       build={build}
       noFighter={!hasFighter(game, skin)}
-      room={room}
+      full={turnOn([skin], skins, build) === "no"}
       thumb={shown.thumbs[skin.sha256]}
       pictures={shown.pictures[skin.sha256]}
       changed={isChanged(build, skin)}
       onOpen={() => onOpen(skin)}
       onToggle={(on) => onToggle(build, [skin], on)}
       onReplace={(no) => onReplace(build, skin, no)}
+      onPlace={() => onPlace(skin)}
       onRemove={() => onRemove([skin.sha256])}
     />
   );
@@ -248,13 +252,15 @@ type ItemProps = {
   build: string;
   /** The build has no such fighter: its switch is greyed out. */
   noFighter: boolean;
-  room: number;
+  /** It can't be turned on: too many are. */
+  full: boolean;
   thumb: string | null | undefined;
   pictures?: SkinPictures;
   changed: boolean;
   onOpen: () => void;
   onToggle: (on: boolean) => void;
   onReplace: (no: number) => void;
+  onPlace: () => void;
   onRemove: () => void;
 };
 
@@ -265,16 +271,18 @@ const SkinItem = ({
   view,
   build,
   noFighter,
-  room,
+  full,
   thumb,
   pictures,
   changed,
   onOpen,
   onToggle,
   onReplace,
+  onPlace,
   onRemove,
 }: ItemProps) => {
   const ok = skinUsable(skin);
+  const pplus = build === PPLUS.id;
   const replaces = skin.replaces?.[build];
   const on = ok && !noFighter && isOn(skin, build);
   const tiles = view === "tiles";
@@ -308,10 +316,11 @@ const SkinItem = ({
       </span>
       <span className={styles.itemActions}>
         {!tiles && removeButton}
-        {ok && !noFighter && replaces !== undefined && (
+        {on && pplus && <PlaceButton skin={skin} onClick={onPlace} />}
+        {ok && !noFighter && !pplus && replaces !== undefined && (
           <ReplacedCostume skin={skin} skins={skins} build={build} no={replaces} onPick={onReplace} />
         )}
-        {ok && <SkinSwitch name={skin.name} on={on} noFighter={noFighter} room={room} onToggle={onToggle} />}
+        {ok && <SkinSwitch name={skin.name} on={on} disabled={noFighter || full} onToggle={onToggle} />}
       </span>
     </div>
   );

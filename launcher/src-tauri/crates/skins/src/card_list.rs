@@ -114,7 +114,7 @@ fn replaced_files(library: &Library, build: &BuildCard, disc: Option<&DiscRead>,
     for (skin, no) in wanted {
         let Some(fighter) = by_cosmetic(skin.fighter).filter(|f| !missing_from(&build.id).contains(&f.kind)) else { continue };
         if costumes.as_ref().is_none_or(|(f, _)| *f != skin.fighter) {
-            costumes = Some((skin.fighter, BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc)?));
+            costumes = Some((skin.fighter, BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc, None)?));
         }
         let of = &costumes.as_ref().unwrap().1;
         let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;

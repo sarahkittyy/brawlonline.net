@@ -5,11 +5,12 @@ import type { BrawlBuild, LibrarySkin, SkinPictures } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useState } from "react";
 
-import { hasFighter, isOn, PPLUS, skinRoom } from "./builds";
+import { hasFighter, isOn, PPLUS, turnOn } from "./builds";
 import { Author, ModName } from "./credit";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
 import { ClientSideMark, NextStartMark, OfflineMark, UnusableMark } from "./marks";
+import { PlaceButton } from "./place_button";
 import { Portrait } from "./portrait";
 import { ReplacedCostume } from "./replaced_costume";
 import { SkinPictureRow } from "./skin_pictures";
@@ -37,6 +38,8 @@ type Props = {
   onBack: () => void;
   onToggle: (build: string, on: boolean) => void;
   onReplace: (build: string, no: number) => void;
+  /** Asks where it goes in Project+. */
+  onPlace: () => void;
   onRemove: () => void;
 };
 
@@ -53,6 +56,7 @@ export const SkinDetails = ({
   onBack,
   onToggle,
   onReplace,
+  onPlace,
   onRemove,
 }: Props) => {
   const [previewing, setPreviewing] = useState(false);
@@ -105,13 +109,14 @@ export const SkinDetails = ({
                 <div key={id} className={styles.game} data-testid={`skin-game-${id}`}>
                   <span className={styles.gameName}>{name}</span>
                   {isChanged(id) && <NextStartMark name={skin.name} />}
-                  {no !== undefined && (
+                  {id === PPLUS.id && isOn(skin, id) && <PlaceButton skin={skin} onClick={onPlace} />}
+                  {id !== PPLUS.id && no !== undefined && (
                     <ReplacedCostume skin={skin} skins={skins} build={id} no={no} onPick={(n) => onReplace(id, n)} />
                   )}
                   <SkinSwitch
                     name={name}
                     on={isOn(skin, id)}
-                    room={skinRoom(skins, id)}
+                    disabled={turnOn([skin], skins, id) === "no"}
                     onToggle={(on) => onToggle(id, on)}
                   />
                 </div>

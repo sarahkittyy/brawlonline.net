@@ -8,7 +8,8 @@ import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { isOn, PPLUS, skinRoom } from "./builds";
+import { isOn, PPLUS, turnOn } from "./builds";
+import { CostumePicker } from "./costume_picker";
 import { Downloaded } from "./downloaded";
 import { ImportButton } from "./import_button";
 import { InstallList } from "./install_list";
@@ -53,6 +54,8 @@ export const SkinsPage = () => {
   const [disk, setDisk] = useState<SkinsDisk>({ skins: 0, cache: 0 });
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
+  /** The skin whose place in Project+ is being chosen. */
+  const [placing, setPlacing] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [dropping, setDropping] = useState(false);
   /** Texture packs brought in since the page opened. */
@@ -90,6 +93,7 @@ export const SkinsPage = () => {
   const have = useMemo(() => new Map(skins.map((s) => [s.sha256, s])), [skins]);
   const installed = useMemo(() => byEntry(skins), [skins]);
   const open = detail && "sha256" in detail ? have.get(detail.sha256) : undefined;
+  const toPlace = placing === null ? undefined : have.get(placing);
   const listing = detail && "listing" in detail ? detail.listing : undefined;
 
   /** What an install or import answered: the library again, or why it added nothing. */
@@ -167,6 +171,11 @@ export const SkinsPage = () => {
     });
 
   const toggle = async (build: string, which: LibrarySkin[], on: boolean) => {
+    // (No room after the fighter's costumes: it can take the place of one.)
+    if (on && turnOn(which, skins, build) === "replace") {
+      setPlacing(which.find((s) => !isOn(s, build))?.sha256 ?? null);
+      return;
+    }
     const turned = which.filter((s) => isOn(s, build) !== on).map((s) => s.sha256);
     flip(build, turned);
     let done = 0;
@@ -185,6 +194,12 @@ export const SkinsPage = () => {
   const replace = (build: string, skin: LibrarySkin, no: number) => {
     setChanged((was) => new Set(was).add(changeKey(build, skin.sha256)));
     void window.launcher.skins.replaceCostume(skin.sha256, build, true, no).then(apply).catch(failed);
+  };
+
+  /** A skin that has a costume's place becomes an extra one. */
+  const makeExtra = (skin: LibrarySkin) => {
+    setChanged((was) => new Set(was).add(changeKey(PPLUS.id, skin.sha256)));
+    void window.launcher.skins.enableSkin(skin.sha256, true).then(apply).catch(failed);
   };
 
   const remove = (shas: string[]) => {
@@ -262,7 +277,7 @@ export const SkinsPage = () => {
             <InstallList
               installed={installed}
               busy={busy}
-              room={skinRoom(skins, PPLUS.id)}
+              isFull={(which) => turnOn(which, skins, PPLUS.id) === "no"}
               onOpen={(item) => setDetail({ listing: item })}
               onInstall={(item) => install(item)}
               onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
@@ -279,6 +294,7 @@ export const SkinsPage = () => {
               onOpen={({ sha256 }) => setDetail({ sha256 })}
               onToggle={(build, which, on) => void toggle(build, which, on)}
               onReplace={replace}
+              onPlace={(skin) => setPlacing(skin.sha256)}
               onRemove={remove}
               onClearCache={() => void window.launcher.skins.clearCache().then(measure)}
             />
@@ -311,10 +327,28 @@ export const SkinsPage = () => {
             onBack={() => setDetail(null)}
             onToggle={(build, on) => void toggle(build, [open], on)}
             onReplace={(build, no) => replace(build, open, no)}
+            onPlace={() => setPlacing(open.sha256)}
             onRemove={() => remove([open.sha256])}
           />
         )}
       </div>
+      {toPlace && (
+        <CostumePicker
+          key={toPlace.sha256}
+          skin={toPlace}
+          skins={skins}
+          shown={shown}
+          onClose={() => setPlacing(null)}
+          onExtra={() => {
+            setPlacing(null);
+            makeExtra(toPlace);
+          }}
+          onReplace={(no) => {
+            setPlacing(null);
+            replace(PPLUS.id, toPlace, no);
+          }}
+        />
+      )}
       {dropping && (
         <div className={styles.drop}>
           <UploadFileOutlinedIcon />

@@ -73,6 +73,9 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
     n % 16 == 15.
   - **Game & Watch**: one model per range of numbers, so a whole free range (30 or 40) is used,
     which allows at most two extra slots.
+- **Room.** Each skin comes to the page with `room`, how many more like it fit (`Library::extra_room`): 32 to 35
+  for most fighters on 3.2.1, 2 for Game & Watch, 0 for Wario in the classic suit, whose six numbers Project+ has
+  taken. A skin that finds no room is turned off (`drop_unplaced`), so none is on that isn't in the game.
 - Files that follow a costume's number are copied from the base slot under the new number:
   Kirby's hat of the fighter (when the card has numbered hats), and the partner's costume (Sheik
   for Zelda and back, Zero Suit Samus, Wario-Man, Giga Bowser). The game waits for good on a file
@@ -270,7 +273,7 @@ beside the tabs says "Only you see it."
     fighter's icon.
   - Under the list, `skins_on.tsx` counts the skins that are on in the game against the 64 it can have. At 64 the
     switches that are off are disabled, on every tab. A mod's switch in Install turns on all of its skins, so it
-    is disabled when they don't all fit.
+    is disabled when they don't all fit, in the game or on their fighter (`builds.ts turnOn`).
 - **Textures** (`texture_packs.tsx`, skins.md §4): the HD textures and the player's own packs, each with a
   switch, its size and Remove.
 - **A page of its own** (`detail_frame.tsx`) opens over the list, which keeps its place; the arrow or Escape goes
@@ -363,6 +366,24 @@ file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
 - Only the 42 fighters of Project+ are known (not the newcomers of Cobalt and REX), and only the games
   the launcher downloaded (`<netplay>/games/<id>/sd.raw`), not a card the player added.
 - The pictures (CSS, HUD) stay the replaced costume's.
+
+### 7.2.1 In the place of a Project+ costume
+
+By choice, or when there is no room for an extra costume (§3), a skin takes the place of one of Project+'s own the
+same way (`replaces["pplus"]`, the number in the costume file's name; `library_setup.rs replace_costumes`).
+
+- Everyone who plays that costume has the skin on this machine, online too, so only a costume of exactly the skin's
+  skeleton can be replaced, and only while the card has Project+'s own file there (`stock.rs`). A skin for offline
+  play only can therefore be an extra costume but never take a place.
+- The costume's file number stays what it is on every machine; the lock-in carries the costume itself and
+  `skins.json` has no entry for the skin.
+- The skin's portrait, stock icon and battle portrait take the costume's place too (`replace_pictures`); one it
+  lacks stays the costume's.
+- Game & Watch's costumes 0-15 share one file and 20-23 another, so replacing one replaces its whole group.
+- `costume_picker.tsx`: the first tile is the extra costume with how many of the fighter's are used, the others are
+  the fighter's costumes. The arrows beside a skin's switch open it, and so does the switch of a skin without room.
+- Tested in a Direct game where both players pick the replaced costume (`test_skin_online.py`): the one machine
+  shows the skin on both, the other the stock costume, 3,169 checksums compared and none different.
 
 ### 7.3 Textures per build
 

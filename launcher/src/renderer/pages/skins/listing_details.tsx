@@ -10,7 +10,7 @@ import type { LibrarySkin, ListingItem, LookedMod } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useEffect, useMemo, useState } from "react";
 
-import { PPLUS, skinRoom } from "./builds";
+import { PPLUS, turnOn } from "./builds";
 import { Author, ModName } from "./credit";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
@@ -209,7 +209,7 @@ const Costumes = ({
                 <SkinSwitch
                   name={own.name}
                   on={own.enabled}
-                  room={skinRoom(have.values(), PPLUS.id)}
+                  disabled={turnOn([own], have.values(), PPLUS.id) === "no"}
                   onToggle={(on) => onToggle([own], on)}
                 />
               ) : (
