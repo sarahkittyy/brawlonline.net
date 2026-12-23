@@ -6,7 +6,7 @@ use crate::card_list::{write_list, BuildCard, ListUse};
 use crate::checked::Checked;
 use crate::card_overlay::{play_room, write_play_overlay};
 use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
-use crate::fighters::{by_cosmetic, by_kind};
+use crate::fighters::{by_cosmetic, by_kind, missing_from};
 use crate::import::{find_skins, ArchiveFile, Found};
 use crate::ipc::*;
 use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
@@ -162,6 +162,9 @@ fn open_library(user_data: &Path) -> Library {
 fn replace_slots(library: &Library, build: &BuildCard, sha256: &str) -> Result<(Vec<ReplaceSlot>, Option<u32>), String> {
     let skin = library.get(sha256).ok_or("No such skin")?;
     let fighter = by_cosmetic(skin.fighter).ok_or("Unknown fighter")?;
+    if missing_from(&build.id).contains(&fighter.kind) {
+        return Ok((Vec::new(), None));
+    }
     let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
     let vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open(&build.card).map_err(|e| format!("Could not read the SD card: {e}"))?;
     let costumes = BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc_of_settings().as_ref())?;
@@ -566,7 +569,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     let builds = deps.builds.clone();
     registry.handle(SKINS_BUILDS, move |_: ppo_ipc::Empty| {
         let builds = builds();
-        async move { Ok(json!({ "builds": builds.iter().map(|b| json!({ "id": b.id, "name": b.name })).collect::<Vec<_>>() })) }
+        async move { Ok(json!({ "builds": builds.iter().map(|b| json!({ "id": b.id, "name": b.name, "without": missing_from(&b.id) })).collect::<Vec<_>>() })) }
     });
 
     let build_of = {

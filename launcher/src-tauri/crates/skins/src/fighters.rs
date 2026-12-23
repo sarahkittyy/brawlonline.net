@@ -115,6 +115,17 @@ pub fn by_cosmetic(cosmetic: u32) -> Option<&'static Fighter> {
     FIGHTERS.iter().find(|f| u32::from(f.cosmetic) == cosmetic)
 }
 
+/// The fighters above (gmCharacterKind) that another build, by its catalog id, has not as fighters of
+/// their own: a skin of theirs has no place there. Brawl's Pokémon are the Pokémon Trainer's (their
+/// costume files are on its disc all the same); every other build has them as Project+ does.
+pub fn missing_from(build: &str) -> &'static [u8] {
+    match build {
+        "vbrawl" => &[0x1e, 0x20, 0x22, 0x32, 0x33, 0x35],
+        "combo-mode" => &[0x32],
+        _ => &[],
+    }
+}
+
 /// The file numbers a skin of `kind` may be loaded as, best first, given the number of the slot it
 /// stands for (`base_no`). Numbers above 99 have three digits, which P+'s names don't (its
 /// `_IDs and Info.txt`: "no later than 0x62-0x63").

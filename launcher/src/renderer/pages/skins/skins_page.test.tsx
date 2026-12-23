@@ -198,6 +198,24 @@ describe("SkinsPage", () => {
     expect(screen.queryByTestId("skin-next-start")).toBeNull();
   });
 
+  it("offers a skin no switch in a game without its fighter", async () => {
+    const ivysaur = skin({ sha256: "e".repeat(64), name: "Supreme Ivysaur", fighter: 30, kind: 0x22 });
+    skins.library.mockImplementation(async () => ({ skins: [METAL, ivysaur], folder: "C:/u/skins/library" }));
+    skins.builds.mockImplementation(async () => [
+      { id: "cobalt-x", name: "Cobalt X", without: [] },
+      { id: "vbrawl", name: "Brawl", without: [0x1e, 0x20, 0x22] },
+    ]);
+    library();
+    await waitFor(() => expect(items()).toHaveLength(2));
+    const disabled = () => items().map((i) => within(i).getByRole<HTMLInputElement>("checkbox").disabled);
+    expect(disabled()).toEqual([false, false]);
+    fireEvent.change(await screen.findByTestId("skins-build"), { target: { value: "vbrawl" } });
+    expect(disabled()).toEqual([false, true]);
+    fireEvent.click(within(items()[1]).getByRole("button", { name: "Supreme Ivysaur" }));
+    expect(await screen.findByTestId("skin-game-cobalt-x")).toBeTruthy();
+    expect(screen.queryByTestId("skin-game-vbrawl")).toBeNull();
+  });
+
   it("counts the skins that are on in the game, and turns on no more than it can have", async () => {
     const sha = (n: number) => n.toString(16).padStart(64, "0");
     const on = Array.from({ length: 64 }, (_, i) => skin({ sha256: sha(i), name: `On ${i}`, enabled: true }));

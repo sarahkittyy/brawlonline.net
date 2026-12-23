@@ -18,7 +18,7 @@ import { useCallback, useMemo } from "react";
 
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
-import { isOn, PPLUS, skinRoom } from "./builds";
+import { hasFighter, isOn, PPLUS, skinRoom } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
@@ -132,12 +132,14 @@ export const Downloaded = ({
   }
 
   const room = skinRoom(skins, build);
+  const game = builds.find((b) => b.id === build);
   const item = (skin: LibrarySkin) => (
     <SkinItem
       skin={skin}
       skins={skins}
       view={view}
       build={build}
+      noFighter={!hasFighter(game, skin)}
       room={room}
       thumb={shown.thumbs[skin.sha256]}
       pictures={shown.pictures[skin.sha256]}
@@ -223,6 +225,8 @@ type ItemProps = {
   skins: LibrarySkin[];
   view: View;
   build: string;
+  /** The build has no such fighter: its switch is greyed out. */
+  noFighter: boolean;
   room: number;
   thumb: string | null | undefined;
   pictures?: SkinPictures;
@@ -238,6 +242,7 @@ const SkinItem = ({
   skins,
   view,
   build,
+  noFighter,
   room,
   thumb,
   pictures,
@@ -250,7 +255,7 @@ const SkinItem = ({
   const ok = skinUsable(skin);
   const pplus = build === PPLUS.id;
   const replaces = skin.replaces?.[build];
-  const on = ok && isOn(skin, build);
+  const on = ok && !noFighter && isOn(skin, build);
   const tiles = view === "tiles";
   const { mod, variant } = splitName(skin.name);
   const removeButton = (
@@ -288,10 +293,10 @@ const SkinItem = ({
       </span>
       <span className={styles.itemActions}>
         {!tiles && removeButton}
-        {ok && replaces !== undefined && (
+        {ok && !noFighter && replaces !== undefined && (
           <ReplacedCostume skin={skin} skins={skins} build={build} no={replaces} onPick={onReplace} />
         )}
-        {ok && <SkinSwitch name={skin.name} on={on} room={room} onToggle={onToggle} />}
+        {ok && <SkinSwitch name={skin.name} on={on} noFighter={noFighter} room={room} onToggle={onToggle} />}
       </span>
     </div>
   );

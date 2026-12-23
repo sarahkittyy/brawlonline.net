@@ -4,6 +4,9 @@ import { MAX_SKINS_ON } from "@skins/types";
 /** Project+, where a skin is a costume of its own; in every other build it replaces one of the build's. */
 export const PPLUS: BrawlBuild = { id: "pplus", name: "Project+" };
 
+/** Whether the build has the skin's fighter: Brawl's Ivysaur is the Pokémon Trainer's, and it has no Roy. */
+export const hasFighter = (build: BrawlBuild | undefined, skin: LibrarySkin) => !build?.without?.includes(skin.kind);
+
 /** Whether a skin is on in the build. */
 export const isOn = (skin: LibrarySkin, build: string) =>
   build === PPLUS.id ? skin.enabled : skin.replaces?.[build] !== undefined;

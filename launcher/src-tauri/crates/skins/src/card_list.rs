@@ -7,7 +7,7 @@
 
 use crate::card_overlay::{write_play_overlay, CardFile};
 use crate::card_writes::{put_on_card, JOURNAL_MAGIC};
-use crate::fighters::by_cosmetic;
+use crate::fighters::{by_cosmetic, missing_from};
 use crate::library::{Library, PPLUS};
 use crate::pack::DiscRead;
 use crate::replace::BuildCostumes;
@@ -112,7 +112,7 @@ fn replaced_files(library: &Library, build: &BuildCard, disc: Option<&DiscRead>,
     let mut out = Vec::new();
     let mut costumes: Option<(u32, BuildCostumes)> = None;
     for (skin, no) in wanted {
-        let Some(fighter) = by_cosmetic(skin.fighter) else { continue };
+        let Some(fighter) = by_cosmetic(skin.fighter).filter(|f| !missing_from(&build.id).contains(&f.kind)) else { continue };
         if costumes.as_ref().is_none_or(|(f, _)| *f != skin.fighter) {
             costumes = Some((skin.fighter, BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc)?));
         }
@@ -274,6 +274,16 @@ mod tests {
         assert!(s.writes.is_empty() && std::fs::read(&s.overlay).unwrap() == overlay);
         assert_eq!(entry(ListUse::Textures, &lib).overlay, "");
         assert_eq!(recomp("textures.json"), "");
+
+        // A game without the fighter: nothing, though the card has such files.
+        let brawl = [BuildCard { id: "vbrawl".into(), ..builds[0].clone() }];
+        let ivysaur = find_skins(vec![ArchiveFile { path: "FitPokeFushigisou00.pac".into(), data: skin_file(0, 8) }]);
+        let ivysaur = lib.add(ivysaur, None, SkinSource::File, "Ivysaur").unwrap().added[0].clone();
+        assert_eq!(ivysaur.kind, 0x22);
+        lib.set_replace(&ivysaur.sha256, "vbrawl", Some(0)).unwrap();
+        assert!(replaced_files(&lib, &brawl[0], None, false).unwrap().is_empty());
+        lib.set_replace(&sha, "vbrawl", Some(0)).unwrap();
+        assert_eq!(replaced_files(&lib, &brawl[0], None, false).unwrap().len(), 1);
 
         // While the Dolphin that reads it is open, a card keeps its overlay.
         std::fs::write(&e.writes, JOURNAL_MAGIC).unwrap();

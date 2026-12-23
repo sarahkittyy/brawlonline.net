@@ -92,8 +92,11 @@ export type LibrarySkin = {
   replaces?: Record<string, number>;
 };
 
-/** Another Brawl build installed (its id in the games catalog). */
-export type BrawlBuild = { id: string; name: string };
+/**
+ * Another Brawl build installed (its id in the games catalog). `without`: Project+'s fighters it has not as fighters of
+ * their own (gmCharacterKind; ppo-skins fighters.rs).
+ */
+export type BrawlBuild = { id: string; name: string; without?: number[] };
 
 /** One of a build's costumes a skin may replace: its file's number, and whether the skin may show there online. */
 export type ReplaceSlot = { no: number; online: boolean };

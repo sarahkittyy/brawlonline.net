@@ -6,7 +6,7 @@ import type { BrawlBuild, LibrarySkin, SkinPictures } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useState } from "react";
 
-import { isOn, PPLUS, skinRoom } from "./builds";
+import { hasFighter, isOn, PPLUS, skinRoom } from "./builds";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
 import { ClientSideMark, NextStartMark, OfflineMark, UnusableMark } from "./marks";
@@ -40,7 +40,8 @@ type Props = {
   onRemove: () => void;
 };
 
-/** A skin of the library: what the game shows of it, and a switch for each of the player's Brawl builds. */
+/** A skin of the library: what the game shows of it, and a switch for each of the player's Brawl builds that has its
+ * fighter. */
 export const SkinDetails = ({
   skin,
   skins,
@@ -95,24 +96,26 @@ export const SkinDetails = ({
       </div>
       {ok && (
         <div className={styles.games}>
-          {[PPLUS, ...builds].map(({ id, name }) => {
-            const no = skin.replaces?.[id];
-            return (
-              <div key={id} className={styles.game} data-testid={`skin-game-${id}`}>
-                <span className={styles.gameName}>{name}</span>
-                {isChanged(id) && <NextStartMark name={skin.name} />}
-                {no !== undefined && (
-                  <ReplacedCostume skin={skin} skins={skins} build={id} no={no} onPick={(n) => onReplace(id, n)} />
-                )}
-                <SkinSwitch
-                  name={name}
-                  on={isOn(skin, id)}
-                  room={skinRoom(skins, id)}
-                  onToggle={(on) => onToggle(id, on)}
-                />
-              </div>
-            );
-          })}
+          {[PPLUS, ...builds]
+            .filter((b) => hasFighter(b, skin))
+            .map(({ id, name }) => {
+              const no = skin.replaces?.[id];
+              return (
+                <div key={id} className={styles.game} data-testid={`skin-game-${id}`}>
+                  <span className={styles.gameName}>{name}</span>
+                  {isChanged(id) && <NextStartMark name={skin.name} />}
+                  {no !== undefined && (
+                    <ReplacedCostume skin={skin} skins={skins} build={id} no={no} onPick={(n) => onReplace(id, n)} />
+                  )}
+                  <SkinSwitch
+                    name={name}
+                    on={isOn(skin, id)}
+                    room={skinRoom(skins, id)}
+                    onToggle={(on) => onToggle(id, on)}
+                  />
+                </div>
+              );
+            })}
         </div>
       )}
       <div className={styles.facts}>

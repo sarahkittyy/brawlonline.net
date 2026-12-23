@@ -354,6 +354,8 @@ file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
 - **Rooms** run the whole machine on the host's card, so no skins there.
 - The number offered first is the one in the mod's own file name, else the first that can go online.
 - A costume another skin replaces in that game is shown with that skin's name and can't be picked.
+- A game without the fighter has no switch for the skin (`fighters.rs missing_from`): Brawl, whose three Pokémon are
+  the Pokémon Trainer's and which has no Roy, Mewtwo or Knuckles, and Combo Mode, which has no Roy.
 - Only the 42 fighters of Project+ are known (not the newcomers of Cobalt and REX), and only the games
   the launcher downloaded (`<netplay>/games/<id>/sd.raw`), not a card the player added.
 - The pictures (CSS, HUD) stay the replaced costume's.
