@@ -18,6 +18,7 @@
 
   /* How far things travel as they arrive (0 with reduced motion: they only fade). */
   --rise: 14px;
+  --slide: 36px;
   --card: color-mix(in oklab, var(--page) 97%, white);
   --card-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), 0 1px 2px rgb(0 0 0 / 30%), 0 8px 22px rgb(0 0 0 / 34%);
   --tile: color-mix(in oklab, var(--card) 93%, white);
@@ -44,6 +45,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --rise: 0px;
+    --slide: 0px;
     --dur-hover: 0ms;
     --dur-small: 120ms;
     --dur-enter: 120ms;
@@ -58,6 +60,7 @@
  */
 :root[data-animations-off] {
   --rise: 0px;
+  --slide: 0px;
   --dur-press: 0ms;
   --dur-hover: 0ms;
   --dur-small: 0ms;
@@ -86,6 +89,20 @@
   }
 }
 
+@keyframes ppoSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide));
+  }
+}
+
+@keyframes ppoSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--slide) * -1));
+  }
+}
+
 @keyframes ppoFade {
   from {
     opacity: 0;
@@ -95,6 +112,22 @@
 /* A page as it opens (app.tsx keys it by page, so it plays on every page change). */
 .ppoPageEnter {
   animation: ppoRise var(--dur-enter) var(--ease-enter) backwards;
+}
+
+:root[data-controller-mode] main {
+  overflow-x: clip;
+}
+
+.ppoPageEnter[data-slide="next"] {
+  animation: ppoSlideNext var(--dur-small) var(--ease-enter) backwards;
+}
+
+.ppoPageEnter[data-slide="prev"] {
+  animation: ppoSlidePrev var(--dur-small) var(--ease-enter) backwards;
+}
+
+.ppoPageEnter[data-slide] [data-stagger] > * {
+  animation: none;
 }
 
 

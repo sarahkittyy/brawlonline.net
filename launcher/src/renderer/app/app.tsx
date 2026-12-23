@@ -98,7 +98,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             display: "flex",
           }}
         >
-          <PageEnter>
+          <PageEnter tabOrder={visibleItems.map((item) => item.subpath)} controllerMode={controllerMode}>
             <Routes>
               {menuItems.map((item) => {
                 const element = item.private ? (
@@ -136,12 +136,47 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
 
 /**
  * The page, keyed by the sidebar page it belongs to: opening another page plays its entrance (it rises a few pixels as
- * it fades in, docs/design/depth-and-motion.md); moving inside a page (a tab, a filter) does not.
+ * it fades in, docs/design/depth-and-motion.md); in controller mode it slides horizontally in the direction of the tab
+ * switch. Moving inside a page (a sub-tab, a filter) does not replay it.
  */
-const PageEnter = ({ children }: { children: React.ReactNode }) => {
+const PageEnter = ({
+  children,
+  tabOrder,
+  controllerMode,
+}: {
+  children: React.ReactNode;
+  tabOrder: readonly string[];
+  controllerMode: boolean;
+}) => {
   const page = useLocation().pathname.split("/")[2] ?? "";
+  const idx = tabOrder.indexOf(page);
+  const prevIdxRef = React.useRef<number>(idx);
+  const dirRef = React.useRef<"next" | "prev" | undefined>(undefined);
+
+  if (idx !== prevIdxRef.current) {
+    const prev = prevIdxRef.current;
+    const last = tabOrder.length - 1;
+    if (prev >= 0 && idx >= 0 && last > 0) {
+      if (prev === last && idx === 0) {
+        dirRef.current = "next";
+      } else if (prev === 0 && idx === last) {
+        dirRef.current = "prev";
+      } else {
+        dirRef.current = idx > prev ? "next" : "prev";
+      }
+    } else {
+      dirRef.current = undefined;
+    }
+    prevIdxRef.current = idx;
+  }
+
   return (
-    <div key={page} className="ppoPageEnter" style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}>
+    <div
+      key={page}
+      className="ppoPageEnter"
+      data-slide={controllerMode ? dirRef.current : undefined}
+      style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}
+    >
       {children}
     </div>
   );
