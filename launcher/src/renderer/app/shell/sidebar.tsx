@@ -1,5 +1,6 @@
 import { DISCORD_INVITE_URL, PRODUCT_NAME } from "@common/product";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
+import GamepadOutlinedIcon from "@mui/icons-material/GamepadOutlined";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import KeyboardDoubleArrowRightRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowRightRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
@@ -75,7 +76,7 @@ type SidebarChoice = "open" | "folded";
 const SIDEBAR_KEY = "SIDEBAR";
 /** The open width, dragged on its right edge (resize_edge.tsx): the width it had before is the least. */
 const SIDEBAR_WIDTH_KEY = "SIDEBAR_WIDTH";
-const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61 };
+const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61, foldSnap: 60 };
 
 /** The spacer's least height between the pages and the bottom group (sidebar.module.css .spacer). */
 const SPACER_MIN = 12;
@@ -115,7 +116,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const onPlay = (offlineOnly?: boolean) => void play({ offlineOnly });
   const { startGameOpen, activateOnlineOpen, setStartGameOpen, setActivateOnlineOpen } = usePlayDialogs();
   const tournamentsUrl = useTournamentsUrl();
-  const [controllerMode] = useSettingsControllerMode();
+  const [controllerMode, setControllerMode] = useSettingsControllerMode();
   const [choice, setChoice] = useLocalStorage<SidebarChoice>(SIDEBAR_KEY, "open");
   const folded = choice === "folded";
   const [storedWidth, setWidth] = useLocalStorage(SIDEBAR_WIDTH_KEY, SIDEBAR_SIZES.min);
@@ -538,6 +539,16 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             {gamepad.connected && <span className={styles.pillShoulder}>{nextLabel}</span>}
             <span className={styles.pillDivider} />
             <div className={styles.pillTools}>
+              <Tooltip title="Controller Mode" placement="top" disableInteractive={true}>
+                <IconButton
+                  aria-label="Toggle Controller Mode"
+                  aria-pressed={controllerMode}
+                  onClick={() => setControllerMode(!controllerMode)}
+                  data-testid="sidebar-pill-controller-mode"
+                >
+                  <GamepadOutlinedIcon />
+                </IconButton>
+              </Tooltip>
               <Tooltip title={HeaderMessages.settings()} placement="top" disableInteractive={true}>
                 <IconButton
                   aria-label={HeaderMessages.settings()}
@@ -547,6 +558,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
                   <SettingsOutlinedIcon />
                 </IconButton>
               </Tooltip>
+              <BugReportButton placement="top" />
             </div>
             <div className={styles.pillUser}>
               {currentUser ? (
@@ -627,8 +639,20 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
         </div>
         <div className={styles.spacer} data-window-drag={isMac ? "" : undefined} />
         <div ref={fit.bottomRef} className={styles.group}>
-          {/* The fold arrows: at the bottom, over the search and the player's card (Sarah's board). */}
+          {/* The controller mode toggle and fold arrows: at the bottom, over the search and the player's card. */}
           <div className={styles.foldRow}>
+            <Tooltip title="Controller Mode" placement={folded ? "right" : "top"} disableInteractive={true}>
+              <IconButton
+                size="small"
+                className={styles.controllerToggle}
+                aria-label="Toggle Controller Mode"
+                aria-pressed={controllerMode}
+                data-testid="sidebar-controller-mode-toggle"
+                onClick={() => setControllerMode(!controllerMode)}
+              >
+                <GamepadOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
             {/* A new tooltip on each fold: the button moves out from under the cursor, so the old one never heard the
               mouse leave and stayed on the screen with the new label (Sarah's board). */}
             <Tooltip

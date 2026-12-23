@@ -274,24 +274,6 @@
   pointer-events: auto;
 }
 
-/* Always show the 1v1/room Invite button in controller mode so it is accessible without hovering. */
-:root[data-controller-mode] .flagSlot {
-  width: auto;
-  gap: 6px;
-}
-
-:root[data-controller-mode] .flagSlot .rowInvite {
-  position: static;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-:root[data-controller-mode] .row:hover .flagSlot .flag,
-:root[data-controller-mode] .row:focus-visible .flagSlot .flag,
-:root[data-controller-mode] .row:focus-within .flagSlot .flag {
-  opacity: 1;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .flagSlot .flag,
   .rowInvite {

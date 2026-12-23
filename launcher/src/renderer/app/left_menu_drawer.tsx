@@ -1,6 +1,7 @@
 import { DISCORD_INVITE_URL, PRODUCT_NAME } from "@common/product";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import BugReportOutlinedIcon from "@mui/icons-material/BugReportOutlined";
+import GamepadOutlinedIcon from "@mui/icons-material/GamepadOutlined";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
 import NotificationsOffOutlinedIcon from "@mui/icons-material/NotificationsOffOutlined";
 import NotificationsOutlinedIcon from "@mui/icons-material/NotificationsOutlined";
@@ -19,6 +20,7 @@ import { useAppUpdate } from "@/lib/hooks/use_app_update";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useNotificationSounds } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { useSettingsControllerMode } from "@/pages/settings/use_settings_controller_mode";
 import { useServices } from "@/services";
 
 import styles from "./left_menu_drawer.module.css";
@@ -34,6 +36,7 @@ export const MenuPanelContent = React.memo(function MenuPanelContent({ onClose }
   const openThemeColorPicker = useOpenThemeColorPicker();
   const { showInfo, showError } = useToasts();
   const [soundsOn, setSoundsOn] = useNotificationSounds();
+  const [controllerMode, setControllerMode] = useSettingsControllerMode();
   const [bugOpen, setBugOpen] = useState(false);
 
   const { dolphinService } = useServices();
@@ -112,6 +115,17 @@ export const MenuPanelContent = React.memo(function MenuPanelContent({ onClose }
         <button type="button" className={styles.menuItem} onClick={() => setBugOpen(true)} data-testid="left-menu-bug">
           <BugReportOutlinedIcon className={styles.menuIcon} fontSize="small" />
           <span className={styles.menuLabel}>Report a bug</span>
+        </button>
+
+        <button
+          type="button"
+          className={styles.menuItem}
+          onClick={() => setControllerMode(!controllerMode)}
+          aria-pressed={controllerMode}
+          data-testid="left-menu-controller-mode"
+        >
+          <GamepadOutlinedIcon className={styles.menuIcon} fontSize="small" />
+          <span className={styles.menuLabel}>Controller Mode</span>
         </button>
 
         <button
