@@ -539,26 +539,24 @@ Sizes: CSP 7.4-49.3 KB (average 40.6), stock icon 1.0-2.1 KB, portrait 7.1-8.4 K
 none: Adventure Fox's archive has only the costume, and Karas Knight's pictures are renders in a
 separate pack. For those the page shows the costume's own pictures (§6). Not done: pictures made from the game's render for such skins.
 
-### 11.3 A list of checked mods (proposed, not built)
+### 11.3 The list of checked mods (§4.2)
 
-The page can't say while browsing whether a mod will work: it finds out when the mod is opened (§4.1). A
-list made ahead would tell it. On 27 of the most downloaded mods of six fighters (22 December):
+The first run, 22 December 2026, over every fighter skin on GameBanana:
 
 | | |
 | --- | --- |
-| Every costume safe online | 8 mods |
-| Offline play only (another skeleton) | 15 mods |
-| Nothing usable (over the memory limit, or no costume) | 4 mods |
-| Download | 268 MB, 10 MB a mod on average (the median is 6) |
-| Check | about 2 s a costume and core, most of it packing |
-
-GameBanana has about 1,500 fighter skins, so a first pass is about 15 GB and an hour or two on one PC, and
-afterwards only new files. The mods aren't kept or hosted: the result is a JSON file of verdicts per file
-id (fighter, costumes, online or not, which pictures), around 100 KB packed. The launcher's own check
-stays the one that decides, as a mod's file id is all the list knows it by.
+| Verified: every costume plays online | 466 mods |
+| Partly | 63 mods |
+| Offline play only (another skeleton) | 491 mods |
+| Unusable | 191 mods: about 135 without a costume of a fighter the game has (added characters, alternate forms, texture-only), the rest over the memory limit |
+| Not checked | 1 (its file is gone, 404) |
+| Time | 55 minutes on one PC that was also running tests; downloading is the larger part |
+| A later run | 45 s at most to read GameBanana's lists, then only the new and changed mods |
+| `checked.json` | 150 KB, 43 KB as gzip |
 
 ### 11.4 Fixes
 
 - Skins checked again (§4): a skin added before a card or disc was set stayed offline only.
+- A download whose host sends nothing for 30 s is given up; it waited for ever before.
 - The library's tabs keep whole labels (the toolbar wraps); without the game's icons the fighter
   grid is a wrapping row of name tags.
