@@ -420,6 +420,17 @@ bool VideoBackendBase::InitializeShared(std::unique_ptr<AbstractGfx> gfx,
     return false;
   }
 
+  // Which GPU draws the game, for bug reports: a laptop has two, and may take the slow one (#981).
+  {
+    const auto& adapters = g_backend_info.Adapters;
+    const size_t adapter = static_cast<size_t>(std::max(g_Config.iAdapter, 0));
+    NOTICE_LOG_FMT(CORE, "Video: {} on {} (GPU {} of {}), internal resolution {}x, MSAA {}, V-Sync {}",
+                   GetDisplayName(), adapter < adapters.size() ? adapters[adapter] : "an unnamed GPU",
+                   adapter + 1, adapters.size(), g_ActiveConfig.iEFBScale,
+                   static_cast<u32>(g_ActiveConfig.iMultisamples),
+                   g_ActiveConfig.bVSync ? "on" : "off");
+  }
+
   auto& system = Core::System::GetInstance();
   auto& command_processor = system.GetCommandProcessor();
   command_processor.Init();
