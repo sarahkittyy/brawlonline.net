@@ -302,8 +302,11 @@ Dolphin does. Nothing in it is there for music alone.
 ### 5.5 Playing songs in the page
 
 On Windows the launcher's own process plays them (`song_player.rs`), as it does its notification sounds: a song the page
-plays is WebView2's in the volume mixer, whose volume there is lost with each of its updates. Elsewhere the page plays
-them. Both loop at the sample, as the game does.
+plays is WebView2's in the volume mixer, whose volume there is lost with each of its updates. On Linux it plays them too,
+through PulseAudio's library (PipeWire's stand-in for it as well): the page would decode and play with the system's
+GStreamer, which without gst-plugins-good reads no WAV and has no output, so nothing was heard (bug report #995). The
+page plays them on macOS, on a Linux without libpulse-simple and with the AppImage's own WebKitGTK. All loop at the
+sample, as the game does. A song nothing can play says "This song can't be played.", and main.log says why.
 
 ## 6. Which games
 

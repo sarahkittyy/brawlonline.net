@@ -88,8 +88,9 @@ fn apply_settings(webview: &webkit2gtk::WebView, host: &Host, kind: Kind) {
     if !super::audio_sink_installed() {
         static SAID: std::sync::Once = std::sync::Once::new();
         SAID.call_once(|| {
-            log::warn!(
-                "GStreamer's autoaudiosink is not installed (gst-plugins-good): the launcher's sounds and videos are off, as WebKit's page process crashes setting one up without it"
+            // (main.log; `log::warn!` goes to stderr only.)
+            ppo_core::Scope::new("").warn(
+                "GStreamer's autoaudiosink is not installed (gst-plugins-good): the launcher's sounds and videos are off, as WebKit's page process crashes setting one up without it",
             )
         });
         settings.set_enable_media(false);

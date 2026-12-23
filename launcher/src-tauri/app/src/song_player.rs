@@ -1,8 +1,10 @@
-//! What the Music tab plays (docs/design/music.md), played by the launcher's own process on Windows, as its
-//! notification sounds are and for the same reason (notification_sounds.rs): one volume in the volume mixer for good.
+//! What the Music tab plays (docs/design/music.md), played by the launcher's own process on Windows and Linux. On
+//! Windows for the reason its notification sounds are (notification_sounds.rs): one volume in the volume mixer for
+//! good. On Linux because WebKitGTK decodes and plays with the system's GStreamer, which without gst-plugins-good has
+//! neither WAV nor a sound output (Arch installs WebKitGTK without it): no song was heard there (bug report #995).
 //!
 //! One song at a time, looped at the sample as the game loops it. The page keeps where the song is by its own clock
-//! (src/renderer/pages/music/player.ts), and plays songs itself where this can't: on macOS and Linux.
+//! (src/renderer/pages/music/player.ts), and plays songs itself where this can't: on macOS, and on a Linux without PulseAudio's library.
 
 use ppo_ipc::{Registry, Success};
 use serde::{Deserialize, Serialize};
@@ -11,7 +13,11 @@ use serde::{Deserialize, Serialize};
 /// was done does nothing.
 type No = u64;
 
-#[cfg_attr(not(windows), allow(dead_code))]
+/// (`log::warn!` goes to stderr only: this is main.log.)
+#[cfg(any(windows, target_os = "linux"))]
+const LOG: ppo_core::Scope = ppo_core::Scope::new("music");
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 #[derive(Deserialize)]
 struct Start {
     no: No,
@@ -30,13 +36,13 @@ struct Played {
     played: bool,
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 #[derive(Deserialize)]
 struct Volume {
     volume: f32,
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 #[derive(Deserialize)]
 struct Stop {
     no: No,
@@ -44,15 +50,17 @@ struct Stop {
 
 pub fn register(registry: &mut Registry) {
     registry.handle("music_start", |song: Start| async move {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         let played = match player::start(song).await {
             Ok(()) => true,
             Err(err) => {
-                log::warn!("A song could not be played by the launcher, the page plays it: {err:#}");
+                // (Once a run: it is so for every song.)
+                static SAID: std::sync::Once = std::sync::Once::new();
+                SAID.call_once(|| LOG.warn(format!("A song could not be played by the launcher, the page plays it: {err:#}")));
                 false
             }
         };
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         let played = {
             let _ = song;
             false
@@ -60,23 +68,23 @@ pub fn register(registry: &mut Registry) {
         Ok(Played { played })
     });
     registry.handle("music_volume", |volume: Volume| async move {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         player::volume(volume.volume);
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = volume;
         Ok(Success::OK)
     });
     registry.handle("music_stop", |stop: Stop| async move {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         player::stop(stop.no);
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = stop;
         Ok(Success::OK)
     });
 }
 
 /// Where a song is, and what comes next of it.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 struct Reader {
     channels: usize,
     /// In frames, as the loop.
@@ -86,7 +94,7 @@ struct Reader {
     volume: (f32, f32),
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 impl Reader {
     fn new(channels: u16, rate: u32, samples: usize, at: f64, looped: Option<[f64; 2]>, volume: f32) -> Reader {
         let channels = usize::from(channels);
@@ -129,21 +137,18 @@ impl Reader {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod player {
-    use super::{No, Reader, Start};
-    use crate::notification_sounds::{open, read_asset, Wav};
+    use super::voice::{self, Voice};
+    use super::{No, Start, LOG};
+    use crate::notification_sounds::{read_asset, Wav};
     use anyhow::{anyhow, Result};
     use std::sync::{mpsc, Arc, Mutex, OnceLock};
     use std::time::Duration;
     use tokio::sync::oneshot;
-    use windows::Win32::Media::Audio::{IAudioClient, IAudioRenderClient};
-    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
-    /// How much of a song Windows holds at a time (in 100 ns), and how often more is given: little, so that its volume
-    /// follows the slider.
-    const BUFFER: i64 = 1_500_000;
-    const TICK: Duration = Duration::from_millis(20);
+    /// How long the system's sound may take to start a song before the page plays it.
+    const START: Duration = Duration::from_secs(5);
 
     enum Command {
         Start(Start, Arc<Wav>, oneshot::Sender<Result<()>>),
@@ -162,7 +167,7 @@ mod player {
         let _ = thread.lock().unwrap_or_else(|e| e.into_inner()).send(command);
     }
 
-    fn clamped(volume: f32) -> f32 {
+    pub fn clamped(volume: f32) -> f32 {
         if volume.is_finite() { volume.clamp(0.0, 1.0) } else { 0.0 }
     }
 
@@ -182,8 +187,16 @@ mod player {
             }
         };
         let (started, answer) = oneshot::channel();
+        let no = song.no;
         send(Command::Start(song, wav, started));
-        answer.await.map_err(|_| anyhow!("the music thread ended"))?
+        match tokio::time::timeout(START, answer).await {
+            Ok(answer) => answer.map_err(|_| anyhow!("the music thread ended"))?,
+            Err(_) => {
+                // (It would play over the page's, should it start after all.)
+                stop(no);
+                Err(anyhow!("the system's sound did not answer"))
+            }
+        }
     }
 
     pub fn volume(volume: f32) {
@@ -194,54 +207,8 @@ mod player {
         send(Command::Stop(no));
     }
 
-    struct Voice {
-        client: IAudioClient,
-        render: IAudioRenderClient,
-        /// The frames the stream holds at most.
-        capacity: u32,
-        wav: Arc<Wav>,
-        reader: Reader,
-    }
-
-    impl Voice {
-        fn start(song: &Start, wav: Arc<Wav>) -> windows::core::Result<Voice> {
-            let (client, render, capacity) = open(&wav, BUFFER)?;
-            let reader = Reader::new(wav.channels, wav.rate, wav.samples.len(), song.at, song.looped, clamped(song.volume));
-            let mut voice = Voice { client, render, capacity, wav, reader };
-            voice.feed()?;
-            // SAFETY: a stream of this thread's.
-            unsafe { voice.client.Start()? };
-            Ok(voice)
-        }
-
-        /// Gives the stream what it has room for; false once all of the song was heard.
-        fn feed(&mut self) -> windows::core::Result<bool> {
-            // SAFETY: GetBuffer's memory holds the frames asked for (never more than are free), until ReleaseBuffer.
-            unsafe {
-                let waiting = self.client.GetCurrentPadding()?;
-                let free = self.capacity.saturating_sub(waiting);
-                if free == 0 {
-                    return Ok(true);
-                }
-                let to = self.render.GetBuffer(free)?;
-                let out = std::slice::from_raw_parts_mut(to.cast::<i16>(), free as usize * self.reader.channels);
-                let had = self.reader.read(&self.wav.samples, out);
-                self.render.ReleaseBuffer(had as u32, 0)?;
-                Ok(had > 0 || waiting > 0)
-            }
-        }
-    }
-
-    impl Drop for Voice {
-        fn drop(&mut self) {
-            // SAFETY: a stream of this thread's.
-            let _ = unsafe { self.client.Stop() };
-        }
-    }
-
     fn run(commands: &mpsc::Receiver<Command>) {
-        // SAFETY: this thread's own apartment, for as long as the launcher runs.
-        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        voice::prepare_thread();
         let mut playing: Option<Voice> = None;
         let mut newest: No = 0;
         loop {
@@ -250,7 +217,7 @@ mod player {
                     Ok(command) => Some(command),
                     Err(_) => return,
                 },
-                Some(_) => commands.recv_timeout(TICK).ok(),
+                Some(_) => commands.recv_timeout(voice::WAIT).ok(),
             };
             match command {
                 Some(Command::Start(song, _, started)) if song.no < newest => {
@@ -264,7 +231,7 @@ mod player {
                             playing = Some(voice);
                             Ok(())
                         }
-                        Err(err) => Err(err.into()),
+                        Err(err) => Err(err),
                     });
                 }
                 Some(Command::Volume(volume)) => {
@@ -293,9 +260,243 @@ mod player {
                             looped: reader.looped.map(|(start, end)| [start as f64 / rate, end as f64 / rate]),
                             volume: reader.volume.1,
                         };
-                        playing = Voice::start(&song, wav).inspect_err(|err| log::warn!("The song stopped: {err}")).ok();
+                        playing = Voice::start(&song, wav).inspect_err(|err| LOG.warn(format!("The song stopped: {err:#}"))).ok();
                     }
                 }
+            }
+        }
+    }
+}
+
+/// A song in Windows' sound (WASAPI).
+#[cfg(windows)]
+mod voice {
+    use super::player::clamped;
+    use super::{Reader, Start};
+    use crate::notification_sounds::{open, Wav};
+    use anyhow::Result;
+    use std::sync::Arc;
+    use std::time::Duration;
+    use windows::Win32::Media::Audio::{IAudioClient, IAudioRenderClient};
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+
+    /// How much of a song Windows holds at a time (in 100 ns), and how often more is given: little, so that its volume
+    /// follows the slider.
+    const BUFFER: i64 = 1_500_000;
+    pub const WAIT: Duration = Duration::from_millis(20);
+
+    pub fn prepare_thread() {
+        // SAFETY: this thread's own apartment, for as long as the launcher runs.
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    }
+
+    pub struct Voice {
+        client: IAudioClient,
+        render: IAudioRenderClient,
+        /// The frames the stream holds at most.
+        capacity: u32,
+        pub wav: Arc<Wav>,
+        pub reader: Reader,
+    }
+
+    impl Voice {
+        pub fn start(song: &Start, wav: Arc<Wav>) -> Result<Voice> {
+            let (client, render, capacity) = open(&wav, BUFFER)?;
+            let reader = Reader::new(wav.channels, wav.rate, wav.samples.len(), song.at, song.looped, clamped(song.volume));
+            let mut voice = Voice { client, render, capacity, wav, reader };
+            voice.feed()?;
+            // SAFETY: a stream of this thread's.
+            unsafe { voice.client.Start()? };
+            Ok(voice)
+        }
+
+        /// Gives the stream what it has room for; false once all of the song was heard.
+        pub fn feed(&mut self) -> Result<bool> {
+            // SAFETY: GetBuffer's memory holds the frames asked for (never more than are free), until ReleaseBuffer.
+            unsafe {
+                let waiting = self.client.GetCurrentPadding()?;
+                let free = self.capacity.saturating_sub(waiting);
+                if free == 0 {
+                    return Ok(true);
+                }
+                let to = self.render.GetBuffer(free)?;
+                let out = std::slice::from_raw_parts_mut(to.cast::<i16>(), free as usize * self.reader.channels);
+                let had = self.reader.read(&self.wav.samples, out);
+                self.render.ReleaseBuffer(had as u32, 0)?;
+                Ok(had > 0 || waiting > 0)
+            }
+        }
+    }
+
+    impl Drop for Voice {
+        fn drop(&mut self) {
+            // SAFETY: a stream of this thread's.
+            let _ = unsafe { self.client.Stop() };
+        }
+    }
+}
+
+/// A song in PulseAudio's sound, which PipeWire answers too: libpulse-simple, loaded when the first song plays, so that
+/// the launcher starts without it.
+#[cfg(target_os = "linux")]
+mod voice {
+    use super::player::clamped;
+    use super::{Reader, Start};
+    use crate::notification_sounds::Wav;
+    use anyhow::{bail, Context, Result};
+    use std::ffi::{c_char, c_int, c_void, CStr};
+    use std::ptr::{null, null_mut};
+    use std::sync::{Arc, OnceLock};
+    use std::time::Duration;
+
+    /// A part of a song given at a time, and how much of it the sound server holds: little, so that its volume follows
+    /// the slider.
+    const PART_MS: u32 = 20;
+    const BUFFER_MS: u32 = 150;
+    /// (Giving a part waits until there is room for it.)
+    pub const WAIT: Duration = Duration::ZERO;
+
+    const PA_STREAM_PLAYBACK: c_int = 1;
+    const PA_SAMPLE_S16LE: c_int = 3;
+    /// The server's own choice, in `BufferAttr`.
+    const DEFAULT: u32 = u32::MAX;
+
+    #[repr(C)]
+    struct SampleSpec {
+        format: c_int,
+        rate: u32,
+        channels: u8,
+    }
+
+    #[repr(C)]
+    struct BufferAttr {
+        maxlength: u32,
+        tlength: u32,
+        prebuf: u32,
+        minreq: u32,
+        fragsize: u32,
+    }
+
+    type New = unsafe extern "C" fn(
+        *const c_char,
+        *const c_char,
+        c_int,
+        *const c_char,
+        *const c_char,
+        *const SampleSpec,
+        *const c_void,
+        *const BufferAttr,
+        *mut c_int,
+    ) -> *mut c_void;
+    type Write = unsafe extern "C" fn(*mut c_void, *const c_void, usize, *mut c_int) -> c_int;
+    type Do = unsafe extern "C" fn(*mut c_void, *mut c_int) -> c_int;
+    type Free = unsafe extern "C" fn(*mut c_void);
+
+    struct Pulse {
+        new: New,
+        write: Write,
+        drain: Do,
+        flush: Do,
+        free: Free,
+    }
+
+    fn pulse() -> Result<&'static Pulse> {
+        static PULSE: OnceLock<Option<Pulse>> = OnceLock::new();
+        // The AppImage's own copy of WebKitGTK (packaging/linux/README.md) has GStreamer's plugins and a libpulse of its
+        // own, which is not the system's libpulse-simple's: the page plays there.
+        if std::env::var_os("PPO_WEBKIT_BUNDLE").is_some() {
+            bail!("the web view is the AppImage's own");
+        }
+        PULSE
+            .get_or_init(|| {
+                // SAFETY: the library stays loaded, and the functions have the types of pulse/simple.h.
+                unsafe {
+                    let library = libc::dlopen(c"libpulse-simple.so.0".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
+                    if library.is_null() {
+                        return None;
+                    }
+                    let function = |name: &CStr| Some(libc::dlsym(library, name.as_ptr())).filter(|f| !f.is_null());
+                    Some(Pulse {
+                        new: std::mem::transmute::<*mut c_void, New>(function(c"pa_simple_new")?),
+                        write: std::mem::transmute::<*mut c_void, Write>(function(c"pa_simple_write")?),
+                        drain: std::mem::transmute::<*mut c_void, Do>(function(c"pa_simple_drain")?),
+                        flush: std::mem::transmute::<*mut c_void, Do>(function(c"pa_simple_flush")?),
+                        free: std::mem::transmute::<*mut c_void, Free>(function(c"pa_simple_free")?),
+                    })
+                }
+            })
+            .as_ref()
+            .context("libpulse-simple.so.0 could not be loaded")
+    }
+
+    pub fn prepare_thread() {}
+
+    pub struct Voice {
+        pulse: &'static Pulse,
+        stream: *mut c_void,
+        /// The samples of a part.
+        part: Vec<i16>,
+        pub wav: Arc<Wav>,
+        pub reader: Reader,
+    }
+
+    impl Voice {
+        pub fn start(song: &Start, wav: Arc<Wav>) -> Result<Voice> {
+            let pulse = pulse()?;
+            let channels = wav.channels as u8;
+            let bytes = |ms: u32| wav.rate * ms / 1000 * u32::from(channels) * 2;
+            let spec = SampleSpec { format: PA_SAMPLE_S16LE, rate: wav.rate, channels };
+            let buffer = BufferAttr { maxlength: DEFAULT, tlength: bytes(BUFFER_MS), prebuf: DEFAULT, minreq: DEFAULT, fragsize: DEFAULT };
+            let mut error = 0;
+            // SAFETY: the names and structures outlive the call that reads them.
+            let stream = unsafe {
+                (pulse.new)(
+                    null(),
+                    c"Brawl Online".as_ptr(),
+                    PA_STREAM_PLAYBACK,
+                    null(),
+                    c"Music".as_ptr(),
+                    &spec,
+                    null(),
+                    &buffer,
+                    &mut error,
+                )
+            };
+            if stream.is_null() {
+                bail!("PulseAudio's error {error}");
+            }
+            let reader = Reader::new(wav.channels, wav.rate, wav.samples.len(), song.at, song.looped, clamped(song.volume));
+            let part = vec![0; bytes(PART_MS) as usize / 2];
+            let mut voice = Voice { pulse, stream, part, wav, reader };
+            voice.feed()?;
+            Ok(voice)
+        }
+
+        /// Gives the stream the next part, once it has room for it; false once all of the song was heard.
+        pub fn feed(&mut self) -> Result<bool> {
+            let had = self.reader.read(&self.wav.samples, &mut self.part) * self.reader.channels;
+            let mut error = 0;
+            // SAFETY: this voice's stream, and `had` samples of `part`.
+            let done = unsafe {
+                if had == 0 {
+                    (self.pulse.drain)(self.stream, &mut error)
+                } else {
+                    (self.pulse.write)(self.stream, self.part.as_ptr().cast(), had * 2, &mut error)
+                }
+            };
+            if done < 0 {
+                bail!("PulseAudio's error {error}");
+            }
+            Ok(had > 0)
+        }
+    }
+
+    impl Drop for Voice {
+        fn drop(&mut self) {
+            // SAFETY: this voice's stream, used no more. (What it still holds is not heard.)
+            unsafe {
+                (self.pulse.flush)(self.stream, null_mut());
+                (self.pulse.free)(self.stream);
             }
         }
     }

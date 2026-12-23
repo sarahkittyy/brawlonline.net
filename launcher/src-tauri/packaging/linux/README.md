@@ -100,7 +100,9 @@ on Arch: the patch notes' video kept the launcher on its Home page's placeholder
 program looks for `libgstautodetect.so` in GStreamer's plugin folders (`linux::audio_sink_installed`)
 and, without it, turns the web view's media off and takes `Audio` away from the page
 (`linux::webview::NO_AUDIO_SHIM`): no chat or invite sounds and no videos in the patch notes, and a
-main.log line that says so.
+main.log line that says so. The Music tab's songs don't need it: the program plays them through
+libpulse-simple (`app/src/song_player.rs`), and leaves them to the page only without that library or with
+the copy of WebKitGTK, which has the plugins.
 
 ## glibc
 

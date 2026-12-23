@@ -423,6 +423,15 @@ describe("the Music tab", () => {
     expect([...numbers].sort((a, b) => a - b)).toEqual(numbers);
   });
 
+  it("says so when neither the launcher nor the page can play a song", async () => {
+    // (No AudioContext here, as in a web view without sound.)
+    Object.assign((window as any).launcher.music, { start: async () => false, stop: vi.fn(async () => undefined) });
+    await openBattlefield();
+    fireEvent.click(screen.getByRole("button", { name: "Play: Hip Shop" }));
+    expect((await screen.findByText("This song can't be played.")).getAttribute("role")).toBe("alert");
+    expect(usePlayer.getState()).toMatchObject({ id: null, state: "stopped" });
+  });
+
   it("plays a song on its own page with the loop shown there", async () => {
     const start = vi.fn(async () => true);
     Object.assign((window as any).launcher.music, { start, stop: vi.fn(async () => undefined) });

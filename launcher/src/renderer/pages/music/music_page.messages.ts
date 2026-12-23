@@ -36,6 +36,8 @@ export const MusicMessages = {
   newPlaylist: () => "New playlist",
   playlistNo: (n: number) => `Playlist ${n}`,
   undo: () => "Undo",
+  // As crates/music says it of a file it can't read.
+  cantPlay: () => "This song can't be played.",
   here: () => "Just here",
   everywhere: () => "Everywhere",
   nextStart: () => "Changes play from the next game start.",

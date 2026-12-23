@@ -47,7 +47,7 @@ pub fn register(registry: &mut Registry) {
 }
 
 /// 16-bit PCM, as the asset cache's sounds are written (crates/brawl_assets).
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 #[derive(Debug, PartialEq)]
 pub struct Wav {
     pub channels: u16,
@@ -56,7 +56,7 @@ pub struct Wav {
 }
 
 /// Reads a RIFF file of 16-bit PCM; None for anything else.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 fn read_wav(bytes: &[u8]) -> Option<Wav> {
     if bytes.get(..4)? != b"RIFF" || bytes.get(8..12)? != b"WAVE" {
         return None;
@@ -95,13 +95,28 @@ fn scale(samples: &mut [i16], volume: f32) {
     }
 }
 
+/// The sound at an address in the asset cache.
+#[cfg(any(windows, target_os = "linux"))]
+pub fn read_asset(address: &str) -> anyhow::Result<Wav> {
+    use anyhow::{bail, Context};
+    let (_, host) = crate::window::app().context("the app has not started")?;
+    let uri: http::Uri = address.parse()?;
+    if uri.scheme_str() != Some(crate::protocols::GAME_ASSET_SCHEME) {
+        bail!("{address} is not in the asset cache");
+    }
+    let served = crate::protocols::serve(host, address, crate::protocols::GAME_ASSET_SCHEME, uri.host(), uri.path())
+        .filter(|served| served.status == 200)
+        .with_context(|| format!("{address} could not be read"))?;
+    read_wav(&served.body).with_context(|| format!("{address} is not 16-bit PCM"))
+}
+
 #[cfg(windows)]
-pub use player::{open, read_asset};
+pub use player::open;
 
 #[cfg(windows)]
 mod player {
-    use super::{read_wav, scale, Play, Wav};
-    use anyhow::{anyhow, bail, Context, Result};
+    use super::{read_asset, scale, Play, Wav};
+    use anyhow::{anyhow, Result};
     use std::sync::{mpsc, Mutex};
     use std::time::Duration;
     use tokio::sync::oneshot;
@@ -114,19 +129,6 @@ mod player {
     /// How much of a sound Windows holds at a time (in 100 ns), and how often more is given.
     const BUFFER: i64 = 5_000_000;
     const TICK: Duration = Duration::from_millis(50);
-
-    /// The sound at an address in the asset cache.
-    pub fn read_asset(address: &str) -> Result<Wav> {
-        let (_, host) = crate::window::app().context("the app has not started")?;
-        let uri: http::Uri = address.parse()?;
-        if uri.scheme_str() != Some(crate::protocols::GAME_ASSET_SCHEME) {
-            bail!("{address} is not in the asset cache");
-        }
-        let served = crate::protocols::serve(host, address, crate::protocols::GAME_ASSET_SCHEME, uri.host(), uri.path())
-            .filter(|served| served.status == 200)
-            .with_context(|| format!("{address} could not be read"))?;
-        read_wav(&served.body).with_context(|| format!("{address} is not 16-bit PCM"))
-    }
 
     /// A stream of `wav`'s format on the default device, holding `buffer` (in 100 ns), and the frames it holds.
     pub fn open(wav: &Wav, buffer: i64) -> windows::core::Result<(IAudioClient, IAudioRenderClient, u32)> {

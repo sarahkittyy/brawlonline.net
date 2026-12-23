@@ -1,12 +1,15 @@
 import type { MusicPlayRequest } from "@music/types";
+import log from "electron-log";
 import { create } from "zustand";
 
 import { assetUrl } from "@/styles/game_theme";
 
+import { MusicMessages as Messages } from "./music_page.messages";
+
 /**
  * Plays the songs of the Music tab, one at a time, looped as the game loops them: at the sample, from the loop's end to
- * its start (an <audio> element can't). The launcher's own process plays them on Windows (song_player.rs: the volume
- * mixer keeps its volume), the page elsewhere.
+ * its start (an <audio> element can't). The launcher's own process plays them on Windows and Linux (song_player.rs says
+ * why), the page elsewhere and where the launcher can't.
  */
 
 type Loop = [number, number];
@@ -179,7 +182,11 @@ const startAt = (at: number) => {
   next = async () => {
     const { loop, volume } = usePlayer.getState();
     for (const one of outputs.slice(outputs.indexOf(output))) {
-      if (await one.start(url, at, loop, volume * gain).catch(() => false)) {
+      const started = one.start(url, at, loop, volume * gain).catch((e) => {
+        log.warn("The page could not play a song", e);
+        return false;
+      });
+      if (await started) {
         output = one;
         if (turn === mine) {
           // (It is heard from now on, not from when it was asked for.)
@@ -192,8 +199,8 @@ const startAt = (at: number) => {
     }
     if (turn === mine) {
       silence();
-      from = at;
-      usePlayer.setState({ state: "paused" });
+      from = 0;
+      usePlayer.setState({ id: null, state: "stopped", error: Messages.cantPlay() });
     }
   };
   if (!starting) {
