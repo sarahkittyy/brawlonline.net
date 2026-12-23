@@ -1,0 +1,287 @@
+import { formatBytes } from "@common/disk_space";
+import CheckroomIcon from "@mui/icons-material/Checkroom";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DownloadIcon from "@mui/icons-material/Download";
+import GridViewIcon from "@mui/icons-material/GridView";
+import SearchOffIcon from "@mui/icons-material/SearchOff";
+import ViewListIcon from "@mui/icons-material/ViewList";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
+import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
+import Tooltip from "@mui/material/Tooltip";
+import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
+import { skinOnline, skinUsable } from "@skins/types";
+import { clsx } from "clsx";
+import { useCallback, useMemo } from "react";
+
+import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+
+import { PPLUS } from "./builds";
+import { ClearMenu } from "./clear_menu";
+import { FighterIcon, fighterName, FighterPicker } from "./fighter";
+import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
+import { Portrait } from "./portrait";
+import { ReplacedCostume } from "./replaced_costume";
+import { SearchBox } from "./search_box";
+import { SkinPictureRow } from "./skin_pictures";
+import { SkinSwitch } from "./skin_switch";
+import { SkinsPageMessages as Messages } from "./skins_page.messages";
+import styles from "./skins_page.module.css";
+import { useSkinsView } from "./skins_store";
+import { splitName } from "./variant";
+import { VirtualGrid } from "./virtual_grid";
+
+type View = "tiles" | "list";
+
+const TILE = { minWidth: 206, gap: 12, height: 226 };
+const ROW = { gap: 6, height: 60 };
+
+export type SkinsPictures = {
+  /** The game's own pictures of the skins, by sha256: undefined while one is being made, null when it can't be. */
+  thumbs: Record<string, string | null>;
+  /** Their portraits and stock icons. */
+  pictures: Record<string, SkinPictures>;
+  /** Asks for those of `skins`, as they come into view. */
+  want: (skins: LibrarySkin[]) => void;
+};
+
+type Props = {
+  skins: LibrarySkin[];
+  /** The library was read: an empty one is empty. */
+  ready: boolean;
+  builds: BrawlBuild[];
+  disk: SkinsDisk;
+  shown: SkinsPictures;
+  isChanged: (build: string, skin: LibrarySkin) => boolean;
+  onOpen: (skin: LibrarySkin) => void;
+  onToggle: (build: string, skins: LibrarySkin[], on: boolean) => void;
+  onReplace: (build: string, skin: LibrarySkin, no: number) => void;
+  onRemove: (shas: string[]) => void;
+  onClearCache: () => void;
+};
+
+/**
+ * The player's skins by fighter, as tiles or a list. A switch turns a skin on: it is an extra costume on the character
+ * select screen from the next game start. In the other Brawl builds (the game picked in the toolbar) it takes the
+ * place of one of the build's costumes instead.
+ */
+export const Downloaded = ({
+  skins,
+  ready,
+  builds,
+  disk,
+  shown,
+  isChanged,
+  onOpen,
+  onToggle,
+  onReplace,
+  onRemove,
+  onClearCache,
+}: Props) => {
+  const { kind, search, build, show } = useSkinsView();
+  const [view, setView] = useLocalStorage<View>("skins-view", "tiles");
+
+  const counts = useMemo(() => {
+    const out = new Map<number, number>();
+    skins.forEach((s) => out.set(s.kind, (out.get(s.kind) ?? 0) + 1));
+    return out;
+  }, [skins]);
+  // (A fighter picked in Install of whom there is no skin here: every fighter's.)
+  const of = kind !== null && counts.has(kind) ? kind : null;
+  const query = search.trim().toLowerCase();
+  const listed = useMemo(
+    () =>
+      skins
+        .filter((s) => (of === null || s.kind === of) && s.name.toLowerCase().includes(query))
+        .sort((a, b) => a.kind - b.kind || a.addedAt - b.addedAt),
+    [skins, of, query],
+  );
+  const sections = useMemo(() => {
+    const kinds = [...new Set(listed.map((s) => s.kind))];
+    return kinds.map((k) => {
+      const items = listed.filter((s) => s.kind === k);
+      return {
+        key: k,
+        items,
+        head: (
+          <>
+            <FighterIcon kind={k} size={28} />
+            <span className={styles.sectionName}>{fighterName(k)}</span>
+            <span className={styles.count}>{items.length}</span>
+          </>
+        ),
+      };
+    });
+  }, [listed]);
+
+  const { want } = shown;
+  const onShown = useCallback((first: number, end: number) => want(listed.slice(first, end)), [listed, want]);
+
+  if (skins.length === 0) {
+    return ready ? (
+      <div className={styles.empty} data-testid="skins-empty">
+        <CheckroomIcon />
+        <Button variant="contained" startIcon={<DownloadIcon />} onClick={() => show({ tab: "install" })}>
+          {Messages.install()}
+        </Button>
+      </div>
+    ) : null;
+  }
+
+  const item = (skin: LibrarySkin) => (
+    <SkinItem
+      skin={skin}
+      view={view}
+      build={build}
+      thumb={shown.thumbs[skin.sha256]}
+      pictures={shown.pictures[skin.sha256]}
+      changed={isChanged(build, skin)}
+      onOpen={() => onOpen(skin)}
+      onToggle={(on) => onToggle(build, [skin], on)}
+      onReplace={(no) => onReplace(build, skin, no)}
+      onRemove={() => onRemove([skin.sha256])}
+    />
+  );
+  return (
+    <>
+      <div className={styles.filters}>
+        <FighterPicker value={of} onChange={(k) => show({ kind: k })} counts={counts} />
+        <SearchBox value={search} onChange={(s) => show({ search: s })} />
+        {builds.length > 0 && (
+          <Select
+            size="small"
+            className={styles.buildSelect}
+            value={build}
+            onChange={(e) => show({ build: e.target.value })}
+            inputProps={{ "data-testid": "skins-build" }}
+          >
+            {[PPLUS, ...builds].map((b) => (
+              <MenuItem key={b.id} value={b.id}>
+                {b.name}
+              </MenuItem>
+            ))}
+          </Select>
+        )}
+        <span className={styles.spacer} />
+        {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}
+        <ClearMenu skins={skins} disk={disk} onRemove={onRemove} onClearCache={onClearCache} />
+        <div className={styles.seg}>
+          <Tooltip title={Messages.tiles()}>
+            <button
+              type="button"
+              aria-label={Messages.tiles()}
+              aria-pressed={view === "tiles"}
+              onClick={() => setView("tiles")}
+            >
+              <GridViewIcon />
+            </button>
+          </Tooltip>
+          <Tooltip title={Messages.list()}>
+            <button
+              type="button"
+              aria-label={Messages.list()}
+              aria-pressed={view === "list"}
+              onClick={() => setView("list")}
+            >
+              <ViewListIcon />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+      {listed.length === 0 ? (
+        <div className={styles.empty} data-testid="skins-none">
+          <SearchOffIcon />
+          <Button variant="outlined" onClick={() => show({ search: "", kind: null })}>
+            {Messages.clear()}
+          </Button>
+        </div>
+      ) : (
+        <VirtualGrid
+          key={view}
+          sections={sections}
+          minWidth={view === "tiles" ? TILE.minWidth : 0}
+          height={() => (view === "tiles" ? TILE.height : ROW.height)}
+          gap={view === "tiles" ? TILE.gap : ROW.gap}
+          itemKey={(s) => s.sha256}
+          render={item}
+          onShown={onShown}
+        />
+      )}
+    </>
+  );
+};
+
+type ItemProps = {
+  skin: LibrarySkin;
+  view: View;
+  build: string;
+  thumb: string | null | undefined;
+  pictures?: SkinPictures;
+  changed: boolean;
+  onOpen: () => void;
+  onToggle: (on: boolean) => void;
+  onReplace: (no: number) => void;
+  onRemove: () => void;
+};
+
+const SkinItem = ({
+  skin,
+  view,
+  build,
+  thumb,
+  pictures,
+  changed,
+  onOpen,
+  onToggle,
+  onReplace,
+  onRemove,
+}: ItemProps) => {
+  const ok = skinUsable(skin);
+  const pplus = build === PPLUS.id;
+  const replaces = skin.replaces?.[build];
+  const on = ok && (pplus ? skin.enabled : replaces !== undefined);
+  const tiles = view === "tiles";
+  const { mod, variant } = splitName(skin.name);
+  const removeButton = (
+    <Tooltip title={Messages.remove()}>
+      <IconButton size="small" className={styles.remove} aria-label={Messages.remove()} onClick={onRemove}>
+        <DeleteOutlineIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  );
+  return (
+    <div
+      className={clsx(tiles ? styles.tile : styles.row, on && styles.on, !ok && styles.unusable)}
+      data-testid="skin-item"
+    >
+      <button type="button" className={styles.open} aria-label={skin.name} onClick={onOpen} />
+      <span className={styles.thumb}>
+        {thumb ? (
+          <img src={thumb} alt="" draggable={false} />
+        ) : thumb === undefined && ok ? (
+          <CircularProgress size={20} />
+        ) : (
+          <Portrait kind={skin.kind} pictures={pictures} size={tiles ? 56 : 32} />
+        )}
+      </span>
+      <SkinPictureRow pictures={pictures} />
+      <span className={styles.itemName} title={skin.name}>
+        <span>{mod}</span>
+        {variant && <span className={styles.variant}>{variant}</span>}
+      </span>
+      <span className={styles.itemMarks}>
+        {!ok && <UnusableMark />}
+        {pplus && ok && skin.checks.verdict && !skinOnline(skin) && <OfflineMark />}
+        {changed && <NextStartMark name={skin.name} />}
+        {tiles && removeButton}
+      </span>
+      <span className={styles.itemActions}>
+        {!tiles && removeButton}
+        {ok && replaces !== undefined && <ReplacedCostume skin={skin} build={build} no={replaces} onPick={onReplace} />}
+        {ok && <SkinSwitch name={skin.name} on={on} onToggle={onToggle} />}
+      </span>
+    </div>
+  );
+};

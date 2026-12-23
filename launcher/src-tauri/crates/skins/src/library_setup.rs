@@ -204,7 +204,11 @@ struct ReplacePayload {
 
 #[derive(Deserialize)]
 struct ListingPayload {
-    kind: u32,
+    /// gmCharacterKind; none: every fighter.
+    #[serde(default)]
+    kind: Option<u32>,
+    #[serde(default)]
+    search: Option<String>,
     page: u32,
     #[serde(default)]
     sort: ListingSort,
@@ -544,11 +548,14 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
     });
 
     let checked = Arc::new(Checked::new(&deps.website, &user_data));
-    registry.handle(SKINS_LISTING, move |ListingPayload { kind, page, sort, source }| {
+    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, source }| {
         let (lst, checked) = (listing_for(source.as_deref()), checked.clone());
         async move {
-            let fighter = by_kind(kind).ok_or_else(|| IpcError::new("Unknown fighter"))?;
-            let mut page = lst.list(u32::from(fighter.cosmetic), page, sort).await.map_err(IpcError::new)?;
+            let fighter = match kind {
+                Some(k) => Some(u32::from(by_kind(k).ok_or_else(|| IpcError::new("Unknown fighter"))?.cosmetic)),
+                None => None,
+            };
+            let mut page = lst.list(fighter, search.as_deref().unwrap_or(""), page, sort).await.map_err(IpcError::new)?;
             page.checked = source.as_deref() != Some("brawlMart") && checked.mark(&mut page.items, lst.as_ref()).await;
             Ok(json!({ "page": page }))
         }

@@ -54,8 +54,8 @@ pub const SKINS_LIBRARY_PICTURES: &str = "skins_libraryPictures";
 pub const SKINS_DISK: &str = "skins_disk";
 /// `{}` → `{ success: true }`: `cache` emptied.
 pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
-/// `{ kind, page, sort: "popular" | "new", source?: "gamebanana" | "brawlMart" }` →
-/// `{ page: ListingPage }`
+/// `{ kind, search?, page, sort: "popular" | "new", source?: "gamebanana" | "brawlMart" }` →
+/// `{ page: ListingPage }`. `kind` null: every fighter's.
 pub const SKINS_LISTING: &str = "skins_listing";
 /// `{ source?, id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
 /// installed (looked.rs).

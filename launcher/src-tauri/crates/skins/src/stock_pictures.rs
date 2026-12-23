@@ -42,11 +42,10 @@ fn read(vol: &Fat32Volume, stock: Option<&Brres>, kind: u32, slot: u32) -> Pictu
     let Some(f) = by_kind(kind) else { return Pictures::default() };
     let open = |path: String| vol.read_file(&path).ok().and_then(|b| parse_brres(&b).ok());
     let char_no = u32::from(f.char_no) * 10 + 1;
-    let cosmetic = u32::from(f.cosmetic) * 50 + 1;
     let csp = open(format!("{PPLUS_ROOT}/pf/menu/common/char_bust_tex/MenSelchrFaceB{:02}0.brres", f.char_no))
         .and_then(|b| texture(&b, Some(&format!("MenSelchrFaceB.{:03}", char_no + slot)), Some(&format!("MenSelchrFaceB.{char_no:03}"))));
-    let stc = stock.and_then(|b| texture(b, Some(&format!("InfStc.{:04}", cosmetic + slot)), Some(&format!("InfStc.{cosmetic:04}"))));
-    let face = |slot: u32| open(format!("{PPLUS_ROOT}/pf/info/portrite/InfFace{:04}.brres", cosmetic + slot)).and_then(|b| texture(&b, None, None));
+    let stc = stock.and_then(|b| texture(b, Some(&format!("InfStc.{:04}", f.picture(slot))), Some(&format!("InfStc.{:04}", f.picture(0)))));
+    let face = |slot: u32| open(format!("{PPLUS_ROOT}/pf/info/portrite/InfFace{:04}.brres", f.picture(slot))).and_then(|b| texture(&b, None, None));
     let bp = face(slot).or_else(|| face(0));
     [csp, stc, bp].map(|p| p.map(Arc::new))
 }
@@ -93,8 +92,14 @@ mod tests {
         // Mario: CharNo 0, cosmetic 0.
         vol.write_file("/Project+/pf/menu/common/char_bust_tex/MenSelchrFaceB000.brres", &new_brres(&[tex("MenSelchrFaceB.001", plain(128, 160, red), 128, 160), tex("MenSelchrFaceB.002", plain(128, 160, blue), 128, 160)]).unwrap()).unwrap();
         vol.write_file("/Project+/pf/menu/common/StockFaceTex.brres", &new_brres(&[tex("InfStc.0001", plain(32, 32, red), 32, 32)]).unwrap()).unwrap();
+        // Fox: CharNo 6, cosmetic 7, which is Pikachu's CharNo.
+        for (n, c) in [(301, red), (351, blue)] {
+            vol.write_file(&format!("/Project+/pf/info/portrite/InfFace{n:04}.brres"), &new_brres(&[tex("InfFace.001", plain(48, 56, c), 48, 56)]).unwrap()).unwrap();
+        }
         vol.close().unwrap();
         let stock = StockPictures::default();
+        let fox = stock.of(&card, &[(7, 0)])[&(7, 0)][2].clone().unwrap();
+        assert_eq!(crate::import::decode_png(&fox).unwrap().rgba[..4], red);
         let got = stock.of(&card, &[(0, 1)]);
         let [csp, stc, bp] = &got[&(0, 1)];
         let csp = crate::import::decode_png(csp.as_ref().unwrap()).unwrap();

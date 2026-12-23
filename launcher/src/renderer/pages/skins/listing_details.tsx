@@ -1,42 +1,46 @@
-import BlockIcon from "@mui/icons-material/Block";
+import CheckIcon from "@mui/icons-material/Check";
+import DownloadIcon from "@mui/icons-material/Download";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import WifiOffIcon from "@mui/icons-material/WifiOff";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import type { ImportResult, LibrarySkin, ListingItem, LookedMod } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { DetailFrame } from "./detail_frame";
+import { FighterIcon, fighterName } from "./fighter";
+import { ListingStats } from "./listing_stats";
+import { CheckedMark, ClientSideMark, OfflineMark, UnusableMark } from "./marks";
 import { refusalText } from "./refusal";
 import { SkinPictureRow, useSkinPictures } from "./skin_pictures";
+import { SkinSwitch } from "./skin_switch";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
+import { entryOf, sourceKey } from "./source_key";
+import { Viewer } from "./viewer";
 
 type Props = {
   item: ListingItem;
   /** The library's skins, by sha256. */
-  have: Set<string>;
-  onClose: () => void;
+  have: Map<string, LibrarySkin>;
+  onBack: () => void;
   onInstalled: (result: ImportResult) => Promise<void>;
-  onPreview: (skin: LibrarySkin, file: string) => void;
+  onToggle: (skins: LibrarySkin[], on: boolean) => void;
 };
 
 /**
- * A mod of the Install list before it is installed: it is downloaded and checked, and each costume in it shows with
- * the pictures the game would show and whether it plays online, offline only or not at all.
+ * A mod of the Install list before it is installed: its screenshots at once, and, once it is downloaded and checked,
+ * each costume in it with the pictures the game would show and whether it plays online, offline only or not at all.
  */
-export const ListingDetails = ({ item, have, onClose, onInstalled, onPreview }: Props) => {
+export const ListingDetails = ({ item, have, onBack, onInstalled, onToggle }: Props) => {
   const [looked, setLooked] = useState<LookedMod | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
+  const [previewed, setPreviewed] = useState<LibrarySkin | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -59,102 +63,158 @@ export const ListingDetails = ({ item, have, onClose, onInstalled, onPreview }: 
   };
 
   const skins = looked?.result.added ?? [];
-  const left = skins.filter((s) => !have.has(s.sha256));
+  // (Until the mod is looked at: whether any of it is installed.)
+  const installed = looked
+    ? skins.length > 0 && skins.every((s) => have.has(s.sha256))
+    : [...have.values()].some((s) => entryOf(s) === sourceKey(item.source, item.id));
+  const usable = skins.filter(skinUsable);
+  const stills = useMemo(() => item.shots.map((s) => ({ key: s.full, ...s })), [item]);
   return (
-    <Dialog open={true} onClose={onClose} maxWidth="sm" fullWidth={true} data-testid="listing-details">
-      <DialogTitle>
-        {item.name}
-        <div className={styles.itemMeta}>{item.author}</div>
-      </DialogTitle>
-      <DialogContent>
-        {error && <Alert severity="warning">{error}</Alert>}
-        {!looked && !error && (
-          <div className={styles.looking}>
-            <CircularProgress />
-          </div>
-        )}
-        {looked && skins.length === 0 && <Alert severity="warning">{refusalText(looked.result)}</Alert>}
-        {looked && (
-          <Costumes
-            modName={item.name}
-            looked={looked}
-            have={have}
-            disabled={installing}
-            onInstall={(s) => install([s.sha256])}
-            onPreview={(s) => onPreview(s, `${looked.folder}/${s.sha256}.pac`)}
-          />
-        )}
-      </DialogContent>
-      <DialogActions>
-        {item.page && (
-          <Tooltip title={Messages.openInBrowser()}>
-            <IconButton size="small" onClick={() => void window.launcher.shell.openExternal(item.page)}>
-              <OpenInNewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
-        <span className={styles.spacer} />
-        <Button onClick={onClose}>{Messages.close()}</Button>
-        <Button variant="contained" disabled={left.length === 0 || installing} onClick={() => install()}>
-          {skins.length > 0 && left.length === 0 ? Messages.installed() : Messages.install()}
+    <DetailFrame
+      testId="listing-details"
+      onBack={onBack}
+      crumb={
+        item.kind !== null && (
+          <>
+            <FighterIcon kind={item.kind} size={24} />
+            {fighterName(item.kind)}
+          </>
+        )
+      }
+      viewer={
+        <Viewer
+          stills={stills}
+          placeholder={item.kind !== null && <FighterIcon kind={item.kind} size={96} />}
+          pick={
+            previewed &&
+            looked && {
+              kind: previewed.kind,
+              slot: previewed.baseSlot,
+              file: `${looked.folder}/${previewed.sha256}.pac`,
+            }
+          }
+          onPreview={usable.length > 0 ? () => setPreviewed((was) => was ?? usable[0]) : undefined}
+          onStill={() => setPreviewed(null)}
+        />
+      }
+    >
+      <div className={styles.about}>
+        <h2 className={styles.name}>{item.name}</h2>
+        <div className={styles.author}>{item.author}</div>
+        <ListingStats item={item} />
+      </div>
+      <div className={styles.buttons}>
+        <Button
+          variant="contained"
+          startIcon={installing ? <CircularProgress size={18} /> : installed ? <CheckIcon /> : <DownloadIcon />}
+          disabled={installed || installing || (looked !== null && skins.length === 0)}
+          onClick={() => install()}
+        >
+          {installed ? Messages.installed() : Messages.install()}
         </Button>
-      </DialogActions>
-    </Dialog>
+        {item.page && (
+          <Button
+            variant="outlined"
+            startIcon={<OpenInNewIcon />}
+            onClick={() => void window.launcher.shell.openExternal(item.page)}
+          >
+            {Messages.openInBrowser()}
+          </Button>
+        )}
+      </div>
+      <div className={styles.facts}>
+        <CheckedMark checked={item.checked} text={true} />
+        <ClientSideMark text={true} />
+      </div>
+      {error && <Alert severity="warning">{error}</Alert>}
+      {!looked && !error && (
+        <div className={styles.looking}>
+          <CircularProgress size={28} />
+        </div>
+      )}
+      {looked && skins.length === 0 && <Alert severity="warning">{refusalText(looked.result)}</Alert>}
+      {looked && skins.length > 0 && (
+        <Costumes
+          modName={item.name}
+          looked={looked}
+          have={have}
+          disabled={installing}
+          previewed={previewed}
+          onInstall={(s) => install([s.sha256])}
+          onPreview={setPreviewed}
+          onToggle={onToggle}
+        />
+      )}
+    </DetailFrame>
   );
 };
 
-/** What tells a mod's costumes apart: a pack's skins are named "Mod (Gold)", and the dialog has the mod's name. */
+/** What tells a mod's costumes apart: a pack's skins are named "Mod (Gold)", and the page has the mod's name. */
 const variantOf = (skin: string, mod: string) =>
   skin.startsWith(`${mod} (`) && skin.endsWith(")") ? skin.slice(mod.length + 2, -1) : skin;
 
 type CostumesProps = {
   modName: string;
   looked: LookedMod;
-  have: Set<string>;
+  have: Map<string, LibrarySkin>;
   disabled: boolean;
+  previewed: LibrarySkin | null;
   onInstall: (skin: LibrarySkin) => void;
   onPreview: (skin: LibrarySkin) => void;
+  onToggle: (skins: LibrarySkin[], on: boolean) => void;
 };
 
-const Costumes = ({ modName, looked, have, disabled, onInstall, onPreview }: CostumesProps) => {
+const Costumes = ({ modName, looked, have, disabled, previewed, onInstall, onPreview, onToggle }: CostumesProps) => {
   const { pictures, want } = useSkinPictures(looked.key);
   const skins = looked.result.added;
   useEffect(() => want(skins.map((s) => s.sha256)), [want, skins]);
   return (
-    <>
-      {skins.map((skin) => (
-        <div key={skin.sha256} className={styles.costume} data-testid="looked-skin">
-          <SkinPictureRow pictures={pictures[skin.sha256]} large={true} />
-          <span className={styles.packName}>{variantOf(skin.name, modName)}</span>
-          {!skinUsable(skin) ? (
-            <Tooltip title={Messages.cantUse()}>
-              <BlockIcon fontSize="small" color="disabled" data-testid="skin-unusable" />
-            </Tooltip>
-          ) : (
-            <>
-              {!skinOnline(skin) && (
-                <Tooltip title={Messages.offlineOnly()}>
-                  <WifiOffIcon fontSize="small" className={styles.mark} data-testid="skin-offline-only" />
-                </Tooltip>
-              )}
+    <div className={styles.costumes}>
+      {skins.map((skin) => {
+        const own = have.get(skin.sha256);
+        const ok = skinUsable(skin);
+        return (
+          <div
+            key={skin.sha256}
+            className={styles.costume}
+            data-playing={previewed?.sha256 === skin.sha256 || undefined}
+            data-testid="looked-skin"
+          >
+            <SkinPictureRow pictures={pictures[skin.sha256]} />
+            <span className={styles.costumeName} title={variantOf(skin.name, modName)}>
+              {variantOf(skin.name, modName)}
+            </span>
+            {!ok ? <UnusableMark /> : !skinOnline(skin) && <OfflineMark />}
+            {ok && (
               <Tooltip title={Messages.preview()}>
                 <IconButton size="small" aria-label={Messages.preview()} onClick={() => onPreview(skin)}>
                   <PlayArrowIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
-              {have.has(skin.sha256) ? (
-                <span className={styles.packMeta}>{Messages.installed()}</span>
+            )}
+            {ok &&
+              (own ? (
+                <SkinSwitch name={own.name} on={own.enabled} onToggle={(on) => onToggle([own], on)} />
               ) : (
                 skins.length > 1 && (
-                  <Button size="small" disabled={disabled} onClick={() => onInstall(skin)}>
-                    {Messages.install()}
-                  </Button>
+                  <Tooltip title={Messages.install()}>
+                    <span>
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        aria-label={Messages.install()}
+                        disabled={disabled}
+                        onClick={() => onInstall(skin)}
+                      >
+                        <DownloadIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
                 )
-              )}
-            </>
-          )}
-        </div>
-      ))}
-    </>
+              ))}
+          </div>
+        );
+      })}
+    </div>
   );
 };

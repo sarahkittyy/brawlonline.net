@@ -1,179 +1,327 @@
-import { characterStockKeys } from "@common/game_characters";
-import CloseIcon from "@mui/icons-material/Close";
+import CheckroomIcon from "@mui/icons-material/Checkroom";
+import DownloadIcon from "@mui/icons-material/Download";
+import TextureIcon from "@mui/icons-material/Texture";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
-import { PREVIEW_KINDS } from "@skins/kinds";
+import type { BrawlBuild, ImportResult, Library, LibrarySkin, ListingItem, SkinsDisk } from "@skins/types";
+import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CharacterIcon, useHasStockIcons } from "@/components/profile/character_icon";
-
-import { SkinsLibrary } from "./skins_library";
+import { PPLUS } from "./builds";
+import { Downloaded } from "./downloaded";
+import { InstallList } from "./install_list";
+import { LinkButton } from "./link_button";
+import { ListingDetails } from "./listing_details";
+import { ClientSideMark } from "./marks";
+import { refusalText } from "./refusal";
+import { SkinDetails } from "./skin_details";
+import { useSkinPictures } from "./skin_pictures";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
+import type { SkinsTab } from "./skins_store";
+import { useSkinsView } from "./skins_store";
+import { byEntry, sourceKey } from "./source_key";
 import { TexturePacks } from "./texture_packs";
+import { useThumbnails } from "./use_thumbnails";
+
+const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
+  { id: "install", label: Messages.install, icon: <DownloadIcon /> },
+  { id: "downloaded", label: Messages.downloaded, icon: <CheckroomIcon /> },
+  { id: "textures", label: Messages.textures, icon: <TextureIcon /> },
+];
+
+const ARCHIVES = ".zip,.rar,.7z,.pac,.pcs";
+
+/** A build's switch of a skin, in `changed`. */
+const changeKey = (build: string, sha256: string) => `${build}:${sha256}`;
+
+type Detail = { listing: ListingItem } | { sha256: string };
 
 /**
- * The Skins tab (docs/design/skins.md, docs/design/skins-library.md): the player's skins (Install and Downloaded,
- * skins_library.tsx); a fighter's costumes as the game shows them, walking on a stage (a preview match in the render
- * Dolphin, started by a pick and stopped when closed, its picture live; a pick swaps the fighter in it, ppo-skins
- * preview_service.rs); a costume file tried in a slot; and texture packs (texture_packs.tsx).
+ * The Skins page (docs/design/skins-library.md, skins-browse.md): skins to install, the player's own by fighter, and
+ * texture packs. A skin opens on a page of its own over its list.
  */
-/** What a pick answers when a newer one came while it waited (ppo-skins preview_service.rs). */
-const SUPERSEDED = "superseded";
-
 export const SkinsPage = () => {
-  const icons = useHasStockIcons();
-  const [kind, setKind] = useState(PREVIEW_KINDS[0]);
-  const [slot, setSlot] = useState(0);
-  const [slots, setSlots] = useState(0);
-  const [file, setFile] = useState<string | null>(null);
-  /** The live preview is open (a slot, a file or a library skin picked). */
-  const [previewing, setPreviewing] = useState(false);
-  /** The preview's picture (its address), once its match runs. */
-  const [view, setView] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
+  const { tab, show } = useSkinsView();
+  const [skins, setSkins] = useState<LibrarySkin[]>([]);
+  const [folder, setFolder] = useState("");
+  const [ready, setReady] = useState(false);
+  /** Turned on or off since the page opened: they change at the next game start. */
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  const [builds, setBuilds] = useState<BrawlBuild[]>([]);
+  const [disk, setDisk] = useState<SkinsDisk>({ skins: 0, cache: 0 });
   const [error, setError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  /** The entries being installed. */
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const fileInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    let live = true;
-    void window.launcher.skins.slotCount(kind).then((n) => live && setSlots(n));
-    return () => {
-      live = false;
-    };
-    // (Again once the preview showed: its start sets the card up.)
-  }, [kind, view]);
+  const apply = useCallback((lib: Library) => {
+    setSkins(lib.skins);
+    setFolder(lib.folder);
+    setReady(true);
+  }, []);
+  const failed = useCallback((e: Error) => setError(e.message), []);
 
-  // The pick shown: the preview's match starts with the first (or another file tried), then each
-  // swaps the fighter in it.
   useEffect(() => {
-    if (!previewing) {
+    void window.launcher.skins.library().then(apply);
+    void window.launcher.skins.builds().then(setBuilds);
+  }, [apply]);
+
+  const measure = useCallback(() => void window.launcher.skins.disk().then(setDisk), []);
+  useEffect(measure, [measure, skins]);
+
+  const { thumbs, want: wantThumbs } = useThumbnails();
+  const { pictures, want: wantPictures } = useSkinPictures();
+  const want = useCallback(
+    (inView: LibrarySkin[]) => {
+      wantThumbs(inView.filter(skinUsable).map((s) => s.sha256));
+      wantPictures(inView.map((s) => s.sha256));
+    },
+    [wantThumbs, wantPictures],
+  );
+  const shown = useMemo(() => ({ thumbs, pictures, want }), [thumbs, pictures, want]);
+
+  const have = useMemo(() => new Map(skins.map((s) => [s.sha256, s])), [skins]);
+  const installed = useMemo(() => byEntry(skins), [skins]);
+  const open = detail && "sha256" in detail ? have.get(detail.sha256) : undefined;
+  const listing = detail && "listing" in detail ? detail.listing : undefined;
+
+  /** What an install or import answered: the library again, or why it added nothing. */
+  const added = useCallback(
+    (result: ImportResult) => {
+      setError(result.added.length === 0 ? refusalText(result) : null);
+      return window.launcher.skins.library().then(apply);
+    },
+    [apply],
+  );
+
+  /** A file or a link brought in: shown where it is now. */
+  const broughtIn = (result: ImportResult) => {
+    if (result.added.length > 0) {
+      setDetail(null);
+      show({ tab: "downloaded", kind: result.added[0].kind, search: "" });
+    }
+    return added(result);
+  };
+
+  const importFiles = (files: File[]) => {
+    if (files.length === 0) {
       return;
     }
-    let live = true;
-    setError(null);
-    setStarting((was) => was || view === null);
-    void window.launcher.skins
-      .preview({ kind, slot, file: file ?? undefined })
-      .then((result) => {
-        if (!live) {
-          return;
-        }
-        if (result.ok) {
-          setView(result.url);
-        } else if (result.error !== SUPERSEDED) {
-          setError(result.error);
-        }
-      })
-      .finally(() => live && setStarting(false));
-    return () => {
-      live = false;
-    };
-    // (Not on `view`: the address changes only when the match starts again.)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, slot, file, previewing]);
-
-  // The tab closed: its Dolphin goes.
-  useEffect(() => () => void window.launcher.skins.stopPreview(), []);
-
-  const closePreview = () => {
-    setPreviewing(false);
-    setView(null);
-    setStarting(false);
-    void window.launcher.skins.stopPreview();
+    setImporting(true);
+    window.launcher.skins
+      .importSkins(files.map((f) => window.launcher.utils.getFilePath(f)))
+      .then(broughtIn)
+      .catch(failed)
+      .finally(() => setImporting(false));
   };
 
-  const pickFighter = (k: number) => {
-    setKind(k);
-    setSlot(0);
-    setFile(null);
+  const install = (item: ListingItem) => {
+    const key = sourceKey(item.source, item.id);
+    setBusy((was) => new Set(was).add(key));
+    window.launcher.skins
+      .installListing(item)
+      .then(added)
+      .catch(failed)
+      .finally(() =>
+        setBusy((was) => {
+          const next = new Set(was);
+          next.delete(key);
+          return next;
+        }),
+      );
   };
 
+  /** Switched there and back, a skin is as the game has it. */
+  const flip = (build: string, shas: string[]) =>
+    setChanged((was) => {
+      const next = new Set(was);
+      for (const key of shas.map((sha) => changeKey(build, sha))) {
+        if (!next.delete(key)) {
+          next.add(key);
+        }
+      }
+      return next;
+    });
+
+  const toggle = async (build: string, which: LibrarySkin[], on: boolean) => {
+    const isOn = (s: LibrarySkin) => (build === PPLUS.id ? s.enabled : s.replaces?.[build] !== undefined);
+    const turned = which.filter((s) => isOn(s) !== on).map((s) => s.sha256);
+    flip(build, turned);
+    try {
+      for (const sha256 of turned) {
+        const { enableSkin, replaceCostume } = window.launcher.skins;
+        apply(await (build === PPLUS.id ? enableSkin(sha256, on) : replaceCostume(sha256, build, on)));
+      }
+    } catch (e) {
+      failed(e as Error);
+    }
+  };
+
+  const replace = (build: string, skin: LibrarySkin, no: number) => {
+    setChanged((was) => new Set(was).add(changeKey(build, skin.sha256)));
+    void window.launcher.skins.replaceCostume(skin.sha256, build, true, no).then(apply).catch(failed);
+  };
+
+  const remove = (shas: string[]) => {
+    const { removeSkin, removeSkins } = window.launcher.skins;
+    void (shas.length === 1 ? removeSkin(shas[0]) : removeSkins(shas)).then(apply).catch(failed);
+  };
+
+  const isChanged = (build: string, skin: LibrarySkin) => changed.has(changeKey(build, skin.sha256));
+  const takesFiles = tab !== "textures";
   return (
-    <div className={styles.page} data-testid="skins-page">
-      {/* Before the game's stock icons are cached the fighters are name tags, which take their own width. */}
-      <div className={clsx(styles.fighters, !icons && styles.tagged)}>
-        {PREVIEW_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className={clsx(styles.fighter, k === kind && styles.picked)}
-            aria-pressed={k === kind}
-            onClick={() => pickFighter(k)}
-            data-testid={`skin-fighter-${k}`}
-          >
-            <CharacterIcon character={characterStockKeys[k] ?? ""} size={32} forceTag={!icons} />
-          </button>
-        ))}
-      </div>
-      <div className={styles.main}>
-        {previewing && (
-          <div className={styles.stage} data-testid="skins-stage">
-            {/* (The stream ending, its Dolphin gone: the next pick starts the match again.) */}
-            {view && <img src={view} alt="" onError={() => setView(null)} />}
-            {starting && (
-              <div className={styles.busy}>
-                <CircularProgress />
-              </div>
-            )}
-            <IconButton className={styles.closeStage} size="small" aria-label={Messages.close()} onClick={closePreview}>
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          </div>
-        )}
-        {error && <Alert severity="error">{error}</Alert>}
-        <div className={styles.slots}>
-          {Array.from({ length: slots }, (_, i) => (
+    <div
+      className={styles.page}
+      data-testid="skins-page"
+      onDragOver={(e) => {
+        if (takesFiles && e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDropping(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDropping(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (takesFiles && e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDropping(false);
+          importFiles(Array.from(e.dataTransfer.files));
+        }
+      }}
+    >
+      <div className={styles.head}>
+        <h1 className={styles.title}>{Messages.skins()}</h1>
+        <div className={styles.tabs} role="tablist">
+          {TABS.map(({ id, label, icon }) => (
             <button
-              key={i}
+              key={id}
               type="button"
-              className={styles.slot}
-              aria-pressed={i === slot}
+              role="tab"
+              aria-selected={id === tab}
+              className={styles.tab}
               onClick={() => {
-                setSlot(i);
-                setFile(null);
-                setPreviewing(true);
+                setDetail(null);
+                show({ tab: id });
               }}
+              data-testid={`skins-tab-${id}`}
             >
-              {i + 1}
+              {icon}
+              <span className={styles.tabName}>{label()}</span>
+              {id === "downloaded" && skins.length > 0 && <span className={styles.tabCount}>{skins.length}</span>}
             </button>
           ))}
-          <Tooltip title={Messages.tryFile()}>
-            <IconButton size="small" color={file ? "primary" : "default"} onClick={() => fileInput.current?.click()}>
-              <UploadFileOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".pac"
-            hidden={true}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) {
-                setFile(window.launcher.utils.getFilePath(f));
-                setPreviewing(true);
-              }
-            }}
-          />
         </div>
-        <SkinsLibrary
-          kind={kind}
-          icons={icons}
-          onPreview={(skin, path) => {
-            setKind(skin.kind);
-            setSlot(skin.baseSlot);
-            setFile(path);
-            setPreviewing(true);
-          }}
-        />
-        <TexturePacks />
+        <span className={styles.headMark}>
+          <ClientSideMark />
+          <span className={styles.headMarkText}>{Messages.clientSide()}</span>
+        </span>
+        <span className={styles.spacer} />
+        {takesFiles && (
+          <div className={styles.headButtons}>
+            <LinkButton onInstall={(url) => window.launcher.skins.importLink(url).then(broughtIn).catch(failed)} />
+            <Button
+              size="small"
+              variant="outlined"
+              className={styles.headButton}
+              startIcon={importing ? <CircularProgress size={16} /> : <UploadFileOutlinedIcon />}
+              disabled={importing}
+              onClick={() => fileInput.current?.click()}
+            >
+              {Messages.importFile()}
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept={ARCHIVES}
+              multiple={true}
+              hidden={true}
+              data-testid="skins-import-input"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                importFiles(files);
+              }}
+            />
+          </div>
+        )}
       </div>
+      {error && (
+        <Alert severity="warning" className={styles.alert} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      <div className={styles.body}>
+        {/* (Under an open skin's page the list keeps its place, out of reach.) */}
+        <div className={clsx(styles.lists, (open || listing) && styles.under)}>
+          {tab === "install" ? (
+            <InstallList
+              installed={installed}
+              busy={busy}
+              onOpen={(item) => setDetail({ listing: item })}
+              onInstall={install}
+              onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
+              onError={setError}
+            />
+          ) : tab === "downloaded" ? (
+            <Downloaded
+              skins={skins}
+              ready={ready}
+              builds={builds}
+              disk={disk}
+              shown={shown}
+              isChanged={isChanged}
+              onOpen={({ sha256 }) => setDetail({ sha256 })}
+              onToggle={(build, which, on) => void toggle(build, which, on)}
+              onReplace={replace}
+              onRemove={remove}
+              onClearCache={() => void window.launcher.skins.clearCache().then(measure)}
+            />
+          ) : (
+            <TexturePacks />
+          )}
+        </div>
+        {listing && (
+          <ListingDetails
+            key={sourceKey(listing.source, listing.id)}
+            item={listing}
+            have={have}
+            onBack={() => setDetail(null)}
+            onInstalled={added}
+            onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
+          />
+        )}
+        {open && (
+          <SkinDetails
+            key={open.sha256}
+            skin={open}
+            file={`${folder}/${open.sha256}.pac`}
+            thumb={thumbs[open.sha256]}
+            pictures={pictures[open.sha256]}
+            builds={builds}
+            isChanged={(build) => isChanged(build, open)}
+            onBack={() => setDetail(null)}
+            onToggle={(build, on) => void toggle(build, [open], on)}
+            onReplace={(build, no) => replace(build, open, no)}
+            onRemove={() => remove([open.sha256])}
+          />
+        )}
+      </div>
+      {dropping && (
+        <div className={styles.drop}>
+          <UploadFileOutlinedIcon />
+          {Messages.importFile()}
+        </div>
+      )}
     </div>
   );
 };

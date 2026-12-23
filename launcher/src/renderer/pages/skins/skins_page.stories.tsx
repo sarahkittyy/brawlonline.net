@@ -1,6 +1,8 @@
 import type { LibrarySkin, ListingItem, SkinPictures, SkinsApi } from "@skins/types";
 
-import { SkinsLibrary } from "./skins_library";
+import { SkinsPage } from "./skins_page";
+import type { SkinsTab } from "./skins_store";
+import { useSkinsView } from "./skins_store";
 
 // The library's thumbnails are made by the game (ppo-skins thumbnail_service.rs), so here the tiles show the
 // fighters' icons unless THUMBS names pictures to show (a folder served with the stories).
@@ -46,6 +48,8 @@ const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
   name: ["Metal Mario", "Dr. Mario", "Builder Mario", "Wario colours"][i % 4] + (i > 3 ? ` ${i}` : ""),
   author: "someone",
   thumb: null,
+  shots: [],
+  kind: [0, 0, 0, 0x15][i % 4],
   page: `https://gamebanana.com/mods/${1000 + i}`,
   downloads: 10000 - i * 250,
   likes: 30 - i,
@@ -128,12 +132,19 @@ const stub: Partial<SkinsApi> = {
 };
 
 export default {
-  title: "pages/Skins/Library",
-  component: SkinsLibrary,
+  title: "pages/Skins/Page",
+  component: SkinsPage,
 };
 
-export const Downloaded = () => (
-  <div style={{ display: "flex", flexDirection: "column", height: 640, width: 900, padding: 16 }}>
-    <SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />
-  </div>
-);
+const Page = ({ tab, width = 900 }: { tab: SkinsTab; width?: number }) => {
+  useSkinsView.setState({ tab });
+  return (
+    <div style={{ display: "flex", height: 640, width }}>
+      <SkinsPage />
+    </div>
+  );
+};
+
+export const Install = () => <Page tab="install" />;
+export const Downloaded = () => <Page tab="downloaded" />;
+export const Narrow = () => <Page tab="downloaded" width={560} />;

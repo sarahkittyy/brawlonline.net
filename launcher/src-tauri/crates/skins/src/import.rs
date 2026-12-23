@@ -217,7 +217,7 @@ fn picture_kind(path: &str) -> Option<PictureKind> {
 
 /// The costume number a picture's name gives: its number word (`Fox_06_CSP` -> 6), or for the
 /// game's texture names (`InfStc.061`) the slot that number stands for (CharNo*10 + slot + 1, or
-/// the cosmetic id*50 + slot + 1 of P+'s longer lists).
+/// the CharNo*50 + slot + 1 of P+'s longer lists).
 fn picture_number(name: &[String], fighter: &Fighter) -> Option<u32> {
     let game = name.first().is_some_and(|t| matches!(t.as_str(), "menselchrfaceb" | "infstc" | "infface"));
     // ("00s_STC": the stock icon of 00.)
@@ -226,7 +226,7 @@ fn picture_number(name: &[String], fighter: &Fighter) -> Option<u32> {
     if !game {
         return Some(n);
     }
-    let (ten, fifty) = (u32::from(fighter.char_no) * 10, u32::from(fighter.cosmetic) * 50);
+    let (ten, fifty) = (u32::from(fighter.char_no) * 10, fighter.picture(0) - 1);
     if n > ten && n <= ten + 10 {
         Some(n - ten - 1)
     } else if n > fifty && n <= fifty + 50 {

@@ -10,6 +10,7 @@ import { useState } from "react";
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
 
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
+import styles from "./skins_page.module.css";
 
 type Props = { skins: LibrarySkin[]; disk: SkinsDisk; onRemove: (shas: string[]) => void; onClearCache: () => void };
 
@@ -33,6 +34,7 @@ export const ClearMenu = ({ skins, disk, onRemove, onClearCache }: Props) => {
         <span>
           <IconButton
             size="small"
+            className={styles.filterIcon}
             aria-label={Messages.clear()}
             disabled={skins.length === 0 && disk.cache === 0}
             onClick={(e) => setAnchor(e.currentTarget)}

@@ -122,7 +122,7 @@ async fn main() -> Result<(), String> {
             continue;
         }
         for page in 1.. {
-            let got = tried("list", || Gamebanana.list(f, page, ListingSort::Popular)).await?;
+            let got = tried("list", || Gamebanana.list(Some(f), "", page, ListingSort::Popular)).await?;
             mods.extend(got.items.into_iter().filter_map(|i| Some((i.id.parse().ok()?, i))));
             if !got.more {
                 break;

@@ -121,6 +121,9 @@ export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
 /** Where the Install list comes from. */
 export type ListingSource = "gamebanana" | "brawlMart";
 
+/** A screenshot: a small one for a strip of them, and the whole picture. */
+export type ListingShot = { small: string; full: string };
+
 /** An entry of the Install list. */
 export type ListingItem = {
   source: ListingSource;
@@ -128,7 +131,11 @@ export type ListingItem = {
   id: string;
   name: string;
   author: string;
+  /** The fighter it is for (gmCharacterKind), when the source says. */
+  kind: number | null;
   thumb: string | null;
+  /** Its screenshots, the first one first. */
+  shots: ListingShot[];
   page: string;
   downloads: number;
   likes: number;
@@ -198,8 +205,15 @@ export type SkinsApi = {
   disk(): Promise<SkinsDisk>;
   /** Deletes `SkinsDisk.cache`. */
   clearCache(): Promise<void>;
-  /** The Install list of a fighter (gmCharacterKind), page from 1. */
-  listing(kind: number, page: number, sort: ListingSort, source: ListingSource): Promise<ListingPage>;
+  /** The Install list of a fighter (gmCharacterKind; null: every fighter), of the names with `search` in them, page
+   * from 1. */
+  listing(
+    kind: number | null,
+    search: string,
+    page: number,
+    sort: ListingSort,
+    source: ListingSource,
+  ): Promise<ListingPage>;
   /** Downloads and checks an entry without installing it. */
   lookAtListing(item: ListingItem): Promise<LookedMod>;
   /** Installs an entry; `shas`: only these of its skins. */

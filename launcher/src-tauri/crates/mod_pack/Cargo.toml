@@ -11,6 +11,7 @@ publish.workspace = true
 ppo-common = { path = "../common" }
 serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
 flate2 = { version = "1", features = ["zlib-rs"] }
 crc32fast = "1"
 # RAR 1.5-4.x and RAR 5: a port of libarchive's readers, BSD-2-Clause, no dependencies. Not the
@@ -19,6 +20,3 @@ rar-reader = "0.1"
 # 7z (LZMA, LZMA2, BCJ filters; PPMd and bzip2 as 7-Zip writes them): Apache-2.0. No AES (encrypted
 # packs are refused) and no compressor.
 sevenz-rust2 = { version = "0.29", default-features = false, features = ["ppmd", "bzip2", "deflate"] }
-
-[dev-dependencies]
-tokio.workspace = true

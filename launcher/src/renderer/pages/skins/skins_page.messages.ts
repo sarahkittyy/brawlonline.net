@@ -4,21 +4,23 @@ export const SkinsPageMessages = {
   cancel: () => "Cancel",
   remove: () => "Remove",
   retry: () => "Retry",
-  tryFile: () => "Try a costume file",
-  // The library (skins_library.tsx). Reused from other pages: importFile (addons settings), installed (addons
-  // settings), newest (spectate), openInBrowser (profile), close (games tab), nextStart (addons settings' staged).
+  // Reused from other pages: importFile (addons settings), installed (addons settings), newest (spectate),
+  // openInBrowser (profile), nextStart (addons settings' staged).
   importFile: () => "Import file",
   installed: () => "Installed",
   newest: () => "Newest",
   openInBrowser: () => "Open in your browser",
-  close: () => "Close",
   nextStart: (name: string) => `${name} is downloaded and plays the next time the game starts.`,
   // Reused: link (rulesets), offlineOnly (Project Punch).
   link: () => "Link",
   offlineOnly: () => "Offline play only.",
-  // Reused: openFolder (settings), clear (mods).
+  // Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets), skins (the sidebar).
   openFolder: () => "Open folder",
   clear: () => "Clear",
+  search: () => "Search",
+  all: () => "All",
+  back: () => "Back",
+  skins: () => "Skins",
   // New (card 2202).
   downloaded: () => "Downloaded",
   tiles: () => "Tiles",
@@ -34,4 +36,6 @@ export const SkinsPageMessages = {
   removeAll: (count: number) => `Remove all skins (${count})`,
   verified: () => "Verified",
   clearCache: (size: string) => `Clear cache (${size})`,
+  // New (card 2343).
+  textures: () => "Textures",
 };

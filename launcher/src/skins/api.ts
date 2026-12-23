@@ -122,8 +122,8 @@ const skinsApi: SkinsApi = {
   async clearCache() {
     await ipc_skinsClearCache.renderer!.trigger({});
   },
-  async listing(kind, page, sort, source) {
-    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, page, sort, source });
+  async listing(kind, search, page, sort, source) {
+    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, search, page, sort, source });
     return result.page;
   },
   async lookAtListing(item) {

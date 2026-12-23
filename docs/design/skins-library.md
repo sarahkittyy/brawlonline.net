@@ -193,33 +193,47 @@ removes its picture.
 The live view stays as the detail view. Clicking a picture starts it for that skin, and a close
 button stops it, so the 700 MB Dolphin runs only while someone is looking.
 
-## 6. The page (`pages/skins/skins_library.tsx`)
+## 6. The page (`pages/skins/skins_page.tsx`)
 
-- **Downloaded** (the default tab) shows every skin, grouped by fighter.
-  - Each skin has its picture, an on/off switch and a remove button.
+Three tabs in one head, with Link and Import file at its end; files can also be dropped anywhere on the page.
+`skins_store.ts` keeps what was showing (tab, fighter, search, source) while the launcher runs. The person icon
+beside the tabs says "Only you see it."
+
+- **Install** (the default tab, `install_list.tsx`): cards with the mod's screenshots (they step on hover), its
+  likes, an "Installed" note with the skin's switch once it is in the library, or the Install button.
+  - The fighter (`fighter.tsx`, a popover of the stock icons) is All at first. GameBanana lists every fighter's
+    from the parent category 10131, and entries of no fighter of Project+'s are left out; Brawl Mart searches
+    without a fighter.
+  - Search: `_aFilters[Generic_Name]=contains,<word>` on GameBanana, `q=` on Brawl Mart.
+  - GameBanana (first) or Brawl Mart, most downloaded first, with a Newest toggle.
+  - **Verified** (§4.2): mods checked ahead have a mark, and the filter for the verified ones is on at first.
+    With it on, further pages load until there are enough to show. A fighter without any verified mod
+    shows them all, with the filter greyed out.
+- **Downloaded** (`downloaded.tsx`): the player's skins under their fighters' heads, as tiles or a list, with the
+  same fighter popover (only fighters with skins) and search, and the game its switches are for when there are
+  more. A pack's skin has the mod's name and its own under it. Remove shows on hover and focus.
   - A skin that failed a check shows a blocked icon with a tooltip instead of the switch.
-  - Until a picture is ready, a spinner shows. If no picture can be made, the fighter's icon
-    shows.
-- **Install** lists the selected fighter's skins on GameBanana (first) or Brawl Mart, most downloaded
-  first, with a Newest toggle. A link field installs from a pasted link. A person icon says "Only you
-  see it." Each item has an "open in browser" button and an Install button. Mods already in the
-  library show "Installed".
-- **Verified** (§4.2): mods checked ahead have a mark, and the filter for the verified ones is on at first.
-  With it on, further pages load until there are enough to show. A fighter without any verified mod
-  shows them all, with the filter greyed out.
+  - Until a picture is ready, a spinner shows. If none can be made, the skin's own portrait shows, or the
+    fighter's icon.
+- **Textures** (`texture_packs.tsx`, skins.md §4): the HD textures and the player's own packs, each with a
+  switch, its size and Remove.
+- **A page of its own** (`detail_frame.tsx`) opens over the list, which keeps its place; the arrow or Escape goes
+  back. On the left are the pictures and the live preview (`viewer.tsx`, a Dolphin started by Preview only).
+  - A mod's (`listing_details.tsx`, §4.1): Install works at once; each costume has its verdict, and can be
+    previewed or installed alone.
+  - A skin's (`skin_details.tsx`): its pictures in the game, and a switch for each of the player's Brawl builds.
 - A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only.").
-- Tiles or list view; import is an icon button.
-- **A skin's pictures** (`skin_pictures.tsx`): its CSS portrait, stock icon and battle portrait, in the
-  library and in a mod's dialog. A picture the mod has shows as it is. For one it lacks, the
-  costume's own picture shows dimmed: it is what the game shows (`stock_pictures.rs` reads it from the card).
-- **A mod's dialog** (`listing_details.tsx`): opened by clicking its picture in the listing (§4.1).
-- **Texture packs** (skins.md §4): the HD textures and the player's own, each with a switch, its size and
-  Remove.
+- **A skin's pictures** (`skin_pictures.tsx`): its CSS portrait, stock icon and battle portrait. A picture the mod
+  has shows as it is. For one it lacks, the costume's own picture shows dimmed: it is what the game shows
+  (`stock_pictures.rs` reads it from the card).
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
   skins, or the cache (pictures and looked-at mods, both made again when needed).
-- Both tabs use `VirtualGrid`, so only the rows in view are in the DOM. Pictures are requested for
-  those rows only, and the listing loads more pages on scroll. The listing's images use
-  `loading="lazy"` and only come from `images.gamebanana.com`.
+- **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns
+  as it widens. Under 760 px Link and Import file are icons; under 680 the filters take two rows and a skin's own
+  page one column.
+- The lists use `VirtualGrid`, so only the rows in view are in the DOM. Pictures are requested for
+  those rows only, and the listing loads more pages on scroll. The listing's images only come from
+  `images.gamebanana.com`.
 - **Apply on next start**: changing a switch shows a restart icon. Its tooltip is the existing
   add-ons string for a change that applies at the next start. Nothing restarts a running game.
 
@@ -336,7 +350,7 @@ card through its own file layer, has no overlay.
   - GameBanana parsing
   - the list of mods checked ahead, and which file of a mod is taken
 - `harness/tests/test_skin_library.py` (slow, in game) checks that extra slots appear on the CSS
-  and that a match loads the skin's file number.
+  and that a match loads the skin's file number and shows its battle portrait and stock icon, for Mario and Fox.
 - `harness/tests/test_skin_thumbs.py` (slow, in game) renders pictures and asserts each shot
   takes under 3 s. It writes `run/artifacts/skin_thumbs/`.
 - `cargo test -p ppo-skins --lib online` (the card's file plan, `skins.json`, pictures files),
@@ -344,16 +358,17 @@ card through its own file layer, has no overlay.
 - `harness/tests/test_skin_online.py` (slow, in game): an own skin in a Direct and an Unranked game
   (§10.5); a switch from Project+ to Cobalt with skins in both; the card left as it is
   with a skin on; vBrawl alone with a skin in a costume's place. `test_skin_big_online.py`: the largest skins (§11.1).
-- `pages/skins/skins_library.test.tsx` (vitest) covers:
+- `pages/skins/skins_page.test.tsx` (vitest) covers:
   - the list, and which skins' pictures are asked for
   - switching a skin on and the next-start mark
   - previewing and removing a skin
   - tiles and list views
-  - installing from the listing
+  - installing from the listing and from a mod's page, one fighter's list and the search
+  - the groups by fighter, and the empty library
   - an import that added nothing
   - the Verified filter
 
-  The Storybook story `pages/Skins/Library` renders the page.
+  The Storybook story `pages/Skins/Page` renders the page.
 
 ## 10. Packs and verification (card 2202)
 
@@ -530,7 +545,7 @@ and `picture_matches` now read names as words: the kind from the name (`stc`, `s
 `icon`, `InfStc`; `csp`, `MenSelchrFaceB`; `bp`, `portrait`, `battle`, `InfFace`) or from a folder
 that names one kind only, HD versions left out; a numbered costume takes the picture with its
 number (`Fox_06_CSP.png`), and the game's texture names give the slot (`InfStc.061`: CharNo*10 +
-slot + 1, or cosmetic*50 + slot + 1). A picture no costume matches in full goes to the one
+slot + 1, or CharNo*50 + slot + 1). A picture no costume matches in full goes to the one
 costume whose variant has its word (`0Xcat_CSP` to `0X [CatShine]`), and to none when two do. Of several
 pictures for one costume, one of the game's own size wins over the pack's larger renders.
 
@@ -558,5 +573,6 @@ The first run, 22 December 2026, over every fighter skin on GameBanana:
 
 - Skins checked again (§4): a skin added before a card or disc was set stayed offline only.
 - A download whose host sends nothing for 30 s is given up; it waited for ever before.
-- The library's tabs keep whole labels (the toolbar wraps); without the game's icons the fighter
-  grid is a wrapping row of name tags.
+- Battle portraits and stock icons go by CharNo * 50 (`Fighter::picture`). They were read and written by the
+  cosmetic id, which for most from Zero Suit Samus on is another fighter's number: a Ness skin without pictures had
+  Bowser's on the page, and in a match a skin's own never showed for most fighters.

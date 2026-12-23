@@ -12,8 +12,8 @@
 //!   the fighter, the partner's costume (Sheik for Zelda and back, Zero Suit Samus, Wario-Man, Giga
 //!   Bowser), copied from the base slot's (the game waits for good on a file it can't open),
 //! - the CSS portrait (`MenSelchrFaceB.<CharNo*10+1+slot>` added to the fighter's portrait file),
-//!   the battle portrait (`info/portrite/InfFace<cosmetic*50+slot+1>.brres`) and the stock icon
-//!   (`InfStc.<cosmetic*50+slot+1>` added to `menu/common/StockFaceTex.brres`): the skin's own when
+//!   the battle portrait (`info/portrite/InfFace<CharNo*50+slot+1>.brres`) and the stock icon
+//!   (`InfStc.<CharNo*50+slot+1>` added to `menu/common/StockFaceTex.brres`): the skin's own when
 //!   it came with them, else the base slot's.
 
 use crate::brres_edit::{add_textures, encode_indexed, new_brres, NewTexture, TextureSource};
@@ -403,7 +403,7 @@ pub fn overlay_files(
             let face = |slot: u32| {
                 format!(
                     "{root}/pf/info/portrite/InfFace{:04}.brres",
-                    u32::from(f.cosmetic) * 50 + slot + 1
+                    f.picture(slot)
                 )
             };
             if let Ok(base) = read(&face(p.base_slot)) {
@@ -430,7 +430,7 @@ pub fn overlay_files(
                 });
             }
             // Stock icon.
-            let stock = |slot: u32| format!("InfStc.{:04}", u32::from(f.cosmetic) * 50 + slot + 1);
+            let stock = |slot: u32| format!("InfStc.{:04}", f.picture(slot));
             stock_adds.push(NewTexture {
                 name: stock(p.slot),
                 source: match &s.stc {

@@ -1,7 +1,10 @@
 import { formatBytes } from "@common/disk_space";
 import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DownloadIcon from "@mui/icons-material/Download";
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
+import HdIcon from "@mui/icons-material/Hd";
+import TextureIcon from "@mui/icons-material/Texture";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -83,24 +86,28 @@ export const TexturePacks = () => {
   const gameName = (id: string) => [PPLUS, ...builds].find((b) => b.id === id)?.name ?? id;
 
   return (
-    <div className={styles.packs} data-testid="texture-packs">
-      <div className={styles.pack} data-testid="hd-textures">
-        <span className={styles.packName}>{Messages.hdTextures()}</span>
-        {installing ? (
-          <>
-            <LinearProgress
-              className={styles.progress}
-              variant={progress.total > 0 ? "determinate" : "indeterminate"}
-              value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
-            />
-            <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
-              {Messages.cancel()}
-            </Button>
-          </>
-        ) : (
-          <>
-            <span className={styles.packMeta}>{formatBytes(hd.size)}</span>
-            {hd.installed ? (
+    <div className={styles.textures} data-testid="texture-packs">
+      <div className={styles.packs}>
+        <div className={styles.pack} data-testid="hd-textures">
+          <HdIcon className={styles.packIcon} />
+          <div className={styles.packText}>
+            <span className={styles.packName}>{Messages.hdTextures()}</span>
+            {installing ? (
+              <LinearProgress
+                className={styles.progress}
+                variant={progress.total > 0 ? "determinate" : "indeterminate"}
+                value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
+              />
+            ) : (
+              <span className={styles.packMeta}>{formatBytes(hd.size)}</span>
+            )}
+          </div>
+          <div className={styles.packActions}>
+            {installing ? (
+              <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
+                {Messages.cancel()}
+              </Button>
+            ) : hd.installed ? (
               <PackActions
                 name={Messages.hdTextures()}
                 enabled={hd.enabled}
@@ -108,30 +115,45 @@ export const TexturePacks = () => {
                 onRemove={() => void run(window.launcher.skins.removeHdTextures())}
               />
             ) : (
-              <Button variant="contained" size="small" onClick={() => void window.launcher.skins.installHdTextures()}>
+              <Button
+                variant="contained"
+                startIcon={<DownloadIcon />}
+                onClick={() => void window.launcher.skins.installHdTextures()}
+              >
                 {progress.state === "error" ? Messages.retry() : Messages.install()}
               </Button>
             )}
-          </>
-        )}
-      </div>
-      {packs.map((pack) => (
-        <div key={`${pack.folder}/${pack.name}`} className={styles.pack} data-testid="texture-pack">
-          <span className={styles.packName} title={pack.name}>
-            {pack.name}
-          </span>
-          {pack.build && builds.length > 0 && <span className={styles.packMeta}>{gameName(pack.build)}</span>}
-          <span className={styles.packMeta}>{formatBytes(pack.size)}</span>
-          <PackActions
-            name={pack.name}
-            enabled={pack.enabled}
-            onToggle={(on) => void run(window.launcher.skins.setTexturePack(pack, on))}
-            onRemove={pack.own ? () => void run(window.launcher.skins.removeTexturePack(pack)) : undefined}
-            onOpen={() => void window.launcher.shell.openPath(pack.path)}
-          />
+          </div>
         </div>
-      ))}
+      </div>
       {progress.state === "error" && <Alert severity="error">{progress.error}</Alert>}
+      {packs.length > 0 && (
+        <div className={styles.packs}>
+          {packs.map((pack) => (
+            <div key={`${pack.folder}/${pack.name}`} className={styles.pack} data-testid="texture-pack">
+              <TextureIcon className={styles.packIcon} />
+              <div className={styles.packText}>
+                <span className={styles.packName} title={pack.name}>
+                  {pack.name}
+                </span>
+                <span className={styles.packFacts}>
+                  <span className={styles.packMeta}>{formatBytes(pack.size)}</span>
+                  {pack.build && builds.length > 0 && <span className={styles.packMeta}>{gameName(pack.build)}</span>}
+                </span>
+              </div>
+              <div className={styles.packActions}>
+                <PackActions
+                  name={pack.name}
+                  enabled={pack.enabled}
+                  onToggle={(on) => void run(window.launcher.skins.setTexturePack(pack, on))}
+                  onRemove={pack.own ? () => void run(window.launcher.skins.removeTexturePack(pack)) : undefined}
+                  onOpen={() => void window.launcher.shell.openPath(pack.path)}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {error && (
         <Alert severity="error" onClose={() => setError(null)}>
           {error}
@@ -141,8 +163,7 @@ export const TexturePacks = () => {
         {builds.length > 0 && (
           <Select
             size="small"
-            variant="standard"
-            disableUnderline={true}
+            className={styles.buildSelect}
             value={build}
             onChange={(e) => setBuild(e.target.value)}
             inputProps={{ "data-testid": "texture-build" }}
@@ -154,22 +175,22 @@ export const TexturePacks = () => {
             ))}
           </Select>
         )}
-        {importing ? (
-          <CircularProgress size={18} />
-        ) : (
-          <>
-            <Tooltip title={Messages.importFile()}>
-              <IconButton size="small" aria-label={Messages.importFile()} onClick={() => void add("file")}>
-                <UploadFileOutlinedIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={Messages.importFolder()}>
-              <IconButton size="small" aria-label={Messages.importFolder()} onClick={() => void add("folder")}>
-                <CreateNewFolderOutlinedIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </>
-        )}
+        <Button
+          variant="outlined"
+          startIcon={importing ? <CircularProgress size={16} /> : <UploadFileOutlinedIcon />}
+          disabled={importing}
+          onClick={() => void add("file")}
+        >
+          {Messages.importFile()}
+        </Button>
+        <Button
+          variant="outlined"
+          startIcon={<CreateNewFolderOutlinedIcon />}
+          disabled={importing}
+          onClick={() => void add("folder")}
+        >
+          {Messages.importFolder()}
+        </Button>
       </div>
     </div>
   );

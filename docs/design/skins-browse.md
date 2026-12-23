@@ -1,13 +1,15 @@
 # Skins page: a page of its own for browsing, and a preview without Dolphin
 
-Status: design, mockups and a renderer prototype, 2026-12-21 (board card 2231). Nothing is built in the launcher
-yet. It builds on branch `skins` (d6fc15c00) and its docs there: `docs/design/skins.md` (the page and the Dolphin
+Status: the page (§2, step 1 of §5) is built, 2026-12-22 (board card 2343); what it is now is in
+`skins-library.md` §6. The viewer without Dolphin (§3) and the ranged fetches are not: a skin's page has the live
+Dolphin preview, started by a button, and texture packs are the page's third tab. Design, mockups and a renderer
+prototype are of 2026-12-21 (board card 2231). It builds on branch `skins` (d6fc15c00) and its docs there: `docs/design/skins.md` (the page and the Dolphin
 preview), `skins-library.md` (installing, checks, thumbnails) and `skins-sync.md` (skins online).
 
 The first version of the feature is the player's own skins only (branch `skins-client`, `skins-library.md`; board
 card 2305). For it, this design loses what belongs to the catalog: the Requests tab, the Brawl Online source, the
 globe mark, Show Skins and Skin Cache. `skins-sync.md` and the catalog itself are on branch `skins`. Without those
-two settings Settings > Skins would hold only Project+ HD textures, so where they go is open.
+two settings Settings > Skins would hold only Project+ HD textures, so they are a tab of the page.
 
 Mockups, data and the prototype are not in git:
 - `run/design/skins-browse/skins.html` (`?v=browse|picker|detail|downloaded`; `render.sh` writes `out/*.png`),

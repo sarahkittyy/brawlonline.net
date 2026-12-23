@@ -1,0 +1,134 @@
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
+import type { BrawlBuild, LibrarySkin, SkinPictures } from "@skins/types";
+import { skinOnline, skinUsable } from "@skins/types";
+import { useState } from "react";
+
+import { PPLUS } from "./builds";
+import { DetailFrame } from "./detail_frame";
+import { FighterIcon, fighterName } from "./fighter";
+import { ClientSideMark, NextStartMark, OfflineMark, UnusableMark } from "./marks";
+import { Portrait } from "./portrait";
+import { ReplacedCostume } from "./replaced_costume";
+import { SkinPictureRow } from "./skin_pictures";
+import { SkinSwitch } from "./skin_switch";
+import { SkinsPageMessages as Messages } from "./skins_page.messages";
+import styles from "./skins_page.module.css";
+import { pageOf } from "./source_key";
+import { splitName } from "./variant";
+import type { Still } from "./viewer";
+import { Viewer } from "./viewer";
+
+type Props = {
+  skin: LibrarySkin;
+  /** Its file. */
+  file: string;
+  /** The game's picture of it: undefined while it is being made, null when it can't be. */
+  thumb: string | null | undefined;
+  pictures?: SkinPictures;
+  /** The other Brawl builds installed. */
+  builds: BrawlBuild[];
+  /** Whether a build's switch of it was changed since the game started. */
+  isChanged: (build: string) => boolean;
+  onBack: () => void;
+  onToggle: (build: string, on: boolean) => void;
+  onReplace: (build: string, no: number) => void;
+  onRemove: () => void;
+};
+
+/** A skin of the library: what the game shows of it, and a switch for each of the player's Brawl builds. */
+export const SkinDetails = ({
+  skin,
+  file,
+  thumb,
+  pictures,
+  builds,
+  isChanged,
+  onBack,
+  onToggle,
+  onReplace,
+  onRemove,
+}: Props) => {
+  const [previewing, setPreviewing] = useState(false);
+  const ok = skinUsable(skin);
+  const page = pageOf(skin);
+  const { mod, variant } = splitName(skin.name);
+  const stills: Still[] = thumb ? [{ key: skin.sha256, small: thumb, full: thumb }] : [];
+  return (
+    <DetailFrame
+      testId="skin-details"
+      onBack={onBack}
+      crumb={
+        <>
+          <FighterIcon kind={skin.kind} size={24} />
+          {fighterName(skin.kind)}
+        </>
+      }
+      viewer={
+        <Viewer
+          stills={stills}
+          placeholder={
+            thumb === undefined && ok ? (
+              <CircularProgress size={28} />
+            ) : (
+              <Portrait kind={skin.kind} pictures={pictures} size={96} />
+            )
+          }
+          pick={previewing ? { kind: skin.kind, slot: skin.baseSlot, file } : null}
+          onPreview={ok ? () => setPreviewing(true) : undefined}
+          onStill={() => setPreviewing(false)}
+        />
+      }
+    >
+      <div className={styles.about}>
+        <h2 className={styles.name}>{mod}</h2>
+        {variant && <div className={styles.variant}>{variant}</div>}
+        {skin.author && <div className={styles.author}>{skin.author}</div>}
+      </div>
+      <div className={styles.portraits}>
+        <SkinPictureRow pictures={pictures} large={true} />
+      </div>
+      {ok && (
+        <div className={styles.games}>
+          {[PPLUS, ...builds].map(({ id, name }) => {
+            const no = skin.replaces?.[id];
+            return (
+              <div key={id} className={styles.game} data-testid={`skin-game-${id}`}>
+                <span className={styles.gameName}>{name}</span>
+                {isChanged(id) && <NextStartMark name={skin.name} />}
+                {no !== undefined && (
+                  <ReplacedCostume skin={skin} build={id} no={no} onPick={(n) => onReplace(id, n)} />
+                )}
+                <SkinSwitch
+                  name={name}
+                  on={id === PPLUS.id ? skin.enabled : no !== undefined}
+                  onToggle={(on) => onToggle(id, on)}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className={styles.facts}>
+        {!ok ? <UnusableMark text={true} /> : skin.checks.verdict && !skinOnline(skin) && <OfflineMark text={true} />}
+        <ClientSideMark text={true} />
+      </div>
+      <div className={styles.buttons}>
+        {page && (
+          <Button
+            variant="outlined"
+            startIcon={<OpenInNewIcon />}
+            onClick={() => void window.launcher.shell.openExternal(page)}
+          >
+            {Messages.openInBrowser()}
+          </Button>
+        )}
+        <Button variant="outlined" color="error" startIcon={<DeleteOutlineIcon />} onClick={onRemove}>
+          {Messages.remove()}
+        </Button>
+      </div>
+    </DetailFrame>
+  );
+};

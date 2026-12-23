@@ -3,8 +3,8 @@
 //! category a fighter; and Brawl Mart (brawlm.art), the Brawl Vault's archive, read from its pages
 //! (ppo-mod-pack's `sources`). A source is a [`SkinListing`].
 
+use crate::fighters::{by_cosmetic, FIGHTERS};
 use futures::future::BoxFuture;
-use ppo_common::node_fetch::NodeFetch;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -18,8 +18,12 @@ pub struct ListingItem {
     pub id: String,
     pub name: String,
     pub author: String,
-    /// Its picture (the source's own small one), if any.
+    /// The fighter it is for (gmCharacterKind), when the source says.
+    pub kind: Option<u8>,
+    /// Its picture (one of the source's own smaller ones), if any.
     pub thumb: Option<String>,
+    /// Its screenshots, the first one first.
+    pub shots: Vec<ListingShot>,
     /// Its page on the source's site (credit, and what it says about itself).
     pub page: String,
     pub downloads: u64,
@@ -29,6 +33,17 @@ pub struct ListingItem {
     /// What our own check of it found (checked.rs), of the file it has now.
     pub checked: Option<crate::checked::Standing>,
 }
+
+/// A screenshot: a small one for a strip of them, and the whole picture.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListingShot {
+    pub small: String,
+    pub full: String,
+}
+
+/// (Some mods have fifty.)
+const MAX_SHOTS: usize = 12;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,8 +81,9 @@ pub enum ListingSort {
 }
 
 pub trait SkinListing: Send + Sync {
-    /// The skins of the fighter with Masquerade id `fighter`, page `page` (from 1).
-    fn list(&self, fighter: u32, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>>;
+    /// The skins of the fighter with Masquerade id `fighter` (None: of every fighter) with `search` in their
+    /// name (empty: all of them), page `page` (from 1).
+    fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>>;
     /// An entry's files.
     fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>>;
     /// A file's bytes (at most `max`).
@@ -128,6 +144,17 @@ pub fn gamebanana_category(fighter: u32) -> Option<u64> {
     })
 }
 
+/// GameBanana's category of every fighter's costumes; each fighter's is in it, beside some that are
+/// no fighter's of Project+.
+const GAMEBANANA_COSTUMES: u64 = 10131;
+
+/// The fighter (gmCharacterKind) whose category an entry is in.
+fn gamebanana_kind(record: &Value) -> Option<u8> {
+    let url = record.pointer("/_aSubCategory/_sProfileUrl")?.as_str()?;
+    let category: u64 = url.rsplit('/').next()?.parse().ok()?;
+    FIGHTERS.iter().find(|f| gamebanana_category(u32::from(f.cosmetic)) == Some(category)).map(|f| f.kind)
+}
+
 const API: &str = "https://gamebanana.com/apiv11";
 /// (The most GameBanana gives.)
 pub const PER_PAGE: u32 = 50;
@@ -138,20 +165,7 @@ pub const MAX_DOWNLOAD: u64 = 64 * 1024 * 1024;
 pub struct Gamebanana;
 
 pub(crate) async fn get(url: &str, max: u64) -> Result<Vec<u8>, String> {
-    let answer = NodeFetch.get_with(url, Vec::new()).await.map_err(|e| format!("{e:?}"))?;
-    if !answer.ok() {
-        return Err(format!("{} answered {}", url.split('/').nth(2).unwrap_or(""), answer.status));
-    }
-    let mut out = Vec::new();
-    if let Some(mut body) = answer.body {
-        while let Some(chunk) = body.chunk().await.map_err(|e| format!("{e:?}"))? {
-            out.extend_from_slice(&chunk);
-            if out.len() as u64 > max {
-                return Err("The file is too large.".into());
-            }
-        }
-    }
-    Ok(out)
+    ppo_mod_pack::sources::get(url, max).await.map(|f| f.bytes)
 }
 
 fn str_of(v: &Value, k: &str) -> String {
@@ -172,20 +186,27 @@ pub fn parse_gamebanana_index(json: &Value) -> ListingPage {
         .filter(|r| r.get("_sModelName").and_then(Value::as_str) == Some("Mod"))
         .filter_map(|r| {
             let id = r.get("_idRow")?.as_u64()?;
-            let thumb = r
-                .pointer("/_aPreviewMedia/_aImages/0")
-                .and_then(|img| {
-                    let base = img.get("_sBaseUrl")?.as_str()?;
-                    let file = img.get("_sFile220").or(img.get("_sFile"))?.as_str()?;
-                    Some(format!("{base}/{file}"))
-                })
-                .filter(|u| u.starts_with("https://images.gamebanana.com/"));
+            let images = r.pointer("/_aPreviewMedia/_aImages").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+            // (The first one comes in 530 and 220 px too, the others only whole and 100 px wide.)
+            let url = |img: &Value, sizes: &[&str]| {
+                let base = img.get("_sBaseUrl")?.as_str()?;
+                let file = sizes.iter().find_map(|k| img.get(*k)?.as_str())?;
+                Some(format!("{base}/{file}")).filter(|u| u.starts_with("https://images.gamebanana.com/"))
+            };
+            let thumb = images.first().and_then(|i| url(i, &["_sFile530", "_sFile220", "_sFile"]));
+            let shots = images
+                .iter()
+                .filter_map(|i| Some(ListingShot { small: url(i, &["_sFile220", "_sFile100", "_sFile"])?, full: url(i, &["_sFile"])? }))
+                .take(MAX_SHOTS)
+                .collect();
             Some(ListingItem {
                 source: "gamebanana",
                 id: id.to_string(),
                 name: str_of(r, "_sName"),
                 author: r.pointer("/_aSubmitter/_sName").and_then(Value::as_str).unwrap_or_default().to_owned(),
+                kind: gamebanana_kind(r),
                 thumb,
+                shots,
                 page: format!("https://gamebanana.com/mods/{id}"),
                 downloads: num_of(r, "_nDownloadCount"),
                 likes: num_of(r, "_nLikeCount"),
@@ -220,20 +241,34 @@ pub fn parse_gamebanana_files(json: &Value) -> Vec<ListingFile> {
 }
 
 impl SkinListing for Gamebanana {
-    fn list(&self, fighter: u32, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
+    fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
+        let search = search.trim().to_owned();
         Box::pin(async move {
-            let category = gamebanana_category(fighter).ok_or("No skins of this fighter")?;
+            let category = match fighter {
+                Some(f) => gamebanana_category(f).ok_or("No skins of this fighter")?,
+                None => GAMEBANANA_COSTUMES,
+            };
+            let named = if search.is_empty() {
+                String::new()
+            } else {
+                // (A comma would end the word: GameBanana takes "contains,<word>".)
+                format!("&_aFilters%5BGeneric_Name%5D=contains%2C{}", ppo_mod_pack::sources::url_part(&search.replace(',', " ")))
+            };
             let sort = match sort {
                 ListingSort::Popular => "Generic_MostDownloaded",
                 ListingSort::New => "Generic_Newest",
             };
             let url = format!(
-                "{API}/Mod/Index?_nPage={}&_nPerpage={PER_PAGE}&_aFilters%5BGeneric_Category%5D={category}&_sSort={sort}",
+                "{API}/Mod/Index?_nPage={}&_nPerpage={PER_PAGE}&_aFilters%5BGeneric_Category%5D={category}{named}&_sSort={sort}",
                 page.max(1)
             );
             let body = get(&url, 4 * 1024 * 1024).await?;
             let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
-            Ok(parse_gamebanana_index(&json))
+            let mut page = parse_gamebanana_index(&json);
+            if fighter.is_none() {
+                page.items.retain(|i| i.kind.is_some());
+            }
+            Ok(page)
         })
     }
 
@@ -333,21 +368,32 @@ pub struct BrawlMart;
 /// Brawl Mart's entries per search page.
 const MART_PER_PAGE: u64 = 21;
 
+/// The fighter (gmCharacterKind) an entry's kinds name ("Character › Texture › Mario").
+fn mart_kind(types: &[String]) -> Option<u8> {
+    let named = types.iter().filter_map(|t| t.rsplit(" › ").next());
+    named.flat_map(|n| FIGHTERS.iter().filter(move |f| brawl_mart_names(u32::from(f.cosmetic)).contains(&n))).next().map(|f| f.kind)
+}
+
 fn mart_item(m: ppo_mod_pack::sources::MartItem) -> ListingItem {
     // Pictures only from an image host that serves them over https itself (imgur); the Vault's old
     // hosts are mostly gone or plain http.
-    let thumb = m
+    let shots: Vec<ListingShot> = m
         .previews
         .iter()
         .map(|p| p.replace("http://i.imgur.com/", "https://i.imgur.com/"))
-        .find(|p| p.starts_with("https://i.imgur.com/"));
+        .filter(|p| p.starts_with("https://i.imgur.com/"))
+        .take(MAX_SHOTS)
+        .map(|p| ListingShot { small: p.clone(), full: p })
+        .collect();
     ListingItem {
         source: "brawlMart",
         page: format!("https://brawlm.art/mod/{}/{}", m.id, m.share),
         id: format!("{}/{}", m.id, m.share),
         name: m.title,
         author: m.author,
-        thumb,
+        kind: mart_kind(&m.types),
+        thumb: shots.first().map(|s| s.full.clone()),
+        shots,
         downloads: m.downloads,
         likes: 0,
         updated: 0,
@@ -356,17 +402,24 @@ fn mart_item(m: ppo_mod_pack::sources::MartItem) -> ListingItem {
 }
 
 impl SkinListing for BrawlMart {
-    fn list(&self, fighter: u32, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
+    fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
+        let search = search.trim().to_owned();
         Box::pin(async move {
-            let names = brawl_mart_names(fighter);
-            if names.is_empty() {
+            let names = fighter.map_or(&[][..], brawl_mart_names);
+            if fighter.is_some() && names.is_empty() {
                 return Ok(ListingPage { items: Vec::new(), more: false, checked: false });
             }
-            let url = ppo_mod_pack::sources::mart_search_url(names, page.max(1), sort == ListingSort::New);
+            let url = ppo_mod_pack::sources::mart_search_url(names, &search, page.max(1), sort == ListingSort::New);
             let html = ppo_mod_pack::sources::get(&url, 4 * 1024 * 1024).await?;
             let (items, total) = ppo_mod_pack::sources::parse_mart_search(&String::from_utf8_lossy(&html.bytes));
             let more = u64::from(page.max(1)) * MART_PER_PAGE < total;
-            Ok(ListingPage { items: items.into_iter().map(mart_item).collect(), more, checked: false })
+            let mut items: Vec<ListingItem> = items.into_iter().map(mart_item).collect();
+            match fighter.and_then(by_cosmetic) {
+                // (An entry for several fighters is listed under each.)
+                Some(f) => items.iter_mut().for_each(|i| i.kind = Some(f.kind)),
+                None => items.retain(|i| i.kind.is_some()),
+            }
+            Ok(ListingPage { items, more, checked: false })
         })
     }
 
@@ -429,8 +482,10 @@ mod tests {
             downloads: 3056,
             download_link: "http://www.mediafire.com/download/g06/x.zip".into(),
             previews: vec!["http://s571.photobucket.com/a.jpg".into(), "http://i.imgur.com/X3P.jpg".into()],
-            types: vec![],
+            types: vec!["Character › Texture › Mario".into()],
         });
+        assert_eq!(item.kind, Some(0));
+        assert_eq!(item.shots.len(), 1);
         assert_eq!((item.source, item.id.as_str()), ("brawlMart", "821/tG13g"));
         assert_eq!(item.page, "https://brawlm.art/mod/821/tG13g");
         assert_eq!(item.thumb.as_deref(), Some("https://i.imgur.com/X3P.jpg"));
@@ -447,8 +502,12 @@ mod tests {
                 { "_idRow": 247084, "_sModelName": "Mod", "_sName": "Metal Mario", "_tsDateAdded": 100,
                   "_tsDateModified": 200, "_nLikeCount": 7, "_nDownloadCount": 900,
                   "_aSubmitter": { "_sName": "someone" },
-                  "_aPreviewMedia": { "_aImages": [{ "_sBaseUrl": "https://images.gamebanana.com/img/ss/mods",
-                    "_sFile": "a.jpg", "_sFile220": "220-90_a.jpg" }] } },
+                  "_aSubCategory": { "_sProfileUrl": "https://gamebanana.com/mods/cats/10156" },
+                  "_aPreviewMedia": { "_aImages": [
+                    { "_sBaseUrl": "https://images.gamebanana.com/img/ss/mods",
+                      "_sFile": "a.jpg", "_sFile220": "220-90_a.jpg", "_sFile530": "530-90_a.jpg" },
+                    { "_sBaseUrl": "https://images.gamebanana.com/img/ss/mods", "_sFile": "b.jpg", "_sFile100": "100-90_b.jpg" },
+                    { "_sBaseUrl": "https://elsewhere.example", "_sFile": "c.jpg" }] } },
                 { "_idRow": 5, "_sModelName": "Wip", "_sName": "not a mod" },
                 { "_idRow": 6, "_sModelName": "Mod", "_sName": "No picture",
                   "_aPreviewMedia": { "_aImages": [{ "_sBaseUrl": "https://elsewhere.example", "_sFile": "x.jpg" }] } }
@@ -459,7 +518,10 @@ mod tests {
         assert_eq!(page.items.len(), 2);
         let m = &page.items[0];
         assert_eq!((m.id.as_str(), m.name.as_str(), m.author.as_str()), ("247084", "Metal Mario", "someone"));
-        assert_eq!(m.thumb.as_deref(), Some("https://images.gamebanana.com/img/ss/mods/220-90_a.jpg"));
+        assert_eq!(m.kind, Some(0x13), "Marth's category");
+        assert_eq!(m.thumb.as_deref(), Some("https://images.gamebanana.com/img/ss/mods/530-90_a.jpg"));
+        let shots: Vec<_> = m.shots.iter().map(|s| (s.small.rsplit('/').next().unwrap(), s.full.rsplit('/').next().unwrap())).collect();
+        assert_eq!(shots, [("220-90_a.jpg", "a.jpg"), ("100-90_b.jpg", "b.jpg")]);
         assert_eq!((m.downloads, m.likes, m.updated), (900, 7, 200));
         assert_eq!(page.items[1].thumb, None, "pictures only from GameBanana's own image host");
     }

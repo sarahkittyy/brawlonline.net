@@ -14,6 +14,7 @@
 use ppo_common::node_fetch::NodeFetch;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::time::Duration;
 
 /// The largest file fetched (a costume pack is a few MB; packs with HD portraits tens).
 pub const MAX_DOWNLOAD: u64 = 64 * 1024 * 1024;
@@ -191,11 +192,19 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// How long a host may send nothing. (A download of GameBanana's that stopped halfway waited for ever.)
+const STALL: Duration = Duration::from_secs(30);
+
 /// GET `url` (redirects followed), at most `max` bytes.
 pub async fn get(url: &str, max: u64) -> Result<Fetched, String> {
+    get_within(url, max, STALL).await
+}
+
+async fn get_within(url: &str, max: u64, stall: Duration) -> Result<Fetched, String> {
     let headers = vec![("user-agent".to_owned(), "Mozilla/5.0 (compatible; BrawlOnline)".to_owned())];
-    let answer = NodeFetch.get_with(url, headers).await.map_err(|e| format!("{e:?}"))?;
     let host = host_and_path(url).map(|(h, _)| h).unwrap_or_default();
+    let stalled = |_| format!("{host} stopped answering");
+    let answer = tokio::time::timeout(stall, NodeFetch.get_with(url, headers)).await.map_err(stalled)?.map_err(|e| format!("{e:?}"))?;
     if !answer.ok() {
         return Err(format!("{host} answered {}", answer.status));
     }
@@ -205,7 +214,7 @@ pub async fn get(url: &str, max: u64) -> Result<Fetched, String> {
     let name = name_of(answer.header("content-disposition").as_deref(), if answer.url.is_empty() { url } else { &answer.url });
     let mut bytes = Vec::new();
     if let Some(mut body) = answer.body {
-        while let Some(chunk) = body.chunk().await.map_err(|e| format!("{e:?}"))? {
+        while let Some(chunk) = tokio::time::timeout(stall, body.chunk()).await.map_err(stalled)?.map_err(|e| format!("{e:?}"))? {
             bytes.extend_from_slice(&chunk);
             if bytes.len() as u64 > max {
                 return Err("The file is too large.".into());
@@ -247,16 +256,18 @@ pub struct MartItem {
 
 /// The search address for a fighter's costumes: Brawl Mart's "Character" entries of kind Texture
 /// (recolours and new textures) or Vertex (model edits), `tier3` its names of the fighter (Wario has
-/// two: "Wario (Classic)", "Wario (Ware)").
-pub fn mart_search_url(fighter_names: &[&str], page: u32, newest: bool) -> String {
+/// two: "Wario (Classic)", "Wario (Ware)"; none: every fighter), with `search` in them (empty: all).
+pub fn mart_search_url(fighter_names: &[&str], search: &str, page: u32, newest: bool) -> String {
     let sort = if newest { "date-desc" } else { "downloads-desc" };
-    let enc = |s: &str| -> String {
-        s.bytes()
-            .map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
-            .collect()
-    };
-    let names: Vec<String> = fighter_names.iter().map(|n| enc(n)).collect();
-    format!("https://brawlm.art/search?categories=Character&tier2=Texture%2CVertex&tier3={}&sort={sort}&page={page}", names.join("%2C"))
+    let names: Vec<String> = fighter_names.iter().map(|n| url_part(n)).collect();
+    let tier3 = if names.is_empty() { String::new() } else { format!("&tier3={}", names.join("%2C")) };
+    let named = if search.is_empty() { String::new() } else { format!("&q={}", url_part(search)) };
+    format!("https://brawlm.art/search?categories=Character&tier2=Texture%2CVertex{tier3}{named}&sort={sort}&page={page}")
+}
+
+/// `s` as one value of an address's query.
+pub fn url_part(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 /// The React flight data of a page: the JSON strings Next.js pushes (`self.__next_f.push([1,"..."])`),
@@ -338,6 +349,22 @@ pub fn parse_mart_mod(html: &str) -> Option<(String, String)> {
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn a_download_that_stops_is_given_up() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/a.zip", server.local_addr().unwrap());
+        let host = tokio::spawn(async move {
+            let (mut c, _) = server.accept().await.unwrap();
+            let _ = c.read(&mut [0; 2048]).await;
+            c.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\nhalf").await.unwrap();
+            std::future::pending::<()>().await
+        });
+        let got = get_within(&url, 1000, Duration::from_millis(300)).await;
+        assert!(got.as_ref().err().is_some_and(|e| e.ends_with("stopped answering")), "{:?}", got.err());
+        host.abort();
+    }
+
     #[test]
     fn reads_pasted_links() {
         assert_eq!(parse_source("https://gamebanana.com/mods/247084"), Some(SourceRef::Gamebanana { mod_id: 247084, file_id: None }));
@@ -402,8 +429,9 @@ mod tests {
             }]
         );
         assert_eq!(parse_mart_search("<html></html>").0, vec![]);
-        assert!(mart_search_url(&["Donkey Kong"], 2, false).ends_with("tier3=Donkey%20Kong&sort=downloads-desc&page=2"));
-        assert!(mart_search_url(&["Wario (Classic)", "Wario (Ware)"], 1, true).contains("tier3=Wario%20%28Classic%29%2CWario%20%28Ware%29&sort=date-desc"));
+        assert!(mart_search_url(&["Donkey Kong"], "", 2, false).ends_with("tier3=Donkey%20Kong&sort=downloads-desc&page=2"));
+        assert!(mart_search_url(&["Wario (Classic)", "Wario (Ware)"], "", 1, true).contains("tier3=Wario%20%28Classic%29%2CWario%20%28Ware%29&sort=date-desc"));
+        assert!(mart_search_url(&[], "a&b", 1, true).ends_with("tier2=Texture%2CVertex&q=a%26b&sort=date-desc&page=1"));
     }
 
     #[test]
