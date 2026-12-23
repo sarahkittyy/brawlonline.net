@@ -140,6 +140,7 @@ const stub: Partial<SkinsApi> = {
   async makePictures(wanted) {
     wanted.forEach(({ sha256 }, i) => setTimeout(() => picturesMade?.(sha256, true), 2000 * (i + 1)));
   },
+  async cancelPictures() {},
   onPicturesMade(handle) {
     picturesMade = handle;
     return () => undefined;

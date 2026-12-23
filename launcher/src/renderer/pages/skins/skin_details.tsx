@@ -1,4 +1,5 @@
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
+import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -112,7 +113,7 @@ export const SkinDetails = ({
       </div>
       <div className={styles.portraits}>
         <SkinPictureRow pictures={pictures} large={true} edit={{ ...edit, onMake: make }} />
-        {missing.length > 0 && (
+        {missing.length > 0 ? (
           <Button
             size="small"
             className={styles.generate}
@@ -122,7 +123,18 @@ export const SkinDetails = ({
           >
             {Messages.generateMissing()}
           </Button>
-        )}
+        ) : edit.cancellable.length > 0 ? (
+          <Button
+            size="small"
+            color="inherit"
+            className={styles.generate}
+            startIcon={<CloseIcon />}
+            onClick={() => edit.onCancel(edit.cancellable)}
+            data-testid="skin-generate-cancel"
+          >
+            {Messages.cancel()}
+          </Button>
+        ) : null}
       </div>
       {ok && (
         <div className={styles.games}>

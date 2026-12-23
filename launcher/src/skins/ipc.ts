@@ -129,6 +129,12 @@ export const ipc_skinsPicturesMake = makeEndpoint.main(
   <SuccessPayload>_,
 );
 
+export const ipc_skinsPicturesCancel = makeEndpoint.main(
+  "skins_picturesCancel",
+  <{ wanted: { sha256: string; kinds: PictureKind[] }[] }>_,
+  <SuccessPayload>_,
+);
+
 export const ipc_skinsDisk = makeEndpoint.main("skins_disk", <EmptyPayload>_, <SkinsDisk>_);
 
 export const ipc_skinsClearCache = makeEndpoint.main("skins_clearCache", <EmptyPayload>_, <SuccessPayload>_);

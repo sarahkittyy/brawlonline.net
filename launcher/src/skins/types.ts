@@ -255,6 +255,8 @@ export type SkinsApi = {
   resetPicture(sha256: string, kind: PictureKind): Promise<Library>;
   /** Makes these pictures of these skins, in the game; each skin's come to `onPicturesMade`. */
   makePictures(wanted: { sha256: string; kinds: PictureKind[] }[]): Promise<void>;
+  /** These are no longer wanted: `onPicturesMade` isn't told of a skin with none left. */
+  cancelPictures(wanted: { sha256: string; kinds: PictureKind[] }[]): Promise<void>;
   /** A skin has the pictures asked for (`made` false: they could not be made). */
   onPicturesMade(handle: (sha256: string, made: boolean) => void): () => void;
   disk(): Promise<SkinsDisk>;

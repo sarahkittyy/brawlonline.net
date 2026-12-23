@@ -1,4 +1,5 @@
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
+import CloseIcon from "@mui/icons-material/Close";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import SettingsIcon from "@mui/icons-material/Settings";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
@@ -6,7 +7,9 @@ import CircularProgress from "@mui/material/CircularProgress";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import Tooltip from "@mui/material/Tooltip";
 import type { PictureKind, SkinPicture } from "@skins/types";
+import { clsx } from "clsx";
 import { useRef, useState } from "react";
 
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
@@ -16,6 +19,9 @@ import styles from "./skins_page.module.css";
 export type PictureEdit = {
   /** The ones being made. */
   making: PictureKind[];
+  /** Those of them that can be cancelled. */
+  cancellable: PictureKind[];
+  onCancel: (kinds: PictureKind[]) => void;
   onUpload: (kind: PictureKind, file: File) => void;
   /** Absent: the game can't show the skin. */
   onMake?: (kinds: PictureKind[]) => void;
@@ -32,6 +38,22 @@ export const PictureMenu = ({ kind, picture, edit }: Props) => {
     setAnchor(null);
     then();
   };
+  if (edit.cancellable.includes(kind)) {
+    return (
+      <Tooltip title={Messages.cancel()}>
+        <button
+          type="button"
+          className={clsx(styles.pictureBusy, styles.pictureCancel)}
+          aria-label={Messages.cancel()}
+          onClick={() => edit.onCancel([kind])}
+          data-testid={`skin-${kind}-making`}
+        >
+          <CircularProgress size={22} />
+          <CloseIcon />
+        </button>
+      </Tooltip>
+    );
+  }
   if (edit.making.includes(kind)) {
     return (
       <span className={styles.pictureBusy} data-testid={`skin-${kind}-making`}>

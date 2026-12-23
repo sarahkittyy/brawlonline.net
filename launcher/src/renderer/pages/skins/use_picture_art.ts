@@ -67,7 +67,8 @@ export const usePictureArt = (page: Page) => {
   useEffect(
     () =>
       window.launcher.skins.onPicturesMade((sha256, made) => {
-        free(sha256, inGame.current[sha256] ?? []);
+        const wanted = inGame.current[sha256];
+        free(sha256, wanted ?? []);
         delete inGame.current[sha256];
         setAsked((was) => {
           const now = sha256 in was ? { ...was, [sha256]: true } : was;
@@ -75,7 +76,8 @@ export const usePictureArt = (page: Page) => {
         });
         if (made) {
           void changed(sha256, window.launcher.skins.library());
-        } else {
+        } else if (wanted) {
+          // (Not of one cancelled as it was being made.)
           latest.current.onError(new Error(Messages.somethingWentWrong()));
         }
       }),
@@ -104,12 +106,43 @@ export const usePictureArt = (page: Page) => {
     [busy, free],
   );
 
+  /** Stops the game making these; the rest it was asked for are still made. */
+  const cancel = useCallback(
+    (unwanted: { sha256: string; kinds: PictureKind[] }[]) => {
+      const gone = new Set<string>();
+      unwanted.forEach(({ sha256, kinds }) => {
+        const left = (inGame.current[sha256] ?? []).filter((kind) => !kinds.includes(kind));
+        if (left.length > 0) {
+          inGame.current[sha256] = left;
+        } else {
+          delete inGame.current[sha256];
+          gone.add(sha256);
+        }
+        free(sha256, kinds);
+      });
+      setAsked((was) => {
+        const left = Object.entries(was).filter(([sha256, done]) => done || !gone.has(sha256));
+        return left.every(([, done]) => done) ? {} : Object.fromEntries(left);
+      });
+      window.launcher.skins.cancelPictures(unwanted).catch((e: Error) => latest.current.onError(e));
+    },
+    [free],
+  );
+  /** Stops all the game is making. */
+  const cancelAll = useCallback(
+    () => cancel(Object.entries(inGame.current).map(([sha256, kinds]) => ({ sha256, kinds }))),
+    [cancel],
+  );
+
   const edit = useCallback(
     (skin: LibrarySkin): PictureEdit => {
       const { sha256 } = skin;
       const { setPicture, resetPicture } = window.launcher.skins;
       return {
         making: making[sha256] ?? [],
+        // (An upload is only waited for. `making` changes with it.)
+        cancellable: (making[sha256] ?? []).filter((kind) => inGame.current[sha256]?.includes(kind)),
+        onCancel: (kinds) => cancel([{ sha256, kinds }]),
         onUpload: (kind, file) => {
           busy(sha256, [kind]);
           const path = window.launcher.utils.getFilePath(file);
@@ -122,7 +155,7 @@ export const usePictureArt = (page: Page) => {
         },
       };
     },
-    [making, make, changed, busy, free],
+    [making, make, cancel, changed, busy, free],
   );
 
   /** Makes what these skins came without. */
@@ -136,7 +169,7 @@ export const usePictureArt = (page: Page) => {
   /** How far the game is with the skins it makes pictures of (0 to 1), while it makes any. */
   const progress = all.length > 0 ? all.filter(Boolean).length / all.length : undefined;
 
-  return { making, progress, edit, makeMissing };
+  return { making, progress, edit, makeMissing, cancelAll };
 };
 
 export type PictureArt = ReturnType<typeof usePictureArt>;

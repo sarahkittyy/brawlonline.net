@@ -1,6 +1,7 @@
 import { formatBytes } from "@common/disk_space";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import CheckroomIcon from "@mui/icons-material/Checkroom";
+import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
 import GridViewIcon from "@mui/icons-material/GridView";
@@ -222,14 +223,13 @@ export const Downloaded = ({
               <IconButton
                 size="small"
                 className={styles.filterIcon}
-                aria-label={Messages.generateMissing()}
-                disabled={making}
-                onClick={() => art.makeMissing(without)}
+                aria-label={making ? Messages.cancel() : Messages.generateMissing()}
+                onClick={() => (making ? art.cancelAll() : art.makeMissing(without))}
                 data-testid="skins-generate"
               >
                 {/* (It turns until the first is made: the game has to start.) */}
                 {making && <ProgressRing value={percent || undefined} size="100%" />}
-                <AutoFixHighIcon fontSize="small" />
+                {making ? <CloseIcon fontSize="small" /> : <AutoFixHighIcon fontSize="small" />}
               </IconButton>
             </span>
           </Tooltip>

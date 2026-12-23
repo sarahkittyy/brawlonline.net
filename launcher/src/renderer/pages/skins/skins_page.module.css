@@ -1278,6 +1278,33 @@
   font-size: 18px;
 }
 
+/* The ring of one being made, with the X that stops it. */
+.pictureCancel {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  cursor: pointer;
+}
+
+.pictureCancel > * {
+  grid-area: 1 / 1;
+}
+
+.pictureCancel > svg {
+  font-size: 13px;
+}
+
+.pictureCancel:hover {
+  background: rgb(0 0 0 / 75%);
+}
+
+.pictureCancel:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+}
+
 .large .csp .pictureEdit svg,
 .large .bp .pictureEdit svg {
   font-size: 26px;

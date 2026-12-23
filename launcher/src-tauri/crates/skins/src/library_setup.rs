@@ -386,7 +386,8 @@ type Wanted = Arc<std::sync::Mutex<BTreeMap<String, std::collections::BTreeSet<S
 fn photos_taken(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events) -> Arc<dyn Fn(String, Option<Photos>) + Send + Sync> {
     let (wanted, lock, user_data, events) = (wanted.clone(), lock.clone(), user_data.to_owned(), events.clone());
     Arc::new(move |sha, photos| {
-        let kinds = wanted.lock().unwrap_or_else(|e| e.into_inner()).remove(&sha).unwrap_or_default();
+        // (Cancelled, or made with another asked for while it was photographed.)
+        let Some(kinds) = wanted.lock().unwrap_or_else(|e| e.into_inner()).remove(&sha) else { return };
         let (lock, user_data, events) = (lock.clone(), user_data.clone(), events.clone());
         tokio::spawn(async move {
             let id = sha.clone();
@@ -407,6 +408,21 @@ fn photos_taken(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events)
             events.emit(SKINS_PICTURES_MADE, json!({ "sha256": id, "made": kept.is_ok() }));
         });
     })
+}
+
+/// Takes `cancelled` out of the pictures `wanted`. Answers the skins of whom none are left.
+fn unwant(wanted: &Wanted, cancelled: Vec<Asked>) -> Vec<String> {
+    let mut all = wanted.lock().unwrap_or_else(|e| e.into_inner());
+    let mut none_left = Vec::new();
+    for Asked { sha256, kinds } in cancelled {
+        let Some(of) = all.get_mut(&sha256) else { continue };
+        of.retain(|k| !kinds.contains(k));
+        if of.is_empty() {
+            all.remove(&sha256);
+            none_left.push(sha256);
+        }
+    }
+    none_left
 }
 
 fn png_url(png: &[u8]) -> String {
@@ -963,6 +979,12 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
+    let (t, w) = (thumbs.clone(), wanted.clone());
+    registry.handle(SKINS_PICTURES_CANCEL, move |MakePayload { wanted: cancelled }| {
+        t.dont_photograph(&unwant(&w, cancelled));
+        async move { Ok(ppo_ipc::Success::OK) }
+    });
+
     let t = thumbs.clone();
     registry.handle(SKINS_PICTURES_MAKE, move |MakePayload { wanted: asked }| {
         let shas: Vec<String> = asked.iter().map(|a| a.sha256.clone()).collect();
@@ -1105,8 +1127,20 @@ mod tests {
         let skin = open_library(&dir).get(&sha).unwrap().clone();
         assert_eq!((skin.has_csp, skin.has_stc, skin.has_bp, skin.custom.len()), (false, true, true, 2));
 
+        let ask = |kinds: [&str; 2]| wanted.lock().unwrap().insert(sha.clone(), kinds.map(String::from).into());
+        ask(["bp", "stc"]);
         taken(sha.clone(), None);
-        assert_eq!(told(sent).await[0].1["made"], json!(false));
+        assert_eq!(told(sent.clone()).await[0].1["made"], json!(false));
+
+        // One of two cancelled: the other is still made. Both: nothing is, and the page is told nothing.
+        let cancel = |kind: &str| unwant(&wanted, vec![Asked { sha256: sha.clone(), kinds: vec![kind.into()] }]);
+        ask(["bp", "csp"]);
+        assert!(cancel("bp").is_empty());
+        assert_eq!(cancel("csp"), [sha.as_str()]);
+        taken(sha.clone(), Some(Photos { body: vec![photo()], head: vec![] }));
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(sent.take().is_empty());
+        assert!(!open_library(&dir).get(&sha).unwrap().has_csp);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

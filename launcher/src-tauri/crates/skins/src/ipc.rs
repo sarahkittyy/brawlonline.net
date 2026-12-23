@@ -63,6 +63,9 @@ pub const SKINS_PICTURE_RESET: &str = "skins_pictureReset";
 /// `{ wanted: { sha256, kinds }[] }` → `{ success: true }`: these pictures made of the skins, each skin's coming as
 /// SKINS_PICTURES_MADE.
 pub const SKINS_PICTURES_MAKE: &str = "skins_picturesMake";
+/// `{ wanted: { sha256, kinds }[] }` → `{ success: true }`: these are no longer wanted; no SKINS_PICTURES_MADE comes
+/// for a skin with none left (unless it was just being made).
+pub const SKINS_PICTURES_CANCEL: &str = "skins_picturesCancel";
 /// To the page: `{ sha256, made }` (false: they could not be).
 pub const SKINS_PICTURES_MADE: &str = "skins_picturesMade";
 /// `{}` → `{ skins, cache }`: bytes on disk of the library, and of what is made again when needed

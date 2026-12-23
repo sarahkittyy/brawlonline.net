@@ -22,6 +22,7 @@ import {
   ipc_skinsListingLook,
   ipc_skinsListingProgressEvent,
   ipc_skinsPictureReset,
+  ipc_skinsPicturesCancel,
   ipc_skinsPictureSet,
   ipc_skinsPicturesMadeEvent,
   ipc_skinsPicturesMake,
@@ -138,6 +139,9 @@ const skinsApi: SkinsApi = {
   },
   async makePictures(wanted) {
     await ipc_skinsPicturesMake.renderer!.trigger({ wanted });
+  },
+  async cancelPictures(wanted) {
+    await ipc_skinsPicturesCancel.renderer!.trigger({ wanted });
   },
   onPicturesMade(handle) {
     const { destroy } = ipc_skinsPicturesMadeEvent.renderer!.handle(async ({ sha256, made }) => {

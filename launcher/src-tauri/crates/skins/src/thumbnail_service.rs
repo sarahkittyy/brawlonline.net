@@ -97,6 +97,8 @@ pub struct ThumbnailService {
     queue: Mutex<VecDeque<String>>,
     /// Skins to photograph: before the thumbnails, the player waits for them.
     photos: Mutex<VecDeque<String>>,
+    /// Ones the player no longer wants photographed ([`Self::dont_photograph`]), which a batch may still have.
+    unwanted: Mutex<std::collections::HashSet<String>>,
     /// Ones that could not be made (not asked again until the launcher starts again).
     failed: Mutex<std::collections::HashSet<String>>,
     /// Ones whose picture did not come, to be tried once more ([`Self::try_again`]).
@@ -172,6 +174,8 @@ enum Done {
 struct Told {
     shas: BTreeSet<String>,
     made: usize,
+    /// Cancelled before their turn: nobody is told.
+    skipped: BTreeSet<String>,
 }
 
 /// The live view's frames as they come. Read on a task of their own: Dolphin hangs up on a viewer that takes
@@ -250,6 +254,7 @@ impl ThumbnailService {
             cache,
             queue: Mutex::new(VecDeque::new()),
             photos: Mutex::new(VecDeque::new()),
+            unwanted: Mutex::new(Default::default()),
             failed: Mutex::new(Default::default()),
             again: Mutex::new(Default::default()),
             running: AtomicBool::new(false),
@@ -309,13 +314,28 @@ impl ThumbnailService {
     pub fn photograph(self: &Arc<Self>, shas: &[String]) {
         {
             let mut q = self.photos.lock().unwrap();
+            let mut unwanted = self.unwanted.lock().unwrap();
             for sha in shas {
+                unwanted.remove(sha);
                 if !q.contains(sha) {
                     q.push_back(sha.clone());
                 }
             }
         }
         self.start();
+    }
+
+    /// The player cancelled these: the ones not photographed yet are not, and `on_photos` isn't told of them. The
+    /// Dolphin closes when it has no others.
+    pub fn dont_photograph(&self, shas: &[String]) {
+        let mut q = self.photos.lock().unwrap();
+        q.retain(|s| !shas.contains(s));
+        self.unwanted.lock().unwrap().extend(shas.iter().cloned());
+    }
+
+    /// Whether a shot is of a skin cancelled since its batch began.
+    fn is_unwanted(&self, shot: &Shot) -> bool {
+        shot.view != View::Thumb && self.unwanted.lock().unwrap().contains(&shot.sha256)
     }
 
     /// Nothing is left to make.
@@ -369,7 +389,13 @@ impl ThumbnailService {
             if let Err(err) = &result {
                 LOG.warn(format!("Thumbnails: {err}"));
             }
-            let left: Vec<String> = batch.into_iter().filter(|s| !told.shas.contains(s)).collect();
+            let mut left: Vec<String> = batch.into_iter().filter(|s| !told.shas.contains(s)).collect();
+            if photos {
+                // (The cancelled ones; one asked for again since is in the queue again.)
+                let mut unwanted = self.unwanted.lock().unwrap();
+                left.retain(|s| !unwanted.contains(s) && !told.skipped.contains(s));
+                unwanted.clear();
+            }
             let (again, left): (Vec<String>, Vec<String>) = match &result {
                 Ok(Done::All) => left.into_iter().partition(|s| self.again.lock().unwrap().contains(s)),
                 // (Dolphin closed before the match showed, say. The player asked for these.)
@@ -527,6 +553,10 @@ impl ThumbnailService {
             if (self.deps.busy)() {
                 return Ok(Done::Stopped);
             }
+            if shots.iter().all(|s| self.is_unwanted(s)) {
+                told.skipped.extend(shots.iter().map(|s| s.sha256.clone()));
+                return Ok(Done::All);
+            }
             if !dolphin.is_open() {
                 return Err("Dolphin closed while starting".into());
             }
@@ -550,6 +580,11 @@ impl ThumbnailService {
         let mut later: Option<&str> = None;
         for (i, shot) in shots.iter().enumerate() {
             if later == Some(shot.sha256.as_str()) {
+                continue;
+            }
+            if told.skipped.contains(&shot.sha256) || self.is_unwanted(shot) {
+                body.clear();
+                told.skipped.insert(shot.sha256.clone());
                 continue;
             }
             if (self.deps.busy)() {
@@ -816,5 +851,45 @@ mod tests {
         let all = PHOTO_FRAMES;
         assert_eq!(*taken.lock().unwrap(), [("a".repeat(64), Some((all, all))), ("b".repeat(64), Some((all, 0)))]);
         assert_eq!(told.made, 2);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_skin_is_not_photographed_and_the_others_are() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (picks, mut picked) = tokio::sync::mpsc::unbounded_channel();
+        let dolphin = Fake { port: listener.local_addr().unwrap().port(), picks };
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            picked.recv().await;
+            while picked.recv().await.is_some() {
+                tokio::time::sleep(HOLD + Duration::from_millis(50)).await;
+                for _ in 0..=(PHOTO_FRAMES - 1) * PHOTO_APART {
+                    stream.write_all(&frame()).await.unwrap();
+                }
+            }
+        });
+        let taken = Arc::new(Mutex::new(Vec::new()));
+        let t = taken.clone();
+        let service = ThumbnailService::new(ThumbDeps {
+            user_data: std::env::temp_dir(),
+            card: Arc::new(String::new),
+            launch: Arc::new(|_, _| unreachable!()),
+            busy: Arc::new(|| false),
+            on_ready: Arc::new(|_, _| unreachable!()),
+            on_photos: Arc::new(move |sha, _| t.lock().unwrap().push(sha)),
+        });
+        let shot = |sha: &str| Shot { sha256: sha.repeat(64), view: View::Body, kind: 0, slot: 0, file_no: 0 };
+        let shots = [shot("a"), shot("b"), shot("c")];
+        service.dont_photograph(&["b".repeat(64)]);
+        let mut told = Told::default();
+        service.shoot(&dolphin, Map::new(), "t", &shots, &mut told).await.unwrap();
+        assert_eq!(*taken.lock().unwrap(), ["a".repeat(64), "c".repeat(64)]);
+        assert!(told.skipped.contains(&shots[1].sha256));
+
+        // All of them: done before the match shows (this one's never does).
+        service.dont_photograph(&["a".repeat(64), "c".repeat(64)]);
+        let done = service.shoot(&dolphin, Map::new(), "another", &shots, &mut Told::default()).await.unwrap();
+        assert!(matches!(done, Done::All));
+        assert_eq!(taken.lock().unwrap().len(), 2);
     }
 }

@@ -331,9 +331,11 @@ beside the tabs says "Only you see it."
   has shows as it is. For one it lacks, the costume's own picture shows dimmed: it is what the game shows
   (`stock_pictures.rs` reads it from the card).
   - In the library each has a gear on hover or focus (`picture_menu.tsx`): Upload your own, Auto generate, and Reset
-    to default once it is the player's (§5.1), which shows at once (the page has the picture under it, `before`). While one is made it has a spinner (`use_picture_art.ts`).
+    to default once it is the player's (§5.1), which shows at once (the page has the picture under it, `before`). While one is made it has a spinner (`use_picture_art.ts`)
+    with an X in it that cancels it.
   - Generate missing art, on a skin's page and in Downloaded's toolbar (for the skins listed), makes the ones they
-    came without. It closes the live preview, which would keep the Dolphin.
+    came without. It closes the live preview, which would keep the Dolphin. While they are made the button is Cancel
+    (`skins_picturesCancel`): the skins not photographed yet are left out, and the Dolphin closes when none are left.
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
   skins, or the cache (pictures and looked-at mods, both made again when needed).
 - **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns
