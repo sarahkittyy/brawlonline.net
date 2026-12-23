@@ -72,7 +72,7 @@ pub struct SkinChecks {
 /// Bumped when the checks change (1: skin_check's per-fighter memory limits; 2: the memory a built model
 /// takes, the scaling rule and the bones' order, and skins fitted to a stock costume by more than float
 /// noise, align.rs): skins checked under older rules are checked again ([`Library::recheck`]), and the list
-/// of checked mods is made again (examples/check_mods.rs).
+/// of checked mods is made again (crates/check_mods).
 pub const CHECK_RULES: u32 = 2;
 
 impl SkinChecks {

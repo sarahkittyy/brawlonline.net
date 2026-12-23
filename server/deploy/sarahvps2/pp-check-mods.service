@@ -1,0 +1,62 @@
+# Checks GameBanana's new and changed mods with the launcher's own checks and publishes the lists the
+# launcher's pages read (docs/design/skins-library.md §4.2). Started by pp-check-mods.timer once a day,
+# and by `pp-release check-mods` when a push brings a new build.
+#
+# The files it reads are strangers' uploads, so it has a user of its own and sees nothing of the game
+# servers: not their files, not the database, no address on this machine or its networks but the DNS
+# resolver's. Downloads stay in memory. What a check unpacks goes to RuntimeDirectory (in memory), which
+# systemd deletes when the run ends, however it ends.
+[Unit]
+Description=Brawl Online check of GameBanana's mods
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ppcheck
+Group=ppcheck
+ExecStart=/opt/pp-check-mods/check-mods --lists /var/lib/pp-check-mods/lists --state /var/lib/pp-check-mods/state --seed /opt/pp-check-mods/seed --game /var/lib/pp-check-mods/game
+# As root (+), also after a run that failed for one kind of mod: installs the finished lists.
+ExecStopPost=+/usr/local/sbin/pp-check-mods-publish
+StateDirectory=pp-check-mods pp-check-mods/lists pp-check-mods/state pp-check-mods/game
+RuntimeDirectory=pp-check-mods
+Environment=TMPDIR=/run/pp-check-mods
+UMask=0022
+# (All mods again, on a day GameBanana is slow, takes hours. A run cut short goes on the next day.)
+TimeoutStartSec=12h
+
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=200%
+MemoryMax=2500M
+MemorySwapMax=0
+TasksMax=256
+# A check that takes too much memory ends alone.
+OOMPolicy=continue
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/var/lib/ppserver -/opt/ppserver -/etc/ppserver -/etc/pp-cdn -/data -/var/www -/run/postgresql
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+# (AF_UNIX: pairs of sockets between a program and its children.)
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressAllow=127.0.0.53
+IPAddressDeny=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fc00::/7
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=

@@ -1,6 +1,6 @@
 //! GameBanana's skins checked ahead (docs/design/skins-library.md §4.2), so that the Install list can say
 //! which mods work before anybody opens one. We run the launcher's own checks over them
-//! (examples/check_mods.rs) and publish only the results, `website/skins/checked.json`: one entry a mod.
+//! (crates/check_mods, daily on the server) and publish only the results, `website/skins/checked.json`: one entry a mod.
 //!
 //! An entry is about one file: its number on GameBanana (a new upload gets a new one) and its MD5. A mod
 //! whose date is another than when it was checked is asked for its files again, and is only known when
@@ -268,7 +268,7 @@ mod tests {
 
     #[tokio::test]
     async fn without_the_website_the_launchers_own_list_marks_the_mods() {
-        let own = CheckedMods::read(BUILT_IN.as_bytes()).expect("website/skins/checked.json is of other rules: run check_mods again");
+        let own = CheckedMods::read(BUILT_IN.as_bytes()).expect("website/skins/checked.json is of other rules: run crates/check_mods again");
         let (id, offline) = own.mods.iter().find(|(_, m)| m.standing() == Standing::Offline).unwrap();
         let dir = std::env::temp_dir().join(format!("ppo-checked-own-{}", std::process::id()));
         let mut items = vec![item(&id.to_string(), offline.updated)];

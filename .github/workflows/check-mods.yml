@@ -1,0 +1,72 @@
+# The daily check of GameBanana's mods (launcher/src-tauri/crates/check_mods): built on sarahvps2 and
+# installed with `pp-release check-mods`, which starts a run at once, so that a push that changes a
+# check has its lists made again. pp-check-mods.timer runs it daily (docs/design/skins-library.md §4.2).
+#
+# Runs only on pushes to main and by hand, never on pull requests: this runs on a self-hosted
+# runner on the production box.
+name: check-mods
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "launcher/src-tauri/crates/check_mods/**"
+      - "launcher/src-tauri/crates/mod_pack/**"
+      - "launcher/src-tauri/crates/skin_check/**"
+      - "launcher/src-tauri/crates/skins/src/**"
+      - "launcher/src-tauri/crates/dolphin_install/src/pplus_release.rs"
+      - "website/skins/**"
+      - ".github/workflows/check-mods.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-mods-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64, sarahvps2, brawlonline]
+    timeout-minutes: 60
+    env:
+      # Kept between runs, outside the checkout. Bounded below.
+      CARGO_TARGET_DIR: /home/brawlrunner/ci-cache/check-mods-target
+      CARGO_INCREMENTAL: "0"
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Own folder in the runner's workspace, which all workflows of this repository share.
+          path: chk
+          # The Rust workspace, and what its crates take in from outside it (include_str!).
+          sparse-checkout: |
+            launcher/src-tauri
+            launcher/release/app
+            launcher/src/common
+            server/config
+            website/skins
+          persist-credentials: false
+
+      - name: Build (nice 19, idle IO, 2 jobs)
+        working-directory: chk/launcher/src-tauri
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          nice -n 19 ionice -c 3 cargo build --release --locked -j 2 -p ppo-check-mods
+
+      - name: Deploy
+        run: |
+          out="$RUNNER_TEMP/check-mods"
+          rm -rf "$out" && mkdir -p "$out/seed"
+          cp "$CARGO_TARGET_DIR/release/check-mods" "$out/"
+          cp chk/website/skins/checked*.json "$out/seed/"
+          sudo -n /usr/local/sbin/pp-release check-mods "$out"
+
+      - name: Bound the build cache
+        if: always()
+        run: |
+          size=$(du -sm "$CARGO_TARGET_DIR" 2>/dev/null | cut -f1 || echo 0)
+          echo "target dir: ${size} MB"
+          if [ "${size:-0}" -gt 3000 ]; then rm -rf "$CARGO_TARGET_DIR"; echo "cleared"; fi
+          rm -rf "$RUNNER_TEMP/check-mods"

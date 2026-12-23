@@ -16,6 +16,9 @@
 #                                      in updates/launcher/ and the stable names in downloads/
 #   sudo pp-release pplus DIR          publish the older Project+ releases' files for replays
 #                                      (tools/pplus_packs/make_packs.py's output) to updates/pplus/
+#   sudo pp-release check-mods DIR     install the daily check of GameBanana's mods (check-mods and
+#                                      seed/*.json from DIR) into /opt/pp-check-mods and start it;
+#                                      nothing happens when the program is the installed one
 #   pp-release list                    releases; the active one is marked with *
 #
 # DIR must be under one of SOURCE_ROOTS. Files are read from DIR with the CALLER's own
@@ -32,6 +35,7 @@ SOURCE_ROOTS=(/home/brawlrunner/actions-runner/_work /home/debian)
 KEEP_RELEASES=3        # server releases kept by deploy: the active, the previous and 1 more
 KEEP_CLIENT=3          # launcher versions kept in updates/launcher
 MAX_BIN=$((200 << 20)) # per server binary
+CHECK_MODS=/opt/pp-check-mods
 MAX_SITE=$((200 << 20))
 MAX_CLIENT=$((1536 << 20))
 
@@ -225,7 +229,13 @@ publish_website() { # dir
   find "$new" -type d -exec chmod 0755 {} +
   find "$new" -type f -exec chmod 0644 {} +
   install -d -m 0755 "$WWW"
-  rsync -rlt --delete --delay-updates --exclude=/downloads/ --exclude=/updates/ "$new/" "$WWW/"
+  # The lists of checked mods the daily check publishes are newer than the ones in git: those are
+  # only for lists it has not published yet.
+  local own=() f
+  if [ -x "$CHECK_MODS/check-mods" ]; then
+    for f in "$WWW"/skins/checked*.json; do [ -f "$f" ] && own+=("--exclude=/skins/$(basename "$f")"); done
+  fi
+  rsync -rlt --delete --delay-updates --exclude=/downloads/ --exclude=/updates/ "${own[@]}" "$new/" "$WWW/"
   chown root:root "$WWW"
   echo "published website from $src ($(find "$new" -type f | wc -l) files)"
 }
@@ -418,6 +428,39 @@ print(hashlib.sha256(b).hexdigest())' "$f") ||
   echo "published the Project+ versions index, ${#names[@]} blobs ($count new) from $src"
 }
 
+# ---- the daily check of GameBanana's mods ----------------------------------------------------
+
+# check-mods (launcher/src-tauri/crates/check_mods) and seed/, the lists in git, which it starts from
+# when its rules are new. pp-check-mods.service runs it; docs/design/skins-library.md §4.2.
+publish_check_mods() { # dir
+  local src n
+  src=$(source_dir "$1")
+  systemctl cat pp-check-mods.service >/dev/null 2>&1 || die "pp-check-mods.service is not installed (server/deploy/README.md)"
+  new_stage
+  stage_file "$src" check-mods "$MAX_BIN"
+  is_elf_x64 "$STAGE/check-mods" || die "check-mods is not an x86-64 ELF binary"
+  mapfile -t names < <(as_caller find "$src/seed" -maxdepth 1 -type f -printf '%f\n' | sort)
+  install -d -m 0700 "$STAGE/seed"
+  for n in "${names[@]}"; do
+    [[ "$n" =~ ^checked(-[a-z]+)?\.json$ ]] || die "unexpected file seed/$n"
+    stage_file "$src" "seed/$n" $((4 << 20))
+  done
+  if cmp -s "$STAGE/check-mods" "$CHECK_MODS/check-mods"; then
+    echo "unchanged: check-mods equals the installed one; nothing to do"
+    return 0
+  fi
+  install -d -m 0755 "$CHECK_MODS" "$CHECK_MODS/seed"
+  for n in "${names[@]}"; do
+    install -m 0644 "$STAGE/seed/$n" "$CHECK_MODS/seed/.$n.tmp"
+    mv -f "$CHECK_MODS/seed/.$n.tmp" "$CHECK_MODS/seed/$n"
+  done
+  install -m 0755 "$STAGE/check-mods" "$CHECK_MODS/.check-mods.tmp"
+  mv -f "$CHECK_MODS/.check-mods.tmp" "$CHECK_MODS/check-mods"
+  # A run under way goes on where it was, with the new checks.
+  systemctl restart --no-block pp-check-mods.service
+  echo "installed check-mods from $src; journalctl -u pp-check-mods has its run"
+}
+
 lock() { exec 9>/run/pp-release.lock; flock -w 600 9 || die "another pp-release is running"; }
 
 case "${1:-}" in
@@ -462,6 +505,10 @@ pplus)
   need_root; lock
   publish_pplus "${2:?DIR}"
   ;;
+check-mods)
+  need_root; lock
+  publish_check_mods "${2:?DIR}"
+  ;;
 list)
   cur=$(readlink "$ROOT/bin" 2>/dev/null || true)
   for d in "$REL"/*/; do
@@ -470,7 +517,7 @@ list)
   done
   ;;
 *)
-  sed -n '4,24p' "$0"
+  sed -n '4,27p' "$0"
   exit 2
   ;;
 esac

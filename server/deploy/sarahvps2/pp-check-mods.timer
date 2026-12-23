@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily check of GameBanana's mods
+
+[Timer]
+OnCalendar=*-*-* 09:20:00 UTC
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

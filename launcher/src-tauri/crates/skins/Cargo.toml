@@ -39,7 +39,5 @@ skin_check = { path = "../skin_check" }
 ppo-mod-pack = { path = "../mod_pack" }
 
 [dev-dependencies]
-# examples/check_mods.rs: GameBanana says each file's MD5.
-md-5 = "0.11"
 skin_check = { path = "../skin_check", features = ["fixtures"] }
 tokio = { workspace = true, features = ["test-util"] }

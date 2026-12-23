@@ -142,9 +142,9 @@ pictures (in one column, under the costumes), where nothing moves when it arrive
 
 ### 4.2 Checked ahead (`checked.rs`)
 
-The Install list says which mods work before one is opened: `examples/check_mods.rs` puts every fighter skin on
-GameBanana through the launcher's own checks and writes what it found to `website/skins/checked.json`, which
-the website serves. Only the results are kept: a download stays in memory, and what the check unpacks is
+The Install list says which mods work before one is opened: `crates/check_mods` puts every fighter skin on
+GameBanana through the launcher's own checks, daily on the server, and writes what it found to
+`/skins/checked.json` on the website (`website/skins/checked.json` is the copy in git). Only the results are kept: a download stays in memory, and what the check unpacks is
 deleted before the next mod.
 
 - **An entry** (one line a mod) has the file's number on GameBanana, its MD5 (the download must have it), the
@@ -163,12 +163,34 @@ deleted before the next mod.
   what staging has, where nothing serves the website.
 - Opening and installing a mod runs the checks as before (§4.1): the list decides only what is shown.
 
-To bring it up to date (new and changed mods only; a stopped run goes on where it was):
+**On the server** (`server/deploy/sarahvps2/pp-check-mods.service`, its timer, `pp-check-mods-publish`): about 09:20
+UTC each day, and at once when a push brings another build of the checker (`.github/workflows/check-mods.yml`,
+`pp-release check-mods`).
+
+- A day's run looks at new and changed mods only. **A build with other checks looks at all of them again**: the
+  state beside the list says what each mod was checked with, a hash of the checks' source (`build.rs`: the files listed
+  there, without comments and tests) and the Project+ release. A change of what those files don't hold (which file of a mod is
+  taken, how a verdict is counted) needs a new `CHECK_RULES`.
+- With new `CHECK_RULES` it starts from the list in git, which came with them, instead of its own.
+- Nothing piles up: a download stays in memory, what a check unpacks goes to a folder in memory that systemd deletes
+  when the run ends, and on disk are the lists, their state, one Project+ card (2 GB, fetched from the release the
+  launcher pins; the old one is deleted) and the disc's costume files (270 MB).
+- The mods are strangers' files: it runs as a user of its own, without the game servers' files, the database or
+  any address of the machine's networks. Each mod is checked in a process of its own with 4 minutes; one that crashes or hangs its check
+  three days in a row is left alone, without an entry, until it changes. The list goes on the website through a step that checks its shape, and only
+  when it has at least four fifths of the live one's mods.
+- A website deploy leaves the published lists alone.
+
+`journalctl -u pp-check-mods` has what it did. Another kind of mod is another `Kind` in `check_mods/src/main.rs`
+(its listing, its check, its rules), with a list of its own.
+
+**By hand**, for the list in git, which a launcher is built with and which new `CHECK_RULES` need (a stopped run goes on
+where it was):
 
     cd launcher/src-tauri
-    cargo run --release -p ppo-skins --example check_mods -- ../../website/skins/checked.json <P+ sd.raw> <extracted disc>
+    cargo run --release -p ppo-check-mods -- --lists ../../website/skins --card <P+ sd.raw> --disc <extracted disc>
 
-then commit the file; the website's deploy publishes it. Numbers: §11.3.
+(`--downloads 8 --checks 6` on a PC with cores to spare.) Numbers: §11.3.
 
 ### 4.3 Cards another tool changed (`stock.rs`)
 

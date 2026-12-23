@@ -1,0 +1,23 @@
+[package]
+name = "ppo-check-mods"
+description = "Checks GameBanana's mods ahead with the launcher's own checks and writes the lists its pages read (docs/design/skins-library.md §4.2); a daily task on the server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "check-mods"
+path = "src/main.rs"
+
+[dependencies]
+ppo-skins = { path = "../skins" }
+ppo-mod-pack = { path = "../mod_pack" }
+# The Project+ release the launcher installs, and its card read out of the release's zip.
+ppo-dolphin-install = { path = "../dolphin_install" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-std"] }
+# GameBanana says each file's MD5.
+md-5 = "0.11"

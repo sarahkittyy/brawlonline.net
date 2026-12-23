@@ -3814,6 +3814,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ppo-check-mods"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "md-5",
+ "ppo-dolphin-install",
+ "ppo-mod-pack",
+ "ppo-skins",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "ppo-common"
 version = "0.1.0"
 dependencies = [
@@ -4205,7 +4219,6 @@ dependencies = [
  "crc32fast",
  "flate2",
  "futures",
- "md-5",
  "mozjpeg",
  "png",
  "ppo-brawl-assets",

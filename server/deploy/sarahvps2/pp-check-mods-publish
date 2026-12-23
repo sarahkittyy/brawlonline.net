@@ -1,0 +1,47 @@
+#!/bin/bash
+# Installs the finished lists of checked mods (pp-check-mods.service) on the website, each only when it
+# is a list of the right shape: the program that wrote them reads strangers' files.
+# Installed to /usr/local/sbin/pp-check-mods-publish (root:root 0755).
+set -euo pipefail
+umask 022
+READY=/var/lib/pp-check-mods/state/ready
+WWW=/var/www/brawlonline/skins
+MAX=$((4 << 20))
+
+tmp=$(mktemp -d /var/tmp/pp-check-mods.XXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+status=0
+for name in $(runuser -u ppcheck -- ls -1 "$READY" 2>/dev/null || true); do
+  [[ "$name" =~ ^checked(-[a-z]+)?\.json$ ]] || continue
+  # Read as the checker's user, so a link there shows nothing root can read and it can't.
+  runuser -u ppcheck -- head -c $((MAX + 1)) -- "$READY/$name" >"$tmp/$name" || { status=1; continue; }
+  if ! python3 -I - "$tmp/$name" "$WWW/$name" "$MAX" <<'PY'
+import json, os, re, sys
+new, live, most = sys.argv[1], sys.argv[2], int(sys.argv[3])
+assert os.path.getsize(new) <= most, "too large"
+got = json.load(open(new, encoding="utf-8"))
+num = lambda v: type(v) is int and 0 <= v < 2**53
+assert set(got) == {"v", "rules", "mods"} and num(got["v"]) and num(got["rules"]), "not a list"
+for mod, e in got["mods"].items():
+    assert re.fullmatch(r"[0-9]{1,12}", mod), "a mod's number"
+    assert set(e) == {"file", "md5", "updated", "costumes", "online", "offline"}, "an entry's keys"
+    assert re.fullmatch(r"[0-9a-f]{0,32}", e["md5"]) and all(num(v) for k, v in e.items() if k != "md5"), "an entry"
+if os.path.exists(live):
+    had = len(json.load(open(live, encoding="utf-8"))["mods"])
+    assert len(got["mods"]) * 5 >= had * 4, f"{len(got['mods'])} mods, {had} are live"
+PY
+  then
+    echo "$name is not published" >&2
+    status=1
+    continue
+  fi
+  if cmp -s "$tmp/$name" "$WWW/$name"; then
+    echo "$name: unchanged"
+    continue
+  fi
+  install -d -m 0755 "$WWW"
+  install -m 0644 "$tmp/$name" "$WWW/.$name.tmp"
+  mv -f "$WWW/.$name.tmp" "$WWW/$name"
+  echo "$name: published"
+done
+exit $status
