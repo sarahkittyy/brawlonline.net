@@ -174,12 +174,32 @@ pub enum PlaceError {
     Full,
 }
 
+/// The folders of a fighter's files that go by the costume's number: its own and its partners'.
+fn folders_of(kind: u32) -> impl Iterator<Item = &'static str> {
+    by_kind(kind).into_iter().flat_map(|f| std::iter::once(f.folder).chain(f.partners.iter().map(|p| p.0)))
+}
+
+/// The files a skin needs of the model beside the body (Peach's parasol and Toad, Link's hookshot), out of its
+/// fighter's `names`: which one to copy, and as what. The game asks for the costume's number, or for the first
+/// of its ten, and waits for good when there is none.
+fn beside_body(names: &[String], fighter: &str, p: &Placement) -> Vec<(String, String)> {
+    let have = numbered(names, &format!("{fighter}Etc"));
+    let like = [p.base_no, p.base_no / 10 * 10].iter().find_map(|no| have.iter().find(|n| n.0 == *no));
+    let Some((_, from)) = like.or_else(|| have.first()) else { return Vec::new() };
+    let stem = &from[..from.len() - 6];
+    let wanted = BTreeSet::from([p.file_no, p.file_no / 10 * 10]).into_iter().filter(|no| !have.iter().any(|n| n.0 == *no));
+    wanted.map(|no| (from.clone(), format!("{stem}{no:02}.pac"))).collect()
+}
+
 /// Places `requests` (in order: the earlier keeps its slot) on the card.
 pub fn place(
     fighters: &BTreeMap<u32, CardFighter>,
     requests: &[SlotRequest],
 ) -> Vec<(String, Result<Placement, PlaceError>)> {
     let mut next: BTreeMap<u32, (usize, BTreeSet<u32>)> = BTreeMap::new();
+    // The numbers given out, by folder: a skin's go to its partner's files too, so a Samus skin and a Zero
+    // Suit Samus skin can't have the same one.
+    let mut given: BTreeMap<&str, BTreeSet<u32>> = BTreeMap::new();
     let mut out = Vec::new();
     let mut placed = 0;
     for r in requests {
@@ -198,10 +218,13 @@ pub fn place(
         let (colour, base_no) = card.list[base_slot as usize];
         let file_no = candidate_numbers(r.kind, u32::from(base_no))
             .into_iter()
-            .find(|n| !used.contains(n));
+            .find(|n| !used.contains(n) && !folders_of(r.kind).any(|f| given.get(f).is_some_and(|g| g.contains(n))));
         match file_no {
             Some(file_no) if *count < MAX_SLOTS && placed < MAX_SKINS_ON => {
                 placed += 1;
+                for folder in folders_of(r.kind) {
+                    given.entry(folder).or_default().insert(file_no);
+                }
                 if r.kind as u8 == GAME_WATCH {
                     used.extend(gw_numbers(gw_range(file_no)));
                 } else {
@@ -441,6 +464,13 @@ pub fn overlay_files(
                     });
                 }
             }
+            let own_dir = fighter_dir(root, f.folder);
+            for (from, to) in beside_body(&file_names(vol, &own_dir), f.name, p) {
+                let path = format!("{own_dir}/{to}");
+                if !files.iter().any(|x| x.path == path) {
+                    files.push(CardFile { path, data: read(&format!("{own_dir}/{from}"))? });
+                }
+            }
             let hats = numbered(&kirby, &format!("Kirby{}", f.name));
             if let Some((_, from)) = hats
                 .iter()
@@ -635,6 +665,28 @@ mod tests {
         assert_eq!(out[0].1.as_ref().unwrap().file_no, 30);
         assert_eq!(out[1].1.as_ref().unwrap().file_no, 40);
         assert_eq!(out[2].1, Err(PlaceError::Full));
+    }
+
+    #[test]
+    fn fighters_that_share_files_never_share_a_number() {
+        // Samus and Zero Suit Samus: each one's skin has files in the other's folder.
+        let fighters: BTreeMap<u32, CardFighter> = [0x03, 0x04].map(|k| (k, fighter(k, &[(0, 0)], &[]))).into();
+        let out = place(&fighters, &[req("a", 0x03, 0), req("b", 0x04, 0), req("c", 0x03, 0)]);
+        let numbers: BTreeSet<u32> = out.iter().map(|(_, p)| p.as_ref().unwrap().file_no).collect();
+        assert_eq!(numbers.len(), 3, "{out:?}");
+    }
+
+    #[test]
+    fn a_skin_has_the_model_beside_the_body_under_its_number() {
+        let names = ["FitPeach00.pac", "FitPeachEtc00.pac", "FitPeachEtc03.pac"].map(String::from);
+        let placed = |base_no, file_no| Placement { base_no, file_no, ..place(&[(0, fighter(0, &[(0, 0)], &[]))].into(), &[req("a", 0, 0)])[0].1.clone().unwrap() };
+        let copies = |base_no, file_no| {
+            beside_body(&names, "Peach", &placed(base_no, file_no)).into_iter().map(|(from, to)| format!("{from} > {to}")).collect::<Vec<_>>()
+        };
+        assert_eq!(copies(3, 52), ["FitPeachEtc03.pac > FitPeachEtc50.pac", "FitPeachEtc03.pac > FitPeachEtc52.pac"]);
+        // (One without its own has the first of its ten.)
+        assert_eq!(copies(5, 7), ["FitPeachEtc00.pac > FitPeachEtc07.pac"]);
+        assert!(beside_body(&names, "Mario", &placed(0, 50)).is_empty());
     }
 
     #[test]
