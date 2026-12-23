@@ -182,6 +182,9 @@ export const ipc_gameSwitchRequest = makeEndpoint.main(
 /** Closes the netplay game for that switch (as for a Brawlback match). */
 export const ipc_closeNetplayForSwitch = makeEndpoint.main("closeNetplayForSwitch", <EmptyPayload>_, <SuccessPayload>_);
 
+/** Whether the netplay game's window is the one in front (game-status.json `focused`), or null when it doesn't say. */
+export const ipc_netplayFocused = makeEndpoint.main("netplayFocused", <EmptyPayload>_, <{ focused: boolean | null }>_);
+
 /** A room in the list was clicked while the game may be running (docs/rooms-protocol.md). */
 export const ipc_joinRoomInGame = makeEndpoint.main(
   "joinRoomInGame",

@@ -1,7 +1,8 @@
 import type { SocialState } from "@social/types";
+import log from "electron-log";
 
 import { useAccount } from "@/lib/hooks/use_account";
-import { matchAlert } from "@/lib/social/match_alert";
+import { awayFromGame, matchAlert } from "@/lib/social/match_alert";
 import { installSavedTabs } from "@/lib/social/saved_tabs";
 import { playSound } from "@/lib/social/sounds";
 import { useSocial } from "@/lib/social/use_social";
@@ -9,8 +10,8 @@ import { useSocial } from "@/lib/social/use_social";
 /**
  * The launcher's social connection follows the logged-in account (once online play is set up);
  * a message opens its player's tab (collapsed, flashing) and, with the bell on, a message or an
- * invite plays its sound, and so do a match found and a player joining the player's room
- * (match_alert.ts). Invite answers and toasts are handled by SocialRoot, which has the
+ * invite plays its sound, and so do, while the game isn't focused, a match found and a player joining
+ * the player's room (match_alert.ts). Invite answers and toasts are handled by SocialRoot, which has the
  * services' hooks. The chat tabs are remembered per account across restarts (saved_tabs.ts).
  */
 export function installSocialListeners() {
@@ -46,8 +47,15 @@ export function installSocialListeners() {
   follow();
 
   useSocial.subscribe((now, before) => {
-    if (now.state !== before.state && matchAlert(before.state, now.state)) {
-      playSound("match-found");
+    const sound = now.state === before.state ? null : matchAlert(before.state, now.state);
+    if (sound) {
+      awayFromGame(window.launcher.dolphin.netplayFocused, document.hasFocus())
+        .then((away) => {
+          if (away) {
+            playSound(sound);
+          }
+        })
+        .catch(log.warn);
     }
   });
 

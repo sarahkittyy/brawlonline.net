@@ -258,7 +258,7 @@ const fn sound_both(sound: &'static str) -> [SoundCandidate; 2] {
     [SoundCandidate { origin: Origin::Sd, sound }, SoundCandidate { origin: Origin::Disc, sound }]
 }
 
-pub const SOUND_ROLES: [SoundRole; 3] = [
+pub const SOUND_ROLES: [SoundRole; 4] = [
     SoundRole {
         role: "chat-message",
         description: concat!(
@@ -281,11 +281,20 @@ pub const SOUND_ROLES: [SoundRole; 3] = [
         role: "match-found",
         description: concat!(
             "The siren under Brawl's \"Challenger Approaching\" screen, snd_se_Dispay_challenger_siren in snd_group_menu ",
-            "(ADPCM 16000 Hz, about 4.4 s; P+ keeps it as it is). Played when a search finds a match or a player joins ",
-            "the player's room (bug report #950).",
+            "(ADPCM 16000 Hz, about 4.4 s; P+ keeps it as it is). Played when a search finds a match while the game ",
+            "isn't focused (bug report #950).",
         ),
         optional: false,
         candidates: sound_both("snd_se_Dispay_challenger_siren"),
+    },
+    SoundRole {
+        role: "room-joined",
+        description: concat!(
+            "Brawl's Wi-Fi \"connected\" jingle, snd_se_menu_wifi_connect_success in snd_group_menu (ADPCM 24000 Hz, about ",
+            "0.8 s; P+ keeps it as it is). Played when a player joins the player's room while the game isn't focused.",
+        ),
+        optional: false,
+        candidates: sound_both("snd_se_menu_wifi_connect_success"),
     },
 ];
 

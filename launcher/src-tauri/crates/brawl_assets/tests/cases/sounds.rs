@@ -40,7 +40,7 @@ fn ramp(n: i32, step: i32) -> Vec<i16> {
     (0..n).map(|i| (i * step) as i16).collect()
 }
 
-/// Group 0 holds the invite and match-found sounds, group 1 the chat sound (as the disc's joucyu and Fox groups do).
+/// Group 0 holds the invite, match-found and room-joined sounds, group 1 the chat sound (as the disc's joucyu and Fox groups do).
 fn make_archive() -> Vec<u8> {
     let common = pcm_rwsd(&ramp(3200, 3), 32000); // 100 ms
     let fox = pcm_rwsd(&ramp(640, -5), 32000); // 20 ms
@@ -55,6 +55,7 @@ fn make_archive() -> Vec<u8> {
             sound(sound_name("invite"), 0),
             sound(sound_name("chat-message"), 1),
             sound(sound_name("match-found"), 0),
+            sound(sound_name("room-joined"), 0),
         ],
         &[group("snd_group_joucyu", 0, common), group("snd_group_chara_Fox", 1, fox)],
     )
@@ -124,6 +125,14 @@ fn writes_sounds_role_wav_from_the_disc_and_records_them_in_the_manifest() {
                 "soundId": 3,
                 "source": BRSAR_FILE,
             },
+            "room-joined": {
+                "file": "sounds/room-joined.wav",
+                "origin": "disc",
+                "durationMs": 100,
+                "sound": sound_name("room-joined"),
+                "soundId": 4,
+                "source": BRSAR_FILE,
+            },
         })
     );
     let wav = decode_wav(&read(&cache_dir, &["sounds", "invite.wav"])).unwrap();
@@ -170,7 +179,7 @@ fn records_missing_sounds_without_failing_the_extraction() {
     let mut disc = DiscFolderSource::open(&text(&root)).unwrap();
     let manifest = run_extraction(&mut disc, None, RunOptions::new(&text(&tmp.join("c4")))).unwrap();
     ppo_common::assert_json_eq!(manifest["sounds"], json!({}));
-    for wanted in ["sound:chat-message", "sound:invite", "sound:match-found"] {
+    for wanted in ["sound:chat-message", "sound:invite", "sound:match-found", "sound:room-joined"] {
         assert!(manifest.missing().contains(&wanted), "{wanted}");
     }
 }
@@ -194,7 +203,7 @@ fn fills_the_sounds_into_a_cache_extracted_before_they_existed() {
     assert_eq!(filled["extractedAt"], "2026-10-01T00:00:00.000Z");
     let mut roles: Vec<&String> = filled["sounds"].as_object().unwrap().keys().collect();
     roles.sort();
-    assert_eq!(roles, ["chat-message", "invite", "match-found"]);
+    assert_eq!(roles, ["chat-message", "invite", "match-found", "room-joined"]);
     assert!(tmp.join("cache5").join("sounds").join("chat-message.wav").exists());
     assert_eq!(read_manifest(&cache_dir).as_ref(), Some(&filled));
     // Already filled: nothing to do.
@@ -232,7 +241,7 @@ fn extracts_again_a_sound_the_catalog_has_replaced_since_the_chat_sound_was_braw
 fn does_not_count_a_sound_recorded_missing_as_outdated_but_does_count_a_role_added_since() {
     let outdated = |manifest: Value| sounds_outdated(manifest.as_object().unwrap()).unwrap();
     let invite = json!({ "sound": sound_name("invite") });
-    let missing = json!(["sound:chat-message", "sound:match-found"]);
+    let missing = json!(["sound:chat-message", "sound:match-found", "sound:room-joined"]);
     assert!(!outdated(json!({ "sounds": { "invite": invite }, "missing": missing })));
     assert!(outdated(json!({ "sounds": { "invite": invite }, "missing": [] })));
     assert!(outdated(json!({ "missing": [] })));

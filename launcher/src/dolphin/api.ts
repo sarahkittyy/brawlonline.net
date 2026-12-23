@@ -24,6 +24,7 @@ import {
   ipc_joinRoomInGame,
   ipc_launchNetplayDolphin,
   ipc_moveMainFolder,
+  ipc_netplayFocused,
   ipc_openDolphinSettingsFolder,
   ipc_playHighlights,
   ipc_preparePPlusRelease,
@@ -171,6 +172,10 @@ const dolphinApi: DolphinService = {
   },
   async closeNetplayForSwitch() {
     await ipc_closeNetplayForSwitch.renderer!.trigger({});
+  },
+  async netplayFocused() {
+    const { result } = await ipc_netplayFocused.renderer!.trigger({});
+    return result.focused;
   },
   async joinRoomInGame(code: string, ruleset?: string, isPrivate?: boolean) {
     const { result } = await ipc_joinRoomInGame.renderer!.trigger({ code, ruleset, isPrivate });

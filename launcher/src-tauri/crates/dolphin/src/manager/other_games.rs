@@ -395,6 +395,18 @@ impl DolphinManager {
         Some(GameSwitchRequest { game_id, mode: mode.to_owned(), at: at.to_owned() })
     }
 
+    /// Whether the netplay game's window is the one in front (game-status.json `focused`): false with no game open,
+    /// `None` when the open one doesn't say (one still starting, or from before the field).
+    pub async fn netplay_focused(&self) -> Option<bool> {
+        if !self.is_netplay_running() {
+            return Some(false);
+        }
+        match read_game_status(&self.netplay_online_dir(), now_ms()).await {
+            StatusRead::Fresh { status } => status.focused(),
+            _ => None,
+        }
+    }
+
     /// Game `id` (mm's) ready to play online as Play would set it up: its card with the online plugin, its boot file and
     /// its build key, and the Dolphin settings a build with its own launcher boots with (a game switch can boot it in the
     /// open Dolphin, so they are written ahead). `None` when it is not installed. `shown` false for the snapshots made
