@@ -66,6 +66,7 @@ struct Shown
 {
   int css_slot = -1;  // the CSS slot of this machine that has its portrait, -1 no skin
   u8 marker = 0;      // the marker slot of its file for the match; 0: the costume itself shows it here
+  u8 look = 0;        // the slot that skin has in skins.json: two players with the same one look the same here
 };
 
 // The plugin's key of a skin's pictures (SKINS picsWant): this flag | the fighter's kind << 8 | the
@@ -82,6 +83,9 @@ std::string IdsForPick(u8 kind, u8 costume, u8 own_slot);
 // lock-in's, a stock one), or nullopt: not on here. The skeleton must be that costume's: it is when
 // the file is the very same, or this machine's stands for the same costume.
 std::optional<Shown> Find(u8 kind, u8 costume, const std::string& ids);
+// The look (Shown) of whoever plays fighter `kind` in the stock costume `costume` here: that of the skin in its
+// place, 0 none.
+u8 LookOfCostume(u8 kind, u8 costume);
 // The pictures file of `key` (OWN_PICTURES | kind << 8 | an own slot), "" when there is none.
 std::string PicturesFor(u32 key);
 }  // namespace Online::Skins

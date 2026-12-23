@@ -169,20 +169,27 @@ def roles(players: Sequence[Any]) -> tuple:
 
 # Colour clash (PPOnline online_match.cpp): in port order, each player with the same character and
 # costume as an earlier one gets the next of Brawl's team-battle shades, in Slippi's order (lighter,
-# darker, grey).
+# darker, grey). So does one who wears the same skin on that machine (SKINS looks), whatever the costumes:
+# each gets the first shade no earlier player they clash with has.
 SHADES = (0, 3, 1, 2)
 SHADE_SUB_COLOR = {1: "00000080", 2: "80808080", 3: "ffffff80"}
 
 
-def expected_shades(setup: B.MatchSetup) -> List[int]:
-    seen: List[tuple] = []
-    out = []
-    for pl in setup.players[:setup.num_players]:
-        key = (pl.character, pl.color)
-        out.append(SHADES[seen.count(key)] if pl.present else 0)
-        if pl.present:
-            seen.append(key)
+def expected_shades(setup: B.MatchSetup, looks: Sequence[int] = (0, 0, 0, 0)) -> List[int]:
+    out: List[int] = []
+    players = setup.players[:setup.num_players]
+    for i, pl in enumerate(players):
+        taken = {out[j] for j, q in enumerate(players[:i])
+                 if pl.present and q.present and pl.character == q.character
+                 and (pl.color == q.color or (looks[i] and looks[i] == looks[j]))}
+        out.append(next(s for s in SHADES if s not in taken))
     return out
+
+
+def skin_looks(c: Any) -> List[int]:
+    """SKINS looks: the skin each port shows on this machine, 0 none (an older plugin: none)."""
+    skins = ppom.read_skins(c, ppom.find_block(c))
+    return skins["looks"] if skins else [0, 0, 0, 0]
 
 
 def anyone_picks(players: Sequence[Any]) -> bool:
@@ -237,9 +244,9 @@ def play_game(players: Sequence[Any], game: int, timeout: float = 900,
     assert setups[0] == setups[1], ("the two games set up different matches", setups)
     assert rep["setup_hash"][0] == rep["setup_hash"][1], rep
     assert len({s["match_index"] for s in st}) == 1, rep
-    want = expected_shades(setups[0])
+    wants = [expected_shades(setups[0], skin_looks(p.c)) for p in (host, join)]
     rep["shades"] = [B.read_shades(p.c.read_mem) for p in (host, join)]
-    for got in rep["shades"]:
+    for want, got in zip(wants, rep["shades"]):
         assert got["init"][:len(want)] == want, ("colour clash shades", want, rep["shades"])
         for port, shade in enumerate(want):
             if port in got["sub"]:
@@ -247,7 +254,7 @@ def play_game(players: Sequence[Any], game: int, timeout: float = 900,
     for p in players:
         p.c.call("game_pads", record=True)
         p.shot(f"g{game}-match")
-    log(f"game {game}: running on both, stage {rep['stage']:#x}, host {host.name}, shades {want}")
+    log(f"game {game}: running on both, stage {rep['stage']:#x}, host {host.name}, shades {wants}")
     F._macro = _gentle_macro()
     seats = [F.Seat(host.c, 0, 0, "H"), F.Seat(join.c, 1, 0, "J")]
     stop_flag = threading.Event()

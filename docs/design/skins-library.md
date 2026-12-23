@@ -595,13 +595,18 @@ in whichever slot it has it there. A player without it sees the stock costume, a
   in the replay. In a room or a 2v2 party `room-ready` and the room's state carry `skin` (docs/rooms-protocol.md), for the
   coin too, before anyone readies. mm only passes it on, and leaves it out where the pick is hidden (a set's blind game
   1). Older games and servers ignore these keys and show the stock costume.
-- **In the game.** GameBridge writes two bytes a port into SKINS: `panels`, 1 + this machine's CSS slot with the skin's
+- **In the game.** GameBridge writes these bytes for each port into SKINS: `panels`, 1 + this machine's CSS slot with the skin's
   portrait (the room's and 2v2's panels, the stage select's cards), and `ports`, the slot of its marker file for the
   match. The plugin lends that port the marker's tag record, as it does the player's own, and asks for the skin's
   battle portrait and stock icons.
 - **Both can pick it.** Brawl's X / Y step over a costume another panel shows. The plugin lets them stop on a skin's
   slot (`cssNextCostumeTaken`), or a player whose friend has the skin on could not. In the match the later port gets
   the shade of two players in one costume.
+- **Two players who look the same.** One skin can be on two different costumes: an extra costume for the one, in the
+  place of a costume for the other, or in the place of two costumes here. GameBridge writes which skin each port shows
+  on this machine (SKINS `looks`, this player's port too), and `online_match.cpp` shades the later port when two have
+  the same one, as for one costume. This shade is the machine's own: where the two players are in different
+  costumes, neither is shaded. It is for drawing alone, and the match setup the machines compare leaves it out.
 - **A skin in the place of a costume** has its file on the card under a marker too, with a slot number from 0x80 that no CSS slot
   has, for a player who has the skin as an extra costume.
 - **Not shown:** on RANDOM, with P+'s alt costumes, and in team colours that give the player another costume.

@@ -3,7 +3,9 @@ goes from one machine to the other: a lock-in carries what the skin is known by,
 its own copy, in whichever CSS slot (or costume's place) it has it.
 
 - test_unranked: both players in the skin. `extra`: in another slot on each machine; `replaced`: on B in
-  the place of a costume; `different`: each has another skin in the same slot, and sees none on the other.
+  the place of a costume; `different`: each has another skin in the same slot, and sees none on the other;
+  `one_side`: only B has it, in the place of both players' costumes, which are two others on A. Two who look the
+  same are told apart by the colour clash's shade, on the machine where they do.
 - test_room: the skin's portrait on the other player's panel, before and after they ready.
 - test_ranked_stage_select: its portrait on both players' cards.
 - test_twos: on the panels before the game and in it, on the two machines that have it and not on the others.
@@ -47,6 +49,7 @@ ART = ARTIFACTS / "skins-shared"
 CSS = "scSelctCharacter"
 BASE = 1                                 # the stock slot the extra ones stand for
 A_SLOT, B_SLOT = 3, 4                    # the skin's CSS slot on each machine
+PLAIN = 2                                # another stock costume
 REPLACED, MARKER = 6, 0x80               # the costume it takes the place of, and its marker's slot
 SKIN, OTHER = "0a1b2c3d4e5f", "ffeeddccbbaa"
 
@@ -55,8 +58,8 @@ def own(slot: int, ids: str = SKIN) -> dict[str, Any]:
     return {"own": [{"kind": FOX_KIND, "slot": slot, "baseSlot": BASE, "online": True, "ids": ids}]}
 
 
-def replaced(ids: str = SKIN) -> dict[str, Any]:
-    return {"own": [], "replaced": [{"kind": FOX_KIND, "slot": MARKER, "costumes": [REPLACED], "ids": ids}]}
+def replaced(ids: str = SKIN, *more: int) -> dict[str, Any]:
+    return {"own": [], "replaced": [{"kind": FOX_KIND, "slot": MARKER, "costumes": [REPLACED, *more], "ids": ids}]}
 
 
 def set_up(skins: dict[str, Any] | None) -> Callable[[Path], None] | None:
@@ -115,19 +118,20 @@ def running(gs: list[Game]) -> None:
                       for g in gs), 240, "the fight on all")
 
 
-@pytest.mark.parametrize("case", ["extra", "replaced", "different"])
+@pytest.mark.parametrize("case", ["extra", "replaced", "different", "one_side"])
 def test_unranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, case: str) -> None:
     test = f"skins-shared/unranked-{case}"
     on_b, b_slot = {"extra": (own(B_SLOT), B_SLOT), "replaced": (replaced(), REPLACED),
-                    "different": (own(A_SLOT, OTHER), A_SLOT)}[case]
+                    "different": (own(A_SLOT, OTHER), A_SLOT), "one_side": (replaced(SKIN, PLAIN), REPLACED)}[case]
+    on_a, a_slot = (None, PLAIN) if case == "one_side" else (own(A_SLOT), A_SLOT)
     ua, ub = backend.create_user("ssha", "SSHA"), backend.create_user("sshb", "SSHB")
-    a = _boot(dolphin, "ssh-a", backend, ua, gpu_backend, test, "gameplay", before_launch=set_up(own(A_SLOT)))
+    a = _boot(dolphin, "ssh-a", backend, ua, gpu_backend, test, "gameplay", before_launch=set_up(on_a))
     b = _boot(dolphin, "ssh-b", backend, ub, gpu_backend, test, "gameplay", before_launch=set_up(on_b))
     _both(a.to_main_menu, b.to_main_menu)
     _both(a.to_online_page, b.to_online_page)
     _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
     short_rules(a, b)
-    fox_in(a, A_SLOT)
+    fox_in(a, a_slot)
     fox_in(b, b_slot)
     _search(a, 1)
     _search(b, 1)
@@ -143,7 +147,12 @@ def test_unranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance
         print(case, "game", game, "A", sa["ports"], marked(a), "B", sb["ports"], marked(b))
         for g in (a, b):
             g.shot(f"g{game}-match")
-        if case == "different":
+        # The later port is the lighter one wherever the two look the same (play_game checks the fighters' colours).
+        clash = {"extra": (3, 3), "replaced": (3, 3), "different": (3, 3), "one_side": (0, 3)}[case]
+        assert tuple(B.read_shades(g.c.read_mem)["init"][1] for g in (a, b)) == clash, (sa["looks"], sb["looks"])
+        if case == "one_side":
+            assert sa["looks"] == [0] * 4 and sb["looks"] == [MARKER, MARKER, 0, 0], (sa, sb)
+        elif case == "different":
             assert sa["ports"][bport] == sb["ports"][aport] == 0, (sa, sb)
             assert not marked(a)[bport] and not marked(b)[aport]
             assert marked(a)[aport] and marked(b)[bport]

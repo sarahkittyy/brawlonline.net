@@ -1066,7 +1066,10 @@ namespace PPOM {
                                       // select: 1 + this machine's CSS slot with that skin's portrait, 0 none
         u8 ports[SESSION_PLAYERS];    // +0x08 per in-game port, the match: the slot of the marker of
                                       // that skin's file, 0 none (this player's own port: ownSlot)
-        u32 _reserved0[2];    // +0x0C
+        u8 looks[SESSION_PLAYERS];    // +0x0C per in-game port, the match: the skin of this machine's that
+                                      // the port shows here, 0 none: two ports with the same one look the
+                                      // same, whatever their costumes (online_match.cpp, colour clash)
+        u32 _reserved0;       // +0x10
         u8 _reserved1;        // +0x14
         u8 ownSlot;           // +0x15
         u8 count;             // +0x16, entries of map

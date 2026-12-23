@@ -219,20 +219,34 @@ std::optional<Shown> Find(u8 kind, u8 costume, const std::string& ids)
   {
     if (r.kind == kind && SameSkin(r.ids, ids) &&
         std::find(r.costumes.begin(), r.costumes.end(), costume) != r.costumes.end())
-      return Shown{costume, 0};
+      return Shown{costume, 0, r.slot};
   }
   for (const Own& o : s_own)
   {
     if (o.kind == kind && o.online && (SameFile(o.ids, ids) || (o.base_slot == costume && SameSkin(o.ids, ids))))
-      return Shown{o.slot, o.slot};
+      return Shown{o.slot, o.slot, o.slot};
   }
   // (In the place of another costume, whose skeleton it has: only the very same file will do.)
   for (const Replaced& r : s_replaced)
   {
     if (r.kind == kind && SameFile(r.ids, ids))
-      return Shown{r.costumes.front(), r.slot};
+      return Shown{r.costumes.front(), r.slot, r.slot};
   }
   return std::nullopt;
+}
+
+u8 LookOfCostume(u8 kind, u8 costume)
+{
+  if (!ThisGame())
+    return 0;
+  std::lock_guard lk(s_mutex);
+  RefreshLocked();
+  for (const Replaced& r : s_replaced)
+  {
+    if (r.kind == kind && std::find(r.costumes.begin(), r.costumes.end(), costume) != r.costumes.end())
+      return r.slot;
+  }
+  return 0;
 }
 
 std::string PicturesFor(u32 key)

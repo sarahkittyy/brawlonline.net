@@ -746,17 +746,26 @@ namespace OnlineMatch {
         // gives the 2nd Melee's shade 1, which Melee draws lighter, the 3rd shade 2, darker
         // (EXI_DeviceSlippi.cpp). P+'s team battles go darker first: the game gives a character's
         // 2nd, 3rd and 4th fighter 1, 2 and 3, whatever the team (measured 2026-12-11,
-        // harness/tools/nplayer_setup.py look-teams-red3 and look-rainbow-cross). The same SESSION
-        // on both machines gives the same shades. A team battle is left to the game, which shades
-        // over anything written here.
+        // harness/tools/nplayer_setup.py look-teams-red3 and look-rainbow-cross). A team battle is
+        // left to the game, which shades over anything written here.
+        // Two players who look the same on this machine alone clash too: one skin on two costumes
+        // (SKINS looks; the user's, 2026-12-23: the one has it as an extra costume, the other in
+        // the place of a costume). There the shades are this machine's own, as the skin is: they
+        // are for drawing alone, and the setup the machines compare leaves them out. Each player
+        // gets the first shade that no earlier one they clash with has.
         static const u8 SHADES[4] = {0, 3, 1, 2};
+        u8 shadeOf[4] = {0, 0, 0, 0};
         for (int i = 0; i < se.numPlayers && i < 4 && !teams; i++) {
             if (!se.players[i].present) continue;
-            int n = 0;
+            const u8* looks = PPOM::g_block.skins.looks;
+            u32 taken = 0;   // bit k: an earlier one has SHADES[k]
             for (int j = 0; j < i; j++) {
                 if (se.players[j].present && se.players[j].charKind == se.players[i].charKind &&
-                    sameLook(costume, alt, i, j)) n++;
+                    (sameLook(costume, alt, i, j) || (looks[i] && looks[i] == looks[j]))) taken |= 1u << shadeOf[j];
             }
+            int n = 0;
+            while (taken & (1u << n)) n++;   // (at most the three before)
+            shadeOf[i] = (u8)n;
             mm[MM_PLAYERS + i * PLAYER_SIZE + 0x0A] = SHADES[n];
         }
         PPOM::g_block.debug.scratch[11] = ((u32)se.stageKind << 16) |

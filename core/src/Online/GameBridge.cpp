@@ -168,8 +168,9 @@ constexpr u32 H_LAYOUT_OFF = 0x1C, H_LAYOUT_SIZE = 0x1E;
 constexpr u32 H_SKINS_OFF = 0x20, H_SKINS_SIZE = 0x22;
 // Reserved before 2026-12-23 (a plugin from before ignores them): +0x04 panels (per in-game port the CSS slot of this machine that
 // has the portrait of the skin that player has picked, 0 none) and +0x08 ports (per port the marker
-// slot of the skin that player plays the match in, 0 none; this machine's own player's is +0x15).
-constexpr u32 SK_PANELS = 0x04, SK_PORTS = 0x08, SK_OWN_SLOT = 0x15;
+// slot of the skin that player plays the match in, 0 none; this machine's own player's is +0x15), and
+// +0x0C looks (per port, this player's too, the skin it shows on this machine, 0 none: Shown::look).
+constexpr u32 SK_PANELS = 0x04, SK_PORTS = 0x08, SK_LOOKS = 0x0C, SK_OWN_SLOT = 0x15;
 constexpr u32 SK_SEQ = 0x00, SK_COUNT = 0x16, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
 constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
 // SKINS' pictures (a plugin with them has the larger section): picsBase (the plugin's: where its
@@ -2594,14 +2595,17 @@ void PutPortSkins(const Core::CPUThreadGuard& guard, const Located& loc, const P
 {
   if (loc.skins == 0)
     return;
-  u32 panel_word = 0, port_word = 0;
+  u32 panel_word = 0, port_word = 0, look_word = 0;
   for (int i = 0; i < SESSION_PLAYERS; ++i)
   {
     panel_word = panel_word << 8 | static_cast<u8>(panels[i].css_slot + 1);
     port_word = port_word << 8 | ports[i].marker;
+    look_word = look_word << 8 | ports[i].look;
   }
   if (R32(guard, loc.skins + SK_PANELS) != panel_word)
     W32(guard, panel_word, loc.skins + SK_PANELS);
+  if (R32(guard, loc.skins + SK_LOOKS) != look_word)
+    W32(guard, look_word, loc.skins + SK_LOOKS);
   if (R32(guard, loc.skins + SK_PORTS) == port_word)
     return;
   W32(guard, port_word, loc.skins + SK_PORTS);
@@ -2610,9 +2614,13 @@ void PutPortSkins(const Core::CPUThreadGuard& guard, const Located& loc, const P
 
 Online::Skins::Shown ShownSkin(u8 kind, u32 costume, const std::string& ids)
 {
-  if (ids.empty() || costume > Gprb::PeerData::MAX_COSTUME)   // (RANDOM, or an alt costume)
+  if (costume > Gprb::PeerData::MAX_COSTUME)   // (RANDOM, or an alt costume)
     return {};
-  return Online::Skins::Find(kind, static_cast<u8>(costume), ids).value_or(Online::Skins::Shown{});
+  const u8 stock = static_cast<u8>(costume);
+  auto shown = Online::Skins::Find(kind, stock, ids).value_or(Online::Skins::Shown{});
+  if (shown.look == 0)
+    shown.look = Online::Skins::LookOfCostume(kind, stock);
+  return shown;
 }
 
 // Each player's pick for the CSS and the stage select: a session's lock-ins (Ranked, Direct, 2v2, a set
@@ -2638,7 +2646,7 @@ PortSkins MatchSkins(const Gprb::Session::Lobby& lobby)
   for (int i = 0; lobby.active && lobby.setup_ready && i < SESSION_PLAYERS; ++i)
   {
     const auto& pl = lobby.players[i];
-    if (!pl.present || i == lobby.local_port)
+    if (!pl.present)
       continue;
     std::string ids = pl.skin;
     // (A host from before leaves them out of its setup: that player's own lock-in for this game.)
@@ -2646,6 +2654,9 @@ PortSkins MatchSkins(const Gprb::Session::Lobby& lobby)
         lock && lock->game == lobby.game && lock->char_kind == pl.char_kind && lock->costume == pl.costume)
       ids = lock->skin;
     out[i] = ShownSkin(pl.char_kind, pl.costume, ids);
+    // (This player's own port has its skin from ownSlot: only what it looks like.)
+    if (i == lobby.local_port)
+      out[i].marker = 0;
   }
   return out;
 }
