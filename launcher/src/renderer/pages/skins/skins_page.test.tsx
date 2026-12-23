@@ -182,6 +182,24 @@ describe("SkinsPage", () => {
     expect(screen.queryByTestId("skin-next-start")).toBeNull();
   });
 
+  it("counts the skins that are on in the game, and turns on no more than it can have", async () => {
+    const sha = (n: number) => n.toString(16).padStart(64, "0");
+    const on = Array.from({ length: 64 }, (_, i) => skin({ sha256: sha(i), name: `On ${i}`, enabled: true }));
+    skins.library.mockResolvedValue({ skins: [METAL, ...on], folder: "" });
+    skins.enableSkin.mockResolvedValue({ skins: [METAL, { ...on[0], enabled: false }, ...on.slice(1)], folder: "" });
+    useSkinsView.setState({ tab: "downloaded" });
+    render(<SkinsPage />);
+
+    await waitFor(() => expect(screen.getByTestId("skins-on").textContent).toContain("64 / 64"));
+    const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+    expect(box("Metal Mario").disabled).toBe(true);
+    expect(box("On 0").disabled).toBe(false);
+
+    fireEvent.click(box("On 0"));
+    await waitFor(() => expect(screen.getByTestId("skins-on").textContent).toContain("63 / 64"));
+    expect(box("Metal Mario").disabled).toBe(false);
+  });
+
   it("lists the library and asks for the usable skins' thumbnails", async () => {
     library();
     await waitFor(() => expect(items()).toHaveLength(2));

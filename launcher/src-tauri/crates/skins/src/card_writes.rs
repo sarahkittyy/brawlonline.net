@@ -3,7 +3,7 @@
 //! once it is gone they are put on the card itself, file by file: the overlay's file tables aren't
 //! the card's, so the written bytes can't go where the game put them.
 
-use crate::card_overlay::{LITERAL, MAGIC, MAGIC_V2, SECTOR};
+use crate::card_overlay::{LITERAL, MAGIC, MAGIC_V2, MAGIC_V3, SECTOR, ZEROS};
 use ppo_brawl_assets::fat32::read_at;
 use ppo_brawl_assets::fat32_writer::{Fat32Volume, FatWriterEntry, VolumeIo};
 use std::collections::{BTreeMap, HashSet};
@@ -15,15 +15,17 @@ pub const JOURNAL_MAGIC: &[u8; 8] = b"BOSDWRT1";
 
 enum Bytes {
     Literal(Vec<u8>),
-    /// From a skin's file: never the game's, so what is in it does not matter here.
+    /// Zeros, or from a skin's file: never the game's, so what is in it does not matter here.
     Host,
 }
+
+type Ranges = BTreeMap<u64, (u64, Bytes)>;
 
 /// The card as the game saw it: the image, the overlay's ranges and the game's writes.
 struct GameCard {
     base: File,
     size: u64,
-    ranges: BTreeMap<u64, (u64, Bytes)>,
+    ranges: Ranges,
     written: BTreeMap<u64, [u8; SECTOR as usize]>,
 }
 
@@ -39,13 +41,16 @@ fn u64_at(b: &[u8], at: usize) -> io::Result<u64> {
     Ok(u64::from_le_bytes(b.get(at..at + 8).ok_or_else(damaged)?.try_into().unwrap()))
 }
 
-fn read_ranges(b: &[u8]) -> io::Result<BTreeMap<u64, (u64, Bytes)>> {
-    let v2 = b.starts_with(MAGIC_V2);
+/// The overlay's ranges, and the card's size when it isn't the image's.
+fn read_ranges(b: &[u8]) -> io::Result<(Ranges, Option<u64>)> {
+    let v3 = b.starts_with(MAGIC_V3);
+    let v2 = v3 || b.starts_with(MAGIC_V2);
     if !v2 && !b.starts_with(MAGIC) {
         return Err(damaged());
     }
     let (count, files) = (u32_at(b, 8)?, if v2 { u32_at(b, 12)? } else { 0 });
-    let mut at = 16;
+    let size = if v3 { Some(u64_at(b, 16)?) } else { None };
+    let mut at = if v3 { 24 } else { 16 };
     for _ in 0..files {
         at += 2 + usize::from(u16::from_le_bytes(b.get(at..at + 2).ok_or_else(damaged)?.try_into().unwrap()));
     }
@@ -53,7 +58,9 @@ fn read_ranges(b: &[u8]) -> io::Result<BTreeMap<u64, (u64, Bytes)>> {
     for _ in 0..count {
         let (offset, length, file) = (u64_at(b, at)?, u32_at(b, at + 8)?, u32_at(b, at + 12)?);
         at += 16;
-        let bytes = if v2 && file != LITERAL {
+        let bytes = if v3 && file == ZEROS {
+            Bytes::Host
+        } else if v2 && file != LITERAL {
             at += 8;
             Bytes::Host
         } else {
@@ -62,7 +69,7 @@ fn read_ranges(b: &[u8]) -> io::Result<BTreeMap<u64, (u64, Bytes)>> {
         };
         out.insert(offset, (u64::from(length), bytes));
     }
-    Ok(out)
+    Ok((out, size))
 }
 
 /// The game's writes in order: where, and the bytes. The last one may be cut short (Dolphin ended).
@@ -82,8 +89,9 @@ fn read_journal(b: &[u8]) -> io::Result<Vec<(u64, &[u8])>> {
 impl GameCard {
     fn open(card: &Path, overlay: &[u8]) -> io::Result<GameCard> {
         let base = File::open(card)?;
-        let size = ppo_common::fs_stat::file_len(&base)?;
-        Ok(GameCard { base, size, ranges: read_ranges(overlay)?, written: BTreeMap::new() })
+        let (ranges, size) = read_ranges(overlay)?;
+        let size = size.map_or_else(|| ppo_common::fs_stat::file_len(&base), Ok)?;
+        Ok(GameCard { base, size, ranges, written: BTreeMap::new() })
     }
 
     fn lay(&mut self, offset: u64, bytes: &[u8]) -> io::Result<()> {
@@ -113,6 +121,8 @@ impl VolumeIo for GameCard {
                 got => done += got,
             }
         }
+        // (Past the image's end.)
+        buf[done..].fill(0);
         let end = position + n as u64;
         // (Ranges never overlap: the one that holds `position` starts last before it.)
         let first = self.ranges.range(..=position).next_back().map_or(position, |(o, _)| *o);
@@ -231,7 +241,7 @@ pub fn put_on_card(card: &Path, overlay: &Path, journal: &Path) -> Result<Vec<St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::card_overlay::{write_card_overlay_v2, CardFile, VirtualFile};
+    use crate::card_overlay::{write_play_overlay, CardFile, VirtualFile};
     use crate::online::testing::temp_dir;
     use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, pattern, EmptyFat32};
 
@@ -252,7 +262,7 @@ mod tests {
         let overlay = dir.join("p.overlay");
         let skins = [CardFile { path: "/P/pf/fighter/mario/FitMario00.pac".into(), data: pattern(9000, 6) }];
         let hosted = [VirtualFile { path: "/P/pf/fighter/mario/FitMario$E001E003.pac".into(), host, size: 6000 }];
-        write_card_overlay_v2(&card, &skins, &hosted, &overlay).unwrap();
+        write_play_overlay(&card, &skins, &hosted, &overlay).unwrap();
 
         // The game, on the card as the overlay shows it: a photo, its settings again, a file gone.
         let seen = dir.join("seen.raw");

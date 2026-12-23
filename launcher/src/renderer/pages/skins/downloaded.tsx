@@ -18,7 +18,7 @@ import { useCallback, useMemo } from "react";
 
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
-import { PPLUS } from "./builds";
+import { isOn, PPLUS, skinRoom } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
@@ -27,6 +27,7 @@ import { ReplacedCostume } from "./replaced_costume";
 import { SearchBox } from "./search_box";
 import { SkinPictureRow } from "./skin_pictures";
 import { SkinSwitch } from "./skin_switch";
+import { SkinsOn } from "./skins_on";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { useSkinsView } from "./skins_store";
@@ -130,12 +131,14 @@ export const Downloaded = ({
     ) : null;
   }
 
+  const room = skinRoom(skins, build);
   const item = (skin: LibrarySkin) => (
     <SkinItem
       skin={skin}
       skins={skins}
       view={view}
       build={build}
+      room={room}
       thumb={shown.thumbs[skin.sha256]}
       pictures={shown.pictures[skin.sha256]}
       changed={isChanged(build, skin)}
@@ -210,6 +213,7 @@ export const Downloaded = ({
           onShown={onShown}
         />
       )}
+      <SkinsOn skins={skins} build={[PPLUS, ...builds].find((b) => b.id === build) ?? PPLUS} />
     </>
   );
 };
@@ -219,6 +223,7 @@ type ItemProps = {
   skins: LibrarySkin[];
   view: View;
   build: string;
+  room: number;
   thumb: string | null | undefined;
   pictures?: SkinPictures;
   changed: boolean;
@@ -233,6 +238,7 @@ const SkinItem = ({
   skins,
   view,
   build,
+  room,
   thumb,
   pictures,
   changed,
@@ -244,7 +250,7 @@ const SkinItem = ({
   const ok = skinUsable(skin);
   const pplus = build === PPLUS.id;
   const replaces = skin.replaces?.[build];
-  const on = ok && (pplus ? skin.enabled : replaces !== undefined);
+  const on = ok && isOn(skin, build);
   const tiles = view === "tiles";
   const { mod, variant } = splitName(skin.name);
   const removeButton = (
@@ -285,7 +291,7 @@ const SkinItem = ({
         {ok && replaces !== undefined && (
           <ReplacedCostume skin={skin} skins={skins} build={build} no={replaces} onPick={onReplace} />
         )}
-        {ok && <SkinSwitch name={skin.name} on={on} onToggle={onToggle} />}
+        {ok && <SkinSwitch name={skin.name} on={on} room={room} onToggle={onToggle} />}
       </span>
     </div>
   );

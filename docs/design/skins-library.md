@@ -63,6 +63,9 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - Each enabled skin of a fighter appends one pair in `addedAt` order. The pair's colour is the
   base slot's, so the slot is `card list length + index`. Mario on 3.2.1 has 18 slots, which
   leaves 32 free.
+- A game has at most 64 skins on (`library.rs MAX_SKINS_ON`), Project+ and the other builds each. The map of
+  extra slots in the plugin and the core has 64 entries (§8), and an extra slot missing from it would go to the
+  opponent as it is. `set_enabled` and `set_replace` refuse one more; `place` stops there too.
 - The file number is one the card does not use for that fighter: no Fit file, not in its list,
   and not in its companions' lists. Numbers start at 50 and go up to 99. Two fighters are
   different:
@@ -239,6 +242,9 @@ beside the tabs says "Only you see it."
   - A skin that failed a check shows a blocked icon with a tooltip instead of the switch.
   - Until a picture is ready, a spinner shows. If none can be made, the skin's own portrait shows, or the
     fighter's icon.
+  - Under the list, `skins_on.tsx` counts the skins that are on in the game against the 64 it can have. At 64 the
+    switches that are off are disabled, on every tab. A mod's switch in Install turns on all of its skins, so it
+    is disabled when they don't all fit.
 - **Textures** (`texture_packs.tsx`, skins.md §4): the HD textures and the player's own packs, each with a
   switch, its size and Remove.
 - **A page of its own** (`detail_frame.tsx`) opens over the list, which keeps its place; the arrow or Escape goes
@@ -279,6 +285,24 @@ started with a list, `[Core] WiiSDCardList`:
 - An overlay has no dates of its own (`MADE`), so the same skins on the same card make the same
   bytes. A game-switch snapshot's fingerprint has the overlay's hash: a snapshot made with other
   skins is not used.
+- **A larger card.** Cards are nearly full: the launcher's own downloads on 2026-12-23 had this much free, and a
+  Project+ skin takes 0.5 to 1.2 MB, twice when it is safe online (§8).
+
+  | Card | Size | Free |
+  | --- | --- | --- |
+  | Project+ 3.2.1 | 2,000 MB | 47 MB |
+  | Cobalt | 8,192 MB | 78 MB |
+  | Combo Mode | 3,800 MB | 231 MB |
+  | REX | 8,192 MB | 181 MB |
+  | Raturdays | 5,376 MB | 7 MB |
+  | vBrawl | 670 MB | 7 MB |
+  | P+TMM training pack | 2,000 MB | 46 MB |
+
+  So Play's overlays show the game a card up to 1 GB larger (`card_overlay.rs GROW_BYTES`, `write_play_overlay`;
+  overlay version 3, skins.md §3.3). The image keeps its size. A FAT32 card has two equal file tables, one after
+  the other: they become one table of twice the size, so the data starts where it did and no file moves. A card
+  whose table has entries to spare (Raturdays) keeps both. vBrawl's grows by about 670 MB, all its table has
+  room for. Previews and thumbnails keep the card's own size.
 - **What the game saves.** Dolphin appends every write of the game to the build's `.writes` file
   (`BOSDWRT1`, then offset, length and bytes of each). When that Dolphin is gone, or before the next
   start, the launcher puts the files that changed on the card (`put_on_card`): replays, photos,
@@ -368,8 +392,7 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
   for a port whose tag record has that name, and the plain costume when there is no such file. For
   the match the plugin lends the player's own port a record named with a reserved marker: `U+E001,
   U+E000|S` for CSS slot S (`FitFox$E001E014.pac`). The launcher puts that file on Play's card
-  (`online/play_files.rs`), within the card's free space less 8 MB (or a quarter of what is free on
-  a fuller card).
+  (`online/play_files.rs`), within the free space of the card as made larger (§7.1) less 8 MB.
 - **Overlay v2** (Dolphin's `SDCardStorage`): those files' bytes come from the library's files, read
   when the game reads them, so the overlay does not hold them a second time.
 - **Not safe online** (`checks.verdict` other than `safe`, or no room on the card): `online` is false

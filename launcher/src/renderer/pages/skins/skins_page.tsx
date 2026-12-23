@@ -10,7 +10,7 @@ import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { PPLUS } from "./builds";
+import { isOn, PPLUS, skinRoom } from "./builds";
 import { Downloaded } from "./downloaded";
 import { InstallList } from "./install_list";
 import { LinkButton } from "./link_button";
@@ -153,15 +153,17 @@ export const SkinsPage = () => {
     });
 
   const toggle = async (build: string, which: LibrarySkin[], on: boolean) => {
-    const isOn = (s: LibrarySkin) => (build === PPLUS.id ? s.enabled : s.replaces?.[build] !== undefined);
-    const turned = which.filter((s) => isOn(s) !== on).map((s) => s.sha256);
+    const turned = which.filter((s) => isOn(s, build) !== on).map((s) => s.sha256);
     flip(build, turned);
+    let done = 0;
     try {
       for (const sha256 of turned) {
         const { enableSkin, replaceCostume } = window.launcher.skins;
         apply(await (build === PPLUS.id ? enableSkin(sha256, on) : replaceCostume(sha256, build, on)));
+        done += 1;
       }
     } catch (e) {
+      flip(build, turned.slice(done));
       failed(e as Error);
     }
   };
@@ -269,6 +271,7 @@ export const SkinsPage = () => {
             <InstallList
               installed={installed}
               busy={busy}
+              room={skinRoom(skins, PPLUS.id)}
               onOpen={(item) => setDetail({ listing: item })}
               onInstall={(item) => install(item)}
               onToggle={(which, on) => void toggle(PPLUS.id, which, on)}

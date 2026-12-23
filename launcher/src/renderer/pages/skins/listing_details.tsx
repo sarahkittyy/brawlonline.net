@@ -11,6 +11,7 @@ import type { LibrarySkin, ListingItem, LookedMod } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useEffect, useMemo, useState } from "react";
 
+import { PPLUS, skinRoom } from "./builds";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
 import { InstallButton } from "./install_button";
@@ -193,7 +194,12 @@ const Costumes = ({ modName, looked, have, disabled, previewed, onInstall, onPre
             )}
             {ok &&
               (own ? (
-                <SkinSwitch name={own.name} on={own.enabled} onToggle={(on) => onToggle([own], on)} />
+                <SkinSwitch
+                  name={own.name}
+                  on={own.enabled}
+                  room={skinRoom(have.values(), PPLUS.id)}
+                  onToggle={(on) => onToggle([own], on)}
+                />
               ) : (
                 skins.length > 1 && (
                   <Tooltip title={Messages.install()}>

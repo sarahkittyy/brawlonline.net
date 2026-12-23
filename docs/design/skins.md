@@ -76,7 +76,14 @@ the card may be open in the Play Dolphin, and a preview must never damage it.
 byte ranges over it. Writes go to memory and are thrown away. File format, little-endian:
 "BOSDOVL1", u32 range count, u32 0, then per range u64 offset, u32 length, u32 0 and the bytes.
 Ranges are sorted, apart and inside the card; at most 256 MB and 1M ranges, otherwise the overlay
-is refused and the card is read as it is.
+is refused and the card is read as it is. Two later versions of the format:
+
+- "BOSDOVL2" (skins-library.md §8): the second word is a count of host files, whose names (u16 length,
+  UTF-8) follow the head. A range's last word is the file its bytes come from (then a u64 offset in it), or
+  0xFFFFFFFF for bytes of its own.
+- "BOSDOVL3" (skins-library.md §7.1): a card larger than its image. A u64 card size follows the two words; file
+  0xFFFFFFFE is a range of zeros, with nothing after it. Past the image's end the card reads as zeros. An
+  engine from before 2026-12-23 refuses it, and the card is read as it is, without the skins.
 
 The launcher writes overlays with its FAT32 writer on a handle whose writes stay in memory
 (`crates/skins/src/card_overlay.rs`: `Fat32Volume::open_io` over an `OverlayIo`, ppo-brawl-assets'

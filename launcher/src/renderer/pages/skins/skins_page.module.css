@@ -430,6 +430,50 @@
   visibility: hidden;
 }
 
+/* How many skins are on in the game, under the list. */
+.skinsOn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.skinsOn svg {
+  font-size: 18px;
+}
+
+.skinsOnGame {
+  white-space: nowrap;
+}
+
+.skinsOnBar {
+  flex: 1;
+  min-width: 60px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.skinsOnBar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent-primary);
+}
+
+.skinsOn[data-full] .skinsOnBar > div {
+  background: #e6b450;
+}
+
+.skinsOnCount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* The scroll bar is in the page's own margin, so the cards end where the head does. */
 .virtual {
   flex: 1;

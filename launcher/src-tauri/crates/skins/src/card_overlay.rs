@@ -13,6 +13,11 @@
 //! 0xFFFFFFFF: literal bytes follow, as in version 1). A missing or short file reads as zeros. Play
 //! puts the player's own skins on the card for online matches that way (online::play_files), from the
 //! library's files.
+//!
+//! Version 3 ("BOSDOVL3", u32 range count, u32 file count, u64 the card's size, then as version 2) is a
+//! card larger than its image: what is past the image's end, and in no range, reads as zeros. A file
+//! index of 0xFFFFFFFE is a range of zeros, with nothing after it. Play's overlays are of this version,
+//! with [`GROW_BYTES`] more room than the card has (`OverlayIo::grow`).
 
 use ppo_brawl_assets::fat32::read_at;
 use ppo_brawl_assets::fat32_writer::{Fat32Volume, FatDateTime, VolumeIo};
@@ -25,14 +30,23 @@ use std::sync::{Arc, Mutex};
 pub(crate) const SECTOR: u64 = 512;
 pub(crate) const MAGIC: &[u8; 8] = b"BOSDOVL1";
 pub(crate) const MAGIC_V2: &[u8; 8] = b"BOSDOVL2";
+pub(crate) const MAGIC_V3: &[u8; 8] = b"BOSDOVL3";
 pub(crate) const LITERAL: u32 = u32::MAX;
+pub(crate) const ZEROS: u32 = u32::MAX - 1;
 /// Dolphin's limit of an overlay's bytes.
 pub const MAX_OVERLAY_BYTES: u64 = 256 * 1024 * 1024;
+/// How much larger Play's overlays make a card. The builds' cards come nearly full (vBrawl's and Raturdays'
+/// have 7 MB free); the skins a build may have on ([`crate::library::MAX_SKINS_ON`]) take at most about 200 MB.
+pub const GROW_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// A card image read from disk, whose writes stay in memory (by sector).
 pub struct OverlayIo {
     base: File,
     size: u64,
+    /// The image is smaller than `size` ([`OverlayIo::grow`]).
+    grown: bool,
+    /// Bytes of the image that read as zeros (from, to): the second file table, which became the first's end.
+    zeros: (u64, u64),
     sectors: Mutex<BTreeMap<u64, Box<[u8; SECTOR as usize]>>>,
 }
 
@@ -40,7 +54,60 @@ impl OverlayIo {
     pub fn open(card: &Path) -> io::Result<OverlayIo> {
         let base = File::open(card)?;
         let size = ppo_common::fs_stat::file_len(&base)?;
-        Ok(OverlayIo { base, size, sectors: Mutex::new(BTreeMap::new()) })
+        Ok(OverlayIo { base, size, grown: false, zeros: (0, 0), sectors: Mutex::new(BTreeMap::new()) })
+    }
+
+    /// Makes the card up to `by` bytes larger, with no file of it moved. A FAT32 volume can only have as many
+    /// clusters as its file table has entries, and the builds' tables are full; but there are two of them, one
+    /// a copy of the other, right before the first cluster. Together they are one table of twice the size. (A
+    /// table with entries to spare stays as it is.) A card this can't be done for keeps its size.
+    pub fn grow(&mut self, by: u64) -> io::Result<()> {
+        let mut boot = [0u8; SECTOR as usize];
+        self.read_base(&mut boot, 0)?;
+        let u16_at = |at: usize| u64::from(u16::from_le_bytes([boot[at], boot[at + 1]]));
+        let u32_at = |at: usize| u64::from(u32::from_le_bytes(boot[at..at + 4].try_into().unwrap()));
+        let (bytes, per_cluster, reserved, tables) = (u16_at(11), u64::from(boot[13]), u16_at(14), u64::from(boot[16]));
+        let (sectors, table, backup) = (u32_at(32), u32_at(36), u16_at(50));
+        // (FAT32 with no partition table, whose volume is the whole image: as Dolphin and the builds make them.)
+        let whole = matches!(boot[0], 0xeb | 0xe9) && u16_at(22) == 0 && bytes == SECTOR && per_cluster > 0 && sectors * bytes == self.size;
+        let data = reserved + tables * table;
+        if !whole || !(1..=2).contains(&tables) || table == 0 || sectors <= data {
+            return Ok(());
+        }
+        let had = (sectors - data) / per_cluster;
+        let entries = |table: u64| table * bytes / 4 - 2;
+        let wanted = had + by / (per_cluster * bytes);
+        let joined = tables == 2 && wanted > entries(table);
+        let now = wanted.min(entries(if joined { 2 * table } else { table }));
+        let total = data + now * per_cluster;
+        if now <= had || u32::try_from(total).is_err() {
+            return Ok(());
+        }
+        // The new clusters are free: entries past the old last one may hold anything.
+        let (start, end) = (reserved * bytes + (had + 2) * 4, (reserved + table) * bytes);
+        let mut rest = vec![0u8; (end - start).min((now - had) * 4) as usize];
+        self.read_base(&mut rest, start)?;
+        let stale = rest.iter().any(|b| *b != 0);
+        if joined {
+            self.zeros = (end, end + table * bytes);
+            boot[16] = 1;
+            boot[36..40].copy_from_slice(&(2 * table as u32).to_le_bytes());
+            boot[40..42].fill(0);
+        }
+        boot[32..36].copy_from_slice(&(total as u32).to_le_bytes());
+        self.size = total * bytes;
+        self.grown = true;
+        if stale {
+            rest.fill(0);
+            for copy in 0..if joined { 1 } else { tables } {
+                VolumeIo::write_at(self, &rest, start + copy * table * bytes)?;
+            }
+        }
+        VolumeIo::write_at(self, &boot, 0)?;
+        if backup != 0 && backup < reserved {
+            VolumeIo::write_at(self, &boot, backup * bytes)?;
+        }
+        Ok(())
     }
 
     fn read_base(&self, buf: &mut [u8], position: u64) -> io::Result<usize> {
@@ -52,63 +119,53 @@ impl OverlayIo {
             }
             done += n;
         }
+        // (Past the image's end a grown card is zeros.)
+        buf[done..].fill(0);
+        let (from, to) = (self.zeros.0.max(position), self.zeros.1.min(position + buf.len() as u64));
+        if from < to {
+            buf[(from - position) as usize..(to - position) as usize].fill(0);
+        }
         Ok(done)
     }
 
     /// The written sectors as the overlay file.
     pub fn overlay(&self) -> io::Result<Vec<u8>> {
-        let sectors = self.sectors.lock().unwrap();
-        let total = sectors.len() as u64 * SECTOR;
-        if total > MAX_OVERLAY_BYTES {
-            return Err(io::Error::other("the skin's files are too large to preview"));
-        }
-        // (offset, sectors) runs of consecutive sectors.
-        let mut ranges: Vec<(u64, Vec<&[u8; SECTOR as usize]>)> = Vec::new();
-        let mut last: Option<u64> = None;
-        for (&i, data) in sectors.iter() {
-            match ranges.last_mut() {
-                Some(run) if last == Some(i - 1) => run.1.push(data),
-                _ => ranges.push((i * SECTOR, vec![data])),
-            }
-            last = Some(i);
-        }
-        let mut out = Vec::with_capacity(16 + ranges.len() * 16 + total as usize);
-        out.extend_from_slice(MAGIC);
-        out.extend_from_slice(&(ranges.len() as u32).to_le_bytes());
-        out.extend_from_slice(&0u32.to_le_bytes());
-        for (offset, data) in ranges {
-            out.extend_from_slice(&offset.to_le_bytes());
-            out.extend_from_slice(&((data.len() as u64 * SECTOR) as u32).to_le_bytes());
-            out.extend_from_slice(&0u32.to_le_bytes());
-            for s in data {
-                out.extend_from_slice(&s[..]);
-            }
-        }
-        Ok(out)
+        self.overlay_with(&[], &[])
     }
-}
 
-impl OverlayIo {
     /// The written sectors and `virtual_ranges` (card offset, length, index into `hosts`, offset
-    /// in that file) as a version 2 overlay file.
-    pub fn overlay_v2(&self, hosts: &[String], virtual_ranges: &[(u64, u64, u32, u64)]) -> io::Result<Vec<u8>> {
+    /// in that file) as an overlay file, of the first version that can hold them.
+    pub fn overlay_with(&self, hosts: &[String], virtual_ranges: &[(u64, u64, u32, u64)]) -> io::Result<Vec<u8>> {
         if hosts.len() > MAX_VIRTUAL_FILES {
             return Err(io::Error::other("too many skin files for one card"));
         }
-        let v1 = self.overlay()?;
-        // The literal ranges of the v1 file, then the virtual ones, by offset.
-        enum Part<'a> {
-            Bytes(&'a [u8]),
-            File(u32, u64),
+        let sectors = self.sectors.lock().unwrap();
+        if sectors.len() as u64 * SECTOR > MAX_OVERLAY_BYTES {
+            return Err(io::Error::other("the skin's files are too large to preview"));
         }
+        enum Part<'a> {
+            Bytes(Vec<&'a [u8; SECTOR as usize]>),
+            File(u32, u64),
+            Zeros,
+        }
+        // (offset, length, what is there): runs of consecutive sectors, and the zeros between them.
         let mut parts: Vec<(u64, u64, Part)> = Vec::new();
-        let count = u32::from_le_bytes(v1[8..12].try_into().unwrap());
-        let mut at = 16usize;
-        for _ in 0..count {
-            let offset = u64::from_le_bytes(v1[at..at + 8].try_into().unwrap());
-            let length = u32::from_le_bytes(v1[at + 8..at + 12].try_into().unwrap()) as usize;
-            parts.push((offset, length as u64, Part::Bytes(&v1[at + 16..at + 16 + length])));
-            at += 16 + length;
+        for (&i, data) in sectors.iter() {
+            match parts.last_mut() {
+                Some((offset, length, Part::Bytes(run))) if *offset + *length == i * SECTOR => {
+                    run.push(data);
+                    *length += SECTOR;
+                }
+                _ => parts.push((i * SECTOR, SECTOR, Part::Bytes(vec![data]))),
+            }
+        }
+        let mut from = self.zeros.0;
+        let written: Vec<(u64, u64)> = parts.iter().map(|p| (p.0, p.0 + p.1)).filter(|p| p.1 > self.zeros.0 && p.0 < self.zeros.1).collect();
+        for (start, end) in written.into_iter().chain([(self.zeros.1, self.zeros.1)]) {
+            if from < start {
+                parts.push((from, start - from, Part::Zeros));
+            }
+            from = end;
         }
         for &(offset, length, file, file_offset) in virtual_ranges {
             if file as usize >= hosts.len() || length == 0 || length > u32::MAX as u64 || offset + length > self.size {
@@ -120,10 +177,14 @@ impl OverlayIo {
         if parts.windows(2).any(|w| w[0].0 + w[0].1 > w[1].0) {
             return Err(io::Error::other("the card's changes overlap"));
         }
-        let mut out = Vec::with_capacity(v1.len() + hosts.len() * 64 + virtual_ranges.len() * 24);
-        out.extend_from_slice(MAGIC_V2);
+        let mut out = Vec::with_capacity((sectors.len() as u64 * SECTOR) as usize + hosts.len() * 64 + parts.len() * 24 + 24);
+        let plain = !self.grown && hosts.is_empty();
+        out.extend_from_slice(if self.grown { MAGIC_V3 } else if plain { MAGIC } else { MAGIC_V2 });
         out.extend_from_slice(&(parts.len() as u32).to_le_bytes());
         out.extend_from_slice(&(hosts.len() as u32).to_le_bytes());
+        if self.grown {
+            out.extend_from_slice(&self.size.to_le_bytes());
+        }
         for h in hosts {
             let b = h.as_bytes();
             if b.is_empty() || b.len() > u16::MAX as usize {
@@ -136,14 +197,17 @@ impl OverlayIo {
             out.extend_from_slice(&offset.to_le_bytes());
             out.extend_from_slice(&(length as u32).to_le_bytes());
             match part {
-                Part::Bytes(b) => {
-                    out.extend_from_slice(&LITERAL.to_le_bytes());
-                    out.extend_from_slice(b);
+                Part::Bytes(run) => {
+                    out.extend_from_slice(&if plain { 0 } else { LITERAL }.to_le_bytes());
+                    for s in run {
+                        out.extend_from_slice(&s[..]);
+                    }
                 }
                 Part::File(file, file_offset) => {
                     out.extend_from_slice(&file.to_le_bytes());
                     out.extend_from_slice(&file_offset.to_le_bytes());
                 }
+                Part::Zeros => out.extend_from_slice(&ZEROS.to_le_bytes()),
             }
         }
         Ok(out)
@@ -245,13 +309,27 @@ pub fn write_card_overlay(card: &Path, files: &[CardFile], out: &Path) -> Result
     std::fs::write(out, bytes).map_err(|e| format!("Could not write the preview's card changes: {e}"))
 }
 
-/// Writes `files` and `virtual_files` into `card` as an overlay at `out` (the card is only read):
-/// version 2 when there are virtual files, else version 1.
-pub fn write_card_overlay_v2(card: &Path, files: &[CardFile], virtual_files: &[VirtualFile], out: &Path) -> Result<(), String> {
-    if virtual_files.is_empty() {
-        return write_card_overlay(card, files, out);
-    }
-    let io = Arc::new(OverlayIo::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?);
+/// `card` with `by` bytes more room.
+fn open_grown(card: &Path, by: u64) -> Result<Arc<OverlayIo>, String> {
+    let mut io = OverlayIo::open(card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+    io.grow(by).map_err(|e| format!("Could not read the SD card: {e}"))?;
+    Ok(Arc::new(io))
+}
+
+/// The free bytes of `card` in Play's overlays.
+pub fn play_room(card: &Path) -> Result<u64, String> {
+    let volume = Fat32Volume::open_io(Box::new(Shared(open_grown(card, GROW_BYTES)?)), false).map_err(|e| e.to_string())?;
+    Ok(u64::from(volume.free_clusters()) * volume.cluster_size() as u64)
+}
+
+/// Writes `files` and `virtual_files` into `card`, with [`GROW_BYTES`] more room, as Play's overlay at
+/// `out` (the card is only read).
+pub fn write_play_overlay(card: &Path, files: &[CardFile], virtual_files: &[VirtualFile], out: &Path) -> Result<(), String> {
+    write_grown(card, GROW_BYTES, files, virtual_files, out)
+}
+
+fn write_grown(card: &Path, by: u64, files: &[CardFile], virtual_files: &[VirtualFile], out: &Path) -> Result<(), String> {
+    let io = open_grown(card, by)?;
     let mut volume = Fat32Volume::open_io(Box::new(Shared(io.clone())), true).map_err(|e| e.to_string())?;
     volume.set_now(Some(MADE));
     let mut hosts: Vec<String> = Vec::new();
@@ -276,7 +354,7 @@ pub fn write_card_overlay_v2(card: &Path, files: &[CardFile], virtual_files: &[V
     });
     let closed = volume.close();
     written.and(closed).map_err(|e| e.to_string())?;
-    let bytes = io.overlay_v2(&hosts, &ranges).map_err(|e| e.to_string())?;
+    let bytes = io.overlay_with(&hosts, &ranges).map_err(|e| e.to_string())?;
     std::fs::write(out, bytes).map_err(|e| format!("Could not write the card changes: {e}"))
 }
 
@@ -303,13 +381,18 @@ mod tests {
         out
     }
 
-    /// Dolphin's reading of a version 2 overlay: literal ranges and host files (zeros when short).
+    /// Dolphin's reading of a version 2 or 3 overlay: literal ranges, zeros and host files (zeros when short).
     fn apply_overlay_v2(card: &[u8], overlay: &[u8]) -> Vec<u8> {
-        assert_eq!(&overlay[..8], MAGIC_V2);
+        let v3 = &overlay[..8] == MAGIC_V3;
+        assert!(v3 || &overlay[..8] == MAGIC_V2);
         let mut out = card.to_vec();
+        if v3 {
+            out.resize(u64::from_le_bytes(overlay[16..24].try_into().unwrap()) as usize, 0);
+            assert!(out.len() > card.len());
+        }
         let count = u32::from_le_bytes(overlay[8..12].try_into().unwrap());
         let files = u32::from_le_bytes(overlay[12..16].try_into().unwrap());
-        let mut at = 16usize;
+        let mut at = if v3 { 24usize } else { 16 };
         let mut hosts = Vec::new();
         for _ in 0..files {
             let n = u16::from_le_bytes(overlay[at..at + 2].try_into().unwrap()) as usize;
@@ -321,11 +404,13 @@ mod tests {
             let offset = u64::from_le_bytes(overlay[at..at + 8].try_into().unwrap()) as usize;
             let length = u32::from_le_bytes(overlay[at + 8..at + 12].try_into().unwrap()) as usize;
             let file = u32::from_le_bytes(overlay[at + 12..at + 16].try_into().unwrap());
-            assert!(offset >= end && offset + length <= card.len());
+            assert!(offset >= end && offset + length <= out.len());
             at += 16;
             if file == LITERAL {
                 out[offset..offset + length].copy_from_slice(&overlay[at..at + length]);
                 at += length;
+            } else if file == ZEROS {
+                out[offset..offset + length].fill(0);
             } else {
                 let from = u64::from_le_bytes(overlay[at..at + 8].try_into().unwrap()) as usize;
                 at += 8;
@@ -357,7 +442,7 @@ mod tests {
         ];
         std::fs::write(&host, &skin).unwrap();
         let out = tmp.join("play.overlay");
-        write_card_overlay_v2(&card, &files, &virtual_files, &out).unwrap();
+        write_play_overlay(&card, &files, &virtual_files, &out).unwrap();
         assert!(std::fs::read(&card).unwrap() == before, "the card was written");
 
         let overlay = std::fs::read(&out).unwrap();
@@ -377,6 +462,49 @@ mod tests {
         let seen = Fat32Volume::open(&patched).unwrap();
         assert_eq!(seen.read_file("/Project+/pf/fighter/luigi/FitLuigi$E001E013.pac").unwrap(), pattern(7000, 6));
         drop(seen);
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn a_full_card_gets_room_and_no_file_moves() {
+        let tmp = std::env::temp_dir().join(format!("card-overlay-grow-{}", std::process::id()));
+        ppo_common::fs_stat::create_dir_all(&tmp).unwrap();
+        let (card, patched, out) = (tmp.join("sd.raw"), tmp.join("patched.raw"), tmp.join("play.overlay"));
+        // A table with no entry to spare (joined with its copy), and one with (Raturdays' card).
+        for (clusters, by, joined) in [(66_000, GROW_BYTES, true), (140_000, 4 << 20, false)] {
+            make_empty_fat32_image(&card, EmptyFat32 { clusters, ..EmptyFat32::default() }).unwrap();
+            let mut image = std::fs::read(&card).unwrap();
+            let table = u32::from_le_bytes(image[36..40].try_into().unwrap()) as usize;
+            let sectors = 32 + 2 * table + 66_000;
+            image.truncate(sectors * 512);
+            image[32..36].copy_from_slice(&(sectors as u32).to_le_bytes());
+            // (An entry past the last cluster may hold anything.)
+            for copy in 0..2 {
+                let at = (32 + copy * table) * 512 + 66_010 * 4;
+                image[at..at + 4].copy_from_slice(&7u32.to_le_bytes());
+            }
+            std::fs::write(&card, &image).unwrap();
+            let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+            let fill = (vol.free_clusters() as usize - 10) * 512;
+            vol.write_file("/filler.bin", &pattern(fill, 3)).unwrap();
+            vol.close().unwrap();
+            let before = std::fs::read(&card).unwrap();
+
+            let skin = pattern(900_000, 9);
+            let files = [CardFile { path: "/Project+/pf/fighter/mario/FitMario50.pac".into(), data: skin.clone() }];
+            write_grown(&card, by, &files, &[], &out).unwrap();
+            assert!(std::fs::read(&card).unwrap() == before, "the card was written");
+            let seen = apply_overlay_v2(&before, &std::fs::read(&out).unwrap());
+            assert_eq!(seen[16], if joined { 1 } else { 2 });
+            std::fs::write(&patched, seen).unwrap();
+            let (was, seen) = (Fat32Volume::open(&card).unwrap(), Fat32Volume::open(&patched).unwrap());
+            assert_eq!(seen.read_file("/Project+/pf/fighter/mario/FitMario50.pac").unwrap(), skin);
+            assert_eq!(seen.read_file("/filler.bin").unwrap(), pattern(fill, 3));
+            assert_eq!(seen.lookup("/filler.bin").unwrap(), was.lookup("/filler.bin").unwrap());
+            assert_eq!(seen.check(), Vec::<String>::new());
+            let room = seen.free_clusters() as u64 * 512 + 900_000;
+            assert!(room > if joined { 33_000_000 } else { 4 << 20 }, "{room}");
+        }
         std::fs::remove_dir_all(&tmp).unwrap();
     }
 

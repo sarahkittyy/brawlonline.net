@@ -5,7 +5,7 @@
 //! `<build>.overlay`, `<build>.writes`, `play.json` (or another use's). EmissaryRecomp reads the same
 //! overlays from a list of its own beside it ([`recomp_list`]).
 
-use crate::card_overlay::{write_card_overlay, CardFile};
+use crate::card_overlay::{write_play_overlay, CardFile};
 use crate::card_writes::{put_on_card, JOURNAL_MAGIC};
 use crate::fighters::by_cosmetic;
 use crate::library::{Library, PPLUS};
@@ -170,7 +170,7 @@ pub fn write_list(
                         return Ok(false);
                     }
                     LOG.info(format!("{}: {} costumes replaced", build.name, files.len()));
-                    write_card_overlay(&build.card, &files, &overlay).map(|()| true)
+                    write_play_overlay(&build.card, &files, &[], &overlay).map(|()| true)
                 })
             };
             match made {

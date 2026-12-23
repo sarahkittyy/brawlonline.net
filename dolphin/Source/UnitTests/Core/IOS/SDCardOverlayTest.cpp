@@ -122,3 +122,50 @@ TEST_F(SDCardOverlayTest, TheNextBootOfTheCardHasThem)
   EXPECT_EQ(Contents(m_writes), "BOSDWRT1" + Entry(1024, a) + Entry(8192, c));
   EXPECT_EQ(Contents(m_card), m_image);
 }
+
+// Version 3: a card larger than its image, so that skins have room on a build's full card.
+TEST_F(SDCardOverlayTest, ACardMadeLarger)
+{
+  const u64 image = m_image.size(), size = image + 8192;
+  const auto overlay = [&](u64 card_size) {
+    std::string out = "BOSDOVL3";
+    Put<u32>(&out, 3);
+    Put<u32>(&out, 0);
+    Put<u64>(&out, card_size);
+    Put<u64>(&out, 1024);  // 1024 zeros on the image
+    Put<u32>(&out, 1024);
+    Put<u32>(&out, 0xFFFFFFFE);
+    Put<u64>(&out, image - 512);  // half on the image, half past its end
+    Put<u32>(&out, 1024);
+    Put<u32>(&out, 0xFFFFFFFF);
+    out.append(1024, '\xEE');
+    Put<u64>(&out, size - 512);  // the card's last sector
+    Put<u32>(&out, 512);
+    Put<u32>(&out, 0xFFFFFFFF);
+    return out.append(512, '\xDD');
+  };
+  File::WriteStringToFile(m_overlay, overlay(size));
+  const std::string a(1024, 'a');
+  {
+    auto card = Open();
+    EXPECT_EQ(card->GetSize(), size);
+    EXPECT_EQ(Read(*card, 512, 2048),
+              m_image.substr(512, 512) + std::string(1024, '\0') + m_image.substr(2048, 512));
+    EXPECT_EQ(Read(*card, image - 1024, 2560),
+              m_image.substr(image - 1024, 512) + std::string(1024, '\xEE') + std::string(1024, '\0'));
+    EXPECT_EQ(Read(*card, size - 1024, 1024), std::string(512, '\0') + std::string(512, '\xDD'));
+    Write(*card, image + 2048, a);
+    EXPECT_EQ(Read(*card, image + 2048, 1536), a + std::string(512, '\0'));
+    EXPECT_FALSE(card->Write(size - 512, reinterpret_cast<const u8*>(a.data()), 1024));
+    u8 past[1024];
+    EXPECT_FALSE(card->Read(size - 512, past, sizeof(past)));
+  }
+  EXPECT_EQ(Contents(m_card), m_image);
+  EXPECT_EQ(Contents(m_writes), "BOSDWRT1" + Entry(image + 2048, a));
+  // Smaller than its image, or a range past its end.
+  std::string error;
+  File::WriteStringToFile(m_overlay, overlay(image - 512));
+  EXPECT_FALSE(SDCardOverlayStorage::Open(m_card, m_overlay, &error));
+  File::WriteStringToFile(m_overlay, overlay(size - 512));
+  EXPECT_FALSE(SDCardOverlayStorage::Open(m_card, m_overlay, &error));
+}

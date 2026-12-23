@@ -4,7 +4,7 @@
 
 use crate::card_list::{write_list, BuildCard, ListUse};
 use crate::checked::Checked;
-use crate::card_overlay::write_card_overlay_v2;
+use crate::card_overlay::{play_room, write_play_overlay};
 use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{find_skins, ArchiveFile};
@@ -86,17 +86,16 @@ fn make_overlay(user_data: &Path, card: &Path, out: &Path) -> Result<Option<Vec<
     }
     let files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
     LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
-    // The same skins under their marker names, for online matches. P+'s own 2 GB card has about 47 MB
-    // free; the game's writes go to the overlay, which Play drops: CARD_MARGIN (8 MB), or a quarter of
-    // what is free on a fuller card.
-    let free = u64::from(vol.free_clusters()) * vol.cluster_size() as u64;
+    // The same skins under their marker names, for online matches, with CARD_MARGIN left for the game's own
+    // writes (or a quarter of what is free on a fuller card, one that can't be made larger).
+    let free = play_room(card)?;
     let extra: u64 = files.iter().map(|f| f.data.len() as u64).sum();
     let room = free.saturating_sub(extra + play_files::CARD_MARGIN.min(free / 4));
     let dir = pictures::pictures_dir(user_data);
     library_pictures(&library, &dir);
     let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
     let play = play_files::plan(PPLUS_ROOT, &placed, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
-    write_card_overlay_v2(card, &files, &play.virtual_files, out)?;
+    write_play_overlay(card, &files, &play.virtual_files, out)?;
     LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len()));
     Ok(Some(play.own))
 }

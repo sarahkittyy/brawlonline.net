@@ -31,6 +31,8 @@ type ListProps = {
   installed: Map<string, LibrarySkin[]>;
   /** The entries being installed (`sourceKey`). */
   busy: ReadonlySet<string>;
+  /** How many more skins can be on. */
+  room: number;
   onOpen: (item: ListingItem) => void;
   onInstall: (item: ListingItem) => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => void;
@@ -41,7 +43,7 @@ type ListProps = {
  * GameBanana's skins to install: a fighter's or every fighter's, by name, the next page fetched as the
  * list's end comes near.
  */
-export const InstallList = ({ installed, busy, onOpen, onInstall, onToggle, onError }: ListProps) => {
+export const InstallList = ({ installed, busy, room, onOpen, onInstall, onToggle, onError }: ListProps) => {
   const { kind, search, sort, verifiedOnly, show } = useSkinsView();
   const query = useSearchText(search);
   const { items, more, checked, loading, next } = useListing({ kind, query, sort, onError });
@@ -121,6 +123,7 @@ export const InstallList = ({ installed, busy, onOpen, onInstall, onToggle, onEr
                 badge={kind === null}
                 skins={installed.get(key)}
                 busy={busy.has(key)}
+                room={room}
                 onOpen={() => onOpen(item)}
                 onInstall={() => onInstall(item)}
                 onToggle={onToggle}
@@ -198,12 +201,13 @@ type CardProps = {
   /** The library's skins of it, once installed. */
   skins?: LibrarySkin[];
   busy: boolean;
+  room: number;
   onOpen: () => void;
   onInstall: () => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => void;
 };
 
-const ListingCard = ({ item, badge, skins, busy, onOpen, onInstall, onToggle }: CardProps) => {
+const ListingCard = ({ item, badge, skins, busy, room, onOpen, onInstall, onToggle }: CardProps) => {
   const usable = skins?.filter(skinUsable) ?? [];
   return (
     <div className={styles.card} data-testid="listing-item">
@@ -245,6 +249,8 @@ const ListingCard = ({ item, badge, skins, busy, onOpen, onInstall, onToggle }: 
                   <SkinSwitch
                     name={item.name}
                     on={usable.every((s) => s.enabled)}
+                    room={room}
+                    adds={usable.filter((s) => !s.enabled).length}
                     onToggle={(on) => onToggle(usable, on)}
                   />
                 ) : (

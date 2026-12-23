@@ -227,6 +227,12 @@ pub(crate) fn on_some_cores<T: Sync, R: Send>(all: &[T], make: impl Fn(usize, &T
     made.into_iter().map(|m| m.1).collect()
 }
 
+/// The most skins on in one game. The game knows a Project+ skin's slot from a map of this many (core
+/// Online::Skins::MAX_OWN, the plugin's SKIN_MAP): a slot missing there would reach the other players
+/// online as one they don't have. All of them fit on every build's card as Play makes it (card_overlay.rs).
+pub const MAX_SKINS_ON: usize = 64;
+const TOO_MANY_ON: &str = "64 skins are on.";
+
 impl Library {
     /// The build's stock costumes on `card` (and the disc).
     pub fn stock(&self, card: &Path) -> CardAndDisc {
@@ -445,8 +451,15 @@ impl Library {
         Ok(result)
     }
 
-    /// Turns a skin on or off (a skin whose checks failed stays off).
+    /// How many skins are on in `build`, but for the skin `sha256`.
+    fn others_on(&self, build: &str, sha256: &str) -> usize {
+        let on = |s: &LibrarySkin| if build == PPLUS { s.enabled } else { s.replaces.contains_key(build) };
+        self.skins.iter().filter(|s| s.sha256 != sha256 && on(s)).count()
+    }
+
+    /// Turns a skin on or off (a skin whose checks failed stays off, and so does one past [`MAX_SKINS_ON`]).
     pub fn set_enabled(&mut self, sha256: &str, on: bool) -> Result<(), String> {
+        let full = self.others_on(PPLUS, sha256) >= MAX_SKINS_ON;
         let skin = self
             .skins
             .iter_mut()
@@ -454,6 +467,9 @@ impl Library {
             .ok_or("No such skin")?;
         if on && !skin.checks.usable() {
             return Err("This skin can't be used".into());
+        }
+        if on && full {
+            return Err(TOO_MANY_ON.into());
         }
         skin.enabled = on;
         if !on {
@@ -471,6 +487,11 @@ impl Library {
             return Err("This skin can't be used".into());
         }
         let fighter = skin.fighter;
+        // (One that takes another skin's place adds none.)
+        let takes = |s: &LibrarySkin| s.fighter == fighter && s.replaces.get(build) == no.as_ref();
+        if no.is_some() && self.others_on(build, sha256) >= MAX_SKINS_ON && !self.skins.iter().any(|s| s.sha256 != sha256 && takes(s)) {
+            return Err(TOO_MANY_ON.into());
+        }
         for s in &mut self.skins {
             let same_place = no.is_some() && s.fighter == fighter && s.replaces.get(build) == no.as_ref();
             if s.sha256 == sha256 || same_place {
@@ -825,6 +846,31 @@ mod tests {
         assert_eq!(Library::open(&dir).all().len(), 1);
         let none = lib.add(vec![], None, SkinSource::File, "").unwrap();
         assert_eq!(none.refused, vec![ImportRefusal::NoCostume]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sixty_four_skins_on_a_game_at_most() {
+        let dir = tmp("most");
+        let mut lib = Library::open(&dir);
+        let found: Vec<Found> = (0..=MAX_SKINS_ON).map(|i| found(&format!("S{i}"), i as f32 / 10.0)).collect();
+        let shas: Vec<String> = lib.add(found, None, SkinSource::File, "").unwrap().added.into_iter().map(|s| s.sha256).collect();
+        assert_eq!(lib.all().len(), MAX_SKINS_ON + 1);
+        let (last, first) = (&shas[MAX_SKINS_ON], &shas[..MAX_SKINS_ON]);
+        for (i, sha) in first.iter().enumerate() {
+            lib.set_enabled(sha, true).unwrap();
+            lib.set_replace(sha, "cobalt-x", Some(i as u32)).unwrap();
+        }
+        assert_eq!(lib.set_enabled(last, true).unwrap_err(), TOO_MANY_ON);
+        assert_eq!(lib.set_replace(last, "cobalt-x", Some(90)).unwrap_err(), TOO_MANY_ON);
+        assert!(!lib.get(last).unwrap().enabled);
+        // On already, in another skin's place, in another game, or once one is off: fine.
+        lib.set_enabled(&first[0], true).unwrap();
+        lib.set_replace(last, "cobalt-x", Some(3)).unwrap();
+        assert!(!lib.get(&first[3]).unwrap().replaces.contains_key("cobalt-x"));
+        lib.set_replace(last, "vbrawl", Some(0)).unwrap();
+        lib.set_enabled(&first[0], false).unwrap();
+        lib.set_enabled(last, true).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

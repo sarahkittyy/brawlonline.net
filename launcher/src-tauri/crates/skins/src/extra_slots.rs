@@ -20,6 +20,7 @@ use crate::brres_edit::{add_textures, encode_indexed, new_brres, NewTexture, Tex
 use crate::card_overlay::CardFile;
 use crate::costume_slots::{costume_file_path, masq_path, MAX_SLOTS};
 use crate::fighters::{by_kind, candidate_numbers, Fighter, GAME_WATCH};
+use crate::library::MAX_SKINS_ON;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -169,7 +170,7 @@ pub struct Placement {
 pub enum PlaceError {
     /// The fighter is not on this card (or its list did not read).
     NoFighter,
-    /// The fighter's 50 slots, or its free file numbers, are used up.
+    /// The fighter's 50 slots, its free file numbers, or the game's [`MAX_SKINS_ON`] are used up.
     Full,
 }
 
@@ -180,6 +181,7 @@ pub fn place(
 ) -> Vec<(String, Result<Placement, PlaceError>)> {
     let mut next: BTreeMap<u32, (usize, BTreeSet<u32>)> = BTreeMap::new();
     let mut out = Vec::new();
+    let mut placed = 0;
     for r in requests {
         let Some(card) = fighters.get(&r.kind).filter(|c| !c.list.is_empty()) else {
             out.push((r.sha256.clone(), Err(PlaceError::NoFighter)));
@@ -198,7 +200,8 @@ pub fn place(
             .into_iter()
             .find(|n| !used.contains(n));
         match file_no {
-            Some(file_no) if *count < MAX_SLOTS => {
+            Some(file_no) if *count < MAX_SLOTS && placed < MAX_SKINS_ON => {
+                placed += 1;
                 if r.kind as u8 == GAME_WATCH {
                     used.extend(gw_numbers(gw_range(file_no)));
                 } else {
@@ -544,6 +547,15 @@ mod tests {
         assert_eq!(out[0].1.as_ref().unwrap().slot, 48);
         assert_eq!(out[1].1.as_ref().unwrap().slot, 49);
         assert_eq!(out[2].1, Err(PlaceError::Full));
+    }
+
+    #[test]
+    fn no_more_slots_than_the_games_map_has() {
+        let fighters: BTreeMap<u32, CardFighter> = (0..3).map(|k| (k, fighter(k, &[(0, 0)], &[]))).collect();
+        let requests: Vec<SlotRequest> = (0..70).map(|i| req(&i.to_string(), i % 3, 0)).collect();
+        let out = place(&fighters, &requests);
+        assert!(out[..MAX_SKINS_ON].iter().all(|o| o.1.is_ok()));
+        assert!(out[MAX_SKINS_ON..].iter().all(|o| o.1 == Err(PlaceError::Full)));
     }
 
     #[test]

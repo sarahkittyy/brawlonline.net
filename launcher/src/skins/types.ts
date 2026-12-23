@@ -98,6 +98,9 @@ export type BrawlBuild = { id: string; name: string };
 /** One of a build's costumes a skin may replace: its file's number, and whether the skin may show there online. */
 export type ReplaceSlot = { no: number; online: boolean };
 
+/** The most skins on in one game (ppo-skins library.rs). */
+export const MAX_SKINS_ON = 64;
+
 /** The skins, and the folder of their files (`<sha256>.pac`). */
 export type Library = { skins: LibrarySkin[]; folder: string };
 

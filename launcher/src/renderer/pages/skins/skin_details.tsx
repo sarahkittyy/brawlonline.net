@@ -6,7 +6,7 @@ import type { BrawlBuild, LibrarySkin, SkinPictures } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useState } from "react";
 
-import { PPLUS } from "./builds";
+import { isOn, PPLUS, skinRoom } from "./builds";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
 import { ClientSideMark, NextStartMark, OfflineMark, UnusableMark } from "./marks";
@@ -106,7 +106,8 @@ export const SkinDetails = ({
                 )}
                 <SkinSwitch
                   name={name}
-                  on={id === PPLUS.id ? skin.enabled : no !== undefined}
+                  on={isOn(skin, id)}
+                  room={skinRoom(skins, id)}
                   onToggle={(on) => onToggle(id, on)}
                 />
               </div>

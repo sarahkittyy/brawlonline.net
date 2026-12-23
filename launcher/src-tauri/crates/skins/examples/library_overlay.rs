@@ -8,7 +8,7 @@
 //! thumbnails' stage, thumbnails.rs).
 
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
-use ppo_skins::card_overlay::write_card_overlay;
+use ppo_skins::card_overlay::write_play_overlay;
 use ppo_skins::costume_check::{compare_bones, read_costume};
 use ppo_skins::extra_slots::{
     overlay_files, place, read_fighter, SkinData, SlotRequest, PPLUS_ROOT,
@@ -130,7 +130,7 @@ fn main() -> Result<(), String> {
     for f in &files {
         println!("  {} ({} bytes)", f.path, f.data.len());
     }
-    write_card_overlay(card, &files, out)?;
+    write_play_overlay(card, &files, &[], out)?;
     println!(
         "overlay {} bytes in {:?}",
         ppo_common::fs_stat::metadata(out).map(|m| m.len()).unwrap_or(0),

@@ -176,7 +176,7 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
   std::shared_ptr<SDCardOverlayStorage> s(new SDCardOverlayStorage(card_path));
   if (!s->m_base.IsOpen())
     return fail("the SD card image does not open");
-  const u64 card_size = s->m_base.GetSize();
+  s->m_size = s->m_base.GetSize();
   ::File::IOFile f(overlay_path, "rb");
   if (!f.IsOpen())
     return fail("the overlay file does not open");
@@ -193,7 +193,8 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
     return static_cast<u32>(data[at]) | static_cast<u32>(data[at + 1]) << 8 |
            static_cast<u32>(data[at + 2]) << 16 | static_cast<u32>(data[at + 3]) << 24;
   };
-  const bool v2 = std::memcmp(data.data(), "BOSDOVL2", 8) == 0;
+  const bool v3 = std::memcmp(data.data(), "BOSDOVL3", 8) == 0;
+  const bool v2 = v3 || std::memcmp(data.data(), "BOSDOVL2", 8) == 0;
   if (!v2 && std::memcmp(data.data(), "BOSDOVL1", 8) != 0)
     return fail("the overlay file is not one");
   const u32 count = u32_at(8);
@@ -202,6 +203,19 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
   if (count > MAX_RANGES || (v2 ? file_count > MAX_FILES : file_count != 0))
     return fail("the overlay file is damaged");
   u64 at = 16;
+  if (v3)
+  {
+    // (The largest FAT32 volume of 512-byte sectors.)
+    constexpr u64 MAX_CARD_BYTES = 0xFFFFFFFFull * SECTOR;
+    if (size < 24)
+      return fail("the overlay file is cut short");
+    const u64 larger = static_cast<u64>(u32_at(16)) | static_cast<u64>(u32_at(20)) << 32;
+    if (larger < s->m_size || larger > MAX_CARD_BYTES || larger % SECTOR != 0)
+      return fail("the overlay file is damaged");
+    s->m_size = larger;
+    at = 24;
+  }
+  const u64 card_size = s->m_size;
   for (u32 i = 0; i < file_count; ++i)
   {
     if (size - at < 2)
@@ -222,7 +236,7 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
     const u32 length = u32_at(at + 8);
     const u32 file = u32_at(at + 12);
     if (length == 0 || offset < end_of_last || offset > card_size || card_size - offset < length ||
-        (v2 ? file != LITERAL && file >= s->m_files.size() : file != 0))
+        (v2 ? file != LITERAL && !(v3 && file == ZEROS) && file >= s->m_files.size() : file != 0))
     {
       return fail("the overlay file is damaged");
     }
@@ -235,6 +249,10 @@ std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::stri
         return fail("the overlay file is cut short");
       r.bytes.assign(data.begin() + at, data.begin() + at + length);
       at += length;
+    }
+    else if (file == ZEROS)
+    {
+      r.file = ZEROS;
     }
     else
     {
@@ -261,14 +279,20 @@ bool SDCardOverlayStorage::IsOpen() const
 
 u64 SDCardOverlayStorage::GetSize() const
 {
-  return m_base.GetSize();
+  return m_size;
 }
 
 bool SDCardOverlayStorage::Read(u64 offset, u8* dst, u64 size)
 {
-  if (!m_base.Read(offset, dst, size))
+  if (offset > m_size || m_size - offset < size)
     return false;
   const u64 end = offset + size;
+  // (Past the image's end a card made larger is zeros.)
+  const u64 image = m_base.GetSize();
+  const u64 there = offset < image ? std::min(size, image - offset) : 0;
+  if (there != 0 && !m_base.Read(offset, dst, there))
+    return false;
+  std::memset(dst + there, 0, size - there);
   // The ranges that start before `end`, from the last one starting at or before `offset`.
   auto it = m_ranges.upper_bound(offset);
   if (it != m_ranges.begin())
@@ -293,6 +317,8 @@ bool SDCardOverlayStorage::Read(u64 offset, u8* dst, u64 size)
       continue;
     }
     std::memset(out, 0, to - from);
+    if (r.file == ZEROS)
+      continue;
     if (open_file != r.file)
     {
       file.Open(m_files[r.file], "rb");
