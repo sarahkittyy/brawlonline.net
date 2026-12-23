@@ -133,7 +133,15 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
       if (result.added.length > 0) {
         show({ ownKind: null, ownSearch: "", reveal: result.added[0].sha256 });
       }
-      return window.launcher.skins.library().then(apply);
+      return window.launcher.skins.library().then((lib) => {
+        // (What is new is on already, if there was room.)
+        const came = new Set(result.added.map((s) => s.sha256));
+        const on = lib.skins.filter(
+          (s) => came.has(s.sha256) && isOn(s, PPLUS.id) && !told.current.some((t) => t.sha256 === s.sha256),
+        );
+        setChanged((was) => new Set([...was, ...on.map((s) => changeKey(PPLUS.id, s.sha256))]));
+        apply(lib);
+      });
     },
     [apply, show],
   );

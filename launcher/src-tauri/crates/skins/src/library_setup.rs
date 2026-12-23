@@ -708,7 +708,8 @@ async fn add_fetched(l: &Lock, u: &Path, card: String, got: Fetched) -> Result<I
     }
     with_library(l, u, move |lib| {
         let found = find_skins(files_of(&file_name, bytes)?);
-        let result = lib.add(found, Some(Path::new(&card)), source, &name)?;
+        let card = Path::new(&card);
+        let result = lib.adding(card, |lib| lib.add(found, Some(card), source, &name))?;
         if let Some(a) = author {
             let shas: Vec<String> = result.added.iter().map(|s| s.sha256.clone()).collect();
             lib.set_author(&shas, &a)?;
@@ -754,7 +755,11 @@ impl Shelf {
         let card = (self.card)();
         let name = if ppo_common::fs_stat::is_dir(from) { from.file_name() } else { from.file_stem() };
         let name = name.unwrap_or_default().to_string_lossy().into_owned();
-        let result = with_library(&self.lock, &self.user_data, move |lib| lib.add(found, Some(Path::new(&card)), SkinSource::File, &name)).await?;
+        let result = with_library(&self.lock, &self.user_data, move |lib| {
+            let card = Path::new(&card);
+            lib.adding(card, |lib| lib.add(found, Some(card), SkinSource::File, &name))
+        })
+        .await?;
         self.thumbs.added(&result);
         Ok(result)
     }
@@ -1048,12 +1053,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         let (l, u, card, e, t) = (l.clone(), u.clone(), card(), e.clone(), t.clone());
         let (i, cancelled) = (i.clone(), i.begin(&p.id));
         async move {
-            let Some(looked) = i.unless_cancelled(&p.id, cancelled, look_at(&e, &u, card, &p)).await else {
+            let Some(looked) = i.unless_cancelled(&p.id, cancelled, look_at(&e, &u, card.clone(), &p)).await else {
                 LOG.info(format!("The install of {GAMEBANANA}-{} was cancelled", p.id));
                 return Ok(json!({ "result": null }));
             };
-            let (key, from, mut result) = looked?;
-            result.added = with_library(&l, &u, move |lib| lib.take(&from, p.shas.as_deref())).await?;
+            let (key, from, looked) = looked?;
+            let result = with_library(&l, &u, move |lib| {
+                lib.adding(Path::new(&card), |lib| Ok(ImportResult { added: lib.take(&from, p.shas.as_deref())?, ..looked }))
+            })
+            .await?;
             LOG.info(format!("Installed {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
             t.added(&result);
             Ok(json!({ "result": result }))

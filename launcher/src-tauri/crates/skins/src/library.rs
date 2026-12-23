@@ -21,7 +21,7 @@ use ppo_brawl_assets::fat32_writer::Fat32Volume;
 pub use ppo_mod_pack::verify::Verdict;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The game build a skin is for. Project+ only, for now.
@@ -150,7 +150,7 @@ impl LibrarySkin {
 
 /// These fighters as the card has them (the ones it has).
 fn read_fighters(vol: &Fat32Volume, kinds: impl Iterator<Item = u32>) -> BTreeMap<u32, CardFighter> {
-    let kinds: std::collections::BTreeSet<u32> = kinds.collect();
+    let kinds: BTreeSet<u32> = kinds.collect();
     kinds.into_iter().filter_map(|k| Some((k, read_fighter(vol, PPLUS_ROOT, k).ok()?))).collect()
 }
 
@@ -506,6 +506,47 @@ impl Library {
         if !on {
             skin.slot = None;
             skin.file_no = None;
+        }
+        self.save()
+    }
+
+    /// Runs `add`, and turns on the skins it brought: extra costumes of Project+, as many as there is room
+    /// for on `card`, in the order they came. One that was in the library before stays on or off.
+    pub fn adding(&mut self, card: &Path, add: impl FnOnce(&mut Library) -> Result<ImportResult, String>) -> Result<ImportResult, String> {
+        let had: BTreeSet<String> = self.skins.iter().map(|s| s.sha256.clone()).collect();
+        let mut result = add(self)?;
+        self.turn_on_new(&had, card)?;
+        for s in &mut result.added {
+            if let Some(now) = self.get(&s.sha256) {
+                *s = now.clone();
+            }
+        }
+        Ok(result)
+    }
+
+    fn turn_on_new(&mut self, had: &BTreeSet<String>, card: &Path) -> Result<(), String> {
+        let new = |s: &&LibrarySkin| !had.contains(&s.sha256) && !s.enabled && s.checks.usable();
+        let new: Vec<SlotRequest> = self.skins.iter().filter(new).map(LibrarySkin::slot_request).collect();
+        if new.is_empty() {
+            return Ok(());
+        }
+        let mut on = self.extras();
+        // (Without the card the room isn't known: `drop_unplaced` sees to it once it is there.)
+        let fighters = Fat32Volume::open(card).ok().map(|vol| read_fighters(&vol, on.iter().chain(&new).map(|r| r.kind)));
+        let mut left = MAX_SKINS_ON.saturating_sub(self.skins.iter().filter(|s| s.enabled).count());
+        for one in new {
+            if left == 0 {
+                break;
+            }
+            on.push(one);
+            if fighters.as_ref().is_some_and(|f| place(f, &on).last().is_none_or(|p| p.1.is_err())) {
+                on.pop();
+                continue;
+            }
+            left -= 1;
+        }
+        for s in self.skins.iter_mut().filter(|s| on.iter().any(|r| r.sha256 == s.sha256)) {
+            s.enabled = true;
         }
         self.save()
     }
@@ -948,6 +989,45 @@ mod tests {
         lib.set_replace(last, "vbrawl", Some(0)).unwrap();
         lib.set_enabled(&first[0], false).unwrap();
         lib.set_enabled(last, true).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn new_skins_are_on_while_there_is_room() {
+        use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
+        let dir = tmp("new-on");
+        ppo_common::fs_stat::create_dir_all(&dir).unwrap();
+        // A card whose Mario has two slots left.
+        let card = dir.join("sd.raw");
+        make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        let mut masq = [0, 0].repeat(MAX_SLOTS - 2);
+        masq.extend([0x0c, 0]);
+        vol.write_file(&crate::costume_slots::masq_path(PPLUS_ROOT, 0).unwrap(), &masq).unwrap();
+        vol.close().unwrap();
+        let mut lib = Library::open(&dir);
+        let mut add = |lib: &mut Library, which: &[u8]| {
+            let found = which.iter().map(|i| found(&format!("S{i}"), f32::from(*i))).collect();
+            let r = lib.adding(&card, |lib| lib.add(found, Some(&card), SkinSource::File, "")).unwrap();
+            r.added.iter().map(|s| (s.sha256.clone(), s.enabled)).collect::<Vec<_>>()
+        };
+        let on = |skins: &[(String, bool)]| skins.iter().map(|s| s.1).collect::<Vec<_>>();
+        let first = add(&mut lib, &[1]);
+        assert_eq!(on(&first), [true]);
+        // One turned off stays off when it is brought in again.
+        lib.set_enabled(&first[0].0, false).unwrap();
+        assert_eq!(on(&add(&mut lib, &[1])), [false]);
+        // As many of several as fit, and none once the fighter is full.
+        assert_eq!(on(&add(&mut lib, &[2, 3, 4])), [true, true, false]);
+        assert_eq!(on(&add(&mut lib, &[5])), [false]);
+        assert_eq!(lib.drop_unplaced(&card).unwrap(), 0);
+        assert_eq!(Library::open(&dir).all(), lib.all());
+        // Without a card, up to what a game can have.
+        let mut other = Library::open(&dir.join("other"));
+        let many: Vec<Found> = (0..=MAX_SKINS_ON).map(|i| found(&format!("S{i}"), i as f32 / 10.0)).collect();
+        let r = other.adding(Path::new(""), |lib| lib.add(many, None, SkinSource::File, "")).unwrap();
+        assert_eq!(r.added.iter().filter(|s| s.enabled).count(), MAX_SKINS_ON);
+        assert!(!r.added[MAX_SKINS_ON].enabled);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

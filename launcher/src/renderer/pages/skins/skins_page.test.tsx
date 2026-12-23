@@ -1029,6 +1029,23 @@ describe("SkinsPage", () => {
     });
   });
 
+  it("says a skin that came is on from the next start", async () => {
+    library();
+    await waitFor(() => expect(items()).toHaveLength(2));
+    const [gold, red] = ["e", "f"].map((c) => skin({ sha256: c.repeat(64), name: `Came ${c}`, enabled: c === "e" }));
+    skins.importLink.mockResolvedValueOnce({ added: [gold, red], refused: [], packs: 0, songs: [], refusedSongs: [] });
+    skins.library.mockResolvedValue({ skins: [METAL, ODD, gold, red], folder: "C:/x" });
+    fireEvent.click(screen.getByTestId("skins-link"));
+    fireEvent.change(await screen.findByTestId("skins-link-input"), { target: { value: "https://x.example/a.zip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Install" }));
+    await waitFor(() => expect(items()).toHaveLength(4));
+    expect(screen.getAllByTestId("skin-next-start")).toHaveLength(1);
+    // Off again: the game never had it.
+    skins.enableSkin.mockResolvedValue({ skins: [METAL, ODD, { ...gold, enabled: false }, red], folder: "C:/x" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Came e", hidden: true }));
+    await waitFor(() => expect(screen.queryByTestId("skin-next-start")).toBeNull());
+  });
+
   it("clears out the skins that are off, and the cache", async () => {
     const other = skin({ sha256: "e".repeat(64), name: "Other" });
     skins.library.mockImplementation(async () => ({

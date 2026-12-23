@@ -76,6 +76,9 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
     n % 16 == 15.
   - **Game & Watch**: one model per range of numbers, so a whole free range (30 or 40) is used,
     which allows at most two extra slots.
+- **New skins are on.** What an install, a link or an import brings is turned on in Project+ at once, as many of
+  its costumes as there is room for, in their order; the rest stay off (`Library::adding`). A skin that was in
+  the library before stays as it was, and in the other builds, where it would replace a costume, a new one is off.
 - **Room.** Each skin comes to the page with `room`, how many more like it fit (`Library::extra_room`): 32 to 35
   for most fighters on 3.2.1, 2 for Game & Watch, 0 for Wario in the classic suit, whose six numbers Project+ has
   taken. A skin that finds no room is turned off (`drop_unplaced`), so none is on that isn't in the game.
