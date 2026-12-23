@@ -14,7 +14,7 @@ use crate::extra_slots::{
 };
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{decode_png, encode_png, Found};
-use crate::pack::{base_slot_for, prepare_costume, skin_name, verify_costume, CardAndDisc, DiscRead};
+use crate::pack::{base_slot_for, prepare_for_card, skin_name, verify_costume, CardAndDisc, DiscRead};
 use crate::stock::Stock;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 pub use ppo_mod_pack::verify::Verdict;
@@ -360,18 +360,18 @@ impl Library {
             .map_err(|e| format!("Could not make the skins folder: {e}"))?;
         let base_slots: Vec<u32> = found.iter().map(|f| base_slot_for(vol.as_ref(), f.fighter, &f.variant)).collect();
         // Kept LZ77-packed, as the game's own costumes are (most then fit online), and aligned with the
-        // stock skeleton when only float noise kept it off (pack.rs prepare_costume). Packing takes
+        // stock skeleton when only float noise kept it off (pack.rs prepare_for_card). Packing takes
         // about 2 s a costume, so several are made at once.
         let done = std::sync::atomic::AtomicUsize::new(0);
         let prepared = on_some_cores(&found, |i, f| {
-            let made = prepare_costume(&f.pac, &f.path, f.fighter, base_slots[i], stock.as_ref().map(|s| s as &dyn Stock));
+            let made = prepare_for_card(&f.pac, &f.path, f.fighter, base_slots[i], stock.as_ref().map(|s| s as &dyn Stock));
             let done = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             if let Some(tell) = &self.on_costume {
                 tell(done, found.len());
             }
             made
         });
-        for ((f, base_slot), (pac, report)) in found.into_iter().zip(base_slots).zip(prepared) {
+        for (f, (pac, report, base_slot)) in found.into_iter().zip(prepared) {
             let costume = match read_costume(&pac) {
                 Ok(c) => c,
                 Err(detail) => {
@@ -402,7 +402,7 @@ impl Library {
             );
             checks.verdict = Some(report.verdict);
             checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
-            checks.basis = self.basis(vol.as_ref());
+            checks.basis = self.basis_of(vol.as_ref(), &checks);
             std::fs::write(self.pac_path(&sha), &pac)
                 .map_err(|e| format!("Could not save the skin: {e}"))?;
             let mut pictures = [false; 3];
@@ -530,6 +530,15 @@ impl Library {
             })
             .collect();
         if due.is_empty() {
+    /// The basis of these checks. A costume that found no stock one to be compared with on a card that is
+    /// there (another tool replaced them) is checked again each time: they may be back.
+    fn basis_of(&self, vol: Option<&Fat32Volume>, checks: &SkinChecks) -> u8 {
+        match self.basis(vol) {
+            2 if checks.findings.iter().any(|f| f == "noCard") => 1,
+            basis => basis,
+        }
+    }
+
             return Ok(0);
         }
         let stock = card.filter(|_| vol.is_some()).map(|c| CardAndDisc::new(c, self.disc.clone()));
@@ -539,25 +548,25 @@ impl Library {
             let skin = self.skins[i].clone();
             let Some(fighter) = by_cosmetic(skin.fighter) else { continue };
             let Ok(pac) = std::fs::read(self.pac_path(&skin.sha256)) else { continue };
-            let (mut new_pac, mut report) = prepare_costume(&pac, "library", fighter, skin.base_slot, stock);
+            let (mut new_pac, mut report, base_slot) = prepare_for_card(&pac, "library", fighter, skin.base_slot, stock);
             let mut new_sha = skin.sha256.clone();
             if new_pac != pac {
                 new_sha = sha256_hex(&new_pac);
                 if self.get(&new_sha).is_some() {
                     // The aligned skin is in the library already: this one stays as it is.
-                    report = verify_costume(&pac, "library", fighter, skin.base_slot, stock);
+                    report = verify_costume(&pac, "library", fighter, base_slot, stock);
                     new_pac = pac.clone();
                     new_sha = skin.sha256.clone();
                 }
             }
             let mut checks = match read_costume(&new_pac) {
-                Ok(c) => check(vol.as_ref(), skin.kind, skin.base_slot, &c.bones, c.unpacked.len() as u64),
+                Ok(c) => check(vol.as_ref(), skin.kind, base_slot, &c.bones, c.unpacked.len() as u64),
                 Err(_) => skin.checks.clone(),
             };
             checks.verdict = Some(report.verdict);
             checks.findings = report.findings.iter().map(|x| x.code.clone()).collect();
             checks.rules = CHECK_RULES;
-            checks.basis = basis;
+            checks.basis = self.basis_of(vol.as_ref(), &checks);
             let mut new = skin.clone();
             if new_sha != skin.sha256 {
                 std::fs::write(self.pac_path(&new_sha), &new_pac).map_err(|e| format!("Could not save the skin: {e}"))?;
@@ -580,6 +589,7 @@ impl Library {
             self.skins[i] = new;
         }
         self.save()?;
+            new.base_slot = base_slot;
         Ok(changed)
     }
 
@@ -890,3 +900,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+        // On a Project+ card a costume that is not Project+'s own is no stock one.
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        vol.write_file("/Project+/NETPLAY.GCT", b"codes").unwrap();
+        vol.close().unwrap();
+        let mut other = Library::open(&dir.join("other"));
+        let r2 = other.add(vec![found("Gold", 1.0)], Some(&card), SkinSource::File, "").unwrap();
+        assert_eq!((r2.added[0].checks.verdict, r2.added[0].checks.findings.clone()), (Some(Verdict::OfflineOnly), vec!["noCard".to_string()]));

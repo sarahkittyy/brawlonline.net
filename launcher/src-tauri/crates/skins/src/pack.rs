@@ -16,7 +16,7 @@ use crate::costume_check::read_costume;
 use crate::costume_slots::costume_file_path;
 use crate::extra_slots::{read_fighter, PPLUS_ROOT};
 use crate::fighters::Fighter;
-use crate::stock::Stock;
+use crate::stock::{NoStock, Stock};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_mod_pack::verify::{is_dolphin_texture, Finding, Kind, Report, Verdict};
 
@@ -130,6 +130,41 @@ pub fn prepare_costume(raw: &[u8], path: &str, fighter: &Fighter, base_slot: u32
     (packed, again)
 }
 
+/// [`prepare_costume`] for the slot it can be checked against, and that slot: `base_slot`, unless another
+/// tool replaced that costume on the card (stock.rs). Then one of the fighter's others it is safe with, of
+/// the same team colour first: every other player has those as they are.
+pub fn prepare_for_card(raw: &[u8], path: &str, fighter: &Fighter, base_slot: u32, stock: Option<&dyn Stock>) -> (Vec<u8>, Report, u32) {
+    let asked = |slot| prepare_costume(raw, path, fighter, slot, stock);
+    let base = |slot: u32| stock.and_then(|s| s.base(fighter.cosmetic, u8::try_from(slot).ok()?).ok());
+    let colours = stock.map(|s| s.colours(fighter.cosmetic)).unwrap_or_default();
+    if stock.is_none() || base(base_slot).is_some() {
+        let (pac, report) = asked(base_slot);
+        return (pac, report, base_slot);
+    }
+    let colour = colours.get(base_slot as usize);
+    let mut slots: Vec<u32> = (0..colours.len() as u32).filter(|&s| s != base_slot).collect();
+    slots.sort_by_key(|&s| colours.get(s as usize) != colour);
+    // (Most of a fighter's costumes have one skeleton: each is tried once.)
+    let mut tried: Vec<std::sync::Arc<skin_check::Costume>> = Vec::new();
+    let mut first = None;
+    for slot in slots {
+        let Some(b) = base(slot) else { continue };
+        if tried.iter().any(|t| skin_check::same_skeletons(t, &b).is_ok()) {
+            continue;
+        }
+        tried.push(b);
+        let (pac, report) = asked(slot);
+        if report.verdict == Verdict::Safe {
+            return (pac, report, slot);
+        }
+        first.get_or_insert((pac, report, slot));
+    }
+    first.unwrap_or_else(|| {
+        let (pac, report) = asked(base_slot);
+        (pac, report, base_slot)
+    })
+}
+
 /// A costume's name from the mod's name and the file's variant ("Metal Mario (Gold)").
 pub fn skin_name(mod_name: &str, fighter: &Fighter, variant: &str, several: bool) -> String {
     let variant = variant.trim();
@@ -207,9 +242,11 @@ impl CardAndDisc {
 
 impl Stock for CardAndDisc {
     fn base(&self, fighter: u8, base_slot: u8) -> Result<std::sync::Arc<skin_check::Costume>, String> {
-        let card_err = match self.card.base(fighter, base_slot) {
+        let card_err = match self.card.find(fighter, base_slot) {
             Ok(c) => return Ok(c),
-            Err(e) => e,
+            // (The disc's is Brawl's costume, not the one Project+ has there.)
+            Err(e @ NoStock::Replaced) => return Err(e.to_string()),
+            Err(NoStock::AskDisc(e)) => e,
         };
         if let Some(c) = self.bases.lock().unwrap().get(&(fighter, base_slot)) {
             return Ok(c.clone());
@@ -221,6 +258,10 @@ impl Stock for CardAndDisc {
         self.bases.lock().unwrap().insert((fighter, base_slot), costume.clone());
         Ok(costume)
     }
+
+    fn colours(&self, fighter: u8) -> Vec<u8> {
+        self.card.colours(fighter)
+    }
 }
 
 #[cfg(test)]
@@ -231,6 +272,36 @@ mod tests {
 
     fn mario() -> &'static Fighter {
         &FIGHTERS[0]
+    }
+
+    /// Three slots, of colours 0, 1 and 0: the first replaced by another tool, the last like it was.
+    struct ReplacedStock;
+
+    impl Stock for ReplacedStock {
+        fn base(&self, fighter: u8, base_slot: u8) -> Result<std::sync::Arc<skin_check::Costume>, String> {
+            match base_slot {
+                0 => Err(NoStock::Replaced.to_string()),
+                1 => FakeStock.base(fighter, 1),
+                _ => FakeStock.base(fighter, 0),
+            }
+        }
+
+        fn colours(&self, _: u8) -> Vec<u8> {
+            vec![0, 1, 0]
+        }
+    }
+
+    #[test]
+    fn a_skin_stands_for_another_costume_where_a_tool_replaced_its_own() {
+        let made = |skin: &[u8], slot, stock: &dyn Stock| {
+            let (_, r, slot) = prepare_for_card(skin, "FitMarioX.pac", mario(), slot, Some(stock));
+            (r.verdict, slot)
+        };
+        assert_eq!(made(&skin_file(0, 9), 0, &ReplacedStock), (Verdict::Safe, 2));
+        assert_eq!(made(&skin_file(1, 9), 0, &ReplacedStock), (Verdict::Safe, 1));
+        // A costume that is there is the only one asked.
+        assert_eq!(made(&skin_file(0, 9), 1, &ReplacedStock), (Verdict::OfflineOnly, 1));
+        assert_eq!(made(&skin_file(0, 9), 0, &FakeStock), (Verdict::Safe, 0));
     }
 
     #[test]

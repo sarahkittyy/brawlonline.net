@@ -124,11 +124,34 @@ pub fn move_pack(user: &str, folder: &str, name: &str, on: bool) -> Result<(), S
     if !is_dir(&from) {
         return if is_dir(&to) { Ok(()) } else { Err("No such texture pack".into()) };
     }
+    if folder == SHARED && is_dir(&to) {
+        // Another tool (or the player) put textures there after it was moved: both are one again.
+        return merge(&from, &to);
+    }
     if ppo_common::fs_stat::exists(&to) {
         return Err(format!("{} is there already.", to.display()));
     }
     ppo_common::fs_stat::create_dir_all(to.parent().unwrap_or(&to)).map_err(|e| e.to_string())?;
     std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))
+}
+
+/// Moves what is in `from` into `to`. A file both have stays in each, and is an error.
+fn merge(from: &Path, to: &Path) -> Result<(), String> {
+    let mut left = None;
+    for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))?.flatten() {
+        let (from, to) = (e.path(), to.join(e.file_name()));
+        let moved = if !ppo_common::fs_stat::exists(&to) {
+            std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))
+        } else if is_dir(&from) && is_dir(&to) {
+            merge(&from, &to)
+        } else {
+            Err(format!("{} is there already.", to.display()))
+        };
+        left = left.or(moved.err());
+    }
+    // (Only an empty folder goes.)
+    let _ = std::fs::remove_dir(from);
+    left.map_or(Ok(()), Err)
 }
 
 /// Before Dolphin's custom textures go on for one pack: the others that were in place, which that
@@ -443,6 +466,27 @@ mod tests {
         assert!(ppo_common::fs_stat::is_file(off_dir(&user).join(SHARED).join("tex1_8x8_aa_14.png")));
         assert!(remove(&user, "RSBE01-pplus", "..").is_err());
         assert!(move_pack(&user, "RSBE01-..\\x", "Pack", false).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn packs_another_tool_adds_while_the_shared_folder_is_off_join_it() {
+        let dir = temp_dir("texture-pack-merge");
+        let user = dir.join("User").to_string_lossy().into_owned();
+        let on = on_dir(&user).join(SHARED);
+        put(on.join("Tool pack").join("tex1_8x8_aa_14.png"), b"one");
+        move_pack(&user, SHARED, SHARED, false).unwrap();
+        put(on.join("Tool pack").join("tex1_8x8_bb_14.png"), b"two");
+        put(on.join("New pack").join("tex1_8x8_cc_14.png"), b"three");
+        move_pack(&user, SHARED, SHARED, true).unwrap();
+        assert_eq!(measure(&on).0, 3);
+        assert!(!is_dir(&off_dir(&user).join(SHARED)));
+        // Off and on again with one file in both places: neither is lost.
+        move_pack(&user, SHARED, SHARED, false).unwrap();
+        put(on.join("Tool pack").join("tex1_8x8_aa_14.png"), b"newer");
+        assert!(move_pack(&user, SHARED, SHARED, true).unwrap_err().contains("is there already"));
+        assert_eq!(std::fs::read(on.join("Tool pack").join("tex1_8x8_aa_14.png")).unwrap(), b"newer");
+        assert_eq!((measure(&on).0, measure(&off_dir(&user)).0), (3, 1));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

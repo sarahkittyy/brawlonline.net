@@ -148,6 +148,26 @@ then commit the file; the website's deploy publishes it. Numbers: §11.3.
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
 The library shows each skin as the game draws it, using the same reasoning as the live preview
+### 4.3 Cards another tool changed (`stock.rs`)
+
+Players come from other skin tools. The P+ Modding Tool (github.com/LastZodiac/P-Modding-Tool) writes its
+skins on the Project+ card itself, in the place of Project+'s costumes, and allows bones up to 0.01 off.
+Such skins keep working beside ours: they stay in their slots, ours go after the list. But they are never
+a stock costume to check against, or a skin aligned with one would play online with bones no other
+player has.
+
+- `stock_costumes.txt` has the sha256 (16 digits) of each of the release's 750 numbered costume files.
+  `CardStock` compares the card's file with it before it is a base. It applies to a card that has
+  `/Project+/NETPLAY.GCT`.
+- A file where Project+ has none (Fox's first six): the disc's costume is the base, as on a clean card.
+- A replaced file of Project+'s: the skin stands for another costume of the fighter that is still
+  Project+'s, one of the same team colour first, that it is safe with (`pack::prepare_for_card`). Its own
+  pictures, when the mod has none, are then that costume's too.
+- None left: offline only (`noCard`), and checked again each time until one is back.
+
+The tool's texture packs are folders of `Load/Textures/RSBE01`, which the Textures tab switches as one.
+Packs put there while it is off join the others when it goes on again (`texture_packs.rs` `merge`).
+
 (skins.md §1). A model viewer outside the game gets props, special shaders and Game & Watch wrong.
 
 How it works:
