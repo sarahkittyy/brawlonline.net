@@ -613,6 +613,7 @@ namespace OnlineMenu {
 
     static const int TAG_SLOTS = 120;     // the save's tag records (0x78 = "no tag")
     static const u32 TAG_SIZE = 0x124;
+    static const u32 TAG_NAME = 0xE0;     // the name in a record, after its play records
 
     static u8* tagRecord(int index)
     {
@@ -621,7 +622,7 @@ namespace OnlineMenu {
         if (!isPtr(gg)) return NULL;
         u32 rec = *(u32*)(gg + 0x28);  // the save's name records
         if (!isPtr(rec)) return NULL;
-        u8* t = (u8*)(rec + 0xE0 + index * TAG_SIZE);
+        u8* t = (u8*)(rec + TAG_NAME + index * TAG_SIZE);
         return *(u16*)t ? t : NULL;    // an empty name is an unused slot
     }
 
@@ -981,7 +982,7 @@ namespace OnlineMenu {
         u32 gg = *(u32*)0x805A00E0;    // g_GameGlobal
         if (index < 0 || index >= TAG_SLOTS || !isPtr(gg)) return NULL;
         u32 rec = *(u32*)(gg + 0x28);
-        return isPtr(rec) ? (u8*)(rec + 0xE0 + index * TAG_SIZE) : NULL;
+        return isPtr(rec) ? (u8*)(rec + TAG_NAME + index * TAG_SIZE) : NULL;
     }
 
     static bool sameName(const u16* t, const u16* name)
@@ -1001,6 +1002,33 @@ namespace OnlineMenu {
     void releaseBorrowedTags()
     {
         for (int b = 0; b < 4; b++) releaseBorrowed(b);
+    }
+
+    // The save's tags without a gap. Brawl keeps them so: its name menu (Versus > Names) shows the
+    // records 0 to the number of used ones, erasing moves the rest down, and a new tag goes to the
+    // record of that number. A lent name still in the save (one way: the game closed on a match's
+    // last screen, once its session was over, and Brawl writes the save as it shuts down) is a tag
+    // at the table's end, and puts the player's next one past an empty record. The menu then has a
+    // row for an empty record, whose name it prints from a buffer nothing wrote: the row above it
+    // again, or bytes Brawl's text code never gets past, a frozen game (bug report #1002). So,
+    // outside the online modes: a lent name goes (a skin's marker anywhere, or any name near the
+    // table's end past an empty record), and the player's own tags move down, controls and all.
+    static const int LENT_FROM = TAG_SLOTS - 16;   // lent from the last record down, four a match
+
+    static void closeTagGaps()
+    {
+        int used = 0;
+        for (int r = 0; r < TAG_SLOTS; r++) {
+            u8* t = tagSlot(r);
+            if (!t) return;
+            const u16 first = *(u16*)t;
+            if (!first) continue;
+            if (first != PPOM::SKIN_MARK_LOCAL && (used == r || r < LENT_FROM)) {
+                if (used != r) memcpy(tagSlot(used) - TAG_NAME, t - TAG_NAME, TAG_SIZE);
+                if (used++ == r) continue;
+            }
+            memset(t, 0, (PPOM::TAG_CHARS + 1) * 2);
+        }
     }
 
     void tagRecords(const u16* const* names, u8* out, u8* renamed)
@@ -5772,6 +5800,7 @@ namespace OnlineMenu {
                 PPOM::post(PPOM::CMD_GET_ONLINE_STATUS, NULL, 0);
                 s.statusFrames = 0;
             }
+            if (s.mode < 0) closeTagGaps();
         }
         // Dolphin logs in by itself once the launcher writes user.json (Slippi's watcher), so
         // the menus ask again every second: the online modes unlock without leaving the page.
