@@ -971,6 +971,16 @@ The codesets are read once as the game starts (Net-MultiGCT reads `NETBOOST.GCT`
 
 - **Tests** (2026-12-18, an older Cobalt 1.35.x harness template whose `NETBOOST.GCT` is 1.35.2's byte for byte). `harness/tests/test_costume_swapper.py` (Netplay Launcher boot, offline Versus, P1 Robin costume 4 vs Mario): with a plugin that did not switch the code off, P1 was fighter 0x5B, the code's word `li r4,0x5B`, `load fighter sound kind:91` and `SDStreamOpen Failed: .../pf/sfx/1B0.sawnd` (fails); with this one P1 is 0x6E, the word a nop, `load fighter sound kind:110` and `11AF.sawnd` opened (passes).
 
+### Rival Arena froze R+'s Training mode (`meter_hud.cpp`, bug report #984, 2026-12-22)
+
+R+ froze each time a Training match loaded on Rival Arena: `Invalid read from 0x00000000, PC = 0x800b79b0`, then 0x20 at `0x800b79b4`, in `MuObject::setFrameTexSrt` (`0x800B798C`). Its caller is P+'s Final Smash meter (`FSMeter.asm`, C2 at `0x80823744` in ftEntry's process), which every frame sets the frame of the HUD portrait's texture-SRT animation (`InfFace_TopN`'s SRT0) without looking whether there is one. P+'s `info.pac` (Versus) and `info_training.pac` (Training) both have that SRT0. REX 0.5's and R+'s have it in `info.pac` only.
+
+The meter runs while the set rule's OTHER row is 1 (`0x9017F37F`), and R+'s Rival Arena sets that byte itself as it loads (`st_rival.rel`, "RivalArenaFSMeter v2.3 PSASBR"), so every player had the freeze there with no rule changed. Another stage has it only with the byte at 1 (Battlefield, the byte written by hand).
+
+The plugin wraps `setFrameTexSrt`: an object without the animation returns at once. The meter fills and gives its Final Smash in Training, with no bar on the HUD (the bar's model and animation are the card's to add). The wrapper is assembly that uses only r12 and ctr: `FSMeter.asm` keeps r7 and f0 across the call.
+
+- **Tests** (2026-12-22, R+ -0½, a NoGUI Dolphin). Offline Training, nothing in the rules changed: with the plugin of the installed card Rival Arena froze with the report's fault, Battlefield played. With this one Rival Arena runs at 60 frames a second with the meter on, and a meter filled by hand went to its ready state. P+ in Training with this plugin and the meter on: the bar is drawn, a filled meter gave Mario's Final Smash. `harness/tests/test_training_meter.py` (Training on Battlefield with the byte at 1). Not checked: REX 0.5 itself, EmissaryRecomp.
+
 ### Verified
 
 `harness/tests/test_online_game.py` (plugin with PPOM v3, Dolphin `rollback-fixes` with this change, 2026-10-07):

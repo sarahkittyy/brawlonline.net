@@ -32,6 +32,7 @@
 
 #include "build.h"
 #include "online.h"
+#include "meter_hud.h"
 #include "online_menu.h"
 #include "ppom.h"
 #include "final_smash.h"
@@ -2049,6 +2050,7 @@ namespace OnlineMatch {
                               (void**)&s_readyGoProcess, 27 /* SORA_MELEE */);
         RedFlash::install(api);
         FinalSmash::install(api);
+        MeterHud::install(api);
         MatchHud::install(api);
         TrainingRoom::install(api);
         api->sySimpleHookRel(0x00036F64, reinterpret_cast<void*>(hookState3), 1 /* SORA_SCENE */);
