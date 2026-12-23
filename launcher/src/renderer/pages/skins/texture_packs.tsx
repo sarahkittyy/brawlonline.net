@@ -8,13 +8,12 @@ import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, HdTexturesProgress, HdTexturesState, TexturePack } from "@skins/types";
 import { useCallback, useEffect, useState } from "react";
 
+import { BuildSelect } from "./build_select";
 import { PPLUS } from "./builds";
 import { errorText } from "./refusal";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
@@ -78,19 +77,7 @@ export const TexturePacks = ({ builds, added }: Props) => {
       {(builds.length > 0 || !hdListed) && (
         <div className={styles.filters}>
           {builds.length > 0 && (
-            <Select
-              size="small"
-              className={styles.buildSelect}
-              value={build}
-              onChange={(e) => show({ build: e.target.value })}
-              inputProps={{ "data-testid": "texture-build" }}
-            >
-              {[PPLUS, ...builds].map((b) => (
-                <MenuItem key={b.id} value={b.id}>
-                  {b.name}
-                </MenuItem>
-              ))}
-            </Select>
+            <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="texture-build" />
           )}
           {!hdListed && (
             <Tooltip title={progress.state === "error" ? Messages.retry() : Messages.install()} describeChild={true}>

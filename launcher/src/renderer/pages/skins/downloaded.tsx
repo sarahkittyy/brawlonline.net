@@ -8,8 +8,6 @@ import ViewListIcon from "@mui/icons-material/ViewList";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
@@ -18,6 +16,7 @@ import { useCallback, useMemo } from "react";
 
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
+import { BuildSelect } from "./build_select";
 import { hasFighter, isOn, PPLUS, skinRoom } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
@@ -156,19 +155,7 @@ export const Downloaded = ({
         <FighterPicker value={of} onChange={(k) => show({ kind: k })} counts={counts} />
         <SearchBox value={search} onChange={(s) => show({ search: s })} />
         {builds.length > 0 && (
-          <Select
-            size="small"
-            className={styles.buildSelect}
-            value={build}
-            onChange={(e) => show({ build: e.target.value })}
-            inputProps={{ "data-testid": "skins-build" }}
-          >
-            {[PPLUS, ...builds].map((b) => (
-              <MenuItem key={b.id} value={b.id}>
-                {b.name}
-              </MenuItem>
-            ))}
-          </Select>
+          <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="skins-build" />
         )}
         <span className={styles.spacer} />
         {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}

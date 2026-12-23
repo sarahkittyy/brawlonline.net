@@ -360,8 +360,20 @@
 .buildSelect {
   flex: none;
   height: 34px;
-  max-width: 200px;
+  max-width: 230px;
   font-size: 13px;
+}
+
+.buildOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.buildName {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .count {
