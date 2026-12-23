@@ -1,6 +1,6 @@
 //! EmissaryRecomp as the netplay game or the playback program.
 
-use super::{error_text, map_get, DolphinManager, ManagerResult, LOG};
+use super::{error_text, map_get, CardListUse, DolphinManager, ManagerResult, LOG};
 use crate::instance::{start_now, DolphinInstance, SpawnOptions};
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -233,6 +233,20 @@ impl DolphinManager {
         }
     }
 
+    /// EmissaryRecomp reads the cards through the same overlays of the player's skins as Dolphin (build_cards_args), its
+    /// own card and those a game switch goes to. `build`: the catalog game whose card `sd_card_image` is; None for a card
+    /// that is no installed build's. An older recomp ignores both.
+    pub(crate) async fn share_skins(&self, env: &mut Vec<(String, String)>, for_: CardListUse, sd_card_image: &str, build: Option<String>) {
+        let Some(cards) = self.state().build_cards.clone() else { return };
+        match cards.list(for_, build.map(|id| (id, sd_card_image.to_owned()))).await {
+            Ok(file) => {
+                set_env(env, "BRAWL_SD_CARD_LIST", cards.recomp_list(&file));
+                set_env(env, "BRAWL_SD_CARD", sd_card_image.to_owned());
+            }
+            Err(err) => LOG.error(format!("EmissaryRecomp starts without the skins: {err}")),
+        }
+    }
+
     /// Starts EmissaryRecomp as the netplay game (docs/design/brawl-recompiled.md §8): it is the
     /// netplay instance while it runs, so Play and the room hand-off (`User/Online`) treat it as they
     /// treat Dolphin; Brawl Online's core in it reads the netplay User folder (BRAWL_ONLINE_CORE).
@@ -308,6 +322,11 @@ impl DolphinManager {
         let log = |message: &str| LOG.info(message);
         let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
         self.share_textures(&mut env, sd_card_image, game.catalog_id.clone()).await;
+        // (Not on a card the game writes, Training Mode's: that one is a card of its own, without skins in Dolphin too.)
+        if !game.card_writes {
+            let build = if plus_family { game.catalog_id.clone() } else { Some(PPLUS_ONLINE_GAME.to_owned()) };
+            self.share_skins(&mut env, CardListUse::Play { running: false }, sd_card_image, build).await;
+        }
         self.write_background_audio(&input.user_data).await;
         // Dolphin's Controllers window, which the recomp opens over the game (its Controls menu): the
         // netplay Dolphin, on the same User folder, as configureDolphin starts it.
@@ -365,6 +384,9 @@ impl DolphinManager {
             LOG.warn(format!("EmissaryRecomp exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
             if let Some(manager) = &manager {
                 manager.netplay_exit_logged(&closed);
+                // (It read the cards through the skins' overlays: they may change again.)
+                let manager = manager.clone();
+                start_now(async move { manager.keep_card_writes().await });
             }
             // Its core's log, out of the rotation the next Dolphin starts (crash_log).
             let logs = logs.clone();

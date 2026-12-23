@@ -39,6 +39,7 @@ import pytest
 from ppharness import brawl as B
 from ppharness.backend import OnlineBackend
 from ppharness.instance import DolphinInstance
+from ppharness.recomp import game_output
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_online import _wait  # noqa: E402
@@ -268,9 +269,10 @@ def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[...
 
 
 def _overlaid(inst: DolphinInstance, card: str) -> bool:
-    """Dolphin opened `card` through an overlay of the launcher's list (its log)."""
-    log = inst.log_path.read_text(encoding="utf-8", errors="replace").replace("\\", "/")
-    return f"SD card: {card} with ".replace("\\", "/") in log
+    """The game opened `card` through an overlay of the launcher's list (Dolphin's log, or EmissaryRecomp's)."""
+    log = game_output(inst).replace("\\", "/")
+    at = str(card).replace("\\", "/")
+    return f"SD card: {at} with " in log or f"[sd] '{at}' with " in log
 
 
 def test_skins_across_a_game_switch(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
@@ -319,7 +321,7 @@ def test_skins_across_a_game_switch(backend: OnlineBackend, dolphin: Callable[..
         "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
                   {"key": cobalt_key, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
     _at_menus(a)
-    assert _overlaid(a.inst, pplus_card)
+    assert _overlaid(a.inst, str(Path(a.inst.user_dir) / "Wii" / "sd.raw"))   # (as the list names it)
     b = _boot_game(dolphin, "sk-sw-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
     _at_menus(b)
     _queue(b, "unranked")

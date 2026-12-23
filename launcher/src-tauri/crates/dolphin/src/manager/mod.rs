@@ -215,6 +215,8 @@ pub trait BuildCards: Send + Sync {
     /// Writes the list a Dolphin starts with; its file. `card`: the build (its id in the games
     /// catalog, "pplus") and the card it plays, when that isn't the installed game's own.
     fn list(&self, for_: CardListUse, card: Option<(String, String)>) -> BoxFuture<'static, Result<String, String>>;
+    /// EmissaryRecomp's list (`BRAWL_SD_CARD_LIST`) beside the one `list` answered.
+    fn recomp_list(&self, file: &str) -> String;
     /// The builds' folders of custom textures, as a file EmissaryRecomp reads (`BRAWL_TEXTURE_FOLDERS`); None without
     /// any. `card` as `list`'s.
     fn texture_folders(&self, card: Option<(String, String)>) -> BoxFuture<'static, Result<Option<String>, String>>;

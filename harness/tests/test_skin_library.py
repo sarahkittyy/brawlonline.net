@@ -7,7 +7,9 @@ portrait and stock icon of the new slots. The launcher's ppo-skins writes the ov
 - test_extra_slots_on_the_css: a fighter's costumes scroll on past P+'s own to the skins (the CSS
   shows their portraits), and a match started on the last one loads the skin's file number and
   shows its battle portrait and stock icon. Mario, and Fox: the portraits and icons go by the CSS
-  portrait's CharNo, which only Mario to Samus and a few more share with Masquerade's id.
+  portrait's CharNo, which only Mario to Samus and a few more share with Masquerade's id. Ness: a skin
+  of a player's that did not show in EmissaryRecomp (board card 2351). With PPHARNESS_RECOMP set
+  (and PPHARNESS_RECOMP_NAMES=skinlib) the same in EmissaryRecomp, through BRAWL_SD_CARD_LIST.
 
 The skins: PPHARNESS_SKIN_PACK (a .zip or .pac of the fighter's skins, e.g. a GameBanana download;
 pick its test with -k), else two made from the card itself (two costumes of P+'s under new names,
@@ -29,6 +31,7 @@ import pytest
 
 from ppharness import brawl as B
 from ppharness.instance import DolphinInstance, InstanceConfig
+from ppharness.recomp import RecompInstance
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_online_game import ROOT  # noqa: E402
@@ -54,7 +57,8 @@ def _png(w: int, h: int, rgba: tuple[int, int, int, int]) -> bytes:
 
 
 # name on the CSS: folder, file name, Masquerade's id, who it plays.
-FIGHTERS = {"mario": ("mario", "Mario", 0, "fox"), "fox": ("fox", "Fox", 7, "mario")}
+FIGHTERS = {"mario": ("mario", "Mario", 0, "fox"), "fox": ("fox", "Fox", 7, "mario"),
+            "ness": ("ness", "Ness", 11, "mario")}
 BP, STC = (230, 0, 230), (0, 230, 230)
 
 
@@ -93,6 +97,16 @@ def _overlay(card: Path, out: Path, skins: list[Path]) -> str:
     return r.stdout
 
 
+def _give(inst: DolphinInstance, card: Path, overlay: Path) -> None:
+    """The instance reads `card` through `overlay`."""
+    if isinstance(inst, RecompInstance):
+        listed, at = overlay.with_suffix(".cards.txt"), card.stat()
+        listed.write_text(f"{card}\t{at.st_size}\t{int(at.st_mtime)}\t{overlay}\t\n", encoding="utf-8")
+        inst.env.update({"BRAWL_SD_CARD_LIST": str(listed), "BRAWL_SD_CARD": str(card)})
+    else:
+        inst.config.extra_args = ("-C", f"Dolphin.Core.WiiSDCardOverlay={overlay}")
+
+
 def _masq_count(card: Path, masq: int) -> int:
     data = open_image(card).read_file(f"/Project+/pf/info/costumeslots/{masq:02d}.masq")
     n = 0
@@ -119,7 +133,7 @@ def test_extra_slots_on_the_css(dolphin: Callable[..., DolphinInstance], gpu_bac
     assert placed, report
     last_slot = stock + len(placed) - 1
     last_file = int(placed[-1].split(" file ")[1].split()[0])
-    inst.config.extra_args = ("-C", f"Dolphin.Core.WiiSDCardOverlay={overlay}")
+    _give(inst, card, overlay)
     inst.launch()
     c = inst.connect()
     st = c.wait_state("running", timeout=120)

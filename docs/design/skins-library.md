@@ -18,7 +18,7 @@ commit that made this branch client-side is one removal, so reverting it brings 
 | Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs), a link, or the Install tab's list: GameBanana's key-less `apiv11`, behind a trait (`listing.rs` `SkinListing`), so another source can be added. |
 | Who sees them | The player, on their own machine. Our server takes no part: nothing is uploaded, and no other machine is told of a skin (§8). |
 | What is stored | The costume file LZ77-packed (a plain ARC is packed like the game's own) and, when only float noise kept its skeleton off the stock one's, aligned with it (§10.3); named by the SHA-256 of what is stored, plus the CSS portrait, stock icon and battle portrait PNGs the pack had. |
-| How the game gets them | An SD card overlay (`Dolphin.Core.WiiSDCardOverlay`) that the Play Dolphin boots with. The player's card is never written. |
+| How the game gets them | An SD card overlay that Play's Dolphin or EmissaryRecomp reads the card through (§7.1). The player's card is never written. |
 | Which slots | New slots appended after the card's own slots in Masquerade's list. Each one loads a file number the card does not use (§3). |
 | When changes apply | The next time the game starts. The overlay is read at boot. |
 | Pictures | Rendered by the game itself, keyed out, and cached as PNGs (§5). The live view stays as the detail view. |
@@ -265,6 +265,13 @@ started with a list, `[Core] WiiSDCardList`:
   stage builder stages, never a file of the overlay. If the card itself changed meanwhile, the
   writes are kept aside as `<build>-<time>.writes.kept` and the card is left alone.
 - The previews and the thumbnail maker (skins.md §1, §5) keep the older `[Core] WiiSDCardOverlay`.
+- **EmissaryRecomp** reads the same overlays (recomp `src/hle/storage/sd_overlay.cpp`), in Play, in the
+  mods and in its snapshot makers. It has no JSON reader, so `<list>.cards.txt` is written beside each
+  list, a line `<card>\t<size>\t<time>\t<overlay>\t<writes>` per card with an overlay
+  (`recomp_list`). It gets `BRAWL_SD_CARD_LIST` (that file) and `BRAWL_SD_CARD` (the card it starts
+  on, which it opens as `UserData/sd.raw`). What the game writes on a card is dropped when it closes,
+  as it was without skins, so its `.writes` file stays empty: it only tells the launcher that the
+  card's overlay is in use.
 
 ### 7.2 Skins in other builds (`replace.rs`)
 
@@ -338,8 +345,7 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
 - `PPO_SKINS_IN_GAME=0` turns the whole Play overlay off.
 
 Not built: the stage select's cards, the results screen's and the pause's pictures of a skinned port;
-companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online; EmissaryRecomp, which reads the
-card through its own file layer, has no overlay.
+companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online.
 
 ## 9. Tests
 

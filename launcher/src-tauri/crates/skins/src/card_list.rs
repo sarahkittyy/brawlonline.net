@@ -2,7 +2,8 @@
 //! each Brawl build its card, the overlay with the player's skins, the file the game's own writes are
 //! kept in, and the build's folder of custom textures. Every build in one list, because a search of
 //! several games switches between them in the same Dolphin. In `<userData>/skins/cards/`:
-//! `<build>.overlay`, `<build>.writes`, `play.json` (or another use's).
+//! `<build>.overlay`, `<build>.writes`, `play.json` (or another use's). EmissaryRecomp reads the same
+//! overlays from a list of its own beside it ([`recomp_list`]).
 
 use crate::card_overlay::{write_card_overlay, CardFile};
 use crate::card_writes::{put_on_card, JOURNAL_MAGIC};
@@ -72,6 +73,17 @@ pub fn texture_folder(build: &str) -> String {
 
 pub fn cards_dir(user_data: &Path) -> PathBuf {
     user_data.join("skins").join("cards")
+}
+
+/// EmissaryRecomp's list (its `BRAWL_SD_CARD_LIST`) of the same cards as the list `file`: a line
+/// `<card>\t<size>\t<time, in seconds>\t<overlay>\t<writes>` for each card with an overlay.
+pub fn recomp_list(file: &Path) -> PathBuf {
+    file.with_extension("cards.txt")
+}
+
+fn recomp_lines(list: &List) -> String {
+    let with_skins = list.cards.iter().filter(|c| !c.overlay.is_empty());
+    with_skins.map(|c| format!("{}\t{}\t{}\t{}\t{}\n", c.card, c.size, c.time, c.overlay, c.writes)).collect()
 }
 
 fn card_stamp(card: &Path) -> Option<(u64, u64)> {
@@ -178,6 +190,7 @@ pub fn write_list(
         list.cards.push(entry);
     }
     write_whole(&file, &serde_json::to_vec_pretty(&list).map_err(|e| e.to_string())?)?;
+    write_whole(&recomp_list(&file), recomp_lines(&list).as_bytes())?;
     Ok(file)
 }
 
@@ -254,9 +267,13 @@ mod tests {
         let e = entry(ListUse::Play { running: false }, &lib);
         let overlay = std::fs::read(&e.overlay).unwrap();
         assert!(e.writes.ends_with("cobalt-x.writes"));
+        // EmissaryRecomp's list: the same card and overlay, and nothing without skins.
+        let recomp = |name: &str| std::fs::read_to_string(recomp_list(&dir.join("skins/cards").join(name))).unwrap();
+        assert_eq!(recomp("play.json"), format!("{}\t{}\t{}\t{}\t{}\n", e.card, e.size, e.time, e.overlay, e.writes));
         let s = entry(ListUse::Snapshot, &lib);
         assert!(s.writes.is_empty() && std::fs::read(&s.overlay).unwrap() == overlay);
         assert_eq!(entry(ListUse::Textures, &lib).overlay, "");
+        assert_eq!(recomp("textures.json"), "");
 
         // While the Dolphin that reads it is open, a card keeps its overlay.
         std::fs::write(&e.writes, JOURNAL_MAGIC).unwrap();

@@ -88,6 +88,10 @@ impl BuildCards for SkinCards {
         .boxed()
     }
 
+    fn recomp_list(&self, file: &str) -> String {
+        ppo_skins::card_list::recomp_list(std::path::Path::new(file)).to_string_lossy().into_owned()
+    }
+
     fn texture_folders(&self, card: Option<(String, String)>) -> BoxFuture<'static, Result<Option<String>, String>> {
         let (user_data, user, turn, others) = (self.user_data.clone(), self.netplay_user.clone(), self.turn.clone(), self.builds.clone());
         let pplus = self.pplus();

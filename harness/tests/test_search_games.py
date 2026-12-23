@@ -221,6 +221,7 @@ def _launch(inst: DolphinInstance, card: str | None, boot: str | None) -> None:
         os.link(wii / "sd.raw", pplus)
     (wii / "sd.raw").unlink()
     os.link(card or pplus, wii / "sd.raw")
+    inst.env["BRAWL_SD_CARD"] = card or str(wii / "sd.raw")
     inst.boot_file = (lambda b=Path(boot): b) if boot else (lambda: None)
     before = os.environ.get("PPHARNESS_MOD_FOLDER")
     os.environ["PPHARNESS_MOD_FOLDER"] = "Cobalt" if card else "Project+"
