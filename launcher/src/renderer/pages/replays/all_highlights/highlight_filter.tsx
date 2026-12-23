@@ -1,13 +1,18 @@
 /**
  * The Highlights tab's filter (docs/design/highlights.md §14): the player's own idea of a highlight in place of the
- * detector's. A button that opens the quick picks (each sets some of the limits under them, together or alone) and the
- * limits themselves; the list follows each change. Kept until Reset (or the button's X), which goes back to the
- * detector's highlights.
+ * detector's. The toolbar's button folds out a section between it and the list: the quick picks (each sets some of the
+ * limits under them, together or alone) and the limits themselves; the list follows each change. Kept until Reset,
+ * which goes back to the detector's highlights.
  */
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import BoltIcon from "@mui/icons-material/Bolt";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import FlareIcon from "@mui/icons-material/Flare";
+import GpsFixedIcon from "@mui/icons-material/GpsFixed";
+import SportsMmaIcon from "@mui/icons-material/SportsMma";
+import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import TuneIcon from "@mui/icons-material/Tune";
 import Button from "@mui/material/Button";
-import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
 import Switch from "@mui/material/Switch";
 import type { HighlightCriteria } from "@replays/highlights/types";
@@ -56,12 +61,17 @@ const LIMITS: LimitRow[] = [
   },
 ];
 
-export const PICKS: { id: string; label: () => string; sets: HighlightCriteria }[] = [
-  { id: "combos", label: Messages.combos, sets: { minMoves: 4, minDamage: 30 } },
-  { id: "kos", label: Messages.kos, sets: { kill: true } },
-  { id: "zero-to-death", label: Messages.zeroToDeath, sets: { kill: true, maxStartPercent: 0 } },
-  { id: "fast", label: Messages.fast, sets: { minMovesInSecond: 3 } },
-  { id: "no-missed", label: Messages.noMissed, sets: { maxMissed: 0 } },
+export const PICKS: { id: string; icon: React.ReactNode; label: () => string; sets: HighlightCriteria }[] = [
+  { id: "combos", icon: <SportsMmaIcon />, label: Messages.combos, sets: { minMoves: 4, minDamage: 30 } },
+  { id: "kos", icon: <FlareIcon />, label: Messages.kos, sets: { kill: true } },
+  {
+    id: "zero-to-death",
+    icon: <TrendingUpIcon />,
+    label: Messages.zeroToDeath,
+    sets: { kill: true, maxStartPercent: 0 },
+  },
+  { id: "fast", icon: <BoltIcon />, label: Messages.fast, sets: { minMovesInSecond: 3 } },
+  { id: "no-missed", icon: <GpsFixedIcon />, label: Messages.noMissed, sets: { maxMissed: 0 } },
 ];
 
 /** Something is asked for: the list is the filter's. */
@@ -128,7 +138,41 @@ const LimitSlider = ({
   );
 };
 
-type Props = {
+type ButtonProps = {
+  value: HighlightCriteria;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  /** The list isn't one it filters (the clips, the favorites). */
+  disabled?: boolean;
+};
+
+/** The toolbar's button: opens and closes the panel, and says how many limits are set. */
+export const FiltersButton = ({ value, open, onOpen, disabled }: ButtonProps) => {
+  const count = disabled ? 0 : keysOf(value).length;
+  return (
+    <button
+      type="button"
+      className={clsx(styles.button, count > 0 && styles.on)}
+      aria-expanded={open && !disabled}
+      aria-controls="highlight-filters"
+      aria-label={Messages.filter()}
+      disabled={disabled}
+      onClick={() => onOpen(!open)}
+      data-testid="highlight-filter"
+    >
+      <TuneIcon />
+      <span className={styles.name}>{Messages.filter()}</span>
+      {count > 0 && (
+        <span className={styles.badge} data-testid="highlight-filter-set">
+          {count}
+        </span>
+      )}
+      <ExpandMoreIcon className={styles.arrow} />
+    </button>
+  );
+};
+
+type PanelProps = {
   value: HighlightCriteria;
   onChange: (criteria: HighlightCriteria) => void;
   open: boolean;
@@ -137,86 +181,50 @@ type Props = {
   count: number | null;
   /** There are more than were listed. */
   capped: boolean;
-  /** The list isn't one it filters (the clips, the favorites). */
-  disabled?: boolean;
 };
 
-export const HighlightFilter = ({ value, onChange, open, onOpen, count, capped, disabled }: Props) => {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const on = isFiltering(value);
+/** The section under the toolbar: the quick picks, the limits, and how many highlights that lists. */
+export const FiltersPanel = ({ value, onChange, open, onOpen, count, capped }: PanelProps) => {
   const setLimit = (id: Limit, limit: number | undefined) =>
     onChange(limit === undefined ? without(value, [id]) : { ...value, [id]: limit });
   return (
-    <div className={styles.box}>
-      <button
-        type="button"
-        className={clsx(styles.button, on && !disabled && styles.on)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={Messages.filter()}
-        disabled={disabled}
-        onClick={(e) => {
-          setAnchor(e.currentTarget);
-          onOpen(true);
-        }}
-        data-testid="highlight-filter"
-      >
-        <TuneIcon />
-        <span className={styles.name}>{Messages.filter()}</span>
-      </button>
-      {on && !disabled && (
-        <button
-          type="button"
-          className={styles.clear}
-          aria-label={Messages.reset()}
-          onClick={() => onChange({})}
-          data-testid="highlight-filter-clear"
-        >
-          <CloseRoundedIcon />
-        </button>
-      )}
-      <Popover
-        open={open && anchor !== null}
-        anchorEl={anchor}
-        onClose={() => onOpen(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { className: styles.paper } }}
-      >
-        {/* (The list's own keys, Tab, the arrows and Enter, play its rows: not from in here.) */}
-        <div
-          className={styles.panel}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") {
-              e.stopPropagation();
-            }
-          }}
-        >
+    <div
+      id="highlight-filters"
+      className={clsx(styles.fold, open && styles.open)}
+      aria-hidden={!open}
+      // (The list's own keys, Tab, the arrows and Enter, play its rows: not from in here.)
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <div className={styles.clip}>
+        <div className={styles.panel}>
           <div className={styles.picks}>
-            {PICKS.map((p) => (
+            {PICKS.map(({ id, icon, label, sets }) => (
               <button
-                key={p.id}
+                key={id}
                 type="button"
-                className={clsx(styles.pick, isPicked(value, p.sets) && styles.picked)}
-                aria-pressed={isPicked(value, p.sets)}
-                onClick={() => onChange(togglePick(value, p.sets))}
-                data-testid={`highlight-pick-${p.id}`}
+                className={clsx(styles.pick, isPicked(value, sets) && styles.picked)}
+                aria-pressed={isPicked(value, sets)}
+                onClick={() => onChange(togglePick(value, sets))}
+                data-testid={`highlight-pick-${id}`}
               >
-                {p.label()}
+                {icon}
+                {label()}
               </button>
             ))}
           </div>
-          <label className={styles.kill}>
-            <span className={styles.label}>{Messages.kill()}</span>
-            <Switch
-              size="small"
-              checked={value.kill === true}
-              onChange={(e) => onChange(e.target.checked ? { ...value, kill: true } : without(value, ["kill"]))}
-            />
-          </label>
-          {LIMITS.map((row) => (
-            <LimitSlider key={row.id} row={row} value={value[row.id]} onChange={(v) => setLimit(row.id, v)} />
-          ))}
+          <div className={styles.limits}>
+            <label className={styles.kill}>
+              <span className={styles.label}>{Messages.kill()}</span>
+              <Switch
+                size="small"
+                checked={value.kill === true}
+                onChange={(e) => onChange(e.target.checked ? { ...value, kill: true } : without(value, ["kill"]))}
+              />
+            </label>
+            {LIMITS.map((row) => (
+              <LimitSlider key={row.id} row={row} value={value[row.id]} onChange={(v) => setLimit(row.id, v)} />
+            ))}
+          </div>
           <div className={styles.foot}>
             <span className={styles.count} data-testid="highlight-filter-count" aria-live="polite">
               {count === null
@@ -225,12 +233,20 @@ export const HighlightFilter = ({ value, onChange, open, onOpen, count, capped, 
                 ? Messages.countOne()
                 : Messages.count(`${count.toLocaleString()}${capped ? "+" : ""}`)}
             </span>
-            <Button size="small" disabled={!on} onClick={() => onChange({})}>
+            <Button
+              size="small"
+              disabled={!isFiltering(value)}
+              onClick={() => onChange({})}
+              data-testid="highlight-filter-reset"
+            >
               {Messages.reset()}
+            </Button>
+            <Button size="small" startIcon={<ExpandLessIcon />} onClick={() => onOpen(false)}>
+              {Messages.hide()}
             </Button>
           </div>
         </div>
-      </Popover>
+      </div>
     </div>
   );
 };

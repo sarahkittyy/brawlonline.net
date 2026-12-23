@@ -9,19 +9,41 @@
   width: 100%;
 }
 
-/* Stays at the top as the rows scroll under it: the page's own colour over them, a line under it. */
-.header {
+/* Stays at the top as the rows scroll under it: the bar, and what is under it (the Highlights tab's filters). */
+.top {
   position: sticky;
-  container-type: inline-size;
   top: 0;
   z-index: 2;
+  margin: -20px -20px 12px;
+}
+
+/* The page's own colour over the rows, a line under it. */
+.header {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: -20px -20px 12px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line-soft);
   background: var(--page);
+}
+
+/* A short window: the bar alone stays, or the filters would leave the rows no room. */
+@media (height <= 680px) {
+  .top {
+    display: contents;
+  }
+
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: -20px -20px 0;
+  }
+
+  .below {
+    margin: 0 -20px 12px;
+  }
 }
 
 /* The bottom bar, staying as the rows scroll over it: the keys on the left, rendering the rows selected on the right. */

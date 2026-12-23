@@ -1,16 +1,12 @@
-.box {
-  position: relative;
-  flex: none;
-}
-
 .button {
   all: unset;
   box-sizing: border-box;
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   height: 34px;
-  padding: 0 12px 0 10px;
+  padding: 0 6px 0 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--raised);
@@ -24,7 +20,6 @@
 }
 
 .button:focus-visible,
-.clear:focus-visible,
 .pick:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 1px;
@@ -40,101 +35,134 @@
   color: var(--text-dim);
 }
 
-/* On: room for the X at its end. */
+.button .arrow {
+  font-size: 20px;
+  transition: transform var(--dur-small) var(--ease-standard);
+}
+
+.button[aria-expanded="true"] .arrow {
+  transform: rotate(180deg);
+}
+
 .button.on {
-  padding-right: 32px;
   border-color: var(--accent-primary);
 }
 
-.button.on svg {
+.button.on svg:first-child {
   color: var(--accent-primary);
 }
 
-.clear {
-  all: unset;
-  position: absolute;
-  top: 6px;
-  right: 5px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  color: var(--text-dim);
-  cursor: pointer;
-}
-
-.clear:hover {
-  color: var(--text-primary);
-  background: rgb(255 255 255 / 12%);
-}
-
-.clear svg {
-  font-size: 16px;
-}
-
-.paper {
-  margin-top: 6px;
+/* How many limits are set. */
+.badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   box-sizing: border-box;
-  width: 340px;
-  max-width: calc(100vw - 32px);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* The section, folded: no height, and nothing in it to reach. */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  container-type: inline-size;
+  visibility: hidden;
+  transition: grid-template-rows var(--dur-exit) var(--ease-standard), visibility 0s var(--dur-exit);
+}
+
+.fold.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows var(--dur-enter) var(--ease-enter), visibility 0s;
+}
+
+.clip {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .panel {
-  padding: 14px 16px 10px;
+  padding: 14px 20px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--card);
 }
 
+/* The quick picks: a line of tiles, all as wide as each other where they fit. */
 .picks {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: 8px;
 }
 
 .pick {
   all: unset;
   box-sizing: border-box;
-  height: 28px;
-  padding: 0 11px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--tile);
   font-size: 13px;
-  line-height: 26px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
+.pick svg {
+  font-size: 19px;
+  color: var(--text-dim);
+}
+
 .pick:hover {
-  background: var(--raised-hover);
+  background: var(--tile-hover);
 }
 
 .pick.picked {
   border-color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  background: color-mix(in srgb, var(--accent-primary) 24%, var(--tile));
 }
 
-.kill {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 32px;
-  cursor: pointer;
+.pick.picked svg {
+  color: var(--accent-primary-bright);
 }
 
-.label {
-  font-size: 13px;
+.limits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 28px;
+  margin-top: 14px;
 }
 
 /* A limit: its name and value on one line, the slider under them. */
 .limit {
   display: grid;
   grid-template-columns: 1fr auto;
-  align-items: baseline;
-  padding-top: 3px;
+  grid-template-rows: 17px;
+  align-items: center;
+  column-gap: 6px;
 }
 
+.label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* (A line of its own height: the P+ font has no "≤", and the font it comes from is taller.) */
 .value {
   font-size: 13px;
+  line-height: 17px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--text-dim);
 }
 
@@ -143,12 +171,12 @@
   color: var(--text-primary);
 }
 
-/* (Its ends inside the panel: the thumb hangs over them.) */
+/* (Its ends inside the column: the thumb hangs over them.) */
 .slider {
   grid-column: 1 / -1;
   justify-self: center;
   width: calc(100% - 12px);
-  padding: 9px 0;
+  padding: 10px 0;
 }
 
 /* No limit: not lit, so the ones that are set stand out. */
@@ -156,18 +184,40 @@
   color: var(--text-dim);
 }
 
-.foot {
+/* The one that is on or off: a switch in a slider's place. */
+.kill {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line-soft);
+  cursor: pointer;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
 }
 
 .count {
-  font-size: 13px;
+  flex: 1;
+  font-size: 14px;
   font-weight: 600;
+}
+
+/* A narrow section: two columns of limits, and the picks on one line without their icons. */
+@container (max-width: 740px) {
+  .pick {
+    padding: 0 8px;
+  }
+
+  .pick svg {
+    display: none;
+  }
+
+  .limits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* A narrow toolbar: the icon alone, as the other buttons of it. */
@@ -177,10 +227,6 @@
   }
 
   .button {
-    padding: 0 8px;
-  }
-
-  .button.on {
-    padding-right: 30px;
+    padding: 0 4px 0 8px;
   }
 }

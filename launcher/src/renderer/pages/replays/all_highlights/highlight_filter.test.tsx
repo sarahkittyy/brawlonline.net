@@ -30,9 +30,15 @@ vi.mock("@/components/player_search/replay_player_search", () => ({ ReplayPlayer
 vi.mock("@/pages/skins/fighter", () => ({ FighterPicker: () => null, fighterName: () => "" }));
 vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_list", () => ({
   comboOfManyName: () => "",
-  HighlightRows: (p: { entries: HighlightEntry[]; headerExtra: React.ReactNode; emptyNote: string | null }) => (
+  HighlightRows: (p: {
+    entries: HighlightEntry[];
+    headerExtra: React.ReactNode;
+    headerBelow: React.ReactNode;
+    emptyNote: string | null;
+  }) => (
     <>
       {p.headerExtra}
+      {p.headerBelow}
       <p data-testid="note">{p.emptyNote}</p>
       <ul>
         {p.entries.map((e) => (
@@ -105,11 +111,17 @@ describe("the Highlights tab's filter", () => {
     });
     expect(page.getByTestId("highlight-filter-count").textContent).toMatch(/highlights/);
 
-    // The page opened again.
+    expect(page.getByTestId("highlight-filter-set").textContent).toBe("1");
+
+    // The page opened again: the section is as it was left too.
     page.unmount();
     const again = render(<AllHighlightsPage />);
     await waitFor(() => expect(rows(again)).toEqual(filtered));
-    fireEvent.click(again.getByTestId("highlight-filter-clear"));
+    expect(again.getByTestId("highlight-filter").getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(again.getByTestId("highlight-filter"));
+    expect(again.getByTestId("highlight-filter").getAttribute("aria-expanded")).toBe("false");
+    expect(rows(again)).toEqual(filtered);
+    fireEvent.click(again.getByTestId("highlight-filter-reset"));
     await waitFor(() => expect(rows(again)).toEqual(["a highlight 100", "a clip 700"]));
   });
 

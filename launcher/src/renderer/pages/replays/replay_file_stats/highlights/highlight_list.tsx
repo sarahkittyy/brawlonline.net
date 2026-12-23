@@ -163,6 +163,8 @@ type HighlightRowsProps = {
   byDate?: boolean;
   /** The list's top bar (the Highlights tab's search and sort); the render buttons are on its bottom one. */
   headerExtra?: React.ReactNode;
+  /** Under the top bar, and staying with it where the window is tall enough (the Highlights tab's filters). */
+  headerBelow?: React.ReactNode;
   comboName: (chosen: HighlightEntry[]) => string;
 };
 
@@ -176,6 +178,7 @@ export const HighlightRows = ({
   showDates,
   byDate,
   headerExtra,
+  headerBelow,
   comboName,
 }: HighlightRowsProps) => {
   const { dolphinService } = useServices();
@@ -193,6 +196,7 @@ export const HighlightRows = ({
   const commandId = usePlaylistStore((s) => s.commandId);
   const request = mine && commandId && dismissed !== commandId ? commandId : null;
   const listRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   // The rows selected (to render), and the one a Shift+click's range starts from.
@@ -356,7 +360,9 @@ export const HighlightRows = ({
   // (Below the top bar and above the bottom one, both staying as the rows scroll under them.)
   useEffect(() => {
     if (cursor != null) {
-      scrollToRow(cursor, headerRef.current?.offsetHeight ?? 0, footerRef.current?.offsetHeight ?? 0);
+      // (In a short window .top has no box, and the bar alone stays.)
+      const top = topRef.current?.offsetHeight || headerRef.current?.offsetHeight || 0;
+      scrollToRow(cursor, top, footerRef.current?.offsetHeight ?? 0);
     }
   }, [cursor, scrollToRow]);
 
@@ -395,8 +401,11 @@ export const HighlightRows = ({
       {/* Finding rows on top (one line, staying as the rows scroll under it); what to do with the ones selected at
           the bottom (Sarah's board: the two on two lines of one bar, one to each side, looked off). */}
       {headerExtra && (
-        <div className={styles.header} ref={headerRef}>
-          {headerExtra}
+        <div className={styles.top} ref={topRef}>
+          <div className={styles.header} ref={headerRef}>
+            {headerExtra}
+          </div>
+          {headerBelow && <div className={styles.below}>{headerBelow}</div>}
         </div>
       )}
       {versionNote}

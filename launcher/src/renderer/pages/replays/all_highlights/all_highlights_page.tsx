@@ -8,7 +8,7 @@
  * fewer rows. The player search above the list (Match history's, player_search.tsx) keeps the rows of every player
  * tagged, and of a player whose name or code has what is typed. The fighter picker beside it (the Skins page's) keeps
  * the rows of one fighter: its highlights, not those on it.
- * The filter at the end of the toolbar (highlight_filter.tsx) lists the highlights that fit the player's own idea of
+ * The filters under the toolbar (highlight_filter.tsx) list the highlights that fit the player's own idea of
  * one in place of the detector's; clips and favorites are never left out by it.
  * Newest first unless Best first is picked: newest first is every row by its game's date, clips with
  * their game's highlights (a clip row marked with its kind's icon); best first is the highlights by
@@ -44,7 +44,7 @@ import { useServices } from "@/services";
 import { AllHighlightsMessages as Messages } from "./all_highlights_page.messages";
 import styles from "./all_highlights_page.module.css";
 import { isOfCharacter } from "./character_rows";
-import { HighlightFilter, isFiltering } from "./highlight_filter";
+import { FiltersButton, FiltersPanel, isFiltering } from "./highlight_filter";
 import { useFilteredHighlights, useStarredStrings } from "./use_filtered_highlights";
 
 type Sort = "best" | "newest";
@@ -121,13 +121,13 @@ export const AllHighlightsPage = React.memo(() => {
 
   // The filter, kept until it is reset: the highlights that fit it are listed in place of the detector's.
   const [criteria, setCriteria] = useLocalStorage<HighlightCriteria>("highlightFilter", {});
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useLocalStorage("highlightFilterOpen", false);
   const filterable = !detectionOff && (view === "all" || view === "mine" || view === "opponents");
   const filtering = filterable && isFiltering(criteria);
   const filtered = useFilteredHighlights({
     criteria,
     on: filtering,
-    open: filterOpen,
+    open: filterOpen && filterable,
     whose: view === "mine" || view === "opponents" ? view : "all",
     order: sort,
   });
@@ -409,6 +409,16 @@ export const AllHighlightsPage = React.memo(() => {
             showDates={true}
             byDate={sort === "newest" && view !== "manual"}
             comboName={comboOfManyName}
+            headerBelow={
+              <FiltersPanel
+                value={criteria}
+                onChange={setCriteria}
+                open={filterOpen && filterable}
+                onOpen={setFilterOpen}
+                count={waiting ? null : highlightCount}
+                capped={filtering && filtered.found?.capped === true}
+              />
+            }
             headerExtra={
               <>
                 {viewSelect}
@@ -422,15 +432,7 @@ export const AllHighlightsPage = React.memo(() => {
                 <div className={styles.fighter}>
                   <FighterPicker value={character} onChange={setCharacter} />
                 </div>
-                <HighlightFilter
-                  value={criteria}
-                  onChange={setCriteria}
-                  open={filterOpen}
-                  onOpen={setFilterOpen}
-                  count={waiting ? null : highlightCount}
-                  capped={filtering && filtered.found?.capped === true}
-                  disabled={!filterable}
-                />
+                <FiltersButton value={criteria} open={filterOpen} onOpen={setFilterOpen} disabled={!filterable} />
                 <Select
                   size="small"
                   value={sort}
