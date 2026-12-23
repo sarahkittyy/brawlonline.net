@@ -137,10 +137,17 @@ class InstanceConfig:
 
 
 def find_free_port(host: str = "127.0.0.1", kind: int = socket.SOCK_STREAM) -> int:
-    """Ask the OS for a free port. (There is an unavoidable small race until it's used.)"""
-    with socket.socket(socket.AF_INET, kind) as s:
-        s.bind((host, 0))
-        return s.getsockname()[1]
+    """Ask the OS for a free port. (There is an unavoidable small race until it's used.)
+
+    Not a TCP port 0x?5??: some Windows machines drop local connections to a listener on one."""
+    port = 0
+    for _ in range(1000):   # (Windows hands them out in order, a block of 256 at a time.)
+        with socket.socket(socket.AF_INET, kind) as s:
+            s.bind((host, 0))
+            port = s.getsockname()[1]
+        if kind != socket.SOCK_STREAM or (port >> 8) & 15 != 5:
+            break
+    return port
 
 
 def sanitize_name(name: str) -> str:

@@ -130,7 +130,6 @@ def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gp
         B.step(c, 60)
     B.wait_scene(c, [B.Scene.CSS], 60 * 20)
     B.step(c, 60)
-    mark = len(game_output(inst))
     B.start_match_local(c, {0: "mario", 1: "mario"}, stage="final_destination", stocks=4, minutes=3, force_rules=True)
     dumps = [tmp_path / "audio.raw"] if isinstance(inst, RecompInstance) else sorted((inst.user_dir / "Dump" / "Audio").glob("*dspdump.wav"))
     dump = dumps[-1]
@@ -139,7 +138,7 @@ def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gp
     while dump.stat().st_size < a + 22 * RATE * 4:
         B.step(c, 30)
     b = dump.stat().st_size
-    log = game_output(inst)[mark:]
+    log = game_output(inst)   # (all of it: only the match's stage has the song)
     c.screenshot(str(tmp_path / "match.png"))
     inst.stop()
     assert f"bo/{song}" in _streams(log), _streams(log)
