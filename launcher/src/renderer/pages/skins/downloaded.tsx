@@ -47,6 +47,8 @@ type View = "tiles" | "list";
 const TILE = { minWidth: 206, gap: 12, height: 226 };
 const ROW = { gap: 6, height: 60 };
 
+const lineKey = (line: PackLine) => ("pack" in line ? line.pack.key : line.skin.sha256);
+
 export type SkinsPictures = {
   /** The game's own pictures of the skins, by sha256: undefined while one is being made, null when it can't be. */
   thumbs: Record<string, string | null>;
@@ -94,7 +96,7 @@ export const Downloaded = ({
   onRemove,
   onClearCache,
 }: Props) => {
-  const { kind, search, build, openPacks, show } = useSkinsView();
+  const { ownKind: kind, ownSearch: search, build, openPacks, reveal, show } = useSkinsView();
   const [view, setView] = useLocalStorage<View>("skins-view", "tiles");
 
   const counts = useMemo(() => {
@@ -102,7 +104,7 @@ export const Downloaded = ({
     skins.forEach((s) => out.set(s.kind, (out.get(s.kind) ?? 0) + 1));
     return out;
   }, [skins]);
-  // (A fighter picked in Install of whom there is no skin here: every fighter's.)
+  // (The last skin of the fighter picked was removed: every fighter's.)
   const of = kind !== null && counts.has(kind) ? kind : null;
   const query = search.trim().toLowerCase();
   const listed = useMemo(
@@ -129,6 +131,15 @@ export const Downloaded = ({
       };
     });
   }, [listed, openPacks]);
+
+  /** The entry the skin just brought in is in. */
+  const revealed = useMemo(() => {
+    const line = sections
+      .flatMap((s) => s.items)
+      .find((l) => ("pack" in l ? !l.open && l.pack.skins.some((s) => s.sha256 === reveal) : l.skin.sha256 === reveal));
+    return line && lineKey(line);
+  }, [sections, reveal]);
+  const onRevealed = useCallback(() => show({ reveal: null }), [show]);
 
   const { isOffline, places } = useInBuild(skins, build);
   const { want } = shown;
@@ -199,8 +210,8 @@ export const Downloaded = ({
   return (
     <>
       <div className={styles.filters}>
-        <FighterPicker value={of} onChange={(k) => show({ kind: k })} counts={counts} />
-        <SearchBox value={search} onChange={(s) => show({ search: s })} />
+        <FighterPicker value={of} onChange={(k) => show({ ownKind: k })} counts={counts} />
+        <SearchBox value={search} onChange={(s) => show({ ownSearch: s })} />
         {builds.length > 0 && (
           <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="skins-build" />
         )}
@@ -251,7 +262,7 @@ export const Downloaded = ({
       {listed.length === 0 ? (
         <div className={styles.empty} data-testid="skins-none">
           <SearchOffIcon />
-          <Button variant="outlined" onClick={() => show({ search: "", kind: null })}>
+          <Button variant="outlined" onClick={() => show({ ownSearch: "", ownKind: null })}>
             {Messages.clear()}
           </Button>
         </div>
@@ -262,9 +273,11 @@ export const Downloaded = ({
           minWidth={view === "tiles" ? TILE.minWidth : 0}
           height={() => (view === "tiles" ? TILE.height : ROW.height)}
           gap={view === "tiles" ? TILE.gap : ROW.gap}
-          itemKey={(line) => ("pack" in line ? line.pack.key : line.skin.sha256)}
+          itemKey={lineKey}
           render={(line: PackLine) => ("pack" in line ? packItem(line.pack, line.open) : item(line.skin, line.of))}
           onShown={onShown}
+          reveal={revealed}
+          onRevealed={onRevealed}
         />
       )}
       <SkinsOn skins={skins} build={[PPLUS, ...builds].find((b) => b.id === build) ?? PPLUS} />

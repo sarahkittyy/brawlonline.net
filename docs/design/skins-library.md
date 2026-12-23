@@ -201,7 +201,8 @@ whatever is in them (`skins_libraryImport`, `skins_importLink`):
 - loose texture files dropped together are one pack, named after their folder.
 
 The page then opens where it went: Downloaded for a skin, Textures for a pack. An error or a refusal shows only
-when nothing came of it. An archive of more than 64 MB is read for its textures alone.
+when nothing came of it. Downloaded then lists every fighter's skins, without a search, and scrolls to the first
+that came (`reveal` in `skins_store.ts`); after an install from the list it does so when the tab is opened. An archive of more than 64 MB is read for its textures alone.
 
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
@@ -292,7 +293,7 @@ beside the tabs says "Only you see it."
   - While a mod installs, its button fills up and says how many percent are done, here and on the mod's own page:
     70 for the download, 30 for the costumes' checks (`skins_listingProgress`; `install_button.tsx`). An install
     pressed while the mod's page is still looking at it joins that download (`turn_of`).
-  - The fighter (`fighter.tsx`, a popover of the stock icons) is All at first. GameBanana lists every fighter's
+  - The fighter (`fighter.tsx`, a popover of the stock icons) is All at first, and an X on it goes back to All. GameBanana lists every fighter's
     from the parent category 10131, and entries of no fighter of Project+'s are left out.
   - Search: `_aFilters[Generic_Name]=contains,<word>`.
   - Why a mod can't be installed is one of the page's own sentences; the launcher's log has the details.
@@ -302,7 +303,7 @@ beside the tabs says "Only you see it."
     With it on, further pages load until there are enough to show. A fighter without any verified mod
     shows them all, with the filter greyed out. A mod that plays offline only says so in words on its picture.
 - **Downloaded** (`downloaded.tsx`): the player's skins under their fighters' heads, as tiles or a list, with the
-  same fighter popover (only fighters with skins) and search, and the game its switches are for when there are
+  same fighter popover (only fighters with skins) and search, but its own choice of both, and the game its switches are for when there are
   more. A pack's skin has the mod's name and its own under it. Remove shows on hover and focus. In the list, the
   marks, the costume's number and the switch are in the same columns in every row, whether a row has them or not.
   - The skins a fighter got from one download are one entry (`packs.ts`, `pack_item.tsx`): how many of them are on,

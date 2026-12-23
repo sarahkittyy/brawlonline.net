@@ -117,13 +117,16 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const toPlace = placing === null ? undefined : have.get(placing);
   const listing = detail && "listing" in detail ? detail.listing : undefined;
 
-  /** What an install or import answered: the library again, or why it added nothing. */
+  /** What an install or import answered: the library again, where Downloaded shows what came, or why it added nothing. */
   const added = useCallback(
     (result: ImportResult) => {
       setError(result.added.length === 0 ? refusalText(result) : null);
+      if (result.added.length > 0) {
+        show({ ownKind: null, ownSearch: "", reveal: result.added[0].sha256 });
+      }
       return window.launcher.skins.library().then(apply);
     },
-    [apply],
+    [apply, show],
   );
 
   /** The game textures are brought in for: the one picked on the tab. (Install is Project+'s.) */
@@ -148,7 +151,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     }
     if (result.added.length > 0) {
       setDetail(null);
-      show({ tab: "downloaded", kind: result.added[0].kind, search: "" });
+      show({ tab: "downloaded" });
     } else if (result.packs > 0) {
       setDetail(null);
       setError(null);

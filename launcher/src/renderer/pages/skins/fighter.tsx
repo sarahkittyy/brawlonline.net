@@ -1,5 +1,6 @@
 import { characterStockKeys } from "@common/game_characters";
 import { characterName } from "@common/profile";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import GroupsIcon from "@mui/icons-material/Groups";
 import Popover from "@mui/material/Popover";
@@ -28,7 +29,7 @@ type Props = {
   counts?: Map<number, number>;
 };
 
-/** Whose skins show: every fighter's, or one's, picked from the stock icons. */
+/** Whose skins show: every fighter's, or one's, picked from the stock icons. An X goes back to every fighter's. */
 export const FighterPicker = ({ value, onChange, counts }: Props) => {
   const icons = useHasStockIcons();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -37,7 +38,7 @@ export const FighterPicker = ({ value, onChange, counts }: Props) => {
     onChange(kind);
   };
   return (
-    <>
+    <div className={styles.pickerBox}>
       <button
         type="button"
         className={styles.picker}
@@ -48,8 +49,19 @@ export const FighterPicker = ({ value, onChange, counts }: Props) => {
       >
         {value === null ? <GroupsIcon /> : <FighterIcon kind={value} size={24} />}
         <span className={styles.pickerName}>{value === null ? Messages.all() : fighterName(value)}</span>
-        <ExpandMoreIcon className={styles.pickerArrow} />
+        {value === null && <ExpandMoreIcon className={styles.pickerArrow} />}
       </button>
+      {value !== null && (
+        <button
+          type="button"
+          className={styles.pickerClear}
+          aria-label={Messages.clear()}
+          onClick={() => pick(null)}
+          data-testid="skins-fighter-clear"
+        >
+          <CloseRoundedIcon />
+        </button>
+      )}
       <Popover
         open={anchor !== null}
         anchorEl={anchor}
@@ -86,6 +98,6 @@ export const FighterPicker = ({ value, onChange, counts }: Props) => {
           ))}
         </div>
       </Popover>
-    </>
+    </div>
   );
 };

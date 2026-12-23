@@ -416,6 +416,39 @@ describe("SkinsPage", () => {
     await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(0, "", 1, "popular"));
     fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "gold" } });
     await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(0, "gold", 1, "popular"));
+    // The X on the fighter: every fighter's again.
+    fireEvent.click(screen.getByTestId("skins-fighter-clear"));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(null, "gold", 1, "popular"));
+    expect(screen.queryByTestId("skins-fighter-clear")).toBeNull();
+  });
+
+  it("scrolls Downloaded to a skin just installed, with every fighter's listed", async () => {
+    const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+    const tall = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(500);
+    try {
+      const many = Array.from({ length: 60 }, (_, i) =>
+        skin({ sha256: `${i}`.padStart(64, "1"), name: `Skin ${i}`, addedAt: i }),
+      );
+      const gold = skin({ sha256: "c".repeat(64), name: "Gold Link", kind: 2 });
+      skins.library.mockResolvedValue({ skins: many, folder: "" });
+      useSkinsView.setState({ ownKind: 0, ownSearch: "skin", kind: 0 });
+      render(<SkinsPage />);
+      const entry = await screen.findByTestId("listing-item");
+      skins.library.mockResolvedValue({ skins: [...many, gold], folder: "" });
+      fireEvent.click(within(entry).getByRole("button", { name: "Install" }));
+      await waitFor(() => expect(useSkinsView.getState().reveal).toBe(gold.sha256));
+      // Install keeps its own filter.
+      expect(useSkinsView.getState()).toMatchObject({ tab: "install", kind: 0, ownKind: null, ownSearch: "" });
+      fireEvent.click(screen.getByTestId("skins-tab-downloaded"));
+      await waitFor(() => expect(useSkinsView.getState().reveal).toBeNull());
+      const list = items()[0].parentElement!.parentElement!.parentElement!;
+      expect(list.scrollTop).toBeGreaterThan(1000);
+      fireEvent.scroll(list);
+      expect(screen.getByText("Gold Link")).toBeTruthy();
+    } finally {
+      wide.mockRestore();
+      tall.mockRestore();
+    }
   });
 
   it("groups the player's skins by fighter, and finds one by its name", async () => {
@@ -794,7 +827,7 @@ describe("SkinsPage", () => {
     await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>("skins-import").disabled).toBe(false));
     folder();
     await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/mods/HUD"], "cobalt-x", false));
-    await waitFor(() => expect(useSkinsView.getState()).toMatchObject({ tab: "downloaded", kind: METAL.kind }));
+    await waitFor(() => expect(useSkinsView.getState()).toMatchObject({ tab: "downloaded", ownKind: null }));
   });
 
   it("takes songs too: the Music tab shows them", async () => {

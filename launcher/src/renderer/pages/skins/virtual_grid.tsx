@@ -27,6 +27,9 @@ type Props<T> = {
   render: (item: T) => ReactNode;
   /** The items drawn now (first, end; counted through the sections), as they change: what the page loads for. */
   onShown?: (first: number, end: number) => void;
+  /** The item to scroll to, once it is among them (`itemKey`). */
+  reveal?: string | number;
+  onRevealed?: () => void;
 };
 
 type Line<T> = { top: number; key: string; head?: ReactNode; items: T[]; first: number };
@@ -35,7 +38,17 @@ type Line<T> = { top: number; key: string; head?: ReactNode; items: T[]; first: 
  * Only the items in view (and a little around) are in the DOM: a library or a list of hundreds of skins scrolls as
  * one of a dozen.
  */
-export const VirtualGrid = <T,>({ sections, minWidth, height, gap, itemKey, render, onShown }: Props<T>) => {
+export const VirtualGrid = <T,>({
+  sections,
+  minWidth,
+  height,
+  gap,
+  itemKey,
+  render,
+  onShown,
+  reveal,
+  onRevealed,
+}: Props<T>) => {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [top, setTop] = useState(0);
@@ -90,6 +103,16 @@ export const VirtualGrid = <T,>({ sections, minWidth, height, gap, itemKey, rend
   useEffect(() => {
     onShown?.(first, end);
   }, [first, end, sections, onShown]);
+
+  const revealed =
+    measured && reveal !== undefined ? lines.find((l) => l.items.some((i) => itemKey(i) === reveal)) : undefined;
+  useLayoutEffect(() => {
+    if (box.current && revealed) {
+      // (In the middle of the view.)
+      box.current.scrollTop = Math.max(0, revealed.top - (size.height - itemHeight) / 2);
+      onRevealed?.();
+    }
+  }, [revealed, size.height, itemHeight, onRevealed]);
 
   return (
     <div ref={box} className={styles.virtual} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>

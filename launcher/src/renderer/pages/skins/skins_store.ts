@@ -11,9 +11,14 @@ export const useSkinsView = create(
   combine(
     {
       tab: "install" as SkinsTab,
-      /** The fighter whose skins show (gmCharacterKind); null: every fighter's. */
+      /** The fighter whose mods Install lists (gmCharacterKind); null: every fighter's. */
       kind: null as number | null,
       search: "",
+      /** Downloaded's own of both. */
+      ownKind: null as number | null,
+      ownSearch: "",
+      /** A skin just brought in (sha256), which Downloaded has yet to scroll to. */
+      reveal: null as string | null,
       sort: "popular" as ListingSort,
       /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
@@ -30,6 +35,9 @@ type SkinsView = {
   tab: SkinsTab;
   kind: number | null;
   search: string;
+  ownKind: number | null;
+  ownSearch: string;
+  reveal: string | null;
   sort: ListingSort;
   verifiedOnly: boolean;
   build: string;

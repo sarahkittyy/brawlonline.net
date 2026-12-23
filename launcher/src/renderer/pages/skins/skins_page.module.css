@@ -149,11 +149,15 @@
   margin-bottom: 14px;
 }
 
+.pickerBox {
+  position: relative;
+  flex: none;
+}
+
 .picker {
   all: unset;
   box-sizing: border-box;
-  flex: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
   width: 178px;
@@ -193,6 +197,30 @@
 
 .picker[aria-expanded="true"] .pickerArrow {
   transform: rotate(180deg);
+}
+
+/* In the arrow's place, over the button: back to every fighter's. */
+.pickerClear {
+  all: unset;
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.pickerClear:hover {
+  color: var(--text-primary);
+  background: rgb(255 255 255 / 12%);
+}
+
+.pickerClear svg {
+  font-size: 16px;
 }
 
 .pickerPaper {
@@ -387,6 +415,7 @@
 .tab:focus-visible,
 .seg button:focus-visible,
 .picker:focus-visible,
+.pickerClear:focus-visible,
 .pickerAll:focus-visible,
 .pickerFighter:focus-visible,
 .chip:focus-visible,
