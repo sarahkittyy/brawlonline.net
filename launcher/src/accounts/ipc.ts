@@ -176,7 +176,7 @@ export const ipc_accountsRankCounts = makeEndpoint.main("accounts_rankCounts", <
 
 export const ipc_accountsMatchHistory = makeEndpoint.main(
   "accounts_matchHistory",
-  <{ uid: string; mode: MatchHistoryFilter; limit?: number; before?: string; opponent?: string }>_,
+  <{ uid: string; mode: MatchHistoryFilter; limit?: number; before?: string; opponent?: string; matches?: string }>_,
   <R<MatchHistoryPage>>_,
 );
 

@@ -698,10 +698,10 @@ export interface AccountsApi {
   /** Every rank of a game's Ranked with its floor and the placed players holding it (public). */
   rankCounts(game?: string): Promise<RankCounts>;
   /** One page of this account's match history; `opponent` (comma-separated uids): only the matches all of them played
-   * in. */
+   * in; `matches` (comma-separated match ids): only these and the other games of their room sets. */
   matchHistory(
     uid: string,
-    query: { mode: MatchHistoryFilter; limit?: number; before?: string; opponent?: string },
+    query: { mode: MatchHistoryFilter; limit?: number; before?: string; opponent?: string; matches?: string },
   ): Promise<MatchHistoryPage>;
   /** Players online and the public rooms. */
   rooms(uid: string): Promise<RoomList>;

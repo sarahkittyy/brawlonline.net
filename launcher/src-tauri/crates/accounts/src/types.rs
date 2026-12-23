@@ -301,6 +301,7 @@ pub struct MatchHistoryQuery {
     pub limit: Js,
     pub before: Js,
     pub opponent: Js,
+    pub matches: Js,
 }
 
 /// `GET /v1/changelogs`: `before` (ISO) leaves out the launcher's published after it; ignored with

@@ -134,11 +134,14 @@ export interface BackendService {
    * name or connect code contains it.
    */
   fetchLeaderboard(after?: string, search?: string, game?: string): Promise<LeaderboardPage>;
-  /** One page of the logged-in player's matches, newest first; `before` is the previous page's `next`. */
+  /**
+   * One page of the logged-in player's matches, newest first; `before` is the previous page's `next`. With `matches`
+   * (match ids), only these and the other games of their room sets.
+   */
   fetchMatchHistory(
     mode: MatchHistoryFilter,
     before?: string,
-    options?: { opponent?: string; limit?: number },
+    options?: { opponent?: string; limit?: number; matches?: readonly string[] },
   ): Promise<MatchHistoryPage>;
   /** Players the logged-in player has played with whose name or code contains `q` (Match history's filter). */
   fetchOpponents(q: string): Promise<MatchOpponent[]>;

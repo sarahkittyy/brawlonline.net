@@ -348,6 +348,13 @@ says "Nothing is there yet: <path>", as Settings > Dolphin's folder buttons do. 
 Replays tab has the same two buttons at the foot of its folder list (`folder_buttons.tsx`, shared);
 the folders scroll above them.
 
+**The fighter picker** (2026-12-23), after the player search, is the Skins page's
+(`pages/skins/fighter.tsx`), as on Replays. It keeps the highlights the fighter did (the attacker, in
+the form they were in), not the ones done to it; the hotkey clips of a player who played it; and the
+manual clips of games anyone played it in (`character_rows.ts`). It combines with the category, the
+player search and the game icons. A mod's form of a P+ fighter counts as it. In a toolbar under 700 px
+it is its stock icon alone, and the category select its icon. New string: "No highlights of {0}.".
+
 ## 7. Settings > Clips > Video Resolution, and a playback that never starts (2026-10-21)
 
 Video Resolution (the user's request): a dropdown of 480p, 720p (the default), 1080p and 1440p

@@ -6,7 +6,8 @@
  * (anyone's not on my side), L+R+Z Highlights (the clips), Manual Clips (the playback Dolphin's
  * seek bar clips, manual_clips.ts), or Favorites (the starred ones, favorites.ts), the same list of
  * fewer rows. The player search above the list (Match history's, player_search.tsx) keeps the rows of every player
- * tagged, and of a player whose name or code has what is typed.
+ * tagged, and of a player whose name or code has what is typed. The fighter picker beside it (the Skins page's) keeps
+ * the rows of one fighter: its highlights, not those on it.
  * Newest first unless Best first is picked: newest first is every row by its game's date, clips with
  * their game's highlights (a clip row marked with its kind's icon); best first is the highlights by
  * score, then the hotkey clips, then the manual clips, each kind under its heading.
@@ -34,10 +35,12 @@ import type { HighlightEntry } from "@/pages/replays/replay_file_stats/highlight
 import { comboOfManyName, HighlightRows } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
 import { manualClipEntry, useManualClips } from "@/pages/replays/replay_file_stats/highlights/manual_clips";
 import { replayGamesOf, replayShown, usePublishReplayGames } from "@/pages/replays/replay_game_chips";
+import { fighterName, FighterPicker } from "@/pages/skins/fighter";
 import { useServices } from "@/services";
 
 import { AllHighlightsMessages as Messages } from "./all_highlights_page.messages";
 import styles from "./all_highlights_page.module.css";
+import { isOfCharacter } from "./character_rows";
 
 type Sort = "best" | "newest";
 type View = "all" | "mine" | "opponents" | "clips" | "manual" | "favorites";
@@ -99,6 +102,7 @@ export const AllHighlightsPage = React.memo(() => {
   const [view, setView] = useState<View>("all");
   const [search, setSearch] = useState("");
   const [tagged, setTagged] = useState<ReplayPlayer[]>([]);
+  const [character, setCharacter] = useState<number | null>(null);
   const { favorites } = useFavoriteHighlights();
   // The game chips (shared with the Replays tab): the games the highlights' replays were played on.
   const pickedGames = useReplayFilter((s) => s.pickedGames);
@@ -182,6 +186,12 @@ export const AllHighlightsPage = React.memo(() => {
       clips = clips.filter(kept);
       manual = manual.filter(kept);
     }
+    if (character !== null) {
+      const kept = (e: HighlightEntry) => isOfCharacter(e, character);
+      highlights = highlights.filter(kept);
+      clips = clips.filter(kept);
+      manual = manual.filter(kept);
+    }
     // (A replay that doesn't say which player recorded it is in neither mine nor my opponents'.)
     const attacker = (e: HighlightEntry) => (e.row.kind === "highlight" ? e.row.attackerPort : 0);
     if (view === "mine") {
@@ -223,7 +233,7 @@ export const AllHighlightsPage = React.memo(() => {
     highlights.sort((a, b) => score(b) - score(a) || newest(a, b));
     clips.sort(newest);
     return [...highlights, ...clips, ...manual];
-  }, [games, sort, view, favorites, shown, whos, searching, manualClips, pickedGames]);
+  }, [games, sort, view, favorites, shown, whos, searching, manualClips, pickedGames, character]);
   const highlightGames = useMemo(
     () =>
       replayGamesOf([
@@ -236,12 +246,12 @@ export const AllHighlightsPage = React.memo(() => {
 
   const finding = progress != null && progress.done < progress.total;
   const searchWords = [...tagged.map((p) => p.connectCode), search.trim()].filter(Boolean).join(", ");
+  const noMatch = () =>
+    searching ? Messages.noMatch(searchWords) : character !== null ? Messages.noneOf(fighterName(character)) : null;
   const emptyNote =
     view === "manual"
       ? entries.length === 0
-        ? searching
-          ? Messages.noMatch(searchWords)
-          : Messages.noManual()
+        ? noMatch() ?? Messages.noManual()
         : null
       : error != null
       ? Messages.couldNotLoad(error)
@@ -252,17 +262,16 @@ export const AllHighlightsPage = React.memo(() => {
       : view === "clips" && !clipOnLrz
       ? Messages.clipsOff()
       : !loading && !finding && entries.length === 0
-      ? searching
-        ? Messages.noMatch(searchWords)
-        : view === "favorites"
-        ? Messages.noFavorites()
-        : view === "mine"
-        ? Messages.noMine()
-        : view === "opponents"
-        ? Messages.noOpponents()
-        : view === "clips"
-        ? Messages.noClips(hotkey, CLIP_BEFORE_SECONDS)
-        : Messages.none()
+      ? noMatch() ??
+        (view === "favorites"
+          ? Messages.noFavorites()
+          : view === "mine"
+          ? Messages.noMine()
+          : view === "opponents"
+          ? Messages.noOpponents()
+          : view === "clips"
+          ? Messages.noClips(hotkey, CLIP_BEFORE_SECONDS)
+          : Messages.none())
       : null;
 
   // The categories as a select at the start of the toolbar (Sarah's board, 2026-11-15: with the app's sidebar and the
@@ -349,6 +358,9 @@ export const AllHighlightsPage = React.memo(() => {
                   onTextChange={setSearch}
                   placeholder={Messages.search()}
                 />
+                <div className={styles.fighter}>
+                  <FighterPicker value={character} onChange={setCharacter} />
+                </div>
                 <Select
                   size="small"
                   value={sort}

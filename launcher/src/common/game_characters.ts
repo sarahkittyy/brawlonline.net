@@ -154,3 +154,20 @@ export function gameCharacterStock(game: GameRef, kind: number): string | null {
   }
   return (game && EX_FIGHTERS[tablesOf(game)]?.[kind]) ?? null;
 }
+
+/** Whether a game's character is this Project+ one (its kind there), or a mod's form of it. */
+export function isCharacter(game: GameRef, kind: number, character: number): boolean {
+  const key = characterStockKeys[character];
+  return key !== undefined && gameCharacterStock(game, kind) === key;
+}
+
+/** Every kind that is this Project+ character in some game: in another game one can be someone else (isCharacter). */
+export function kindsOfCharacter(character: number): number[] {
+  const key = characterStockKeys[character];
+  const kinds = [characterStockKeys, ...Object.values(EX_FIGHTERS)].flatMap((table) =>
+    Object.keys(table)
+      .map(Number)
+      .filter((kind) => table[kind] === key),
+  );
+  return [...new Set(kinds)].sort((a, b) => a - b);
+}

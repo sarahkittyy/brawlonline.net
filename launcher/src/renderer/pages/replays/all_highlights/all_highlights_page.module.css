@@ -35,6 +35,10 @@
   font-weight: 600;
 }
 
+.fighter {
+  flex: none;
+}
+
 .sort {
   flex: none;
   height: 34px;
@@ -91,9 +95,18 @@
 
 /* A narrow toolbar (the smallest window with the players' rail open): the category is its icon, its name in the
    menu, so the search and the sort keep their room. */
-@container (max-width: 600px) {
+@container (max-width: 700px) {
   .viewSelect {
     width: auto;
+  }
+
+  /* The fighter: its stock icon alone. */
+  .fighter > div > button:first-child {
+    width: 66px;
+  }
+
+  .fighter > div > button:first-child > span {
+    display: none;
   }
 
   .viewName {

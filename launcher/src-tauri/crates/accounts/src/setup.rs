@@ -115,7 +115,13 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     }));
     endpoint!(ACCOUNTS_MATCH_HISTORY, Some("uid"), |m, p| m.match_history(
         &uid(&p),
-        &MatchHistoryQuery { mode: f(&p, "mode"), limit: f(&p, "limit"), before: f(&p, "before"), opponent: f(&p, "opponent") }
+        &MatchHistoryQuery {
+            mode: f(&p, "mode"),
+            limit: f(&p, "limit"),
+            before: f(&p, "before"),
+            opponent: f(&p, "opponent"),
+            matches: f(&p, "matches"),
+        }
     ));
     endpoint!(ACCOUNTS_FRIENDS_LEADERBOARD, Some("uid"), |m, p| m.friends_leaderboard(&uid(&p), &f(&p, "game")));
     endpoint!(ACCOUNTS_RANK_COUNTS, Some("game"), |m, p| m.rank_counts(&f(&p, "game")));

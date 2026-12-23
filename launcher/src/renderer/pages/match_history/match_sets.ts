@@ -1,10 +1,12 @@
 // Matches & Replays (docs/design/match-history-and-replays.md): the sets on the page, each the server's match (or a
 // room run, room_runs.ts) with the games on this computer that carry its match id, and the games of no server match
 // grouped by their match id alone.
+import { isCharacter } from "@common/game_characters";
+import { gameOfBuild } from "@common/game_stages";
 import type { ReplayFilter } from "@database/filters/types";
 import type { FileResult, GameEnding, MatchReplay, PlayerInfo } from "@replays/types";
 
-import type { MatchHistoryItem } from "@/services/backend/types";
+import type { MatchHistoryFilter, MatchHistoryItem } from "@/services/backend/types";
 
 import { type MatchHistoryRow, ROOM_RUN_GAP_MS } from "./room_runs";
 
@@ -77,6 +79,30 @@ export function localGamesFilters(
       ? []
       : [{ type: "textSearch" as const, query: SPECTATED_NAME, searchFileNameOnly: true, negate: !spectated }]),
   ];
+}
+
+/** Whether someone played the character (Project+'s kind of it) in the game, or a mod's form of it. */
+export function hasCharacter({ game }: FileResult, character: number): boolean {
+  const build = gameOfBuild(game.gameBuild);
+  return game.players.some((p) => p.characterId != null && isCharacter(build, p.characterId, character));
+}
+
+/** The games of the matches the character was played in: a set's other games too. */
+export function matchesWithCharacter(games: readonly FileResult[], character: number): FileResult[] {
+  return [...gamesByMatch(games).values()].filter((match) => match.some((g) => hasCharacter(g, character))).flat();
+}
+
+/**
+ * The match ids of these games, each once in their order, for the server's sets of a tab: a game whose file's name
+ * says another mode is left out (one that says none may be any).
+ */
+export function matchIdsOf(games: readonly FileResult[], filter: MatchHistoryFilter): string[] {
+  const inTab = (g: FileResult) => {
+    const mode = modeOfFile(g.fileName);
+    const tab = mode === "room" ? "rooms" : mode === "direct" ? "unranked" : mode;
+    return filter === "all" || tab === undefined || tab === filter;
+  };
+  return [...new Set(games.filter(inTab).map((g) => g.game.sessionId ?? ""))].filter(Boolean);
 }
 
 /** The mode a replay's file name gives ("2026-12-17 0227 Room G42 - ..."), in the server's names. */

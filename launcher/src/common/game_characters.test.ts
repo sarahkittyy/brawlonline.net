@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { characterStockKeys, gameCharacterStock } from "./game_characters";
+import { characterStockKeys, gameCharacterStock, isCharacter, kindsOfCharacter } from "./game_characters";
 
 describe("game characters", () => {
   it("gives Project+'s characters their own icons", () => {
@@ -29,6 +29,15 @@ describe("game characters", () => {
     // A game whose fighters aren't known.
     expect(gameCharacterStock("pex-1.8", 0x60)).toBeNull();
     expect(gameCharacterStock(null, 0x60)).toBeNull();
+  });
+
+  it("finds a character in every game, as the kinds a search asks for and as each game's own", () => {
+    expect(kindsOfCharacter(0x10)).toEqual([0x10, 0x11, 0x8f]); // Ice Climbers: two kinds, and Raturdays' own
+    expect(kindsOfCharacter(0x25)).toEqual([0x25, 0x49]);
+    expect(isCharacter("cobalt-1.35", 0x49, 0x25)).toBe(true);
+    expect(isCharacter("rex-0.5", 0x49, 0x25)).toBe(false); // Someone else there
+    expect(isCharacter(undefined, 0x11, 0x10)).toBe(true);
+    expect(isCharacter(undefined, 0x13, 0x10)).toBe(false);
   });
 
   it("names only stock keys P+'s table has", () => {

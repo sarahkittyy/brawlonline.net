@@ -14,6 +14,7 @@ export const AllHighlightsMessages = {
   noOpponents: () => "No highlights of your opponents yet.",
   noClips: (hotkey: string, seconds: number) => "No hotkey clips yet. Press {0} in-game to clip the last {1} seconds.",
   noMatch: (name: string) => 'No highlights with a player named "{0}".',
+  noneOf: (fighter: string) => "No highlights of {0}.",
   highlightsOff: () => "Highlight detection is off (Settings > Replays > Clips).",
   clipsOff: () => "Hotkey clips are off (Settings > Replays > Clips).",
   noManual: () =>

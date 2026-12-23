@@ -332,13 +332,15 @@ struct Row {
 }
 
 /// One page of `uid`'s matches older than `before` (newest first); with `players`, only those
-/// every one of them played in too.
+/// every one of them played in too; with `only`, only these match ids and the other games of their
+/// room sets.
 #[allow(clippy::too_many_arguments)]
 pub async fn matches(
     pool: &PgPool,
     uid: Uuid,
     mode: ModeFilter,
     players: &[Uuid],
+    only: Option<&[String]>,
     before: Option<&Key>,
     limit: u32,
     now: DateTime<Utc>,
@@ -354,6 +356,9 @@ pub async fn matches(
            FROM mm_matches m
           WHERE m.players @> ARRAY[$1]::uuid[]{}
             AND m.players @> $5::uuid[]
+            AND ($6::text[] IS NULL OR m.match_id = ANY($6)
+                 OR m.room_set_id IN (SELECT s.room_set_id FROM mm_matches s
+                                       WHERE s.match_id = ANY($6) AND s.room_set_id IS NOT NULL))
             AND ($2::timestamptz IS NULL OR (m.created_at, m.match_id) < ($2, $3))
             AND (EXISTS (SELECT 1 FROM game_reports g WHERE g.match_id = m.match_id)
                  OR (m.mode = {MODE_RANKED} AND m.status <> 'ASSIGNED'
@@ -371,6 +376,7 @@ pub async fn matches(
         .bind(before.map(|k| k.match_id.clone()))
         .bind(limit + 1)
         .bind(players)
+        .bind(only)
         .fetch_all(&mut *tx)
         .await?;
     let more = rows.len() as i64 > limit;
@@ -600,6 +606,9 @@ pub struct MatchesQuery {
     /// Uids, comma-separated (at most [`MAX_FILTER_PLAYERS`]): only the matches every one of them
     /// played in (Match history's player filter, docs/design/launcher-redesign.md §10).
     pub opponent: Option<String>,
+    /// Match ids, comma-separated (at most [`MAX_LIMIT`]): only these matches and the other games of
+    /// their room sets (the launcher's character filter, which finds them in the player's replays).
+    pub matches: Option<String>,
 }
 
 /// Players Match history filters by at once.
@@ -618,9 +627,21 @@ pub fn parse_players(opponent: Option<&str>) -> Option<Vec<Uuid>> {
     (out.len() <= MAX_FILTER_PLAYERS).then_some(out)
 }
 
-/// `GET /v1/me/matches?mode=all|ranked|unranked|rooms|twos&limit=&before=&opponent=`. Session
+/// The match ids of `matches`: comma-separated, blanks skipped. `Ok(None)` without the parameter, `Err`
+/// for more than [`MAX_LIMIT`].
+pub fn parse_match_ids(matches: Option<&str>) -> Result<Option<Vec<String>>, ()> {
+    let Some(matches) = matches else { return Ok(None) };
+    let out: Vec<String> = matches.split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect();
+    if out.len() > MAX_LIMIT as usize {
+        return Err(());
+    }
+    Ok(Some(out))
+}
+
+/// `GET /v1/me/matches?mode=all|ranked|unranked|rooms|twos&limit=&before=&opponent=&matches=`. Session
 /// auth; limited per account ([`common::ratelimit::HISTORY_WINDOWS`]). 400 `invalid_opponent`
-/// when `opponent` is not comma-separated uids (at most [`MAX_FILTER_PLAYERS`]).
+/// when `opponent` is not comma-separated uids (at most [`MAX_FILTER_PLAYERS`]), `invalid_matches`
+/// for more than [`MAX_LIMIT`] `matches`.
 pub async fn my_matches(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -639,9 +660,12 @@ pub async fn my_matches(
     };
     let players = parse_players(q.opponent.as_deref())
         .ok_or_else(|| ApiError::bad_request("invalid_opponent", "opponent must be players' uids"))?;
+    let only = parse_match_ids(q.matches.as_deref())
+        .map_err(|()| ApiError::bad_request("invalid_matches", format!("matches takes at most {MAX_LIMIT} ids")))?;
     let n = cursor::page_limit(q.limit, DEFAULT_LIMIT, MAX_LIMIT);
     let timing = state.cfg.ranked_timing();
-    let mut page = matches(&state.pool, user.uid, mode, &players, before.as_ref(), n, Utc::now(), timing).await?;
+    let (only, before) = (only.as_deref(), before.as_ref());
+    let mut page = matches(&state.pool, user.uid, mode, &players, only, before, n, Utc::now(), timing).await?;
     let base = state.cfg.public_base_url.trim_end_matches('/');
     for r in page.matches.iter_mut().filter_map(|m| m.room.as_mut()?.ruleset.as_mut()) {
         r.link = format!("{base}/r/{}", r.code);
@@ -728,6 +752,14 @@ mod tests {
         assert_eq!(parse_players(Some("nope")), None);
         let five: Vec<String> = (1..=5).map(|i| format!("00000000-0000-0000-0000-00000000000{i}")).collect();
         assert_eq!(parse_players(Some(&five.join(","))), None);
+    }
+
+    #[test]
+    fn filter_matches_are_up_to_a_page_of_ids() {
+        assert_eq!(parse_match_ids(None), Ok(None));
+        assert_eq!(parse_match_ids(Some("")), Ok(Some(vec![])));
+        assert_eq!(parse_match_ids(Some("a, b,")), Ok(Some(vec!["a".into(), "b".into()])));
+        assert_eq!(parse_match_ids(Some(&["m"; 51].join(","))), Err(()));
     }
 
     #[test]

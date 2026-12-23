@@ -6,10 +6,13 @@ import type { MatchHistoryItem } from "@/services/backend/types";
 import {
   gameRecord,
   gamesByMatch,
+  hasCharacter,
   headToHead,
   iWon,
   localGamesFilters,
   localSets,
+  matchesWithCharacter,
+  matchIdsOf,
   mergeSets,
   modeOfFile,
   myPort,
@@ -295,6 +298,50 @@ describe("local sets", () => {
       roomGame("r1", "2026-12-17T02:10:00Z", true, "ME#1", "BOB#2"),
     ]);
     expect(sets.map((s) => s.length)).toEqual([1, 2]);
+  });
+});
+
+describe("the character filter", () => {
+  const FOX = 0x07;
+  const at = "2026-12-17T22:00:00Z";
+  const as = (characterId: number) => ({ characterId });
+  /** `file`'s game of `match`, named as the launcher names a game of `mode`. */
+  const named = (file: FileResult, mode: string): FileResult => ({
+    ...file,
+    fileName: `2026-12-17 2200 ${mode} G1 - x`,
+  });
+
+  it("finds a character whoever played it, and a mod's form of it in its own game alone", () => {
+    expect(hasCharacter(game("m", 1, true, at, "BOB#2", as(FOX)), FOX)).toBe(true);
+    expect(hasCharacter(game("m", 1, true, at, "BOB#2", {}, as(FOX)), FOX)).toBe(true);
+    expect(hasCharacter(game("m", 1, true, at), FOX)).toBe(false);
+    // Combo Mode's Fox (Melee), 0x55: nobody in Project+.
+    expect(hasCharacter(game("m", 1, true, at, "BOB#2", as(0x55)), FOX)).toBe(false);
+  });
+
+  it("keeps every game of a set it was played in, and none of the others", () => {
+    const games = [
+      game("a", 1, true, at),
+      game("a", 2, true, at, "BOB#2", as(FOX)),
+      game("b", 1, true, at),
+      game(undefined, 3, true, at, "BOB#2", as(FOX)),
+    ];
+    expect(matchesWithCharacter(games, FOX).map((g) => g.id)).toEqual(["a-1", "a-2", "undefined-3"]);
+  });
+
+  it("asks the server for each match once, a tab's by the files' names", () => {
+    const games = [
+      named(game("r", 2, true, at), "Ranked"),
+      named(game("r", 1, true, at), "Ranked"),
+      named(game("d", 1, true, at), "Direct"),
+      named(game("room", 1, true, at), "Room"),
+      game("renamed", 1, true, at),
+      game(undefined, 1, true, at),
+    ];
+    expect(matchIdsOf(games, "all")).toEqual(["r", "d", "room", "renamed"]);
+    expect(matchIdsOf(games, "ranked")).toEqual(["r", "renamed"]);
+    expect(matchIdsOf(games, "unranked")).toEqual(["d", "renamed"]);
+    expect(matchIdsOf(games, "rooms")).toEqual(["room", "renamed"]);
   });
 });
 

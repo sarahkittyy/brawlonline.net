@@ -780,6 +780,16 @@ async fn match_history_with_one_opponent() {
     // Several players: the matches every one of them played in (a never played b and c at once).
     assert!(ids(&history(&stack, sa, &format!("?opponent={},{}", b.uid, c.uid)).await).is_empty());
     assert_eq!(ids(&history(&stack, sa, &format!("?opponent={},{}", b.uid, b.uid)).await).len(), 2);
+    // Matches by id (the character filter): a's own of them alone, with the other filters and the pages.
+    let q = format!("?matches={m1},{m2},{m4},nope");
+    assert_eq!(ids(&history(&stack, sa, &q).await), vec![m2.clone(), m1.clone()]);
+    assert_eq!(ids(&history(&stack, sa, &format!("{q}&opponent={}", b.uid)).await), vec![m1.clone()]);
+    let p = history(&stack, sa, &format!("{q}&limit=1")).await;
+    let next = p["next"].as_str().unwrap().to_string();
+    assert_eq!(ids(&history(&stack, sa, &format!("{q}&limit=1&before={next}")).await), vec![m1.clone()]);
+    assert!(ids(&history(&stack, sa, "?matches=").await).is_empty());
+    let (st, body) = stack.get(&format!("/v1/me/matches?matches={}", ["m"; 51].join(",")), Some(sa)).await;
+    assert_eq!((st, body["error"]["code"].as_str()), (400, Some("invalid_matches")), "{body}");
     // The filter's suggestions: who a played, the most recent first, by name or code.
     let (st, body) = stack.get("/v1/me/opponents", Some(sa)).await;
     assert_eq!(st, 200, "{body}");
@@ -907,6 +917,16 @@ async fn room_games_in_the_history() {
     assert!(ids(&history(&stack, s0, "?mode=ranked").await).is_empty());
     assert!(item(&all, &m6)["room"].is_null());
     assert!(player(item(&all, &m6), a)["place"].is_null() && player(item(&all, &m6), a)["port"].is_null());
+    // By id, a game of a room set brings the set's other games.
+    sqlx::query("UPDATE mm_matches SET room_set_id = $1, room_set_best_of = 3 WHERE match_id = $2")
+        .bind(&m3)
+        .bind(&m4)
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    let found = history(&stack, s0, &format!("?matches={m4},{m1}")).await;
+    assert_eq!(ids(&found), vec![m4.clone(), m3.clone(), m1.clone()]);
+
 
     let r1 = item(&all, &m1);
     assert_eq!((r1["mode"].as_str(), r1["ranked"].as_bool()), (Some("room"), Some(false)));

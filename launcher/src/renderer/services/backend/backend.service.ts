@@ -192,7 +192,7 @@ class AccountsBackendClient implements BackendService {
   async fetchMatchHistory(
     mode: MatchHistoryFilter,
     before?: string,
-    options?: { opponent?: string; limit?: number },
+    options?: { opponent?: string; limit?: number; matches?: readonly string[] },
   ): Promise<MatchHistoryPage> {
     const uid = this._activeUid();
     return await this._api.matchHistory(uid, {
@@ -200,6 +200,7 @@ class AccountsBackendClient implements BackendService {
       limit: options?.limit ?? MATCH_HISTORY_PAGE_SIZE,
       before,
       opponent: options?.opponent,
+      matches: options?.matches?.join(","),
     });
   }
 

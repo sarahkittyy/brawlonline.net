@@ -257,7 +257,13 @@ impl AccountsHttpClient {
     }
 
     pub async fn match_history(&self, token: &str, query: &MatchHistoryQuery) -> Result<Js, Thrown> {
-        let q = query_string(&[("mode", &query.mode), ("limit", &query.limit), ("before", &query.before), ("opponent", &query.opponent)]);
+        let q = query_string(&[
+            ("mode", &query.mode),
+            ("limit", &query.limit),
+            ("before", &query.before),
+            ("opponent", &query.opponent),
+            ("matches", &query.matches),
+        ]);
         self.json("GET", &format!("/v1/me/matches{q}"), Opts { token: Some(token), ..Opts::default() }).await
     }
 

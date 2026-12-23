@@ -591,9 +591,10 @@ class MockBackendClient implements BackendService {
   async fetchMatchHistory(
     mode: MatchHistoryFilter,
     before?: string,
-    options?: { opponent?: string; limit?: number },
+    options?: { opponent?: string; limit?: number; matches?: readonly string[] },
   ): Promise<MatchHistoryPage> {
     const all = mockMatchHistory()
+      .filter((m) => !options?.matches || options.matches.includes(m.matchId))
       .filter((m) => !options?.opponent || m.players.some((p) => p.uid === options.opponent))
       .filter(
         (m) =>

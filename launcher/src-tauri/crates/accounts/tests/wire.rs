@@ -259,7 +259,7 @@ async fn call(manager: &AccountsManager, client: &AccountsHttpClient, target: Op
             m.leaderboard(&LeaderboardQuery { limit: f(0, "limit"), after: f(0, "after"), q: f(0, "q"), game: f(0, "game") }).await
         }
         "matchHistory" => {
-            let query = MatchHistoryQuery { mode: f(1, "mode"), limit: f(1, "limit"), before: f(1, "before"), opponent: f(1, "opponent") };
+            let query = MatchHistoryQuery { mode: f(1, "mode"), limit: f(1, "limit"), before: f(1, "before"), opponent: f(1, "opponent"), ..Default::default() };
             m.match_history(&s(0), &query).await
         }
         "opponents" => m.opponents(&s(0), &a(1)).await,
