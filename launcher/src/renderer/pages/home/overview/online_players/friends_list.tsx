@@ -340,10 +340,7 @@ const ActivityAction = ({ activity }: { activity: FriendActivity }) => {
   const [busy, setBusy] = useState(false);
   if (activity.kind === "room" && !activity.yours) {
     const room = activity.room;
-    if (!room.joinable && activity.game) {
-      return <WatchPill game={activity.game} />;
-    }
-    return (
+    const joinButton = (
       <Tooltip title={room.joinable ? Messages.joinTooltip() : ""} placement="top" disableInteractive={true}>
         <span>
           <button
@@ -362,6 +359,15 @@ const ActivityAction = ({ activity }: { activity: FriendActivity }) => {
         </span>
       </Tooltip>
     );
+    if (activity.game) {
+      return (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          {room.joinable && joinButton}
+          <WatchPill game={activity.game} />
+        </span>
+      );
+    }
+    return joinButton;
   }
   if (activity.kind === "game") {
     return <WatchPill game={activity.game} />;

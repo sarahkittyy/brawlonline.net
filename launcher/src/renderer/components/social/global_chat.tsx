@@ -251,7 +251,7 @@ export const GlobalChatBody = () => {
     [start, allLines, more, loadingOlder],
   );
 
-  // Always pin to the newest line on initial mount so the Chat tab opens at the bottom like the sidebar chat.
+  // Always pin to the newest line on initial mount so Global Chat opens at the bottom.
   useEffect(() => {
     const el = viewRef.current;
     if (!el) {
@@ -391,6 +391,7 @@ export const GlobalChatBody = () => {
           placeholder={Messages.typeMessage()}
           disabled={!online}
           spellCheck={true}
+          data-nav-default=""
           data-testid="global-chat-input"
           onChange={(e) => setDraft(Array.from(e.target.value).slice(0, MAX_INPUT).join(""))}
           onKeyDown={(e) => {

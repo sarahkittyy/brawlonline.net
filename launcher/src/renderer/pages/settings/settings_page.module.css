@@ -282,3 +282,239 @@
 .mac .close {
   top: 34px;
 }
+
+/* ---- Controller-mode Settings redesign: integrated left panel + centered pill bar ---- */
+.controllerWindow {
+  flex-direction: row;
+}
+
+.controllerSide {
+  width: 216px;
+}
+
+.controllerContent {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.controllerMain {
+  padding: 24px 48px 0;
+  scrollbar-gutter: stable both-edges;
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 138px),
+    rgb(0 0 0 / 55%) calc(100% - 88px),
+    rgb(0 0 0 / 12%) calc(100% - 42px),
+    transparent 100%
+  );
+}
+
+.controllerPage {
+  max-width: 1120px;
+  padding-bottom: 160px;
+}
+
+.controllerTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 24px;
+}
+
+.controllerTitle {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  padding: 0 10px 0 4px;
+  font-family: var(--font-title, system-ui, sans-serif);
+  font-size: 28px;
+  font-weight: 400;
+  transform: skewX(-7deg);
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px rgb(0 0 0 / 55%);
+  letter-spacing: 0.5px;
+}
+
+.controllerTitle::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: 0.08em;
+  height: 0.42em;
+  transform: skewX(-18deg);
+  border-radius: 2px;
+  background-color: var(--accent-primary);
+  opacity: 0.85;
+}
+
+.controllerSearchWrap {
+  width: min(300px, 100%);
+}
+
+.controllerSearch {
+  height: 38px;
+  margin-bottom: 0;
+  border-radius: 999px;
+  padding: 0 10px 0 14px;
+  background-color: color-mix(in oklab, var(--card) 92%, black);
+}
+
+.pillShell {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 52px 16px 14px;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--backdrop) 0%,
+    color-mix(in oklab, var(--backdrop) 92%, transparent) 38%,
+    color-mix(in oklab, var(--backdrop) 52%, transparent) 72%,
+    transparent 100%
+  );
+}
+
+.pillMeta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 16px;
+  flex-wrap: wrap;
+}
+
+.pillLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.pillHint {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+
+.pillBar {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 5px 8px;
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 999px;
+  background-color: color-mix(in oklab, var(--card) 92%, black);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    0 12px 34px rgb(0 0 0 / 58%);
+}
+
+.pillBar::-webkit-scrollbar {
+  display: none;
+}
+
+.pillNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.pillItem {
+  all: unset;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    color var(--dur-hover) var(--ease-standard),
+    box-shadow var(--dur-hover) var(--ease-standard);
+}
+
+.pillItem:hover {
+  background-color: var(--raised);
+  color: var(--text-primary);
+}
+
+.pillItem:disabled {
+  cursor: default;
+}
+
+.pillItem svg {
+  font-size: 20px;
+}
+
+.pillItemOn {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-primary) 92%, white 18%),
+    color-mix(in srgb, var(--accent-primary) 88%, black 22%)
+  );
+  border: 1.5px solid #000;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 26%),
+    inset 0 -3px 0 rgb(0 0 0 / 35%),
+    0 3px 10px rgb(0 0 0 / 45%);
+  color: #fff;
+}
+
+:root[data-game-frames] .pillItemOn {
+  background: none;
+  border: 7px solid transparent;
+  border-image: var(--theme-selected-source) 7 7 7 7 fill / 7px stretch;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 45%);
+}
+
+.pillDivider {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background-color: var(--line-soft);
+}
+
+.pillShoulder {
+  flex: none;
+  padding: 2px 6px;
+  margin: 0 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background-color: var(--backdrop);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  user-select: none;
+}

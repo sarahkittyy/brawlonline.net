@@ -50,6 +50,7 @@ export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: R
       enterDelay={450}
       enterNextDelay={450}
       leaveDelay={120}
+      disableFocusListener={true}
       placement="bottom-start"
       slotProps={{ popper: { className: styles.miniPopper }, tooltip: { className: styles.miniTooltip } }}
     >

@@ -3,11 +3,9 @@
   z-index: 99999;
   pointer-events: none;
   box-sizing: border-box;
-  border: 2.5px solid #fff;
-  box-shadow:
-    0 0 0 2.5px var(--accent-primary),
-    0 0 18px color-mix(in srgb, var(--accent-primary) 82%, transparent),
-    inset 0 0 10px color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  background-color: rgb(255 255 255 / 7%);
+  border: 1.5px solid rgb(255 255 255 / 22%);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 24%);
   transition:
     top 110ms cubic-bezier(0.2, 0, 0, 1),
     left 110ms cubic-bezier(0.2, 0, 0, 1),
@@ -15,6 +13,16 @@
     height 110ms cubic-bezier(0.2, 0, 0, 1),
     border-radius 110ms cubic-bezier(0.2, 0, 0, 1),
     opacity 120ms ease;
+}
+
+.ring[data-instant="true"] {
+  transition: none;
+}
+
+.ring[data-editing="true"] {
+  border-color: var(--accent-primary-bright);
+  background-color: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 30%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

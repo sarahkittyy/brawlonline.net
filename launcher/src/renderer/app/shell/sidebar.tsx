@@ -36,7 +36,13 @@ import { useEmissary } from "@/lib/emissary/use_emissary";
 import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
 import { useEmissaryUpdate } from "@/lib/emissary/use_emissary_update";
 import { useGames } from "@/lib/games/use_games";
-import { findNextInDirection, getActiveOverlay, getSpatialFocusables, getTopFocusable } from "@/lib/hooks/spatial_nav";
+import {
+  findNextInDirection,
+  getActiveOverlay,
+  getOpenPersistentDrawers,
+  getSpatialFocusables,
+  getTopFocusable,
+} from "@/lib/hooks/spatial_nav";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useAppUpdate } from "@/lib/hooks/use_app_update";
 import { useControllerFocus } from "@/lib/hooks/use_controller_focus";
@@ -148,8 +154,9 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
     const target = getPrimaryMainTarget(mainEl);
     if (target) {
       target.focus({ preventScroll: true });
-      target.scrollIntoView?.({ block: "nearest", behavior: "auto" });
     }
+    // Re-pin the page container to the very top after focusing so L/R always starts at the top of the screen.
+    mainEl.scrollTop = 0;
   }, [getPrimaryMainTarget]);
 
   const stepPage = React.useCallback(
@@ -167,6 +174,11 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const onGamepadDirection = React.useCallback(
     (dir: GamepadDirection) => {
       const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+      if (el?.hasAttribute("data-wheel-editing")) {
+        el.dispatchEvent(new CustomEvent("ppo-wheel-step", { detail: dir, bubbles: false }));
+        return;
+      }
 
       if ((dir === "left" || dir === "right") && el instanceof HTMLInputElement && el.type === "range") {
         const step = Number(el.step) || 1;
@@ -190,6 +202,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
       }
 
       const overlay = getActiveOverlay();
+      const drawers = getOpenPersistentDrawers();
       const mainEl = document.querySelector<HTMLElement>("main");
       const pillEl = document.querySelector<HTMLElement>('[data-testid="sidebar-pill"]');
       const railEl = document.querySelector<HTMLElement>(
@@ -205,10 +218,10 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
         return true;
       };
 
-      // 1. Inside an open dialog/menu/listbox, stay trapped cleanly inside it.
+      // 1. Inside an open modal dialog/menu/listbox, stay trapped cleanly inside it.
       if (overlay) {
-        const list = getSpatialFocusables(overlay);
-        if (!el || !overlay.contains(el)) {
+        const list = getSpatialFocusables(overlay).filter((n) => n !== overlay);
+        if (!el || !overlay.contains(el) || el === overlay) {
           focusTarget(getTopFocusable(overlay) ?? list[0] ?? null);
           return;
         }
@@ -222,7 +235,47 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
         return;
       }
 
-      // 3. Zone-aware navigation: never get trapped in right sidebars or bottom rules.
+      // 3. Persistent controller-mode drawers: allow smooth Left/Right movement between sidebars and center.
+      const inLeftDrawer = drawers.left?.contains(el) === true;
+      const inRightDrawer = drawers.right?.contains(el) === true;
+      if (inLeftDrawer && drawers.left) {
+        const list = getSpatialFocusables(drawers.left).filter((n) => n !== drawers.left);
+        if (el === drawers.left) {
+          focusTarget(getTopFocusable(drawers.left) ?? list[0] ?? null);
+          return;
+        }
+        if (focusTarget(findNextInDirection(el, list, dir))) {
+          return;
+        }
+        if (dir === "right" && mainEl) {
+          const mainPool = railEl
+            ? getSpatialFocusables(mainEl).filter((n) => !railEl.contains(n))
+            : getSpatialFocusables(mainEl);
+          const next = findNextInDirection(el, mainPool, "right") ?? getPrimaryMainTarget(mainEl);
+          focusTarget(next);
+        }
+        return;
+      }
+      if (inRightDrawer && drawers.right) {
+        const list = getSpatialFocusables(drawers.right).filter((n) => n !== drawers.right);
+        if (el === drawers.right) {
+          focusTarget(getTopFocusable(drawers.right) ?? list[0] ?? null);
+          return;
+        }
+        if (focusTarget(findNextInDirection(el, list, dir))) {
+          return;
+        }
+        if (dir === "left" && mainEl) {
+          const mainPool = railEl
+            ? getSpatialFocusables(mainEl).filter((n) => !railEl.contains(n))
+            : getSpatialFocusables(mainEl);
+          const next = findNextInDirection(el, mainPool, "left") ?? getPrimaryMainTarget(mainEl);
+          focusTarget(next);
+        }
+        return;
+      }
+
+      // 4. Zone-aware navigation: never get trapped in right sidebars or bottom rules.
       const inRail = railEl?.contains(el) === true;
       const inMain = !inRail && mainEl?.contains(el) === true;
       const inPill = pillEl?.contains(el) === true;
@@ -253,6 +306,19 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
       }
 
       if (inMain && mainEl) {
+        // From the top of the Replays tab (search/filter row, or header when logged out), Down snaps straight to the
+        // first replay set's expand/collapse arrow on the right.
+        if (
+          dir === "down" &&
+          (el.closest("[data-replays-filters]") ||
+            (el.closest("[data-replays-head]") && !mainEl.querySelector("[data-replays-filters]")))
+        ) {
+          const firstArrow = getSpatialFocusables(mainEl).find((n) => n.hasAttribute("data-nav-default"));
+          if (firstArrow && focusTarget(firstArrow)) {
+            return;
+          }
+        }
+
         // From the bottom rooms/rules toolbar, pressing Up jumps cleanly straight back to the Play queues.
         if (dir === "up" && el.closest("[data-controller-rooms-bar]")) {
           const queueTarget = getPrimaryMainTarget(mainEl);
@@ -279,12 +345,49 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             return;
           }
         }
+        if (dir === "left" && drawers.left) {
+          const leftPool = getSpatialFocusables(drawers.left).filter((n) => n !== drawers.left);
+          focusTarget(findNextInDirection(el, leftPool, "left") ?? getTopFocusable(drawers.left));
+          return;
+        }
+        if (dir === "right" && drawers.right) {
+          const rightPool = getSpatialFocusables(drawers.right).filter((n) => n !== drawers.right);
+          const firstPlayer = drawers.right.querySelector<HTMLElement>(
+            '[data-testid^="friend-online-"], [data-testid^="friend-incoming-"], [data-testid="online-players"] [role="button"]',
+          );
+          focusTarget(findNextInDirection(el, rightPool, "right") ?? firstPlayer ?? getTopFocusable(drawers.right));
+        }
         return;
       }
 
       if (inPill && pillEl) {
         if (dir === "left" || dir === "right") {
-          focusTarget(findNextInDirection(el, getSpatialFocusables(pillEl), dir));
+          const barEl = pillEl.querySelector<HTMLElement>('[data-testid="sidebar-pill-bar"]') ?? pillEl;
+          const row = getSpatialFocusables(barEl).sort(
+            (a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left,
+          );
+          const idx = row.indexOf(el);
+          if (idx >= 0) {
+            const next = row[idx + (dir === "right" ? 1 : -1)] ?? null;
+            if (next) {
+              next.focus({ preventScroll: true });
+              next.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "auto" });
+              return;
+            }
+            if (dir === "left" && drawers.left) {
+              focusTarget(getTopFocusable(drawers.left));
+              return;
+            }
+            if (dir === "right" && drawers.right) {
+              const firstPlayer = drawers.right.querySelector<HTMLElement>(
+                '[data-testid^="friend-online-"], [data-testid^="friend-incoming-"], [data-testid="online-players"] [role="button"]',
+              );
+              focusTarget(firstPlayer ?? getTopFocusable(drawers.right));
+              return;
+            }
+            return;
+          }
+          focusTarget(findNextInDirection(el, row, dir));
           return;
         }
         if (dir === "up" && mainEl) {
@@ -304,6 +407,10 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
 
   const onGamepadConfirm = React.useCallback(() => {
     const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (el?.hasAttribute("data-color-wheel")) {
+      el.dispatchEvent(new Event("ppo-wheel-toggle"));
+      return;
+    }
     if (el && el !== document.body) {
       el.click();
       return;
@@ -319,6 +426,10 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
 
   const onGamepadBack = React.useCallback(() => {
     const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (el?.hasAttribute("data-wheel-editing")) {
+      el.dispatchEvent(new Event("ppo-wheel-toggle"));
+      return;
+    }
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
       el.blur();
       return;
@@ -395,11 +506,11 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
               <QueueBox folded={true} />
             </div>
             <span className={styles.pillHint}>
-              {prevLabel}/{nextLabel}: Tab · {friendsShortcut}: Friends · {settingsShortcut}: Settings · A: Select · B:
-              Back
+              {prevLabel}/{nextLabel}: Tab · {friendsShortcut}: Friends & Chat · {settingsShortcut}: Settings · A:
+              Select · B: Back
             </span>
           </div>
-          <div className={styles.pillBar}>
+          <div className={styles.pillBar} data-testid="sidebar-pill-bar">
             <div className={styles.pillLogo}>
               <LogoButton folded={true} />
               <SetupStatus onClick={() => onPlay()} folded={true} />
@@ -427,15 +538,16 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             {gamepad.connected && <span className={styles.pillShoulder}>{nextLabel}</span>}
             <span className={styles.pillDivider} />
             <div className={styles.pillTools}>
-              <Tools
-                placement="top"
-                compact={true}
-                openSettings={() => openSettings()}
-                friendsShortcut={friendsShortcut}
-                settingsShortcut={settingsShortcut}
-              />
+              <Tooltip title={HeaderMessages.settings()} placement="top" disableInteractive={true}>
+                <IconButton
+                  aria-label={HeaderMessages.settings()}
+                  onClick={() => openSettings()}
+                  data-testid="sidebar-pill-settings"
+                >
+                  <SettingsOutlinedIcon />
+                </IconButton>
+              </Tooltip>
             </div>
-            <span className={styles.pillDivider} />
             <div className={styles.pillUser}>
               {currentUser ? (
                 <UserMenu user={currentUser} handleError={showError} variant="folded" />
@@ -662,35 +774,22 @@ const Tools = ({
   // Settings glows until Add-ons has been seen, the first step of EmissaryRecomp's hint (use_emissary_hint.ts).
   const settingsGlows = useEmissaryHintGlows();
   const tools = [
-    ...(compact
-      ? [<FriendsToolButton key="friends" placement={placement} compactChip={true} shortcutLabel={friendsShortcut} />]
-      : []),
-    compact ? (
-      <Tooltip key="settings" title={`${HeaderMessages.settings()} (${settingsShortcut})`} placement={placement}>
-        <button
-          type="button"
-          className={clsx(styles.pillActionChip, settingsGlows && hintStyles.glow)}
-          aria-label={`${HeaderMessages.settings()} (${settingsShortcut})`}
-          onClick={openSettings}
-          data-testid="pill-settings-button"
-        >
-          <SettingsOutlinedIcon fontSize="small" />
-          <span className={styles.pillActionText}>Settings</span>
-          <kbd className={styles.pillKeycap}>{settingsShortcut}</kbd>
-        </button>
-      </Tooltip>
-    ) : (
-      <Tooltip key="settings" title={HeaderMessages.settings()} placement={placement}>
-        <IconButton
-          aria-label={HeaderMessages.settings()}
-          onClick={openSettings}
-          className={settingsGlows ? hintStyles.glow : undefined}
-        >
-          <SettingsOutlinedIcon />
-        </IconButton>
-      </Tooltip>
-    ),
-    ...(!compact ? [<ThemeColorButton key="theme" placement={placement} />] : []),
+    ...(compact ? [<FriendsToolButton key="friends" placement={placement} shortcutLabel={friendsShortcut} />] : []),
+    <Tooltip
+      key="settings"
+      title={compact ? `${HeaderMessages.settings()} (${settingsShortcut})` : HeaderMessages.settings()}
+      placement={placement}
+    >
+      <IconButton
+        aria-label={HeaderMessages.settings()}
+        onClick={openSettings}
+        className={settingsGlows ? hintStyles.glow : undefined}
+        data-testid={compact ? "pill-settings-button" : undefined}
+      >
+        <SettingsOutlinedIcon />
+      </IconButton>
+    </Tooltip>,
+    <ThemeColorButton key="theme" placement={placement} />,
     <BugReportButton key="bug" placement={placement} />,
     ...(!compact
       ? [

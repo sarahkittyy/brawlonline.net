@@ -24,6 +24,7 @@ type NativeGcPort = {
   port: number;
   connected: boolean;
   dir: GamepadDirection | null;
+  cDir?: GamepadDirection | null;
   confirm: boolean;
   back: boolean;
   friends: boolean;
@@ -41,8 +42,67 @@ const DEADZONE = 0.5;
 const SWITCH_STICK_DEADZONE = 0.38;
 const INITIAL_REPEAT_MS = 320;
 const REPEAT_MS = 120;
-const RIGHT_STICK_INITIAL_REPEAT_MS = 90;
-const RIGHT_STICK_REPEAT_MS = 38;
+const RIGHT_STICK_SCROLL_PX = 14;
+let lastScrollFrameAt = 0;
+
+function findScrollContainer(dir: GamepadDirection): HTMLElement | null {
+  const vertical = dir === "up" || dir === "down";
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  // Inside the Global Chat pane, right stick always scrolls the chat message history (even while focused on the input).
+  if (vertical && active?.closest('[data-testid="global-chat-input"], [data-nav-row]')) {
+    const chatLines = active
+      .closest(".MuiDrawer-paper")
+      ?.querySelector<HTMLElement>('[data-testid="global-chat-lines"]');
+    if (chatLines && chatLines.scrollHeight > chatLines.clientHeight + 1) {
+      return chatLines;
+    }
+  }
+
+  // Otherwise walk up from the focused element to the nearest scrollable container.
+  for (let p: HTMLElement | null = active; p && p !== document.body; p = p.parentElement) {
+    const cs = getComputedStyle(p);
+    if (vertical) {
+      if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && p.scrollHeight > p.clientHeight + 1) {
+        return p;
+      }
+    } else if ((cs.overflowX === "auto" || cs.overflowX === "scroll") && p.scrollWidth > p.clientWidth + 1) {
+      return p;
+    }
+  }
+
+  if (vertical) {
+    const drawerChat = document.querySelector<HTMLElement>('.MuiDrawer-paper [data-testid="global-chat-lines"]');
+    if (drawerChat && drawerChat.scrollHeight > drawerChat.clientHeight + 1) {
+      return drawerChat;
+    }
+    const main = document.querySelector<HTMLElement>("main");
+    if (main && main.scrollHeight > main.clientHeight + 1) {
+      return main;
+    }
+  }
+  return null;
+}
+
+function applyRightStickScroll(dir: GamepadDirection, now: number) {
+  if (now - lastScrollFrameAt < 12) {
+    return;
+  }
+  lastScrollFrameAt = now;
+  const target = findScrollContainer(dir);
+  if (!target) {
+    return;
+  }
+  if (dir === "up") {
+    target.scrollTop -= RIGHT_STICK_SCROLL_PX;
+  } else if (dir === "down") {
+    target.scrollTop += RIGHT_STICK_SCROLL_PX;
+  } else if (dir === "left") {
+    target.scrollLeft -= RIGHT_STICK_SCROLL_PX;
+  } else {
+    target.scrollLeft += RIGHT_STICK_SCROLL_PX;
+  }
+}
 
 // Matches Mayflash (0079:1843/1844/1846), official Nintendo WUP-028 (057e:0337), and generic GC adapters in PC/DInput mode.
 const GAMECUBE_ID_RE =
@@ -98,7 +158,7 @@ const hatDirection = (axis: number | undefined): GamepadDirection | null => {
 
 type PadSnapshot = {
   dir: GamepadDirection | null;
-  fastScroll: boolean;
+  scrollDir: GamepadDirection | null;
   confirm: boolean;
   back: boolean;
   friends: boolean;
@@ -110,7 +170,7 @@ type PadSnapshot = {
 
 const emptySnapshot: PadSnapshot = {
   dir: null,
-  fastScroll: false,
+  scrollDir: null,
   confirm: false,
   back: false,
   friends: false,
@@ -130,7 +190,7 @@ const readWebPad = (pad: Gamepad): PadSnapshot => {
   const stickY = pad.axes[1] ?? 0;
 
   let dir: GamepadDirection | null = null;
-  let fastScroll = false;
+  let scrollDir: GamepadDirection | null = null;
   if (stickY < -deadzone) {
     dir = "up";
   } else if (stickY > deadzone) {
@@ -141,23 +201,17 @@ const readWebPad = (pad: Gamepad): PadSnapshot => {
     dir = "right";
   }
 
-  // Right stick (C-stick) scrolls rapidly through menus and lists.
-  if (!dir) {
-    const rightX = gc && nonStandard ? pad.axes[5] ?? 0 : pad.axes[2] ?? 0;
-    const rightY = gc && nonStandard ? pad.axes[2] ?? 0 : pad.axes[3] ?? 0;
-    if (rightY < -deadzone) {
-      dir = "up";
-      fastScroll = true;
-    } else if (rightY > deadzone) {
-      dir = "down";
-      fastScroll = true;
-    } else if (rightX < -deadzone) {
-      dir = "left";
-      fastScroll = true;
-    } else if (rightX > deadzone) {
-      dir = "right";
-      fastScroll = true;
-    }
+  // Right stick (C-stick) scrolls menus and chat directly.
+  const rightX = gc && nonStandard ? pad.axes[5] ?? 0 : pad.axes[2] ?? 0;
+  const rightY = gc && nonStandard ? pad.axes[2] ?? 0 : pad.axes[3] ?? 0;
+  if (rightY < -deadzone) {
+    scrollDir = "up";
+  } else if (rightY > deadzone) {
+    scrollDir = "down";
+  } else if (rightX < -deadzone) {
+    scrollDir = "left";
+  } else if (rightX > deadzone) {
+    scrollDir = "right";
   }
 
   // Hat switch (axes[9]) applies to Mayflash GC PC mode, Switch Pro Bluetooth, and most DirectInput pads.
@@ -186,14 +240,14 @@ const readWebPad = (pad: Gamepad): PadSnapshot => {
     const nextTab = Boolean(pad.buttons[5]?.pressed || pad.buttons[7]?.pressed);
     return {
       dir,
-      fastScroll,
+      scrollDir,
       confirm,
       back,
       friends,
       menu,
       prevTab,
       nextTab,
-      hasActivity: dir !== null || confirm || back || friends || menu || prevTab || nextTab,
+      hasActivity: dir !== null || scrollDir !== null || confirm || back || friends || menu || prevTab || nextTab,
     };
   }
 
@@ -219,14 +273,14 @@ const readWebPad = (pad: Gamepad): PadSnapshot => {
     const nextTab = Boolean(pad.buttons[5]?.pressed || pad.buttons[7]?.pressed);
     return {
       dir,
-      fastScroll,
+      scrollDir,
       confirm,
       back,
       friends,
       menu,
       prevTab,
       nextTab,
-      hasActivity: dir !== null || confirm || back || friends || menu || prevTab || nextTab,
+      hasActivity: dir !== null || scrollDir !== null || confirm || back || friends || menu || prevTab || nextTab,
     };
   }
 
@@ -250,26 +304,34 @@ const readWebPad = (pad: Gamepad): PadSnapshot => {
   const nextTab = Boolean(pad.buttons[5]?.pressed);
   return {
     dir,
-    fastScroll,
+    scrollDir,
     confirm,
     back,
     friends,
     menu,
     prevTab,
     nextTab,
-    hasActivity: dir !== null || confirm || back || friends || menu || prevTab || nextTab,
+    hasActivity: dir !== null || scrollDir !== null || confirm || back || friends || menu || prevTab || nextTab,
   };
 };
 
 const readActiveSnapshot = (): PadSnapshot => {
   if (latestNativeGc.connected) {
     for (const port of latestNativeGc.ports) {
+      const scrollDir = port.cDir ?? null;
       const hasActivity =
-        port.dir !== null || port.confirm || port.back || port.friends || port.menu || port.prevTab || port.nextTab;
+        port.dir !== null ||
+        scrollDir !== null ||
+        port.confirm ||
+        port.back ||
+        port.friends ||
+        port.menu ||
+        port.prevTab ||
+        port.nextTab;
       if (hasActivity) {
         return {
           dir: port.dir,
-          fastScroll: false,
+          scrollDir,
           confirm: port.confirm,
           back: port.back,
           friends: Boolean(port.friends),
@@ -419,8 +481,9 @@ export function useGamepadNav(options: UseGamepadNavOptions): GamepadNavState {
 
       const snap = readActiveSnapshot();
 
-      const initialDelay = snap.fastScroll ? RIGHT_STICK_INITIAL_REPEAT_MS : INITIAL_REPEAT_MS;
-      const repeatDelay = snap.fastScroll ? RIGHT_STICK_REPEAT_MS : REPEAT_MS;
+      if (snap.scrollDir !== null) {
+        applyRightStickScroll(snap.scrollDir, now);
+      }
 
       const moveAndSync = (d: GamepadDirection) => {
         useControllerFocus.getState().show();
@@ -434,11 +497,11 @@ export function useGamepadNav(options: UseGamepadNavOptions): GamepadNavState {
         lastDir = snap.dir;
         if (snap.dir !== null) {
           moveAndSync(snap.dir);
-          nextRepeatAt = now + initialDelay;
+          nextRepeatAt = now + INITIAL_REPEAT_MS;
         }
       } else if (snap.dir !== null && now >= nextRepeatAt) {
         moveAndSync(snap.dir);
-        nextRepeatAt = now + repeatDelay;
+        nextRepeatAt = now + REPEAT_MS;
       }
 
       if (snap.confirm && !prevConfirm && now - lastConfirmAt >= 180) {

@@ -988,7 +988,12 @@ const FeaturedGame = ({
       size={card ? "small" : "medium"}
       className={styles.featuredWatch}
       disabled={busy || watching}
-      onClick={() => !drag?.endedDrag() && onWatch(game)}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!drag?.endedDrag()) {
+          onWatch(game);
+        }
+      }}
       startIcon={starting ? <CircularProgress color="inherit" size={card ? 14 : 16} /> : undefined}
       data-testid="featured-watch"
     >
@@ -1003,9 +1008,17 @@ const FeaturedGame = ({
         className={styles.featuredCard}
         data-testid="featured-game"
         data-stream={game.id}
+        data-focus-scope="card"
         onPointerDown={onPointerDown}
       >
-        <div className={styles.cardPicture}>
+        <div
+          className={styles.cardPicture}
+          onClick={() => {
+            if (!busy && !watching && !drag?.endedDrag()) {
+              onWatch(game);
+            }
+          }}
+        >
           {stageIcon ? (
             <img className={styles.cardStage} src={stageIcon} alt="" draggable={false} />
           ) : (
@@ -1029,6 +1042,7 @@ const FeaturedGame = ({
       className={styles.featured}
       data-testid="featured-game"
       data-stream={game.id}
+      data-focus-scope="card"
       onPointerDown={onPointerDown}
     >
       {stageIcon ? (

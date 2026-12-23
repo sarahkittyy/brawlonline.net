@@ -21,7 +21,7 @@ import { GameArt } from "@/pages/home/mods/game_art";
 import { playableHere, roomGame } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
-import { roomRulesName, RulesetChip } from "@/pages/play/ruleset_chip";
+import { roomRulesName } from "@/pages/play/ruleset_chip";
 import { RulesetPreviewDialog } from "@/pages/rulesets/ruleset_preview_dialog";
 import { useServices } from "@/services";
 
@@ -305,7 +305,6 @@ export const PublicRooms = React.memo(function PublicRooms({
         creating={creating}
         createArt={home ? createArt : undefined}
         createPick={createPick}
-        rulesetBox={!home || createIn ? <RulesetChip game={createGame} /> : undefined}
         highlightCreate={!hasCreatedRoom}
         onShowRuleset={onShowRuleset}
       />

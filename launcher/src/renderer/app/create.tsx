@@ -1,5 +1,4 @@
 import AlbumOutlinedIcon from "@mui/icons-material/AlbumOutlined";
-import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import LiveTvIcon from "@mui/icons-material/LiveTv";
@@ -9,6 +8,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { HashRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 
+import { LoginDialog } from "@/app/header/login_dialog";
+import { ProfileDialog } from "@/components/profile/profile_dialog";
 import { ThemeColorPicker } from "@/components/theme_color_picker/theme_color_picker";
 import { LatestChangelogDialog } from "@/lib/changelog/latest_changelog";
 import { useDiscordPresence } from "@/lib/discord/use_discord_activity";
@@ -19,7 +20,6 @@ import { usePageRequestListeners } from "@/lib/hooks/use_page_request_listeners"
 import { usePageNavigationShortcuts } from "@/lib/hooks/use_shortcuts";
 import { useLauncherQuietWake } from "@/lib/launcher_quiet";
 import { PlayLinks, useBrawlLinks } from "@/lib/rulesets/use_brawl_links";
-import { ChatPage } from "@/pages/chat/chat_page";
 import { ModsTab } from "@/pages/home/mods/mods_tab";
 import { Spectate } from "@/pages/home/spectate/spectate";
 import { LeaderboardPage } from "@/pages/leaderboard/leaderboard_page";
@@ -38,7 +38,7 @@ import type { MainMenuItem } from "./app";
 import { App as AppImpl } from "./app";
 import { CreateAppMessages as Messages } from "./create.messages";
 import { GlobalControllerHost } from "./global_controller_host";
-import { ChatBadge, OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
+import { OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
 import { ShellMessages } from "./shell/shell.messages";
 
 export function createApp({ services }: { services: Services }): {
@@ -89,13 +89,6 @@ export function createApp({ services }: { services: Services }): {
       title: () => Messages.rulesets(),
       Component: RulesetsPage,
       Icon: RuleOutlinedIcon,
-    },
-    {
-      subpath: "chat",
-      title: () => "Chat",
-      Component: ChatPage,
-      Icon: ForumOutlinedIcon,
-      Badge: ChatBadge,
     },
   ];
 
@@ -155,6 +148,9 @@ export function createApp({ services }: { services: Services }): {
         </Routes>
         {/* Settings > Appearance > Theme Color's wheel, over the main page. */}
         <ThemeColorPicker />
+        {/* Profile and Login dialogs work from both main pages and controller-mode Settings. */}
+        <ProfileDialog />
+        <LoginDialog />
         {/* Settings > Changelog's popup. */}
         <LatestChangelogDialog />
         {/* Controller shortcuts (Y: Friends, Start/+: Settings) & unified Friends dialog across every route. */}

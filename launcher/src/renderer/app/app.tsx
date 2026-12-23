@@ -1,14 +1,12 @@
 import React from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
-import { LoginDialog } from "@/app/header/login_dialog";
 import { PlayersRail } from "@/app/shell/players_rail";
 import type { NavItem } from "@/app/shell/sidebar";
 import { Sidebar } from "@/app/shell/sidebar";
 import { WindowDragStrip } from "@/app/shell/window_drag_strip";
 import { AuthGuard } from "@/components/auth_guard";
 import { LoginNotice } from "@/components/login_notice/login_notice";
-import { ProfileDialog } from "@/components/profile/profile_dialog";
 import { RosettaInstallDialog } from "@/components/rosetta_install_dialog/rosetta_install_dialog";
 import { SocialRoot } from "@/components/social/social_root";
 import { ChangelogDialog } from "@/lib/changelog/changelog_dialog";
@@ -44,6 +42,8 @@ export type MainMenuItem =
 export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem[] }) => {
   const defaultRoute = menuItems.find((item) => item.default);
   const [controllerMode] = useSettingsControllerMode();
+  const page = useLocation().pathname.split("/")[2] ?? "";
+  const selfScrolling = page === "spectate" || page === "replays" || page === "leaderboard" || page === "other-games";
   const visibleItems = React.useMemo(() => menuItems.filter((item) => !item.hidden), [menuItems]);
   // Which Project+ releases' replays can play here (the replay rows' version tags).
   React.useEffect(() => {
@@ -89,11 +89,12 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         }
       >
         <main
+          data-self-scroll={selfScrolling ? "" : undefined}
           style={{
             flex: 1,
             minWidth: 0,
             minHeight: 0,
-            overflow: "auto",
+            overflow: selfScrolling ? "hidden" : "auto",
             display: "flex",
           }}
         >
@@ -111,6 +112,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
               <Route path="home/spectate/*" element={<Navigate replace={true} to="/main/spectate" />} />
               <Route path="home/mods/*" element={<Navigate replace={true} to="/main/other-games" />} />
               <Route path="home/*" element={<Navigate replace={true} to="/main/play" />} />
+              <Route path="chat/*" element={<Navigate replace={true} to="/main/play" />} />
               {defaultRoute && <Route path="*" element={<Navigate replace={true} to={`${defaultRoute.subpath}`} />} />}
             </Routes>
           </PageEnter>
@@ -121,8 +123,6 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         <SocialRoot />
       </div>
       {!controllerMode && <PlayersRail />}
-      <ProfileDialog />
-      <LoginDialog />
       <ReplayVersionDialog />
       <PPlusBuildDialog />
       <ProjectPunchDialog />

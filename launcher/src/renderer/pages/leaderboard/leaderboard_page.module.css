@@ -35,9 +35,13 @@
 
 .seg {
   display: inline-flex;
+  align-items: center;
+  align-self: center;
+  height: fit-content;
+  flex: none;
   gap: 2px;
   padding: 3px;
-  border-radius: 6px;
+  border-radius: 8px;
   background-color: var(--shell);
 }
 
@@ -51,10 +55,15 @@
 }
 
 :root[data-controller-mode] .seg button {
-  min-height: 36px;
-  padding: 6px 14px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
   font-size: 14px;
-  border-radius: 8px;
+  line-height: 1;
+  border-radius: 6px;
 }
 
 .seg button:focus-visible {

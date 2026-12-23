@@ -100,7 +100,6 @@ export const PlayPage = React.memo(function PlayPage() {
               {PublicRoomsMessages.playersInGame(online)}
             </span>
           ))}
-        {controllerMode && known && <GameChips home={home} />}
         <span className={styles.grow} />
         <span className={styles.launchSlot}>
           <LaunchButton home={home} />
@@ -109,7 +108,7 @@ export const PlayPage = React.memo(function PlayPage() {
         {/* Training Mode (the lab button) is always there: it plays its own Project+ card, whatever game is picked. */}
         <ProjectPunchButton />
       </div>
-      {!controllerMode && known && <GameChips home={home} />}
+      {known && <GameChips home={home} />}
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}
       <section className={styles.panel} data-controller-queues="">
         {lobbyGames ? (

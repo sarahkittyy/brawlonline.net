@@ -338,12 +338,36 @@ const DelaySlider = ({
 }) => {
   // The position while it is dragged; the setting moves it too.
   const [dragging, setDragging] = React.useState(position);
+  const scopeRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => setDragging(position), [position]);
   const last = labels.length - 1;
+  React.useEffect(() => {
+    const node = scopeRef.current;
+    if (!node) {
+      return;
+    }
+    const onStep = (e: Event) => {
+      const delta = (e as CustomEvent<number>).detail;
+      if (delta !== 1 && delta !== -1) {
+        return;
+      }
+      const next = Math.max(0, Math.min(last, position + delta));
+      if (next !== position) {
+        setDragging(next);
+        onCommit(next);
+      }
+    };
+    node.addEventListener("ppo-slider-step", onStep);
+    return () => node.removeEventListener("ppo-slider-step", onStep);
+  }, [last, onCommit, position]);
   return (
     <div
+      ref={scopeRef}
+      data-focus-scope="slider"
       css={css`
         margin-top: 6px;
+        padding: 4px 10px 6px;
+        border-radius: 10px;
       `}
     >
       <Slider

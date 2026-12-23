@@ -556,7 +556,7 @@
   max-width: 100%;
   padding: 5px 8px;
   box-sizing: border-box;
-  overflow-x: auto;
+  overflow: visible;
   scrollbar-width: none;
   border: 1px solid var(--line-soft);
   border-radius: 999px;
@@ -621,72 +621,19 @@
 }
 
 .pillTools {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: none;
 }
 
-.pillTools > button:not(.pillActionChip),
+.pillTools > button,
 .pillTools > a {
   width: 36px;
   height: 36px;
   border-radius: 999px;
   color: var(--text-secondary);
-}
-
-.pillActionChip {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 34px;
-  padding: 0 9px;
-  border-radius: 999px;
-  background-color: rgb(255 255 255 / 6%);
-  border: 1px solid rgb(255 255 255 / 12%);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.pillActionChip:hover {
-  background-color: var(--raised-hover);
-  border-color: rgb(255 255 255 / 26%);
-}
-
-.pillActionChip svg {
-  font-size: 16px !important;
-}
-
-.pillActionText {
-  line-height: 1;
-}
-
-.pillKeycap {
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background-color: rgb(0 0 0 / 35%);
-  border: 1px solid rgb(255 255 255 / 18%);
-  color: var(--text-secondary);
-}
-
-@media (width <= 760px) {
-  .pillActionText {
-    display: none;
-  }
-
-  .pillActionChip {
-    padding: 0 7px;
-  }
 }
 
 .pillTools button:hover,
@@ -745,6 +692,7 @@
 }
 
 .pillUser {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -766,21 +714,35 @@
   align-items: center;
 }
 
-/* Badges on the pill nav icon corner. */
+/* Badges centered symmetrically above each pill nav icon. */
 .pillItem .badges {
   display: contents;
 }
 
 .pillItem .badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: -5px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  gap: 3px;
   min-width: 14px;
   height: 14px;
-  padding: 0 3px;
+  padding: 0 4px;
   font-size: 10px;
   line-height: 14px;
   margin: 0;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--card) 92%, black);
+}
+
+.pillItem .badge .liveDot {
+  width: 5px;
+  height: 5px;
+}
+
+:root[data-game-frames] .pillItemOn .badge {
+  top: -12px;
 }
 
 :root[data-gamepad-active] .navItem:focus-visible {

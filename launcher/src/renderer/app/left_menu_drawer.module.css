@@ -1,0 +1,188 @@
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.logoStack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+
+/* Slanted swoosh Brawl Online logo sized to fit the 216px Settings left panel. */
+.logo {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 6px);
+  margin: 2px 3px 0;
+  padding: 10px 8px 11px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font-title, system-ui, sans-serif);
+  font-size: 16px;
+  transition: transform var(--dur-hover) var(--ease-standard);
+}
+
+.logo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-8deg);
+  border-radius: 4px;
+  background-color: var(--accent-primary);
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 35%),
+    inset 0 3px 0 rgb(255 255 255 / 18%),
+    0 4px 14px rgb(0 0 0 / 40%);
+  transition: filter var(--dur-hover) var(--ease-standard);
+}
+
+.logo:hover {
+  transform: scale(1.02);
+}
+
+.logo:hover::before {
+  filter: brightness(1.1);
+}
+
+.logo:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.wordmark {
+  display: block;
+  white-space: nowrap;
+  color: #fff;
+  transform: skewX(-8deg);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px rgb(0 0 0 / 60%);
+}
+
+.version {
+  align-self: flex-end;
+  padding-right: 8px;
+  margin-top: 1px;
+  color: rgb(255 255 255 / 30%);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.profileSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.loginBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background-color: var(--raised);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.loginBtn:hover {
+  background-color: var(--raised-hover);
+}
+
+.divider {
+  height: 1px;
+  background-color: rgb(255 255 255 / 8%);
+}
+
+.menuSection {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menuItem {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.menuItem:hover {
+  background-color: var(--raised);
+  border-color: rgb(255 255 255 / 8%);
+}
+
+.menuIcon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.discordIcon {
+  flex: none;
+  color: var(--text-secondary);
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.menuLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footerHint {
+  flex: none;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: center;
+}

@@ -366,7 +366,12 @@ export const LeaderboardRow = React.memo(function LeaderboardRow({
 }) {
   const strong = isMe ? { fontWeight: "bold" } : undefined;
   return (
-    <TableRow data-me={isMe || undefined} data-stuck={stuck ?? undefined} className={isMe ? styles.meRow : undefined}>
+    <TableRow
+      data-me={isMe || undefined}
+      data-stuck={stuck ?? undefined}
+      data-focus-scope="row"
+      className={isMe ? styles.meRow : undefined}
+    >
       <TableCell sx={{ whiteSpace: "nowrap", ...strong }}>
         <span style={positionStyle}>{entry.position}</span>
         <PositionChange change={entry.positionChange} />
@@ -380,7 +385,13 @@ export const LeaderboardRow = React.memo(function LeaderboardRow({
             (UserName's code). */}
         <span className={styles.player}>
           {entry.country && <Flag code={entry.country} height={13} title={countryName(entry.country)} />}
-          <UserName user={entry} profileLink={true} badgePlace="leaderboard" classes={{ code: styles.code }} />
+          <UserName
+            user={entry}
+            profileLink={true}
+            hoverCard={false}
+            badgePlace="leaderboard"
+            classes={{ code: styles.code }}
+          />
         </span>
       </TableCell>
       <TableCell sx={{ paddingY: "2px" }}>

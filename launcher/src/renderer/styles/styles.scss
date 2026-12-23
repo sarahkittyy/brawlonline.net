@@ -70,14 +70,46 @@ body {
   outline: none !important;
 }
 
+// Avoid double outline between MUI Select's pink notch border and the frosted controller selection highlight.
+:root[data-controller-cursor] [class*="Mui-focused"] [class*="MuiOutlinedInput-notchedOutline"] {
+  border-color: transparent !important;
+}
+
+// Keep MUI Select dropdown buttons matched to the full height of their selection box everywhere.
+[class*="MuiOutlinedInput-root"]:has([class*="MuiSelect-select"]) {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+}
+
+[class*="MuiSelect-select"] {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+// Keep tooltips from covering neighboring buttons and rows while navigating with a controller.
+:root[data-controller-cursor] [class*="MuiTooltip-popper"] {
+  display: none !important;
+}
+
 // Keep Brawl's 9-slice beveled buttons crisp without MUI's pale oval click ripple flashing across them.
 :root[data-game-frames] main button [class*="MuiTouchRipple-root"] {
   display: none;
 }
 
+main:not([data-self-scroll]) {
+  scrollbar-gutter: stable;
+}
+
 // TV-default / controller-focused scaling & mobile-friendly responsive rules (preserving Brawl's 9-slice button frames).
 :root[data-controller-mode] {
   main {
+    box-sizing: border-box;
+    padding-inline: 24px;
     mask-image: linear-gradient(
       to bottom,
       #000 0%,
@@ -88,10 +120,14 @@ body {
     );
   }
 
+  main:not([data-self-scroll]) {
+    scrollbar-gutter: stable both-edges;
+  }
+
   &[data-gamepad-active]:not([data-controller-cursor]) main :is(button, a, [role="button"], [role="tab"]):focus-visible {
-    outline: 2.5px solid var(--accent-primary-bright);
-    outline-offset: -2px;
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent-primary) 30%, transparent);
+    outline: 1.5px solid rgb(255 255 255 / 24%);
+    outline-offset: -1px;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 24%);
   }
 
   [data-controller-queues] {
@@ -119,7 +155,27 @@ body {
 }
 
 // Mobile port adaptation: collapse the right players rail on narrow screens so the main page gets full width.
+#app {
+  box-sizing: border-box;
+  transition:
+    width 225ms cubic-bezier(0, 0, 0.2, 1),
+    margin-left 225ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+:root[data-right-drawer-open] #app {
+  width: calc(100% - min(390px, 92vw));
+}
+
 @media (width <= 900px) {
+  :root[data-right-drawer-open] #app {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  :root[data-controller-mode] main {
+    padding-inline: 8px;
+  }
+
   :root[data-controller-mode] [data-testid="players-rail"] {
     display: none;
   }

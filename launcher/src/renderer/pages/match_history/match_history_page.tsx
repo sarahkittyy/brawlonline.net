@@ -135,7 +135,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.head}>
+      <div className={styles.head} data-replays-head="">
         <h1 className={styles.title}>{CreateAppMessages.replays()}</h1>
         <ReplayCount />
         <span style={{ flex: 1 }} />
@@ -151,7 +151,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
         <FolderButtons row={true} />
       </div>
       {uid ? (
-        <div className={styles.filters}>
+        <div className={styles.filters} data-replays-filters="">
           <PlayerFilter value={players} onChange={setPlayers} />
           <span style={{ flex: 1 }} />
           <ToggleButtonGroup
@@ -618,6 +618,7 @@ export const MatchRow = React.memo(function MatchRow({
     <div className={clsx(styles.set, open && styles.setOpen)} data-result={result ?? undefined}>
       <div
         className={styles.setRow}
+        data-nav-row=""
         // Only a click on the row itself: a player's hover card and menu are portals, whose clicks React bubbles here.
         onClick={set.games.length > 0 ? (e) => e.currentTarget.contains(e.target as Node) && toggle() : undefined}
       >
@@ -658,7 +659,7 @@ export const MatchRow = React.memo(function MatchRow({
                   <PlaylistPlayIcon />
                 </IconButton>
               </Tooltip>
-              <IconButton size="small" onClick={toggle}>
+              <IconButton size="small" data-nav-default="" onClick={toggle}>
                 {open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
               </IconButton>
             </>

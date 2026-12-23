@@ -27,6 +27,8 @@ struct PortState {
     port: u8,
     connected: bool,
     dir: Option<&'static str>,
+    #[serde(rename = "cDir")]
+    c_dir: Option<&'static str>,
     confirm: bool,
     back: bool,
     friends: bool,
@@ -159,6 +161,8 @@ fn decode_report(data: &[u8]) -> AdapterState {
         let b1 = data[off + 2];
         let stick_x = data[off + 3] as i16 - 128;
         let stick_y = data[off + 4] as i16 - 128;
+        let c_x = data[off + 5] as i16 - 128;
+        let c_y = data[off + 6] as i16 - 128;
         let trig_l = data[off + 7];
         let trig_r = data[off + 8];
 
@@ -174,6 +178,18 @@ fn decode_report(data: &[u8]) -> AdapterState {
             None
         };
 
+        let c_dir = if c_y > STICK_DEADZONE {
+            Some("up")
+        } else if c_y < -STICK_DEADZONE {
+            Some("down")
+        } else if c_x < -STICK_DEADZONE {
+            Some("left")
+        } else if c_x > STICK_DEADZONE {
+            Some("right")
+        } else {
+            None
+        };
+
         let confirm = (b0 & 0x01) != 0; // A
         let back = (b0 & 0x02) != 0; // B
         let friends = (b0 & 0x08) != 0; // Y
@@ -181,7 +197,7 @@ fn decode_report(data: &[u8]) -> AdapterState {
         let prev_tab = (b1 & 0x08) != 0 || trig_l > TRIGGER_THRESHOLD; // L
         let next_tab = (b1 & 0x04) != 0 || (b1 & 0x02) != 0 || trig_r > TRIGGER_THRESHOLD; // R or Z
 
-        ports.push(PortState { port, connected, dir, confirm, back, friends, menu, prev_tab, next_tab });
+        ports.push(PortState { port, connected, dir, c_dir, confirm, back, friends, menu, prev_tab, next_tab });
     }
     AdapterState { connected: !ports.is_empty(), ports }
 }

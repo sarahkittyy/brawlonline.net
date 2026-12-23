@@ -32,8 +32,6 @@ import { closeThemeColorPicker, saveThemeColor, useThemeColorPickerOpen } from "
 
 /** The wheel's size in CSS pixels; the canvas is drawn at this size and its round edge is CSS's (crisp at any zoom). */
 const WHEEL_SIZE = 300;
-const HUE_STEP = 5;
-const RADIUS_STEP = 0.05;
 /** Fixed, with the moving colours in variables: an sx that changes on every move adds an emotion rule each time. */
 const BRIGHTNESS_SX = {
   "& .MuiSlider-rail": { background: "var(--brightness-track)", opacity: 1, height: 8 },
@@ -195,6 +193,41 @@ const ThemeColorPickerPanel = () => {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const wheelRef = React.useRef<HTMLDivElement>(null);
   const dragging = React.useRef(false);
+  const [wheelEditing, setWheelEditing] = React.useState(false);
+
+  // When opened via controller, focus the color wheel and enter cursor-editing mode immediately.
+  React.useEffect(() => {
+    const wheel = wheelRef.current;
+    if (!wheel) {
+      return;
+    }
+    const controllerActive =
+      document.documentElement.hasAttribute("data-controller-cursor") ||
+      document.documentElement.hasAttribute("data-gamepad-active");
+    if (controllerActive) {
+      wheel.focus({ preventScroll: true });
+      setWheelEditing(true);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    const wheel = wheelRef.current;
+    if (!wheel) {
+      return;
+    }
+    if (wheelEditing) {
+      wheel.setAttribute("data-wheel-editing", "true");
+      wheel.setAttribute("data-slider-editing", "true");
+    } else {
+      wheel.removeAttribute("data-wheel-editing");
+      wheel.removeAttribute("data-slider-editing");
+    }
+    document.dispatchEvent(new Event("ppo-slider-edit-change"));
+    return () => {
+      wheel.removeAttribute("data-wheel-editing");
+      wheel.removeAttribute("data-slider-editing");
+    };
+  }, [wheelEditing]);
 
   // Once a frame at most: the slider can move several times a frame.
   React.useEffect(() => {
@@ -296,18 +329,67 @@ const ThemeColorPickerPanel = () => {
   const onPointerUp = () => {
     dragging.current = false;
   };
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const turn = { ArrowLeft: HUE_STEP, ArrowRight: -HUE_STEP }[e.key];
-    const out = { ArrowUp: RADIUS_STEP, ArrowDown: -RADIUS_STEP }[e.key];
-    if (turn === undefined && out === undefined) {
+  const moveWheel2D = React.useCallback(
+    (dir: "left" | "right" | "up" | "down") => {
+      const step = 0.06;
+      const rad = (position.h * Math.PI) / 180;
+      let x = Math.cos(rad) * position.r;
+      let y = Math.sin(rad) * position.r;
+      if (dir === "left") {
+        x -= step;
+      } else if (dir === "right") {
+        x += step;
+      } else if (dir === "up") {
+        y += step;
+      } else if (dir === "down") {
+        y -= step;
+      }
+      const r = Math.min(1, Math.hypot(x, y));
+      const h = r > 0.001 ? ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360 : position.h;
+      pick({ ...position, h, r });
+    },
+    [position, pick],
+  );
+
+  React.useEffect(() => {
+    const wheel = wheelRef.current;
+    if (!wheel) {
       return;
     }
-    e.preventDefault();
-    pick({
-      ...position,
-      h: (position.h + (turn ?? 0) + 360) % 360,
-      r: Math.max(0, Math.min(1, position.r + (out ?? 0))),
-    });
+    const onStep = (e: Event) => {
+      const dir = (e as CustomEvent<"left" | "right" | "up" | "down">).detail;
+      if (dir) {
+        moveWheel2D(dir);
+      }
+    };
+    const onToggle = () => {
+      setWheelEditing((v) => !v);
+    };
+    wheel.addEventListener("ppo-wheel-step", onStep);
+    wheel.addEventListener("ppo-wheel-toggle", onToggle);
+    return () => {
+      wheel.removeEventListener("ppo-wheel-step", onStep);
+      wheel.removeEventListener("ppo-wheel-toggle", onToggle);
+    };
+  }, [moveWheel2D]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const dirMap: Record<string, "left" | "right" | "up" | "down"> = {
+      ArrowLeft: "left",
+      ArrowRight: "right",
+      ArrowUp: "up",
+      ArrowDown: "down",
+    };
+    const dir = dirMap[e.key];
+    if (dir) {
+      e.preventDefault();
+      moveWheel2D(dir);
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      setWheelEditing((v) => !v);
+    }
   };
 
   const markerAngle = (position.h * Math.PI) / 180;
@@ -329,11 +411,13 @@ const ThemeColorPickerPanel = () => {
           tabIndex={0}
           aria-label={Messages.colorWheel()}
           aria-valuetext={color}
+          data-color-wheel=""
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onKeyDown={onKeyDown}
+          onBlur={() => setWheelEditing(false)}
         >
           <canvas ref={canvasRef} width={WHEEL_SIZE} height={WHEEL_SIZE} className={styles.canvas} />
           <div

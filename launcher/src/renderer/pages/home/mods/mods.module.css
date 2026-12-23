@@ -1219,6 +1219,8 @@
 .headControls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
   flex: none;
 }
 
@@ -1391,10 +1393,12 @@
 .headControls {
   margin-left: auto;
   min-width: 0;
+  gap: 16px;
 }
 
 .headControls .controllerRow {
   min-width: 0;
+  gap: 8px;
 }
 
 .headControls .controllerRow > div {
@@ -1419,7 +1423,7 @@
 }
 
 .headControls .controllerRow > div {
-  height: 36px;
+  min-height: 38px;
   font-size: 14px;
 }
 
