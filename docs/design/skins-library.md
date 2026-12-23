@@ -145,9 +145,6 @@ To bring it up to date (new and changed mods only; a stopped run goes on where i
 
 then commit the file; the website's deploy publishes it. Numbers: §11.3.
 
-## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
-
-The library shows each skin as the game draws it, using the same reasoning as the live preview
 ### 4.3 Cards another tool changed (`stock.rs`)
 
 Players come from other skin tools. The P+ Modding Tool (github.com/LastZodiac/P-Modding-Tool) writes its
@@ -168,6 +165,9 @@ player has.
 The tool's texture packs are folders of `Load/Textures/RSBE01`, which the Textures tab switches as one.
 Packs put there while it is off join the others when it goes on again (`texture_packs.rs` `merge`).
 
+## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
+
+The library shows each skin as the game draws it, using the same reasoning as the live preview
 (skins.md §1). A model viewer outside the game gets props, special shaders and Game & Watch wrong.
 
 How it works:

@@ -509,6 +509,15 @@ impl Library {
         }
     }
 
+    /// The basis of these checks. A costume that found no stock one to be compared with on a card that is
+    /// there (another tool replaced them) is checked again each time: they may be back.
+    fn basis_of(&self, vol: Option<&Fat32Volume>, checks: &SkinChecks) -> u8 {
+        match self.basis(vol) {
+            2 if checks.findings.iter().any(|f| f == "noCard") => 1,
+            basis => basis,
+        }
+    }
+
     /// Checks again the skins checked under older rules ([`CHECK_RULES`]) or before the card (or the
     /// disc) could show the stock skeleton: without it a skin added first would stay offline only.
     /// An own skin the stock skeleton now aligns is kept aligned (a new sha256, its pictures moved
@@ -530,15 +539,6 @@ impl Library {
             })
             .collect();
         if due.is_empty() {
-    /// The basis of these checks. A costume that found no stock one to be compared with on a card that is
-    /// there (another tool replaced them) is checked again each time: they may be back.
-    fn basis_of(&self, vol: Option<&Fat32Volume>, checks: &SkinChecks) -> u8 {
-        match self.basis(vol) {
-            2 if checks.findings.iter().any(|f| f == "noCard") => 1,
-            basis => basis,
-        }
-    }
-
             return Ok(0);
         }
         let stock = card.filter(|_| vol.is_some()).map(|c| CardAndDisc::new(c, self.disc.clone()));
@@ -568,6 +568,7 @@ impl Library {
             checks.rules = CHECK_RULES;
             checks.basis = self.basis_of(vol.as_ref(), &checks);
             let mut new = skin.clone();
+            new.base_slot = base_slot;
             if new_sha != skin.sha256 {
                 std::fs::write(self.pac_path(&new_sha), &new_pac).map_err(|e| format!("Could not save the skin: {e}"))?;
                 for kind in ["csp", "stc", "bp"] {
@@ -589,7 +590,6 @@ impl Library {
             self.skins[i] = new;
         }
         self.save()?;
-            new.base_slot = base_slot;
         Ok(changed)
     }
 
@@ -892,6 +892,13 @@ mod tests {
         // Checked once: the same card again changes nothing, and it is kept.
         assert_eq!(lib.recheck(Some(&card)).unwrap(), 0);
         assert_eq!(Library::open(&dir).get(&r.added[0].sha256).unwrap().checks.verdict, Some(Verdict::Safe));
+        // On a Project+ card a costume that is not Project+'s own is no stock one.
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        vol.write_file("/Project+/NETPLAY.GCT", b"codes").unwrap();
+        vol.close().unwrap();
+        let mut other = Library::open(&dir.join("other"));
+        let r2 = other.add(vec![found("Gold", 1.0)], Some(&card), SkinSource::File, "").unwrap();
+        assert_eq!((r2.added[0].checks.verdict, r2.added[0].checks.findings.clone()), (Some(Verdict::OfflineOnly), vec!["noCard".to_string()]));
         // Skins checked under older rules are checked again.
         lib.skins[1].checks.rules = 0;
         lib.skins[1].checks.fits = false;
@@ -900,10 +907,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-        // On a Project+ card a costume that is not Project+'s own is no stock one.
-        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
-        vol.write_file("/Project+/NETPLAY.GCT", b"codes").unwrap();
-        vol.close().unwrap();
-        let mut other = Library::open(&dir.join("other"));
-        let r2 = other.add(vec![found("Gold", 1.0)], Some(&card), SkinSource::File, "").unwrap();
-        assert_eq!((r2.added[0].checks.verdict, r2.added[0].checks.findings.clone()), (Some(Verdict::OfflineOnly), vec!["noCard".to_string()]));
