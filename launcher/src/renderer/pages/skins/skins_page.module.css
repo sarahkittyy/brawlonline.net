@@ -1435,23 +1435,36 @@
 }
 
 /* ---- narrower ---- */
-@container (max-width: 960px) {
+@container (max-width: 1060px) {
   .headMarkText {
     display: none;
   }
 }
 
+/* The tabs under the title, once, before the row is too full: nothing in the head wraps by itself as it narrows, so the
+   buttons stay where they are, with their words. */
+@container (min-width: 520.02px) and (max-width: 940px) {
+  .head {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+  }
+
+  .tabs {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .head > .spacer {
+    display: none;
+  }
+
+  .headButtons {
+    grid-column: 4;
+  }
+}
+
 @container (max-width: 760px) {
-  .headButton {
-    min-width: 0;
-    padding: 0 9px;
-    font-size: 0;
-  }
-
-  .headButton > span {
-    margin: 0;
-  }
-
   .picker {
     width: 150px;
   }
@@ -1491,7 +1504,7 @@
   }
 }
 
-/* The tabs under the title, across the page. */
+/* The tabs across the page. (The buttons have a line of their own where the title leaves them no room.) */
 @container (max-width: 520px) {
   .tabs {
     order: 1;
