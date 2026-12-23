@@ -301,6 +301,36 @@ model, so it can't replace the overlay. Every Brawl build has the game ID RSBE01
 shared folder still applies to every build, so nothing a player has there is lost. The Project+ HD
 pack installs into `RSBE01-pplus`. The player's own packs and EmissaryRecomp: skins.md §4.1 and §4.2.
 
+### 7.4 Texture packs that are costumes (`texture_skins.rs`, `texture_encode.rs`)
+
+Many "skins" are given out as a loose folder of textures (board card 2352: an Ivysaur, 16 PNGs). As a
+texture pack it repaints the stock costume it was drawn for, in every match. Imported on the Textures tab
+for Project+, the costumes such a pack repaints become skins of their own instead.
+
+**What a pack is for.** Dolphin names a texture `tex1_<w>x<h>[_m]_<hash>[_<palette hash>]_<GX format>`, the
+hashes (XXH64) being of the game's own bytes. Every costume's textures on the card are hashed the same way,
+so the names alone say which costumes a pack repaints, and what in it is something else. A palette's hash
+tells apart costumes that share a picture and differ in colours. Textures that several costumes have go to
+the one the rest of the pack is for.
+
+**The skin** is the stock `.pac` with the pictures painted into its textures, each scaled to the size and
+encoded in the format it has there (`.dds` is read too: BC1, BC2, BC3, BC7 and 32-bit). Nothing else in the
+file changes, so the skeleton is the stock one's and the skin may show online (§8). The portrait and the
+stock icon come from the pack when it has them.
+
+**The sharp pictures** are kept as custom textures under the names of the skin's own new textures, in
+`Load/Textures/RSBE01-pplus/.skins/<sha256>/`, so they show on that skin alone and the stock costume stays as
+it is. The Textures tab doesn't list the folder; removing the skin removes its pictures.
+
+**What stays a texture pack**, as before (the log says why):
+
+- textures of anything but costumes; in a mixed pack the costumes become skins and the rest stays a pack;
+- sharper copies of the game's own textures: compared at 8x8, less than 4% apart (an HD pack is no new costume);
+- textures several costumes have when nothing in the pack says which is meant;
+- packs of more than 20 costumes or 1500 textures, and a costume whose skin can't be turned on;
+- every other build's packs: a skin there replaces a costume (§7.2), it has no extra slots;
+- packs imported before this, and packs whose hashes are of another version's costumes.
+
 ## 8. Online
 
 A skin never leaves its player's machine. The match is the same on every machine: the lock-in has a

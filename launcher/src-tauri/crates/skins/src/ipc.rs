@@ -19,7 +19,8 @@ pub const SKINS_HD_REMOVE: &str = "skins_hdRemove";
 pub const SKINS_TEXTURE_SET: &str = "skins_textureSet";
 /// `{}` → `{ packs: TexturePack[] }`: the player's own (texture_packs.rs).
 pub const SKINS_TEXTURES: &str = "skins_textures";
-/// `{ path, build }` → `{ success: true }`: a folder, zip, RAR or 7z copied in as a pack of `build`, and on.
+/// `{ path, build }` → `{ result: ImportResult }`: a folder, zip, RAR or 7z copied in as a pack of `build`, and
+/// on. The skins made of it (texture_skins.rs): Project+'s costumes it repaints.
 pub const SKINS_TEXTURE_IMPORT: &str = "skins_textureImport";
 /// `{ folder, name }` → `{ success: true }`
 pub const SKINS_TEXTURE_REMOVE: &str = "skins_textureRemove";

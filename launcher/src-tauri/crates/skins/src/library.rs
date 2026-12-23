@@ -208,7 +208,7 @@ pub struct ImportResult {
 }
 
 /// `make` of each of `all`, in order, on half the computer's cores (4 at most: a game may be running).
-fn on_some_cores<T: Sync, R: Send>(all: &[T], make: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
+pub(crate) fn on_some_cores<T: Sync, R: Send>(all: &[T], make: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4).min(all.len().max(1));
     let next = std::sync::atomic::AtomicUsize::new(0);
     let made = std::sync::Mutex::new(Vec::with_capacity(all.len()));

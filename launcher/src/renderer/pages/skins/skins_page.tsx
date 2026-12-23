@@ -289,7 +289,7 @@ export const SkinsPage = () => {
               onClearCache={() => void window.launcher.skins.clearCache().then(measure)}
             />
           ) : (
-            <TexturePacks />
+            <TexturePacks onSkins={(result) => void broughtIn(result)} />
           )}
         </div>
         {listing && (

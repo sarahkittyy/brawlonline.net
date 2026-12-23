@@ -23,6 +23,9 @@ tokio.workspace = true
 sha2 = "0.11"
 # Skins' own portraits and stock icons (PNG of any kind), the thumbnails written.
 png = "0.18"
+# Texture packs' .dds pictures (BC1 to BC7), and the hashes in their files' names.
+bcdec_rs = "0.2"
+twox-hash = { version = "2", default-features = false, features = ["xxhash64"] }
 # The live view's JPEG frames, keyed into thumbnails (as the app reads JPEG).
 mozjpeg = { version = "0.10", default-features = false }
 # Thumbnails to the page as data: URLs.

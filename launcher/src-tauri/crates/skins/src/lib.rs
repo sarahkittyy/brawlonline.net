@@ -29,5 +29,7 @@ pub mod replace;
 pub mod setup;
 pub mod stock;
 pub mod stock_pictures;
+pub mod texture_encode;
 pub mod texture_packs;
+pub mod texture_skins;
 pub mod types;

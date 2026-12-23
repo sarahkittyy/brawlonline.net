@@ -180,8 +180,11 @@ export type SkinsApi = {
   setHdTextures(on: boolean): Promise<void>;
   /** The player's own texture packs. */
   texturePacks(): Promise<TexturePack[]>;
-  /** Copies a folder, zip, RAR or 7z in as a pack of `build`, and turns it on. */
-  importTexturePack(path: string, build: string): Promise<void>;
+  /**
+   * Copies a folder, zip, RAR or 7z in as a pack of `build`, and turns it on. In Project+ the costumes it repaints
+   * become skins (texture_skins.rs), which it answers; what else it has stays a pack.
+   */
+  importTexturePack(path: string, build: string): Promise<ImportResult>;
   setTexturePack(pack: TexturePack, on: boolean): Promise<void>;
   removeTexturePack(pack: TexturePack): Promise<void>;
   onHdTexturesProgress(handle: (progress: HdTexturesProgress) => void): () => void;

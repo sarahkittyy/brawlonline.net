@@ -11,6 +11,7 @@ use crate::import::{find_skins, ArchiveFile};
 use crate::ipc::*;
 use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
 use crate::looked;
+use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
@@ -128,6 +129,8 @@ pub struct LibrarySetup {
     pub user_data: PathBuf,
     /// The launcher's Project+ card.
     pub card: Arc<dyn Fn() -> String + Send + Sync>,
+    /// The netplay Dolphin's User folder (texture_skins.rs keeps pictures in its textures).
+    pub netplay_user: Arc<dyn Fn() -> String + Send + Sync>,
     /// The website's address (checked.rs).
     pub website: String,
     /// The other Brawl builds installed.
@@ -451,6 +454,22 @@ async fn add_fetched(l: &Lock, u: &Path, card: String, got: Fetched) -> Result<I
 /// Serializes the library's changes (each a read, a change and a save of the manifest).
 type Lock = Arc<tokio::sync::Mutex<()>>;
 
+/// The library, for the texture packs' endpoints (setup.rs).
+#[derive(Clone)]
+pub struct Shelf {
+    lock: Lock,
+    user_data: PathBuf,
+    card: Arc<dyn Fn() -> String + Send + Sync>,
+}
+
+impl Shelf {
+    /// Makes skins of the costumes the texture pack in `dir` repaints (texture_skins.rs).
+    pub async fn take_textures(&self, dir: PathBuf, name: String, netplay_user: String) -> Result<texture_skins::Added, IpcError> {
+        let card = PathBuf::from((self.card)());
+        with_library(&self.lock, &self.user_data, move |lib| texture_skins::add(lib, &dir, &name, &card, disc_of_settings().as_ref(), &netplay_user)).await
+    }
+}
+
 /// Held while a mod is looked at (looked.rs): it has a library of its own, so the player's isn't kept waiting.
 static LOOKS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -472,8 +491,8 @@ fn skins_json(library: &Library) -> Value {
     json!({ "skins": library.all(), "folder": library.files().to_string_lossy() })
 }
 
-/// Registers the endpoints; answers the thumbnail service (the live preview stops it).
-pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc<ThumbnailService> {
+/// Registers the endpoints; answers the library for the texture packs'.
+pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Shelf {
     let _ = DISC.set(deps.disc.clone());
     let lock: Lock = Arc::new(tokio::sync::Mutex::new(()));
     let user_data = deps.user_data.clone();
@@ -586,13 +605,14 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
-    let (l, u, t) = (lock.clone(), user_data.clone(), thumbs.clone());
+    let (l, u, t, user) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.netplay_user.clone());
     registry.handle(SKINS_LIBRARY_REMOVE, move |ShaPayload { sha256 }| {
-        let (l, u, t) = (l.clone(), u.clone(), t.clone());
+        let (l, u, t, user) = (l.clone(), u.clone(), t.clone(), user());
         async move {
             t.forget(&sha256);
             with_library(&l, &u, move |lib| {
                 lib.remove(&sha256)?;
+                texture_skins::prune(&user, lib);
                 Ok(skins_json(lib))
             })
             .await
@@ -676,15 +696,16 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
-    let (l, u, t) = (lock.clone(), user_data.clone(), thumbs.clone());
+    let (l, u, t, user) = (lock.clone(), user_data.clone(), thumbs.clone(), deps.netplay_user.clone());
     registry.handle(SKINS_LIBRARY_CLEAR, move |ThumbsPayload { shas }| {
-        let (l, u, t) = (l.clone(), u.clone(), t.clone());
+        let (l, u, t, user) = (l.clone(), u.clone(), t.clone(), user());
         async move {
             for sha in &shas {
                 t.forget(sha);
             }
             with_library(&l, &u, move |lib| {
                 lib.remove_all(&shas)?;
+                texture_skins::prune(&user, lib);
                 Ok(skins_json(lib))
             })
             .await
@@ -717,7 +738,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
-    thumbs
+    Shelf { lock, user_data, card: deps.card }
 }
 
 #[cfg(test)]

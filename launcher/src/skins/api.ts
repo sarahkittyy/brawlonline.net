@@ -66,7 +66,8 @@ const skinsApi: SkinsApi = {
     return result.packs;
   },
   async importTexturePack(path, build) {
-    await ipc_skinsTextureImport.renderer!.trigger({ path, build });
+    const { result } = await ipc_skinsTextureImport.renderer!.trigger({ path, build });
+    return result.result;
   },
   async setTexturePack({ folder, name }, on) {
     await ipc_skinsTextureSet.renderer!.trigger({ folder, name, on });

@@ -53,7 +53,7 @@ export const ipc_skinsTextures = makeEndpoint.main("skins_textures", <EmptyPaylo
 export const ipc_skinsTextureImport = makeEndpoint.main(
   "skins_textureImport",
   <{ path: string; build: string }>_,
-  <SuccessPayload>_,
+  <{ result: ImportResult }>_,
 );
 
 export const ipc_skinsTextureRemove = makeEndpoint.main(

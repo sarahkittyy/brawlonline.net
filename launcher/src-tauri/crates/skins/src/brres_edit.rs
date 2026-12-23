@@ -624,17 +624,11 @@ fn to_rgb5a3(c: [u8; 4]) -> u16 {
     }
 }
 
-/// RGBA8 as GX C8 with an RGB5A3 palette of at most 256 colours (median cut).
-pub fn encode_indexed(width: usize, height: usize, rgba: &[u8]) -> (Vec<u8>, Vec<u16>) {
-    let px: Vec<[u8; 4]> = rgba
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| [c[0], c[1], c[2], if c[3] < 16 { 0 } else { c[3] }])
-        .collect();
-    // Boxes of pixel colours, split on their widest channel until 256.
-    let mut boxes: Vec<Vec<[u8; 4]>> = vec![px.clone()];
-    while boxes.len() < 256 {
+/// At most `most` colours for these pixels (median cut).
+pub fn palette_of(px: &[[u8; 4]], most: usize) -> Vec<[u8; 4]> {
+    // Boxes of pixel colours, split on their widest channel until there are as many.
+    let mut boxes: Vec<Vec<[u8; 4]>> = vec![px.to_vec()];
+    while boxes.len() < most {
         let (i, ch, range) = boxes
             .iter()
             .enumerate()
@@ -660,7 +654,7 @@ pub fn encode_indexed(width: usize, height: usize, rgba: &[u8]) -> (Vec<u8>, Vec
         boxes[i] = b;
         boxes.push(upper);
     }
-    let palette_rgba: Vec<[u8; 4]> = boxes
+    boxes
         .iter()
         .filter(|b| !b.is_empty())
         .map(|b| {
@@ -672,7 +666,18 @@ pub fn encode_indexed(width: usize, height: usize, rgba: &[u8]) -> (Vec<u8>, Vec
             }
             sum.map(|s| (s / b.len() as u64) as u8)
         })
+        .collect()
+}
+
+/// RGBA8 as GX C8 with an RGB5A3 palette of at most 256 colours.
+pub fn encode_indexed(width: usize, height: usize, rgba: &[u8]) -> (Vec<u8>, Vec<u16>) {
+    let px: Vec<[u8; 4]> = rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| [c[0], c[1], c[2], if c[3] < 16 { 0 } else { c[3] }])
         .collect();
+    let palette_rgba = palette_of(&px, 256);
     let nearest = |p: &[u8; 4]| -> u8 {
         palette_rgba
             .iter()

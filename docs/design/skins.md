@@ -192,6 +192,8 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   (skins-library.md §7.3). It is imported from a folder, a zip, a RAR or a 7z: every `.dds` and `.png`
   with a Dolphin texture name is copied, with its folders kept. A zip is read from the file; a RAR or 7z is
   unpacked in memory, up to 512 MB.
+- **Costumes become skins.** The fighters' costumes a pack for Project+ repaints are made skins of their own,
+  turned on, and the page opens them in Downloaded; what else it has stays a pack (skins-library.md §7.4).
 - **On and off.** Dolphin has one setting for all textures (`HiresTextures`). Each pack has a
   switch of its own: a pack that is off is moved to `<netplay User>/Load/TexturesOff/<the same>`, where
   nothing reads it. Both are on one disk, so it is a rename. Turning a pack on turns the setting on;
@@ -231,7 +233,7 @@ this ignores both, and shows no packs.
   pack is for; after a switch to Cobalt in place, Cobalt's pack shows and Project+'s doesn't (needs
   `PPHARNESS_SG_COBALT` and `PPHARNESS_SG_COBALT_BOOT`).
 - `cargo run -p ppo-skins --example try_mods`: the HD pack, a pack of one's own, and mods, without the
-  launcher.
+  launcher; `skins <netplay User> <user data> <card> <pack>` makes the skins of a texture pack, as Import does.
 - `harness/tests/test_skin_preview.py`: a preview replay with a walking tape (preview mode without
   the loop) walks left and back to where it started with the other two fighters taken out; the
   plugin taken off the card and given back only through an overlay plays the preview (Dolphin

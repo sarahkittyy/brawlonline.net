@@ -2,6 +2,7 @@
 //!
 //!     cargo run -p ppo-skins --example try_mods -- hd <netplay User>            Project+'s HD textures installed
 //!     ... -- pack <netplay User> <build> <folder or archive>                    a texture pack of one's own
+//!     ... -- skins <netplay User> <user_data> <card> [--disc <dir>] <folder or archive>   the same, its costumes made skins (texture_skins.rs)
 //!     ... -- folders <netplay User> <build>=<card>...                           what EmissaryRecomp is told (stdout)
 //!     ... -- stock <card> <kind> <slot> <out>                                   a costume's own pictures (PNG)
 //!     ... -- look <user_data> <card> [--disc <dir>] <mod file>...               a mod checked, not installed (looked.rs)
@@ -32,6 +33,22 @@ fn main() -> Result<(), String> {
             let at = Instant::now();
             let name = ppo_skins::texture_packs::import(&of(1)?, &of(2)?, Path::new(&of(3)?), &|_| Ok(()))?;
             println!("{name} in {:.1} s", at.elapsed().as_secs_f32());
+        }
+        "skins" => {
+            let (user, user_data, card, from) = (of(1)?, PathBuf::from(of(2)?), PathBuf::from(of(3)?), PathBuf::from(of(4)?));
+            let name = ppo_skins::texture_packs::import(&user, "pplus", &from, &|_| Ok(()))?;
+            let dir = Path::new(&user).join("Load").join("Textures").join("RSBE01-pplus").join(&name);
+            let disc = disc.as_deref().map(|d| ppo_skins::pack::disc_reader(d, None));
+            let at = Instant::now();
+            let mut lib = ppo_skins::library::Library::open(&user_data).with_disc(disc.clone());
+            let added = ppo_skins::texture_skins::add(&mut lib, &dir, &name, &card, disc.as_ref(), &user)?;
+            println!("{:.1} s; {}", at.elapsed().as_secs_f32(), if added.left { "a texture pack is left" } else { "no texture is left" });
+            for s in &added.result.added {
+                println!("{} (kind {:#x}, slot {}): {:?} {:?}, csp {} stc {} bp {}, {}", s.name, s.kind, s.base_slot, s.checks.verdict, s.checks.findings, s.has_csp, s.has_stc, s.has_bp, s.sha256);
+            }
+            for why in &added.kept {
+                println!("kept: {why}");
+            }
         }
         "folders" => {
             let builds: Vec<BuildCard> = args[2..]

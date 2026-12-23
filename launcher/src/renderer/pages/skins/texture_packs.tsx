@@ -15,7 +15,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
-import type { BrawlBuild, HdTexturesProgress, HdTexturesState, TexturePack } from "@skins/types";
+import type { BrawlBuild, HdTexturesProgress, HdTexturesState, ImportResult, TexturePack } from "@skins/types";
 import { useCallback, useEffect, useState } from "react";
 
 import { PPLUS } from "./builds";
@@ -28,9 +28,9 @@ const ARCHIVES = ["zip", "rar", "7z"];
 /**
  * Packs of custom textures (docs/design/skins.md §4), each with a switch: Project+'s HD textures, installed in one
  * click, and the player's own, a folder or an archive put in for one game. They show in Dolphin, replays and
- * EmissaryRecomp from the next game start.
+ * EmissaryRecomp from the next game start. The costumes a pack for Project+ repaints become skins instead (`onSkins`).
  */
-export const TexturePacks = () => {
+export const TexturePacks = ({ onSkins }: { onSkins: (result: ImportResult) => void }) => {
   const [packs, setPacks] = useState<TexturePack[]>([]);
   const [builds, setBuilds] = useState<BrawlBuild[]>([]);
   /** The game a pack is put in for. */
@@ -61,7 +61,7 @@ export const TexturePacks = () => {
     });
   }, [refresh]);
 
-  const run = (work: Promise<void>) => {
+  const run = (work: Promise<unknown>) => {
     setError(null);
     return work.catch((e: Error) => setError(errorText(e))).then(refresh);
   };
@@ -77,7 +77,12 @@ export const TexturePacks = () => {
       return;
     }
     setImporting(true);
-    await run(window.launcher.skins.importTexturePack(path, build)).finally(() => setImporting(false));
+    const made = window.launcher.skins.importTexturePack(path, build).then((result) => {
+      if (result.added.length > 0) {
+        onSkins(result);
+      }
+    });
+    await run(made).finally(() => setImporting(false));
   };
 
   if (!hd) {

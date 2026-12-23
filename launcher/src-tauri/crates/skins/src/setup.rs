@@ -107,6 +107,19 @@ async fn set_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, on: b
     Ok(())
 }
 
+/// A new pack shown; without one (`there`), Dolphin's custom textures alone go on.
+async fn show_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: String, there: bool) -> Result<(), IpcError> {
+    if there {
+        return set_pack(d, folder, name, true).await;
+    }
+    if !d.custom_textures_on().await {
+        let user = d.netplay_user_folder();
+        files(move || texture_packs::keep_others_off(&user, &folder, &name)).await?;
+        d.set_custom_textures(true).await.map_err(ipc_error)?;
+    }
+    Ok(())
+}
+
 struct Hd {
     progress: HdTexturesProgress,
     abort: Option<AbortController>,
@@ -129,8 +142,8 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
     });
 
     // The library (library_setup.rs): its thumbnails wait while the live preview shows.
-    {
-        let (d4, d5, d6, d7, p) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), previews.clone());
+    let shelf = {
+        let (d4, d5, d6, d7, d8, p) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), previews.clone());
         crate::library_setup::setup(
             registry,
             events.clone(),
@@ -141,10 +154,11 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
                 render_busy: Arc::new(move || d6.render_busy() || p.is_live()),
                 disc: Arc::new(move || d7.disc()),
                 builds: deps.builds.clone(),
+                netplay_user: Arc::new(move || d8.netplay_user_folder()),
                 website: deps.website.clone(),
             },
-        );
-    }
+        )
+    };
 
     let p = previews.clone();
     registry.handle(SKINS_SLOT_COUNT, move |KindPayload { kind }| {
@@ -315,7 +329,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
     let d = dolphin.clone();
     let builds = deps.builds.clone();
     registry.handle(SKINS_TEXTURE_IMPORT, move |TextureImportPayload { path, build }| {
-        let (d, builds) = (d.clone(), builds.clone());
+        let (d, builds, shelf) = (d.clone(), builds.clone(), shelf.clone());
         async move {
             if build != crate::library::PPLUS && !builds().iter().any(|b| b.id == build) {
                 return Err(ipc_error("This game is not installed.".into()));
@@ -324,14 +338,32 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
             let folder = crate::card_list::texture_folder(&build);
             let handle = tokio::runtime::Handle::current();
             let u = user.clone();
+            // The extra slots skins go in are Project+'s: another game's pack stays one.
+            let pplus = build == crate::library::PPLUS;
             let name = files(move || {
                 let room = |bytes: u64| handle.block_on(ensure_free_space(&u, bytes as f64, "The textures", None)).map_err(|e| e.message);
                 texture_packs::import(&u, &build, std::path::Path::new(&path), &room)
             })
             .await?;
             LOG.info(format!("Texture pack added: {folder}/{name}"));
-            set_pack(&d, folder, name, true).await?;
-            Ok(Success::OK)
+            let mut result = crate::library::ImportResult::default();
+            let mut left = true;
+            if pplus {
+                let dir = std::path::Path::new(&user).join("Load").join("Textures").join(&folder).join(&name);
+                match shelf.take_textures(dir, name.clone(), user).await {
+                    Ok(added) => {
+                        for why in &added.kept {
+                            LOG.info(format!("{name} stays a texture pack: {why}"));
+                        }
+                        LOG.info(format!("{name}: {} skins{}", added.result.added.len(), if added.left { ", and textures" } else { "" }));
+                        (result, left) = (added.result, added.left);
+                    }
+                    Err(e) => LOG.warn(format!("No skins made of {name}: {e}")),
+                }
+            }
+            // (The pack, or the skins' own sharp pictures.)
+            show_pack(&d, folder, name, left).await?;
+            Ok(json!({ "result": result }))
         }
     });
 

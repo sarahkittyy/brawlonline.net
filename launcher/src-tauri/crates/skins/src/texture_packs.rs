@@ -104,6 +104,7 @@ pub fn list(user: &str, showing: bool) -> Vec<TexturePack> {
             } else if let Some(build) = folder_name.strip_prefix("RSBE01-") {
                 for pack in std::fs::read_dir(folder.path()).into_iter().flatten().flatten() {
                     let name = pack.file_name().to_string_lossy().into_owned();
+                    // (A pack being copied in, and the skins' own pictures: texture_skins.rs.)
                     if name.starts_with('.') || !is_dir(&pack.path()) || (build == crate::library::PPLUS && name == PPLUS_HD_PACK.folder) {
                         continue;
                     }

@@ -17,6 +17,7 @@ const pack = (over: Partial<TexturePack>): TexturePack => ({
 });
 const BY_HAND = pack({ folder: "RSBE01", build: "", name: "RSBE01", own: false });
 
+const onSkins = vi.fn();
 const { skins, showOpenDialog, openPath } = vi.hoisted(() => {
   const skins = {
     hdTexturesState: vi.fn(),
@@ -46,16 +47,17 @@ beforeEach(() => {
   }));
   skins.texturePacks.mockImplementation(async () => [BY_HAND, pack({})]);
   skins.builds.mockImplementation(async () => [{ id: "cobalt-x", name: "Cobalt X" }]);
-  for (const f of ["importTexturePack", "setTexturePack", "removeTexturePack", "setHdTextures"] as const) {
+  for (const f of ["setTexturePack", "removeTexturePack", "setHdTextures"] as const) {
     skins[f].mockImplementation(async () => undefined);
   }
+  skins.importTexturePack.mockImplementation(async () => ({ added: [], refused: [] }));
 });
 
 afterEach(cleanup);
 
 describe("TexturePacks", () => {
   it("lists each pack with its size, a switch, and Remove for the ones the launcher made", async () => {
-    render(<TexturePacks />);
+    render(<TexturePacks onSkins={onSkins} />);
     const [byHand, own] = await screen.findAllByTestId("texture-pack");
     expect(within(own).getByText("12 MB")).toBeTruthy();
     expect(within(own).getByText("Project+")).toBeTruthy();
@@ -73,7 +75,7 @@ describe("TexturePacks", () => {
   });
 
   it("puts a folder or an archive in for the game picked", async () => {
-    render(<TexturePacks />);
+    render(<TexturePacks onSkins={onSkins} />);
     fireEvent.change(await screen.findByTestId("texture-build"), { target: { value: "cobalt-x" } });
     showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["C:/packs/Pack"] });
     fireEvent.click(screen.getByRole("button", { name: "Import folder" }));
@@ -86,5 +88,15 @@ describe("TexturePacks", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Import file" }));
     expect(await screen.findByText("No textures found.")).toBeTruthy();
     expect(skins.importTexturePack).toHaveBeenCalledTimes(2);
+    expect(onSkins).not.toHaveBeenCalled();
+  });
+
+  it("hands on the skins a pack became", async () => {
+    const result = { added: [{ sha256: "a", kind: 0x22 }], refused: [] };
+    skins.importTexturePack.mockResolvedValue(result);
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["C:/packs/costume 8.zip"] });
+    render(<TexturePacks onSkins={onSkins} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Import file" }));
+    await waitFor(() => expect(onSkins).toHaveBeenCalledWith(result));
   });
 });

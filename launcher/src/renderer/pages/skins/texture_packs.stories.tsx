@@ -51,6 +51,6 @@ export default {
 
 export const Packs = () => (
   <div style={{ width: 860, padding: 16 }}>
-    <TexturePacks />
+    <TexturePacks onSkins={() => undefined} />
   </div>
 );
