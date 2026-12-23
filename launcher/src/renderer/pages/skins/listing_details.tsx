@@ -1,4 +1,4 @@
-import CheckIcon from "@mui/icons-material/Check";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import Alert from "@mui/material/Alert";
@@ -34,14 +34,16 @@ type Props = {
   onBack: () => void;
   /** Installs it; `shas`: only these of its skins. */
   onInstall: (shas?: string[]) => void;
+  /** Takes these of its skins out of the library. */
+  onUninstall: (shas: string[]) => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => void;
 };
 
 /**
- * A mod of the Install list before it is installed: its screenshots at once, and, once it is downloaded and checked,
+ * A mod of the Install list, installed or not: its screenshots at once, and, once it is downloaded and checked,
  * each costume in it with the pictures the game would show and whether it plays online, offline only or not at all.
  */
-export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }: Props) => {
+export const ListingDetails = ({ item, have, busy, onBack, onInstall, onUninstall, onToggle }: Props) => {
   const [looked, setLooked] = useState<LookedMod | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewed, setPreviewed] = useState<LibrarySkin | null>(null);
@@ -58,10 +60,12 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }
   }, [item]);
 
   const skins = looked?.result.added ?? [];
+  /** What the library has of it: installed from here, or the same file from elsewhere. */
+  const own = [...have.values()].filter(
+    (s) => entryOf(s) === sourceKey(item.source, item.id) || skins.some((l) => l.sha256 === s.sha256),
+  );
   // (Until the mod is looked at: whether any of it is installed.)
-  const installed = looked
-    ? skins.length > 0 && skins.every((s) => have.has(s.sha256))
-    : [...have.values()].some((s) => entryOf(s) === sourceKey(item.source, item.id));
+  const installed = looked && skins.length > 0 ? skins.every((s) => have.has(s.sha256)) : own.length > 0;
   const usable = skins.filter(skinUsable);
   const stills = useMemo(() => item.shots.map((s) => ({ key: s.full, ...s })), [item]);
   return (
@@ -100,8 +104,13 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }
       </div>
       <div className={styles.buttons}>
         {installed ? (
-          <Button variant="contained" startIcon={<CheckIcon />} disabled={true}>
-            {Messages.installed()}
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<DeleteOutlineIcon />}
+            onClick={() => onUninstall(own.map((s) => s.sha256))}
+          >
+            {Messages.uninstall()}
           </Button>
         ) : (
           <InstallButton
@@ -132,6 +141,7 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }
           disabled={busy}
           previewed={previewed}
           onInstall={(s) => onInstall([s.sha256])}
+          onUninstall={(s) => onUninstall([s.sha256])}
           onPreview={setPreviewed}
           onToggle={onToggle}
         />
@@ -151,11 +161,22 @@ type CostumesProps = {
   disabled: boolean;
   previewed: LibrarySkin | null;
   onInstall: (skin: LibrarySkin) => void;
+  onUninstall: (skin: LibrarySkin) => void;
   onPreview: (skin: LibrarySkin) => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => void;
 };
 
-const Costumes = ({ modName, looked, have, disabled, previewed, onInstall, onPreview, onToggle }: CostumesProps) => {
+const Costumes = ({
+  modName,
+  looked,
+  have,
+  disabled,
+  previewed,
+  onInstall,
+  onUninstall,
+  onPreview,
+  onToggle,
+}: CostumesProps) => {
   const { pictures, want } = useSkinPictures(looked.key);
   const skins = looked.result.added;
   useEffect(() => want(skins.map((s) => s.sha256)), [want, skins]);
@@ -208,6 +229,18 @@ const Costumes = ({ modName, looked, have, disabled, previewed, onInstall, onPre
                   </Tooltip>
                 )
               ))}
+            {own && skins.length > 1 && (
+              <Tooltip title={Messages.uninstall()}>
+                <IconButton
+                  size="small"
+                  color="error"
+                  aria-label={Messages.uninstall()}
+                  onClick={() => onUninstall(skin)}
+                >
+                  <DeleteOutlineIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
           </div>
         );
       })}

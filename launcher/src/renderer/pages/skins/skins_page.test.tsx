@@ -434,6 +434,46 @@ describe("SkinsPage", () => {
     await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], [other.sha256]));
   });
 
+  it("uninstalls an installed mod from its page, whole or one costume", async () => {
+    const source = { kind: "gamebanana", modId: 247084, fileId: 1, page: LISTING.items[0].page } as const;
+    const shiny = skin({ sha256: "c".repeat(64), name: "Gold Mario (Shiny)", source });
+    const tall = skin({ sha256: "e".repeat(64), name: "Gold Mario (Tall)", source });
+    let lib = [METAL, shiny, tall];
+    skins.library.mockImplementation(async () => ({ skins: lib, folder: "" }));
+    const without = async (shas: string[]) => {
+      lib = lib.filter((s) => !shas.includes(s.sha256));
+      return { skins: lib, folder: "" };
+    };
+    skins.removeSkin.mockImplementation((sha: string) => without([sha]));
+    skins.removeSkins.mockImplementation(without);
+    let look: (l: unknown) => void = () => undefined;
+    skins.lookAtListing.mockImplementation(() => new Promise((resolve) => (look = resolve)));
+    render(<SkinsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));
+    const page = await screen.findByTestId("listing-details");
+    // Before the look at it is done too.
+    expect(await within(page).findByRole("button", { name: "Uninstall" })).toBeTruthy();
+    expect(within(page).queryByRole("button", { name: "Install" })).toBeNull();
+    await act(async () => look({ key: "k", folder: "C:/x", result: { added: [shiny, tall], refused: [] } }));
+
+    // One of the two: the mod's button installs what is missing, the other costume keeps its own.
+    const costume = (n: number) => within(within(page).getAllByTestId("looked-skin")[n]);
+    fireEvent.click(costume(0).getByRole("button", { name: "Uninstall" }));
+    await waitFor(() => expect(costume(0).getByRole("button", { name: "Install" })).toBeTruthy());
+    expect(skins.removeSkin).toHaveBeenCalledWith(shiny.sha256);
+    expect(within(page).getAllByRole("button", { name: "Install" })).toHaveLength(2);
+    expect(costume(1).getByRole("button", { name: "Uninstall" })).toBeTruthy();
+
+    // All of it, and nothing else.
+    lib = [METAL, shiny, tall];
+    fireEvent.click(costume(0).getByRole("button", { name: "Install" }));
+    await waitFor(() => expect(costume(0).getByRole("button", { name: "Uninstall" })).toBeTruthy());
+    fireEvent.click(within(page).getAllByRole("button", { name: "Uninstall" })[0]);
+    await waitFor(() => expect(within(page).queryByRole("button", { name: "Uninstall" })).toBeNull());
+    expect(skins.removeSkins).toHaveBeenCalledWith([shiny.sha256, tall.sha256]);
+    expect(lib).toEqual([METAL]);
+  });
+
   it("says on the button how far an install is, in the list and on the mod's page", async () => {
     let done: (r: ImportResult) => void = () => undefined;
     skins.installListing.mockImplementation(() => new Promise((resolve) => (done = resolve)));

@@ -294,6 +294,7 @@ export const SkinsPage = () => {
             busy={busy.has(sourceKey(listing.source, listing.id))}
             onBack={() => setDetail(null)}
             onInstall={(shas) => install(listing, shas)}
+            onUninstall={remove}
             onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
           />
         )}

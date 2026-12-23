@@ -40,4 +40,6 @@ export const SkinsPageMessages = {
   textures: () => "Textures",
   // New (card 2352).
   import: () => "Import",
+  // New (board card): an installed mod's Install button.
+  uninstall: () => "Uninstall",
 };
