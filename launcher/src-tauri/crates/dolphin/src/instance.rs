@@ -902,9 +902,10 @@ impl PlaybackDolphinInstance {
     async fn write_comms_file(&self, options: &Map<String, Value>) -> Result<(), InstallError> {
         let text = ppo_dolphin_base::js::json_stringify_value(&Value::Object(options.clone()));
         let mode = options.get("mode").and_then(Value::as_str);
+        let preview = options.get("preview").and_then(Value::as_bool) == Some(true);
         // Ours reads the whole file every 200 ms and acts on a new commandId (ReplayPlayback.cpp), so
-        // highlights (the next row, at once) need no wait.
-        if mode == Some("highlights") || mode == Some("render") {
+        // highlights (the next row, at once) need no wait; nor does a skin preview's next fighter.
+        if mode == Some("highlights") || mode == Some("render") || preview {
             tokio::fs::write(&self.0.comm_path, text).await.map_err(|err| InstallError::io(&err, "open", &self.0.comm_path))?;
             self.0.state.lock().unwrap().last_write_ms = ppo_common::js::date_now();
             return Ok(());

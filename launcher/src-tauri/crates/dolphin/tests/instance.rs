@@ -134,6 +134,19 @@ async fn a_missing_program_is_nodes_spawn_error() {
 }
 
 #[tokio::test]
+async fn a_skin_previews_next_fighter_is_asked_for_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let user = dir.path().to_string_lossy().into_owned();
+    let instance = PlaybackDolphinInstance::new(&user, STAND_IN, vec!["--sleep".into(), "300".into(), "--".into()], SpawnOptions::default(), None);
+    let pick = |n: u32| json!({ "mode": "normal", "preview": true, "commandId": "p", "previewFighter": n }).as_object().unwrap().clone();
+    instance.play(pick(1)).await.unwrap();
+    // (A replay's next request waits until a second after the last.)
+    let asked = std::time::Instant::now();
+    instance.play(pick(2)).await.unwrap();
+    assert!(asked.elapsed() < Duration::from_millis(500), "{:?}", asked.elapsed());
+}
+
+#[tokio::test]
 async fn the_playback_files_go_when_it_closes() {
     let dir = tempfile::tempdir().unwrap();
     let user = dir.path().to_string_lossy().into_owned();

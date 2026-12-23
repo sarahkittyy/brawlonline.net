@@ -8,7 +8,7 @@
 use crate::card_overlay::{write_card_overlay, CardFile};
 use crate::extra_slots::{overlay_files, place, read_fighter, SkinData, SlotRequest, PPLUS_ROOT};
 use crate::import::encode_png;
-use crate::library::{sha256_hex, Library, PPLUS};
+use crate::library::{on_some_cores, sha256_hex, ImportResult, Library, PPLUS};
 use crate::preview_replay::{build_preview_replay, PreviewSetup, PREVIEW_LOOP_FROM, PREVIEW_STAGES};
 use crate::thumbnails::{blank_stage, decode_jpeg, key_frame, take_part, ThumbCache, CACHE_BYTES, KEY, THUMB_STAGE_FILES};
 use futures::FutureExt;
@@ -18,7 +18,7 @@ use ppo_dolphin_base::netplay_args::CardOverlay;
 use ppo_dolphin_base::render_queue::RenderDolphin;
 use ppo_dolphin_base::types::ReplayPlaybackState;
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,7 +27,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const LOG: Scope = Scope::new("skins/thumbs");
 
-/// Skins to one Dolphin start (each about a second after the first's ~5 s).
+/// Skins to one Dolphin start (each about 0.7 s after the first's ~5 s).
 const BATCH: usize = 24;
 /// The match must be showing by then.
 const START_TIMEOUT: Duration = Duration::from_secs(90);
@@ -41,6 +41,9 @@ const VIEW_WIDTH: u32 = 1280;
 const VIEW_HEIGHT: u32 = 720;
 /// Without chroma subsampling (LiveView: above 90), so the key's edge stays sharp.
 const VIEW_QUALITY: u32 = 95;
+
+/// How often to look whether the render Dolphin is free again.
+const BUSY_POLL: Duration = Duration::from_millis(500);
 
 /// What the match starts with: Mario, or Fox when the first skin is Mario's (gmCharacterKind).
 const WARM_UP: [u32; 2] = [0x00, 0x07];
@@ -74,12 +77,12 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
     tokio::task::spawn_blocking(f).await.map_err(|e| e.to_string())?
 }
 
-/// The stage's files drawing nothing, made once per card file (packing them takes seconds):
+/// The stage's files drawing nothing, made once per card file:
 /// `<thumbs>/stage/<sha256 of the card's file>.pac`.
 fn stage_files(vol: &Fat32Volume, dir: &Path) -> Result<Vec<CardFile>, String> {
     let stages = format!("{PPLUS_ROOT}/pf/stage/melee");
     let entry = vol.lookup(&stages).map_err(|e| e.to_string())?.ok_or("no stages on the card")?;
-    let mut out = Vec::new();
+    let mut files = Vec::new();
     for e in vol.list_dir(entry.first_cluster).map_err(|e| e.to_string())? {
         let name = e.name.to_uppercase();
         if !name.starts_with(THUMB_STAGE_FILES) || !name[THUMB_STAGE_FILES.len()..].starts_with("_0") {
@@ -87,19 +90,25 @@ fn stage_files(vol: &Fat32Volume, dir: &Path) -> Result<Vec<CardFile>, String> {
         }
         let path = format!("{stages}/{}", e.name);
         let data = vol.read_file(&path).map_err(|e| e.to_string())?;
-        let kept = dir.join(format!("{}.pac", sha256_hex(&data)));
-        let blank = match std::fs::read(&kept) {
+        files.push(CardFile { path, data });
+    }
+    on_some_cores(&files, |_, file| {
+        let kept = dir.join(format!("{}.pac", sha256_hex(&file.data)));
+        let data = match std::fs::read(&kept) {
             Ok(b) => b,
             Err(_) => {
-                let (b, _) = blank_stage(&data)?;
+                let (b, _) = blank_stage(&file.data)?;
                 ppo_common::fs_stat::create_dir_all(dir).map_err(|e| e.to_string())?;
-                std::fs::write(&kept, &b).map_err(|e| e.to_string())?;
+                // (Whole or not at all: a half-written one would be read ever after.)
+                let tmp = kept.with_extension("tmp");
+                std::fs::write(&tmp, &b).and_then(|()| std::fs::rename(&tmp, &kept)).map_err(|e| e.to_string())?;
                 b
             }
         };
-        out.push(CardFile { path, data: blank });
-    }
-    Ok(out)
+        Ok(CardFile { path: file.path.clone(), data })
+    })
+    .into_iter()
+    .collect()
 }
 
 /// One skin of a batch, placed on the card.
@@ -109,6 +118,19 @@ struct Shot {
     kind: u32,
     slot: u32,
     file_no: u32,
+}
+
+/// How a batch ended: gone through, or stopped with some of it left for another Dolphin.
+enum Done {
+    All,
+    Stopped,
+}
+
+/// A batch's skins the page was told about, and how many of them were made.
+#[derive(Default)]
+struct Told {
+    shas: BTreeSet<String>,
+    made: usize,
 }
 
 /// The live view's frames as they come.
@@ -182,6 +204,12 @@ impl ThumbnailService {
         }
     }
 
+    /// Skins just added: their thumbnails are made now, so they are there once the page shows them.
+    pub fn added(self: &Arc<Self>, result: &ImportResult) {
+        let shas: Vec<String> = result.added.iter().filter(|s| s.checks.usable()).map(|s| s.sha256.clone()).collect();
+        self.request(&shas);
+    }
+
     /// Makes the thumbnails of `shas` not made yet, these first (in their order): each comes
     /// through `on_ready`. Answers the ones already made.
     pub fn request(self: &Arc<Self>, shas: &[String]) -> BTreeMap<String, Vec<u8>> {
@@ -215,23 +243,21 @@ impl ThumbnailService {
             self.drain().await;
             self.running.store(false, Ordering::SeqCst);
             // (One asked for while it stopped.)
-            if self.queue.lock().unwrap().is_empty() || (self.deps.busy)() || self.running.swap(true, Ordering::SeqCst) {
+            if self.queue.lock().unwrap().is_empty() || self.running.swap(true, Ordering::SeqCst) {
                 return;
             }
         }
     }
 
     async fn drain(&self) {
-        let mut waited = 0;
         loop {
+            if self.queue.lock().unwrap().is_empty() {
+                break;
+            }
             if (self.deps.busy)() {
-                // (The live preview or a video has the render Dolphin: try again a little later, for
-                // a minute at most; the page asks again when it shows the tiles.)
-                waited += 1;
-                if waited > 30 {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_secs(2)).await;
+                // (The live preview or a video has the render Dolphin: once it is done. The page
+                // asks for each only once.)
+                tokio::time::sleep(BUSY_POLL).await;
                 continue;
             }
             let batch: Vec<String> = {
@@ -239,33 +265,44 @@ impl ThumbnailService {
                 let n = q.len().min(BATCH);
                 q.drain(..n).collect()
             };
-            if batch.is_empty() {
-                break;
-            }
             let started = Instant::now();
-            let made = self.render(&batch).await;
-            match &made {
-                Ok(done) => LOG.info(format!(
-                    "{} of {} thumbnails in {} ms",
-                    done.len(),
-                    batch.len(),
-                    started.elapsed().as_millis()
-                )),
-                Err(err) => LOG.warn(format!("Thumbnails: {err}")),
+            let mut told = Told::default();
+            let result = self.render(&batch, &mut told, started).await;
+            LOG.info(format!("{} of {} thumbnails in {} ms", told.made, batch.len(), started.elapsed().as_millis()));
+            if let Err(err) = &result {
+                LOG.warn(format!("Thumbnails: {err}"));
             }
-            let done = made.unwrap_or_default();
-            for sha in batch {
-                let png = done.get(&sha).cloned();
-                if png.is_none() {
-                    self.failed.lock().unwrap().insert(sha.clone());
+            let left: Vec<String> = batch.into_iter().filter(|s| !told.shas.contains(s)).collect();
+            if matches!(result, Ok(Done::Stopped)) || (result.is_err() && (self.deps.busy)()) {
+                // (Another took the render Dolphin, or it closed at one of them: the rest again.)
+                let mut q = self.queue.lock().unwrap();
+                for sha in left.into_iter().rev().filter(|s| !q.contains(s)).collect::<Vec<_>>() {
+                    q.push_front(sha);
                 }
-                (self.deps.on_ready)(sha, png);
+            } else {
+                for sha in left {
+                    self.tell(&mut told, sha, None);
+                }
             }
         }
     }
 
-    /// Makes the thumbnails of `batch` in one Dolphin: the ones made, by sha256.
-    async fn render(&self, batch: &[String]) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    /// A skin's thumbnail, made or not to be made, goes to the page.
+    fn tell(&self, told: &mut Told, sha: String, png: Option<Vec<u8>>) {
+        told.made += usize::from(png.is_some());
+        told.shas.insert(sha.clone());
+        (self.deps.on_ready)(sha, png);
+    }
+
+    /// The game made no picture of a skin: not tried again until the launcher starts again. (A
+    /// batch that never started, with no card yet say, is tried again when the page asks again.)
+    fn fail(&self, told: &mut Told, sha: &str) {
+        self.failed.lock().unwrap().insert(sha.to_owned());
+        self.tell(told, sha.to_owned(), None);
+    }
+
+    /// Makes the thumbnails of `batch` in one Dolphin, each told as it is made.
+    async fn render(&self, batch: &[String], told: &mut Told, started: Instant) -> Result<Done, String> {
         let card = (self.deps.card)();
         let user_data = self.deps.user_data.clone();
         let thumbs = self.cache.dir().to_path_buf();
@@ -301,7 +338,8 @@ impl ThumbnailService {
             Ok((shots, files))
         })
         .await?;
-        let Some(first) = shots.first().cloned() else { return Ok(BTreeMap::new()) };
+        let Some(first) = shots.first().cloned() else { return Ok(Done::All) };
+        LOG.info(format!("The card's files for {} thumbnails in {} ms", shots.len(), started.elapsed().as_millis()));
 
         let thumbs = self.cache.dir().to_path_buf();
         ppo_common::fs_stat::create_dir_all_async(&thumbs).await.map_err(|e| e.to_string())?;
@@ -341,7 +379,7 @@ impl ThumbnailService {
         comm.insert("previewStill".into(), json!(true));
         comm.insert("previewFighter".into(), json!({ "port": 0, "kind": warm_up, "costume": 0 }));
         comm.insert("commandId".into(), json!(command_id));
-        let result = self.shoot(&*dolphin, comm, &command_id, &shots).await;
+        let result = self.shoot(&*dolphin, comm, &command_id, &shots, told).await;
         let _ = dolphin.close().await;
         result
     }
@@ -352,10 +390,14 @@ impl ThumbnailService {
         mut comm: Map<String, Value>,
         command_id: &str,
         shots: &[Shot],
-    ) -> Result<BTreeMap<String, Vec<u8>>, String> {
+        told: &mut Told,
+    ) -> Result<Done, String> {
         dolphin.play(comm.clone()).await.map_err(|e| e.to_string())?;
         let deadline = Instant::now() + START_TIMEOUT;
         let port = loop {
+            if (self.deps.busy)() {
+                return Ok(Done::Stopped);
+            }
             if !dolphin.is_open() {
                 return Err("Dolphin closed while starting".into());
             }
@@ -375,16 +417,23 @@ impl ThumbnailService {
             tokio::time::sleep(Duration::from_millis(100)).await;
         };
         let mut frames = Frames::open(port).await?;
-        let mut made = BTreeMap::new();
-        for shot in shots {
-            if (self.deps.busy)() || !dolphin.is_open() {
-                break;
+        for (i, shot) in shots.iter().enumerate() {
+            if (self.deps.busy)() {
+                return Ok(Done::Stopped);
+            }
+            if !dolphin.is_open() {
+                // (Closed at the last one, which is told: the rest in another. At once: not again.)
+                return if i > 0 { Ok(Done::Stopped) } else { Err("Dolphin closed".into()) };
             }
             let deadline = Instant::now() + PICK_TIMEOUT;
             comm.insert("previewFighter".into(), json!({ "port": 0, "kind": shot.kind, "costume": shot.file_no }));
             dolphin.play(comm.clone()).await.map_err(|e| e.to_string())?;
             let frame = frames.after_hold(deadline).await;
             let Some(frame) = frame else {
+                if (self.deps.busy)() {
+                    return Ok(Done::Stopped);
+                }
+                self.fail(told, &shot.sha256);
                 LOG.warn(format!("No picture of {} (fighter {}, slot {})", &shot.sha256[..12], shot.kind, shot.slot));
                 continue;
             };
@@ -397,11 +446,100 @@ impl ThumbnailService {
             match png {
                 Ok(png) => {
                     let _ = self.cache.put(&shot.sha256, &png);
-                    made.insert(shot.sha256.clone(), png);
+                    self.tell(told, shot.sha256.clone(), Some(png));
                 }
-                Err(err) => LOG.warn(format!("Thumbnail of {}: {err}", &shot.sha256[..12])),
+                Err(err) => {
+                    LOG.warn(format!("Thumbnail of {}: {err}", &shot.sha256[..12]));
+                    self.fail(told, &shot.sha256);
+                }
             }
         }
-        Ok(made)
+        Ok(Done::All)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::future::BoxFuture;
+    use ppo_dolphin_base::error::DolphinResult;
+    use ppo_dolphin_base::types::ReplayPlaybackStatus;
+
+    /// A green fighter on the key, as the live view sends it.
+    fn frame() -> Vec<u8> {
+        let (w, h) = (320usize, 240usize);
+        let rgb: Vec<u8> = (0..w * h)
+            .flat_map(|i| if (130..190).contains(&(i % w)) && (60..180).contains(&(i / w)) { [20, 200, 40] } else { KEY })
+            .collect();
+        let mut jpeg = mozjpeg::Compress::new(mozjpeg::ColorSpace::JCS_RGB);
+        jpeg.set_size(w, h);
+        let mut jpeg = jpeg.start_compress(Vec::new()).unwrap();
+        jpeg.write_scanlines(&rgb).unwrap();
+        let jpeg = jpeg.finish().unwrap();
+        [format!("Content-Length: {}\r\n\r\n", jpeg.len()).as_bytes(), &jpeg, b"\r\n"].concat()
+    }
+
+    /// A render Dolphin that sends a frame a swap's hold after each pick.
+    struct Fake {
+        port: u16,
+        picks: tokio::sync::mpsc::UnboundedSender<()>,
+    }
+
+    impl RenderDolphin for Fake {
+        fn play(&self, _: Map<String, Value>) -> BoxFuture<'_, DolphinResult<()>> {
+            let _ = self.picks.send(());
+            async { Ok(()) }.boxed()
+        }
+        fn read_status(&self) -> BoxFuture<'_, DolphinResult<Option<ReplayPlaybackStatus>>> {
+            let raw = json!({ "commandId": "t", "state": "playing", "viewPort": self.port });
+            async move { Ok(Some(ReplayPlaybackStatus::from_raw(raw))) }.boxed()
+        }
+        fn is_open(&self) -> bool {
+            true
+        }
+        fn close(&self) -> BoxFuture<'_, DolphinResult<()>> {
+            async { Ok(()) }.boxed()
+        }
+    }
+
+    #[tokio::test]
+    async fn each_is_told_as_it_is_made_and_the_rest_is_left_when_another_takes_the_dolphin() {
+        let tmp = std::env::temp_dir().join(format!("skin-thumbs-{}", std::process::id()));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (picks, mut picked) = tokio::sync::mpsc::unbounded_channel();
+        let dolphin = Fake { port: listener.local_addr().unwrap().port(), picks };
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            // (The first request starts the match.)
+            picked.recv().await;
+            while picked.recv().await.is_some() {
+                tokio::time::sleep(HOLD + Duration::from_millis(50)).await;
+                stream.write_all(&frame()).await.unwrap();
+            }
+        });
+        let busy = Arc::new(AtomicBool::new(false));
+        let ready = Arc::new(Mutex::new(Vec::new()));
+        let (b, b2, r) = (busy.clone(), busy.clone(), ready.clone());
+        let service = ThumbnailService::new(ThumbDeps {
+            user_data: tmp.clone(),
+            card: Arc::new(String::new),
+            launch: Arc::new(|_| unreachable!()),
+            busy: Arc::new(move || b.load(Ordering::SeqCst)),
+            // The preview opens once the second is made.
+            on_ready: Arc::new(move |sha, png| {
+                let mut r = r.lock().unwrap();
+                r.push((sha, png.is_some()));
+                b2.store(r.len() == 2, Ordering::SeqCst);
+            }),
+        });
+        let shots: Vec<Shot> = (0..3u32).map(|n| Shot { sha256: format!("{n}").repeat(64), kind: 0, slot: n, file_no: n }).collect();
+        let mut told = Told::default();
+        let done = service.shoot(&dolphin, Map::new(), "t", &shots, &mut told).await.unwrap();
+        assert!(matches!(done, Done::Stopped));
+        assert_eq!(*ready.lock().unwrap(), [(shots[0].sha256.clone(), true), (shots[1].sha256.clone(), true)]);
+        assert!(service.cached(&shots[1].sha256).is_some());
+        assert!(!told.shas.contains(&shots[2].sha256));
+        assert!(!service.failed.lock().unwrap().contains(&shots[2].sha256));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

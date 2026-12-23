@@ -194,7 +194,11 @@ How it works:
   - specks dropped
   - cropped and fitted bottom-centred into 192×240
 - Shots are taken in batches of 24, with the ones the page shows first at the front of the queue.
-- Rendering waits while the render queue (replay and clip videos) or the live preview is busy.
+- Each picture goes to the page as soon as it is made, not with its batch.
+- A skin's picture is made as soon as the skin is added, so it is usually there before the
+  Downloaded tab is opened.
+- Rendering waits while the render queue (replay and clip videos) or the live preview is busy. One
+  that starts in the middle of a batch takes the Dolphin over; the rest of the batch is made after it.
 
 Measured with `harness/tests/test_skin_thumbs.py`, 1280×720 at IR 2:
 
@@ -205,9 +209,11 @@ Measured with `harness/tests/test_skin_thumbs.py`, 1280×720 at IR 2:
 | Key + PNG encode | 8–12 ms |
 | PNG at 192×240 | 45–48 KB |
 | Dolphin working set | 710 MB (peak 716) |
-| Blank-stage overlay, first build (release) | 16.9 s, then cached per card file |
+| Blank-stage overlay, first build (release) | 0.3 s, then cached per card file |
 
-So a library of 30 skins takes about 20 s, once.
+As the launcher makes them (`--example thumb_times`, five Ness skins, nothing cached): the first
+picture 4.9 s after it is asked for, then one every 0.7 s. So a library of 30 skins takes about
+25 s, once.
 
 The cache is `<userData>/skins/thumbs/<sha>.png`, limited to 32 MB, which is about 700 pictures.
 The least recently used pictures go first, and a read refreshes a picture's time. Removing a skin

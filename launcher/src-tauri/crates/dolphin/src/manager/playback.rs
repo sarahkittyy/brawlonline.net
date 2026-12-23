@@ -109,7 +109,13 @@ impl RenderDolphin for RenderHandle {
     fn close(&self) -> BoxFuture<'_, DolphinResult<()>> {
         async move {
             let manager = self.manager()?;
-            let instance = map_get(&manager.state().playback_dolphin_instances, RENDER_ID).cloned();
+            let render = RenderDolphinSettings { music: self.key.music, resolution: self.key.resolution };
+            let instance = {
+                let state = manager.state();
+                // (Another's by now, started in the place of this one: not this one's to close.)
+                let ours = map_get(&state.render_settings, RENDER_ID).is_none_or(|s| *s == render_text(&render, self.preview.as_ref()));
+                map_get(&state.playback_dolphin_instances, RENDER_ID).filter(|_| ours).cloned()
+            };
             if let Some(instance) = instance {
                 manager.stop_playback(RENDER_ID, &instance).await;
             }

@@ -459,13 +459,18 @@ pub struct Shelf {
     lock: Lock,
     user_data: PathBuf,
     card: Arc<dyn Fn() -> String + Send + Sync>,
+    thumbs: Arc<ThumbnailService>,
 }
 
 impl Shelf {
     /// Makes skins of the costumes the texture pack in `dir` repaints (texture_skins.rs).
     pub async fn take_textures(&self, dir: PathBuf, name: String, netplay_user: String) -> Result<texture_skins::Added, IpcError> {
         let card = PathBuf::from((self.card)());
-        with_library(&self.lock, &self.user_data, move |lib| texture_skins::add(lib, &dir, &name, &card, disc_of_settings().as_ref(), &netplay_user)).await
+        let added =
+            with_library(&self.lock, &self.user_data, move |lib| texture_skins::add(lib, &dir, &name, &card, disc_of_settings().as_ref(), &netplay_user))
+                .await?;
+        self.thumbs.added(&added.result);
+        Ok(added)
     }
 }
 
@@ -521,9 +526,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    let (l, u, card, t) = (lock.clone(), user_data.clone(), deps.card.clone(), thumbs.clone());
     registry.handle(SKINS_LIBRARY_IMPORT, move |ImportPayload { paths }| {
-        let (l, u, card) = (l.clone(), u.clone(), card());
+        let (l, u, card, t) = (l.clone(), u.clone(), card(), t.clone());
         async move {
             let mut result = ImportResult::default();
             for path in paths {
@@ -544,6 +549,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                 result.refused.extend(one.refused);
             }
             LOG.info(format!("Imported {} skins ({} refused)", result.added.len(), result.refused.len()));
+            t.added(&result);
             Ok(json!({ "result": result }))
         }
     });
@@ -647,25 +653,27 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    let (l, u, card, e) = (lock.clone(), user_data.clone(), deps.card.clone(), events.clone());
+    let (l, u, card, e, t) = (lock.clone(), user_data.clone(), deps.card.clone(), events.clone(), thumbs.clone());
     registry.handle(SKINS_LISTING_INSTALL, move |p: InstallPayload| {
-        let (l, u, card, e) = (l.clone(), u.clone(), card(), e.clone());
+        let (l, u, card, e, t) = (l.clone(), u.clone(), card(), e.clone(), t.clone());
         async move {
             let (key, from, mut result) = look_at(&e, &u, card, &p).await?;
             result.added = with_library(&l, &u, move |lib| lib.take(&from, p.shas.as_deref())).await?;
             LOG.info(format!("Installed {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
+            t.added(&result);
             Ok(json!({ "result": result }))
         }
     });
 
-    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    let (l, u, card, t) = (lock.clone(), user_data.clone(), deps.card.clone(), thumbs.clone());
     registry.handle(SKINS_IMPORT_LINK, move |LinkPayload { url }| {
-        let (l, u, card) = (l.clone(), u.clone(), card());
+        let (l, u, card, t) = (l.clone(), u.clone(), card(), t.clone());
         async move {
             let src = parse_source(&url).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
             let got = fetch_source(&src).await.map_err(IpcError::new)?;
             let result = add_fetched(&l, &u, card, got).await?;
             LOG.info(format!("Imported a link: {} skins ({} refused)", result.added.len(), result.refused.len()));
+            t.added(&result);
             Ok(json!({ "result": result }))
         }
     });
@@ -737,7 +745,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    Shelf { lock, user_data, card: deps.card }
+    Shelf { lock, user_data, card: deps.card, thumbs }
 }
 
 #[cfg(test)]
