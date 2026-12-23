@@ -374,6 +374,11 @@ def server_env(cfg: dict) -> dict[str, str]:
         # mm's while the file is there: `server seed-fake` writes it, `--remove` deletes it.
         "STAGING_FAKE_STATE": str(FAKE_STATE),
     })
+    # Discord connect through real Discord: the application's keys in config.json (docs/staging.md,
+    # "Discord connect"). Without them accounts connects a made-up Discord account.
+    if cfg.get("discord_client_id") and cfg.get("discord_client_secret"):
+        env["DISCORD_CLIENT_ID"] = str(cfg["discord_client_id"])
+        env["DISCORD_CLIENT_SECRET"] = cfg["discord_client_secret"]
     return env
 
 

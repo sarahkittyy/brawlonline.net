@@ -106,6 +106,13 @@ the adapter from the other one. It also sets EmissaryRecomp's `[gc_keyboard] ena
 profile's `netplay/emissary-recomp/UserData/Config.toml` (`pad`: port 1 is the first controller SDL
 finds; `keyboard`: the keyboard, while its window has focus).
 
+## Discord connect
+
+With `discord_client_id` and `discord_client_secret` in `config.json` (the "Brawl Online" application's OAuth2 keys),
+Settings > Social > Discord's Connect account goes through real Discord. The application's Redirects must include
+`http://<lan_ip>:18080/v1/discord/callback`. Without the keys the staging server connects a made-up Discord account at
+once. The server reads them when it starts: `server restart` after a change.
+
 ## Controller mode
 
 `tools/staging/controller_walk.py --port <port> [page ...]` walks the launcher's pages with a simulated controller and
