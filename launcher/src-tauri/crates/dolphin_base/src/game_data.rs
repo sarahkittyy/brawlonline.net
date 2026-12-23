@@ -45,7 +45,8 @@ pub struct GameData {
     pub tmd_sha1: Option<String>,
     /// Whether the partition's H3 table matches its TMD (Wii).
     pub h3_ok: bool,
-    /// Blocks of the game partition the game reads whose hashes fail (Wii; null if none were checked).
+    /// Blocks of the game partition the game reads whose hashes fail or that the image ends before
+    /// (Wii; null if none were checked).
     pub used_block_errors: Option<JsNumber>,
     /// Blocks the game never reads whose hashes fail: a scrubbed image or a WBFS has thousands.
     pub unused_block_errors: Option<JsNumber>,
