@@ -280,6 +280,10 @@ bool IsWiiPad(const u8* pad);
 // Main thread, top of every game-loop iteration (any mode). `frame` is the game frame the
 // iteration produces (g_GameFrame.frameCounter + 1 in a match).
 void PadsOnLoopTop(Core::System& system);
+// The game takes channel `chan`'s newest SI read (it reads the channel's input register, in the
+// SDK's PADRead): what the pad thread's pass is made of, whatever poll comes after it (bug report
+// #986). CPU thread. An engine whose SI never says so has the newest read when updateLowGC returns.
+void HostPadTaken(int chan);
 // Pad thread, when updateLowGC returns (BrawlbackCapturePadThreadReadHook): the SI reads it took
 // are the ones the pass is made of (bug report #173).
 void PadsOnPadRead();

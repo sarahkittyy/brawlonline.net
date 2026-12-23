@@ -973,8 +973,11 @@ struct HostPads
   u32 seen_generation = 0;
   std::array<HostPadRead, 4> last{};
   std::array<Clock::time_point, 4> instant{};  // each channel's last read (PadsLatestSampleAgeMs)
-  // `instant` when the pad thread's updateLowGC returned (PadsOnPadRead): the reads its pass is
-  // made of, until the pass ends (PadsOnPadThreadUpdated).
+  // Each channel's read as the game last took it from the SI (HostPadTaken), once it took one.
+  std::array<Clock::time_point, 4> taken{};
+  std::array<bool, 4> taken_valid{};
+  // The reads the pad thread's updateLowGC took (PadsOnPadRead): what its pass is made of, until
+  // the pass ends (PadsOnPadThreadUpdated).
   std::array<Clock::time_point, 4> pass_instant{};
   bool pass_instant_valid = false;
   HostPadReadStats stats{};
@@ -1217,10 +1220,10 @@ std::array<Clock::time_point, 4> HostPadReadInstants()
   return s_host_pads.instant;
 }
 
-// The reads the pass that ends now was made of: those of its updateLowGC (bug report #173). An SI
-// poll can come between updateLowGC and the end of the pass (the pad thread goes on into
-// updateLow's Wii controllers and P+'s post-processing, and the poll's interrupt or another
-// thread can run in between), so the newest read is then a poll newer than the pass's.
+// The reads the pass that ends now was made of: those its updateLowGC took (bug reports #173,
+// #986). An SI poll can come between the game taking a port's read and the end of the pass (the
+// SDK's PADRead goes on to the other ports, updateLowGC to its own work, updateLow to the Wii
+// controllers and P+'s post-processing), so the newest read is then a poll newer than the pass's.
 std::array<Clock::time_point, 4> TakePassReadInstants()
 {
   HostPads& h = s_host_pads;
@@ -1346,6 +1349,7 @@ GCPadStatus ReadHostPad(Core::System& system, int chan, HostPadSource source)
     h.last = {};  // nothing from an earlier session
     h.newest = {};
     h.far_streak = {};
+    h.taken_valid = {};
     s_decode.ring = {};
     {
       std::lock_guard lk(s_decode_ctx_mutex);
@@ -2397,10 +2401,25 @@ void PadsOnLoopTop(Core::System& system)
   }
 }
 
+void HostPadTaken(int chan)
+{
+  if (chan < 0 || chan >= 4)
+    return;
+  s_host_pads.taken[chan] = s_host_pads.instant[chan];
+  s_host_pads.taken_valid[chan] = true;
+}
+
 void PadsOnPadRead()
 {
-  s_host_pads.pass_instant = s_host_pads.instant;
-  s_host_pads.pass_instant_valid = true;
+  HostPads& h = s_host_pads;
+  for (int chan = 0; chan < 4; ++chan)
+  {
+    // The game takes nothing from a port that answers no poll (no controller): the newest read.
+    const bool taken =
+        h.taken_valid[chan] && h.instant[chan] - h.taken[chan] <= HOST_PAD_LATCH_MAX_AGE;
+    h.pass_instant[chan] = taken ? h.taken[chan] : h.instant[chan];
+  }
+  h.pass_instant_valid = true;
 }
 
 void PadsOnPadThreadUpdated(Core::System& system)
