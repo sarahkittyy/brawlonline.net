@@ -299,7 +299,20 @@ beside the tabs says "Only you see it."
     from the parent category 10131, and entries of no fighter of Project+'s are left out.
   - Search: `_aFilters[Generic_Name]=contains,<word>`.
   - Why a mod can't be installed is one of the page's own sentences; the launcher's log has the details.
-  - Most downloaded first, with a Newest toggle. Brawl Mart was a second source until 2026-12-23: most of its
+  - Sort (`listing_filters.tsx`): most downloaded (at first), most liked, most viewed, newest, recently updated or by
+    name, each a sort of GameBanana's own. A card shows the number or date the list is sorted by. GameBanana's list
+    no longer says how often a mod was downloaded, so those numbers come after it (`skins_listingDownloads`,
+    `Mod/Multi`).
+  - Filters, a popover whose button says how many are on:
+    - Added: past month, 3 months or year. GameBanana has no such filter, so the launcher reads its newest pages
+      until one is older and sorts them itself (`list_since`; a year is five pages).
+    - Featured: `_aFilters[Generic_WasFeatured]`.
+    - Hide installed. A mod installed from the list meanwhile stays in it, with its switch.
+    - Hide mature: those GameBanana shows only behind a warning (`_sInitialVisibility`).
+
+    GameBanana's tags are no filter: most mods have none (on 2026-12-23 about 1 in 10 said whether the model is
+    custom).
+  - Brawl Mart was a second source until 2026-12-23: most of its
     entries' links are years old and many are dead.
   - **Verified** (§4.2): mods checked ahead have a mark, and the filter for the verified ones is on at first.
     With it on, further pages load until there are enough to show. A fighter without any verified mod
@@ -555,7 +568,7 @@ companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online.
   - installing from the listing and from a mod's page, one fighter's list and the search
   - the groups by fighter, and the empty library
   - an import that added nothing
-  - the Verified filter
+  - the Verified filter, the sorts and the other filters
 
   The Storybook story `pages/Skins/Page` renders the page.
 

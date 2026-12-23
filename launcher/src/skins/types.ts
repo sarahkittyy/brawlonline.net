@@ -162,10 +162,18 @@ export type ListingItem = {
   /** Its screenshots, the first one first. */
   shots: ListingShot[];
   page: string;
+  /** 0 when the list doesn't say (`listingDownloads`). */
   downloads: number;
   likes: number;
-  /** Seconds since 1970. */
+  views: number;
+  /** Seconds since 1970, as the next two. */
+  added: number;
+  /** When its author last posted an update of it, or added it. */
+  refreshed: number;
+  /** When anything about it last changed. */
   updated: number;
+  /** The site shows it only behind a warning. */
+  mature: boolean;
   /** What our own check of the mod's file found (checked.rs), null when it isn't known. */
   checked: ListingChecked | null;
 };
@@ -180,7 +188,21 @@ export type ListingPage = {
   checked: boolean;
 };
 
-export type ListingSort = "popular" | "new";
+/** By downloads (`popular`), likes, views, the date added, the last update, or the name. */
+export type ListingSort = "popular" | "liked" | "viewed" | "new" | "updated" | "name";
+
+/** Which entries the Install list has, and in which order. */
+export type ListingQuery = {
+  /** gmCharacterKind; null: every fighter. */
+  kind: number | null;
+  /** Only names with this in them. */
+  search: string;
+  sort: ListingSort;
+  /** Only what the site has featured. */
+  featured: boolean;
+  /** Only those added since (seconds since 1970). */
+  since: number | null;
+};
 
 /** It may be enabled (library.rs SkinChecks::usable): not refused and it fits (before the packaging tool: the
  * fighter's own skeleton, and it fits). */
@@ -262,9 +284,10 @@ export type SkinsApi = {
   disk(): Promise<SkinsDisk>;
   /** Deletes `SkinsDisk.cache`. */
   clearCache(): Promise<void>;
-  /** The Install list of a fighter (gmCharacterKind; null: every fighter), of the names with `search` in them, page
-   * from 1. */
-  listing(kind: number | null, search: string, page: number, sort: ListingSort): Promise<ListingPage>;
+  /** The Install list, page from 1. */
+  listing(query: ListingQuery, page: number): Promise<ListingPage>;
+  /** How often these entries (by id) were downloaded. */
+  listingDownloads(ids: string[]): Promise<Record<string, number>>;
   /** What the site a mod is from says of it (`id`: GameBanana's mod id). */
   aboutMod(id: string): Promise<AboutMod>;
   /** Downloads and checks an entry without installing it. */

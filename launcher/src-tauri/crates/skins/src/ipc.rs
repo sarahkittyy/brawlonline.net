@@ -73,9 +73,11 @@ pub const SKINS_PICTURES_MADE: &str = "skins_picturesMade";
 pub const SKINS_DISK: &str = "skins_disk";
 /// `{}` → `{ success: true }`: `cache` emptied.
 pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
-/// `{ kind, search?, page, sort: "popular" | "new" }` →
-/// `{ page: ListingPage }`. `kind` null: every fighter's.
+/// `{ kind, search?, page, sort, featured?, since? }` → `{ page: ListingPage }`. `kind` null: every fighter's. `sort`:
+/// listing.rs ListingSort. `since`: only those added since (seconds since 1970).
 pub const SKINS_LISTING: &str = "skins_listing";
+/// `{ ids }` → `{ downloads: { [id]: number } }`: how often GameBanana's mods were downloaded.
+pub const SKINS_LISTING_DOWNLOADS: &str = "skins_listingDownloads";
 /// `{ id }` → `{ about: AboutMod }`: what GameBanana says of this mod (listing.rs).
 pub const SKINS_ABOUT_MOD: &str = "skins_aboutMod";
 /// `{ id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not

@@ -1,4 +1,4 @@
-import type { Imported, ImportResult, LibrarySkin, ListingItem, ListingPage } from "@skins/types";
+import type { Imported, ImportResult, LibrarySkin, ListingItem, ListingPage, ListingQuery } from "@skins/types";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,13 +43,27 @@ const LISTING: ListingPage = {
       page: "https://gamebanana.com/mods/247084",
       downloads: 1234,
       likes: 5,
+      views: 99,
+      added: 1,
+      refreshed: 1,
       updated: 1,
+      mature: false,
       checked: null,
     },
   ],
   more: false,
   checked: false,
 };
+
+/** What the Install list asks for, as it opens but for `over`. */
+const asked = (over: Partial<ListingQuery> = {}): ListingQuery => ({
+  kind: null,
+  search: "",
+  sort: "popular",
+  featured: false,
+  since: null,
+  ...over,
+});
 
 const { skins, showOpenDialog } = vi.hoisted(() => {
   const skins = {
@@ -62,6 +76,7 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     replaceCostume: vi.fn(),
     importFiles: vi.fn(),
     listing: vi.fn(),
+    listingDownloads: vi.fn(),
     installListing: vi.fn(),
     cancelListing: vi.fn(),
     importLink: vi.fn(),
@@ -162,6 +177,7 @@ beforeEach(() => {
     return () => undefined;
   });
   skins.listing.mockImplementation(async () => LISTING);
+  skins.listingDownloads.mockImplementation(async () => ({}));
   skins.preview.mockImplementation(async () => ({ ok: true, url: "http://127.0.0.1:1/live" }));
   skins.stopPreview.mockImplementation(async () => undefined);
   skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
@@ -391,7 +407,7 @@ describe("SkinsPage", () => {
 
   it("installs from GameBanana, and turns what it installed on from there", async () => {
     render(<SkinsPage />);
-    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(null, "", 1, "popular"));
+    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(asked(), 1));
     const entry = await screen.findByTestId("listing-item");
     const gold = skin({
       sha256: "c".repeat(64),
@@ -416,13 +432,50 @@ describe("SkinsPage", () => {
     await screen.findByTestId("listing-item");
     fireEvent.click(screen.getByTestId("skins-fighter"));
     fireEvent.click(await screen.findByRole("button", { name: "Mario" }));
-    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(0, "", 1, "popular"));
+    await waitFor(() => expect(skins.listing).toHaveBeenCalledWith(asked({ kind: 0 }), 1));
     fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "gold" } });
-    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(0, "gold", 1, "popular"));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked({ kind: 0, search: "gold" }), 1));
     // The X on the fighter: every fighter's again.
     fireEvent.click(screen.getByTestId("skins-fighter-clear"));
-    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(null, "gold", 1, "popular"));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked({ search: "gold" }), 1));
     expect(screen.queryByTestId("skins-fighter-clear")).toBeNull();
+  });
+
+  it("sorts the list, and shows on the cards what it is sorted by", async () => {
+    const added = Date.UTC(2019, 11, 20, 12) / 1000;
+    const gold = { ...LISTING.items[0], downloads: 0, added };
+    skins.listing.mockImplementation(async () => ({ ...LISTING, items: [gold] }));
+    skins.listingDownloads.mockImplementation(async () => ({ [gold.id]: 4296 }));
+    render(<SkinsPage />);
+    // (The downloads come after the list.)
+    expect((await screen.findByTestId("listing-downloads")).textContent).toBe("4.3K");
+    expect(skins.listingDownloads).toHaveBeenCalledWith([gold.id]);
+    const sort = (value: string) => fireEvent.change(screen.getByTestId("skins-sort"), { target: { value } });
+    sort("viewed");
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked({ sort: "viewed" }), 1));
+    expect((await screen.findByTestId("listing-views")).textContent).toBe("99");
+    sort("new");
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked({ sort: "new" }), 1));
+    expect((await screen.findByTestId("listing-added")).textContent).toContain("2019");
+    expect(screen.queryByTestId("listing-downloads")).toBeNull();
+  });
+
+  it("asks for the featured mods, or those of the past month, and clears the filters of an empty list", async () => {
+    render(<SkinsPage />);
+    await screen.findByTestId("listing-item");
+    fireEvent.click(screen.getByTestId("skins-filters"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Featured" }));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked({ featured: true }), 1));
+    skins.listing.mockImplementation(async () => ({ items: [], more: false, checked: false }));
+    fireEvent.click(screen.getByTestId("skins-age-month"));
+    await waitFor(() => expect(skins.listing.mock.lastCall![0].since).not.toBeNull());
+    const { since } = skins.listing.mock.lastCall![0];
+    expect(Math.abs(Date.now() / 1000 - since - 30 * 86400)).toBeLessThan(60);
+    expect(screen.getByTestId("skins-filters-count").textContent).toBe("2");
+    skins.listing.mockImplementation(async () => LISTING);
+    fireEvent.click(within(await screen.findByTestId("skins-none")).getByText("Clear"));
+    await waitFor(() => expect(skins.listing).toHaveBeenLastCalledWith(asked(), 1));
+    expect(await screen.findByTestId("listing-item")).toBeTruthy();
   });
 
   it("scrolls Downloaded to a skin just installed, with every fighter's listed", async () => {
@@ -780,7 +833,7 @@ describe("SkinsPage", () => {
       checked,
     });
     const pages = (...all: ListingItem[][]) =>
-      skins.listing.mockImplementation(async (_k: number | null, _q: string, page: number) => ({
+      skins.listing.mockImplementation(async (_q: ListingQuery, page: number) => ({
         items: all[page - 1],
         more: page < all.length,
         checked: true,
@@ -808,6 +861,34 @@ describe("SkinsPage", () => {
       open();
       await waitFor(() => expect(names()).toEqual(["Mod 1", "Mod 2"]));
       expect((screen.getByTestId("skins-verified") as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("hides what is installed, except what was installed from the list, and mature mods", async () => {
+      const own = (modId: number) =>
+        skin({
+          sha256: String(modId).repeat(64),
+          name: `Mod ${modId}`,
+          source: { kind: "gamebanana", modId, fileId: 1, page: "" },
+        });
+      skins.library.mockImplementation(async () => ({ skins: [own(1)], folder: "C:/x" }));
+      pages([mod(1, "verified"), { ...mod(2, "verified"), mature: true }], [mod(3, "verified"), mod(4, "offline")]);
+      open();
+      await waitFor(() => expect(names()).toEqual(["Mod 1", "Mod 2", "Mod 3"]));
+      fireEvent.click(screen.getByTestId("skins-filters"));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Hide installed" }));
+      expect(names()).toEqual(["Mod 2", "Mod 3"]);
+      fireEvent.click(screen.getByRole("checkbox", { name: "Hide mature" }));
+      expect(names()).toEqual(["Mod 3"]);
+      expect(screen.getByTestId("skins-filters-count").textContent).toBe("2");
+      // Installed from here: it stays, with its switch.
+      skins.library.mockImplementation(async () => ({ skins: [own(1), own(3)], folder: "C:/x" }));
+      skins.installListing.mockImplementation(async () => ({ added: [own(3)], refused: [] }));
+      fireEvent.click(within(screen.getByTestId("listing-item")).getByText("Install"));
+      await within(screen.getByTestId("listing-item")).findByText("Installed");
+      expect(names()).toEqual(["Mod 3"]);
+      fireEvent.click(screen.getByTestId("skins-filters-clear"));
+      expect(names()).toEqual(["Mod 1", "Mod 2", "Mod 3"]);
+      expect(screen.queryByTestId("skins-filters-count")).toBeNull();
     });
 
     it("has no filter without a list of checked mods", async () => {

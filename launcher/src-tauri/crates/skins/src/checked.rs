@@ -205,7 +205,7 @@ impl Checked {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::listing::{ListingPage, ListingSort};
+    use crate::listing::{ListingPage, ListingQuery};
     use futures::future::BoxFuture;
 
     fn file(id: u64, md5: &str) -> ListingFile {
@@ -223,7 +223,7 @@ mod tests {
     /// Mod 2's file is still the one checked, mod 3 has a new one under its old name, mod 4's bytes differ.
     struct Files;
     impl SkinListing for Files {
-        fn list(&self, _: Option<u32>, _: &str, _: u32, _: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
+        fn list(&self, _: &ListingQuery, _: u32) -> BoxFuture<'_, Result<ListingPage, String>> {
             unreachable!()
         }
         fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>> {

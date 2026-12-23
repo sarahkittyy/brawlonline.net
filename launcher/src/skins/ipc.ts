@@ -10,7 +10,7 @@ import type {
   ImportResult,
   Library,
   ListingPage,
-  ListingSort,
+  ListingQuery,
   ListingSource,
   LookedMod,
   PictureKind,
@@ -141,8 +141,14 @@ export const ipc_skinsClearCache = makeEndpoint.main("skins_clearCache", <EmptyP
 
 export const ipc_skinsListing = makeEndpoint.main(
   "skins_listing",
-  <{ kind: number | null; search: string; page: number; sort: ListingSort }>_,
+  <ListingQuery & { page: number }>_,
   <{ page: ListingPage }>_,
+);
+
+export const ipc_skinsListingDownloads = makeEndpoint.main(
+  "skins_listingDownloads",
+  <{ ids: string[] }>_,
+  <{ downloads: Record<string, number> }>_,
 );
 
 export const ipc_skinsAboutMod = makeEndpoint.main("skins_aboutMod", <{ id: string }>_, <{ about: AboutMod }>_);

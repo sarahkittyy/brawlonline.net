@@ -7,6 +7,7 @@ use futures::future::BoxFuture;
 use ppo_mod_pack::sources::{get_telling, Fetched, OnBytes};
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashMap;
 
 /// One entry of the list.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
@@ -26,10 +27,18 @@ pub struct ListingItem {
     pub shots: Vec<ListingShot>,
     /// Its page on the source's site (credit, and what it says about itself).
     pub page: String,
+    /// 0 when the list doesn't say: GameBanana's leaves it out ([`gamebanana_downloads`]).
     pub downloads: u64,
     pub likes: u64,
-    /// Seconds since 1970.
+    pub views: u64,
+    /// Seconds since 1970, as the next two.
+    pub added: u64,
+    /// When its author last posted an update of it, or added it.
+    pub refreshed: u64,
+    /// When anything about it last changed, its page's text too.
     pub updated: u64,
+    /// The site shows it only behind a warning.
+    pub mature: bool,
     /// What our own check of it found (checked.rs), of the file it has now.
     pub checked: Option<crate::checked::Standing>,
 }
@@ -71,19 +80,63 @@ pub struct ListingFile {
     pub md5: String,
 }
 
-/// How the list is sorted.
+/// How the list is sorted: the most first, the newest first, or by name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum ListingSort {
+    /// By downloads.
     #[default]
     Popular,
+    Liked,
+    Viewed,
     New,
+    Updated,
+    Name,
+}
+
+impl ListingSort {
+    fn gamebanana(self) -> &'static str {
+        match self {
+            ListingSort::Popular => "Generic_MostDownloaded",
+            ListingSort::Liked => "Generic_MostLiked",
+            ListingSort::Viewed => "Generic_MostViewed",
+            ListingSort::New => "Generic_Newest",
+            ListingSort::Updated => "Generic_NewAndUpdated",
+            ListingSort::Name => "Generic_Alphabetically",
+        }
+    }
+
+    /// Sorts whole lists as the site would.
+    fn sort(self, items: &mut [ListingItem]) {
+        use std::cmp::Reverse;
+        match self {
+            ListingSort::Popular => items.sort_by_key(|i| Reverse(i.downloads)),
+            ListingSort::Liked => items.sort_by_key(|i| Reverse(i.likes)),
+            ListingSort::Viewed => items.sort_by_key(|i| Reverse(i.views)),
+            ListingSort::New => items.sort_by_key(|i| Reverse(i.added)),
+            ListingSort::Updated => items.sort_by_key(|i| Reverse(i.refreshed)),
+            ListingSort::Name => items.sort_by_key(|i| i.name.to_lowercase()),
+        }
+    }
+}
+
+/// Which entries, and in which order.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ListingQuery {
+    /// The fighter with this Masquerade id; none: every fighter.
+    pub fighter: Option<u32>,
+    /// Only names with this in them (empty: all).
+    pub search: String,
+    pub sort: ListingSort,
+    /// Only what the site has featured.
+    pub featured: bool,
+    /// Only those added since (seconds since 1970).
+    pub since: Option<u64>,
 }
 
 pub trait SkinListing: Send + Sync {
-    /// The skins of the fighter with Masquerade id `fighter` (None: of every fighter) with `search` in their
-    /// name (empty: all of them), page `page` (from 1).
-    fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>>;
+    /// The skins `query` asks for, page `page` (from 1).
+    fn list(&self, query: &ListingQuery, page: u32) -> BoxFuture<'_, Result<ListingPage, String>>;
     /// An entry's files.
     fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>>;
     /// A file's bytes (at most `max`), `on_bytes` told how it goes.
@@ -213,6 +266,10 @@ pub fn parse_gamebanana_index(json: &Value) -> ListingPage {
                 page: format!("https://gamebanana.com/mods/{id}"),
                 downloads: num_of(r, "_nDownloadCount"),
                 likes: num_of(r, "_nLikeCount"),
+                views: num_of(r, "_nViewCount"),
+                added: num_of(r, "_tsDateAdded"),
+                refreshed: num_of(r, "_tsDateUpdated").max(num_of(r, "_tsDateAdded")),
+                mature: r.get("_sInitialVisibility").and_then(Value::as_str).is_some_and(|v| v != "show"),
                 updated: num_of(r, "_tsDateModified").max(num_of(r, "_tsDateAdded")),
                 checked: None,
             })
@@ -243,35 +300,91 @@ pub fn parse_gamebanana_files(json: &Value) -> Vec<ListingFile> {
         .collect()
 }
 
+/// The address of a page of `Mod/Index`.
+fn index_url(query: &ListingQuery, sort: ListingSort, page: u32) -> Result<String, String> {
+    let category = match query.fighter {
+        Some(f) => gamebanana_category(f).ok_or("No skins of this fighter")?,
+        None => GAMEBANANA_COSTUMES,
+    };
+    let search = query.search.trim();
+    let named = if search.is_empty() {
+        String::new()
+    } else {
+        // (A comma would end the word: GameBanana takes "contains,<word>".)
+        format!("&_aFilters%5BGeneric_Name%5D=contains%2C{}", ppo_mod_pack::sources::url_part(&search.replace(',', " ")))
+    };
+    let featured = if query.featured { "&_aFilters%5BGeneric_WasFeatured%5D=true" } else { "" };
+    Ok(format!(
+        "{API}/Mod/Index?_nPage={}&_nPerpage={PER_PAGE}&_aFilters%5BGeneric_Category%5D={category}{named}{featured}&_sSort={}",
+        page.max(1),
+        sort.gamebanana()
+    ))
+}
+
+async fn index_page(query: &ListingQuery, sort: ListingSort, page: u32) -> Result<ListingPage, String> {
+    let body = get(&index_url(query, sort, page)?, 4 * 1024 * 1024).await?;
+    let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    let mut page = parse_gamebanana_index(&json);
+    if query.fighter.is_none() {
+        page.items.retain(|i| i.kind.is_some());
+    }
+    Ok(page)
+}
+
+/// How many pages are asked for at once.
+const PAGES_AT_ONCE: u32 = 4;
+
+/// Every entry added since `since`, sorted here: GameBanana has no such filter, so the newest pages are read
+/// until one is older (a year of every fighter's is five).
+async fn list_since(query: &ListingQuery, since: u64) -> Result<ListingPage, String> {
+    let mut items: Vec<ListingItem> = Vec::new();
+    let mut next = 1;
+    loop {
+        // (The first page is most often enough.)
+        let count = if next == 1 { 1 } else { PAGES_AT_ONCE };
+        let pages = futures::future::try_join_all((next..next + count).map(|p| index_page(query, ListingSort::New, p))).await?;
+        next += count;
+        let more = pages.iter().all(|p| p.more && p.items.last().is_none_or(|i| i.added >= since));
+        items.extend(pages.into_iter().flat_map(|p| p.items).filter(|i| i.added >= since));
+        if !more {
+            break;
+        }
+    }
+    let mut had = std::collections::HashSet::new();
+    items.retain(|i| had.insert(i.id.clone()));
+    if query.sort == ListingSort::Popular {
+        let ids: Vec<u64> = items.iter().filter_map(|i| i.id.parse().ok()).collect();
+        let downloads = gamebanana_downloads(&ids).await?;
+        for i in &mut items {
+            i.downloads = i.id.parse().ok().and_then(|id: u64| downloads.get(&id).copied()).unwrap_or(0);
+        }
+    }
+    query.sort.sort(&mut items);
+    Ok(ListingPage { items, more: false, checked: false })
+}
+
+fn parse_downloads(json: &Value) -> HashMap<u64, u64> {
+    json.as_array().into_iter().flatten().filter_map(|r| Some((r.get("_idRow")?.as_u64()?, r.get("_nDownloadCount")?.as_u64()?))).collect()
+}
+
+/// How often each of these mods was downloaded, which the list itself no longer says.
+pub async fn gamebanana_downloads(ids: &[u64]) -> Result<HashMap<u64, u64>, String> {
+    let asked = ids.chunks(PER_PAGE as usize).map(|ids| async move {
+        let ids: Vec<String> = ids.iter().map(u64::to_string).collect();
+        let body = get(&format!("{API}/Mod/Multi?_csvRowIds={}&_csvProperties=_idRow,_nDownloadCount", ids.join(",")), 1024 * 1024).await?;
+        serde_json::from_slice(&body).map(|json| parse_downloads(&json)).map_err(|e| e.to_string())
+    });
+    Ok(futures::future::try_join_all(asked).await?.into_iter().flatten().collect())
+}
+
 impl SkinListing for Gamebanana {
-    fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>> {
-        let search = search.trim().to_owned();
+    fn list(&self, query: &ListingQuery, page: u32) -> BoxFuture<'_, Result<ListingPage, String>> {
+        let query = query.clone();
         Box::pin(async move {
-            let category = match fighter {
-                Some(f) => gamebanana_category(f).ok_or("No skins of this fighter")?,
-                None => GAMEBANANA_COSTUMES,
-            };
-            let named = if search.is_empty() {
-                String::new()
-            } else {
-                // (A comma would end the word: GameBanana takes "contains,<word>".)
-                format!("&_aFilters%5BGeneric_Name%5D=contains%2C{}", ppo_mod_pack::sources::url_part(&search.replace(',', " ")))
-            };
-            let sort = match sort {
-                ListingSort::Popular => "Generic_MostDownloaded",
-                ListingSort::New => "Generic_Newest",
-            };
-            let url = format!(
-                "{API}/Mod/Index?_nPage={}&_nPerpage={PER_PAGE}&_aFilters%5BGeneric_Category%5D={category}{named}&_sSort={sort}",
-                page.max(1)
-            );
-            let body = get(&url, 4 * 1024 * 1024).await?;
-            let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
-            let mut page = parse_gamebanana_index(&json);
-            if fighter.is_none() {
-                page.items.retain(|i| i.kind.is_some());
+            match query.since {
+                Some(since) => list_since(&query, since).await,
+                None => index_page(&query, query.sort, page).await,
             }
-            Ok(page)
         })
     }
 
@@ -357,7 +470,8 @@ mod tests {
             "_aMetadata": { "_nRecordCount": 120, "_bIsComplete": false, "_nPerpage": 30 },
             "_aRecords": [
                 { "_idRow": 247084, "_sModelName": "Mod", "_sName": "Metal Mario", "_tsDateAdded": 100,
-                  "_tsDateModified": 200, "_nLikeCount": 7, "_nDownloadCount": 900,
+                  "_tsDateModified": 200, "_tsDateUpdated": 150, "_nLikeCount": 7, "_nViewCount": 80, "_nDownloadCount": 900,
+                  "_sInitialVisibility": "warn",
                   "_aSubmitter": { "_sName": "someone" },
                   "_aSubCategory": { "_sProfileUrl": "https://gamebanana.com/mods/cats/10156" },
                   "_aPreviewMedia": { "_aImages": [
@@ -379,8 +493,80 @@ mod tests {
         assert_eq!(m.thumb.as_deref(), Some("https://images.gamebanana.com/img/ss/mods/530-90_a.jpg"));
         let shots: Vec<_> = m.shots.iter().map(|s| (s.small.rsplit('/').next().unwrap(), s.full.rsplit('/').next().unwrap())).collect();
         assert_eq!(shots, [("220-90_a.jpg", "a.jpg"), ("100-90_b.jpg", "b.jpg")]);
-        assert_eq!((m.downloads, m.likes, m.updated), (900, 7, 200));
+        assert_eq!((m.downloads, m.likes, m.views, m.added, m.refreshed, m.updated, m.mature), (900, 7, 80, 100, 150, 200, true));
+        assert!(!page.items[1].mature);
         assert_eq!(page.items[1].thumb, None, "pictures only from GameBanana's own image host");
+    }
+
+    #[test]
+    fn asks_gamebanana_for_the_sort_and_filters() {
+        let query = ListingQuery { fighter: Some(17), search: " gold, red ".into(), featured: true, ..Default::default() };
+        let url = index_url(&query, ListingSort::Liked, 2).unwrap();
+        for part in ["_nPage=2&", "Generic_Category%5D=10156&", "Generic_Name%5D=contains%2Cgold", "Generic_WasFeatured%5D=true&", "_sSort=Generic_MostLiked"] {
+            assert!(url.contains(part), "{part} in {url}");
+        }
+        let all = index_url(&ListingQuery::default(), ListingSort::default(), 1).unwrap();
+        assert!(all.ends_with("Generic_Category%5D=10131&_sSort=Generic_MostDownloaded"), "{all}");
+    }
+
+    #[test]
+    fn sorts_a_whole_list_as_the_site_does() {
+        let item = |id: &str, name: &str, n: [u64; 5]| {
+            let [downloads, likes, views, added, refreshed] = n;
+            ListingItem { id: id.into(), name: name.into(), downloads, likes, views, added, refreshed, ..Default::default() }
+        };
+        let mut items = [item("a", "beta", [3, 1, 2, 1, 9]), item("b", "Alpha", [1, 3, 1, 3, 3]), item("c", "gamma", [2, 2, 3, 2, 2])];
+        let by = [
+            (ListingSort::Popular, "acb"),
+            (ListingSort::Liked, "bca"),
+            (ListingSort::Viewed, "cab"),
+            (ListingSort::New, "bca"),
+            (ListingSort::Updated, "abc"),
+            (ListingSort::Name, "bac"),
+        ];
+        for (sort, order) in by {
+            sort.sort(&mut items);
+            assert_eq!(items.iter().map(|i| i.id.as_str()).collect::<String>(), order, "{sort:?}");
+        }
+    }
+
+    #[test]
+    fn reads_downloads() {
+        let json = json!([{ "_idRow": 5, "_nDownloadCount": 70 }, { "_idRow": 6 }]);
+        assert_eq!(parse_downloads(&json), HashMap::from([(5, 70)]));
+        assert!(parse_downloads(&json!({ "_sErrorCode": "x" })).is_empty());
+    }
+
+    /// Against GameBanana itself: `cargo test -p ppo-skins the_site_answers -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore = "asks gamebanana.com"]
+    async fn the_site_answers_every_sort_and_filter() {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        let year = now - 365 * 86400;
+        let of = |sort, featured, since| ListingQuery { sort, featured, since, ..Default::default() };
+        for sort in [ListingSort::Popular, ListingSort::Liked, ListingSort::Viewed, ListingSort::New, ListingSort::Updated, ListingSort::Name] {
+            let (whole, recent) = futures::join!(Gamebanana.list(&of(sort, false, None), 1), async {
+                let at = std::time::Instant::now();
+                (Gamebanana.list(&of(sort, false, Some(year)), 1).await, at.elapsed())
+            });
+            let (whole, (recent, took)) = (whole.unwrap(), recent);
+            let recent = recent.unwrap();
+            println!("{sort:?}: {} of the whole list, {} of the year in {took:?}, first {:?}", whole.items.len(), recent.items.len(), recent.items[0].name);
+            assert!(whole.more && !recent.more && recent.items.len() > 50);
+            assert!(recent.items.iter().all(|i| i.added >= year));
+            let key = |i: &ListingItem| match sort {
+                ListingSort::Liked => i.likes,
+                ListingSort::Viewed => i.views,
+                ListingSort::New => i.added,
+                ListingSort::Updated => i.refreshed,
+                _ => 0,
+            };
+            assert!(whole.items.windows(2).all(|w| key(&w[0]) >= key(&w[1])), "{sort:?} is the site's order too");
+        }
+        let featured = Gamebanana.list(&of(ListingSort::Popular, true, None), 1).await.unwrap();
+        assert!(!featured.items.is_empty() && !featured.more);
+        let ids: Vec<u64> = featured.items.iter().map(|i| i.id.parse().unwrap()).collect();
+        assert_eq!(gamebanana_downloads(&ids).await.unwrap().len(), ids.len());
     }
 
     #[test]

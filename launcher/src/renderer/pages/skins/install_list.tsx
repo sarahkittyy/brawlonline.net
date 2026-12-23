@@ -1,9 +1,8 @@
 import CheckIcon from "@mui/icons-material/Check";
-import NewReleasesIcon from "@mui/icons-material/NewReleasesOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import VerifiedIcon from "@mui/icons-material/Verified";
 import Button from "@mui/material/Button";
-import type { LibrarySkin, ListingItem, ListingSort } from "@skins/types";
+import type { LibrarySkin, ListingItem, ListingQuery, ListingSort } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -12,6 +11,7 @@ import { useSearchText } from "@/lib/hooks/use_search_text";
 import { CoverShots } from "./cover_shots";
 import { FighterIcon, FighterPicker } from "./fighter";
 import { InstallButton } from "./install_button";
+import { activeFilters, FiltersButton, sinceOf, SortSelect } from "./listing_filters";
 import { ListingStats } from "./listing_stats";
 import { CheckedMark, OfflineMark, UnusableMark } from "./marks";
 import { errorText } from "./refusal";
@@ -19,7 +19,8 @@ import { SearchBox } from "./search_box";
 import { SkinSwitch } from "./skin_switch";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
-import { useSkinsView } from "./skins_store";
+import type { ListingAge } from "./skins_store";
+import { NO_FILTERS, useSkinsView } from "./skins_store";
 import { sourceKey } from "./source_key";
 import { VirtualGrid } from "./virtual_grid";
 
@@ -44,9 +45,31 @@ type ListProps = {
  * list's end comes near.
  */
 export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onToggle, onError }: ListProps) => {
-  const { kind, search, sort, verifiedOnly, show } = useSkinsView();
+  const { kind, search, sort, verifiedOnly, age, featured, hideInstalled, hideMature, show } = useSkinsView();
+  const filters = { age, featured, hideInstalled, hideMature };
   const query = useSearchText(search);
-  const { items, more, checked, loading, next } = useListing({ kind, query, sort, onError });
+  const {
+    items: all,
+    more,
+    checked,
+    loading,
+    next,
+  } = useListing({ kind, search: query, sort, featured, age, onError });
+
+  /** Installed from this list: they stay in it, with their switch. */
+  const [came, setCame] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (busy.size > 0) {
+      setCame((was) => new Set([...was, ...busy]));
+    }
+  }, [busy]);
+  const items = useMemo(() => {
+    const shows = (i: ListingItem) => {
+      const key = sourceKey(i.source, i.id);
+      return !(hideMature && i.mature) && !(hideInstalled && installed.has(key) && !came.has(key));
+    };
+    return hideMature || hideInstalled ? all.filter(shows) : all;
+  }, [all, hideMature, hideInstalled, installed, came]);
 
   // (A list with no verified mod at all shows whole.)
   const verified = useMemo(() => items.filter((i) => i.checked === "verified"), [items]);
@@ -70,16 +93,7 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
       <div className={styles.filters}>
         <FighterPicker value={kind} onChange={(k) => show({ kind: k })} />
         <SearchBox value={search} onChange={(s) => show({ search: s })} />
-        <button
-          type="button"
-          className={styles.chip}
-          aria-pressed={sort === "new"}
-          onClick={() => show({ sort: sort === "new" ? "popular" : "new" })}
-          data-testid="skins-newest"
-        >
-          <NewReleasesIcon />
-          {Messages.newest()}
-        </button>
+        <SortSelect value={sort} onChange={(s) => show({ sort: s })} />
         {(checked || loading) && (
           <button
             type="button"
@@ -93,14 +107,15 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
             {Messages.verified()}
           </button>
         )}
+        <FiltersButton value={filters} onChange={show} />
       </div>
       {listed.length === 0 && loading ? (
         <Skeletons />
       ) : listed.length === 0 ? (
         <div className={styles.empty} data-testid="skins-none">
           <SearchOffIcon />
-          {(search || kind !== null) && (
-            <Button variant="outlined" onClick={() => show({ search: "", kind: null })}>
+          {(search || kind !== null || activeFilters(filters) > 0) && (
+            <Button variant="outlined" onClick={() => show({ search: "", kind: null, ...NO_FILTERS })}>
               {Messages.clear()}
             </Button>
           )}
@@ -108,7 +123,7 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
       ) : (
         <VirtualGrid
           // (Another list starts at its top.)
-          key={`${kind} ${query} ${sort} ${filtering}`}
+          key={[kind, query, sort, filtering, ...Object.values(filters)].join(" ")}
           sections={sections}
           minWidth={CARD.minWidth}
           height={cardHeight}
@@ -120,6 +135,7 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
             return (
               <ListingCard
                 item={item}
+                sort={sort}
                 badge={kind === null}
                 skins={installed.get(key)}
                 busy={busy.has(key)}
@@ -136,10 +152,10 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
   );
 };
 
-type Asked = { kind: number | null; query: string; sort: ListingSort };
+type Asked = Omit<ListingQuery, "since"> & { age: ListingAge };
 
 /** The list asked for, page by page; `next` fetches the page after, when there is one and none is on its way. */
-const useListing = ({ kind, query, sort, onError }: Asked & { onError: (message: string) => void }) => {
+const useListing = ({ kind, search, sort, featured, age, onError }: Asked & { onError: (message: string) => void }) => {
   const [state, setState] = useState({
     items: [] as ListingItem[],
     page: 0,
@@ -154,10 +170,27 @@ const useListing = ({ kind, query, sort, onError }: Asked & { onError: (message:
     (page: number) => {
       const asked = turn.current;
       setState((was) => ({ ...was, loading: true }));
-      window.launcher.skins
-        .listing(kind, query, page, sort)
+      const { listing, listingDownloads } = window.launcher.skins;
+      /** The site's list doesn't say how often a mod was downloaded: that comes after it. */
+      const tellDownloads = (items: ListingItem[]) => {
+        const unsaid = items.filter((i) => i.downloads === 0).map((i) => i.id);
+        if (unsaid.length === 0) {
+          return;
+        }
+        const tell = (told: Record<string, number>) => {
+          if (turn.current === asked) {
+            const withDownloads = (i: ListingItem) => (told[i.id] ? { ...i, downloads: told[i.id] } : i);
+            setState((was) => ({ ...was, items: was.items.map(withDownloads) }));
+          }
+        };
+        listingDownloads(unsaid)
+          .then(tell)
+          .catch(() => undefined);
+      };
+      listing({ kind, search, sort, featured, since: sinceOf(age) }, page)
         .then((p) => {
           if (turn.current === asked) {
+            tellDownloads(p.items);
             setState((was) => ({
               items:
                 page === 1 ? p.items : [...was.items, ...p.items.filter((i) => !was.items.some((w) => w.id === i.id))],
@@ -175,7 +208,7 @@ const useListing = ({ kind, query, sort, onError }: Asked & { onError: (message:
           }
         });
     },
-    [kind, query, sort, onError],
+    [kind, search, sort, featured, age, onError],
   );
 
   useEffect(() => {
@@ -196,6 +229,8 @@ const useListing = ({ kind, query, sort, onError }: Asked & { onError: (message:
 
 type CardProps = {
   item: ListingItem;
+  /** The list's: the card shows what it goes by. */
+  sort: ListingSort;
   /** Says whose skin it is. */
   badge: boolean;
   /** The library's skins of it, once installed. */
@@ -207,7 +242,7 @@ type CardProps = {
   onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
 };
 
-const ListingCard = ({ item, badge, skins, busy, isFull, onOpen, onInstall, onToggle }: CardProps) => {
+const ListingCard = ({ item, sort, badge, skins, busy, isFull, onOpen, onInstall, onToggle }: CardProps) => {
   const usable = skins?.filter(skinUsable) ?? [];
   const offline = item.checked === "offline";
   return (
@@ -234,7 +269,7 @@ const ListingCard = ({ item, badge, skins, busy, isFull, onOpen, onInstall, onTo
         </span>
         <span className={styles.author}>{item.author}</span>
         <span className={styles.cardFoot}>
-          <ListingStats item={item} />
+          <ListingStats item={item} sort={sort} />
           <span className={styles.cardAction}>
             {!skins ? (
               <InstallButton

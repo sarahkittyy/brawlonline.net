@@ -58,7 +58,11 @@ const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
   page: `https://gamebanana.com/mods/${1000 + i}`,
   downloads: 10000 - i * 250,
   likes: 30 - i,
+  views: 30000 - i * 700,
+  added: 1766000000 - i * 1000000,
+  refreshed: 1766000000 - i * 900000,
   updated: 0,
+  mature: i % 7 === 5,
   checked: i % 5 === 3 ? "offline" : "verified",
 }));
 
@@ -165,8 +169,14 @@ const stub: Partial<SkinsApi> = {
     ];
     return { key: "x", folder: "C:/skins/looked", result: { added: skins, refused: [] } };
   },
-  async listing() {
-    return { items: LISTING, more: false, checked: true };
+  async listing({ sort, featured, since }) {
+    const items = LISTING.filter((i) => i.added >= (since ?? 0) && (!featured || i.likes > 25));
+    const by = { popular: "downloads", liked: "likes", viewed: "views", new: "added", updated: "refreshed" } as const;
+    items.sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : b[by[sort]] - a[by[sort]]));
+    return { items, more: false, checked: true };
+  },
+  async listingDownloads() {
+    return {};
   },
   async cancelListing() {},
   async installListing({ source, id }) {

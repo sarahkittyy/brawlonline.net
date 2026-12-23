@@ -57,4 +57,21 @@ export const SkinsPageMessages = {
   // Reused: resetToDefault (settings), somethingWentWrong (not found page).
   resetToDefault: () => "Reset to default",
   somethingWentWrong: () => "Something went wrong.",
+  // Reused: sort (spectate).
+  sort: () => "Sort",
+  // New (card 2405): the Install list's sorts and filters.
+  mostDownloaded: () => "Most downloaded",
+  mostLiked: () => "Most liked",
+  mostViewed: () => "Most viewed",
+  recentlyUpdated: () => "Recently updated",
+  byName: () => "A–Z",
+  filters: () => "Filters",
+  added: () => "Added",
+  anyTime: () => "Any time",
+  pastMonth: () => "Past month",
+  pastQuarter: () => "Past 3 months",
+  pastYear: () => "Past year",
+  featured: () => "Featured",
+  hideInstalled: () => "Hide installed",
+  hideMature: () => "Hide mature",
 };

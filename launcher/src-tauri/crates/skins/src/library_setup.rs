@@ -16,7 +16,7 @@ use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostum
 use crate::looked;
 use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
-use crate::listing::{gamebanana_about, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
+use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::pack::DiscRead;
 use crate::portraits::portraits;
@@ -328,6 +328,16 @@ struct ListingPayload {
     page: u32,
     #[serde(default)]
     sort: ListingSort,
+    #[serde(default)]
+    featured: bool,
+    /// Only those added since (seconds since 1970).
+    #[serde(default)]
+    since: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct DownloadsPayload {
+    ids: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -975,17 +985,23 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     });
 
     let checked = Arc::new(Checked::new(&deps.website, &user_data));
-    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort }| {
+    registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, featured, since }| {
         let checked = checked.clone();
         async move {
             let fighter = match kind {
                 Some(k) => Some(u32::from(by_kind(k).ok_or_else(|| IpcError::new("Unknown fighter"))?.cosmetic)),
                 None => None,
             };
-            let mut page = Gamebanana.list(fighter, search.as_deref().unwrap_or(""), page, sort).await.map_err(IpcError::new)?;
+            let query = ListingQuery { fighter, search: search.unwrap_or_default(), sort, featured, since };
+            let mut page = Gamebanana.list(&query, page).await.map_err(IpcError::new)?;
             page.checked = checked.mark(&mut page.items, &Gamebanana).await;
             Ok(json!({ "page": page }))
         }
+    });
+
+    registry.handle(SKINS_LISTING_DOWNLOADS, |DownloadsPayload { ids }| async move {
+        let ids: Vec<u64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+        Ok(json!({ "downloads": gamebanana_downloads(&ids).await.map_err(IpcError::new)? }))
     });
 
     registry.handle(SKINS_ABOUT_MOD, |AboutPayload { id }| async move {

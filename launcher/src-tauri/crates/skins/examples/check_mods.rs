@@ -13,7 +13,7 @@ use ppo_skins::checked::{CheckedMod, CheckedMods, Standing, VERSION};
 use ppo_skins::fighters::FIGHTERS;
 use ppo_skins::library::{Library, SkinSource, CHECK_RULES};
 use ppo_skins::library_setup::{best_file, files_of};
-use ppo_skins::listing::{Gamebanana, ListingItem, ListingSort, SkinListing, MAX_DOWNLOAD};
+use ppo_skins::listing::{Gamebanana, ListingItem, ListingQuery, SkinListing, MAX_DOWNLOAD};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -121,8 +121,9 @@ async fn main() -> Result<(), String> {
         if ppo_skins::listing::gamebanana_category(f).is_none() || only.as_ref().is_some_and(|o| !o.contains(&f)) {
             continue;
         }
+        let query = ListingQuery { fighter: Some(f), ..Default::default() };
         for page in 1.. {
-            let got = tried("list", || Gamebanana.list(Some(f), "", page, ListingSort::Popular)).await?;
+            let got = tried("list", || Gamebanana.list(&query, page)).await?;
             mods.extend(got.items.into_iter().filter_map(|i| Some((i.id.parse().ok()?, i))));
             if !got.more {
                 break;

@@ -19,6 +19,7 @@ import {
   ipc_skinsLibraryRemove,
   ipc_skinsListing,
   ipc_skinsListingCancel,
+  ipc_skinsListingDownloads,
   ipc_skinsListingInstall,
   ipc_skinsListingLook,
   ipc_skinsListingProgressEvent,
@@ -157,9 +158,13 @@ const skinsApi: SkinsApi = {
   async clearCache() {
     await ipc_skinsClearCache.renderer!.trigger({});
   },
-  async listing(kind, search, page, sort) {
-    const { result } = await ipc_skinsListing.renderer!.trigger({ kind, search, page, sort });
+  async listing(query, page) {
+    const { result } = await ipc_skinsListing.renderer!.trigger({ ...query, page });
     return result.page;
+  },
+  async listingDownloads(ids) {
+    const { result } = await ipc_skinsListingDownloads.renderer!.trigger({ ids });
+    return result.downloads;
   },
   async aboutMod(id) {
     const { result } = await ipc_skinsAboutMod.renderer!.trigger({ id });

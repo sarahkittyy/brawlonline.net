@@ -1,0 +1,79 @@
+.sort {
+  flex: none;
+  height: 34px;
+}
+
+.sort fieldset {
+  border-color: var(--line-soft);
+  border-radius: 8px;
+}
+
+.sortOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.sortOption svg {
+  font-size: 18px;
+  color: var(--text-secondary);
+}
+
+.active {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--accent-primary-dark);
+}
+
+.paper {
+  margin-top: 6px;
+  padding: 12px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+}
+
+.head {
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ages {
+  display: flex;
+}
+
+.ages button {
+  flex: 1 0 auto;
+}
+
+.switches {
+  margin-top: 10px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}

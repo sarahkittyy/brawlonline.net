@@ -4,6 +4,13 @@ import { combine } from "zustand/middleware";
 
 import { PPLUS } from "./builds";
 
+/** How long ago Install's mods were added at most. */
+export type ListingAge = "any" | "month" | "quarter" | "year";
+
+/** The filters behind Install's Filters button, none of them on. */
+export const NO_FILTERS = { age: "any" as ListingAge, featured: false, hideInstalled: false, hideMature: false };
+export type ListingFilters = typeof NO_FILTERS;
+
 export type SkinsTab = "install" | "downloaded" | "textures" | "music";
 
 /** What the Skins page was showing, kept while the launcher runs: another page and back is the same list. */
@@ -22,6 +29,7 @@ export const useSkinsView = create(
       sort: "popular" as ListingSort,
       /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
+      ...NO_FILTERS,
       /** The game Downloaded's switches and the music are for, and textures are brought in for (`BrawlBuild.id`). */
       build: PPLUS.id,
       /** Downloaded's packs that are open (packs.ts `SkinPack.key`). */
@@ -31,7 +39,7 @@ export const useSkinsView = create(
   ),
 );
 
-type SkinsView = {
+type SkinsView = ListingFilters & {
   tab: SkinsTab;
   kind: number | null;
   search: string;
