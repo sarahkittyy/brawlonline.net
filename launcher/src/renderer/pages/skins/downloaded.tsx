@@ -1,7 +1,5 @@
 import { formatBytes } from "@common/disk_space";
-import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import CheckroomIcon from "@mui/icons-material/Checkroom";
-import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
 import GridViewIcon from "@mui/icons-material/GridView";
@@ -9,20 +7,19 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
-import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useMemo } from "react";
 
-import { ProgressRing } from "@/components/progress_ring/progress_ring";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
 import { BuildSelect } from "./build_select";
 import { hasFighter, isOn, PPLUS, roomFor, turnOn } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
+import { GenerateArt } from "./generate_art";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
 import { PACK_FACES, PackItem } from "./pack_item";
 import type { PackLine, SkinPack } from "./packs";
@@ -40,7 +37,6 @@ import styles from "./skins_page.module.css";
 import { useSkinsView } from "./skins_store";
 import type { PictureArt } from "./use_auto_art";
 import { useInBuild } from "./use_online";
-import { missingArt } from "./use_picture_art";
 import { splitName } from "./variant";
 import { VirtualGrid } from "./virtual_grid";
 
@@ -167,9 +163,6 @@ export const Downloaded = ({
     ) : null;
   }
 
-  const making = art.progress !== undefined && listed.some((s) => art.making[s.sha256]);
-  const percent = making ? Math.floor((art.progress ?? 0) * 100) : 0;
-  const without = listed.filter((s) => !art.making[s.sha256] && missingArt(s).length > 0);
   const game = builds.find((b) => b.id === build);
   const packItem = (pack: SkinPack, open: boolean) => (
     <PackItem
@@ -218,34 +211,7 @@ export const Downloaded = ({
           <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="skins-build" />
         )}
         <span className={styles.spacer} />
-        <Tooltip title={making ? `${Messages.generateMissing()} ${percent}%` : Messages.generateMissing()}>
-          <span className={styles.art}>
-            <span>
-              <IconButton
-                size="small"
-                className={styles.filterIcon}
-                disabled={!making && without.length === 0}
-                aria-label={making ? Messages.cancel() : Messages.generateMissing()}
-                onClick={() => (making ? art.cancelAll() : art.makeMissing(without))}
-                data-testid="skins-generate"
-              >
-                {/* (It turns until the first is made: the game has to start.) */}
-                {making && <ProgressRing value={percent || undefined} size="100%" />}
-                {making ? <CloseIcon fontSize="small" /> : <AutoFixHighIcon fontSize="small" />}
-              </IconButton>
-            </span>
-            <label className={styles.artAuto}>
-              {Messages.auto()}
-              <Switch
-                size="small"
-                checked={art.auto}
-                onChange={(_, on) => art.setAuto(on)}
-                inputProps={{ "aria-label": `${Messages.generateMissing()}: ${Messages.auto()}` }}
-                data-testid="skins-generate-auto"
-              />
-            </label>
-          </span>
-        </Tooltip>
+        <GenerateArt listed={listed} art={art} />
         {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}
         <ClearMenu skins={skins} disk={disk} onRemove={onRemove} onClearCache={onClearCache} />
         <div className={styles.seg}>

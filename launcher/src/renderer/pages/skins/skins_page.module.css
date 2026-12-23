@@ -107,16 +107,24 @@
   color: var(--text-primary) !important;
 }
 
-.filterIcon:disabled {
-  color: var(--text-dim) !important;
-}
-
 /* The button that generates missing art, and its Auto switch. */
 .art {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
+}
+
+.artButton {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-soft) !important;
+  border-radius: 8px !important;
+}
+
+/* (The ring is its outline.) */
+.artMaking {
+  border-color: transparent !important;
 }
 
 .artAuto {

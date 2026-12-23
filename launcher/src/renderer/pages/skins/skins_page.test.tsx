@@ -672,6 +672,20 @@ describe("SkinsPage", () => {
     expect(screen.getByRole("button", { name: "Generate missing art" })).toBeTruthy();
   });
 
+  it("answers a click with a tick when no art is missing", async () => {
+    skins.library.mockImplementation(async () => ({
+      skins: [skin({ hasCsp: true, hasStc: true, hasBp: true })],
+      folder: "C:/u/skins/library",
+    }));
+    library();
+    await waitFor(() => expect(items()).toHaveLength(1));
+    expect(screen.queryByTestId("skins-generate-none")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Generate missing art" }));
+    expect(screen.getByTestId("skins-generate-none")).toBeTruthy();
+    expect(skins.makePictures).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId("skins-generate-none")).toBeNull(), { timeout: 3000 });
+  });
+
   it("makes missing art by itself with Auto on, once for each skin", async () => {
     const half = skin({ sha256: "f".repeat(64), name: "Half", hasCsp: true });
     const late = skin({ sha256: "e".repeat(64), name: "Late" });
