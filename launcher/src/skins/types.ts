@@ -217,6 +217,8 @@ export type SkinsApi = {
   /** The Install list of a fighter (gmCharacterKind; null: every fighter), of the names with `search` in them, page
    * from 1. */
   listing(kind: number | null, search: string, page: number, sort: ListingSort): Promise<ListingPage>;
+  /** The page of who made a mod, on the site it is from (`id`: GameBanana's mod id). */
+  authorPage(id: string): Promise<string | null>;
   /** Downloads and checks an entry without installing it. */
   lookAtListing(item: ListingItem): Promise<LookedMod>;
   /** Installs an entry; `shas`: only these of its skins. */

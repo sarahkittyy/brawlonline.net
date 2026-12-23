@@ -317,6 +317,18 @@ pub async fn gamebanana_mod(id: u64) -> Result<(String, String, Vec<ListingFile>
     Ok((str_of(&json, "_sName"), author, parse_gamebanana_files(&json)))
 }
 
+/// The GameBanana page of the member a mod's answer names.
+fn member_page(json: &Value) -> Option<String> {
+    let id = json.pointer("/_aSubmitter/_idRow")?.as_u64()?;
+    Some(format!("https://gamebanana.com/members/{id}"))
+}
+
+/// The page of who made GameBanana's mod `id`.
+pub async fn gamebanana_author_page(id: u64) -> Result<Option<String>, String> {
+    let body = get(&format!("{API}/Mod/{id}?_csvProperties=_aSubmitter"), 1024 * 1024).await?;
+    Ok(member_page(&serde_json::from_slice(&body).map_err(|e| e.to_string())?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -360,6 +372,13 @@ mod tests {
         assert_eq!(shots, [("220-90_a.jpg", "a.jpg"), ("100-90_b.jpg", "b.jpg")]);
         assert_eq!((m.downloads, m.likes, m.updated), (900, 7, 200));
         assert_eq!(page.items[1].thumb, None, "pictures only from GameBanana's own image host");
+    }
+
+    #[test]
+    fn finds_the_authors_page() {
+        let json = json!({ "_aSubmitter": { "_idRow": 1740524, "_sName": "SJS" } });
+        assert_eq!(member_page(&json).as_deref(), Some("https://gamebanana.com/members/1740524"));
+        assert_eq!(member_page(&json!({})), None);
     }
 
     #[test]

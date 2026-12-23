@@ -1,5 +1,6 @@
 /* eslint-disable import/no-default-export */
 import {
+  ipc_skinsAuthorPage,
   ipc_skinsBuilds,
   ipc_skinsClearCache,
   ipc_skinsDisk,
@@ -121,6 +122,10 @@ const skinsApi: SkinsApi = {
   },
   async listing(kind, search, page, sort) {
     const { result } = await ipc_skinsListing.renderer!.trigger({ kind, search, page, sort });
+    return result.page;
+  },
+  async authorPage(id) {
+    const { result } = await ipc_skinsAuthorPage.renderer!.trigger({ id });
     return result.page;
   },
   async lookAtListing(item) {

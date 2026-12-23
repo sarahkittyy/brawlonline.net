@@ -106,6 +106,9 @@ const stub: Partial<SkinsApi> = {
     return { skins: 27_400_000, cache: 41_000_000 };
   },
   async clearCache() {},
+  async authorPage() {
+    return "https://gamebanana.com/members/1";
+  },
   async lookAtListing(item) {
     const skins = [
       skin(100, item.name, 0, { checks: SAFE, hasCsp: true, hasStc: true }),

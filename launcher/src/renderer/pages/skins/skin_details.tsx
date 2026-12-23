@@ -1,5 +1,4 @@
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import type { BrawlBuild, LibrarySkin, SkinPictures } from "@skins/types";
@@ -7,6 +6,7 @@ import { skinOnline, skinUsable } from "@skins/types";
 import { useState } from "react";
 
 import { hasFighter, isOn, PPLUS, skinRoom } from "./builds";
+import { Author, ModName } from "./credit";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
 import { ClientSideMark, NextStartMark, OfflineMark, UnusableMark } from "./marks";
@@ -57,7 +57,6 @@ export const SkinDetails = ({
 }: Props) => {
   const [previewing, setPreviewing] = useState(false);
   const ok = skinUsable(skin);
-  const page = pageOf(skin);
   const { mod, variant } = splitName(skin.name);
   const stills: Still[] = thumb ? [{ key: skin.sha256, small: thumb, full: thumb }] : [];
   return (
@@ -87,9 +86,11 @@ export const SkinDetails = ({
       }
     >
       <div className={styles.about}>
-        <h2 className={styles.name}>{mod}</h2>
+        <ModName name={mod} page={pageOf(skin)} />
         {variant && <div className={styles.variant}>{variant}</div>}
-        {skin.author && <div className={styles.author}>{skin.author}</div>}
+        {skin.author && (
+          <Author name={skin.author} modId={skin.source.kind === "gamebanana" ? String(skin.source.modId) : null} />
+        )}
       </div>
       <div className={styles.portraits}>
         <SkinPictureRow pictures={pictures} large={true} />
@@ -123,15 +124,6 @@ export const SkinDetails = ({
         <ClientSideMark text={true} />
       </div>
       <div className={styles.buttons}>
-        {page && (
-          <Button
-            variant="outlined"
-            startIcon={<OpenInNewIcon />}
-            onClick={() => void window.launcher.shell.openExternal(page)}
-          >
-            {Messages.openInBrowser()}
-          </Button>
-        )}
         <Button variant="outlined" color="error" startIcon={<DeleteOutlineIcon />} onClick={onRemove}>
           {Messages.remove()}
         </Button>

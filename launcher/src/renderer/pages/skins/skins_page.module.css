@@ -1242,6 +1242,27 @@
   overflow-wrap: anywhere;
 }
 
+.credit {
+  color: inherit;
+  text-decoration: none;
+}
+
+.credit:hover,
+.credit:focus-visible {
+  text-decoration: underline;
+}
+
+.creditIcon {
+  margin-left: 6px;
+  font-size: 18px;
+  vertical-align: -2px;
+  color: var(--text-dim);
+}
+
+.credit:hover .creditIcon {
+  color: inherit;
+}
+
 .about .variant {
   font-size: 15px;
   line-height: 21px;

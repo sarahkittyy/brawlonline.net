@@ -106,6 +106,8 @@ export const ipc_skinsListing = makeEndpoint.main(
   <{ page: ListingPage }>_,
 );
 
+export const ipc_skinsAuthorPage = makeEndpoint.main("skins_authorPage", <{ id: string }>_, <{ page: string | null }>_);
+
 export const ipc_skinsListingLook = makeEndpoint.main(
   "skins_listingLook",
   <{ id: string; name: string; author?: string }>_,

@@ -69,9 +69,9 @@ Clicking a card opens the skin's page in place, with a back arrow to the list.
 
 - **Left**: the viewer. It shows the costume in 3D in its idle animation: drag to turn, a pause button and a turn
   button. Under it is a strip with the 3D view first, then the site's screenshots.
-- **Right**: the name, the author, the likes, Install and Open in your browser. Under them is the list of the
-  mod's costumes, each with its render and its verdict: the person icon, the globe, or the block icon with
-  "Can't be used with this fighter."
+- **Right**: the name (a link to the mod's page, with the open icon beside it), the author (a link to theirs), the
+  likes and Install. Under them is the list of the mod's costumes, each with its render and its verdict: the person
+  icon, the globe, or the block icon with "Can't be used with this fighter."
 
 To show 3D and verdicts before Install, the page needs a costume's bytes, not the whole archive. The curator idea
 in research/09-skins.md §12 applies here. Read the zip's central directory with an HTTP Range request

@@ -1,6 +1,5 @@
 import CheckIcon from "@mui/icons-material/Check";
 import DownloadIcon from "@mui/icons-material/Download";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -12,6 +11,7 @@ import { skinOnline, skinUsable } from "@skins/types";
 import { useEffect, useMemo, useState } from "react";
 
 import { PPLUS, skinRoom } from "./builds";
+import { Author, ModName } from "./credit";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
 import { InstallButton } from "./install_button";
@@ -94,8 +94,8 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }
       }
     >
       <div className={styles.about}>
-        <h2 className={styles.name}>{item.name}</h2>
-        <div className={styles.author}>{item.author}</div>
+        <ModName name={item.name} page={item.page} />
+        <Author name={item.author} modId={item.id} />
         <ListingStats item={item} />
       </div>
       <div className={styles.buttons}>
@@ -111,15 +111,6 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }
             disabled={looked !== null && skins.length === 0}
             onClick={() => onInstall()}
           />
-        )}
-        {item.page && (
-          <Button
-            variant="outlined"
-            startIcon={<OpenInNewIcon />}
-            onClick={() => void window.launcher.shell.openExternal(item.page)}
-          >
-            {Messages.openInBrowser()}
-          </Button>
         )}
       </div>
       <div className={styles.facts}>

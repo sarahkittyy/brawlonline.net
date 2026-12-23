@@ -50,7 +50,7 @@ const LISTING: ListingPage = {
   checked: false,
 };
 
-const { skins, openExternal, showOpenDialog } = vi.hoisted(() => {
+const { skins, showOpenDialog } = vi.hoisted(() => {
   const skins = {
     library: vi.fn(),
     enableSkin: vi.fn(),
@@ -70,6 +70,7 @@ const { skins, openExternal, showOpenDialog } = vi.hoisted(() => {
     disk: vi.fn(),
     clearCache: vi.fn(),
     lookAtListing: vi.fn(),
+    authorPage: vi.fn(),
     preview: vi.fn(),
     stopPreview: vi.fn(),
     hdTextures: vi.fn(),
@@ -77,15 +78,13 @@ const { skins, openExternal, showOpenDialog } = vi.hoisted(() => {
     hdTexturesState: vi.fn(),
     texturePacks: vi.fn(),
   };
-  const openExternal = vi.fn(async (_url: string) => undefined);
   const showOpenDialog = vi.fn();
   (window as any).launcher = {
     skins,
     common: { showOpenDialog },
-    shell: { openExternal },
     utils: { getFilePath: (f: File) => `C:/skins/${f.name}` },
   };
-  return { skins, openExternal, showOpenDialog };
+  return { skins, showOpenDialog };
 });
 
 let progressHandler: ((source: string, id: string, progress: number | null) => void) | null = null;
@@ -111,6 +110,7 @@ beforeEach(() => {
     lib = lib.filter((s) => !shas.includes(s.sha256));
     return { skins: lib, folder: "C:/u/skins/library" };
   });
+  skins.authorPage.mockImplementation(async (id: string) => `https://gamebanana.com/members/of-${id}`);
   skins.disk.mockImplementation(async () => ({ skins: 2_000_000, cache: 30_000_000 }));
   skins.clearCache.mockImplementation(async () => undefined);
   skins.skinPictures.mockImplementation(async (shas: string[]) =>
@@ -421,8 +421,14 @@ describe("SkinsPage", () => {
     await waitFor(() =>
       expect(skins.skinPictures).toHaveBeenCalledWith([safe.sha256, other.sha256], "gamebanana-247084-1"),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open in your browser" }));
-    expect(openExternal).toHaveBeenCalledWith("https://gamebanana.com/mods/247084");
+    // Its name goes to its page, its author's to theirs.
+    const details = within(screen.getByTestId("listing-details"));
+    expect(details.getByRole("link", { name: "Gold Mario" }).getAttribute("href")).toBe(
+      "https://gamebanana.com/mods/247084",
+    );
+    expect((await details.findByRole("link", { name: "someone" })).getAttribute("href")).toBe(
+      "https://gamebanana.com/members/of-247084",
+    );
     // One of the two.
     fireEvent.click(within(costumes[1]).getByRole("button", { name: "Install" }));
     await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], [other.sha256]));
