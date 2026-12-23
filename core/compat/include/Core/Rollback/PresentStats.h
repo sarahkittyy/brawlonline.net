@@ -40,8 +40,4 @@ inline void TagDisplayedFrame(s64 pass_frame, s64 picture_frame, s64 picture_con
 {
   g_displayed_tag = {pass_frame, picture_frame, picture_confirmed, after_resimulation};
 }
-// Subframe visual corrections are Dolphin's (Engine::SubframeCorrectionAllowed is false elsewhere).
-inline void TagSubframeCorrection(s64, s64)
-{
-}
 }  // namespace Rollback::PresentStats

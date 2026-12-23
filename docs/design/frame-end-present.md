@@ -63,46 +63,6 @@ recomp): the old flow presents picture N ~1.7 ms after frame N+1's controller re
   `WiiHostDecodeRead`); not for a Wii controller read at the pad thread's pass (a real Wii Remote, EmissaryRecomp's),
   before the wait (`EngineProfileFrames`).
 
-## A wrong picture corrected in the same frame
-
-PR #97 (AlephZeroChill), merged 2026-12-22. Dolphin online, on a display of 115 Hz or more. An opponent's input that
-comes after its frame was shown used to leave that frame's wrong picture up for the whole 16.7 ms: the rollback ran at
-the end of the loop top's wait, just in time for the next frame, and only the next picture was right. Now, when the
-input comes during the wait and there is time (the frames to re-run at their measured cost, plus about 4 ms), the wait
-ends at once, the rollback runs up to the current frame without going on to the next
-(`gekko_update_rollback_only`), the current frame is shown again, corrected, at its token, and the wait goes on.
-
-- **The game is the same.** The same frames run with the same inputs at the same delay, and the next frame keeps its
-  time; it has no rollback left to do. One correction a frame at most: an input that comes after it waits for the end
-  of the wait, as before. Replays, clips, sound and the frame dump do not see it.
-- **When it is on** (`PresentStats::SubframeCorrectionAllowed`): the frame-end present shows, no clip is being
-  rendered, and the render window's display runs at 115 Hz or more (`RenderWidget` gives its rate; with no rate known,
-  as in DolphinNoGUI, V-Sync must be off). At 60 Hz there is no refresh for it, and the swap could block. There is no
-  setting. EmissaryRecomp does not have it: its engine leaves `Engine::SubframeCorrectionAllowed` false.
-- **The brake** (`PresentStats::SubframeBrake`). A correction the video thread reaches 6 ms late is dropped, which
-  costs nothing: the next picture is right, as before. A PC whose pictures suffer from corrections pauses them: three
-  stalls in two seconds in which one took 9 ms to show or the picture right after one was skipped for a backlog. The first pause is 5 s, the next ones twice the last, up to a minute; a minute
-  without one, or a new match, starts over. As the PR had it, any skipped picture counted and the third switched the
-  corrections off until Dolphin was started again, which quiet matches reached after 7 to 70 s.
-- **In the log**: whether they are on at each match's start and why, each pause, and in the "gprb net" lines how many
-  there were. A correction counts as the rollback it is (the rollbacks, their depth, a late frame after one), and not
-  as one more frame for the FPS counter.
-
-Measured 2026-12-22 (9800X3D, 240 Hz LG windowed, D3D11, 110 ms link with 4 ms jitter, delay 2; one player with the
-corrections, the other without, in the same match):
-
-| | opponent's press on screen, p50 | wrong picture on screen, per second | corrected rollbacks |
-|---|---|---|---|
-| DolphinNoGUI, four 75 s matches | 75.7-78.3 ms, without 82.5-84.3 | 108-117 ms, without 172-207 | 382-483 of 841-894 |
-| DolphinNoGUI, 4 min | 75.7 ms, without 82.2 | 130 ms, without 204 | 1499 of 2822 |
-| Dolphin.exe, V-Sync on, 240 Hz | 75.7 ms, without 82.1 | 117 ms, without 205 | 359 of 670 |
-| emulated 144 Hz V-Sync | 71.1 ms, without 80.8 | 91 ms, without 194 | 574 of 733 |
-
-A player's own presses showed as soon as before (within 1 ms), and pictures more than 25 ms apart were as many (54
-with, 50 without, over the first five matches). With 5 or 8 ms more GPU time per picture the corrections are paused most of the time.
-At a delay with few rollbacks (the automatic ones, on most links) there is little to correct. Not tested: G-Sync and
-FreeSync, fullscreen, macOS, Linux, 3-4 players.
-
 ## Versions
 
 - `Replay::SIM_VERSION` 4 (`SIM_VERSION_FRAME_END`): every new game is written as 4. A replay of 3 or less plays as
@@ -118,7 +78,6 @@ FreeSync, fullscreen, macOS, Linux, 3-4 players.
   it for every replay, older ones included.
 - `PPR_FRAME_END_PACING=0` (Dolphin): the old pacing and present with the new simulation (an A/B inside one match).
 - `BRAWL_EARLY_PRESENT=0`, `BRAWL_LOOPTOP_PACING=0` (the recomp, PR #27).
-- `PPR_SUBFRAME_VISUAL=0` (Dolphin): no corrected pictures within a frame; `=1`: on any display.
 - `PPR_FRAME_END_TRACE=<file>` (Dolphin): S/T/P lines (SI reads, loop tops, presents with their kind).
 
 ## Measured (9800X3D, 240 Hz LG windowed, 2026-11-30)

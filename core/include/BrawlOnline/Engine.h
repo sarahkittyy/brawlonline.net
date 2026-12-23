@@ -232,15 +232,6 @@ public:
   // whether it paced there (the session then reads the local controller again after it); false for
   // an engine that paces its loop top itself (EmissaryRecomp's RunLoop, before the session's hook).
   virtual bool PaceLoopTop() { return false; }
-  // Subframe visual corrections: while PacedSleepLead is called inside the loop-top sleep, the
-  // target host time the sleep is waiting for; whether the host display/VSync setup can present a
-  // second corrected picture inside the current 59.94 Hz field without stalling; and marking the
-  // final pass of a rollback-only correction burst so its frame-end token presents immediately.
-  virtual std::optional<TimePoint> PacedSleepTarget() const { return std::nullopt; }
-  virtual bool SubframeCorrectionAllowed() const { return false; }
-  virtual void SetSubframeCorrectionPass(bool /*on*/) {}
-  // A match starts: what an earlier one found too slow for corrections is forgotten.
-  virtual void StartSubframeCorrections() {}
 
   // ---- A search of several games (docs/design/game-switch.md §4.3) ----
 

@@ -234,8 +234,6 @@ public:
   // while a network session runs.
   using PacedSleepLead = DT (*)();
   void SetPacedSleepLead(PacedSleepLead lead) { m_paced_sleep_lead = lead; }
-  // The sleep's target host time while inside PacedSleepUntil (CPU thread); empty otherwise.
-  std::optional<TimePoint> PacedSleepTarget() const { return m_paced_sleep_target; }
   // Every throttle sleep ends `reserve` before its target, so the CPU thread runs that far ahead
   // of schedule. A whole-machine session sets it to a rollback's expected time: the CPU then comes
   // to the frame's boundary that early, and the session's boundary sleep has that time for a
@@ -376,7 +374,6 @@ private:
 
   std::atomic<bool> m_pace_on{false};  // SetPresentPacing
   PacedSleepLead m_paced_sleep_lead = nullptr;
-  std::optional<TimePoint> m_paced_sleep_target;
   std::atomic<DT> m_throttle_reserve{DT{}};  // SetThrottleReserve
 
   s64 m_throttle_reference_cycle = 0;

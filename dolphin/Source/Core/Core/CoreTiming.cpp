@@ -813,8 +813,6 @@ TimePoint CoreTimingManager::PacedSleepUntil(TimePoint target)
   // what a 1 ms OS sleep may overshoot, go to SleepUntil as one sleep, as without a lead.
   constexpr auto PACED_SLEEP_SLICE = std::chrono::milliseconds(1);
   constexpr auto PACED_SLEEP_FINAL = std::chrono::milliseconds(3);
-  m_paced_sleep_target = target;
-  Common::ScopeGuard clear_target{[&] { m_paced_sleep_target.reset(); }};
   for (;;)
   {
     const TimePoint wake = target - m_paced_sleep_lead();
