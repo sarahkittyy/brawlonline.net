@@ -14,4 +14,5 @@ namespace Config
 {
 extern const Info<std::string> MAIN_GPU_DETERMINISM_MODE;
 extern const Info<bool> MAIN_CUSTOM_RTC_ENABLE;
+extern const Info<float> MAIN_EMULATION_SPEED;
 }  // namespace Config
