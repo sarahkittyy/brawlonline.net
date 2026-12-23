@@ -32,7 +32,8 @@ account per Discord account: connecting a Discord account that another account h
 it), as Twitch's does. Coins never move with it.
 
 Profiles show the connected Discord account. A username typed before Discord could be connected
-(`profiles.discord`) is still shown until its player connects; connecting empties it, so disconnecting leaves no
+(`profiles.discord`) is still shown until its player connects, with "(unverified)" in the logo's
+tooltip (`unverified: true` in the profile's `socials`); connecting empties it, so disconnecting leaves no
 Discord on the profile. (Twitch differs: a typed handle is never shown.) `pp-admin user clear-socials` removes the
 connection with the rest, as Twitch's.
 

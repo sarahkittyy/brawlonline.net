@@ -449,12 +449,15 @@ const CountryRow = ({
   );
 };
 
-/** The social media accounts set, one logo each: a page opens in the browser; Discord's username is copied. */
+/**
+ * The social media accounts set, one logo each: a page opens in the browser; Discord's username is copied. One typed
+ * before Discord could be connected is marked unverified in the tooltip.
+ */
 const SocialsRow = ({ socials, onCopyText }: { socials: ProfileSocial[]; onCopyText?: (text: string) => void }) => (
   <div className={styles.socials} data-testid="profile-socials">
     {socials.map((s) => {
       const name = SOCIAL_PLATFORMS.find((p) => p.platform === s.platform)?.name ?? s.platform;
-      const label = `${name}: ${s.display}`;
+      const label = `${name}: ${s.display}${s.unverified ? ` ${Messages.unverified()}` : ""}`;
       return (
         <Tooltip key={s.platform} title={s.url ? label : `${label} · ${Messages.clickToCopy()}`}>
           <IconButton

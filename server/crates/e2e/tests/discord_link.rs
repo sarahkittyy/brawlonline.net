@@ -77,12 +77,15 @@ async fn fake_discord() -> (String, Shared) {
     (format!("http://{addr}"), seen)
 }
 
-/// The Discord username `uid`'s profile shows, null for none.
+/// The Discord username `uid`'s profile shows (" (unverified)" after a typed one), null for none.
 async fn shown(stack: &Stack, uid: &str) -> Value {
     let (st, p) = stack.get(&format!("/v1/profiles/{uid}"), None).await;
     assert_eq!(st, 200, "{p}");
     let socials = p["socials"].as_array().unwrap();
-    socials.iter().find(|s| s["platform"] == "discord").map_or(Value::Null, |s| s["handle"].clone())
+    socials.iter().find(|s| s["platform"] == "discord").map_or(Value::Null, |s| {
+        let unverified = if s["unverified"] == true { " (unverified)" } else { "" };
+        json!(format!("{}{unverified}", s["handle"].as_str().unwrap()))
+    })
 }
 
 /// A fresh connect's `state` for `session`.
@@ -138,7 +141,7 @@ async fn a_player_connects_their_discord_account() {
     assert_eq!(stack.get("/v1/me/discord", Some(&session)).await.1["linked"], Value::Null);
     let (st, _) = stack.delete("/v1/me/discord", Some(&session)).await;
     assert_eq!(st, 204);
-    assert_eq!(shown(&stack, &user.uid).await, "typed.knux", "not connected: the typed username stays");
+    assert_eq!(shown(&stack, &user.uid).await, "typed.knux (unverified)", "not connected: the typed username stays");
 
     // Discord sends the player back with the code: connected, once, the token revoked.
     let (st, text) = callback(&stack, &state, "good", "").await;

@@ -31,6 +31,7 @@ export const ProfileMessages = {
   searchCountries: () => "Search countries",
   noCountry: () => "No country",
   noCountryMatch: (q: string) => `No country matches "${q}".`,
+  unverified: () => "(unverified)",
   clickToCopy: () => "click to copy",
   discordCopied: (name: string) => `Copied Discord username ${name}`,
   couldNotLoad: () => "Couldn't load this profile. Try again later.",

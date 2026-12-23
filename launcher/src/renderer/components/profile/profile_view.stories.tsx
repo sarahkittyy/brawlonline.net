@@ -253,6 +253,30 @@ export const Editing = () => (
   </Connections>
 );
 
+const TYPED_DISCORD: PlayerProfile["socials"] = [
+  { platform: "discord", handle: "sonder", display: "sonder", url: null, unverified: true },
+];
+
+/** A Discord username typed before Discord could be connected: the logo's tooltip says it is unverified. */
+export const TypedDiscord = () => (
+  <Frame>
+    <ProfileView profile={{ ...gold, socials: TYPED_DISCORD }} actions={<Buttons />} onCopyLink={() => undefined} />
+  </Frame>
+);
+
+/** Edit mode with a typed Discord username: the row is Connect account, as with none. */
+export const EditingTypedDiscord = () => (
+  <Connections>
+    <Frame>
+      <ProfileView
+        profile={{ ...gold, mains: ["marth"], country: null, socials: TYPED_DISCORD }}
+        editing={{ rename: async () => undefined, save: async () => undefined }}
+        onCopyLink={() => undefined}
+      />
+    </Frame>
+  </Connections>
+);
+
 /** Edit mode with Twitch and Discord connected. */
 export const EditingConnected = () => (
   <Connections

@@ -269,7 +269,10 @@ describe("profile edit mode", () => {
   it("connects Discord as Twitch; a username typed before stays on the profile until then", async () => {
     twitch = { available: false, linked: null, handle: null };
     discord = { available: true, linked: null };
-    stored = { ...base, socials: [{ platform: "discord", handle: "typed", display: "typed", url: null }] };
+    stored = {
+      ...base,
+      socials: [{ platform: "discord", handle: "typed", display: "typed", url: null, unverified: true }],
+    };
     const view = open();
     fireEvent.click(await view.findByTestId("profile-edit"));
     expect(view.queryByTestId("social-input-discord")).toBeNull();
@@ -278,7 +281,7 @@ describe("profile edit mode", () => {
     // Leaving edit mode without connecting: nothing saved, the typed username still there.
     fireEvent.click(view.getByTestId("profile-edit"));
     const row = await view.findByTestId("profile-socials");
-    expect(row.querySelector("button")!.getAttribute("aria-label")).toBe("Discord: typed");
+    expect(row.querySelector("button")!.getAttribute("aria-label")).toBe("Discord: typed (unverified)");
     expect(updateProfile).not.toHaveBeenCalled();
     fireEvent.click(view.getByTestId("profile-edit"));
     fireEvent.click(await view.findByTestId("discord-connect"));

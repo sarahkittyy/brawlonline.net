@@ -200,6 +200,8 @@ export type ProfileSocial = {
   display: string;
   /** The account's page; null for Discord. */
   url: string | null;
+  /** A Discord username that was typed, not connected (absent: connected, another platform, or an older server). */
+  unverified?: boolean;
 };
 
 /**

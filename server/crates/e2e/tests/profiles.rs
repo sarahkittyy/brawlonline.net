@@ -232,7 +232,7 @@ async fn players_set_their_mains_country_and_socials() {
     assert_eq!(
         p["socials"],
         json!([
-            {"platform": "discord", "handle": "sarahkittyy", "display": "sarahkittyy", "url": null},
+            {"platform": "discord", "handle": "sarahkittyy", "display": "sarahkittyy", "url": null, "unverified": true},
             {"platform": "youtube", "handle": "@sarah", "display": "@sarah", "url": "https://youtube.com/@sarah"},
         ])
     );

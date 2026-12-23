@@ -167,11 +167,21 @@ pub struct Social {
     pub display: String,
     /// The account's page; null for Discord (a username, not a page).
     pub url: Option<String>,
+    /// A Discord username that was typed, not connected (anyone can type anyone's): the logo's
+    /// tooltip says so. Sent only when true.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unverified: bool,
 }
 
 impl Social {
     fn of(platform: Platform, handle: String) -> Social {
-        Social { platform: platform.key(), display: platform.display(&handle), url: platform.url(&handle), handle }
+        Social {
+            platform: platform.key(),
+            display: platform.display(&handle),
+            url: platform.url(&handle),
+            handle,
+            unverified: false,
+        }
     }
 }
 
@@ -514,23 +524,29 @@ pub async fn socials_of(pool: &PgPool, uid: Uuid) -> sqlx::Result<Vec<Social>> {
 /// The stored handles as a profile shows them. Twitch is the connected account only
 /// (docs/design/twitch-live.md): anyone can type anyone's handle, so a typed one is kept only as
 /// the launcher's hint to connect and never shown. Discord is the connected account too
-/// ([`crate::discord_link`]), else the username typed before it could be connected: that one stays
-/// until its player connects.
+/// ([`crate::discord_link`]), else the username typed before it could be connected: that one stays,
+/// [`Social::unverified`], until its player connects.
 async fn shown_socials(pool: &PgPool, uid: Uuid, mut handles: [Option<String>; 6]) -> sqlx::Result<Vec<Social>> {
     if let Some(i) = Platform::ALL.iter().position(|p| *p == Platform::Twitch) {
         handles[i] =
             sqlx::query_scalar("SELECT login FROM twitch_links WHERE uid = $1").bind(uid).fetch_optional(pool).await?;
     }
+    let mut discord_linked = false;
     if let Some(i) = Platform::ALL.iter().position(|p| *p == Platform::Discord) {
         let linked: Option<String> = sqlx::query_scalar("SELECT username FROM discord_links WHERE uid = $1")
             .bind(uid)
             .fetch_optional(pool)
             .await?;
-        if linked.is_some() {
+        discord_linked = linked.is_some();
+        if discord_linked {
             handles[i] = linked;
         }
     }
-    Ok(Platform::ALL.into_iter().zip(handles).filter_map(|(p, h)| Some(Social::of(p, h?))).collect())
+    let shown = Platform::ALL.into_iter().zip(handles).filter_map(|(p, h)| {
+        let unverified = p == Platform::Discord && !discord_linked;
+        Some(Social { unverified, ..Social::of(p, h?) })
+    });
+    Ok(shown.collect())
 }
 
 /// The body of `PUT /v1/me/profile`. `country: null` removes the country; a missing field is left
@@ -998,7 +1014,8 @@ fn socials_html(p: &Profile) -> String {
                 "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"{}\"/></svg>",
                 social_icon_path(platform)
             );
-            let label = esc(&format!("{}: {}", platform.name(), s.display));
+            let unverified = if s.unverified { " (unverified)" } else { "" };
+            let label = esc(&format!("{}: {}{unverified}", platform.name(), s.display));
             Some(match &s.url {
                 Some(url) => format!(
                     "<li><a href=\"{}\" title=\"{label}\" aria-label=\"{label}\" rel=\"me nofollow noopener\">{icon}</a></li>",
@@ -1172,7 +1189,7 @@ mod tests {
         p.mains = vec!["marth".into(), "random".into()];
         p.country = Some("gb-eng".into());
         p.socials = vec![
-            Social::of(Platform::Discord, "sarah<kitty>".into()),
+            Social { unverified: true, ..Social::of(Platform::Discord, "sarah<kitty>".into()) },
             Social::of(Platform::Twitch, "sarahkitty".into()),
         ];
         let html = page_html(&p, "");
@@ -1186,6 +1203,7 @@ mod tests {
         assert!(html.find("class=\"code\"").unwrap() < html.find("class=\"country\"").unwrap());
         assert!(html.contains("<h2>Socials</h2>"));
         assert!(html.contains("<a href=\"https://twitch.tv/sarahkitty\" title=\"Twitch: @sarahkitty\""));
+        assert!(html.contains("title=\"Discord: sarah&lt;kitty&gt; (unverified)\""), "{html}");
         assert!(html.contains("<span>sarah&lt;kitty&gt;</span>"));
     }
 
