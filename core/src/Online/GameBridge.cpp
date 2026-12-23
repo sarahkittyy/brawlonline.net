@@ -1459,6 +1459,29 @@ void Record(u32 seq, u8 cmd, const std::string& request, const Response* respons
   }
 }
 
+// The session is over because the other player is gone, as `ms` reads it.
+bool PeerGone(const Client::MatchState& ms)
+{
+  const auto d = ms.session.detail.find("disconnected");
+  return ms.handoff == "started" && d != ms.session.detail.end() && d->second.is<bool>() &&
+         d->second.get<bool>();
+}
+
+// Tells Ranked how the session ended without this player leaving: aborted for its match quality,
+// or the opponent gone. Before every Client::Cleanup of a session that ended so: Ranked takes a
+// cleanup of a set nobody left yet as this player's own leave. The network thread can end the
+// session between a frame's SyncSession and its Service, and then the GET_MATCH_STATE cleanup came
+// first and reported "left" for the player who had stayed (bug report #983). Ranked takes the
+// first end of a set and ignores the rest.
+void TellRankedPeerGone(const Gprb::Session::Lobby& lobby)
+{
+  if (lobby.quality_aborted)
+    Ranked::OnQualityAbort(lobby.quality_cause, lobby.early);
+  else if (!GameSetup::LostLinkEndsPingCheck())
+    // (Ranked's ping check can end the set as declined instead: GET_MATCH_STATE.)
+    Ranked::OnPeerGone(lobby.early);
+}
+
 void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
 {
   const u32 wr = R32(guard, mailbox + MB_REQ_WRITE);
@@ -1612,12 +1635,11 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
       // Slippi: the next GET_MATCH_STATE after the peer left or timed out cleans up and reads
       // as IDLE (EXI_DeviceSlippi.cpp handleConnectionCleanup); the CSS goes back to its idle
       // prompt without an error (docs/backend-design.md 5.6).
-      const auto d = ms.session.detail.find("disconnected");
-      if (ms.handoff == "started" && d != ms.session.detail.end() && d->second.is<bool>() &&
-          d->second.get<bool>())
+      if (PeerGone(ms))
       {
         NOTICE_LOG_FMT(NETPLAY, "GameBridge: the opponent is gone ({}); cleaning up",
                        ms.session.error);
+        TellRankedPeerGone(Gprb::Session::GetLobby());
         Client::Cleanup();
         ms = Client::GetMatchState();
       }
@@ -1639,6 +1661,9 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
       // The game left the online CSS (or cancelled): the match's chat ends too. Not on the other
       // Cleanups: after a ranked set, the players can still say gg (docs/chat-protocol.md §2).
       Chat::LeaveMatchGroup();
+      // (The opponent left first, this frame: their leave, not this player's.)
+      if (PeerGone(Client::GetMatchState()))
+        TellRankedPeerGone(Gprb::Session::GetLobby());
       Client::Cleanup();
       break;
     case CMD_FETCH_CODE_SUGGESTION:
@@ -2839,7 +2864,19 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     }
   }
 
-  const Gprb::Session::Lobby lobby = Gprb::Session::GetLobby();
+  Gprb::Session::Lobby lobby = Gprb::Session::GetLobby();
+  // Tests (PPR_TEST_LATE_PEER_GONE=1): the opponent's leave is seen here a frame late, as when it
+  // arrives between this read and the frame's Service (bug report #983).
+  static const bool s_test_late_gone = std::getenv("PPR_TEST_LATE_PEER_GONE") != nullptr;
+  static bool s_test_gone_before = false;
+  if (s_test_late_gone)
+  {
+    const bool gone = lobby.disconnected;
+    lobby.disconnected = gone && s_test_gone_before;
+    if (gone && !s_test_gone_before)
+      WARN_LOG_FMT(NETPLAY, "GameBridge: PPR_TEST_LATE_PEER_GONE: the leave is seen next frame");
+    s_test_gone_before = gone;
+  }
   std::vector<std::string> names(SESSION_PLAYERS), codes(SESSION_PLAYERS);
   std::string peer_name;
   s_port_names = {};
@@ -2952,13 +2989,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
       // message); the set is void, or the loss of the player whose own PC or connection it was.
       OSD::AddMessage(Gprb::Session::QUALITY_ABORT_TEXT, 15000, OSD::Color::RED);
       Chat::AddNotice(Gprb::Session::QUALITY_ABORT_TEXT);
-      Ranked::OnQualityAbort(lobby.quality_cause, lobby.early);
     }
-    else if (!GameSetup::LostLinkEndsPingCheck())
-    {
-      // (Ranked's ping check can end the set as declined instead: GET_MATCH_STATE.)
-      Ranked::OnPeerGone(lobby.early);
-    }
+    TellRankedPeerGone(lobby);
     s_hud_wait = s_was_in_match ? HUD_WAIT_FRAMES : -1;
   }
   if (s_hud_wait >= 0)
