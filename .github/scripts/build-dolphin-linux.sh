@@ -63,13 +63,16 @@ ccache -z >/dev/null
 echo "stack limit: $(ulimit -s) (hard $(ulimit -H -s)); memory: $(free -g | awk '/Mem/{print $2" GB, "$7" GB available"}')"
 ulimit -s unlimited 2>/dev/null || ulimit -s "$(ulimit -H -s)" 2>/dev/null || true
 echo "stack limit: $(ulimit -s)"
-build_dolphin() { nice -n 19 ionice -c 3 cmake --build "$build" --parallel "$1" --target project-plus-dolphin dolphin-tool; }
+# (-k 0: a file that does not compile doesn't stop the others, so one run names every error.)
+build_dolphin() { nice -n 19 ionice -c 3 cmake --build "$build" --parallel "$1" --target project-plus-dolphin dolphin-tool -- -k 0; }
 # A compiler crash under parallel load (seen on an unstable build machine) shouldn't fail the
-# whole job: the build is incremental, so it is resumed a few times with fewer jobs.
+# whole job: the build is incremental, so it is resumed a few times with fewer jobs
+# (DOLPHIN_BUILD_TRIES in all; `staging.py linux test` tries once).
+tries="${DOLPHIN_BUILD_TRIES:-6}"
 attempt=1
 until build_dolphin "$jobs"; do
   attempt=$((attempt + 1))
-  [ "$attempt" -le 6 ] || { echo "Dolphin build failed 6 times" >&2; exit 1; }
+  [ "$attempt" -le "$tries" ] || { echo "Dolphin build failed $tries time(s)" >&2; exit 1; }
   jobs=$(( jobs > 4 ? jobs * 2 / 3 : jobs ))
   echo "::warning::Dolphin build failed; retry $attempt with $jobs jobs"
 done

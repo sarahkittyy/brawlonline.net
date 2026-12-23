@@ -189,9 +189,10 @@ engine a client plays with is its profile's Settings > Game "Play Project+ with"
 
 The panel's Tests section runs CI's tests on `main` ("CI's tests before a push" below): Linux,
 Windows, or Test both. Each row shows the last run's commit, passed or failed, how far behind
-`main` it is, and the failed steps with their first failed tests. Ship's Push launcher line says
-whether both passed on the commit it would push, with a Run tests button, and the push's confirm
-says so when they did not. Tests count as builds there: one at a time, never beside a build.
+`main` it is, and the failed steps with their first failed tests. Ship's Push launcher and Push
+both are locked until both passed on exactly the commit they would push; the line beside them says
+what is missing, with a Run tests button. Tests count as builds there: one at a time, never beside
+a build.
 
 ## CI's tests before a push
 
@@ -211,6 +212,13 @@ them too (docs/ci.md, "Launcher tests").
   `package-lock.json` changed, `npm run typecheck`, `npm run build`, `npm test`, and the launcher
   crates' `cargo-nextest run --workspace --locked --profile ci` with `TZ=America/New_York`, target
   folder `~/brawl-ci-tests/target`.
+  Last, Dolphin's Linux build with the job's own `.github/scripts/build-dolphin-linux.sh`, since GCC
+  refuses code that MSVC and Apple's clang take (a missing `<utility>` stopped launcher 0.2.65's CI):
+  a shallow checkout of the commit with its submodules in `~/brawl-ci-tests/dolphin-src`, build tree
+  and ccache in `~/brawl-ci-tests/ci-cache`. It is skipped when `dolphin/` and `core/` are those of
+  the last build that passed (`run/staging/tests/linux-dolphin.json`), and otherwise compiles only
+  what changed; the first one takes about 20 minutes. The distro needs the packages of `client.yml`'s
+  "Build packages" step.
 - **Windows** (`win test`): the `windows-tests` job (CI runs it only when `CLIENT_WINDOWS_TESTS` is
   `true`, so otherwise this is where they run): the commit in `run/staging/src` (as `win build`),
   `npm ci` when needed, then `cargo-nextest run --workspace --locked --profile ci` with the dev

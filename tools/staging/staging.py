@@ -2136,7 +2136,8 @@ def mac_reset(args: argparse.Namespace) -> None:
 #   linux  the `linux` job's "Launcher checks and tests" (npm typecheck, the page's build, vitest) and its
 #          "Rust tests" (cargo-nextest --profile ci, TZ America/New_York), in the WSL distro config.json
 #          `linux_distro` names (default BrawlTauriLinux: Ubuntu 24.04 with Node 24, rustup and WebKitGTK's
-#          headers), on the commit's files in ~/brawl-ci-tests/src there.
+#          headers), on the commit's files in ~/brawl-ci-tests/src there; then its "Dolphin" step (GCC refuses
+#          code MSVC takes: launcher 0.2.65), when Dolphin's sources changed since they last built (linux_dolphin).
 #   win    the `windows-tests` job (CI runs it only when CLIENT_WINDOWS_TESTS is "true"; otherwise this is
 #          the only place they run): cargo-nextest --profile ci in the staging worktree, target folder
 #          run/staging/test-target; then the server's e2e tests, which no CI job runs (server_e2e).
@@ -2154,6 +2155,8 @@ FAILED_LINE = {
     "nextest": re.compile(r"^\s*(?:TRY \d+ )?(?:FAIL|TIMEOUT|SIG[A-Z]+|ABORT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\s*\d+\)\s+)?([^\s(].*?)\s*$"),
     "vitest": re.compile(r"^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?\b.*?)\s*$"),
     "tsc": re.compile(r"^(\S.*?\(\d+,\d+\): error TS\d+.*?)\s*$"),
+    # gcc's "../dolphin/Source/x.cpp:202:23: error: ..." (from the tree's folder on), and the linker's.
+    "gcc": re.compile(r"^(?:\S*?/(?=(?:dolphin|core)/))?(\S+:\d+:\d+: (?:fatal )?error: .*?|.*undefined reference to .*?)\s*$"),
 }
 # nextest's status lines, which end a failed test's output.
 NEXTEST_STATUS = re.compile(r"^\s*(?:PASS|FAIL|TIMEOUT|SLOW|SIG[A-Z]+|ABORT|LEAK|LEAK-FAIL|TERMINATING|START|RETRY|TRY \d+)\b|^\s*(?:Summary|Cancelling|Starting)\b")
@@ -2284,6 +2287,34 @@ class TestRun:
         die(f"{name}: " + "; ".join(what(s) for s in self.steps if not s["ok"]))
 
 
+# What Dolphin's Linux build is made of: the same trees as the last build that passed are not built again.
+DOLPHIN_INPUTS = ["dolphin", "core", ".gitmodules", ".github/scripts/build-dolphin-linux.sh", ".github/scripts/stamp-version.sh"]
+DOLPHIN_STEP = "Dolphin (Linux build)"
+
+
+def linux_dolphin(tr: TestRun, sh, repo: str) -> None:
+    """The CI linux job's "Dolphin" step: its script, on a checkout of the commit in ~/brawl-ci-tests/dolphin-src (a
+    shallow repository of its own with the submodules), build tree and ccache in ~/brawl-ci-tests/ci-cache. Only what
+    changed is compiled; the first build takes about 20 minutes. The distro needs the packages client.yml's "Build
+    packages" step installs."""
+    inputs = git("rev-parse", *(f"{tr.sha}:{p}" for p in DOLPHIN_INPUTS)).split()
+    passed = TESTS / "linux-dolphin.json"
+    last = json.loads(passed.read_text()) if passed.exists() else {}
+    if last.get("inputs") == inputs:
+        say(f"== {DOLPHIN_STEP}: dolphin/ and core/ are those of {last['sha'][:10]}, which built")
+        tr.steps.append({"name": DOLPHIN_STEP, "ok": True, "code": 0, "failed": [], "stalled": [], "seconds": 0,
+                         "unchanged": last["sha"]})
+        return
+    if tr.step(DOLPHIN_STEP, sh(
+            'git config --global --get-all safe.directory | grep -qxF "*" || git config --global --add safe.directory "*"; '
+            'D="$W/dolphin-src"; [ -d "$D/.git" ] || git init -q "$D"; cd "$D"; '
+            f'git fetch -q --depth 1 --no-tags --no-recurse-submodules {shlex.quote(repo)} {tr.sha}; '
+            f'git checkout -q -f --detach {tr.sha}; .github/scripts/stamp-version.sh 0.0.1; '
+            'CI_CACHE="$W/ci-cache" JOBS="$(nproc)" DOLPHIN_BUILD_TRIES=1 '
+            '.github/scripts/build-dolphin-linux.sh 0.0.1 "$W/dolphin-out"'), "gcc"):
+        passed.write_text(json.dumps({"sha": tr.sha, "inputs": inputs}) + "\n")
+
+
 def linux_test(args: argparse.Namespace) -> None:
     if not IS_WINDOWS:
         die("`linux test` runs on Windows, in WSL")
@@ -2324,7 +2355,7 @@ def linux_test(args: argparse.Namespace) -> None:
             'cd "$W/src/launcher"; lock=$(sha256sum package-lock.json | cut -c1-64); '
             'if [ "$(cat node_modules/.ci-tests-lock 2>/dev/null)" != "$lock" ]; then '
             'npm ci --no-audit --no-fund; echo "$lock" > node_modules/.ci-tests-lock; fi')):
-        for name in ("Typecheck", "Page build", "Launcher tests (vitest)", "Rust tests (nextest)"):
+        for name in ("Typecheck", "Page build", "Launcher tests (vitest)", "Rust tests (nextest)", DOLPHIN_STEP):
             tr.skip(name, "no source or dependencies")
         tr.finish()
         return
@@ -2339,6 +2370,7 @@ def linux_test(args: argparse.Namespace) -> None:
         f'cd "$W/src/launcher/src-tauri" && TZ=America/New_York CARGO_TARGET_DIR="$W/target" nice -n 19 '
         f'"$W/nextest-{version}/cargo-nextest" nextest run --workspace --locked --profile ci --color never '
         f'-j "$(nproc)" {" ".join(IGNORED) if args.all else ""}'), "nextest")
+    linux_dolphin(tr, sh, wsl_path(ROOT))
     tr.finish()
 
 
@@ -2564,7 +2596,7 @@ def main() -> None:
 
     c = sub.add_parser("linux", help="CI's Linux tests in WSL")
     cs = c.add_subparsers(dest="cmd", required=True)
-    p = cs.add_parser("test", help="the tests CI's linux job runs (typecheck, page build, vitest, nextest), on a commit")
+    p = cs.add_parser("test", help="the tests CI's linux job runs (typecheck, page build, vitest, nextest, Dolphin's build), on a commit")
     p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
     p.add_argument("--all", action="store_true", help="the slow tests too (#[ignore]; docs/ci.md)")
     p.set_defaults(func=linux_test)
