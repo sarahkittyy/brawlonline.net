@@ -2102,3 +2102,15 @@ Bug report #977 (FRSK#659, launcher 0.2.64, v0.7.33, Windows 11 26200): rumble w
 **Fix** (recomp `brawlonline/windows-build` eb897aa, `AuroraSDL3Patches.cmake`): every wired controller may rumble; a WaveBird still does not. Without 0x04, a stop is the plain 0 Dolphin sends instead of SDL's brake (2), which is not known to work on such adapters. With 0x04 nothing changes.
 
 **Checked:** the patches apply to a fresh SDL 3.4.4 tree and to an already patched one, and change nothing the second time. The real driver file, compiled into a small test that feeds it adapter packets and captures what it writes: at status 0x10 the stock driver writes nothing; the patched one writes 1 to start and 0 to stop. 0x14 gives 1 and 2 as before, and a WaveBird nothing. Not checked: a real adapter, the whole recomp built with it, a Linux build on the system's SDL (not patched). Takes the next EmissaryRecomp release.
+
+## 90. A search that never ends: Emissary started outside the launcher (bug report #979, 2026-12-22)
+
+Bug report #979 (FRSK#659, launcher 0.2.64, v0.7.33, Windows 11): a long time in the queue with no match while other people got theirs. The matchmaking server had no search from them before the report. The game they waited in was started without the launcher (from its own file or a taskbar pin): its console.log has no `[brawl-online]` line, the launcher's log has no start for it, and the first of two such runs was still v0.7.24's engine after v0.7.33 was installed.
+
+**Cause:** the launcher turns the online core on through `BRAWL_ONLINE_CORE`. Without it the plugin leaves Brawl's own Wi-Fi menus alone, and With Anyone there goes to Nintendo's practice room (`sqNetAnyOkiraku`, `STGOnlineTraining.PAC`, `info_wifi_practice`), which waits for servers that are gone. It looks like our search. Pressing Play in the launcher while that game was open then failed with "Could not link the SD card into EmissaryRecomp's folder (EEXIST...). It must be on the same drive as the game files."
+
+**Fix:**
+- Recomp (`brawlonline/windows-build` 68cfd27, `engine_loader.cpp`): the copy in `emissary-recomp/program`, started on Windows without `BRAWL_ONLINE_CORE`, first says "Start Emissary from the Brawl Online launcher to play online." OK goes on to the game, offline as before. Not for the launcher's own starts, the hidden snapshot maker, `--engine` and the like, or a download unzipped elsewhere.
+- Launcher (`launch.rs` `link_or_replace`): a card in the recomp's folder that another program holds (EBUSY) is "Emissary is already open. Close it first.", the text Play already had for a game the launcher knows of.
+
+**Checked:** the loader built alone with a stub engine, started all five ways: only the start by hand shows the box, and the engine runs after it. The launcher's card test holds the old card as the game does. Not checked: a whole recomp build, or the launcher against a real game started by hand. macOS and Linux show no notice. Takes the next EmissaryRecomp and launcher releases.

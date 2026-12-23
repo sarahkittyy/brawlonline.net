@@ -250,6 +250,12 @@ mod prepare_emissary_launch {
         let err = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap_err();
         assert!(err.message().contains("Could not link the SD card into EmissaryRecomp's folder"), "{}", err.message());
         drop(held);
+        // As the game holds it (FILE_SHARE_READ | FILE_SHARE_WRITE): started outside the launcher, it is open (#979).
+        std::fs::write(user_data.join("sd.raw"), "an old card").unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2).open(user_data.join("sd.raw")).unwrap();
+        let err = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap_err();
+        assert_eq!(err.message(), "Emissary is already open. Close it first.");
+        drop(held);
         prepare_emissary_launch(&input, &code_folders(), None).await.unwrap();
         assert_eq!(std::fs::read(user_data.join("sd.raw")).unwrap(), std::fs::read(&input.sd_card_image).unwrap());
     }
