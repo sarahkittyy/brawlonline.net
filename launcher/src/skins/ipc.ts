@@ -126,7 +126,7 @@ export const ipc_skinsPictureReset = makeEndpoint.main(
 
 export const ipc_skinsPicturesMake = makeEndpoint.main(
   "skins_picturesMake",
-  <{ wanted: { sha256: string; kinds: PictureKind[] }[] }>_,
+  <{ wanted: { sha256: string; kinds: PictureKind[] }[]; auto?: boolean }>_,
   <SuccessPayload>_,
 );
 

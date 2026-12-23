@@ -54,6 +54,8 @@ export const SkinsPageMessages = {
   uploadOwn: () => "Upload your own",
   autoGenerate: () => "Auto generate",
   generateMissing: () => "Generate missing art",
+  // New (board card): the switch that generates it by itself.
+  auto: () => "Auto",
   // Reused: resetToDefault (settings), somethingWentWrong (not found page).
   resetToDefault: () => "Reset to default",
   somethingWentWrong: () => "Something went wrong.",

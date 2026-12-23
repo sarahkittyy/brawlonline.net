@@ -213,6 +213,8 @@ pub struct LibrarySetup {
     pub launch_thumbs: crate::thumbnail_service::LaunchThumbs,
     /// The render Dolphin is another's (a video being made, the live preview showing).
     pub render_busy: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// A game is open (Play's).
+    pub playing: Arc<dyn Fn() -> bool + Send + Sync>,
     /// The Brawl disc and DolphinTool (Settings' disc image), for stock costumes the card leaves to
     /// the disc.
     pub disc: DiscSource,
@@ -381,6 +383,9 @@ struct PicturePayload {
 #[derive(Deserialize)]
 struct MakePayload {
     wanted: Vec<Asked>,
+    /// The page's Auto switch asks, not the player.
+    #[serde(default)]
+    auto: bool,
 }
 
 #[derive(Deserialize)]
@@ -821,6 +826,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         card: deps.card.clone(),
         launch: deps.launch_thumbs.clone(),
         busy: deps.render_busy.clone(),
+        playing: deps.playing.clone(),
         on_ready: Arc::new(move |sha, png| {
             events_t.emit(SKINS_THUMB_READY, json!({ "sha256": sha, "url": png.as_deref().map(png_url) }));
         }),
@@ -1085,20 +1091,20 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     });
 
     let (t, w) = (thumbs.clone(), wanted.clone());
-    registry.handle(SKINS_PICTURES_CANCEL, move |MakePayload { wanted: cancelled }| {
+    registry.handle(SKINS_PICTURES_CANCEL, move |MakePayload { wanted: cancelled, .. }| {
         t.dont_photograph(&unwant(&w, cancelled));
         async move { Ok(ppo_ipc::Success::OK) }
     });
 
     let t = thumbs.clone();
-    registry.handle(SKINS_PICTURES_MAKE, move |MakePayload { wanted: asked }| {
+    registry.handle(SKINS_PICTURES_MAKE, move |MakePayload { wanted: asked, auto }| {
         let shas: Vec<String> = asked.iter().map(|a| a.sha256.clone()).collect();
         let mut all = wanted.lock().unwrap_or_else(|e| e.into_inner());
         for Asked { sha256, kinds } in asked {
             all.entry(sha256).or_default().extend(kinds);
         }
         drop(all);
-        t.photograph(&shas);
+        t.photograph(&shas, auto);
         async move { Ok(ppo_ipc::Success::OK) }
     });
 

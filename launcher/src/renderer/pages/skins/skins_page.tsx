@@ -30,8 +30,8 @@ import type { SkinsTab } from "./skins_store";
 import { useSkinsView } from "./skins_store";
 import { byEntry, sourceKey } from "./source_key";
 import { TexturePacks } from "./texture_packs";
+import { useAutoArt } from "./use_auto_art";
 import { useOpenMod } from "./use_open_mod";
-import { usePictureArt } from "./use_picture_art";
 import { useThumbnails } from "./use_thumbnails";
 
 const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
@@ -99,7 +99,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   useListingProgressEvents();
   const { thumbs, want: wantThumbs } = useThumbnails();
   const { pictures, want: wantPictures, again, showBefore } = useSkinPictures();
-  const art = usePictureArt({
+  const art = useAutoArt(skins, {
     onLibrary: apply,
     onChanged: (sha256) => {
       again(sha256);

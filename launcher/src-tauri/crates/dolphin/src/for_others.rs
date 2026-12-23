@@ -575,6 +575,10 @@ impl ppo_skins::setup::SkinsDolphin for DolphinManager {
         DolphinManager::render_busy(self)
     }
 
+    fn is_playing(&self) -> bool {
+        DolphinManager::is_netplay_running(self)
+    }
+
     fn disc(&self) -> Option<(String, String)> {
         let iso = self.0.settings.get().settings.iso_path.filter(|iso| !iso.is_empty())?;
         Some((iso, self.dolphin_tool_path()))

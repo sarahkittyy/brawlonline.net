@@ -95,6 +95,7 @@ async fn main() {
             Arc::new(Runner { exe: exe.clone(), args, card: c.clone(), comm: comm.clone(), overlay, child: Mutex::new(None) })
         }),
         busy: Arc::new(|| false),
+        playing: Arc::new(|| false),
         on_ready: Arc::new({
             let tx = tx.clone();
             move |sha, png| {
@@ -117,7 +118,7 @@ async fn main() {
     let have = match &photos {
         Some(out) => {
             ppo_common::fs_stat::create_dir_all(out).unwrap();
-            service.photograph(&shas);
+            service.photograph(&shas, false);
             0
         }
         None => service.request(&shas).len(),

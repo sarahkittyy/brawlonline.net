@@ -9,6 +9,7 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
+import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
 import { skinUsable } from "@skins/types";
@@ -37,8 +38,8 @@ import { SkinsOn } from "./skins_on";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { useSkinsView } from "./skins_store";
+import type { PictureArt } from "./use_auto_art";
 import { useInBuild } from "./use_online";
-import type { PictureArt } from "./use_picture_art";
 import { missingArt } from "./use_picture_art";
 import { splitName } from "./variant";
 import { VirtualGrid } from "./virtual_grid";
@@ -217,12 +218,13 @@ export const Downloaded = ({
           <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="skins-build" />
         )}
         <span className={styles.spacer} />
-        {(making || without.length > 0) && (
-          <Tooltip title={making ? `${Messages.generateMissing()} ${percent}%` : Messages.generateMissing()}>
+        <Tooltip title={making ? `${Messages.generateMissing()} ${percent}%` : Messages.generateMissing()}>
+          <span className={styles.art}>
             <span>
               <IconButton
                 size="small"
                 className={styles.filterIcon}
+                disabled={!making && without.length === 0}
                 aria-label={making ? Messages.cancel() : Messages.generateMissing()}
                 onClick={() => (making ? art.cancelAll() : art.makeMissing(without))}
                 data-testid="skins-generate"
@@ -232,8 +234,18 @@ export const Downloaded = ({
                 {making ? <CloseIcon fontSize="small" /> : <AutoFixHighIcon fontSize="small" />}
               </IconButton>
             </span>
-          </Tooltip>
-        )}
+            <label className={styles.artAuto}>
+              {Messages.auto()}
+              <Switch
+                size="small"
+                checked={art.auto}
+                onChange={(_, on) => art.setAuto(on)}
+                inputProps={{ "aria-label": `${Messages.generateMissing()}: ${Messages.auto()}` }}
+                data-testid="skins-generate-auto"
+              />
+            </label>
+          </span>
+        </Tooltip>
         {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}
         <ClearMenu skins={skins} disk={disk} onRemove={onRemove} onClearCache={onClearCache} />
         <div className={styles.seg}>

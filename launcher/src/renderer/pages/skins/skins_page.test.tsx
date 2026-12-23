@@ -595,11 +595,11 @@ describe("SkinsPage", () => {
     await waitFor(() => expect(skins.preview).toHaveBeenCalled());
     fireEvent.click(page.getByTestId("skin-stc-edit"));
     fireEvent.click(screen.getByText("Auto generate"));
-    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }]);
+    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }], false);
     await waitFor(() => expect(skins.stopPreview).toHaveBeenCalled());
     expect(page.getByTestId("skin-stc-making")).toBeTruthy();
     fireEvent.click(page.getByText("Generate missing art"));
-    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["csp", "bp"] }]);
+    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["csp", "bp"] }], false);
     expect(page.queryByText("Generate missing art")).toBeNull();
 
     // All cancelled: they can be made again.
@@ -610,13 +610,13 @@ describe("SkinsPage", () => {
     await act(async () => madeHandler?.(METAL.sha256, false));
     expect(screen.queryByText("Something went wrong.")).toBeNull();
     fireEvent.click(page.getByText("Generate missing art"));
-    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["csp", "bp", "stc"] }]);
+    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["csp", "bp", "stc"] }], false);
     // One cancelled: the others are still made.
     fireEvent.click(page.getByTestId("skin-stc-making"));
     expect(skins.cancelPictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }]);
     expect(page.queryByTestId("skin-stc-making")).toBeNull();
     fireEvent.click(page.getByText("Generate missing art"));
-    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }]);
+    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }], false);
     const asked = skins.skinPictures.mock.calls.length;
     await act(async () => madeHandler?.(METAL.sha256, true));
     expect(page.queryByTestId("skin-stc-making")).toBeNull();
@@ -637,10 +637,13 @@ describe("SkinsPage", () => {
     await waitFor(() => expect(items()).toHaveLength(4));
     fireEvent.click(screen.getByTestId("skins-generate"));
     // (The odd one can't be shown by the game.)
-    expect(skins.makePictures).toHaveBeenCalledWith([
-      { sha256: METAL.sha256, kinds: ["csp", "bp", "stc"] },
-      { sha256: "f".repeat(64), kinds: ["bp", "stc"] },
-    ]);
+    expect(skins.makePictures).toHaveBeenCalledWith(
+      [
+        { sha256: METAL.sha256, kinds: ["csp", "bp", "stc"] },
+        { sha256: "f".repeat(64), kinds: ["bp", "stc"] },
+      ],
+      false,
+    );
     // Its ring turns while the game starts, then fills with each skin made.
     const filled = () =>
       Array.from(screen.getByTestId("skins-generate").querySelectorAll('[role="progressbar"]'))
@@ -665,6 +668,64 @@ describe("SkinsPage", () => {
     expect(filled()).toBeUndefined();
     expect(screen.queryByTestId("skin-stc-making")).toBeNull();
     expect(screen.getByRole("button", { name: "Generate missing art" })).toBeTruthy();
+  });
+
+  it("makes missing art by itself with Auto on, once for each skin", async () => {
+    const half = skin({ sha256: "f".repeat(64), name: "Half", hasCsp: true });
+    const late = skin({ sha256: "e".repeat(64), name: "Late" });
+    let lib = [METAL, ODD, half];
+    skins.library.mockImplementation(async () => ({
+      skins: lib,
+      folder: "C:/u/skins/library",
+    }));
+    const all = ["csp", "bp", "stc"];
+    const auto = () => within(screen.getByTestId("skins-generate-auto")).getByRole("checkbox");
+    library();
+    await waitFor(() => expect(items()).toHaveLength(3));
+    expect(skins.makePictures).not.toHaveBeenCalled();
+
+    // Turned on: those of the whole library.
+    fireEvent.click(auto());
+    expect(skins.makePictures.mock.calls).toEqual([
+      [
+        [
+          { sha256: METAL.sha256, kinds: all },
+          { sha256: half.sha256, kinds: ["bp", "stc"] },
+        ],
+        true,
+      ],
+    ]);
+    // One made, and one the game could not: neither is asked for again, and nothing pops up.
+    lib = [METAL, ODD, { ...half, hasBp: true, hasStc: true }];
+    await act(async () => madeHandler?.(half.sha256, true));
+    await act(async () => madeHandler?.(METAL.sha256, false));
+    expect(screen.queryByText("Something went wrong.")).toBeNull();
+    expect(skins.makePictures).toHaveBeenCalledTimes(1);
+    // (The button still makes it.)
+    expect((screen.getByTestId("skins-generate") as HTMLButtonElement).disabled).toBe(false);
+
+    // Then one brought in, also when the page is opened again.
+    cleanup();
+    lib = [...lib, late];
+    library();
+    await waitFor(() =>
+      expect(skins.makePictures.mock.calls.slice(1)).toEqual([[[{ sha256: late.sha256, kinds: all }], true]]),
+    );
+    // Cancelled: it is left alone.
+    const bar = () => within(screen.getByTestId("skins-generate").parentElement!);
+    fireEvent.click(await waitFor(() => bar().getByRole("button", { name: "Cancel" })));
+    expect(skins.cancelPictures).toHaveBeenLastCalledWith([{ sha256: late.sha256, kinds: all }]);
+    expect(skins.makePictures).toHaveBeenCalledTimes(2);
+
+    // Off and on: all that is missing again. Off stops them.
+    fireEvent.click(auto());
+    expect(skins.cancelPictures).toHaveBeenCalledTimes(1);
+    fireEvent.click(auto());
+    const again = [METAL, late].map(({ sha256 }) => ({ sha256, kinds: all }));
+    expect(skins.makePictures).toHaveBeenCalledTimes(3);
+    expect(skins.makePictures).toHaveBeenLastCalledWith(again, true);
+    fireEvent.click(auto());
+    expect(skins.cancelPictures).toHaveBeenLastCalledWith(again);
   });
 
   it("shows what is in a mod, checked, before it is installed", async () => {

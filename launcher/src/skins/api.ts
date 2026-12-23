@@ -140,8 +140,8 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsPictureReset.renderer!.trigger({ sha256, kind });
     return result;
   },
-  async makePictures(wanted) {
-    await ipc_skinsPicturesMake.renderer!.trigger({ wanted });
+  async makePictures(wanted, auto) {
+    await ipc_skinsPicturesMake.renderer!.trigger({ wanted, auto });
   },
   async cancelPictures(wanted) {
     await ipc_skinsPicturesCancel.renderer!.trigger({ wanted });

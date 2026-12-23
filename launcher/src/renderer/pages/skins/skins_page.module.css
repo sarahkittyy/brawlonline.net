@@ -107,6 +107,27 @@
   color: var(--text-primary) !important;
 }
 
+.filterIcon:disabled {
+  color: var(--text-dim) !important;
+}
+
+/* The button that generates missing art, and its Auto switch. */
+.art {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.artAuto {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
 .tab svg,
 .seg svg {
   font-size: 18px;

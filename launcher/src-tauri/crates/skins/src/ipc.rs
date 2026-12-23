@@ -60,8 +60,8 @@ pub const SKINS_LIBRARY_PICTURES: &str = "skins_libraryPictures";
 pub const SKINS_PICTURE_SET: &str = "skins_pictureSet";
 /// `{ sha256, kind }` → `{ skins, folder }`: the player's picture off, its mod's back.
 pub const SKINS_PICTURE_RESET: &str = "skins_pictureReset";
-/// `{ wanted: { sha256, kinds }[] }` → `{ success: true }`: these pictures made of the skins, each skin's coming as
-/// SKINS_PICTURES_MADE.
+/// `{ wanted: { sha256, kinds }[], auto? }` → `{ success: true }`: these pictures made of the skins, each skin's coming
+/// as SKINS_PICTURES_MADE. `auto`: they wait while a game is open.
 pub const SKINS_PICTURES_MAKE: &str = "skins_picturesMake";
 /// `{ wanted: { sha256, kinds }[] }` → `{ success: true }`: these are no longer wanted; no SKINS_PICTURES_MADE comes
 /// for a skin with none left (unless it was just being made).

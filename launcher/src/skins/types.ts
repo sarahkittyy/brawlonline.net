@@ -275,8 +275,11 @@ export type SkinsApi = {
   setPicture(sha256: string, kind: PictureKind, path: string): Promise<Library>;
   /** Takes the player's picture off a skin: it has the one it came with again, or none. */
   resetPicture(sha256: string, kind: PictureKind): Promise<Library>;
-  /** Makes these pictures of these skins, in the game; each skin's come to `onPicturesMade`. */
-  makePictures(wanted: { sha256: string; kinds: PictureKind[] }[]): Promise<void>;
+  /**
+   * Makes these pictures of these skins, in the game; each skin's come to `onPicturesMade`. `auto`: the player didn't
+   * ask for them now, so they wait while a game is open.
+   */
+  makePictures(wanted: { sha256: string; kinds: PictureKind[] }[], auto?: boolean): Promise<void>;
   /** These are no longer wanted: `onPicturesMade` isn't told of a skin with none left. */
   cancelPictures(wanted: { sha256: string; kinds: PictureKind[] }[]): Promise<void>;
   /** A skin has the pictures asked for (`made` false: they could not be made). */
