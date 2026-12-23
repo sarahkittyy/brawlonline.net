@@ -157,6 +157,10 @@ namespace RulesRebuild {
             ARC_DT(m.arc, 0);   // (frees the index setFileImage made; the image is ours)
             HEAP_FREE(m.arc);
         }
+        // An answer still out (a character select left as it came up: everyone ready at once) must
+        // find no magic, or Dolphin writes the archive over what the match loaded there since: it
+        // went over ft_sol.rel, and the game halted in gfModule::create (bug #988).
+        if (m.buf) *(u32*)m.buf = 0;
         if (m.raw) HEAP_FREE(m.raw);
         memset(&m, 0, sizeof(m));
     }
