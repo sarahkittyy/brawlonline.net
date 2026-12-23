@@ -1,6 +1,6 @@
 import React from "react";
 
-import { act, move } from "@/lib/controller/controller_nav";
+import { act, move, scroll } from "@/lib/controller/controller_nav";
 import type { Held, PadKind } from "@/lib/controller/controller_pads";
 import { browserPads, isHeld, padKind, PadPresses, readAdapter, readPad } from "@/lib/controller/controller_pads";
 import { useControllerCursor } from "@/lib/controller/use_controller_cursor";
@@ -30,6 +30,7 @@ const Controllers = () => {
         cursor.show();
         move(dir);
       },
+      scroll,
       act: (action) => {
         cursor.show();
         act(action, () => openSettings.current());

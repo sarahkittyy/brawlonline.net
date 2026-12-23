@@ -17,6 +17,16 @@
     opacity 120ms ease;
 }
 
+/* Its list scrolls: on its control at once, or it trails behind. */
+.ring[data-scrolling] {
+  transition: none;
+}
+
+/* A slider A took hold of: the stick moves in it until A or B lets go. */
+.ring[data-grabbed] {
+  border-color: var(--accent-primary-bright);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ring {
     transition: none;

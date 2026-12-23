@@ -11,6 +11,7 @@ import { MainIcon, NameBadges } from "@/components/name_badges/name_badges";
 import { RankBadge } from "@/components/rank_badge/rank_badge";
 import { RankBadgeMessages } from "@/components/rank_badge/rank_badge.messages";
 import { TwitchStreamPanel } from "@/components/twitch/twitch";
+import { useControllerCursor } from "@/lib/controller/use_controller_cursor";
 import { formatRating, HIDDEN_RATING } from "@/lib/ranked_format";
 import { useTwitchStream } from "@/lib/twitch/use_twitch";
 import { useServices } from "@/services";
@@ -37,11 +38,16 @@ const CARD_MAINS = 8;
  * rows are half its height), and a click on a name under it did nothing. The card is drawn in the body but sits in
  * the name's React tree, so its clicks would reach the name's row (a Spectate row watches the game, a profile link
  * opens the profile): they stop at the card.
+ *
+ * Not for the controller's ring (lib/controller): it rests on names as it goes down a list, and the card covered the
+ * next rows. A opens the profile.
  */
 export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: React.ReactElement }) => {
   const game = useContext(ProfileGameContext);
+  const controller = useControllerCursor((s) => s.visible);
   return (
     <Tooltip
+      disableFocusListener={controller}
       title={
         <div onClick={stopEvent} onDoubleClick={stopEvent} onContextMenu={stopEvent}>
           <MiniProfile uid={uid} game={game} />

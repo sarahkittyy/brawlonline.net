@@ -239,6 +239,24 @@ describe("SpectateView", () => {
     expect(onWatch).toHaveBeenCalledWith(rated[1]);
   });
 
+  it("watches the top game by a click on its picture too, once, and not again while it is watched", () => {
+    const top = game("dddddddddddd", "2026-10-14T02:01:00Z");
+    const onWatch = vi.fn();
+    const options = { showFeatured: true, onWatch, streams: [stream("zed", 3)] };
+    const { unmount } = view({ kind: "ready", games: [top] }, options);
+    fireEvent.click(screen.getByTestId("featured-picture"));
+    expect(onWatch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("featured-watch"));
+    expect(onWatch).toHaveBeenCalledTimes(2);
+    unmount();
+    view(
+      { kind: "ready", games: [top] },
+      { ...options, watching: { status: "watching", stream: top.id, waitingForGame: false } },
+    );
+    fireEvent.click(screen.getByTestId("featured-picture"));
+    expect(onWatch).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the top game's characters without ranks, mirrored on one line and all alike when wrapped", () => {
     const top = game("dddddddddddd", "2026-10-14T02:01:00Z", {
       players: [

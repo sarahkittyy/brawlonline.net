@@ -16,7 +16,7 @@ const XBOX = "Xbox 360 Controller (XInput STANDARD GAMEPAD)";
 const SWITCH = "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)";
 const MAYFLASH = "MAYFLASH GameCube Controller Adapter (Vendor: 0079 Product: 1843)";
 
-const held = ({ dir, fast, actions }: Held) => [dir, fast, [...actions]];
+const held = ({ dir, scroll, actions }: Held) => [dir, scroll, [...actions]];
 
 describe("the controllers' buttons", () => {
   it("knows the kinds by their names", () => {
@@ -27,20 +27,20 @@ describe("the controllers' buttons", () => {
   });
 
   it("goes by the letters on each controller: A picks, B goes back", () => {
-    expect(held(readPad(pad(XBOX, "standard", [0])))).toEqual([null, false, ["confirm"]]);
-    expect(held(readPad(pad(XBOX, "standard", [1])))).toEqual([null, false, ["back"]]);
-    expect(held(readPad(pad(SWITCH, "standard", [1])))).toEqual([null, false, ["confirm"]]);
-    expect(held(readPad(pad(SWITCH, "standard", [0])))).toEqual([null, false, ["back"]]);
-    expect(held(readPad(pad(MAYFLASH, "", [1])))).toEqual([null, false, ["confirm"]]);
-    expect(held(readPad(pad(MAYFLASH, "", [2])))).toEqual([null, false, ["back"]]);
+    expect(held(readPad(pad(XBOX, "standard", [0])))).toEqual([null, null, ["confirm"]]);
+    expect(held(readPad(pad(XBOX, "standard", [1])))).toEqual([null, null, ["back"]]);
+    expect(held(readPad(pad(SWITCH, "standard", [1])))).toEqual([null, null, ["confirm"]]);
+    expect(held(readPad(pad(SWITCH, "standard", [0])))).toEqual([null, null, ["back"]]);
+    expect(held(readPad(pad(MAYFLASH, "", [1])))).toEqual([null, null, ["confirm"]]);
+    expect(held(readPad(pad(MAYFLASH, "", [2])))).toEqual([null, null, ["back"]]);
   });
 
-  it("moves by the D-pad, the stick (its stronger axis), a hat switch, and faster by the right stick", () => {
-    expect(held(readPad(pad(XBOX, "standard", [13])))).toEqual(["down", false, []]);
-    expect(held(readPad(pad(MAYFLASH, "", [13])))).toEqual(["right", false, []]);
-    expect(held(readPad(pad(XBOX, "standard", [], [0.9, -0.6, 0, 0])))).toEqual(["right", false, []]);
-    expect(held(readPad(pad(XBOX, "standard", [], [0.4, 0.4, 0, 0])))).toEqual([null, false, []]);
-    expect(held(readPad(pad(XBOX, "standard", [], [0, 0, 0, 1])))).toEqual(["down", true, []]);
+  it("moves by the D-pad, the stick (its stronger axis), a hat switch, and scrolls by the right stick", () => {
+    expect(held(readPad(pad(XBOX, "standard", [13])))).toEqual(["down", null, []]);
+    expect(held(readPad(pad(MAYFLASH, "", [13])))).toEqual(["right", null, []]);
+    expect(held(readPad(pad(XBOX, "standard", [], [0.9, -0.6, 0, 0])))).toEqual(["right", null, []]);
+    expect(held(readPad(pad(XBOX, "standard", [], [0.4, 0.4, 0, 0])))).toEqual([null, null, []]);
+    expect(held(readPad(pad(XBOX, "standard", [], [0, 0, 0, 1])))).toEqual([null, "down", []]);
     const hat = (at: number) => held(readPad(pad("Some Pad", "", [], [0, 0, 0, 0, 0, 0, 0, 0, 0, at])))[0];
     expect([-1, -0.4286, 0.1429, 0.7143, 3.2857, -0.7143].map(hat)).toEqual([
       "up",
@@ -53,14 +53,14 @@ describe("the controllers' buttons", () => {
   });
 
   it("leaves the unknown axes of a controller without the standard layout alone: a trigger rests at -1", () => {
-    expect(held(readPad(pad("Some Pad", "", [], [0, 0, 0, -1, -1])))).toEqual([null, false, []]);
+    expect(held(readPad(pad("Some Pad", "", [], [0, 0, 0, -1, -1])))).toEqual([null, null, []]);
   });
 
   it("reads the GameCube adapter's bits", () => {
-    expect(held(readAdapter(0))).toEqual([null, false, []]);
-    expect(held(readAdapter(0x0100 | 0x0004))).toEqual(["down", false, ["confirm"]]);
-    expect(held(readAdapter(0x0002 << 16))).toEqual(["right", true, []]);
-    expect(held(readAdapter(0x0040 | 0x1000))).toEqual([null, false, ["settings", "prevPage"]]);
+    expect(held(readAdapter(0))).toEqual([null, null, []]);
+    expect(held(readAdapter(0x0100 | 0x0004))).toEqual(["down", null, ["confirm"]]);
+    expect(held(readAdapter(0x0002 << 16))).toEqual([null, "right", []]);
+    expect(held(readAdapter(0x0040 | 0x1000))).toEqual([null, null, ["settings", "prevPage"]]);
   });
 });
 
@@ -69,9 +69,14 @@ describe("PadPresses", () => {
   const a: Held = { ...NOTHING_HELD, actions: new Set<PadAction>(["confirm"]) };
   const setup = () => {
     const log: (PadDirection | PadAction)[] = [];
-    const presses = new PadPresses({ move: (dir) => log.push(dir), act: (action) => log.push(action) });
+    const scrolls: [PadDirection, number][] = [];
+    const presses = new PadPresses({
+      move: (dir) => log.push(dir),
+      scroll: (dir, ms) => scrolls.push([dir, ms]),
+      act: (action) => log.push(action),
+    });
     presses.update(NOTHING_HELD, 0);
-    return { log, presses };
+    return { log, scrolls, presses };
   };
 
   it("presses a button once, however long it is held", () => {
@@ -90,6 +95,21 @@ describe("PadPresses", () => {
       presses.update(down, now);
     }
     expect(log).toHaveLength(4);
+  });
+
+  it("scrolls by how long the right stick was held, and never leaps after a pause", () => {
+    const { log, scrolls, presses } = setup();
+    const stick: Held = { ...NOTHING_HELD, scroll: "down" };
+    for (const now of [5000, 5016, 5040, 6000]) {
+      presses.update(stick, now);
+    }
+    expect(scrolls).toEqual([
+      ["down", 16],
+      ["down", 16],
+      ["down", 24],
+      ["down", 50],
+    ]);
+    expect(log).toEqual([]);
   });
 
   it("does nothing with what was already held when it starts: the button that closed the game", () => {

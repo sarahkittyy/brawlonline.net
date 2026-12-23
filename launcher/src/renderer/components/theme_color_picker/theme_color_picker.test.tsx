@@ -101,7 +101,7 @@ describe("Theme Color", () => {
     const wheel = screen.getByRole("slider", { name: "Color wheel" });
     expect(shown).toBe("#d33c3c");
 
-    // Round the wheel toward yellow: the launcher takes it at once, the setting stays.
+    // Left on the wheel, away from red: the launcher takes it at once, the setting stays.
     for (let i = 0; i < 12; i++) {
       fireEvent.keyDown(wheel, { key: "ArrowLeft" });
     }
@@ -113,6 +113,29 @@ describe("Theme Color", () => {
     expect(shown).toBe("#d33c3c");
     expect(updateSettings).not.toHaveBeenCalled();
     expect(screen.queryByRole("slider", { name: "Color wheel" })).toBeNull();
+  });
+
+  it("moves the wheel's marker the arrow's way, as far as the edge", () => {
+    setThemeColor("#d33c3c");
+    renderApp(THEME_COLOR_SETTINGS_PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
+    const wheel = screen.getByRole("slider", { name: "Color wheel" });
+    const marker = () =>
+      ((wheel.lastElementChild as HTMLElement).style.transform.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+    const press = (key: string, times: number) => {
+      for (let i = 0; i < times; i++) {
+        fireEvent.keyDown(wheel, { key });
+      }
+      return marker();
+    };
+    const [x0, y0] = marker();
+    const [x1, y1] = press("ArrowLeft", 2);
+    expect(x1).toBeCloseTo(x0 - 15, 3);
+    expect(y1).toBeCloseTo(y0, 3);
+    const [x2, y2] = press("ArrowUp", 2);
+    expect(x2).toBeCloseTo(x1, 3);
+    expect(y2).toBeCloseTo(y1 - 15, 3);
+    expect(Math.hypot(...press("ArrowDown", 80))).toBeCloseTo(150, 3);
   });
 
   it("saves the picked colour on Apply", async () => {

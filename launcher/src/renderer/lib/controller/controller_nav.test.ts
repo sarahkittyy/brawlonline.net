@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { act, move } from "./controller_nav";
+import { act, move, scroll } from "./controller_nav";
 
 /** jsdom draws nothing: every element with data-box="left top width height" is there. */
 const boxOfData = (el: Element) => {
@@ -205,6 +205,76 @@ describe("the buttons", () => {
     wheel.focus();
     expect(press("left", "right", "down")).toEqual(["wheel", "wheel", "apply"]);
     expect(keys).toEqual(["ArrowLeft", "ArrowRight"]);
+  });
+
+  it("A takes hold of the colour wheel, so up and down move in it too, until A or B lets go", () => {
+    document.querySelector(
+      "main",
+    )!.innerHTML = `<div id="wheel" role="slider" tabindex="0" data-box="240 160 300 300"></div>
+      <button id="apply" data-box="240 500 80 30"></button>`;
+    const keys: string[] = [];
+    const wheel = document.getElementById("wheel")!;
+    document.addEventListener("keydown", (e) => keys.push(e.key), { once: false });
+    wheel.focus();
+    act("confirm", noSettings);
+    expect(wheel.hasAttribute("data-controller-grabbed")).toBe(true);
+    expect(press("up", "down", "left")).toEqual(["wheel", "wheel", "wheel"]);
+    // B only lets go: the picker, which Escape closes, stays.
+    act("back", noSettings);
+    expect(wheel.hasAttribute("data-controller-grabbed")).toBe(false);
+    expect(keys).toEqual(["ArrowUp", "ArrowDown", "ArrowLeft"]);
+    act("confirm", noSettings);
+    act("confirm", noSettings);
+    expect(press("down")).toEqual(["apply"]);
+  });
+});
+
+describe("the right stick", () => {
+  /** A list 200 px high of four rows, 100 px each: jsdom has no layout, so the boxes follow its scrollTop. */
+  const list = () => {
+    document.body.innerHTML = `<main><div id="list" style="overflow-y: auto" data-box="0 100 300 200">
+      ${[0, 1, 2, 3].map((i) => `<button id="row${i}" data-box="0 ${100 + i * 100} 300 100"></button>`).join("")}
+    </div></main>`;
+    const el = document.getElementById("list")!;
+    let top = 0;
+    Object.defineProperties(el, {
+      clientHeight: { value: 200 },
+      scrollHeight: { value: 400 },
+      scrollTop: {
+        get: () => top,
+        set: (to: number) => {
+          top = Math.max(0, Math.min(200, to));
+          el.querySelectorAll("button").forEach((b, i) => (b.dataset.box = `0 ${100 + i * 100 - top} 300 100`));
+        },
+      },
+    });
+    return el;
+  };
+
+  it("scrolls the list and leaves the focus where it is", () => {
+    const el = list();
+    document.getElementById("row0")!.focus();
+    scroll("down", 50);
+    expect(el.scrollTop).toBe(55);
+    scroll("up", 20);
+    expect(el.scrollTop).toBe(33);
+    expect(at()).toBe("row0");
+  });
+
+  it("the next move goes on from what is on the screen", () => {
+    const el = list();
+    document.getElementById("row0")!.focus();
+    for (let i = 0; i < 6; i++) {
+      scroll("down", 50);
+    }
+    expect(el.scrollTop).toBe(200);
+    expect(press("down")).toEqual(["row2"]);
+  });
+
+  it("finds the page's list with nothing picked", () => {
+    const el = list();
+    scroll("down", 50);
+    expect(el.scrollTop).toBe(55);
   });
 });
 

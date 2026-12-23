@@ -1027,13 +1027,21 @@ const FeaturedGame = ({
       ))}
     </div>
   );
+  const watch = () => {
+    if (!busy && !watching && !drag?.endedDrag()) {
+      onWatch(game);
+    }
+  };
   const watchButton = (
     <Button
       variant="contained"
       size={card ? "small" : "medium"}
       className={styles.featuredWatch}
       disabled={busy || watching}
-      onClick={() => !drag?.endedDrag() && onWatch(game)}
+      onClick={(e) => {
+        e.stopPropagation();
+        watch();
+      }}
       startIcon={starting ? <CircularProgress color="inherit" size={card ? 14 : 16} /> : undefined}
       data-testid="featured-watch"
     >
@@ -1050,7 +1058,12 @@ const FeaturedGame = ({
         data-stream={game.id}
         onPointerDown={onPointerDown}
       >
-        <div className={styles.cardPicture}>
+        {/* The picture watches too, as a stream's does (the button in it is the keyboard's and the controller's). */}
+        <div
+          className={clsx(styles.cardPicture, !busy && !watching && styles.cardWatchable)}
+          onClick={watch}
+          data-testid="featured-picture"
+        >
           {stageIcon ? (
             <img className={styles.cardStage} src={stageIcon} alt="" draggable={false} />
           ) : (

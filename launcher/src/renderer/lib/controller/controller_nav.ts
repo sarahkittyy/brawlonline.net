@@ -28,6 +28,12 @@ const scrollerOf = (el: Element): HTMLElement | null => {
   return null;
 };
 
+/** Where a scrolled list shows `el` no more. */
+const scrolledOut = (el: Element, list: HTMLElement): boolean => {
+  const [inner, outer] = [boxOf(el).getBoundingClientRect(), list.getBoundingClientRect()];
+  return inner.bottom <= outer.top || inner.top >= outer.bottom;
+};
+
 /** How far from its list's edges a control is kept, where there is room. */
 const CLEAR = 64;
 
@@ -100,21 +106,113 @@ const stepSlider = (slider: HTMLInputElement, up: boolean) => {
 
 const isSlider = (el: Element): el is HTMLInputElement => el.matches("input[type=range]");
 
+/** The right stick's speed, in the page's pixels a second. */
+const SCROLL_SPEED = 1100;
+/** What is left of the last step: a list scrolls by whole pixels. */
+let scrollRest = 0;
+/** The list the stick scrolls, from its first push until it is let go or something else is done. */
+let scrolling: { list: HTMLElement; sideways: boolean; at: number } | null = null;
+/** The stick scrolled since the last move: what has the focus may be off the screen. */
+let scrolledAway = false;
+
+const canScroll = (el: HTMLElement, sideways: boolean) =>
+  sideways
+    ? el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)
+    : el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+
+/** The list around what has the focus, or else the page's largest. */
+const listToScroll = (sideways: boolean): HTMLElement | null => {
+  const scope = topOverlay() ?? document.body;
+  const from = focused(scope);
+  let list: HTMLElement | null = null;
+  for (let up: HTMLElement | null = from; up && list === null && scope.contains(up); up = up.parentElement) {
+    list = canScroll(up, sideways) ? up : null;
+  }
+  if (list === null && !sideways) {
+    const main = scope === document.body ? document.querySelector<HTMLElement>("main") : null;
+    // (Nothing picked yet, or the bar under the page: a page that is one long list scrolls that, not itself.)
+    const root = main ?? scope;
+    const lists = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].filter((el) => canScroll(el, false));
+    list = lists.reduce<HTMLElement | null>(
+      (a, b) => (a === null || b.clientHeight * b.clientWidth > a.clientHeight * a.clientWidth ? b : a),
+      null,
+    );
+  }
+  return list;
+};
+
+/** The right stick: a list scrolls; what has the focus keeps it. */
+export const scroll = (dir: PadDirection, ms: number) => {
+  const sideways = dir === "left" || dir === "right";
+  const now = performance.now();
+  if (
+    scrolling === null ||
+    scrolling.sideways !== sideways ||
+    !scrolling.list.isConnected ||
+    now - scrolling.at > 200
+  ) {
+    const list = listToScroll(sideways);
+    scrolling = list && { list, sideways, at: now };
+    scrollRest = 0;
+  }
+  if (scrolling === null) {
+    return;
+  }
+  scrolling.at = now;
+  scrolledAway = true;
+  const by = (SCROLL_SPEED * ms) / 1000 + scrollRest;
+  const whole = Math.floor(by);
+  scrollRest = by - whole;
+  scrolling.list[sideways ? "scrollLeft" : "scrollTop"] += dir === "down" || dir === "right" ? whole : -whole;
+};
+
+/** Our own slider (the theme's colour wheel) that A took hold of: the stick moves in it until A or B lets go. */
+let grabbed: HTMLElement | null = null;
+const GRABBED = "data-controller-grabbed";
+
+const letGo = () => {
+  grabbed?.removeAttribute(GRABBED);
+  grabbed = null;
+};
+
+const ARROWS = {
+  left: ["ArrowLeft", 37],
+  up: ["ArrowUp", 38],
+  right: ["ArrowRight", 39],
+  down: ["ArrowDown", 40],
+} as const;
+
 export const move = (dir: PadDirection) => {
   const overlay = topOverlay();
   const scope = overlay ?? document.body;
   const from = focused(scope);
+  if (grabbed !== null && grabbed !== from) {
+    letGo();
+  }
   if (!from) {
     start(scope, overlay !== null);
     return;
+  }
+  const around = scrolledAway ? scrollerOf(boxOf(from)) : null;
+  scrolling = null;
+  scrolledAway = false;
+  if (around && scrolledOut(from, around)) {
+    // The right stick scrolled away from it: on from what is on the screen, at the end it left by.
+    const [at, seen] = [boxOf(from).getBoundingClientRect(), around.getBoundingClientRect()];
+    const edge = at.bottom <= seen.top ? seen.top + CLEAR : seen.bottom - CLEAR;
+    const there = firstControl(around, { left: at.left, right: at.right, top: edge, bottom: edge });
+    if (there && !scrolledOut(there, around)) {
+      goTo(there);
+      return;
+    }
   }
   if (isSlider(from) && (dir === "left" || dir === "right")) {
     stepSlider(from, dir === "right");
     return;
   }
-  if (from.matches("[role=slider]") && (dir === "left" || dir === "right")) {
-    // One of our own (the theme's colour wheel): it hears the arrow keys itself.
-    const [key, code] = dir === "left" ? (["ArrowLeft", 37] as const) : (["ArrowRight", 39] as const);
+  if (from.matches("[role=slider]") && (grabbed === from || dir === "left" || dir === "right")) {
+    // One of our own (the theme's colour wheel): it hears the arrow keys itself, up and down once A has hold of it.
+    const [key, code] = ARROWS[dir];
     pressKey(from, key, code);
     return;
   }
@@ -149,6 +247,13 @@ const confirm = (scope: HTMLElement, overlay: boolean) => {
   } else if (el.matches("[role=combobox]") && !el.matches("input")) {
     // MUI's dropdown opens on a press or an arrow key, not on a click.
     pressKey(el, "ArrowDown", 40);
+  } else if (el.matches("[role=slider]")) {
+    const held = grabbed === el;
+    letGo();
+    if (!held) {
+      grabbed = el;
+      el.setAttribute(GRABBED, "");
+    }
   } else if (!isTextBox(el) && !isSlider(el)) {
     remember(el);
     const { left, top, width, height } = boxOf(el).getBoundingClientRect();
@@ -166,6 +271,11 @@ const confirm = (scope: HTMLElement, overlay: boolean) => {
 };
 
 const back = (scope: HTMLElement, overlay: boolean) => {
+  if (grabbed !== null && grabbed === focused(scope)) {
+    letGo();
+    return;
+  }
+  letGo();
   if (overlay) {
     const el = document.activeElement;
     pressKey(el && scope.contains(el) ? el : scope, "Escape", 27);

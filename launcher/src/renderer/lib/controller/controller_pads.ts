@@ -8,13 +8,13 @@ export type PadKind = "standard" | "playstation" | "switch" | "gamecube";
 
 export type Held = {
   dir: PadDirection | null;
-  /** The right stick (the C-stick): the same moves, faster. */
-  fast: boolean;
+  /** The right stick (the C-stick): it scrolls. */
+  scroll: PadDirection | null;
   actions: ReadonlySet<PadAction>;
 };
 
-export const NOTHING_HELD: Held = { dir: null, fast: false, actions: new Set() };
-export const isHeld = (held: Held) => held.dir !== null || held.actions.size > 0;
+export const NOTHING_HELD: Held = { dir: null, scroll: null, actions: new Set() };
+export const isHeld = (held: Held) => held.dir !== null || held.scroll !== null || held.actions.size > 0;
 
 const DEADZONE = 0.5;
 const SWITCH_DEADZONE = 0.38;
@@ -111,18 +111,15 @@ export const readPad = (pad: Gamepad): Held => {
   if (!standard) {
     dir ??= hatDirection(axes[9]);
   }
-  let fast = false;
-  if (dir === null) {
-    // The right stick, where it is known: other axes of a pad without the standard layout can be triggers, which rest
-    // at -1.
-    if (standard || kind === "switch") {
-      dir = stickDirection(axes[2], axes[3], deadzone);
-    } else if (kind === "gamecube") {
-      dir = stickDirection(axes[5], axes[2], deadzone);
-    }
-    fast = dir !== null;
+  // The right stick, where it is known: other axes of a pad without the standard layout can be triggers, which rest at
+  // -1.
+  let scroll: PadDirection | null = null;
+  if (standard || kind === "switch") {
+    scroll = stickDirection(axes[2], axes[3], deadzone);
+  } else if (kind === "gamecube") {
+    scroll = stickDirection(axes[5], axes[2], deadzone);
   }
-  return { dir, fast, actions: new Set(ACTIONS.filter((action) => layout[action].some(pressed))) };
+  return { dir, scroll, actions: new Set(ACTIONS.filter((action) => layout[action].some(pressed))) };
 };
 
 const gcBit = (name: string) => GC_BUTTONS.find((b) => b.name === name)?.bit ?? 0;
@@ -147,11 +144,9 @@ const C_STICK_SHIFT = 16;
 /** What is held on the GameCube adapter's controllers (gamecube_adapter.rs `bits`; the stick counts as the D-pad). */
 export const readAdapter = (buttons: number): Held => {
   const directionOf = (bits: number) => GC_DPAD.find(([bit]) => (bits & bit) !== 0)?.[1] ?? null;
-  const dir = directionOf(buttons);
-  const cStick = dir === null ? directionOf(buttons >>> C_STICK_SHIFT) : null;
   return {
-    dir: dir ?? cStick,
-    fast: cStick !== null,
+    dir: directionOf(buttons),
+    scroll: directionOf(buttons >>> C_STICK_SHIFT),
     actions: new Set(GC_ACTIONS.filter(([bit]) => (buttons & bit) !== 0).map(([, action]) => action)),
   };
 };
@@ -163,18 +158,29 @@ export const browserPads = (): Gamepad[] =>
     : [];
 
 const REPEAT = { first: 320, next: 120 };
-const FAST_REPEAT = { first: 90, next: 38 };
+/** The longest time one scroll is for: a page that was busy goes on from where it was, it does not leap. */
+const MAX_SCROLL_MS = 50;
+const FIRST_SCROLL_MS = 16;
 
 /**
- * Turns what is held into presses: each button once, and a held direction again and again. What is already held at the
- * start (or after `ignoreHeld`) counts only once it was let go: the button that closed a game does nothing here.
+ * Turns what is held into presses: each button once, a held direction again and again, and the right stick as the time
+ * it was held since the last look. What is already held at the start (or after `ignoreHeld`) counts only once it was let
+ * go: the button that closed a game does nothing here.
  */
 export class PadPresses {
   private before = NOTHING_HELD;
   private repeatAt = 0;
   private waitForRelease = true;
 
-  constructor(private readonly press: { move: (dir: PadDirection) => void; act: (action: PadAction) => void }) {}
+  private lookedAt = 0;
+
+  constructor(
+    private readonly press: {
+      move: (dir: PadDirection) => void;
+      scroll: (dir: PadDirection, ms: number) => void;
+      act: (action: PadAction) => void;
+    },
+  ) {}
 
   ignoreHeld() {
     this.waitForRelease = true;
@@ -182,6 +188,9 @@ export class PadPresses {
   }
 
   update(held: Held, now: number) {
+    // (Nothing held: it may not have been looked at for long.)
+    const since = this.before.scroll === null ? FIRST_SCROLL_MS : Math.min(MAX_SCROLL_MS, now - this.lookedAt);
+    this.lookedAt = now;
     if (this.waitForRelease) {
       this.waitForRelease = isHeld(held);
       return;
@@ -189,14 +198,16 @@ export class PadPresses {
     const { before } = this;
     this.before = held;
     if (held.dir !== null) {
-      const repeat = held.fast ? FAST_REPEAT : REPEAT;
       if (held.dir !== before.dir) {
-        this.repeatAt = now + repeat.first;
+        this.repeatAt = now + REPEAT.first;
         this.press.move(held.dir);
       } else if (now >= this.repeatAt) {
-        this.repeatAt = now + repeat.next;
+        this.repeatAt = now + REPEAT.next;
         this.press.move(held.dir);
       }
+    }
+    if (held.scroll !== null) {
+      this.press.scroll(held.scroll, since);
     }
     for (const action of held.actions) {
       if (!before.actions.has(action)) {

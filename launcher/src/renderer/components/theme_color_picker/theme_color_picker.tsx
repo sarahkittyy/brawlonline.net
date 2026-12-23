@@ -32,8 +32,8 @@ import { closeThemeColorPicker, saveThemeColor, useThemeColorPickerOpen } from "
 
 /** The wheel's size in CSS pixels; the canvas is drawn at this size and its round edge is CSS's (crisp at any zoom). */
 const WHEEL_SIZE = 300;
-const HUE_STEP = 5;
-const RADIUS_STEP = 0.05;
+/** An arrow key's step on the wheel, of its radius. */
+const KEY_STEP = 0.05;
 /** Fixed, with the moving colours in variables: an sx that changes on every move adds an emotion rule each time. */
 const BRIGHTNESS_SX = {
   "& .MuiSlider-rail": { background: "var(--brightness-track)", opacity: 1, height: 8 },
@@ -297,17 +297,19 @@ const ThemeColorPickerPanel = () => {
     dragging.current = false;
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const turn = { ArrowLeft: HUE_STEP, ArrowRight: -HUE_STEP }[e.key];
-    const out = { ArrowUp: RADIUS_STEP, ArrowDown: -RADIUS_STEP }[e.key];
-    if (turn === undefined && out === undefined) {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (step === undefined) {
       return;
     }
     e.preventDefault();
-    pick({
-      ...position,
-      h: (position.h + (turn ?? 0) + 360) % 360,
-      r: Math.max(0, Math.min(1, position.r + (out ?? 0))),
-    });
+    // The marker goes the arrow's way on the wheel, as far as its edge. (From the last pick: keys can come faster than
+    // the page draws.)
+    const at = pending.current ?? position;
+    const angle = (at.h * Math.PI) / 180;
+    const x = Math.cos(angle) * at.r + step[0] * KEY_STEP;
+    const y = Math.sin(angle) * at.r + step[1] * KEY_STEP;
+    const r = Math.min(1, Math.hypot(x, y));
+    pick({ ...at, r, h: r > 0.001 ? ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360 : at.h });
   };
 
   const markerAngle = (position.h * Math.PI) / 180;

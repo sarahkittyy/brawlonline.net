@@ -5,12 +5,33 @@ import { useControllerCursor } from "@/lib/controller/use_controller_cursor";
 
 import styles from "./controller_focus_ring.module.css";
 
-type RingRect = { top: number; left: number; width: number; height: number; borderRadius: string };
+type RingRect = {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  borderRadius: string;
+  /** A slider A took hold of (controller_nav.ts). */
+  grabbed: boolean;
+};
 
 /** How far around the control the ring is. */
 const PADDING = 3;
 /** Lists move what has the focus without telling (a player comes online): the ring looks again this often. */
 const LOOK_AGAIN_MS = 100;
+
+/** Scrolled out of its list: the ring would stand on what is over or under the list. */
+function isScrolledOut(el: Element, rect: DOMRect): boolean {
+  for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(up).overflowY)) {
+      const list = up.getBoundingClientRect();
+      if (rect.bottom <= list.top || rect.top >= list.bottom) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 function ringAround(): RingRect | null {
   const focused = document.activeElement;
@@ -30,7 +51,8 @@ function ringAround(): RingRect | null {
     rect.bottom <= 0 ||
     rect.top >= innerHeight ||
     rect.right <= 0 ||
-    rect.left >= innerWidth
+    rect.left >= innerWidth ||
+    isScrolledOut(el, rect)
   ) {
     return null;
   }
@@ -45,6 +67,7 @@ function ringAround(): RingRect | null {
     width: Math.round(rect.width + pad * 2),
     height: Math.round(rect.height + pad * 2),
     borderRadius: framed ? "4px" : radius.endsWith("%") ? radius : `${Math.round((parseFloat(radius) || 5) + pad)}px`,
+    grabbed: el.hasAttribute("data-controller-grabbed"),
   };
 }
 
@@ -56,13 +79,18 @@ const same = (a: RingRect | null, b: RingRect | null) =>
     a.left === b.left &&
     a.width === b.width &&
     a.height === b.height &&
-    a.borderRadius === b.borderRadius);
+    a.borderRadius === b.borderRadius &&
+    a.grabbed === b.grabbed);
+
+/** After a scroll the ring stays on its control, without its glide, for this long. */
+const SCROLL_MS = 90;
 
 /** The ring around what a controller's next press is for; gone once the mouse or the keyboard is used. */
 export const ControllerFocusRing = () => {
   const visible = useControllerCursor((s) => s.visible);
   const hide = useControllerCursor((s) => s.hide);
   const [ring, setRing] = React.useState<RingRect | null>(null);
+  const [scrolling, setScrolling] = React.useState(false);
 
   React.useEffect(() => {
     if (!visible) {
@@ -83,10 +111,17 @@ export const ControllerFocusRing = () => {
         hide();
       }
     };
+    let scrolled = 0;
+    const onScroll = () => {
+      setScrolling(true);
+      window.clearTimeout(scrolled);
+      scrolled = window.setTimeout(() => setScrolling(false), SCROLL_MS);
+      look();
+    };
     look();
     const timer = window.setInterval(look, LOOK_AGAIN_MS);
     document.addEventListener("focusin", look, true);
-    window.addEventListener("scroll", look, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", look);
     window.addEventListener("pointerdown", byHand, true);
     window.addEventListener("wheel", byHand, { capture: true, passive: true });
@@ -94,8 +129,10 @@ export const ControllerFocusRing = () => {
     return () => {
       cancelAnimationFrame(frame);
       window.clearInterval(timer);
+      window.clearTimeout(scrolled);
+      setScrolling(false);
       document.removeEventListener("focusin", look, true);
-      window.removeEventListener("scroll", look, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", look);
       window.removeEventListener("pointerdown", byHand, true);
       window.removeEventListener("wheel", byHand, true);
@@ -106,5 +143,15 @@ export const ControllerFocusRing = () => {
   if (ring === null) {
     return null;
   }
-  return <div className={styles.ring} aria-hidden="true" data-testid="controller-focus-ring" style={ring} />;
+  const { grabbed, ...place } = ring;
+  return (
+    <div
+      className={styles.ring}
+      aria-hidden="true"
+      data-testid="controller-focus-ring"
+      data-scrolling={scrolling ? "" : undefined}
+      data-grabbed={grabbed ? "" : undefined}
+      style={place}
+    />
+  );
 };

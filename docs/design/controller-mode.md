@@ -10,13 +10,15 @@ ends of the pages. In a page column under 960 px the tools are one menu button. 
 nothing; the players' column and the pages stay as they are. The controller button in it brings the sidebar back.
 
 There is also a ring around what the next press is for, and, while a controller is there, a line over the bar with what
-the other buttons do. The ring goes away on a click or a key.
+the other buttons do. The ring goes away on a click or a key, and while what it is around is scrolled out of its
+list. Names under it do not open their hover card, which would cover the rows below; A opens the profile.
 
 | Button (Xbox / GameCube) | Does |
 | --- | --- |
 | Stick, D-pad | Moves to the nearest control in that direction, down from the page's last one to the bar; changes a slider |
-| A | Clicks it |
-| B | Escape: closes the pop-up on top, else goes back, else to the bar |
+| Right stick / C-stick | Scrolls the list the ring is in, else the page's largest; the next move goes on from what is on the screen |
+| A | Clicks it; takes hold of the theme's colour wheel, whose marker the stick then moves, and lets go of it |
+| B | Lets go of the colour wheel; else Escape: closes the pop-up on top, else goes back, else to the bar |
 | X | Right click: the row's player menu |
 | Y | To the players' column and back |
 | LB, RB / L, R | The page before, the page after |
