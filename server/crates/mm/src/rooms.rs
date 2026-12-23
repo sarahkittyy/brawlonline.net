@@ -199,6 +199,8 @@ struct Member {
     team: u8,
     character: Option<u8>,
     costume: Option<u8>,
+    /// The skin of the pick, as the other members may know it (common::rooms::valid_skin).
+    skin: Option<String>,
     /// The stock count picked on the panel (stock control), with the lock-in.
     stocks: Option<u8>,
     /// The HP picked on the panel (a stamina match), with the lock-in.
@@ -847,6 +849,7 @@ impl Room {
                         // to the others in game 1 of a set (a blind pick).
                         character: m.character.filter(|_| !blind || i == slot),
                         costume: m.costume.filter(|_| !blind || i == slot),
+                        skin: m.skin.clone().filter(|_| !blind || i == slot),
                         // Only with the rules' stock control (a pick left from before it was
                         // turned off shows nothing and plays nothing).
                         stocks: m
@@ -1407,6 +1410,7 @@ impl RoomBook {
             team: 0,
             character: None,
             costume: None,
+            skin: None,
             stocks: None,
             hp: None,
             in_game: false,
@@ -1570,6 +1574,7 @@ impl RoomBook {
             team: slot as u8 % TEAM_COUNT,
             character: None,
             costume: None,
+            skin: None,
             stocks: None,
             hp: None,
             in_game: false,
@@ -1946,7 +1951,7 @@ impl RoomBook {
         if room.twos {
             let m = room.slots[me].as_mut().ok_or(msg::NOT_IN_ROOM)?;
             match req {
-                RoomRequest::Ready { ready, character, costume, .. } => {
+                RoomRequest::Ready { ready, character, costume, skin, .. } => {
                     if m.in_game {
                         return Err(msg::BETWEEN_GAMES);
                     }
@@ -1955,6 +1960,7 @@ impl RoomBook {
                     m.ready = ready || m.search.is_some();
                     m.character = character;
                     m.costume = costume;
+                    m.skin = skin;
                 }
                 RoomRequest::Back { .. } => m.in_game = false,
                 _ => return Err(msg::NOT_IN_A_PARTY),
@@ -2066,7 +2072,7 @@ impl RoomBook {
                     room.friends = false;
                 }
             }
-            RoomRequest::Ready { ready, character, costume, stocks, hp } => {
+            RoomRequest::Ready { ready, character, costume, skin, stocks, hp } => {
                 if starting {
                     return Err(msg::ROOM_STARTING);
                 }
@@ -2093,6 +2099,7 @@ impl RoomBook {
                 m.ready = ready;
                 m.character = character;
                 m.costume = costume;
+                m.skin = skin;
                 m.stocks = stocks.filter(|_| ready);
                 m.hp = hp.filter(|_| ready);
                 // A ready plays (the game sends `room-sit-out` first; an older one only readies),
@@ -2996,7 +3003,7 @@ mod tests {
         assert_eq!(t.book.take_changed(), vec![(code.clone(), 1)]);
         assert!(t.book.take_changed().is_empty());
         t.req(1, RoomRequest::Slot { slot: 3, open: true });
-        t.req(1, RoomRequest::Ready { ready: true, character: None, costume: None, stocks: None, hp: None });
+        t.req(1, RoomRequest::Ready { ready: true, character: None, costume: None, skin: None, stocks: None, hp: None });
         assert!(t.book.take_changed().is_empty(), "no player changed");
         join(&mut t, 3, &code);
         join(&mut t, 2, &code);
@@ -3238,7 +3245,7 @@ mod tests {
         let out = join(&mut t, 2, &code);
         // A new room plays Direct's rules (RoomsConfig::default: P+'s set).
         assert_eq!(last_state(&out, 2)["rules"], serde_json::to_value(MatchRules::default()).unwrap());
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         let rules = MatchRules { stocks: 3, auto_l_cancel: true, item_frequency: 1, ..Default::default() };
         // Only the host.
         let out = t.req(2, RoomRequest::Rules { rules: rules.clone() });
@@ -3251,7 +3258,7 @@ mod tests {
             assert_eq!(s["slots"][1]["player"]["ready"], false);
         }
         // The same rules again change nothing (no ready is taken back).
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         let out = t.req(1, RoomRequest::Rules { rules: rules.clone() });
         assert_eq!(last_state(&out, 2)["slots"][1]["player"]["ready"], true);
         // The game is played with them; no change while it starts.
@@ -3273,7 +3280,7 @@ mod tests {
         let mut t = T::new();
         let code = create(&mut t, 1);
         join(&mut t, 2, &code);
-        let ready = |n| RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: n, hp: None };
+        let ready = |n| RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: n, hp: None };
         // Without stock control a pick shows nothing (the key is left out).
         let out = t.req(2, ready(Some(2)));
         assert!(last_state(&out, 1)["slots"][1]["player"].get("stocks").is_none());
@@ -3284,7 +3291,7 @@ mod tests {
         assert_eq!(last_state(&out, 1)["slots"][1]["player"]["ready"], false);
         let out = t.req(2, ready(Some(2)));
         assert_eq!(last_state(&out, 1)["slots"][1]["player"]["stocks"], 2);
-        let out = t.req(2, RoomRequest::Ready { ready: false, character: None, costume: None, stocks: None, hp: None });
+        let out = t.req(2, RoomRequest::Ready { ready: false, character: None, costume: None, skin: None, stocks: None, hp: None });
         assert!(last_state(&out, 1)["slots"][1]["player"].get("stocks").is_none());
         // None picked: the rules' stocks, no key.
         let out = t.req(2, ready(None));
@@ -3321,7 +3328,7 @@ mod tests {
         assert_eq!((s["ruleset"]["code"].as_str(), s["ruleset"]["bestOf"].as_u64()), (Some("BCDFGH"), Some(3)));
         assert!(s.get("set").is_none());
         // Game 1 is a blind pick: the other's character stays hidden even when ready.
-        let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(7), costume: Some(0), stocks: None, hp: None });
+        let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(7), costume: Some(0), skin: None, stocks: None, hp: None });
         assert_eq!(last_state(&out, 2)["slots"][0]["player"]["character"], Value::Null);
         assert_eq!(last_state(&out, 1)["slots"][0]["player"]["character"], 7);
         // The start makes the set; the tickets carry it.
@@ -3425,7 +3432,7 @@ mod tests {
         join(&mut t, 2, &code);
         assert_eq!(msgs(&t.req(2, RoomRequest::BestOf { best_of: 3 }), 2)[0]["error"], msg::HOST_ONLY);
         // P+'s default with sets of 3: custom, Ranked's strikes, bans and DSR; everyone unready.
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(1), costume: Some(0), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(1), costume: Some(0), skin: None, stocks: None, hp: None });
         let out = t.req(1, RoomRequest::BestOf { best_of: 3 });
         let s = last_state(&out, 2);
         assert_eq!((s["ruleset"]["bestOf"].as_u64(), s["ruleset"]["name"].as_str()), (Some(3), Some("Custom")));
@@ -3776,7 +3783,7 @@ mod tests {
         t.book.apply_ruleset(&code, r.clone(), Some("BCDFGH".into()), &mut out).unwrap();
         assert_eq!(last_state(&out, 1)["statusText"], msg::SETS_SIT_OUT);
         // Once someone readies, the line is the usual one; the start is not held.
-        let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(1), costume: Some(0), stocks: None, hp: None });
+        let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(1), costume: Some(0), skin: None, stocks: None, hp: None });
         assert_eq!(last_state(&out, 1)["statusText"], msg::waiting_on(&["player2", "player3"]));
         let out = ready_all(&mut t, &[2, 3]);
         assert!(msgs(&out, 1).iter().any(|m| m["type"] == "room-start"));
@@ -3895,7 +3902,7 @@ mod tests {
         let mut t = T::new();
         let code = create(&mut t, 1);
         join(&mut t, 2, &code);
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(2), costume: Some(0), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(2), costume: Some(0), skin: None, stocks: None, hp: None });
         let req = |s: StageLists, c: Option<StageChoice>| RoomRequest::Stages { stages: s, stage_choice: c };
         let out = t.req(2, req(stages(vec![1], vec![]), None));
         assert_eq!(msgs(&out, 2)[0]["error"], msg::HOST_ONLY);
@@ -3936,7 +3943,7 @@ mod tests {
         let mut t = T::new();
         let code = create(&mut t, 1);
         join(&mut t, 2, &code);
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(2), costume: Some(0), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(2), costume: Some(0), skin: None, stocks: None, hp: None });
         let f = |stage_choice, strikes: Vec<u8>, bans, dsr, alternate_stages| {
             RoomRequest::Format(RoomFormat { kind: None, stage_choice, strikes, bans, dsr, alternate_stages })
         };
@@ -4151,7 +4158,7 @@ mod tests {
         assert_eq!(s["ruleset"]["code"], "BCDFGH");
         let mut out = vec![];
         for (conn, n) in [(11, 1), (12, 2)] {
-            let ready = RoomRequest::Ready { ready: true, character: Some(n), costume: Some(0), stocks: None, hp: None };
+            let ready = RoomRequest::Ready { ready: true, character: Some(n), costume: Some(0), skin: None, stocks: None, hp: None };
             b.request(t.now, conn, &info(n), ready, &mut out);
         }
         assert!(msgs(&out, 11).iter().any(|m| m["type"] == "room-start"));
@@ -4234,7 +4241,7 @@ mod tests {
     fn ready_all(t: &mut T, conns: &[ConnId]) -> Vec<Output> {
         let mut out = vec![];
         for &c in conns {
-            out = t.req(c, RoomRequest::Ready { ready: true, character: Some(c as u8), costume: Some(0), stocks: None, hp: None });
+            out = t.req(c, RoomRequest::Ready { ready: true, character: Some(c as u8), costume: Some(0), skin: None, stocks: None, hp: None });
         }
         out
     }
@@ -4289,7 +4296,7 @@ mod tests {
         assert_eq!(last_state(&out, 3)["statusText"], msg::WAITING_FOR_GAME);
         assert_eq!(last_state(&out, 3)["slots"][2]["player"]["inGame"], false);
         // They can ready during the game; back, the next game waits only for the two.
-        t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: None, hp: None });
+        t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         t.req(1, RoomRequest::Back { pickers: Some(2), wins: None });
         let out = t.req(2, RoomRequest::Back { pickers: Some(2), wins: None });
         assert_eq!(last_state(&out, 1)["statusText"], msg::waiting_on(&["player1", "player2"]));
@@ -4346,7 +4353,7 @@ mod tests {
         t.req(1, RoomRequest::Slot { slot: 3, open: true });
         join(&mut t, 2, &code);
         join(&mut t, 3, &code);
-        t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: None, hp: None });
+        t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         // Not the host: only themselves.
         assert_eq!(msgs(&sit(&mut t, 2, 3, true), 2)[0]["error"], msg::HOST_ONLY);
         let out = sit(&mut t, 3, 3, true);
@@ -4380,7 +4387,7 @@ mod tests {
         // In the game: its players can't sit out; who sits out can play the next one.
         assert_eq!(msgs(&sit(&mut t, 1, 1, true), 1)[0]["error"], msg::BETWEEN_GAMES);
         sit(&mut t, 3, 3, true);
-        let out = t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: None, hp: None });
+        let out = t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         assert_eq!(last_state(&out, 1)["slots"][2]["player"]["sittingOut"], false, "a ready plays");
         assert_eq!(last_state(&out, 3)["statusText"], msg::WAITING_FOR_GAME);
     }
@@ -4489,7 +4496,7 @@ mod tests {
         assert!(last_state(&out, 1)["slots"][2]["player"].get("watching").is_none());
         assert_eq!(last_state(&out, 1)["statusText"], msg::waiting_on(&["player1", "player2", "player3"]));
         t.req(3, RoomRequest::Watch { want: None, watching: Some(true) });
-        let out = t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: None, hp: None });
+        let out = t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), skin: None, stocks: None, hp: None });
         assert!(last_state(&out, 1)["slots"][2]["player"].get("watching").is_none(), "a ready is back");
     }
 
@@ -4705,20 +4712,55 @@ mod tests {
         let mut t = T::new();
         let code = create(&mut t, 1);
         join(&mut t, 2, &code);
-        let pick = |c: Option<u8>| RoomRequest::Ready { ready: false, character: c, costume: c.map(|_| 2), stocks: None, hp: None };
+        let pick = |c: Option<u8>| RoomRequest::Ready { ready: false, character: c, costume: c.map(|_| 2), skin: None, stocks: None, hp: None };
         let out = t.req(2, pick(Some(7)));
         let p = &last_state(&out, 1)["slots"][1]["player"];
         assert_eq!((p["ready"].clone(), p["character"].clone(), p["costume"].clone()), (false.into(), 7.into(), 2.into()));
         let out = t.req(2, pick(None));
         assert!(last_state(&out, 1)["slots"][1]["player"]["character"].is_null());
         // Stocks show only with a ready.
-        let out = t.req(2, RoomRequest::Ready { ready: false, character: Some(7), costume: Some(0), stocks: Some(3), hp: None });
+        let out = t.req(2, RoomRequest::Ready { ready: false, character: Some(7), costume: Some(0), skin: None, stocks: Some(3), hp: None });
         assert!(last_state(&out, 1)["slots"][1]["player"].get("stocks").is_none());
         // Game 1 of a set: the others see nothing, the player their own pick.
         t.req(1, RoomRequest::BestOf { best_of: 3 });
         let out = t.req(2, pick(Some(7)));
         assert!(last_state(&out, 1)["slots"][1]["player"]["character"].is_null());
         assert_eq!(last_state(&out, 2)["slots"][1]["player"]["character"], 7);
+    }
+
+    /// A pick's skin goes to the other members with the costume it stands for (docs/design/skins-library.md
+    /// §8.1), hidden with the character in a set's blind game 1; anything that is no skin's ids is left out.
+    #[test]
+    fn a_picks_skin_shows_to_the_others() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        join(&mut t, 2, &code);
+        let ids = "0a1b2c3d4e5f00112233aabb";
+        let pick = |skin: Option<&str>| RoomRequest::Ready {
+            ready: false,
+            character: Some(7),
+            costume: Some(1),
+            skin: skin.map(str::to_owned),
+            stocks: None,
+            hp: None,
+        };
+        let out = t.req(2, pick(Some(ids)));
+        assert_eq!(last_state(&out, 1)["slots"][1]["player"]["skin"], ids);
+        let out = t.req(2, pick(None));
+        assert!(last_state(&out, 1)["slots"][1]["player"].get("skin").is_none());
+        t.req(1, RoomRequest::BestOf { best_of: 3 });
+        let out = t.req(2, pick(Some(ids)));
+        assert!(last_state(&out, 1)["slots"][1]["player"].get("skin").is_none());
+        assert_eq!(last_state(&out, 2)["slots"][1]["player"]["skin"], ids);
+
+        let read = |skin: Value| match RoomRequest::parse("room-ready", &serde_json::json!({ "ready": true, "skin": skin })) {
+            Ok(RoomRequest::Ready { skin, .. }) => skin,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(read(ids.into()).as_deref(), Some(ids));
+        for bad in [Value::Null, 7.into(), "".into(), "0a1b".into(), "0A1B2C3D4E5F".into(), "../../../etc".into(), "0".repeat(60).into()] {
+            assert_eq!(read(bad.clone()), None, "{bad}");
+        }
     }
 
     /// A 1v1 set in a room of three (the user's, 2026-10-18): the third sits out and the set is
@@ -4747,10 +4789,10 @@ mod tests {
         assert_eq!(msgs(&sit(&mut t, 1, 3, false), 1)[0]["error"], msg::SET_SIT_OUT);
         let out = join(&mut t, 4, &code);
         assert_eq!(last_state(&out, 4)["slots"][3]["player"]["sittingOut"], true);
-        let ready4 = RoomRequest::Ready { ready: true, character: Some(4), costume: Some(0), stocks: None, hp: None };
+        let ready4 = RoomRequest::Ready { ready: true, character: Some(4), costume: Some(0), skin: None, stocks: None, hp: None };
         assert_eq!(msgs(&t.req(4, ready4.clone()), 4)[0]["error"], msg::SET_SIT_OUT);
         // A pick still shows (not in the set's blind game 1 to the others, but to themselves).
-        let out = t.req(4, RoomRequest::Ready { ready: false, character: Some(4), costume: Some(0), stocks: None, hp: None });
+        let out = t.req(4, RoomRequest::Ready { ready: false, character: Some(4), costume: Some(0), skin: None, stocks: None, hp: None });
         assert_eq!(last_state(&out, 4)["slots"][3]["player"]["character"], 4);
         // The set's games end: its players back, then win it 2-0.
         for g in 1..=2u32 {
@@ -4779,7 +4821,7 @@ mod tests {
         t.req(1, RoomRequest::Slot { slot: 3, open: true });
         join(&mut t, 2, &code);
         join(&mut t, 3, &code);
-        let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(9), costume: Some(2), stocks: None, hp: None });
+        let out = t.req(1, RoomRequest::Ready { ready: true, character: Some(9), costume: Some(2), skin: None, stocks: None, hp: None });
         let s = last_state(&out, 2);
         assert_eq!(s["slots"][0]["player"]["character"], 9);
         assert_eq!(s["statusText"], "Waiting on: player2, player3");
@@ -4946,7 +4988,7 @@ mod tests {
         let s = last_state(&t.req(1, RoomRequest::Teams { on: true, colors: false, random: false }), 2);
         assert_eq!((s["teams"].clone(), s["teamColors"].clone()), (serde_json::json!(true), serde_json::json!(false)));
         // A lock-in made in the rainbow one is taken back for the teams' costumes.
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), skin: None, stocks: None, hp: None });
         let s = last_state(&t.req(1, RoomRequest::Teams { on: true, colors: true, random: false }), 2);
         assert_eq!((s["teams"].clone(), s["teamColors"].clone()), (serde_json::json!(true), serde_json::json!(true)));
         assert_eq!(s["slots"][1]["player"]["ready"], serde_json::json!(false));
@@ -4979,7 +5021,7 @@ mod tests {
             t.req(c, RoomRequest::Team { team: 0 });
         }
         t.now += Duration::from_secs(60);
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), skin: None, stocks: None, hp: None });
         let s = last_state(&t.req(1, RANDOM_COLOURS), 2);
         assert_eq!(
             (s["teams"].clone(), s["teamColors"].clone(), s["randomTeams"].clone()),
@@ -5054,7 +5096,7 @@ mod tests {
         for n in 2..=4 {
             join(&mut t, n, &code);
         }
-        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None });
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), skin: None, stocks: None, hp: None });
         let s = last_state(&t.req(1, RANDOM), 2);
         assert_eq!(
             (s["teams"].clone(), s["teamColors"].clone(), s["randomTeams"].clone()),
@@ -5302,7 +5344,7 @@ mod tests {
     }
 
     fn ready(t: &mut T, conn: ConnId) -> Vec<Output> {
-        t.req(conn, RoomRequest::Ready { ready: true, character: Some(9), costume: Some(0), stocks: None, hp: None })
+        t.req(conn, RoomRequest::Ready { ready: true, character: Some(9), costume: Some(0), skin: None, stocks: None, hp: None })
     }
 
     fn uid(n: u8) -> Uuid {

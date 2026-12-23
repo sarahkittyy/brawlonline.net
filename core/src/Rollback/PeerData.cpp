@@ -229,6 +229,16 @@ bool ValidCostume(u32 costume)
   return (costume & ~alt) <= MAX_COSTUME && alt != (COSTUME_ALT_Z | COSTUME_ALT_R);
 }
 
+std::string SkinIds(const std::string& ids)
+{
+  if (ids.size() % SKIN_ID_CHARS != 0 || ids.size() > SKIN_ID_CHARS * MAX_SKIN_IDS ||
+      ids.find_first_not_of("0123456789abcdef") != std::string::npos)
+  {
+    return {};
+  }
+  return ids;
+}
+
 bool ValidTeam(u32 team)
 {
   return team <= 2 || team == 0xFF;

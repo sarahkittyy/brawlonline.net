@@ -95,6 +95,8 @@ struct Player
   // lock-in; none while the coin is in the hand, or hidden (a set's blind game 1).
   std::optional<u8> character;
   std::optional<u8> costume;
+  // The ids of the skin they picked (Gprb::PeerData::SkinIds; `costume` is the stock one), "" none.
+  std::string skin;
   // With the rules' stock control: the stock count the player picked on their panel, shown as the
   // lock-in is (1-99; none: not picked, the rules' stocks).
   std::optional<u8> stocks;
@@ -339,6 +341,7 @@ struct Request
   std::string ruleset;  // Create (the launcher's box), Ruleset: a ruleset code, "" none
   bool remembered = false;  // Create: the game's own Create Room (the account's remembered ruleset)
   std::optional<u8> character, costume;  // Ready
+  std::string skin;                      // Ready: the picked skin's ids, "" none
   std::optional<u8> stocks;              // Ready: the picked stock count (stock control), 1-99
   std::optional<u16> hp;                 // Ready: the picked HP (a stamina match), 1-MAX_PICKED_HP
   std::optional<u8> pickers;             // Back: the next game's stage pickers as this game saw it

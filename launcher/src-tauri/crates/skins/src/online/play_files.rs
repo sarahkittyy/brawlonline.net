@@ -1,7 +1,9 @@
 //! What Play's card gets for the player's own skins online (docs/design/skins-library.md §8): each
 //! skin in an extra CSS slot S also has its file under the name the game plugin's tag record gives
 //! P+'s loader (skins.cpp), `pf/fighter/<folder>/Fit<Name>$E001E0<SS>.pac` (hex). A skin that may not
-//! show online has none: its port plays the stock costume there.
+//! show online has none: its port plays the stock costume there. The game also opens these files for another
+//! player's port, when that player plays the same skin (§8.1); a skin in the place of a costume has one for that
+//! too, under a slot number no CSS slot has ([`REPLACED_SLOTS`]).
 //!
 //! They are virtual files of the card overlay (version 2): their bytes come from the library's file
 //! when the game reads them. A skin's pictures file ([`super::pictures`]) is not on the card:
@@ -38,7 +40,27 @@ pub struct OwnSlot {
     pub base_slot: u32,
     /// It may show on this player's port online.
     pub online: bool,
+    /// What other players' games know the skin by ([`LibrarySkin::ids`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ids: String,
     /// Its pictures file, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pictures: Option<PathBuf>,
+}
+
+/// The marker slots of skins in a costume's place start here: past every CSS slot (at most 50 a fighter).
+pub const REPLACED_SLOTS: u32 = 0x80;
+
+/// A skin in the place of costumes of the game's own, for the game to know it in another player's hands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplacedSlot {
+    pub kind: u32,
+    /// Its marker's slot, [`REPLACED_SLOTS`] or more.
+    pub slot: u32,
+    /// The CSS slots that show it on this machine.
+    pub costumes: Vec<u32>,
+    pub ids: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pictures: Option<PathBuf>,
 }
@@ -48,35 +70,44 @@ pub struct OwnSlot {
 pub struct PlayFiles {
     pub virtual_files: Vec<VirtualFile>,
     pub own: Vec<OwnSlot>,
+    pub replaced: Vec<ReplacedSlot>,
 }
 
 /// The card files for `placed` (the library's skins in extra CSS slots this start, with their library
 /// entries), within `room` bytes of the card. Every slot is told to the game, whose lock-in must carry
 /// its base slot; one whose file finds no room, or that may not show online, plays its stock costume
-/// there. `costume`, `pictures`: a skin's files by its SHA-256.
+/// there. `replaced`: the skins in a costume's place, with the CSS slots that show them; they get what room is
+/// left. `costume`, `pictures`: a skin's files by its SHA-256.
 pub fn plan(
     root: &str,
     placed: &[(Placement, LibrarySkin)],
+    replaced: &[(LibrarySkin, Vec<u32>)],
     costume: &dyn Fn(&str) -> PathBuf,
     pictures: &dyn Fn(&str) -> PathBuf,
     room: u64,
 ) -> PlayFiles {
     let mut out = PlayFiles::default();
+    let mut files = Vec::new();
     let mut used = 0u64;
-    for (p, skin) in placed {
-        let path = tag_path(root, p.kind, &own_marker(p.slot)).filter(|_| skin.checks.online());
+    let mut on_card = |kind: u32, slot: u32, skin: &LibrarySkin| {
+        let path = tag_path(root, kind, &own_marker(slot)).filter(|_| skin.checks.online());
         let size = u32::try_from(skin.size).ok().filter(|_| used + skin.size <= room);
-        let online = match (path, size) {
-            (Some(path), Some(size)) => {
-                used += skin.size;
-                out.virtual_files.push(VirtualFile { path, host: costume(&skin.sha256), size });
-                true
-            }
-            _ => false,
-        };
-        let pictures = Some(pictures(&skin.sha256)).filter(|f: &PathBuf| ppo_common::fs_stat::exists(Path::new(f)));
-        out.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: p.base_slot, online, pictures });
+        let (Some(path), Some(size)) = (path, size) else { return false };
+        used += skin.size;
+        files.push(VirtualFile { path, host: costume(&skin.sha256), size });
+        true
+    };
+    let pictures = |skin: &LibrarySkin| Some(pictures(&skin.sha256)).filter(|f: &PathBuf| ppo_common::fs_stat::exists(Path::new(f)));
+    for (p, skin) in placed {
+        let online = on_card(p.kind, p.slot, skin);
+        out.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: p.base_slot, online, ids: skin.ids(), pictures: pictures(skin) });
     }
+    for ((skin, costumes), slot) in replaced.iter().zip(REPLACED_SLOTS..) {
+        if on_card(skin.kind, slot, skin) {
+            out.replaced.push(ReplacedSlot { kind: skin.kind, slot, costumes: costumes.clone(), ids: skin.ids(), pictures: pictures(skin) });
+        }
+    }
+    out.virtual_files = files;
     out
 }
 
@@ -115,16 +146,23 @@ mod tests {
         let pictures = |s: &str| dir.join("pictures").join(format!("{s}.brres"));
         // Only the first has a pictures file.
         crate::online::pictures::write(&dir.join("pictures"), &shas[0], b"bres").unwrap();
-        let p = plan("/Project+", &placed, &costume, &pictures, 2000);
+        let p = plan("/Project+", &placed, &[], &costume, &pictures, 2000);
         let paths: Vec<&str> = p.virtual_files.iter().map(|v| v.path.as_str()).collect();
         assert_eq!(paths, ["/Project+/pf/fighter/mario/FitMario$E001E014.pac", "/Project+/pf/fighter/mario/FitMario$E001E016.pac"]);
         assert_eq!(p.virtual_files[0].host, costume(&shas[0]));
-        let slot = |slot, online, pictures| OwnSlot { kind: 0, slot, base_slot: 2, online, pictures };
+        let ids = |sha: &str| sha[..12].to_string();
+        let slot = |slot: u32, online, pictures| OwnSlot { kind: 0, slot, base_slot: 2, online, ids: ids(&shas[slot as usize - 20]), pictures };
         assert_eq!(p.own, [slot(20, true, Some(pictures(&shas[0]))), slot(21, false, None), slot(22, true, None)]);
         // Room for one file: the other slot is still told, and plays its stock costume online.
-        let p = plan("/Project+", &placed, &costume, &pictures, 1999);
+        let p = plan("/Project+", &placed, &[], &costume, &pictures, 1999);
         assert_eq!(p.virtual_files.len(), 1);
         assert_eq!(p.own[2], slot(22, false, None));
+        // One in the place of costumes 4 and 5: a file under a slot number no CSS slot has, while there is room.
+        let replaced = [(library_skin(&shas[2], "safe"), vec![4, 5])];
+        let p = plan("/Project+", &placed[..1], &replaced, &costume, &pictures, 2000);
+        assert_eq!(p.virtual_files[1].path, "/Project+/pf/fighter/mario/FitMario$E001E080.pac");
+        assert_eq!(p.replaced, [ReplacedSlot { kind: 0, slot: 0x80, costumes: vec![4, 5], ids: ids(&shas[2]), pictures: None }]);
+        assert!(plan("/Project+", &placed[..1], &replaced, &costume, &pictures, 1999).replaced.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

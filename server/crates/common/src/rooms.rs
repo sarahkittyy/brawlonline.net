@@ -206,7 +206,7 @@ pub enum RoomRequest {
     /// others before the player readies. `hp`: in a stamina match (the rules' special stamina),
     /// the HP the player picked on their panel (1-[`crate::rules::MAX_PICKED_HP`]; missing: P+'s
     /// default), shown as `stocks` is (docs/design/special-rules.md).
-    Ready { ready: bool, character: Option<u8>, costume: Option<u8>, stocks: Option<u8>, hp: Option<u16> },
+    Ready { ready: bool, character: Option<u8>, costume: Option<u8>, skin: Option<String>, stocks: Option<u8>, hp: Option<u16> },
     /// `room-sit-out {slot, sitOut}`: the player in slot 1-4 sits out the room's next games (the
     /// others start without them) or plays again. A player for themselves, the host for anyone.
     SitOut { slot: u8, sit_out: bool },
@@ -350,7 +350,7 @@ impl RoomRequest {
                 }
                 v
             }
-            RoomRequest::Ready { ready, character, costume, stocks, hp } => {
+            RoomRequest::Ready { ready, character, costume, skin, stocks, hp } => {
                 let mut v = json!({ "ready": ready });
                 if let Some(n) = hp {
                     v["hp"] = json!(n);
@@ -360,6 +360,9 @@ impl RoomRequest {
                 }
                 if let Some(c) = costume {
                     v["costume"] = json!(c);
+                }
+                if let Some(s) = skin {
+                    v["skin"] = json!(s);
                 }
                 if let Some(n) = stocks {
                     v["stocks"] = json!(n);
@@ -472,6 +475,8 @@ impl RoomRequest {
                 ready: flag("ready")?,
                 character: small("character", 255)?,
                 costume: small("costume", 255)?,
+                // Only for drawing: anything else is as no skin.
+                skin: v.get("skin").and_then(|s| s.as_str()).filter(|s| valid_skin(s)).map(str::to_owned),
                 stocks: match small("stocks", crate::rules::MAX_PICKED_STOCKS as u64)? {
                     Some(0) => return Err(format!("{kind}: `stocks` must be 1 to {}", crate::rules::MAX_PICKED_STOCKS)),
                     n => n,
@@ -680,6 +685,11 @@ fn no_wins(n: &u16) -> bool {
     *n == 0
 }
 
+/// The ids of a skin (docs/design/skins-library.md §8.1): 1 to 4 parts of 12 lower-case hex digits.
+pub fn valid_skin(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 48 && s.len() % 12 == 0 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 /// A player on a panel, as every member sees it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -692,6 +702,10 @@ pub struct RoomPlayer {
     /// The lock-in, once ready (opaque to the server: the game's character and costume ids).
     pub character: Option<u8>,
     pub costume: Option<u8>,
+    /// What the skin they picked is known by ([`valid_skin`]): a member whose launcher has the same one on shows
+    /// it on this player's panel. `costume` is the game's own that it stands for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<String>,
     /// With the rules' stock control: the stock count the player picked on their panel, shown as
     /// the lock-in is (missing: none picked, or not shown yet).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1532,10 +1546,10 @@ mod tests {
             RoomRequest::Public { public: false, friends: false, invite: false },
             RoomRequest::Public { public: false, friends: true, invite: false },
             RoomRequest::Public { public: false, friends: false, invite: true },
-            RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None },
-            RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: Some(2), hp: None },
-            RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: Some(250) },
-            RoomRequest::Ready { ready: false, character: None, costume: None, stocks: None, hp: None },
+            RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), skin: None, stocks: None, hp: None },
+            RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), skin: None, stocks: Some(2), hp: None },
+            RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), skin: None, stocks: None, hp: Some(250) },
+            RoomRequest::Ready { ready: false, character: None, costume: None, skin: None, stocks: None, hp: None },
             RoomRequest::Team { team: 2 },
             RoomRequest::Back { pickers: None, wins: None },
             RoomRequest::Back { pickers: Some(2), wins: None },
@@ -1546,7 +1560,7 @@ mod tests {
             RoomRequest::Watch { want: Some(true), watching: None },
             RoomRequest::Watch { want: Some(false), watching: Some(false) },
             RoomRequest::Watch { want: None, watching: Some(true) },
-            RoomRequest::Ready { ready: false, character: Some(7), costume: Some(1), stocks: None, hp: None },
+            RoomRequest::Ready { ready: false, character: Some(7), costume: Some(1), skin: None, stocks: None, hp: None },
             RoomRequest::Rules { rules: crate::rules::MatchRules::default() },
             RoomRequest::Rules {
                 rules: crate::rules::MatchRules {

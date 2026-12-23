@@ -93,7 +93,9 @@ void SetScreen(u8 screen);
 // The game's lock-in, every frame: ready for `game` with the character and costume, the stock
 // count picked on the panel (stock control; 0 none) and the HP picked on it (a stamina match;
 // 0 none; docs/design/special-rules.md).
-void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16 hp = 0);
+// `skin`: the ids of the skin picked (Online/Skins.h), "" none.
+void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16 hp = 0,
+                  const std::string& skin = {});
 
 // What GameBridge writes into the PPOM block.
 // Snapshot::direct_queue's bit for a queue request a launcher search paired already (ppom.h

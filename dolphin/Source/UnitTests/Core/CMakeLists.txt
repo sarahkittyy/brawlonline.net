@@ -113,6 +113,8 @@ add_dolphin_test(ReplayFileTest Rollback/ReplayFileTest.cpp)
 add_dolphin_test(RegionSetTest Rollback/RegionSetTest.cpp)
 # Spectating: the uploader's pacing, backoff and roles (Core/Online/Spectate).
 add_dolphin_test(SpectateTest Online/SpectateTest.cpp)
+# The skins two players both have (Core/Online/Skins).
+add_dolphin_test(SkinsTest Online/SkinsTest.cpp)
 # 3-4 player matches: teams and who picks the next stage (Core/Online/GameSetup).
 add_dolphin_test(NPlayerSetupTest Online/NPlayerSetupTest.cpp)
 # The online connection's game-alive while the game runs (Core/Online/GameAlive).

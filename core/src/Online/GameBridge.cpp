@@ -166,6 +166,10 @@ constexpr u32 H_LAYOUT_OFF = 0x1C, H_LAYOUT_SIZE = 0x1E;
 // game's own extra slot of its lock-in, +0x16 the map's entries, +0x20 the map (kind, slot, base
 // slot, flags, a reserved word); the rest is reserved.
 constexpr u32 H_SKINS_OFF = 0x20, H_SKINS_SIZE = 0x22;
+// Reserved before 2026-12-23 (a plugin from before ignores them): +0x04 panels (per in-game port the CSS slot of this machine that
+// has the portrait of the skin that player has picked, 0 none) and +0x08 ports (per port the marker
+// slot of the skin that player plays the match in, 0 none; this machine's own player's is +0x15).
+constexpr u32 SK_PANELS = 0x04, SK_PORTS = 0x08, SK_OWN_SLOT = 0x15;
 constexpr u32 SK_SEQ = 0x00, SK_COUNT = 0x16, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
 constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
 // SKINS' pictures (a plugin with them has the larger section): picsBase (the plugin's: where its
@@ -2581,6 +2585,84 @@ std::vector<u8> PlaybackSession(const std::vector<u8>& rec, u16 version)
   return out;
 }
 
+// SKINS' panels and ports (docs/design/skins-library.md §8.1): the other players' skins that this machine
+// has on too, as SESSION's players are written. Written when they are not what is there.
+using PortSkins = std::array<Online::Skins::Shown, SESSION_PLAYERS>;
+
+void PutPortSkins(const Core::CPUThreadGuard& guard, const Located& loc, const PortSkins& panels,
+                  const PortSkins& ports)
+{
+  if (loc.skins == 0)
+    return;
+  u32 panel_word = 0, port_word = 0;
+  for (int i = 0; i < SESSION_PLAYERS; ++i)
+  {
+    panel_word = panel_word << 8 | static_cast<u8>(panels[i].css_slot + 1);
+    port_word = port_word << 8 | ports[i].marker;
+  }
+  if (R32(guard, loc.skins + SK_PANELS) != panel_word)
+    W32(guard, panel_word, loc.skins + SK_PANELS);
+  if (R32(guard, loc.skins + SK_PORTS) == port_word)
+    return;
+  W32(guard, port_word, loc.skins + SK_PORTS);
+  INFO_LOG_FMT(NETPLAY, "Skins: the players' skins this machine has on: {:08x}", port_word);
+}
+
+Online::Skins::Shown ShownSkin(u8 kind, u32 costume, const std::string& ids)
+{
+  if (ids.empty() || costume > Gprb::PeerData::MAX_COSTUME)   // (RANDOM, or an alt costume)
+    return {};
+  return Online::Skins::Find(kind, static_cast<u8>(costume), ids).value_or(Online::Skins::Shown{});
+}
+
+// Each player's pick for the CSS and the stage select: a session's lock-ins (Ranked, Direct, 2v2, a set
+// between its games), else the room's.
+PortSkins PanelSkins(const Gprb::Session::Lobby& lobby, const Rooms::Snapshot& room, bool in_room)
+{
+  PortSkins out{};
+  const bool session = lobby.active && !lobby.pair_room;
+  for (int i = 0; i < SESSION_PLAYERS; ++i)
+  {
+    if (const auto lock = session ? Gprb::Session::GetPlayerLock(i) : std::nullopt)
+      out[i] = ShownSkin(lock->char_kind, RandomShown(*lock), lock->skin);
+    else if (const auto& pl = in_room ? room.view->slots[i].player : std::nullopt; pl && pl->character)
+      out[i] = ShownSkin(*pl->character, pl->costume.value_or(0), pl->skin);
+  }
+  return out;
+}
+
+// The match's.
+PortSkins MatchSkins(const Gprb::Session::Lobby& lobby)
+{
+  PortSkins out{};
+  for (int i = 0; lobby.active && lobby.setup_ready && i < SESSION_PLAYERS; ++i)
+  {
+    const auto& pl = lobby.players[i];
+    if (!pl.present || i == lobby.local_port)
+      continue;
+    std::string ids = pl.skin;
+    // (A host from before leaves them out of its setup: that player's own lock-in for this game.)
+    if (const auto lock = ids.empty() ? Gprb::Session::GetPlayerLock(i) : std::nullopt;
+        lock && lock->game == lobby.game && lock->char_kind == pl.char_kind && lock->costume == pl.costume)
+      ids = lock->skin;
+    out[i] = ShownSkin(pl.char_kind, pl.costume, ids);
+  }
+  return out;
+}
+
+// A recorded match's (a replay, a watched game).
+PortSkins PlaybackSkins(const Gprb::Session::PlaybackView& pv, const std::vector<u8>& session)
+{
+  PortSkins out{};
+  for (int i = 0; i < SESSION_PLAYERS; ++i)
+  {
+    const u32 p = S_PLAYERS + i * SP_SIZE;
+    if (session[p + SP_PRESENT])
+      out[i] = ShownSkin(session[p + SP_KIND], session[p + SP_COSTUME], pv.skins[i]);
+  }
+  return out;
+}
+
 void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
                   const Gprb::Session::PlaybackView& pv)
 {
@@ -2633,8 +2715,9 @@ void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
     s_session_written.clear();
     return;
   }
-  WriteBlock(guard, loc.session, PlaybackSession(pv.session, loc.version), &s_session_written,
-             &s_session_seq);
+  const std::vector<u8> session = PlaybackSession(pv.session, loc.version);
+  PutPortSkins(guard, loc, {}, PlaybackSkins(pv, session));
+  WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
 }
 
 // A room's game watched from the room CSS (Online/RoomWatch.h, docs/rooms-game-interface.md
@@ -2689,6 +2772,7 @@ bool SyncRoomWatch(const Core::CPUThreadGuard& guard, const Located& loc,
     session[S_STATE] = 0;  // SS_NONE
     session[S_ROOM_FLAGS] &= ~RF_WATCH;
   }
+  PutPortSkins(guard, loc, {}, pv.starting ? PlaybackSkins(pv, session) : PortSkins{});
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
   return true;
 }
@@ -2828,7 +2912,12 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     }
     const u16 hp = static_cast<u16>(l.port_extra[Gprb::PeerData::PX_HP] << 8 |
                                     l.port_extra[Gprb::PeerData::PX_HP + 1]);
-    Rooms::SetLocalLock(l.ready, l.game, l.char_kind, RandomShown(l), l.port_values[PV_STOCKS], hp);
+    // The skin picked (its slot is this machine's alone; `costume` is the stock one it stands for).
+    if (loc.skins != 0 && (l.costume & ~Gprb::PeerData::MAX_COSTUME) == 0)
+      l.skin = Online::Skins::IdsForPick(l.char_kind, l.costume, R8(guard, loc.skins + SK_OWN_SLOT));
+    // (On RANDOM the others are not shown the character drawn, so nor its skin.)
+    Rooms::SetLocalLock(l.ready, l.game, l.char_kind, RandomShown(l), l.port_values[PV_STOCKS], hp,
+                        l.css == Gprb::PeerData::CSS_RANDOM ? std::string() : l.skin);
     if (room.game_active)
     {
       // A room's game is a session of its own: the room's game N (SESSION `game`) is the
@@ -3253,6 +3342,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   // The next game plays a desynced one again from the state every machine agreed on.
   if (lobby.active && lobby.setup_ready)
     PutRestore(session, lobby.restore);
+  PutPortSkins(guard, loc, PanelSkins(lobby, room, in_room), MatchSkins(lobby));
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
 }
 }  // namespace

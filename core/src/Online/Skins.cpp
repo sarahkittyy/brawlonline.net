@@ -14,6 +14,7 @@
 #include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
 #include "BrawlOnline/Online/GameBuild.h"
+#include "BrawlOnline/Rollback/PeerData.h"
 
 namespace Online::Skins
 {
@@ -25,6 +26,7 @@ constexpr u64 MAX_FILE = 256 * 1024;
 
 std::mutex s_mutex;
 std::vector<Own> s_own;  // (under s_mutex)
+std::vector<Replaced> s_replaced;  // (under s_mutex)
 u32 s_serial = 0;
 std::string s_text = "\x01";  // the file as last read (never matches at first)
 Clock::time_point s_read_at{};
@@ -69,6 +71,7 @@ void Parse(const std::string& text)
 {
   picojson::value v;
   std::vector<Own> own;
+  std::vector<Replaced> replaced;
   if (picojson::parse(v, text).empty() && v.is<picojson::object>())
   {
     const auto& o = v.get<picojson::object>();
@@ -86,7 +89,30 @@ void Parse(const std::string& text)
         const auto on = eo.find("online");
         const bool online = on == eo.end() || !on->second.is<bool>() || on->second.get<bool>();
         own.push_back({static_cast<u8>(kind), static_cast<u8>(slot), static_cast<u8>(base), online,
-                       Str(eo, "pictures")});
+                       Gprb::PeerData::SkinIds(Str(eo, "ids")), Str(eo, "pictures")});
+      }
+    }
+    if (const auto it = o.find("replaced"); it != o.end() && it->second.is<picojson::array>())
+    {
+      for (const auto& e : it->second.get<picojson::array>())
+      {
+        if (!e.is<picojson::object>() || replaced.size() >= MAX_OWN)
+          continue;
+        const auto& eo = e.get<picojson::object>();
+        u32 kind, slot;
+        const auto costumes = eo.find("costumes");
+        if (!Num(eo, "kind", 0xFF, &kind) || !Num(eo, "slot", 0xFF, &slot) || slot == 0 ||
+            costumes == eo.end() || !costumes->second.is<picojson::array>())
+          continue;
+        Replaced r{static_cast<u8>(kind), static_cast<u8>(slot), {},
+                   Gprb::PeerData::SkinIds(Str(eo, "ids")), Str(eo, "pictures")};
+        for (const auto& c : costumes->second.get<picojson::array>())
+        {
+          if (c.is<double>() && c.get<double>() >= 0 && c.get<double>() <= Gprb::PeerData::MAX_COSTUME)
+            r.costumes.push_back(static_cast<u8>(c.get<double>()));
+        }
+        if (!r.costumes.empty())
+          replaced.push_back(std::move(r));
       }
     }
   }
@@ -101,6 +127,7 @@ void Parse(const std::string& text)
     INFO_LOG_FMT(NETPLAY, "Skins: {} own slots", own.size());
   }
   s_own = std::move(own);
+  s_replaced = std::move(replaced);
 }
 
 void RefreshLocked()
@@ -119,6 +146,32 @@ void RefreshLocked()
   s_text = text;
   Parse(text);
 }
+
+// Part `i` of a skin's ids, "" past the last.
+std::string_view Part(const std::string& ids, size_t i)
+{
+  constexpr size_t n = Gprb::PeerData::SKIN_ID_CHARS;
+  return i * n < ids.size() ? std::string_view(ids).substr(i * n, n) : std::string_view();
+}
+
+// The very same file (whose skeleton is then the same too).
+bool SameFile(const std::string& a, const std::string& b)
+{
+  return !Part(a, 0).empty() && Part(a, 0) == Part(b, 0);
+}
+
+bool SameSkin(const std::string& a, const std::string& b)
+{
+  for (size_t i = 0; !Part(a, i).empty(); ++i)
+  {
+    for (size_t j = 0; !Part(b, j).empty(); ++j)
+    {
+      if (Part(a, i) == Part(b, j))
+        return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 std::vector<Own> OwnSlots(u32* serial)
@@ -132,6 +185,56 @@ std::vector<Own> OwnSlots(u32* serial)
   return here ? s_own : std::vector<Own>{};
 }
 
+std::string IdsForPick(u8 kind, u8 costume, u8 own_slot)
+{
+  if (!ThisGame())
+    return {};
+  std::lock_guard lk(s_mutex);
+  RefreshLocked();
+  if (own_slot != 0)
+  {
+    for (const Own& o : s_own)
+    {
+      if (o.kind == kind && o.slot == own_slot)
+        return o.online ? o.ids : std::string();
+    }
+    return {};
+  }
+  for (const Replaced& r : s_replaced)
+  {
+    if (r.kind == kind && std::find(r.costumes.begin(), r.costumes.end(), costume) != r.costumes.end())
+      return r.ids;
+  }
+  return {};
+}
+
+std::optional<Shown> Find(u8 kind, u8 costume, const std::string& ids)
+{
+  if (ids.empty() || !ThisGame())
+    return std::nullopt;
+  std::lock_guard lk(s_mutex);
+  RefreshLocked();
+  // The costume itself is that skin here.
+  for (const Replaced& r : s_replaced)
+  {
+    if (r.kind == kind && SameSkin(r.ids, ids) &&
+        std::find(r.costumes.begin(), r.costumes.end(), costume) != r.costumes.end())
+      return Shown{costume, 0};
+  }
+  for (const Own& o : s_own)
+  {
+    if (o.kind == kind && o.online && (SameFile(o.ids, ids) || (o.base_slot == costume && SameSkin(o.ids, ids))))
+      return Shown{o.slot, o.slot};
+  }
+  // (In the place of another costume, whose skeleton it has: only the very same file will do.)
+  for (const Replaced& r : s_replaced)
+  {
+    if (r.kind == kind && SameFile(r.ids, ids))
+      return Shown{r.costumes.front(), r.slot};
+  }
+  return std::nullopt;
+}
+
 std::string PicturesFor(u32 key)
 {
   if ((key & OWN_PICTURES) == 0 || !ThisGame())
@@ -142,6 +245,11 @@ std::string PicturesFor(u32 key)
   {
     if (o.kind == ((key >> 8) & 0xFF) && o.slot == (key & 0xFF))
       return o.pictures;
+  }
+  for (const Replaced& r : s_replaced)
+  {
+    if (r.kind == ((key >> 8) & 0xFF) && r.slot == (key & 0xFF))
+      return r.pictures;
   }
   return {};
 }

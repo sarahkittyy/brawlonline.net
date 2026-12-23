@@ -14,6 +14,12 @@ namespace Skins {
     // The tag record name that gives this player's own port the skin locked in with (TAG_CHARS + 1
     // units, NUL-terminated), or false: none, or one that may not show online.
     bool tagName(u16* out);
+    // The same for another player's port (every port's in a replay or a watched game): the skin they play in,
+    // when this machine has it on too (SKINS ports).
+    bool portTagName(int port, u16* out);
+    // The CSS slot whose portrait stands for in-game port `port`'s pick on this machine: that of their skin if it is
+    // on here too (SKINS panels), else `costume` (SESSION's, a stock one, | COSTUME_RANDOM / the alts).
+    u8 panelCostume(int port, u8 costume);
     // The match setup's: port `port` plays fighter `kind` in the skin of tag record name `name`
     // (tagName's), or none (NULL). Asks Dolphin for that skin's pictures (SKINS picsWant), for the battle
     // portrait and stock icons (skins.cpp).

@@ -1,10 +1,12 @@
 //! `<User>/Online/skins.json`, launcher -> game (docs/design/skins-library.md §8; the core's
 //! Online/Skins.h reads it at most once a second): `{ "version": 1, "own": [{ kind, slot, baseSlot,
-//! online, pictures? }] }`, this machine's extra CSS slots of this Play start. The lock-in carries
-//! their base slot. `pictures`: the skin's pictures file ([`super::pictures`]) when it has one, which
+//! online, ids, pictures? }], "replaced": [{ kind, slot, costumes, ids, pictures? }] }`, this machine's
+//! extra CSS slots of this Play start and its skins in a costume's place. The lock-in carries
+//! their base slot. `ids`: what the game tells the other players of a picked skin, and knows theirs by (§8.1).
+//! `pictures`: the skin's pictures file ([`super::pictures`]) when it has one, which
 //! Dolphin copies into the game for a port that plays the skin.
 
-use super::play_files::OwnSlot;
+use super::play_files::{OwnSlot, ReplacedSlot};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -14,6 +16,8 @@ pub const VERSION: u32 = 1;
 struct SkinsFile<'a> {
     version: u32,
     own: &'a [OwnSlot],
+    #[serde(skip_serializing_if = "<[ReplacedSlot]>::is_empty")]
+    replaced: &'a [ReplacedSlot],
 }
 
 pub fn skins_file_path(online_dir: &Path) -> PathBuf {
@@ -22,9 +26,9 @@ pub fn skins_file_path(online_dir: &Path) -> PathBuf {
 
 /// Writes `Online/skins.json` (beside, then renamed: the game never reads half a file). Unchanged
 /// content is not written again. Ok(true): written.
-pub fn write_skins_file(online_dir: &Path, own: &[OwnSlot]) -> std::io::Result<bool> {
+pub fn write_skins_file(online_dir: &Path, own: &[OwnSlot], replaced: &[ReplacedSlot]) -> std::io::Result<bool> {
     let path = skins_file_path(online_dir);
-    let json = serde_json::to_vec_pretty(&SkinsFile { version: VERSION, own }).map_err(std::io::Error::other)?;
+    let json = serde_json::to_vec_pretty(&SkinsFile { version: VERSION, own, replaced }).map_err(std::io::Error::other)?;
     if std::fs::read(&path).is_ok_and(|old| old == json) {
         return Ok(false);
     }
@@ -47,21 +51,22 @@ mod tests {
         let online = dir.join("Online");
         let pictures = dir.join("a.brres");
         let own = [
-            OwnSlot { kind: 0, slot: 20, base_slot: 1, online: true, pictures: Some(pictures.clone()) },
-            OwnSlot { kind: 7, slot: 15, base_slot: 2, online: false, pictures: None },
+            OwnSlot { kind: 0, slot: 20, base_slot: 1, online: true, ids: "0a1b2c3d4e5f".into(), pictures: Some(pictures.clone()) },
+            OwnSlot { kind: 7, slot: 15, base_slot: 2, online: false, ids: String::new(), pictures: None },
         ];
-        assert!(write_skins_file(&online, &own).unwrap());
-        assert!(!write_skins_file(&online, &own).unwrap(), "unchanged: not written again");
+        let replaced = [ReplacedSlot { kind: 7, slot: 0x80, costumes: vec![6], ids: "5f4e3d2c1b0a".into(), pictures: None }];
+        assert!(write_skins_file(&online, &own, &replaced).unwrap());
+        assert!(!write_skins_file(&online, &own, &replaced).unwrap(), "unchanged: not written again");
         let read: Value = serde_json::from_slice(&std::fs::read(skins_file_path(&online)).unwrap()).unwrap();
         assert_eq!(
             read,
             json!({ "version": 1, "own": [
-                { "kind": 0, "slot": 20, "baseSlot": 1, "online": true, "pictures": pictures },
+                { "kind": 0, "slot": 20, "baseSlot": 1, "online": true, "ids": "0a1b2c3d4e5f", "pictures": pictures },
                 { "kind": 7, "slot": 15, "baseSlot": 2, "online": false },
-            ] })
+            ], "replaced": [{ "kind": 7, "slot": 128, "costumes": [6], "ids": "5f4e3d2c1b0a" }] })
         );
         // No skins this start: the last start's slots go.
-        assert!(write_skins_file(&online, &[]).unwrap());
+        assert!(write_skins_file(&online, &[], &[]).unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

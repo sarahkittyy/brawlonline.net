@@ -6,12 +6,20 @@
 //
 //   {"version": 1,
 //    "own": [{"kind": 37, "slot": 18, "baseSlot": 3, "online": true,
-//             "pictures": "C:/.../skins/pictures/<sha256>.brres"}, ...]}
+//             "ids": "0a1b2c3d4e5f", "pictures": "C:/.../skins/pictures/<sha256>.brres"}, ...],
+//    "replaced": [{"kind": 7, "slot": 128, "costumes": [6], "ids": "5f4e3d2c1b0a"}, ...]}
 //
 // `own`: this machine's extra CSS slots (the skin library's, past the stock list), each standing
 // in for a stock slot (`baseSlot`), which the lock-in carries (the plugin's SKINS map, GameBridge):
-// no other machine ever hears of the skin. `online` false (a skin that did not pass the launcher's
+// no other machine ever hears of the slot. `online` false (a skin that did not pass the launcher's
 // online checks): this machine shows the stock slot online too.
+//
+// `replaced`: its skins in the place of costumes of the game's own (the CSS slots `costumes`), each with
+// its file under the marker of `slot` too, which no CSS slot has.
+//
+// `ids` (Gprb::PeerData::SkinIds): what a skin is known by. The lock-in carries those of the skin picked
+// (IdsForPick), and a machine that has the same skin on shows it on that player's port (Find), from
+// its own file and with its own pictures; any other shows the stock costume (§8.1). No file is sent.
 //
 // `pictures` (optional): the skin's pictures file (the launcher's online::pictures: battle portrait
 // and stock icon), which GameBridge copies into the game's memory for a port that plays the skin
@@ -22,6 +30,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,7 +47,25 @@ struct Own
   u8 slot = 0;
   u8 base_slot = 0;
   bool online = true;  // it may show on this player's port online
+  std::string ids;       // what other machines know it by, "" nothing (a launcher from before)
   std::string pictures;  // its pictures file, if the launcher made one
+};
+
+// A skin in the place of costumes.
+struct Replaced
+{
+  u8 kind = 0;
+  u8 slot = 0;  // its marker's
+  std::vector<u8> costumes;
+  std::string ids;
+  std::string pictures;
+};
+
+// How this machine shows another player's skin.
+struct Shown
+{
+  int css_slot = -1;  // the CSS slot of this machine that has its portrait, -1 no skin
+  u8 marker = 0;      // the marker slot of its file for the match; 0: the costume itself shows it here
 };
 
 // The plugin's key of a skin's pictures (SKINS picsWant): this flag | the fighter's kind << 8 | the
@@ -48,6 +75,13 @@ constexpr u32 OWN_PICTURES = 0x80000000u;
 // This machine's extra CSS slots (at most MAX_OWN), and a counter bumped when they change. The file
 // is read again when it changed (at most once a second). Any thread.
 std::vector<Own> OwnSlots(u32* serial = nullptr);
+// The ids of the skin a player of this machine picked: fighter `kind` with the lock-in's `costume`, from the
+// extra slot `own_slot` (0 none). "" when it is no skin, or one that may not show online.
+std::string IdsForPick(u8 kind, u8 costume, u8 own_slot);
+// This machine's skin that is the one of `ids`, picked by a player with fighter `kind` in `costume` (the
+// lock-in's, a stock one), or nullopt: not on here. The skeleton must be that costume's: it is when
+// the file is the very same, or this machine's stands for the same costume.
+std::optional<Shown> Find(u8 kind, u8 costume, const std::string& ids);
 // The pictures file of `key` (OWN_PICTURES | kind << 8 | an own slot), "" when there is none.
 std::string PicturesFor(u32 key);
 }  // namespace Online::Skins

@@ -1044,7 +1044,9 @@ namespace PPOM {
     //     standing in for a slot of the stock list (baseSlot). The lock-in carries baseSlot as its
     //     costume, never the extra slot.
     //   - ownSlot (game, with the lock-in, its seq covers it): the extra slot locked in with, 0 none.
-    // The reserved words are where skins every player sees would go (branch skins).
+    //   - panels, ports (Dolphin, §8.1): another player's skin that this machine has on too. No file goes
+    //     from one machine to another: a lock-in carries what its skin is known by, and Dolphin says
+    //     which of this machine's skins it is. For drawing alone, as ownSlot.
     const int SKIN_MAP = 64;
     const u16 SKIN_MARK_LOCAL = 0xE001;     // name: E001, E000|slot
     // A skin that passed the launcher's online checks (the stock skeleton): shown on this player's own
@@ -1060,7 +1062,11 @@ namespace PPOM {
     };                    // 8
     struct Skins {
         u32 seq;              // Dolphin: bumped after each write of the map
-        u32 _reserved0[SESSION_PLAYERS];   // +0x04
+        u8 panels[SESSION_PLAYERS];   // +0x04 per in-game port, the pick shown on the CSS and the stage
+                                      // select: 1 + this machine's CSS slot with that skin's portrait, 0 none
+        u8 ports[SESSION_PLAYERS];    // +0x08 per in-game port, the match: the slot of the marker of
+                                      // that skin's file, 0 none (this player's own port: ownSlot)
+        u32 _reserved0[2];    // +0x0C
         u8 _reserved1;        // +0x14
         u8 ownSlot;           // +0x15
         u8 count;             // +0x16, entries of map

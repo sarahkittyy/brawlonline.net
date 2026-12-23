@@ -57,6 +57,8 @@ extern "C" {
     // team's colour only (cssCostume notes a press in g_cssTeamStep: 1 next, 0xFF back).
     u8 g_cssTeamColours = 0;
     u8 g_cssTeamStep = 0;
+    // SKINS panels (cssCostumeTaken): the CSS slots of the other panels that show a skin.
+    const u8* g_cssSkinPanels = PPOM::g_block.skins.panels;
     // Tests (harness, through PPOnlineMain.map): Ranked's ping check popup (tickPingPopup).
     struct PingPopupDebug {
         u32 shown;      // frames it was up
@@ -1018,6 +1020,10 @@ namespace OnlineMenu {
             int found = findTag(name);
             if (found >= 0) {
                 out[i] = (u8)found;
+                // (Two players with one name, the marker of the skin both play in: new to both.)
+                for (int j = 0; j < i; j++) {
+                    if (out[j] == out[i] && ((*renamed >> j) & 1)) *renamed |= (u8)(1u << i);
+                }
                 continue;
             }
             int b = 0;
@@ -2664,6 +2670,40 @@ namespace OnlineMenu {
             "bctr\n\t");
     }
 
+    // incCharColorNo / decCharColorNo (sel_char+0x17968 / +0x17A7C) step over a costume that another
+    // panel shows of the same character. Not when that panel shows a skin (SKINS panels, 1 + the slot): the
+    // slot is this machine's own for it, and this player picks the same skin there (the later of the two
+    // gets the clash's shade in the match). `cmpwi r0,0` at +0x17A14 / +0x17B24: r0 1 taken, r26 the
+    // costume tried; r11, r12 and ctr are free. P+'s hooks are at +0x17A1C / +0x17B2C, after it.
+#define CSS_COSTUME_TAKEN(back)               \
+    asm volatile(                             \
+        "cmpwi 0, 0\n\t"                      \
+        "beq 2f\n\t"                          \
+        "lis 12, g_onlineCss@ha\n\t"          \
+        "lbz 12, g_onlineCss@l(12)\n\t"       \
+        "cmpwi 12, 0\n\t"                     \
+        "beq 2f\n\t"                          \
+        "lis 12, g_cssSkinPanels@ha\n\t"      \
+        "lwz 12, g_cssSkinPanels@l(12)\n\t"   \
+        "lwz 12, 0(12)\n\t"                   \
+        "1:\n\t"                              \
+        "cmpwi 12, 0\n\t"                     \
+        "beq 2f\n\t"                          \
+        "rlwinm 11, 12, 0, 24, 31\n\t"        \
+        "addi 11, 11, -1\n\t"                 \
+        "srwi 12, 12, 8\n\t"                  \
+        "cmpw 11, 26\n\t"                     \
+        "bne 1b\n\t"                          \
+        "li 0, 0\n\t"                         \
+        "2:\n\t"                              \
+        "lis 12, 0x8069\n\t"                  \
+        "ori 12, 12, " back "\n\t"            \
+        "mtctr 12\n\t"                        \
+        "cmpwi 0, 0\n\t"                      \
+        "bctr\n\t")
+    __attribute__((naked)) void cssNextCostumeTaken() { CSS_COSTUME_TAKEN("0xA2DC"); }
+    __attribute__((naked)) void cssPrevCostumeTaken() { CSS_COSTUME_TAKEN("0xA3EC"); }
+
     // setCharPic(area, css, kind, costume, isTeam, team, teamSet), sel_char+0x14B68 (0x8069742C)
     // `stwu r1,-0x80(r1)`, its first instruction: online, isTeam (r7) 0, so the portrait is the
     // costume's (with isTeam it is findCharTeamColorNo's, the team's). Back at +0x14B6C.
@@ -2790,6 +2830,8 @@ namespace OnlineMenu {
         api->sySimpleHookRel(0x7CCC, reinterpret_cast<void*>(cssSwitchButtons), 10);
         api->sySimpleHookRel(0x88B4, reinterpret_cast<void*>(cssPanelClick), 10);
         api->sySimpleHookRel(0x14B68, reinterpret_cast<void*>(cssCharPic), 10);
+        api->sySimpleHookRel(0x17A14, reinterpret_cast<void*>(cssNextCostumeTaken), 10);
+        api->sySimpleHookRel(0x17B24, reinterpret_cast<void*>(cssPrevCostumeTaken), 10);
         api->sySimpleHookRel(0x6D24, reinterpret_cast<void*>(cssCoinTile), 10);
         api->sySimpleHookRel(0xA2E0, reinterpret_cast<void*>(cssCoinHome), 10);
         api->sySimpleHookRel(0xDDB0, reinterpret_cast<void*>(cssReadyBanner), 10);
@@ -3940,7 +3982,7 @@ namespace OnlineMenu {
                 } else if (css >= 0) {
                     p.kind = (bits & PPOM::SLOT_READY) ? RoomCss::PV_READY : RoomCss::PV_CHOOSING;
                     p.css = (u8)css;
-                    p.costume = pl.roomCostume & PPOM::COSTUME_COLOUR;   // (an alt shows its colour)
+                    p.costume = Skins::panelCostume(i, pl.roomCostume);   // (an alt shows its colour)
                     // Locked in on RANDOM: the panel shows RANDOM, as that player's own does (the
                     // drawn character is not seen before the match).
                     if (pl.roomCostume & PPOM::COSTUME_RANDOM) {
@@ -4358,7 +4400,9 @@ namespace OnlineMenu {
         }
         int coin = plainCss(c);
         u8 kind = previewKind(coin);
-        PPOM::writeLockIn(false, (u8)coin, kind, (u8)lockCostume(kind), 0xFFFF, 0, (u8)roomGame(), NULL, s.startPad);
+        const u8 costume = (u8)lockCostume(kind);
+        Skins::takeOwn(true);   // (the skin on the coin, for the others' panels)
+        PPOM::writeLockIn(false, (u8)coin, kind, costume, 0xFFFF, 0, (u8)roomGame(), NULL, s.startPad);
     }
 
     // A 2v2 session's CSS (2026-11-03: as in Ranked, the match goes back to the CSS, where everyone
@@ -4382,7 +4426,9 @@ namespace OnlineMenu {
             } else {
                 int coin = plainCss(c);
                 u8 kind = previewKind(coin);
-                PPOM::writeLockIn(false, (u8)coin, kind, (u8)lockCostume(kind), 0xFFFF, 0, (u8)game, NULL, s.startPad);
+                const u8 costume = (u8)lockCostume(kind);
+                Skins::takeOwn(true);
+                PPOM::writeLockIn(false, (u8)coin, kind, costume, 0xFFFF, 0, (u8)game, NULL, s.startPad);
             }
         }
         RoomCss::setTwos(true);   // (a player gone: their panel is not shown)
@@ -4403,7 +4449,7 @@ namespace OnlineMenu {
             if (css >= 0) {
                 v.kind = (pl.roomSlot & PPOM::SLOT_READY) ? RoomCss::PV_READY : RoomCss::PV_CHOOSING;
                 v.css = (u8)css;
-                v.costume = pl.roomCostume & PPOM::COSTUME_COLOUR;
+                v.costume = Skins::panelCostume(i, pl.roomCostume);
                 if (pl.roomCostume & PPOM::COSTUME_RANDOM) {
                     v.css = 0x29;   // RANDOM, as their own panel shows it
                     v.costume = 0;

@@ -238,6 +238,10 @@ struct State
   u32 lock_game = 0;
   u8 lock_char = 0xFF, lock_costume = 0, lock_stocks = 0;
   u16 lock_hp = 0;
+  std::string lock_skin;
+  // The skin of the last room-ready sent in this room: sent again when the pick's is another one. (Not
+  // compared with what the server shows: an mm from before keeps none.)
+  std::string sent_skin;
   Clock::time_point pick_changed{};  // the lock-in's character or costume last changed
   bool harness_lock = false;
   bool harness_screen = false;  // tests: the harness's screen, not the game's
@@ -327,6 +331,7 @@ void ClearRoom()
 {
   // under s_mutex
   s.view.reset();
+  s.sent_skin.clear();
   s.back_wins.reset();
   s.phase = s.pending ? Phase::Joining : Phase::None;
   RestartAway();
@@ -1971,8 +1976,10 @@ void Thread()
               placed ? std::optional<u8>(s.lock_char) : std::nullopt;
           const std::optional<u8> want_costume =
               placed ? std::optional<u8>(s.lock_costume) : std::nullopt;
+          const std::string want_skin = placed ? s.lock_skin : std::string();
           const bool pick_differs = me && (me->character != want_char ||
-                                           (want_char && me->costume != want_costume));
+                                           (want_char && me->costume != want_costume) ||
+                                           want_skin != s.sent_skin);
           const bool pick_settled = want_ready || now - s.pick_changed >= PICK_SETTLE;
           // The picked stock count, only under the room's stock control (the server shows it
           // only then, so anything else would be sent again and again).
@@ -1995,12 +2002,14 @@ void Thread()
             r.flag = want_ready;
             r.character = want_char;
             r.costume = want_costume;
+            r.skin = want_skin;
             r.stocks = want_ready ? stocks : std::nullopt;
             r.hp = want_ready ? hp : std::nullopt;
             if (const auto json = RequestJson(r))
             {
               Send(peer, *json);
               ++s.sent;
+              s.sent_skin = want_skin;
               Log(fmt::format("sent {}", *json));
             }
             s.next_ready = now + READY_RETRY;
@@ -2310,12 +2319,12 @@ void SetScreenLocked(u8 screen)
 }
 }  // namespace
 
-void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16 hp)
+void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16 hp, const std::string& skin)
 {
   std::lock_guard lk(s_mutex);
   if (s.harness_lock)
     return;
-  if (char_kind != s.lock_char || costume != s.lock_costume)
+  if (char_kind != s.lock_char || costume != s.lock_costume || skin != s.lock_skin)
     s.pick_changed = Clock::now();
   s.lock_ready = ready;
   s.lock_game = game;
@@ -2323,6 +2332,7 @@ void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16
   s.lock_costume = costume;
   s.lock_stocks = stocks;
   s.lock_hp = hp;
+  s.lock_skin = skin;
 }
 
 Snapshot GetSnapshot()
@@ -2567,6 +2577,7 @@ picojson::object Status()
         p["costume"] = sl.player->costume ?
                            picojson::value(static_cast<double>(*sl.player->costume)) :
                            picojson::value();
+        p["skin"] = picojson::value(sl.player->skin);
         p["stocks"] = sl.player->stocks ? picojson::value(static_cast<double>(*sl.player->stocks)) :
                                           picojson::value();
         p["hp"] = sl.player->hp ? picojson::value(static_cast<double>(*sl.player->hp)) :

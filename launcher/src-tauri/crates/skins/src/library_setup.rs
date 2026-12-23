@@ -66,18 +66,19 @@ pub fn card_list(
 pub fn play_overlay(user_data: &Path, card: &Path, online_dir: &Path, out: &Path, more: &PlayerFiles) -> Result<bool, String> {
     let made = make_overlay(user_data, card, out, more);
     // (Also without skins, or when they can't be used: the last start's slots go.)
-    let own = made.as_ref().ok().and_then(|m| m.as_ref()).map_or(&[][..], |own| own);
-    online_files::write_skins_file(online_dir, own).map_err(|e| format!("Could not write skins.json: {e}"))?;
+    let none = play_files::PlayFiles::default();
+    let told = made.as_ref().ok().and_then(|m| m.as_ref()).unwrap_or(&none);
+    online_files::write_skins_file(online_dir, &told.own, &told.replaced).map_err(|e| format!("Could not write skins.json: {e}"))?;
     Ok(made?.is_some())
 }
 
-/// Writes [`play_overlay`]'s file; the slots in it.
-fn make_overlay(user_data: &Path, card: &Path, out: &Path, more: &PlayerFiles) -> Result<Option<Vec<play_files::OwnSlot>>, String> {
+/// Writes [`play_overlay`]'s file; the skins in it.
+fn make_overlay(user_data: &Path, card: &Path, out: &Path, more: &PlayerFiles) -> Result<Option<play_files::PlayFiles>, String> {
     let without_skins = || {
         if more.is_empty() {
             return Ok(None);
         }
-        write_play_overlay(card, &more.files, &more.hosted, out).map(|()| Some(Vec::new()))
+        write_play_overlay(card, &more.files, &more.hosted, out).map(|()| Some(play_files::PlayFiles::default()))
     };
     let mut library = open_library(user_data);
     // Skins added before the card or the disc could show their skeleton, or under older rules.
@@ -103,7 +104,7 @@ fn make_overlay(user_data: &Path, card: &Path, out: &Path, more: &PlayerFiles) -
     }
     let mut files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
     LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
-    replace_costumes(&library, &vol, &mut files)?;
+    let replaced = replace_costumes(&library, &vol, &mut files)?;
     if files.is_empty() {
         return without_skins();
     }
@@ -115,17 +116,19 @@ fn make_overlay(user_data: &Path, card: &Path, out: &Path, more: &PlayerFiles) -
     let dir = pictures::pictures_dir(user_data);
     library_pictures(&library, &dir);
     let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
-    let play = play_files::plan(PPLUS_ROOT, &placed, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
+    let play = play_files::plan(PPLUS_ROOT, &placed, &replaced, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
     files.extend(more.files.iter().cloned());
     let hosted: Vec<_> = play.virtual_files.iter().chain(&more.hosted).cloned().collect();
     write_play_overlay(card, &files, &hosted, out)?;
-    LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len()));
-    Ok(Some(play.own))
+    LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len() + replaced.len()));
+    Ok(Some(play))
 }
 
 /// Puts the skins that take the place of a costume of Project+'s in `files`, with their pictures. Everyone who
-/// plays that costume has the skin here, so only skins that may show online there do.
-fn replace_costumes(library: &Library, vol: &Fat32Volume, files: &mut Vec<CardFile>) -> Result<(), String> {
+/// plays that costume has the skin here, so only skins that may show online there do. Answers those skins, each
+/// with the CSS slots that show it.
+fn replace_costumes(library: &Library, vol: &Fat32Volume, files: &mut Vec<CardFile>) -> Result<Vec<(LibrarySkin, Vec<u32>)>, String> {
+    let mut done = Vec::new();
     let mut looks = Vec::new();
     let mut costumes: BTreeMap<u32, PplusCostumes> = BTreeMap::new();
     for (skin, no) in library.replacing() {
@@ -138,6 +141,7 @@ fn replace_costumes(library: &Library, vol: &Fat32Volume, files: &mut Vec<CardFi
             Some((file, true)) => {
                 files.push(file);
                 let [csp, stc, bp] = library.pictures(&skin.sha256);
+                done.push((skin.clone(), of.css_slots(no)));
                 looks.push(ReplacedLook { kind: skin.kind, slots: of.css_slots(no), csp, stc, bp });
             }
             _ => LOG.warn(format!("Play: {} can't replace costume {no} of {}", skin.name, of.costumes.describe())),
@@ -146,7 +150,8 @@ fn replace_costumes(library: &Library, vol: &Fat32Volume, files: &mut Vec<CardFi
     if !looks.is_empty() {
         LOG.info(format!("Play: {} costumes replaced", looks.len()));
     }
-    replace_pictures(vol, PPLUS_ROOT, files, &looks)
+    replace_pictures(vol, PPLUS_ROOT, files, &looks)?;
+    Ok(done)
 }
 
 /// A fighter's costume files in Project+, and the CSS slots that load them.

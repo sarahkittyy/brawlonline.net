@@ -314,6 +314,32 @@ TEST(RoomMessages, PickedStocks)
   EXPECT_EQ(RequestJson(r), std::nullopt);
 }
 
+// A picked skin's ids (docs/design/skins-library.md §8.1): shown with the character, and anything else is no skin.
+TEST(RoomMessages, PickedSkin)
+{
+  const auto with = [](const std::string& v) {
+    return Parse(Replace(STATE, R"("costume": 3,)", R"("costume": 3, "skin": )" + v + ","));
+  };
+  const std::string ids = "0a1b2c3d4e5f00112233aabb";
+  const Message m = with('"' + ids + '"');
+  ASSERT_EQ(m.kind, Message::Kind::RoomState) << m.why;
+  EXPECT_EQ(m.view->slots[0].player->skin, ids);
+  EXPECT_EQ(m.view->slots[1].player->skin, "");
+  const std::string longer = '"' + std::string(60, 'a') + '"';
+  for (const char* bad : {"null", "7", "\"\"", "\"0a1b\"", "\"0A1B2C3D4E5F\"", "\"../../../etc\"", longer.c_str()})
+  {
+    const Message b = with(bad);
+    ASSERT_EQ(b.kind, Message::Kind::RoomState) << bad;
+    EXPECT_EQ(b.view->slots[0].player->skin, "") << bad;
+  }
+  Request r;
+  r.op = Op::Ready;
+  r.character = 12;
+  r.costume = 2;
+  r.skin = ids;
+  EXPECT_EQ(RequestJson(r), R"({"character":12,"costume":2,"ready":false,"skin":")" + ids + R"(","type":"room-ready"})");
+}
+
 // A stamina match: a ready player's picked HP (1-999), as the stocks.
 TEST(RoomMessages, PickedHp)
 {

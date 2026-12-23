@@ -27,8 +27,8 @@ export const SkinsPageMessages = {
   list: () => "List",
   cantUse: () => "Can't be used with this fighter.",
   noCostume: () => "No costume of a fighter found.",
-  // New, phase 2 (card 2202).
-  clientSide: () => "Only you see it.",
+  // New, phase 2 (card 2202); players with the same skin since card 2410.
+  clientSide: () => "Only you and players with the same skin see it.",
   // New (card 2305).
   importFolder: () => "Import folder",
   preview: () => "Preview",

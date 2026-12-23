@@ -135,6 +135,10 @@ pub struct LibrarySkin {
     /// The costume's path in what was imported (with `source`, where to find it again).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+    /// The SHA-256 of the costume's file as it was in what was imported (before packing and alignment, which
+    /// another version of the launcher may do otherwise): the same mod's on another player's machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_sha256: Option<String>,
     /// The other builds it is on in (their catalog ids), and the number of the costume file it
     /// replaces there (replace.rs). `enabled` is Project+'s: the skin is an extra costume there, or takes the
     /// place of the one that [`PPLUS`] has here.
@@ -142,7 +146,24 @@ pub struct LibrarySkin {
     pub replaces: BTreeMap<String, u32>,
 }
 
+/// Hex digits of one part of [`LibrarySkin::ids`] (the core's PeerData::SKIN_ID_CHARS).
+const ID_CHARS: usize = 12;
+
 impl LibrarySkin {
+    /// What the skin is known by to another player's game (docs/design/skins-library.md §8.1), parts of
+    /// [`ID_CHARS`] hex digits one after the other: the file the game loads first, then the file it was made
+    /// from, then where it was downloaded. The same mod has at least one of them on both machines.
+    pub fn ids(&self) -> String {
+        let mut out = self.sha256[..ID_CHARS].to_string();
+        if let Some(sha) = self.file_sha256.as_ref().filter(|s| valid_sha(s)) {
+            out.push_str(&sha[..ID_CHARS]);
+        }
+        if let (SkinSource::Gamebanana { file_id, .. }, Some(origin)) = (&self.source, &self.origin) {
+            out.push_str(&sha256_hex(format!("gamebanana:{file_id}:{origin}").as_bytes())[..ID_CHARS]);
+        }
+        out
+    }
+
     fn slot_request(&self) -> SlotRequest {
         SlotRequest { sha256: self.sha256.clone(), kind: self.kind, base_slot: self.base_slot }
     }
@@ -472,6 +493,7 @@ impl Library {
                 checks,
                 author: None,
                 origin: Some(f.path.clone()),
+                file_sha256: Some(sha256_hex(&f.pac)),
                 replaces: BTreeMap::new(),
             };
             self.skins.push(skin.clone());
@@ -922,6 +944,33 @@ mod tests {
             stc: None,
             bp: None,
         }
+    }
+
+    /// The same mod on two machines has an id in common, also when the file each game loads differs.
+    #[test]
+    fn a_skins_ids() {
+        let dir = tmp("ids");
+        let mut lib = Library::open(&dir);
+        let source = |file_id| SkinSource::Gamebanana { mod_id: 1, file_id, page: String::new() };
+        let mut skin = lib.add(vec![found("Gold", 1.0)], None, source(5), "Gold").unwrap().added.remove(0);
+        let ids = skin.ids();
+        assert_eq!(ids.len(), 3 * ID_CHARS);
+        assert!(ids.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        assert_eq!(&ids[..ID_CHARS], &skin.sha256[..ID_CHARS]);
+        assert_eq!(ids[ID_CHARS..2 * ID_CHARS], sha256_hex(&found("Gold", 1.0).pac)[..ID_CHARS]);
+        let download = ids[2 * ID_CHARS..].to_owned();
+        // A skin of a library from before `file_sha256`.
+        skin.file_sha256 = None;
+        assert_eq!(skin.ids(), format!("{}{download}", &skin.sha256[..ID_CHARS]));
+        // Another download, another costume of the same one, and a file of the player's own.
+        skin.source = source(6);
+        assert!(!skin.ids().ends_with(&download));
+        skin.source = source(5);
+        skin.origin = Some("FitMario03.pac".into());
+        assert!(!skin.ids().ends_with(&download));
+        skin.source = SkinSource::File;
+        assert_eq!(skin.ids(), skin.sha256[..ID_CHARS]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

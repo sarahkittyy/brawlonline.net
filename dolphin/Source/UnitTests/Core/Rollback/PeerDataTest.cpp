@@ -157,6 +157,16 @@ TEST(PeerData, Whitelists)
     EXPECT_FALSE(ValidStageKind(k)) << k;
 }
 
+TEST(PeerData, SkinIds)
+{
+  const std::string one = "0a1b2c3d4e5f";
+  for (const std::string& good : {one, one + one, one + one + one + one})
+    EXPECT_EQ(SkinIds(good), good);
+  for (const std::string& bad : {std::string(), std::string("0a1b"), one + "0", std::string("0A1B2C3D4E5F"),
+                                 std::string("0a1b2c3d4e5g"), std::string("../../../etc"), one + one + one + one + one})
+    EXPECT_EQ(SkinIds(bad), "") << bad;
+}
+
 TEST(PeerData, TheGamesOwnCharacterList)
 {
   // A mod of P+ (Cobalt): its plugin lists what its character select can lock in, here Mario,

@@ -1012,6 +1012,7 @@ struct State
     u32 sim = Replay::SIM_VERSION;
     std::vector<u8> session;
     std::array<u16, MAX_LOBBY_PLAYERS> holds{};  // the countdown's buttons (SETP "holds")
+    std::array<std::string, MAX_LOBBY_PLAYERS> skins{};  // the players' skins (the setup's "sk")
     // The countdown's live buttons per port from game frame cd_from on (SETP "cd"; none: off).
     u32 cd_from = 0;
     std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> cd;
@@ -2534,7 +2535,29 @@ picojson::value LockJson(const LockIn& l)
   // lock-in is as before.
   if (std::any_of(l.port_extra.begin(), l.port_extra.end(), [](u8 b) { return b != 0; }))
     o["px"] = picojson::value(PortExtraHex(l.port_extra));
+  if (!l.skin.empty())
+    o["sk"] = picojson::value(l.skin);
   return picojson::value(o);
+}
+
+// A skin's ids from the peer (or a replay), "" when they are none.
+std::string SkinFromJson(const picojson::object& o, const std::string& k)
+{
+  const auto it = o.find(k);
+  return it != o.end() && it->second.is<std::string>() ? PeerData::SkinIds(it->second.get<std::string>()) :
+                                                         std::string();
+}
+
+// The setup's skins by port ("sk").
+std::array<std::string, MAX_LOBBY_PLAYERS> SetupSkins(const picojson::object& o)
+{
+  std::array<std::string, MAX_LOBBY_PLAYERS> out;
+  if (const auto sk = o.find("sk"); sk != o.end() && sk->second.is<picojson::object>())
+  {
+    for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+      out[port] = SkinFromJson(sk->second.get<picojson::object>(), std::to_string(port));
+  }
+  return out;
 }
 
 // Special-mode picks from the peer: PeerData::PortExtraSentSize's bytes as hex (v9's 0x48, an
@@ -2601,6 +2624,7 @@ LockIn LockFromJson(const picojson::object& o)
   l.team = TeamFromJson(team != o.end() ? &team->second : nullptr);
   const auto px = o.find("px");
   l.port_extra = PortExtraFromHex(px != o.end() ? &px->second : nullptr);
+  l.skin = SkinFromJson(o, "sk");
   // A character, costume or stage the game cannot produce is not a lock-in: the peer is not
   // ready, and nothing of it reaches SESSION (the game would index its tables with it).
   if (!PeerData::ValidCharKind(l.char_kind) || !PeerData::ValidCostume(l.costume))
@@ -2669,6 +2693,15 @@ picojson::value SetupJson(const MatchSetup& st)
   }
   if (!extra.empty())
     o["px"] = picojson::value(extra);
+  // The players' skins, by port: for drawing only, so a machine from before leaves them out.
+  picojson::object skins;
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    if (st.players[port].present && !st.players[port].skin.empty())
+      skins[std::to_string(port)] = picojson::value(st.players[port].skin);
+  }
+  if (!skins.empty())
+    o["sk"] = picojson::value(skins);
   if (st.teams)
     o["teams"] = picojson::value(true);
   if (st.teams && st.team_colors)
@@ -2821,6 +2854,12 @@ std::optional<MatchSetup> SetupFromJson(const picojson::object& o)
       if (x != xo.end() && st.players[port].present)
         st.players[port].port_extra = PortExtraFromHex(&x->second);
     }
+  }
+  const auto skins = SetupSkins(o);
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    if (st.players[port].present)
+      st.players[port].skin = skins[port];
   }
   return st;
 }
@@ -3157,7 +3196,7 @@ void MaybeDecideSetup()
   for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
   {
     if (const LockIn* l = locks[port])
-      st.players[port] = {true, l->char_kind, l->costume, l->port_values, teams.team[port], l->port_extra};
+      st.players[port] = {true, l->char_kind, l->costume, l->port_values, teams.team[port], l->port_extra, l->skin};
   }
   const LockIn* pick = pick_port >= 0 ? locks[pick_port] : nullptr;
   if (pick && s.net_opts.pick_from_stages)
@@ -10649,16 +10688,16 @@ void SetLocalLock(const LockIn& lock_in)
                        lock.char_kind != s.local_lock.char_kind ||
                        lock.stage_pick != s.local_lock.stage_pick ||
                        lock.port_values != s.local_lock.port_values || lock.team != s.local_lock.team ||
-                       lock.port_extra != s.local_lock.port_extra;
+                       lock.port_extra != s.local_lock.port_extra || lock.skin != s.local_lock.skin;
   s.local_lock = lock;
   if (changed)
   {
     INFO_LOG_FMT(BRAWLBACK,
                  "gprb lobby: local lock-in {} for game {} (char {:#x}/{}, stage {:#x}, tag {}, "
-                 "controller {})",
+                 "controller {}{})",
                  lock.ready ? "ready" : "not ready", lock.game, lock.char_kind, lock.costume,
                  lock.stage_pick, (lock.port_values[0] & 1) ? "yes" : "no",
-                 PadName(lock.local_pad));
+                 PadName(lock.local_pad), lock.skin.empty() ? "" : ", a skin");
   }
   MaybeDecideSetup();
 }
@@ -11100,6 +11139,9 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
   pb.session = *session;
   pb.sync = *sync;
   pb.tasks = *tasks;
+  pb.skins = {};
+  if (const auto* x = get("match_setup"); x && x->is<picojson::object>())
+    pb.skins = SetupSkins(x->get<picojson::object>());
   if (const auto* x = get("sync_task_order"); x && x->is<bool>())
     pb.sync_task_order = x->get<bool>();
   if (pb.preview)
@@ -11547,6 +11589,7 @@ PlaybackView GetPlaybackView()
   v.starting = s.phase == Phase::Armed && !s.pb.stopped && !s.await_scene_exit;
   v.stopping = PlaybackStoppingLocked();
   v.buffering = s.pb.buffering;
+  v.skins = s.pb.skins;
   return v;
 }
 

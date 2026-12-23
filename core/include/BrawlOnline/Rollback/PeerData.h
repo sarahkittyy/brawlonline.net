@@ -224,6 +224,11 @@ bool ValidCostume(u32 costume);
 // lock-in itself.
 constexpr u8 CSS_RANDOM = 0x29;
 constexpr u32 COSTUME_RANDOM = 0x20;
+// What a player's skin is known by (docs/design/skins-library.md §8.1; the launcher's LibrarySkin::ids):
+// one to MAX_SKIN_IDS parts of SKIN_ID_CHARS lower-case hex digits, the first the file the game loads.
+// `ids` itself when it is that, else "".
+constexpr size_t SKIN_ID_CHARS = 12, MAX_SKIN_IDS = 4;
+std::string SkinIds(const std::string& ids);
 // A lock-in's team: Brawl's three team colours 0-2 (gmPlayerInitData::m_teamNo; 0 red, 1 blue,
 // 2 green), or 0xFF for none.
 bool ValidTeam(u32 team);

@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "BrawlOnline/Engine.h"
+#include "BrawlOnline/Rollback/PeerData.h"
 
 namespace Online::Rooms
 {
@@ -210,6 +211,8 @@ std::optional<Player> ParsePlayer(const picojson::object& o, std::string* why)
   // had only the lock-in); the picked stocks only with the ready.
   p.character = character;
   p.costume = character ? costume : std::nullopt;
+  if (p.costume)
+    p.skin = Gprb::PeerData::SkinIds(Str(o, "skin", Gprb::PeerData::SKIN_ID_CHARS * Gprb::PeerData::MAX_SKIN_IDS + 1).value_or(""));
   if (p.ready)
   {
     p.stocks = stocks;
@@ -984,6 +987,8 @@ std::optional<std::string> RequestJson(const Request& r)
       o["character"] = picojson::value(static_cast<double>(*r.character));
     if (r.character && r.costume)
       o["costume"] = picojson::value(static_cast<double>(*r.costume));
+    if (r.character && r.costume && !r.skin.empty())
+      o["skin"] = picojson::value(r.skin);
     if (r.flag && r.stocks)
     {
       if (*r.stocks < 1 || *r.stocks > MAX_PICKED_STOCKS)

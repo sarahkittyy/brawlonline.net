@@ -1,8 +1,8 @@
 # Skins library
 
 The Skins tab: install a skin from a file, a link or a listing, keep it in a library, turn it on or
-off, and play it in Project+ as an extra CSS slot, offline and online. Only the player sees their
-skins: online, every other machine shows a costume of its own. Each skin in the library has a
+off, and play it in Project+ as an extra CSS slot, offline and online. The player sees their skins, and
+so does a player who has the same one on (§8.1): every other machine shows a costume of its own. Each skin in the library has a
 picture the game renders. Branch `skins-client` (card 2305), built on the preview
 (docs/design/skins.md). Not on main and not released.
 
@@ -16,7 +16,7 @@ commit that made this branch client-side is one removal, so reverting it brings 
 | Question | Decision |
 | --- | --- |
 | Where skins come from | A file the player picks (.zip, .rar, .7z, .pac, .pcs), a link, or the Install tab's list: GameBanana's key-less `apiv11`, behind a trait (`listing.rs` `SkinListing`), so another source can be added. |
-| Who sees them | The player, on their own machine. Our server takes no part: nothing is uploaded, and no other machine is told of a skin (§8). |
+| Who sees them | The player, on their own machine, and players who have the same skin on, from their own copy (§8.1). No file is uploaded or sent: a pick carries short ids of the skin. |
 | What is stored | The costume file LZ77-packed (a plain ARC is packed like the game's own) and, when only float noise kept its skeleton off the stock one's, aligned with it (§10.3); named by the SHA-256 of what is stored, plus the CSS portrait, stock icon and battle portrait PNGs the pack had. |
 | How the game gets them | An SD card overlay that Play's Dolphin or EmissaryRecomp reads the card through (§7.1). The player's card is never written. |
 | Which slots | New slots appended after the card's own slots in Masquerade's list. Each one loads a file number the card does not use (§3). |
@@ -42,6 +42,7 @@ commit that made this branch client-side is one removal, so reverting it brings 
   - `slot` and `fileNo`: set only while the skin is enabled, and local to this machine
   - `enabled`, `name`, `source` (`file` or `gamebanana` with mod id, file id and page), `addedAt`
   - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`
+  - `origin`, `fileSha256`: the costume's path in what was imported, and the SHA-256 of its file there (§8.1)
   - `custom`: the kinds of picture the player gave it (`csp`, `stc`, `bp`); `picturesAt`: when one last changed
     (milliseconds), so the pictures file for matches (§8) is made again
 - Importing (`import.rs`):
@@ -311,7 +312,7 @@ and Reset to default brings back the mod's, or none.
 
 Three tabs in one head, with Link and Import at its end (§4.4); files can also be dropped anywhere on the page.
 `skins_store.ts` keeps what was showing (tab, fighter, search, source) while the launcher runs. The person icon
-beside the tabs says "Only you see it."
+beside the tabs says "Only you and players with the same skin see it."
 
 - **Install** (the default tab, `install_list.tsx`): cards with the mod's screenshots (they step on hover), its
   likes, an "Installed" note with the skin's switch once it is in the library, or the Install button.
@@ -478,8 +479,8 @@ same way (`replaces["pplus"]`, the number in the costume file's name; `library_s
 - Everyone who plays that costume has the skin on this machine, online too, so only a costume of exactly the skin's
   skeleton can be replaced, and only while the card has Project+'s own file there (`stock.rs`). A skin for offline
   play only can therefore be an extra costume but never take a place.
-- The costume's file number stays what it is on every machine; the lock-in carries the costume itself and
-  `skins.json` has no entry for the skin.
+- The costume's file number stays what it is on every machine; the lock-in carries the costume itself. The skin
+  is in `skins.json`'s `replaced`, not in `own` (§8.1).
 - The skin's portrait, stock icon and battle portrait take the costume's place too (`replace_pictures`); one it
   lacks stays the costume's.
 - Game & Watch's costumes 0-15 share one file and 20-23 another, so replacing one replaces its whole group.
@@ -529,14 +530,15 @@ it is. The Textures tab doesn't list the folder; removing the skin removes its p
 
 ## 8. Online
 
-A skin never leaves its player's machine. The match is the same on every machine: the lock-in has a
+A skin's file never leaves its player's machine. The match is the same on every machine: the lock-in has a
 costume every machine has, and a skin shown online has the stock skeleton (§10.3).
 
 - **Lock-in.** An extra slot is this machine's alone, so the lock-in carries the stock slot it stands
   for (`baseSlot`), never the slot or its file number. Every other machine, replays and spectators
-  show that costume.
+  show that costume, unless they have the same skin on (§8.1).
 - **`Online/skins.json`** (launcher -> game, written at Play): `{"version": 1, "own": [{kind, slot,
-  baseSlot, online, pictures}]}`, every extra slot of this start. The core reads it again when it
+  baseSlot, online, ids, pictures}], "replaced": [{kind, slot, costumes, ids, pictures}]}`, every extra slot of
+  this start and every skin in a costume's place. The core reads it again when it
   changes (`Online/Skins`), and GameBridge writes it into the plugin's SKINS section (`ppom.h`) as
   the map the plugin looks the picked slot up in. SKINS keeps the words the catalog's version uses
   as reserved, so that version needs no other layout.
@@ -577,6 +579,34 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
 Not built: the stage select's cards, the results screen's and the pause's pictures of a skinned port;
 companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online.
 
+### 8.1 Players with the same skin
+
+Two players who both have a skin on see it on each other, in every kind of match. Each machine shows its own copy,
+in whichever slot it has it there. A player without it sees the stock costume, as before.
+
+- **What a skin is known by** (`LibrarySkin::ids`): up to four parts of 12 hex digits (the start of a SHA-256), one
+  after the other: the stored file the game loads; the file as it was in the download (`file_sha256`, skins added
+  since 2026-12-23); the GameBanana file and the costume's path in it. Two skins are the same when they share a part,
+  so the same mod is found when two launcher versions pack or fit it differently.
+- **Which one a machine shows** (`Online/Skins` `Find`). The same stored file counts whichever costume it stands for.
+  When only another part matches, the skin must stand for the same stock costume here, as the skeletons are only known to be
+  the same then. Only a skin that may show online is told of or shown.
+- **How it is told.** The lock-in between the games has `sk`, the ids; the match's setup has `sk` by port, which is also
+  in the replay. In a room or a 2v2 party `room-ready` and the room's state carry `skin` (docs/rooms-protocol.md), for the
+  coin too, before anyone readies. mm only passes it on, and leaves it out where the pick is hidden (a set's blind game
+  1). Older games and servers ignore these keys and show the stock costume.
+- **In the game.** GameBridge writes two bytes a port into SKINS: `panels`, 1 + this machine's CSS slot with the skin's
+  portrait (the room's and 2v2's panels, the stage select's cards), and `ports`, the slot of its marker file for the
+  match. The plugin lends that port the marker's tag record, as it does the player's own, and asks for the skin's
+  battle portrait and stock icons.
+- **Both can pick it.** Brawl's X / Y step over a costume another panel shows. The plugin lets them stop on a skin's
+  slot (`cssNextCostumeTaken`), or a player whose friend has the skin on could not. In the match the later port gets
+  the shade of two players in one costume.
+- **A skin in the place of a costume** has its file on the card under a marker too, with a slot number from 0x80 that no CSS slot
+  has, for a player who has the skin as an extra costume.
+- **Not shown:** on RANDOM, with P+'s alt costumes, and in team colours that give the player another costume.
+- **Replays and watched games** show the skins that the watching machine has on.
+
 ## 9. Tests
 
 - `cargo test -p ppo-skins --lib` covers:
@@ -599,7 +629,8 @@ companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online.
   `cargo test -p skin_check` and `-p ppo-mod-pack`.
 - `harness/tests/test_skin_online.py` (slow, in game): an own skin in a Direct and an Unranked game
   (§10.5); a switch from Project+ to Cobalt with skins in both; the card left as it is
-  with a skin on; vBrawl alone with a skin in a costume's place. `test_skin_big_online.py`: the largest skins (§11.1).
+  with a skin on; vBrawl alone with a skin in a costume's place. `test_skins_shared.py`: players who have the same
+  skin on (§8.1), in Unranked, a room, Ranked and 2v2, and a room's watcher. `test_skin_big_online.py`: the largest skins (§11.1).
 - `pages/skins/skins_page.test.tsx` (vitest) covers:
   - the list, and which skins' pictures are asked for
   - switching a skin on and the next-start mark

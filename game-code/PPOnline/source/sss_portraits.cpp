@@ -70,6 +70,7 @@
 #include "sss_strike_hint.h"
 #include "rank_badge_art.h"
 #include "sss_portraits.h"
+#include "skins.h"
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
@@ -553,7 +554,7 @@ namespace SssPortraits {
             // with MenSelchrFaceB.1111..; bug #606.)
             int charNo = STOCK_FRAME(SELCH_TO_STOCK(GM_TO_SELCH(pv->charKind)));
             if (charNo < 0 || charNo > 999) continue;
-            s_texNo[side] = (u16)(charNo * 10 + 1 + (pv->costume & PPOM::COSTUME_COLOUR));
+            s_texNo[side] = (u16)(charNo * 10 + 1 + Skins::panelCostume(port, pv->costume));
             s_charNo[side] = (s16)charNo;
             requestPortrait(side, HEAP_FIGHTER3);
         }

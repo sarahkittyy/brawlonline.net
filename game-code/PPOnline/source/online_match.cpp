@@ -586,19 +586,26 @@ namespace OnlineMatch {
             const u16* names[4] = {NULL, NULL, NULL, NULL};
             // This player's skin (Skins, PPOM SKINS) takes the place of their tag: a record named with
             // its marker, so P+'s loader opens the skin's file the launcher put on the card.
-            static u16 skinName[PPOM::TAG_CHARS + 1];
+            // Another player's skin that this machine has on too, likewise (§8.1). Not in the teams' costumes
+            // when that gives the player another costume than the one the skin stands for.
+            static u16 skinName[4][PPOM::TAG_CHARS + 1];
             bool skinned = false;   // (this player's own port)
+            bool inSkins[4] = {false, false, false, false};
             for (int i = 0; i < se.numPlayers && i < 4; i++) {
                 if (!se.players[i].present) continue;
-                if (ownSlot && !replay && i == me && Skins::tagName(skinName)) {
-                    names[i] = skinName;
-                    skinned = true;
+                if (ownSlot && !replay && i == me && Skins::tagName(skinName[i])) {
+                    names[i] = skinName[i];
+                    skinned = inSkins[i] = true;
+                } else if (!(ownSlot && !replay && i == me) && costume[i] == (se.players[i].costume & PPOM::COSTUME_COLOUR) &&
+                           !alt[i] && Skins::portTagName(i, skinName[i])) {
+                    names[i] = skinName[i];
+                    inSkins[i] = true;
                 } else if ((se.players[i].pv.flags & PPOM::PV_TAG) && !(ownSlot && i == me)) {
                     names[i] = se.players[i].pv.tag;
                 }
             }
             for (int i = 0; i < 4; i++)
-                Skins::setPictures(i, se.players[i].charKind, skinned && i == me ? skinName : NULL);
+                Skins::setPictures(i, se.players[i].charKind, inSkins[i] ? skinName[i] : NULL);
             u8 tags[4];
             u8 renamed = 0;
             OnlineMenu::tagRecords(names, tags, &renamed);

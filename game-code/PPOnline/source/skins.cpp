@@ -66,6 +66,23 @@ namespace Skins {
         return true;
     }
 
+    bool portTagName(int port, u16* out)
+    {
+        memset(out, 0, (PPOM::TAG_CHARS + 1) * 2);
+        const u8 slot = port >= 0 && port < PPOM::SESSION_PLAYERS ? PPOM::g_block.skins.ports[port] : 0;
+        if (!slot) return false;
+        out[0] = PPOM::SKIN_MARK_LOCAL;
+        out[1] = (u16)(0xE000 | slot);
+        return true;
+    }
+
+    u8 panelCostume(int port, u8 costume)
+    {
+        if (port < 0 || port >= PPOM::SESSION_PLAYERS || (costume & ~PPOM::COSTUME_COLOUR)) return costume & PPOM::COSTUME_COLOUR;
+        const u8 slot = PPOM::g_block.skins.panels[port];
+        return slot ? (u8)(slot - 1) : costume;
+    }
+
     // ---- Pictures (docs/design/skins-library.md §8) ------------------------------------------
     // A port that plays a skin shows the skin's battle portrait and stock icons, from the skin's
     // pictures file, which the launcher made from the skin's own pictures (online::pictures: a BRRES
