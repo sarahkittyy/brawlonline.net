@@ -1,5 +1,8 @@
 import type { LibrarySkin, ListingItem, SkinPictures, SkinsApi } from "@skins/types";
 
+import { RankedGameArt } from "@/components/profile/ranked_games";
+import { SplitButton } from "@/components/split_button/split_button";
+
 import { SkinsPage } from "./skins_page";
 import type { SkinsTab } from "./skins_store";
 import { useSkinsView } from "./skins_store";
@@ -176,11 +179,26 @@ export default {
   component: SkinsPage,
 };
 
+/** Home's launch button (launch_button.tsx), without what it plays. */
+const LAUNCH = (
+  <SplitButton
+    variant="contained"
+    startIcon={<RankedGameArt game={{ name: "Project+" }} size={22} />}
+    label="Launch Project+"
+    onClick={() => undefined}
+    menuLabel=""
+    onMenu={() => undefined}
+    menuOpen={false}
+    testId="launch-game"
+    menuTestId="launch-game-pick"
+  />
+);
+
 const Page = ({ tab, width = 900 }: { tab: SkinsTab; width?: number }) => {
   useSkinsView.setState({ tab });
   return (
     <div style={{ display: "flex", height: 640, width }}>
-      <SkinsPage />
+      <SkinsPage launch={LAUNCH} />
     </div>
   );
 };

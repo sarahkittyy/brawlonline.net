@@ -45,11 +45,6 @@
   flex: 1;
 }
 
-.launch {
-  text-transform: none !important;
-  white-space: nowrap;
-}
-
 /* The launch button and, under it without moving the row, EmissaryRecomp's version. */
 .launchSlot {
   position: relative;

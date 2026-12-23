@@ -1608,7 +1608,7 @@
 }
 
 /* ---- narrower ---- */
-@container (max-width: 1060px) {
+@container (max-width: 1190px) {
   .headMarkText {
     display: none;
   }
@@ -1616,7 +1616,7 @@
 
 /* The tabs under the title, once, before the row is too full: nothing in the head wraps by itself as it narrows, so the
    buttons stay where they are, with their words. */
-@container (min-width: 520.02px) and (max-width: 940px) {
+@container (min-width: 650.02px) and (max-width: 1070px) {
   .head {
     display: grid;
     grid-template-columns: auto auto 1fr auto;
@@ -1683,7 +1683,11 @@
 }
 
 /* The tabs across the page. (The buttons have a line of their own where the title leaves them no room.) */
-@container (max-width: 520px) {
+@container (max-width: 650px) {
+  .headButtons {
+    flex-wrap: wrap;
+  }
+
   .tabs {
     order: 1;
     width: 100%;

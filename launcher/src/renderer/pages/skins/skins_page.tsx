@@ -42,9 +42,9 @@ type Detail = { listing: ListingItem } | { sha256: string };
 
 /**
  * The Skins page (docs/design/skins-library.md, skins-browse.md): skins to install, the player's own by fighter, and
- * texture packs. A skin opens on a page of its own over its list.
+ * texture packs. A skin opens on a page of its own over its list. `launch`: Home's launch button, at the head's end.
  */
-export const SkinsPage = () => {
+export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const { tab, build, show } = useSkinsView();
   const [skins, setSkins] = useState<LibrarySkin[]>([]);
   const [folder, setFolder] = useState("");
@@ -276,6 +276,7 @@ export const SkinsPage = () => {
             onInstall={(url) => window.launcher.skins.importLink(url, buildFor).then(broughtIn).catch(failed)}
           />
           <ImportButton busy={importing} onFiles={importFiles} onFolder={() => void importFolder().catch(failed)} />
+          {launch}
         </div>
       </div>
       {error && (

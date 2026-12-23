@@ -23,6 +23,7 @@ import { ModsTab } from "@/pages/home/mods/mods_tab";
 import { Spectate } from "@/pages/home/spectate/spectate";
 import { LeaderboardPage } from "@/pages/leaderboard/leaderboard_page";
 import { NotFoundPage } from "@/pages/not_found/not_found_page";
+import { HomeLaunchButton } from "@/pages/play/launch_button";
 import { PlayPage } from "@/pages/play/play_page";
 import { createQuickStartPage } from "@/pages/quick_start/create";
 import { useQuickStartStore } from "@/pages/quick_start/use_quick_start";
@@ -40,6 +41,8 @@ import { ControllerHost } from "./controller/controller_host";
 import { CreateAppMessages as Messages } from "./create.messages";
 import { BetaBadge, OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
 import { ShellMessages } from "./shell/shell.messages";
+
+const CosmeticsPage = () => <SkinsPage launch={<HomeLaunchButton />} />;
 
 export function createApp({ services }: { services: Services }): {
   App: React.ComponentType;
@@ -94,7 +97,7 @@ export function createApp({ services }: { services: Services }): {
       // docs/design/skins.md: costume previews rendered by the game, the Project+ HD textures.
       subpath: "skins",
       title: () => Messages.skins(),
-      Component: SkinsPage,
+      Component: CosmeticsPage,
       Icon: CheckroomOutlinedIcon,
       Badge: BetaBadge,
     },
