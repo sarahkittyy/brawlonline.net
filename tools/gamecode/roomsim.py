@@ -493,7 +493,9 @@ class RoomSim:
                 elif cmd == 0xD2:   # v9: CMD_SPECIAL_ASSETS {addr, capacity, nonce}
                     self.pending.append((seq, cmd, self.special_assets(pl)))
                 elif cmd == 0xD3:   # CMD_MENU_ARCHIVE {addr, capacity, nonce}
-                    self.pending.append((seq, cmd, self.menu_archive(pl)))
+                    body = self.menu_archive(pl)
+                    if body is not None:   # (None: a test holds the answer back)
+                        self.pending.append((seq, cmd, body))
                 elif cmd == ppom.CMD_RULESETS:   # v6: RulesetList
                     body = bytearray(4 + 15 * 32)
                     n = min(15, len(self.rulesets))

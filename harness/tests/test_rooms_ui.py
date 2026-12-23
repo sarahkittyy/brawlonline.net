@@ -929,6 +929,57 @@ def test_rules_button(rules_game: Game) -> None:
     g.shot("09-room-again")
 
 
+def test_a_late_rules_archive_writes_nothing(rules_game: Game) -> None:
+    """Bug report #988 (REX): the character select was left within a frame or two of asking Dolphin
+    for its rules menu's archive (everyone ready at once), and Dolphin's answer went into the
+    buffer after it was freed, over the fighter module loaded there: "gfModule::create Error : Can't
+    Alloc Heap Buffer", and the game closed. Dolphin writes only where the request's magic and nonce
+    still are, so a character select that goes must take the magic away. Here the answer is held
+    back and the room left. (A build whose character select has the rules menu never asks.)"""
+    import special_bundle
+    g = rules_game
+    g.c.game_bridge_config(enabled=False)
+    held: list[bytes] = []
+    answer: list = []
+
+    def hold(pl: bytes) -> bytes | None:
+        if struct.unpack_from(">I", pl, 4)[0] == 0:
+            return answer[0](pl)   # (the first request, for the size alone)
+        held.append(pl)
+        return None
+
+    real_init = roomsim.RoomSim.__init__
+
+    def init(self, *a, **k) -> None:
+        real_init(self, *a, **k)
+        answer.append(self.menu_archive)
+        self.menu_archive = hold
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(roomsim.RoomSim, "__init__", init)
+        create_room(g)
+    g.wait(60)
+    if not held:
+        pytest.skip("this build's character select has its own rules menu")
+    addr, _cap, nonce = struct.unpack_from(">III", held[-1], 0)
+    request = struct.pack(">II", special_bundle.MENU_MAGIC, nonce)
+    assert g.c.read_mem(addr, 8) == request, "the buffer waits for the answer"
+    # Hold B leaves the room, a frame at a time: the buffer is freed and something else
+    # is in it 3 or 4 frames later, so what its head was last with the request's nonce is looked at.
+    g.c.pad_script(0, [PadInput(buttons=["B"], hold=120), PadInput(hold=6)])
+    g.c.pause()
+    heads: list[int] = []
+    for _ in range(600):
+        magic, word = struct.unpack(">2I", g.c.read_mem(addr, 8))
+        if word != nonce:
+            break
+        heads.append(magic)
+        g.c.frame_advance()
+    g.c.resume()
+    assert word != nonce, "the character select did not go"
+    assert heads[-1] == 0, f"the freed buffer still asks for the archive ({heads[-1]:#x})"
+
+
 @pytest.fixture
 def rules_game_4_3(dolphin_exe):
     g = Game("rules-button-4x3", art=RULES_ART, config_args=("SYSCONF.IPL.AR=0",))
