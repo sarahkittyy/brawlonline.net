@@ -7,6 +7,7 @@ import {
   ipc_musicLastStock,
   ipc_musicListing,
   ipc_musicPlay,
+  ipc_musicPlaylist,
   ipc_musicRemove,
   ipc_musicSong,
   ipc_musicStart,
@@ -46,6 +47,10 @@ const musicApi: MusicApi = {
   },
   async removeSong(id) {
     await ipc_musicRemove.renderer!.trigger({ id });
+  },
+  async changePlaylist(change) {
+    const { result } = await ipc_musicPlaylist.renderer!.trigger({ change });
+    return result;
   },
   async play(what) {
     const { result } = await ipc_musicPlay.renderer!.trigger(what);

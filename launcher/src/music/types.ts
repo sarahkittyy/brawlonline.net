@@ -18,11 +18,14 @@ export type MusicRow = {
   everywhere?: boolean;
   /** Put in the list by the player. */
   added?: boolean;
+  /** The playlist it is here for, when nothing else put it here. */
+  playlist?: string;
   /** One of the player's that is off: it does not play here. */
   silent?: boolean;
 };
 
-export type MusicList = { rows: MusicRow[]; one: string | null; changed: boolean };
+/** `playlists`: the ids of those on the list. */
+export type MusicList = { rows: MusicRow[]; one: string | null; changed: boolean; playlists: string[] };
 
 /** `keys`: the buttons held on the stage select for the layouts that play `list` ("" for none, "L", "Y+L"). */
 export type MusicLayout = { keys: string[]; list: string };
@@ -48,6 +51,9 @@ export type MusicSong = {
   addedAt: number;
 };
 
+/** Songs of the player's (their ids) that are put on stages together (library.rs Playlist). */
+export type MusicPlaylist = { id: string; name: string; songs: string[] };
+
 export type MusicState = {
   builds: MusicBuild[];
   build: string;
@@ -59,6 +65,7 @@ export type MusicState = {
   /** The player's song by the key of the one it replaces in every list. */
   everywhere: Record<string, string>;
   songs: MusicSong[];
+  playlists: MusicPlaylist[];
   /** How many changes can be taken back. */
   undos: number;
 };
@@ -75,7 +82,15 @@ export type MusicChange =
   | { op: "remove"; lists: string[]; key: string }
   | { op: "replace"; lists: string[]; key: string; song: string }
   | { op: "replaceEverywhere"; key: string; song: string | null }
-  | { op: "customOff"; off: boolean };
+  | { op: "customOff"; off: boolean }
+  | { op: "playlist"; lists: string[]; id: string; on: boolean };
+
+export type MusicPlaylistChange =
+  | { op: "create"; name: string; songs: string[] }
+  | { op: "rename"; id: string; name: string }
+  | { op: "add"; id: string; songs: string[] }
+  | { op: "take"; id: string; songs: string[] }
+  | { op: "remove"; id: string };
 
 export type MusicSongEdit = { name?: string; on?: boolean; volume?: number; loop?: [number, number] | null };
 
@@ -112,6 +127,8 @@ export type MusicApi = {
   editSong(id: string, edit: MusicSongEdit): Promise<void>;
   setLastStock(id: string, path: string | null): Promise<void>;
   removeSong(id: string): Promise<void>;
+  /** Answers the playlist as it then is. */
+  changePlaylist(change: MusicPlaylistChange): Promise<MusicPlaylist>;
   play(what: MusicPlayRequest): Promise<MusicHeard>;
   listing(): Promise<MusicListingItem[]>;
   install(id: number): Promise<MusicAdded>;

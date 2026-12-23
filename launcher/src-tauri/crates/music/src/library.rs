@@ -53,6 +53,27 @@ pub struct LastStock {
     pub size: u32,
 }
 
+/// Songs of the player's that are put on stages together. A stage keeps the playlist and not its songs, so what is
+/// changed in one is changed on every stage that has it, in every game.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Playlist {
+    pub id: String,
+    pub name: String,
+    pub songs: Vec<String>,
+}
+
+/// What the page changes of the playlists.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase")]
+pub enum PlaylistOp {
+    Create { name: String, songs: Vec<String> },
+    Rename { id: String, name: String },
+    Add { id: String, songs: Vec<String> },
+    Take { id: String, songs: Vec<String> },
+    Remove { id: String },
+}
+
 /// What the page changes of a song.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,11 +105,14 @@ pub struct Source {
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Manifest {
     songs: Vec<Song>,
+    #[serde(default)]
+    playlists: Vec<Playlist>,
 }
 
 pub struct Library {
     dir: PathBuf,
     songs: Vec<Song>,
+    playlists: Vec<Playlist>,
 }
 
 pub fn is_song(name: &str) -> bool {
@@ -160,12 +184,13 @@ impl Library {
     pub fn open(user_data: &Path) -> Library {
         let dir = user_data.join("music");
         let read = std::fs::read(dir.join("library.json")).ok().and_then(|b| serde_json::from_slice::<Manifest>(&b).ok());
-        Library { songs: read.unwrap_or_default().songs, dir }
+        let Manifest { songs, playlists } = read.unwrap_or_default();
+        Library { songs, playlists, dir }
     }
 
-    fn save(&self) -> Result<(), String> {
+    pub(crate) fn save(&self) -> Result<(), String> {
         ppo_common::fs_stat::create_dir_all(self.folder()).map_err(|e| e.to_string())?;
-        let json = serde_json::to_vec_pretty(&serde_json::json!({ "songs": self.songs })).map_err(|e| e.to_string())?;
+        let json = serde_json::to_vec_pretty(&serde_json::json!({ "songs": self.songs, "playlists": self.playlists })).map_err(|e| e.to_string())?;
         write_whole(&self.dir.join("library.json"), &json)
     }
 
@@ -178,6 +203,46 @@ impl Library {
     pub fn get(&self, id: &str) -> Option<&Song> {
         self.songs.iter().find(|s| s.id == id)
     }
+    pub fn playlists(&self) -> &[Playlist] {
+        &self.playlists
+    }
+    pub fn playlist(&self, id: &str) -> Option<&Playlist> {
+        self.playlists.iter().find(|p| p.id == id)
+    }
+
+    /// Changes the playlists, not yet saved; answers the one it was.
+    pub fn change_playlist(&mut self, op: PlaylistOp) -> Result<Playlist, String> {
+        const GONE: &str = "This playlist is gone.";
+        let named = |name: &str| -> Option<String> { Some(name.trim().chars().take(120).collect()).filter(|n: &String| !n.is_empty()) };
+        let known: Vec<String> = self.songs.iter().map(|s| s.id.clone()).collect();
+        let join = |p: &mut Playlist, songs: Vec<String>| {
+            for id in songs.into_iter().filter(|id| known.contains(id)) {
+                if !p.songs.contains(&id) {
+                    p.songs.push(id);
+                }
+            }
+        };
+        let of = match &op {
+            PlaylistOp::Create { name, .. } => {
+                let name = named(name).ok_or("A playlist needs a name.")?;
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+                let id = (now..).map(|n| format!("{n:x}")).find(|id| self.playlist(id).is_none()).unwrap_or_default();
+                self.playlists.push(Playlist { id: id.clone(), name, songs: Vec::new() });
+                id
+            }
+            PlaylistOp::Rename { id, .. } | PlaylistOp::Add { id, .. } | PlaylistOp::Take { id, .. } | PlaylistOp::Remove { id } => id.clone(),
+        };
+        let at = self.playlists.iter().position(|p| p.id == of).ok_or(GONE)?;
+        let list = &mut self.playlists[at];
+        match op {
+            PlaylistOp::Create { songs, .. } | PlaylistOp::Add { songs, .. } => join(list, songs),
+            PlaylistOp::Rename { name, .. } => list.name = named(&name).unwrap_or_else(|| list.name.clone()),
+            PlaylistOp::Take { songs, .. } => list.songs.retain(|s| !songs.contains(s)),
+            PlaylistOp::Remove { .. } => return Ok(self.playlists.remove(at)),
+        }
+        Ok(list.clone())
+    }
+
     /// A song that can play: on, with its file there.
     pub fn playable(&self, id: &str) -> Option<&Song> {
         self.get(id).filter(|s| s.on && ppo_common::fs_stat::is_file(self.path(&s.file)))
@@ -310,6 +375,7 @@ impl Library {
 
     pub fn remove(&mut self, id: &str) -> Result<(), String> {
         self.songs.retain(|s| s.id != id);
+        self.playlists.iter_mut().for_each(|p| p.songs.retain(|s| s != id));
         let _ = std::fs::remove_file(self.original(id));
         self.save()
     }
@@ -373,6 +439,34 @@ pub(crate) mod tests {
         lib.remove(&song.id).unwrap();
         lib.tidy();
         assert_eq!(std::fs::read_dir(lib.folder()).unwrap().count(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn playlists_are_made_filled_renamed_and_removed() {
+        let dir = temp_dir("playlists");
+        let mut lib = Library::open(&dir);
+        let (a, b) = (add_song(&mut lib, "A", 0.4).id, add_song(&mut lib, "B", 0.5).id);
+        let create = |name: &str, songs: &[&String]| PlaylistOp::Create { name: name.into(), songs: songs.iter().map(|s| s.to_string()).collect() };
+        assert!(lib.change_playlist(create("  ", &[])).is_err());
+        let one = lib.change_playlist(create(" One ", &[&a, &a, &"gone".to_string()])).unwrap();
+        let two = lib.change_playlist(create("Two", &[])).unwrap();
+        assert_eq!((one.name.as_str(), &one.songs, one.id != two.id), ("One", &vec![a.clone()], true));
+        let id = one.id.clone();
+        lib.change_playlist(PlaylistOp::Add { id: id.clone(), songs: vec![b.clone(), a.clone()] }).unwrap();
+        lib.change_playlist(PlaylistOp::Rename { id: id.clone(), name: "Best".into() }).unwrap();
+        lib.save().unwrap();
+        // A song that leaves the library leaves its playlists.
+        let mut lib = Library::open(&dir);
+        assert_eq!(lib.playlist(&id), Some(&Playlist { id: id.clone(), name: "Best".into(), songs: vec![a.clone(), b.clone()] }));
+        lib.remove(&a).unwrap();
+        assert_eq!(Library::open(&dir).playlist(&id).unwrap().songs, std::slice::from_ref(&b));
+        lib.change_playlist(PlaylistOp::Take { id: id.clone(), songs: vec![b] }).unwrap();
+        assert!(lib.playlist(&id).unwrap().songs.is_empty());
+        lib.change_playlist(PlaylistOp::Remove { id: id.clone() }).unwrap();
+        assert!(lib.playlists().len() == 1 && lib.change_playlist(PlaylistOp::Remove { id }).is_err());
+        // A library from before there were playlists.
+        assert!(serde_json::from_str::<Manifest>(r#"{"songs":[]}"#).unwrap().playlists.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

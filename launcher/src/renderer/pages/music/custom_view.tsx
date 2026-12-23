@@ -3,7 +3,6 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import IconButton from "@mui/material/IconButton";
 import Switch from "@mui/material/Switch";
-import Tooltip from "@mui/material/Tooltip";
 import type { MusicArt, MusicSong, MusicState } from "@music/types";
 import { clsx } from "clsx";
 
@@ -11,15 +10,11 @@ import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import { changeMusic, clock, withSongs } from "./music_store";
 import { PlayButton, Wave } from "./parts";
+import { SongPlaylists } from "./playlist_menu";
 import { ImportButton, SONG_FILES_TEXT } from "./song_picker";
+import { PlacePictures } from "./stage_picker";
 import type { Place } from "./stages";
-import { pictureOf } from "./stages";
-
-/** The places where a song of the player's is, on or off. */
-export const placesWith = (state: MusicState, places: Place[], id: string) =>
-  places.filter((p) => p.layouts.some((l) => state.lists[l.list].rows.some((r) => r.song === id)));
-
-const MOST_PICTURES = 2;
+import { placesWith } from "./stages";
 
 type Props = {
   state: MusicState;
@@ -84,14 +79,8 @@ const Song = ({ state, art, song, at, onOpen }: SongProps) => (
     <div className={styles.smallWave}>
       <Wave song={song} count={60} />
     </div>
-    <Tooltip title={at.map((p) => p.name).join(", ")}>
-      <div className={styles.at}>
-        {at.slice(0, MOST_PICTURES).map((p) => (
-          <i key={p.id} style={{ backgroundImage: pictureOf(art, p) }} />
-        ))}
-        {at.length > MOST_PICTURES && <b>+{at.length - MOST_PICTURES}</b>}
-      </div>
-    </Tooltip>
+    <PlacePictures art={art} at={at} />
+    <SongPlaylists state={state} song={song} />
     <Switch
       size="small"
       checked={song.on}

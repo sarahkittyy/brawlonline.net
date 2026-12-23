@@ -1,4 +1,5 @@
 import AddIcon from "@mui/icons-material/Add";
+import CheckIcon from "@mui/icons-material/Check";
 import SearchIcon from "@mui/icons-material/Search";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Button from "@mui/material/Button";
@@ -70,13 +71,17 @@ type Props = {
   onlyMine?: boolean;
   /** Songs that are there already. */
   has: Set<string>;
+  /** Several can be picked: those that are, picked again to be taken out. */
+  ticked?: Set<string>;
   onPick: (key: string) => void;
+  /** Songs imported here; else one alone is picked. */
+  onImported?: (ids: string[]) => void;
   onClose: () => void;
   children?: React.ReactNode;
 };
 
 /** Picks a song: the player's own, then every song of the build. */
-export const SongPicker = ({ state, title, onlyMine, has, onPick, onClose, children }: Props) => {
+export const SongPicker = ({ state, title, onlyMine, has, ticked, onPick, onImported, onClose, children }: Props) => {
   const [search, setSearch] = useState("");
   const words = search.trim().toLowerCase();
   const mine = state.custom ? state.songs.map((s) => ({ key: `c:${s.id}`, title: s.name })) : [];
@@ -99,9 +104,9 @@ export const SongPicker = ({ state, title, onlyMine, has, onPick, onClose, child
       .map((s) => (
         <div key={s.key} className={clsx(styles.pickRow, own && styles.mineText)}>
           <PlayButton id={s.key} title={s.title} mine={own} build={state.build} />
-          <button type="button" onClick={() => onPick(s.key)}>
+          <button type="button" aria-pressed={ticked?.has(s.key)} onClick={() => onPick(s.key)}>
             <span>{s.title}</span>
-            <AddIcon fontSize="small" />
+            {ticked?.has(s.key) ? <CheckIcon fontSize="small" /> : <AddIcon fontSize="small" />}
           </button>
         </div>
       ));
@@ -132,7 +137,7 @@ export const SongPicker = ({ state, title, onlyMine, has, onPick, onClose, child
         </div>
       </DialogContent>
       <DialogActions>
-        {state.custom && <ImportButton onAdded={(ids) => ids.length === 1 && onPick(`c:${ids[0]}`)} />}
+        {state.custom && <ImportButton onAdded={onImported ?? ((ids) => ids.length === 1 && onPick(`c:${ids[0]}`))} />}
         <span className={styles.grow} />
         <Button onClick={onClose}>{Messages.close()}</Button>
       </DialogActions>

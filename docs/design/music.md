@@ -81,13 +81,13 @@ turning it on gives it a normal id.
 
 ## 2. The page
 
-Music is a tab of the **Skins** page: Install | Downloaded | Textures | Music. Inside it are three views: **Stages**,
-**Custom**, **Install**, with the page's own search and game picker (the game picked is the one Downloaded and Textures
+Music is a tab of the **Skins** page: Install | Downloaded | Textures | Music. Inside it are four views: **Stages**,
+**Custom**, **Playlists**, **Install**, with the page's own search and game picker (the game picked is the one Downloaded and Textures
 have too).
 
 The page's one **Import**, **Link** and drop take songs as well as skins and textures, and nobody is asked which it is:
 a song file, a GameBanana sound, or an archive or folder that has songs and no skin. From the Music tab, songs come first
-of what has both. A song brought in while a stage is open goes on that stage, else it opens in Custom.
+of what has both. A song brought in while a stage or a playlist is open goes there, else it opens in Custom.
 
 One colour means "yours" everywhere: amber, with the person icon the Skins page uses. Built-in songs are the theme
 colour.
@@ -109,6 +109,7 @@ the L, R and Z layouts along the top; the launcher extracts only the small icons
   ticked, the bar's **Add** puts a song on every layout of each, in one change, so one Undo takes it back.
   - While something is ticked, a click on a card ticks it instead of opening it, Shift+click ticks a range, and the X or Esc
     clears all. The ticks stay after a song is added.
+  - **Playlists**, beside Add, has a tick for each playlist: on all of the ticked stages, or off them (§2.6).
   - All ticks what the search leaves, and what was ticked before stays: "mario", All, "zelda", All. It never ticks the
     menu's card, which can be ticked by hand.
 
@@ -161,17 +162,36 @@ stages it plays on. Clicking stages puts the song on them, and **All** on every 
 
 **Loop** plays the last seconds and then the start of the loop, so the seam can be heard.
 
-### 2.6 Install (`out/install.png`)
+### 2.6 Playlists
+
+A playlist is a list of the player's own songs, for every game. A stage keeps the playlist, not a copy of its songs: a
+song that joins or leaves it does so on every stage that has it.
+
+- **Songs into playlists**: each song in Custom, and its own page, has a button with a tick for every playlist and **New
+  playlist**. The menu stays open, for several. The button is amber when the song is in one.
+- **A playlist's page**: its name, its songs, and the stages it is on, as on a song's page. **Add** lists the player's songs,
+  and stays open too.
+- **On stages**: from the playlist's page, from the bar over the ticked stages, and with **Playlists** on a stage's page
+  (for the layout shown, or all).
+- **Its songs join the stage's**: they don't take the place of the ones there. Each has its own chance and switch on
+  each list, and the playlist's name beside it. To take one off a stage, turn it off there or take it out of the playlist.
+- A song put on a stage by itself too stays there without the playlist. On a song's page, the stages that have it only for
+  a playlist show the playlist icon instead of the tick.
+- A song is refused when a stage that has the playlist would get too long a list (§4: some 60 songs) or the card has no
+  room (§5.2), in any game.
+- Undo is for what is on stages, not for the playlists themselves. Removing a playlist with songs asks first.
+
+### 2.7 Install (`out/install.png`)
 
 GameBanana's Sound section for Brawl, which has 295 entries: 190 are music and 105 are voices and effects, left out by their
 root category. All 190 have a preview MP3 in the listing (`_aPreviewMedia._aMetadata._sAudioUrl`), so a song can be
 played before it is installed. Archives are read by `ppo-mod-pack` (zip, rar,
 7z); every BRSTM or audio file in one becomes a custom song. One entry is 364 MB, over the 256 MB archive limit.
 
-### 2.7 Words
+### 2.8 Words
 
 Approved: One track, Balance, Loop, Last stock. New since: Music, "Only you hear it.", Undo, Just here, Everywhere, "Changes play from
-the next game start.", and the errors in `crates/music`. The rest are the launcher's own. Song
+the next game start.", Playlists, New playlist, "Playlist 1", and the errors in `crates/music`. The rest are the launcher's own. Song
 names are data.
 
 ## 3. Importing music
@@ -204,9 +224,9 @@ song quieter than that is also raised in the conversion. The slider on the song'
 ## 4. What is stored
 
 - `<userData>/music/songs/<sha256>.brstm` and `library.json`: name, author, source, length, loop, volume, on/off, the
-  last-stock file.
-- `<userData>/music/<game>.json`: per list, only what the player changed: the odds by song, songs added and replaced, One
-  track. A song's key is its disc id or its file name, not its 0xF0xx id, which is only its place in a list.
+  last-stock file; and the playlists: name and songs.
+- `<userData>/music/<game>.json`: per list, only what the player changed: the odds by song, songs added and replaced, the
+  playlists on it, One track. A song's key is its disc id or its file name, not its 0xF0xx id, which is only its place in a list.
 
 Only changes are kept, so a new P+ release brings its new songs, and Reset to default deletes the list's changes. A
 changed song that a release no longer has is ignored.

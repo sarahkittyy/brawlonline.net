@@ -31,6 +31,10 @@ export const placesOf = (state: MusicState, menu: string): Place[] => {
   return places;
 };
 
+/** The places where a song of the player's is, on or off. */
+export const placesWith = (state: MusicState, places: Place[], id: string) =>
+  places.filter((p) => p.layouts.some((l) => state.lists[l.list].rows.some((r) => r.song === id)));
+
 /** Every list of `places`, once. */
 export const listsOf = (places: Place[]): string[] => [...new Set(places.flatMap((p) => p.layouts.map((l) => l.list)))];
 

@@ -4,7 +4,7 @@ use crate::audio;
 use crate::brstm::{Brstm, Pcm};
 use crate::card::{self, CardMusic};
 use crate::changes::{find, GameMusic, Op};
-use crate::library::{Edit, Library, Song};
+use crate::library::{Edit, Library, PlaylistOp, Song};
 use crate::listing;
 use crate::tlst::FIRST_CARD_ID;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
@@ -97,6 +97,10 @@ struct SongPayload {
     edit: Edit,
 }
 #[derive(Deserialize)]
+struct PlaylistPayload {
+    change: PlaylistOp,
+}
+#[derive(Deserialize)]
 struct LastStockPayload {
     id: String,
     path: Option<String>,
@@ -178,7 +182,7 @@ impl Music {
             .map(|l| {
                 let rows = music.rows(&card, &songs, l);
                 let one = music.one(&card, &rows, l);
-                (l.clone(), json!({ "rows": rows, "one": one, "changed": music.changed(&card, l) }))
+                (l.clone(), json!({ "rows": rows, "one": one, "changed": music.changed(&card, l), "playlists": music.playlists(&songs, l) }))
             })
             .collect();
         Ok(json!({
@@ -190,6 +194,7 @@ impl Music {
             "lists": lists,
             "everywhere": music.everywhere,
             "songs": songs.all(),
+            "playlists": songs.playlists(),
             "undos": undos,
         }))
     }
@@ -204,12 +209,8 @@ impl Music {
             Some(op) => {
                 let was = music.clone();
                 let songs = self.library();
-                let taken = |m: &GameMusic| m.card_files(&card, &songs).1.iter().map(|f| u64::from(f.size)).sum::<u64>();
                 music.apply(&card, &songs, op)?;
-                let now = taken(&music);
-                if now > taken(&was) && now > music_room(&build.card)? {
-                    return Err("There is no room for this song on the game's SD card.".into());
-                }
+                has_room(&build, taken(&was, &card, &songs), taken(&music, &card, &songs))?;
                 if music != was {
                     undos.push(was);
                     let over = undos.len().saturating_sub(UNDOS);
@@ -361,16 +362,61 @@ impl Music {
 
     fn remove(&self, id: &str) -> Result<(), String> {
         let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        self.forget(|music| music.forget(id))?;
+        self.library().remove(id)
+    }
+
+    /// Takes something out of every game's changes.
+    fn forget(&self, f: impl Fn(&mut GameMusic)) -> Result<(), String> {
         for b in (self.deps.builds)() {
             let mut music = GameMusic::open(&self.deps.user_data, &b.id);
             let was = music.clone();
-            music.forget(id);
+            f(&mut music);
             if music != was {
                 music.save(&self.deps.user_data, &b.id)?;
             }
         }
-        self.library().remove(id)
+        Ok(())
     }
+
+    /// Changes the playlists; answers the one it was. Refused when it then is too much for a stage that has it.
+    pub fn change_playlist(&self, op: PlaylistOp) -> Result<Value, String> {
+        let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        let was = self.library();
+        let mut songs = self.library();
+        let grows = matches!(op, PlaylistOp::Add { .. });
+        let gone = matches!(op, PlaylistOp::Remove { .. });
+        let list = songs.change_playlist(op)?;
+        for b in (self.deps.builds)().into_iter().filter(|_| grows) {
+            let music = GameMusic::open(&self.deps.user_data, &b.id);
+            if !music.has_playlist(&list.id) {
+                continue;
+            }
+            // (A game whose card can't be read has no music to fit.)
+            let Ok(card) = self.card(&b) else { continue };
+            if let Some(full) = music.full_with(&card, &songs, &list.id) {
+                return Err(full);
+            }
+            has_room(&b, taken(&music, &card, &was), taken(&music, &card, &songs))?;
+        }
+        songs.save()?;
+        if gone {
+            self.forget(|music| music.forget_playlist(&list.id))?;
+        }
+        Ok(json!(list))
+    }
+}
+
+/// The bytes of the player's songs that `music` puts on its card.
+fn taken(music: &GameMusic, card: &CardMusic, songs: &Library) -> u64 {
+    music.card_files(card, songs).1.iter().map(|f| u64::from(f.size)).sum()
+}
+
+fn has_room(build: &Build, was: u64, now: u64) -> Result<(), String> {
+    if now > was && now > music_room(&build.card)? {
+        return Err("There is no room for this song on the game's SD card.".into());
+    }
+    Ok(())
 }
 
 /// The songs of a folder and those below it; a file is itself.
@@ -489,6 +535,11 @@ pub fn setup(registry: &mut Registry, music: &Arc<Music>) {
         blocking(move || m.remove(&id).map(|()| Success::OK))
     });
     let m = music.clone();
+    registry.handle("music_playlist", move |PlaylistPayload { change }| {
+        let m = m.clone();
+        blocking(move || m.change_playlist(change))
+    });
+    let m = music.clone();
     registry.handle("music_play", move |PlayPayload { build, key, whole, preview }| {
         let m = m.clone();
         async move {
@@ -575,6 +626,18 @@ mod tests {
         let heard = music.play("x", || music.song_of(&build, &format!("c:{id}"))).unwrap();
         assert!(dir.join("assets").join(heard["file"].as_str().unwrap()).is_file() && heard["loop"][0] == 0.0);
         assert!(music.song_of(&build, "d:26fc").is_err());
+
+        // A playlist on a stage, and removed again.
+        let list = music.change_playlist(PlaylistOp::Create { name: "Best".into(), songs: vec![id.clone()] }).unwrap();
+        let of = list["id"].as_str().unwrap().to_owned();
+        let state = music.change("pplus", Some(Op::Playlist { lists: vec!["Story".into()], id: of.clone(), on: true })).unwrap();
+        assert_eq!((&state["playlists"][0]["songs"][0], &state["lists"]["Story"]["playlists"][0]), (&json!(id), &json!(of)));
+        assert_eq!(state["lists"]["Story"]["rows"].as_array().unwrap().last().unwrap()["playlist"], json!(of));
+        let before = music.stamp();
+        music.change_playlist(PlaylistOp::Take { id: of.clone(), songs: vec![id.clone()] }).unwrap();
+        assert_ne!(music.stamp(), before);
+        music.change_playlist(PlaylistOp::Remove { id: of.clone() }).unwrap();
+        assert!(!GameMusic::open(&dir, "pplus").has_playlist(&of));
         music.remove(&id).unwrap();
         assert_eq!(music.state(&build, 0).unwrap()["lists"]["Menu"]["rows"].as_array().unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);

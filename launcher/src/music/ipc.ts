@@ -7,6 +7,8 @@ import type {
   MusicChange,
   MusicHeard,
   MusicListingItem,
+  MusicPlaylist,
+  MusicPlaylistChange,
   MusicPlayRequest,
   MusicSongEdit,
   MusicSound,
@@ -38,6 +40,12 @@ export const ipc_musicLastStock = makeEndpoint.main(
 );
 
 export const ipc_musicRemove = makeEndpoint.main("music_remove", <{ id: string }>_, <SuccessPayload>_);
+
+export const ipc_musicPlaylist = makeEndpoint.main(
+  "music_playlist",
+  <{ change: MusicPlaylistChange }>_,
+  <MusicPlaylist>_,
+);
 
 export const ipc_musicPlay = makeEndpoint.main("music_play", <MusicPlayRequest>_, <MusicHeard>_);
 

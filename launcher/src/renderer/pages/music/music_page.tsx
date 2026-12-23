@@ -16,6 +16,8 @@ import type { MusicView } from "./music_store";
 import { loadMusic, setMusicError, undoMusic, useMusic } from "./music_store";
 import { PlayerBar } from "./parts";
 import { stopPlayer } from "./player";
+import { PlaylistView } from "./playlist_view";
+import { PlaylistsView } from "./playlists_view";
 import { SongView } from "./song_view";
 import { StageView } from "./stage_view";
 import { placesOf } from "./stages";
@@ -23,19 +25,20 @@ import { StagesView } from "./stages_view";
 
 /**
  * The Skins page's Music tab (docs/design/music.md): which songs each stage of a build plays and how often, the player's
- * own songs, and GameBanana's. Changes are kept by the launcher (ppo-music) and are the game's from its next start. Songs
+ * own songs and playlists of them, and GameBanana's. Changes are kept by the launcher (ppo-music) and are the game's from its next start. Songs
  * come in with the page's own import (skins_page.tsx).
  */
 
 const VIEWS: { id: MusicView; label: () => string }[] = [
   { id: "stages", label: Messages.stages },
   { id: "custom", label: Messages.custom },
+  { id: "playlists", label: Messages.playlists },
   { id: "install", label: Messages.install },
 ];
 
 export const MusicPage = () => {
   const build = useSkinsView((s) => s.build);
-  const { state, art, pending, error, view: picked, stage, song: songId, search } = useMusic();
+  const { state, art, pending, error, view: picked, stage, playlist: listId, song: songId, search } = useMusic();
   const [sort, setSort] = useState<"added" | "likes">("added");
 
   useEffect(() => void loadMusic(build), [build]);
@@ -46,6 +49,7 @@ export const MusicPage = () => {
   const views = state?.custom === false ? VIEWS.slice(0, 1) : VIEWS;
   const tab = views.some((v) => v.id === picked) ? picked : "stages";
   const place = tab === "stages" ? places.find((p) => p.id === stage) : undefined;
+  const playlist = tab === "playlists" ? state?.playlists.find((p) => p.id === listId) : undefined;
   const song = state?.songs.find((s) => s.id === songId);
   const canUndo = tab !== "install" && Boolean(state?.undos);
   const openStage = (id: string | null) => useMusic.setState({ stage: id });
@@ -57,7 +61,7 @@ export const MusicPage = () => {
   const inList = tab === "stages" && !place && !song;
   useLayoutEffect(() => {
     view.current?.scrollTo?.(0, inList ? left.current : 0);
-  }, [inList, tab, stage, songId]);
+  }, [inList, tab, stage, listId, songId]);
 
   return (
     <div className={styles.page} data-testid="music-page">
@@ -69,7 +73,7 @@ export const MusicPage = () => {
               type="button"
               aria-pressed={id === tab}
               // (The one that is on goes back to its start.)
-              onClick={() => useMusic.setState({ view: id, stage: null, song: null, search: "" })}
+              onClick={() => useMusic.setState({ view: id, stage: null, playlist: null, song: null, search: "" })}
               data-testid={`music-view-${id}`}
             >
               {label()}
@@ -89,7 +93,10 @@ export const MusicPage = () => {
           />
         )}
         <div className={styles.find}>
-          <SearchBox value={search} onChange={(text) => useMusic.setState({ search: text, stage: null, song: null })} />
+          <SearchBox
+            value={search}
+            onChange={(text) => useMusic.setState({ search: text, stage: null, playlist: null, song: null })}
+          />
         </div>
         {tab === "install" && (
           <div className={pageStyles.seg}>
@@ -139,10 +146,22 @@ export const MusicPage = () => {
             onBack={() => openStage(null)}
             onSong={openSong}
           />
+        ) : playlist ? (
+          <PlaylistView
+            key={playlist.id}
+            state={state}
+            art={art}
+            places={places}
+            playlist={playlist}
+            onBack={() => useMusic.setState({ playlist: null })}
+            onSong={openSong}
+          />
         ) : tab === "stages" ? (
           <StagesView state={state} art={art} places={places} search={search} onOpen={openStage} />
         ) : tab === "custom" ? (
           <CustomView state={state} art={art} places={places} search={search} onSong={openSong} />
+        ) : tab === "playlists" ? (
+          <PlaylistsView state={state} art={art} places={places} search={search} />
         ) : (
           <InstallView state={state} search={search} sort={sort} onSong={openSong} />
         )}

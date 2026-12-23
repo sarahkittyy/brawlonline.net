@@ -28,6 +28,9 @@ pub struct ListChange {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub one: Option<String>,
     pub added: Vec<String>,
+    /// The player's playlists here (library.rs), whose songs play as those added do.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub playlists: Vec<String>,
     /// By the key of the song replaced: the player's song, or none where the one replaced everywhere stays here.
     pub replaced: BTreeMap<String, Option<String>>,
 }
@@ -62,6 +65,9 @@ pub struct Row {
     /// Put here by the player.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub added: bool,
+    /// Here for this playlist only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub playlist: Option<String>,
     /// One of the player's that is off or gone: it does not play, whatever `on` says.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub silent: bool,
@@ -90,6 +96,8 @@ pub enum Op {
     Replace { lists: Vec<String>, key: String, song: String },
     ReplaceEverywhere { key: String, song: Option<String> },
     CustomOff { off: bool },
+    /// Puts a playlist on the lists, or takes it off them.
+    Playlist { lists: Vec<String>, id: String, on: bool },
 }
 
 pub fn custom_key(id: &str) -> String {
@@ -189,15 +197,19 @@ impl GameMusic {
                 odds,
                 on,
                 added: false,
+                playlist: None,
                 silent: false,
             });
         }
-        for key in &change.added {
-            if out.iter().any(|r| r.key == *key) {
+        let listed = change.playlists.iter().filter_map(|id| songs.playlist(id));
+        let listed = listed.flat_map(|p| p.songs.iter().map(move |s| (custom_key(s), Some(p.id.clone()))));
+        for (key, playlist) in change.added.iter().map(|k| (k.clone(), None)).chain(listed) {
+            if out.iter().any(|r| r.key == key) {
                 continue;
             }
+            let key = &key;
             let (odds, on) = state(key, ODDS, true);
-            let row = Row { key: key.clone(), title: String::new(), odds, on, song: None, was: None, everywhere: false, added: true, silent: false };
+            let row = Row { key: key.clone(), title: String::new(), odds, on, song: None, was: None, everywhere: false, added: true, playlist, silent: false };
             match key.strip_prefix("c:") {
                 Some(id) => {
                     let Some(song) = songs.get(id) else { continue };
@@ -207,6 +219,27 @@ impl GameMusic {
             }
         }
         out
+    }
+
+    /// The playlists of a list that are still there.
+    pub fn playlists(&self, songs: &Library, list: &str) -> Vec<String> {
+        let here = self.lists.get(list).map(|c| &c.playlists[..]).unwrap_or_default();
+        here.iter().filter(|id| songs.playlist(id).is_some()).cloned().collect()
+    }
+
+    /// Whether any list has the playlist.
+    pub fn has_playlist(&self, id: &str) -> bool {
+        self.lists.values().any(|c| c.playlists.iter().any(|p| p == id))
+    }
+
+    /// A list with the playlist that is too long for the game with `songs`.
+    pub fn full_with(&self, card: &CardMusic, songs: &Library, id: &str) -> Option<String> {
+        let mut with = self.lists.iter().filter(|(_, c)| c.playlists.iter().any(|p| p == id)).map(|(l, _)| l);
+        with.find(|l| self.too_long(card, songs, l)).map(|l| full(l))
+    }
+
+    fn too_long(&self, card: &CardMusic, songs: &Library, list: &str) -> bool {
+        self.entries(card, songs, list).is_some_and(|e| tlst::write(&e).is_none())
     }
 
     /// The song that plays alone, when it can.
@@ -295,9 +328,8 @@ impl GameMusic {
         let mut next = self.clone();
         next.do_op(card, songs, op)?;
         for list in next.lists.keys() {
-            let too_long = next.entries(card, songs, list).is_some_and(|e| tlst::write(&e).is_none());
-            if too_long && self.lists.get(list) != next.lists.get(list) {
-                return Err(format!("This list is full: {}.", list.replace('_', " ")));
+            if self.lists.get(list) != next.lists.get(list) && next.too_long(card, songs, list) {
+                return Err(full(list));
             }
         }
         *self = next;
@@ -407,13 +439,16 @@ impl GameMusic {
                     None => drop(find(card, &key).ok_or("This game has no such song.")?),
                 }
                 for list in lists {
-                    if has(self, &list, &key) {
-                        self.with(card, &list, |c| {
+                    let there = self.rows(card, songs, &list).into_iter().find(|r| r.key == key);
+                    self.with(card, &list, |c| {
+                        if there.is_some() {
                             c.on.insert(key.clone(), true);
-                        })?;
-                        continue;
-                    }
-                    self.with(card, &list, |c| c.added.push(key.clone()))?;
+                        }
+                        // (One that a playlist has here also stays without it.)
+                        if there.is_none_or(|r| r.playlist.is_some()) {
+                            c.added.push(key.clone());
+                        }
+                    })?;
                 }
                 Ok(())
             }
@@ -458,6 +493,41 @@ impl GameMusic {
                 self.custom_off = off;
                 Ok(())
             }
+            Op::Playlist { lists, id, on } => {
+                if on && !card.custom {
+                    return Err("This game can't play added songs.".into());
+                }
+                let keys: Vec<String> = match songs.playlist(&id) {
+                    Some(p) => p.songs.iter().map(|s| custom_key(s)).collect(),
+                    None if on => return Err("This playlist is gone.".into()),
+                    None => Vec::new(),
+                };
+                for list in lists {
+                    let played = self.rows(card, songs, &list).iter().any(Row::plays);
+                    self.with(card, &list, |c| {
+                        c.playlists.retain(|p| *p != id);
+                        if on {
+                            c.playlists.push(id.clone());
+                            // (All of it plays, a song that was off here too.)
+                            c.on.retain(|k, _| !keys.contains(k));
+                        }
+                    })?;
+                    if on {
+                        continue;
+                    }
+                    let left = self.rows(card, songs, &list);
+                    if played && !left.iter().any(Row::plays) {
+                        return Err("At least one song has to play.".into());
+                    }
+                    let gone = |k: &String| keys.contains(k) && !left.iter().any(|r| r.key == *k);
+                    self.with(card, &list, |c| {
+                        c.odds.retain(|k, _| !gone(k));
+                        c.on.retain(|k, _| !gone(k));
+                        c.one = c.one.take().filter(|k| !gone(k));
+                    })?;
+                }
+                Ok(())
+            }
         }
     }
 
@@ -483,6 +553,15 @@ impl GameMusic {
             c.one = c.one.take().filter(|k| *k != key);
         }
     }
+
+    /// Forgets a playlist that was removed.
+    pub fn forget_playlist(&mut self, id: &str) {
+        self.lists.values_mut().for_each(|c| c.playlists.retain(|p| p != id));
+    }
+}
+
+fn full(list: &str) -> String {
+    format!("This list is full: {}.", list.replace('_', " "))
 }
 
 fn file_of(user_data: &Path, game: &str) -> std::path::PathBuf {
@@ -653,6 +732,57 @@ mod tests {
         let id = r.songs.all()[0].id.clone();
         r.refused(Op::Add { lists: l(&["Story"]), key: custom_key(&id) });
         r.refused(Op::ReplaceEverywhere { key: "f:Story".into(), song: Some(id) });
+    }
+
+    #[test]
+    fn a_playlist_on_a_list_follows_its_songs() {
+        use crate::library::PlaylistOp;
+        let mut r = Rig::new("playlist");
+        let a = add_song(&mut r.songs, "A", 0.4).id;
+        let b = add_song(&mut r.songs, "B", 0.5).id;
+        let id = r.songs.change_playlist(PlaylistOp::Create { name: "Best".into(), songs: vec![a.clone()] }).unwrap().id;
+        let set = |lists: &[&str], on: bool| Op::Playlist { lists: l(lists), id: id.clone(), on };
+        r.op(set(&["Menu", "Story"], true));
+        assert_eq!(r.written("Menu"), s(&[("Menu 1", 40), ("A", 40)]));
+        assert_eq!((r.music.playlists(&r.songs, "Menu"), r.music.has_playlist(&id)), (vec![id.clone()], true));
+        // A song that joins it plays on every list that has it, with odds of its own on each.
+        r.songs.change_playlist(PlaylistOp::Add { id: id.clone(), songs: vec![b.clone()] }).unwrap();
+        r.op(odds("Menu".into(), &custom_key(&b), 90));
+        assert_eq!(r.written("Menu"), s(&[("Menu 1", 40), ("A", 40), ("B", 90)]));
+        assert_eq!(r.written("Story").unwrap().last().unwrap(), &("B".to_string(), 40));
+        // One put on the list by itself too stays without the playlist; what the other had here is forgotten.
+        r.op(Op::Add { lists: l(&["Menu"]), key: custom_key(&a) });
+        let rows = r.music.rows(&r.card, &r.songs, "Menu");
+        assert_eq!(rows.iter().map(|x| x.playlist.is_some()).collect::<Vec<_>>(), [false, false, true]);
+        r.op(set(&["Menu"], false));
+        assert_eq!(r.written("Menu"), s(&[("Menu 1", 40), ("A", 40)]));
+        assert!(r.music.lists["Menu"].odds.is_empty());
+        // Something has to play: not refused when the last of it leaves the playlist, the build's own list plays then.
+        r.op(Op::Reset { lists: l(&["Menu"]) });
+        r.op(set(&["Menu"], true));
+        r.op(Op::On { lists: l(&["Menu"]), key: "d:26fa".into(), on: false });
+        r.refused(set(&["Menu"], false));
+        r.songs.change_playlist(PlaylistOp::Take { id: id.clone(), songs: vec![a, b] }).unwrap();
+        assert_eq!(r.written("Menu"), s(&[("Menu 1", 40)]));
+        // A playlist that is gone is on none.
+        r.songs.change_playlist(PlaylistOp::Remove { id: id.clone() }).unwrap();
+        assert!(r.music.playlists(&r.songs, "Menu").is_empty());
+        r.refused(set(&["Menu"], true));
+        r.music.forget_playlist(&id);
+        assert!(!r.music.has_playlist(&id));
+    }
+
+    #[test]
+    fn a_playlist_that_makes_a_list_too_long_is_told() {
+        use crate::library::PlaylistOp;
+        let mut r = Rig::new("playlist-full");
+        let songs: Vec<String> = (0..40).map(|i| add_song(&mut r.songs, &format!("{i} {}", "x".repeat(110)), 0.11 + f64::from(i) * 0.001).id).collect();
+        let id = r.songs.change_playlist(PlaylistOp::Create { name: "Long".into(), songs: songs[..2].to_vec() }).unwrap().id;
+        r.op(Op::Playlist { lists: l(&["Menu"]), id: id.clone(), on: true });
+        assert_eq!(r.music.full_with(&r.card, &r.songs, &id), None);
+        r.songs.change_playlist(PlaylistOp::Add { id: id.clone(), songs }).unwrap();
+        assert_eq!(r.music.full_with(&r.card, &r.songs, &id).as_deref(), Some("This list is full: Menu."));
+        assert_eq!(r.refused(Op::Playlist { lists: l(&["Story"]), id, on: true }), "This list is full: Story.");
     }
 
     #[test]

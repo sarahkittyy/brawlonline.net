@@ -14,6 +14,7 @@ import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import { changeMusic, playing } from "./music_store";
 import { Mix, PlayButton, playKey } from "./parts";
+import { StagePlaylists } from "./playlist_menu";
 import { SongPicker } from "./song_picker";
 import type { Place } from "./stages";
 import { listsOf, MENU, pictureOf } from "./stages";
@@ -30,7 +31,7 @@ type CardProps = Pick<Props, "state" | "art"> & {
 };
 
 /**
- * Every stage with how its songs share it; hovering one lists them. A song can be added to
+ * Every stage with how its songs share it; hovering one lists them. A song or a playlist can be put on
  * all the ticked ones (every layout of each) at once.
  */
 export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
@@ -44,6 +45,7 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
   );
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [adding, setAdding] = useState(false);
+  const [listing, setListing] = useState(false);
   // (Where a range ticked with Shift starts.)
   const last = useRef<string | null>(null);
   const chosen = places.filter((p) => ticked.has(p.id));
@@ -64,13 +66,13 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
 
   const ticking = chosen.length > 0;
   useEffect(() => {
-    if (!ticking || adding) {
+    if (!ticking || adding || listing) {
       return undefined;
     }
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setTicked(new Set());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ticking, adding]);
+  }, [ticking, adding, listing]);
 
   // (A song that all of them have is not offered.)
   const has = () =>
@@ -105,6 +107,7 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
             </IconButton>
             <b data-testid="music-ticked">{chosen.length}</b>
             <span className={styles.grow} />
+            {state.custom && <StagePlaylists state={state} lists={lists} onOpen={setListing} />}
             <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
               {Messages.add()}
             </Button>
