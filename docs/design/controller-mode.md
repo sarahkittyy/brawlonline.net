@@ -3,14 +3,20 @@
 The launcher's menus moved with a controller. Off until the player turns it on with the controller button among the
 sidebar's tools; nothing of it runs while it is off. From n0rth-dakota's PR #104, reworked.
 
-There is one layout. Controller mode adds a ring around what the next press is for, and, while a controller is there,
-a line under the page with what the buttons do. Both go away on a click or a key.
+While it is on, the sidebar is a bar under the page (`app/shell/page_bar.tsx`, from the PR's bottom bar): the same pages,
+search, player's card and tools as the folded sidebar, from the same components, so a new page or tool is in both. The
+open page has its name, the others their icon; with a controller there, LB and RB (or what it calls them) stand at the
+ends of the pages. In a page column under 960 px the tools are one menu button. The bar has a line of its own and covers
+nothing; the players' column and the pages stay as they are. The controller button in it brings the sidebar back.
+
+There is also a ring around what the next press is for, and, while a controller is there, a line over the bar with what
+the other buttons do. The ring goes away on a click or a key.
 
 | Button (Xbox / GameCube) | Does |
 | --- | --- |
-| Stick, D-pad | Moves to the nearest control in that direction; changes a slider |
+| Stick, D-pad | Moves to the nearest control in that direction, down from the page's last one to the bar; changes a slider |
 | A | Clicks it |
-| B | Escape: closes the pop-up on top, else goes back, else to the sidebar |
+| B | Escape: closes the pop-up on top, else goes back, else to the bar |
 | X | Right click: the row's player menu |
 | Y | To the players' column and back |
 | LB, RB / L, R | The page before, the page after |

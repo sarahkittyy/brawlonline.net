@@ -24,13 +24,13 @@
   border: 2px solid var(--shell);
 }
 
-/* What the buttons do, under the page while a controller moves the launcher (controller_hints.tsx): a line of its own,
-   so it covers nothing. */
+/* What the buttons do, between the page and the bar while a controller moves the launcher (controller_hints.tsx): a line
+   of its own, so it covers nothing. */
 .hints {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 16px;
   height: 28px;
   padding: 0 20px;

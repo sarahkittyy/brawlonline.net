@@ -48,7 +48,13 @@ const PadButton = ({ pad, action }: { pad: PadKind; action: PadAction }) => {
   return <span className={styles.button}>{NAMES[pad][action]}</span>;
 };
 
-/** What the controller's buttons do, in a line under the page while one can move the launcher. */
+/** The button for the page before or after, at that end of the bar's pages (page_bar.tsx), while a controller is there. */
+export const PageButton = ({ action }: { action: "prevPage" | "nextPage" }) => {
+  const pad = useControllerMode(shownPad);
+  return pad === null ? null : <PadButton pad={pad} action={action} />;
+};
+
+/** What the controller's other buttons do, in a line under the page while one can move the launcher. */
 export const ControllerHints = React.memo(function ControllerHints() {
   const pad = useControllerMode(shownPad);
   if (pad === null) {
@@ -67,10 +73,6 @@ export const ControllerHints = React.memo(function ControllerHints() {
       {hint("menu", Messages.menu())}
       {hint("friends", Messages.friends())}
       {hint("settings", Messages.settings())}
-      <span className={styles.hint}>
-        <PadButton pad={pad} action="prevPage" />‹ ›
-        <PadButton pad={pad} action="nextPage" />
-      </span>
     </div>
   );
 });

@@ -69,6 +69,9 @@ const areaOf = (el: Element, scope: Element) => {
   return area && scope.contains(area) ? area : scope;
 };
 
+/** The pages' bar under the page (page_bar.tsx): from the page it is down, never sideways. */
+const BAR = "[data-testid=sidebar][data-bar]";
+
 type Box = { left: number; right: number; top: number; bottom: number };
 
 /** From one side to the other of two spans on the axis across the move: 0 where they overlap. */
@@ -147,17 +150,32 @@ export const nextControl = (from: HTMLElement, dir: PadDirection, scope: HTMLEle
   const area = areaOf(from, scope);
   const here = outside.filter((el) => areaOf(el, scope) === area);
   const elsewhere = () => outside.filter((el) => areaOf(el, scope) !== area && inView(el));
+  const bar = scope.querySelector<HTMLElement>(BAR);
+  const acrossBar = (a: Element, b: Element) => (a === bar && b.matches("main")) || (b === bar && a.matches("main"));
   const start = row && sideways ? row.getBoundingClientRect() : box;
   if (sideways) {
     // (A row's inner button is part of its row: the row is what is next to this.)
     const rows = (els: HTMLElement[]) => els.filter((el) => !els.some((other) => other !== el && other.contains(el)));
     return (
       nearest(start, rows(here), dir, true) ??
-      nearest(start, rows(elsewhere()), dir, false) ??
+      nearest(start, rows(elsewhere().filter((el) => !acrossBar(area, areaOf(el, scope)))), dir, false) ??
       nearest(start, rows(here), dir, false)
     );
   }
-  const next = nearest(box, here, dir, false) ?? nearest(box, elsewhere(), dir, true);
+  let next = nearest(box, here, dir, false);
+  if (!next && bar && dir === "down" && area.matches("main")) {
+    // Past the page's end: the bar, at the page that is open.
+    next = bar.querySelector<HTMLElement>("[aria-current=page]") ?? firstControl(bar);
+  } else if (!next && area === bar && dir === "up") {
+    // Back up to the page, also where nothing is right over it.
+    next = nearest(
+      box,
+      elsewhere().filter((el) => el.closest("main")),
+      dir,
+      false,
+    );
+  }
+  next ??= nearest(box, elsewhere(), dir, true);
   // From a row's button to the next row's, when that has one there too.
   const same = row && next ? here.filter((el) => el !== next && next.contains(el)) : [];
   return nearest(box, same, dir, true) ?? next;

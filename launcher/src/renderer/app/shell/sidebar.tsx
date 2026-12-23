@@ -98,10 +98,6 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const { open: openSettings } = useSettingsModal();
   const currentUser = useAccount((store) => store.user);
   const { showError } = useToasts();
-  const play = usePlay();
-  const onPlay = (offlineOnly?: boolean) => void play({ offlineOnly });
-  const { startGameOpen, activateOnlineOpen, setStartGameOpen, setActivateOnlineOpen } = usePlayDialogs();
-  const tournamentsUrl = useTournamentsUrl();
   const [choice, setChoice] = useLocalStorage<SidebarChoice>(SIDEBAR_KEY, "open");
   const folded = choice === "folded";
   const [storedWidth, setWidth] = useLocalStorage(SIDEBAR_WIDTH_KEY, SIDEBAR_SIZES.min);
@@ -132,26 +128,13 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
                 </span>
               </div>
             </div>
-            <SetupStatus onClick={() => onPlay()} folded={folded} />
+            <SetupStatus folded={folded} />
             <nav ref={navRef} className={styles.nav} data-indicator="">
               <span ref={indicatorRef} className={styles.indicator} aria-hidden="true" />
               {items.map((item) => (
                 <NavLink key={item.subpath} item={item} folded={folded} />
               ))}
-              {tournamentsUrl && (
-                <Tooltip title={folded ? HeaderMessages.tournaments() : ""} placement="right" disableInteractive={true}>
-                  <a
-                    className={clsx(styles.navItem, styles.trophy)}
-                    href={tournamentsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={folded ? HeaderMessages.tournaments() : undefined}
-                  >
-                    <EmojiEventsRoundedIcon className={styles.navIcon} />
-                    {!folded && <span className={styles.navLabel}>{HeaderMessages.tournaments()}</span>}
-                  </a>
-                </Tooltip>
-              )}
+              <TournamentsLink folded={folded} />
             </nav>
           </div>
         </div>
@@ -205,16 +188,7 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             </div>
           )}
         </div>
-        <StartGameOfflineDialog
-          open={startGameOpen}
-          onCancel={() => setStartGameOpen(false)}
-          onPlayOffline={() => onPlay(true)}
-        />
-        <ActivateOnlineDialog
-          open={activateOnlineOpen}
-          onClose={() => setActivateOnlineOpen(false)}
-          onSubmit={() => onPlay()}
-        />
+        <PlayDialogs />
         {/* The strip by the window buttons (sidebar.module.css .mac). */}
         <WindowDragStrip height={34} />
       </aside>
@@ -232,6 +206,26 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
             setWidth(next);
           }
         }}
+      />
+    </>
+  );
+};
+
+/** What Play asks before it starts the game (use_play.ts), wherever it was pressed. */
+export const PlayDialogs = () => {
+  const play = usePlay();
+  const { startGameOpen, activateOnlineOpen, setStartGameOpen, setActivateOnlineOpen } = usePlayDialogs();
+  return (
+    <>
+      <StartGameOfflineDialog
+        open={startGameOpen}
+        onCancel={() => setStartGameOpen(false)}
+        onPlayOffline={() => void play({ offlineOnly: true })}
+      />
+      <ActivateOnlineDialog
+        open={activateOnlineOpen}
+        onClose={() => setActivateOnlineOpen(false)}
+        onSubmit={() => void play({})}
       />
     </>
   );
@@ -288,7 +282,7 @@ const useFoldedFit = (folded: boolean) => {
  * Settings, Theme Color, Report a bug, Discord, the bell and controller mode; in a column (folded, or the folded menu's
  * popup) the other way up, controller mode on top and Settings at the bottom.
  */
-const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings: () => void }) => {
+export const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings: () => void }) => {
   // Settings glows until Add-ons has been seen, the first step of EmissaryRecomp's hint (use_emissary_hint.ts).
   const settingsGlows = useEmissaryHintGlows();
   const tools = [
@@ -325,7 +319,7 @@ const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings:
  * The folded tools in a short window: a menu button whose popup rolls up over everything with the six in a column.
  * A pick closes it; the popup stays mounted so Report a bug's dialog (inside its button) stays open.
  */
-const ToolsMenu = ({ openSettings }: { openSettings: () => void }) => {
+export const ToolsMenu = ({ openSettings }: { openSettings: () => void }) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   // Settings is inside: the menu button carries its glow (Tools).
@@ -363,11 +357,13 @@ const ToolsMenu = ({ openSettings }: { openSettings: () => void }) => {
   );
 };
 
-const NavLink = ({ item, folded }: { item: NavItem; folded: boolean }) => {
+/** `inBar`: in the bottom bar (page_bar.tsx), an icon as in the folded sidebar, but the page that is open has its name. */
+export const NavLink = ({ item, folded, inBar = false }: { item: NavItem; folded: boolean; inBar?: boolean }) => {
   const resolved = useResolvedPath(item.subpath);
   const match = useMatch({ path: resolved.pathname, end: false });
   const clearLastRoute = useRouteMemory((s) => s.clearLastRoute);
   const { Icon, Badge } = item;
+  const iconOnly = folded && !(inBar && match != null);
   // Clicking the page you're on opens its first tab (Replays > Highlights -> Replays); coming back from another page
   // still opens the tab you left it on.
   const onClick = () => {
@@ -377,19 +373,42 @@ const NavLink = ({ item, folded }: { item: NavItem; folded: boolean }) => {
   };
   // Folded: the icon alone with its name in a tooltip (as the folded rail's friends), the count on its corner.
   return (
-    <Tooltip title={folded ? item.title() : ""} placement="right" disableInteractive={true}>
+    <Tooltip title={iconOnly ? item.title() : ""} placement={inBar ? "top" : "right"} disableInteractive={true}>
       <Link
         to={item.subpath}
         onClick={onClick}
         className={clsx(styles.navItem, match != null && styles.on)}
         aria-current={match != null ? "page" : undefined}
-        aria-label={folded ? item.title() : undefined}
+        aria-label={iconOnly ? item.title() : undefined}
         data-testid={`nav-${item.subpath}`}
       >
         <Icon className={styles.navIcon} />
-        {!folded && <span className={styles.navLabel}>{item.title()}</span>}
+        {!iconOnly && <span className={styles.navLabel}>{item.title()}</span>}
         {Badge && <Badge />}
       </Link>
+    </Tooltip>
+  );
+};
+
+/** The tournaments trophy, while the server names a page for it (it opens in the browser). */
+export const TournamentsLink = ({ folded, inBar = false }: { folded: boolean; inBar?: boolean }) => {
+  const url = useTournamentsUrl();
+  const name = HeaderMessages.tournaments();
+  if (!url) {
+    return null;
+  }
+  return (
+    <Tooltip title={folded ? name : ""} placement={inBar ? "top" : "right"} disableInteractive={true}>
+      <a
+        className={clsx(styles.navItem, styles.trophy)}
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={folded ? name : undefined}
+      >
+        <EmojiEventsRoundedIcon className={styles.navIcon} />
+        {!folded && <span className={styles.navLabel}>{name}</span>}
+      </a>
     </Tooltip>
   );
 };
@@ -406,7 +425,9 @@ export const NavBadge = ({ children, live = false }: { children: React.ReactNode
  * The old Play button while it had something to say: a set-up step's progress, or a launcher or EmissaryRecomp update
  * to install. Folded, a ring that fills as the button does (update_ring.tsx).
  */
-const SetupStatus = ({ onClick, folded }: { onClick: () => void; folded: boolean }) => {
+export const SetupStatus = ({ folded }: { folded: boolean }) => {
+  const play = usePlay();
+  const onClick = () => void play({});
   const installStatus = useDolphinStore((store) => store.netplayStatus);
   const installProgress = useDolphinStore((store) => store.netplayDownloadProgress);
   const launcherUpdate = useLauncherUpdate();
@@ -509,7 +530,7 @@ const EmissarySetupStatus = ({ folded }: { folded: boolean }) => {
 };
 
 /** The product name (folded: the app icon's ball): it checks for launcher and Dolphin updates, as Slippi's logo does. */
-const LogoButton = ({ folded }: { folded: boolean }) => {
+export const LogoButton = ({ folded }: { folded: boolean }) => {
   const { dolphinService } = useServices();
   const { updateDolphin } = useDolphinActions(dolphinService);
   const { checkForAppUpdates } = useAppUpdate();
@@ -580,7 +601,7 @@ const Wordmark = () => (
  * The current page's highlight is one plate that slides to the page you open (and follows the sidebar folding),
  * instead of jumping from one row to the next.
  */
-function useNavIndicator(folded: boolean) {
+export function useNavIndicator(folded: boolean) {
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const { pathname } = useLocation();

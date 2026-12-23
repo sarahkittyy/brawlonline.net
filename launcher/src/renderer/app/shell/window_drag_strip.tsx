@@ -20,3 +20,10 @@ export const WindowDragStrip = ({ height }: { height: number }) =>
       data-testid="window-drag-strip"
     />
   ) : null;
+
+/**
+ * macOS, with no sidebar to hold the window's buttons (controller mode): an empty line over the page for them, which
+ * drags the window. Other systems: nothing.
+ */
+export const WindowButtonsRoom = () =>
+  isMac ? <div style={{ flex: "none", height: 24 }} aria-hidden={true} data-window-drag="" /> : null;

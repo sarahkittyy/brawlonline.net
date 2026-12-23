@@ -94,6 +94,45 @@ describe("moving around the page", () => {
   });
 });
 
+/** The pages in the bar under the page (page_bar.tsx), as controller mode has them. */
+const BAR_PAGE = `
+  <main>
+    <button id="far" data-box="20 100 120 30"></button>
+    <button id="low" data-box="20 700 120 30"></button>
+  </main>
+  <aside data-testid="sidebar" data-bar="">
+    <button id="logo" data-box="300 800 36 36"></button>
+    <a id="play" data-testid="nav-play" href="#/main/play" data-box="350 800 36 36">Play</a>
+    <a id="games" data-testid="nav-games" aria-current="page" href="#/main/games" data-box="390 800 90 36">Games</a>
+    <button id="cog" data-box="500 800 30 30"></button>
+  </aside>
+  <aside data-testid="players-rail">
+    <ul><li><div id="friend" role="button" tabindex="0" data-box="1100 340 250 40"></div></li></ul>
+  </aside>`;
+
+describe("the bar under the page", () => {
+  beforeEach(() => {
+    document.body.innerHTML = BAR_PAGE;
+  });
+
+  it("is past the page's last control, at the page that is open, and up goes back", () => {
+    document.getElementById("far")!.focus();
+    expect(press("down", "down", "up")).toEqual(["low", "games", "low"]);
+  });
+
+  it("is moved along sideways, on to the players and never into the page", () => {
+    document.getElementById("games")!.focus();
+    expect(press("left", "left", "left")).toEqual(["play", "logo", "logo"]);
+    document.getElementById("cog")!.focus();
+    expect(press("right")).toEqual(["friend"]);
+  });
+
+  it("is not where a move sideways from the page goes", () => {
+    document.getElementById("low")!.focus();
+    expect(press("right")).toEqual(["friend"]);
+  });
+});
+
 describe("the buttons", () => {
   beforeEach(() => {
     document.body.innerHTML = PAGE;
