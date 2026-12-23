@@ -2176,6 +2176,7 @@ impl Engine {
                     room_name: o.user.room_name.clone(),
                     pair_room: o.pair_room,
                     netcode: o.client.netcode,
+                    release: parse_version(&o.client.app_version),
                     game: o.client.game.clone(),
                 };
                 // Going to a room ends the match chat (the room's own group comes with the room).
@@ -2197,6 +2198,7 @@ impl Engine {
                     room_name: o.user.mods_room_name.clone(),
                     pair_room: o.pair_room,
                     netcode: o.client.netcode,
+                    release: parse_version(&o.client.app_version),
                     game: o.client.game.clone(),
                 };
                 // One room at a time: a mod room leaves the P+ room.
@@ -3641,6 +3643,8 @@ impl Engine {
         let mode = entrants[0].2.mode;
         let game = entrants[0].2.game.clone();
         let rules = self.cfg.games.rules(self.cfg.games.get(&game), mode, &self.cfg.rulesets);
+        // (without the rules a player's build is too old to know)
+        let played = rules.rules.for_releases(entrants.iter().map(|(_, _, w)| parse_version(&w.client.app_version)));
         self.match_counter += 1;
         let match_id = format!(
             "mode.{}-{}-{:x}",
@@ -3740,7 +3744,7 @@ impl Engine {
                 // (held to what the build's stages can do with hazards: common::rooms::Layout::hazards)
                 rules: Some(common::rooms::hazards_for(
                     common::rooms::hazards_of(self.cfg.games.get(&game).layout.as_ref()),
-                    &rules.rules,
+                    &played,
                 )),
                 // The friends' modes keep P+'s alternate stages on the loser's pick (Slippi does
                 // not restrict Direct's pick); Unranked has no pick, Ranked's steps none.
@@ -8069,6 +8073,67 @@ mod tests {
         let out = h.room(2, json!({"type": "room-sit-out", "slot": 1, "sitOut": true}));
         assert!(started(&out, 1) && started(&out, 3));
         assert!(!started(&out, 2));
+    }
+
+    /// 2026-12-23: vBrawl's new rules went live with the server, before any launcher that knows them, and every
+    /// vBrawl game was refused ("Update to play with these rules."). A game with an older build plays without them.
+    #[test]
+    fn a_game_with_an_older_build_leaves_out_the_rules_it_does_not_know() {
+        const VBRAWL: &str = "vBrawl:674a794ad300efdf60d8ee38928479a0";
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        let clauses = |rules: &serde_json::Value| (rules["icsFdClause"] == true, rules["ledgeGrabLimit"] == 30);
+        // (each player's release, whether the game has the two rules; 0.1.0: a development build)
+        let cases = [("0.2.64", "0.2.64", false), ("0.2.65", "0.2.64", false), ("0.2.65", "0.2.66", true), ("0.1.0", "0.1.0", true)];
+        for (n, (one, two, known)) in cases.into_iter().enumerate() {
+            let base = 10 * (n as ConnId + 1);
+            h.now += Duration::from_secs(3600);
+            for (c, u, version) in [(1, &u[0], one), (2, &u[1], two)] {
+                h.connect(base + c, 41000 + c as u16);
+                let mut v = h.ticket_json(u, "", 0);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(VBRAWL);
+                let out = h.raw(base + c, v.to_string().as_bytes());
+                if c == 2 {
+                    assert_eq!(matches(&out).len(), 1, "{one} {two}");
+                    for c in [1, 2] {
+                        let resp = sent(&out, base + c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                        assert_eq!(clauses(&resp["rules"]), (known, known), "{one} {two}");
+                        assert_eq!(resp["rules"]["mkStageClause"], true);
+                    }
+                }
+            }
+        }
+
+        // A room: each member's state has what their own game knows; the room's game what both do.
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        for (c, u, version) in [(1, &u[0], "0.2.65"), (2, &u[1], "0.2.64")] {
+            h.connect(c, c as u16);
+            let v = json!({
+                "type": "hello",
+                "user": {"uid": u.uid.to_string(), "playKey": h.secret.derive(u.uid, u.play_key_version)},
+                "appVersion": version, "netcode": 2, "game": VBRAWL,
+            });
+            h.raw(c, v.to_string().as_bytes());
+        }
+        let out = h.room(1, json!({"type": "room-create"}));
+        let code = state_of(&out, 1)["code"].as_str().unwrap().to_string();
+        let out = h.room(2, json!({"type": "room-join", "code": code}));
+        assert_eq!(clauses(&state_of(&out, 1)["rules"]), (true, true));
+        assert_eq!(clauses(&state_of(&out, 2)["rules"]), (false, false));
+        h.room(1, json!({"type": "room-ready", "ready": true}));
+        h.room(2, json!({"type": "room-ready", "ready": true}));
+        h.connect(11, 41011);
+        h.connect(12, 41012);
+        h.ticket_of(11, &u[0], &code, 3, VBRAWL);
+        let out = h.ticket_of(12, &u[1], &code, 3, VBRAWL);
+        for c in [11, 12] {
+            let resp = sent(&out, c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+            assert_eq!(clauses(&resp["rules"]), (false, false));
+            assert_eq!(resp["rules"]["mkStageClause"], true);
+        }
     }
 
     // ---- The builds of the game (`crate::games`, docs/design/pplus-mods.md §3) ----

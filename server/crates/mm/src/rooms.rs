@@ -174,6 +174,11 @@ pub struct MemberInfo {
     /// before the field: the member's `hello` puts it back when they are back.
     #[serde(default = "netcode_before_field")]
     pub netcode: u32,
+    /// Its game's release (`appVersion`, parsed), for the rules it knows
+    /// ([`MatchRules::for_releases`]). A room saved by an mm from before the field: 0.0.0, until
+    /// the member's `hello`.
+    #[serde(default)]
+    pub release: (u64, u64, u64),
     /// The build of the game the member's Dolphin runs (`crate::games`: a mod's id, empty for
     /// P+): a room takes only members of its own.
     #[serde(default)]
@@ -862,7 +867,8 @@ impl Room {
                 })
                 .collect(),
             status_text: self.status_text(me),
-            rules: self.ruleset.rules.clone(),
+            // (what this member's game knows of them: it refuses rules with a key it doesn't know)
+            rules: self.ruleset.rules.for_releases([me.info.release]),
             ruleset: self.ruleset_view(),
             set: self.set.as_ref().map(|s| s.view()),
             pickers: if self.twos { None } else { self.next_pickers(&self.playing()) },
@@ -2715,6 +2721,8 @@ impl RoomBook {
                 }
             })
             .collect();
+        // (without the rules a player's build is too old to know)
+        let rules = room.ruleset.rules.for_releases(in_game.iter().map(|(_, m)| m.info.release));
         for (i, t) in &tickets {
             let mut ps = players.clone();
             for p in &mut ps {
@@ -2729,7 +2737,7 @@ impl RoomBook {
                     players: Some(ps),
                     stages: Some(stages.clone()),
                     items: Some(items),
-                    rules: Some(common::rooms::hazards_for(hazards, &room.ruleset.rules)),
+                    rules: Some(common::rooms::hazards_for(hazards, &rules)),
                     set: set_ticket.clone(),
                     pick_from_stages: room.ruleset.pick_from_stages().then_some(true),
                     alternate_stages: room.ruleset.alternate_stages.then_some(true),
@@ -2936,6 +2944,7 @@ mod tests {
             room_name: None,
             pair_room: true,
             netcode: common::client_engine::NETCODE,
+            release: common::rules::VBRAWL_CLAUSES_RELEASE,
             game: String::new(),
         }
     }

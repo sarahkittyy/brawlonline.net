@@ -729,6 +729,7 @@ mod tests {
             room_name: None,
             pair_room: false,
             netcode: common::client_engine::NETCODE,
+            release: common::rules::VBRAWL_CLAUSES_RELEASE,
             game: String::new(),
         }
     }

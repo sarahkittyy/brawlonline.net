@@ -317,7 +317,26 @@ pub const MAX_PICKED_HP: u16 = 999;
 /// keep them as 8 stage ids (`ppom.h` `Rules::hazardStages`).
 pub const MAX_HAZARD_STAGES: usize = 8;
 
+/// The first Brawl Online release whose games know `icsFdClause` and `ledgeGrabLimit`.
+pub const VBRAWL_CLAUSES_RELEASE: (u64, u64, u64) = (0, 2, 65);
+/// The `appVersion` of a build CI did not stamp (staging, the harness): today's code.
+const DEVELOPMENT_RELEASE: (u64, u64, u64) = (0, 1, 0);
+
 impl MatchRules {
+    /// These rules as games of `releases` (each player's `appVersion`, parsed) can all play them:
+    /// without the rules the oldest does not know. A game refuses rules with a key it does not
+    /// know ("Update to play with these rules."), and a server deploy is live before the launchers
+    /// of the same push, and hours or days before the recomp and the phone apps (2026-12-23: every
+    /// vBrawl game was refused). Every player of a game must get the same rules, so pass them all.
+    pub fn for_releases(&self, releases: impl IntoIterator<Item = (u64, u64, u64)>) -> MatchRules {
+        let mut rules = self.clone();
+        if releases.into_iter().any(|r| r < VBRAWL_CLAUSES_RELEASE && r != DEVELOPMENT_RELEASE) {
+            rules.ics_fd_clause = false;
+            rules.ledge_grab_limit = 0;
+        }
+        rules
+    }
+
     /// The damage ratio as Brawl keeps it (times 10, 5-20).
     pub fn damage_ratio_tenths(&self) -> u8 {
         (self.damage_ratio * 10.0).round().clamp(0.0, 255.0) as u8
