@@ -1,6 +1,6 @@
 /* eslint-disable import/no-default-export */
 import {
-  ipc_skinsAuthorPage,
+  ipc_skinsAboutMod,
   ipc_skinsBuilds,
   ipc_skinsClearCache,
   ipc_skinsDisk,
@@ -124,9 +124,9 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsListing.renderer!.trigger({ kind, search, page, sort });
     return result.page;
   },
-  async authorPage(id) {
-    const { result } = await ipc_skinsAuthorPage.renderer!.trigger({ id });
-    return result.page;
+  async aboutMod(id) {
+    const { result } = await ipc_skinsAboutMod.renderer!.trigger({ id });
+    return result.about;
   },
   async lookAtListing(item) {
     const { result } = await ipc_skinsListingLook.renderer!.trigger({

@@ -18,6 +18,7 @@ import { SkinSwitch } from "./skin_switch";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { pageOf } from "./source_key";
+import { useAboutMod } from "./use_about_mod";
 import { splitName } from "./variant";
 import type { Still } from "./viewer";
 import { Viewer } from "./viewer";
@@ -59,6 +60,7 @@ export const SkinDetails = ({
   onPlace,
   onRemove,
 }: Props) => {
+  const about = useAboutMod(skin.source.kind === "gamebanana" ? String(skin.source.modId) : null);
   const [previewing, setPreviewing] = useState(false);
   const ok = skinUsable(skin);
   const { mod, variant } = splitName(skin.name);
@@ -66,6 +68,7 @@ export const SkinDetails = ({
   return (
     <DetailFrame
       testId="skin-details"
+      description={about?.description}
       onBack={onBack}
       crumb={
         <>
@@ -92,9 +95,7 @@ export const SkinDetails = ({
       <div className={styles.about}>
         <ModName name={mod} page={pageOf(skin)} />
         {variant && <div className={styles.variant}>{variant}</div>}
-        {skin.author && (
-          <Author name={skin.author} modId={skin.source.kind === "gamebanana" ? String(skin.source.modId) : null} />
-        )}
+        {skin.author && <Author name={skin.author} page={about?.authorPage} />}
       </div>
       <div className={styles.portraits}>
         <SkinPictureRow pictures={pictures} large={true} />

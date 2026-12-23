@@ -186,6 +186,13 @@ export const skinUsable = (skin: LibrarySkin) =>
 /** It plays online (library.rs SkinChecks::online): exactly the stock skeleton, sizes within online play's. */
 export const skinOnline = (skin: LibrarySkin) => skin.checks.verdict === "safe";
 
+export type AboutMod = {
+  /** The page of who made it. */
+  authorPage: string | null;
+  /** What they wrote about it: HTML, as the site has it (only ever shown as text: description_blocks.ts). */
+  description: string;
+};
+
 export type SkinsApi = {
   /** How many costumes `kind` has on the character select screen (0: none, or no card). */
   slotCount(kind: number): Promise<number>;
@@ -232,8 +239,8 @@ export type SkinsApi = {
   /** The Install list of a fighter (gmCharacterKind; null: every fighter), of the names with `search` in them, page
    * from 1. */
   listing(kind: number | null, search: string, page: number, sort: ListingSort): Promise<ListingPage>;
-  /** The page of who made a mod, on the site it is from (`id`: GameBanana's mod id). */
-  authorPage(id: string): Promise<string | null>;
+  /** What the site a mod is from says of it (`id`: GameBanana's mod id). */
+  aboutMod(id: string): Promise<AboutMod>;
   /** Downloads and checks an entry without installing it. */
   lookAtListing(item: ListingItem): Promise<LookedMod>;
   /** Installs an entry; `shas`: only these of its skins. */

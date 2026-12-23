@@ -1,0 +1,33 @@
+/* What a mod's author wrote, under its pictures (description.tsx). */
+.description {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 68ch;
+  padding-top: 4px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  user-select: text;
+  animation: ppoFade var(--dur-small) var(--ease-enter);
+}
+
+.description p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.description ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.description li::marker {
+  color: var(--text-dim);
+}
+
+/* A list belongs to the line above it. */
+.description p + ul {
+  margin-top: -6px;
+}

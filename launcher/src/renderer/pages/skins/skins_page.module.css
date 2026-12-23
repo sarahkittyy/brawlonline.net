@@ -1190,10 +1190,17 @@
   scrollbar-gutter: stable;
 }
 
-/* The pictures stay while a long list of costumes scrolls. */
-.viewer {
+/* The pictures, and what the author wrote under them: they stay while a long list of costumes scrolls. */
+.shown {
   position: sticky;
   top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.viewer {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1607,8 +1614,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .viewer {
-    position: static;
+  /* One column: what the author wrote goes last, under the buttons. */
+  .shown {
+    display: contents;
+  }
+
+  .shown > :not(.viewer) {
+    order: 1;
   }
 
   .stage {

@@ -2,6 +2,7 @@ import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
+  AboutMod,
   BrawlBuild,
   HdTexturesProgress,
   HdTexturesState,
@@ -106,7 +107,7 @@ export const ipc_skinsListing = makeEndpoint.main(
   <{ page: ListingPage }>_,
 );
 
-export const ipc_skinsAuthorPage = makeEndpoint.main("skins_authorPage", <{ id: string }>_, <{ page: string | null }>_);
+export const ipc_skinsAboutMod = makeEndpoint.main("skins_aboutMod", <{ id: string }>_, <{ about: AboutMod }>_);
 
 export const ipc_skinsListingLook = makeEndpoint.main(
   "skins_listingLook",

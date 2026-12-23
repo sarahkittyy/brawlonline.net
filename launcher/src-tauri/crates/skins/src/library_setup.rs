@@ -14,7 +14,7 @@ use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostum
 use crate::looked;
 use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
-use crate::listing::{gamebanana_author_page, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
+use crate::listing::{gamebanana_about, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
@@ -306,7 +306,7 @@ struct InstallPayload {
 }
 
 #[derive(Deserialize)]
-struct AuthorPayload {
+struct AboutPayload {
     id: String,
 }
 
@@ -763,9 +763,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    registry.handle(SKINS_AUTHOR_PAGE, |AuthorPayload { id }| async move {
+    registry.handle(SKINS_ABOUT_MOD, |AboutPayload { id }| async move {
         let id = id.parse().map_err(|_| IpcError::new("Not a GameBanana mod"))?;
-        Ok(json!({ "page": gamebanana_author_page(id).await.map_err(IpcError::new)? }))
+        Ok(json!({ "about": gamebanana_about(id).await.map_err(IpcError::new)? }))
     });
 
     let (u, card, e) = (user_data.clone(), deps.card.clone(), events.clone());

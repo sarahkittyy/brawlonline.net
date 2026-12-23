@@ -23,6 +23,7 @@ import { SkinSwitch } from "./skin_switch";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { entryOf, sourceKey } from "./source_key";
+import { useAboutMod } from "./use_about_mod";
 import { Viewer } from "./viewer";
 
 type Props = {
@@ -44,6 +45,7 @@ type Props = {
  * each costume in it with the pictures the game would show and whether it plays online, offline only or not at all.
  */
 export const ListingDetails = ({ item, have, busy, onBack, onInstall, onUninstall, onToggle }: Props) => {
+  const about = useAboutMod(item.id);
   const [looked, setLooked] = useState<LookedMod | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewed, setPreviewed] = useState<LibrarySkin | null>(null);
@@ -71,6 +73,7 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onUninstal
   return (
     <DetailFrame
       testId="listing-details"
+      description={about?.description}
       onBack={onBack}
       crumb={
         item.kind !== null && (
@@ -99,7 +102,7 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onUninstal
     >
       <div className={styles.about}>
         <ModName name={item.name} page={item.page} />
-        <Author name={item.author} modId={item.id} />
+        <Author name={item.author} page={about?.authorPage} />
         <ListingStats item={item} />
       </div>
       <div className={styles.buttons}>

@@ -106,8 +106,12 @@ const stub: Partial<SkinsApi> = {
     return { skins: 27_400_000, cache: 41_000_000 };
   },
   async clearCache() {},
-  async authorPage() {
-    return "https://gamebanana.com/members/1";
+  async aboutMod() {
+    return {
+      authorPage: "https://gamebanana.com/members/1",
+      description:
+        "Mario, in metal.<br><br>Two sets of costumes:<br><ul><li>Gold</li><li>Metal</li><li>Metal64</li></ul><br>Thanks to everyone who helped with the textures!",
+    };
   },
   async lookAtListing(item) {
     const skins = [

@@ -70,7 +70,7 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     disk: vi.fn(),
     clearCache: vi.fn(),
     lookAtListing: vi.fn(),
-    authorPage: vi.fn(),
+    aboutMod: vi.fn(),
     preview: vi.fn(),
     stopPreview: vi.fn(),
     hdTextures: vi.fn(),
@@ -110,7 +110,10 @@ beforeEach(() => {
     lib = lib.filter((s) => !shas.includes(s.sha256));
     return { skins: lib, folder: "C:/u/skins/library" };
   });
-  skins.authorPage.mockImplementation(async (id: string) => `https://gamebanana.com/members/of-${id}`);
+  skins.aboutMod.mockImplementation(async (id: string) => ({
+    authorPage: `https://gamebanana.com/members/of-${id}`,
+    description: "Mario in gold.<br><br>- Shiny<br>- Tall",
+  }));
   skins.disk.mockImplementation(async () => ({ skins: 2_000_000, cache: 30_000_000 }));
   skins.clearCache.mockImplementation(async () => undefined);
   skins.skinPictures.mockImplementation(async (shas: string[]) =>
@@ -429,6 +432,9 @@ describe("SkinsPage", () => {
     expect((await details.findByRole("link", { name: "someone" })).getAttribute("href")).toBe(
       "https://gamebanana.com/members/of-247084",
     );
+    // What the author wrote.
+    expect(details.getByText("Mario in gold.")).toBeTruthy();
+    expect(within(details.getByTestId("skin-description")).getAllByRole("listitem")).toHaveLength(2);
     // One of the two.
     fireEvent.click(within(costumes[1]).getByRole("button", { name: "Install" }));
     await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], [other.sha256]));

@@ -56,8 +56,8 @@ pub const SKINS_CLEAR_CACHE: &str = "skins_clearCache";
 /// `{ kind, search?, page, sort: "popular" | "new" }` →
 /// `{ page: ListingPage }`. `kind` null: every fighter's.
 pub const SKINS_LISTING: &str = "skins_listing";
-/// `{ id }` → `{ page: string | null }`: the page of who made this mod.
-pub const SKINS_AUTHOR_PAGE: &str = "skins_authorPage";
+/// `{ id }` → `{ about: AboutMod }`: what GameBanana says of this mod (listing.rs).
+pub const SKINS_ABOUT_MOD: &str = "skins_aboutMod";
 /// `{ id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
 /// installed (looked.rs).
 pub const SKINS_LISTING_LOOK: &str = "skins_listingLook";

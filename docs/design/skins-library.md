@@ -122,6 +122,11 @@ there, with no second download. A mod's file never changes under its id, so it i
 machine, and its skins are checked again when the rules or the card change (§4). All of them together keep
 to 128 MB; the ones opened longest ago go first.
 
+A mod's page, installed or not, also asks GameBanana for what its author wrote and for the author's page
+(`skins_aboutMod`), each time it opens. The description is HTML by a stranger: `description_blocks.ts` takes
+only its text and lists out of it, so no picture, link or script of it reaches the page. It goes under the
+pictures (in one column, under the costumes), where nothing moves when it arrives. Offline there is none.
+
 ### 4.2 Checked ahead (`checked.rs`)
 
 The Install list says which mods work before one is opened: `examples/check_mods.rs` puts every fighter skin on

@@ -317,16 +317,25 @@ pub async fn gamebanana_mod(id: u64) -> Result<(String, String, Vec<ListingFile>
     Ok((str_of(&json, "_sName"), author, parse_gamebanana_files(&json)))
 }
 
-/// The GameBanana page of the member a mod's answer names.
-fn member_page(json: &Value) -> Option<String> {
-    let id = json.pointer("/_aSubmitter/_idRow")?.as_u64()?;
-    Some(format!("https://gamebanana.com/members/{id}"))
+/// What a mod's own page says of it, that the list doesn't.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AboutMod {
+    /// The page of who made it.
+    pub author_page: Option<String>,
+    /// What they wrote about it, as GameBanana has it: HTML (the page shows its text only).
+    pub description: String,
 }
 
-/// The page of who made GameBanana's mod `id`.
-pub async fn gamebanana_author_page(id: u64) -> Result<Option<String>, String> {
-    let body = get(&format!("{API}/Mod/{id}?_csvProperties=_aSubmitter"), 1024 * 1024).await?;
-    Ok(member_page(&serde_json::from_slice(&body).map_err(|e| e.to_string())?))
+fn parse_about(json: &Value) -> AboutMod {
+    let member = json.pointer("/_aSubmitter/_idRow").and_then(Value::as_u64);
+    AboutMod { author_page: member.map(|id| format!("https://gamebanana.com/members/{id}")), description: str_of(json, "_sText") }
+}
+
+/// What GameBanana says of its mod `id`.
+pub async fn gamebanana_about(id: u64) -> Result<AboutMod, String> {
+    let body = get(&format!("{API}/Mod/{id}?_csvProperties=_aSubmitter,_sText"), 1024 * 1024).await?;
+    Ok(parse_about(&serde_json::from_slice(&body).map_err(|e| e.to_string())?))
 }
 
 #[cfg(test)]
@@ -375,10 +384,11 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_authors_page() {
-        let json = json!({ "_aSubmitter": { "_idRow": 1740524, "_sName": "SJS" } });
-        assert_eq!(member_page(&json).as_deref(), Some("https://gamebanana.com/members/1740524"));
-        assert_eq!(member_page(&json!({})), None);
+    fn reads_what_a_mod_says_of_itself() {
+        let about = parse_about(&json!({ "_aSubmitter": { "_idRow": 1740524, "_sName": "SJS" }, "_sText": "Gold.<br>Shiny." }));
+        assert_eq!(about.author_page.as_deref(), Some("https://gamebanana.com/members/1740524"));
+        assert_eq!(about.description, "Gold.<br>Shiny.");
+        assert_eq!(parse_about(&json!({})), AboutMod { author_page: None, description: String::new() });
     }
 
     #[test]

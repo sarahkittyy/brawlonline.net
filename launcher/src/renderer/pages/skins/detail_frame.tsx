@@ -2,6 +2,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import IconButton from "@mui/material/IconButton";
 import { useEffect, useRef } from "react";
 
+import { Description } from "./description";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
@@ -10,11 +11,20 @@ type Props = {
   /** Beside the back arrow: whose skin it is. */
   crumb: React.ReactNode;
   viewer: React.ReactNode;
+  /** What its author wrote about it (HTML), once that is known. */
+  description: string | undefined;
   onBack: () => void;
 };
 
 /** A skin's own page, over the list it was opened from (which keeps its place under it): pictures, then the rest. */
-export const DetailFrame = ({ testId, crumb, viewer, onBack, children }: React.PropsWithChildren<Props>) => {
+export const DetailFrame = ({
+  testId,
+  crumb,
+  viewer,
+  description,
+  onBack,
+  children,
+}: React.PropsWithChildren<Props>) => {
   const back = useRef<HTMLButtonElement>(null);
   const leave = useRef(onBack);
   leave.current = onBack;
@@ -41,7 +51,10 @@ export const DetailFrame = ({ testId, crumb, viewer, onBack, children }: React.P
         {crumb}
       </div>
       <div className={styles.detailBody}>
-        {viewer}
+        <div className={styles.shown}>
+          {viewer}
+          {description && <Description html={description} />}
+        </div>
         <div className={styles.side}>{children}</div>
       </div>
     </div>
