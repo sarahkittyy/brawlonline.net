@@ -451,6 +451,29 @@ pub async fn gamebanana_about(id: u64) -> Result<AboutMod, String> {
     Ok(parse_about(&serde_json::from_slice(&body).map_err(|e| e.to_string())?))
 }
 
+/// GameBanana's Super Smash Bros. Brawl.
+const BRAWL: u64 = 5678;
+
+/// GameBanana's answer to `Mod/<id>/ProfilePage` as an entry of the list; none unless it is a mod of Brawl's that
+/// everyone can see.
+fn parse_profile(mut json: Value) -> Option<ListingItem> {
+    let hidden = ["_bIsTrashed", "_bIsWithheld", "_bIsPrivate"].iter().any(|k| json.get(*k).and_then(Value::as_bool) == Some(true));
+    if hidden || json.pointer("/_aGame/_idRow").and_then(Value::as_u64) != Some(BRAWL) {
+        return None;
+    }
+    // (The list's records say these two their own way.)
+    json["_aSubCategory"] = json["_aCategory"].take();
+    json["_sModelName"] = "Mod".into();
+    parse_gamebanana_index(&serde_json::json!({ "_aRecords": [json] })).items.pop()
+}
+
+/// GameBanana's mod `id` as the list has it.
+pub async fn gamebanana_item(id: u64) -> Result<ListingItem, String> {
+    let body = get(&format!("{API}/Mod/{id}/ProfilePage"), 4 * 1024 * 1024).await?;
+    let json = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    parse_profile(json).ok_or_else(|| "The file is gone from its host.".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -567,6 +590,45 @@ mod tests {
         assert!(!featured.items.is_empty() && !featured.more);
         let ids: Vec<u64> = featured.items.iter().map(|i| i.id.parse().unwrap()).collect();
         assert_eq!(gamebanana_downloads(&ids).await.unwrap().len(), ids.len());
+    }
+
+    #[test]
+    fn reads_one_mods_page_as_the_list_has_it() {
+        let page = json!({
+            "_idRow": 247084, "_sName": "Metal Mario", "_nLikeCount": 7, "_nDownloadCount": 566,
+            "_bIsPrivate": false, "_bIsTrashed": false, "_bIsWithheld": false,
+            "_tsDateAdded": 100, "_tsDateModified": 200,
+            "_aSubmitter": { "_sName": "SJS" }, "_aGame": { "_idRow": 5678 },
+            "_aCategory": { "_sProfileUrl": "https://gamebanana.com/mods/cats/10133" },
+            "_aPreviewMedia": { "_aImages": [
+                { "_sBaseUrl": "https://images.gamebanana.com/img/ss/mods", "_sFile": "a.jpg", "_sFile530": "530-90_a.jpg" }] }
+        });
+        let with = |k: &str, v: Value| {
+            let mut page = page.clone();
+            page[k] = v;
+            parse_profile(page)
+        };
+        let m = parse_profile(page.clone()).unwrap();
+        assert_eq!((m.id.as_str(), m.name.as_str(), m.author.as_str(), m.kind), ("247084", "Metal Mario", "SJS", Some(0)));
+        assert_eq!((m.downloads, m.likes, m.updated, m.shots.len()), (566, 7, 200, 1));
+        assert_eq!(m.page, "https://gamebanana.com/mods/247084");
+        // No fighter's category: still its page.
+        assert_eq!(with("_aCategory", json!({})).unwrap().kind, None);
+        // Another game's, taken down, or none at all.
+        assert_eq!(with("_aGame", json!({ "_idRow": 5892 })), None);
+        assert_eq!(with("_bIsTrashed", true.into()), None);
+        assert_eq!(parse_profile(json!({ "_sErrorCode": "NO_SUCH_RECORD" })), None);
+    }
+
+    /// Against GameBanana itself: `cargo test -p ppo-skins the_site_has_one_mod -- --ignored`.
+    #[tokio::test]
+    #[ignore = "asks gamebanana.com"]
+    async fn the_site_has_one_mod() {
+        let (mario, none) = futures::join!(gamebanana_item(247084), gamebanana_item(999999999));
+        let mario = mario.unwrap();
+        assert_eq!((mario.name.as_str(), mario.kind), ("Metal Mario", Some(0)));
+        assert!(mario.downloads > 0 && !mario.shots.is_empty());
+        assert!(none.is_err());
     }
 
     #[test]

@@ -8,6 +8,7 @@ import { skinOnline, skinUsable } from "@skins/types";
 import { useState } from "react";
 
 import { hasFighter, isOn, PPLUS, turnOn } from "./builds";
+import { WithCopyLink } from "./copy_link";
 import { Author, ModName } from "./credit";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
@@ -66,7 +67,8 @@ export const SkinDetails = ({
   onPlace,
   onRemove,
 }: Props) => {
-  const about = useAboutMod(skin.source.kind === "gamebanana" ? String(skin.source.modId) : null);
+  const modId = skin.source.kind === "gamebanana" ? String(skin.source.modId) : null;
+  const about = useAboutMod(modId);
   const [previewing, setPreviewing] = useState(false);
   const ok = skinUsable(skin);
   const { mod, variant } = splitName(skin.name);
@@ -107,7 +109,9 @@ export const SkinDetails = ({
       }
     >
       <div className={styles.about}>
-        <ModName name={mod} page={pageOf(skin)} />
+        <WithCopyLink modId={modId}>
+          <ModName name={mod} page={pageOf(skin)} />
+        </WithCopyLink>
         {variant && <div className={styles.variant}>{variant}</div>}
         {skin.author && <Author name={skin.author} page={about?.authorPage} />}
       </div>

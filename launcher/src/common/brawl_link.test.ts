@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type BrawlLink, findBrawlLink, parseBrawlLink } from "./brawl_link";
+import { type BrawlLink, findBrawlLink, modUrl, parseBrawlLink } from "./brawl_link";
 
 /** A create-room link, or undefined. */
 const created = (link: string) => {
@@ -70,6 +70,15 @@ describe("brawlonline:// links", () => {
     expect(parseBrawlLink("brawlonline://play")).toEqual({ kind: "play" });
     expect(parseBrawlLink("brawlonline://play/")).toEqual({ kind: "play" });
     expect(parseBrawlLink("brawlonline://play/now")).toBeNull();
+  });
+
+  it("reads a mod's page", () => {
+    expect(parseBrawlLink("brawlonline://mod?id=247084")).toEqual({ kind: "mod", id: "247084" });
+    for (const id of ["", "0", "12a", "-1", "12345678901", "../1"]) {
+      expect(parseBrawlLink(`brawlonline://mod?id=${id}`), id).toBeNull();
+    }
+    expect(parseBrawlLink("brawlonline://mod")).toBeNull();
+    expect(modUrl("247084")).toBe("https://brawlonline.net/?mod=247084");
   });
 
   it("finds a link on a command line", () => {

@@ -290,6 +290,8 @@ export type SkinsApi = {
   listingDownloads(ids: string[]): Promise<Record<string, number>>;
   /** What the site a mod is from says of it (`id`: GameBanana's mod id). */
   aboutMod(id: string): Promise<AboutMod>;
+  /** The mod with this id, as the list has it. */
+  listingItem(id: string): Promise<ListingItem>;
   /** Downloads and checks an entry without installing it. */
   lookAtListing(item: ListingItem): Promise<LookedMod>;
   /** Installs an entry; `shas`: only these of its skins. Null: it was cancelled. */

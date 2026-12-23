@@ -21,6 +21,7 @@ import {
   ipc_skinsListingCancel,
   ipc_skinsListingDownloads,
   ipc_skinsListingInstall,
+  ipc_skinsListingItem,
   ipc_skinsListingLook,
   ipc_skinsListingProgressEvent,
   ipc_skinsPictureReset,
@@ -169,6 +170,10 @@ const skinsApi: SkinsApi = {
   async aboutMod(id) {
     const { result } = await ipc_skinsAboutMod.renderer!.trigger({ id });
     return result.about;
+  },
+  async listingItem(id) {
+    const { result } = await ipc_skinsListingItem.renderer!.trigger({ id });
+    return result.item;
   },
   async lookAtListing(item) {
     const { result } = await ipc_skinsListingLook.renderer!.trigger({

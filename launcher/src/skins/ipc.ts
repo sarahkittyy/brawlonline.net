@@ -9,6 +9,7 @@ import type {
   Imported,
   ImportResult,
   Library,
+  ListingItem,
   ListingPage,
   ListingQuery,
   ListingSource,
@@ -152,6 +153,8 @@ export const ipc_skinsListingDownloads = makeEndpoint.main(
 );
 
 export const ipc_skinsAboutMod = makeEndpoint.main("skins_aboutMod", <{ id: string }>_, <{ about: AboutMod }>_);
+
+export const ipc_skinsListingItem = makeEndpoint.main("skins_listingItem", <{ id: string }>_, <{ item: ListingItem }>_);
 
 export const ipc_skinsListingLook = makeEndpoint.main(
   "skins_listingLook",

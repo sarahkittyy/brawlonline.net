@@ -117,6 +117,10 @@ Where it goes depends on the window (`style.css`, "Ranked leaderboard"):
 
 Google Search Console (and Bing Webmaster Tools) is where to see what is indexed and submit the sitemap; the domain is verified with a DNS TXT record in Cloudflare.
 
+## Links that open the launcher (`/?join=`, `/?watch=`, `/?mod=`)
+
+`launcherLink` in `script.js` hands these addresses of the home page on as `brawlonline://` links: `/?join=<room code>` and `/?watch=<stream>` (a Discord activity's buttons) and `/?mod=<GameBanana id>` (the link the launcher's Skins page copies). Without the launcher the visitor is on the download page. Anything else after the `?` is ignored.
+
 ## The ruleset page (`/r/<code>`)
 
 A published ruleset's share link (`docs/rulesets-protocol.md` §4). nginx serves `r/index.html` for every `/r/<code>` (`location /r/` in `server/deploy/sarahvps2/brawl-online.conf`; `handle /r/*` in the Caddyfile). Link previews (Discordbot and the like, by `User-Agent`) get the accounts page `GET /v1/rulesets/<code>/preview` instead, titled "<name> v<version> by <publisher>" with no description, since they don't run the script. `r/ruleset.js` reads the code from the address (also `/r/?<code>` and `/r/#<code>`, for a plain static server), fetches `GET /v1/rulesets/<code>` from the accounts API (same origin, so `connect-src 'self'` covers it) and shows the name, version, publisher, a "newer version" link, the set format, every rule and the stage lists. Everything from the server goes in as text, never HTML. **Create room with this ruleset** opens `brawlonline://room/create?ruleset=<code>`, which the launcher registers; if the page keeps focus after the click (nothing took the link), the "Don't have the launcher? Download" line is highlighted. The stage names are a copy of the launcher's (`launcher/src/common/rulesets.ts`).

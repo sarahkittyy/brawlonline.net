@@ -34,6 +34,8 @@ export const useSkinsView = create(
       build: PPLUS.id,
       /** Downloaded's packs that are open (packs.ts `SkinPack.key`). */
       openPacks: [] as string[],
+      /** The mod whose page a link asked for (GameBanana's id), until it is open. */
+      openMod: null as string | null,
     },
     (set) => ({ show: (next: Partial<SkinsView>) => set(next) }),
   ),
@@ -50,4 +52,5 @@ type SkinsView = ListingFilters & {
   verifiedOnly: boolean;
   build: string;
   openPacks: string[];
+  openMod: string | null;
 };

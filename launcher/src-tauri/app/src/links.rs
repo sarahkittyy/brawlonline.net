@@ -263,10 +263,11 @@ mod tests {
             BrawlLink::JoinRoom { code: "BCDF".into() },
             BrawlLink::Play,
             BrawlLink::Watch { stream: "0123456789ab".into() },
+            BrawlLink::Mod { id: "247084".into() },
         ];
         assert_eq!(
             serde_json::to_string(&json!({ "links": links })).unwrap(),
-            r#"{"links":[{"kind":"create-room","ruleset":null,"isPrivate":true},{"kind":"join-room","code":"BCDF"},{"kind":"play"},{"kind":"watch","stream":"0123456789ab"}]}"#
+            r#"{"links":[{"kind":"create-room","ruleset":null,"isPrivate":true},{"kind":"join-room","code":"BCDF"},{"kind":"play"},{"kind":"watch","stream":"0123456789ab"},{"kind":"mod","id":"247084"}]}"#
         );
     }
 }

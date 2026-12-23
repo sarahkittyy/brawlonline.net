@@ -16,7 +16,7 @@ use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostum
 use crate::looked;
 use crate::texture_skins;
 use crate::stock_pictures::StockPictures;
-use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
+use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_item, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::pack::DiscRead;
 use crate::portraits::portraits;
@@ -985,6 +985,17 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     });
 
     let checked = Arc::new(Checked::new(&deps.website, &user_data));
+    let known = checked.clone();
+    registry.handle(SKINS_LISTING_ITEM, move |AboutPayload { id }| {
+        let checked = known.clone();
+        async move {
+            let id = id.parse().map_err(|_| IpcError::new("Not a GameBanana mod"))?;
+            let mut item = gamebanana_item(id).await.map_err(IpcError::new)?;
+            checked.mark(std::slice::from_mut(&mut item), &Gamebanana).await;
+            Ok(json!({ "item": item }))
+        }
+    });
+
     registry.handle(SKINS_LISTING, move |ListingPayload { kind, search, page, sort, featured, since }| {
         let checked = checked.clone();
         async move {

@@ -4,6 +4,7 @@ import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import TextureIcon from "@mui/icons-material/Texture";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
+import CircularProgress from "@mui/material/CircularProgress";
 import type { BrawlBuild, Imported, ImportResult, Library, LibrarySkin, ListingItem, SkinsDisk } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
@@ -29,6 +30,7 @@ import type { SkinsTab } from "./skins_store";
 import { useSkinsView } from "./skins_store";
 import { byEntry, sourceKey } from "./source_key";
 import { TexturePacks } from "./texture_packs";
+import { useOpenMod } from "./use_open_mod";
 import { usePictureArt } from "./use_picture_art";
 import { useThumbnails } from "./use_thumbnails";
 
@@ -87,6 +89,13 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const measure = useCallback(() => void window.launcher.skins.disk().then(setDisk), []);
   useEffect(measure, [measure, skins]);
 
+  /** A link's mod is on its way: its page comes in place of whatever is open. */
+  const opening = useOpenMod((item) => {
+    setPlacing(null);
+    setError(null);
+    setDetail({ listing: item });
+  }, failed);
+
   useListingProgressEvents();
   const { thumbs, want: wantThumbs } = useThumbnails();
   const { pictures, want: wantPictures, again, showBefore } = useSkinPictures();
@@ -113,9 +122,9 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
 
   const have = useMemo(() => new Map(skins.map((s) => [s.sha256, s])), [skins]);
   const installed = useMemo(() => byEntry(skins), [skins]);
-  const open = detail && "sha256" in detail ? have.get(detail.sha256) : undefined;
+  const open = !opening && detail && "sha256" in detail ? have.get(detail.sha256) : undefined;
   const toPlace = placing === null ? undefined : have.get(placing);
-  const listing = detail && "listing" in detail ? detail.listing : undefined;
+  const listing = !opening && detail && "listing" in detail ? detail.listing : undefined;
 
   /** What an install or import answered: the library again, where Downloaded shows what came, or why it added nothing. */
   const added = useCallback(
@@ -295,7 +304,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               className={styles.tab}
               onClick={() => {
                 setDetail(null);
-                show({ tab: id });
+                show({ tab: id, openMod: null });
               }}
               data-testid={`skins-tab-${id}`}
             >
@@ -325,7 +334,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
       )}
       <div className={styles.body}>
         {/* (Under an open skin's page the list keeps its place, out of reach.) */}
-        <div className={clsx(styles.lists, (open || listing) && styles.under)}>
+        <div className={clsx(styles.lists, (open || listing || opening) && styles.under)}>
           {tab === "install" ? (
             <InstallList
               installed={installed}
@@ -358,6 +367,11 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             <MusicPage />
           )}
         </div>
+        {opening && (
+          <div className={clsx(styles.detail, styles.looking)} data-testid="mod-opening">
+            <CircularProgress size={28} />
+          </div>
+        )}
         {listing && (
           <ListingDetails
             key={sourceKey(listing.source, listing.id)}

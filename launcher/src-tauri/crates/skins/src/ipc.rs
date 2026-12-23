@@ -80,6 +80,8 @@ pub const SKINS_LISTING: &str = "skins_listing";
 pub const SKINS_LISTING_DOWNLOADS: &str = "skins_listingDownloads";
 /// `{ id }` → `{ about: AboutMod }`: what GameBanana says of this mod (listing.rs).
 pub const SKINS_ABOUT_MOD: &str = "skins_aboutMod";
+/// `{ id }` → `{ item: ListingItem }`: this GameBanana mod as the list has it.
+pub const SKINS_LISTING_ITEM: &str = "skins_listingItem";
 /// `{ id, name, author? }` → `{ key, folder, result: ImportResult }`: downloaded and checked, not
 /// installed (looked.rs).
 pub const SKINS_LISTING_LOOK: &str = "skins_listingLook";

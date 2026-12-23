@@ -92,6 +92,7 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     onPicturesMade: vi.fn(),
     disk: vi.fn(),
     clearCache: vi.fn(),
+    listingItem: vi.fn(),
     lookAtListing: vi.fn(),
     aboutMod: vi.fn(),
     preview: vi.fn(),
@@ -708,6 +709,73 @@ describe("SkinsPage", () => {
     // One of the two.
     fireEvent.click(within(costumes[1]).getByRole("button", { name: "Install" }));
     await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], [other.sha256]));
+  });
+
+  it("copies the link to a mod's page, and says so over the button", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
+    render(<SkinsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));
+    const copy = await screen.findByTestId("mod-copy");
+    fireEvent.mouseOver(copy);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Copy");
+    fireEvent.click(copy);
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Copied!"));
+    expect(writeText).toHaveBeenCalledWith("https://brawlonline.net/?mod=247084");
+    // It stays when the pointer leaves, then goes.
+    fireEvent.mouseLeave(copy);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(screen.getByRole("tooltip").textContent).toBe("Copied!");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull(), { timeout: 3000 });
+    fireEvent.mouseOver(copy);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Copy");
+  });
+
+  it("has a mod's link on an installed skin's page, and none for a skin from a file", async () => {
+    const source = { kind: "gamebanana", modId: 5, fileId: 1, page: "https://gamebanana.com/mods/5" } as const;
+    const gold = skin({ sha256: "c".repeat(64), name: "Gold Mario", source });
+    skins.library.mockImplementation(async () => ({ skins: [METAL, gold], folder: "C:/u/skins/library" }));
+    const writeText = vi.fn(async () => undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    library();
+    fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));
+    fireEvent.click(within(screen.getByTestId("skin-details")).getByTestId("mod-copy"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://brawlonline.net/?mod=5"));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Metal Mario" }));
+    expect(within(screen.getByTestId("skin-details")).queryByTestId("mod-copy")).toBeNull();
+  });
+
+  it("opens the mod a link asks for, over whatever is open", async () => {
+    const other = { ...LISTING.items[0], id: "5", name: "Paper Mario" };
+    let answer: (item: ListingItem) => void = () => undefined;
+    skins.listingItem.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
+    useSkinsView.setState({ tab: "downloaded", openMod: "5" });
+    render(<SkinsPage />);
+    expect(screen.getByTestId("mod-opening")).toBeTruthy();
+    await act(async () => answer(other));
+    expect(skins.listingItem).toHaveBeenCalledWith("5");
+    expect(within(screen.getByTestId("listing-details")).getByText("Paper Mario")).toBeTruthy();
+    expect(useSkinsView.getState()).toMatchObject({ tab: "install", openMod: null });
+
+    // The page is up already: another mod's in its place.
+    act(() => useSkinsView.getState().show({ openMod: "247084" }));
+    expect(screen.queryByTestId("listing-details")).toBeNull();
+    await act(async () => answer(LISTING.items[0]));
+    expect(within(screen.getByTestId("listing-details")).getByText("Gold Mario")).toBeTruthy();
+
+    // One that is gone, and one given up for a tab.
+    skins.listingItem.mockRejectedValueOnce(new Error("The file is gone from its host."));
+    act(() => useSkinsView.getState().show({ openMod: "9" }));
+    expect(await screen.findByText("The file is gone from its host.")).toBeTruthy();
+    expect(screen.queryByTestId("mod-opening")).toBeNull();
+    act(() => useSkinsView.getState().show({ openMod: "5" }));
+    fireEvent.click(screen.getByTestId("skins-tab-downloaded"));
+    await act(async () => answer(other));
+    expect(screen.queryByTestId("listing-details")).toBeNull();
+    expect(useSkinsView.getState()).toMatchObject({ tab: "downloaded", openMod: null });
   });
 
   it("uninstalls an installed mod from its page, whole or one costume", async () => {

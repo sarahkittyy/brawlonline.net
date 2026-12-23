@@ -160,6 +160,9 @@ const stub: Partial<SkinsApi> = {
         "Mario, in metal.<br><br>Two sets of costumes:<br><ul><li>Gold</li><li>Metal</li><li>Metal64</li></ul><br>Thanks to everyone who helped with the textures!",
     };
   },
+  async listingItem(id) {
+    return LISTING.find((i) => i.id === id) ?? LISTING[0];
+  },
   async lookAtListing(item) {
     const skins = [
       skin(100, item.name, 0, { checks: SAFE, hasCsp: true, hasStc: true }),

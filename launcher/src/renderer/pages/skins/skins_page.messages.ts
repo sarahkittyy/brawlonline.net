@@ -74,4 +74,7 @@ export const SkinsPageMessages = {
   featured: () => "Featured",
   hideInstalled: () => "Hide installed",
   hideMature: () => "Hide mature",
+  // New (card 2407): the button that copies a link to a mod's page.
+  copy: () => "Copy",
+  copied: () => "Copied!",
 };

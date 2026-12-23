@@ -13,6 +13,7 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 import { joinRoomByCode } from "@/lib/social/join_room";
 import { useCreateRoom } from "@/lib/social/use_create_room";
 import { SpectateMessages } from "@/pages/home/spectate/spectate.messages";
+import { useSkinsView } from "@/pages/skins/skins_store";
 import { useServices } from "@/services";
 
 import { RulesetLinkMessages as Messages } from "./use_brawl_links.messages";
@@ -23,7 +24,7 @@ import { rememberedRulesetKey, rulesetTitle } from "./use_remembered_ruleset";
  * `room/create?ruleset=<code>` makes the code the account's remembered ruleset (Home's box shows
  * it from then on) and creates a room with it, as Create room does; `&private=1`: a private room. `room/join?code=` joins
  * the room as Join their room does, and `watch?stream=` watches that live game (the Discord activity's buttons). `play`
- * is Play with the game booted (PlayLinks). Links that came in before the page was up are taken when it mounts.
+ * is Play with the game booted (PlayLinks), and `mod?id=` that mod's page on the Skins page; neither needs an account. Links that came in before the page was up are taken when it mounts.
  */
 export const useBrawlLinks = () => {
   const { backendService } = useServices();
@@ -39,6 +40,11 @@ export const useBrawlLinks = () => {
       if (link.kind === "play") {
         navigate("/main/play");
         usePlayLink.setState({ at: Date.now() });
+        return;
+      }
+      if (link.kind === "mod") {
+        useSkinsView.setState({ openMod: link.id });
+        navigate("/main/skins");
         return;
       }
       if (!uid) {

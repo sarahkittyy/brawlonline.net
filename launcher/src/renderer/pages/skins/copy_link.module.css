@@ -1,0 +1,16 @@
+.named {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Level with the name's first line. */
+.copy {
+  flex: none;
+  margin-top: -1px;
+  color: var(--text-secondary);
+}
+
+.copy svg {
+  font-size: 18px;
+}

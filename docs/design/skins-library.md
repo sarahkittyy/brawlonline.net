@@ -338,6 +338,11 @@ beside the tabs says "Only you see it."
   back. On the left are the pictures and the live preview (`viewer.tsx`, a Dolphin started by Preview only).
   - A mod's (`listing_details.tsx`, §4.1): Install works at once; each costume has its verdict, and can be
     previewed or installed alone.
+  - The button beside the name of a GameBanana mod, here and on an installed skin's page, copies a link to share
+    (`copy_link.tsx`): `https://brawlonline.net/?mod=<id>`. The website's home page hands it on as
+    `brawlonline://mod?id=<id>` (`website/script.js`; without the launcher it is the download page), and the launcher
+    opens that mod's page over Install (`use_open_mod.ts`), logged in or not. `skins_listingItem` asks GameBanana for
+    the one mod, and refuses one that isn't Brawl's or is taken down.
   - A skin's (`skin_details.tsx`): its pictures in the game, and a switch for each of the player's Brawl builds.
 - A usable skin that isn't safe online has a no-Wi-Fi icon ("Offline play only."). In Downloaded that is so for the
   game picked there: in another build than Project+ it is up to the costume the skin replaces, or would if it were

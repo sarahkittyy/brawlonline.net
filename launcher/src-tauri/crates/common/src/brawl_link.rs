@@ -7,7 +7,8 @@
 //! (`/?join=<code>`, `/?watch=<stream>`) to `brawlonline://room/join?code=<code>` (the launcher joins
 //! the room, as Join their room does) and `brawlonline://watch?stream=<stream>` (it watches that live
 //! game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
-//! Brawl Online button on a TV PC). Nothing else is acted on; anything else in the scheme is logged and dropped.
+//! Brawl Online button on a TV PC). `brawlonline://mod?id=<id>` opens that GameBanana mod's page on the Skins page
+//! (the copied link `/?mod=<id>` goes through the website to it). Nothing else is acted on; anything else in the scheme is logged and dropped.
 
 use crate::product::URL_SCHEME;
 use crate::rulesets::parse_ruleset_code;
@@ -32,6 +33,11 @@ pub enum BrawlLink {
     Watch {
         /// A /v1/live stream id (12 hex digits).
         stream: String,
+    },
+    /// A mod's page on the Skins page.
+    Mod {
+        /// GameBanana's id of it.
+        id: String,
     },
 }
 
@@ -70,6 +76,11 @@ pub fn parse_brawl_link(link: &str) -> Option<BrawlLink> {
             let stream = search_param(&url, "stream").unwrap_or_default().to_lowercase();
             let is_stream = stream.len() == 12 && stream.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
             is_stream.then_some(BrawlLink::Watch { stream })
+        }
+        "mod" => {
+            let id = search_param(&url, "id").unwrap_or_default();
+            let is_id = (1..=10).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit()) && !id.starts_with('0');
+            is_id.then_some(BrawlLink::Mod { id })
         }
         "room/create" => {
             let private = search_param(&url, "private").unwrap_or_default().to_lowercase();
@@ -139,6 +150,15 @@ mod tests {
         assert_eq!(parse_brawl_link("brawlonline://play"), Some(BrawlLink::Play));
         assert_eq!(parse_brawl_link("brawlonline://play/"), Some(BrawlLink::Play));
         assert_eq!(parse_brawl_link("brawlonline://play/now"), None);
+    }
+
+    #[test]
+    fn reads_a_mods_page() {
+        assert_eq!(parse_brawl_link("brawlonline://mod?id=247084"), Some(BrawlLink::Mod { id: "247084".into() }));
+        for id in ["", "0", "12a", "-1", "12345678901", "../1"] {
+            assert_eq!(parse_brawl_link(&format!("brawlonline://mod?id={id}")), None, "{id}");
+        }
+        assert_eq!(parse_brawl_link("brawlonline://mod"), None);
     }
 
     #[test]
