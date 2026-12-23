@@ -4,12 +4,14 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import React, { useState } from "react";
+import log from "electron-log";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
 import { startStep, watchStart } from "@/lib/dolphin/start_watch";
 import { useEmissary } from "@/lib/emissary/use_emissary";
+import { useGames } from "@/lib/games/use_games";
 import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
@@ -22,6 +24,7 @@ import { GameArt, gameArtUrl } from "@/pages/home/mods/game_art";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
 import { useServices } from "@/services";
 
+import { BLOCKED_LOG_MS, blockedPlayText } from "./blocked_rows";
 import styles from "./play_buttons.module.css";
 import type { RowGame } from "./play_buttons_view";
 import { PlayButtonsView } from "./play_buttons_view";
@@ -90,18 +93,45 @@ export const PlayButtons = React.memo(function PlayButtons({
    * files are here (its chip shows the download). */
   const of = (queue: QueueTarget) => all(queue).filter((g) => !g.caps.online || isPlayableNow(g));
   const blockedRow = (queue: QueueTarget) => all(queue).length > 0 && of(queue).length === 0;
+  // Greyed out for a while: main.log says which games are ticked and what their files are doing (bug report #991).
+  const gamesState = useGames((s) => s.state);
+  const blockedText = games ? blockedPlayText(games, gamesState, game.id) : null;
+  const blockedNow = useRef(blockedText);
+  blockedNow.current = blockedText;
+  const isBlocked = blockedText !== null;
+  useEffect(() => {
+    if (!isBlocked) {
+      return undefined;
+    }
+    const timer = setTimeout(() => log.warn(blockedNow.current), BLOCKED_LOG_MS);
+    return () => clearTimeout(timer);
+  }, [isBlocked]);
   /** Plays a search in one game: a plugin game becomes the client's game first (which build Play starts). */
   const playIn = async (g: HomeGame, queue: QueueTarget) => {
     if (!g.caps.online) {
       onPlayLobbyGame?.(g);
       return;
     }
-    if (g.caps.online.id !== game.id) {
-      await setGame(g.caps.online.id);
+    const id = g.caps.online.id;
+    // Its spinner and the slow start's line (start_watch.ts) from the click on, as a search of several games.
+    setStarting(queue);
+    try {
+      const row = queue === QUEUE_RANKED ? "Ranked" : queue === QUEUE_TWOS ? "2v2" : "Unranked";
+      await watchStart(`Play ${row} of ${g.label}`, async () => {
+        if (id !== game.id) {
+          startStep(`the switch to ${id} (setGame)`);
+          await setGame(id);
+        }
+        // A search of this game alone: the game's searches play it alone too (docs/design/game-switch.md §4.6).
+        startStep("the list of searched games (prepareSearchGames)");
+        await dolphinService.prepareSearchGames([]).catch(showError);
+        await handOff(queue);
+      });
+    } catch (e) {
+      showError(e);
+    } finally {
+      setStarting(undefined);
     }
-    // A search of this game alone: the game's searches play it alone too (docs/design/game-switch.md §4.6).
-    await dolphinService.prepareSearchGames([]).catch(showError);
-    await play(queue);
   };
   /**
    * Unranked or Ranked in several plugin games (docs/design/game-switch.md §4.1): the game Launch starts (its menu's
