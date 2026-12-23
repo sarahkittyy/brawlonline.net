@@ -27,6 +27,7 @@ const services = vi.hoisted(() => ({ dolphinService: {} }));
 vi.mock("@/services", () => ({ useServices: () => ({ ...services, replayService }) }));
 vi.mock("@/lib/hooks/use_settings", () => ({ useSetting: (key: string) => [settings[key]] }));
 vi.mock("@/components/player_search/replay_player_search", () => ({ ReplayPlayerSearch: () => null }));
+vi.mock("@/pages/match_history/list_view", () => ({ useShowInReplays: () => async () => undefined }));
 vi.mock("@/pages/skins/fighter", () => ({ FighterPicker: () => null, fighterName: () => "" }));
 vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_list", () => ({
   comboOfManyName: () => "",

@@ -376,6 +376,32 @@
   box-shadow: inset 0 0 0 1px var(--accent-primary);
 }
 
+/* The game jumped to (a highlight's Show in Replays): outlined, then not (3 s: list_view.ts OUTLINED_MS). */
+.jumpedTo {
+  position: relative;
+}
+
+.jumpedTo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent-primary);
+  pointer-events: none;
+  animation: jumpedTo 3s ease-in forwards;
+}
+
+@keyframes jumpedTo {
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 .gameNumber {
   font-size: 12px;
   font-weight: bold;

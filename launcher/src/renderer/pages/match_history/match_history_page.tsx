@@ -1,8 +1,9 @@
 import { kindsOfCharacter } from "@common/game_characters";
 import { gameOfBuild, gameOfRecording, gameStageInfo } from "@common/game_stages";
 import { buildName } from "@common/online_games";
-import type { ReplayFilter } from "@database/filters/types";
+import type { DateFilter, ReplayFilter } from "@database/filters/types";
 import type { RenderJobInfo } from "@dolphin/types";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -14,6 +15,7 @@ import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
 import PlaylistPlayIcon from "@mui/icons-material/PlaylistPlay";
 import StarIcon from "@mui/icons-material/Star";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
@@ -21,9 +23,8 @@ import type { FileResult, GameEnding, MatchReplay, PlayerInfo, ReplayService } f
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { create } from "zustand";
 
 import { CreateAppMessages } from "@/app/create.messages";
 import { IconMenu } from "@/components/icon_menu";
@@ -73,7 +74,8 @@ import { useServices } from "@/services";
 import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer } from "@/services/backend/types";
 
 import { FavoriteStar, fileNameOf } from "./favorite_replays";
-import { type ListMode, ListModeSelect, LOCAL_MODES } from "./list_mode_select";
+import { ListModeSelect, LOCAL_MODES } from "./list_mode_select";
+import { leaveJump, setCharacter, setMode, setPlayers, useJumpedTo, useListView } from "./list_view";
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
 import styles from "./match_history_page.module.css";
 import type { MatchSet, Me } from "./match_sets";
@@ -107,26 +109,6 @@ const MAX_TILES = 4;
 const LOCAL_GAMES = 400;
 
 /**
- * The list as the player left it, for the launcher's run: its filters and opened sets (and its scroll, the list's
- * persistScrollId), so back from a game's stats page they are where they were, not the list's top.
- */
-const useListView = create<{
-  players: TaggedPlayer[];
-  /** The fighter picked (Project+'s kind): the sets someone played it in. */
-  character: number | null;
-  mode: ListMode;
-  open: ReadonlySet<string>;
-}>(() => ({
-  players: [],
-  character: null,
-  mode: "all",
-  open: new Set(),
-}));
-const setPlayers = (players: TaggedPlayer[]) => useListView.setState({ players });
-const setCharacter = (character: number | null) => useListView.setState({ character });
-const setMode = (mode: ListMode) => useListView.setState({ mode });
-
-/**
  * Matches & Replays (docs/design/match-history-and-replays.md): the player's sets, newest first, each the server's
  * match with its games on this computer as stage tiles; opened, the games' replays as the Replays list showed them.
  * Games of no server match (another account's, a friend's folder) are sets of their own among them; logged out, the
@@ -140,6 +122,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   const players = useListView((store) => store.players);
   const character = useListView((store) => store.character);
   const picked = useListView((store) => store.mode);
+  const jump = useListView((store) => store.jump);
   const uid = user?.uid;
   const mode = uid || LOCAL_MODES.includes(picked) ? picked : "all";
 
@@ -164,6 +147,14 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
         <ListModeSelect value={mode} onChange={setMode} only={uid ? undefined : LOCAL_MODES} />
         {uid ? <PlayerFilter value={players} onChange={setPlayers} /> : null}
         <FighterPicker value={character} onChange={setCharacter} />
+        {jump && (
+          <Chip
+            label={dateOf(jump.time)}
+            onDelete={leaveJump}
+            deleteIcon={<CloseRoundedIcon />}
+            data-testid="replays-day"
+          />
+        )}
       </div>
       {mode === "favorites" ? (
         <FavoriteSets me={me} myUid={uid} players={uid ? players : undefined} character={character} />
@@ -232,7 +223,11 @@ const MatchHistory = ({
   const { backendService } = useServices();
   // The server doesn't know the characters: the matches with the one picked are found in the replays here, and the
   // server is asked for those.
-  const played = useCharacterGames(character, codes);
+  // So are the ones of the day jumped to (a highlight's Show in Replays), however far down the server's list.
+  const jump = useListView((store) => store.jump);
+  const day = jump?.day ?? null;
+  const picking = character !== null || day !== null;
+  const played = usePickedGames(character, codes, day);
   const wanted = useMemo(() => played && matchIdsOf(played, mode), [played, mode]);
   const fetchPage = useCallback(
     async (before: string | undefined) => {
@@ -264,14 +259,14 @@ const MatchHistory = ({
   // Fresh on every visit and when the window regains focus (a set settles while the player is in
   // Dolphin), like the rating above; else a set shows "In progress" until the launcher restarts.
   const pages = useCursorPages<MatchHistoryItem>({
-    queryKey: ["matchHistory", uid, mode, opponent, serverless, character, wanted?.length, wanted?.[0]],
+    queryKey: ["matchHistory", uid, mode, opponent, serverless, character, day, wanted?.length, wanted?.[0]],
     fetchPage,
-    enabled: character === null || wanted !== undefined,
+    enabled: !picking || wanted !== undefined,
     refresh: true,
   });
   // (A room set's games come with each of them, so two pages can have the same.)
   const items = useMemo(() => [...new Map(pages.items.map((m) => [m.matchId, m])).values()], [pages.items]);
-  const isLoading = pages.isLoading || (character !== null && wanted === undefined);
+  const isLoading = pages.isLoading || (picking && wanted === undefined);
   const found = useSetGames(items);
   // A room's games in a row with the same players are one row (bug report #387); a run cut by a page joins up as the
   // next page loads.
@@ -287,6 +282,7 @@ const MatchHistory = ({
     codes,
     false,
     character,
+    day,
   );
   const joined = useMemo(() => {
     const runs = roomRunsOf(rows, found.games, local);
@@ -304,6 +300,14 @@ const MatchHistory = ({
       }),
     [rows, found, local, joined, joinedEndings, withLocal, pages.hasMore],
   );
+  // The set jumped to can be on a later page of its day's.
+  const looking = jump?.state === "looking" && !isLoading;
+  const { hasMore, isLoadingMore, loadMore } = pages;
+  useEffect(() => {
+    if (looking && hasMore && !isLoadingMore) {
+      loadMore();
+    }
+  }, [looking, hasMore, isLoadingMore, loadMore]);
 
   return (
     <div style={{ flex: 1, minHeight: 0 }}>
@@ -311,14 +315,14 @@ const MatchHistory = ({
         onLoadMore={pages.loadMore}
         hasMore={pages.hasMore && !pages.error}
         isLoading={isLoading || pages.isLoadingMore}
-        resetKey={`${mode}:${opponent}:${character}`}
-        persistScrollId={`matchHistory:${uid}:${mode}:${opponent}:${character}`}
+        resetKey={`${mode}:${opponent}:${character}:${jump?.id}`}
+        persistScrollId={`matchHistory:${uid}:${mode}:${opponent}:${character}:${jump?.id}`}
       >
         {players.length === 1 && <HeadToHead player={players[0]} me={me} myUid={uid} character={character} />}
-        <SetList sets={sets} me={me} myUid={uid} />
+        <SetList sets={sets} me={me} myUid={uid} isLoading={isLoading} />
         {!isLoading && !pages.error && sets.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
-            {character === null ? Messages.noMatches() : ReplayBrowserMessages.noSlpFilesFound()}
+            {!picking ? Messages.noMatches() : ReplayBrowserMessages.noSlpFilesFound()}
           </Typography>
         )}
         <PagedListStatus pages={pages} />
@@ -333,25 +337,29 @@ const useCodes = (players: TaggedPlayer[] | undefined) =>
   useMemo(() => (players ?? []).map((p) => p.connectCode), [players]);
 
 /** Logged out: every game on this computer. */
-const EveryLocalSet = ({ me, character }: LocalListProps) => (
-  <LocalSets
-    me={me}
-    games={useLocalOnlyGames(true, [], [], undefined, character)}
-    listId={`local:${character}`}
-    empty={ReplayBrowserMessages.noSlpFilesFound()}
-  />
-);
+const EveryLocalSet = ({ me, character }: LocalListProps) => {
+  const jump = useListView((store) => store.jump);
+  return (
+    <LocalSets
+      me={me}
+      games={useLocalOnlyGames(true, [], [], undefined, character, jump?.day)}
+      listId={`local:${character}:${jump?.id}`}
+      empty={ReplayBrowserMessages.noSlpFilesFound()}
+    />
+  );
+};
 
 /** The spectated games here, with every tagged player. */
 const SpectatedSets = ({ me, myUid, players, character }: LocalListProps) => {
   const codes = useCodes(players);
-  const games = useLocalOnlyGames(true, [], codes, true, character);
+  const jump = useListView((store) => store.jump);
+  const games = useLocalOnlyGames(true, [], codes, true, character, jump?.day);
   return (
     <LocalSets
       me={me}
       myUid={myUid}
       games={games}
-      listId={`spectated:${codes.join(",")}:${character}`}
+      listId={`spectated:${codes.join(",")}:${character}:${jump?.id}`}
       empty={ReplayBrowserMessages.noSlpFilesFound()}
     />
   );
@@ -416,7 +424,18 @@ const LocalSets = ({
 };
 
 /** The sets, split into play sessions (a date and the hours over each). */
-const SetList = ({ sets, me, myUid }: { sets: MatchSet[]; me: Me; myUid: string | undefined }) => {
+const SetList = ({
+  sets,
+  me,
+  myUid,
+  isLoading = false,
+}: {
+  sets: MatchSet[];
+  me: Me;
+  myUid: string | undefined;
+  /** The server's sets are still to come: a game listed on its own may be one of theirs. */
+  isLoading?: boolean;
+}) => {
   const open = useListView((store) => store.open);
   const toggle = useCallback(
     (key: string) =>
@@ -429,6 +448,17 @@ const SetList = ({ sets, me, myUid }: { sets: MatchSet[]; me: Me; myUid: string 
       }),
     [],
   );
+  // The game jumped to: its set opened, then its row comes into view (useJumpedTo).
+  const jump = useListView((store) => store.jump);
+  useEffect(() => {
+    if (jump?.state !== "looking" || isLoading) {
+      return;
+    }
+    const set = sets.find((s) => s.games.some((g) => g.fullPath === jump.path));
+    if (set) {
+      useListView.setState((s) => ({ open: new Set(s.open).add(set.key), jump: { ...jump, state: "found" } }));
+    }
+  }, [jump, isLoading, sets]);
   const sessions = useMemo(() => sessionsOf(sets), [sets]);
   return (
     <>
@@ -444,6 +474,9 @@ const SetList = ({ sets, me, myUid }: { sets: MatchSet[]; me: Me; myUid: string 
   );
 };
 
+const dateOf = (time: Date | number) =>
+  new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
 /** A session's date, and from when to when it was played. */
 const SessionHead = ({ sets }: { sets: MatchSet[] }) => {
   const last = new Date(sets[0].time);
@@ -451,9 +484,7 @@ const SessionHead = ({ sets }: { sets: MatchSet[] }) => {
   const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   return (
     <div className={styles.sessionHead}>
-      <span className={styles.sessionDate}>
-        {last.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-      </span>
+      <span className={styles.sessionDate}>{dateOf(last)}</span>
       <span className={styles.sessionHours}>{sets.length > 1 ? `${time(first)} – ${time(last)}` : time(last)}</span>
       <span className={styles.sessionLine} />
     </div>
@@ -521,23 +552,32 @@ const characterFilter = (character: number): ReplayFilter => ({
   characterIds: kindsOfCharacter(character),
 });
 
-/** The player's own games here with the character picked and every player of `codes`, newest first (undefined until
- * known, and when none is picked). */
-const useCharacterGames = (character: number | null, codes: readonly string[]): FileResult[] | undefined => {
+/** The player's own games here with the character picked or of a day, and every player of `codes`, newest first
+ * (undefined until known, and when neither is picked). */
+const usePickedGames = (
+  character: number | null,
+  codes: readonly string[],
+  day: DateFilter | null,
+): FileResult[] | undefined => {
   const { replayService } = useServices();
   const folders = useReplayFolders();
   const { data } = useQuery({
-    queryKey: ["characterGames", character, codes, folders],
+    queryKey: ["pickedGames", character, codes, day, folders],
     queryFn: async () => {
       // (Indexes the folders, as the lookup by match does.)
       await replayService.findReplaysForMatches([], folders);
-      const filters = [...localGamesFilters([], codes, false), characterFilter(character!)];
-      return (await replayService.listGames(filters, MOST_GAMES)).filter((g) => hasCharacter(g, character!));
+      const filters = [
+        ...localGamesFilters([], codes, false),
+        ...(character !== null ? [characterFilter(character)] : []),
+        ...(day ? [day] : []),
+      ];
+      const games = await replayService.listGames(filters, MOST_GAMES);
+      return character !== null ? games.filter((g) => hasCharacter(g, character)) : games;
     },
-    enabled: character !== null,
+    enabled: character !== null || day !== null,
     refetchOnWindowFocus: "always",
   });
-  return character !== null ? data : undefined;
+  return character !== null || day !== null ? data : undefined;
 };
 
 /** These games with the others here of their matches. */
@@ -552,7 +592,7 @@ const withTheirMatches = async (replayService: ReplayService, games: FileResult[
 /**
  * The games here of no listed server match (all of them when `known` is empty) that every player of `codes` played in,
  * newest first: the spectated ones alone, none of them or both (`spectated` true, false, undefined; localGamesFilters).
- * With a `character`, the matches it was played in.
+ * With a `character`, the matches it was played in; with a `day`, the matches of it.
  */
 const useLocalOnlyGames = (
   enabled: boolean,
@@ -560,15 +600,19 @@ const useLocalOnlyGames = (
   codes: readonly string[] = [],
   spectated?: boolean,
   character: number | null = null,
+  day: DateFilter | null = null,
 ): FileResult[] => {
   const { replayService } = useServices();
   const folders = useReplayFolders();
   const { data } = useQuery({
-    queryKey: ["localOnlyGames", known, codes, spectated, character, folders],
+    queryKey: ["localOnlyGames", known, codes, spectated, character, day, folders],
     queryFn: async () => {
       // (Indexes the folders, as the lookup by match does.)
       await replayService.findReplaysForMatches([], folders);
       const filters = localGamesFilters(known, codes, spectated);
+      if (day) {
+        return withTheirMatches(replayService, await replayService.listGames([...filters, day], MOST_GAMES));
+      }
       if (character === null) {
         return replayService.listGames(filters, LOCAL_GAMES);
       }
@@ -864,6 +908,7 @@ const OneGameSet = ({
   const actions = useGameActions(set.games);
   const practiceInTraining = usePracticeInTraining();
   const practicable = isPracticable(file);
+  const { ref, jumpedTo } = useJumpedTo(file.fullPath);
   const render = actions.renders.get(file.fullPath);
   const stageIconOf = useStageIcon(gameOfBuild(game.gameBuild) ?? undefined);
   const stage = game.stageId != null ? gameStageInfo(gameOfRecording(game.gameBuild).id, game.stageId) : undefined;
@@ -871,11 +916,13 @@ const OneGameSet = ({
   const playing = usePlaylistStore((store) => store.source === REPLAY_LIST && store.current?.path === file.fullPath);
   return (
     <div
+      ref={ref}
       className={clsx(
         styles.set,
         styles.oneGameSet,
         practicable && styles.oneGamePractice,
         playing && styles.setPlaying,
+        jumpedTo && styles.jumpedTo,
       )}
       data-result={result ?? undefined}
     >
@@ -1340,8 +1387,14 @@ const SetGame = ({
   const practiceInTraining = usePracticeInTraining();
   const practicable = isPracticable(file);
   const renderLabel = renderLabelOf(render);
+  const { ref, jumpedTo } = useJumpedTo(file.fullPath);
   return (
-    <div className={clsx(styles.game, playing && styles.gamePlaying)} {...rowButton(onSelect)} data-part="game">
+    <div
+      ref={ref}
+      className={clsx(styles.game, playing && styles.gamePlaying, jumpedTo && styles.jumpedTo)}
+      {...rowButton(onSelect)}
+      data-part="game"
+    >
       <span className={styles.gameNumber}>G{number}</span>
       {picture ? <img className={styles.gameStage} src={picture} alt="" draggable={false} /> : <span />}
       <span className={styles.gameStageName}>{stage?.name ?? ReplayFileMessages.unknownStage()}</span>

@@ -1,14 +1,17 @@
 import type { ReplayFilter } from "@database/filters/types";
 import type { FileResult } from "@replays/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MatchHistoryItem } from "@/services/backend/types";
 
+import { useListView, useShowInReplays } from "./list_view";
 import { MatchHistoryPage } from "./match_history_page";
 
-const { services, listGames, fetchMatchHistory } = vi.hoisted(() => {
+const { services, listGames, fetchMatchHistory, navigate, showError } = vi.hoisted(() => {
+  const navigate = vi.fn();
+  const showError = vi.fn();
   const listGames = vi.fn();
   const fetchMatchHistory = vi.fn();
   const services = {
@@ -20,9 +23,9 @@ const { services, listGames, fetchMatchHistory } = vi.hoisted(() => {
     },
     backendService: { fetchMatchHistory, fetchOpponents: async () => [] },
     dolphinService: {},
-    notificationService: {},
+    notificationService: { showError },
   };
-  return { services, listGames, fetchMatchHistory };
+  return { services, listGames, fetchMatchHistory, navigate, showError };
 });
 vi.mock("@/services", () => ({ useServices: () => services }));
 vi.mock("@/lib/hooks/use_settings", () => {
@@ -39,7 +42,7 @@ vi.mock("@/lib/hooks/use_replays", () => ({
   useReplayPresenter: () => ({ selectFile: () => undefined }),
   useReplays: Object.assign(() => undefined, { setState: () => undefined }),
 }));
-vi.mock("react-router-dom", () => ({ useNavigate: () => () => undefined }));
+vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 vi.mock("@/lib/dolphin/use_dolphin_actions", () => ({ useDolphinActions: () => ({}) }));
 vi.mock("@/pages/replays/replay_browser/file_list/use_match_renders", () => ({ useMatchRenders: () => new Map() }));
 vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_playlist", () => ({
@@ -94,6 +97,10 @@ const keeps = (g: FileResult, f: ReplayFilter) => {
       return f.sessionIds.includes(g.game.sessionId ?? "") !== !!f.negate;
     case "player":
       return g.game.players.some((p) => !f.characterIds || f.characterIds.includes(p.characterId!));
+    case "fileName":
+      return f.fileNames.includes(g.fullPath.split("/").pop()!);
+    case "date":
+      return g.game.startTime! >= f.minDate! && g.game.startTime! < f.maxDateExclusive!;
     default:
       return true;
   }
@@ -126,6 +133,11 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
 describe("Replays' fighter filter", () => {
   it("lists the server's sets the fighter was played in, each whole, and all of them again on the X", async () => {
     const page = render(
@@ -153,4 +165,50 @@ describe("Replays' fighter filter", () => {
     await act(async () => void fireEvent.click(page.getByTestId("skins-fighter-clear")));
     await listed(60);
   }, 30_000);
+});
+
+describe("a highlight's Show in Replays", () => {
+  const showInReplays = async (path: string) => {
+    const { result } = renderHook(() => useShowInReplays());
+    await act(() => result.current(path));
+  };
+
+  it("lists the sets of the game's day with its own opened and the game in view, until the day is closed", async () => {
+    const scrolledTo: Element[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolledTo.push(this);
+    };
+    // (A filter left on the list would hide it.)
+    useListView.setState({ mode: "ranked", character: FOX });
+    // The oldest set of the day before the newest's: on the second page of that day's sets, and two pages down the list.
+    const start = (m: number) => new Date(games[m * 2].game.startTime!).toDateString();
+    const days = [...new Set(Array.from({ length: 60 }, (_, m) => start(m)))];
+    const ofDay = Array.from({ length: 60 }, (_, m) => m).filter((m) => start(m) === days[1]);
+    const target = ofDay[ofDay.length - 1];
+    await showInReplays(`C:/r/m${target} G2.brep`);
+    expect(navigate).toHaveBeenCalledWith("/main/replays/list");
+
+    const page = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MatchHistoryPage />
+      </QueryClientProvider>,
+    );
+    const rows = () => page.container.querySelectorAll("[data-result]").length;
+    await waitFor(() => expect(scrolledTo).toHaveLength(1), { timeout: 8000 });
+    await waitFor(() => expect(rows()).toBe(ofDay.length), { timeout: 8000 });
+    expect(ofDay.length).toBeGreaterThan(20);
+    // Its set alone is opened, and the second game is the one in view.
+    const lines = Array.from(page.container.querySelectorAll('[data-part="game"]'));
+    expect(lines).toHaveLength(2);
+    expect(scrolledTo[0]).toBe(lines[1]);
+
+    await act(async () => void fireEvent.click(page.getByTestId("CloseRoundedIcon")));
+    await waitFor(() => expect(rows()).toBe(60), { timeout: 8000 });
+  }, 30_000);
+
+  it("says so when the replay isn't here any more", async () => {
+    await showInReplays("C:/r/gone.brep");
+    expect(showError).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

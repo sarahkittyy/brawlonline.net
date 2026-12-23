@@ -33,6 +33,7 @@ import { ReplayPlayerSearch } from "@/components/player_search/replay_player_sea
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useReplayFilter } from "@/lib/hooks/use_replay_filter";
 import { useSetting } from "@/lib/hooks/use_settings";
+import { useShowInReplays } from "@/pages/match_history/list_view";
 import { favoriteKey, useFavoriteHighlights } from "@/pages/replays/replay_file_stats/highlights/favorites";
 import type { HighlightEntry } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
 import { comboOfManyName, HighlightRows } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
@@ -95,6 +96,7 @@ const rowHasPlayer = (e: HighlightEntry, who: Who) => {
 
 export const AllHighlightsPage = React.memo(() => {
   const { replayService } = useServices();
+  const showInReplays = useShowInReplays();
   const [detectionOff] = useSetting("disableHighlightDetection");
   const [clipOnLrz] = useSetting("clipOnLrz");
   const [clipHotkeys] = useSetting("clipHotkeys");
@@ -409,6 +411,7 @@ export const AllHighlightsPage = React.memo(() => {
             showDates={true}
             byDate={sort === "newest" && view !== "manual"}
             comboName={comboOfManyName}
+            onShowInReplays={(path) => void showInReplays(path)}
             headerBelow={
               <FiltersPanel
                 value={criteria}

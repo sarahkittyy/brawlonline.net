@@ -288,8 +288,13 @@
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.removable .row {
+.removable .row,
+.showable .row {
   padding-right: 110px;
+}
+
+.removable.showable .row {
+  padding-right: 142px;
 }
 
 .row:focus-visible {
@@ -311,6 +316,7 @@
    once starred. */
 .actions .star,
 .actions .remove,
+.actions .show,
 .actions .play {
   color: var(--text-dim);
   opacity: 0;
@@ -325,7 +331,8 @@
 }
 
 .actions .star:hover,
-.actions .remove:hover {
+.actions .remove:hover,
+.actions .show:hover {
   color: var(--off-white);
 }
 
@@ -417,6 +424,19 @@
   .row .pips {
     gap: 2px;
     margin-left: 0;
+  }
+
+  /* (No room kept for the button that shows it in Replays: it is over the names' end while the row is pointed at.) */
+  .showable .row {
+    padding-right: 78px;
+  }
+
+  .removable.showable .row {
+    padding-right: 110px;
+  }
+
+  .actions .show {
+    background: var(--raised);
   }
 }
 

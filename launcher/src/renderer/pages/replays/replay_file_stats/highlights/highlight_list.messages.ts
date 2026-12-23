@@ -35,6 +35,7 @@ export const HighlightListMessages = {
   favorite: () => "Add to favorites",
   unfavorite: () => "Remove from favorites",
   play: () => "Play",
+  showInReplays: () => "Show in Replays",
   comboMovie: () => "One combo movie",
   renderWithMusic: () => "Render (w/ Music)",
   renderNoMusic: () => "Render (No Music)",

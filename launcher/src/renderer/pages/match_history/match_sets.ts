@@ -62,6 +62,9 @@ export function gamesByMatch(games: readonly FileResult[]): Map<string, FileResu
  */
 const SPECTATED_NAME = "-__ ____ Spectated ";
 
+/** Whether a file is listed as a spectated game (SPECTATED_NAME). */
+export const isSpectatedFile = (fileName: string): boolean => /-.. .... Spectated /i.test(fileName);
+
 /**
  * The filters of the games here listed besides the server's sets (bug report #855): of no match in `known`, with every
  * player of `codes`, and spectated games alone (`spectated` true: the Spectated tab), none of them (false: the player's

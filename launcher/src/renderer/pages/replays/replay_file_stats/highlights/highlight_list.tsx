@@ -10,7 +10,7 @@
  * Replays > Highlights tab's, all of them). A row (docs/design/highlights.md §10) is the stage (rows of
  * many games), the players, and under them when in the game it plays and the game's stage and date;
  * at its end, shown when pointed at, selected or playing, the star (favorites.ts; always once
- * starred) and Play. Manual clips (the seek bar's, manual_clips.ts) come last (on the Highlights tab's
+ * starred) and Play; on the Highlights tab, before them, the one that shows its game in the Replays list. Manual clips (the seek bar's, manual_clips.ts) come last (on the Highlights tab's
  * Newest first, by date with the rest), each with a button that removes it.
  */
 import { gameOfBuild, gameStageInfo } from "@common/game_stages";
@@ -20,6 +20,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
 import CropIcon from "@mui/icons-material/Crop";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import HistoryIcon from "@mui/icons-material/History";
 import MovieIcon from "@mui/icons-material/Movie";
 import MusicOffIcon from "@mui/icons-material/MusicOff";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
@@ -166,6 +167,8 @@ type HighlightRowsProps = {
   /** Under the top bar, and staying with it where the window is tall enough (the Highlights tab's filters). */
   headerBelow?: React.ReactNode;
   comboName: (chosen: HighlightEntry[]) => string;
+  /** Rows of many games: shows a row's replay in the Replays list. */
+  onShowInReplays?: (path: string) => void;
 };
 
 export const HighlightRows = ({
@@ -180,6 +183,7 @@ export const HighlightRows = ({
   headerExtra,
   headerBelow,
   comboName,
+  onShowInReplays,
 }: HighlightRowsProps) => {
   const { dolphinService } = useServices();
   const { renderHighlights } = useDolphinActions(dolphinService);
@@ -439,7 +443,7 @@ export const HighlightRows = ({
                 <div
                   className={`${styles.rowBox} ${i === playing ? styles.playing : ""} ${
                     ticked.has(entry.key) ? styles.selected : ""
-                  } ${row.kind === "manual" ? styles.removable : ""}`}
+                  } ${row.kind === "manual" ? styles.removable : ""} ${onShowInReplays ? styles.showable : ""}`}
                 >
                   {/* The stage (rows of many games), the players, then when in the game it plays and the game's
                       stage and date (2026-11-15: a design pass, less cluttered). */}
@@ -488,6 +492,18 @@ export const HighlightRows = ({
                   {/* (Over the row, not in it: a button can't hold another.) A star shows when starred; the rest
                       when the row is pointed at, selected or playing. */}
                   <span className={styles.actions}>
+                    {onShowInReplays && (
+                      <Tooltip title={Messages.showInReplays()} arrow={true}>
+                        <IconButton
+                          size="small"
+                          className={styles.show}
+                          onClick={() => onShowInReplays(entry.path)}
+                          aria-label={Messages.showInReplays()}
+                        >
+                          <HistoryIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     <IconButton
                       size="small"
                       className={`${styles.star} ${favorite ? styles.starred : ""}`}
