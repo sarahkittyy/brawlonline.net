@@ -272,8 +272,11 @@
   background-color: #e5534b;
 }
 
-/* A page still in beta (nav_badges.tsx): right after its name, smaller than a count. */
+/* A page still in beta (nav_badges.tsx): right after its name, smaller than a count. The fonts draw a name's letters
+   about 1 px below the middle of its line, so the mark is moved down to be level with them. */
 .beta {
+  position: relative;
+  top: 1px;
   flex: none;
   margin-left: -5px;
   padding: 0 5px;
