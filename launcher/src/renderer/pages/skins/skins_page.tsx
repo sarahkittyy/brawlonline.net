@@ -26,6 +26,7 @@ import type { SkinsTab } from "./skins_store";
 import { useSkinsView } from "./skins_store";
 import { byEntry, sourceKey } from "./source_key";
 import { TexturePacks } from "./texture_packs";
+import { usePictureArt } from "./use_picture_art";
 import { useThumbnails } from "./use_thumbnails";
 
 const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
@@ -80,7 +81,19 @@ export const SkinsPage = () => {
 
   useListingProgressEvents();
   const { thumbs, want: wantThumbs } = useThumbnails();
-  const { pictures, want: wantPictures } = useSkinPictures();
+  const { pictures, want: wantPictures, again, showBefore } = useSkinPictures();
+  const art = usePictureArt({
+    onLibrary: apply,
+    onChanged: (sha256) => {
+      again(sha256);
+      const skin = have.get(sha256);
+      if (skin && isOn(skin, PPLUS.id)) {
+        setChanged((was) => new Set(was).add(changeKey(PPLUS.id, sha256)));
+      }
+    },
+    onReset: showBefore,
+    onError: failed,
+  });
   const want = useCallback(
     (inView: LibrarySkin[]) => {
       wantThumbs(inView.filter(skinUsable).map((s) => s.sha256));
@@ -290,6 +303,7 @@ export const SkinsPage = () => {
               builds={builds}
               disk={disk}
               shown={shown}
+              art={art}
               isChanged={isChanged}
               onOpen={({ sha256 }) => setDetail({ sha256 })}
               onToggle={(build, which, on) => void toggle(build, which, on)}
@@ -322,6 +336,7 @@ export const SkinsPage = () => {
             file={`${folder}/${open.sha256}.pac`}
             thumb={thumbs[open.sha256]}
             pictures={pictures[open.sha256]}
+            edit={art.edit(open)}
             builds={builds}
             isChanged={(build) => isChanged(build, open)}
             onBack={() => setDetail(null)}

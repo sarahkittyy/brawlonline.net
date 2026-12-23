@@ -1094,6 +1094,7 @@
 }
 
 .picture {
+  position: relative;
   display: grid;
   place-items: end center;
 }
@@ -1158,6 +1159,49 @@
 .default {
   opacity: 0.35;
 }
+
+/* Over the whole picture (a stock icon is small), above the tile's own button. */
+.pictureEdit,
+.pictureBusy {
+  position: absolute;
+  inset: -2px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.pictureEdit {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-standard);
+}
+
+.pictureEdit svg {
+  font-size: 18px;
+}
+
+.large .csp .pictureEdit svg,
+.large .bp .pictureEdit svg {
+  font-size: 26px;
+}
+
+.pictureEdit:hover,
+.pictureEdit:focus-visible,
+.pictureEdit[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.pictureEdit:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+}
+
 
 /* ---- a skin's own page (detail_frame.tsx) ---- */
 .detail {
@@ -1374,10 +1418,20 @@
 
 .portraits {
   display: flex;
+  flex-direction: column;
   padding: 14px 16px 0;
   border: 1px solid var(--line-soft);
   border-radius: 10px;
   background: var(--card);
+}
+
+/* Along the bottom of the pictures' card. */
+.generate {
+  height: 38px;
+  margin: 0 -16px !important;
+  border-top: 1px solid var(--line-soft) !important;
+  border-radius: 0 0 9px 9px !important;
+  text-transform: none !important;
 }
 
 .looking {

@@ -263,7 +263,7 @@ mod tests {
         fn launch_skin_preview_dolphin(&self, _: Option<CardOverlay>) -> Arc<dyn RenderDolphin> {
             unreachable!()
         }
-        fn launch_skin_thumbs_dolphin(&self, _: CardOverlay) -> Arc<dyn RenderDolphin> {
+        fn launch_skin_thumbs_dolphin(&self, _: CardOverlay, _: u32) -> Arc<dyn RenderDolphin> {
             unreachable!()
         }
         /// (So no thumbnail is made.)

@@ -58,6 +58,7 @@ const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
 }));
 
 let listingProgress: Parameters<SkinsApi["onListingProgress"]>[0] | null = null;
+let picturesMade: Parameters<SkinsApi["onPicturesMade"]>[0] | null = null;
 let thumbReady: ((sha256: string, url: string | null) => void) | null = null;
 
 const stub: Partial<SkinsApi> = {
@@ -104,6 +105,19 @@ const stub: Partial<SkinsApi> = {
   },
   async skinPictures(shas) {
     return Object.fromEntries(shas.map((s) => [s, PICTURES[s] ?? { csp: null, stc: null, bp: null }]));
+  },
+  async setPicture() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async resetPicture() {
+    return { skins: LIBRARY, folder: "C:/skins/library" };
+  },
+  async makePictures(wanted) {
+    wanted.forEach(({ sha256 }, i) => setTimeout(() => picturesMade?.(sha256, true), 2000 * (i + 1)));
+  },
+  onPicturesMade(handle) {
+    picturesMade = handle;
+    return () => undefined;
   },
   async disk() {
     return { skins: 27_400_000, cache: 41_000_000 };

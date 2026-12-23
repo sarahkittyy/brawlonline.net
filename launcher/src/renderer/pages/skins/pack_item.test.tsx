@@ -85,6 +85,7 @@ describe("a pack in Downloaded", () => {
         disk: async () => ({ skins: 0, cache: 0 }),
         thumbnails: async () => ({}),
         onThumbnail: () => () => undefined,
+        onPicturesMade: () => () => undefined,
         onListingProgress: () => () => undefined,
         skinPictures: async () => ({}),
         enableSkin,

@@ -44,4 +44,12 @@ export const SkinsPageMessages = {
   replaceCostume: () => "Replace a costume",
   // New (board card): an installed mod's Install button.
   uninstall: () => "Uninstall",
+  // New (card 2363): a skin's pictures.
+  edit: () => "Edit",
+  uploadOwn: () => "Upload your own",
+  autoGenerate: () => "Auto generate",
+  generateMissing: () => "Generate missing art",
+  // Reused: resetToDefault (settings), somethingWentWrong (not found page).
+  resetToDefault: () => "Reset to default",
+  somethingWentWrong: () => "Something went wrong.",
 };

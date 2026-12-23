@@ -3,6 +3,7 @@
 //! in a slot through an SD card overlay (the card is never written), and the Project+ HD textures.
 
 pub mod align;
+pub mod art;
 pub mod bring_in;
 pub mod build_online;
 pub mod brres_edit;
@@ -23,6 +24,8 @@ pub mod listing;
 pub mod looked;
 pub mod online;
 pub mod pack;
+pub mod portraits;
+pub mod posed_model;
 pub mod thumbnail_service;
 pub mod thumbnails;
 pub mod preview_replay;

@@ -1,3 +1,4 @@
+import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -10,6 +11,7 @@ import { Author, ModName } from "./credit";
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
 import { ClientSideMark, NextStartMark, OfflineMark, UnusableMark } from "./marks";
+import type { PictureEdit } from "./picture_menu";
 import { PlaceButton } from "./place_button";
 import { Portrait } from "./portrait";
 import { ReplacedCostume } from "./replaced_costume";
@@ -19,6 +21,7 @@ import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { pageOf } from "./source_key";
 import { useAboutMod } from "./use_about_mod";
+import { missingArt } from "./use_picture_art";
 import { splitName } from "./variant";
 import type { Still } from "./viewer";
 import { Viewer } from "./viewer";
@@ -32,6 +35,7 @@ type Props = {
   /** The game's picture of it: undefined while it is being made, null when it can't be. */
   thumb: string | null | undefined;
   pictures?: SkinPictures;
+  edit: PictureEdit;
   /** The other Brawl builds installed. */
   builds: BrawlBuild[];
   /** Whether a build's switch of it was changed since the game started. */
@@ -52,6 +56,7 @@ export const SkinDetails = ({
   file,
   thumb,
   pictures,
+  edit,
   builds,
   isChanged,
   onBack,
@@ -64,6 +69,14 @@ export const SkinDetails = ({
   const [previewing, setPreviewing] = useState(false);
   const ok = skinUsable(skin);
   const { mod, variant } = splitName(skin.name);
+  const missing = missingArt(skin).filter((kind) => !edit.making.includes(kind));
+  // (The game makes them: the live preview would keep it.)
+  const make: PictureEdit["onMake"] =
+    edit.onMake &&
+    ((kinds) => {
+      setPreviewing(false);
+      edit.onMake?.(kinds);
+    });
   const stills: Still[] = thumb ? [{ key: skin.sha256, small: thumb, full: thumb }] : [];
   return (
     <DetailFrame
@@ -98,7 +111,18 @@ export const SkinDetails = ({
         {skin.author && <Author name={skin.author} page={about?.authorPage} />}
       </div>
       <div className={styles.portraits}>
-        <SkinPictureRow pictures={pictures} large={true} />
+        <SkinPictureRow pictures={pictures} large={true} edit={{ ...edit, onMake: make }} />
+        {missing.length > 0 && (
+          <Button
+            size="small"
+            className={styles.generate}
+            startIcon={<AutoFixHighIcon />}
+            onClick={() => make?.(missing)}
+            data-testid="skin-generate"
+          >
+            {Messages.generateMissing()}
+          </Button>
+        )}
       </div>
       {ok && (
         <div className={styles.games}>

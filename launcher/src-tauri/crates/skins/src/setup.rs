@@ -27,8 +27,8 @@ pub trait SkinsDolphin: Send + Sync {
     /// The render Dolphin of a preview, reading the card through `overlay` when there is one.
     fn launch_skin_preview_dolphin(&self, overlay: Option<CardOverlay>) -> Arc<dyn RenderDolphin>;
     /// The render Dolphin making library skins' thumbnails (thumbnail_service.rs), reading the card
-    /// through `overlay`.
-    fn launch_skin_thumbs_dolphin(&self, overlay: CardOverlay) -> Arc<dyn RenderDolphin>;
+    /// through `overlay`, at the resolution pictures of `lines` need.
+    fn launch_skin_thumbs_dolphin(&self, overlay: CardOverlay, lines: u32) -> Arc<dyn RenderDolphin>;
     /// A render of the queue runs.
     fn render_busy(&self) -> bool;
     /// Settings' disc image and the DolphinTool that reads it (Project+ leaves some stock costumes
@@ -144,7 +144,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
             crate::library_setup::LibrarySetup {
                 user_data: std::path::PathBuf::from(&deps.user_data),
                 card: Arc::new(move || node_path::join(&[&d4.netplay_user_folder(), "Wii", "sd.raw"])),
-                launch_thumbs: Arc::new(move |overlay| d5.launch_skin_thumbs_dolphin(overlay)),
+                launch_thumbs: Arc::new(move |overlay, lines| d5.launch_skin_thumbs_dolphin(overlay, lines)),
                 render_busy: Arc::new(move || d6.render_busy() || p.is_live()),
                 disc: Arc::new(move || d7.disc()),
                 builds: deps.builds.clone(),

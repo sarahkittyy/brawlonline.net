@@ -1,4 +1,5 @@
 import { formatBytes } from "@common/disk_space";
+import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import CheckroomIcon from "@mui/icons-material/Checkroom";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
@@ -6,6 +7,7 @@ import GridViewIcon from "@mui/icons-material/GridView";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
@@ -23,6 +25,7 @@ import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
 import { PACK_FACES, PackItem } from "./pack_item";
 import type { PackLine, SkinPack } from "./packs";
 import { nameInPack, packLines } from "./packs";
+import type { PictureEdit } from "./picture_menu";
 import { PlaceButton } from "./place_button";
 import { ReplacedCostume } from "./replaced_costume";
 import { SearchBox } from "./search_box";
@@ -34,6 +37,8 @@ import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 import { useSkinsView } from "./skins_store";
 import { useOfflineOnly } from "./use_online";
+import type { PictureArt } from "./use_picture_art";
+import { missingArt } from "./use_picture_art";
 import { splitName } from "./variant";
 import { VirtualGrid } from "./virtual_grid";
 
@@ -58,6 +63,7 @@ type Props = {
   builds: BrawlBuild[];
   disk: SkinsDisk;
   shown: SkinsPictures;
+  art: PictureArt;
   isChanged: (build: string, skin: LibrarySkin) => boolean;
   onOpen: (skin: LibrarySkin) => void;
   onToggle: (build: string, skins: LibrarySkin[], on: boolean) => void;
@@ -79,6 +85,7 @@ export const Downloaded = ({
   builds,
   disk,
   shown,
+  art,
   isChanged,
   onOpen,
   onToggle,
@@ -147,6 +154,8 @@ export const Downloaded = ({
     ) : null;
   }
 
+  const making = listed.some((s) => art.making[s.sha256]);
+  const without = listed.filter((s) => !art.making[s.sha256] && missingArt(s).length > 0);
   const game = builds.find((b) => b.id === build);
   const packItem = (pack: SkinPack, open: boolean) => (
     <PackItem
@@ -176,6 +185,7 @@ export const Downloaded = ({
       full={turnOn([skin], skins, build) === "no"}
       thumb={shown.thumbs[skin.sha256]}
       pictures={shown.pictures[skin.sha256]}
+      edit={art.edit(skin)}
       changed={isChanged(build, skin)}
       onOpen={() => onOpen(skin)}
       onToggle={(on) => onToggle(build, [skin], on)}
@@ -193,6 +203,22 @@ export const Downloaded = ({
           <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="skins-build" />
         )}
         <span className={styles.spacer} />
+        {(making || without.length > 0) && (
+          <Tooltip title={Messages.generateMissing()}>
+            <span>
+              <IconButton
+                size="small"
+                className={styles.filterIcon}
+                aria-label={Messages.generateMissing()}
+                disabled={making}
+                onClick={() => art.makeMissing(without)}
+                data-testid="skins-generate"
+              >
+                {making ? <CircularProgress size={18} /> : <AutoFixHighIcon fontSize="small" />}
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
         {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}
         <ClearMenu skins={skins} disk={disk} onRemove={onRemove} onClearCache={onClearCache} />
         <div className={styles.seg}>
@@ -257,6 +283,7 @@ type ItemProps = {
   full: boolean;
   thumb: string | null | undefined;
   pictures?: SkinPictures;
+  edit: PictureEdit;
   changed: boolean;
   onOpen: () => void;
   onToggle: (on: boolean) => void;
@@ -276,6 +303,7 @@ const SkinItem = ({
   full,
   thumb,
   pictures,
+  edit,
   changed,
   onOpen,
   onToggle,
@@ -305,7 +333,7 @@ const SkinItem = ({
       <span className={styles.thumb}>
         <SkinThumb skin={skin} thumb={thumb} pictures={pictures} size={tiles ? 56 : 32} />
       </span>
-      <SkinPictureRow pictures={pictures} />
+      <SkinPictureRow pictures={pictures} edit={edit} />
       <span className={styles.itemName} title={skin.name}>
         <span>{mod}</span>
         {variant && <span className={styles.variant}>{variant}</span>}

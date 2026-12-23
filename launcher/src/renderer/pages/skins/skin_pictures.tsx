@@ -1,7 +1,9 @@
-import type { SkinPictures } from "@skins/types";
+import type { PictureKind, SkinPictures } from "@skins/types";
 import { clsx } from "clsx";
 import { useCallback, useRef, useState } from "react";
 
+import type { PictureEdit } from "./picture_menu";
+import { PictureMenu } from "./picture_menu";
 import styles from "./skins_page.module.css";
 
 const KINDS = ["csp", "bp", "stc"] as const;
@@ -24,14 +26,33 @@ export const useSkinPictures = (looked?: string) => {
     },
     [looked],
   );
-  return { pictures, want };
+  /** A skin has other pictures now. */
+  const again = useCallback(
+    (sha256: string) => {
+      asked.current.delete(sha256);
+      want([sha256]);
+    },
+    [want],
+  );
+  /** Shows what a reset of a skin's picture brings back, before it is done. */
+  const showBefore = useCallback(
+    (sha256: string, kind: PictureKind) =>
+      setPictures((was) => {
+        const of = was[sha256];
+        return of ? { ...was, [sha256]: { ...of, [kind]: of[kind]?.before ?? null } } : was;
+      }),
+    [],
+  );
+  return { pictures, want, again, showBefore };
 };
+
+type RowProps = { pictures?: SkinPictures; large?: boolean; edit?: PictureEdit };
 
 /**
  * What the game shows for a skin: its portrait on the character select screen, its battle portrait and its stock
- * icon. One the skin didn't come with is the default costume's, dimmed.
+ * icon. One the skin didn't come with is the default costume's, dimmed. With `edit`, each can be another.
  */
-export const SkinPictureRow = ({ pictures, large }: { pictures?: SkinPictures; large?: boolean }) => (
+export const SkinPictureRow = ({ pictures, large, edit }: RowProps) => (
   <div className={clsx(styles.pictures, large && styles.large)} data-testid="skin-pictures">
     {KINDS.map((kind) => {
       const picture = pictures?.[kind];
@@ -46,6 +67,7 @@ export const SkinPictureRow = ({ pictures, large }: { pictures?: SkinPictures; l
               data-testid={`skin-${kind}-${picture.own ? "own" : "default"}`}
             />
           )}
+          {picture && edit && <PictureMenu kind={kind} picture={picture} edit={edit} />}
         </span>
       );
     })}

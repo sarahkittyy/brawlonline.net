@@ -68,6 +68,10 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     onListingProgress: vi.fn(),
     removeSkins: vi.fn(),
     skinPictures: vi.fn(),
+    setPicture: vi.fn(),
+    resetPicture: vi.fn(),
+    makePictures: vi.fn(),
+    onPicturesMade: vi.fn(),
     disk: vi.fn(),
     clearCache: vi.fn(),
     lookAtListing: vi.fn(),
@@ -89,6 +93,7 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
 });
 
 let progressHandler: ((source: string, id: string, progress: number | null) => void) | null = null;
+let madeHandler: ((sha: string, made: boolean) => void) | null = null;
 let thumbHandler: ((sha: string, url: string | null) => void) | null = null;
 
 const fresh = useSkinsView.getState();
@@ -122,6 +127,13 @@ beforeEach(() => {
       shas.map((s) => [s, { csp: { url: "data:own", own: true }, stc: { url: "data:default", own: false }, bp: null }]),
     ),
   );
+  skins.setPicture.mockImplementation(async () => ({ skins: lib, folder: "C:/u/skins/library" }));
+  skins.resetPicture.mockImplementation(async () => ({ skins: lib, folder: "C:/u/skins/library" }));
+  skins.makePictures.mockImplementation(async () => undefined);
+  skins.onPicturesMade.mockImplementation((h: typeof madeHandler) => {
+    madeHandler = h;
+    return () => undefined;
+  });
   skins.builds.mockImplementation(async () => [{ id: "cobalt-x", name: "Cobalt X" }]);
   // (Costume 5 has another skeleton; a skin that is off would take costume 2.)
   skins.buildOnline.mockImplementation(async (build: string) =>
@@ -433,6 +445,89 @@ describe("SkinsPage", () => {
     expect(own.className).not.toMatch(/default/);
     expect(within(items()[0]).getByTestId("skin-stc-default").className).toMatch(/default/);
     expect(within(items()[0]).queryByTestId("skin-bp-own")).toBeNull();
+  });
+
+  it("gives a skin the player's own pictures, or makes the ones it came without", async () => {
+    library();
+    await waitFor(() => expect(items()).toHaveLength(2));
+    fireEvent.click(within(items()[0]).getByRole("button", { name: "Metal Mario" }));
+    const page = within(await screen.findByTestId("skin-details"));
+    await waitFor(() => expect(page.getByTestId("skin-csp-own")).toBeTruthy());
+
+    // One of the player's, from a file.
+    fireEvent.click(page.getByTestId("skin-stc-edit"));
+    expect(screen.queryByText("Reset to default")).toBeNull();
+    fireEvent.click(screen.getByText("Upload your own"));
+    skins.skinPictures.mockImplementation(async (shas: string[]) =>
+      Object.fromEntries(
+        shas.map((s) => [
+          s,
+          {
+            csp: null,
+            stc: { url: "data:mine", own: true, custom: true, before: { url: "data:default", own: false } },
+            bp: null,
+          },
+        ]),
+      ),
+    );
+    const file = new File(["png"], "icon.png");
+    fireEvent.change(page.getByTestId("skin-stc-input"), { target: { files: [file] } });
+    await waitFor(() => expect(skins.setPicture).toHaveBeenCalledWith(METAL.sha256, "stc", "C:/skins/icon.png"));
+    await waitFor(() => expect(page.getByTestId("skin-stc-own").getAttribute("src")).toBe("data:mine"));
+
+    // And off again: the one before shows at once, not when the launcher is done.
+    await waitFor(() => expect(page.queryByTestId("skin-stc-making")).toBeNull());
+    fireEvent.click(page.getByTestId("skin-stc-edit"));
+    let done = (_: unknown) => undefined as void;
+    skins.resetPicture.mockImplementationOnce(() => new Promise((resolve) => (done = resolve)));
+    fireEvent.click(screen.getByText("Reset to default"));
+    expect(skins.resetPicture).toHaveBeenCalledWith(METAL.sha256, "stc");
+    expect(page.getByTestId("skin-stc-default").getAttribute("src")).toBe("data:default");
+    await act(async () => done({ skins: [METAL, ODD], folder: "C:/u/skins/library" }));
+
+    // Made of the skin: the live preview, which would keep the game, closes.
+    fireEvent.click(page.getByText("Preview"));
+    await waitFor(() => expect(skins.preview).toHaveBeenCalled());
+    fireEvent.click(page.getByTestId("skin-stc-edit"));
+    fireEvent.click(screen.getByText("Auto generate"));
+    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }]);
+    await waitFor(() => expect(skins.stopPreview).toHaveBeenCalled());
+    expect(page.getByTestId("skin-stc-making")).toBeTruthy();
+    fireEvent.click(page.getByText("Generate missing art"));
+    expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["csp", "bp"] }]);
+    expect(page.queryByText("Generate missing art")).toBeNull();
+    const asked = skins.skinPictures.mock.calls.length;
+    await act(async () => madeHandler?.(METAL.sha256, true));
+    expect(page.queryByTestId("skin-stc-making")).toBeNull();
+    expect(skins.skinPictures.mock.calls.slice(asked)).toEqual([[[METAL.sha256], undefined]]);
+  });
+
+  it("makes the art missing from the skins listed, and says when it could not", async () => {
+    skins.library.mockImplementation(async () => ({
+      skins: [
+        METAL,
+        ODD,
+        skin({ sha256: "e".repeat(64), name: "Whole", hasCsp: true, hasStc: true, hasBp: true }),
+        skin({ sha256: "f".repeat(64), name: "Half", hasCsp: true, enabled: true }),
+      ],
+      folder: "C:/u/skins/library",
+    }));
+    library();
+    await waitFor(() => expect(items()).toHaveLength(4));
+    fireEvent.click(screen.getByTestId("skins-generate"));
+    // (The odd one can't be shown by the game.)
+    expect(skins.makePictures).toHaveBeenCalledWith([
+      { sha256: METAL.sha256, kinds: ["csp", "bp", "stc"] },
+      { sha256: "f".repeat(64), kinds: ["bp", "stc"] },
+    ]);
+    expect(screen.getByTestId<HTMLButtonElement>("skins-generate").disabled).toBe(true);
+    expect(screen.queryByTestId("skin-next-start")).toBeNull();
+    // One that is on has them from the next game start.
+    await act(async () => madeHandler?.("f".repeat(64), true));
+    await waitFor(() => expect(screen.getAllByTestId("skin-next-start")).toHaveLength(1));
+    await act(async () => madeHandler?.(METAL.sha256, false));
+    expect(screen.getByText("Something went wrong.")).toBeTruthy();
+    expect(screen.getByTestId<HTMLButtonElement>("skins-generate").disabled).toBe(false);
   });
 
   it("shows what is in a mod, checked, before it is installed", async () => {

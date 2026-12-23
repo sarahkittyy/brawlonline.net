@@ -120,11 +120,15 @@ export type Library = { skins: LibrarySkin[]; folder: string };
 
 export type ImportRefusal = { reason: "noCostume" } | { reason: "notACostume"; path: string; detail: string };
 
-/** A skin's picture (a data: URL). `own`: it came with the skin; else Project+'s of the costume it stands for. */
-export type SkinPicture = { url: string; own: boolean };
+/**
+ * A skin's picture (a data: URL). `own`: the skin's; else Project+'s of the costume it stands for. `custom`: the
+ * player put it there, uploaded or made of the skin; `before` is what a reset brings back.
+ */
+export type SkinPicture = { url: string; own: boolean; custom?: boolean; before?: SkinPicture | null };
 
 /** Its portrait on the character select screen, stock icon and battle portrait. */
-export type SkinPictures = Record<"csp" | "stc" | "bp", SkinPicture | null>;
+export type PictureKind = "csp" | "stc" | "bp";
+export type SkinPictures = Record<PictureKind, SkinPicture | null>;
 
 /** A mod looked at before it is installed (ppo-skins looked.rs): its skins as an install would have them. */
 export type LookedMod = { key: string; folder: string; result: ImportResult };
@@ -238,6 +242,14 @@ export type SkinsApi = {
   removeSkins(shas: string[]): Promise<Library>;
   /** The pictures of these skins, of the library or of a mod looked at (its `key`). */
   skinPictures(shas: string[], looked?: string): Promise<Record<string, SkinPictures>>;
+  /** Gives a skin a picture out of a file (PNG or JPEG). */
+  setPicture(sha256: string, kind: PictureKind, path: string): Promise<Library>;
+  /** Takes the player's picture off a skin: it has the one it came with again, or none. */
+  resetPicture(sha256: string, kind: PictureKind): Promise<Library>;
+  /** Makes these pictures of these skins, in the game; each skin's come to `onPicturesMade`. */
+  makePictures(wanted: { sha256: string; kinds: PictureKind[] }[]): Promise<void>;
+  /** A skin has the pictures asked for (`made` false: they could not be made). */
+  onPicturesMade(handle: (sha256: string, made: boolean) => void): () => void;
   disk(): Promise<SkinsDisk>;
   /** Deletes `SkinsDisk.cache`. */
   clearCache(): Promise<void>;

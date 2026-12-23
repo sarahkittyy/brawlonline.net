@@ -122,6 +122,11 @@ pub struct LibrarySkin {
     pub has_stc: bool,
     #[serde(default)]
     pub has_bp: bool,
+    /// The pictures the player gave it, by kind (art.rs), and when they last changed (milliseconds since 1970).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pictures_at: Option<u64>,
     /// Who made it, as its source credits them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
@@ -185,7 +190,7 @@ fn valid_sha(s: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -198,9 +203,16 @@ pub fn picture_suffix(kind: &str) -> Option<&'static str> {
         "csp" => Some("csp.png"),
         "stc" => Some("stc.png"),
         "bp" => Some("bp.png"),
+        // Its mod's own, while the player's is in its place (art.rs).
+        "csp.mod" => Some("csp.mod.png"),
+        "stc.mod" => Some("stc.mod.png"),
+        "bp.mod" => Some("bp.mod.png"),
         _ => None,
     }
 }
+
+/// The picture files a skin may have.
+const PICTURE_FILES: [&str; 6] = ["csp", "stc", "bp", "csp.mod", "stc.mod", "bp.mod"];
 
 /// Why an import added nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -453,6 +465,8 @@ impl Library {
                 has_csp: pictures[0],
                 has_stc: pictures[1],
                 has_bp: pictures[2],
+                custom: Vec::new(),
+                pictures_at: None,
                 checks,
                 author: None,
                 origin: Some(f.path.clone()),
@@ -611,7 +625,7 @@ impl Library {
             new.base_slot = base_slot;
             if new_sha != skin.sha256 {
                 std::fs::write(self.pac_path(&new_sha), &new_pac).map_err(|e| format!("Could not save the skin: {e}"))?;
-                for kind in ["csp", "stc", "bp"] {
+                for kind in PICTURE_FILES {
                     if let (Some(from), Some(to)) = (self.picture_path(&skin.sha256, kind), self.picture_path(&new_sha, kind)) {
                         let _ = std::fs::rename(from, to);
                     }
@@ -632,6 +646,12 @@ impl Library {
         }
         self.save()?;
         Ok(changed)
+    }
+
+    /// Changes a skin's entry.
+    pub(crate) fn change(&mut self, sha256: &str, how: impl FnOnce(&mut LibrarySkin)) -> Result<(), String> {
+        how(self.skins.iter_mut().find(|s| s.sha256 == sha256).ok_or("No such skin")?);
+        self.save()
     }
 
     /// Renames a skin.
@@ -655,7 +675,7 @@ impl Library {
         for skin in from.all().iter().filter(|s| shas.is_none_or(|w| w.contains(&s.sha256))) {
             if self.get(&skin.sha256).is_none() {
                 std::fs::copy(from.pac_path(&skin.sha256), self.pac_path(&skin.sha256)).map_err(|e| format!("Could not save the skin: {e}"))?;
-                for kind in ["csp", "stc", "bp"] {
+                for kind in PICTURE_FILES {
                     if let (Some(a), Some(b)) = (from.picture_path(&skin.sha256, kind), self.picture_path(&skin.sha256, kind)) {
                         let _ = std::fs::copy(a, b);
                     }
@@ -685,7 +705,7 @@ impl Library {
             return Ok(());
         }
         let _ = std::fs::remove_file(self.pac_path(sha256));
-        for kind in ["csp", "stc", "bp"] {
+        for kind in PICTURE_FILES {
             if let Some(p) = self.picture_path(sha256, kind) {
                 let _ = std::fs::remove_file(p);
             }

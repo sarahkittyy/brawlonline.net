@@ -313,9 +313,9 @@ impl DolphinManager {
     }
 
     /// The render Dolphin making library skins' thumbnails (ppo-skins thumbnail_service.rs): a skin
-    /// preview's at twice the game's resolution, reading the card through `overlay`.
-    pub fn launch_skin_thumbs_dolphin(&self, overlay: CardOverlay) -> Arc<dyn RenderDolphin> {
-        let key = RenderKey { release: None, music: false, play_anyway: true, resolution: 960 };
+    /// preview's at the resolution pictures of `lines` need, reading the card through `overlay`.
+    pub fn launch_skin_thumbs_dolphin(&self, overlay: CardOverlay, lines: u32) -> Arc<dyn RenderDolphin> {
+        let key = RenderKey { release: None, music: false, play_anyway: true, resolution: lines };
         Arc::new(RenderHandle { manager: self.weak(), key, preview: Some(SkinPreview { overlay: Some(overlay) }) })
     }
 

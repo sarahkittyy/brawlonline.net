@@ -21,6 +21,10 @@ import {
   ipc_skinsListingInstall,
   ipc_skinsListingLook,
   ipc_skinsListingProgressEvent,
+  ipc_skinsPictureReset,
+  ipc_skinsPictureSet,
+  ipc_skinsPicturesMadeEvent,
+  ipc_skinsPicturesMake,
   ipc_skinsPreview,
   ipc_skinsReplace,
   ipc_skinsReplaceSlots,
@@ -117,6 +121,23 @@ const skinsApi: SkinsApi = {
   async skinPictures(shas, looked) {
     const { result } = await ipc_skinsLibraryPictures.renderer!.trigger({ shas, looked });
     return result.pictures;
+  },
+  async setPicture(sha256, kind, path) {
+    const { result } = await ipc_skinsPictureSet.renderer!.trigger({ sha256, kind, path });
+    return result;
+  },
+  async resetPicture(sha256, kind) {
+    const { result } = await ipc_skinsPictureReset.renderer!.trigger({ sha256, kind });
+    return result;
+  },
+  async makePictures(wanted) {
+    await ipc_skinsPicturesMake.renderer!.trigger({ wanted });
+  },
+  onPicturesMade(handle) {
+    const { destroy } = ipc_skinsPicturesMadeEvent.renderer!.handle(async ({ sha256, made }) => {
+      handle(sha256, made);
+    });
+    return destroy;
   },
   async disk() {
     const { result } = await ipc_skinsDisk.renderer!.trigger({});

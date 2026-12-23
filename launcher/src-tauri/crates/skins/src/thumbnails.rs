@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 const RETURN: u8 = 0x01;
 
 /// The MDL0s of a BRRES at `at` of `buf`: their offsets.
-fn models(buf: &[u8], at: usize) -> Vec<usize> {
+pub(crate) fn models(buf: &[u8], at: usize) -> Vec<usize> {
     let Ok(root) = read_u16be(buf, (at + 0x0C) as i64) else { return Vec::new() };
     let root = (at + root as usize) as i64;
     let mut out = Vec::new();
@@ -169,111 +169,139 @@ const HUD_BOTTOM: f32 = 0.80;
 /// Fewer of the fighter's pixels than this: nothing usable was drawn.
 const MIN_PIXELS: usize = 300;
 
+/// The fighter keyed out of a live-view frame.
+pub(crate) struct Cut {
+    /// The frame, its colours premultiplied by the coverage: the key taken out of the blend.
+    pub image: Image,
+    /// The box of what is the fighter's (its corners, within).
+    pub area: Area,
+}
+
+pub(crate) type Area = (usize, usize, usize, usize);
+
+/// Keys the fighter out of a frame (RGBA, the background [`KEY`]). `None`: no fighter is in it. `one`: only its
+/// highest part of some size, and not what floats around it (a head drawn alone, over Charizard's tail flame).
+pub(crate) fn cut_out(frame: &Image, one: bool) -> Option<Cut> {
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let (top, bottom) = ((h as f32 * HUD_TOP) as usize, (h as f32 * HUD_BOTTOM) as usize);
+    let mut alpha = vec![0f32; w * h];
+    let mut rgba = vec![0u8; w * h * 4];
+    for i in top * w..bottom * w {
+        let p = &frame.rgba[i * 4..i * 4 + 3];
+        let d = (0..3).map(|c| (f32::from(p[c]) - f32::from(KEY[c])).powi(2)).sum::<f32>().sqrt();
+        let a = ((d - CLEAR) / (SOLID - CLEAR)).clamp(0.0, 1.0);
+        alpha[i] = a;
+        for c in 0..3 {
+            rgba[i * 4 + c] = (f32::from(p[c]) - (1.0 - a) * f32::from(KEY[c])).clamp(0.0, 255.0 * a).round() as u8;
+        }
+        rgba[i * 4 + 3] = (a * 255.0).round() as u8;
+    }
+    let parts = parts(&alpha, w, h);
+    let largest = parts.iter().map(Vec::len).max()?;
+    let least = if one { largest / 6 } else { largest.div_ceil(50) };
+    let mut kept: Vec<&Vec<usize>> = parts.iter().filter(|p| p.len() >= least).collect();
+    if one {
+        // (They come in the order of their first pixels, row by row.)
+        kept.truncate(1);
+    }
+    if kept.iter().map(|p| p.len()).sum::<usize>() < MIN_PIXELS {
+        return None;
+    }
+    let mut b = (usize::MAX, usize::MAX, 0, 0);
+    for (x, y) in kept.iter().flat_map(|p| p.iter()).map(|i| (i % w, i / w)) {
+        b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
+    }
+    if one {
+        // Its own pixels, and the soft edge around them.
+        let mut own = vec![false; w * h];
+        for (x, y) in kept[0].iter().map(|i| (i % w, i / w)) {
+            for ny in y.saturating_sub(1)..=(y + 1).min(h - 1) {
+                own[ny * w + x.saturating_sub(1)..=ny * w + (x + 1).min(w - 1)].fill(true);
+            }
+        }
+        for (p, _) in rgba.chunks_exact_mut(4).zip(own).filter(|(_, own)| !own) {
+            p.fill(0);
+        }
+    }
+    Some(Cut {
+        image: Image { width: frame.width, height: frame.height, rgba },
+        area: (b.0.saturating_sub(1), b.1.saturating_sub(1), (b.2 + 1).min(w - 1), (b.3 + 1).min(h - 1)),
+    })
+}
+
+/// Premultiplied colours made straight. An edge keeps none of the key's colour (red and blue both over green,
+/// magenta's spill).
+pub(crate) fn straight(img: &mut Image) {
+    for p in img.rgba.chunks_exact_mut(4) {
+        let a = p[3];
+        if a == 0 {
+            p.fill(0);
+            continue;
+        }
+        for c in &mut p[..3] {
+            *c = ((u32::from(*c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8;
+        }
+        if a < 255 {
+            let spill = p[0].min(p[2]).saturating_sub(p[1]);
+            p[0] -= spill;
+            p[2] -= spill;
+        }
+    }
+}
+
 /// The fighter keyed out of a live-view frame (RGBA, the background [`KEY`]): fitted into a
 /// [`THUMB_WIDTH`] x [`THUMB_HEIGHT`] picture with transparency, its feet at the bottom. `None`
 /// when no fighter is in it.
 pub fn key_frame(frame: &Image) -> Option<Image> {
-    let (w, h) = (frame.width as usize, frame.height as usize);
-    let (top, bottom) = ((h as f32 * HUD_TOP) as usize, (h as f32 * HUD_BOTTOM) as usize);
-    // Coverage (premultiplied colour: the key taken out of the blend) for each pixel.
-    let mut alpha = vec![0f32; w * h];
-    let mut colour = vec![[0f32; 3]; w * h];
-    for y in top..bottom {
-        for x in 0..w {
-            let i = y * w + x;
-            let p = &frame.rgba[i * 4..i * 4 + 3];
-            let d = (0..3).map(|c| (f32::from(p[c]) - f32::from(KEY[c])).powi(2)).sum::<f32>().sqrt();
-            let a = ((d - CLEAR) / (SOLID - CLEAR)).clamp(0.0, 1.0);
-            alpha[i] = a;
-            for c in 0..3 {
-                colour[i][c] = (f32::from(p[c]) - (1.0 - a) * f32::from(KEY[c])).clamp(0.0, 255.0 * a);
-            }
-        }
-    }
-    let (x0, y0, x1, y1) = fighter_box(&alpha, w, h)?;
+    let Cut { image, area: (x0, y0, x1, y1) } = cut_out(frame, false)?;
     // The box, premultiplied, scaled to fit, then straight alpha again.
     let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
-    let mut crop = Image { width: bw as u32, height: bh as u32, rgba: vec![0; bw * bh * 4] };
-    for y in 0..bh {
-        for x in 0..bw {
-            let i = (y0 + y) * w + x0 + x;
-            let o = (y * bw + x) * 4;
-            for (to, from) in crop.rgba[o..o + 3].iter_mut().zip(colour[i]) {
-                *to = from.round() as u8;
-            }
-            crop.rgba[o + 3] = (alpha[i] * 255.0).round() as u8;
-        }
-    }
+    let row = image.width as usize * 4;
+    let rgba = (y0..=y1).flat_map(|y| &image.rgba[y * row + x0 * 4..y * row + (x1 + 1) * 4]).copied().collect();
+    let crop = Image { width: bw as u32, height: bh as u32, rgba };
     let room = ((THUMB_WIDTH - 2 * MARGIN) as f32, (THUMB_HEIGHT - 2 * MARGIN) as f32);
     let scale = (room.0 / bw as f32).min(room.1 / bh as f32).min(2.0);
     let (sw, sh) = (((bw as f32 * scale).round() as u32).max(1), ((bh as f32 * scale).round() as u32).max(1));
-    let scaled = if scale < 0.5 { crop.resized(sw * 2, sh * 2).resized(sw, sh) } else { crop.resized(sw, sh) };
+    let mut scaled = if scale < 0.5 { crop.resized(sw * 2, sh * 2).resized(sw, sh) } else { crop.resized(sw, sh) };
+    straight(&mut scaled);
     let mut out = Image { width: THUMB_WIDTH, height: THUMB_HEIGHT, rgba: vec![0; (THUMB_WIDTH * THUMB_HEIGHT * 4) as usize] };
     let (ox, oy) = ((THUMB_WIDTH - sw) / 2, THUMB_HEIGHT - MARGIN - sh);
     for y in 0..sh {
-        for x in 0..sw {
-            let s = ((y * sw + x) * 4) as usize;
-            let o = (((oy + y) * THUMB_WIDTH + ox + x) * 4) as usize;
-            let a = scaled.rgba[s + 3];
-            if a == 0 {
-                continue;
-            }
-            let rgb = |c: usize| ((u32::from(scaled.rgba[s + c]) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8;
-            let mut rgb = [rgb(0), rgb(1), rgb(2)];
-            // An edge keeps none of the key's colour (red and blue both over green, magenta's spill).
-            if a < 255 {
-                let spill = rgb[0].min(rgb[2]).saturating_sub(rgb[1]);
-                rgb[0] -= spill;
-                rgb[2] -= spill;
-            }
-            out.rgba[o..o + 3].copy_from_slice(&rgb);
-            out.rgba[o + 3] = a;
-        }
+        let from = (y * sw * 4) as usize;
+        let to = (((oy + y) * THUMB_WIDTH + ox) * 4) as usize;
+        out.rgba[to..to + sw as usize * 4].copy_from_slice(&scaled.rgba[from..from + sw as usize * 4]);
     }
     Some(out)
 }
 
-/// The fighter's box in the coverage: every 8-connected part of it at least half covered that is
-/// not a speck (a 50th of the largest part: props apart from the body stay), with a pixel around.
-fn fighter_box(alpha: &[f32], w: usize, h: usize) -> Option<(usize, usize, usize, usize)> {
+/// The 8-connected parts of the coverage that are at least half covered. (The fighter is every part that is not a
+/// speck, a 50th of the largest: props apart from the body stay.)
+fn parts(alpha: &[f32], w: usize, h: usize) -> Vec<Vec<usize>> {
     let mut seen = vec![false; w * h];
-    let mut parts: Vec<(usize, (usize, usize, usize, usize))> = Vec::new();
-    let mut stack = Vec::new();
+    let mut parts = Vec::new();
     for start in 0..w * h {
         if seen[start] || alpha[start] < 0.5 {
             continue;
         }
         seen[start] = true;
-        stack.push(start);
-        let (mut n, mut b) = (0, (usize::MAX, usize::MAX, 0, 0));
-        while let Some(i) = stack.pop() {
+        let mut part = vec![start];
+        let mut next = 0;
+        while let Some(&i) = part.get(next) {
+            next += 1;
             let (x, y) = (i % w, i / w);
-            n += 1;
-            b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
-            for dy in -1i32..=1 {
-                for dx in -1i32..=1 {
-                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                    if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
-                        continue;
-                    }
-                    let j = ny as usize * w + nx as usize;
+            for ny in y.saturating_sub(1)..=(y + 1).min(h - 1) {
+                for nx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
+                    let j = ny * w + nx;
                     if !seen[j] && alpha[j] >= 0.5 {
                         seen[j] = true;
-                        stack.push(j);
+                        part.push(j);
                     }
                 }
             }
         }
-        parts.push((n, b));
+        parts.push(part);
     }
-    let largest = parts.iter().map(|p| p.0).max()?;
-    let total: usize = parts.iter().filter(|p| p.0 * 50 >= largest).map(|p| p.0).sum();
-    if total < MIN_PIXELS {
-        return None;
-    }
-    parts.iter().filter(|p| p.0 * 50 >= largest).map(|p| p.1).reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))).map(
-        |(x0, y0, x1, y1)| (x0.saturating_sub(1), y0.saturating_sub(1), (x1 + 1).min(w - 1), (y1 + 1).min(h - 1)),
-    )
+    parts
 }
 
 /// The thumbnails on disk: `<sha256>.png` each, the least recently used going first once they
@@ -455,6 +483,21 @@ mod tests {
         // Fitted: the taller side fills the room.
         let rows = (0..THUMB_HEIGHT).filter(|&y| at(THUMB_WIDTH / 2, y)[3] > 0).count() as u32;
         assert!(rows >= THUMB_HEIGHT - 2 * MARGIN - 4, "{rows}");
+    }
+
+    #[test]
+    fn one_part_is_the_highest_of_some_size() {
+        // A head, a larger flame lower down, and a speck above both.
+        let mut frame = frame_with(320, 240, (100, 70, 140, 110), [40, 200, 60]);
+        for (x0, y0, x1, y1) in [(200, 120, 260, 180), (110, 50, 114, 54)] {
+            for i in (y0..y1).flat_map(|y| (x0..x1).map(move |x| (y * 320 + x) * 4)) {
+                frame.rgba[i..i + 3].copy_from_slice(&[30, 30, 200]);
+            }
+        }
+        let cut = cut_out(&frame, true).unwrap();
+        assert_eq!(cut.area, (99, 69, 140, 110));
+        assert_eq!(cut.image.rgba[(150 * 320 + 230) * 4 + 3], 0, "the flame is gone");
+        assert!(cut_out(&frame, false).unwrap().area.2 > 250);
     }
 
     #[test]

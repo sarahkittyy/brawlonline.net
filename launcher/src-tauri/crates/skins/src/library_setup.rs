@@ -2,6 +2,7 @@
 //! (library.rs), the Install list (listing.rs), thumbnails (thumbnail_service.rs), and the card list
 //! a Dolphin starts with (`card_list`; card_list.rs), with Project+'s overlay (`play_overlay`).
 
+use crate::art::{picture_of, KINDS};
 use crate::build_online::online_in;
 use crate::card_list::{write_list, BuildCard, ListUse};
 use crate::checked::Checked;
@@ -18,9 +19,10 @@ use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_about, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::pack::DiscRead;
+use crate::portraits::portraits;
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
-use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
+use crate::thumbnail_service::{Photos, ThumbDeps, ThumbnailService};
 use base64::Engine;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry};
@@ -163,7 +165,7 @@ fn open_card(card: &Path) -> Result<Fat32Volume, String> {
 /// none yet, made at Play's start; those of skins no longer in the library go.
 fn library_pictures(library: &Library, dir: &Path) {
     for skin in library.all() {
-        if !skin.enabled || pictures::has(dir, &skin.sha256) {
+        if !skin.enabled || pictures::has(dir, &skin.sha256, skin.pictures_at) {
             continue;
         }
         let [csp, stc, bp] = library.pictures(&skin.sha256);
@@ -173,7 +175,8 @@ fn library_pictures(library: &Library, dir: &Path) {
                     LOG.warn(format!("Could not write a skin's pictures file: {e}"));
                 }
             }
-            Ok(None) => {}
+            // (Its last one was taken off.)
+            Ok(None) => pictures::remove(dir, &skin.sha256),
             Err(e) => LOG.warn(format!("No pictures file for a skin: {e}")),
         }
     }
@@ -333,6 +336,56 @@ struct PicturesPayload {
     /// A mod looked at (looked.rs), whose skins they are.
     #[serde(default)]
     looked: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PicturePayload {
+    sha256: String,
+    kind: String,
+    /// The picture's file.
+    #[serde(default)]
+    path: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MakePayload {
+    wanted: Vec<Asked>,
+}
+
+#[derive(Deserialize)]
+struct Asked {
+    sha256: String,
+    kinds: Vec<String>,
+}
+
+/// The kinds of picture asked to be made of each skin (its sha256).
+type Wanted = Arc<std::sync::Mutex<BTreeMap<String, std::collections::BTreeSet<String>>>>;
+
+/// Skins photographed: the pictures `wanted` of each go in the library, and the page is told.
+fn photos_taken(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events) -> Arc<dyn Fn(String, Option<Photos>) + Send + Sync> {
+    let (wanted, lock, user_data, events) = (wanted.clone(), lock.clone(), user_data.to_owned(), events.clone());
+    Arc::new(move |sha, photos| {
+        let kinds = wanted.lock().unwrap_or_else(|e| e.into_inner()).remove(&sha).unwrap_or_default();
+        let (lock, user_data, events) = (lock.clone(), user_data.clone(), events.clone());
+        tokio::spawn(async move {
+            let id = sha.clone();
+            let made = tokio::task::spawn_blocking(move || photos.as_ref().and_then(portraits)).await.ok().flatten();
+            let kept = match made {
+                Some(made) => {
+                    with_library(&lock, &user_data, move |lib| {
+                        let mut asked = KINDS.iter().zip(&made).filter(|(k, _)| kinds.contains(**k));
+                        asked.try_for_each(|(k, img)| lib.set_picture(&sha, k, img))
+                    })
+                    .await
+                }
+                None => Err(IpcError::new("nothing to make them of")),
+            };
+            if let Err(e) = &kept {
+                LOG.warn(format!("No pictures made of {id}: {}", e.message));
+            }
+            events.emit(SKINS_PICTURES_MADE, json!({ "sha256": id, "made": kept.is_ok() }));
+        });
+    })
 }
 
 fn png_url(png: &[u8]) -> String {
@@ -501,21 +554,28 @@ async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPay
     Ok((key, lib, result))
 }
 
-/// The pictures of `skins`, of the library `lib`: each its own, else Project+'s of the costume it stands for.
+/// The pictures of `skins`, of the library `lib`: each its own, else Project+'s of the costume it stands for. With
+/// one of the player's comes the one under it (`before`), which the page shows as soon as it is reset.
 fn pictures_json(lib: &Library, skins: &[LibrarySkin], stock: &StockPictures, card: &Path) -> Value {
-    let costumes: Vec<(u32, u32)> = skins.iter().filter(|s| !(s.has_csp && s.has_stc && s.has_bp)).map(|s| (s.kind, s.base_slot)).collect();
+    let costumes: Vec<(u32, u32)> = skins.iter().filter(|s| !(s.has_csp && s.has_stc && s.has_bp && s.custom.is_empty())).map(|s| (s.kind, s.base_slot)).collect();
     let stock = stock.of(card, &costumes);
     let mut out = serde_json::Map::new();
     for s in skins {
         let base = stock.get(&(s.kind, s.base_slot));
         let mut one = serde_json::Map::new();
         for (i, (kind, has)) in [("csp", s.has_csp), ("stc", s.has_stc), ("bp", s.has_bp)].into_iter().enumerate() {
-            let own = has.then(|| lib.picture_path(&s.sha256, kind).and_then(|p| std::fs::read(p).ok())).flatten();
-            one.insert(kind.into(), match (own, base.and_then(|b| b[i].as_ref())) {
+            let kept = |kind: &str| lib.picture_path(&s.sha256, kind).and_then(|p| std::fs::read(p).ok());
+            let or_stock = |own: Option<Vec<u8>>| match (own, base.and_then(|b| b[i].as_ref())) {
                 (Some(png), _) => json!({ "url": png_url(&png), "own": true }),
                 (None, Some(png)) => json!({ "url": png_url(png), "own": false }),
                 (None, None) => Value::Null,
-            });
+            };
+            let mut picture = or_stock(has.then(|| kept(kind)).flatten());
+            if s.custom.iter().any(|k| k == kind) && picture.is_object() {
+                picture["custom"] = json!(true);
+                picture["before"] = or_stock(kept(&format!("{kind}.mod")));
+            }
+            one.insert(kind.into(), picture);
         }
         out.insert(s.sha256.clone(), Value::Object(one));
     }
@@ -642,6 +702,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
     let lock: Lock = Arc::new(tokio::sync::Mutex::new(()));
     let user_data = deps.user_data.clone();
     let events_t = events.clone();
+    let wanted = Wanted::default();
     let thumbs = ThumbnailService::new(ThumbDeps {
         user_data: user_data.clone(),
         card: deps.card.clone(),
@@ -650,6 +711,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         on_ready: Arc::new(move |sha, png| {
             events_t.emit(SKINS_THUMB_READY, json!({ "sha256": sha, "url": png.as_deref().map(png_url) }));
         }),
+        on_photos: photos_taken(&wanted, &lock, &user_data, &events),
     });
 
     let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
@@ -821,6 +883,43 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_PICTURE_SET, move |PicturePayload { sha256, kind, path }| {
+        let (l, u, card) = (l.clone(), u.clone(), card());
+        async move {
+            with_library(&l, &u, move |lib| {
+                let file = std::fs::read(path.unwrap_or_default()).map_err(|e| format!("Could not read the picture: {e}"))?;
+                lib.set_picture(&sha256, &kind, &picture_of(&file, &kind)?)?;
+                Ok(skins_json(lib, &card))
+            })
+            .await
+        }
+    });
+
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_PICTURE_RESET, move |PicturePayload { sha256, kind, .. }| {
+        let (l, u, card) = (l.clone(), u.clone(), card());
+        async move {
+            with_library(&l, &u, move |lib| {
+                lib.reset_picture(&sha256, &kind)?;
+                Ok(skins_json(lib, &card))
+            })
+            .await
+        }
+    });
+
+    let t = thumbs.clone();
+    registry.handle(SKINS_PICTURES_MAKE, move |MakePayload { wanted: asked }| {
+        let shas: Vec<String> = asked.iter().map(|a| a.sha256.clone()).collect();
+        let mut all = wanted.lock().unwrap_or_else(|e| e.into_inner());
+        for Asked { sha256, kinds } in asked {
+            all.entry(sha256).or_default().extend(kinds);
+        }
+        drop(all);
+        t.photograph(&shas);
+        async move { Ok(ppo_ipc::Success::OK) }
+    });
+
     let t = thumbs.clone();
     registry.handle(SKINS_THUMBS, move |ThumbsPayload { shas }| {
         let t = t.clone();
@@ -911,6 +1010,49 @@ mod tests {
             v["progress"].clone()
         }).collect();
         assert_eq!(told, [json!(0.35), json!(0.7), json!(1.0)]);
+    }
+
+    /// A frame of the live view: a fighter on the key colour.
+    fn photo() -> crate::extra_slots::Image {
+        let (w, h) = (320, 240);
+        let inside = |i: u32| (130..190).contains(&(i % w)) && (60..180).contains(&(i / w));
+        let rgba = (0..w * h).flat_map(|i| if inside(i) { [20, 200, 40, 255] } else { [crate::thumbnails::KEY[0], crate::thumbnails::KEY[1], crate::thumbnails::KEY[2], 255] });
+        crate::extra_slots::Image { width: w, height: h, rgba: rgba.collect() }
+    }
+
+    #[tokio::test]
+    async fn a_photographed_skin_gets_the_pictures_asked_for_and_the_page_is_told() {
+        let dir = crate::online::testing::temp_dir("photos-taken");
+        let sha = "a".repeat(64);
+        ppo_common::fs_stat::create_dir_all(dir.join("skins").join("library")).unwrap();
+        let skin = json!({
+            "sha256": sha, "size": 1, "build": "pplus", "fighter": 11, "kind": 11, "baseSlot": 0, "enabled": true, "name": "Sans",
+            "source": { "kind": "file" }, "addedAt": 1, "checks": { "bones": "same", "unpacked": 1, "fits": true },
+        });
+        std::fs::write(dir.join("skins").join("library.json"), json!({ "v": 1, "skins": [skin] }).to_string()).unwrap();
+        let sent = ppo_ipc::RecordedEvents::new();
+        let (wanted, lock) = (Wanted::default(), Lock::default());
+        let taken = photos_taken(&wanted, &lock, &dir, &Events::new(sent.clone()));
+        let told = |sent: Arc<ppo_ipc::RecordedEvents>| async move {
+            for _ in 0..500 {
+                let got = sent.take();
+                if !got.is_empty() {
+                    return got;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            panic!("the page was told nothing");
+        };
+
+        wanted.lock().unwrap().insert(sha.clone(), ["bp", "stc"].map(String::from).into());
+        taken(sha.clone(), Some(Photos { body: vec![photo()], head: vec![] }));
+        assert_eq!(told(sent.clone()).await, [(SKINS_PICTURES_MADE.to_owned(), json!({ "sha256": sha, "made": true }))]);
+        let skin = open_library(&dir).get(&sha).unwrap().clone();
+        assert_eq!((skin.has_csp, skin.has_stc, skin.has_bp, skin.custom.len()), (false, true, true, 2));
+
+        taken(sha.clone(), None);
+        assert_eq!(told(sent).await[0].1["made"], json!(false));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

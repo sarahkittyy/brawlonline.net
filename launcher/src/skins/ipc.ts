@@ -12,6 +12,7 @@ import type {
   ListingSort,
   ListingSource,
   LookedMod,
+  PictureKind,
   ReplaceSlot,
   SkinPictures,
   SkinPreviewRequest,
@@ -103,6 +104,24 @@ export const ipc_skinsLibraryPictures = makeEndpoint.main(
   <{ pictures: Record<string, SkinPictures> }>_,
 );
 
+export const ipc_skinsPictureSet = makeEndpoint.main(
+  "skins_pictureSet",
+  <{ sha256: string; kind: PictureKind; path: string }>_,
+  <Library>_,
+);
+
+export const ipc_skinsPictureReset = makeEndpoint.main(
+  "skins_pictureReset",
+  <{ sha256: string; kind: PictureKind }>_,
+  <Library>_,
+);
+
+export const ipc_skinsPicturesMake = makeEndpoint.main(
+  "skins_picturesMake",
+  <{ wanted: { sha256: string; kinds: PictureKind[] }[] }>_,
+  <SuccessPayload>_,
+);
+
 export const ipc_skinsDisk = makeEndpoint.main("skins_disk", <EmptyPayload>_, <SkinsDisk>_);
 
 export const ipc_skinsClearCache = makeEndpoint.main("skins_clearCache", <EmptyPayload>_, <SuccessPayload>_);
@@ -144,6 +163,12 @@ export const ipc_skinsThumbs = makeEndpoint.main(
 export const ipc_skinsThumbReadyEvent = makeEndpoint.renderer(
   "skins_thumbReady",
   <{ sha256: string; url: string | null }>_,
+);
+
+/** The pictures asked for of a skin are made, or could not be. */
+export const ipc_skinsPicturesMadeEvent = makeEndpoint.renderer(
+  "skins_picturesMade",
+  <{ sha256: string; made: boolean }>_,
 );
 
 /** How much of an entry being looked at or installed is downloaded and checked (0..1; null: it failed). */

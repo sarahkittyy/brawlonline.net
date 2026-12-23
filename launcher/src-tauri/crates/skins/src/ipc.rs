@@ -51,6 +51,15 @@ pub const SKINS_LIBRARY_CLEAR: &str = "skins_libraryClear";
 /// a skin's portrait, stock icon and battle portrait; those it came without are Project+'s of the
 /// costume it stands for (`own` false). `looked`: of a mod looked at (its `key`), not the library's.
 pub const SKINS_LIBRARY_PICTURES: &str = "skins_libraryPictures";
+/// `{ sha256, kind, path }` → `{ skins, folder }`: a picture file as the skin's `kind` (csp, stc, bp; art.rs).
+pub const SKINS_PICTURE_SET: &str = "skins_pictureSet";
+/// `{ sha256, kind }` → `{ skins, folder }`: the player's picture off, its mod's back.
+pub const SKINS_PICTURE_RESET: &str = "skins_pictureReset";
+/// `{ wanted: { sha256, kinds }[] }` → `{ success: true }`: these pictures made of the skins, each skin's coming as
+/// SKINS_PICTURES_MADE.
+pub const SKINS_PICTURES_MAKE: &str = "skins_picturesMake";
+/// To the page: `{ sha256, made }` (false: they could not be).
+pub const SKINS_PICTURES_MADE: &str = "skins_picturesMade";
 /// `{}` → `{ skins, cache }`: bytes on disk of the library, and of what is made again when needed
 /// (thumbnails, mods looked at).
 pub const SKINS_DISK: &str = "skins_disk";

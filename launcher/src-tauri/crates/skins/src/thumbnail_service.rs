@@ -4,11 +4,17 @@
 //! standing still; each skin is picked in turn and the first picture after its swap is keyed into
 //! a PNG (thumbnails.rs). Thumbnails asked for last are made first (the page asks for the tiles
 //! it shows), a batch to one Dolphin start.
+//!
+//! The photographs a skin's missing pictures are made of (portraits.rs) are taken the same way, larger:
+//! the fighter turned towards the camera, then only its head (posed_model.rs).
 
 use crate::card_overlay::{write_card_overlay, CardFile};
 use crate::extra_slots::{overlay_files, place, read_fighter, SkinData, SlotRequest, PPLUS_ROOT};
 use crate::import::encode_png;
+use crate::extra_slots::Image;
 use crate::library::{on_some_cores, sha256_hex, ImportResult, Library, PPLUS};
+use crate::pack::packed_costume;
+use crate::posed_model::pose;
 use crate::preview_replay::{build_preview_replay, PreviewSetup, PREVIEW_LOOP_FROM, PREVIEW_STAGES};
 use crate::thumbnails::{blank_stage, decode_jpeg, key_frame, take_part, ThumbCache, CACHE_BYTES, KEY, THUMB_STAGE_FILES};
 use futures::FutureExt;
@@ -36,9 +42,21 @@ const PICK_TIMEOUT: Duration = Duration::from_secs(8);
 /// A pause in the picture this long is the swap's hold (core PreviewSwapStart): the next frame is
 /// the new fighter, standing.
 const HOLD: Duration = Duration::from_millis(250);
-/// The picture asked for: the fighter about 290 px tall at the render Dolphin's 2x.
-const VIEW_WIDTH: u32 = 1280;
-const VIEW_HEIGHT: u32 = 720;
+/// The picture asked for, a thumbnail's (the fighter about 290 px tall) and a photograph's.
+const THUMB_VIEW: (u32, u32) = (1280, 720);
+const PHOTO_VIEW: (u32, u32) = (1920, 1080);
+/// Frames a second of it: well over one to a [`HOLD`], and no more of a photograph's than can be read.
+const THUMB_FPS: u32 = 60;
+const PHOTO_FPS: u32 = 20;
+/// Skins photographed to one Dolphin start.
+const PHOTO_BATCH: usize = 8;
+/// Frames of each photograph, and how many of the view's from one to the next. A blink is in two of them at most
+/// (portraits.rs picks), and the last is taken before the game puts "P1" over the fighter: 0.55 s after a swap,
+/// for two seconds.
+const PHOTO_FRAMES: usize = 5;
+const PHOTO_APART: usize = 2;
+/// Less of the model than this being the head's is no head (Game & Watch, a model with other bones).
+const LEAST_HEAD: f32 = 0.02;
 /// Without chroma subsampling (LiveView: above 90), so the key's edge stays sharp.
 const VIEW_QUALITY: u32 = 95;
 
@@ -48,8 +66,16 @@ const BUSY_POLL: Duration = Duration::from_millis(500);
 /// What the match starts with: Mario, or Fox when the first skin is Mario's (gmCharacterKind).
 const WARM_UP: [u32; 2] = [0x00, 0x07];
 
-/// The render Dolphin for thumbnails, reading the card through `overlay`.
-pub type LaunchThumbs = Arc<dyn Fn(CardOverlay) -> Arc<dyn RenderDolphin> + Send + Sync>;
+/// The render Dolphin for thumbnails, reading the card through `overlay`, drawing at least so many lines.
+pub type LaunchThumbs = Arc<dyn Fn(CardOverlay, u32) -> Arc<dyn RenderDolphin> + Send + Sync>;
+
+/// A skin photographed for its pictures, on the key colour ([`KEY`]): a few frames of each, taken at the same
+/// times after it appeared.
+pub struct Photos {
+    pub body: Vec<Image>,
+    /// Only its head. Empty: the model has none to be told apart.
+    pub head: Vec<Image>,
+}
 
 pub struct ThumbDeps {
     /// `<userData>`.
@@ -61,14 +87,20 @@ pub struct ThumbDeps {
     pub busy: Arc<dyn Fn() -> bool + Send + Sync>,
     /// A thumbnail made (its PNG) or that could not be (`None`).
     pub on_ready: Arc<dyn Fn(String, Option<Vec<u8>>) + Send + Sync>,
+    /// A skin photographed ([`ThumbnailService::photograph`]), or that could not be.
+    pub on_photos: Arc<dyn Fn(String, Option<Photos>) + Send + Sync>,
 }
 
 pub struct ThumbnailService {
     deps: ThumbDeps,
     cache: ThumbCache,
     queue: Mutex<VecDeque<String>>,
+    /// Skins to photograph: before the thumbnails, the player waits for them.
+    photos: Mutex<VecDeque<String>>,
     /// Ones that could not be made (not asked again until the launcher starts again).
     failed: Mutex<std::collections::HashSet<String>>,
+    /// Ones whose picture did not come, to be tried once more ([`Self::try_again`]).
+    again: Mutex<std::collections::HashSet<String>>,
     running: AtomicBool,
     runs: AtomicU64,
 }
@@ -111,10 +143,19 @@ fn stage_files(vol: &Fat32Volume, dir: &Path) -> Result<Vec<CardFile>, String> {
     .collect()
 }
 
-/// One skin of a batch, placed on the card.
+/// What is taken of a skin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum View {
+    Thumb,
+    Body,
+    Head,
+}
+
+/// One picture of a batch, its costume placed on the card.
 #[derive(Debug, Clone)]
 struct Shot {
     sha256: String,
+    view: View,
     kind: u32,
     slot: u32,
     file_no: u32,
@@ -133,36 +174,63 @@ struct Told {
     made: usize,
 }
 
-/// The live view's frames as they come.
+/// The live view's frames as they come. Read on a task of their own: Dolphin hangs up on a viewer that takes
+/// nothing for a second (LiveView.cpp), and a skin's photographs take a while to decode.
 struct Frames {
-    stream: tokio::net::TcpStream,
-    buf: Vec<u8>,
+    from: tokio::sync::mpsc::UnboundedReceiver<(Instant, Vec<u8>)>,
+    /// No more come: Dolphin closed or hung up.
+    ended: bool,
 }
 
 impl Frames {
     async fn open(port: u64) -> Result<Frames, String> {
         let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port as u16)).await.map_err(|e| e.to_string())?;
         stream.write_all(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").await.map_err(|e| e.to_string())?;
-        Ok(Frames { stream, buf: Vec::new() })
+        let (to, from) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut buf = Vec::new();
+            let mut chunk = vec![0u8; 1 << 16];
+            loop {
+                let n = tokio::select! {
+                    n = stream.read(&mut chunk) => n.unwrap_or(0),
+                    () = to.closed() => return,
+                };
+                if n == 0 {
+                    return;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                while let Some(part) = take_part(&mut buf) {
+                    let _ = to.send((Instant::now(), part));
+                }
+            }
+        });
+        Ok(Frames { from, ended: false })
     }
 
     /// The next frame and when it came, or none by `deadline`.
     async fn next(&mut self, deadline: Instant) -> Option<(Instant, Vec<u8>)> {
-        loop {
-            if let Some(part) = take_part(&mut self.buf) {
-                return Some((Instant::now(), part));
-            }
-            let left = deadline.checked_duration_since(Instant::now())?;
-            let mut chunk = vec![0u8; 1 << 16];
-            match tokio::time::timeout(left, self.stream.read(&mut chunk)).await {
-                Ok(Ok(n)) if n > 0 => self.buf.extend_from_slice(&chunk[..n]),
-                _ => return None,
+        let left = deadline.checked_duration_since(Instant::now())?;
+        let frame = tokio::time::timeout(left, self.from.recv()).await.ok()?;
+        self.ended = frame.is_none();
+        frame
+    }
+
+    /// The next frames, [`PHOTO_APART`] apart; as many as come by `deadline`.
+    async fn some(&mut self, first: Vec<u8>, deadline: Instant) -> Vec<Vec<u8>> {
+        let mut out = vec![first];
+        for n in 1..=(PHOTO_FRAMES - 1) * PHOTO_APART {
+            let Some((_, frame)) = self.next(deadline).await else { break };
+            if n % PHOTO_APART == 0 {
+                out.push(frame);
             }
         }
+        out
     }
 
     /// The first frame after the picture's hold (a swap), from now.
     async fn after_hold(&mut self, deadline: Instant) -> Option<Vec<u8>> {
+        // (Frames of before are not looked at.)
+        while self.from.try_recv().is_ok() {}
         let mut last = Instant::now();
         loop {
             let (at, frame) = self.next(deadline).await?;
@@ -181,7 +249,9 @@ impl ThumbnailService {
             deps,
             cache,
             queue: Mutex::new(VecDeque::new()),
+            photos: Mutex::new(VecDeque::new()),
             failed: Mutex::new(Default::default()),
+            again: Mutex::new(Default::default()),
             running: AtomicBool::new(false),
             runs: AtomicU64::new(0),
         })
@@ -231,11 +301,33 @@ impl ThumbnailService {
                 q.push_front(sha);
             }
         }
-        if !self.queue.lock().unwrap().is_empty() && !self.running.swap(true, Ordering::SeqCst) {
+        self.start();
+        have
+    }
+
+    /// Photographs these skins, each coming through `on_photos`.
+    pub fn photograph(self: &Arc<Self>, shas: &[String]) {
+        {
+            let mut q = self.photos.lock().unwrap();
+            for sha in shas {
+                if !q.contains(sha) {
+                    q.push_back(sha.clone());
+                }
+            }
+        }
+        self.start();
+    }
+
+    /// Nothing is left to make.
+    fn idle(&self) -> bool {
+        self.queue.lock().unwrap().is_empty() && self.photos.lock().unwrap().is_empty()
+    }
+
+    fn start(self: &Arc<Self>) {
+        if !self.idle() && !self.running.swap(true, Ordering::SeqCst) {
             let me = self.clone();
             tokio::spawn(async move { me.work().await });
         }
-        have
     }
 
     async fn work(self: Arc<Self>) {
@@ -243,7 +335,7 @@ impl ThumbnailService {
             self.drain().await;
             self.running.store(false, Ordering::SeqCst);
             // (One asked for while it stopped.)
-            if self.queue.lock().unwrap().is_empty() || self.running.swap(true, Ordering::SeqCst) {
+            if self.idle() || self.running.swap(true, Ordering::SeqCst) {
                 return;
             }
         }
@@ -251,7 +343,7 @@ impl ThumbnailService {
 
     async fn drain(&self) {
         loop {
-            if self.queue.lock().unwrap().is_empty() {
+            if self.idle() {
                 break;
             }
             if (self.deps.busy)() {
@@ -260,28 +352,44 @@ impl ThumbnailService {
                 tokio::time::sleep(BUSY_POLL).await;
                 continue;
             }
-            let batch: Vec<String> = {
-                let mut q = self.queue.lock().unwrap();
-                let n = q.len().min(BATCH);
+            let take = |q: &Mutex<VecDeque<String>>, most: usize| -> Vec<String> {
+                let mut q = q.lock().unwrap();
+                let n = q.len().min(most);
                 q.drain(..n).collect()
             };
+            let batch = take(&self.photos, PHOTO_BATCH);
+            let photos = !batch.is_empty();
+            let batch = if photos { batch } else { take(&self.queue, BATCH) };
+            let queue = if photos { &self.photos } else { &self.queue };
             let started = Instant::now();
             let mut told = Told::default();
-            let result = self.render(&batch, &mut told, started).await;
-            LOG.info(format!("{} of {} thumbnails in {} ms", told.made, batch.len(), started.elapsed().as_millis()));
+            let result = self.render(&batch, photos, &mut told, started).await;
+            let what = if photos { "skins photographed" } else { "thumbnails" };
+            LOG.info(format!("{} of {} {what} in {} ms", told.made, batch.len(), started.elapsed().as_millis()));
             if let Err(err) = &result {
                 LOG.warn(format!("Thumbnails: {err}"));
             }
             let left: Vec<String> = batch.into_iter().filter(|s| !told.shas.contains(s)).collect();
+            let (again, left): (Vec<String>, Vec<String>) = match &result {
+                Ok(Done::All) => left.into_iter().partition(|s| self.again.lock().unwrap().contains(s)),
+                // (Dolphin closed before the match showed, say. The player asked for these.)
+                Err(_) if photos && !(self.deps.busy)() => left.into_iter().partition(|s| self.try_again(s)),
+                _ => (Vec::new(), left),
+            };
+            queue.lock().unwrap().extend(again);
             if matches!(result, Ok(Done::Stopped)) || (result.is_err() && (self.deps.busy)()) {
                 // (Another took the render Dolphin, or it closed at one of them: the rest again.)
-                let mut q = self.queue.lock().unwrap();
+                let mut q = queue.lock().unwrap();
                 for sha in left.into_iter().rev().filter(|s| !q.contains(s)).collect::<Vec<_>>() {
                     q.push_front(sha);
                 }
             } else {
                 for sha in left {
-                    self.tell(&mut told, sha, None);
+                    if photos {
+                        self.tell_photos(&mut told, sha, None);
+                    } else {
+                        self.tell(&mut told, sha, None);
+                    }
                 }
             }
         }
@@ -291,7 +399,20 @@ impl ThumbnailService {
     fn tell(&self, told: &mut Told, sha: String, png: Option<Vec<u8>>) {
         told.made += usize::from(png.is_some());
         told.shas.insert(sha.clone());
+        self.again.lock().unwrap().remove(&sha);
         (self.deps.on_ready)(sha, png);
+    }
+
+    fn tell_photos(&self, told: &mut Told, sha: String, photos: Option<Photos>) {
+        told.made += usize::from(photos.is_some());
+        told.shas.insert(sha.clone());
+        self.again.lock().unwrap().remove(&sha);
+        (self.deps.on_photos)(sha, photos);
+    }
+
+    /// Whether a skin whose picture did not come is tried once more, in another Dolphin.
+    fn try_again(&self, sha: &str) -> bool {
+        self.again.lock().unwrap().insert(sha.to_owned())
     }
 
     /// The game made no picture of a skin: not tried again until the launcher starts again. (A
@@ -301,8 +422,8 @@ impl ThumbnailService {
         self.tell(told, sha.to_owned(), None);
     }
 
-    /// Makes the thumbnails of `batch` in one Dolphin, each told as it is made.
-    async fn render(&self, batch: &[String], told: &mut Told, started: Instant) -> Result<Done, String> {
+    /// Makes the thumbnails (or `photos`: the photographs) of `batch` in one Dolphin, each told as it is made.
+    async fn render(&self, batch: &[String], photos: bool, told: &mut Told, started: Instant) -> Result<Done, String> {
         let card = (self.deps.card)();
         let user_data = self.deps.user_data.clone();
         let thumbs = self.cache.dir().to_path_buf();
@@ -323,14 +444,21 @@ impl ThumbnailService {
                     }
                 }
             }
-            let requests: Vec<SlotRequest> =
-                skins.iter().map(|s| SlotRequest { sha256: s.sha256.clone(), kind: s.kind, base_slot: s.base_slot }).collect();
+            let views: &[View] = if photos { &[View::Body, View::Head] } else { &[View::Thumb] };
+            let costumes = on_some_cores(&skins, |_, s| {
+                let Ok(pac) = std::fs::read(library.pac_path(&s.sha256)) else { return Vec::new() };
+                views.iter().filter_map(|&view| Some((view, costume_for(view, s.kind, &pac)?))).collect::<Vec<_>>()
+            });
+            let (requests, costumes): (Vec<SlotRequest>, Vec<(View, Vec<u8>)>) = skins
+                .iter()
+                .zip(costumes)
+                .flat_map(|(s, views)| views.into_iter().map(|v| (SlotRequest { sha256: s.sha256.clone(), kind: s.kind, base_slot: s.base_slot }, v)))
+                .unzip();
             let mut data = Vec::new();
             let mut shots = Vec::new();
-            for (sha, placed) in place(&fighters, &requests) {
+            for ((sha, placed), (view, pac)) in place(&fighters, &requests).into_iter().zip(costumes) {
                 let Ok(p) = placed else { continue };
-                let Ok(pac) = std::fs::read(library.pac_path(&sha)) else { continue };
-                shots.push(Shot { sha256: sha, kind: p.kind, slot: p.slot, file_no: p.file_no });
+                shots.push(Shot { sha256: sha, view, kind: p.kind, slot: p.slot, file_no: p.file_no });
                 data.push(SkinData { placement: p, pac, csp: None, stc: None, bp: None });
             }
             let mut files = overlay_files(&vol, PPLUS_ROOT, &fighters, &data)?;
@@ -339,11 +467,11 @@ impl ThumbnailService {
         })
         .await?;
         let Some(first) = shots.first().cloned() else { return Ok(Done::All) };
-        LOG.info(format!("The card's files for {} thumbnails in {} ms", shots.len(), started.elapsed().as_millis()));
+        LOG.info(format!("The card's files for {} pictures in {} ms", shots.len(), started.elapsed().as_millis()));
 
         let thumbs = self.cache.dir().to_path_buf();
         ppo_common::fs_stat::create_dir_all_async(&thumbs).await.map_err(|e| e.to_string())?;
-        let key = sha256_hex(shots.iter().map(|s| s.sha256.as_str()).collect::<Vec<_>>().join(",").as_bytes())[..24].to_owned();
+        let key = sha256_hex(shots.iter().map(|s| format!("{}{:?}", s.sha256, s.view)).collect::<Vec<_>>().join(",").as_bytes())[..24].to_owned();
         let out = thumbs.join("render.overlay");
         let files = Arc::new(files);
         let overlay = CardOverlay {
@@ -367,14 +495,15 @@ impl ThumbnailService {
         let replay_file = thumbs.join("thumbs.brep");
         tokio::fs::write(&replay_file, &replay).await.map_err(|e| e.to_string())?;
 
-        let dolphin = (self.deps.launch)(overlay);
+        let (width, height) = if photos { PHOTO_VIEW } else { THUMB_VIEW };
+        let dolphin = (self.deps.launch)(overlay, height);
         let command_id = format!("skins-thumbs-{}", self.runs.fetch_add(1, Ordering::SeqCst) + 1);
         let mut comm = Map::new();
         comm.insert("mode".into(), json!("normal"));
         comm.insert("replay".into(), json!(replay_file.to_string_lossy()));
         comm.insert("preview".into(), json!(true));
         comm.insert("previewLoop".into(), json!(PREVIEW_LOOP_FROM));
-        comm.insert("previewView".into(), json!({ "width": VIEW_WIDTH, "height": VIEW_HEIGHT, "fps": 60, "quality": VIEW_QUALITY }));
+        comm.insert("previewView".into(), json!({ "width": width, "height": height, "fps": if photos { PHOTO_FPS } else { THUMB_FPS }, "quality": VIEW_QUALITY }));
         comm.insert("previewKey".into(), json!(u32::from(KEY[0]) << 16 | u32::from(KEY[1]) << 8 | u32::from(KEY[2])));
         comm.insert("previewStill".into(), json!(true));
         comm.insert("previewFighter".into(), json!({ "port": 0, "kind": warm_up, "costume": 0 }));
@@ -417,7 +546,12 @@ impl ThumbnailService {
             tokio::time::sleep(Duration::from_millis(100)).await;
         };
         let mut frames = Frames::open(port).await?;
+        let mut body: Vec<Vec<u8>> = Vec::new();
+        let mut later: Option<&str> = None;
         for (i, shot) in shots.iter().enumerate() {
+            if later == Some(shot.sha256.as_str()) {
+                continue;
+            }
             if (self.deps.busy)() {
                 return Ok(Done::Stopped);
             }
@@ -433,10 +567,39 @@ impl ThumbnailService {
                 if (self.deps.busy)() {
                     return Ok(Done::Stopped);
                 }
-                self.fail(told, &shot.sha256);
-                LOG.warn(format!("No picture of {} (fighter {}, slot {})", &shot.sha256[..12], shot.kind, shot.slot));
+                LOG.warn(format!("No picture of {} (fighter {}, slot {}, {:?})", &shot.sha256[..12], shot.kind, shot.slot, shot.view));
+                // (A thumbnail that never came or closed the game is the skin's fault.)
+                let lost = frames.ended && dolphin.is_open();
+                if (lost || shot.view != View::Thumb) && self.try_again(&shot.sha256) {
+                    if frames.ended {
+                        return Ok(Done::Stopped);
+                    }
+                    body.clear();
+                    later = Some(&shot.sha256);
+                    continue;
+                }
+                match shot.view {
+                    View::Thumb => self.fail(told, &shot.sha256),
+                    View::Body => self.tell_photos(told, shot.sha256.clone(), None),
+                    View::Head => self.developed(told, shot, std::mem::take(&mut body), Vec::new()).await,
+                }
+                if frames.ended {
+                    return Ok(Done::Stopped);
+                }
                 continue;
             };
+            if shot.view != View::Thumb {
+                // (Without a body its head is of no use: told already.)
+                let mut head = frames.some(frame, deadline).await;
+                if shot.view == View::Body {
+                    body = std::mem::take(&mut head);
+                }
+                let last = shots.get(i + 1).is_none_or(|next| next.sha256 != shot.sha256);
+                if last && !told.shas.contains(&shot.sha256) {
+                    self.developed(told, shot, std::mem::take(&mut body), head).await;
+                }
+                continue;
+            }
             let png = blocking(move || {
                 let picture = decode_jpeg(&frame)?;
                 let thumb = key_frame(&picture).ok_or("no fighter in the picture")?;
@@ -455,6 +618,42 @@ impl ThumbnailService {
             }
         }
         Ok(Done::All)
+    }
+
+    /// A skin's photographs, decoded, told.
+    async fn developed(&self, told: &mut Told, shot: &Shot, body: Vec<Vec<u8>>, head: Vec<Vec<u8>>) {
+        let photos = blocking(move || {
+            let decoded = |frames: Vec<Vec<u8>>| frames.iter().map(|f| decode_jpeg(f)).collect::<Result<Vec<_>, _>>();
+            if body.is_empty() {
+                return Err("no picture".into());
+            }
+            Ok(Photos { body: decoded(body)?, head: decoded(head)? })
+        })
+        .await;
+        if let Err(err) = &photos {
+            LOG.warn(format!("Photographs of {}: {err}", &shot.sha256[..12]));
+        }
+        self.tell_photos(told, shot.sha256.clone(), photos.ok());
+    }
+}
+
+/// How far a fighter is turned towards the camera for a photograph, in degrees: the game's sees it from the side,
+/// and Marth and Roy (gmCharacterKind) stand with their backs to it.
+fn photo_turn(kind: u32) -> f32 {
+    match kind {
+        0x13 | 0x32 => -115.0,
+        0x02 | 0x28 => -65.0,
+        _ => -40.0,
+    }
+}
+
+/// The costume file the game draws for `view`. `None`: there is nothing to draw.
+fn costume_for(view: View, kind: u32, pac: &[u8]) -> Option<Vec<u8>> {
+    match view {
+        View::Thumb => Some(pac.to_vec()),
+        // (A model that can't be read is photographed as it is.)
+        View::Body => Some(pose(pac, photo_turn(kind), false).map_or_else(|_| pac.to_vec(), |p| packed_costume(&p.arc))),
+        View::Head => pose(pac, photo_turn(kind), true).ok().filter(|p| p.head >= LEAST_HEAD).map(|p| packed_costume(&p.arc)),
     }
 }
 
@@ -523,7 +722,7 @@ mod tests {
         let service = ThumbnailService::new(ThumbDeps {
             user_data: tmp.clone(),
             card: Arc::new(String::new),
-            launch: Arc::new(|_| unreachable!()),
+            launch: Arc::new(|_, _| unreachable!()),
             busy: Arc::new(move || b.load(Ordering::SeqCst)),
             // The preview opens once the second is made.
             on_ready: Arc::new(move |sha, png| {
@@ -531,8 +730,9 @@ mod tests {
                 r.push((sha, png.is_some()));
                 b2.store(r.len() == 2, Ordering::SeqCst);
             }),
+            on_photos: Arc::new(|_, _| unreachable!()),
         });
-        let shots: Vec<Shot> = (0..3u32).map(|n| Shot { sha256: format!("{n}").repeat(64), kind: 0, slot: n, file_no: n }).collect();
+        let shots: Vec<Shot> = (0..3u32).map(|n| Shot { sha256: format!("{n}").repeat(64), view: View::Thumb, kind: 0, slot: n, file_no: n }).collect();
         let mut told = Told::default();
         let done = service.shoot(&dolphin, Map::new(), "t", &shots, &mut told).await.unwrap();
         assert!(matches!(done, Done::Stopped));
@@ -541,5 +741,80 @@ mod tests {
         assert!(!told.shas.contains(&shots[2].sha256));
         assert!(!service.failed.lock().unwrap().contains(&shots[2].sha256));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn a_lost_picture_leaves_the_rest_for_another_dolphin_and_a_skin_is_tried_twice() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (picks, mut picked) = tokio::sync::mpsc::unbounded_channel();
+        let dolphin = Fake { port: listener.local_addr().unwrap().port(), picks };
+        tokio::spawn(async move {
+            // Each Dolphin shows one pick and hangs up at the next.
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                picked.recv().await;
+                picked.recv().await;
+                tokio::time::sleep(HOLD + Duration::from_millis(50)).await;
+                for _ in 0..=(PHOTO_FRAMES - 1) * PHOTO_APART {
+                    stream.write_all(&frame()).await.unwrap();
+                }
+                picked.recv().await;
+            }
+        });
+        let taken = Arc::new(Mutex::new(Vec::new()));
+        let t = taken.clone();
+        let service = ThumbnailService::new(ThumbDeps {
+            user_data: std::env::temp_dir(),
+            card: Arc::new(String::new),
+            launch: Arc::new(|_, _| unreachable!()),
+            busy: Arc::new(|| false),
+            on_ready: Arc::new(|_, _| unreachable!()),
+            on_photos: Arc::new(move |sha, photos| t.lock().unwrap().push((sha, photos.map(|p| (p.body.len(), p.head.len()))))),
+        });
+        let shot = |sha: &str, view| Shot { sha256: sha.repeat(64), view, kind: 0, slot: 0, file_no: 0 };
+        let shots = [shot("a", View::Body), shot("a", View::Head), shot("b", View::Body)];
+        for (from, told_of) in [(0, 0), (0, 1), (2, 1)] {
+            let mut told = Told::default();
+            let done = service.shoot(&dolphin, Map::new(), "t", &shots[from..], &mut told).await.unwrap();
+            assert_eq!(matches!(done, Done::Stopped), from == 0);
+            assert_eq!(told.shas.len(), told_of);
+        }
+        // (Its head never came: made of its body alone.)
+        assert_eq!(*taken.lock().unwrap(), [("a".repeat(64), Some((PHOTO_FRAMES, 0))), ("b".repeat(64), Some((PHOTO_FRAMES, 0)))]);
+    }
+
+    #[tokio::test]
+    async fn a_skin_is_told_with_the_frames_of_its_body_and_its_head() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (picks, mut picked) = tokio::sync::mpsc::unbounded_channel();
+        let dolphin = Fake { port: listener.local_addr().unwrap().port(), picks };
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            picked.recv().await;
+            while picked.recv().await.is_some() {
+                tokio::time::sleep(HOLD + Duration::from_millis(50)).await;
+                for _ in 0..=(PHOTO_FRAMES - 1) * PHOTO_APART {
+                    stream.write_all(&frame()).await.unwrap();
+                }
+            }
+        });
+        let taken = Arc::new(Mutex::new(Vec::new()));
+        let t = taken.clone();
+        let service = ThumbnailService::new(ThumbDeps {
+            user_data: std::env::temp_dir(),
+            card: Arc::new(String::new),
+            launch: Arc::new(|_, _| unreachable!()),
+            busy: Arc::new(|| false),
+            on_ready: Arc::new(|_, _| unreachable!()),
+            on_photos: Arc::new(move |sha, photos| t.lock().unwrap().push((sha, photos.map(|p| (p.body.len(), p.head.len()))))),
+        });
+        // (The second is all head: it has a body only.)
+        let shot = |sha: &str, view| Shot { sha256: sha.repeat(64), view, kind: 0, slot: 0, file_no: 0 };
+        let shots = [shot("a", View::Body), shot("a", View::Head), shot("b", View::Body)];
+        let mut told = Told::default();
+        service.shoot(&dolphin, Map::new(), "t", &shots, &mut told).await.unwrap();
+        let all = PHOTO_FRAMES;
+        assert_eq!(*taken.lock().unwrap(), [("a".repeat(64), Some((all, all))), ("b".repeat(64), Some((all, 0)))]);
+        assert_eq!(told.made, 2);
     }
 }

@@ -29,7 +29,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
 - `<userData>/skins/library/<sha256>.pac` is the costume as imported. This can be LZ77 0x10 or
   0x11, or a plain ARC. An uncompressed ARC loads fine from the card; this was checked in game.
   The SHA is of these bytes, which are the bytes the game loads.
-- Optional pictures: `<sha256>.csp.png`, `.stc.png` and `.bp.png`.
+- Optional pictures: `<sha256>.csp.png`, `.stc.png` and `.bp.png`. When the player gave the skin another (§5.1),
+  the mod's is kept beside it as `<sha256>.<kind>.mod.png`.
 - The manifest is `<userData>/skins/library.json`: `{ "v": 1, "skins": [LibrarySkin…] }`. If the
   manifest is damaged, it is moved aside to `library.json.bad` and the library starts empty.
 - `LibrarySkin` (camelCase) has these fields:
@@ -41,6 +42,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
   - `slot` and `fileNo`: set only while the skin is enabled, and local to this machine
   - `enabled`, `name`, `source` (`file` or `gamebanana` with mod id, file id and page), `addedAt`
   - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`
+  - `custom`: the kinds of picture the player gave it (`csp`, `stc`, `bp`); `picturesAt`: when one last changed
+    (milliseconds), so the pictures file for matches (§8) is made again
 - Importing (`import.rs`):
   - Reads zip archives (stored and deflated entries), checking each entry's CRC, and finds `Fit<Name>….pac`
     costumes.
@@ -80,6 +83,12 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
   Kirby's hat of the fighter (when the card has numbered hats), and the partner's costume (Sheik
   for Zelda and back, Zero Suit Samus, Wario-Man, Giga Bowser). The game waits for good on a file
   it can't open.
+  - **The model beside the body** (`Fit<Name>Etc<NN>.pac`: Peach's parasol and Toad, Link's hookshot; also
+    Ganondorf, Pit, Dedede, R.O.B. and Knuckles) is asked for by the costume's number or by the first of its ten,
+    so it is copied for both (`beside_body`). Until 2026-12-23 it was not, and a skin of these fighters never
+    finished loading.
+  - Two fighters that carry each other's files never get the same number: a Samus skin's copy for Zero Suit Samus
+    would otherwise overwrite a Zero Suit Samus skin (`place`, by folder).
 - The overlay also carries:
   - the CSP brres with one texture per new slot
   - `InfFace<n>.brres` (battle portrait)
@@ -247,6 +256,30 @@ removes its picture.
 The live view stays as the detail view. Clicking a picture starts it for that skin, and a close
 button stops it, so the 700 MB Dolphin runs only while someone is looking.
 
+### 5.1 A skin's own pictures: uploaded or made (`art.rs`, `portraits.rs`, `posed_model.rs`)
+
+Many skins come without a CSS portrait, stock icon or battle portrait. The player can give a skin one of their own,
+or have the launcher make it. Either is kept as the skin's picture (§2), so the game shows it from the next start,
+and Reset to default brings back the mod's, or none.
+
+- **Uploaded** (`skins_pictureSet`): a PNG or JPEG of up to 32 MB. One of the picture's shape fills it, an opaque one
+  of another shape is cut to its middle, and one with see-through parts is kept whole, standing on the bottom.
+- **Made** (`skins_picturesMake`, told by `skins_picturesMade`): the thumbnail Dolphin photographs the skin in
+  1920×1080, before any thumbnail that waits, 8 skins to a start.
+  - Two swaps for each skin (`posed_model.rs`): its body turned towards the camera, then only its head. The turn is
+    set on the model's `YRotN`, which is renamed with it: the animation finds bones by name and would undo it. For
+    the head, every triangle that isn't of the head's bones (`HeadN`, `Head1N`, else `NeckN`) becomes a point.
+  - Five frames of each, within the first 0.4 s: 0.55 s after a swap the game puts "P1" over the fighter. The frame
+    most like the others is used, which passes over a blink.
+  - `portraits.rs` makes the pictures out of these: the whole fighter; its head and shoulders, by the head's place;
+    and the head alone in a black line. Kirby, Jigglypuff and Meta Knight are all head: their icon and
+    battle portrait are the whole fighter.
+  - 7 s for the first skin, then about 3 s each. Checked on Project+'s own costume of every fighter
+    (`--example thumb_times` with a folder after its arguments).
+  - A skin whose picture doesn't come is tried once more, in another Dolphin. When the picture stream ends (Dolphin
+    closed, or hung up on a viewer that took nothing for a second), the skins left go on in another too.
+- Pictures are kept at twice the game's sizes: 256×320, 192×224 and 64×64.
+
 ## 6. The page (`pages/skins/skins_page.tsx`)
 
 Three tabs in one head, with Link and Import at its end (§4.4); files can also be dropped anywhere on the page.
@@ -292,6 +325,10 @@ beside the tabs says "Only you see it."
 - **A skin's pictures** (`skin_pictures.tsx`): its CSS portrait, stock icon and battle portrait. A picture the mod
   has shows as it is. For one it lacks, the costume's own picture shows dimmed: it is what the game shows
   (`stock_pictures.rs` reads it from the card).
+  - In the library each has a gear on hover or focus (`picture_menu.tsx`): Upload your own, Auto generate, and Reset
+    to default once it is the player's (§5.1), which shows at once (the page has the picture under it, `before`). While one is made it has a spinner (`use_picture_art.ts`).
+  - Generate missing art, on a skin's page and in Downloaded's toolbar (for the skins listed), makes the ones they
+    came without. It closes the live preview, which would keep the Dolphin.
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
   skins, or the cache (pictures and looked-at mods, both made again when needed).
 - **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns
@@ -485,6 +522,7 @@ companions (Kirby's hats, Sheik with Zelda, Nana) stay stock online.
   - the C8 pictures
   - blank-stage editing, including the nested packed ARC
   - keying and the cache
+  - pictures uploaded, made and reset, and the model with only its head
   - multipart reading
   - texture packs, mods looked at, and the costumes' own pictures
   - GameBanana parsing

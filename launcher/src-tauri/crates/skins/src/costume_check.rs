@@ -237,6 +237,7 @@ pub(crate) mod testing {
             let b = first_bone + i * bone_len;
             let e = group + 8 + (i + 1) * 16;
             put_i32be(&mut m, (b - group) as i32, e + 12);
+            put_i32be(&mut m, (name_offs[i] - group) as i32, e + 8);
             put_i32be(&mut m, name_offs[i] as i32 - b as i32, b + 8);
             put_i32be(&mut m, i as i32, b + 0x0C);
             put_f32be(&mut m, 1.0, b + 0x20);
