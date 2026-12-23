@@ -94,7 +94,9 @@ export const MusicPage = () => {
             testId="music-build"
           />
         )}
-        <SearchBox value={search} onChange={(text) => useMusic.setState({ search: text, stage: null, song: null })} />
+        <div className={styles.find}>
+          <SearchBox value={search} onChange={(text) => useMusic.setState({ search: text, stage: null, song: null })} />
+        </div>
         {tab === "install" && (
           <div className={pageStyles.seg}>
             <button type="button" aria-pressed={sort === "added"} onClick={() => setSort("added")}>
@@ -105,8 +107,7 @@ export const MusicPage = () => {
             </button>
           </div>
         )}
-        <span className={styles.grow} />
-        {state?.custom && (
+        {state?.custom && tab !== "install" && (
           <label className={styles.customSwitch} title={Messages.custom()}>
             <PersonIcon fontSize="small" />
             <Switch
@@ -117,26 +118,28 @@ export const MusicPage = () => {
             />
           </label>
         )}
-        <div className={styles.changes}>
-          <IconButton
-            size="small"
-            title={Messages.undo()}
-            aria-label={Messages.undo()}
-            disabled={!state?.undos}
-            onClick={undoMusic}
-          >
-            <UndoIcon fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            title={Messages.resetToDefault()}
-            aria-label={Messages.resetToDefault()}
-            disabled={!state || !Object.values(state.lists).some((l) => l.changed)}
-            onClick={() => setResetting(true)}
-          >
-            <RestartAltIcon fontSize="small" />
-          </IconButton>
-        </div>
+        {tab !== "install" && (
+          <div className={styles.changes}>
+            <IconButton
+              size="small"
+              title={Messages.undo()}
+              aria-label={Messages.undo()}
+              disabled={!state?.undos}
+              onClick={undoMusic}
+            >
+              <UndoIcon fontSize="small" />
+            </IconButton>
+            <IconButton
+              size="small"
+              title={Messages.resetToDefault()}
+              aria-label={Messages.resetToDefault()}
+              disabled={!state || !Object.values(state.lists).some((l) => l.changed)}
+              onClick={() => setResetting(true)}
+            >
+              <RestartAltIcon fontSize="small" />
+            </IconButton>
+          </div>
+        )}
       </div>
       {error && (
         <Alert severity="error" className={styles.error} onClose={() => setMusicError(null)}>

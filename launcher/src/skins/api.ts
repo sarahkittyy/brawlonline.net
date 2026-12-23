@@ -35,6 +35,7 @@ import {
   ipc_skinsTextureSet,
   ipc_skinsThumbReadyEvent,
   ipc_skinsThumbs,
+  ipc_skinsTurn,
 } from "./ipc";
 import type { SkinsApi } from "./types";
 
@@ -105,7 +106,7 @@ const skinsApi: SkinsApi = {
   },
   async buildOnline(build) {
     const { result } = await ipc_skinsBuildOnline.renderer!.trigger({ build });
-    return result.online;
+    return result;
   },
   async replaceSlots(sha256, build) {
     const { result } = await ipc_skinsReplaceSlots.renderer!.trigger({ sha256, build });
@@ -113,6 +114,10 @@ const skinsApi: SkinsApi = {
   },
   async replaceCostume(sha256, build, on, no) {
     const { result } = await ipc_skinsReplace.renderer!.trigger({ sha256, build, on, no });
+    return result;
+  },
+  async turnSkins(shas, build, on) {
+    const { result } = await ipc_skinsTurn.renderer!.trigger({ shas, build, on });
     return result;
   },
   async removeSkins(shas) {

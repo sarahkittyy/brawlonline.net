@@ -5,12 +5,15 @@ to the match.
   track, offline, with a second song so long that Project+'s card has no room for it: the game reads a
   larger card than the file. The match streams the song, its sound is the song's, and past the end of
   the file it goes on at its start. The card's file is not written.
-- test_only_the_owner_hears_it_online: an Unranked game where one player has it: their game plays it, the
-  other's plays the stage's own, and the confirmed frames agree.
+- test_only_the_owner_hears_it_online: an Unranked game where one player has it, and a skin on as well: their
+  game plays it and shows the skin, the other's plays the stage's own, and the confirmed frames agree.
 - test_an_own_song_on_a_mod: the menu's one track on a mod of P+ (PPHARNESS_MOD_FOLDER).
 
-The launcher's example `music_setup` (ppo-music) does the launcher's part: PPHARNESS_MUSIC_SETUP_TOOL, else
-cargo run.
+Either engine: with PPHARNESS_RECOMP the instances PPHARNESS_RECOMP_NAMES matches (music, mus-a, musmod) are
+EmissaryRecomp's, whose sound is its own dump (WIICOMPILED_AUDIO_DUMP).
+
+The launcher's examples `music_setup` (ppo-music) and `play_setup` (ppo-skins) do the launcher's part:
+PPHARNESS_MUSIC_SETUP_TOOL and PPHARNESS_PLAY_SETUP_TOOL, else cargo run.
 """
 
 from __future__ import annotations
@@ -30,10 +33,12 @@ import pytest
 from ppharness import brawl as B
 from ppharness.backend import OnlineBackend
 from ppharness.instance import DolphinInstance, InstanceConfig
-from ppharness.recomp import game_output
+from ppharness.recomp import RecompInstance, game_output
 
 from test_online_game import ROOT, _boot, _both, _peer_shown, online_set, ppom  # noqa: E402
 from test_online_unranked import _backend, _search_unranked  # noqa: E402
+from test_skin_online import SKIN_SOURCE, _play_setup, pick_slot, tag_path  # noqa: E402
+import fat32  # noqa: E402  (tools/sdcard)
 import patch_sd  # noqa: E402  (tools/sdcard, on the path from test_online_game)
 
 pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
@@ -79,7 +84,7 @@ def _streams(out: str) -> list[str]:
 
 
 def _heard(dump: Path, start: int, end: int) -> list[int]:
-    """The strongest frequency of each 0.1 s between two byte offsets of Dolphin's sound dump, where there is one."""
+    """The strongest frequency of each 0.1 s between two byte offsets of a sound dump, where there is one."""
     with open(dump, "rb") as f:
         f.seek(start - start % 4)
         pcm = np.frombuffer(f.read((end - start) // 4 * 4), "<i2").reshape(-1, 2).sum(axis=1).astype(float)
@@ -112,6 +117,8 @@ def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gp
     head = Path(overlay).read_bytes()[:24]
     assert head[:8] == b"BOSDOVL3" and int.from_bytes(head[16:24], "little") > size + (50 << 20)
 
+    if isinstance(inst, RecompInstance):
+        inst.env["WIICOMPILED_AUDIO_DUMP"] = str(tmp_path / "audio.raw")
     inst.launch()
     inst.connect()
     c: Any = inst.client
@@ -125,7 +132,8 @@ def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gp
     B.step(c, 60)
     mark = len(game_output(inst))
     B.start_match_local(c, {0: "mario", 1: "mario"}, stage="final_destination", stocks=4, minutes=3, force_rules=True)
-    dump = sorted((inst.user_dir / "Dump" / "Audio").glob("*dspdump.wav"))[-1]
+    dumps = [tmp_path / "audio.raw"] if isinstance(inst, RecompInstance) else sorted((inst.user_dir / "Dump" / "Audio").glob("*dspdump.wav"))
+    dump = dumps[-1]
     a = dump.stat().st_size
     # (The song's 8 s nearly three times over.)
     while dump.stat().st_size < a + 22 * RATE * 4:
@@ -159,11 +167,17 @@ def test_only_the_owner_hears_it_online(backend: OnlineBackend, dolphin: Callabl
     noise = np.random.default_rng(1).normal(0, 0.05, 50 * 60 * RATE).clip(-0.9, 0.9)
     long = _wav(tmp_path / "long.wav", noise)
 
+    skins: list[dict[str, Any]] = []
+
     def own(d: Path) -> None:
+        with open(d / "Wii" / "sd.raw", "rb") as f:
+            (tmp_path / "FitFox06.pac").write_bytes(fat32.Fat32(f).read_file(SKIN_SOURCE))
+        print(_play_setup(user_data, d / "Wii" / "sd.raw", d / "Online", tmp_path / "FitFox06.pac"))
         got = music_setup(user_data, d / "Online", "play", ("pplus", "Project+"), d / "Wii" / "sd.raw",
                           f"import:{_tones(tmp_path / 'tones.wav')}", f"import:{long}",
                           *_one_track("Smashville", "Dream_Land"), {"op": "add", "lists": ["Menu"], "key": "c:$2"})
         songs.append(got["songs"][0][0])
+        skins.extend(json.loads((d / "Online" / "skins.json").read_text())["own"])
 
     ua, ub = backend.create_user("musa", "MUSA"), backend.create_user("musb", "MUSB")
     cards = user_data / "skins" / "cards" / "play.json"
@@ -176,6 +190,7 @@ def test_only_the_owner_hears_it_online(backend: OnlineBackend, dolphin: Callabl
     for g in (a, b):
         B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
         ppom.allow_test_rules(g.c)
+    pick_slot(a, skins[0]["slot"])
     _search_unranked(a)
     _search_unranked(b)
     _peer_shown(a, ub)
@@ -185,6 +200,7 @@ def test_only_the_owner_hears_it_online(backend: OnlineBackend, dolphin: Callabl
     checks = rep["games"][0]["checksums"]
     print("checksums", checks)
     assert checks["mismatches"] == 0 and checks["compared"] > 300, checks
+    assert tag_path(a).endswith(f"/fox/FitFox${ppom.own_skin_hex(skins[0]['slot'])}.pac"), tag_path(a)
     streams = [_streams(game_output(g.inst)) for g in (a, b)]
     for g in (a, b):
         g.c.mm_cancel()

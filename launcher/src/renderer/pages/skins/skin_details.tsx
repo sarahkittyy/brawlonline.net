@@ -41,7 +41,7 @@ type Props = {
   /** Whether a build's switch of it was changed since the game started. */
   isChanged: (build: string) => boolean;
   onBack: () => void;
-  onToggle: (build: string, on: boolean) => void;
+  onToggle: (build: string, on: boolean) => Promise<void>;
   onReplace: (build: string, no: number) => void;
   /** Asks where it goes in Project+. */
   onPlace: () => void;

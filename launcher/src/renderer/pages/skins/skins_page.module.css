@@ -997,6 +997,11 @@
   gap: 2px;
 }
 
+/* Where a skin that is on goes, or a pack's arrow. */
+.itemPlace {
+  display: contents;
+}
+
 .remove {
   color: var(--text-dim) !important;
   opacity: 0;
@@ -1013,11 +1018,12 @@
   color: #f08a8a !important;
 }
 
+/* What a row has at its end is in columns, there or not: the same in every row, a pack's and its skins'. */
 .row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 8px 0 6px;
+  padding: 0 10px 0 8px;
 }
 
 .row .thumb {
@@ -1028,7 +1034,49 @@
 
 .row .itemName {
   flex: 1;
+  gap: 2px;
   font-size: 14px;
+}
+
+/* (Before the marks: between them and the rest it would leave a hole while it is hidden.) */
+.row .itemActions {
+  display: contents;
+}
+
+.row .remove {
+  z-index: 1;
+  order: 1;
+}
+
+.row .itemMarks {
+  flex: none;
+  order: 2;
+  display: grid;
+  grid-template-columns: 20px 20px;
+  justify-items: center;
+}
+
+.row .itemMarks > * {
+  grid-area: 1 / 2;
+}
+
+.row .itemMarks > .accent {
+  grid-area: 1 / 1;
+}
+
+.row .itemPlace {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  order: 3;
+  display: grid;
+  justify-items: end;
+  width: 46px;
+}
+
+.row .itemPlace ~ * {
+  z-index: 1;
+  order: 4;
 }
 
 /* ---- the skins of one download (pack_item.tsx) ---- */
@@ -1053,9 +1101,11 @@
   margin-left: -14px;
 }
 
+/* (As wide as a skin's picture and its game's, so the names after them start in one line.) */
 .row .faces {
   flex: none;
   gap: 2px;
+  width: 185px;
 }
 
 .row .faces .thumb {
@@ -1069,6 +1119,15 @@
   color: var(--text-secondary);
   pointer-events: none;
   transition: transform var(--dur-small) var(--ease-standard);
+}
+
+/* (What it is in lies over the button that opens the pack: a click on the arrow is for that one.) */
+.skinPack .itemActions {
+  pointer-events: none;
+}
+
+.skinPack .itemActions :is(button, input) {
+  pointer-events: auto;
 }
 
 .open[aria-expanded="true"] ~ .itemActions .packArrow {
@@ -1124,16 +1183,19 @@
   height: 28px;
 }
 
-.row .csp,
+.row .csp {
+  width: 37px;
+  height: 46px;
+}
+
 .row .bp {
-  width: auto;
+  width: 40px;
   height: 46px;
 }
 
 .row .csp img,
 .row .bp img {
-  width: auto;
-  height: 46px;
+  object-fit: contain;
 }
 
 .large {
@@ -1608,7 +1670,7 @@
 }
 
 /* ---- narrower ---- */
-@container (max-width: 1060px) {
+@container (max-width: 1190px) {
   .headMarkText {
     display: none;
   }
@@ -1616,7 +1678,7 @@
 
 /* The tabs under the title, once, before the row is too full: nothing in the head wraps by itself as it narrows, so the
    buttons stay where they are, with their words. */
-@container (min-width: 520.02px) and (max-width: 940px) {
+@container (min-width: 650.02px) and (max-width: 1070px) {
   .head {
     display: grid;
     grid-template-columns: auto auto 1fr auto;
@@ -1637,6 +1699,29 @@
   }
 }
 
+/* The filters stay on one line as the page narrows, then go on two. */
+@container (max-width: 860px) {
+  .buildSelect {
+    max-width: 160px;
+  }
+
+  .search {
+    flex-basis: 130px;
+  }
+}
+
+/* The search has the rest of the first row, and the other filters the second. */
+@container (max-width: 750px) {
+  .search {
+    flex-basis: calc(100% - 160px);
+    max-width: none;
+  }
+
+  .buildSelect {
+    max-width: 230px;
+  }
+}
+
 @container (max-width: 760px) {
   .picker {
     width: 150px;
@@ -1652,16 +1737,21 @@
   }
 }
 
-/* The search has the rest of the first row, and the other filters the second. */
 @container (max-width: 680px) {
   .headMark,
   .tab > svg {
     display: none;
   }
 
-  .search {
-    flex-basis: calc(100% - 160px);
-    max-width: none;
+  /* A row keeps room for its name: the skin and its stock icon. */
+  .row .csp,
+  .row .bp,
+  .row .faces .thumb:nth-child(n + 3) {
+    display: none;
+  }
+
+  .row .faces {
+    width: 96px;
   }
 
   .detailBody {
@@ -1683,7 +1773,11 @@
 }
 
 /* The tabs across the page. (The buttons have a line of their own where the title leaves them no room.) */
-@container (max-width: 520px) {
+@container (max-width: 650px) {
+  .headButtons {
+    flex-wrap: wrap;
+  }
+
   .tabs {
     order: 1;
     width: 100%;

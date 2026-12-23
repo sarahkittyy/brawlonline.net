@@ -26,6 +26,15 @@
   flex: 1;
 }
 
+.find {
+  flex: 1 1 110px;
+  min-width: 110px;
+}
+
+.find > div {
+  min-width: 0;
+}
+
 .changes {
   display: flex;
 }

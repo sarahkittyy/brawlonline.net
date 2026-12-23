@@ -1,12 +1,12 @@
 # Music tab: every stage's songs, their odds, and custom music
 
-Status: built 2026-12-22 on branch `music` (board card 2310), which is on top of `skins-client` (card 2305) and lands
-with it. Dolphin only: EmissaryRecomp has no card overlay yet (§5.4). The files reach the game through card 2305's SD
-card overlay (`docs/design/skins-library.md` §7.1); music adds no second way.
+Status: built 2026-12-22, on the Skins page as its Music tab since 2026-12-23 (board card 2310). It plays in Dolphin and
+in EmissaryRecomp. The files reach the game with the skins, in the same SD card overlay (`docs/design/skins-library.md`
+§7.1); music adds no second way.
 
-Code: `launcher/src-tauri/crates/music` (lists, songs, import, changes), `app/src/music_tab.rs` and `skin_cards.rs`,
-`launcher/src/renderer/pages/{cosmetics,music}`, `crates/skins/src/card_overlay.rs` and Dolphin's `SDCardStorage` (the
-larger card). Tests: the crate's own, `harness/tests/test_music.py`.
+Code: `launcher/src-tauri/crates/music` (lists, songs, import, changes), `app/src/{music_tab,skin_cards,song_player}.rs`,
+`crates/skins/src/{card_list,library_setup}.rs` (`PlayerFiles`: music on the card beside the skins) and `bring_in.rs` (the
+page's one import), `launcher/src/renderer/pages/music`. Tests: the crates' own, `harness/tests/test_music.py`.
 
 The first mockups and the measurements are not in git:
 - `run/design/music/music.html` (`?v=stages|stage|one|custom|song|install`; `render.sh` writes `out/*.png`), with
@@ -81,8 +81,13 @@ turning it on gives it a normal id.
 
 ## 2. The page
 
-Music is a tab of **Cosmetics**, the sidebar's page that was Skins: Skins | Music along the top. Inside it are three
-views: **Stages**, **Custom**, **Install**.
+Music is a tab of the **Skins** page: Install | Downloaded | Textures | Music. Inside it are three views: **Stages**,
+**Custom**, **Install**, with the page's own search and game picker (the game picked is the one Downloaded and Textures
+have too).
+
+The page's one **Import**, **Link** and drop take songs as well as skins and textures, and nobody is asked which it is:
+a song file, a GameBanana sound, or an archive or folder that has songs and no skin. From the Music tab, songs come first
+of what has both. A song brought in while a stage is open goes on that stage, else it opens in Custom.
 
 One colour means "yours" everywhere: amber, with the person icon the Skins page uses. Built-in songs are the theme
 colour.
@@ -155,13 +160,13 @@ stages it plays on. Clicking stages is the fast way to put one song on many.
 
 GameBanana's Sound section for Brawl, which has 295 entries: 190 are music and 105 are voices and effects, left out by their
 root category. All 190 have a preview MP3 in the listing (`_aPreviewMedia._aMetadata._sAudioUrl`), so a song can be
-played before it is installed. Link takes a pasted link, as for skins. Archives are read by `ppo-mod-pack` (zip, rar,
+played before it is installed. Archives are read by `ppo-mod-pack` (zip, rar,
 7z); every BRSTM or audio file in one becomes a custom song. One entry is 364 MB, over the 256 MB archive limit.
 
 ### 2.7 Words
 
-Approved: One track, Balance, Loop, Last stock. New since: Cosmetics, Undo, Just here, Everywhere, "Changes play from
-the next game start.", and the errors in `crates/music`. The rest are the launcher's or the skins branch's own. Song
+Approved: One track, Balance, Loop, Last stock. New since: Music, "Only you hear it.", Undo, Just here, Everywhere, "Changes play from
+the next game start.", and the errors in `crates/music`. The rest are the launcher's own. Song
 names are data.
 
 ## 3. Importing music
@@ -220,7 +225,7 @@ odds, and it is shown as their changes.
 
 ### 5.1 The overlay
 
-One layer for skins and music, card 2305's: an overlay that Dolphin puts over the card at boot, one per build's card.
+One layer for skins and music: an overlay that Dolphin or EmissaryRecomp puts over the card at boot, one per build's card.
 Music gives it the changed `.tlst` files (a few KB) and its songs, whose bytes are read from the library as the game
 streams them. **The card's file is never written**, so its hash stays the same.
 
@@ -228,7 +233,7 @@ The other ways were compared:
 
 | Way | Why not |
 | --- | --- |
-| Dolphin's texture folder, EmissaryRecomp's textures folder | They repaint a texture as the game draws it. Nothing in them is ever looked up for a sound. (They stay the way to add textures, `skins-library.md` §7.3.) |
+| The texture folders | They repaint a texture as the game draws it. Nothing in them is ever looked up for a sound. (They stay the way to add textures, `skins-library.md` §7.3.) |
 | Riivolution-style disc patches | They cover the disc's files. The songs and lists of these builds are on the SD card. |
 | Writing the songs on the card | The hash changes, so the player can't host a room of that game without everyone downloading the card; P+ has 50 MB free; a P+ update replaces the card and the songs with it. |
 
@@ -246,30 +251,34 @@ launcher has changed, they last until the game is closed.
 
 ### 5.2 Room: a larger card for the game alone
 
-The cards are nearly full: P+ has 50 MB free (23 minutes of music), Cobalt X 85, REX 190, Combo Mode 243, Raturdays 7.8,
-vBrawl 8.4. The songs replaced can't make room either, because the card's file is not written.
+The cards are nearly full: P+ has 47 MB free (20 minutes of music). The songs replaced can't make room either, because
+the card's file is not written.
 
-So the overlay (version 3) can show the game a **larger card than the file**. A FAT32 card has its file table twice.
-The game's gets one table, twice as long, in the same place: nothing on the card moves, and it can hold up to twice as
-much. Dolphin reads zeros past the end of the file where the overlay has nothing.
+So the game sees a **card 1 GB larger than the file** (`skins-library.md` §7.1), with the skins and the music on it. It
+costs no disk space beyond the songs.
 
-- P+'s 2 GB card can take about 2 GB more, about 15 hours of music. It costs no disk space beyond the songs.
-- It is made larger only when the files don't fit with 64 MB left for the game's own saves, and by what is needed.
-- **Plugin updates** write the real card, whose free space is untouched. **Skins** use the same larger card, so they have
-  more room than before, not less.
-- What the game saves goes back to the real card's free space.
-- A song past even that is refused as it is added: "There is no room for this song on the game's SD card."
-- If the overlay can't be made with the music, the game starts without it, and the launcher logs why.
+- **Skins come first.** Songs can take what is free on the larger card less 256 MB. All the skins that can be on at once
+  (64) take some 200 MB, so music never pushes one out. On P+ that leaves about 800 MB, or 6 hours of songs. (On a card
+  that can't be made that much larger, songs can take half of what is free.)
+- **Plugin updates** write the real card, whose free space is untouched. What the game saves goes back there too.
+- A song past the limit is refused as it is put on a list: "There is no room for this song on the game's SD card."
+- If the overlay can't be made with the music, the game starts with the skins alone, and the launcher logs why.
 
 ### 5.3 Someone who only replaces songs
 
-Every one of P+'s 304 songs replaced by a 4-minute one is 2.7 GB, which is over the limit; 220 of them fit. Before that
-nobody sees anything about room.
+A 3-minute song is about 7 MB, so some 120 full-length ones fit in one game. Before that nobody sees anything about room.
+Songs in Custom that are on no list take none.
 
 ### 5.4 EmissaryRecomp
 
-It has no overlay; skins need it as well. Its card code (`sd_card.cpp`) already serves ranges of the card from files on
-the PC when it builds a card from a folder, so it has to read the overlay's file, not a new mechanism.
+It reads the same overlays from its own list of cards (`<list>.cards.txt`), and streams a song from the library's file as
+Dolphin does. Nothing in it is there for music alone.
+
+### 5.5 Playing songs in the page
+
+On Windows the launcher's own process plays them (`song_player.rs`), as it does its notification sounds: a song the page
+plays is WebView2's in the volume mixer, whose volume there is lost with each of its updates. Elsewhere the page plays
+them. Both loop at the sample, as the game does.
 
 ## 6. Which games
 
@@ -286,9 +295,8 @@ the PC when it builds a card from a folder, so it has to read the overlay's file
 
 ## 7. Later
 
-1. EmissaryRecomp's overlay, with skins.
-2. Custom songs in vBrawl, standing in for a disc song's file on every stage that has it.
-3. Finding loops, victory themes by fighter, sharing a set of changes.
+1. Custom songs in vBrawl, standing in for a disc song's file on every stage that has it.
+2. Finding loops, victory themes by fighter, sharing a set of changes.
 
 ## 8. Decided
 

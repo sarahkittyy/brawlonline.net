@@ -35,6 +35,7 @@ export const ImportButton = ({ onAdded }: { onAdded?: (ids: string[]) => void })
     <>
       <Button
         size="small"
+        variant="outlined"
         startIcon={<UploadFileOutlinedIcon />}
         disabled={busy}
         onClick={() => input.current?.click()}

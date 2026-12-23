@@ -3,7 +3,7 @@
 //! a Dolphin starts with (`card_list`; card_list.rs), with Project+'s overlay (`play_overlay`).
 
 use crate::art::{picture_of, KINDS};
-use crate::build_online::online_in;
+use crate::build_online::{online_in, slots_in, turn_on};
 use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles};
 use crate::checked::Checked;
 use crate::card_overlay::{play_room, write_play_overlay, CardFile};
@@ -299,6 +299,13 @@ struct BuildPayload {
 struct ReplaceSlotsPayload {
     sha256: String,
     build: String,
+}
+
+#[derive(Deserialize)]
+struct TurnPayload {
+    shas: Vec<String>,
+    build: String,
+    on: bool,
 }
 
 #[derive(Deserialize)]
@@ -778,11 +785,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         async move {
             let build = build?;
             // (Without the library's turn: it only reads, and a switch isn't kept waiting.)
-            let online = tokio::task::spawn_blocking(move || online_in(&Library::open(&u), &build, disc_of_settings().as_ref()))
-                .await
-                .map_err(|e| IpcError::new(e.to_string()))?
-                .map_err(IpcError::new)?;
-            Ok(json!({ "online": online }))
+            tokio::task::spawn_blocking(move || {
+                let lib = Library::open(&u);
+                let slots = slots_in(&lib, &build, disc_of_settings().as_ref())?;
+                let places: BTreeMap<&String, usize> = slots.iter().map(|(sha, of)| (sha, of.len())).collect();
+                Ok(json!({ "online": online_in(&lib, &build.id, &slots), "places": places }))
+            })
+            .await
+            .map_err(|e| IpcError::new(e.to_string()))?
+            .map_err(|e: String| IpcError::new(e))
         }
     });
 
@@ -799,6 +810,36 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             let build = build?;
             let slots = with_library(&l, &u, move |lib| replace_slots(lib, &build, &sha256)).await?.0;
             Ok(json!({ "slots": slots }))
+        }
+    });
+
+    let (l, u, of, card) = (lock.clone(), user_data.clone(), build_of.clone(), deps.card.clone());
+    registry.handle(SKINS_TURN, move |TurnPayload { shas, build, on }| {
+        let pplus = build == PPLUS;
+        let (l, u, build, card) = (l.clone(), u.clone(), of(&build), card());
+        async move {
+            if pplus {
+                return with_library(&l, &u, move |lib| {
+                    for sha in &shas {
+                        if !on || lib.extra_room(Path::new(&card)).get(sha) != Some(&0) {
+                            lib.set_enabled(sha, on)?;
+                        }
+                    }
+                    Ok(skins_json(lib, &card))
+                })
+                .await;
+            }
+            let build = build?;
+            with_library(&l, &u, move |lib| {
+                if on {
+                    let slots = slots_in(lib, &build, disc_of_settings().as_ref())?;
+                    turn_on(lib, &build.id, &slots, &shas)?;
+                } else {
+                    shas.iter().try_for_each(|sha| lib.set_replace(sha, &build.id, None))?;
+                }
+                Ok(skins_json(lib, &card))
+            })
+            .await
         }
     });
 
