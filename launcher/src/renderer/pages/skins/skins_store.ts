@@ -19,6 +19,8 @@ export const useSkinsView = create(
       verifiedOnly: true,
       /** The game Downloaded's switches are for, and textures are brought in for (`BrawlBuild.id`). */
       build: PPLUS.id,
+      /** Downloaded's packs that are open (packs.ts `SkinPack.key`). */
+      openPacks: [] as string[],
     },
     (set) => ({ show: (next: Partial<SkinsView>) => set(next) }),
   ),
@@ -31,4 +33,5 @@ type SkinsView = {
   sort: ListingSort;
   verifiedOnly: boolean;
   build: string;
+  openPacks: string[];
 };

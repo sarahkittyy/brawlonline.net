@@ -6,7 +6,6 @@ import GridViewIcon from "@mui/icons-material/GridView";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import type { BrawlBuild, LibrarySkin, SkinPictures, SkinsDisk } from "@skins/types";
@@ -21,11 +20,14 @@ import { hasFighter, isOn, PPLUS, skinRoom } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
-import { Portrait } from "./portrait";
+import { PACK_FACES, PackItem } from "./pack_item";
+import type { PackLine, SkinPack } from "./packs";
+import { nameInPack, packLines } from "./packs";
 import { ReplacedCostume } from "./replaced_costume";
 import { SearchBox } from "./search_box";
 import { SkinPictureRow } from "./skin_pictures";
 import { SkinSwitch } from "./skin_switch";
+import { SkinThumb } from "./skin_thumb";
 import { SkinsOn } from "./skins_on";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
@@ -80,7 +82,7 @@ export const Downloaded = ({
   onRemove,
   onClearCache,
 }: Props) => {
-  const { kind, search, build, show } = useSkinsView();
+  const { kind, search, build, openPacks, show } = useSkinsView();
   const [view, setView] = useLocalStorage<View>("skins-view", "tiles");
 
   const counts = useMemo(() => {
@@ -101,23 +103,32 @@ export const Downloaded = ({
   const sections = useMemo(() => {
     const kinds = [...new Set(listed.map((s) => s.kind))];
     return kinds.map((k) => {
-      const items = listed.filter((s) => s.kind === k);
+      const of = listed.filter((s) => s.kind === k);
       return {
         key: k,
-        items,
+        items: packLines(of, new Set(openPacks)),
         head: (
           <>
             <FighterIcon kind={k} size={28} />
             <span className={styles.sectionName}>{fighterName(k)}</span>
-            <span className={styles.count}>{items.length}</span>
+            <span className={styles.count}>{of.length}</span>
           </>
         ),
       };
     });
-  }, [listed]);
+  }, [listed, openPacks]);
 
   const { want } = shown;
-  const onShown = useCallback((first: number, end: number) => want(listed.slice(first, end)), [listed, want]);
+  const onShown = useCallback(
+    (first: number, end: number) =>
+      want(
+        sections
+          .flatMap((s) => s.items)
+          .slice(first, end)
+          .flatMap((line) => ("pack" in line ? line.pack.skins.slice(0, PACK_FACES) : [line.skin])),
+      ),
+    [sections, want],
+  );
 
   if (skins.length === 0) {
     return ready ? (
@@ -132,9 +143,26 @@ export const Downloaded = ({
 
   const room = skinRoom(skins, build);
   const game = builds.find((b) => b.id === build);
-  const item = (skin: LibrarySkin) => (
+  const packItem = (pack: SkinPack, open: boolean) => (
+    <PackItem
+      pack={pack}
+      open={open}
+      skins={skins}
+      tiles={view === "tiles"}
+      build={build}
+      noFighter={!hasFighter(game, pack.skins[0])}
+      shown={shown}
+      isOffline={(skin) => showsOffline(skin, build)}
+      isChanged={(skin) => isChanged(build, skin)}
+      onOpen={() => show({ openPacks: open ? openPacks.filter((k) => k !== pack.key) : [...openPacks, pack.key] })}
+      onToggle={(which, on) => onToggle(build, which, on)}
+      onRemove={() => onRemove(pack.skins.map((s) => s.sha256))}
+    />
+  );
+  const item = (skin: LibrarySkin, of?: SkinPack) => (
     <SkinItem
       skin={skin}
+      of={of}
       skins={skins}
       view={view}
       build={build}
@@ -197,8 +225,8 @@ export const Downloaded = ({
           minWidth={view === "tiles" ? TILE.minWidth : 0}
           height={() => (view === "tiles" ? TILE.height : ROW.height)}
           gap={view === "tiles" ? TILE.gap : ROW.gap}
-          itemKey={(s) => s.sha256}
-          render={item}
+          itemKey={(line) => ("pack" in line ? line.pack.key : line.skin.sha256)}
+          render={(line: PackLine) => ("pack" in line ? packItem(line.pack, line.open) : item(line.skin, line.of))}
           onShown={onShown}
         />
       )}
@@ -207,8 +235,14 @@ export const Downloaded = ({
   );
 };
 
+/** Whether a skin is marked as one for offline play. */
+const showsOffline = (skin: LibrarySkin, build: string) =>
+  build === PPLUS.id && skinUsable(skin) && !!skin.checks.verdict && !skinOnline(skin);
+
 type ItemProps = {
   skin: LibrarySkin;
+  /** The open pack it is listed in. */
+  of?: SkinPack;
   skins: LibrarySkin[];
   view: View;
   build: string;
@@ -226,6 +260,7 @@ type ItemProps = {
 
 const SkinItem = ({
   skin,
+  of,
   skins,
   view,
   build,
@@ -240,11 +275,10 @@ const SkinItem = ({
   onRemove,
 }: ItemProps) => {
   const ok = skinUsable(skin);
-  const pplus = build === PPLUS.id;
   const replaces = skin.replaces?.[build];
   const on = ok && !noFighter && isOn(skin, build);
   const tiles = view === "tiles";
-  const { mod, variant } = splitName(skin.name);
+  const { mod, variant } = of ? { mod: nameInPack(skin, of), variant: null } : splitName(skin.name);
   const removeButton = (
     <Tooltip title={Messages.remove()}>
       <IconButton size="small" className={styles.remove} aria-label={Messages.remove()} onClick={onRemove}>
@@ -254,18 +288,12 @@ const SkinItem = ({
   );
   return (
     <div
-      className={clsx(tiles ? styles.tile : styles.row, on && styles.on, !ok && styles.unusable)}
+      className={clsx(tiles ? styles.tile : styles.row, of && styles.inPack, on && styles.on, !ok && styles.unusable)}
       data-testid="skin-item"
     >
       <button type="button" className={styles.open} aria-label={skin.name} onClick={onOpen} />
       <span className={styles.thumb}>
-        {thumb ? (
-          <img src={thumb} alt="" draggable={false} />
-        ) : thumb === undefined && ok ? (
-          <CircularProgress size={20} />
-        ) : (
-          <Portrait kind={skin.kind} pictures={pictures} size={tiles ? 56 : 32} />
-        )}
+        <SkinThumb skin={skin} thumb={thumb} pictures={pictures} size={tiles ? 56 : 32} />
       </span>
       <SkinPictureRow pictures={pictures} />
       <span className={styles.itemName} title={skin.name}>
@@ -274,7 +302,7 @@ const SkinItem = ({
       </span>
       <span className={styles.itemMarks}>
         {!ok && <UnusableMark />}
-        {pplus && ok && skin.checks.verdict && !skinOnline(skin) && <OfflineMark />}
+        {showsOffline(skin, build) && <OfflineMark />}
         {changed && <NextStartMark name={skin.name} />}
         {tiles && removeButton}
       </span>

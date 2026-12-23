@@ -1031,6 +1031,60 @@
   font-size: 14px;
 }
 
+/* ---- the skins of one download (pack_item.tsx) ---- */
+.faces {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tile .faces {
+  grid-area: 1 / 1 / 2 / 3;
+  padding: 26px 10px 4px;
+}
+
+.faces .thumb {
+  flex: 1 1 0;
+  padding: 0;
+  margin: 0;
+}
+
+.tile .faces .thumb + .thumb {
+  margin-left: -14px;
+}
+
+.row .faces {
+  flex: none;
+  gap: 2px;
+}
+
+.row .faces .thumb {
+  flex: none;
+  width: 44px;
+}
+
+.packArrow {
+  flex: none;
+  font-size: 22px !important;
+  color: var(--text-secondary);
+  pointer-events: none;
+  transition: transform var(--dur-small) var(--ease-standard);
+}
+
+.open[aria-expanded="true"] ~ .itemActions .packArrow {
+  transform: rotate(180deg);
+}
+
+/* Open, it and its skins after it are of one colour. */
+.skinPack:has(.open[aria-expanded="true"]),
+.inPack {
+  background: color-mix(in oklab, var(--accent-primary) 14%, var(--card));
+}
+
+.row.inPack {
+  margin-left: 28px;
+}
+
 /* ---- a skin's pictures as the game shows them (skin_pictures.tsx) ---- */
 .pictures {
   flex: none;
