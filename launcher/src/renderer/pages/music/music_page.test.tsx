@@ -423,6 +423,21 @@ describe("the Music tab", () => {
     expect([...numbers].sort((a, b) => a - b)).toEqual(numbers);
   });
 
+  it("plays a song on its own page with the loop shown there", async () => {
+    const start = vi.fn(async () => true);
+    Object.assign((window as any).launcher.music, { start, stop: vi.fn(async () => undefined) });
+    usePlayer.setState({ id: null, state: "stopped" });
+    render(<MusicPage />);
+    await songsCame([HIP_SHOP], false);
+    const page = within(await screen.findByTestId("music-song-page"));
+    fireEvent.click(page.getByRole("button", { name: "Play: Hip Shop" }));
+    await waitFor(() => expect(start).toHaveBeenCalled());
+    expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ loop: HIP_SHOP.loop }));
+    // Turned off there, it plays once.
+    fireEvent.click(page.getByRole("checkbox", { name: "Loop" }));
+    await waitFor(() => expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ loop: null })));
+  });
+
   it("says why a change was refused", async () => {
     (window as any).launcher.music.change = async () => {
       throw new Error("At least one song has to play.");

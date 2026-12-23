@@ -156,7 +156,7 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
       </div>
 
       <div className={styles.label}>
-        <PlayButton id={id} title={song.name} mine={true} whole={true} build={state.build} />
+        <PlayButton id={id} title={song.name} mine={true} whole={{ loop }} build={state.build} />
         {Messages.loop()}
         <Switch
           size="small"

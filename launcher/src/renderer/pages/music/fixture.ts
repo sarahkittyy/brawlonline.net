@@ -172,7 +172,12 @@ export const fixtureApi = (
     setLastStock: async () => undefined,
     removeSong: async () => undefined,
     changePlaylist: async (c) => changePlaylist(c),
-    play: async () => ({ file: "music/play/a.wav", seconds: 124, loop: [11.5, 121.8], gain: 1 }),
+    play: async (what) => ({
+      file: "music/play/a.wav",
+      seconds: 124,
+      loop: "whole" in what ? null : [11.5, 121.8],
+      gain: 1,
+    }),
     listing: async () =>
       Array.from({ length: 12 }, (_, i) => ({
         id: 500 + i,

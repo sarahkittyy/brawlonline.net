@@ -201,8 +201,17 @@ const startAt = (at: number) => {
   }
 };
 
-/** Plays `what`, or pauses and goes on when it is the one that plays (`id`). */
-export const togglePlay = async (id: string, title: string, mine: boolean, what: MusicPlayRequest) => {
+/**
+ * Plays `what`, or pauses and goes on when it is the one that plays (`id`). A whole song comes without its loop, as that
+ * is being set on its page: `ownLoop` is the one it has there.
+ */
+export const togglePlay = async (
+  id: string,
+  title: string,
+  mine: boolean,
+  what: MusicPlayRequest,
+  ownLoop: Loop | null = null,
+) => {
   const now = usePlayer.getState();
   if (now.id === id && now.state !== "stopped") {
     if (now.state === "playing") {
@@ -218,7 +227,7 @@ export const togglePlay = async (id: string, title: string, mine: boolean, what:
   const mineNow = ++turn;
   silence();
   from = 0;
-  usePlayer.setState({ id, title, mine, state: "loading", seconds: 0, loop: null, error: null });
+  usePlayer.setState({ id, title, mine, state: "loading", seconds: 0, loop: ownLoop, error: null });
   try {
     const heard = await window.launcher.music.play(what);
     if (turn !== mineNow) {
@@ -226,7 +235,9 @@ export const togglePlay = async (id: string, title: string, mine: boolean, what:
     }
     url = assetUrl(heard.file);
     gain = heard.gain;
-    usePlayer.setState({ seconds: heard.seconds, loop: heard.loop });
+    // (A whole song's may have been set again while it was read.)
+    const loop = "whole" in what ? usePlayer.getState().loop : heard.loop;
+    usePlayer.setState({ seconds: heard.seconds, loop });
     startAt(0);
   } catch (e) {
     if (turn === mineNow) {
