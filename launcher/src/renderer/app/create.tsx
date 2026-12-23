@@ -38,7 +38,7 @@ import type { MainMenuItem } from "./app";
 import { App as AppImpl } from "./app";
 import { ControllerHost } from "./controller/controller_host";
 import { CreateAppMessages as Messages } from "./create.messages";
-import { OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
+import { BetaBadge, OtherGamesBadge, SpectateBadge } from "./shell/nav_badges";
 import { ShellMessages } from "./shell/shell.messages";
 
 export function createApp({ services }: { services: Services }): {
@@ -93,9 +93,10 @@ export function createApp({ services }: { services: Services }): {
     {
       // docs/design/skins.md: costume previews rendered by the game, the Project+ HD textures.
       subpath: "skins",
-      title: () => Messages.skins(),
+      title: () => Messages.cosmetics(),
       Component: SkinsPage,
       Icon: CheckroomOutlinedIcon,
+      Badge: BetaBadge,
     },
   ];
 

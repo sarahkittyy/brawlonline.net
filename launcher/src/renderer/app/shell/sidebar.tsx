@@ -75,7 +75,7 @@ export type NavItem = {
   subpath: string;
   title: () => string;
   Icon: React.ComponentType<{ className?: string }>;
-  /** A count after the label (Other Games' public rooms, Spectate's live games); null hides it. */
+  /** After the label: a count (Other Games' public rooms, Spectate's live games; null hides it) or the beta mark. */
   Badge?: React.ComponentType;
 };
 

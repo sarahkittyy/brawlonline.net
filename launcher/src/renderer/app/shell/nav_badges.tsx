@@ -4,11 +4,15 @@ import { useRoomList } from "@/lib/social/use_room_list";
 import { useLiveGames } from "@/lib/spectate/use_spectate";
 import { useTwitchStreams } from "@/lib/twitch/use_twitch";
 
+import { ShellMessages as Messages } from "./shell.messages";
 import { NavBadge } from "./sidebar";
 import styles from "./sidebar.module.css";
 
 /** Away from their pages the sidebar's counts are read slowly; their own pages poll faster (the query is shared). */
 const BADGE_POLL_MS = 20_000;
+
+/** Cosmetics is still in beta: a small mark right after its name, not shown folded. */
+export const BetaBadge = () => <span className={styles.beta}>{Messages.beta()}</span>;
 
 /** Other Games' public rooms. */
 export const OtherGamesBadge = () => {

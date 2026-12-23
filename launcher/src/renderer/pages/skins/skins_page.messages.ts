@@ -20,7 +20,7 @@ export const SkinsPageMessages = {
   search: () => "Search",
   all: () => "All",
   back: () => "Back",
-  skins: () => "Skins",
+  skins: () => "Cosmetics",
   // New (card 2202).
   downloaded: () => "Downloaded",
   tiles: () => "Tiles",
