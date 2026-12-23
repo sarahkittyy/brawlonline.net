@@ -69,9 +69,11 @@ pub struct SkinChecks {
     pub basis: u8,
 }
 
-/// Bumped when the checks change (1: skin_check's per-fighter memory limits): skins checked under
-/// older rules are checked again ([`Library::recheck`]).
-pub const CHECK_RULES: u32 = 1;
+/// Bumped when the checks change (1: skin_check's per-fighter memory limits; 2: the memory a built model
+/// takes, the scaling rule and the bones' order, and skins fitted to a stock costume by more than float
+/// noise, align.rs): skins checked under older rules are checked again ([`Library::recheck`]), and the list
+/// of checked mods is made again (examples/check_mods.rs).
+pub const CHECK_RULES: u32 = 2;
 
 impl SkinChecks {
     /// It may be enabled: the game loads it and it fits (offline; [`SkinChecks::online`] says whether
@@ -803,9 +805,10 @@ impl Library {
     }
 }
 
-/// Within what the game's memory holds for a costume of the fighter `kind` (skin_check's limit).
+/// Within what the game's memory holds for a costume of the fighter `kind` (skin_check's limit), as far as the
+/// file goes: what its model takes on top is the verdict's to say.
 fn fits_fighter(kind: u32, unpacked: u64) -> bool {
-    by_kind(kind).and_then(|f| skin_check::max_unpacked(f.cosmetic)).is_some_and(|max| unpacked <= max as u64)
+    by_kind(kind).and_then(|f| skin_check::max_memory(f.cosmetic)).is_some_and(|max| unpacked <= max as u64)
 }
 
 /// The checks of a skin of `kind` standing for base slot `base_slot`, against the card's costume

@@ -9,8 +9,8 @@ fn records(b: &[u8]) -> Vec<(String, Vec<u8>)> {
     let mut at = 0;
     while at < b.len() {
         let end = at + b[at..].iter().position(|&c| c == 0).unwrap();
-        out.push((String::from_utf8_lossy(&b[at..end]).into_owned(), b[end + 1..end + 1 + 12 + 132].to_vec()));
-        at = end + 1 + 12 + 132;
+        out.push((String::from_utf8_lossy(&b[at..end]).into_owned(), b[end + 1..end + 1 + 12 + 36].to_vec()));
+        at = end + 1 + 12 + 36;
     }
     out
 }
@@ -50,10 +50,6 @@ fn main() {
                 if f(a1, k).to_bits() != f(a2, k).to_bits() {
                     what.push(format!("{label} {} vs {}", f(a1, k), f(a2, k)));
                 }
-            }
-            let mtx = (9..33).map(|k| (f(a1, k) - f(a2, k)).abs()).fold(0f32, f32::max);
-            if mtx > 0.0 {
-                what.push(format!("matrix {mtx:e}"));
             }
             println!("  {n1}: {}", what.join(", "));
         }

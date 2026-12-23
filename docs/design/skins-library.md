@@ -109,9 +109,10 @@ These run on import, against the stock costume of the base slot on the player's 
 - **Bones**: names, parents, and the bind pose's scale, rotation and translation are compared
   with the stock costume's. The result is `same`, `different` or `unknown` when there is no stock
   costume. A skin whose skeleton is different would animate as a bent mesh.
-- **Size**: `fits` is true when the costume unpacks to at most its fighter's limit,
-  `skin_check::max_unpacked` (§11.1: what the fighter's resource heap leaves beside the fighter's
-  own files, measured). The same limit holds online and offline.
+- **Size**: the costume, unpacked and with its model built, takes at most its fighter's limit,
+  `skin_check::max_memory` (§11.1: what the fighter's resource heap leaves beside the fighter's
+  own files, measured). The same limit holds online and offline. (`fits` says so of the file alone; the
+  verdict of the whole.)
 - A skin that fails either check stays in the library, marked as not usable, and can't be
   enabled. `set_enabled` refuses it, so the overlay only ever carries skins that passed.
 - **Checked again** (`Library::recheck`): the checks keep the rules they were made under
@@ -399,7 +400,9 @@ file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
 
 - The file is written in the form that build's own file has (packed or plain ARC).
 - A skin may be as large as that fighter's largest costume in that build.
-- **Online**, only with the skeleton of exactly the costume it replaces (float noise aligned, §10.3).
+- **Online**, only with the skeleton of exactly the costume it replaces (fitted as in §10.3; a model only this build's
+  costume has, as Mario's water pump in vBrawl, is added), and when it takes no more memory (§11.1) than the largest of
+  the build's own costumes of the fighter.
   A skin in another costume's place is on this machine alone: the others see the build's own.
 - **A game started alone** (Other Games) takes any usable skin.
 - **Rooms** run the whole machine on the host's card, so no skins there.
@@ -576,7 +579,8 @@ textures). A damaged entry is listed as skipped.
 `pack::prepare_costume` gives each costume one of three verdicts:
 
 - **Safe**: it passes `skin_check` (sizes within online play's, structure in bounds). Its skeleton is also byte for byte the stock costume's for
-  the slot it stands in for.
+  the slot it stands in for: names, parents, flags, billboard modes, scale, rotation and translation, and the
+  model's scaling rule. The order the game places the bones in (`NodeTree`) must say the same as the bones.
 - **Offline only**: the game loads it, but it has another skeleton. No card to compare with also
   gives this verdict.
 - **Refused**: the game can't read the file, or it is larger than the game's memory holds for the
@@ -588,25 +592,30 @@ Findings carry codes (`tooLarge`, `skeleton`, `noCard`, `structure`, `aligned`).
 skin plays online only when it is Safe. It shows on its owner's machine while the other machine
 plays the base slot, so the two simulations must be the same.
 
-**Alignment** (`align.rs`). Most skins re-export the stock model from a 3D tool, which writes the
-same bones with float noise:
+**Fitting** (`align.rs fit`). Most skins are the stock model exported again from a 3D tool, or were made for
+Brawl's own costume, and differ from Project+'s in what no one sees. What is stored and played is the fitted
+file, and the strict check runs on it again. Fitting writes the stock costume's:
 
-- 1e-6 in the matrices, and up to a few thousandths in a translation
-- -0.0 for 0.0
-- 360 for 0, and -180 for 180 degrees
-- the 0x1F "fixed transform" flags recomputed
+- **bone values** (flags, billboard mode, scale, rotation, translation) where the bones have the same names and
+  parents. Every value must be within 0.01 + 0.1 % (translation and scale) and 0.1 degree (rotation) with no flags
+  but 0x1F apart, or every bone, and any point 2 units from one, must stand within 0.05 units (a fighter is about 15
+  tall) of the stock costume's. That takes in float noise, -0.0, 360 for 0 degrees, and a turn written with other
+  angles. The root's scale isn't compared: the game sets the root to the fighter's size, and tools that work in inches
+  leave 1/2.54 there.
+- **scaling rule**: skins of Sonic, Marth, Donkey Kong and others often have rule 0 where Project+ has Maya's (2). In
+  an animation that scales a bone the bones after it would stand elsewhere, and so would their hitboxes.
+- **models**: one the stock costume lacks is left out (the water pump `WpnMarioPump`, which Project+'s Mario hasn't).
+  A shadow with other bones becomes the stock costume's shadow, and so does the misc data.
 
-Strict equality made almost every real skin offline only: Metal Mario had 182 -0/0 floats, a
-360-degree rotation and 5 bones with other flags. Alignment writes the stock costume's bone
-records (flags, SRT, matrices) into such a skin, and the strict check then runs again. It applies
-only when all of these hold:
+**The bind matrices stay the skin's own** and aren't compared. Only the drawing of blended vertices goes by them, and
+the mesh was made for them. Until rules 2 the stock costume's were written over them, which tore the mesh of skins whose
+matrices differ (two Mario skins seen beside their originals in a match; some 20 mods have such matrices).
 
-- the models, bone names, parents and billboard modes are the stock's
-- no flags other than 0x1F differ
-- every value is within 0.01 + 0.1 % (translation and scale) and 0.1 degree (rotation)
+A moved face bone, bones of other names or another number of them stay offline only.
 
-A moved face bone or another model count stays offline only. `skin_check` is unchanged (strict):
-what is stored and played is the aligned file.
+**Another costume to stand for** (`pack::prepare_for_card`). A skin whose skeleton isn't the costume's its file is named
+after is tried with the fighter's others, those of the same team colour first: Wario's classic outfit and biker jacket
+have different bones, and so have Luigi's, Roy's and Samus's added costumes. The other players see the one it stands for.
 
 **Stock from the disc** (`pack::CardAndDisc`). The P+ card holds only files that differ from the
 disc. Fox's slots 0-5 load the disc's FitFox00-05, which are plain ARCs larger than any Fox file
@@ -677,13 +686,32 @@ list in matches of four):
 The rule, the same in `skin_check` and the launcher's verifier:
 
 - stored at most `MAX_STORED` = 1,228,800 bytes (about 90 KiB of the online Network heap left);
-- unpacked at most `max_unpacked(fighter)` = the fighter's room less 64 KiB, rounded down to 32
-  bytes, and never less than its largest stock costume. Kirby's is its largest stock costume
-  (603,168). The table is `FIGHTER_MAX_UNPACKED` in skin_check (each with its room and largest
-  stock); the largest is Game & Watch's 3,122,848.
+- unpacked and with its models built (`Costume::memory`) at most `max_memory(fighter)` = the fighter's
+  room less 16 KiB, rounded down to 32 bytes, and never less than what its largest stock costume takes.
+  Kirby's is less 64 KiB, for fighters to copy that take more than those measured. The table is
+  `FIGHTER_MEMORY` in skin_check (each with its room and largest stock); the largest is Game & Watch's
+  3,690,144. (The margin was 64 KiB for all while the built model wasn't counted.)
 - Larger is **refused**, online and offline (finding `tooLarge`). There is no offline-only size.
 
-Proof (`harness/tests/test_skin_big_online.py`): the launcher's example `pad_costume` grows a stock
+**What a built model takes** (rules 2). The game builds the model in the same heap, beside the file, and until rules 2
+that wasn't counted: a Sonic skin whose file was within the limit left too little for its model, was invisible, and online
+the match desynced. Read from the heap's blocks with 34 skins of Sonic, Mario, Marth and Link (matches of four, 57,000 to
+500,000 bytes a model), it is:
+
+- the position, normal and colour lists its objects use, copied whole;
+- 136 bytes a matrix (`numPosNrmMtx`: the bones and every blend of them), 184 where the model maps normals to textures;
+- 1,200 bytes a material;
+- 0.6 to 0.95 KB more (1 KiB counted).
+
+Shadows' models aren't in this heap. A fighter's room is therefore costume 0's file and built model plus the free
+block with it loaded. Sonic has the least to spare: the largest of Project+'s own costumes leaves 22 KB.
+
+Online dittos of stock costumes padded to within 4 KiB of these limits (`test_skin_big_online.py`), no mismatches: Sonic
+(6,726 frames compared, 16 KB of the heap left), Peach (1,258, 13 to 20 KB), Ganondorf (4,852, 16 KB), Jigglypuff (2,647, 9
+to 17 KB) and Kirby (3,471, 154 KB). Fitted skins from GameBanana, one a player, likewise: Mario, Marth, Link, Sonic, Yoshi,
+Luigi, Samus and Roy, 556 to 7,298 frames each.
+
+Proof, before the built model was counted (`harness/tests/test_skin_big_online.py`): the launcher's example `pad_costume` grows a stock
 costume to within 4 KiB of both limits (an extra BRRES of textures no model uses: noise for the
 stored size, zeros for the unpacked size), so its skeleton is the stock one and it passes as
 safe. Two players pick the same fighter, each with such a skin of it, and play an Unranked game to
@@ -734,18 +762,26 @@ separate pack. For those the page shows the costume's own pictures (§6). Not do
 
 ### 11.3 The list of checked mods (§4.2)
 
-The first run, 22 December 2026, over every fighter skin on GameBanana:
+Every fighter skin on GameBanana, 1,211 mods with 3,677 usable costumes:
 
-| | |
-| --- | --- |
-| Verified: every costume plays online | 466 mods |
-| Partly | 63 mods |
-| Offline play only (another skeleton) | 491 mods |
-| Unusable | 191 mods: about 135 without a costume of a fighter the game has (added characters, alternate forms, texture-only), the rest over the memory limit |
-| Not checked | 1 (its file is gone, 404) |
-| Time | 55 minutes on one PC that was also running tests; downloading is the larger part |
-| A later run | 45 s at most to read GameBanana's lists, then only the new and changed mods |
-| `checked.json` | 150 KB, 43 KB as gzip |
+| | Rules 1 (22 December 2026) | Rules 2 (23 December 2026) |
+| --- | --- | --- |
+| Verified: every costume plays online | 466 mods | 734 mods |
+| Partly | 63 | 56 |
+| Offline play only | 491 | 243 |
+| Unusable | 191 | 178 |
+| Costumes that play online | 1,881 | 2,832 |
+
+- Rules 2 count a built model's memory and fit more skins (§10.3, §11.1). Two verified mods became unusable: with their
+  models built, a Zelda and a Peach leave 8 to 12 KB of the fighter's memory.
+- Offline only, in a sample taken by mod: about two thirds have a bone moved, renamed or in another place, a quarter another
+  number of bones, the rest other models.
+- Unusable: mostly mods without a costume of a fighter the game has (added characters, alternate forms, texture-only), the
+  rest over the memory limit.
+- One mod isn't checked: its file is gone (404).
+- A full run downloads 6.3 GB and took 8 minutes (55 for the first, on a PC that was also running tests). A later one takes 45 s
+  at most to read GameBanana's lists, then only the new and changed mods.
+- `checked.json` is 150 KB, 43 KB as gzip.
 
 ### 11.4 Fixes
 

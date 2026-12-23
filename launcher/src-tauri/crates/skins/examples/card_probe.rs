@@ -32,28 +32,27 @@ fn main() {
                 while at < b.len() {
                     let end = at + b[at..].iter().position(|&c| c == 0).unwrap();
                     let name = String::from_utf8_lossy(&b[at..end]).into_owned();
-                    out.push((name, b[end + 1..end + 1 + 12 + 132].to_vec()));
-                    at = end + 1 + 12 + 132;
+                    out.push((name, b[end + 1..end + 1 + 12 + 36].to_vec()));
+                    at = end + 1 + 12 + 36;
                 }
                 out
             };
             let (rs, rt) = (recs(&s.skeleton), recs(&t.skeleton));
-            let (mut head, mut srt_max, mut mtx_max, mut negzero) = (0, 0f32, 0f32, 0);
+            let (mut head, mut srt_max, mut negzero) = (0, 0f32, 0);
             for ((n1, a1), (n2, a2)) in rs.iter().zip(&rt) {
                 if n1 != n2 || a1[..12] != a2[..12] {
                     head += 1;
                 }
-                for k in 0..33 {
+                for k in 0..9 {
                     let x = f32::from_be_bytes(a1[12 + 4 * k..16 + 4 * k].try_into().unwrap());
                     let y = f32::from_be_bytes(a2[12 + 4 * k..16 + 4 * k].try_into().unwrap());
                     if x.to_bits() != y.to_bits() && x == y {
                         negzero += 1;
                     }
-                    let d = (x - y).abs();
-                    if k < 9 { srt_max = srt_max.max(d) } else { mtx_max = mtx_max.max(d) }
+                    srt_max = srt_max.max((x - y).abs());
                 }
             }
-            println!("  names/parents/flags differ in {head} bones; -0 vs 0: {negzero}; largest SRT diff {srt_max:e}, matrix diff {mtx_max:e}");
+            println!("  names/parents/flags differ in {head} bones; -0 vs 0: {negzero}; largest SRT diff {srt_max:e}");
             if let Some(&i) = diff.first() {
                 let lo = i.saturating_sub(8);
                 println!("  skin  {:02x?}\n  stock {:02x?}", &s.skeleton[lo..(i + 24).min(s.skeleton.len())], &t.skeleton[lo..(i + 24).min(t.skeleton.len())]);

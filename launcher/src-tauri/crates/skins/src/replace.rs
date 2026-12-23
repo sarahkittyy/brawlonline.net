@@ -11,6 +11,7 @@
 //! In Project+, where a skin is an extra costume by default (extra_slots.rs), a skin the player puts in a
 //! costume's place goes the same way, within Project+'s measured limits.
 
+use crate::align::{fit, Missing, StockCostume};
 use crate::card_overlay::CardFile;
 use crate::costume_check::unpack;
 use crate::extra_slots::PPLUS_ROOT;
@@ -44,6 +45,8 @@ pub struct BuildCostumes {
     /// Another tool's files in the place of Project+'s (stock.rs): not what the other players have.
     foreign: BTreeSet<u32>,
     largest: usize,
+    /// Project+'s measured memory for the fighter; another build's isn't measured.
+    memory: Option<usize>,
 }
 
 fn number_of(name: &str, fighter: &Fighter) -> Option<u32> {
@@ -99,27 +102,42 @@ impl BuildCostumes {
             }
         }
         let own = files.values().map(|(_, pac)| unpacked_len(pac)).max().unwrap_or(0);
-        let measured = Some(fighter.cosmetic).filter(|_| root == PPLUS_ROOT).and_then(skin_check::max_unpacked);
-        Ok(BuildCostumes { fighter, folder, files, foreign, largest: measured.map_or(own, |m| m.max(own)) })
+        let memory = Some(fighter.cosmetic).filter(|_| root == PPLUS_ROOT).and_then(skin_check::max_memory);
+        Ok(BuildCostumes { fighter, folder, files, foreign, largest: memory.map_or(own, |m| m.max(own)), memory })
     }
 
-    fn stock(&self, no: u32) -> Option<Costume> {
+    /// `pac` unpacked, with its checks, when the game's memory holds it.
+    fn held(&self, pac: &[u8]) -> Option<(Vec<u8>, Option<Costume>)> {
+        let arc = unpack(pac).ok().filter(|a| a.len() <= self.largest)?;
+        let skin = skin_check::check_unpacked(&arc).ok();
+        let over = self.memory.zip(skin.as_ref()).is_some_and(|(max, c)| c.memory() > max);
+        (!over).then_some((arc, skin))
+    }
+
+    /// The most any of the build's own costumes takes of the fighter's memory (a skin that takes more may
+    /// leave the game without the room it needs, and online go another way than the other machines).
+    fn most_memory(&self) -> usize {
+        let own = |(_, pac): &(String, Vec<u8>)| skin_check::check_unpacked(&unpack(pac).ok()?).ok().map(|c| c.memory());
+        self.memory.unwrap_or_else(|| self.files.values().filter_map(own).max().unwrap_or(0))
+    }
+
+    fn stock(&self, no: u32) -> Option<StockCostume> {
         let (_, pac) = self.files.get(&no).filter(|_| !self.foreign.contains(&no))?;
-        skin_check::check_unpacked(&unpack(pac).ok()?).ok()
+        let arc = unpack(pac).ok()?;
+        StockCostume::of(&arc, skin_check::check_unpacked(&arc).ok()?).ok()
     }
 
     /// `skin` (an unpacked costume and its checks) in the place of costume `no`: what the file holds,
     /// and whether it may show online.
-    fn fitted(&self, arc: &[u8], skin: Option<&Costume>, no: u32) -> (Option<Vec<u8>>, bool) {
+    fn fitted(&self, arc: &[u8], skin: Option<&Costume>, no: u32, most: usize) -> (Option<Vec<u8>>, bool) {
         let (Some(skin), Some(stock)) = (skin, self.stock(no)) else { return (None, false) };
         if skin_check::same_skeletons(skin, &stock).is_ok() {
-            return (None, true);
+            return (None, skin.memory() <= most);
         }
-        // (Float noise alone apart: set to this build's costume's, as pack.rs does.)
-        let aligned = crate::align::align_skeleton(arc, skin, &stock).map(|a| a.arc).filter(|a| {
-            a.len() <= self.largest && skin_check::check_unpacked(a).is_ok_and(|c| skin_check::same_skeletons(&c, &stock).is_ok())
-        });
-        let safe = aligned.is_some();
+        // (Fitted to this build's costume, as pack.rs does to Project+'s; a model only this build's has,
+        // Mario's water pump in Brawl, is needed by its fighter.)
+        let aligned = fit(arc, skin, &stock, Missing::Add).map(|a| a.arc).filter(|a| a.len() <= self.largest);
+        let safe = aligned.as_ref().and_then(|a| skin_check::check_unpacked(a).ok()).is_some_and(|c| c.memory() <= most);
         (aligned, safe)
     }
 
@@ -127,8 +145,8 @@ impl BuildCostumes {
     /// whether it may show online. None: the build has no such costume, or the skin is too large.
     pub fn file_for(&self, pac: &[u8], no: u32) -> Option<(CardFile, bool)> {
         let (path, own) = self.files.get(&no)?;
-        let arc = unpack(pac).ok().filter(|a| a.len() <= self.largest)?;
-        let (aligned, online) = self.fitted(&arc, skin_check::check_unpacked(&arc).ok().as_ref(), no);
+        let (arc, skin) = self.held(pac)?;
+        let (aligned, online) = self.fitted(&arc, skin.as_ref(), no, self.most_memory());
         let data = match (is_plain(own), aligned) {
             (true, aligned) => aligned.unwrap_or(arc),
             (false, Some(aligned)) => packed_costume(&aligned),
@@ -139,9 +157,9 @@ impl BuildCostumes {
 
     /// The costumes `pac` may replace.
     pub fn slots(&self, pac: &[u8]) -> Vec<ReplaceSlot> {
-        let Some(arc) = unpack(pac).ok().filter(|a| a.len() <= self.largest) else { return vec![] };
-        let skin = skin_check::check_unpacked(&arc).ok();
-        self.files.keys().map(|&no| ReplaceSlot { no, online: self.fitted(&arc, skin.as_ref(), no).1 }).collect()
+        let Some((arc, skin)) = self.held(pac) else { return vec![] };
+        let most = self.most_memory();
+        self.files.keys().map(|&no| ReplaceSlot { no, online: self.fitted(&arc, skin.as_ref(), no, most).1 }).collect()
     }
 
     pub fn describe(&self) -> String {

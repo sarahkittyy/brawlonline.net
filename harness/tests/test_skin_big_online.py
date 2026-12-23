@@ -1,8 +1,8 @@
 """The largest skins the checks pass, in online matches (card 2202, docs/design/skins-library.md §11).
 
 skin_check's size limits come from what the game's memory holds (test_skin_memory.py): stored at most
-MAX_STORED (the compressed file's copy in the Network heap), unpacked at most the fighter's
-max_unpacked (its port's fighter resource heap). Here both players pick the same fighter, each with a
+MAX_STORED (the compressed file's copy in the Network heap), unpacked and with its model built at most the
+fighter's max_memory (its port's fighter resource heap). Here both players pick the same fighter, each with a
 skin of their own of it at those limits: each machine loads its player's, and the stock costume for the
 other port. The skins are the fighter's stock costume grown with a texture no model uses (the launcher's
 example pad_costume: noise up to the stored limit, zeros up to the unpacked one), so the skeleton is
@@ -58,6 +58,7 @@ FIGHTERS = {
     "ike": (0x25, 33, "ike", "Ike"),
     "kirby": (0x06, 6, "kirby", "Kirby"),
     "sonic": (0x2B, 39, "sonic", "Sonic"),
+    "ganondorf": (0x16, 20, "ganon", "Ganon"),
 }
 DEFAULT = "marth,mario,game_and_watch,jigglypuff,peach,ike"
 SEEDS = (5, 6)   # A's skin, B's skin (pad_costume's noise)

@@ -2,7 +2,7 @@
 //! launcher's): an ARC with one BRRES holding a model (bones only) and a CMPR texture, and LZ77
 //! with literals only. Not real fighters; they pass `check_costume`.
 
-use crate::{BONE_SIZE, MDL0_SECTIONS};
+use crate::{BONE_SIZE, MDL0_INFO, MDL0_SECTIONS};
 
 pub fn put32(b: &mut [u8], at: usize, v: u32) {
     b[at..at + 4].copy_from_slice(&v.to_be_bytes());
@@ -93,6 +93,7 @@ fn mdl0(b: &mut B, bones: &[Bone], version: u32) -> usize {
     let name_field = b.b.len();
     push32(&mut b.b, 0);
     b.name(name_field, m, "Model");
+    assert_eq!(b.b.len(), m + MDL0_INFO);
     b.b.extend_from_slice(&[0; 0x40]); // model info
     let names: Vec<&str> = bones.iter().map(|x| x.name).collect();
     let (g, fields) = b.group(&names);
@@ -122,6 +123,18 @@ fn mdl0(b: &mut B, bones: &[Bone], version: u32) -> usize {
             put32(&mut b.b, at[i] + 0x5C, (p as i64 - at[i] as i64) as i32 as u32);
         }
     }
+    // The order the bones are placed in.
+    let (g, fields) = b.group(&["NodeTree"]);
+    put32(&mut b.b, sections, (g - m) as u32);
+    let tree = b.b.len();
+    for (i, bone) in bones.iter().enumerate() {
+        b.b.push(2);
+        b.b.extend_from_slice(&(i as u16).to_be_bytes());
+        b.b.extend_from_slice(&(bone.parent.max(0) as u16).to_be_bytes());
+    }
+    b.b.push(1);
+    align(&mut b.b, 4);
+    b.point(fields[0], g, tree);
     let size = (b.b.len() - m) as u32;
     put32(&mut b.b, m + 4, size);
     m

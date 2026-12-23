@@ -3,7 +3,8 @@
 //! A costume is [`Verdict::Safe`], so it may show online on its player's machine, when it passes
 //! `skin_check`:
 //! - within what the game's memory holds (`skin_check::MAX_STORED` stored, its fighter's
-//!   `skin_check::max_unpacked` unpacked; measured, docs/design/skins-library.md §11);
+//!   `skin_check::max_memory` unpacked and with its model built; measured, docs/design/skins-library.md
+//!   §11);
 //! - LZ77, ARC, BRRES and MDL0 in bounds;
 //! - exactly the skeleton of the stock costume it stands in for: bone names, parents and bind pose
 //!   drive where hitboxes are, so a different skeleton plays differently on this machine alone.
@@ -12,6 +13,7 @@
 //! ones, and ones larger than the game's memory holds, are [`Verdict::Refused`]. A costume shipped
 //! unpacked (a plain ARC) is packed with LZ77 first, as the game's own are: most then fit.
 
+use crate::align::{fit, Missing, StockCostume};
 use crate::costume_check::read_costume;
 use crate::costume_slots::costume_file_path;
 use crate::extra_slots::{read_fighter, PPLUS_ROOT};
@@ -50,9 +52,13 @@ pub fn base_slot_for(vol: Option<&Fat32Volume>, fighter: &Fighter, variant: &str
         .map_or(0, |s| s as u32)
 }
 
-/// Within what the game's memory holds for a costume of `cosmetic` (skin_check's limits).
+/// What a model skin_check can't read is taken to need: about the most of a stock costume's.
+const UNREAD_MODEL: usize = 256 * 1024;
+
+/// Within what the game's memory holds for a costume of `cosmetic` whose model can't be read (skin_check's
+/// limits).
 pub fn fits_memory(stored: usize, unpacked: usize, cosmetic: u8) -> bool {
-    stored <= skin_check::MAX_STORED && skin_check::max_unpacked(cosmetic).is_some_and(|max| unpacked <= max)
+    stored <= skin_check::MAX_STORED && skin_check::max_memory(cosmetic).is_some_and(|max| unpacked + UNREAD_MODEL <= max)
 }
 
 /// Checks `pac` (as packed by [`packed_costume`]) of `fighter` standing in for `base_slot`.
@@ -66,7 +72,7 @@ pub fn verify_costume(pac: &[u8], path: &str, fighter: &Fighter, base_slot: u32,
     // Sizes first: what the game's memory holds (skin_check's limits, the same online and offline).
     let costume = match skin_check::check_costume_for(pac, cosmetic) {
         Ok(c) => c,
-        Err(e @ (skin_check::Refusal::TooLarge(_) | skin_check::Refusal::UnpackedTooLarge(_))) => {
+        Err(e @ (skin_check::Refusal::TooLarge(_) | skin_check::Refusal::UnpackedTooLarge(_) | skin_check::Refusal::ModelTooLarge(_))) => {
             if let Ok(c) = read_costume(pac) {
                 r.fact("unpacked", c.unpacked.len());
             }
@@ -82,6 +88,7 @@ pub fn verify_costume(pac: &[u8], path: &str, fighter: &Fighter, base_slot: u32,
         }
     };
     r.fact("unpacked", costume.unpacked);
+    r.fact("memory", costume.memory());
     r.fact("models", costume.models.len());
     r.fact("bones", costume.models.first().map_or(0, |m| m.bones));
     let Some(stock) = stock else {
@@ -113,7 +120,7 @@ pub fn prepare_costume(raw: &[u8], path: &str, fighter: &Fighter, base_slot: u32
         let base = stock.base(fighter.cosmetic, u8::try_from(base_slot).ok()?).ok()?;
         let skin = skin_check::check_costume(&costume).ok()?;
         let arc = crate::costume_check::unpack(&costume).ok()?;
-        crate::align::align_skeleton(&arc, &skin, &base)
+        fit(&arc, &skin, &base, Missing::Refuse)
     })();
     let Some(a) = aligned else {
         return (costume, report);
@@ -127,25 +134,34 @@ pub fn prepare_costume(raw: &[u8], path: &str, fighter: &Fighter, base_slot: u32
     again.fact("alignedBones", a.bones);
     again.fact("moved", a.moved);
     again.fact("turned", a.turned);
+    again.fact("shifted", a.shifted);
+    for (code, models) in [("dropped", a.dropped), ("replaced", a.replaced)] {
+        if !models.is_empty() {
+            again.fact(code, models.join(", "));
+        }
+    }
     (packed, again)
 }
 
-/// [`prepare_costume`] for the slot it can be checked against, and that slot: `base_slot`, unless another
-/// tool replaced that costume on the card (stock.rs). Then one of the fighter's others it is safe with, of
-/// the same team colour first: every other player has those as they are.
+/// [`prepare_costume`] for the slot it is safe with, and that slot: `base_slot`, or where its skeleton isn't
+/// that costume's (or another tool replaced it on the card, stock.rs), one of the fighter's others, of the same
+/// team colour first: every other player has those as they are, and sees that one. None is: as for `base_slot`.
 pub fn prepare_for_card(raw: &[u8], path: &str, fighter: &Fighter, base_slot: u32, stock: Option<&dyn Stock>) -> (Vec<u8>, Report, u32) {
     let asked = |slot| prepare_costume(raw, path, fighter, slot, stock);
     let base = |slot: u32| stock.and_then(|s| s.base(fighter.cosmetic, u8::try_from(slot).ok()?).ok());
-    let colours = stock.map(|s| s.colours(fighter.cosmetic)).unwrap_or_default();
-    if stock.is_none() || base(base_slot).is_some() {
-        let (pac, report) = asked(base_slot);
+    let own_base = base(base_slot);
+    let (pac, report) = asked(base_slot);
+    let others = report.verdict == Verdict::OfflineOnly && report.findings.iter().all(|f| f.code == "skeleton" || f.code == "noCard");
+    if !others {
         return (pac, report, base_slot);
     }
+    let colours = stock.map(|s| s.colours(fighter.cosmetic)).unwrap_or_default();
     let colour = colours.get(base_slot as usize);
     let mut slots: Vec<u32> = (0..colours.len() as u32).filter(|&s| s != base_slot).collect();
     slots.sort_by_key(|&s| colours.get(s as usize) != colour);
     // (Most of a fighter's costumes have one skeleton: each is tried once.)
-    let mut tried: Vec<std::sync::Arc<skin_check::Costume>> = Vec::new();
+    let no_base = own_base.is_none();
+    let mut tried: Vec<std::sync::Arc<StockCostume>> = own_base.into_iter().collect();
     let mut first = None;
     for slot in slots {
         let Some(b) = base(slot) else { continue };
@@ -159,10 +175,8 @@ pub fn prepare_for_card(raw: &[u8], path: &str, fighter: &Fighter, base_slot: u3
         }
         first.get_or_insert((pac, report, slot));
     }
-    first.unwrap_or_else(|| {
-        let (pac, report) = asked(base_slot);
-        (pac, report, base_slot)
-    })
+    // (Compared with a costume that is there, the report says more than that its own isn't.)
+    first.filter(|_| no_base).unwrap_or((pac, report, base_slot))
 }
 
 /// A costume's name from the mod's name and the file's variant ("Metal Mario (Gold)").
@@ -203,7 +217,7 @@ pub struct CardAndDisc {
     card_path: std::path::PathBuf,
     card: crate::stock::CardStock,
     disc: Option<DiscRead>,
-    bases: std::sync::Mutex<std::collections::HashMap<(u8, u8), std::sync::Arc<skin_check::Costume>>>,
+    bases: std::sync::Mutex<std::collections::HashMap<(u8, u8), std::sync::Arc<StockCostume>>>,
 }
 
 impl CardAndDisc {
@@ -234,14 +248,14 @@ impl CardAndDisc {
 
     /// A disc's costume file (Brawl's are plain ARCs, larger than what online play sends) checked
     /// as the game would hold it packed.
-    fn disc_costume(&self, path: &str) -> Option<Result<skin_check::Costume, String>> {
+    fn disc_costume(&self, path: &str) -> Option<Result<StockCostume, String>> {
         let bytes = (self.disc.as_ref()?)(path)?;
-        Some(skin_check::check_costume(&packed_costume(&bytes)).map_err(|e| format!("the disc's {path}: {e}")))
+        Some(StockCostume::read(&packed_costume(&bytes)).map_err(|e| format!("the disc's {path}: {e}")))
     }
 }
 
 impl Stock for CardAndDisc {
-    fn base(&self, fighter: u8, base_slot: u8) -> Result<std::sync::Arc<skin_check::Costume>, String> {
+    fn base(&self, fighter: u8, base_slot: u8) -> Result<std::sync::Arc<StockCostume>, String> {
         let card_err = match self.card.find(fighter, base_slot) {
             Ok(c) => return Ok(c),
             // (The disc's is Brawl's costume, not the one Project+ has there.)
@@ -278,7 +292,7 @@ mod tests {
     struct ReplacedStock;
 
     impl Stock for ReplacedStock {
-        fn base(&self, fighter: u8, base_slot: u8) -> Result<std::sync::Arc<skin_check::Costume>, String> {
+        fn base(&self, fighter: u8, base_slot: u8) -> Result<std::sync::Arc<StockCostume>, String> {
             match base_slot {
                 0 => Err(NoStock::Replaced.to_string()),
                 1 => FakeStock.base(fighter, 1),
@@ -299,8 +313,12 @@ mod tests {
         };
         assert_eq!(made(&skin_file(0, 9), 0, &ReplacedStock), (Verdict::Safe, 2));
         assert_eq!(made(&skin_file(1, 9), 0, &ReplacedStock), (Verdict::Safe, 1));
-        // A costume that is there is the only one asked.
-        assert_eq!(made(&skin_file(0, 9), 1, &ReplacedStock), (Verdict::OfflineOnly, 1));
+        // And where its own is there, but has other bones.
+        assert_eq!(made(&skin_file(0, 9), 1, &ReplacedStock), (Verdict::Safe, 2));
+        let mut other = skin_check::fixtures::bones(3);
+        other[1].parent = -1;
+        let other = skin_check::fixtures::costume(&other, 9);
+        assert_eq!(made(&other, 1, &ReplacedStock), (Verdict::OfflineOnly, 1));
         assert_eq!(made(&skin_file(0, 9), 0, &FakeStock), (Verdict::Safe, 0));
     }
 
@@ -328,7 +346,7 @@ mod tests {
         // Kirby's limit is his largest stock costume.
         let kirby = crate::fighters::by_cosmetic(6).unwrap();
         let mut f = skin_check::fixtures::costume(&skin_check::fixtures::bones(3), 9);
-        f.resize(skin_check::max_unpacked(6).unwrap() + 1, 0);
+        f.resize(skin_check::max_memory(6).unwrap() + 1, 0);
         let r = verify_costume(&f, "FitKirbyX.pac", kirby, 0, Some(&FakeStock));
         assert_eq!(r.verdict, Verdict::Refused);
         assert_eq!(r.findings[0].code, "tooLarge");

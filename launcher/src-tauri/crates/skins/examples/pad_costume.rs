@@ -68,7 +68,6 @@ fn main() {
         (&a[1], &a[2], a[3].parse::<u8>().unwrap(), a[4].parse::<u32>().unwrap(), a[5].parse::<u64>().unwrap(), &a[6]);
     let f = by_cosmetic(u32::from(cosmetic)).expect("a fighter");
     let want_stored = a.get(7).map_or(skin_check::MAX_STORED - 4096, |s| s.parse().unwrap());
-    let want_unpacked = a.get(8).map_or(skin_check::max_unpacked(cosmetic).unwrap() - 4096, |s| s.parse().unwrap());
     let path = costume_file_path(PPLUS_ROOT, u32::from(f.kind), no).expect("a costume number");
     let name = path.rsplit('/').next().unwrap_or_default().to_owned();
     let vol = Fat32Volume::open(card).unwrap();
@@ -77,12 +76,15 @@ fn main() {
         std::fs::read(&p).or_else(|_| std::fs::read(std::path::Path::new(disc).join("files/fighter").join(f.folder).join(&name))).unwrap()
     });
     let arc = unpack(&file).unwrap();
+    let stock = skin_check::check_costume(&compress_lz77(&arc, true)).unwrap();
+    let most = skin_check::max_memory(cosmetic).unwrap() - (stock.memory() - stock.unpacked);
+    let want_unpacked = a.get(8).map_or(most - 4096, |s| s.parse().unwrap());
     // Noise: what is left of the stored size after the stock costume's own (LZ77 writes noise at
     // 9/8 of its size); zeros: the rest of the unpacked size. Adjusted twice against the real result.
     let base = compress_lz77(&arc, true).len();
     // (A fighter whose unpacked limit is close to its stock costume's size takes only that much.)
-    let most = want_unpacked.saturating_sub(arc.len() + 0x400);
-    let mut noise = (want_stored.saturating_sub(base) * 8 / 9).saturating_sub(4096).min(most);
+    let most_noise = want_unpacked.saturating_sub(arc.len() + 0x400);
+    let mut noise = (want_stored.saturating_sub(base) * 8 / 9).saturating_sub(4096).min(most_noise);
     let mut packed = Vec::new();
     for _ in 0..3 {
         let zeros = want_unpacked.saturating_sub(arc.len() + noise + 0x200);
@@ -92,13 +94,12 @@ fn main() {
         if (-8192..=0).contains(&over) {
             break;
         }
-        if over < 0 && noise == most {
+        if over < 0 && noise == most_noise {
             break;
         }
-        noise = ((noise as i64 - over * 8 / 9 - 2048).max(0) as usize).min(most);
+        noise = ((noise as i64 - over * 8 / 9 - 2048).max(0) as usize).min(most_noise);
     }
     let c = skin_check::check_costume_for(&packed, cosmetic).unwrap_or_else(|e| panic!("{name}: {e}"));
-    let stock = skin_check::check_costume(&compress_lz77(&arc, true)).unwrap();
     skin_check::same_skeletons(&c, &stock).unwrap();
     std::fs::write(out, &packed).unwrap();
     println!(
@@ -106,7 +107,7 @@ fn main() {
         c.stored,
         skin_check::MAX_STORED,
         c.unpacked,
-        skin_check::max_unpacked(cosmetic).unwrap(),
+        most,
         file.len(),
         arc.len()
     );

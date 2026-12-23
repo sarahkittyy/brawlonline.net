@@ -5,9 +5,9 @@
 //! with bones that may be slightly off. Such a costume is not what the other players have, so it is never
 //! a stock one here ([`origin`]).
 
+use crate::align::StockCostume;
 use crate::costume_slots::{costume_file_path, kind_for_cosmetic, masq_path, masq_slots};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
-use skin_check::Costume;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -15,7 +15,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 /// A build's stock costumes, which a skin is checked against.
 pub trait Stock: Send + Sync {
     /// The stock costume of `fighter`'s CSS slot `base_slot`, checked.
-    fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<Costume>, String>;
+    fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<StockCostume>, String>;
 
     /// The team colour of each of `fighter`'s CSS slots (none: not known).
     fn colours(&self, _fighter: u8) -> Vec<u8> {
@@ -75,7 +75,7 @@ impl std::fmt::Display for NoStock {
 pub struct CardStock {
     card: PathBuf,
     root: String,
-    bases: Mutex<HashMap<(u8, u8), Arc<Costume>>>,
+    bases: Mutex<HashMap<(u8, u8), Arc<StockCostume>>>,
 }
 
 impl CardStock {
@@ -94,7 +94,7 @@ impl CardStock {
     }
 
     /// [`Stock::base`], with why there is none.
-    pub fn find(&self, fighter: u8, base_slot: u8) -> Result<Arc<Costume>, NoStock> {
+    pub fn find(&self, fighter: u8, base_slot: u8) -> Result<Arc<StockCostume>, NoStock> {
         if let Some(c) = self.bases.lock().unwrap().get(&(fighter, base_slot)) {
             return Ok(c.clone());
         }
@@ -116,7 +116,7 @@ impl CardStock {
                 Origin::Replaced => return Err(NoStock::Replaced),
             }
         }
-        let costume = skin_check::check_costume(&bytes).map_err(|e| NoStock::AskDisc(format!("the stock costume: {e}")))?;
+        let costume = StockCostume::read(&bytes).map_err(|e| NoStock::AskDisc(format!("the stock costume: {e}")))?;
         let costume = Arc::new(costume);
         self.bases.lock().unwrap().insert((fighter, base_slot), costume.clone());
         Ok(costume)
@@ -124,7 +124,7 @@ impl CardStock {
 }
 
 impl Stock for CardStock {
-    fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<Costume>, String> {
+    fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<StockCostume>, String> {
         self.find(fighter, base_slot).map_err(|e| e.to_string())
     }
 
@@ -161,11 +161,11 @@ pub(crate) mod tests {
     }
 
     impl Stock for FakeStock {
-        fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<Costume>, String> {
+        fn base(&self, fighter: u8, base_slot: u8) -> Result<Arc<StockCostume>, String> {
             if fighter != 0 || base_slot > 1 {
                 return Err("no such costume on this card".into());
             }
-            Ok(Arc::new(skin_check::check_costume(&stock_file(base_slot)).unwrap()))
+            Ok(Arc::new(StockCostume::read(&stock_file(base_slot)).unwrap()))
         }
     }
 
