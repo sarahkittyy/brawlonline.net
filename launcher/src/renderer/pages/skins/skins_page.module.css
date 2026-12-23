@@ -1334,6 +1334,16 @@
   -webkit-line-clamp: 2;
 }
 
+/* The costume a skin replaces: a number in the row's own size, on the line of the marks beside it. */
+.slot {
+  font-size: 14px !important;
+}
+
+.slot [role="combobox"] {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .slotOffline {
   margin-left: 6px;
   color: #ffc46b;

@@ -38,10 +38,13 @@ export const ReplacedCostume = ({ skin, skins, build, no, onPick }: Props) => {
       {offline && <OfflineMark />}
       <Select
         size="small"
+        className={styles.slot}
         variant="standard"
         disableUnderline={true}
         value={slots.some((s) => s.no === no) ? String(no) : ""}
         onChange={(e) => onPick(Number(e.target.value))}
+        // (The number alone: the mark beside the menu says offline, the icons are for the open list.)
+        renderValue={(value) => value.padStart(2, "0")}
         inputProps={{ "data-testid": "skin-replaces" }}
       >
         {slots.map((s) => {

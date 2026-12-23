@@ -50,3 +50,13 @@ it("offers no costume another skin of the fighter has in that game", async () =>
   fireEvent.click(options[2]);
   expect(onPick).toHaveBeenCalledWith(2);
 });
+
+it("marks an offline costume once while the menu is closed", async () => {
+  const replaceSlots = vi.fn(async () => [0, 7].map((no) => ({ no, online: false })));
+  (window as any).launcher = { skins: { replaceSlots } };
+  const mine = skin("a", 11, { "cobalt-x": 7 });
+  const { container } = render(<ReplacedCostume skin={mine} skins={[mine]} build="cobalt-x" no={7} onPick={vi.fn()} />);
+  await screen.findByTestId("skin-offline-only");
+  expect(container.querySelectorAll('[data-testid="skin-offline-only"], [data-testid="WifiOffIcon"]')).toHaveLength(1);
+  expect(screen.getByRole("combobox").textContent).toBe("07");
+});
