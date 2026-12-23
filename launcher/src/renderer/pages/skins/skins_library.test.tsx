@@ -267,7 +267,7 @@ describe("SkinsLibrary", () => {
     });
     const safe = skin({
       sha256: "c".repeat(64),
-      name: "Gold Mario",
+      name: "Gold Mario (Shiny)",
       checks: { bones: "same", unpacked: 1, fits: true, verdict: "safe" },
     });
     skins.lookAtListing.mockImplementation(async () => ({
@@ -282,6 +282,8 @@ describe("SkinsLibrary", () => {
     const costumes = await screen.findAllByTestId("looked-skin");
     expect(skins.lookAtListing).toHaveBeenCalledWith(LISTING.items[0]);
     expect(skins.installListing).not.toHaveBeenCalled();
+    // (Without the mod's own name, which the dialog has.)
+    expect(within(costumes[0]).getByText("Shiny")).toBeTruthy();
     expect(within(costumes[0]).queryByTestId("skin-offline-only")).toBeNull();
     expect(within(costumes[1]).getByTestId("skin-offline-only")).toBeTruthy();
     await waitFor(() =>
@@ -296,7 +298,7 @@ describe("SkinsLibrary", () => {
     skins.library.mockImplementation(async () => ({ skins: [{ ...METAL, enabled: true }, ODD], folder: "C:/x" }));
     render(<SkinsLibrary kind={0} icons={false} onPreview={() => undefined} />);
     await waitFor(() => expect(items()).toHaveLength(2));
-    expect(await screen.findByText("2 MB")).toBeTruthy();
+    expect(await screen.findByText("2 · 2 MB")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     fireEvent.click(await screen.findByText("Clear cache (30 MB)"));
     expect(skins.clearCache).toHaveBeenCalled();
