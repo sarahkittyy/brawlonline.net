@@ -7,12 +7,13 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import type { ImportResult, LibrarySkin, ListingItem, LookedMod } from "@skins/types";
+import type { LibrarySkin, ListingItem, LookedMod } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useEffect, useMemo, useState } from "react";
 
 import { DetailFrame } from "./detail_frame";
 import { FighterIcon, fighterName } from "./fighter";
+import { InstallButton } from "./install_button";
 import { ListingStats } from "./listing_stats";
 import { CheckedMark, ClientSideMark, OfflineMark, UnusableMark } from "./marks";
 import { refusalText } from "./refusal";
@@ -27,8 +28,11 @@ type Props = {
   item: ListingItem;
   /** The library's skins, by sha256. */
   have: Map<string, LibrarySkin>;
+  /** It is being installed. */
+  busy: boolean;
   onBack: () => void;
-  onInstalled: (result: ImportResult) => Promise<void>;
+  /** Installs it; `shas`: only these of its skins. */
+  onInstall: (shas?: string[]) => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => void;
 };
 
@@ -36,10 +40,9 @@ type Props = {
  * A mod of the Install list before it is installed: its screenshots at once, and, once it is downloaded and checked,
  * each costume in it with the pictures the game would show and whether it plays online, offline only or not at all.
  */
-export const ListingDetails = ({ item, have, onBack, onInstalled, onToggle }: Props) => {
+export const ListingDetails = ({ item, have, busy, onBack, onInstall, onToggle }: Props) => {
   const [looked, setLooked] = useState<LookedMod | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [installing, setInstalling] = useState(false);
   const [previewed, setPreviewed] = useState<LibrarySkin | null>(null);
 
   useEffect(() => {
@@ -52,15 +55,6 @@ export const ListingDetails = ({ item, have, onBack, onInstalled, onToggle }: Pr
       live = false;
     };
   }, [item]);
-
-  const install = (shas?: string[]) => {
-    setInstalling(true);
-    window.launcher.skins
-      .installListing(item, shas)
-      .then(onInstalled)
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setInstalling(false));
-  };
 
   const skins = looked?.result.added ?? [];
   // (Until the mod is looked at: whether any of it is installed.)
@@ -104,14 +98,19 @@ export const ListingDetails = ({ item, have, onBack, onInstalled, onToggle }: Pr
         <ListingStats item={item} />
       </div>
       <div className={styles.buttons}>
-        <Button
-          variant="contained"
-          startIcon={installing ? <CircularProgress size={18} /> : installed ? <CheckIcon /> : <DownloadIcon />}
-          disabled={installed || installing || (looked !== null && skins.length === 0)}
-          onClick={() => install()}
-        >
-          {installed ? Messages.installed() : Messages.install()}
-        </Button>
+        {installed ? (
+          <Button variant="contained" startIcon={<CheckIcon />} disabled={true}>
+            {Messages.installed()}
+          </Button>
+        ) : (
+          <InstallButton
+            item={item}
+            busy={busy}
+            variant="contained"
+            disabled={looked !== null && skins.length === 0}
+            onClick={() => onInstall()}
+          />
+        )}
         {item.page && (
           <Button
             variant="outlined"
@@ -138,9 +137,9 @@ export const ListingDetails = ({ item, have, onBack, onInstalled, onToggle }: Pr
           modName={item.name}
           looked={looked}
           have={have}
-          disabled={installing}
+          disabled={busy}
           previewed={previewed}
-          onInstall={(s) => install([s.sha256])}
+          onInstall={(s) => onInstall([s.sha256])}
           onPreview={setPreviewed}
           onToggle={onToggle}
         />

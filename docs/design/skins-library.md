@@ -201,6 +201,9 @@ beside the tabs says "Only you see it."
 
 - **Install** (the default tab, `install_list.tsx`): cards with the mod's screenshots (they step on hover), its
   likes, an "Installed" note with the skin's switch once it is in the library, or the Install button.
+  - While a mod installs, its button fills up and says how many percent are done, here and on the mod's own page:
+    70 for the download, 30 for the costumes' checks (`skins_listingProgress`; `install_button.tsx`). An install
+    pressed while the mod's page is still looking at it joins that download (`turn_of`).
   - The fighter (`fighter.tsx`, a popover of the stock icons) is All at first. GameBanana lists every fighter's
     from the parent category 10131, and entries of no fighter of Project+'s are left out; Brawl Mart searches
     without a fighter.

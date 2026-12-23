@@ -5,7 +5,7 @@
 //! [`MAX_BYTES`].
 
 use crate::import::Found;
-use crate::library::{ImportResult, Library, SkinSource};
+use crate::library::{ImportResult, Library, OnCostume, SkinSource};
 use crate::pack::DiscRead;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -40,10 +40,21 @@ pub fn kept(user_data: &Path, key: &str, card: &Path, disc: Option<DiscRead>) ->
 }
 
 /// Checks what was found in the mod `key` and keeps it.
-pub fn look(user_data: &Path, key: &str, found: Vec<Found>, card: &Path, disc: Option<DiscRead>, source: SkinSource, name: &str, author: Option<&str>) -> Result<(Library, ImportResult), String> {
+#[allow(clippy::too_many_arguments)]
+pub fn look(
+    user_data: &Path,
+    key: &str,
+    found: Vec<Found>,
+    card: &Path,
+    disc: Option<DiscRead>,
+    source: SkinSource,
+    name: &str,
+    author: Option<&str>,
+    on_costume: Option<OnCostume>,
+) -> Result<(Library, ImportResult), String> {
     let dir = dir_of(user_data, key);
     let _ = std::fs::remove_dir_all(&dir);
-    let mut lib = Library::open(&dir).with_disc(disc);
+    let mut lib = Library::open(&dir).with_disc(disc).telling(on_costume);
     let mut result = lib.add(found, Some(card), source, name)?;
     if let Some(author) = author {
         lib.set_author(&result.added.iter().map(|s| s.sha256.clone()).collect::<Vec<_>>(), author)?;
@@ -94,7 +105,14 @@ mod tests {
         let dir = temp_dir("looked");
         let card = dir.join("no-card.raw");
         assert!(kept(&dir, "gamebanana:5", &card, None).is_none());
-        let (_, result) = look(&dir, "gamebanana:5", vec![found("Gold", 1), found("Blue", 2)], &card, None, SkinSource::File, "Mario pack", Some("someone")).unwrap();
+        let told = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let t = told.clone();
+        let on_costume: OnCostume = std::sync::Arc::new(move |done, of| t.lock().unwrap().push((done, of)));
+        let mario = vec![found("Gold", 1), found("Blue", 2)];
+        let (_, result) = look(&dir, "gamebanana:5", mario, &card, None, SkinSource::File, "Mario pack", Some("someone"), Some(on_costume)).unwrap();
+        let mut told = told.lock().unwrap().clone();
+        told.sort_unstable();
+        assert_eq!(told, [(1, 2), (2, 2)]);
         assert_eq!(result.added.len(), 2);
         // The library itself has none of it yet.
         let mut library = Library::open(&dir);
@@ -109,7 +127,7 @@ mod tests {
         assert_eq!(library.take(&from, None).unwrap().len(), 2);
         assert_eq!(Library::open(&dir).all().len(), 2);
         // The oldest goes first.
-        look(&dir, "gamebanana:6", vec![found("Red", 3)], &card, None, SkinSource::File, "Red", None).unwrap();
+        look(&dir, "gamebanana:6", vec![found("Red", 3)], &card, None, SkinSource::File, "Red", None, None).unwrap();
         trim(&dir, 0, &dir_of(&dir, "gamebanana:6"));
         assert!(kept(&dir, "gamebanana:5", &card, None).is_none());
         assert!(kept(&dir, "gamebanana:6", &card, None).is_some());

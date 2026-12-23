@@ -195,12 +195,20 @@ fn percent_decode(s: &str) -> String {
 /// How long a host may send nothing. (A download of GameBanana's that stopped halfway waited for ever.)
 const STALL: Duration = Duration::from_secs(30);
 
+/// Told how a download goes: the bytes here, and of how many (0: the host doesn't say).
+pub type OnBytes = std::sync::Arc<dyn Fn(u64, u64) + Send + Sync>;
+
 /// GET `url` (redirects followed), at most `max` bytes.
 pub async fn get(url: &str, max: u64) -> Result<Fetched, String> {
-    get_within(url, max, STALL).await
+    get_within(url, max, STALL, None).await
 }
 
-async fn get_within(url: &str, max: u64, stall: Duration) -> Result<Fetched, String> {
+/// [`get`], telling `on_bytes` how it goes.
+pub async fn get_telling(url: &str, max: u64, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
+    get_within(url, max, STALL, on_bytes).await
+}
+
+async fn get_within(url: &str, max: u64, stall: Duration, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
     let headers = vec![("user-agent".to_owned(), "Mozilla/5.0 (compatible; BrawlOnline)".to_owned())];
     let host = host_and_path(url).map(|(h, _)| h).unwrap_or_default();
     let stalled = |_| format!("{host} stopped answering");
@@ -208,7 +216,8 @@ async fn get_within(url: &str, max: u64, stall: Duration) -> Result<Fetched, Str
     if !answer.ok() {
         return Err(format!("{host} answered {}", answer.status));
     }
-    if answer.header("content-length").and_then(|l| l.parse::<u64>().ok()).is_some_and(|l| l > max) {
+    let total = answer.header("content-length").and_then(|l| l.parse::<u64>().ok()).unwrap_or(0);
+    if total > max {
         return Err("The file is too large.".into());
     }
     let name = name_of(answer.header("content-disposition").as_deref(), if answer.url.is_empty() { url } else { &answer.url });
@@ -219,6 +228,9 @@ async fn get_within(url: &str, max: u64, stall: Duration) -> Result<Fetched, Str
             if bytes.len() as u64 > max {
                 return Err("The file is too large.".into());
             }
+            if let Some(tell) = on_bytes {
+                tell(bytes.len() as u64, total);
+            }
         }
     }
     Ok(Fetched { bytes, name })
@@ -226,12 +238,17 @@ async fn get_within(url: &str, max: u64, stall: Duration) -> Result<Fetched, Str
 
 /// Fetches the file a download link stands for (a MediaFire page read for its file first).
 pub async fn fetch_link(url: &str) -> Result<Fetched, String> {
+    fetch_link_telling(url, None).await
+}
+
+/// [`fetch_link`], telling `on_bytes` how the file's download goes.
+pub async fn fetch_link_telling(url: &str, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
     match resolve(url) {
-        Resolve::File(file) => get(&file, MAX_DOWNLOAD).await,
+        Resolve::File(file) => get_telling(&file, MAX_DOWNLOAD, on_bytes).await,
         Resolve::Page(page) => {
             let html = get(&page, MAX_PAGE).await?;
             let file = file_in_page(&String::from_utf8_lossy(&html.bytes)).ok_or("The file is gone from its host.")?;
-            get(&file, MAX_DOWNLOAD).await
+            get_telling(&file, MAX_DOWNLOAD, on_bytes).await
         }
         Resolve::Browser => Err("This link only opens in a browser.".into()),
     }
@@ -360,8 +377,12 @@ mod tests {
             c.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\nhalf").await.unwrap();
             std::future::pending::<()>().await
         });
-        let got = get_within(&url, 1000, Duration::from_millis(300)).await;
+        let told = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let t = told.clone();
+        let on_bytes: OnBytes = std::sync::Arc::new(move |here, of| t.lock().unwrap().push((here, of)));
+        let got = get_within(&url, 1000, Duration::from_millis(300), Some(&on_bytes)).await;
         assert!(got.as_ref().err().is_some_and(|e| e.ends_with("stopped answering")), "{:?}", got.err());
+        assert_eq!(*told.lock().unwrap(), [(4, 100)]);
         host.abort();
     }
 

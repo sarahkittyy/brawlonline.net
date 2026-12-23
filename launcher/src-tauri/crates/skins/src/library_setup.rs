@@ -9,13 +9,13 @@ use crate::extra_slots::{overlay_files, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind};
 use crate::import::{find_skins, ArchiveFile};
 use crate::ipc::*;
-use crate::library::{ImportResult, Library, LibrarySkin, SkinSource, PPLUS};
+use crate::library::{ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
 use crate::looked;
 use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_mod, readable_name, BrawlMart, Gamebanana, ListingFile, ListingSort, SkinListing, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
-use ppo_mod_pack::sources::{fetch_link, parse_mart_mod, parse_source, SourceRef};
+use ppo_mod_pack::sources::{fetch_link, parse_mart_mod, parse_source, OnBytes, SourceRef};
 use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
 use ppo_core::Scope;
@@ -298,7 +298,7 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
                 None => best_file(&files),
             }
             .ok_or("No file of this mod can be read")?;
-            let bytes = Gamebanana.download(file, MAX_DOWNLOAD).await?;
+            let bytes = Gamebanana.download(file, MAX_DOWNLOAD, None).await?;
             let source = Gamebanana.source_of(&mod_id.to_string(), file);
             Ok(Fetched { bytes, file_name: file.name.clone(), source, name, author: Some(author) })
         }
@@ -324,9 +324,77 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
     }
 }
 
+/// How much of an entry's progress is its download; the rest is its costumes' checks.
+const DOWNLOAD_PART: f64 = 0.7;
+
+/// Tells the page how far an entry is (SKINS_LISTING_PROGRESS), once for each percent.
+struct Telling {
+    events: Events,
+    source: String,
+    id: String,
+    /// The last one told.
+    percent: std::sync::atomic::AtomicU32,
+}
+
+impl Telling {
+    fn new(events: &Events, p: &InstallPayload) -> Arc<Telling> {
+        let source = p.source.as_deref().unwrap_or("gamebanana").to_owned();
+        Arc::new(Telling { events: events.clone(), source, id: p.id.clone(), percent: 0.into() })
+    }
+
+    fn send(&self, progress: Option<f64>) {
+        self.events.emit(SKINS_LISTING_PROGRESS, json!({ "source": self.source, "id": self.id, "progress": progress }));
+    }
+
+    /// `part` of the way there (never back: costumes are checked on several threads).
+    fn at(&self, part: f64) {
+        let percent = (part.clamp(0.0, 1.0) * 100.0) as u32;
+        if self.percent.fetch_max(percent, std::sync::atomic::Ordering::Relaxed) < percent {
+            self.send(Some(f64::from(percent) / 100.0));
+        }
+    }
+
+    fn downloaded(&self, here: u64, of: u64) {
+        if of > 0 {
+            self.at(DOWNLOAD_PART * here as f64 / of as f64);
+        }
+    }
+
+    fn checked(&self, done: usize, of: usize) {
+        self.at(DOWNLOAD_PART + (1.0 - DOWNLOAD_PART) * done as f64 / of.max(1) as f64);
+    }
+}
+
+/// Taken by whoever looks at an entry: an install pressed while its page is still looking at it waits for that and
+/// takes what it found, instead of downloading it a second time.
+fn turn_of(entry: &str) -> Arc<tokio::sync::Mutex<()>> {
+    type Turns = std::collections::BTreeMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>;
+    static TURNS: std::sync::Mutex<Turns> = std::sync::Mutex::new(Turns::new());
+    let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
+    turns.retain(|_, t| t.strong_count() > 0);
+    if let Some(turn) = turns.get(entry).and_then(std::sync::Weak::upgrade) {
+        return turn;
+    }
+    let turn = Arc::default();
+    turns.insert(entry.to_owned(), Arc::downgrade(&turn));
+    turn
+}
+
 /// The entry `id` of a list, downloaded and checked, or as it was found before (looked.rs): its key
-/// there, its library and what an install of all of it answers.
-async fn look_at(u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
+/// there, its library and what an install of all of it answers. The page is told how it goes.
+async fn look_at(events: &Events, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
+    let turn = turn_of(&format!("{}-{}", p.source.as_deref().unwrap_or("gamebanana"), p.id));
+    let _turn = turn.lock().await;
+    let tell = Telling::new(events, p);
+    let looked = look_at_now(&tell, u, card, p).await;
+    match &looked {
+        Ok(_) => tell.at(1.0),
+        Err(_) => tell.send(None),
+    }
+    looked
+}
+
+async fn look_at_now(tell: &Arc<Telling>, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
     let lst = listing_for(p.source.as_deref());
     let files = lst.files(&p.id).await.map_err(IpcError::new)?;
     let file = best_file(&files).ok_or_else(|| IpcError::new("This link only opens in a browser."))?.clone();
@@ -341,15 +409,21 @@ async fn look_at(u: &Path, card: String, p: &InstallPayload) -> Result<(String, 
     if let Some((lib, result)) = before {
         return Ok((key, lib, result));
     }
-    let bytes = lst.download(&file, MAX_DOWNLOAD).await.map_err(IpcError::new)?;
+    tell.send(Some(0.0));
+    let (t, size) = (tell.clone(), file.size);
+    // (GameBanana's list has the size; for Brawl Mart's files it is the host's to say.)
+    let on_bytes: OnBytes = Arc::new(move |here, of| t.downloaded(here, if of > 0 { of } else { size }));
+    let bytes = lst.download(&file, MAX_DOWNLOAD, Some(on_bytes)).await.map_err(IpcError::new)?;
     if !readable_name(&file.name) && ppo_mod_pack::archive::format_of(&bytes) == ppo_mod_pack::archive::Format::File {
         return Err(IpcError::new("No costume of a fighter found."));
     }
     let (source, name, author, k) = (lst.source_of(&p.id, &file), p.name.clone(), p.author.clone(), key.clone());
+    let t = tell.clone();
+    let on_costume: OnCostume = Arc::new(move |done, of| t.checked(done, of));
     let _turn = LOOKS.lock().await;
     let (lib, result) = tokio::task::spawn_blocking(move || {
         let found = find_skins(files_of(&file.name, bytes)?);
-        looked::look(&u, &k, found, &card, disc_of_settings(), source, &name, author.as_deref())
+        looked::look(&u, &k, found, &card, disc_of_settings(), source, &name, author.as_deref(), Some(on_costume))
     })
     .await
     .map_err(|e| IpcError::new(e.to_string()))?
@@ -561,21 +635,21 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
         }
     });
 
-    let (u, card) = (user_data.clone(), deps.card.clone());
+    let (u, card, e) = (user_data.clone(), deps.card.clone(), events.clone());
     registry.handle(SKINS_LISTING_LOOK, move |p: InstallPayload| {
-        let (u, card) = (u.clone(), card());
+        let (u, card, e) = (u.clone(), card(), e.clone());
         async move {
-            let (key, lib, result) = look_at(&u, card, &p).await?;
+            let (key, lib, result) = look_at(&e, &u, card, &p).await?;
             LOG.info(format!("Looked at {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
             Ok(json!({ "key": key, "folder": lib.files().to_string_lossy(), "result": result }))
         }
     });
 
-    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    let (l, u, card, e) = (lock.clone(), user_data.clone(), deps.card.clone(), events.clone());
     registry.handle(SKINS_LISTING_INSTALL, move |p: InstallPayload| {
-        let (l, u, card) = (l.clone(), u.clone(), card());
+        let (l, u, card, e) = (l.clone(), u.clone(), card(), e.clone());
         async move {
-            let (key, from, mut result) = look_at(&u, card, &p).await?;
+            let (key, from, mut result) = look_at(&e, &u, card, &p).await?;
             result.added = with_library(&l, &u, move |lib| lib.take(&from, p.shas.as_deref())).await?;
             LOG.info(format!("Installed {key}: {} skins ({} refused)", result.added.len(), result.refused.len()));
             Ok(json!({ "result": result }))
@@ -666,6 +740,33 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> Arc
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_goes_from_the_download_to_the_checks_and_never_back() {
+        let sent = Arc::new(ppo_ipc::RecordedEvents::default());
+        let p: InstallPayload = serde_json::from_value(json!({ "id": "5", "name": "Mario" })).unwrap();
+        let tell = Telling::new(&Events::new(sent.clone()), &p);
+        tell.downloaded(10, 0); // A host that doesn't say how much there is.
+        tell.downloaded(500, 1000);
+        tell.downloaded(501, 1000); // (The same percent.)
+        tell.downloaded(1000, 1000);
+        tell.checked(2, 2);
+        tell.checked(1, 2);
+        let told: Vec<Value> = sent.take().into_iter().map(|(channel, v)| {
+            assert_eq!((channel.as_str(), &v["source"], &v["id"]), (SKINS_LISTING_PROGRESS, &json!("gamebanana"), &json!("5")));
+            v["progress"].clone()
+        }).collect();
+        assert_eq!(told, [json!(0.35), json!(0.7), json!(1.0)]);
+    }
+
+    #[test]
+    fn an_entry_has_one_turn_at_a_time() {
+        let (a, b) = (turn_of("gamebanana-5"), turn_of("gamebanana-5"));
+        assert!(Arc::ptr_eq(&a, &b));
+        assert!(!Arc::ptr_eq(&a, &turn_of("gamebanana-6")));
+        let _held = a.try_lock().unwrap();
+        assert!(b.try_lock().is_err());
+    }
 
     #[test]
     fn the_file_with_the_costume_is_installed() {

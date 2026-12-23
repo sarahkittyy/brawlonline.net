@@ -657,6 +657,49 @@
   background: var(--accent-primary-dark) !important;
 }
 
+/* While it installs: filled from the left as far as it is, the number in the word's place. */
+.installing {
+  position: relative;
+  overflow: hidden;
+  color: #fff !important;
+  background: transparent !important;
+  border-color: var(--accent-primary) !important;
+  box-shadow: inset 0 0 0 1px var(--accent-primary) !important;
+}
+
+.installing > :not(.installFill) {
+  position: relative;
+}
+
+.installFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent-primary-dark);
+  transition: width 150ms linear;
+}
+
+.installIcon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+.buttons .installIcon {
+  margin: 0 6px 0 -6px;
+}
+
+.installLabel {
+  display: inline-grid;
+  justify-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.installLabel > * {
+  grid-area: 1 / 1;
+}
+
 .author {
   overflow: hidden;
   font-size: 12px;

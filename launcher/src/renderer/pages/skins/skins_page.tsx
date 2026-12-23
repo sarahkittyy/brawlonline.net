@@ -15,6 +15,7 @@ import { Downloaded } from "./downloaded";
 import { InstallList } from "./install_list";
 import { LinkButton } from "./link_button";
 import { ListingDetails } from "./listing_details";
+import { useListingProgressEvents } from "./listing_progress";
 import { ClientSideMark } from "./marks";
 import { refusalText } from "./refusal";
 import { SkinDetails } from "./skin_details";
@@ -76,6 +77,7 @@ export const SkinsPage = () => {
   const measure = useCallback(() => void window.launcher.skins.disk().then(setDisk), []);
   useEffect(measure, [measure, skins]);
 
+  useListingProgressEvents();
   const { thumbs, want: wantThumbs } = useThumbnails();
   const { pictures, want: wantPictures } = useSkinPictures();
   const want = useCallback(
@@ -122,11 +124,11 @@ export const SkinsPage = () => {
       .finally(() => setImporting(false));
   };
 
-  const install = (item: ListingItem) => {
+  const install = (item: ListingItem, shas?: string[]) => {
     const key = sourceKey(item.source, item.id);
     setBusy((was) => new Set(was).add(key));
     window.launcher.skins
-      .installListing(item)
+      .installListing(item, shas)
       .then(added)
       .catch(failed)
       .finally(() =>
@@ -268,7 +270,7 @@ export const SkinsPage = () => {
               installed={installed}
               busy={busy}
               onOpen={(item) => setDetail({ listing: item })}
-              onInstall={install}
+              onInstall={(item) => install(item)}
               onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
               onError={setError}
             />
@@ -295,8 +297,9 @@ export const SkinsPage = () => {
             key={sourceKey(listing.source, listing.id)}
             item={listing}
             have={have}
+            busy={busy.has(sourceKey(listing.source, listing.id))}
             onBack={() => setDetail(null)}
-            onInstalled={added}
+            onInstall={(shas) => install(listing, shas)}
             onToggle={(which, on) => void toggle(PPLUS.id, which, on)}
           />
         )}

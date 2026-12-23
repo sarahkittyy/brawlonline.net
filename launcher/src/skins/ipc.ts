@@ -143,4 +143,10 @@ export const ipc_skinsThumbReadyEvent = makeEndpoint.renderer(
   <{ sha256: string; url: string | null }>_,
 );
 
+/** How much of an entry being looked at or installed is downloaded and checked (0..1; null: it failed). */
+export const ipc_skinsListingProgressEvent = makeEndpoint.renderer(
+  "skins_listingProgress",
+  <{ source: ListingSource; id: string; progress: number | null }>_,
+);
+
 export const ipc_skinsHdProgressEvent = makeEndpoint.renderer("skins_hdProgress", <{ progress: HdTexturesProgress }>_);

@@ -233,7 +233,7 @@ mod tests {
             };
             Box::pin(async move { files })
         }
-        fn download(&self, _: &ListingFile, _: u64) -> BoxFuture<'_, Result<Vec<u8>, String>> {
+        fn download(&self, _: &ListingFile, _: u64, _: Option<ppo_mod_pack::sources::OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>> {
             unreachable!()
         }
         fn page(&self, _: &str) -> String {

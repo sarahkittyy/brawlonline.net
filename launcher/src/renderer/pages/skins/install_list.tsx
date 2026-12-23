@@ -1,10 +1,8 @@
 import CheckIcon from "@mui/icons-material/Check";
-import DownloadIcon from "@mui/icons-material/Download";
 import NewReleasesIcon from "@mui/icons-material/NewReleasesOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import VerifiedIcon from "@mui/icons-material/Verified";
 import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
 import type { LibrarySkin, ListingItem, ListingSort, ListingSource } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,6 +11,7 @@ import { useSearchText } from "@/lib/hooks/use_search_text";
 
 import { CoverShots } from "./cover_shots";
 import { FighterIcon, FighterPicker } from "./fighter";
+import { InstallButton } from "./install_button";
 import { ListingStats } from "./listing_stats";
 import { CheckedMark, UnusableMark } from "./marks";
 import { SearchBox } from "./search_box";
@@ -246,10 +245,14 @@ const ListingCard = ({ item, badge, skins, busy, onOpen, onInstall, onToggle }: 
           <ListingStats item={item} />
           <span className={styles.cardAction}>
             {!skins ? (
-              <Button size="small" variant="outlined" className={styles.install} disabled={busy} onClick={onInstall}>
-                {busy ? <CircularProgress size={16} /> : <DownloadIcon fontSize="small" />}
-                {Messages.install()}
-              </Button>
+              <InstallButton
+                item={item}
+                busy={busy}
+                size="small"
+                variant="outlined"
+                className={styles.install}
+                onClick={onInstall}
+              />
             ) : (
               <>
                 <span className={styles.installed}>

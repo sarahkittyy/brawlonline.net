@@ -18,6 +18,7 @@ import {
   ipc_skinsListing,
   ipc_skinsListingInstall,
   ipc_skinsListingLook,
+  ipc_skinsListingProgressEvent,
   ipc_skinsPreview,
   ipc_skinsReplace,
   ipc_skinsReplaceSlots,
@@ -144,6 +145,12 @@ const skinsApi: SkinsApi = {
       shas,
     });
     return result.result;
+  },
+  onListingProgress(handle) {
+    const { destroy } = ipc_skinsListingProgressEvent.renderer!.handle(async ({ source, id, progress }) => {
+      handle(source, id, progress);
+    });
+    return destroy;
   },
   async importLink(url) {
     const { result } = await ipc_skinsImportLink.renderer!.trigger({ url });

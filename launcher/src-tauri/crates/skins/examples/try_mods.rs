@@ -62,7 +62,7 @@ fn main() -> Result<(), String> {
                 let read = ppo_mod_pack::archive::read(&bytes, &name, &ppo_skins::pack::wanted, ppo_mod_pack::archive::Limits::default())?;
                 let found = ppo_skins::import::find_skins(read.entries.into_iter().map(|e| ppo_skins::import::ArchiveFile { path: e.path, data: e.data }).collect());
                 let reader = disc.as_ref().map(|d| ppo_skins::pack::disc_reader(d, None));
-                let (lib, result) = ppo_skins::looked::look(&user_data, &name, found, &card, reader, SkinSource::File, &name, None)?;
+                let (lib, result) = ppo_skins::looked::look(&user_data, &name, found, &card, reader, SkinSource::File, &name, None, None)?;
                 let kept = ppo_skins::texture_packs::measure(&lib.files()).1;
                 println!("{name}: {size} bytes, {} ms, {} costumes ({} refused), {kept} bytes kept", at.elapsed().as_millis(), result.added.len(), result.refused.len());
                 for s in &result.added {

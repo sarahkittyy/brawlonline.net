@@ -64,6 +64,7 @@ const { skins, openExternal } = vi.hoisted(() => {
     importLink: vi.fn(),
     thumbnails: vi.fn(),
     onThumbnail: vi.fn(),
+    onListingProgress: vi.fn(),
     removeSkins: vi.fn(),
     skinPictures: vi.fn(),
     disk: vi.fn(),
@@ -83,6 +84,7 @@ const { skins, openExternal } = vi.hoisted(() => {
   return { skins, openExternal };
 });
 
+let progressHandler: ((source: string, id: string, progress: number | null) => void) | null = null;
 let thumbHandler: ((sha: string, url: string | null) => void) | null = null;
 
 const fresh = useSkinsView.getState();
@@ -124,6 +126,10 @@ beforeEach(() => {
   skins.thumbnails.mockImplementation(async () => ({}));
   skins.onThumbnail.mockImplementation((h: (sha: string, url: string | null) => void) => {
     thumbHandler = h;
+    return () => undefined;
+  });
+  skins.onListingProgress.mockImplementation((h: typeof progressHandler) => {
+    progressHandler = h;
     return () => undefined;
   });
   skins.listing.mockImplementation(async (_k: number | null, _q: string, _p: number, _s: string, source: string) =>
@@ -276,7 +282,7 @@ describe("SkinsPage", () => {
     skins.library.mockImplementation(async () => ({ skins: [METAL, gold], folder: "C:/x" }));
     skins.enableSkin.mockImplementation(async () => ({ skins: [METAL, { ...gold, enabled: true }], folder: "C:/x" }));
     fireEvent.click(within(entry).getByRole("button", { name: "Install" }));
-    await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0]));
+    await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], undefined));
     // Still the list: the mod says it is installed, and has the skin's switch.
     fireEvent.click(await within(entry).findByRole("checkbox", { name: "Gold Mario" }));
     expect(skins.enableSkin).toHaveBeenCalledWith(gold.sha256, true);
@@ -373,6 +379,30 @@ describe("SkinsPage", () => {
     // One of the two.
     fireEvent.click(within(costumes[1]).getByRole("button", { name: "Install" }));
     await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], [other.sha256]));
+  });
+
+  it("says on the button how far an install is, in the list and on the mod's page", async () => {
+    let done: (r: ImportResult) => void = () => undefined;
+    skins.installListing.mockImplementation(() => new Promise((resolve) => (done = resolve)));
+    render(<SkinsPage />);
+    const entry = await screen.findByTestId("listing-item");
+    fireEvent.click(within(entry).getByRole("button", { name: "Install" }));
+    expect(within(entry).queryByTestId("install-percent")).toBeNull();
+    act(() => progressHandler!("gamebanana", "1", 0.9));
+    expect(within(entry).queryByTestId("install-percent")).toBeNull();
+    act(() => progressHandler!("gamebanana", "247084", 0.42));
+    expect(within(entry).getByTestId("install-percent").textContent).toBe("42%");
+    // Its page, opened meanwhile, has the same.
+    fireEvent.click(within(entry).getByRole("button", { name: "Gold Mario" }));
+    const page = await screen.findByTestId("listing-details");
+    expect(within(page).getByTestId("install-percent").textContent).toBe("42%");
+    // One that failed can be pressed again.
+    await act(async () => {
+      progressHandler!("gamebanana", "247084", null);
+      done({ added: [], refused: [{ reason: "noCostume" }] });
+    });
+    expect(screen.queryByTestId("install-percent")).toBeNull();
+    expect(within(page).getByRole<HTMLButtonElement>("button", { name: "Install" }).disabled).toBe(false);
   });
 
   it("installs a mod from its page without waiting for the look at it", async () => {

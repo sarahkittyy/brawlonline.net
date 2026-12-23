@@ -218,6 +218,8 @@ export type SkinsApi = {
   lookAtListing(item: ListingItem): Promise<LookedMod>;
   /** Installs an entry; `shas`: only these of its skins. */
   installListing(item: ListingItem, shas?: string[]): Promise<ImportResult>;
+  /** An entry looked at or installed is this far (0..1; null: it failed). */
+  onListingProgress(handle: (source: ListingSource, id: string, progress: number | null) => void): () => void;
   /** Installs a link (GameBanana, Brawl Mart, MediaFire, Dropbox, Drive, a file's) . */
   importLink(url: string): Promise<ImportResult>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */

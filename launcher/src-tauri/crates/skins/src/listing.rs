@@ -5,6 +5,7 @@
 
 use crate::fighters::{by_cosmetic, FIGHTERS};
 use futures::future::BoxFuture;
+use ppo_mod_pack::sources::{get_telling, OnBytes};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -86,8 +87,8 @@ pub trait SkinListing: Send + Sync {
     fn list(&self, fighter: Option<u32>, search: &str, page: u32, sort: ListingSort) -> BoxFuture<'_, Result<ListingPage, String>>;
     /// An entry's files.
     fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>>;
-    /// A file's bytes (at most `max`).
-    fn download(&self, file: &ListingFile, max: u64) -> BoxFuture<'_, Result<Vec<u8>, String>>;
+    /// A file's bytes (at most `max`), `on_bytes` told how it goes.
+    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>>;
     /// The page an entry's skins credit (`SkinSource`'s `page`).
     fn page(&self, id: &str) -> String;
     /// Where an installed skin of entry `id`, file `file`, came from.
@@ -281,13 +282,13 @@ impl SkinListing for Gamebanana {
         })
     }
 
-    fn download(&self, file: &ListingFile, max: u64) -> BoxFuture<'_, Result<Vec<u8>, String>> {
+    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>> {
         let url = file.url.clone();
         Box::pin(async move {
             if !url.starts_with("https://gamebanana.com/dl/") {
                 return Err("Not a GameBanana file".into());
             }
-            get(&url, max).await
+            get_telling(&url, max, on_bytes.as_ref()).await.map(|f| f.bytes)
         })
     }
 
@@ -436,10 +437,10 @@ impl SkinListing for BrawlMart {
         })
     }
 
-    fn download(&self, file: &ListingFile, max: u64) -> BoxFuture<'_, Result<Vec<u8>, String>> {
+    fn download(&self, file: &ListingFile, max: u64, on_bytes: Option<OnBytes>) -> BoxFuture<'_, Result<Vec<u8>, String>> {
         let url = file.url.clone();
         Box::pin(async move {
-            let got = ppo_mod_pack::sources::fetch_link(&url).await?;
+            let got = ppo_mod_pack::sources::fetch_link_telling(&url, on_bytes.as_ref()).await?;
             if got.bytes.len() as u64 > max {
                 return Err("The file is too large.".into());
             }

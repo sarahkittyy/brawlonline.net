@@ -62,6 +62,9 @@ pub const SKINS_LISTING: &str = "skins_listing";
 pub const SKINS_LISTING_LOOK: &str = "skins_listingLook";
 /// `{ source?, id, name, author?, shas? }` → `{ result: ImportResult }`. `shas`: only these of it.
 pub const SKINS_LISTING_INSTALL: &str = "skins_listingInstall";
+/// To the page: `{ source, id, progress: number | null }`: how much of an entry being looked at or
+/// installed is downloaded and checked (0..1; null: it failed).
+pub const SKINS_LISTING_PROGRESS: &str = "skins_listingProgress";
 /// `{ url }`: a link (GameBanana, Brawl Mart, MediaFire, Dropbox, a file) installed.
 pub const SKINS_IMPORT_LINK: &str = "skins_importLink";
 /// `{ shas }` → `{ thumbs: { [sha256]: url } }`: the ones made; the rest are made, these first, each

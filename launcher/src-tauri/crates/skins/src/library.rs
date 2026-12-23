@@ -158,7 +158,11 @@ pub struct Library {
     skins: Vec<LibrarySkin>,
     /// The Brawl disc, for the stock costumes the card leaves to it ([`CardAndDisc`]).
     disc: Option<DiscRead>,
+    on_costume: Option<OnCostume>,
 }
+
+/// Told as [`Library::add`] gets through what was found: the costumes done, and of how many.
+pub type OnCostume = std::sync::Arc<dyn Fn(usize, usize) + Send + Sync>;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -242,6 +246,12 @@ impl Library {
         self
     }
 
+    /// Tells `on_costume` how [`Library::add`] goes.
+    pub fn telling(mut self, on_costume: Option<OnCostume>) -> Library {
+        self.on_costume = on_costume;
+        self
+    }
+
     /// Opens `<user_data>/skins` (an unreadable manifest is an empty library; it is kept beside as
     /// `library.json.bad`).
     pub fn open(user_data: &Path) -> Library {
@@ -263,7 +273,7 @@ impl Library {
             },
             Err(_) => Vec::new(),
         };
-        Library { folder, skins, disc: None }
+        Library { folder, skins, disc: None, on_costume: None }
     }
 
     pub fn files(&self) -> PathBuf {
@@ -359,8 +369,14 @@ impl Library {
         // Kept LZ77-packed, as the game's own costumes are (most then fit online), and aligned with the
         // stock skeleton when only float noise kept it off (pack.rs prepare_costume). Packing takes
         // about 2 s a costume, so several are made at once.
+        let done = std::sync::atomic::AtomicUsize::new(0);
         let prepared = on_some_cores(&found, |i, f| {
-            prepare_costume(&f.pac, &f.path, f.fighter, base_slots[i], stock.as_ref().map(|s| s as &dyn Stock))
+            let made = prepare_costume(&f.pac, &f.path, f.fighter, base_slots[i], stock.as_ref().map(|s| s as &dyn Stock));
+            let done = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            if let Some(tell) = &self.on_costume {
+                tell(done, found.len());
+            }
+            made
         });
         for ((f, base_slot), (pac, report)) in found.into_iter().zip(base_slots).zip(prepared) {
             let costume = match read_costume(&pac) {

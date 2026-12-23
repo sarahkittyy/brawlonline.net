@@ -57,6 +57,7 @@ const LISTING: ListingItem[] = Array.from({ length: 30 }, (_, i) => ({
   checked: i % 5 === 3 ? "offline" : "verified",
 }));
 
+let listingProgress: Parameters<SkinsApi["onListingProgress"]>[0] | null = null;
 let thumbReady: ((sha256: string, url: string | null) => void) | null = null;
 
 const stub: Partial<SkinsApi> = {
@@ -110,8 +111,16 @@ const stub: Partial<SkinsApi> = {
   async listing() {
     return { items: LISTING, more: false, checked: true };
   },
-  async installListing() {
-    return { added: [], refused: [] };
+  async installListing({ source, id }) {
+    for (let done = 1; done <= 100; done++) {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      listingProgress?.(source, id, done / 100);
+    }
+    return { added: [], refused: [{ reason: "noCostume" }] };
+  },
+  onListingProgress(handle) {
+    listingProgress = handle;
+    return () => undefined;
   },
   async thumbnails(shas) {
     // (Those without a picture: "could not be made", so their tiles show the fighter's icon.)
