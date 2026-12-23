@@ -1252,7 +1252,7 @@
   text-decoration: underline;
 }
 
-.creditIcon {
+.credit .creditIcon {
   margin-left: 6px;
   font-size: 18px;
   vertical-align: -2px;
