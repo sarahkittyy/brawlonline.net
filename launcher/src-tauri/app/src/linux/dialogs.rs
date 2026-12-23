@@ -104,6 +104,24 @@ pub async fn open_dialog(request: OpenRequest) -> Vec<String> {
     rx.await.unwrap_or_default()
 }
 
+/// The dialog of the page's `<input type="file">` (webview.rs `follow_picks`): the chosen paths, none when cancelled.
+/// `before`: the file the input has. On GTK's thread.
+pub async fn pick_files(multiple: bool, filter: Option<gtk::FileFilter>, before: Option<String>) -> Vec<String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    // (WebKit's own title for it, in the system's language.)
+    let title = glib::dgettext(Some("WebKitGTK-4.1"), if multiple { "Select Files" } else { "Select File" });
+    let dialog = gtk::FileChooserNative::new(Some(&title), main_gtk_window().as_ref(), gtk::FileChooserAction::Open, None, None);
+    dialog.set_select_multiple(multiple);
+    if let Some(filter) = filter {
+        dialog.set_filter(&filter);
+    }
+    if let Some(before) = before {
+        let _ = dialog.set_filename(before);
+    }
+    run_native(dialog, tx, |dialog| dialog.filenames().into_iter().map(|p| p.to_string_lossy().into_owned()).collect());
+    rx.await.unwrap_or_default()
+}
+
 /// The save dialog: the chosen path, None when cancelled. Asks before writing over a file
 /// (`do_overwrite_confirmation`, as Windows' dialog does with `FOS_OVERWRITEPROMPT`).
 pub async fn save_dialog(options: &ppo_main::setup::SaveDialogOptions, title: Option<&str>) -> Option<String> {

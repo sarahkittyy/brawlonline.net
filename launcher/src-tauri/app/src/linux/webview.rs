@@ -2,17 +2,17 @@
 //! platform (webview_windows.rs is the Windows side). What Tauri and wry leave at WebKit's defaults
 //! is set here: the context menu, developer tools, what the page may do (permissions, sound
 //! without a click, the clipboard), downloads (asked where with a save dialog), the zoom keys and
-//! pinch, the paths of files dropped on the page, and the page's process watched (main.log; the
+//! pinch, the paths of files dropped on the page or picked in its file dialog, and the page's process watched (main.log; the
 //! page loaded again after its process ended).
 
 use crate::host::Host;
 use crate::interface_zoom::{interface_zoom_key, KeyInput};
 use gtk::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tauri::WebviewWindow;
 use webkit2gtk::{
-    ContextMenuAction, ContextMenuExt, ContextMenuItem, DownloadExt, HardwareAccelerationPolicy, PermissionRequestExt, SettingsExt, URIRequestExt,
+    ContextMenuAction, ContextMenuExt, ContextMenuItem, DownloadExt, FileChooserRequestExt, HardwareAccelerationPolicy, PermissionRequestExt, SettingsExt, URIRequestExt,
     URIResponseExt, WebContextExt, WebViewExt,
 };
 
@@ -56,6 +56,7 @@ pub fn attach(window: &WebviewWindow, host: Arc<Host>, kind: Kind) -> anyhow::Re
             if kind == Kind::Page {
                 follow_keys(&webview);
                 follow_drops(&webview);
+                follow_picks(&webview);
                 watch_process(&webview, window_for_watch.clone());
                 super::drag::follow_presses(&webview);
                 page_probe(&webview, &host);
@@ -241,44 +242,41 @@ fn follow_keys(webview: &webkit2gtk::WebView) {
     });
 }
 
-/// Files dropped on the page lately: their paths, newest drop last.
-static DROPS: Mutex<Vec<std::path::PathBuf>> = Mutex::new(Vec::new());
-
 /// What a drop on the page brings: its file:// list, kept so that the bridge's question about a
 /// dropped File (`getPathForFile`) can be answered (`file_posted`). WebKitGTK hands the page the
 /// files themselves; the page has no way to see where they came from.
 fn follow_drops(webview: &webkit2gtk::WebView) {
     webview.connect_drag_data_received(|_, _, _, _, data, _, _| {
-        let paths: Vec<std::path::PathBuf> = data.uris().iter().filter_map(|uri| gio::File::for_uri(uri).path()).collect();
-        if paths.is_empty() {
-            return;
-        }
-        let mut drops = DROPS.lock().unwrap();
-        drops.extend(paths);
-        // A few drops back is enough: the page asks right after the drop.
-        let excess = drops.len().saturating_sub(256);
-        drops.drain(..excess);
+        crate::dropped_files::came_in(data.uris().iter().filter_map(|uri| gio::File::for_uri(uri).path()));
+    });
+}
+
+/// The page's own file dialog (`<input type="file">`), shown here as WebKit's handler shows it, so that the paths of
+/// the files picked are kept as a drop's are: WebKit would hand the page the files and tell nobody where they are
+/// (bug report #996).
+fn follow_picks(webview: &webkit2gtk::WebView) {
+    webview.connect_run_file_chooser(|_, request| {
+        let request = request.clone();
+        glib::MainContext::default().spawn_local(async move {
+            let before = request.selected_files().first().map(|path| path.to_string());
+            let picked = super::dialogs::pick_files(request.selects_multiple(), request.mime_types_filter(), before).await;
+            if picked.is_empty() {
+                request.cancel();
+                return;
+            }
+            crate::dropped_files::came_in(picked.iter().map(std::path::PathBuf::from));
+            request.select_files(&picked.iter().map(String::as_str).collect::<Vec<_>>());
+        });
+        true
     });
 }
 
 /// The bridge's `ppo:filePathPosted` with the File's name, size and modification time (added by
-/// `DROPPED_FILE_SHIM`): its path is the latest dropped file of that name and size.
+/// `DROPPED_FILE_SHIM`): its path is that of the latest file dropped or picked of that name and size.
 pub fn file_posted(args: &[serde_json::Value], host: &Host) {
     let Some(id) = args.first().and_then(|id| id.as_str()) else { return };
     let file = args.get(1).cloned().unwrap_or_default();
-    let name = file["name"].as_str().unwrap_or_default();
-    let size = file["size"].as_u64();
-    let path = DROPS
-        .lock()
-        .unwrap()
-        .iter()
-        .rev()
-        .find(|path| {
-            path.file_name().is_some_and(|n| n.to_string_lossy() == name)
-                && size.is_none_or(|size| std::fs::metadata(path).map(|m| m.len() == size).unwrap_or(false))
-        })
-        .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let path = crate::dropped_files::path_of(file["name"].as_str().unwrap_or_default(), file["size"].as_u64());
     host.dropped_files.put(id.to_string(), path);
 }
 

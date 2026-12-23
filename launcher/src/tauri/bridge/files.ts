@@ -47,8 +47,7 @@ export function getPathForFile(file: File): string {
     return known;
   }
   // The page cannot read where a File came from; the web view can. The File goes to the app under
-  // an id (src-tauri/app/src/dropped_files.rs), which is then asked what path came with it. Windows
-  // only so far.
+  // an id (src-tauri/app/src/dropped_files.rs), which is then asked what path came with it.
   let found = "";
   const id = `${Date.now()}-${++filesAsked}`;
   try {

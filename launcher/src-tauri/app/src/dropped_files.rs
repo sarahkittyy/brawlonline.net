@@ -1,14 +1,15 @@
-//! Where on the disk a file dropped on the page is (the page asks with
+//! Where on the disk a file dropped on the page, or picked in its file dialog, is (the page asks with
 //! `window.launcher.utils.getFilePath(file)`, a synchronous call).
 //!
 //! A page has no way to read a dropped file's path, so the bridge (src/tauri/bridge) hands the File
 //! itself to the web view, which knows its path (webview_windows.rs puts it here under the id the
-//! bridge gave it; on macOS and Linux the drop's file URLs kept by mac/webview.rs and
-//! linux/webview.rs), then asks for that id and waits for the answer. A File the page made itself
+//! bridge gave it; on macOS and Linux mac/webview.rs and linux/webview.rs keep the paths of what was
+//! dropped or picked, [`came_in`]), then asks for that id and waits for the answer. A File the page made itself
 //! answers "", as does a Blob.
 
 use serde_json::Value;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -24,6 +25,31 @@ pub const POSTED_CHANNEL: &str = "ppo:filePathPosted";
 
 /// How long the answer to a File handed over is waited for: it is on its way when the question comes.
 const WAIT: Duration = Duration::from_secs(2);
+
+/// Files dropped on the page or picked in its file dialog lately: their paths, newest last.
+static CAME_IN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Keeps the paths of files the page is about to get (macOS and Linux, whose web views don't say where a File is from).
+#[cfg_attr(windows, allow(dead_code))]
+pub fn came_in(paths: impl IntoIterator<Item = PathBuf>) {
+    let mut files = CAME_IN.lock().unwrap();
+    let before = files.len();
+    files.extend(paths);
+    // The page asks as soon as it has them: those before are kept only a few back.
+    let excess = before.min(files.len().saturating_sub(256));
+    files.drain(..excess);
+}
+
+/// The path of the latest of them with this name and size, "" for none.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn path_of(name: &str, size: Option<u64>) -> String {
+    let files = CAME_IN.lock().unwrap();
+    let found = files.iter().rev().find(|path| {
+        path.file_name().is_some_and(|n| n.to_string_lossy() == name)
+            && size.is_none_or(|size| ppo_common::fs_stat::metadata(path).is_ok_and(|m| m.len() == size))
+    });
+    found.map(|path| path.to_string_lossy().into_owned()).unwrap_or_default()
+}
 
 #[derive(Default)]
 pub struct DroppedFiles {
@@ -62,6 +88,28 @@ impl DroppedFiles {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_file_that_came_in_is_found_by_its_name_and_size() {
+        let dir = std::env::temp_dir().join(format!("ppo-came-in-{}", std::process::id()));
+        let put = |folder: &str, bytes: &[u8]| {
+            let at = dir.join(folder).join("FitMario00.pac");
+            ppo_common::fs_stat::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(&at, bytes).unwrap();
+            at
+        };
+        let (a, b) = (put("a", b"one"), put("b", b"three"));
+        came_in([a.clone(), b.clone()]);
+        assert_eq!(path_of("FitMario00.pac", Some(3)), a.to_string_lossy());
+        assert_eq!(path_of("FitMario00.pac", Some(5)), b.to_string_lossy());
+        assert_eq!(path_of("FitMario00.pac", None), b.to_string_lossy());
+        assert_eq!(path_of("FitMario00.pac", Some(4)), "");
+        assert_eq!(path_of("FitLuigi00.pac", None), "");
+        // However many come at once, all of them are known.
+        came_in((0..300).map(|i| dir.join(format!("{i}.pac"))));
+        assert_eq!(path_of("0.pac", None), dir.join("0.pac").to_string_lossy());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[tokio::test]
     async fn a_file_handed_over_is_answered_when_its_path_arrives() {

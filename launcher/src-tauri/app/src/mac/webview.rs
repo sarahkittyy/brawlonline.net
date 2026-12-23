@@ -9,8 +9,8 @@
 //!   test profile never sees a player's storage; macOS 11 to 13 have the app's one store.
 //! - No context menu: WebKit's own (Reload, Back...) is emptied before it opens; development builds
 //!   keep its "Inspect Element" item.
-//! - Files dropped on the page: the page cannot read a dropped File's path
-//!   (`window.launcher.utils.getFilePath`); the drop's file URLs are kept here so the bridge's
+//! - Files dropped on the page or picked in its file dialog: the page cannot read a File's path
+//!   (`window.launcher.utils.getFilePath`); their file URLs are kept here so the bridge's
 //!   question can be answered ([`file_posted`], as on Linux).
 //! - A test run's look into the page (`PPO_TEST_PAGE_PROBE`), which has no DevTools protocol here.
 //! - Typing: what is typed stays as typed, as in Chromium ([`typing_as_typed`]); WebKit would
@@ -31,7 +31,7 @@ use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{msg_send, sel};
 use objc2_foundation::NSString;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, Once, OnceLock};
+use std::sync::{Arc, Once, OnceLock};
 use tauri::WebviewWindow;
 
 /// Which window the web view is in.
@@ -107,6 +107,7 @@ pub fn attach(window: &WebviewWindow, host: Arc<Host>, kind: Kind) -> anyhow::Re
             // SAFETY: wry's WKWebView, alive while its window is.
             let Some(view) = (unsafe { view.as_ref() }) else { return };
             hook_class(view);
+            hook_file_dialog(view);
             if kind == Kind::Page {
                 page_probe(view, &host);
             }
@@ -176,20 +177,59 @@ unsafe extern "C-unwind" fn will_open_menu(this: &AnyObject, cmd: Sel, menu: &An
     }
 }
 
-/// Files dropped on the page lately: their paths, newest drop last.
-static DROPS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// wry's own `webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:`, called through.
+static RUN_OPEN_PANEL: OnceLock<usize> = OnceLock::new();
+
+/// What WebKit is answered with after the page's file dialog: the URLs picked, or nil.
+type Picked = block2::Block<dyn Fn(*const objc2_foundation::NSArray<AnyObject>)>;
+type RunOpenPanel = unsafe extern "C-unwind" fn(&AnyObject, Sel, *const AnyObject, *const AnyObject, *const AnyObject, &Picked);
+
+/// Puts [`run_open_panel`] on the class of the web view's UI delegate (wry's), once.
+fn hook_file_dialog(view: &AnyObject) {
+    static HOOKED: Once = Once::new();
+    HOOKED.call_once(|| {
+        // SAFETY: a method of wry's delegate swapped for one of the same signature, which calls it through.
+        unsafe {
+            let delegate: Option<Retained<AnyObject>> = msg_send![view, UIDelegate];
+            let method = delegate.map_or(std::ptr::null(), |delegate| {
+                objc2::ffi::class_getInstanceMethod(delegate.class(), sel!(webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:))
+            });
+            if method.is_null() {
+                log::warn!("The web view has no file dialog handler: picked files' paths are not known");
+                return;
+            }
+            let original = objc2::ffi::method_setImplementation(method as *mut _, std::mem::transmute::<RunOpenPanel, Imp>(run_open_panel));
+            if let Some(original) = original {
+                let _ = RUN_OPEN_PANEL.set(original as usize);
+            }
+        }
+    });
+}
+
+/// The page's own file dialog (`<input type="file">`): wry's, with the paths of the files picked kept as a drop's are
+/// (bug report #996).
+unsafe extern "C-unwind" fn run_open_panel(this: &AnyObject, cmd: Sel, view: *const AnyObject, parameters: *const AnyObject, frame: *const AnyObject, done: &Picked) {
+    let answer = done.copy();
+    let kept = block2::RcBlock::new(move |urls: *const objc2_foundation::NSArray<AnyObject>| {
+        // SAFETY: the dialog's list of NSURLs, or nil.
+        if let Some(urls) = unsafe { urls.as_ref() } {
+            crate::dropped_files::came_in(unsafe { paths_of(urls) });
+        }
+        answer.call((urls,));
+    });
+    match RUN_OPEN_PANEL.get() {
+        Some(original) => {
+            let call: RunOpenPanel = std::mem::transmute(*original);
+            call(this, cmd, view, parameters, frame, &kept)
+        }
+        None => done.call((std::ptr::null(),)),
+    }
+}
 
 /// `-[WryWebView performDragOperation:]`: the drop's file URLs kept, then wry's own (which hands the
 /// drop to WebKit, and so to the page).
 unsafe extern "C-unwind" fn perform_drag_operation(this: &AnyObject, cmd: Sel, info: &AnyObject) -> objc2::runtime::Bool {
-    let paths = dropped_paths(info);
-    if !paths.is_empty() {
-        let mut drops = DROPS.lock().unwrap();
-        drops.extend(paths);
-        // A few drops back is enough: the page asks right after the drop.
-        let excess = drops.len().saturating_sub(256);
-        drops.drain(..excess);
-    }
+    crate::dropped_files::came_in(dropped_paths(info));
     match PERFORM_DRAG.get() {
         Some(original) => {
             let call: unsafe extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> objc2::runtime::Bool = std::mem::transmute(*original);
@@ -208,7 +248,11 @@ unsafe fn dropped_paths(info: &AnyObject) -> Vec<PathBuf> {
     let key = NSString::from_str("NSPasteboardURLReadingFileURLsOnlyKey");
     let options = objc2_foundation::NSDictionary::from_slices(&[&*key], &[&*yes]);
     let urls: Option<Retained<objc2_foundation::NSArray<AnyObject>>> = msg_send![&*pasteboard, readObjectsForClasses: &*classes, options: &*options];
-    let Some(urls) = urls else { return Vec::new() };
+    urls.map_or_else(Vec::new, |urls| paths_of(&urls))
+}
+
+/// The paths of file URLs.
+unsafe fn paths_of(urls: &objc2_foundation::NSArray<AnyObject>) -> Vec<PathBuf> {
     urls.iter()
         .filter_map(|url| {
             let path: Option<Retained<NSString>> = msg_send![&*url, path];
@@ -218,23 +262,11 @@ unsafe fn dropped_paths(info: &AnyObject) -> Vec<PathBuf> {
 }
 
 /// The bridge's `ppo:filePathPosted` with the File's name, size and modification time (added by
-/// `DROPPED_FILE_SHIM`): its path is the latest dropped file of that name and size.
+/// `DROPPED_FILE_SHIM`): its path is that of the latest file dropped or picked of that name and size.
 pub fn file_posted(args: &[serde_json::Value], host: &Host) {
     let Some(id) = args.first().and_then(|id| id.as_str()) else { return };
     let file = args.get(1).cloned().unwrap_or_default();
-    let name = file["name"].as_str().unwrap_or_default();
-    let size = file["size"].as_u64();
-    let path = DROPS
-        .lock()
-        .unwrap()
-        .iter()
-        .rev()
-        .find(|path| {
-            path.file_name().is_some_and(|n| n.to_string_lossy() == name)
-                && size.is_none_or(|size| std::fs::metadata(path).map(|m| m.len() == size).unwrap_or(false))
-        })
-        .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let path = crate::dropped_files::path_of(file["name"].as_str().unwrap_or_default(), file["size"].as_u64());
     host.dropped_files.put(id.to_string(), path);
 }
 
