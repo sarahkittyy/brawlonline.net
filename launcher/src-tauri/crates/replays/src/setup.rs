@@ -24,7 +24,7 @@ use ppo_database::filters::types::ReplayFilter;
 use crate::folder_tree_service::FolderTreeService;
 use crate::highlights::all_highlights::AllHighlights;
 use crate::highlights::highlight_service::{DatabasePromise, HighlightService, HighlightSettings};
-use crate::highlights::manual_clips::{ManualClips, ManualClipsDeps, SavedClip};
+use crate::highlights::manual_clips::{ManualClips, ManualClipsDeps, SavedClip, Watching};
 use crate::highlights::string_search::HighlightStrings;
 use crate::highlights::strings::StringSearch;
 use crate::highlights::replay_marks::{request_marks, PlaybackMark};
@@ -72,6 +72,8 @@ pub struct ReplaysSetup {
     pub spectate_dir: Arc<dyn Fn() -> String + Send + Sync>,
     /// `path.join(dolphinManager.netplayOnlineDir(), ROOM_WATCH_FOLDER)`.
     pub room_watch_dir: Arc<dyn Fn() -> String + Send + Sync>,
+    /// "Save Spectated Games" (`settingsManager.getSaveSpectatedGames()`).
+    pub save_spectated: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
 type Created = Shared<BoxFuture<'static, Result<(Database, DatabaseReplayProvider), DatabaseError>>>;
@@ -98,6 +100,11 @@ impl Replays {
     /// status' `savedClips`.
     pub fn on_playback_status(&self, saved_clips: &[SavedClip]) {
         self.manual_clips.on_status(saved_clips);
+    }
+
+    /// The same event's spectated game: kept once watched to its end.
+    pub fn on_watching(&self, watching: Watching) {
+        self.manual_clips.on_watching(watching);
     }
 
     /// `dolphinManager.replayMarks`: a replay played gets its highlights, hotkey clips and manual
@@ -250,14 +257,15 @@ pub fn setup_with_pool(
 
     // The playback Dolphin's seek bar clips (Clip, then "Save as highlight"): Replays > Highlights > Manual Clips.
     // Room watch's in the netplay game too (ppo-dolphin-base's room_watch_files.rs), as statuses of its own.
-    let (clips, save, spectate_dir, room_watch_dir, replay_dir) =
-        (deps.manual_clips.clone(), deps.save_manual_clips, deps.spectate_dir, deps.room_watch_dir, deps.root_slp_path);
+    let (clips, save, spectate_dir, room_watch_dir, replay_dir, save_spectated) =
+        (deps.manual_clips.clone(), deps.save_manual_clips, deps.spectate_dir, deps.room_watch_dir, deps.root_slp_path, deps.save_spectated);
     let manual_clips = Arc::new(ManualClips::new(ManualClipsDeps {
         clips: Box::new(move || clips()),
         save: Box::new(move |clips| save(clips)),
         spectate_dir: Box::new(move || spectate_dir()),
         room_watch_dir: Some(Box::new(move || room_watch_dir())),
         replay_dir: Box::new(move || replay_dir()),
+        save_spectated: Box::new(move || save_spectated()),
     }));
 
     let replays = Replays {

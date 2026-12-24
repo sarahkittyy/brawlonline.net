@@ -16,7 +16,7 @@
 //! read its button (Windows), the button's release also ends it: the page can lose the pointer before it is
 //! let go (a game's window that opens meanwhile takes the focus), and that drag still drops.
 //!
-//! Every game that ends whole in a cell is copied to `<replays folder>/Multiview Replays/<set>/Game <n>.brep`.
+//! A game watched to its end in a cell is kept as any spectated game is (ppo-replays' manual_clips.rs).
 
 use crate::chain::detach;
 use crate::setup::{destructure, handle, Parts};
@@ -26,7 +26,6 @@ use crate::uid::Uid;
 use ppo_core::Scope;
 use ppo_ipc::{Events, Registry, Success};
 use serde_json::{json, Value};
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -38,9 +37,6 @@ pub const CELLS: usize = 4;
 
 /// Each cell's playback instance (and its portable Emissary root, emissary.rs EMISSARY_MULTIVIEW_FOLDERS).
 pub const CELL_IDS: [&str; CELLS] = ["multiview-1", "multiview-2", "multiview-3", "multiview-4"];
-
-/// The folder in the replays folder where Multiview's games are kept.
-pub const REPLAYS_FOLDER: &str = "Multiview Replays";
 
 /// How often the cell under the pointer is read while a row is dragged.
 const HOVER_POLL: Duration = Duration::from_millis(50);
@@ -125,8 +121,6 @@ struct State {
     drag_count: u64,
     /// Each cell's game's last `multiviewRequest.seq` (0: none since it started).
     request_seq: [u64; CELLS],
-    /// Multiview Replays' folder of each stream (set) watched.
-    folders: HashMap<String, String>,
     /// The process of each cell's game whose window was put above Multiview once it showed.
     raised_pid: [Option<u32>; CELLS],
     /// Why each cell's last game was refused (its message shows in the empty cell).
@@ -171,12 +165,6 @@ pub(crate) fn setup(registry: &mut Registry, events: Events, parts: Parts, windo
         client.set_on_status(Some(Arc::new(move |status| {
             if let Some(inner) = weak.upgrade() {
                 Multiview(inner).on_status(cell, status);
-            }
-        })));
-        let weak = Arc::downgrade(&multiview.0);
-        client.set_on_game_ended(Some(Arc::new(move |stream, path| {
-            if let Some(inner) = weak.upgrade() {
-                Multiview(inner).keep_game(cell, stream, path);
             }
         })));
         let weak = Arc::downgrade(&multiview.0);
@@ -617,40 +605,6 @@ impl Multiview {
         self.0.window.show(view);
         self.0.events.emit(MULTIVIEW_STATE_CHANGED_EVENT, json!({ "state": self.page_state() }));
     }
-
-    /// A game that ended whole in `cell`: copied to Multiview Replays.
-    fn keep_game(&self, cell: usize, stream: &str, path: &str) {
-        let root = self.0.parts.settings.get_root_slp_path();
-        if root.is_empty() {
-            LOG.warn("multiview: no replays folder; the game is not kept");
-            return;
-        }
-        let folder = {
-            let mut state = self.0.state.lock().unwrap();
-            let entry = self.0.cells[cell].get_state().entry.clone();
-            state
-                .folders
-                .entry(stream.to_owned())
-                .or_insert_with(|| {
-                    let name = set_folder_name(&chrono::Local::now().format("%Y-%m-%d %H.%M").to_string(), &entry);
-                    ppo_common::node_path::join(&[&root, REPLAYS_FOLDER, &name])
-                })
-                .clone()
-        };
-        let place = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let target = ppo_common::node_path::join(&[&folder, &format!("Game {place}.brep")]);
-        let source = path.to_owned();
-        detach(async move {
-            let copied = async {
-                ppo_common::fs_stat::create_dir_all_async(&folder).await?;
-                tokio::fs::copy(&source, &target).await
-            };
-            match copied.await {
-                Ok(_) => LOG.info(format!("multiview: kept {target}")),
-                Err(err) => LOG.warn(format!("multiview: could not keep {target}: {err}")),
-            }
-        });
-    }
 }
 
 /// A mixer volume as the mixer shows it (`44`).
@@ -690,21 +644,13 @@ fn sides(entry: &Value) -> Vec<String> {
     sides.into_iter().map(|(_, names)| names.join(" & ")).collect()
 }
 
-/// A set's folder in Multiview Replays: when it was first kept, then who played (`2026-12-17 19.05 A vs B`).
-/// Characters no file system takes are left out.
-pub fn set_folder_name(when: &str, entry: &Value) -> String {
-    let who = sides(entry).join(" vs ");
-    let name = if who.is_empty() { when.to_owned() } else { format!("{when} {who}") };
-    let clean: String = name.chars().filter(|c| !matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') && !c.is_control()).collect();
-    clean.trim_end_matches(['.', ' ']).chars().take(120).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::setup::{SpectateDolphin, SpectateSettings};
     use futures::future::BoxFuture;
     use ppo_ipc::{EventSink, IpcResult};
+    use std::collections::HashMap;
 
     #[derive(Default)]
     struct World {
@@ -1037,14 +983,14 @@ mod tests {
     }
 
     #[test]
-    fn folder_names_sides_and_clean_characters() {
-        let entry = json!({ "isTeams": false, "players": [{ "displayName": "A/b" }, { "displayName": "C?" }] });
-        assert_eq!(set_folder_name("2026-12-17 19.05", &entry), "2026-12-17 19.05 Ab vs C");
+    fn sides_are_the_players_or_the_teams() {
+        let entry = json!({ "isTeams": false, "players": [{ "displayName": "A" }, { "displayName": "B" }] });
+        assert_eq!(sides(&entry), ["A", "B"]);
         let teams = json!({ "isTeams": true, "players": [
             { "displayName": "A", "teamId": 0 }, { "displayName": "B", "teamId": 1 },
             { "displayName": "C", "teamId": 0 }, { "displayName": "D", "teamId": 1 }
         ] });
-        assert_eq!(set_folder_name("t", &teams), "t A & C vs B & D");
-        assert_eq!(set_folder_name("t", &Value::Null), "t");
+        assert_eq!(sides(&teams), ["A & C", "B & D"]);
+        assert!(sides(&Value::Null).is_empty());
     }
 }

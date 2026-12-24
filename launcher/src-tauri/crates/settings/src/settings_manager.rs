@@ -410,6 +410,10 @@ impl SettingsManager {
         self.get().settings.close_dolphin_after_spectating
     }
 
+    pub fn get_save_spectated_games(&self) -> bool {
+        self.get().settings.save_spectated_games
+    }
+
     /// Where rendered highlight and clip videos go (Settings > Clips): `<Root Replay Folder>/Highlights` by default.
     pub fn get_clips_folder(&self) -> String {
         let settings = self.get().settings;

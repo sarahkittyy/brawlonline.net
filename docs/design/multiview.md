@@ -9,7 +9,7 @@ Status (2026-12-16): built (launcher, Dolphin, EmissaryRecomp), not yet in a rel
 - A game dropped on a cell that already shows a game **replaces** it.
 - A cell **follows its set**: the set's next game plays in the same cell.
 - **No Auto play** in Multiview. When the set is over, the cell plays it to its end and stays there (§2.3).
-- Every game shown in Multiview has its replay **saved automatically**, under **Multiview Replays**.
+- Every game shown in Multiview has its replay **saved automatically**, under **Multiview Replays** (since 2026-12-24 with the other spectated games, §4).
 - **No automatic rendering.** The caster edits his commentary over the replays later. The existing render (§4) stays available to him by hand.
 - A **zoom** button per cell: that game fills the window while the other games keep running behind it.
 - A **Background Audio** setting, on by default, for Emissary and Dolphin alike (§5).
@@ -85,8 +85,9 @@ Four games at once must not take the PC over (board card, 2026-12-16: four Emiss
 
 ## 4. Replays
 
-- Every game that ends whole in a cell is copied to `<Replays folder>/Multiview Replays/<date time> <player> vs <player>/Game <n>.brep` (teams: `A & B vs C & D`; `<n>` is its place in the stream). The folder is named when the set's first game is kept. A game cut short (its uploader left) isn't kept; a game the cell joined part way through is complete (the watch catches up from its first frame). A set's games from before the drop aren't there.
-- They show in the Replays page under that folder, and play and render like any replay. Rendering stays by hand.
+- A game watched to its end in a cell is saved as every spectated game is: `<Replays folder>/Spectated/<date> Spectated <Mode> G<n> - <names>.brep`, listed in Replays > Spectated, with Settings > Replays > "Save Spectated Games" on (spectating.md §6.1). A game cut short (its uploader left) isn't kept; a game the cell joined part way through is complete (the watch catches up from its first frame). A set's games from before the drop aren't there.
+- They play and render like any replay. Rendering stays by hand.
+- Until 2026-12-24 they went to `<Replays folder>/Multiview Replays/<date time> <player> vs <player>/Game <n>.brep`. Those files stay where they are, and Replays lists them in All, as their names don't say they were spectated.
 
 ## 5. Background Audio
 
@@ -97,7 +98,7 @@ Settings > Game > **Background Audio**, on by default, for both engines. Off: th
 1. Spectate: a client per cell, its playback instance, its Emissary root.
 2. Emissary and Dolphin: the window file, frameless cells, raise, the overlay's buttons, Background Audio, the focus click.
 3. The Multiview window: cells, drag in, replace, clear, zoom.
-4. Multiview Replays.
+4. Multiview's replays.
 5. Next: scoreboards, once §7 is answered; bracket drag, once tournaments are on main.
 
 ## 7. Open

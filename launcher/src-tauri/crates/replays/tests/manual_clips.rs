@@ -3,11 +3,12 @@
 
 mod common;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use common::{chunk, header, trailer, Diffs, TempDir};
 use ppo_replays::highlights::manual_clips::{
-    spectated_name, spectated_name_in, whole_length, ManualClips, ManualClipsDeps, SavedClip, WholeLength, SPECTATED_FOLDER,
+    spectated_name, spectated_name_in, whole_length, ManualClips, ManualClipsDeps, SavedClip, Watching, WholeLength, SPECTATED_FOLDER,
 };
 use ppo_replays::highlights::types::ManualClip;
 use ppo_replays::replay_format::{parse_replay_header, ReplayMeta};
@@ -103,6 +104,8 @@ struct Folders {
     spectate: String,
     room_watch: String,
     stored: Arc<Mutex<Vec<ManualClip>>>,
+    /// "Save Spectated Games".
+    save: Arc<AtomicBool>,
 }
 
 fn folders() -> Folders {
@@ -113,12 +116,13 @@ fn folders() -> Folders {
     std::fs::create_dir_all(&replays).unwrap();
     std::fs::create_dir_all(node_path::join(&[&spectate, "s1"])).unwrap();
     std::fs::create_dir_all(&room_watch).unwrap();
-    Folders { _root: root, replays, spectate, room_watch, stored: Arc::new(Mutex::new(Vec::new())) }
+    Folders { _root: root, replays, spectate, room_watch, stored: Arc::new(Mutex::new(Vec::new())), save: Arc::new(AtomicBool::new(true)) }
 }
 
 fn new_clips(f: &Folders, with_room_watch: bool) -> ManualClips {
     let (stored, saved) = (f.stored.clone(), f.stored.clone());
     let (spectate, room_watch, replays) = (f.spectate.clone(), f.room_watch.clone(), f.replays.clone());
+    let save = f.save.clone();
     ManualClips::new(ManualClipsDeps {
         clips: Box::new(move || stored.lock().unwrap().clone()),
         save: Box::new(move |next| {
@@ -128,6 +132,7 @@ fn new_clips(f: &Folders, with_room_watch: bool) -> ManualClips {
         spectate_dir: Box::new(move || spectate.clone()),
         room_watch_dir: with_room_watch.then(|| Box::new(move || room_watch.clone()) as Box<dyn Fn() -> String + Send + Sync>),
         replay_dir: Box::new(move || replays.clone()),
+        save_spectated: Box::new(move || save.load(Ordering::SeqCst)),
     })
 }
 
@@ -309,6 +314,123 @@ mod manual_clips_cases {
             f.stored.lock().unwrap().iter().map(|c| (c.path.clone(), c.start_frame)).collect::<Vec<_>>(),
             [(dest.clone(), 100.0), (dest, 900.0)]
         );
+    }
+}
+
+mod watched_games_cases {
+    use super::*;
+
+    fn at(command_id: &str, index: f64, path: &str, at_end: bool) -> Watching {
+        Watching { instance: "playback".into(), command_id: command_id.into(), index, path: path.into(), at_end }
+    }
+
+    /// The set's game `n` as the stream wrote it.
+    fn game(n: i64, whole: bool) -> Vec<u8> {
+        let mut named = info();
+        named["gameIndex"] = json!(n);
+        let mut file = header(0xab);
+        file.extend(chunk("INFO", named.to_string().as_bytes(), false));
+        file.extend(chunk("FRMS", &[1u8; 300], false));
+        if whole {
+            let start = file.len() as u32;
+            file.extend(chunk("ENDG", json!({ "endMethod": "game", "firstFrame": 0, "lastFrame": 5000 }).to_string().as_bytes(), false));
+            file.extend(trailer(start, 5000));
+        }
+        file
+    }
+
+    fn write(f: &Folders, name: &str, data: &[u8]) -> String {
+        let path = node_path::join(&[&f.spectate, "s1", name]);
+        std::fs::write(&path, data).unwrap();
+        path
+    }
+
+    /// The kept games, by their number in the set.
+    fn kept(f: &Folders) -> Vec<String> {
+        let folder = node_path::join(&[&f.replays, SPECTATED_FOLDER]);
+        if std::fs::metadata(&folder).is_err() {
+            return Vec::new();
+        }
+        names_in(&folder).iter().map(|name| name[name.find(" G").unwrap() + 1..].to_string()).collect()
+    }
+
+    #[tokio::test]
+    async fn keeps_a_set_s_games_watched_to_their_end_and_not_one_left_before_it() {
+        let f = folders();
+        let clips = new_clips(&f, true);
+        let first = write(&f, "1.brep", &game(1, true));
+        let second = write(&f, "2.brep", &game(2, true));
+        let third = write(&f, "3.brep", &game(3, true));
+        // The whole game is there before it is watched (an ended stream's): not kept yet.
+        clips.on_watching(at("a", 0.0, &first, false));
+        clips.idle().await;
+        assert!(kept(&f).is_empty());
+        // On to the set's next game: the first was watched to its end.
+        clips.on_watching(at("a", 1.0, &second, false));
+        clips.idle().await;
+        assert_eq!(kept(&f), ["G1 - Alice vs Bob.brep"]);
+        // Held at the second's end, which every status says while it counts down.
+        clips.on_watching(at("a", 1.0, &second, true));
+        clips.on_watching(at("a", 1.0, &second, true));
+        clips.idle().await;
+        assert_eq!(kept(&f), ["G1 - Alice vs Bob.brep", "G2 - Alice vs Bob.brep"]);
+        let folder = node_path::join(&[&f.replays, SPECTATED_FOLDER]);
+        assert_eq!(std::fs::read(node_path::join(&[&folder, &names_in(&folder)[1]])).unwrap(), game(2, true));
+        // Left for another stream before its end.
+        clips.on_watching(at("a", 2.0, &third, false));
+        clips.on_watching(at("b", 3.0, &first, false));
+        clips.idle().await;
+        assert_eq!(kept(&f).len(), 2);
+        assert!(f.stored.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn keeps_no_game_that_was_cut_none_of_another_folder_and_none_with_the_setting_off() {
+        let f = folders();
+        let clips = new_clips(&f, true);
+        let cut = write(&f, "1.brep", &game(1, false));
+        clips.on_watching(at("a", 0.0, &cut, true));
+        let own = node_path::join(&[&f.replays, "own.brep"]);
+        std::fs::write(&own, game(1, true)).unwrap();
+        clips.on_watching(at("b", 0.0, &own, true));
+        f.save.store(false, Ordering::SeqCst);
+        let whole = write(&f, "2.brep", &game(2, true));
+        clips.on_watching(at("c", 0.0, &whole, true));
+        clips.idle().await;
+        assert!(kept(&f).is_empty());
+        // A clip of a game keeps it whatever the setting.
+        clips.on_status(&[clip(&whole, 100.0, 400.0)]);
+        clips.idle().await;
+        assert_eq!(kept(&f), ["G2 - Alice vs Bob.brep"]);
+    }
+
+    #[tokio::test]
+    async fn keeps_a_game_once_with_its_clip_in_a_later_launcher_run_and_in_multiview() {
+        let f = folders();
+        let clips = new_clips(&f, true);
+        let source = write(&f, "1.brep", &game(1, true));
+        clips.on_status(&[clip(&source, 100.0, 400.0)]);
+        clips.on_watching(at("a", 0.0, &source, true));
+        clips.idle().await;
+        assert_eq!(kept(&f), ["G1 - Alice vs Bob.brep"]);
+        let again = new_clips(&f, true);
+        let cell = write(&f, "cell.brep", &game(1, true));
+        again.on_watching(at("a", 0.0, &source, true));
+        again.on_watching(Watching { instance: "multiview-1".into(), ..at("b", 0.0, &cell, true) });
+        again.idle().await;
+        assert_eq!(kept(&f), ["G1 - Alice vs Bob.brep"]);
+        // Another game of that name (another match in the same minute) has a file of its own.
+        let mut other = info();
+        other["gameIndex"] = json!(1);
+        other["matchId"] = json!("n");
+        let mut file = header(0xcd);
+        file.extend(chunk("INFO", other.to_string().as_bytes(), false));
+        let start = file.len() as u32;
+        file.extend(trailer(start, 5000));
+        let other = write(&f, "other.brep", &file);
+        again.on_watching(at("c", 0.0, &other, true));
+        again.idle().await;
+        assert_eq!(kept(&f), ["G1 - Alice vs Bob (2).brep", "G1 - Alice vs Bob.brep"]);
     }
 }
 

@@ -11,6 +11,9 @@
 //! A room's game watched while sitting out (the netplay game's room watch,
 //! ppo-dolphin-base's room_watch_files.rs) is kept the same way: the game writes a clipped game to
 //! `<Online>/RoomWatch/` (cleared at its next start), and its clips come as a status too.
+//!
+//! With "Save Spectated Games" on, a spectated game (Multiview's too) watched to its end is kept the same way
+//! without a clip ([`ManualClips::on_watching`]): the same copy as its clips'.
 
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -52,6 +55,21 @@ pub struct ManualClipsDeps {
     pub room_watch_dir: Option<Box<dyn Fn() -> String + Send + Sync>>,
     /// The root replay folder.
     pub replay_dir: Box<dyn Fn() -> String + Send + Sync>,
+    /// "Save Spectated Games".
+    pub save_spectated: Box<dyn Fn() -> bool + Send + Sync>,
+}
+
+/// What a playback instance's status says of the spectated game it plays.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Watching {
+    /// The playback instance (the Replay Dolphin's, or a Multiview cell's).
+    pub instance: String,
+    pub command_id: String,
+    /// Which of the request's games plays: a set's next game counts up.
+    pub index: f64,
+    pub path: String,
+    /// Held at the game's end.
+    pub at_end: bool,
 }
 
 /// A clip of a playback Dolphin's status (`ReplayPlaybackStatus["savedClips"][number]`).
@@ -66,6 +84,8 @@ pub struct SavedClip {
 
 enum Message {
     Clip(SavedClip),
+    /// A spectated game watched to its end.
+    Watched(String),
     Idle(oneshot::Sender<()>),
 }
 
@@ -78,6 +98,8 @@ struct Inner {
 pub struct ManualClips {
     /// The status' clips already handled in this launcher run.
     seen: Mutex<HashSet<String>>,
+    /// Each playback instance's spectated game, as its last status had it.
+    watching: Mutex<HashMap<String, Watching>>,
     queue: mpsc::UnboundedSender<Message>,
 }
 
@@ -90,13 +112,14 @@ impl ManualClips {
             while let Some(message) = handed.recv().await {
                 match message {
                     Message::Clip(clip) => inner.add_logged(clip).await,
+                    Message::Watched(path) => inner.keep_watched(&path).await,
                     Message::Idle(done) => {
                         let _ = done.send(());
                     }
                 }
             }
         });
-        ManualClips { seen: Mutex::new(HashSet::new()), queue }
+        ManualClips { seen: Mutex::default(), watching: Mutex::default(), queue }
     }
 
     /// A playback Dolphin's status: its clips not yet kept, one at a time.
@@ -113,7 +136,22 @@ impl ManualClips {
         }
     }
 
-    /// Waits for the clips handed over so far (tests).
+    /// A status of a spectated game: the game is kept once it was watched to its end, which is when playback holds
+    /// there, or went on to the set's next game. One left before its end is not (a look at many games would fill the
+    /// folder).
+    pub fn on_watching(&self, now: Watching) {
+        let before = self.watching.lock().unwrap().insert(now.instance.clone(), now.clone());
+        if let Some(before) = before {
+            if before.command_id == now.command_id && before.index < now.index {
+                let _ = self.queue.send(Message::Watched(before.path));
+            }
+        }
+        if now.at_end {
+            let _ = self.queue.send(Message::Watched(now.path));
+        }
+    }
+
+    /// Waits for the clips and games handed over so far (tests).
     pub async fn idle(&self) {
         let (done, waited) = oneshot::channel();
         if self.queue.send(Message::Idle(done)).is_ok() {
@@ -136,6 +174,29 @@ impl Inner {
     async fn add_logged(&self, clip: SavedClip) {
         if let Err(err) = self.add(&clip).await {
             LOG.error(format!("manual clip of {}: {err}", clip.path));
+        }
+    }
+
+    /// A spectated game watched to its end, with "Save Spectated Games" on. One that was cut (its uploader left) has
+    /// no trailer and is not kept.
+    async fn keep_watched(&self, path: &str) {
+        if !(self.deps.save_spectated)() || !is_inside(path, &(self.deps.spectate_dir)()) {
+            return;
+        }
+        // (Every status at the end comes here: a game kept whole is looked at no more.)
+        let known = self.kept.lock().unwrap().get(path).cloned();
+        if let Some(game) = known {
+            if game.state.lock().await.complete {
+                return;
+            }
+        }
+        let file = path.to_owned();
+        if !off_thread(move || Ok(has_trailer(&file))).await.unwrap_or(false) {
+            return;
+        }
+        match self.keep(path, false).await {
+            Ok(dest) => LOG.info(format!("spectated game saved: {dest}")),
+            Err(err) => LOG.error(format!("spectated game {path} not saved: {err}")),
         }
     }
 
@@ -216,19 +277,20 @@ impl Inner {
                 } else {
                     None
                 };
+                let mut whole = false;
                 if dest.is_none() {
                     let header = header_of(source).await?;
                     let folder = node_path::join(&[&(self.deps.replay_dir)(), SPECTATED_FOLDER]);
                     let now = ppo_common::js::date_now();
-                    dest = Some(
-                        off_thread(move || {
-                            ppo_common::fs_stat::create_dir_all(&folder).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "mkdir", &folder).message))?;
-                            Ok(free_name(&folder, &spectated_name(&header.meta, now)))
-                        })
-                        .await?,
-                    );
+                    let (name, had) = off_thread(move || {
+                        ppo_common::fs_stat::create_dir_all(&folder).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "mkdir", &folder).message))?;
+                        Ok(copy_name(&folder, &spectated_name(&header.meta, now), &header.meta))
+                    })
+                    .await?;
+                    dest = Some(name);
+                    whole = had;
                 }
-                let game = Arc::new(KeptGame::new(source.to_string(), dest.unwrap_or_default()));
+                let game = Arc::new(KeptGame::new(source.to_string(), dest.unwrap_or_default(), whole));
                 self.kept.lock().unwrap().insert(source.to_string(), game.clone());
                 game
             }
@@ -334,14 +396,21 @@ pub fn spectated_name(meta: &ReplayMeta, now: f64) -> String {
     spectated_name_in(meta, now, &js_date::local_zone())
 }
 
-/// `<folder>/<stem>.brep`, or ` (2)`, ` (3)`... when taken.
-fn free_name(folder: &str, stem: &str) -> String {
+/// Where a copy of the game `meta` goes: `<folder>/<stem>.brep`, or ` (2)`, ` (3)`... when another file has the name.
+/// True: that file is this game already, whole (kept before the launcher restarted, or watched in Multiview too).
+fn copy_name(folder: &str, stem: &str, meta: &ReplayMeta) -> (String, bool) {
     let mut n = 1u64;
     loop {
         let name = if n > 1 { format!("{stem} ({n}).brep") } else { format!("{stem}.brep") };
         let file = node_path::join(&[folder, &name]);
         if ppo_common::fs_stat::metadata(&file).is_err() {
-            return file;
+            return (file, false);
+        }
+        let same = |other: &ReplayMeta| {
+            !meta.match_id.is_empty() && other.match_id == meta.match_id && other.game_index == meta.game_index && other.start_time == meta.start_time
+        };
+        if has_trailer(&file) && read_replay_header(&file).is_ok_and(|header| same(&header.meta)) {
+            return (file, true);
         }
         n += 1;
     }
@@ -351,6 +420,24 @@ fn free_name(folder: &str, stem: &str) -> String {
 /// and their stored bytes (+8), then the trailer.
 const CHUNK_HEADER_SIZE: u64 = 20;
 const TRAILER_SIZE: usize = 16;
+
+/// The last bytes of a replay file are its trailer: the game ended and all of it is there.
+fn is_trailer(t: &[u8]) -> bool {
+    &t[..4] == b"BRPT" && u32::from_le_bytes([t[12], t[13], t[14], t[15]]) == crc32(&t[..12])
+}
+
+/// [`is_trailer`] of the file `path`, reading no more of it.
+fn has_trailer(path: &str) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let read = || -> std::io::Result<[u8; TRAILER_SIZE]> {
+        let mut file = std::fs::File::open(path)?;
+        file.seek(SeekFrom::End(-(TRAILER_SIZE as i64)))?;
+        let mut t = [0u8; TRAILER_SIZE];
+        file.read_exact(&mut t)?;
+        Ok(t)
+    };
+    read().is_ok_and(|t| is_trailer(&t))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WholeLength {
@@ -363,8 +450,7 @@ pub struct WholeLength {
 pub fn whole_length(data: &[u8]) -> WholeLength {
     let u32_at = |at: usize| u32::from_le_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]]);
     if data.len() >= TRAILER_SIZE {
-        let t = &data[data.len() - TRAILER_SIZE..];
-        if &t[..4] == b"BRPT" && u32::from_le_bytes([t[12], t[13], t[14], t[15]]) == crc32(&t[..12]) {
+        if is_trailer(&data[data.len() - TRAILER_SIZE..]) {
             return WholeLength { length: data.len(), complete: true };
         }
     }
@@ -476,8 +562,7 @@ fn read_after(source: &str, copied: u64, head: &[u8]) -> Option<(Vec<u8>, u64)> 
 fn whole_after(tail: &[u8], from: u64, copied: u64) -> WholeLength {
     let len = from + tail.len() as u64;
     if tail.len() >= TRAILER_SIZE {
-        let t = &tail[tail.len() - TRAILER_SIZE..];
-        if &t[..4] == b"BRPT" && u32::from_le_bytes([t[12], t[13], t[14], t[15]]) == crc32(&t[..12]) {
+        if is_trailer(&tail[tail.len() - TRAILER_SIZE..]) {
             return WholeLength { length: len as usize, complete: true };
         }
     }
@@ -504,11 +589,12 @@ struct KeptGame {
 }
 
 impl KeptGame {
-    fn new(source: String, dest: String) -> Self {
+    /// `complete`: `dest` has the whole game already.
+    fn new(source: String, dest: String, complete: bool) -> Self {
         KeptGame {
             source,
             dest,
-            state: tokio::sync::Mutex::new(Copied { copied: -1, complete: false, changed_at: Instant::now(), seen: None, head: Vec::new() }),
+            state: tokio::sync::Mutex::new(Copied { copied: -1, complete, changed_at: Instant::now(), seen: None, head: Vec::new() }),
             timer: AtomicU64::new(0),
             timers: AtomicU64::new(0),
         }

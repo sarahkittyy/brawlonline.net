@@ -315,6 +315,10 @@ pub struct SettingsSchema {
     /// playback Dolphin holds the last frame for 5 s, then closes. Auto play overrides it.
     pub close_dolphin_after_spectating: bool,
 
+    /// "Save Spectated Games" (docs/design/spectating.md §6.1): a spectated game watched to its end is copied to
+    /// `<Root Replay Folder>/Spectated`.
+    pub save_spectated_games: bool,
+
     /// "Input Display" (common/input_display.ts, card 775): the player's controller drawn over the
     /// game, where the preview put it. Synced to Dolphin.ini `[Online] InputDisplay*` (netplay and
     /// playback: replays and spectated games show every player's), and to a running game at once.
@@ -394,7 +398,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 56] = [
+pub const SETTINGS_KEYS: [&str; 57] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -426,6 +430,7 @@ pub const SETTINGS_KEYS: [&str; 56] = [
     "enableStreamGames",
     "netplayNetwork",
     "closeDolphinAfterSpectating",
+    "saveSpectatedGames",
     "inputDisplay",
     "clipOnLrz",
     "clipHotkeys",
@@ -492,6 +497,7 @@ impl SettingsSchema {
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
             netplay_network: f(s, "netplayNetwork", &d.netplay_network),
             close_dolphin_after_spectating: f(s, "closeDolphinAfterSpectating", &d.close_dolphin_after_spectating),
+            save_spectated_games: f(s, "saveSpectatedGames", &d.save_spectated_games),
             input_display: f(s, "inputDisplay", &d.input_display),
             clip_on_lrz: f(s, "clipOnLrz", &d.clip_on_lrz),
             clip_hotkeys: f(s, "clipHotkeys", &d.clip_hotkeys),

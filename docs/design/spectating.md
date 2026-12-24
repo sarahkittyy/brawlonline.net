@@ -88,7 +88,7 @@ The alternative, streaming state, has two problems. A playable state is the roll
 
 - The **launcher** holds the WebSocket and appends the chunks to `<playback user folder>/Spectate/<stream>/<game>.brep`. The playback Dolphin stays as `replays.md` §6.2 has it, with no login and no sockets. It follows the growing file in `mirror` mode, as Slippi's mirror mode follows a growing `.slp`.
 - The file **is** the client cache. Seeking back reads it, and so does the keyframe store (`ReplayKeyframes`, every 5 s, 768 MB cap). The server is never asked again.
-- When the set ends, the files are replays the spectator can keep ("Save to Replays"). They have no `FTRM`, so their stats page says stats aren't available, as it already does for a `.brep`.
+- A game watched to its end is kept as a replay (§6.1, "Save Spectated Games"). The files have no `FTRM`, so their stats page says stats aren't available, as it already does for a `.brep`.
 
 ## 4. Players come first
 
@@ -221,7 +221,11 @@ The ballpark: CPU, RAM and disk allow **thousands** of concurrent games, far bey
   the game either.
 - **Watch** opens the playback Dolphin. With one already open, it **switches** what that Dolphin plays (`commandId`). The old stream's WebSocket closes, and the new game catches up from its start (§6.2). In Dolphin the old game's match ends first: the session stops at the next loop top (also while paused, held at the end or buffering), the game leaves the match as after a quit of a 3-4 player match (LOCAL's `quitLeft`, no GAME!), and the new game is armed only once the game is out of the match scene (`PlaybackStopping`). Armed earlier, it took over the running match and never passed its barrier (the user, 2026-10-14). The row being watched is marked "Watching". This is a departure from Slippi, whose spectating is per-broadcaster, chosen by the user (2026-10-13).
 - **Auto play** (a toggle above the list, off by default, remembered in the launcher's local storage): see §6.2 "When the stream ends".
-- **Spectate files:** `Spectate/` in the playback User folder is cleared at launcher start. Only games the spectator saved to Replays are kept.
+- **Spectate files:** `Spectate/` in the playback User folder is cleared at launcher start.
+- **Save Spectated Games** (Settings > Replays, on by default; the user, 2026-12-24, bug report #1028: spectated games couldn't be watched again, as only clipped ones were kept). A game watched to its end, a Multiview cell's too, is copied to `<Root Replay Folder>/Spectated/<date> Spectated <Mode> G<n> - <names>.brep` and listed in Replays > Spectated.
+  - To its end: playback holds there, or went on to the set's next game (its status, `ManualClips::on_watching`). A game left before that is not kept, so a look at many games doesn't fill the folder, nor is one that was cut.
+  - It is the copy a clip of the game keeps (highlights.md), so a game has one file; the same game watched again, also after the launcher restarted, adds none. With the setting off, a clip still keeps its game.
+  - A room's game watched while sitting out is still kept only with a clip.
 
 ### 6.2 Playback Dolphin, `mirror` mode
 

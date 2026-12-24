@@ -295,13 +295,10 @@ struct Inner {
 
 /// What playback's status says, each time it is read (a Multiview cell's own buttons, multiview.rs).
 pub type StatusHook = Arc<dyn Fn(Option<&Value>) + Send + Sync>;
-/// A game of the stream `stream` that ended whole, written at `path` (Multiview Replays, multiview.rs).
-pub type GameEndedHook = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 #[derive(Default)]
 struct Hooks {
     status: Option<StatusHook>,
-    game_ended: Option<GameEndedHook>,
 }
 
 /// The live games list another part of the launcher keeps for a uid (the social stream's live games feed), when it has one.
@@ -612,21 +609,12 @@ impl Section<'_> {
             Some("end") => {
                 let game = ev.get("game").and_then(Value::as_f64);
                 let watch = w.clone();
-                let shared = self.shared.clone();
                 enqueue(w, async move {
                     let Some(game) = game else {
                         return Ok(());
                     };
-                    let ended = match watch.files.lock().await.get_mut(&place_key(game)) {
-                        Some(f) if !f.ended() => {
-                            f.end().await?;
-                            Some(f.path().to_owned())
-                        }
-                        _ => None,
-                    };
-                    let hook = shared.hooks.lock().unwrap().game_ended.clone();
-                    if let (Some(path), Some(hook)) = (ended, hook) {
-                        hook(&watch.stream, &path);
+                    if let Some(f) = watch.files.lock().await.get_mut(&place_key(game)).filter(|f| !f.ended()) {
+                        f.end().await?;
                     }
                     Ok(())
                 });
@@ -844,11 +832,6 @@ impl SpectateClient {
     /// Told what playback's status says each time it is read (none: nobody).
     pub fn set_on_status(&self, hook: Option<StatusHook>) {
         self.shared.hooks.lock().unwrap().status = hook;
-    }
-
-    /// Told of each game that ended whole (its trailer written), with its stream and file.
-    pub fn set_on_game_ended(&self, hook: Option<GameEndedHook>) {
-        self.shared.hooks.lock().unwrap().game_ended = hook;
     }
 
     fn section(&self) -> Section<'_> {

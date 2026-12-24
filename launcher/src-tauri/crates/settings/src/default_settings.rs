@@ -79,6 +79,7 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             enable_stream_games: true,
             netplay_network: String::new(),
             close_dolphin_after_spectating: true,
+            save_spectated_games: true,
             input_display: DEFAULT_INPUT_DISPLAY,
             clip_on_lrz: true,
             clip_hotkeys: Vec::new(),

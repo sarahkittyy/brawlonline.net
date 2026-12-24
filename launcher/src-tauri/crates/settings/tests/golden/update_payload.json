@@ -83,6 +83,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -179,6 +180,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -273,6 +275,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -367,6 +370,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -463,6 +467,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -559,6 +564,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -655,6 +661,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -754,6 +761,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -853,6 +861,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -952,6 +961,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1057,6 +1067,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1159,6 +1170,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1263,6 +1275,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1365,6 +1378,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1478,6 +1492,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1595,6 +1610,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1711,6 +1727,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1816,6 +1833,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1924,6 +1942,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2045,6 +2064,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2169,6 +2189,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2282,6 +2303,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2398,6 +2420,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2498,6 +2521,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2614,6 +2638,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2729,6 +2754,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2843,6 +2869,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2963,6 +2990,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3072,6 +3100,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3184,6 +3213,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3302,6 +3332,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3428,6 +3459,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3552,6 +3584,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3674,6 +3707,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3800,6 +3834,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3927,6 +3962,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4051,6 +4087,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4175,6 +4212,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4300,6 +4338,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4428,6 +4467,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4528,6 +4568,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4639,6 +4680,7 @@
      "enableStreamGames": true,
      "netplayNetwork": "",
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
