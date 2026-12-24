@@ -344,6 +344,20 @@ static void ApplyStartupPatches(Core::System& system)
   ApplyPatches(guard, s_on_frame);
 }
 
+// Whether the game is entering or leaving an exception handler with address translation on, which
+// the check of MSR.DR and MSR.IR below takes for the normal flow. libogc (homebrew, and mods built
+// with it: Sonic Riders Tournament Edition) saves the interrupted code's CR, LR, CTR and XER below
+// the stack pointer with translation off, goes on with it on (rfi), and only then moves the stack
+// pointer below them. The code handler's stack frame, put there in between, overwrote them, and
+// the interrupt returned to a garbage address. Riders hung while it booted with some code lists,
+// and it is the likely cause of its rooms freezing for everyone after 20-40 minutes (bug reports
+// #893 and #1031). An exception clears MSR.RI and MSR.EE, and its handler sets RI once what it
+// saved is safe.
+static bool IsInExceptionEntry(const PowerPC::PowerPCState& ppc_state)
+{
+  return !ppc_state.msr.RI && !ppc_state.msr.EE;
+}
+
 bool ApplyFramePatches(Core::System& system)
 {
   const auto& ppc_state = system.GetPPCState();
@@ -355,7 +369,8 @@ bool ApplyFramePatches(Core::System& system)
   // callback hook we can end up catching the game in an exception vector.
   // We deal with this by returning false so that SystemTimers will reschedule us in a few cycles
   // where we can try again after the CPU hopefully returns back to the normal instruction flow.
-  if (!ppc_state.msr.DR || !ppc_state.msr.IR || !IsStackValid(guard))
+  if (!ppc_state.msr.DR || !ppc_state.msr.IR || !IsStackValid(guard) ||
+      (IsInExceptionEntry(ppc_state) && Gecko::RunsFromVI()))
   {
     DEBUG_LOG_FMT(ACTIONREPLAY,
                   "Need to retry later. CPU configuration is currently incorrect. PC = {:#010x}, "

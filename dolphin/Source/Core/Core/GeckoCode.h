@@ -66,6 +66,9 @@ void SetSyncedCodesAsActive();
 void UpdateSyncedCodes(std::span<const GeckoCode> gcodes);
 std::vector<GeckoCode> SetAndReturnActiveCodes(std::span<const GeckoCode> gcodes);
 void RunCodeHandler(const Core::CPUThreadGuard& guard);
+// Whether RunCodeHandler sends the game into the code handler (codes on, and not a codeset from the
+// SD card, which the game's own hook runs).
+bool RunsFromVI();
 void Shutdown();
 void DoState(PointerWrap&);
 
