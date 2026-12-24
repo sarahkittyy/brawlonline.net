@@ -4749,7 +4749,8 @@ namespace OnlineMenu {
             // the slot's L-load (Cobalt: Build::shieldForm), nor on RANDOM where L+X / L+Y step it
             // to its extra fighters (Combo Mode: Build::randomExtraForm). ITEM with A still switches it.
             bool teamsSwitch = false;
-            const bool colourBox = RoomCss::handOnMyPlayerBox();
+            // (nor in the hand's wait after a colour step, when it reads no button: bug report #1014)
+            const bool colourBox = RoomCss::handStaysOnMyPlayerBox();
             u8* area = playerArea();
             const int areaCss = area ? *(const int*)(area + 0x1B8) : -1;
             const bool lLoad = area && (Build::hasSubSlots(areaCss) || Build::hasShieldForm(areaCss) ||

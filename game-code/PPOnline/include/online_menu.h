@@ -121,6 +121,7 @@ namespace RoomCss {
     int plateUnderHand();
     bool handOverMyFlag();               // the local hand is over the local panel's team flag
     bool handOnMyPlayerBox();            // on the local card's player box (P+'s L / R colour)
+    bool handStaysOnMyPlayerBox();       // the same, also while the hand waits after a colour step (every frame)
     bool teamsShown();                   // the panels are in the team battle look
     // The local panel's costume set by the plugin, its picture drawn again: the room's TEAMS in the
     // teams' costumes gives the player their team's (OnlineMenu's tickRoom). Nothing without a

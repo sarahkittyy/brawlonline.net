@@ -1524,6 +1524,27 @@ namespace RoomCss {
         return isPtr((u32)hand) && *(int*)(hand + HAND_BUTTON) == BUTTON_TAGS;
     }
 
+    // The same for the room's own L / R, asked every frame: the hand is still on the box while it
+    // waits after a colour step. P+'s hook makes the step a press of the box, and after a press
+    // Brawl's hand reads no button and no target for about 14 frames wherever it is, so the next L
+    // or R within them was off the box and switched the room (bug report #1014). Over a character
+    // or another button it is off the box at once.
+    static const u32 BOX_WAIT = 20;
+    static u32 s_boxFrame = 0;   // the last frame the hand read the box, 0 none
+    bool handStaysOnMyPlayerBox()
+    {
+        const u32 now = PPOM::g_block.debug.frames;
+        if (handOnMyPlayerBox()) {
+            s_boxFrame = now;
+            return true;
+        }
+        u8* task = cssTask();
+        u8* a0 = task ? area(task, 0) : NULL;
+        u8* hand = a0 ? *(u8**)(a0 + 0x1A8) : NULL;
+        if (!isPtr((u32)hand) || *(int*)(hand + HAND_BUTTON) != 0 || *(int*)(hand + HAND_TARGET) != 0) s_boxFrame = 0;
+        return s_boxFrame != 0 && now - s_boxFrame <= BOX_WAIT;
+    }
+
     int panelUnderHand()
     {
         u8* task = cssTask();

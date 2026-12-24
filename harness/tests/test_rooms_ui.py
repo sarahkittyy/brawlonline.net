@@ -2008,6 +2008,44 @@ def plate_colours_of(im: Any) -> list[str]:
     return out
 
 
+def test_fast_colour_steps_leave_the_room_alone(game: Game) -> None:
+    """Bug report #1014: a host stepping their colour quickly with L / R on the player box switched
+    Public / Private and FFA / TEAMS. The hand reads no button for about 14 frames after a step,
+    and a press in them was off the box. Mashed at several speeds, and with the trigger's analog
+    value ahead of its button as on a real controller, only the colour steps; off the box L and R
+    still switch the room."""
+    g = game
+    g.c.game_bridge_config(enabled=False)
+    create_room(g)
+    g.hand_to(*FOX, tol=0.6)
+    g.tap("A")
+    g.wait(20)
+    room = g.sim.room
+    for trigger, analog in (("L", "l"), ("R", "r")):
+        full = {analog: 255}
+        for name, press in (("8 frames apart", [PadInput((trigger,), hold=3, **full), PadInput(hold=5)]),
+                            ("5 frames apart", [PadInput((trigger,), hold=2, **full), PadInput(hold=3)]),
+                            ("analog first", [PadInput(hold=5, **full), PadInput((trigger,), hold=4, **full),
+                                              PadInput(hold=21)])):
+            g.hand_to(-26.0, -20.0, tol=0.6)
+            g.wait(20)
+            assert hand_button(g) == PLAYER_KIND_BUTTON, g.hand()
+            asked, line = len(g.sim.requests), slot_lines(g)[0]
+            g.c.pad_script(0, press * 6 + [PadInput(hold=10)])
+            g.wait(6 * sum(p.hold for p in press) + 30)
+            ops = [p[:2].hex() for _, cmd, p in g.sim.requests[asked:] if cmd == ppom.CMD_ROOM and p[0] in (5, 6)]
+            assert not ops, (trigger, name, ops)
+            assert slot_lines(g)[0] != line, (trigger, name, line)
+            assert (room.visibility, room.teams_kind) == (1, 0), (trigger, name, room)
+    g.hand_to(*FOX, tol=0.6)
+    g.tap("L")
+    g.wait(30)
+    assert room.visibility == 2, room
+    g.tap("R")
+    g.wait(30)
+    assert room.teams_kind == 2, room
+
+
 def test_colour_on_a_joiners_panel_at_p3(game: Game) -> None:
     """Board, 2026-10-26: R on the player's own P3 card in a room recoloured P1's. A room's CSS shows the local card (area 0) at the player's slot, and P+'s L / R / Z
     step the line of the area under the hand, P1's, while the cards were drawn in their slots'
