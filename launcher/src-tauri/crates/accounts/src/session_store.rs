@@ -29,11 +29,13 @@ pub struct SessionStore {
     file_path: PathBuf,
     cipher: Option<Arc<dyn Cipher>>,
     cache: Mutex<Option<Map<String, Value>>>,
+    /// Held by the save that is writing: one at a time (they share the one `.tmp` file).
+    saving: tokio::sync::Mutex<()>,
 }
 
 impl SessionStore {
     pub fn new(file_path: impl Into<PathBuf>, cipher: Option<Arc<dyn Cipher>>) -> Self {
-        Self { file_path: file_path.into(), cipher, cache: Mutex::new(None) }
+        Self { file_path: file_path.into(), cipher, cache: Mutex::new(None), saving: tokio::sync::Mutex::new(()) }
     }
 
     pub fn default_path(user_data_dir: &Path) -> PathBuf {
@@ -128,10 +130,11 @@ impl SessionStore {
 
     /// Makes the folder, writes `<file>.tmp` (mode 0600) and renames it over the file, each a step of
     /// its own on a worker thread, with Node's error texts. The text is made from the sessions as
-    /// they are once the folder is made, so it holds what other calls changed meanwhile. Saves are
-    /// not kept apart: two at once share the one `.tmp` file, and when the first rename has taken it
-    /// the second fails (ENOENT, `rename`).
+    /// they are once the folder is made, so it holds what other calls changed meanwhile. One save at
+    /// a time: two at once would write into the one `.tmp` file together, which could leave a file
+    /// that is not JSON (every account signed out at the next start) or fail the second's rename.
     async fn save(&self) -> Result<(), String> {
+        let _saving = self.saving.lock().await;
         let dir = match self.file_path.parent() {
             Some(dir) if !dir.as_os_str().is_empty() => dir.to_path_buf(),
             _ => PathBuf::from("."),

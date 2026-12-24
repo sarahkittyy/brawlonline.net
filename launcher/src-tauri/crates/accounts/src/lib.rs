@@ -40,10 +40,9 @@
 //!   `setRulesetHidden`, `deleteRulesetDraft`, `logout` and `requestPasswordReset` answer `null`.
 //!   `twitchStreams` answers `undefined` (no list) when the server's body has no `streams`,
 //!   `setRoomName` and `adminRenameRoom` `undefined` when it has no `name`.
-//! - Two writes of `sessions.json` at once (a login while another account's 401 is forgotten) share
-//!   the one `sessions.json.tmp`: the second rename can fail (ENOENT, `rename '<tmp>' -> '<file>'`)
-//!   and that call answers an internal error; the file holds both changes
-//!   (tests/session_race.rs).
+//! - Two writes of `sessions.json` at once (a login while another account's 401 is forgotten) go one
+//!   after the other, as they share the one `sessions.json.tmp`: both calls succeed and the file
+//!   holds both changes (tests/session_race.rs).
 //! - A stored token the session store cannot read (an `enc:` one where there is no cipher, an
 //!   unknown encoding, a value that is no text) is kept in the file and logs a warning at every call
 //!   for that account. An empty token (`plain:`) counts as no session and stays too.
