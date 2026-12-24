@@ -6,9 +6,9 @@ use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-/// Builds whose codes play only the disc's songs: a card song in a list is not found there, so the player's own
-/// can't be added (vBrawl has My Music's code, not the one for songs on the card).
-const DISC_SONGS_ONLY: [&str; 1] = ["vbrawl"];
+/// Builds without a song file on their card, whose codes play only the disc's: the player's own play there through our
+/// plugin (own_songs.cpp).
+const PLUGIN_PLAYS_CARD_SONGS: [&str; 1] = ["vbrawl"];
 
 /// Builds whose code never draws a song with an id from [`HIDDEN_FROM`] up (`gmCheckBGMIDUseEnable` in MyMusic.asm). REX
 /// and Raturdays leave that out, and such songs of theirs play.
@@ -178,7 +178,7 @@ pub fn read(vol: &Fat32Volume, build: &str, folder: &str) -> Result<CardMusic, S
     if let Some(l) = lists.get(ROOM_STAGE) {
         lists.insert(ROOM.to_owned(), List { shipped: room_list(&l.shipped), card: room_list(&l.card) });
     }
-    let custom = !DISC_SONGS_ONLY.contains(&build) && has(&format!("{sound}/strm"));
+    let custom = PLUGIN_PLAYS_CARD_SONGS.contains(&build) || has(&format!("{sound}/strm"));
     let mut first = BTreeMap::new();
     for (name, list) in &lists {
         for (at, key) in crate::changes::keys(&list.shipped).into_iter().enumerate() {
@@ -277,7 +277,6 @@ pub(crate) mod tests {
         // (A list without that song, as Cobalt's: all of it plays there.)
         assert_eq!(room_list(&[song(0x270d, "Coin Launcher", 40)])[0].odds, 40);
         assert!(music.custom && music.folders == ["tracklist", "netplaylist"]);
-        assert!(!read(&Fat32Volume::open(&card).unwrap(), "vbrawl", "Project+").unwrap().custom);
         assert!(music.hides(0xFE00) && !music.hides(0xF001));
         assert!(!read(&Fat32Volume::open(&card).unwrap(), "rex", "Project+").unwrap().hides(0xFE00));
         assert!(read(&Fat32Volume::open(&card).unwrap(), "x", "Other").unwrap().lists.is_empty());

@@ -14,6 +14,7 @@ import {
   ipc_musicStart,
   ipc_musicState,
   ipc_musicStop,
+  ipc_musicTake,
   ipc_musicUndo,
   ipc_musicVolume,
 } from "./ipc";
@@ -38,6 +39,10 @@ const musicApi: MusicApi = {
   },
   async importSongs(paths) {
     const { result } = await ipc_musicImport.renderer!.trigger({ paths });
+    return result;
+  },
+  async takeSong(build, key) {
+    const { result } = await ipc_musicTake.renderer!.trigger({ build, key });
     return result;
   },
   onAdded(handle) {

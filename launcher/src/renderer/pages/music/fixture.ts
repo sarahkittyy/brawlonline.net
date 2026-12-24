@@ -8,7 +8,7 @@ import type {
   MusicState,
 } from "@music/types";
 
-import { keyInPlaylist } from "./music_store";
+import { builtInSongs, keyInPlaylist } from "./music_store";
 
 /** A small state for the stories and tests, and an api that changes it as ppo-music does. */
 
@@ -36,6 +36,7 @@ export const fixtureState = (): MusicState => ({
   builds: [
     { id: "pplus", name: "Project+" },
     { id: "vbrawl", name: "vBrawl" },
+    { id: "cobalt-x", name: "Cobalt" },
   ],
   build: "pplus",
   custom: true,
@@ -100,6 +101,26 @@ export const fixtureState = (): MusicState => ({
   songs: [HIP_SHOP, song("b2", "Molgera", { author: "Theophany", loop: null, on: false, seconds: 228 })],
   playlists: [{ id: "p1", name: "Calm", songs: ["a1"] }],
   undos: 1,
+});
+
+/** Another game's music: a song on its card that Project+ has as well, and two that it has not. */
+const otherGame = (): MusicState => ({
+  ...fixtureState(),
+  build: "cobalt-x",
+  stages: [],
+  lists: {
+    Menu: {
+      rows: [
+        row("d:26f9", "Menu 1"),
+        row("f:Menu", "Menu (Project+)"),
+        row("f:Rooftop", "Rooftop Run"),
+        row("f:Sky", "Sky Sanctuary"),
+      ],
+      one: null,
+      changed: false,
+      playlists: [],
+    },
+  },
 });
 
 /** The api over `state`; `changes` and `playlistChanges` get what the page asks for. */
@@ -180,11 +201,17 @@ export const fixtureApi = (
     return structuredClone(state);
   };
   return {
-    state: async () => structuredClone(state),
+    state: async (build) => (build === "cobalt-x" ? otherGame() : structuredClone(state)),
     change: async (_, c) => change(c),
     undo: async () => structuredClone(state),
     art: async () => ({ folder: "music/stages/pplus", names: [] }),
     importSongs: async () => ({ added: [], refused: [] }),
+    takeSong: async (build, key) => {
+      const title = [...builtInSongs(otherGame().lists)].find(([k]) => k === key)![1];
+      const taken = song(`${build}-${title}`, title, { author: "" });
+      state.songs.push(taken);
+      return taken;
+    },
     onAdded: () => () => undefined,
     editSong: async () => undefined,
     setLastStock: async () => undefined,

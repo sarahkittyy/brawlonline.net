@@ -523,6 +523,7 @@ span.grip {
 
 /* The song picker */
 .picker {
+  background: inherit;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -535,6 +536,7 @@ span.grip {
 .pickRows {
   height: 380px;
   overflow: auto;
+  background: inherit;
 }
 
 .pickRows > hr {
@@ -576,6 +578,35 @@ span.grip {
 
 .pickRow > button:last-child svg {
   opacity: 0.6;
+}
+
+/* A game's songs in the picker */
+.pickGame {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border: none;
+  border-top: 1px solid rgb(255 255 255 / 14%);
+  background: inherit;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickGame span {
+  flex: 1;
+}
+
+.pickGame[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 /* The player's songs */

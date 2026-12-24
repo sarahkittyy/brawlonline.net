@@ -353,9 +353,9 @@ describe("the Music tab", () => {
     await waitFor(() =>
       expect(picker.getByRole("button", { name: "Molgera" }).getAttribute("aria-pressed")).toBe("true"),
     );
-    // The game's own songs are below the player's, after a line.
-    const rows = Array.from(picker.getByRole("separator").parentElement!.children, (r) => r.textContent);
-    expect(rows.slice(0, 4)).toEqual(["Hip Shop", "Molgera", "", "Battlefield (Brawl)"]);
+    // The game's own songs are below the player's, under its name.
+    const rows = Array.from(picker.getByTestId("music-game-pplus").parentElement!.children, (r) => r.textContent);
+    expect(rows.slice(0, 4)).toEqual(["Hip Shop", "Molgera", "Project+", "Battlefield (Brawl)"]);
     fireEvent.click(picker.getByRole("button", { name: "Smashville" }));
     await waitFor(() =>
       expect(picker.getByRole("button", { name: "Smashville" }).getAttribute("aria-pressed")).toBe("true"),
@@ -399,6 +399,27 @@ describe("the Music tab", () => {
     const tile = within(await screen.findByTestId("music-song-page")).getByRole("button", { name: "Smashville" });
     expect(tile.getAttribute("aria-pressed")).toBe("false");
     expect(tile.querySelector("u")).toBeTruthy();
+  });
+
+  it("offers the songs of the other games, copied among the player's own", async () => {
+    await openBattlefield();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const game = await screen.findByTestId("music-game-cobalt-x");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("button", { name: "Play: Menu 1" })).toBeTruthy();
+    expect(dialog.queryByText("Rooftop Run")).toBeNull();
+    fireEvent.click(game);
+    // Only what this game has not itself.
+    expect(dialog.getAllByRole("button", { name: /^Play:/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Play: Hip Shop",
+      "Play: Molgera",
+      "Play: Rooftop Run",
+      "Play: Sky Sanctuary",
+    ]);
+    fireEvent.click(dialog.getByRole("button", { name: "Rooftop Run" }));
+    await waitFor(() =>
+      expect(changes).toEqual([{ op: "add", lists: ["Battlefield"], key: "c:cobalt-x-Rooftop Run" }]),
+    );
   });
 
   it("a build that can't play added songs has only its stages", async () => {

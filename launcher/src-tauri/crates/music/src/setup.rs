@@ -136,6 +136,12 @@ struct PlayPayload {
     preview: Option<String>,
 }
 #[derive(Deserialize)]
+struct TakePayload {
+    /// The game that has the song.
+    build: String,
+    key: String,
+}
+#[derive(Deserialize)]
 struct InstallPayload {
     id: u64,
 }
@@ -425,6 +431,35 @@ impl Music {
         Ok(song)
     }
 
+    /// Copies a song of a game's card among the player's own, for the games that don't have it: as loud as there, and with
+    /// its last-stock song. One they have already is answered as it is.
+    pub fn take(&self, build: &Build, key: &str) -> Result<Song, String> {
+        let card = self.card(build)?;
+        let e = card.song(key).filter(|e| e.id >= FIRST_CARD_ID).ok_or("This game has no such song.")?;
+        let file = e.file.as_deref().ok_or("This game has no such song.")?;
+        let vol = Music::volume(build)?;
+        let read = |b: &str| vol.read_file(&format!("{}/strm/{file}{b}.brstm", card.sound)).ok();
+        let bytes = read("").ok_or("This song's file is missing.")?;
+        let (id, size) = (library::id_of(&bytes), bytes.len());
+        if let Some(have) = self.library().get(&id) {
+            return Ok(have.clone());
+        }
+        let from = Source { name: e.title.clone().unwrap_or_else(|| file.rsplit('/').next().unwrap_or(file).to_owned()), ..Source::default() };
+        let song = self.add_one(&format!("{file}.brstm"), SongFile::Read(bytes), &from, &Mutex::default())?;
+        let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        let mut songs = self.library();
+        // (One made louder on its way in has its volume from that.)
+        if song.size as usize == size {
+            songs.edit(&id, Edit { volume: Some(e.volume.min(127)), ..Edit::default() })?;
+        }
+        if let Some(last) = read("_b") {
+            if let Err(why) = songs.set_last_stock(&id, Some((last, format!("{file}_b.brstm")))) {
+                LOG.warn(format!("{}: a last-stock song was not taken: {why}", build.name));
+            }
+        }
+        songs.get(&id).cloned().ok_or_else(|| "This song is gone.".into())
+    }
+
     /// The songs of files, archives and folders.
     pub fn import(&self, paths: &[String]) -> Result<Value, String> {
         self.import_all(paths).map(added_json)
@@ -609,6 +644,11 @@ pub fn setup(registry: &mut Registry, events: Events, music: &Arc<Music>) {
         blocking(move || m.import(&paths))
     });
     let m = music.clone();
+    registry.handle("music_take", move |TakePayload { build, key }| {
+        let m = m.clone();
+        blocking(move || m.take(&m.build(&build)?, &key))
+    });
+    let m = music.clone();
     registry.handle("music_song", move |SongPayload { id, edit }| {
         let m = m.clone();
         blocking(move || {
@@ -753,6 +793,33 @@ mod tests {
         assert!(!GameMusic::open(&dir, "pplus").has_playlist(&of));
         music.remove(&id).unwrap();
         assert_eq!(music.state(&build, 0).unwrap()["lists"]["Menu"]["rows"].as_array().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_song_of_another_game_is_copied() {
+        let dir = temp_dir("take");
+        let card = small_card(&dir);
+        let tones = |seconds: f64| crate::brstm::encode(&crate::brstm::tests::tones(seconds), Some(0)).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        for (file, bytes) in [("DK/Fear Factory", tones(1.0)), ("DK/Fear Factory_b", tones(0.5))] {
+            vol.write_file(&format!("/Project+/pf/sound/strm/{file}.brstm"), &bytes).unwrap();
+        }
+        vol.close().unwrap();
+        let build = Build { id: "pplus".into(), name: "Project+".into(), card, folder: "Project+".into() };
+        let b = build.clone();
+        let deps = MusicSetup { user_data: dir.clone(), assets: dir.join("assets"), builds: Arc::new(move || vec![b.clone()]), disc: Arc::new(|_| None) };
+        let music = Music::new(deps);
+        let song = music.take(&build, "f:DK/Fear Factory").unwrap();
+        assert_eq!((song.name.as_str(), song.volume, song.looped.is_some(), song.last_stock.is_some()), ("DK/Fear Factory", 70, true, true));
+        // Again, it is the one the player has, as they have it.
+        music.library().edit(&song.id, Edit { volume: Some(40), ..Edit::default() }).unwrap();
+        assert_eq!(music.take(&build, "f:DK/Fear Factory").unwrap().volume, 40);
+        // (Not one, a file that is no song, one of the disc's.)
+        for key in ["f:Gone", "f:Story", "d:26fc"] {
+            assert!(music.take(&build, key).is_err(), "{key}");
+        }
+        assert_eq!(music.library().all().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

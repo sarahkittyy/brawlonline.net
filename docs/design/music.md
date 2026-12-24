@@ -221,6 +221,11 @@ is the only compressed one its streaming has, and a lower rate or mono would sou
 library's lock is held only to save a song, so everything else in the tab is answered meanwhile (bug report #1003). A
 damaged file is refused and doesn't stop those beside it.
 
+**From another game** (`Music::take`, bug report #1032). The Add and Replace windows list the songs on the cards of the
+player's other games too, each under its game, without those the game shown has itself (the same file name). Picking one
+copies its BRSTM into the player's library as a song of theirs, with the volume its list gives it and its last-stock song,
+so it plays in every game and stays when the other game is removed. A song that they have already isn't copied again.
+
 **Size**: 2.2 MB a minute in stereo. P+'s 304 songs are 958 MB: half of them are under 2.9 MB (they loop early), the
 largest is 9.6 MB. A song with a short loop can be cut to it; a whole 3-minute song is about 7 MB.
 
@@ -349,12 +354,15 @@ sample, as the game does. A song nothing can play says "This song can't be playe
 | REX Raturdays | only 23 of the 234 lists its stages name exist | yes | yes |
 | Combo Mode | yes (91 lists, under `rsbe/`) | expected, not checked | not checked |
 | Brawl Minus | yes (81 lists) | expected: a changed version of P+'s code | not checked |
-| vBrawl | yes | no: its codes have My Music's part, not the part for files on the card. The page has only Stages there | no |
+| vBrawl | yes | yes, through our plugin (below) | no |
 | Brawl from the disc, other mods | no lists | no | no |
+
+**vBrawl** has My Music's part of the codes, not the part for songs on the card. There the plugin plays them
+(`own_songs.cpp`, `docs/game-code.md`; bug report #1032).
 
 ## 7. Later
 
-1. Custom songs in vBrawl, standing in for a disc song's file on every stage that has it.
+1. Last-stock songs in vBrawl.
 2. Finding loops, victory themes by fighter, sharing a set of changes.
 
 ## 8. Decided

@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "bgm_start_delay.h"
+#include "own_songs.h"
 #include "build.h"
 #include "potato.h"
 #include "local_aspect.h"
@@ -330,6 +331,7 @@ namespace Online {
         ScreenShake::install(api);
         SoundGroups::install(api);
         BgmStartDelay::install(api);
+        OwnSongs::install(api);
         StageClock::install(api);
         Text::installFontFallback(api);
     }
