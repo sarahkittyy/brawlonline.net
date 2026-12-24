@@ -53,6 +53,9 @@ const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export const setMusicError = (error: unknown) => useMusic.setState({ error: error === null ? null : text(error) });
 
+/** The changes answered so far: what was read before one is older than its answer. */
+let changed = 0;
+
 /** Reads the build's music, again when it is the one shown. */
 export const loadMusic = async (build = useMusic.getState().build): Promise<void> => {
   const { build: was } = useMusic.getState();
@@ -60,8 +63,13 @@ export const loadMusic = async (build = useMusic.getState().build): Promise<void
     useMusic.setState({ build, state: null, art: null });
   }
   try {
+    const at = changed;
     const state = await window.launcher.music.state(build);
     if (useMusic.getState().build !== build) {
+      return;
+    }
+    if (at !== changed) {
+      await loadMusic(build);
       return;
     }
     useMusic.setState({ state });
@@ -76,10 +84,28 @@ export const loadMusic = async (build = useMusic.getState().build): Promise<void
   }
 };
 
+let reading = false;
+let another = false;
+
+/** A song came in while an import has more to come: it is shown (one read at a time, however many come). */
+export const songAdded = async () => {
+  another = true;
+  if (reading) {
+    return;
+  }
+  reading = true;
+  while (another) {
+    another = false;
+    await loadMusic();
+  }
+  reading = false;
+};
+
 export const changeMusic = async (change: MusicChange) => {
   const { build } = useMusic.getState();
   try {
     const state = await window.launcher.music.change(build, change);
+    changed++;
     useMusic.setState((s) => (s.build === build ? { state, pending: true, error: null } : s));
     return true;
   } catch (e) {
@@ -92,7 +118,10 @@ export const undoMusic = () => {
   const { build } = useMusic.getState();
   void window.launcher.music
     .undo(build)
-    .then((state) => useMusic.setState({ state, pending: true, error: null }))
+    .then((state) => {
+      changed++;
+      useMusic.setState({ state, pending: true, error: null });
+    })
     .catch(setMusicError);
 };
 

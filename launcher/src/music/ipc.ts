@@ -31,6 +31,9 @@ export const ipc_musicArt = makeEndpoint.main("music_art", <{ build: string }>_,
 
 export const ipc_musicImport = makeEndpoint.main("music_import", <{ paths: string[] }>_, <MusicAdded>_);
 
+/** A song came into the library: one of an import that may have more to come. */
+export const ipc_musicAddedEvent = makeEndpoint.renderer("music_added", <{ id: string }>_);
+
 export const ipc_musicSong = makeEndpoint.main("music_song", <{ id: string; edit: MusicSongEdit }>_, <SuccessPayload>_);
 
 export const ipc_musicLastStock = makeEndpoint.main(

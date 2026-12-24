@@ -1,5 +1,6 @@
 /* eslint-disable import/no-default-export */
 import {
+  ipc_musicAddedEvent,
   ipc_musicArt,
   ipc_musicChange,
   ipc_musicImport,
@@ -38,6 +39,12 @@ const musicApi: MusicApi = {
   async importSongs(paths) {
     const { result } = await ipc_musicImport.renderer!.trigger({ paths });
     return result;
+  },
+  onAdded(handle) {
+    const { destroy } = ipc_musicAddedEvent.renderer!.handle(async ({ id }) => {
+      handle(id);
+    });
+    return destroy;
   },
   async editSong(id, edit) {
     await ipc_musicSong.renderer!.trigger({ id, edit });

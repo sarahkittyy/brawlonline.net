@@ -168,6 +168,7 @@ export const fixtureApi = (
     undo: async () => structuredClone(state),
     art: async () => ({ folder: "music/stages/pplus", names: [] }),
     importSongs: async () => ({ added: [], refused: [] }),
+    onAdded: () => () => undefined,
     editSong: async () => undefined,
     setLastStock: async () => undefined,
     removeSong: async () => undefined,

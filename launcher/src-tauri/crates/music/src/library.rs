@@ -176,6 +176,68 @@ fn made(x: &Pcm, looped: Option<[f64; 2]>) -> Result<Vec<u8>, String> {
     brstm::encode(&cut, Some(start))
 }
 
+/// A song's id: of its file's bytes.
+pub fn id_of(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().take(6).map(|b| format!("{b:02x}")).collect()
+}
+
+/// The songs in a file: itself, or those of an archive.
+pub fn songs_in(bytes: Vec<u8>, file_name: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+    if is_song(file_name) {
+        return Ok(vec![(file_name.to_owned(), bytes)]);
+    }
+    let got = archive::read(&bytes, file_name, &|n, _| is_song(n), Limits::default())?;
+    let files: Vec<_> = got.entries.into_iter().map(|e| (e.path, e.data)).filter(|(n, _)| is_song(n)).collect();
+    if files.is_empty() {
+        return Err("No song found.".into());
+    }
+    Ok(files)
+}
+
+/// Why a song was not taken, for the page.
+pub fn refusal(path: &str, why: &str) -> String {
+    format!("{}: {why}", stem(path))
+}
+
+/// A song as the game plays it, not in the library yet ([`Library::keep`]).
+pub struct Converted {
+    song: Song,
+    source: Vec<u8>,
+    brstm: Vec<u8>,
+}
+
+/// Converts a song's file: a second or so for each few minutes of it, so not while something waits.
+pub fn convert(source: Vec<u8>, path: &str, from: &Source) -> Result<Converted, String> {
+    // (Some damaged files make the decoder panic: one of those doesn't take the songs beside it along.)
+    std::panic::catch_unwind(|| convert_file(source, path, from)).unwrap_or_else(|_| Err("This file is damaged.".into()))
+}
+
+fn convert_file(source: Vec<u8>, path: &str, from: &Source) -> Result<Converted, String> {
+    let got = whole(&source, path)?;
+    let (gain, volume) = gain_of(&got.sound);
+    // A BRSTM stays as it is, unless it is too quiet for the volume byte.
+    let brstm = match Brstm::parse(&source) {
+        Some(b) if b.adpcm() && gain < 1.05 => source.clone(),
+        _ => made(&audio::to_pcm(&got.sound, gain), got.looped)?,
+    };
+    let text = |s: &String| !s.trim().is_empty();
+    let song = Song {
+        name: Some(from.name.clone()).filter(text).or(got.title.filter(text)).unwrap_or_else(|| stem(path)),
+        author: Some(from.author.clone()).filter(text).or(got.artist).unwrap_or_default(),
+        page: from.page.clone(),
+        on: true,
+        seconds: got.sound.channels[0].len() as f64 / f64::from(got.sound.rate),
+        looped: got.looped,
+        volume,
+        size: brstm.len() as u32,
+        outline: audio::outline(&got.sound, OUTLINE),
+        id: id_of(&source),
+        ..Song::default()
+    };
+    LOG.info(format!("Converted {} ({:.0} s, {} bytes, volume {volume}, gain {gain:.2})", song.name, song.seconds, song.size));
+    Ok(Converted { song, source, brstm })
+}
+
 fn gain_of(sound: &Sound) -> (f32, u8) {
     audio::volume_for(audio::loudness(sound), audio::peak(sound))
 }
@@ -251,63 +313,18 @@ impl Library {
         self.folder().join(file)
     }
 
-    /// Adds the songs of a file: one song, or an archive of them. Answers them, and why others were not
-    /// taken. One it already has is answered as it is.
-    pub fn add(&mut self, bytes: Vec<u8>, file_name: &str, from: &Source) -> Result<(Vec<Song>, Vec<String>), String> {
-        let files: Vec<(String, Vec<u8>)> = if is_song(file_name) {
-            vec![(file_name.to_owned(), bytes)]
-        } else {
-            let got = archive::read(&bytes, file_name, &|n, _| is_song(n), Limits::default())?;
-            got.entries.into_iter().map(|e| (e.path, e.data)).filter(|(n, _)| is_song(n)).collect()
-        };
-        if files.is_empty() {
-            return Err("No song found.".into());
-        }
-        let one = files.len() == 1;
-        let (mut added, mut refused) = (Vec::new(), Vec::new());
-        for (path, data) in files {
-            let from = Source { name: if one { from.name.clone() } else { String::new() }, ..from.clone() };
-            match self.add_one(&data, &path, &from) {
-                Ok(song) => added.push(song),
-                Err(e) => refused.push(format!("{}: {e}", stem(&path))),
-            }
-        }
-        self.save()?;
-        Ok((added, refused))
-    }
-
-    fn add_one(&mut self, bytes: &[u8], path: &str, from: &Source) -> Result<Song, String> {
-        let id: String = Sha256::digest(bytes).iter().take(6).map(|b| format!("{b:02x}")).collect();
-        if let Some(have) = self.get(&id) {
+    /// Adds a converted song, and saves. One it already has is answered as it is.
+    pub fn keep(&mut self, new: Converted) -> Result<Song, String> {
+        let Converted { mut song, source, brstm } = new;
+        if let Some(have) = self.get(&song.id) {
             return Ok(have.clone());
         }
-        let got = whole(bytes, path)?;
-        let (gain, volume) = gain_of(&got.sound);
-        // A BRSTM stays as it is, unless it is too quiet for the volume byte.
-        let brstm = match Brstm::parse(bytes) {
-            Some(b) if b.adpcm() && gain < 1.05 => bytes.to_vec(),
-            _ => made(&audio::to_pcm(&got.sound, gain), got.looped)?,
-        };
         ppo_common::fs_stat::create_dir_all(self.folder()).map_err(|e| e.to_string())?;
-        let text = |s: &String| !s.trim().is_empty();
-        let song = Song {
-            name: Some(from.name.clone()).filter(text).or(got.title.filter(text)).unwrap_or_else(|| stem(path)),
-            author: Some(from.author.clone()).filter(text).or(got.artist).unwrap_or_default(),
-            page: from.page.clone(),
-            on: true,
-            seconds: got.sound.channels[0].len() as f64 / f64::from(got.sound.rate),
-            looped: got.looped,
-            volume,
-            file: self.write_brstm(&id, &brstm)?,
-            size: brstm.len() as u32,
-            last_stock: None,
-            outline: audio::outline(&got.sound, OUTLINE),
-            added_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
-            id: id.clone(),
-        };
-        write_whole(&self.original(&id), bytes)?;
-        LOG.info(format!("Added {} ({:.0} s, {} bytes, volume {volume}, gain {gain:.2})", song.name, song.seconds, song.size));
+        song.file = self.write_brstm(&song.id, &brstm)?;
+        song.added_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        write_whole(&self.original(&song.id), &source)?;
         self.songs.push(song.clone());
+        self.save()?;
         Ok(song)
     }
 
@@ -402,10 +419,22 @@ pub(crate) mod tests {
     use crate::brstm::tests::tones;
     use crate::card::tests::temp_dir;
 
+    /// Adds the songs of a file; answers them, and why others were not taken.
+    fn add(lib: &mut Library, bytes: Vec<u8>, file_name: &str, from: &Source) -> Result<(Vec<Song>, Vec<String>), String> {
+        let (mut added, mut refused) = (Vec::new(), Vec::new());
+        for (path, bytes) in songs_in(bytes, file_name)? {
+            match convert(bytes, &path, from).and_then(|c| lib.keep(c)) {
+                Ok(song) => added.push(song),
+                Err(e) => refused.push(refusal(&path, &e)),
+            }
+        }
+        Ok((added, refused))
+    }
+
     /// A song in the library, `seconds` long.
     pub fn add_song(lib: &mut Library, name: &str, seconds: f64) -> Song {
         let wav = ppo_brawl_assets::wav::encode_wav(32000.0, &tones(seconds).channels).unwrap();
-        lib.add(wav, &format!("a/{name}.wav"), &Source::default()).unwrap().0.remove(0)
+        add(lib, wav, &format!("a/{name}.wav"), &Source::default()).unwrap().0.remove(0)
     }
 
     #[test]
@@ -477,12 +506,12 @@ pub(crate) mod tests {
         let mut loud = tones(1.0);
         loud.channels.iter_mut().flatten().for_each(|v| *v = v.saturating_mul(2));
         let file = brstm::encode(&loud, Some(brstm::BLOCK_SAMPLES)).unwrap();
-        let (added, _) = lib.add(file.clone(), "x.brstm", &Source { name: "Named".into(), ..Default::default() }).unwrap();
+        let (added, _) = add(&mut lib, file.clone(), "x.brstm", &Source { name: "Named".into(), ..Default::default() }).unwrap();
         assert_eq!(added[0].name, "Named");
         assert!(std::fs::read(lib.path(&added[0].file)).unwrap() == file);
-        let (added, refused) = lib.add(file[..5000].to_vec(), "y.brstm", &Source::default()).unwrap();
+        let (added, refused) = add(&mut lib, file[..5000].to_vec(), "y.brstm", &Source::default()).unwrap();
         assert!(added.is_empty() && refused.len() == 1);
-        assert!(lib.add(b"text".to_vec(), "z.txt", &Source::default()).is_err());
+        assert!(add(&mut lib, b"text".to_vec(), "z.txt", &Source::default()).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

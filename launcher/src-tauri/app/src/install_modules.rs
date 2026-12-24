@@ -451,7 +451,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let game_assets = install_game_assets(registry, &events, s, &settings, &dolphin, &mods, Arc::new(check_iso.clone()));
     // The Music tab (docs/design/music.md).
     let music = crate::music_tab::music(&dolphin, PathBuf::from(&user_data), PathBuf::from(game_assets.cache_dir()), brawl_builds.clone());
-    ppo_music::setup::setup(registry, &music);
+    ppo_music::setup::setup(registry, events.clone(), &music);
     // The Skins page (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures, and what is
     // brought in there, songs too.
     ppo_skins::setup::setup(

@@ -206,6 +206,11 @@ is the only compressed one its streaming has, and a lower rate or mono would sou
 - Prototype: a 3:06 stereo MP3 became a 6.8 MB BRSTM with 29.5 dB SNR against the decoded MP3. ffmpeg reads it back at
   the same length.
 
+**Time**: about half a second to a second for each minute of sound. An import converts up to four files at the same time
+(one, of those over 24 MB), and each song is in the library, and on the page (`music_added`), as soon as it is done. The
+library's lock is held only to save a song, so everything else in the tab is answered meanwhile (bug report #1003). A
+damaged file is refused and doesn't stop those beside it.
+
 **Size**: 2.2 MB a minute in stereo. P+'s 304 songs are 958 MB: half of them are under 2.9 MB (they loop early), the
 largest is 9.6 MB. A song with a short loop can be cut to it; a whole 3-minute song is about 7 MB.
 

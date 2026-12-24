@@ -13,7 +13,7 @@ import { InstallView } from "./install_view";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import type { MusicView } from "./music_store";
-import { loadMusic, setMusicError, undoMusic, useMusic } from "./music_store";
+import { loadMusic, setMusicError, songAdded, undoMusic, useMusic } from "./music_store";
 import { PlayerBar } from "./parts";
 import { stopPlayer } from "./player";
 import { PlaylistView } from "./playlist_view";
@@ -43,6 +43,7 @@ export const MusicPage = () => {
 
   useEffect(() => void loadMusic(build), [build]);
   useEffect(() => stopPlayer, []);
+  useEffect(() => window.launcher.music.onAdded(() => void songAdded()), []);
 
   const places = useMemo(() => (state ? placesOf(state, Messages.menu()) : []), [state]);
   // (A build that can't play added songs has only its stages.)

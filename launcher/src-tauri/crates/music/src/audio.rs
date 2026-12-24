@@ -15,6 +15,8 @@ use symphonia::core::probe::Hint;
 pub const RATE: u32 = 32000;
 /// The longest song taken: an hour is 132 MB on the card.
 const MAX_SECONDS: usize = 60 * 60;
+/// The rates sound comes in. (A damaged file can name any, and one of billions was never done being resampled.)
+const RATES: std::ops::RangeInclusive<u32> = 4000..=768_000;
 /// What P+'s songs come out at, counted with their volume byte (LUFS).
 const TARGET: f64 = -16.0;
 
@@ -99,6 +101,9 @@ pub fn decode(bytes: Vec<u8>, name: &str) -> Result<Decoded, String> {
         let (rate, channels) = (part.spec().rate, part.spec().channels.count());
         if part.frames() == 0 || channels == 0 || rate == 0 {
             continue;
+        }
+        if !RATES.contains(&rate) {
+            return Err("This file is damaged.".into());
         }
         if out.sound.channels.is_empty() {
             out.sound = Sound { rate, channels: vec![Vec::new(); channels.min(2)] };
@@ -364,5 +369,11 @@ mod tests {
         assert_eq!(to_pcm(&got.sound, 32768.0 / 32767.0), pcm);
         assert!(decode(vec![7; 5000], "a.mp3").is_err());
         assert!(decode(b"TLST".to_vec(), "a.txt").is_err());
+        // (Its rate is at 24.)
+        for rate in [0xFF00_AC44u32, 1] {
+            let mut wav = ppo_brawl_assets::wav::encode_wav(32000.0, &pcm.channels).unwrap();
+            wav[24..28].copy_from_slice(&rate.to_le_bytes());
+            assert!(decode(wav, "a.wav").is_err());
+        }
     }
 }

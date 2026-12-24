@@ -124,6 +124,8 @@ export type MusicApi = {
   undo(build: string): Promise<MusicState>;
   art(build: string): Promise<MusicArt>;
   importSongs(paths: string[]): Promise<MusicAdded>;
+  /** Each song as it comes into the library, before its import is done. */
+  onAdded(handle: (id: string) => void): () => void;
   editSong(id: string, edit: MusicSongEdit): Promise<void>;
   setLastStock(id: string, path: string | null): Promise<void>;
   removeSong(id: string): Promise<void>;

@@ -55,6 +55,24 @@ describe("the stages of a build", () => {
   });
 });
 
+it("shows the songs of an import as they come, before it is done", async () => {
+  const api = window.launcher.music;
+  let came: (id: string) => void = () => undefined;
+  api.onAdded = (handle) => {
+    came = handle;
+    return () => undefined;
+  };
+  const state = { ...fixtureState(), songs: [] as ReturnType<typeof fixtureState>["songs"] };
+  api.state = vi.fn(async () => structuredClone(state));
+  useMusic.setState({ view: "songs" });
+  render(<MusicPage />);
+  await waitFor(() => expect(useMusic.getState().state).not.toBeNull());
+  const [song] = fixtureState().songs;
+  state.songs.push(song);
+  came(song.id);
+  expect((await screen.findAllByText(song.name)).length).toBeGreaterThan(0);
+});
+
 describe("the odds an order needs", () => {
   const rows = (...odds: number[]) => odds.map((o, i) => ({ key: `${i}`, title: "", odds: o, on: true }));
   const order = (r: ReturnType<typeof rows>, odds: Record<string, number>) =>

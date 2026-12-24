@@ -76,7 +76,7 @@ fn predictors(x: &[i16]) -> [i16; 16] {
 /// One frame (14 samples, 8 bytes) with the predictor and scale nearest to it. `hist`: the two samples
 /// before it as the game decodes them, the later one first.
 fn encode_frame(x: &[i16], hist: &mut (i32, i32), coefs: &[i16; 16]) -> [u8; 8] {
-    let mut best = (f64::MAX, [0u8; 8], (0, 0));
+    let mut best = (i64::MAX, [0u8; 8], (0, 0));
     for p in 0..8 {
         let (c1, c2) = (i32::from(coefs[p * 2]), i32::from(coefs[p * 2 + 1]));
         let (mut most, mut a, mut b) = (0i32, hist.0, hist.1);
@@ -90,14 +90,21 @@ fn encode_frame(x: &[i16], hist: &mut (i32, i32), coefs: &[i16; 16]) -> [u8; 8] 
             scale += 1;
         }
         for scale in (scale - 1).max(0)..=(scale + 1).min(12) {
-            let (mut a, mut b, mut err, mut out) = (hist.0, hist.1, 0f64, [0u8; 8]);
+            let (mut a, mut b, mut err, mut out) = (hist.0, hist.1, 0i64, [0u8; 8]);
             out[0] = (p as u8) << 4 | scale as u8;
+            let step = 2048 << scale;
             for (i, &s) in x.iter().enumerate() {
                 let guess = c1 * a + c2 * b;
-                let step = 2048 << scale;
-                let n = ((f64::from(i32::from(s) * 2048 - guess) / f64::from(step)).round() as i32).clamp(-8, 7);
+                let off = i32::from(s) * 2048 - guess;
+                // (To the nearest step, a half away from zero.)
+                let n = ((off.abs() + step / 2) >> (11 + scale)) * off.signum();
+                let n = n.clamp(-8, 7);
                 let got = ((guess + n * step + 1024) >> 11).clamp(-32768, 32767);
-                err += f64::from(i32::from(s) - got).powi(2);
+                err += i64::from(i32::from(s) - got).pow(2);
+                // (Worse than the best already: most are, after a few samples.)
+                if err >= best.0 {
+                    break;
+                }
                 b = a;
                 a = got;
                 let nibble = (n & 15) as u8;
