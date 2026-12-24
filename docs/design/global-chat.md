@@ -58,7 +58,7 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 4. A flagged line is removed, the author's copy included. Nobody is muted automatically.
 5. Links aren't clickable.
 6. No Report option. _Changed 2026-12-04 (players can report global chat and launcher DM lines into the board's chat reports, from the right-click menu rather than a button): the player menu opened on a line's name or text has **Report message**, see `docs/social-protocol.md` §10._
-7. History is kept a week. Scrolling up loads older lines. While the view is scrolled up, "Back to bottom" shows, and the view follows new lines only while it is at the bottom.
+7. History is kept a week. Scrolling up loads older lines. While the view is scrolled up, "Back to bottom" shows, and the view follows new lines only while it is at the bottom. A click on it, or a message the player sends, holds until the view has got there (at most 2 s), whatever comes meanwhile, unless the player scrolls up: before, a message during its smooth scroll left the view one message short, no longer following.
 
 New strings for review: "Chat" (the section title, and the folded rail button's tooltip) and "Delete" (the admin tooltip). "Back to bottom" is hers. The fold arrow reuses "Minimize".
 

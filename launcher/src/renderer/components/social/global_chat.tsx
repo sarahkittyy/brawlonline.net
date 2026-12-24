@@ -59,6 +59,16 @@ const SCROLL_ENDED_MS = 300;
 /** A turn of the wheel moves the view within this long (over half a second when the page is busy). */
 const WHEEL_STARTS_MS = 1000;
 
+/**
+ * "Back to bottom" and the player's own message take the view to the bottom, and nothing but the player scrolling up
+ * stops that for this long, or until the scroll has ended. A smooth scroll goes to where the bottom was at the click: a
+ * message that came during one left the view a message short of the bottom, where it no longer followed, with "Back to
+ * bottom" still showing; so did what was left of a scroll as the player sent a message.
+ */
+const TO_BOTTOM_MS = 2000;
+/** A wheel or trackpad turned up by less than this is a finger resting on it. */
+const WHEEL_UP_PX = 3;
+
 /** The first line drawn: a line's key, or (when that line is gone) the first line from its time on. */
 type DrawnFrom = { key: string; at: number };
 
@@ -232,6 +242,8 @@ const ChatBody = () => {
   const scrollEnd = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** The last line when the wheel last turned down: a scroll that gets to it got to the bottom, whatever came since. */
   const wheelTo = useRef<HTMLElement | null>(null);
+  /** Until when the view is on its way to the bottom, whatever its scroll says (TO_BOTTOM_MS); 0 when it isn't. */
+  const toBottomUntil = useRef(0);
   const newest = useNewestGlobalId();
 
   const allLines = useSteadyLines(chat?.lines, ignored);
@@ -301,6 +313,7 @@ const ChatBody = () => {
   const onScrollEnd = () => {
     scrollEnd.current = undefined;
     wheelTo.current = null;
+    toBottomUntil.current = 0;
     const el = viewRef.current;
     if (el && stuck.current) {
       el.scrollTop = el.scrollHeight;
@@ -317,9 +330,17 @@ const ChatBody = () => {
     scrollEnd.current = setTimeout(() => scrollEnded.current(), endsIn);
   };
 
+  /** The player takes hold of the view: it is no longer on its way to the bottom. */
+  const playerScrolls = () => {
+    toBottomUntil.current = 0;
+  };
+
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const down = e.deltaY > 0;
+    if (e.deltaY < -WHEEL_UP_PX) {
+      playerScrolls();
+    }
     // Down at the very bottom, nothing moves.
     if (wheelRunsOn() && !(down && el.scrollHeight - el.scrollTop - el.clientHeight < 1)) {
       wheelTo.current = down ? (el.lastElementChild as HTMLElement | null) : null;
@@ -329,32 +350,38 @@ const ChatBody = () => {
 
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    if (wheelRunsOn()) {
+    const goingDown = performance.now() < toBottomUntil.current;
+    if (wheelRunsOn() || goingDown) {
       scrolling(SCROLL_ENDED_MS);
     }
     const viewEnd = el.scrollTop + el.clientHeight;
     const to = wheelTo.current?.isConnected ? wheelTo.current : null;
-    const bottom =
+    const there =
       el.scrollHeight - viewEnd <= STICK_PX ||
       (to !== null && to.offsetTop - el.offsetTop + to.offsetHeight - viewEnd <= STICK_PX);
-    stuck.current = bottom;
-    setAtBottom(bottom);
+    stuck.current = there || goingDown;
+    setAtBottom(stuck.current);
     // Back at the bottom, only the newest lines stay drawn; scrolled up, the first line drawn stays where it is.
-    if (bottom) {
+    if (there) {
       setFrom(null);
     } else if (from === null && lines.length > 0) {
       setFrom({ key: lines[0].key, at: lines[0].at });
     }
     lastScroll.current = el.scrollTop;
     if (nearTop(el)) {
-      loadOlder(bottom);
+      loadOlder(there);
     }
+  };
+
+  const followFromNow = () => {
+    stuck.current = true;
+    setAtBottom(true);
+    toBottomUntil.current = performance.now() + TO_BOTTOM_MS;
   };
 
   const toBottom = () => {
     const el = viewRef.current;
-    stuck.current = true;
-    setAtBottom(true);
+    followFromNow();
     if (el?.scrollTo) {
       el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior() });
     } else if (el) {
@@ -369,8 +396,7 @@ const ChatBody = () => {
     }
     setDraft("");
     // The player's own line: the view goes to it.
-    stuck.current = true;
-    setAtBottom(true);
+    followFromNow();
     const result = await window.launcher.social.sendGlobal(text);
     if (!result.ok) {
       showError(result.message);
@@ -405,6 +431,8 @@ const ChatBody = () => {
           className={styles.lines}
           ref={viewRef}
           onWheel={onWheel}
+          onPointerDown={playerScrolls}
+          onKeyDown={playerScrolls}
           onScroll={onScroll}
           data-testid="global-chat-lines"
         >
