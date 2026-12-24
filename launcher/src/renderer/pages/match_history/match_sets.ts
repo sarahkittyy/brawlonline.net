@@ -56,7 +56,7 @@ export function gamesByMatch(games: readonly FileResult[]): Map<string, FileResu
 }
 
 /**
- * A spectated game's file name as a LIKE pattern (the launcher keeps a clipped spectated game's copy in
+ * A spectated game's file name as a LIKE pattern (the launcher keeps those watched to their end, or clipped, in
  * <Root Replay Folder>/Spectated as "2026-12-17 0227 Spectated Ranked G2 - Alice vs Bob", manual_clips.rs
  * spectated_name): the date's end and the time before the word, so a player named Spectated doesn't make one.
  */

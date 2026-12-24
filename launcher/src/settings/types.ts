@@ -150,6 +150,10 @@ export interface SettingsSchema {
   // playback Dolphin holds the last frame for 5 s, then closes. Auto play overrides it.
   closeDolphinAfterSpectating: boolean;
 
+  // Spectating: "Save Spectated Games" (docs/design/spectating.md §6.1): a spectated game watched to its end is copied
+  // to <Root Replay Folder>/Spectated.
+  saveSpectatedGames: boolean;
+
   // "Input Display" (common/input_display.ts, card 775): the player's controller drawn over the
   // game, where the preview put it. Synced to Dolphin.ini `[Online] InputDisplay*` (netplay and
   // playback: replays and spectated games show every player's), and to a running game at once.

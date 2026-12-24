@@ -21,7 +21,7 @@ import { MatchHistoryPageMessages as Messages } from "./match_history_page.messa
 
 /**
  * The list: the server's sets of a mode, the spectated games kept here (bug report #855: the Replays page's folder
- * list had them apart; a clipped spectated game's copy is in <Root Replay Folder>/Spectated), or the starred ones
+ * list had them apart; they are in <Root Replay Folder>/Spectated), or the starred ones
  * (bug report #965).
  */
 export type ListMode = MatchHistoryFilter | "spectated" | "favorites";

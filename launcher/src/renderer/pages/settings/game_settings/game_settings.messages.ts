@@ -52,6 +52,7 @@ export const GameSettingsMessages = {
   netplayNetworkAuto: () => "Automatic",
   netplayNetworkMissing: (address: string) => "{0} (not connected)",
   closeDolphinAfterSpectating: () => "Close Dolphin after a spectated game ends",
+  saveSpectatedGames: () => "Save Spectated Games",
   inputDisplay: () => "Input Display",
   inputDisplayCustomize: () => "Customize",
   inputDisplayInReplays: () => "Show in replays",
