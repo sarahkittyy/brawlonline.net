@@ -452,9 +452,11 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     // The Music tab (docs/design/music.md).
     let music = crate::music_tab::music(&dolphin, PathBuf::from(&user_data), PathBuf::from(game_assets.cache_dir()), brawl_builds.clone());
     ppo_music::setup::setup(registry, events.clone(), &music);
+    // The Stages tab (docs/design/stages.md).
+    let stages = crate::stages_tab::stages(&dolphin, PathBuf::from(&user_data), website.clone());
     // The Skins page (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures, and what is
-    // brought in there, songs too.
-    ppo_skins::setup::setup(
+    // brought in there, songs and stages too.
+    let preview = ppo_skins::setup::setup(
         registry,
         events.clone(),
         ppo_skins::setup::SkinsSetup {
@@ -463,10 +465,12 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             builds: brawl_builds.clone(),
             website,
             songs: Some(Arc::new(ppo_music::setup::PageSongs(music.clone()))),
+            stages: Some(Arc::new(ppo_stages::setup::PageStages(stages.clone()))),
         },
     );
-    // The Brawl builds read their cards through the player's own skins and music (ppo-skins card_list.rs).
-    dolphin.set_build_cards(Arc::new(crate::skin_cards::SkinCards::new(PathBuf::from(&user_data), &dolphin, brawl_builds, music)));
+    ppo_stages::setup::setup(registry, events.clone(), &stages, preview);
+    // The Brawl builds read their cards through the player's own skins, stages and music (ppo-skins card_list.rs).
+    dolphin.set_build_cards(Arc::new(crate::skin_cards::SkinCards::new(PathBuf::from(&user_data), &dolphin, brawl_builds, music, stages)));
     // EmissaryRecomp.
     let emissary = ppo_emissary::setup::setup(
         registry,

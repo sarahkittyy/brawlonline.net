@@ -7,6 +7,7 @@ import type {
   HdTexturesProgress,
   HdTexturesState,
   Imported,
+  ImportFrom,
   ImportResult,
   Library,
   ListingItem,
@@ -66,7 +67,7 @@ export const ipc_skinsLibrary = makeEndpoint.main("skins_library", <EmptyPayload
 
 export const ipc_skinsLibraryImport = makeEndpoint.main(
   "skins_libraryImport",
-  <{ paths: string[]; build: string; music: boolean }>_,
+  <{ paths: string[]; build: string; tab: ImportFrom }>_,
   <{ result: ImportResult } & Omit<Imported, keyof ImportResult>>_,
 );
 
@@ -172,7 +173,7 @@ export const ipc_skinsListingCancel = makeEndpoint.main("skins_listingCancel", <
 
 export const ipc_skinsImportLink = makeEndpoint.main(
   "skins_importLink",
-  <{ url: string; build: string; music: boolean }>_,
+  <{ url: string; build: string; tab: ImportFrom }>_,
   <{ result: ImportResult } & Omit<Imported, keyof ImportResult>>_,
 );
 

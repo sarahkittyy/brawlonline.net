@@ -1,0 +1,147 @@
+import type { ListingItem } from "@skins/types";
+import type { StageLibrary } from "@stages/types";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { fixtureApi, fixtureLibrary, listed, MELEE, NIGHT, WIDE } from "./fixture";
+import { stagePlaces } from "./places";
+import { StageDetails } from "./stage_details";
+import { StagesPage } from "./stages_page";
+import { stagesCame, useStages } from "./stages_store";
+
+const fresh = useStages.getState();
+let library: StageLibrary;
+let stages: ReturnType<typeof fixtureApi>;
+
+const setUp = (listing?: ListingItem[]) => {
+  library = fixtureLibrary();
+  stages = fixtureApi(library, listing);
+  (window as any).launcher = {
+    stages,
+    music: { art: async () => ({ folder: "music/stages/pplus", names: [] }) },
+    skins: {
+      listingDownloads: async () => ({}),
+      aboutMod: async () => ({ authorPage: null, description: "" }),
+      onListingProgress: () => () => undefined,
+    },
+    shell: { openExternal: vi.fn() },
+  };
+};
+
+beforeEach(() => {
+  useStages.setState(fresh, true);
+  setUp();
+});
+afterEach(cleanup);
+
+const open = async (view: "stages" | "downloaded" | "install") => {
+  useStages.setState({ view });
+  render(
+    <>
+      <StagesPage />
+      <StageDetails />
+    </>,
+  );
+  await waitFor(() => expect(useStages.getState().library).not.toBeNull());
+};
+
+describe("the stages of the stage select", () => {
+  it("come in its order, each with its layouts", () => {
+    const places = stagePlaces([...fixtureLibrary().layouts].reverse());
+    expect(places.map((p) => [p.name, p.layouts.length])).toEqual([
+      ["Final Destination", 1],
+      ["Battlefield", 2],
+    ]);
+  });
+
+  it("each show one of the player's, or the game's own", async () => {
+    await open("stages");
+    fireEvent.click(await screen.findByTestId("stage-1"));
+    const names = () => screen.getAllByTestId("stage-skin").map((r) => r.querySelector("b")!.textContent);
+    // Those that play online there first.
+    expect(names()).toEqual([NIGHT.name, MELEE.name, WIDE.name]);
+    expect(screen.getAllByTestId("stage-offline-only")).toHaveLength(1);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: NIGHT.name }).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: MELEE.name }));
+    await waitFor(() => expect(library.on).toEqual({ Battlefield: MELEE.sha256 }));
+    expect(await screen.findByText("Changes play from the next game start.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Project+" }));
+    await waitFor(() => expect(library.on).toEqual({}));
+    // Another layout has its own.
+    fireEvent.click(screen.getByRole("tab", { name: /BF Melee/ }));
+    expect(names()).toEqual([MELEE.name]);
+  });
+
+  it("are found by what is on them", async () => {
+    await open("stages");
+    await screen.findByTestId("stage-2");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "night" } });
+    await waitFor(() => expect(screen.queryByTestId("stage-2")).toBeNull());
+    expect(screen.getByTestId("stage-1")).toBeTruthy();
+  });
+});
+
+describe("the player's stages", () => {
+  it("are turned on, off and removed", async () => {
+    await open("downloaded");
+    const cards = () => screen.getAllByTestId("own-stage");
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("checkbox", { name: NIGHT.name }));
+    await waitFor(() => expect(library.on).toEqual({}));
+    fireEvent.click(screen.getByRole("button", { name: MELEE.name }));
+    // A switch for each layout it fits.
+    const places = await screen.findAllByTestId("stage-place");
+    expect(places).toHaveLength(2);
+    fireEvent.click(within(places[1]).getByRole("checkbox"));
+    await waitFor(() => expect(library.on).toEqual({ Battlefield: MELEE.sha256 }));
+    fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(library.on).toEqual({});
+  });
+
+  it("show where an import put them", async () => {
+    await open("stages");
+    await stagesCame([WIDE]);
+    expect((await screen.findByTestId("stage-details")).textContent).toContain(WIDE.name);
+    expect(useStages.getState().view).toBe("downloaded");
+  });
+});
+
+describe("the stages to install", () => {
+  const items = () =>
+    screen.getAllByTestId("listing-item").map((i) => within(i).getAllByRole("button", { hidden: true })[0].ariaLabel);
+
+  it("are narrowed and sorted as the skins are", async () => {
+    setUp([listed(0), listed(1, { mature: true }), listed(2), listed(3, { checked: undefined })]);
+    const asked = vi.spyOn(stages, "listing");
+    await open("install");
+    // The verified ones first of all.
+    await waitFor(() => expect(items()).toEqual(["Night Battlefield", "Snowy Battlefield"]));
+    fireEvent.click(screen.getByTestId("skins-verified"));
+    expect(items()).toHaveLength(4);
+    expect(screen.getAllByTestId("listing-offline")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("skins-filters"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Hide installed" }));
+    // (Mod 700 is NIGHT's.)
+    await waitFor(() => expect(items()).not.toContain("Night Battlefield"));
+    expect(asked).toHaveBeenLastCalledWith({ search: "", sort: "popular", featured: false, since: null }, 1);
+  });
+
+  it("are on once they are installed", async () => {
+    setUp([listed(5)]);
+    await open("install");
+    const [item] = await screen.findAllByTestId("listing-item");
+    fireEvent.click(within(item).getByRole("button", { name: "Install" }));
+    await waitFor(() => expect(Object.keys(library.on)).toContain("FinalDestination"));
+  });
+
+  it("say what each of a mod's stages is good for", async () => {
+    await open("install");
+    fireEvent.click(await screen.findByRole("button", { name: "Kingdom II" }));
+    const looked = await screen.findAllByTestId("looked-stage");
+    expect(looked).toHaveLength(3);
+    expect(within(looked[1]).getByTestId("stage-offline-only")).toBeTruthy();
+    expect(within(looked[2]).getByTestId("stage-unusable")).toBeTruthy();
+    expect(within(looked[2]).queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+});

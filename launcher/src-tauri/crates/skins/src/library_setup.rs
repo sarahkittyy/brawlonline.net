@@ -11,6 +11,7 @@ use crate::costume_slots::costume_file_no;
 use crate::extra_slots::{overlay_files, read_fighter, replace_pictures, ReplacedLook, SkinData, PPLUS_ROOT};
 use crate::fighters::{by_cosmetic, by_kind, missing_from, Fighter};
 use crate::import::{find_skins, ArchiveFile, Found};
+use crate::installs::{turn_of, Installs, Looking, Telling};
 use crate::ipc::*;
 use crate::library::{ImportRefusal, ImportResult, Library, LibrarySkin, OnCostume, SkinSource, PPLUS};
 use crate::looked;
@@ -506,127 +507,12 @@ async fn fetch_source(src: &SourceRef) -> Result<Fetched, String> {
     }
 }
 
-/// How much of an entry's progress is its download; the rest is its costumes' checks.
-const DOWNLOAD_PART: f64 = 0.7;
-
-/// Tells the page how far an entry is (SKINS_LISTING_PROGRESS), once for each percent.
-struct Telling {
-    events: Events,
-    id: String,
-    /// The last one told.
-    percent: std::sync::atomic::AtomicU32,
-    /// It failed or was cancelled (its costumes may still be being checked): nothing more is told.
-    over: std::sync::atomic::AtomicBool,
-}
-
-impl Telling {
-    fn new(events: &Events, p: &InstallPayload) -> Arc<Telling> {
-        Arc::new(Telling { events: events.clone(), id: p.id.clone(), percent: 0.into(), over: false.into() })
-    }
-
-    fn send(&self, progress: Option<f64>) {
-        self.events.emit(SKINS_LISTING_PROGRESS, json!({ "source": GAMEBANANA, "id": self.id, "progress": progress }));
-    }
-
-    /// `part` of the way there (never back: costumes are checked on several threads).
-    fn at(&self, part: f64) {
-        let percent = (part.clamp(0.0, 1.0) * 100.0) as u32;
-        if self.over.load(std::sync::atomic::Ordering::Relaxed) {
-            return;
-        }
-        if self.percent.fetch_max(percent, std::sync::atomic::Ordering::Relaxed) < percent {
-            self.send(Some(f64::from(percent) / 100.0));
-        }
-    }
-
-    fn downloaded(&self, here: u64, of: u64) {
-        if of > 0 {
-            self.at(DOWNLOAD_PART * here as f64 / of as f64);
-        }
-    }
-
-    fn checked(&self, done: usize, of: usize) {
-        self.at(DOWNLOAD_PART + (1.0 - DOWNLOAD_PART) * done as f64 / of.max(1) as f64);
-    }
-}
-
-/// A look under way: one that doesn't get to [`Looking::done`] (it failed, or its future was dropped by a cancel)
-/// takes the page's number back.
-struct Looking(Arc<Telling>);
-
-impl Looking {
-    fn done(self) {
-        self.0.at(1.0);
-        self.0.over.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-impl Drop for Looking {
-    fn drop(&mut self) {
-        if !self.0.over.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            self.0.send(None);
-        }
-    }
-}
-
-/// The installs under way, by entry, each with what cancels it.
-#[derive(Clone, Default)]
-struct Installs(Arc<std::sync::Mutex<BTreeMap<String, Arc<tokio::sync::Notify>>>>);
-
-impl Installs {
-    fn all(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Arc<tokio::sync::Notify>>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn begin(&self, entry: &str) -> Arc<tokio::sync::Notify> {
-        let cancelled = Arc::<tokio::sync::Notify>::default();
-        self.all().insert(entry.to_owned(), cancelled.clone());
-        cancelled
-    }
-
-    fn cancel(&self, entry: &str) {
-        if let Some(cancelled) = self.all().get(entry) {
-            cancelled.notify_one();
-        }
-    }
-
-    /// What `work` answers, or nothing once the entry's install is cancelled: `work` is dropped where it is.
-    async fn unless_cancelled<T>(&self, entry: &str, cancelled: Arc<tokio::sync::Notify>, work: impl std::future::Future<Output = T>) -> Option<T> {
-        let got = tokio::select! {
-            biased;
-            () = cancelled.notified() => None,
-            got = work => Some(got),
-        };
-        let mut all = self.all();
-        // (Not the one of a newer install.)
-        if all.get(entry).is_some_and(|c| Arc::ptr_eq(c, &cancelled)) {
-            all.remove(entry);
-        }
-        got
-    }
-}
-
-/// Taken by whoever looks at an entry: an install pressed while its page is still looking at it waits for that and
-/// takes what it found, instead of downloading it a second time.
-fn turn_of(entry: &str) -> Arc<tokio::sync::Mutex<()>> {
-    type Turns = std::collections::BTreeMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>;
-    static TURNS: std::sync::Mutex<Turns> = std::sync::Mutex::new(Turns::new());
-    let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
-    turns.retain(|_, t| t.strong_count() > 0);
-    if let Some(turn) = turns.get(entry).and_then(std::sync::Weak::upgrade) {
-        return turn;
-    }
-    let turn = Arc::default();
-    turns.insert(entry.to_owned(), Arc::downgrade(&turn));
-    turn
-}
-
 /// The entry `id` of a list, downloaded and checked, or as it was found before (looked.rs): its key
 /// there, its library and what an install of all of it answers. The page is told how it goes.
 async fn look_at(events: &Events, u: &Path, card: String, p: &InstallPayload) -> Result<(String, Library, ImportResult), IpcError> {
     let turn = turn_of(&p.id);
     let _turn = turn.lock().await;
-    let looking = Looking(Telling::new(events, p));
+    let looking = Looking(Telling::new(events, &p.id));
     let looked = look_at_now(&looking.0, u, card, p).await?;
     looking.done();
     Ok(looked)
@@ -727,6 +613,18 @@ async fn add_fetched(l: &Lock, u: &Path, card: String, got: Fetched) -> Result<I
 /// Serializes the library's changes (each a read, a change and a save of the manifest).
 type Lock = Arc<tokio::sync::Mutex<()>>;
 
+/// A link, fetched.
+pub struct Link {
+    /// The mod's, else the file's.
+    pub name: String,
+    pub file: String,
+    pub bytes: Vec<u8>,
+    pub source: SkinSource,
+    pub author: Option<String>,
+    /// The skins of it that were added.
+    pub result: Result<ImportResult, IpcError>,
+}
+
 /// The library, for what is imported (bring_in.rs).
 #[derive(Clone)]
 pub struct Shelf {
@@ -769,18 +667,18 @@ impl Shelf {
         Ok(result)
     }
 
-    /// Fetches a link and adds the skins in it: the mod's name (else the file's), its bytes, and what was added.
-    pub async fn add_link(&self, url: &str) -> Result<(String, String, Vec<u8>, Result<ImportResult, IpcError>), IpcError> {
+    /// Fetches a link and adds the skins in it.
+    pub async fn add_link(&self, url: &str) -> Result<Link, IpcError> {
         let src = parse_source(url).ok_or_else(|| IpcError::new("This link only opens in a browser."))?;
         let got = fetch_source(&src).await.map_err(IpcError::new)?;
         let file = Path::new(&got.file_name).file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let name = if got.name.is_empty() { file } else { got.name.clone() };
-        let (file, bytes) = (got.file_name.clone(), got.bytes.clone());
+        let (file, bytes, source, author) = (got.file_name.clone(), got.bytes.clone(), got.source.clone(), got.author.clone());
         let result = add_fetched(&self.lock, &self.user_data, (self.card)(), got).await;
         if let Ok(result) = &result {
             self.thumbs.added(result);
         }
-        Ok((name, file, bytes, result))
+        Ok(Link { name, file, bytes, source, author, result })
     }
 
     /// A file of the launcher's to unpack from, for one import.
@@ -1019,7 +917,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                 Some(k) => Some(u32::from(by_kind(k).ok_or_else(|| IpcError::new("Unknown fighter"))?.cosmetic)),
                 None => None,
             };
-            let query = ListingQuery { fighter, search: search.unwrap_or_default(), sort, featured, since };
+            let query = ListingQuery { fighter, search: search.unwrap_or_default(), sort, featured, since, section: None };
             let mut page = Gamebanana.list(&query, page).await.map_err(IpcError::new)?;
             page.checked = checked.mark(&mut page.items, &Gamebanana).await;
             Ok(json!({ "page": page }))
@@ -1199,7 +1097,7 @@ mod tests {
     fn progress_goes_from_the_download_to_the_checks_and_never_back() {
         let sent = Arc::new(ppo_ipc::RecordedEvents::default());
         let p: InstallPayload = serde_json::from_value(json!({ "id": "5", "name": "Mario" })).unwrap();
-        let tell = Telling::new(&Events::new(sent.clone()), &p);
+        let tell = Telling::new(&Events::new(sent.clone()), &p.id);
         tell.downloaded(10, 0); // A host that doesn't say how much there is.
         tell.downloaded(500, 1000);
         tell.downloaded(501, 1000); // (The same percent.)
@@ -1217,7 +1115,7 @@ mod tests {
     async fn a_cancelled_install_is_dropped_where_it_is_and_the_page_is_told_once() {
         let sent = Arc::new(ppo_ipc::RecordedEvents::default());
         let p: InstallPayload = serde_json::from_value(json!({ "id": "5", "name": "Mario" })).unwrap();
-        let (installs, tell) = (Installs::default(), Telling::new(&Events::new(sent.clone()), &p));
+        let (installs, tell) = (Installs::default(), Telling::new(&Events::new(sent.clone()), &p.id));
         let progress = || sent.take().into_iter().map(|(_, v)| v["progress"].clone()).collect::<Vec<_>>();
 
         let cancelled = installs.begin("5");
@@ -1235,7 +1133,7 @@ mod tests {
         assert_eq!(progress(), [json!(0.35), Value::Null]);
 
         // Installed again, it isn't cancelled by that, and one that is through is no longer listed.
-        let (cancelled, tell) = (installs.begin("5"), Telling::new(&Events::new(sent.clone()), &p));
+        let (cancelled, tell) = (installs.begin("5"), Telling::new(&Events::new(sent.clone()), &p.id));
         let work = async { Looking(tell).done() };
         assert!(installs.unless_cancelled("5", cancelled, work).await.is_some());
         assert_eq!(progress(), [json!(1.0)]);

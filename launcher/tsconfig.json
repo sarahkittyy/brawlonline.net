@@ -16,7 +16,8 @@
       "@social/*": ["social/*"],
       "@spectate/*": ["spectate/*"],
       "@music/*": ["music/*"],
-      "@skins/*": ["skins/*"]
+      "@skins/*": ["skins/*"],
+      "@stages/*": ["stages/*"]
     },
     "baseUrl": "./src",
     "outDir": "release/app/dist",

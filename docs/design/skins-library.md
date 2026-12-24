@@ -184,7 +184,7 @@ UTC each day, and at once when a push brings another build of the checker (`.git
 - A website deploy leaves the published lists alone.
 
 `journalctl -u pp-check-mods` has what it did. Another kind of mod is another `Kind` in `check_mods/src/main.rs`
-(its listing, its check, its rules), with a list of its own.
+(its listing, its check, its rules), with a list of its own: stage skins have one (`stages.md` §3.1).
 
 **By hand**, for the list in git, which a launcher is built with and which new `CHECK_RULES` need (a stopped run goes on
 where it was):
@@ -225,7 +225,8 @@ whatever is in them (`skins_libraryImport`, `skins_importLink`):
   game picked on the tab, Project+ on Install;
 - both at once: the costume files are the skins. Their textures become a pack, unless they repaint a costume of
   Project+: then they are the same skin once more, for Dolphin's texture folder, and are left out;
-- loose texture files dropped together are one pack, named after their folder.
+- loose texture files dropped together are one pack, named after their folder;
+- stage files become stages of the player's (`stages.md`). On the Stages tab they are looked for first.
 
 The page then opens where it went: Downloaded for a skin, Textures for a pack. An error or a refusal shows only
 when nothing came of it. Downloaded then lists every fighter's skins, without a search, and scrolls to the first

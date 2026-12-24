@@ -1460,6 +1460,11 @@
   transform-origin: 50% 42%;
 }
 
+/* A stage: all of it. */
+.liveWhole {
+  transform: none;
+}
+
 .busy {
   position: absolute;
   inset: 0;
@@ -1823,6 +1828,10 @@
   .search {
     flex-basis: calc(100% - 160px);
     max-width: none;
+  }
+
+  .seg + .search {
+    flex-basis: calc(100% - 240px);
   }
 
   .buildSelect {

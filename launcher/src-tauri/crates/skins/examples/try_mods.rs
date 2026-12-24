@@ -73,6 +73,7 @@ fn main() -> Result<(), String> {
                 builds: Arc::new(Vec::new),
                 website: String::new(),
                 songs: None,
+                stages: None,
             };
             ppo_skins::setup::setup(&mut registry, ppo_ipc::Events::new(ppo_ipc::RecordedEvents::new()), setup);
             for path in &args[3..] {

@@ -4,10 +4,10 @@ use crate::{Bench, Counts, Kind};
 use futures::future::BoxFuture;
 use ppo_skins::fighters::FIGHTERS;
 use ppo_skins::library::{Library, SkinSource, CHECK_RULES};
-use ppo_skins::listing::{gamebanana_category, Gamebanana, ListingItem, ListingQuery, SkinListing};
+use ppo_skins::listing::{gamebanana_category, Gamebanana, ListingItem, ListingQuery, SkinListing, MAX_DOWNLOAD};
 use std::collections::BTreeSet;
 
-pub const KIND: Kind = Kind { name: "skins", list: "checked.json", rules: CHECK_RULES, basis: env!("SKINS_BASIS"), all, check };
+pub const KIND: Kind = Kind { name: "skins", list: "checked.json", rules: CHECK_RULES, basis: env!("SKINS_BASIS"), largest: MAX_DOWNLOAD, all, check };
 
 fn all() -> BoxFuture<'static, Result<Vec<ListingItem>, String>> {
     Box::pin(async {

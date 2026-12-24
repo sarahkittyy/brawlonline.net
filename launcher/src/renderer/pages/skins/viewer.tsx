@@ -6,31 +6,43 @@ import type { SkinPreviewRequest } from "@skins/types";
 import { clsx } from "clsx";
 import { useEffect, useState } from "react";
 
+import { errorText } from "./refusal";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
 /** What a pick answers when a newer one came while it waited (ppo-skins preview_service.rs). */
 const SUPERSEDED = "superseded";
 
+/** A stage to show, of the library or of a mod looked at (its `key`). */
+export type StagePreview = { sha256: string; layout: string; looked?: string };
+
+type Pick = SkinPreviewRequest | StagePreview;
+
+const start = (pick: Pick) =>
+  "layout" in pick
+    ? window.launcher.stages.preview(pick.sha256, pick.layout, pick.looked)
+    : window.launcher.skins.preview(pick);
+
 /**
- * A skin as the game shows it, walking on a stage: a match in a background Dolphin, started by the first `pick` and
- * stopped when there is none or the page closes; another pick swaps the fighter in it. `view` is its picture's address.
+ * A skin as the game shows it, walking on a stage, or a stage: a match in a background Dolphin, started by the first
+ * `pick` and stopped when there is none or the page closes; another pick swaps the fighter in it (another stage starts
+ * it again). `view` is its picture's address.
  */
-const useLivePreview = (pick: SkinPreviewRequest | null) => {
+const useLivePreview = (pick: Pick | null) => {
   const [view, setView] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { kind, slot, file } = pick ?? {};
+  // (By what it says: the page makes a new object each time.)
+  const picked = pick && JSON.stringify(pick);
 
   useEffect(() => {
-    if (kind === undefined || slot === undefined) {
+    if (picked === null) {
       return;
     }
     let live = true;
     setError(null);
     setStarting(true);
-    void window.launcher.skins
-      .preview({ kind, slot, file })
+    void start(JSON.parse(picked) as Pick)
       .then((result) => {
         if (!live) {
           return;
@@ -41,11 +53,12 @@ const useLivePreview = (pick: SkinPreviewRequest | null) => {
           setError(result.error);
         }
       })
+      .catch((e: Error) => live && setError(errorText(e)))
       .finally(() => live && setStarting(false));
     return () => {
       live = false;
     };
-  }, [kind, slot, file]);
+  }, [picked]);
 
   const on = pick !== null;
   useEffect(() => {
@@ -69,8 +82,8 @@ type Props = {
   stills: Still[];
   /** Shown while there is no still and no preview. */
   placeholder: React.ReactNode;
-  /** The costume being previewed live; null: the stills show. */
-  pick: SkinPreviewRequest | null;
+  /** The costume or stage being previewed live; null: the stills show. */
+  pick: Pick | null;
   /** Starts the preview; absent: there is nothing to preview. */
   onPreview?: () => void;
   /** A still picked while the preview shows. */
@@ -87,7 +100,15 @@ export const Viewer = ({ stills, placeholder, pick, onPreview, onStill }: Props)
       <div className={styles.stage} data-testid="skins-stage">
         {pick ? (
           <>
-            {view && <img className={styles.live} src={view} alt="" draggable={false} onError={ended} />}
+            {view && (
+              <img
+                className={clsx(styles.live, "layout" in pick && styles.liveWhole)}
+                src={view}
+                alt=""
+                draggable={false}
+                onError={ended}
+              />
+            )}
             {!view && still && <img className={styles.waiting} src={still.full} alt="" draggable={false} />}
             {starting && (
               <div className={styles.busy}>

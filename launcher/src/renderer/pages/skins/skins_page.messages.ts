@@ -41,6 +41,9 @@ export const SkinsPageMessages = {
   // New (card 2310).
   music: () => "Music",
   onlyYouHear: () => "Only you hear it.",
+  // Reused (card 2408): stages (music), and what clientSide was before card 2410.
+  stages: () => "Stages",
+  onlyYouSee: () => "Only you see it.",
   // New (card 2352).
   import: () => "Import",
   // New (card 2364).

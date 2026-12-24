@@ -1,4 +1,5 @@
 import type { MusicSong } from "@music/types";
+import type { StageSkin } from "@stages/types";
 
 // The Skins tab (docs/design/skins.md): a fighter's costumes shown live by the game, and the
 // Project+ HD texture pack.
@@ -140,8 +141,16 @@ export type SkinsDisk = { skins: number; cache: number };
 
 export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
 
-/** What was brought in: skins, how many texture packs, and songs (and why others were not taken). */
-export type Imported = ImportResult & { packs: number; songs: MusicSong[]; refusedSongs: string[] };
+/** What was brought in: skins, how many texture packs, stages, and songs (and why others were not taken). */
+export type Imported = ImportResult & {
+  packs: number;
+  songs: MusicSong[];
+  refusedSongs: string[];
+  stages: StageSkin[];
+};
+
+/** The part of the page something is brought in from: what has more in it is brought in for that. */
+export type ImportFrom = "skins" | "stages" | "music";
 
 /** Where the Install list comes from. */
 export type ListingSource = "gamebanana";
@@ -174,6 +183,8 @@ export type ListingItem = {
   updated: number;
   /** The site shows it only behind a warning. */
   mature: boolean;
+  /** It is a stage, not a skin. */
+  stage?: boolean;
   /** What our own check of the mod's file found (checked.rs), null when it isn't known. */
   checked: ListingChecked | null;
 };
@@ -242,9 +253,10 @@ export type SkinsApi = {
   library(): Promise<Library>;
   /**
    * Brings in files or folders, whatever is in them (ppo-skins bring_in.rs): costume files and textures that repaint a
-   * costume become skins, other textures a texture pack of `build`, and songs the Music tab's (`music`: those first).
+   * costume become skins, other textures a texture pack of `build`, stages the Stages tab's and songs the Music tab's
+   * (`from`'s own first).
    */
-  importFiles(paths: string[], build: string, music: boolean): Promise<Imported>;
+  importFiles(paths: string[], build: string, from: ImportFrom): Promise<Imported>;
   /** Turns a skin on in Project+ as an extra costume, or off. */
   enableSkin(sha256: string, on: boolean): Promise<Library>;
   removeSkin(sha256: string): Promise<Library>;
@@ -304,7 +316,7 @@ export type SkinsApi = {
   /** An entry looked at or installed is this far (0..1; null: it failed or was cancelled). */
   onListingProgress(handle: (source: ListingSource, id: string, progress: number | null) => void): () => void;
   /** Brings in a link the same way (GameBanana, MediaFire, Dropbox, Drive, a file's). */
-  importLink(url: string, build: string, music: boolean): Promise<Imported>;
+  importLink(url: string, build: string, from: ImportFrom): Promise<Imported>;
   /** The thumbnails made of these skins (data: URLs); the others are made, these first, each coming to `onThumbnail`. */
   thumbnails(shas: string[]): Promise<Record<string, string>>;
   onThumbnail(handle: (sha256: string, url: string | null) => void): () => void;

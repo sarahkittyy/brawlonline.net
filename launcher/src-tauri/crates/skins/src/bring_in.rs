@@ -1,11 +1,11 @@
 //! What a player imports (docs/design/skins-library.md §4.4): files, a folder or a link, whatever is in them.
 //! Costume files become skins (import.rs). Textures become skins where they repaint a costume of Project+
 //! (texture_skins.rs), and what is left of them a texture pack (texture_packs.rs). Songs go to the Music
-//! tab's ([`Songs`]). The player isn't asked which of these they have.
+//! tab's ([`Songs`]), stages to the Stages tab's ([`Stages`]). The player isn't asked which of these they have.
 
 use crate::import::{costume_name, find_skins, ArchiveFile};
 use crate::ipc::{SKINS_IMPORT_LINK, SKINS_LIBRARY_IMPORT};
-use crate::library::{ImportRefusal, ImportResult, PPLUS};
+use crate::library::{ImportRefusal, ImportResult, SkinSource, PPLUS};
 use crate::library_setup::{files_of, Shelf};
 use crate::pack::wanted;
 use crate::setup::{files, ipc_error, show_pack, SkinsDolphin};
@@ -47,23 +47,47 @@ pub struct BroughtSongs {
 
 impl BroughtSongs {
     /// Them, or why there are none.
-    fn some(self) -> Result<Brought, IpcError> {
+    fn found(self) -> Result<Brought, String> {
         if self.added.is_empty() {
-            return Err(ipc_error(if self.refused.is_empty() { NO_SONG.into() } else { self.refused.join("\n") }));
+            return Err(if self.refused.is_empty() { NO_SONG.into() } else { self.refused.join("\n") });
         }
         Ok(Brought { songs: self, ..Brought::default() })
+    }
+
+    fn some(self) -> Result<Brought, IpcError> {
+        self.found().map_err(ipc_error)
     }
 }
 
 const NO_SONG: &str = "No song found.";
+const NO_STAGE: &str = "No stage found.";
+
+/// The player's stage skins, ppo-stages' (that crate is built on this one). What is brought in is added to them: those
+/// added, as the page has them (`StageSkin`).
+pub trait Stages: Send + Sync {
+    /// The stages of a file, an archive or a folder.
+    fn import(&self, path: &Path) -> Result<Vec<serde_json::Value>, String>;
+    /// Those of a downloaded file, of the mod `name`.
+    fn add(&self, file: &str, bytes: &[u8], name: &str, author: Option<String>, source: SkinSource) -> Result<Vec<serde_json::Value>, String>;
+}
+
+/// The tab of the page that something is brought in from: what has more than one of these in it is brought in for that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Tab {
+    /// Any other tab too.
+    #[default]
+    Skins,
+    Stages,
+    Music,
+}
 
 #[derive(Deserialize)]
 struct ImportPayload {
     paths: Vec<String>,
     build: String,
-    /// From the Music tab: what has both songs and skins in it is brought in for its songs.
     #[serde(default)]
-    music: bool,
+    tab: Tab,
 }
 
 #[derive(Deserialize)]
@@ -71,7 +95,7 @@ struct LinkPayload {
     url: String,
     build: String,
     #[serde(default)]
-    music: bool,
+    tab: Tab,
 }
 
 /// What an import brought in.
@@ -81,11 +105,19 @@ struct Brought {
     /// The texture packs it left.
     packs: usize,
     songs: BroughtSongs,
+    stages: Vec<serde_json::Value>,
 }
 
 impl Brought {
+    fn stages(stages: Vec<serde_json::Value>) -> Result<Brought, String> {
+        if stages.is_empty() {
+            return Err(NO_STAGE.into());
+        }
+        Ok(Brought { stages, ..Brought::default() })
+    }
+
     fn is_empty(&self) -> bool {
-        self.result.added.is_empty() && self.packs == 0 && self.songs.added.is_empty()
+        self.result.added.is_empty() && self.packs == 0 && self.songs.added.is_empty() && self.stages.is_empty()
     }
 
     /// Whether a costume was found, though none was added.
@@ -149,60 +181,69 @@ struct Importer {
     dolphin: Arc<dyn SkinsDolphin>,
     shelf: Shelf,
     songs: Option<Arc<dyn Songs>>,
+    stages: Option<Arc<dyn Stages>>,
 }
 
 impl Importer {
-    /// `skins`, with the songs `songs` reads where they are what was brought in: first when `music`, else when
-    /// there is nothing else in it.
-    async fn or_songs(
+    /// What was brought in, as the tab it was brought in from reads it first, then as the others do, until one has
+    /// something of its own: `skins` (and textures), or what `others` reads.
+    async fn first_of(
         &self,
-        music: bool,
+        tab: Tab,
         skins: impl std::future::Future<Output = Result<Brought, IpcError>>,
-        songs: impl FnOnce(Arc<dyn Songs>) -> Result<BroughtSongs, String> + Send + 'static,
+        others: Arc<dyn Fn(&Importer, Tab) -> Result<Brought, String> + Send + Sync>,
     ) -> Result<Brought, IpcError> {
-        let Some(of) = self.songs.clone() else { return skins.await };
-        let read = move || files(move || songs(of));
-        if music {
-            let songs = read().await.and_then(BroughtSongs::some);
-            return match songs {
-                Ok(songs) => Ok(songs),
-                Err(none) => match skins.await {
-                    Ok(b) if !b.is_empty() || b.has_costumes() => Ok(b),
-                    _ => Err(none),
-                },
+        let mut skins = Some(skins);
+        let mut nothing = None;
+        for of in match tab {
+            Tab::Skins => [Tab::Skins, Tab::Stages, Tab::Music],
+            Tab::Stages => [Tab::Stages, Tab::Skins, Tab::Music],
+            Tab::Music => [Tab::Music, Tab::Skins, Tab::Stages],
+        } {
+            let got = match (of, skins.take_if(|_| of == Tab::Skins)) {
+                (_, Some(skins)) => skins.await,
+                _ => {
+                    let (i, others) = (self.clone(), others.clone());
+                    files(move || others(&i, of)).await
+                }
             };
+            match got {
+                Ok(b) if !b.is_empty() || b.has_costumes() => return Ok(b),
+                got => drop(nothing.get_or_insert(got)),
+            }
         }
-        match skins.await {
-            Ok(b) if !b.is_empty() || b.has_costumes() => Ok(b),
-            nothing => match read().await.and_then(BroughtSongs::some) {
-                Ok(songs) => Ok(songs),
-                Err(_) => nothing,
-            },
-        }
+        nothing.unwrap_or_else(|| Ok(Brought::default()))
     }
 
-    async fn bring(&self, from: Vec<PathBuf>, build: &str, music: bool) -> Result<Brought, IpcError> {
+    async fn bring(&self, from: Vec<PathBuf>, build: &str, tab: Tab) -> Result<Brought, IpcError> {
         let at = from[0].clone();
         let name = at.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match &self.songs {
-            Some(songs) if songs.is_song(&name) && !ppo_common::fs_stat::is_dir(&at) => {
-                let songs = songs.clone();
-                files(move || songs.import(&at)).await?.some()
-            }
-            Some(_) if !texture_packs::is_texture_file(&at) => self.or_songs(music, self.paths(from, build), move |songs| songs.import(&at)).await,
-            _ => self.paths(from, build).await,
+        if texture_packs::is_texture_file(&at) {
+            return self.paths(from, build).await;
         }
+        if let Some(songs) = self.songs.clone().filter(|s| s.is_song(&name) && !ppo_common::fs_stat::is_dir(&at)) {
+            return files(move || songs.import(&at)).await?.some();
+        }
+        let others = move |i: &Importer, of: Tab| match of {
+            Tab::Music => i.songs.as_ref().map_or_else(|| Err(NO_SONG.into()), |s| s.import(&at)?.found()),
+            _ => i.stages.as_ref().map_or_else(|| Err(NO_STAGE.into()), |s| Brought::stages(s.import(&at)?)),
+        };
+        self.first_of(tab, self.paths(from, build), Arc::new(others)).await
     }
 
-    async fn bring_link(&self, url: &str, build: &str, music: bool) -> Result<Brought, IpcError> {
+    async fn bring_link(&self, url: &str, build: &str, tab: Tab) -> Result<Brought, IpcError> {
         if let Some(songs) = self.songs.as_ref().filter(|s| s.is_link(url)) {
             return songs.link(url).await.map_err(ipc_error)?.some();
         }
-        let (name, file, bytes, costumes) = self.shelf.add_link(url).await?;
+        let crate::library_setup::Link { name, file, bytes, source, author, result: costumes } = self.shelf.add_link(url).await?;
         // (Costumes among them are in the library by now.)
-        let music = music && !costumes.as_ref().is_ok_and(|r| !r.added.is_empty());
-        let all = bytes.clone();
-        self.or_songs(music, self.link(name, bytes, costumes, build), move |songs| songs.add(&file, all)).await
+        let tab = if costumes.as_ref().is_ok_and(|r| !r.added.is_empty()) { Tab::Skins } else { tab };
+        let (all, title) = (bytes.clone(), name.clone());
+        let others = move |i: &Importer, of: Tab| match of {
+            Tab::Music => i.songs.as_ref().map_or_else(|| Err(NO_SONG.into()), |s| s.add(&file, all.clone())?.found()),
+            _ => i.stages.as_ref().map_or_else(|| Err(NO_STAGE.into()), |s| Brought::stages(s.add(&file, &all, &title, author.clone(), source.clone())?)),
+        };
+        self.first_of(tab, self.link(name, bytes, costumes, build), Arc::new(others)).await
     }
 
     /// The textures of `from`: the skins made of them when `skins` (else a pack that would make some is dropped:
@@ -291,39 +332,40 @@ impl Importer {
 }
 
 fn answer(what: &str, b: Brought) -> serde_json::Value {
-    LOG.info(format!("Imported {what}: {} skins ({} refused), {} texture packs, {} songs", b.result.added.len(), b.result.refused.len(), b.packs, b.songs.added.len()));
+    LOG.info(format!("Imported {what}: {} skins ({} refused), {} texture packs, {} songs, {} stages", b.result.added.len(), b.result.refused.len(), b.packs, b.songs.added.len(), b.stages.len()));
     for r in &b.result.refused {
         if let ImportRefusal::NotACostume { path, detail } = r {
             LOG.info(format!("Refused {path}: {detail}"));
         }
     }
-    json!({ "result": b.result, "packs": b.packs, "songs": b.songs.added, "refusedSongs": b.songs.refused })
+    json!({ "result": b.result, "packs": b.packs, "songs": b.songs.added, "refusedSongs": b.songs.refused, "stages": b.stages })
 }
 
-pub fn setup(registry: &mut Registry, dolphin: Arc<dyn SkinsDolphin>, shelf: Shelf, builds: crate::library_setup::BuildsSource, songs: Option<Arc<dyn Songs>>) {
+pub fn setup(registry: &mut Registry, dolphin: Arc<dyn SkinsDolphin>, shelf: Shelf, builds: crate::library_setup::BuildsSource, songs: Option<Arc<dyn Songs>>, stages: Option<Arc<dyn Stages>>) {
     let known = move |build: &str| {
         if build == PPLUS || builds().iter().any(|b| b.id == build) {
             return Ok(());
         }
         Err(ipc_error("This game is not installed.".into()))
     };
-    let importer = Importer { dolphin, shelf, songs };
+    let importer = Importer { dolphin, shelf, songs, stages };
 
     let (i, k) = (importer.clone(), known.clone());
-    registry.handle(SKINS_LIBRARY_IMPORT, move |ImportPayload { paths, build, music }| {
+    registry.handle(SKINS_LIBRARY_IMPORT, move |ImportPayload { paths, build, tab }| {
         let (i, ok) = (i.clone(), k(&build));
         async move {
             ok?;
             let mut out = Brought::default();
             let mut failed = None;
             for from in grouped(paths.into_iter().map(PathBuf::from).collect()) {
-                match i.bring(from, &build, music).await {
+                match i.bring(from, &build, tab).await {
                     Ok(one) => {
                         out.result.added.extend(one.result.added);
                         out.result.refused.extend(one.result.refused);
                         out.packs += one.packs;
                         out.songs.added.extend(one.songs.added);
                         out.songs.refused.extend(one.songs.refused);
+                        out.stages.extend(one.stages);
                     }
                     Err(e) => {
                         LOG.warn(format!("Not imported: {e}"));
@@ -338,11 +380,11 @@ pub fn setup(registry: &mut Registry, dolphin: Arc<dyn SkinsDolphin>, shelf: She
         }
     });
 
-    registry.handle(SKINS_IMPORT_LINK, move |LinkPayload { url, build, music }| {
+    registry.handle(SKINS_IMPORT_LINK, move |LinkPayload { url, build, tab }| {
         let (i, ok) = (importer.clone(), known(&build));
         async move {
             ok?;
-            Ok(answer("a link", i.bring_link(&url, &build, music).await?))
+            Ok(answer("a link", i.bring_link(&url, &build, tab).await?))
         }
     });
 }
@@ -380,6 +422,19 @@ mod tests {
         }
         fn set_custom_textures(&self, _: bool) -> BoxFuture<'static, Result<(), String>> {
             Box::pin(async { Ok(()) })
+        }
+    }
+
+    /// Stages are files named STG*.
+    struct TestStages;
+
+    impl Stages for TestStages {
+        fn import(&self, path: &Path) -> Result<Vec<Value>, String> {
+            let names = std::fs::read_dir(path).into_iter().flatten().flatten().map(|f| f.file_name().to_string_lossy().into_owned());
+            Ok(names.filter(|n| n.starts_with("STG")).map(Value::from).collect())
+        }
+        fn add(&self, _: &str, _: &[u8], _: &str, _: Option<String>, _: SkinSource) -> Result<Vec<Value>, String> {
+            Ok(Vec::new())
         }
     }
 
@@ -425,6 +480,7 @@ mod tests {
                 builds: Arc::new(Vec::new),
                 website: String::new(),
                 songs: Some(Arc::new(TestSongs)),
+                stages: Some(Arc::new(TestStages)),
             },
         );
         let put = |path: &str, data: &[u8]| {
@@ -468,7 +524,8 @@ mod tests {
         assert!(import(vec![folder("Gone")]).await.is_err());
         // Songs: by themselves, in a folder, and beside a costume only for the Music tab.
         let songs = |paths: Vec<String>, music: bool| {
-            let call = registry.invoke(SKINS_LIBRARY_IMPORT, json!({ "paths": paths, "build": "pplus", "music": music })).unwrap();
+            let tab = if music { "music" } else { "skins" };
+            let call = registry.invoke(SKINS_LIBRARY_IMPORT, json!({ "paths": paths, "build": "pplus", "tab": tab })).unwrap();
             async move { call.await.map(|v| (v["result"]["added"].as_array().map_or(0, Vec::len), v["songs"].clone())) }
         };
         let song = put("a.mp3", b"");
@@ -482,6 +539,20 @@ mod tests {
         put("Skin/FitMario14.pac", &pac([60, 90, 20]));
         assert_eq!(songs(vec![folder("Skin")], true).await.unwrap(), (1, json!([])));
         assert_eq!(songs(vec![folder("Text")], true).await.unwrap_err().message, NO_SONG);
+        // Stages: from any tab, and before a skin beside them only for theirs.
+        let stages = |path: String, tab: &str| {
+            let call = registry.invoke(SKINS_LIBRARY_IMPORT, json!({ "paths": [path], "build": "pplus", "tab": tab })).unwrap();
+            async move { call.await.map(|v| (v["result"]["added"].as_array().map_or(0, Vec::len), v["stages"].clone(), v["songs"].clone())) }
+        };
+        put("Stage/STGFINAL.pac", b"");
+        put("Stage/d.mp3", b"");
+        assert_eq!(stages(folder("Stage"), "skins").await.unwrap(), (0, json!(["STGFINAL.pac"]), json!([])));
+        assert_eq!(stages(folder("Stage"), "music").await.unwrap(), (0, json!([]), json!(["d.mp3"])));
+        put("Skin and stage/FitMario15.pac", &pac([10, 20, 90]));
+        put("Skin and stage/STGFINAL.pac", b"");
+        assert_eq!(stages(folder("Skin and stage"), "stages").await.unwrap(), (0, json!(["STGFINAL.pac"]), json!([])));
+        assert_eq!(stages(folder("Skin and stage"), "skins").await.unwrap(), (1, json!([]), json!([])));
+        assert_eq!(stages(folder("Text"), "stages").await.unwrap_err().message, NO_STAGE);
         let again = put("FitMario12.pac", &pac([90, 20, 200]));
         assert_eq!(import(vec![folder("Gone"), again]).await.unwrap(), (1, 0, none));
         let _ = std::fs::remove_dir_all(&r.dir);

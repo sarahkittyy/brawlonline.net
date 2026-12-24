@@ -1,5 +1,6 @@
 import CheckroomIcon from "@mui/icons-material/Checkroom";
 import DownloadIcon from "@mui/icons-material/Download";
+import LandscapeIcon from "@mui/icons-material/Landscape";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import TextureIcon from "@mui/icons-material/Texture";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
@@ -12,6 +13,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { MusicPage } from "../music/music_page";
 import { setMusicError, songsCame } from "../music/music_store";
+import { StageDetails } from "../stages/stage_details";
+import { StagesPage } from "../stages/stages_page";
+import { stagesCame, useStages } from "../stages/stages_store";
 import { isOn, PPLUS, turnOn } from "./builds";
 import { CostumePicker } from "./costume_picker";
 import { Downloaded } from "./downloaded";
@@ -20,7 +24,7 @@ import { InstallList } from "./install_list";
 import { LinkButton } from "./link_button";
 import { ListingDetails } from "./listing_details";
 import { useListingProgressEvents } from "./listing_progress";
-import { ClientSideMark } from "./marks";
+import { ClientSideMark, clientSideText } from "./marks";
 import { errorText, refusalText } from "./refusal";
 import { SkinDetails } from "./skin_details";
 import { useSkinPictures } from "./skin_pictures";
@@ -38,6 +42,7 @@ const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
   { id: "install", label: Messages.install, icon: <DownloadIcon /> },
   { id: "downloaded", label: Messages.downloaded, icon: <CheckroomIcon /> },
   { id: "textures", label: Messages.textures, icon: <TextureIcon /> },
+  { id: "stages", label: Messages.stages, icon: <LandscapeIcon /> },
   { id: "music", label: Messages.music, icon: <MusicNoteIcon /> },
 ];
 
@@ -48,7 +53,7 @@ type Detail = { listing: ListingItem } | { sha256: string };
 
 /**
  * The Skins page (docs/design/skins-library.md, skins-browse.md): skins to install, the player's own by fighter,
- * texture packs, and the games' music (docs/design/music.md). A skin opens on a page of its own over its list. `launch`:
+ * texture packs, stages (docs/design/stages.md), and the games' music (docs/design/music.md). A skin opens on a page of its own over its list. `launch`:
  * Home's launch button, at the head's end.
  */
 export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
@@ -93,7 +98,12 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const opening = useOpenMod((item) => {
     setPlacing(null);
     setError(null);
-    setDetail({ listing: item });
+    if (item.stage) {
+      show({ tab: "stages" });
+      useStages.setState({ view: "install", detail: { listing: item } });
+    } else {
+      setDetail({ listing: item });
+    }
   }, failed);
 
   useListingProgressEvents();
@@ -150,12 +160,20 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const buildFor = tab === "install" ? PPLUS.id : build;
 
   const music = tab === "music";
+  const from = music || tab === "stages" ? tab : "skins";
+  const stageOpen = useStages((s) => s.detail !== null) && tab === "stages";
 
   /** Files, a folder or a link brought in: shown where it is now. */
   const broughtIn = async (result: Imported) => {
     setPacks((n) => n + result.packs);
     if (result.songs.length > 0) {
       await songsCame(result.songs, music);
+    }
+    if (result.stages.length > 0) {
+      setDetail(null);
+      setError(null);
+      show({ tab: "stages" });
+      return stagesCame(result.stages);
     }
     if (result.refusedSongs.length > 0) {
       setMusicError(result.refusedSongs.join("\n"));
@@ -184,7 +202,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     }
     setImporting(true);
     window.launcher.skins
-      .importFiles(paths, buildFor, music)
+      .importFiles(paths, buildFor, from)
       .then(broughtIn)
       .catch(failed)
       .finally(() => setImporting(false));
@@ -312,6 +330,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               className={styles.tab}
               onClick={() => {
                 setDetail(null);
+                useStages.setState({ detail: null });
                 show({ tab: id, openMod: null });
               }}
               data-testid={`skins-tab-${id}`}
@@ -323,13 +342,13 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
           ))}
         </div>
         <span className={styles.headMark}>
-          <ClientSideMark music={music} />
-          <span className={styles.headMarkText}>{music ? Messages.onlyYouHear() : Messages.clientSide()}</span>
+          <ClientSideMark of={from} />
+          <span className={styles.headMarkText}>{clientSideText(from)}</span>
         </span>
         <span className={styles.spacer} />
         <div className={styles.headButtons}>
           <LinkButton
-            onInstall={(url) => window.launcher.skins.importLink(url, buildFor, music).then(broughtIn).catch(failed)}
+            onInstall={(url) => window.launcher.skins.importLink(url, buildFor, from).then(broughtIn).catch(failed)}
           />
           <ImportButton busy={importing} onFiles={importFiles} onFolder={() => void importFolder().catch(failed)} />
           {launch}
@@ -342,7 +361,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
       )}
       <div className={styles.body}>
         {/* (Under an open skin's page the list keeps its place, out of reach.) */}
-        <div className={clsx(styles.lists, (open || listing || opening) && styles.under)}>
+        <div className={clsx(styles.lists, (open || listing || opening || stageOpen) && styles.under)}>
           {tab === "install" ? (
             <InstallList
               installed={installed}
@@ -371,6 +390,8 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             />
           ) : tab === "textures" ? (
             <TexturePacks builds={builds} added={packs} />
+          ) : tab === "stages" ? (
+            <StagesPage />
           ) : (
             <MusicPage />
           )}
@@ -380,6 +401,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             <CircularProgress size={28} />
           </div>
         )}
+        {stageOpen && !opening && <StageDetails />}
         {listing && (
           <ListingDetails
             key={sourceKey(listing.source, listing.id)}

@@ -34,6 +34,7 @@ mod shutdown;
 mod single_instance;
 mod skin_cards;
 mod song_player;
+mod stages_tab;
 #[cfg(windows)]
 mod webview2_setup;
 #[cfg(windows)]

@@ -11,7 +11,7 @@ export type ListingAge = "any" | "month" | "quarter" | "year";
 export const NO_FILTERS = { age: "any" as ListingAge, featured: false, hideInstalled: false, hideMature: false };
 export type ListingFilters = typeof NO_FILTERS;
 
-export type SkinsTab = "install" | "downloaded" | "textures" | "music";
+export type SkinsTab = "install" | "downloaded" | "textures" | "music" | "stages";
 
 /** What the Skins page was showing, kept while the launcher runs: another page and back is the same list. */
 export const useSkinsView = create(

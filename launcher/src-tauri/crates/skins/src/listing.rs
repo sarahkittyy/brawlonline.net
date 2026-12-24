@@ -41,6 +41,11 @@ pub struct ListingItem {
     pub mature: bool,
     /// What our own check of it found (checked.rs), of the file it has now.
     pub checked: Option<crate::checked::Standing>,
+    /// It is a stage, not a skin ([`STAGES`]).
+    pub stage: bool,
+    /// The source's category it is in.
+    #[serde(skip)]
+    pub category: u64,
 }
 
 /// A screenshot: a small one for a strip of them, and the whole picture.
@@ -123,6 +128,8 @@ impl ListingSort {
 /// Which entries, and in which order.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ListingQuery {
+    /// Another section than the costumes' ([`STAGES`]).
+    pub section: Option<u64>,
     /// The fighter with this Masquerade id; none: every fighter.
     pub fighter: Option<u32>,
     /// Only names with this in them (empty: all).
@@ -201,10 +208,20 @@ pub fn gamebanana_category(fighter: u32) -> Option<u64> {
 /// no fighter's of Project+.
 const GAMEBANANA_COSTUMES: u64 = 10131;
 
-/// The fighter (gmCharacterKind) whose category an entry is in.
-fn gamebanana_kind(record: &Value) -> Option<u8> {
-    let url = record.pointer("/_aSubCategory/_sProfileUrl")?.as_str()?;
-    let category: u64 = url.rsplit('/').next()?.parse().ok()?;
+/// GameBanana's category of Brawl's stages (ppo-stages), each game's in one below it.
+pub const STAGES: u64 = 6540;
+/// Those below it with stages to play on.
+const BELOW_STAGES: [u64; 6] = [6582, 6583, 12251, 12497, 12498, 12499];
+/// The others: the results screen, the Subspace Emissary's, the Wi-Fi waiting room.
+const NO_STAGES: [u64; 3] = [6584, 6585, 6586];
+
+/// The category an entry is in.
+fn gamebanana_in(record: &Value) -> Option<u64> {
+    record.pointer("/_aSubCategory/_sProfileUrl")?.as_str()?.rsplit('/').next()?.parse().ok()
+}
+
+/// The fighter (gmCharacterKind) whose category it is.
+fn gamebanana_kind(category: u64) -> Option<u8> {
     FIGHTERS.iter().find(|f| gamebanana_category(u32::from(f.cosmetic)) == Some(category)).map(|f| f.kind)
 }
 
@@ -249,6 +266,7 @@ pub fn parse_gamebanana_index(json: &Value) -> ListingPage {
                 let file = sizes.iter().find_map(|k| img.get(*k)?.as_str())?;
                 Some(format!("{base}/{file}")).filter(|u| u.starts_with("https://images.gamebanana.com/"))
             };
+            let category = gamebanana_in(r).unwrap_or(0);
             let thumb = images.first().and_then(|i| url(i, &["_sFile530", "_sFile220", "_sFile"]));
             let shots = images
                 .iter()
@@ -260,7 +278,9 @@ pub fn parse_gamebanana_index(json: &Value) -> ListingPage {
                 id: id.to_string(),
                 name: str_of(r, "_sName"),
                 author: r.pointer("/_aSubmitter/_sName").and_then(Value::as_str).unwrap_or_default().to_owned(),
-                kind: gamebanana_kind(r),
+                kind: gamebanana_kind(category),
+                category,
+                stage: category == STAGES || BELOW_STAGES.contains(&category),
                 thumb,
                 shots,
                 page: format!("https://gamebanana.com/mods/{id}"),
@@ -302,9 +322,10 @@ pub fn parse_gamebanana_files(json: &Value) -> Vec<ListingFile> {
 
 /// The address of a page of `Mod/Index`.
 fn index_url(query: &ListingQuery, sort: ListingSort, page: u32) -> Result<String, String> {
-    let category = match query.fighter {
-        Some(f) => gamebanana_category(f).ok_or("No skins of this fighter")?,
-        None => GAMEBANANA_COSTUMES,
+    let category = match (query.section, query.fighter) {
+        (Some(section), _) => section,
+        (None, Some(f)) => gamebanana_category(f).ok_or("No skins of this fighter")?,
+        (None, None) => GAMEBANANA_COSTUMES,
     };
     let search = query.search.trim();
     let named = if search.is_empty() {
@@ -325,8 +346,10 @@ async fn index_page(query: &ListingQuery, sort: ListingSort, page: u32) -> Resul
     let body = get(&index_url(query, sort, page)?, 4 * 1024 * 1024).await?;
     let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
     let mut page = parse_gamebanana_index(&json);
-    if query.fighter.is_none() {
-        page.items.retain(|i| i.kind.is_some());
+    match query.section {
+        Some(_) => page.items.retain(|i| !NO_STAGES.contains(&i.category)),
+        None if query.fighter.is_none() => page.items.retain(|i| i.kind.is_some()),
+        None => {}
     }
     Ok(page)
 }

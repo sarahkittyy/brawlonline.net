@@ -191,6 +191,7 @@ beforeEach(() => {
       packs: 0,
       songs: [],
       refusedSongs: [],
+      stages: [],
     }),
   );
   skins.installListing.mockImplementation(
@@ -203,6 +204,7 @@ beforeEach(() => {
       packs: 0,
       songs: [],
       refusedSongs: [],
+      stages: [],
     }),
   );
   skins.onHdTexturesProgress.mockImplementation(() => () => undefined);
@@ -1047,7 +1049,14 @@ describe("SkinsPage", () => {
     library();
     await waitFor(() => expect(items()).toHaveLength(2));
     const [gold, red] = ["e", "f"].map((c) => skin({ sha256: c.repeat(64), name: `Came ${c}`, enabled: c === "e" }));
-    skins.importLink.mockResolvedValueOnce({ added: [gold, red], refused: [], packs: 0, songs: [], refusedSongs: [] });
+    skins.importLink.mockResolvedValueOnce({
+      added: [gold, red],
+      refused: [],
+      packs: 0,
+      songs: [],
+      refusedSongs: [],
+      stages: [],
+    });
     skins.library.mockResolvedValue({ skins: [METAL, ODD, gold, red], folder: "C:/x" });
     fireEvent.click(screen.getByTestId("skins-link"));
     fireEvent.change(await screen.findByTestId("skins-link-input"), { target: { value: "https://x.example/a.zip" } });
@@ -1087,14 +1096,16 @@ describe("SkinsPage", () => {
       target: { value: " https://gamebanana.com/mods/1 " },
     });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(skins.importLink).toHaveBeenCalledWith("https://gamebanana.com/mods/1", "pplus", false));
+    await waitFor(() =>
+      expect(skins.importLink).toHaveBeenCalledWith("https://gamebanana.com/mods/1", "pplus", "skins"),
+    );
   });
 
   it("says why an import added nothing", async () => {
     library();
     const input = screen.getByTestId("skins-import-input") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(["x"], "readme.zip")] } });
-    await waitFor(() => expect(skins.importFiles).toHaveBeenCalledWith(["C:/skins/readme.zip"], "pplus", false));
+    await waitFor(() => expect(skins.importFiles).toHaveBeenCalledWith(["C:/skins/readme.zip"], "pplus", "skins"));
     expect(await screen.findByText("No costume of a fighter found.")).toBeTruthy();
   });
 
@@ -1111,17 +1122,31 @@ describe("SkinsPage", () => {
 
     // Textures only: the Textures tab, its list read again.
     showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["C:/mods/HUD"] });
-    skins.importFiles.mockResolvedValueOnce({ added: [], refused: [], packs: 1, songs: [], refusedSongs: [] });
+    skins.importFiles.mockResolvedValueOnce({
+      added: [],
+      refused: [],
+      packs: 1,
+      songs: [],
+      refusedSongs: [],
+      stages: [],
+    });
     folder();
-    await waitFor(() => expect(skins.importFiles).toHaveBeenCalledWith(["C:/mods/HUD"], "pplus", false));
+    await waitFor(() => expect(skins.importFiles).toHaveBeenCalledWith(["C:/mods/HUD"], "pplus", "skins"));
     expect(await screen.findByTestId("texture-packs")).toBeTruthy();
 
     // From there, for the game picked: a costume, in Downloaded.
     fireEvent.change(await screen.findByTestId("texture-build"), { target: { value: "cobalt-x" } });
-    skins.importFiles.mockResolvedValueOnce({ added: [METAL], refused: [], packs: 0, songs: [], refusedSongs: [] });
+    skins.importFiles.mockResolvedValueOnce({
+      added: [METAL],
+      refused: [],
+      packs: 0,
+      songs: [],
+      refusedSongs: [],
+      stages: [],
+    });
     await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>("skins-import").disabled).toBe(false));
     folder();
-    await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/mods/HUD"], "cobalt-x", false));
+    await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/mods/HUD"], "cobalt-x", "skins"));
     await waitFor(() => expect(useSkinsView.getState()).toMatchObject({ tab: "downloaded", ownKind: null }));
   });
 
@@ -1129,7 +1154,14 @@ describe("SkinsPage", () => {
     (window as any).launcher.music = fixtureApi(fixtureState());
     render(<SkinsPage />);
     const file = new File([], "a.mp3");
-    const songs = { added: [], refused: [], packs: 0, songs: [HIP_SHOP], refusedSongs: ["b: This BRSTM is damaged."] };
+    const songs = {
+      added: [],
+      refused: [],
+      packs: 0,
+      songs: [HIP_SHOP],
+      refusedSongs: ["b: This BRSTM is damaged."],
+      stages: [],
+    };
     skins.importFiles.mockResolvedValueOnce(songs);
     fireEvent.drop(screen.getByTestId("skins-page"), { dataTransfer: { types: ["Files"], files: [file] } });
     expect(await screen.findByTestId("music-song-page")).toBeTruthy();
@@ -1138,7 +1170,7 @@ describe("SkinsPage", () => {
     // From there songs come first of what is brought in.
     skins.importFiles.mockResolvedValueOnce({ ...songs, songs: [], refusedSongs: [], added: [METAL] });
     fireEvent.drop(screen.getByTestId("skins-page"), { dataTransfer: { types: ["Files"], files: [file] } });
-    await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/skins/a.mp3"], "pplus", true));
+    await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/skins/a.mp3"], "pplus", "music"));
     await waitFor(() => expect(useSkinsView.getState().tab).toBe("downloaded"));
   });
 });

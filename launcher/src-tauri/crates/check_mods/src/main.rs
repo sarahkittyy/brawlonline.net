@@ -18,12 +18,13 @@
 
 mod game;
 mod skins;
+mod stages;
 
 use futures::future::BoxFuture;
 use futures::StreamExt;
 use ppo_skins::checked::{CheckedMod, CheckedMods, Standing, VERSION};
 use ppo_skins::library_setup::best_file;
-use ppo_skins::listing::{Gamebanana, ListingItem, SkinListing, MAX_DOWNLOAD};
+use ppo_skins::listing::{Gamebanana, ListingItem, SkinListing};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -41,6 +42,8 @@ pub struct Kind {
     pub rules: u32,
     /// The checks' source (build.rs): with another one every mod is checked again.
     pub basis: &'static str,
+    /// The largest file the launcher installs.
+    pub largest: u64,
     /// Every mod of the kind there is.
     pub all: fn() -> BoxFuture<'static, Result<Vec<ListingItem>, String>>,
     /// What is in a mod's file (its name on GameBanana, its bytes). Run in the mod's own process. An error
@@ -48,7 +51,7 @@ pub struct Kind {
     pub check: fn(&Bench, &str, Vec<u8>) -> Result<Counts, String>,
 }
 
-const KINDS: [&Kind; 1] = [&skins::KIND];
+const KINDS: [&Kind; 2] = [&skins::KIND, &stages::KIND];
 
 /// What a check works with.
 pub struct Bench {
@@ -169,7 +172,7 @@ impl Run {
         let mut entry = CheckedMod { updated: item.updated, ..Default::default() };
         let Some(file) = best_file(&files).cloned() else { return Ok((Outcome::Entry(entry, Vec::new()), 0)) };
         (entry.file, entry.md5) = (file.id, file.md5.clone());
-        let bytes = match tried(|| Gamebanana.download(&file, MAX_DOWNLOAD, None)).await {
+        let bytes = match tried(|| Gamebanana.download(&file, self.kind.largest, None)).await {
             Ok(got) => got.bytes,
             Err(e) if e == TOO_LARGE => return Ok((Outcome::Entry(entry, vec![e]), 0)),
             Err(e) => return Err(e),

@@ -16,6 +16,8 @@ export const useOpenMod = (onOpen: (item: ListingItem) => void, onError: (e: Err
     show({ tab: "install" });
     window.launcher.skins
       .listingItem(openMod)
+      // (A stage's marks are its own list's.)
+      .then((item) => (item.stage ? window.launcher.stages.listingItem(openMod) : item))
       .then((item) => live && on.current.onOpen(item))
       .catch((e: Error) => live && on.current.onError(e))
       .finally(() => live && show({ openMod: null }));

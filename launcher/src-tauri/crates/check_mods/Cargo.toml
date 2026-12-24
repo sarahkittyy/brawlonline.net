@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 ppo-skins = { path = "../skins" }
+ppo-stages = { path = "../stages" }
 ppo-mod-pack = { path = "../mod_pack" }
 # The Project+ release the launcher installs, and its card read out of the release's zip.
 ppo-dolphin-install = { path = "../dolphin_install" }

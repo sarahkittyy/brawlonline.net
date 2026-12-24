@@ -4,6 +4,9 @@ import { RankedGameArt } from "@/components/profile/ranked_games";
 import { SplitButton } from "@/components/split_button/split_button";
 
 import { fixtureApi, fixtureState } from "../music/fixture";
+import { fixtureApi as stagesApi, fixtureLibrary } from "../stages/fixture";
+import type { StagesTab } from "../stages/stages_store";
+import { useStages } from "../stages/stages_store";
 import { SkinsPage } from "./skins_page";
 import type { SkinsTab } from "./skins_store";
 import { useSkinsView } from "./skins_store";
@@ -127,7 +130,7 @@ const stub: Partial<SkinsApi> = {
   },
   onHdTexturesProgress: () => () => undefined,
   async importFiles() {
-    return { added: [], refused: [{ reason: "noCostume" }], packs: 0, songs: [], refusedSongs: [] };
+    return { added: [], refused: [{ reason: "noCostume" }], packs: 0, songs: [], refusedSongs: [], stages: [] };
   },
   async removeSkins() {
     return { skins: LIBRARY, folder: "C:/skins/library" };
@@ -208,6 +211,7 @@ const stub: Partial<SkinsApi> = {
   ...(window as any).launcher,
   skins: stub,
   music: fixtureApi(fixtureState()),
+  stages: stagesApi(fixtureLibrary()),
   shell: { openExternal: async () => undefined },
   utils: { getFilePath: () => "" },
 };
@@ -246,3 +250,12 @@ export const Downloaded = () => <Page tab="downloaded" />;
 export const Textures = () => <Page tab="textures" />;
 export const Music = () => <Page tab="music" />;
 export const Narrow = () => <Page tab="downloaded" width={560} />;
+
+const Stages = ({ view, stage = null }: { view: StagesTab; stage?: number | null }) => {
+  useStages.setState({ view, stage });
+  return <Page tab="stages" />;
+};
+export const StagesGrid = () => <Stages view="stages" />;
+export const StagesOne = () => <Stages view="stages" stage={1} />;
+export const StagesDownloaded = () => <Stages view="downloaded" />;
+export const StagesInstall = () => <Stages view="install" />;

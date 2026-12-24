@@ -65,7 +65,7 @@ impl CardMusic {
 
 /// The buttons of an `.asl` entry: the GameCube controller's bits. None for the entries no button picks alone (0x4000
 /// and up: random, events).
-fn keys_of(flags: u16) -> Option<String> {
+pub fn keys_of(flags: u16) -> Option<String> {
     const BUTTONS: [(u16, &str); 8] =
         [(0x800, "Y"), (0x400, "X"), (0x200, "B"), (0x100, "A"), (0x1000, "Start"), (0x40, "L"), (0x20, "R"), (0x10, "Z")];
     if flags >= 0x4000 {
@@ -78,13 +78,13 @@ fn u16_at(b: &[u8], at: usize) -> Option<usize> {
     Some(usize::from(u16::from_be_bytes(b.get(at..at + 2)?.try_into().ok()?)))
 }
 
-fn text_at(b: &[u8], at: usize) -> Option<String> {
+pub fn text_at(b: &[u8], at: usize) -> Option<String> {
     let text = b.get(at..)?;
     Some(String::from_utf8_lossy(&text[..text.iter().position(|&c| c == 0)?]).into_owned())
 }
 
 /// `pf/stage/stageslot/<id>.asl`: (buttons, the layout's `.param`).
-fn parse_asl(b: &[u8]) -> Option<Vec<(u16, String)>> {
+pub fn parse_asl(b: &[u8]) -> Option<Vec<(u16, String)>> {
     let (count, names) = (u16_at(b, 4)?, u16_at(b, 6)?);
     (0..count).map(|i| Some((u16_at(b, 8 + i * 4)? as u16, text_at(b, names + u16_at(b, 10 + i * 4)?)?))).collect()
 }
@@ -96,7 +96,7 @@ fn list_of_param(b: &[u8]) -> Option<String> {
 }
 
 /// A folder's files with this ending, by their names in lower case without it: the name, the bytes.
-fn read_folder(vol: &Fat32Volume, dir: &str, ending: &str) -> Result<BTreeMap<String, (String, Vec<u8>)>, String> {
+pub fn read_folder(vol: &Fat32Volume, dir: &str, ending: &str) -> Result<BTreeMap<String, (String, Vec<u8>)>, String> {
     let text = |e: ppo_brawl_assets::js::Error| e.to_string();
     let mut out = BTreeMap::new();
     let Some(d) = vol.lookup(dir).map_err(text)?.filter(|d| d.is_directory) else { return Ok(out) };

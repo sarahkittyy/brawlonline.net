@@ -1,0 +1,105 @@
+import type { MusicArt } from "@music/types";
+import type { ListingItem, ListingSort } from "@skins/types";
+import type { StageLibrary, StageSkin } from "@stages/types";
+import { create } from "zustand";
+
+import type { ListingView } from "../skins/listing_browser";
+import { errorText } from "../skins/refusal";
+import { NO_FILTERS } from "../skins/skins_store";
+import { sourceKey } from "../skins/source_key";
+import { StagesMessages as Messages } from "./stages_page.messages";
+
+export type StagesTab = "stages" | "downloaded" | "install";
+
+/** What has a page of its own open: a mod of the list, or one of the player's stages. */
+export type StageDetail = { listing: ListingItem } | { sha256: string };
+
+type State = {
+  view: StagesTab;
+  library: StageLibrary | null;
+  /** The stage select's pictures. */
+  art: MusicArt | null;
+  /** The stage that is open (its number), and the layout. */
+  stage: number | null;
+  layout: string | null;
+  /** The search of Stages and Downloaded. (Install has its own.) */
+  search: string;
+  list: ListingView;
+  detail: StageDetail | null;
+  /** The entries being installed (`sourceKey`). */
+  busy: ReadonlySet<string>;
+  /** Something was turned on or off since the launcher started: the game has it from its next start. */
+  changed: boolean;
+  error: string | null;
+};
+
+/** The Stages tab, kept while the launcher runs. */
+export const useStages = create<State>(() => ({
+  view: "stages",
+  library: null,
+  art: null,
+  stage: null,
+  layout: null,
+  search: "",
+  list: { ...NO_FILTERS, search: "", sort: "popular" as ListingSort, verifiedOnly: true },
+  detail: null,
+  busy: new Set(),
+  changed: false,
+  error: null,
+}));
+
+const set = useStages.setState;
+
+export const setStagesError = (error: string | null) => set({ error });
+const failed = (e: Error) => setStagesError(errorText(e));
+
+/** The library as told; what each layout shows may have changed. */
+const told = (library: StageLibrary) =>
+  set((was) => ({
+    library,
+    changed: was.changed || (was.library !== null && JSON.stringify(was.library.on) !== JSON.stringify(library.on)),
+  }));
+
+export const loadStages = async () => {
+  void window.launcher.music.art("pplus").then(
+    (art) => set({ art }),
+    () => undefined,
+  );
+  await window.launcher.stages.library().then(told, failed);
+};
+
+export const turnStage = async (sha256: string, on: boolean, layout?: string) =>
+  window.launcher.stages.turn(sha256, on, layout).then(told, failed);
+
+export const removeStages = async (shas: string[]) => {
+  for (const sha of shas) {
+    await window.launcher.stages.remove(sha).then(told, failed);
+  }
+};
+
+export const installStage = async (item: ListingItem, shas?: string[]) => {
+  const key = sourceKey(item.source, item.id);
+  set((was) => ({ busy: new Set(was.busy).add(key), error: null }));
+  try {
+    const got = await window.launcher.stages.install(item, shas);
+    if (got) {
+      told(got.library);
+      if (got.added.length === 0) {
+        setStagesError(Messages.noStage());
+      }
+    }
+  } catch (e) {
+    failed(e as Error);
+  } finally {
+    set((was) => ({ busy: new Set([...was.busy].filter((k) => k !== key)) }));
+  }
+};
+
+/** Stages the page's import brought in: they show where they are now. */
+export const stagesCame = async (came: StageSkin[]) => {
+  set({ view: "downloaded", stage: null, detail: null, search: "", error: null });
+  if (came.length === 1) {
+    set({ detail: { sha256: came[0].sha256 } });
+  }
+  await window.launcher.stages.library().then(told, failed);
+};

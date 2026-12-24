@@ -17,6 +17,7 @@ pub mod extra_slots;
 pub mod fighters;
 pub mod hd_textures;
 pub mod import;
+pub mod installs;
 pub mod ipc;
 pub mod library;
 pub mod library_setup;

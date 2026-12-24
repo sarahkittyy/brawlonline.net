@@ -38,7 +38,7 @@ export const InstallButton = ({ item, busy, disabled, className, onClick, ...but
           onClick?.(e);
         } else if (e.detail < 2) {
           // (Not the second press of a double click on Install.)
-          void window.launcher.skins.cancelListing(item);
+          void (item.stage ? window.launcher.stages.cancel(item) : window.launcher.skins.cancelListing(item));
         }
       }}
     >

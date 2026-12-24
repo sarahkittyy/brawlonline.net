@@ -1,0 +1,169 @@
+/* The Stages tab, over the Music tab's styles (music_page.module.css) and the Skins page's. */
+.stage {
+  display: block;
+  height: 132px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 10px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stage > span:first-child {
+  display: block;
+  height: 95px;
+}
+
+.stage:hover,
+.stage:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.layout.mine {
+  color: var(--mine) !important;
+}
+
+.rows {
+  padding: 14px 0 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  margin-bottom: 6px;
+  padding: 0 12px 0 6px;
+  border-radius: 9px;
+  background: var(--card);
+  font-size: 13px;
+}
+
+.rowOn b {
+  color: var(--mine);
+}
+
+.openRow {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 80px;
+  height: 45px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 25%) center / cover;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.text b,
+.text span,
+.where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text span,
+.where {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.where kbd {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 14%);
+  font: inherit;
+  font-size: 11px;
+}
+
+.where em {
+  margin-left: 6px;
+  font-style: normal;
+}
+
+.bad {
+  display: grid;
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.bad svg {
+  font-size: 19px;
+}
+
+/* Downloaded */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  padding: 2px 0 24px;
+}
+
+.cards .picture {
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+  aspect-ratio: 16 / 9;
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-top: 4px;
+}
+
+.cardFoot > :first-child {
+  flex: 1;
+}
+
+.cardFoot > em {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.none {
+  display: flex;
+  height: 100%;
+}
+
+/* A stage's page */
+.stock {
+  position: absolute;
+  inset: 0;
+  background: center / cover;
+}
+
+.place > .where {
+  flex: 1;
+}

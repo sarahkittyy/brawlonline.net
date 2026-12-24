@@ -56,6 +56,8 @@ pub struct SkinsSetup {
     pub website: String,
     /// The Music tab's: songs brought in go there.
     pub songs: Option<Arc<dyn crate::bring_in::Songs>>,
+    /// The Stages tab's, likewise.
+    pub stages: Option<Arc<dyn crate::bring_in::Stages>>,
 }
 
 #[derive(Deserialize)]
@@ -129,8 +131,8 @@ pub(crate) fn ipc_error(message: String) -> IpcError {
     IpcError::new(message)
 }
 
-/// Registers the endpoints.
-pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
+/// Registers the endpoints; answers the live preview, which shows stages too (ppo-stages).
+pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> Arc<SkinPreviewService> {
     let dolphin = deps.dolphin.clone();
     let (d1, d2, d3) = (dolphin.clone(), dolphin.clone(), dolphin.clone());
     let previews = SkinPreviewService::new(PreviewDeps {
@@ -327,7 +329,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
         }
     });
 
-    crate::bring_in::setup(registry, dolphin.clone(), shelf, deps.builds.clone(), deps.songs.clone());
+    crate::bring_in::setup(registry, dolphin.clone(), shelf, deps.builds.clone(), deps.songs.clone(), deps.stages.clone());
 
     let d = dolphin.clone();
     registry.handle(SKINS_TEXTURE_REMOVE, move |TexturePayload { folder, name }| {
@@ -337,4 +339,5 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) {
             Ok(Success::OK)
         }
     });
+    previews
 }

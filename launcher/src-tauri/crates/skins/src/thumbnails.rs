@@ -61,6 +61,11 @@ fn blank_model(buf: &mut [u8], at: usize) -> usize {
     emptied
 }
 
+/// Makes the models of a BRRES draw nothing; they load and animate as before.
+pub fn blank_models(bres: &mut [u8]) -> usize {
+    models(bres, 0).into_iter().map(|m| blank_model(bres, m)).sum()
+}
+
 /// An ARC whose models draw nothing, and how many lists that emptied. Entries without models are
 /// kept as they are; the others are packed again if they were.
 fn blank_arc(buf: &[u8], depth: u32) -> (Vec<u8>, usize) {
@@ -103,7 +108,7 @@ fn blank_entry(data: &[u8], depth: u32) -> (Vec<u8>, usize) {
     };
     let (blank, emptied) = if raw.starts_with(b"bres") {
         let mut raw = raw;
-        let emptied = models(&raw, 0).into_iter().map(|m| blank_model(&mut raw, m)).sum();
+        let emptied = blank_models(&mut raw);
         (raw, emptied)
     } else if is_arc(&raw) {
         blank_arc(&raw, depth)

@@ -1,0 +1,29 @@
+[package]
+name = "ppo-stages"
+description = "The Stages tab (docs/design/stages.md): stage skins of the player's own on a Brawl build's stages, their checks, and the files that put them on its card"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# Fat32Volume (the card's stages), LZ77, the stage select's pictures.
+ppo-brawl-assets = { path = "../brawl_assets" }
+# The card overlay's files, GameBanana's lists, the published checks, the live preview.
+ppo-skins = { path = "../skins" }
+# The stage select's pictures.
+ppo-music = { path = "../music" }
+# Archives of stages (zip, RAR, 7z) and links.
+ppo-mod-pack = { path = "../mod_pack" }
+skin_check = { path = "../skin_check" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+sha2 = "0.11"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

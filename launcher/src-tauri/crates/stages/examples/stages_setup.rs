@@ -1,0 +1,34 @@
+//! What Project+ starts with when the player has stages of their own, for a harness test (harness/tests/test_stages.py):
+//! the files imported into a library in `<user_data>` and turned on, then the launcher's own card list.
+//!
+//!     cargo run -p ppo-stages --example stages_setup -- <user_data> <online_dir> <play|offline> <card> <file>...
+//!
+//! Prints JSON: the list's file, the stages with their checks, and the files that go on the card.
+
+use ppo_skins::card_list::{BuildCard, ListUse, PlayerFiles};
+use ppo_stages::library::For;
+use ppo_stages::setup::{PageStages, Stages, StagesSetup};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+fn main() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [user_data, online_dir, use_, card, files @ ..] = &args[..] else {
+        return Err("usage: stages_setup <user_data> <online_dir> <play|offline> <card> <file>...".into());
+    };
+    let (user_data, card) = (PathBuf::from(user_data), PathBuf::from(card));
+    let of = card.clone();
+    let stages = Stages::new(StagesSetup { user_data: user_data.clone(), card: Arc::new(move || of.clone()), website: String::new() });
+    let mut added = Vec::new();
+    for f in files {
+        added.extend(ppo_skins::bring_in::Stages::import(&PageStages(stages.clone()), f.as_ref())?);
+    }
+    let (use_, for_) = if use_ == "play" { (ListUse::Play { running: false }, For::Online) } else { (ListUse::Offline, For::Offline) };
+    let hosted = stages.card_files(&card, for_)?;
+    let paths: Vec<String> = hosted.iter().map(|f| f.path.clone()).collect();
+    let builds = [BuildCard { id: "pplus".into(), name: "Project+".into(), card: card.clone(), folder: "Project+".into() }];
+    let more = |_: &BuildCard| PlayerFiles { files: Vec::new(), hosted: hosted.clone() };
+    let list = ppo_skins::library_setup::card_list(&user_data, &PathBuf::from(online_dir), &builds, use_, &more)?;
+    println!("{}", serde_json::json!({ "list": list, "stages": added, "files": paths }));
+    Ok(())
+}

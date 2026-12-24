@@ -7,7 +7,7 @@
 //! `<img>`. A pick writes the same request again with another `previewFighter`: the game swaps the
 //! fighter in the running match (well under a second). A costume file the card doesn't have (a skin
 //! being tried) goes in through a card overlay (card_overlay.rs), never into the card; another file,
-//! or none after one, starts the match again with its overlay.
+//! or none after one, starts the match again with its overlay. So does a stage (ppo-stages' preview, [`OnStage`]).
 
 use crate::card_overlay::{write_card_overlay, CardFile};
 use crate::costume_slots::{costume_file_path, knows_fighter, masq_path, parse_masq};
@@ -58,6 +58,13 @@ pub struct PreviewDeps {
     pub render_busy: Arc<dyn Fn() -> bool + Send + Sync>,
     /// How often the Dolphin's status is read while the match starts.
     pub poll: Duration,
+}
+
+/// A stage to show the fighter on, with the card's files that make it what it is.
+pub struct OnStage {
+    /// Its id (`srStageKind`).
+    pub stage: u16,
+    pub files: Vec<CardFile>,
 }
 
 /// The preview match running.
@@ -125,6 +132,11 @@ impl SkinPreviewService {
     /// Shows `req` in the preview match (started now if none runs, or another file is tried):
     /// the address of its picture. A pick that waited while a newer one came answers [`SUPERSEDED`].
     pub async fn show(&self, req: SkinPreviewRequest) -> Result<String, String> {
+        self.show_on(req, None).await
+    }
+
+    /// [`Self::show`], on `stage` (none: the previews' own).
+    pub async fn show_on(&self, req: SkinPreviewRequest, stage: Option<OnStage>) -> Result<String, String> {
         if !knows_fighter(req.kind) || req.slot > 255 {
             return Err("Unknown fighter or costume.".into());
         }
@@ -143,11 +155,16 @@ impl SkinPreviewService {
             ),
             _ => req.slot,
         };
-        let tried = match &req.file {
+        let mut tried = Vec::from_iter(match &req.file {
             Some(file) => Some(self.tried_file(file, req.kind, req.slot).await?),
             None => None,
-        };
-        let tried_key = tried.as_ref().map(|t| hex(&Sha256::new().chain_update(t.path.as_bytes()).chain_update(&t.data).finalize())[..24].to_owned());
+        });
+        let on = stage.as_ref().map_or(PREVIEW_STAGES[0], |s| s.stage);
+        tried.extend(stage.into_iter().flat_map(|s| s.files));
+        let tried_key = (!tried.is_empty() || on != PREVIEW_STAGES[0]).then(|| {
+            let sha = tried.iter().fold(Sha256::new().chain_update(on.to_be_bytes()), |s, t| s.chain_update(t.path.as_bytes()).chain_update(&t.data));
+            hex(&sha.finalize())[..24].to_owned()
+        });
         // A pick in the match running: the same request with the new fighter.
         if let Some(running) = live.as_mut().filter(|l| l.dolphin.is_open() && l.tried == tried_key) {
             let status = running.dolphin.read_status().await.ok().flatten();
@@ -166,8 +183,8 @@ impl SkinPreviewService {
         if let Some(old) = live.take() {
             let _ = old.dolphin.close().await;
         }
-        let what = format!("{}/{}{}", req.kind, req.slot, if tried.is_some() { " (a file tried)" } else { "" });
-        let result = self.start(&req, costume, tried, tried_key).await;
+        let what = format!("{}/{}{}", req.kind, req.slot, if tried.is_empty() { "" } else { " (a file tried)" });
+        let result = self.start(&req, on, costume, tried, tried_key).await;
         LOG.info(format!(
             "Preview {what}: {} in {} ms",
             if result.is_ok() { "started" } else { "failed" },
@@ -209,7 +226,7 @@ impl SkinPreviewService {
         Ok(CardFile { path, data })
     }
 
-    async fn start(&self, req: &SkinPreviewRequest, costume: u32, tried: Option<CardFile>, tried_key: Option<String>) -> Result<Live, String> {
+    async fn start(&self, req: &SkinPreviewRequest, stage: u16, costume: u32, tried: Vec<CardFile>, tried_key: Option<String>) -> Result<Live, String> {
         if (self.deps.render_busy)() {
             return Err(RENDER_BUSY.into());
         }
@@ -217,12 +234,12 @@ impl SkinPreviewService {
         ppo_common::fs_stat::metadata_async(&card).await.map_err(|_| "Project+'s SD card is not set up yet. Play once, then try again.".to_string())?;
         let folder = self.previews();
         ppo_common::fs_stat::create_dir_all_async(&folder).await.map_err(|e| e.to_string())?;
-        let replay = build_preview_replay(PreviewSetup { kind: req.kind as u8, costume: req.slot as u8, stage: PREVIEW_STAGES[0] });
+        let replay = build_preview_replay(PreviewSetup { kind: req.kind as u8, costume: req.slot as u8, stage });
         let replay_file = node_path::join(&[&folder, "live.brep"]);
         tokio::fs::write(&replay_file, &replay).await.map_err(|e| e.to_string())?;
-        let overlay = tried.map(|file| {
+        let overlay = (!tried.is_empty()).then(|| {
             let out = node_path::join(&[&folder, "live.overlay"]);
-            let files = Arc::new(vec![file]);
+            let files = Arc::new(tried);
             CardOverlay {
                 key: tried_key.clone().unwrap_or_default(),
                 write: Arc::new(move |card: String| {

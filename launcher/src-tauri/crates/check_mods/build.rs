@@ -17,9 +17,23 @@ const SKINS: [&str; 10] = [
     "../skins/src/stock_costumes.txt",
 ];
 
+/// The stages' (ppo-stages; what a stage of the game is comes from its card, read by music's card.rs).
+const STAGES: [&str; 9] = [
+    "../skin_check/src/lib.rs",
+    "../mod_pack/src/archive.rs",
+    "../stages/src/check.rs",
+    "../stages/src/collision.rs",
+    "../stages/src/fit.rs",
+    "../stages/src/layouts.rs",
+    "../stages/src/model.rs",
+    "../stages/src/pac.rs",
+    "../music/src/card.rs",
+];
+
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rustc-env=SKINS_BASIS={}", basis(&SKINS));
+    println!("cargo:rustc-env=STAGES_BASIS={}", basis(&STAGES));
 }
 
 fn basis(files: &[&str]) -> String {

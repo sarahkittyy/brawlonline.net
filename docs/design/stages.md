@@ -1,0 +1,178 @@
+# Stages tab: stage skins on Project+'s stages
+
+Status: built 2026-12-23 as the Skins page's Stages tab (board card 2408). Project+ only, in Dolphin and in
+EmissaryRecomp. The files reach the game with the skins, in the same SD card overlay (`skins-library.md` §7.1).
+
+Code: `launcher/src-tauri/crates/stages` (reading, checks, repairs, library, endpoints), `app/src/{stages_tab,skin_cards}.rs`,
+`crates/skins` (GameBanana's lists `listing.rs`, checked lists `checked.rs`, the page's one import `bring_in.rs`, the live
+preview `preview_service.rs`), `crates/check_mods/src/stages.rs`, `launcher/src/renderer/pages/stages`.
+
+## 1. Stages and layouts (`layouts.rs`)
+
+One place on Project+'s stage select has up to six stages: the plain one, and others picked by holding L, R or Z. Each is
+a **layout** here.
+
+- `pf/stage/stageslot/<id>.asl` lists a slot's layouts: the buttons, and the name of a `.param`.
+- `pf/stage/stageinfo/<name>.param` names the stage's file (+0x1C), its code (`.rel`, +0x20) and its music list (+0x18).
+- `pf/stage/melee/STG<name>.pac` is the stage. Some have several files, one for each time of day (`_00_MORNING`), and
+  the code takes one of them.
+- P+ 3.2.1 has 260 layouts with a file on the card that matches are played on. The few whose file is the disc's aren't
+  offered, nor are the controls' test and the results screen.
+
+A stage file is an ARC with two entries that count: the stage's own ARC (packed), and its effects. The stage's has
+
+- what is **seen**: models (type 2, index below 100, and 101), textures (type 3), scenes (type 5: lights, fog, cameras of
+  the set);
+- what the game **plays by**: collisions (type 1, index 2 and on), the module's data (20, 30, 10000), and the position
+  models (type 2, index 100 and up): spawns, blast zones, camera, items.
+
+Model 101 is where the Pokémon Trainer stands (`PokeTrainer00`), and everything in it is drawn. Many of Project+'s own
+stages have more of their looks there, and some skins have all of theirs there. On a few stages it holds more positions
+(its model is a `stagePosition...`), and stays the game's.
+
+## 2. What a stage skin is made into (`fit.rs`)
+
+The skin's own file is never used online. The launcher makes one from two: **the stock file, with what is seen taken from
+the skin**. Whatever a maker changed or broke in the rest makes no difference, and the game plays by the same bytes on
+both machines.
+
+That only looks right when the skin was made over the same ground. So a skin **fits** a layout when
+
+- its collisions, with every bone at rest, lie within 2 units of the stock ones everywhere, floors compared with floors
+  (`NEAR`; a fighter is about 20 units tall);
+- each moving platform hangs on the same bones, and the animations move those bones the same (the CHR0's own bytes);
+- every model of its has a place that the stage's code shows;
+- the result is within the room the layout has for it (`Place::room`);
+- where the stage's code waits for animations, its own take as long (`Place::waits_for`, below).
+
+It is held against all 260 layouts, not only the one it is named for. Many old Project M stages fit a layout with
+another name today, and a Smashville skin fits every Smashville.
+
+**Repairs**, all of them in the file that is made:
+
+| What the skin has | What is done |
+| --- | --- |
+| A platform that rests elsewhere (older versions of a layout) | Its bones get the stock rest place |
+| A platform's model in another file than the stock one's | It moves to the stock one's index |
+| Its animation has another name | The game asks for it by its number |
+| Its key frames' pace is off in the last bit (tools round 1/length differently) | The stock one's |
+| No model for a platform that goes about | The stock platform stays, and is drawn, with its textures |
+| Its own platform in another file, or one that stands still in any model | The stock platform stays, and draws nothing |
+| Nothing for a stock model (a background) | The stock model stays, and draws nothing |
+| An empty model where the stock one is empty too | The stock one stays (below) |
+| Two lists of a model with one name | The right name (below) |
+| A model at an index the stage's code never shows | It moves to one that is free (101 the last), or the skin doesn't fit |
+| Animations the stage's code waits for go round, where the stock ones end | They end too |
+| An empty model for a stock one, on a stage whose code never looks | The skin's stays (below) |
+| The stage's ARC isn't packed (the game has little room to load the file before it unpacks it) | It is packed |
+
+**The empty models matter.** Old Smashville skins played with other random numbers than the stock stage, which online is
+a desync: their fifty empty models have a bone `Static` where Project+'s have `TopN`, and the stage's code looks for it.
+With the stock ones left in place the numbers are the same.
+
+The code that most stages run with (`st_final`, `st_battle`) never looks, and there the skin's own empty ones take their
+place (`Place::blind`): the file is smaller, and nearer to the maker's. (One Skyworld skin froze the game at the start of
+a match with the stock ones in it.)
+
+**The villagers.** Smashville's code draws random numbers for each villager that has a body (models 31 to 67), and Green
+Hill Zone's for each of those who run by (10 to 13). A skin's that isn't the stock one bone for bone stays out
+(`Place::cast`).
+
+**Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
+skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
+marked as having points of its own (the object's flag 2) still goes along when an animation moves its bone, as Subspace's
+steps do, and counts as a moving platform then.
+
+**Whispy.** Dream Land, and the three other stages with the tree, draw the random number for its next wind when the
+tree's animation ends. Skins made over an older version have waiting animations that go round and never end, which again
+is a desync. They get the stock ones' marks, and a skin whose tree takes another time, or has one animation of its face
+for all its movements, isn't for that layout.
+
+**The room.** The game's stage heap has 6.4 MB, but `.param` +0x24 is what a layout's code wants of it for itself: 2 MB on
+Pokémon Stadium, 3.3 MB on Lylat Cruise, 4.7 MB on Castle Siege, 0 on most. A larger file is written over what comes next
+in memory, and the game never gets into the match.
+
+There is a second heap, of 524,544 bytes, that every stage's models are shown from (`StageInstance`). A small file can be
+too much for it: a Green Hill Zone of 156 models never loads. What a skin takes of it was measured on 117 of them (sd
+24 KB): 980 bytes a model, 250 a material, 230 more where the file's textures are swapped by an animation, 820 more where
+they are moved by one, and 30 a bone where bones are (`Models::built`). The stage's own code takes from 10 to 150 KB, and
+more on a few (`layouts.rs` `OWN_OTHER`, measured on every layout).
+
+**The misnamed lists.** A model names the lists of commands it is drawn by: `NodeTree`, `NodeMix`, `DrawOpa`, `DrawXlu`.
+Some tool wrote `DrawOpa` on the `NodeMix` too, and the game hangs while it loads the stage (Metal Cavern, GameBanana
+148994). A list's first command says which it is, so the name is put right, for a game alone as well. One that can't be is
+unusable.
+
+## 3. Verdicts (`check.rs`)
+
+- **Online**: it fits at least one layout. It can be on any of those.
+- **Offline only**: it plays another way than every layout, and its file name says which stage it replaces. Its own file
+  goes on the card, as its maker made it, when the player plays alone. Play leaves it off.
+- **Unusable**: it plays another way, and no stage of the build goes by its name, it is too large, or the
+  game would hang on it. Two stages' code hangs without some of its own models or data (`layouts.rs` `CODES`): Fountain of
+  Dreams, which old files lack its two platforms and mirrors for, and Dream Land.
+- A file with no ground or nothing to see is no stage at all (stage select pictures, a module's data), nor is a results
+  screen (`STGRESULT...`). Every `.pac` of a mod is looked at: many makers name theirs by what it shows ("GRIMA.pac").
+- Castle Siege has a second file for its halls (`STGCASTLESIEGE_SBG.pac`), which no layout names. Skins of it are unusable.
+
+Names are read loosely (`named_layout`): Brawl's and Project M's own (`STGDXSHRINE`), and "STGBATTLEFIELD (Wifi Safe).pac".
+A mod's code (`.rel`) and `.param` are never used.
+
+`CHECK_RULES` is bumped when a verdict can change. The player's stages are checked again when it, or the card's stages, change.
+
+### 3.1 The list of checked mods
+
+As with the skins (`skins-library.md` §4.2): `check_mods` has a second kind, `stages`, whose list is
+`website/skins/checked-stages.json`. The server brings it up to date every day.
+
+    cargo run --release -p ppo-check-mods -- --kind stages --lists ../../website/skins --card <P+ sd.raw> --disc <extracted disc>
+
+The first list (2026-12-23) has 903 mods: 304 with every stage online, 58 with some, 296 offline only and 245 unusable.
+Most of the unusable ones are whole new stages, with a slot and code of their own. Three weren't checked: a file that is
+gone, and two that aren't the file GameBanana says.
+
+### 3.2 Tried in the game
+
+Each sample was played in the game for 50 seconds by one fighter who stands still, next to the stock stage: at the end the
+fighter had to be at the same place, and the game's random numbers the same.
+
+- **Online**: 319 files, on 108 layouts, all the same as stock. Every rule of §2 past the first three is from one that
+  wasn't.
+- **Offline only**: 120 files over 34 stages' codes. 119 load; one on Flat Zone stops at the start.
+
+A standing fighter only feels the ground under it. That the platforms move the same is from the files, not from this.
+
+## 4. The player's stages (`library.rs`)
+
+`<userData>/stages/`: `library.json` (the stages, and which layout shows which), `files/<sha256>.pac` (as they came),
+`made/` (the files for the card, by rules, skin and card; what no layout needs is deleted when the launcher starts), `looked/`
+(mods opened in the list, 256 MB of them).
+
+- One layout shows one stage. A stage can be on several layouts.
+- A newly installed stage is on at once, on the first layout of its stage that shows none of the player's.
+- Play puts the online ones on the card, a game alone all of them (`For`). Snapshots of a game's start have the online
+  ones, like Play.
+- The files replace the card's own (`allocate_file` in the overlay), so stages need no room on the card.
+
+## 5. The page (`pages/stages`)
+
+Made like the Music tab: **Stages** (the stage select's stages; one opens on its layouts, and a list of what each can
+show, Project+'s own first), **Downloaded**, and **Install**.
+
+- Install is the skins' own list (`listing_browser.tsx`): the same sorts, Verified, Added, Featured, Hide installed, Hide
+  mature and search, over GameBanana's Brawl stage categories (`listing.rs` `STAGES`; result screens, Subspace and the
+  Wi-Fi waiting room are left out).
+- A mod's page shows each stage in it: where it goes, whether it plays online, and a live preview before it is installed.
+- **Live preview**: the skins' preview match, started on that stage. The layout's `.param` stands in for the one its slot
+  picks without buttons, so no buttons are needed.
+- The page's one import takes stage files too, from any tab. On the Stages tab they come first.
+
+## 6. Tests
+
+- `crates/stages`: small stages made in the tests (`made_up.rs`), one test a rule and a repair, and a card with three
+  layouts for the library. Broken files: every seventh byte cut or flipped.
+- `examples/check_files.rs`: the checks and the made files for a list of real ones.
+- `pages/stages/stages_page.test.tsx`; stories in `skins_page.stories.tsx`.
+- `harness/tests/test_stages.py`: two copies of the game. One plays a set online with a Smashville skin on, against one
+  without: every frame's state is the same on both, and only the owner's screen shows the skin. The other loads a stage
+  with other ground in a game alone.

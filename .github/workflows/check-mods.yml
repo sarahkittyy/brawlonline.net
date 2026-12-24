@@ -14,6 +14,8 @@ on:
       - "launcher/src-tauri/crates/mod_pack/**"
       - "launcher/src-tauri/crates/skin_check/**"
       - "launcher/src-tauri/crates/skins/src/**"
+      - "launcher/src-tauri/crates/stages/src/**"
+      - "launcher/src-tauri/crates/music/src/card.rs"
       - "launcher/src-tauri/crates/dolphin_install/src/pplus_release.rs"
       - "website/skins/**"
       - ".github/workflows/check-mods.yml"

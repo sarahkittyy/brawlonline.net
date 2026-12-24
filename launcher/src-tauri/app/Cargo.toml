@@ -40,6 +40,7 @@ ppo-dolphin-games = { path = "../crates/dolphin_games" }
 ppo-project-punch = { path = "../crates/project_punch" }
 ppo-skins = { path = "../crates/skins" }
 ppo-music = { path = "../crates/music" }
+ppo-stages = { path = "../crates/stages" }
 ppo-emissary = { path = "../crates/emissary" }
 ppo-game-assets = { path = "../crates/game_assets" }
 # Random bytes for the update engine (the version ppo-main uses).

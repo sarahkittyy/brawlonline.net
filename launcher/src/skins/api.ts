@@ -91,8 +91,8 @@ const skinsApi: SkinsApi = {
     const { result } = await ipc_skinsLibrary.renderer!.trigger({});
     return result;
   },
-  async importFiles(paths, build, music) {
-    const { result } = await ipc_skinsLibraryImport.renderer!.trigger({ paths, build, music });
+  async importFiles(paths, build, tab) {
+    const { result } = await ipc_skinsLibraryImport.renderer!.trigger({ paths, build, tab });
     const { result: skins, ...others } = result;
     return { ...skins, ...others };
   },
@@ -201,8 +201,8 @@ const skinsApi: SkinsApi = {
     });
     return destroy;
   },
-  async importLink(url, build, music) {
-    const { result } = await ipc_skinsImportLink.renderer!.trigger({ url, build, music });
+  async importLink(url, build, tab) {
+    const { result } = await ipc_skinsImportLink.renderer!.trigger({ url, build, tab });
     const { result: skins, ...others } = result;
     return { ...skins, ...others };
   },
