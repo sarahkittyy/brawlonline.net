@@ -3,6 +3,8 @@
 //! payloads, sends the recorded requests, answers the same, logs the same lines and leaves the same
 //! sessions file.
 
+mod common;
+
 use ppo_common::testing::same_json;
 use ppo_accounts::config::service_urls_value;
 use serde_json::{json, Map, Value};
@@ -10,7 +12,6 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
 
 fn golden() -> Value {
     serde_json::from_str(include_str!("golden/endpoints.json")).unwrap()
@@ -54,11 +55,11 @@ fn bytes_of(answer: &Value) -> Vec<u8> {
 
 /// The script's server: each request gets the step's next answer, a 404 when there is none.
 async fn serve(script: Arc<Mutex<Script>>) -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
+    let mut listener = common::Listener::new().await;
+    let port = listener.port;
     let version = ppo_common::constants::app_version();
     tokio::spawn(async move {
-        while let Ok((mut socket, _)) = listener.accept().await {
+        while let Ok(mut socket) = listener.accept().await {
             let script = script.clone();
             tokio::spawn(async move {
                 let mut buf: Vec<u8> = Vec::new();
@@ -119,11 +120,6 @@ fn read(path: &std::path::Path) -> Option<String> {
 
 #[tokio::test]
 async fn every_channel_answers_as_recorded() {
-    // The endpoints reach the test's server over TCP (the setup's client takes the process's fetch, with no socketPath): run again only when connections of this computer to itself did not get through.
-    ppo_common::testing::loopback::again_when_held_up("every_channel_answers_as_recorded", every_channel_answers_as_recorded_once).await;
-}
-
-async fn every_channel_answers_as_recorded_once() {
     let golden = golden();
     let captured = ppo_core::log::capture();
     let script = Arc::new(Mutex::new(Script::default()));

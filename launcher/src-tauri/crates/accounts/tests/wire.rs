@@ -2,7 +2,8 @@
 //! the same calls here send the recorded requests, byte for byte, read the same answers the same
 //! way, and leave the same sessions file.
 
-use ppo_common::testing::loopback;
+mod common;
+
 use ppo_accounts::client::{AccountsHttpClient, Thrown};
 use ppo_accounts::fetch::Fetch;
 use ppo_accounts::session_store::SessionStore;
@@ -15,7 +16,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 
 fn golden() -> Value {
@@ -31,24 +31,25 @@ struct Script {
 }
 
 /// A raw server: answers each request with the next of the case's answers as its
-/// bytes are. One listener serves every case of a test, one after the other (the recording made a
-/// new one for each; on this computer connections to 127.0.0.1 stop being made for a while after
-/// some hundreds of new listeners), and a case's connections are closed when it ends.
+/// bytes are. Each case has its own, as in the recording: an endpoint's requests go through the
+/// process's one fetch, whose pool would otherwise offer a case the connection the case before had
+/// just closed (`fetch failed` when the system had not said so yet).
 struct RawServer {
     port: u16,
     script: Arc<Mutex<Option<Script>>>,
     tasks: Arc<Mutex<Vec<JoinHandle<()>>>>,
+    accepting: JoinHandle<()>,
 }
 
 impl RawServer {
     async fn start(to: Option<&'static str>) -> RawServer {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
+        let mut listener = common::Listener::new().await;
+        let port = listener.port;
         let script: Arc<Mutex<Option<Script>>> = Arc::default();
         let tasks: Arc<Mutex<Vec<JoinHandle<()>>>> = Arc::default();
         let (playing, connections) = (script.clone(), tasks.clone());
-        tokio::spawn(async move {
-            while let Ok((mut socket, _)) = listener.accept().await {
+        let accepting = tokio::spawn(async move {
+            while let Ok(mut socket) = listener.accept().await {
                 let playing = playing.clone();
                 connections.lock().unwrap().push(tokio::spawn(async move {
                     let mut buf: Vec<u8> = Vec::new();
@@ -122,19 +123,18 @@ impl RawServer {
                 }));
             }
         });
-        RawServer { port, script, tasks }
+        RawServer { port, script, tasks, accepting }
     }
 
     fn play(&self, answers: Vec<Value>, fill: Arc<dyn Fn(&str) -> String + Send + Sync>, log: Log) {
         *self.script.lock().unwrap() = Some(Script { answers: answers.into(), fill, log });
     }
 
-    /// Ends the case: its connections are closed before this returns. (An endpoint's requests go
-    /// through the process's one fetch, whose pool keeps a connection for the next case's request
-    /// to the same listener; a connection only being closed when that request leaves would carry
-    /// it and fail with `read ECONNRESET`. Closed first, the pool sees its end and connects anew.)
-    async fn close(&self) {
+    /// Ends the case: the server and its connections are closed before this returns.
+    async fn close(self) {
         *self.script.lock().unwrap() = None;
+        self.accepting.abort();
+        let _ = self.accepting.await;
         let tasks: Vec<JoinHandle<()>> = self.tasks.lock().unwrap().drain(..).collect();
         for task in tasks {
             task.abort();
@@ -152,11 +152,7 @@ struct Rig {
 
 impl Rig {
     async fn new() -> Rig {
-        let closed = {
-            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-            listener.local_addr().unwrap().port()
-        };
-        Rig { a: RawServer::start(None).await, b: RawServer::start(Some("b")).await, closed }
+        Rig { a: RawServer::start(None).await, b: RawServer::start(Some("b")).await, closed: common::closed_port().await }
     }
 }
 
@@ -394,7 +390,8 @@ struct Ran {
 }
 
 /// The script's `runOnce`.
-async fn run(rig: &Rig, seed: &Value, case: &Value) -> Ran {
+async fn run(seed: &Value, case: &Value) -> Ran {
+    let rig = Rig::new().await;
     let log: Log = Arc::default();
     let closed = rig.closed;
     let port_a = rig.a.port;
@@ -503,44 +500,9 @@ fn differences(what: &str, expected: &Value, ran: &Ran, requests: bool) -> Vec<S
     out
 }
 
-/// Runs a case and compares it. It stays on TCP (its cases reach two servers and a port nothing listens
-/// on, and the endpoints' cases go through the setup's client, which has no socketPath), and on the PC
-/// this is developed on connections of this computer to itself stop getting through for minutes at a
-/// time. A case that differs is run again only when a connection did not get through:
-/// ppo_common::testing::loopback's watcher saw one not get through while it ran, or fewer requests
-/// reached the server than were recorded. At most `loopback::AGAIN` times, each printed with its
-/// reason.
-async fn check(rig: &Rig, seed: &Value, what: &str, case: &Value, expected: &Value, requests: bool) -> Vec<String> {
-    let want = if requests { expected["requests"].as_array().map_or(0, Vec::len) } else { expected["asked"].as_u64().unwrap_or(0) as usize };
-    let mut again = 0;
-    loop {
-        let began = loopback::start();
-        let ran = run(rig, seed, case).await;
-        let differ = differences(what, expected, &ran, requests);
-        if differ.is_empty() || again == loopback::AGAIN {
-            return differ;
-        }
-        let Some(reason) = not_through(began, ran.requests.len(), want).await else { return differ };
-        again += 1;
-        loopback::say(&format!("{what}: {reason}; running it again once connections get through ({again} of {})", loopback::AGAIN));
-        through().await;
-    }
-}
-
-/// Why a run that differs is taken for one whose connection did not get through, if it is.
-async fn not_through(began: std::time::Instant, arrived: usize, want: usize) -> Option<String> {
-    if tokio::task::spawn_blocking(move || loopback::held_up_since(began)).await.unwrap() {
-        Some(format!("a connection of this computer to itself did not get through while it ran ({arrived} of {want} requests arrived)"))
-    } else if arrived < want {
-        Some(format!("{arrived} of {want} requests reached the server (a connection that was not made)"))
-    } else {
-        None
-    }
-}
-
-/// Until connections of this computer to itself get through (at most `loopback::WAIT`).
-async fn through() {
-    tokio::task::spawn_blocking(|| loopback::wait_until_through(loopback::WAIT)).await.unwrap();
+/// Runs a case and compares it.
+async fn check(seed: &Value, what: &str, case: &Value, expected: &Value, requests: bool) -> Vec<String> {
+    differences(what, expected, &run(seed, case).await, requests)
 }
 
 fn report(differences: Vec<String>, cases: usize) {
@@ -553,11 +515,10 @@ fn report(differences: Vec<String>, cases: usize) {
 #[tokio::test]
 async fn every_call_sends_what_was_recorded() {
     let golden = golden();
-    let rig = Rig::new().await;
     let mut differ = Vec::new();
     let calls = golden["calls"].as_array().unwrap();
     for case in calls {
-        differ.extend(check(&rig, &golden["seed"], &format!("{} ({})", case["name"], case["method"]), case, case, true).await);
+        differ.extend(check(&golden["seed"], &format!("{} ({})", case["name"], case["method"]), case, case, true).await);
     }
     assert!(calls.len() >= 109);
     report(differ, calls.len());
@@ -567,7 +528,6 @@ async fn every_call_sends_what_was_recorded() {
 #[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn every_answer_is_read_as_recorded() {
     let golden = golden();
-    let rig = Rig::new().await;
     let mut differ = Vec::new();
     let mut cases = 0;
     let readers = golden["readers"].as_array().unwrap();
@@ -575,7 +535,7 @@ async fn every_answer_is_read_as_recorded() {
         for (reader, expected) in readers.iter().zip(response["read"].as_array().unwrap()) {
             let mut case = reader.clone();
             case["answers"] = json!([response["answer"], response["answer"]]);
-            differ.extend(check(&rig, &golden["seed"], &format!("{} read by {}", response["name"], reader["method"]), &case, expected, false).await);
+            differ.extend(check(&golden["seed"], &format!("{} read by {}", response["name"], reader["method"]), &case, expected, false).await);
             cases += 1;
         }
     }
@@ -586,11 +546,10 @@ async fn every_answer_is_read_as_recorded() {
 #[tokio::test]
 async fn every_failure_ends_as_recorded() {
     let golden = golden();
-    let rig = Rig::new().await;
     let mut differ = Vec::new();
     let failures = golden["failures"].as_array().unwrap();
     for case in failures.iter().filter(|case| case.get("slow").is_none()) {
-        differ.extend(check(&rig, &golden["seed"], &format!("{} ({})", case["name"], case["method"]), case, case, true).await);
+        differ.extend(check(&golden["seed"], &format!("{} ({})", case["name"], case["method"]), case, case, true).await);
     }
     report(differ, failures.len());
 }
@@ -600,29 +559,12 @@ async fn every_failure_ends_as_recorded() {
 #[ignore = "slow: run with --run-ignored all (docs/ci.md, Launcher tests)"]
 async fn the_15_seconds_end_as_recorded() {
     let golden = golden();
-    let rigs = [Rig::new().await, Rig::new().await, Rig::new().await, Rig::new().await];
     let slow: Vec<&Value> = golden["failures"].as_array().unwrap().iter().filter(|case| case.get("slow").is_some()).collect();
     assert_eq!(slow.len(), 4);
-    let mut again = 0;
-    let ran = loop {
-        let began = loopback::start();
-        let ran = futures::future::join_all(slow.iter().zip(&rigs).map(|(case, rig)| run(rig, &golden["seed"], case))).await;
-        let waited = began.elapsed().as_secs_f64();
-        // (a connection that was not made: see `check`)
-        let arrived: usize = ran.iter().map(|ran| ran.requests.len()).sum();
-        let want: usize = slow.iter().map(|case| case["requests"].as_array().unwrap().len()).sum();
-        let in_time = (14.5..17.0).contains(&waited);
-        if (arrived >= want && in_time) || again == loopback::AGAIN {
-            assert!(in_time, "waited {waited} s");
-            break ran;
-        }
-        let Some(reason) = not_through(began, arrived, want).await else {
-            panic!("waited {waited} s");
-        };
-        again += 1;
-        loopback::say(&format!("the_15_seconds_end_as_recorded: {reason} (waited {waited} s); running it again once connections get through ({again} of {})", loopback::AGAIN));
-        through().await;
-    };
+    let began = std::time::Instant::now();
+    let ran = futures::future::join_all(slow.iter().map(|case| run(&golden["seed"], case))).await;
+    let waited = began.elapsed().as_secs_f64();
+    assert!((14.5..17.0).contains(&waited), "waited {waited} s");
     let mut differ = Vec::new();
     for (case, ran) in slow.iter().zip(&ran) {
         differ.extend(differences(&format!("{} ({})", case["name"], case["method"]), case, ran, true));
@@ -635,7 +577,6 @@ async fn the_15_seconds_end_as_recorded() {
 #[tokio::test]
 async fn every_endpoint_is_its_method() {
     let golden = golden();
-    let rig = Rig::new().await;
     let agent = format!("user-agent: brawl-online-launcher/{}", ppo_common::constants::app_version());
     let mut differ = Vec::new();
     let mut endpoints = std::collections::BTreeSet::new();
@@ -656,7 +597,7 @@ async fn every_endpoint_is_its_method() {
                 }
             }
         }
-        differ.extend(check(&rig, &golden["seed"], &format!("{} ({method})", case["name"]), &asked, &expected, true).await);
+        differ.extend(check(&golden["seed"], &format!("{} ({method})", case["name"]), &asked, &expected, true).await);
     }
     assert_eq!(endpoints.len(), 51);
     report(differ, endpoints.len());

@@ -7,6 +7,8 @@
 //! (A test binary of its own: it captures the log.)
 #![cfg(windows)]
 
+mod common;
+
 use ppo_common::js_payload::without_zone_names;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -24,10 +26,10 @@ fn norm(v: Value) -> Value {
 
 /// Reads each request's head, keeps its first line and answers 503 with no body.
 async fn serve(requests: Arc<Mutex<Vec<String>>>) -> u16 {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
+    let mut listener = common::Listener::new().await;
+    let port = listener.port;
     tokio::spawn(async move {
-        while let Ok((mut socket, _)) = listener.accept().await {
+        while let Ok(mut socket) = listener.accept().await {
             let requests = requests.clone();
             tokio::spawn(async move {
                 let mut head = Vec::new();
@@ -53,11 +55,6 @@ async fn serve(requests: Arc<Mutex<Vec<String>>>) -> u16 {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_endpoints_take_any_payload_as_recorded() {
-    // The endpoints reach the test's server over TCP (the setup's client takes the process's fetch, with no socketPath): run again only when connections of this computer to itself did not get through.
-    ppo_common::testing::loopback::again_when_held_up("the_endpoints_take_any_payload_as_recorded", the_endpoints_take_any_payload_as_recorded_once).await;
-}
-
-async fn the_endpoints_take_any_payload_as_recorded_once() {
     let g: Value = serde_json::from_str(include_str!("golden/payload.json")).unwrap();
     std::env::set_var("TZ", g["zone"].as_str().unwrap());
     let captured = ppo_core::log::capture();

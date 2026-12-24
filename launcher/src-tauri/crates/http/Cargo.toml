@@ -8,7 +8,8 @@ publish.workspace = true
 
 [features]
 # `undici::Fetch::with_limits_for_tests`: shorter headers/body/keep-alive limits than undici's 5 and 10 minutes, for
-# tests (this crate's own enable it below); no launcher build turns it on.
+# tests (this crate's own enable it below), and `conn::test_ports`, a test's stand-in servers behind ports of
+# 127.0.0.1 without TCP; no launcher build turns it on.
 testing = []
 
 [dependencies]

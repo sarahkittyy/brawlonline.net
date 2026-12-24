@@ -123,6 +123,70 @@ pub struct Server {
 
 static NEXT_SERVER: AtomicU32 = AtomicU32::new(0);
 
+/// A connection a [`Listener`] took.
+pub trait Socket: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> Socket for T {}
+
+/// A raw stand-in server's listener at `http://127.0.0.1:<port>`, for any fetch of this process (the shared one of
+/// `ppo_accounts::setup` too). On Windows it is a named pipe that ppo-http takes the port for
+/// (`conn::test_ports`): over TCP, one stretch in which the PC held connections to itself up left half-open
+/// connections on the test's listener, and every later request to it waited for its connect timeout, until
+/// nextest stopped the test at 10 minutes (2026-12-23, five tests at once).
+pub struct Listener {
+    pub port: u16,
+    #[cfg(windows)]
+    pipe: String,
+    #[cfg(windows)]
+    waiting: tokio::net::windows::named_pipe::NamedPipeServer,
+    #[cfg(not(windows))]
+    listener: TcpListener,
+}
+
+impl Listener {
+    #[cfg(windows)]
+    pub async fn new() -> Listener {
+        let n = NEXT_SERVER.fetch_add(1, Ordering::SeqCst);
+        let pipe = format!(r"\\.\pipe\ppo-accounts-test-{}-{n}", std::process::id());
+        let waiting = tokio::net::windows::named_pipe::ServerOptions::new().first_pipe_instance(true).create(&pipe).unwrap();
+        let port = 41000 + n as u16;
+        ppo_http::conn::test_ports::set(port, Some(pipe.clone()));
+        Listener { port, pipe, waiting }
+    }
+
+    #[cfg(not(windows))]
+    pub async fn new() -> Listener {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        Listener { port: listener.local_addr().unwrap().port(), listener }
+    }
+
+    pub async fn accept(&mut self) -> std::io::Result<Box<dyn Socket>> {
+        #[cfg(windows)]
+        {
+            self.waiting.connect().await?;
+            let next = tokio::net::windows::named_pipe::ServerOptions::new().create(&self.pipe)?;
+            Ok(Box::new(std::mem::replace(&mut self.waiting, next)))
+        }
+        #[cfg(not(windows))]
+        {
+            Ok(Box::new(self.listener.accept().await?.0))
+        }
+    }
+}
+
+/// A port of 127.0.0.1 that refuses connections (on Windows without TCP, as [`Listener`]).
+pub async fn closed_port() -> u16 {
+    #[cfg(windows)]
+    {
+        let port = 41000 + NEXT_SERVER.fetch_add(1, Ordering::SeqCst) as u16;
+        ppo_http::conn::test_ports::set(port, None);
+        port
+    }
+    #[cfg(not(windows))]
+    {
+        TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port()
+    }
+}
+
 impl Server {
     /// Answers every request with what `handler` says.
     #[cfg(windows)]

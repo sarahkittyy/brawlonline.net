@@ -42,4 +42,6 @@ security-framework = "3"
 secret-service = { version = "6", default-features = false, features = ["rt-tokio", "crypto-rust"] }
 
 [dev-dependencies]
+# conn::test_ports (tests/common): the stand-in servers behind named pipes, for the shared fetch too.
+ppo-http = { path = "../http", features = ["testing"] }
 tokio = { workspace = true, features = ["test-util"] }

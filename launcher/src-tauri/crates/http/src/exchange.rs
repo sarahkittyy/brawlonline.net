@@ -76,6 +76,10 @@ pub async fn open(dialer: &Dialer, origin: &Origin, reuse: bool) -> Result<Conn,
             Reader::new(connect_path(path, dialer.connect_timeout).await.map_err(SendError::Connect)?)
         }
         None => {
+            #[cfg(feature = "testing")]
+            if let Some(connected) = crate::conn::test_ports::connect(origin, dialer.connect_timeout).await {
+                return connected.map(Reader::new).map_err(SendError::Connect);
+            }
             let tls = origin.secure.then_some(&dialer.tls);
             Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout, dialer.tls_in_connect_timeout, dialer.connector).await.map_err(SendError::Connect)?)
         }

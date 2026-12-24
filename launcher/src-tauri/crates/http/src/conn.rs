@@ -168,6 +168,37 @@ pub async fn connect_path(path: &str, timeout: Duration) -> Result<Stream, Conne
     }
 }
 
+/// Ports of 127.0.0.1 that are a test's own (the `testing` feature; no launcher build has it): a plain connection to
+/// one goes to the test's local socket, or is refused, without TCP. For code under test that makes its requests with
+/// the process's shared fetch, which takes no `socketPath`, or that talks to more than one stand-in server.
+#[cfg(feature = "testing")]
+pub mod test_ports {
+    use super::{connect_path, ConnectError, Stream};
+    use std::collections::HashMap;
+    use std::io;
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    static PORTS: Mutex<Option<HashMap<u16, Option<String>>>> = Mutex::new(None);
+
+    /// From now on `http://127.0.0.1:<port>` is the local socket `path`; with None nothing listens there.
+    pub fn set(port: u16, path: Option<String>) {
+        PORTS.lock().unwrap().get_or_insert_default().insert(port, path);
+    }
+
+    /// The connection when `origin` is one of the test's ports.
+    pub(crate) async fn connect(origin: &crate::exchange::Origin, timeout: Duration) -> Option<Result<Stream, ConnectError>> {
+        if origin.secure || origin.host != "127.0.0.1" {
+            return None;
+        }
+        let path = PORTS.lock().unwrap().as_ref()?.get(&origin.port)?.clone();
+        Some(match path {
+            Some(path) => connect_path(&path, timeout).await,
+            None => Err(ConnectError::Connect(([127, 0, 0, 1], origin.port).into(), io::ErrorKind::ConnectionRefused.into())),
+        })
+    }
+}
+
 /// Why a connection was not made.
 #[derive(Debug)]
 pub enum ConnectError {
