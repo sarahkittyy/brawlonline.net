@@ -187,7 +187,7 @@ of its songs: a song that joins or leaves it does so on every stage that has it.
   stage, turn it off there or take it out of the playlist.
 - A song put on a stage by itself too stays there without the playlist. On a song's page, the stages that have it only for
   a playlist show the playlist icon instead of the tick.
-- A song is refused when a stage that has the playlist would get too long a list (§4: some 50 songs) or the card has no
+- A song is refused when a stage that has the playlist would get too long a list (§4: some 120 songs) or the card has no
   room (§5.2), in any game.
 - Undo is for what is on stages, not for the playlists themselves. Removing a playlist with songs asks first.
 
@@ -254,10 +254,13 @@ odds, and it is shown as their changes.
 **Writing a list** (at Play):
 
 - Songs that are Off are left out, except in `Results` and `Credits`, whose songs the game also asks for by id.
-- Card songs are numbered again from the list's first id. Custom songs are `bo/<first 12 of the sha>`, a name no disc
-  or card song has: the game takes a file of that name from the disc first when there is one.
+- Card songs are numbered again from the list's first id. Custom songs are `bo/<first 6 of the sha>`
+  (12 when two songs begin the same), a name no disc or card song has: the game takes a file of that name from the disc first when there is one.
 - If custom songs are off, or a file is missing, and nothing on the list is left on, the default list is used.
-- A list has at most 3,328 bytes (some 50 songs), or as many as the build itself gives it. The game reads it to `0x8053F200`,
+- When a list is too long with its titles, the longest are cut until it fits: 70 songs keep some 20 characters each, 100 songs
+  some 6 (bug #1037: a playlist of 70 songs was refused at some 60). The game shows a title as the match starts.
+- A list has at most 3,328 bytes (some 120 songs), and 128 songs (`TLST_MAX` in the plugin), or as many bytes as the build itself
+  gives it. The game reads it to `0x8053F200`,
   and P+ 3.2.1 (and Raturdays) keep the fighter commands of a landing at an edge at `0x8053FF00` (`Edge.asm`). The limit was
   3,797 until bug #1017: a longer list went over those commands, a wavedash at an edge froze the fighter, and online games
   desynced. The next thing there is Turbo mode's code at `0x80540098`, in REX and Cobalt too (Cobalt's own longest list, 3,797
@@ -272,7 +275,7 @@ songs of both. Those only the waiting room has are at odds 0, so no match draws 
 odds, one byte for each song, and `ROOM`. The file size in the header counts them, and the game reads nothing there.
 `hkPickBgm` in the plugin draws by those odds while the room runs; without them it plays "Online Training Room".
 
-The two share the file's room (some 50 songs), so either can be the one that is full. Test: `harness/tests/test_music.py`.
+The two share the file's room (some 120 songs), so either can be the one that is full. Test: `harness/tests/test_music.py`.
 
 ## 5. Getting it into the game
 

@@ -3,10 +3,13 @@
 
 /// A song's id from here on is a file on the card, below it one of the disc's.
 pub const FIRST_CARD_ID: u32 = 0xF000;
-/// The most bytes a list may have, some 50 songs. The game reads a list to 0x8053F200, and from 0x8053FF00 on are P+
+/// The most bytes a list may have, some 120 songs with their titles cut ([`fit_titles`]).
+/// The game reads a list to 0x8053F200, and from 0x8053FF00 on are P+
 /// 3.2.1's own fighter commands (`Edge.asm`: landing at an edge). A longer list is written over them: a wavedash at an
 /// edge then freezes the fighter, and the game desyncs (bug #1017). Builds with older codes have theirs from 0x80540098.
 pub const MAX_BYTES: usize = 0xD00;
+/// The most songs our plugin reads of a list (training_room.cpp, `TLST_MAX`).
+pub const MAX_SONGS: usize = 128;
 
 const HEADER: usize = 12;
 const ENTRY: usize = 16;
@@ -103,8 +106,37 @@ pub fn write(entries: &[Entry]) -> Vec<u8> {
     out
 }
 
+/// Cuts the titles longer than `most` bytes, each to one character at least (the game shows a title as the match starts).
+/// One that is a file's name too takes no room of its own ([`write`]), and stays.
+pub fn cut_titles(entries: &mut [Entry], most: usize) {
+    let files: std::collections::HashSet<String> = entries.iter().filter_map(|e| e.file.clone()).collect();
+    for title in entries.iter_mut().filter_map(|e| e.title.as_mut()).filter(|t| t.len() > most && !files.contains(*t)) {
+        let ends = title.char_indices().map(|(at, c)| at + c.len_utf8());
+        let end = ends.enumerate().take_while(|(i, end)| *i == 0 || *end <= most).last().map_or(0, |(_, end)| end);
+        title.truncate(end);
+        let text = title.trim_end().len();
+        if text > 0 {
+            title.truncate(text);
+        }
+    }
+}
+
+/// Cuts the longest titles until the list has at most `most` bytes, or they can't be shorter.
+pub fn fit_titles(entries: &mut [Entry], most: usize) {
+    let mut longest = entries.iter().filter_map(|e| Some(e.title.as_ref()?.len())).max().unwrap_or(0);
+    while longest > 1 && write(entries).len() > most {
+        longest -= 1;
+        cut_titles(entries, longest);
+    }
+}
+
 /// The end of a [`write_with_room`] list. (Any other ends with a name's zero, or with its last entry.)
 const ROOM_MARK: &[u8; 4] = b"ROOM";
+
+/// What [`write_with_room`] adds for so many songs.
+pub fn room_bytes(songs: usize) -> usize {
+    songs + ROOM_MARK.len()
+}
 
 /// The list with the online waiting room's odds, one byte for each song, after its names: the game reads nothing there,
 /// and our plugin draws the room's song by them (training_room.cpp, `roomOdds`).
@@ -133,6 +165,32 @@ mod tests {
         assert_eq!(usize::from(u16_at(&bytes, 8).unwrap()), bytes.len());
         // Each name once.
         assert_eq!(bytes.len(), 12 + 3 * 16 + "Battlefield\0DK/Fear Factory\0".len());
+    }
+
+    #[test]
+    fn the_longest_titles_are_cut_to_what_fits() {
+        let of = |titles: &[&str]| titles.iter().map(|t| Entry { title: Some(t.to_string()), ..Default::default() }).collect::<Vec<_>>();
+        let titles = |l: &[Entry]| l.iter().map(|e| e.title.clone().unwrap()).collect::<Vec<_>>();
+        let mut list = of(&["Short", "Fear Factory", "Jungle Japes"]);
+        let all = write(&list).len();
+        fit_titles(&mut list, all);
+        assert_eq!(titles(&list), ["Short", "Fear Factory", "Jungle Japes"]);
+        fit_titles(&mut list, all - 9);
+        assert_eq!(titles(&list), ["Short", "Fear Fa", "Jungle"]);
+        assert!(write(&list).len() <= all - 9);
+        // One that is a file's name takes no room.
+        list.push(Entry { file: Some("A/Song".into()), title: Some("A/Song".into()), ..Default::default() });
+        cut_titles(&mut list, 2);
+        assert_eq!(titles(&list), ["Sh", "Fe", "Ju", "A/Song"]);
+        // A character is cut whole, and one always stays.
+        let mut list = of(&["\u{30bc}\u{30eb}\u{30c0}", "AB"]);
+        cut_titles(&mut list, 5);
+        assert_eq!(titles(&list), ["\u{30bc}", "AB"]);
+        fit_titles(&mut list, 0);
+        assert_eq!(titles(&list), ["\u{30bc}", "A"]);
+        let mut list = of(&["\u{3000}\u{30bc}"]);
+        cut_titles(&mut list, 1);
+        assert_eq!(titles(&list), ["\u{3000}"]);
     }
 
     #[test]

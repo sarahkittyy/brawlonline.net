@@ -270,9 +270,10 @@ impl Music {
             })
             .collect();
         files.sort();
-        // (The same changes gave other lists while these could be longer, and before the waiting room had its own.)
+        // (The same changes gave other lists while these could be longer, before the waiting room had its own, and while
+        // the songs had long file names.)
         if !files.is_empty() {
-            files.push(format!("most {MAX_BYTES}, room"));
+            files.push(format!("most {MAX_BYTES}, room, short"));
         }
         files.join(",")
     }

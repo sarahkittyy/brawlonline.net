@@ -145,7 +145,7 @@ def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gp
     log = game_output(inst)   # (all of it: only the match's stage has the song)
     c.screenshot(str(tmp_path / "match.png"))
     inst.stop()
-    assert f"bo/{song}" in _streams(log), _streams(log)
+    assert f"bo/{song[:6]}" in _streams(log), _streams(log)
     heard = _heard(dump, a, b)
     # Each tone by itself, in order; the fighters' few sounds between them don't count.
     near = [min(TONES, key=lambda t: abs(t - hz)) for hz in heard if min(abs(t - hz) for t in TONES) <= 6]
@@ -170,7 +170,7 @@ def test_a_list_too_long_leaves_the_fighters_commands_alone(dolphin: Callable[..
     if PLUGIN.exists():
         patch_sd.patch_image(card, [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
     t = np.arange(RATE) / RATE
-    waves = [_wav(tmp_path / f"{i:02} A song with a name.wav", 0.4 * np.sin(2 * np.pi * (300 + 10 * i) * t)) for i in range(56)]
+    waves = [_wav(tmp_path / f"{i:03} A song with a name.wav", 0.4 * np.sin(2 * np.pi * (300 + 5 * i) * t)) for i in range(130)]
     setup = (user_data, inst.user_dir / "Online", "offline", ("pplus", "Project+"), card)
     got = music_setup(*setup, *(f"import:{w}" for w in waves), {"op": "add", "lists": ["Battlefield"], "key": "c:$1"})
     # As a launcher that let more on the list wrote it.
@@ -222,7 +222,7 @@ def test_a_list_too_long_leaves_the_fighters_commands_alone(dolphin: Callable[..
     print("wavedashes", seen, "longest landing", longest)
     c.screenshot(str(tmp_path / "match.png"))
     inst.stop()
-    assert whole and count > 40
+    assert whole and count > 100   # (their titles cut, bug #1037)
     assert longest < 30, seen
 
 
@@ -276,7 +276,7 @@ def test_only_the_owner_hears_it_online(backend: OnlineBackend, dolphin: Callabl
     streams = [_streams(game_output(g.inst)) for g in (a, b)]
     for g in (a, b):
         g.c.mm_cancel()
-    assert f"bo/{songs[0]}" in streams[0] and not any(s.startswith("bo/") for s in streams[1]), streams
+    assert f"bo/{songs[0][:6]}" in streams[0] and not any(s.startswith("bo/") for s in streams[1]), streams
 
 
 @pytest.mark.server
@@ -310,9 +310,10 @@ def test_the_waiting_room_plays_the_players_songs(backend: OnlineBackend, dolphi
     count = a.c.read_u32(0x8053F204)
     odds = [a.c.read_mem(0x8053F20C + 16 * i + 7, 1)[0] for i in range(count)]
     a.shot("waiting-room")
+    scene = a.scene()   # (the cancel leaves the room)
     a.c.mm_cancel()
     print("room", streams[-3:], "odds", odds)
-    assert a.scene() == "scMelee" and streams[-1] in {f"bo/{s}" for s in songs}, streams
+    assert scene == "scMelee" and streams[-1] in {f"bo/{s[:6]}" for s in songs}, streams
     assert odds == [40] * 7 + [0, 0]   # a match on Training Room has its own seven
 
 
@@ -334,7 +335,7 @@ def test_an_own_song_on_a_mod(dolphin: Callable[..., DolphinInstance], gpu_backe
     c.wait_state("running", timeout=120)
     B.wait_scene(c, [B.Scene.MAIN_MENU, B.Scene.CSS], 60 * 90)
     t0 = time.monotonic()
-    want = f"bo/{got['songs'][0][0]}"
+    want = f"bo/{got['songs'][0][0][:6]}"
     while want not in _streams(game_output(inst)) and time.monotonic() - t0 < 20:
         B.step(c, 30)
     assert want in _streams(game_output(inst)), _streams(game_output(inst))
