@@ -347,7 +347,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             <InstallList
               installed={installed}
               busy={busy}
-              isFull={(which) => turnOn(which, skins, PPLUS.id) === "no"}
+              library={skins}
               onOpen={(item) => setDetail({ listing: item })}
               onInstall={(item) => install(item)}
               onToggle={(which, on) => toggle(PPLUS.id, which, on)}

@@ -7,7 +7,7 @@ import type { BrawlBuild, LibrarySkin, SkinPictures } from "@skins/types";
 import { skinOnline, skinUsable } from "@skins/types";
 import { useState } from "react";
 
-import { hasFighter, isOn, PPLUS, turnOn } from "./builds";
+import { hasFighter, isAtLimit, isOn, PPLUS, turnOn } from "./builds";
 import { WithCopyLink } from "./copy_link";
 import { Author, ModName } from "./credit";
 import { DetailFrame } from "./detail_frame";
@@ -158,6 +158,7 @@ export const SkinDetails = ({
                     name={name}
                     on={isOn(skin, id)}
                     disabled={turnOn([skin], skins, id) === "no"}
+                    atLimit={isAtLimit(skins, id)}
                     onToggle={(on) => onToggle(id, on)}
                   />
                 </div>

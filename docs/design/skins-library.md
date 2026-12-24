@@ -357,8 +357,10 @@ beside the tabs says "Only you and players with the same skin see it."
   - Until a picture is ready, a spinner shows. If none can be made, the skin's own portrait shows, or the
     fighter's icon.
   - Under the list, `skins_on.tsx` counts the skins that are on in the game against the 64 it can have. At 64 the
-    switches that are off are disabled, on every tab. A mod's switch in Install turns on all of its skins, so it
-    is disabled when they don't all fit, in the game or on their fighter (`builds.ts turnOn`).
+    switches that are off are disabled, on every tab, and say why in a tooltip. A mod's switch in Install turns on
+    all of its skins, so it is disabled when they don't all fit, in the game or on their fighter (`builds.ts turnOn`).
+    When some of a mod's or a pack's skins are on and the rest don't fit, its switch is on, and turns them off
+    (`switchOf`; bug report #1012).
 - **Textures** (`texture_packs.tsx`, skins.md §4): the HD textures and the player's own packs, each with a
   switch, its size and Remove.
 - **A page of its own** (`detail_frame.tsx`) opens over the list, which keeps its place; the arrow or Escape goes

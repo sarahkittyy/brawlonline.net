@@ -6,7 +6,7 @@ import type { LibrarySkin } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 
-import { isOn, switchOf, turnOn } from "./builds";
+import { isAtLimit, isOn, switchOf } from "./builds";
 import type { SkinsPictures } from "./downloaded";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
 import type { SkinPack } from "./packs";
@@ -55,7 +55,7 @@ export const PackItem = ({
 }: Props) => {
   const usable = pack.skins.filter(skinUsable);
   const on = noFighter ? 0 : usable.filter((s) => isOn(s, build)).length;
-  const all = switchOf(usable, build, room);
+  const all = switchOf(usable, skins, build, room);
   const removeButton = (
     <Tooltip title={Messages.remove()}>
       <IconButton size="small" className={styles.remove} aria-label={Messages.remove()} onClick={onRemove}>
@@ -107,7 +107,8 @@ export const PackItem = ({
           <SkinSwitch
             name={pack.name}
             on={!noFighter && all.on}
-            disabled={noFighter || all.full || turnOn(usable, skins, build) === "no"}
+            disabled={noFighter || all.full}
+            atLimit={!noFighter && isAtLimit(skins, build)}
             onToggle={(next) => onToggle(usable, next)}
           />
         )}

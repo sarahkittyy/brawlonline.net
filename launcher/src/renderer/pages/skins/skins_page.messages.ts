@@ -79,4 +79,6 @@ export const SkinsPageMessages = {
   // New (card 2407): the button that copies a link to a mod's page.
   copy: () => "Copy",
   copied: () => "Copied!",
+  // Reused: what turning on one more than a game can have answers (library.rs TOO_MANY_ON).
+  skinsAreOn: (count: number) => `${count} skins are on.`,
 };

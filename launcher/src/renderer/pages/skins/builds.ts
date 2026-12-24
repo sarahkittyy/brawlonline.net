@@ -13,6 +13,9 @@ export const isOn = (skin: LibrarySkin, build: string) =>
 
 export const skinsOn = (skins: Iterable<LibrarySkin>, build: string) => [...skins].filter((s) => isOn(s, build)).length;
 
+/** The build has as many skins on as a game can have. */
+export const isAtLimit = (skins: Iterable<LibrarySkin>, build: string) => skinsOn(skins, build) >= MAX_SKINS_ON;
+
 /** The fighter's skins that are extra costumes in Project+. */
 export const extrasOf = (skins: Iterable<LibrarySkin>, kind: number) =>
   [...skins].filter((s) => s.kind === kind && s.enabled && s.replaces?.[PPLUS.id] === undefined);
@@ -36,12 +39,17 @@ export const roomFor = (
 };
 
 /**
- * The switch of several skins: on when as many of them are as there is room for (then it turns them off), and `full`
- * when none of those that are off fits.
+ * The switch of several skins. `full`: those that are off can't be turned on (`turnOn`, or no costume is left for any of
+ * them). It is on when all of them are, or as many as can be: then it turns them off.
  */
-export const switchOf = (which: LibrarySkin[], build: string, room: (skin: LibrarySkin) => number | undefined) => {
+export const switchOf = (
+  which: LibrarySkin[],
+  skins: LibrarySkin[],
+  build: string,
+  room: (skin: LibrarySkin) => number | undefined = () => undefined,
+) => {
   const off = which.filter((s) => !isOn(s, build));
-  const full = off.every((s) => room(s) === 0);
+  const full = off.every((s) => room(s) === 0) || turnOn(which, skins, build) === "no";
   return { on: full && off.length < which.length, full };
 };
 

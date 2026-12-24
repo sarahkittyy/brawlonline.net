@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchText } from "@/lib/hooks/use_search_text";
 
+import { isAtLimit, PPLUS, switchOf } from "./builds";
 import { CoverShots } from "./cover_shots";
 import { FighterIcon, FighterPicker } from "./fighter";
 import { InstallButton } from "./install_button";
@@ -32,8 +33,8 @@ type ListProps = {
   installed: Map<string, LibrarySkin[]>;
   /** The entries being installed (`sourceKey`). */
   busy: ReadonlySet<string>;
-  /** Whether there is no room for these to be on. */
-  isFull: (skins: LibrarySkin[]) => boolean;
+  /** All of the library: what is on leaves room for the rest, or not. */
+  library: LibrarySkin[];
   onOpen: (item: ListingItem) => void;
   onInstall: (item: ListingItem) => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
@@ -44,7 +45,7 @@ type ListProps = {
  * GameBanana's skins to install: a fighter's or every fighter's, by name, the next page fetched as the
  * list's end comes near.
  */
-export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onToggle, onError }: ListProps) => {
+export const InstallList = ({ installed, busy, library, onOpen, onInstall, onToggle, onError }: ListProps) => {
   const { kind, search, sort, verifiedOnly, age, featured, hideInstalled, hideMature, show } = useSkinsView();
   const filters = { age, featured, hideInstalled, hideMature };
   const query = useSearchText(search);
@@ -139,7 +140,7 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
                 badge={kind === null}
                 skins={installed.get(key)}
                 busy={busy.has(key)}
-                isFull={isFull}
+                library={library}
                 onOpen={() => onOpen(item)}
                 onInstall={() => onInstall(item)}
                 onToggle={onToggle}
@@ -236,14 +237,15 @@ type CardProps = {
   /** The library's skins of it, once installed. */
   skins?: LibrarySkin[];
   busy: boolean;
-  isFull: (skins: LibrarySkin[]) => boolean;
+  library: LibrarySkin[];
   onOpen: () => void;
   onInstall: () => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
 };
 
-const ListingCard = ({ item, sort, badge, skins, busy, isFull, onOpen, onInstall, onToggle }: CardProps) => {
+const ListingCard = ({ item, sort, badge, skins, busy, library, onOpen, onInstall, onToggle }: CardProps) => {
   const usable = skins?.filter(skinUsable) ?? [];
+  const all = switchOf(usable, library, PPLUS.id);
   const offline = item.checked === "offline";
   return (
     <div className={styles.card} data-testid="listing-item">
@@ -289,8 +291,9 @@ const ListingCard = ({ item, sort, badge, skins, busy, isFull, onOpen, onInstall
                 {usable.length > 0 ? (
                   <SkinSwitch
                     name={item.name}
-                    on={usable.every((s) => s.enabled)}
-                    disabled={isFull(usable)}
+                    on={all.on}
+                    disabled={all.full}
+                    atLimit={isAtLimit(library, PPLUS.id)}
                     onToggle={(on) => onToggle(usable, on)}
                   />
                 ) : (

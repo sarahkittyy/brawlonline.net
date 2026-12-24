@@ -16,7 +16,7 @@ import { useCallback, useMemo } from "react";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
 import { BuildSelect } from "./build_select";
-import { hasFighter, isOn, PPLUS, roomFor, turnOn } from "./builds";
+import { hasFighter, isAtLimit, isOn, PPLUS, roomFor, turnOn } from "./builds";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { GenerateArt } from "./generate_art";
@@ -355,7 +355,15 @@ const SkinItem = ({
             />
           )}
         </span>
-        {ok && <SkinSwitch name={skin.name} on={on} disabled={noFighter || full} onToggle={onToggle} />}
+        {ok && (
+          <SkinSwitch
+            name={skin.name}
+            on={on}
+            disabled={noFighter || full}
+            atLimit={!noFighter && isAtLimit(skins, build)}
+            onToggle={onToggle}
+          />
+        )}
       </span>
     </div>
   );

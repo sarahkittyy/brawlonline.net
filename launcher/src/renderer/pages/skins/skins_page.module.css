@@ -501,6 +501,10 @@
 }
 
 /* How many skins are on in the game, under the list. */
+.switch {
+  display: inline-flex;
+}
+
 .skinsOn {
   flex: none;
   display: flex;
