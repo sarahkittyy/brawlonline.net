@@ -142,13 +142,14 @@ done < <(find "$app" -type f)
 # Sarah's Mac crashed Dolphin at start on macOS 26 (bug report #366). futimens (macOS 10.13) is
 # weak in mGBA but on every macOS we support. _availability_version_check is compiler-rt's for
 # @available / __builtin_available checks (there are some below macOS 12): when it is missing it
-# reads SystemVersion.plist instead.
+# reads SystemVersion.plist instead. _dispatch_once_f, weak from Namespace's Xcode, has been in
+# libSystem since macOS 10.6 (EmissaryRecomp's release-macos.sh allows it too).
 for exe in "$app/Contents/MacOS/"*; do
   while IFS= read -r sym; do
     echo "::error::${exe#"$app/"} weakly imports $sym from libSystem: it is newer than macOS $min_macos"
     bad=1
   done < <(nm -m "$exe" | awk '/\(undefined\) weak external/ && /\(from libSystem\)/ { print $(NF - 2) }' |
-      grep -vxE '_futimens|__availability_version_check')
+      grep -vxE '_futimens|__availability_version_check|_dispatch_once_f')
 done
 [ "$bad" = 0 ] || exit 1
 
