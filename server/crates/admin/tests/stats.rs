@@ -40,6 +40,7 @@ async fn search_in(
         requeue: false,
         game: game.to_string(),
         ladder: game.to_string(),
+        area: "",
     };
     db::record_queue_search(pool, &r).await.unwrap();
     sqlx::query(
@@ -129,10 +130,20 @@ async fn counts_and_estimated_waits() {
     cache.refresh(&pool).await.unwrap();
     let at = |h: u32| {
         use chrono::TimeZone;
-        cache.now(chrono::Utc.with_ymd_and_hms(2026, 11, 14, h, 30, 0).unwrap()).unwrap()
+        cache.now(&uuid::Uuid::nil(), chrono::Utc.with_ymd_and_hms(2026, 11, 14, h, 30, 0).unwrap()).unwrap()
     };
     assert_eq!(at(3), common::rooms::QueueEta { unranked: Some(30), ranked: None });
     assert_eq!(at(4), common::rooms::QueueEta { unranked: None, ranked: None });
+
+    // A player's area is their newest search's that has one, and their older searches count for it.
+    for (area, id) in [("eu", "min"), ("oceania", "max")] {
+        let q = format!(
+            "UPDATE queue_searches SET area = $1 WHERE id = (SELECT {id}(id) FROM queue_searches WHERE uid = $2)"
+        );
+        sqlx::query(&q).bind(area).bind(retry).execute(&pool).await.unwrap();
+    }
+    let areas = accounts::queue_stats::player_areas(&pool, 14).await.unwrap();
+    assert_eq!(areas, [(retry, "oceania".to_string())].into());
 
     // mm not answering: the estimates still come.
     let (ok, text) = run(&url, &["stats", "--offset", "1", "--mm-status-url", "http://127.0.0.1:9/status"]).await;

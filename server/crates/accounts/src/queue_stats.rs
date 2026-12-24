@@ -3,6 +3,12 @@
 //! tickets are joined into searches, and each UTC hour of the day gets the wait by which half of
 //! its searches were matched, with the searches given up counted as still waiting when they
 //! stopped. Each game's searches are its own (`queue_searches.game`): the ETA is Project+'s.
+//!
+//! The ETA is that of the player's own part of the world (`queue_searches.area`, bug report #1023):
+//! most of the searches are North America's, matched in 10 seconds, while in the same two weeks
+//! Europe waited 30 seconds and Australia 5 minutes, all of them shown North America's number.
+
+use std::collections::HashMap;
 
 use chrono::Duration;
 use sqlx::PgPool;
@@ -19,6 +25,7 @@ pub const TWOS_REQUEUE_JOIN_SECS: f64 = 180.0;
 /// One search as `stats` counts it: from its first ticket to the end of its last.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueueSearch {
+    pub uid: uuid::Uuid,
     /// `unranked`, `ranked` or `twos`.
     pub mode: String,
     pub started: chrono::DateTime<chrono::Utc>,
@@ -52,6 +59,7 @@ pub fn join_queue_searches(mut rows: Vec<QueueSearchRow>) -> Vec<QueueSearch> {
             _ => started,
         };
         out.push(QueueSearch {
+            uid,
             mode: mode.clone(),
             started: first,
             waited: (ended - first).num_milliseconds() as f64 / 1000.0,
@@ -74,6 +82,20 @@ pub async fn queue_searches(pool: &PgPool, days: i64, game: &str) -> anyhow::Res
     .fetch_all(pool)
     .await?;
     Ok(join_queue_searches(rows))
+}
+
+/// Each player's area: that of their newest search of the last `days` that has one, in any game and
+/// mode. All their searches count for it, those from before mm wrote areas too.
+pub async fn player_areas(pool: &PgPool, days: i64) -> anyhow::Result<HashMap<uuid::Uuid, String>> {
+    let rows: Vec<(uuid::Uuid, String)> = sqlx::query_as(
+        "SELECT DISTINCT ON (uid) uid, area FROM queue_searches
+          WHERE ended_at > now() - make_interval(days => $1::int) AND area <> ''
+          ORDER BY uid, ended_at DESC",
+    )
+    .bind(days as i32)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().collect())
 }
 
 /// Each game's searches of the last `days` (tickets joined into searches), by its Ranked ladder
@@ -151,6 +173,9 @@ pub fn hourly_waits(searches: &[QueueSearch], mode: &str) -> Vec<HourWait> {
 pub const MIN_SEARCHES: usize = 5;
 /// The launcher's ETA says "10+ min" from this wait on (`queueEta` null), in seconds.
 pub const ETA_MAX_SECS: f64 = 600.0;
+/// An area's hour with fewer searches than this takes the hours around it in too
+/// ([`EtaTable::of_area`]): a median of a handful jumps between 1 and 9 minutes from hour to hour.
+pub const AREA_MIN_SEARCHES: usize = 30;
 /// The days `queueEta` reads (`stats`' default).
 pub const ETA_DAYS: i64 = 14;
 /// How often accounts reads the searches again for `queueEta`.
@@ -159,11 +184,11 @@ pub const ETA_EVERY: std::time::Duration = std::time::Duration::from_secs(600);
 /// An hour's ETA in whole seconds, as `stats` prints its ETA column (cut to the second): `None`
 /// ("10+ min") when most of its searches gave up (`stats`' "never"), the median is
 /// [`ETA_MAX_SECS`] or more, or the hour had under [`MIN_SEARCHES`] searches.
-pub fn hour_eta(w: &HourWait) -> Option<u32> {
-    if w.searches < MIN_SEARCHES {
+pub fn hour_eta(searches: usize, median: Option<f64>) -> Option<u32> {
+    if searches < MIN_SEARCHES {
         return None;
     }
-    w.median.filter(|&s| s < ETA_MAX_SECS).map(|s| s as u32)
+    median.filter(|&s| s < ETA_MAX_SECS).map(|s| s as u32)
 }
 
 /// Unranked's and Ranked's ETA for every UTC hour of the day ([`hour_eta`]).
@@ -178,9 +203,35 @@ impl EtaTable {
         let hours = |mode: &str| {
             let mut v = [None; 24];
             for (h, w) in hourly_waits(searches, mode).iter().enumerate() {
-                v[h] = hour_eta(w);
+                v[h] = hour_eta(w.searches, w.median);
             }
             v
+        };
+        EtaTable { unranked: hours("unranked"), ranked: hours("ranked") }
+    }
+
+    /// The table of one area's searches: an hour with under [`AREA_MIN_SEARCHES`] is read together
+    /// with the hour before and after it, then two, and so on up to the whole day.
+    pub fn of_area(searches: &[QueueSearch]) -> EtaTable {
+        use chrono::Timelike;
+        let hours = |mode: &str| {
+            let mut by_hour: [Vec<(f64, bool)>; 24] = Default::default();
+            for s in searches.iter().filter(|s| s.mode == mode) {
+                by_hour[s.started.hour() as usize % 24].push((s.waited, s.matched));
+            }
+            std::array::from_fn(|h| {
+                let mut s = by_hour[h].clone();
+                for d in 1..=12 {
+                    if s.len() >= AREA_MIN_SEARCHES {
+                        break;
+                    }
+                    s.extend(&by_hour[(h + d) % 24]);
+                    if d < 12 {
+                        s.extend(&by_hour[(h + 24 - d) % 24]);
+                    }
+                }
+                hour_eta(s.len(), wait_quantile(&s, 0.5))
+            })
         };
         EtaTable { unranked: hours("unranked"), ranked: hours("ranked") }
     }
@@ -193,28 +244,60 @@ impl EtaTable {
     }
 }
 
-/// accounts' [`EtaTable`] of the last [`ETA_DAYS`], read again every [`ETA_EVERY`] by
+/// Everyone's [`EtaTable`], each area's, and which area each player is in ([`player_areas`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct EtaTables {
+    pub all: EtaTable,
+    pub areas: HashMap<String, EtaTable>,
+    pub players: HashMap<uuid::Uuid, String>,
+}
+
+impl EtaTables {
+    pub fn of(searches: &[QueueSearch], players: HashMap<uuid::Uuid, String>) -> EtaTables {
+        let mut by_area: HashMap<&str, Vec<QueueSearch>> = HashMap::new();
+        for s in searches {
+            if let Some(area) = players.get(&s.uid) {
+                by_area.entry(area).or_default().push(s.clone());
+            }
+        }
+        let areas = by_area.into_iter().map(|(a, s)| (a.to_string(), EtaTable::of_area(&s))).collect();
+        EtaTables { all: EtaTable::of(searches), areas, players }
+    }
+
+    /// The ETA of `uid` in the UTC hour `now` is in: their area's; everyone's for a player whose
+    /// area is not known (no search in the last [`ETA_DAYS`] that mm could place).
+    pub fn at(&self, uid: &uuid::Uuid, now: chrono::DateTime<chrono::Utc>) -> common::rooms::QueueEta {
+        match self.players.get(uid) {
+            // An area without one search of Project+: nothing to tell from, "10+ min".
+            Some(area) => self.areas.get(area).map(|t| t.at(now)).unwrap_or_default(),
+            None => self.all.at(now),
+        }
+    }
+}
+
+/// accounts' [`EtaTables`] of the last [`ETA_DAYS`], read again every [`ETA_EVERY`] by
 /// [`eta_watcher`], never by a request: `GET /v1/rooms` only picks the current hour from it.
 #[derive(Default)]
 pub struct EtaCache {
-    table: std::sync::RwLock<Option<EtaTable>>,
+    tables: std::sync::RwLock<Option<EtaTables>>,
 }
 
 impl EtaCache {
-    /// The current hour's ETA; `None` until the searches were first read.
-    pub fn now(&self, now: chrono::DateTime<chrono::Utc>) -> Option<common::rooms::QueueEta> {
-        self.table.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|t| t.at(now))
+    /// The current hour's ETA for the player `uid`; `None` until the searches were first read.
+    pub fn now(&self, uid: &uuid::Uuid, now: chrono::DateTime<chrono::Utc>) -> Option<common::rooms::QueueEta> {
+        self.tables.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|t| t.at(uid, now))
     }
 
-    pub fn set(&self, table: EtaTable) {
-        *self.table.write().unwrap_or_else(|e| e.into_inner()) = Some(table);
+    pub fn set(&self, tables: EtaTables) {
+        *self.tables.write().unwrap_or_else(|e| e.into_inner()) = Some(tables);
     }
 
     /// Reads the searches and replaces the table: Project+'s alone, so the few and long searches
     /// of the other games do not move its ETA.
     pub async fn refresh(&self, pool: &PgPool) -> anyhow::Result<()> {
         let searches = queue_searches(pool, ETA_DAYS, "").await?;
-        self.set(EtaTable::of(&searches));
+        let players = player_areas(pool, ETA_DAYS).await?;
+        self.set(EtaTables::of(&searches, players));
         Ok(())
     }
 }
@@ -235,6 +318,9 @@ pub async fn eta_watcher(pool: PgPool, cache: std::sync::Arc<EtaCache>) {
 mod queue_tests {
     use super::*;
     use chrono::{TimeZone, Utc};
+
+    /// A player no area is known of.
+    const ANYONE: uuid::Uuid = uuid::Uuid::nil();
 
     fn at(secs: i64) -> chrono::DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 11, 9, 20, 0, 0).unwrap() + Duration::seconds(secs)
@@ -294,6 +380,7 @@ mod queue_tests {
     fn the_eta_is_the_hours_median_unless_most_gave_up_or_it_is_long_or_few() {
         let hour = |h: u32, secs: i64| Utc.with_ymd_and_hms(2026, 11, 9, h, 0, 0).unwrap() + Duration::seconds(secs);
         let search = |mode: &str, h: u32, waited: f64, matched: bool| QueueSearch {
+            uid: ANYONE,
             mode: mode.into(),
             started: hour(h, 0),
             waited,
@@ -327,8 +414,50 @@ mod queue_tests {
         assert_eq!(serde_json::to_value(at(21)).unwrap(), serde_json::json!({"unranked": 30, "ranked": null}));
 
         let cache = EtaCache::default();
-        assert_eq!(cache.now(hour(21, 0)), None, "not read yet");
-        cache.set(t);
-        assert_eq!(cache.now(hour(21, 0)).unwrap().unranked, Some(30));
+        assert_eq!(cache.now(&ANYONE, hour(21, 0)), None, "not read yet");
+        cache.set(EtaTables::of(&s, HashMap::new()));
+        assert_eq!(cache.now(&ANYONE, hour(21, 0)).unwrap().unranked, Some(30));
+    }
+
+    #[test]
+    fn each_player_gets_the_eta_of_their_own_area() {
+        let hour = |h: u32| Utc.with_ymd_and_hms(2026, 12, 24, h, 0, 0).unwrap();
+        let [na, sydney, perth, lagos, new] = [1, 2, 3, 4, 5].map(uuid::Uuid::from_u128);
+        let search = |uid, mode: &str, h, waited, matched| QueueSearch {
+            uid,
+            mode: mode.into(),
+            started: hour(h),
+            waited,
+            matched,
+        };
+        let mut s = Vec::new();
+        for i in 0..200 {
+            s.push(search(na, "unranked", 8, 5.0 + f64::from(i % 10), true));
+            s.push(search(na, "ranked", 8, 5.0 + f64::from(i % 10), true));
+        }
+        // Oceania at 08: 30 searches of 5 minutes, enough for the hour alone.
+        for i in 0..30 {
+            s.push(search(if i % 2 == 0 { sydney } else { perth }, "unranked", 8, 300.0, true));
+        }
+        // At 20 only 4, of 10 s: read with the hours around until there are 30.
+        for _ in 0..4 {
+            s.push(search(perth, "unranked", 20, 10.0, true));
+        }
+        // In Ranked most of them gave up.
+        for i in 0..9 {
+            s.push(search(sydney, "ranked", 8, 200.0, i < 2));
+        }
+        let areas = [(na, "na"), (sydney, "oceania"), (perth, "oceania"), (lagos, "africa")];
+        let t = EtaTables::of(&s, areas.map(|(u, a)| (u, a.to_string())).into());
+        assert_eq!(t.at(&na, hour(8)), common::rooms::QueueEta { unranked: Some(9), ranked: Some(9) });
+        for player in [sydney, perth] {
+            assert_eq!(t.at(&player, hour(8)), common::rooms::QueueEta { unranked: Some(300), ranked: None });
+            assert_eq!(t.at(&player, hour(20)).unranked, Some(300));
+        }
+        // Nobody of the area has searched in Project+: "10+ min", not North America's.
+        assert_eq!(t.at(&lagos, hour(8)), common::rooms::QueueEta::default());
+        // Never searched: everyone's.
+        assert_eq!(t.at(&new, hour(8)), t.all.at(hour(8)));
+        assert!(t.at(&new, hour(8)).unranked.unwrap() < 20);
     }
 }

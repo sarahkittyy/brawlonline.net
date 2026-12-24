@@ -206,9 +206,10 @@ async fn with_flags(pool: &sqlx::PgPool, mut s: MmStatus) -> sqlx::Result<MmStat
 
 /// `GET /v1/rooms`: `{online, rooms: [{code, host, players, openSlots, mode, status, names,
 /// countries, mains, joinable, name}], queues, playing, queueEta, updatedAt, yourRoom}`.
-/// `queueEta` is the current hour's from [`crate::queue_stats::EtaCache`] (absent until accounts
-/// first read the searches). Session auth (the list names players); limited per
-/// account ([`common::ratelimit::ROOMS_WINDOWS`]). 503 `mm_unavailable` when mm does not answer.
+/// `queueEta` is the current hour's of the caller's part of the world, from
+/// [`crate::queue_stats::EtaCache`] (absent until accounts first read the
+/// searches). Session auth (the list names players); limited per account
+/// ([`common::ratelimit::ROOMS_WINDOWS`]). 503 `mm_unavailable` when mm does not answer.
 /// `yourRoom`: the room the caller is in, P+ or Brawl Mods, private ones too (their launcher pins
 /// it and lets its host name it).
 pub async fn rooms(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<MmStatus>> {
@@ -239,7 +240,7 @@ pub async fn rooms(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
                 );
             }
             rooms.extend(s.rooms.iter().cloned());
-            Ok(Json(public_view(s, rooms, your_room, state.queue_eta.now(chrono::Utc::now()))))
+            Ok(Json(public_view(s, rooms, your_room, state.queue_eta.now(&user.uid, chrono::Utc::now()))))
         }
         Err(e) => {
             tracing::warn!("mm status unavailable: {e}");
@@ -278,7 +279,7 @@ fn public_view(
 
 /// The room list feed (`crate::feeds`), with mm's latest snapshot: `GET /v1/rooms`' answer as everyone gets it plus
 /// `liveGames` (the live games' count, Spectate's sidebar badge), and as each launcher's own part `friendRooms` (the
-/// friends-only rooms it may see, which go before `rooms`) and `yourRoom`.
+/// friends-only rooms it may see, which go before `rooms`), `yourRoom` and `queueEta` (its area's).
 pub async fn feed(state: &AppState) -> anyhow::Result<()> {
     let s = state.mm_status.get_with_flags(&state.pool).await?;
     // A friends-only room is seen by its players and their friends (friendships go both ways).
@@ -304,7 +305,8 @@ pub async fn feed(state: &AppState) -> anyhow::Result<()> {
     }
     let live_games = s.live.iter().filter(|e| crate::live::watchable(e, Some(1))).count();
     let rooms = s.rooms.clone();
-    let view = public_view(s, rooms, None, state.queue_eta.now(chrono::Utc::now()));
+    let now = chrono::Utc::now();
+    let view = public_view(s, rooms, None, None);
     let serde_json::Value::Object(mut shared) = serde_json::to_value(&view)? else {
         anyhow::bail!("the room list is not an object");
     };
@@ -318,6 +320,9 @@ pub async fn feed(state: &AppState) -> anyhow::Result<()> {
         }
         if let Some(y) = yours.get(uid) {
             m.insert("yourRoom".into(), serde_json::to_value(y).unwrap_or_default());
+        }
+        if let Some(eta) = uuid::Uuid::parse_str(uid).ok().and_then(|u| state.queue_eta.now(&u, now)) {
+            m.insert("queueEta".into(), serde_json::to_value(eta).unwrap_or_default());
         }
         m
     };

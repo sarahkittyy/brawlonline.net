@@ -237,6 +237,7 @@ async fn mm_queries_work_as_pp_mm() {
         requeue: false,
         game: "cobalt-1.34".into(),
         ladder: "cobalt".into(),
+        area: "na",
     };
     db::record_queue_search(&pool, &search).await.unwrap();
     let err = sqlx::query("SELECT waited_ms FROM queue_searches").execute(&pool).await.unwrap_err();

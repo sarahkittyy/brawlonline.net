@@ -979,6 +979,7 @@ fn search_ended(now: Instant, w: &Waiting, matched: bool) -> Option<Output> {
             requeue: w.requeue,
             game: w.game.clone(),
             ladder: w.ladder.clone(),
+            area: w.loc.map_or("", Loc::area),
         })
     })
 }

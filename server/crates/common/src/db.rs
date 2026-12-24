@@ -517,13 +517,15 @@ pub struct QueueSearchRecord {
     pub game: String,
     /// Its Ranked ladder, as `mm_matches.ladder` (the same across a mod's releases): empty for P+.
     pub ladder: String,
+    /// The part of the world the ticket came from (mm's `Loc::area`): empty when not known.
+    pub area: &'static str,
 }
 
 /// Stored with the time it is written as its end (`ended_at`), a few milliseconds after it ended.
 pub async fn record_queue_search(pool: &sqlx::PgPool, r: &QueueSearchRecord) -> sqlx::Result<()> {
     sqlx::query(
-        "INSERT INTO queue_searches (uid, mode, waited_ms, matched, requeue, game, ladder)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        "INSERT INTO queue_searches (uid, mode, waited_ms, matched, requeue, game, ladder, area)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
     .bind(r.uid)
     .bind(r.mode)
@@ -532,6 +534,7 @@ pub async fn record_queue_search(pool: &sqlx::PgPool, r: &QueueSearchRecord) -> 
     .bind(r.requeue)
     .bind(&r.game)
     .bind(&r.ladder)
+    .bind(r.area)
     .execute(pool)
     .await?;
     Ok(())

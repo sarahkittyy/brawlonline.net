@@ -44,6 +44,25 @@ pub struct Loc {
     pub lon: f64,
 }
 
+impl Loc {
+    /// The part of the world a place is in, for the launcher's ETA (`queue_searches.area`): players
+    /// of one area have about the same opponents within the ping limit, so about the same wait.
+    /// Rough lines, not borders: Central America and the Caribbean are `na`, Turkey and Israel
+    /// `eu`, the Gulf and Africa `africa`, Hawaii `na`.
+    pub fn area(self) -> &'static str {
+        let Loc { lat, lon } = self;
+        match () {
+            // New Zealand's and Australia's side, and the Pacific islands past the date line.
+            _ if lat < -10.0 && !(-130.0..100.0).contains(&lon) => "oceania",
+            _ if lon < -30.0 && lat >= 13.0 => "na",
+            _ if lon < -30.0 => "sa",
+            _ if lon < 60.0 && lat >= 30.0 => "eu",
+            _ if lon < 60.0 => "africa",
+            _ => "asia",
+        }
+    }
+}
+
 /// Great-circle distance in kilometres (haversine).
 pub fn distance_km(a: Loc, b: Loc) -> f64 {
     let (la, lb) = (a.lat.to_radians(), b.lat.to_radians());
@@ -198,6 +217,20 @@ mod tests {
         assert_eq!(rtt(NEW_YORK, LONDON), 147.0);
         assert_eq!(rtt(LOS_ANGELES, SYDNEY), 254.0);
         assert_eq!(rtt(SYDNEY, LOS_ANGELES), rtt(LOS_ANGELES, SYDNEY));
+    }
+
+    #[test]
+    fn areas() {
+        let area = |lat, lon| Loc { lat, lon }.area();
+        for l in [NEW_YORK, LOS_ANGELES, Loc { lat: 19.43, lon: -99.13 }, Loc { lat: 21.31, lon: -157.86 }] {
+            assert_eq!(l.area(), "na", "{l:?}");
+        }
+        assert_eq!((area(-23.55, -46.63), area(4.71, -74.07)), ("sa", "sa"), "Sao Paulo, Bogota");
+        assert_eq!((LONDON.area(), area(64.15, -21.94), area(41.01, 28.98)), ("eu", "eu", "eu"));
+        assert_eq!((area(-26.2, 28.05), area(25.2, 55.27)), ("africa", "africa"), "Johannesburg, Dubai");
+        assert_eq!((area(35.68, 139.69), area(1.35, 103.82), area(-6.2, 106.85)), ("asia", "asia", "asia"));
+        assert_eq!((SYDNEY.area(), area(-31.95, 115.86)), ("oceania", "oceania"), "Sydney, Perth");
+        assert_eq!((area(-36.85, 174.76), area(-13.83, -171.77)), ("oceania", "oceania"), "Auckland, Apia");
     }
 
     fn a(s: &str) -> SocketAddr {

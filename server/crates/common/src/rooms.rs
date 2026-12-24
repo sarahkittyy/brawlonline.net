@@ -1274,8 +1274,9 @@ impl Default for RankedBand {
 }
 
 /// [`MmStatus::queue_eta`]: per queue, the median wait in seconds of the current UTC hour of the
-/// day over the last 14 days (`pp-admin stats`' ETA); `None` ("10+ min") when most searches that
-/// hour gave up, the median is 10 minutes or more, or the hour had under 5 searches.
+/// day over the last 14 days, of the searches from the player's part of the world (everyone's,
+/// `pp-admin stats`' ETA, while that is not known); `None` ("10+ min") when most of them gave up,
+/// the median is 10 minutes or more, or there are under 5.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueEta {
