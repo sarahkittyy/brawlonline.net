@@ -5,6 +5,7 @@ import { useCallback } from "react";
 
 import { isAtLimit, PPLUS, switchOf } from "./builds";
 import { CharacterViews } from "./character_views";
+import { ColumnsSlider, useSkinsColumns } from "./columns_slider";
 import { FighterIcon, FighterPicker } from "./fighter";
 import { InstallButton } from "./install_button";
 import { ListingBrowser, ListingCard } from "./listing_browser";
@@ -32,6 +33,7 @@ type ListProps = {
 export const InstallList = ({ installed, busy, library, onOpen, onInstall, onToggle, onError }: ListProps) => {
   const view = useSkinsView();
   const { kind, sort, show } = view;
+  const [columns, setColumns] = useSkinsColumns();
   const list = useCallback(
     (query: Omit<ListingQuery, "kind">, page: number) => window.launcher.skins.listing({ kind, ...query }, page),
     [kind],
@@ -47,6 +49,8 @@ export const InstallList = ({ installed, busy, library, onOpen, onInstall, onTog
           <FighterPicker value={kind} onChange={(k) => show({ kind: k })} />
         </>
       }
+      tools={<ColumnsSlider value={columns} onChange={setColumns} />}
+      columns={columns}
       picked={kind !== null}
       onClear={() => show({ kind: null })}
       installed={installed}
@@ -128,3 +132,4 @@ const SkinCard = ({ item, sort, badge, skins, busy, library, onOpen, onInstall, 
     </ListingCard>
   );
 };
+

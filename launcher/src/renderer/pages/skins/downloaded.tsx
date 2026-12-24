@@ -19,6 +19,7 @@ import { BuildSelect } from "./build_select";
 import { hasFighter, isAtLimit, isOn, PPLUS, roomFor, turnOn } from "./builds";
 import { CharacterViews } from "./character_views";
 import { ClearMenu } from "./clear_menu";
+import { ColumnsSlider, useSkinsColumns } from "./columns_slider";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { GenerateArt } from "./generate_art";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
@@ -97,6 +98,7 @@ export const Downloaded = ({
 }: Props) => {
   const { ownKind: kind, ownSearch: search, build, openPacks, reveal, show } = useSkinsView();
   const [view, setView] = useLocalStorage<View>("skins-view", "tiles");
+  const [columns, setColumns] = useSkinsColumns();
 
   const counts = useMemo(() => {
     const out = new Map<number, number>();
@@ -223,6 +225,7 @@ export const Downloaded = ({
           <GenerateArt listed={listed} art={art} />
           {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}
           <ClearMenu skins={skins} disk={disk} onRemove={onRemove} onClearCache={onClearCache} />
+          {view === "tiles" && <ColumnsSlider value={columns} onChange={setColumns} />}
           <div className={styles.seg}>
             <Tooltip title={Messages.tiles()}>
               <button
@@ -245,7 +248,6 @@ export const Downloaded = ({
               </button>
             </Tooltip>
           </div>
-        </div>
       </div>
       {listed.length === 0 ? (
         <div className={styles.empty} data-testid="skins-none">
@@ -259,7 +261,8 @@ export const Downloaded = ({
           key={view}
           sections={sections}
           minWidth={view === "tiles" ? TILE.minWidth : 0}
-          height={() => (view === "tiles" ? TILE.height : ROW.height)}
+          columns={view === "tiles" ? columns : undefined}
+          height={(width) => (view === "tiles" ? Math.max(TILE.height, Math.round(width * 0.8 + 52)) : ROW.height)}
           gap={view === "tiles" ? TILE.gap : ROW.gap}
           itemKey={lineKey}
           render={(line: PackLine) => ("pack" in line ? packItem(line.pack, line.open) : item(line.skin, line.of))}

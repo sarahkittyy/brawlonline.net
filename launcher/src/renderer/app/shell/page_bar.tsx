@@ -76,7 +76,7 @@ export const PageBar = ({ items }: { items: readonly NavItem[] }) => {
           <ToolsMenu openSettings={() => openSettings()} />
         ) : (
           <div className={styles.tools}>
-            <Tools openSettings={() => openSettings()} />
+            <Tools placement="top" openSettings={() => openSettings()} />
           </div>
         )}
         {currentUser ? (

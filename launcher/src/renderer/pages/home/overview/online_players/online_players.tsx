@@ -436,12 +436,14 @@ const OnlineRow = React.memo(function OnlineRow({
       )}
       <NameCell player={player} friend={friend} mark={!hasStockIcons} />
       <TwitchLiveMark stream={stream} className={styles.twitch} />
-      {player.country && (
-        <span className={styles.flag}>
-          <Flag code={player.country} height={12} title={countryName(player.country)} />
-        </span>
-      )}
-      <InviteButton player={player} className={player.country || stream ? styles.afterFlag : undefined} />
+      <span className={clsx(styles.flagSlot, stream && styles.afterFlag)}>
+        {player.country && (
+          <span className={styles.flag}>
+            <Flag code={player.country} height={12} title={countryName(player.country)} />
+          </span>
+        )}
+        <InviteButton player={player} className={styles.rowInvite} />
+      </span>
     </div>
   );
 });

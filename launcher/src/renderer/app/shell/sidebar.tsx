@@ -51,7 +51,7 @@ import { useServices } from "@/services";
 
 import logo from "./images/logo.png";
 import { QueueBox } from "./queue_box";
-import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
+import { clampWidth, ResizeEdge, SIDEBAR_SIZES, SIDEBAR_WIDTH_KEY } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
 import styles from "./sidebar.module.css";
 import { LauncherUpdateRing, SetupRing } from "./update_ring";
@@ -62,9 +62,6 @@ const isMac = window.launcher.bootstrap.isMac;
 /** Open, or folded to its icons; remembered on this computer. */
 type SidebarChoice = "open" | "folded";
 const SIDEBAR_KEY = "SIDEBAR";
-/** The open width, dragged on its right edge (resize_edge.tsx): the width it had before is the least. */
-const SIDEBAR_WIDTH_KEY = "SIDEBAR_WIDTH";
-const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61 };
 
 /** The spacer's least height between the pages and the bottom group (sidebar.module.css .spacer). */
 const SPACER_MIN = 12;
@@ -282,11 +279,11 @@ const useFoldedFit = (folded: boolean) => {
  * Settings, Theme Color, Report a bug, Discord, the bell and controller mode; in a column (folded, or the folded menu's
  * popup) the other way up, controller mode on top and Settings at the bottom.
  */
-export const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings: () => void }) => {
+export const Tools = ({ placement, openSettings }: { placement?: "right" | "top"; openSettings: () => void }) => {
   // Settings glows until Add-ons has been seen, the first step of EmissaryRecomp's hint (use_emissary_hint.ts).
   const settingsGlows = useEmissaryHintGlows();
   const tools = [
-    <Tooltip key="settings" title={HeaderMessages.settings()} placement={placement}>
+    <Tooltip key="settings" title={HeaderMessages.settings()} placement={placement} disableInteractive={true}>
       <IconButton
         aria-label={HeaderMessages.settings()}
         onClick={openSettings}
@@ -297,7 +294,7 @@ export const Tools = ({ placement, openSettings }: { placement?: "right"; openSe
     </Tooltip>,
     <ThemeColorButton key="theme" placement={placement} />,
     <BugReportButton key="bug" placement={placement} />,
-    <Tooltip key="discord" title={HeaderMessages.discord()} placement={placement}>
+    <Tooltip key="discord" title={HeaderMessages.discord()} placement={placement} disableInteractive={true}>
       <IconButton
         component="a"
         href={DISCORD_INVITE_URL}
@@ -575,10 +572,10 @@ export const LogoButton = ({ folded }: { folded: boolean }) => {
 };
 
 /** The bell: chat message and invite sounds on or off. */
-const SoundsToggle = ({ placement }: { placement?: "right" }) => {
+const SoundsToggle = ({ placement }: { placement?: "right" | "top" }) => {
   const [on, setOn] = useNotificationSounds();
   return (
-    <Tooltip title={HeaderMessages.toggleNotificationSounds()} placement={placement}>
+    <Tooltip title={HeaderMessages.toggleNotificationSounds()} placement={placement} disableInteractive={true}>
       <IconButton
         onClick={() => void setOn(!on)}
         aria-pressed={on}

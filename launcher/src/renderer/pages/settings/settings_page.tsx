@@ -11,10 +11,12 @@ import { clsx } from "clsx";
 import React from "react";
 import { useLocation } from "react-router-dom";
 
+import { clampWidth, ResizeEdge, SIDEBAR_SIZES, SIDEBAR_WIDTH_KEY } from "@/app/shell/resize_edge";
 import { WindowDragStrip } from "@/app/shell/window_drag_strip";
 import { BuildInfo } from "@/components/build_info/build_info";
 import hintStyles from "@/lib/emissary/emissary_hint.module.css";
 import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
+import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useTabMemory } from "@/lib/hooks/use_tab_memory";
@@ -99,6 +101,8 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
   const location = useLocation();
   const addonsGlows = useEmissaryHintGlows();
   const setLastTab = useTabMemory((s) => s.setLastTab);
+  const [storedSidebarWidth, setSidebarWidth] = useLocalStorage(SIDEBAR_WIDTH_KEY, SIDEBAR_SIZES.min);
+  const sidebarWidth = clampWidth(storedSidebarWidth, SIDEBAR_SIZES);
 
   const scrollBox = React.useRef<HTMLDivElement>(null);
   const searchInput = React.useRef<HTMLInputElement>(null);
@@ -281,7 +285,7 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
 
   return (
     <div className={clsx(styles.window, isMac && styles.mac, "ppoPageEnter")}>
-      <nav className={styles.side} id="settings-view">
+      <nav className={styles.side} style={{ width: sidebarWidth }} id="settings-view">
         <label className={styles.search}>
           <SearchRoundedIcon />
           <input
@@ -328,6 +332,14 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
         {entries.filter(isAside).map(entry)}
         <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
       </nav>
+      <ResizeEdge
+        side="left"
+        width={sidebarWidth}
+        folded={false}
+        sizes={{ ...SIDEBAR_SIZES, foldSnap: 0 }}
+        testId="settings-sidebar-edge"
+        onChange={(next) => setSidebarWidth(next ?? SIDEBAR_SIZES.min)}
+      />
       <div
         ref={scrollBox}
         className={styles.main}

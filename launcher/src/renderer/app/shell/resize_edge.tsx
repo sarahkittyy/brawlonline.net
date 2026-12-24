@@ -3,15 +3,25 @@ import React, { useRef } from "react";
 import styles from "./resize_edge.module.css";
 
 export type EdgeSizes = {
-  /** The open width it starts at, and the least: dragged FOLD_BUFFER narrower than this, the column folds. */
+  /** The open width it starts at, and the least: dragged FOLD_BUFFER (or `foldSnap`) narrower than this, the column folds. */
   min: number;
   max: number;
   /** The folded column's width (where a drag from folded starts). */
   folded: number;
+  /** How many pixels narrower than `min` an open column must be dragged before it snaps folded (default 0). */
+  foldSnap?: number;
 };
 
 /** How far past its least open width a drag goes before the column folds: until then it stays at that width. */
 export const FOLD_BUFFER = 60;
+
+/** Shared storage key and bounds for the left sidebar across main views and Settings. */
+export const SIDEBAR_WIDTH_KEY = "SIDEBAR_WIDTH";
+export const SIDEBAR_SIZES: EdgeSizes = { min: 216, max: 360, folded: 61, foldSnap: FOLD_BUFFER };
+
+/** Shared storage key and bounds for the right players rail. */
+export const RAIL_WIDTH_KEY = "PLAYERS_RAIL_WIDTH";
+export const RAIL_SIZES: EdgeSizes = { min: 272, max: 480, folded: 61, foldSnap: FOLD_BUFFER };
 
 /** A stored width, within the column's sizes (an old or hand-edited value comes back in range). */
 export const clampWidth = (width: number, sizes: EdgeSizes) =>
@@ -24,7 +34,8 @@ export const clampWidth = (width: number, sizes: EdgeSizes) =>
  */
 export const dragWidth = (startWidth: number, delta: number, sizes: EdgeSizes): number | null => {
   const width = startWidth + delta;
-  return width < sizes.min - FOLD_BUFFER ? null : clampWidth(width, sizes);
+  const snap = sizes.foldSnap !== undefined ? (startWidth >= sizes.min ? sizes.foldSnap : 0) : FOLD_BUFFER;
+  return width < sizes.min - snap ? null : clampWidth(width, sizes);
 };
 
 /**
@@ -52,9 +63,26 @@ export const ResizeEdge = ({
   onChange: (width: number | null) => void;
   testId?: string;
 }) => {
-  const drag = useRef<{ pointer: number; x: number; start: number } | null>(null);
+  const drag = useRef<{ pointer: number; x: number; start: number; folded: boolean } | null>(null);
+  const snapTimer = useRef<number | undefined>(undefined);
   const [dragging, setDragging] = React.useState(false);
   const outwards = side === "left" ? 1 : -1;
+
+  const triggerSnapAnim = () => {
+    window.clearTimeout(snapTimer.current);
+    document.documentElement.setAttribute("data-col-snap", "");
+    snapTimer.current = window.setTimeout(() => {
+      document.documentElement.removeAttribute("data-col-snap");
+    }, 220);
+  };
+
+  React.useEffect(
+    () => () => {
+      window.clearTimeout(snapTimer.current);
+      document.documentElement.removeAttribute("data-col-snap");
+    },
+    [],
+  );
 
   const end = (e: React.PointerEvent) => {
     if (drag.current?.pointer !== e.pointerId) {
@@ -83,6 +111,7 @@ export const ResizeEdge = ({
             pointer: e.pointerId,
             x: e.clientX,
             start: folded ? sizes.folded : width,
+            folded,
           };
           setDragging(true);
           // The resize cursor everywhere while dragging, and no text selected under it (styles.scss).
@@ -93,7 +122,13 @@ export const ResizeEdge = ({
           if (!d || d.pointer !== e.pointerId) {
             return;
           }
-          onChange(dragWidth(d.start, (e.clientX - d.x) * outwards, sizes));
+          const next = dragWidth(d.start, (e.clientX - d.x) * outwards, sizes);
+          const nextFolded = next === null;
+          if (nextFolded !== d.folded) {
+            d.folded = nextFolded;
+            triggerSnapAnim();
+          }
+          onChange(next);
         }}
         onPointerUp={end}
         onPointerCancel={end}

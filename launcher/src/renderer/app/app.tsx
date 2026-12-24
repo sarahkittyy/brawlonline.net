@@ -19,6 +19,8 @@ import { CooldownNoticeDialog } from "@/lib/cooldown/cooldown_notice_dialog";
 import { EmissaryDialog } from "@/lib/emissary/emissary_dialog";
 import { OnlineGameSync } from "@/lib/hooks/online_game_sync";
 import { RatingSync } from "@/lib/hooks/rating_sync";
+import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
+import { animationsOff } from "@/lib/motion/animations_off";
 import { installPPlusBuildDialogPreview, PPlusBuildDialog } from "@/lib/pplus/pplus_build_dialog";
 import { installReplayVersionDialogPreview, ReplayVersionDialog } from "@/lib/pplus/replay_version_dialog";
 import { refreshPPlusVersions } from "@/lib/pplus/use_pplus_versions";
@@ -47,22 +49,53 @@ export type MainMenuItem =
 
 export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem[] }) => {
   const defaultRoute = menuItems.find((item) => item.default);
+  const { open: openSettings } = useSettingsModal();
   const controllerMode = useControllerMode((s) => s.on);
+  const page = useLocation().pathname.split("/")[2] ?? "";
+  const selfScrolling =
+    page === "play" ||
+    page === "rulesets" ||
+    page === "spectate" ||
+    page === "replays" ||
+    page === "leaderboard" ||
+    page === "other-games" ||
+    page === "skins";
   const pages = React.useMemo(() => menuItems.filter((item) => !item.hidden), [menuItems]);
+  const prevControllerMode = React.useRef(controllerMode);
+  const [modeSwitch, setModeSwitch] = React.useState<"toController" | "toDesktop" | undefined>(undefined);
+  React.useLayoutEffect(() => {
+    if (prevControllerMode.current === controllerMode) {
+      return;
+    }
+    prevControllerMode.current = controllerMode;
+    setModeSwitch(controllerMode ? "toController" : "toDesktop");
+    const timer = window.setTimeout(() => setModeSwitch(undefined), 420);
+    return () => window.clearTimeout(timer);
+  }, [controllerMode]);
   // Which Project+ releases' replays can play here (the replay rows' version tags).
   React.useEffect(() => {
     void refreshPPlusVersions();
     installReplayVersionDialogPreview();
     installPPlusBuildDialogPreview();
   }, []);
+  React.useEffect(() => {
+    document.documentElement.toggleAttribute("data-controller-mode", controllerMode);
+    return () => {
+      document.documentElement.removeAttribute("data-controller-mode");
+    };
+  }, [controllerMode]);
+  useTrackpadTabSwipe(controllerMode);
+  useEscapeToSettings(openSettings);
   // docs/design/launcher-redesign.md §2: the sidebar, the page, the players rail. In controller mode the sidebar is a
   // bar under the page (docs/design/controller-mode.md).
   return (
     <div
+      data-mode-switch={modeSwitch}
       style={{
         display: "flex",
         height: "100%",
         width: "100%",
+        overflow: "hidden",
       }}
     >
       <OnlineGameSync />
@@ -77,6 +110,8 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             position: "relative",
             flex: 1,
             minWidth: 0,
+            minHeight: 0,
+            overflow: "hidden",
             display: "flex",
             flexDirection: "column",
             backgroundColor: "var(--backdrop)",
@@ -85,8 +120,17 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         }
       >
         {controllerMode && <WindowButtonsRoom />}
-        <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "auto", display: "flex" }}>
-          <PageEnter>
+        <main
+          data-self-scroll={selfScrolling ? "" : undefined}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            overflow: selfScrolling ? "hidden" : "auto",
+            display: "flex",
+          }}
+        >
+          <PageEnter tabOrder={pages.map((item) => item.subpath)} controllerMode={controllerMode}>
             <Routes>
               {menuItems.map((item) => {
                 const element = item.private ? (
@@ -127,13 +171,175 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
 
 /**
  * The page, keyed by the sidebar page it belongs to: opening another page plays its entrance (it rises a few pixels as
- * it fades in, docs/design/depth-and-motion.md); moving inside a page (a tab, a filter) does not.
+ * it fades in, docs/design/depth-and-motion.md); in controller mode it slides horizontally in the direction of the tab
+ * switch. Moving inside a page (a sub-tab, a filter) does not replay it.
  */
-const PageEnter = ({ children }: { children: React.ReactNode }) => {
+const PageEnter = ({
+  children,
+  tabOrder,
+  controllerMode,
+}: {
+  children: React.ReactNode;
+  tabOrder: readonly string[];
+  controllerMode: boolean;
+}) => {
   const page = useLocation().pathname.split("/")[2] ?? "";
+  const idx = tabOrder.indexOf(page);
+  const prevIdxRef = React.useRef<number>(idx);
+  const dirRef = React.useRef<"next" | "prev" | undefined>(undefined);
+  const boxRef = React.useRef<HTMLDivElement>(null);
+
+  if (idx !== prevIdxRef.current) {
+    const prev = prevIdxRef.current;
+    const last = tabOrder.length - 1;
+    if (prev >= 0 && idx >= 0 && last > 0) {
+      if (prev === last && idx === 0) {
+        dirRef.current = "next";
+      } else if (prev === 0 && idx === last) {
+        dirRef.current = "prev";
+      } else {
+        dirRef.current = idx > prev ? "next" : "prev";
+      }
+    } else {
+      dirRef.current = undefined;
+    }
+    prevIdxRef.current = idx;
+  }
+
+  const slide = controllerMode ? dirRef.current : undefined;
+  React.useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el || !slide || animationsOff()) {
+      el?.removeAttribute("data-sliding");
+      return;
+    }
+    el.setAttribute("data-sliding", "");
+    const done = () => el.removeAttribute("data-sliding");
+    const onEnd = (e: AnimationEvent) => {
+      if (e.target === el) {
+        done();
+      }
+    };
+    el.addEventListener("animationend", onEnd);
+    const timer = window.setTimeout(done, 280);
+    return () => {
+      el.removeEventListener("animationend", onEnd);
+      window.clearTimeout(timer);
+      done();
+    };
+  }, [page, slide]);
+
   return (
-    <div key={page} className="ppoPageEnter" style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}>
+    <div
+      ref={boxRef}
+      key={page}
+      className="ppoPageEnter"
+      data-slide={slide}
+      style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}
+    >
       {children}
     </div>
   );
+};
+
+const SWIPE_THRESHOLD = 90;
+const SWIPE_GAP_MS = 160;
+const SWIPE_COOLDOWN_MS = 450;
+
+const canScrollHorizontally = (target: EventTarget | null): boolean => {
+  for (let el = target instanceof Element ? target : null; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/** Two-finger horizontal trackpad swipes switch main tabs in controller mode (triggering the directional slide). */
+const useTrackpadTabSwipe = (enabled: boolean) => {
+  React.useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    let accumX = 0;
+    let lastAt = 0;
+    let lockedUntil = 0;
+    const onWheel = (event: WheelEvent) => {
+      const { deltaX, deltaY, target } = event;
+      const now = performance.now();
+      if (now < lockedUntil) {
+        accumX = 0;
+        return;
+      }
+      if (!window.location.hash.startsWith("#/main")) {
+        return;
+      }
+      if (target instanceof Element) {
+        if (
+          target.closest(
+            '.MuiModal-root, [role="dialog"], [role="menu"], [role="listbox"], input, textarea, [contenteditable="true"]',
+          )
+        ) {
+          return;
+        }
+        if (canScrollHorizontally(target)) {
+          return;
+        }
+      }
+      // Reset when starting a new gesture or when vertical scrolling dominates.
+      if (now - lastAt > SWIPE_GAP_MS || Math.abs(deltaY) >= Math.abs(deltaX)) {
+        accumX = 0;
+        lastAt = now;
+        return;
+      }
+      lastAt = now;
+      if (Math.abs(deltaX) < 2) {
+        return;
+      }
+      accumX += deltaX;
+      if (Math.abs(accumX) < SWIPE_THRESHOLD) {
+        return;
+      }
+      const step = accumX > 0 ? 1 : -1;
+      accumX = 0;
+      lockedUntil = now + SWIPE_COOLDOWN_MS;
+      const tabs = Array.from(document.querySelectorAll<HTMLElement>("[data-testid=sidebar] [data-testid^=nav-]"));
+      if (tabs.length === 0) {
+        return;
+      }
+      const current = tabs.findIndex((tab) => tab.getAttribute("aria-current") === "page");
+      const base = current >= 0 ? current : 0;
+      tabs[(base + step + tabs.length) % tabs.length]?.click();
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, [enabled]);
+};
+
+const OPEN_OVERLAY_SELECTOR =
+  '.MuiModal-root:not([aria-hidden="true"]), [role="dialog"]:not([aria-hidden="true"]), [role="menu"]:not([aria-hidden="true"]), [role="listbox"]:not([aria-hidden="true"])';
+
+/** Pressing Escape on the main launcher opens Settings (ignored for controller synthetic Escape, inputs, and overlays). */
+const useEscapeToSettings = (openSettings: () => void) => {
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.isTrusted || event.key !== "Escape" || event.defaultPrevented || event.repeat) {
+        return;
+      }
+      if (!window.location.hash.startsWith("#/main")) {
+        return;
+      }
+      if (event.target instanceof Element) {
+        if (event.target.closest(`${OPEN_OVERLAY_SELECTOR}, input, textarea, [contenteditable="true"]`)) {
+          return;
+        }
+      }
+      if (document.querySelector(OPEN_OVERLAY_SELECTOR)) {
+        return;
+      }
+      openSettings();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openSettings]);
 };

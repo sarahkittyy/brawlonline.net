@@ -35,6 +35,10 @@ type Props = {
   onView: (next: Partial<ListingView>) => void;
   /** A choice of the list's own before the search. `picked`: something is chosen there, which `onClear` undoes. */
   head?: React.ReactNode;
+  /** Optional controls placed at the end of the filter bar (e.g. column count slider). */
+  tools?: React.ReactNode;
+  /** Fixed number of items per row; overrides the responsive width calculation. */
+  columns?: number;
   picked?: boolean;
   onClear?: () => void;
   /** The entries that are installed, and being installed (`sourceKey`). */
@@ -53,6 +57,8 @@ export const ListingBrowser = ({
   view,
   onView,
   head,
+  tools,
+  columns,
   picked = false,
   onClear,
   installed,
@@ -128,9 +134,10 @@ export const ListingBrowser = ({
           </button>
         )}
         <FiltersButton value={filters} onChange={onView} />
+        {tools && <div className={styles.tools}>{tools}</div>}
       </div>
       {listed.length === 0 && loading ? (
-        <Skeletons />
+        <Skeletons columns={columns} />
       ) : listed.length === 0 ? (
         <div className={styles.empty} data-testid="skins-none">
           <SearchOffIcon />
@@ -151,6 +158,7 @@ export const ListingBrowser = ({
           key={[lists.current.no, query, sort, filtering, ...Object.values(filters)].join(" ")}
           sections={sections}
           minWidth={CARD.minWidth}
+          columns={columns}
           height={cardHeight}
           gap={CARD.gap}
           itemKey={(i) => sourceKey(i.source, i.id)}
@@ -294,8 +302,13 @@ export const ListingCard = ({
 };
 
 /** The cards' places while the first page is on its way. */
-const Skeletons = () => (
-  <div className={styles.skeletons} aria-hidden={true} data-testid="skins-loading">
+const Skeletons = ({ columns }: { columns?: number }) => (
+  <div
+    className={styles.skeletons}
+    style={columns !== undefined ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
+    aria-hidden={true}
+    data-testid="skins-loading"
+  >
     {Array.from({ length: 12 }, (_, i) => (
       <div key={i} className={styles.skeleton} />
     ))}

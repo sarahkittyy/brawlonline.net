@@ -8,6 +8,8 @@ body,
   height: 100%;
   width: 100%;
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 // The window never scrolls sideways: pages scroll inside their own panels. Without this, anything a
@@ -48,6 +50,30 @@ body {
 :root[data-col-resize] * {
   cursor: col-resize !important;
   user-select: none !important;
+}
+
+// Keep native focus rings, MUI Select's double outline, and tooltips out of the way under the controller cursor.
+:root[data-controller-cursor] :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):focus-visible {
+  outline: none !important;
+}
+
+:root[data-controller-cursor] [class*="Mui-focused"] [class*="MuiOutlinedInput-notchedOutline"] {
+  border-color: transparent !important;
+}
+
+:root[data-controller-cursor] [class*="MuiTooltip-popper"] {
+  display: none !important;
+}
+
+:root[data-controller-cursor] main :is(button, a, input, select, textarea, [role="button"], [role="tab"]) {
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 24px;
+}
+
+// Reserve scrollbar space so panels never shift sideways when a scrollbar appears or disappears,
+// keeping the left edge aligned at 20px across every tab in both desktop and controller mode.
+main:not([data-self-scroll]) {
+  scrollbar-gutter: stable;
 }
 
 h1,

@@ -61,6 +61,15 @@ describe("the controllers' buttons", () => {
     expect(held(readAdapter(0x0100 | 0x0004))).toEqual(["down", null, ["confirm"]]);
     expect(held(readAdapter(0x0002 << 16))).toEqual([null, "right", []]);
     expect(held(readAdapter(0x0040 | 0x1000))).toEqual([null, null, ["settings", "prevPage"]]);
+    expect(held(readAdapter(0x0010))).toEqual([null, null, ["nextPage"]]);
+  });
+
+  it("turns pages with triggers as well as bumpers", () => {
+    expect(held(readPad(pad(XBOX, "standard", [6])))).toEqual([null, null, ["prevPage"]]);
+    expect(held(readPad(pad(XBOX, "standard", [7])))).toEqual([null, null, ["nextPage"]]);
+    expect(held(readPad(pad(SWITCH, "standard", [6])))).toEqual([null, null, ["prevPage"]]);
+    expect(held(readPad(pad(SWITCH, "standard", [7])))).toEqual([null, null, ["nextPage"]]);
+    expect(held(readPad(pad(MAYFLASH, "", [7])))).toEqual([null, null, ["nextPage"]]);
   });
 });
 

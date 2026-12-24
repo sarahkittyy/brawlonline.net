@@ -74,8 +74,8 @@ const STANDARD: PadLayout = {
   menu: [2],
   friends: [3],
   settings: [9],
-  prevPage: [4],
-  nextPage: [5],
+  prevPage: [4, 6],
+  nextPage: [5, 7],
 };
 const LAYOUTS: Record<PadKind, PadLayout> = {
   standard: STANDARD,
@@ -90,8 +90,8 @@ const LAYOUTS: Record<PadKind, PadLayout> = {
     menu: [0],
     friends: [3],
     settings: [9],
-    prevPage: [4],
-    nextPage: [5],
+    prevPage: [4, 6],
+    nextPage: [5, 7],
   },
 };
 const ACTIONS = Object.keys(STANDARD).filter((key): key is PadAction => key !== "dpad");
@@ -137,6 +137,7 @@ const GC_ACTIONS: readonly (readonly [number, PadAction])[] = [
   [gcBit("Start"), "settings"],
   [gcBit("L"), "prevPage"],
   [gcBit("R"), "nextPage"],
+  [gcBit("Z"), "nextPage"],
 ];
 /** The C-stick's directions are the D-pad's bits, this far up. */
 const C_STICK_SHIFT = 16;
@@ -156,6 +157,72 @@ export const browserPads = (): Gamepad[] =>
   typeof navigator.getGamepads === "function"
     ? Array.from(navigator.getGamepads()).filter((pad): pad is Gamepad => pad != null && pad.connected)
     : [];
+
+const applyRadialDeadzone = (rawX: number, rawY: number, dz: number): { x: number; y: number } => {
+  const mag = Math.hypot(rawX, rawY);
+  if (mag <= dz) {
+    return { x: 0, y: 0 };
+  }
+  const scaled = Math.min(1, (mag - dz) / (1 - dz));
+  const factor = scaled / mag;
+  return { x: rawX * factor, y: rawY * factor };
+};
+
+const dirToVector = (dir: PadDirection | null): { x: number; y: number } | null => {
+  if (dir === "left") {
+    return { x: -0.85, y: 0 };
+  }
+  if (dir === "right") {
+    return { x: 0.85, y: 0 };
+  }
+  if (dir === "up") {
+    return { x: 0, y: 0.85 };
+  }
+  if (dir === "down") {
+    return { x: 0, y: -0.85 };
+  }
+  return null;
+};
+
+/**
+ * Reads continuous 2D left-stick input (x right, y up, range -1..1) with a smooth radial deadzone for analog controls
+ * like the Theme Color wheel. Falls back to the D-pad (or hat switch) when pressed.
+ */
+export const readControllerStick = (state?: {
+  buttons: number;
+  stickX?: number;
+  stickY?: number;
+}): { x: number; y: number } => {
+  if (state) {
+    const analog = applyRadialDeadzone((state.stickX ?? 0) / 100, (state.stickY ?? 0) / 100, 0.14);
+    if (analog.x !== 0 || analog.y !== 0) {
+      return analog;
+    }
+    const dpadDir = GC_DPAD.find(([bit]) => (state.buttons & bit) !== 0)?.[1] ?? null;
+    const dpadVec = dirToVector(dpadDir);
+    if (dpadVec) {
+      return dpadVec;
+    }
+  }
+
+  for (const pad of browserPads()) {
+    const analog = applyRadialDeadzone(pad.axes[0] ?? 0, -(pad.axes[1] ?? 0), 0.16);
+    if (analog.x !== 0 || analog.y !== 0) {
+      return analog;
+    }
+    const kind = padKind(pad.id);
+    const standard = pad.mapping === "standard";
+    const layout = LAYOUTS[kind === "gamecube" && standard ? "standard" : kind];
+    const pressed = (button: number) => pad.buttons[button]?.pressed === true;
+    const dpadDir = DPAD[layout.dpad.findIndex(pressed)] ?? (!standard ? hatDirection(pad.axes[9]) : null);
+    const dpadVec = dirToVector(dpadDir);
+    if (dpadVec) {
+      return dpadVec;
+    }
+  }
+
+  return { x: 0, y: 0 };
+};
 
 const REPEAT = { first: 320, next: 120 };
 /** The longest time one scroll is for: a page that was busy goes on from where it was, it does not leap. */

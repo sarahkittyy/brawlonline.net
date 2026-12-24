@@ -134,6 +134,7 @@ const addOverrides = (theme: Theme, palette: ThemePalette, frames: ThemeFrames) 
       MuiTooltip: {
         defaultProps: {
           arrow: true,
+          disableFocusListener: true,
         },
         styleOverrides: {
           arrow: {
