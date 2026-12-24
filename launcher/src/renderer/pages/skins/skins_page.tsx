@@ -1,5 +1,4 @@
 import CheckroomIcon from "@mui/icons-material/Checkroom";
-import DownloadIcon from "@mui/icons-material/Download";
 import LandscapeIcon from "@mui/icons-material/Landscape";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import TextureIcon from "@mui/icons-material/Texture";
@@ -39,8 +38,7 @@ import { useOpenMod } from "./use_open_mod";
 import { useThumbnails } from "./use_thumbnails";
 
 const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
-  { id: "install", label: Messages.install, icon: <DownloadIcon /> },
-  { id: "downloaded", label: Messages.downloaded, icon: <CheckroomIcon /> },
+  { id: "characters", label: Messages.characters, icon: <CheckroomIcon /> },
   { id: "textures", label: Messages.textures, icon: <TextureIcon /> },
   { id: "stages", label: Messages.stages, icon: <LandscapeIcon /> },
   { id: "music", label: Messages.music, icon: <MusicNoteIcon /> },
@@ -52,12 +50,12 @@ const changeKey = (build: string, sha256: string) => `${build}:${sha256}`;
 type Detail = { listing: ListingItem } | { sha256: string };
 
 /**
- * The Skins page (docs/design/skins-library.md, skins-browse.md): skins to install, the player's own by fighter,
- * texture packs, stages (docs/design/stages.md), and the games' music (docs/design/music.md). A skin opens on a page of its own over its list. `launch`:
+ * The Skins page (docs/design/skins-library.md, skins-browse.md): fighters' skins (the player's own, and those to
+ * install), texture packs, stages (docs/design/stages.md), and the games' music (docs/design/music.md). A skin opens on a page of its own over its list. `launch`:
  * Home's launch button, at the head's end.
  */
 export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
-  const { tab, build, show } = useSkinsView();
+  const { tab, view, build, show } = useSkinsView();
   const [skins, setSkins] = useState<LibrarySkin[]>([]);
   const [folder, setFolder] = useState("");
   const [ready, setReady] = useState(false);
@@ -157,7 +155,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   );
 
   /** The game textures are brought in for: the one picked on the tab. (Install is Project+'s.) */
-  const buildFor = tab === "install" ? PPLUS.id : build;
+  const buildFor = tab === "characters" && view === "install" ? PPLUS.id : build;
 
   const music = tab === "music";
   const from = music || tab === "stages" ? tab : "skins";
@@ -186,7 +184,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     }
     if (result.added.length > 0) {
       setDetail(null);
-      show({ tab: "downloaded" });
+      show({ tab: "characters", view: "downloaded" });
     } else if (result.packs > 0) {
       setDetail(null);
       setError(null);
@@ -337,7 +335,6 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             >
               {icon}
               <span className={styles.tabName}>{label()}</span>
-              {id === "downloaded" && skins.length > 0 && <span className={styles.tabCount}>{skins.length}</span>}
             </button>
           ))}
         </div>
@@ -362,7 +359,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
       <div className={styles.body}>
         {/* (Under an open skin's page the list keeps its place, out of reach.) */}
         <div className={clsx(styles.lists, (open || listing || opening || stageOpen) && styles.under)}>
-          {tab === "install" ? (
+          {tab === "characters" && view === "install" ? (
             <InstallList
               installed={installed}
               busy={busy}
@@ -372,7 +369,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               onToggle={(which, on) => toggle(PPLUS.id, which, on)}
               onError={setError}
             />
-          ) : tab === "downloaded" ? (
+          ) : tab === "characters" ? (
             <Downloaded
               skins={skins}
               ready={ready}

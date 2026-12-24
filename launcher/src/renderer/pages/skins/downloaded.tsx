@@ -17,6 +17,7 @@ import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
 import { BuildSelect } from "./build_select";
 import { hasFighter, isAtLimit, isOn, PPLUS, roomFor, turnOn } from "./builds";
+import { CharacterViews } from "./character_views";
 import { ClearMenu } from "./clear_menu";
 import { FighterIcon, fighterName, FighterPicker } from "./fighter";
 import { GenerateArt } from "./generate_art";
@@ -153,14 +154,21 @@ export const Downloaded = ({
   );
 
   if (skins.length === 0) {
-    return ready ? (
-      <div className={styles.empty} data-testid="skins-empty">
-        <CheckroomIcon />
-        <Button variant="contained" startIcon={<DownloadIcon />} onClick={() => show({ tab: "install" })}>
-          {Messages.install()}
-        </Button>
-      </div>
-    ) : null;
+    return (
+      <>
+        <div className={styles.filters}>
+          <CharacterViews count={0} />
+        </div>
+        {ready && (
+          <div className={styles.empty} data-testid="skins-empty">
+            <CheckroomIcon />
+            <Button variant="contained" startIcon={<DownloadIcon />} onClick={() => show({ view: "install" })}>
+              {Messages.install()}
+            </Button>
+          </div>
+        )}
+      </>
+    );
   }
 
   const game = builds.find((b) => b.id === build);
@@ -205,36 +213,38 @@ export const Downloaded = ({
   return (
     <>
       <div className={styles.filters}>
+        <CharacterViews count={skins.length} />
         <FighterPicker value={of} onChange={(k) => show({ ownKind: k })} counts={counts} />
         <SearchBox value={search} onChange={(s) => show({ ownSearch: s })} />
         {builds.length > 0 && (
           <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="skins-build" />
         )}
-        <span className={styles.spacer} />
-        <GenerateArt listed={listed} art={art} />
-        {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}
-        <ClearMenu skins={skins} disk={disk} onRemove={onRemove} onClearCache={onClearCache} />
-        <div className={styles.seg}>
-          <Tooltip title={Messages.tiles()}>
-            <button
-              type="button"
-              aria-label={Messages.tiles()}
-              aria-pressed={view === "tiles"}
-              onClick={() => setView("tiles")}
-            >
-              <GridViewIcon />
-            </button>
-          </Tooltip>
-          <Tooltip title={Messages.list()}>
-            <button
-              type="button"
-              aria-label={Messages.list()}
-              aria-pressed={view === "list"}
-              onClick={() => setView("list")}
-            >
-              <ViewListIcon />
-            </button>
-          </Tooltip>
+        <div className={styles.tools}>
+          <GenerateArt listed={listed} art={art} />
+          {disk.skins > 0 && <span className={styles.count}>{formatBytes(disk.skins)}</span>}
+          <ClearMenu skins={skins} disk={disk} onRemove={onRemove} onClearCache={onClearCache} />
+          <div className={styles.seg}>
+            <Tooltip title={Messages.tiles()}>
+              <button
+                type="button"
+                aria-label={Messages.tiles()}
+                aria-pressed={view === "tiles"}
+                onClick={() => setView("tiles")}
+              >
+                <GridViewIcon />
+              </button>
+            </Tooltip>
+            <Tooltip title={Messages.list()}>
+              <button
+                type="button"
+                aria-label={Messages.list()}
+                aria-pressed={view === "list"}
+                onClick={() => setView("list")}
+              >
+                <ViewListIcon />
+              </button>
+            </Tooltip>
+          </div>
         </div>
       </div>
       {listed.length === 0 ? (

@@ -13,7 +13,7 @@ export const useOpenMod = (onOpen: (item: ListingItem) => void, onError: (e: Err
       return undefined;
     }
     let live = true;
-    show({ tab: "install" });
+    show({ tab: "characters", view: "install" });
     window.launcher.skins
       .listingItem(openMod)
       // (A stage's marks are its own list's.)

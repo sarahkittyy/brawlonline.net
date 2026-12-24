@@ -178,6 +178,15 @@
   margin-bottom: 14px;
 }
 
+/* What is at the filters' end: together on a line of its own when there is no room beside them. */
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .pickerBox {
   position: relative;
   flex: none;
@@ -1813,9 +1822,9 @@
 }
 
 /* The filters stay on one line as the page narrows, then go on two. */
-@container (max-width: 860px) {
-  .buildSelect {
-    max-width: 160px;
+@container (max-width: 1030px) {
+  .picker {
+    width: 150px;
   }
 
   .search {
@@ -1823,7 +1832,13 @@
   }
 }
 
-/* The search has the rest of the first row, and the other filters the second. */
+@container (max-width: 860px) {
+  .buildSelect {
+    max-width: 160px;
+  }
+}
+
+/* The search starts a row under the views and the fighter, and the other filters follow it. */
 @container (max-width: 750px) {
   .search {
     flex-basis: calc(100% - 160px);
@@ -1840,10 +1855,6 @@
 }
 
 @container (max-width: 760px) {
-  .picker {
-    width: 150px;
-  }
-
   .detailBody {
     grid-template-columns: minmax(0, 1.35fr) minmax(270px, 1fr);
     gap: 18px;

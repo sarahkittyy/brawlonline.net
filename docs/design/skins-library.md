@@ -222,15 +222,15 @@ whatever is in them (`skins_libraryImport`, `skins_importLink`):
 
 - costume files (`.pac`, `.pcs`), in an archive or a folder, become skins with the pictures beside them;
 - textures that repaint a costume of Project+ become skins (§7.4), any others a texture pack (skins.md §4.1) of the
-  game picked on the tab, Project+ on Install;
+  game picked on the tab, Project+ on Characters > Install;
 - both at once: the costume files are the skins. Their textures become a pack, unless they repaint a costume of
   Project+: then they are the same skin once more, for Dolphin's texture folder, and are left out;
 - loose texture files dropped together are one pack, named after their folder;
 - stage files become stages of the player's (`stages.md`). On the Stages tab they are looked for first.
 
-The page then opens where it went: Downloaded for a skin, Textures for a pack. An error or a refusal shows only
+The page then opens where it went: Characters > Downloaded for a skin, Textures for a pack. An error or a refusal shows only
 when nothing came of it. Downloaded then lists every fighter's skins, without a search, and scrolls to the first
-that came (`reveal` in `skins_store.ts`); after an install from the list it does so when the tab is opened. An archive of more than 64 MB is read for its textures alone.
+that came (`reveal` in `skins_store.ts`); after an install from the list it does so when Downloaded is opened. An archive of more than 64 MB is read for its textures alone.
 
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
@@ -260,7 +260,7 @@ How it works:
 - Shots are taken in batches of 24, with the ones the page shows first at the front of the queue.
 - Each picture goes to the page as soon as it is made, not with its batch.
 - A skin's picture is made as soon as the skin is added, so it is usually there before the
-  Downloaded tab is opened.
+  Downloaded view is opened.
 - Rendering waits while the render queue (replay and clip videos) or the live preview is busy. One
   that starts in the middle of a batch takes the Dolphin over; the rest of the batch is made after it.
 
@@ -312,11 +312,14 @@ and Reset to default brings back the mod's, or none.
 
 ## 6. The page (`pages/skins/skins_page.tsx`)
 
-Three tabs in one head, with Link and Import at its end (§4.4); files can also be dropped anywhere on the page.
-`skins_store.ts` keeps what was showing (tab, fighter, search, source) while the launcher runs. The person icon
+Four tabs in one head (Characters, Textures, Stages, Music), with Link and Import at its end (§4.4); files can also be dropped anywhere on the page.
+`skins_store.ts` keeps what was showing (tab, view, fighter, search, source) while the launcher runs. The person icon
 beside the tabs says "Only you and players with the same skin see it."
 
-- **Install** (the default tab, `install_list.tsx`): cards with the mod's screenshots (they step on hover), its
+**Characters** has two views, picked first in the filters (`character_views.tsx`), as Stages and Music have theirs:
+Downloaded, with how many skins there are, and Install.
+
+- **Install** (the default view, `install_list.tsx`): cards with the mod's screenshots (they step on hover), its
   likes, an "Installed" note with the skin's switch once it is in the library, or the Install button.
   - While a mod installs, its button fills up and says how many percent are done, here and on the mod's own page:
     70 for the download, 30 for the costumes' checks (`skins_listingProgress`; `install_button.tsx`). An install

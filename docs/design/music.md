@@ -81,9 +81,9 @@ turning it on gives it a normal id.
 
 ## 2. The page
 
-Music is a tab of the **Skins** page: Install | Downloaded | Textures | Music. Inside it are four views: **Stages**,
-**Songs**, **Playlists**, **Install**, with the page's own search and game picker (the game picked is the one Downloaded and Textures
-have too).
+Music is a tab of the **Skins** page: Characters | Textures | Stages | Music. Inside it are four views: **Stages**,
+**Songs**, **Playlists**, **Install**, with the page's own search and game picker (the game picked is the one Characters > Downloaded
+and Textures have too).
 
 The page's one **Import**, **Link** and drop take songs as well as skins and textures, and nobody is asked which it is:
 a song file, a GameBanana sound, or an archive or folder that has songs and no skin. From the Music tab, songs come first

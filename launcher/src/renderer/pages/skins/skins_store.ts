@@ -11,13 +11,16 @@ export type ListingAge = "any" | "month" | "quarter" | "year";
 export const NO_FILTERS = { age: "any" as ListingAge, featured: false, hideInstalled: false, hideMature: false };
 export type ListingFilters = typeof NO_FILTERS;
 
-export type SkinsTab = "install" | "downloaded" | "textures" | "music" | "stages";
+export type SkinsTab = "characters" | "textures" | "music" | "stages";
+/** The Characters tab's: the player's skins, or the ones to install. */
+export type CharactersView = "downloaded" | "install";
 
 /** What the Skins page was showing, kept while the launcher runs: another page and back is the same list. */
 export const useSkinsView = create(
   combine(
     {
-      tab: "install" as SkinsTab,
+      tab: "characters" as SkinsTab,
+      view: "install" as CharactersView,
       /** The fighter whose mods Install lists (gmCharacterKind); null: every fighter's. */
       kind: null as number | null,
       search: "",
@@ -43,6 +46,7 @@ export const useSkinsView = create(
 
 type SkinsView = ListingFilters & {
   tab: SkinsTab;
+  view: CharactersView;
   kind: number | null;
   search: string;
   ownKind: number | null;

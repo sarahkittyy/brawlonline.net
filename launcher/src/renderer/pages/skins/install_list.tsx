@@ -4,6 +4,7 @@ import { skinUsable } from "@skins/types";
 import { useCallback } from "react";
 
 import { isAtLimit, PPLUS, switchOf } from "./builds";
+import { CharacterViews } from "./character_views";
 import { FighterIcon, FighterPicker } from "./fighter";
 import { InstallButton } from "./install_button";
 import { ListingBrowser, ListingCard } from "./listing_browser";
@@ -40,7 +41,12 @@ export const InstallList = ({ installed, busy, library, onOpen, onInstall, onTog
       list={list}
       view={view}
       onView={show}
-      head={<FighterPicker value={kind} onChange={(k) => show({ kind: k })} />}
+      head={
+        <>
+          <CharacterViews count={library.length} />
+          <FighterPicker value={kind} onChange={(k) => show({ kind: k })} />
+        </>
+      }
       picked={kind !== null}
       onClear={() => show({ kind: null })}
       installed={installed}

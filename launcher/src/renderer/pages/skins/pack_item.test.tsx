@@ -89,7 +89,7 @@ describe("a pack in Downloaded", () => {
     vi.clearAllMocks();
     localStorage.clear();
     localStorage.setItem("skins-auto-art", "false");
-    useSkinsView.setState({ ...fresh, tab: "downloaded" }, true);
+    useSkinsView.setState({ ...fresh, view: "downloaded" }, true);
     lib = [...PACK, ASSASSIN];
     (window as any).launcher = {
       skins: {

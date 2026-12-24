@@ -8,7 +8,7 @@ import { fixtureApi as stagesApi, fixtureLibrary } from "../stages/fixture";
 import type { StagesTab } from "../stages/stages_store";
 import { useStages } from "../stages/stages_store";
 import { SkinsPage } from "./skins_page";
-import type { SkinsTab } from "./skins_store";
+import type { CharactersView, SkinsTab } from "./skins_store";
 import { useSkinsView } from "./skins_store";
 
 // The library's thumbnails are made by the game (ppo-skins thumbnail_service.rs), so here the tiles show the
@@ -236,8 +236,9 @@ const LAUNCH = (
   />
 );
 
-const Page = ({ tab, width = 900 }: { tab: SkinsTab; width?: number }) => {
-  useSkinsView.setState({ tab });
+type PageProps = { tab?: SkinsTab; view?: CharactersView; width?: number };
+const Page = ({ tab = "characters", view = "install", width = 900 }: PageProps) => {
+  useSkinsView.setState({ tab, view });
   return (
     <div style={{ display: "flex", height: 640, width }}>
       <SkinsPage launch={LAUNCH} />
@@ -245,11 +246,11 @@ const Page = ({ tab, width = 900 }: { tab: SkinsTab; width?: number }) => {
   );
 };
 
-export const Install = () => <Page tab="install" />;
-export const Downloaded = () => <Page tab="downloaded" />;
+export const Install = () => <Page view="install" />;
+export const Downloaded = () => <Page view="downloaded" />;
 export const Textures = () => <Page tab="textures" />;
 export const Music = () => <Page tab="music" />;
-export const Narrow = () => <Page tab="downloaded" width={560} />;
+export const Narrow = () => <Page view="downloaded" width={560} />;
 
 const Stages = ({ view, stage = null }: { view: StagesTab; stage?: number | null }) => {
   useStages.setState({ view, stage });

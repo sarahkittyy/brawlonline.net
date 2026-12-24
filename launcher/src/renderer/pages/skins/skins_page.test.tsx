@@ -221,7 +221,7 @@ afterEach(cleanup);
 
 /** The page, on the player's own skins. */
 const library = () => {
-  useSkinsView.setState({ tab: "downloaded" });
+  useSkinsView.setState({ view: "downloaded" });
   return render(<SkinsPage />);
 };
 
@@ -314,7 +314,7 @@ describe("SkinsPage", () => {
     const on = Array.from({ length: 64 }, (_, i) => skin({ sha256: sha(i), name: `On ${i}`, enabled: true }));
     skins.library.mockResolvedValue({ skins: [METAL, ...on], folder: "" });
     skins.enableSkin.mockResolvedValue({ skins: [METAL, { ...on[0], enabled: false }, ...on.slice(1)], folder: "" });
-    useSkinsView.setState({ tab: "downloaded" });
+    useSkinsView.setState({ view: "downloaded" });
     render(<SkinsPage />);
 
     await waitFor(() => expect(screen.getByTestId("skins-on").textContent).toContain("64 / 64"));
@@ -499,8 +499,8 @@ describe("SkinsPage", () => {
       fireEvent.click(within(entry).getByRole("button", { name: "Install" }));
       await waitFor(() => expect(useSkinsView.getState().reveal).toBe(gold.sha256));
       // Install keeps its own filter.
-      expect(useSkinsView.getState()).toMatchObject({ tab: "install", kind: 0, ownKind: null, ownSearch: "" });
-      fireEvent.click(screen.getByTestId("skins-tab-downloaded"));
+      expect(useSkinsView.getState()).toMatchObject({ view: "install", kind: 0, ownKind: null, ownSearch: "" });
+      fireEvent.click(screen.getByTestId("skins-view-downloaded"));
       await waitFor(() => expect(useSkinsView.getState().reveal).toBeNull());
       const list = items()[0].parentElement!.parentElement!.parentElement!;
       expect(list.scrollTop).toBeGreaterThan(1000);
@@ -831,13 +831,13 @@ describe("SkinsPage", () => {
     let answer: (item: ListingItem) => void = () => undefined;
     skins.listingItem.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
-    useSkinsView.setState({ tab: "downloaded", openMod: "5" });
+    useSkinsView.setState({ view: "downloaded", openMod: "5" });
     render(<SkinsPage />);
     expect(screen.getByTestId("mod-opening")).toBeTruthy();
     await act(async () => answer(other));
     expect(skins.listingItem).toHaveBeenCalledWith("5");
     expect(within(screen.getByTestId("listing-details")).getByText("Paper Mario")).toBeTruthy();
-    expect(useSkinsView.getState()).toMatchObject({ tab: "install", openMod: null });
+    expect(useSkinsView.getState()).toMatchObject({ tab: "characters", view: "install", openMod: null });
 
     // The page is up already: another mod's in its place.
     act(() => useSkinsView.getState().show({ openMod: "247084" }));
@@ -851,10 +851,10 @@ describe("SkinsPage", () => {
     expect(await screen.findByText("The file is gone from its host.")).toBeTruthy();
     expect(screen.queryByTestId("mod-opening")).toBeNull();
     act(() => useSkinsView.getState().show({ openMod: "5" }));
-    fireEvent.click(screen.getByTestId("skins-tab-downloaded"));
+    fireEvent.click(screen.getByTestId("skins-tab-characters"));
     await act(async () => answer(other));
     expect(screen.queryByTestId("listing-details")).toBeNull();
-    expect(useSkinsView.getState()).toMatchObject({ tab: "downloaded", openMod: null });
+    expect(useSkinsView.getState()).toMatchObject({ tab: "characters", view: "install", openMod: null });
   });
 
   it("uninstalls an installed mod from its page, whole or one costume", async () => {
@@ -1147,7 +1147,9 @@ describe("SkinsPage", () => {
     await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>("skins-import").disabled).toBe(false));
     folder();
     await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/mods/HUD"], "cobalt-x", "skins"));
-    await waitFor(() => expect(useSkinsView.getState()).toMatchObject({ tab: "downloaded", ownKind: null }));
+    await waitFor(() =>
+      expect(useSkinsView.getState()).toMatchObject({ tab: "characters", view: "downloaded", ownKind: null }),
+    );
   });
 
   it("takes songs too: the Music tab shows them", async () => {
@@ -1171,6 +1173,6 @@ describe("SkinsPage", () => {
     skins.importFiles.mockResolvedValueOnce({ ...songs, songs: [], refusedSongs: [], added: [METAL] });
     fireEvent.drop(screen.getByTestId("skins-page"), { dataTransfer: { types: ["Files"], files: [file] } });
     await waitFor(() => expect(skins.importFiles).toHaveBeenLastCalledWith(["C:/skins/a.mp3"], "pplus", "music"));
-    await waitFor(() => expect(useSkinsView.getState().tab).toBe("downloaded"));
+    await waitFor(() => expect(useSkinsView.getState()).toMatchObject({ tab: "characters", view: "downloaded" }));
   });
 });

@@ -21,6 +21,8 @@ export const SkinsPageMessages = {
   all: () => "All",
   back: () => "Back",
   skins: () => "Skins",
+  // New (board card).
+  characters: () => "Characters",
   // New (card 2202).
   downloaded: () => "Downloaded",
   tiles: () => "Tiles",
