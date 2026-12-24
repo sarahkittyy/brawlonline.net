@@ -6,7 +6,7 @@ use crate::card::{self, CardMusic};
 use crate::changes::{GameMusic, Op};
 use crate::library::{self, Edit, Library, PlaylistOp, Song, Source};
 use crate::listing;
-use crate::tlst::FIRST_CARD_ID;
+use crate::tlst::{FIRST_CARD_ID, MAX_BYTES};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_core::Scope;
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
@@ -196,8 +196,9 @@ impl Music {
             .lists
             .keys()
             .map(|l| {
-                let rows = music.rows(&card, &songs, l);
+                let mut rows = music.rows(&card, &songs, l);
                 let one = music.one(&card, &rows, l);
+                music.mark_left_out(&card, &songs, l, &mut rows);
                 (l.clone(), json!({ "rows": rows, "one": one, "changed": music.changed(&card, l), "playlists": music.playlists(&songs, l) }))
             })
             .collect();
@@ -269,6 +270,10 @@ impl Music {
             })
             .collect();
         files.sort();
+        // (The same changes gave other lists while these could be longer.)
+        if !files.is_empty() {
+            files.push(format!("most {MAX_BYTES}"));
+        }
         files.join(",")
     }
 

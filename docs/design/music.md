@@ -184,7 +184,7 @@ of its songs: a song that joins or leaves it does so on every stage that has it.
   stage, turn it off there or take it out of the playlist.
 - A song put on a stage by itself too stays there without the playlist. On a song's page, the stages that have it only for
   a playlist show the playlist icon instead of the tick.
-- A song is refused when a stage that has the playlist would get too long a list (§4: some 60 songs) or the card has no
+- A song is refused when a stage that has the playlist would get too long a list (§4: some 50 songs) or the card has no
   room (§5.2), in any game.
 - Undo is for what is on stages, not for the playlists themselves. Removing a playlist with songs asks first.
 
@@ -255,8 +255,12 @@ odds, and it is shown as their changes.
 - Card songs are numbered again from the list's first id. Custom songs are `bo/<first 12 of the sha>`, a name no disc
   or card song has: the game takes a file of that name from the disc first when there is one.
 - If custom songs are off, or a file is missing, and nothing on the list is left on, the default list is used.
-- A list stays under 3,797 bytes, the longest a shipping build has (Cobalt's Pokémon Stadium 2, 65 songs). How much more memory is free
-  after it is not known. REX has a list of 78 songs.
+- A list has at most 3,328 bytes (some 50 songs), or as many as the build itself gives it. The game reads it to `0x8053F200`,
+  and P+ 3.2.1 (and Raturdays) keep the fighter commands of a landing at an edge at `0x8053FF00` (`Edge.asm`). The limit was
+  3,797 until bug #1017: a longer list went over those commands, a wavedash at an edge froze the fighter, and online games
+  desynced. The next thing there is Turbo mode's code at `0x80540098`, in REX and Cobalt too (Cobalt's own longest list, 3,797
+  bytes, reaches into it).
+- What an older launcher let grow longer is cut at Play: the last songs are left out, and the page shows them as off.
 
 ## 5. Getting it into the game
 

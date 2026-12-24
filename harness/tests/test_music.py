@@ -7,6 +7,8 @@ to the match.
   the file it goes on at its start. The card's file is not written.
 - test_only_the_owner_hears_it_online: an Unranked game where one player has it, and a skin on as well: their
   game plays it and shows the skin, the other's plays the stage's own, and the confirmed frames agree.
+- test_a_list_too_long_leaves_the_fighters_commands_alone: more songs on Battlefield than the game has room for, as an
+  older launcher let a player add (bug #1017): P+'s commands after the list are whole, and wavedashes over the edges end.
 - test_an_own_song_on_a_mod: the menu's one track on a mod of P+ (PPHARNESS_MOD_FOLDER).
 
 Either engine: with PPHARNESS_RECOMP the instances PPHARNESS_RECOMP_NAMES matches (music, mus-a, musmod) are
@@ -151,6 +153,75 @@ def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gp
     past_the_end = [TONES[-1], TONES[0], TONES[1]]
     assert any(order[i:i + 3] == past_the_end for i in range(len(order))), order
     assert card.stat().st_mtime_ns == stamp and card.stat().st_size == size
+
+
+EDGE_COMMANDS = (0x8053FF00, 0x100)   # P+ 3.2.1's Edge.asm: landing at an edge
+
+
+def test_a_list_too_long_leaves_the_fighters_commands_alone(dolphin: Callable[..., DolphinInstance], gpu_backend: str,
+                                                            tmp_path: Path) -> None:
+    user_data = tmp_path / "launcher"
+    cards = user_data / "skins" / "cards" / "play.json"
+    inst = dolphin("muslong", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
+                                                    dolphin_ini={"Core": {"WiiSDCardList": str(cards)}}), client_timeout=60.0, boot="netplay")
+    card = inst.create() / "Wii" / "sd.raw"
+    if PLUGIN.exists():
+        patch_sd.patch_image(card, [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    t = np.arange(RATE) / RATE
+    waves = [_wav(tmp_path / f"{i:02} A song with a name.wav", 0.4 * np.sin(2 * np.pi * (300 + 10 * i) * t)) for i in range(56)]
+    setup = (user_data, inst.user_dir / "Online", "offline", ("pplus", "Project+"), card)
+    got = music_setup(*setup, *(f"import:{w}" for w in waves), {"op": "add", "lists": ["Battlefield"], "key": "c:$1"})
+    # As a launcher that let more on the list wrote it.
+    changes = user_data / "music" / "pplus.json"
+    now = json.loads(changes.read_text(encoding="utf-8"))
+    now["lists"]["Battlefield"]["added"] = [f"c:{s[0]}" for s in got["songs"]]
+    changes.write_text(json.dumps(now), encoding="utf-8")
+    music_setup(*setup)
+
+    inst.launch()
+    inst.connect()
+    c: Any = inst.client
+    c.wait_state("running", timeout=120)
+    B.wait_scene(c, [B.Scene.MAIN_MENU], 60 * 90)
+    B.step(c, 120)
+    for buttons in (["B"], ["DUP"], ["A"], ["A"]):        # the ONLINE page -> main menu -> Versus
+        B.tap(c, 0, buttons, hold=4, release=4)
+        B.step(c, 60)
+    B.wait_scene(c, [B.Scene.CSS], 60 * 20)
+    B.step(c, 60)
+    before = c.read_mem(*EDGE_COMMANDS)
+    assert any(before)
+    B.start_match_local(c, {0: "mario", 1: "mario"}, stage="battlefield", stocks=4, minutes=3, force_rules=True)
+    count = c.read_u32(0x8053F204)
+    size = c.read_u16(0x8053F208)
+    whole = c.read_mem(*EDGE_COMMANDS) == before
+    print("list", count, "songs", size, "bytes; edge commands whole:", whole)
+    B.step(c, 120)
+
+    def me() -> Any:
+        return next(p for p in B.read_match_state(c.read_mem).players if p.port == 0)
+
+    # Wavedashes to the left until the stage's edge is behind: a landing (0x19) always ends.
+    longest, seen = 0, []
+    for _ in range(14):
+        B.tap(c, 0, ["X"], hold=2, release=2)
+        c.pad_set(0, buttons=["L"], main=(20, 75), l=255)
+        B.step(c, 4)
+        c.pad_clear(0)
+        landing = 0
+        for _ in range(40):
+            B.step(c, 1)
+            landing = landing + 1 if me().action == 0x19 else 0
+            longest = max(longest, landing)
+        p = me()
+        seen.append((p.action, round(p.x or 0, 1), round(p.y or 0, 1)))
+        if (p.y or 0) < -10:
+            break
+    print("wavedashes", seen, "longest landing", longest)
+    c.screenshot(str(tmp_path / "match.png"))
+    inst.stop()
+    assert whole and count > 40
+    assert longest < 30, seen
 
 
 @pytest.fixture(scope="module")

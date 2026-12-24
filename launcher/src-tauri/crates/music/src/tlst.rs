@@ -3,9 +3,10 @@
 
 /// A song's id from here on is a file on the card, below it one of the disc's.
 pub const FIRST_CARD_ID: u32 = 0xF000;
-/// The most bytes a list may have: the longest a build ships (Cobalt's Pokémon Stadium 2, 65 songs).
-/// The game reads a list to 0x8053F200; what is free after that much is not known.
-pub const MAX_BYTES: usize = 3797;
+/// The most bytes a list may have, some 50 songs. The game reads a list to 0x8053F200, and from 0x8053FF00 on are P+
+/// 3.2.1's own fighter commands (`Edge.asm`: landing at an edge). A longer list is written over them: a wavedash at an
+/// edge then freezes the fighter, and the game desyncs (bug #1017). Builds with older codes have theirs from 0x80540098.
+pub const MAX_BYTES: usize = 0xD00;
 
 const HEADER: usize = 12;
 const ENTRY: usize = 16;
@@ -66,8 +67,8 @@ pub fn parse(b: &[u8]) -> Option<Vec<Entry>> {
         .collect()
 }
 
-/// The list as a file; None when it is longer than [`MAX_BYTES`].
-pub fn write(entries: &[Entry]) -> Option<Vec<u8>> {
+/// The list as a file.
+pub fn write(entries: &[Entry]) -> Vec<u8> {
     let mut names: Vec<u8> = Vec::new();
     let mut known: std::collections::HashMap<String, u16> = Default::default();
     let mut place = |name: &Option<String>| -> u16 {
@@ -96,13 +97,10 @@ pub fn write(entries: &[Entry]) -> Option<Vec<u8>> {
         out.extend_from_slice(&[e.no_pinch, e.hidden]);
     }
     out.extend_from_slice(&names);
-    if out.len() > MAX_BYTES {
-        return None;
-    }
     let size = out.len() as u16;
     out[8..10].copy_from_slice(&size.to_be_bytes());
     out[10..12].copy_from_slice(&(start as u16).to_be_bytes());
-    Some(out)
+    out
 }
 
 #[cfg(test)]
@@ -115,7 +113,7 @@ mod tests {
         let card = Entry { id: 0xF001, file: Some("DK/Fear Factory".into()), delay: 0xFFFF, switch: 1800, ..song.clone() };
         let hidden = Entry { id: 0xFE00, title: None, hidden: 1, no_pinch: 1, ..card.clone() };
         let list = vec![song, card, hidden];
-        let bytes = write(&list).unwrap();
+        let bytes = write(&list);
         assert_eq!(parse(&bytes).unwrap(), list);
         assert_eq!(usize::from(u16_at(&bytes, 8).unwrap()), bytes.len());
         // Each name once.
@@ -123,11 +121,9 @@ mod tests {
     }
 
     #[test]
-    fn what_is_no_list_or_too_long_a_one_is_refused() {
+    fn what_is_no_list_is_refused() {
         assert_eq!(parse(b"TLST"), None);
         assert_eq!(parse(b"TLST\0\0\xff\xff\0\0\0\x0c"), None);
         assert_eq!(parse(&[0; 64]), None);
-        let long: Vec<Entry> = (0..300).map(|id| Entry { id, ..Default::default() }).collect();
-        assert_eq!(write(&long), None);
     }
 }

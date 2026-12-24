@@ -229,7 +229,7 @@ pub(crate) mod tests {
         let menu = [song(0x26fa, "Menu 1", 40)];
         for (name, list) in [("Battlefield", &battlefield[..]), ("Battlefield_Melee", &melee), ("Story", &story), ("Menu", &menu)] {
             for f in ["tracklist", "netplaylist"] {
-                put(&format!("sound/{f}/{name}.tlst"), &tlst::write(list).unwrap());
+                put(&format!("sound/{f}/{name}.tlst"), &tlst::write(list));
             }
         }
         put("sound/strm/DK/Fear Factory.brstm", &[1; 5000]);

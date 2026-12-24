@@ -288,11 +288,19 @@ impl GameMusic {
     /// A list with the playlist that is too long for the game with `songs`.
     pub fn full_with(&self, card: &CardMusic, songs: &Library, id: &str) -> Option<String> {
         let mut with = self.lists.iter().filter(|(_, c)| c.playlists.iter().any(|p| p == id)).map(|(l, _)| l);
-        with.find(|l| self.too_long(card, songs, l)).map(|l| full(l))
+        with.find(|l| self.size(card, songs, l) > most(card, l)).map(|l| full(l))
     }
 
-    fn too_long(&self, card: &CardMusic, songs: &Library, list: &str) -> bool {
-        self.entries(card, songs, list).is_some_and(|e| tlst::write(&e).is_none())
+    /// The bytes of the list with every song that is to play.
+    fn size(&self, card: &CardMusic, songs: &Library, list: &str) -> usize {
+        self.entries(card, songs, list).map_or(0, |e| size_of(&e))
+    }
+
+    /// Marks the rows of the player's that a list too long for the game leaves out ([`fitting`]).
+    pub fn mark_left_out(&self, card: &CardMusic, songs: &Library, list: &str, rows: &mut [Row]) {
+        let Some(entries) = self.entries(card, songs, list) else { return };
+        let left_out: BTreeSet<&String> = entries[fitting(card, list, &entries)..].iter().map(|(k, _)| k).collect();
+        rows.iter_mut().filter(|r| left_out.contains(&r.key)).for_each(|r| r.silent = true);
     }
 
     /// The song that plays alone, when it can.
@@ -300,8 +308,8 @@ impl GameMusic {
         self.change(card, list).one.filter(|k| rows.iter().any(|r| r.key == *k && !r.silent))
     }
 
-    /// The list as the game is to read it; None: as the card has it.
-    fn entries(&self, card: &CardMusic, songs: &Library, list: &str) -> Option<Vec<Entry>> {
+    /// The list's songs with their keys as the game is to read it; None: as the card has it.
+    fn entries(&self, card: &CardMusic, songs: &Library, list: &str) -> Option<Vec<(String, Entry)>> {
         if !self.lists.contains_key(list) && !self.replaced_in(card, list) {
             return None;
         }
@@ -349,10 +357,10 @@ impl GameMusic {
                 e.hidden = 0;
             }
             e.odds = odds;
-            out.push(e);
+            out.push((r.key, e));
         }
         // Nothing left (every song of it the player's, and off): the build's own list.
-        Some(if out.iter().any(|e| e.odds != 0) { out } else { shipped.clone() })
+        Some(if out.iter().any(|(_, e)| e.odds != 0) { out } else { with_keys(shipped) })
     }
 
     /// The files that put these changes on the build's card.
@@ -360,8 +368,13 @@ impl GameMusic {
         let (mut files, mut wanted) = (Vec::new(), BTreeSet::new());
         for list in card.lists.keys() {
             let Some(entries) = self.entries(card, songs, list) else { continue };
-            // (Refused when it was made too long, so only a list a release made longer since.)
-            let Some(data) = tlst::write(&entries) else { continue };
+            // (One is refused when it is made too long; an older launcher let them be longer.)
+            let fit = &entries[..fitting(card, list, &entries)];
+            let entries: Vec<Entry> = match fit.iter().any(|(_, e)| e.odds != 0) {
+                true => fit.iter().map(|(_, e)| e.clone()).collect(),
+                false => card.lists[list].shipped.clone(),
+            };
+            let data = tlst::write(&entries);
             wanted.extend(entries.iter().filter_map(|e| Some(e.file.as_deref()?.strip_prefix(FOLDER)?.strip_prefix('/')?.to_owned())));
             files.extend(card.folders.iter().map(|f| CardFile { path: format!("{}/{f}/{list}.tlst", card.sound), data: data.clone() }));
         }
@@ -380,8 +393,10 @@ impl GameMusic {
     pub fn apply(&mut self, card: &CardMusic, songs: &Library, op: Op) -> Result<(), String> {
         let mut next = self.clone();
         next.do_op(card, songs, op)?;
-        for list in next.lists.keys() {
-            if self.lists.get(list) != next.lists.get(list) && next.too_long(card, songs, list) {
+        for list in next.lists.keys().filter(|l| self.lists.get(*l) != next.lists.get(*l)) {
+            // (One that is too long already can still get shorter, a song at a time.)
+            let size = next.size(card, songs, list);
+            if size > most(card, list) && size > self.size(card, songs, list) {
                 return Err(full(list));
             }
         }
@@ -636,6 +651,29 @@ impl GameMusic {
             }
         }
     }
+}
+
+fn with_keys(list: &[Entry]) -> Vec<(String, Entry)> {
+    keys(list).into_iter().zip(list.iter().cloned()).collect()
+}
+
+fn size_of(entries: &[(String, Entry)]) -> usize {
+    tlst::write(&entries.iter().map(|(_, e)| e.clone()).collect::<Vec<_>>()).len()
+}
+
+/// The most bytes a list may have: [`tlst::MAX_BYTES`], or what the build itself gives it (Cobalt's longest are longer).
+fn most(card: &CardMusic, list: &str) -> usize {
+    card.lists.get(list).map_or(0, |l| tlst::write(&l.shipped).len()).max(tlst::MAX_BYTES)
+}
+
+/// How many of the list's songs, from its start, the game has room for. The last are the player's latest.
+fn fitting(card: &CardMusic, list: &str, entries: &[(String, Entry)]) -> usize {
+    let most = most(card, list);
+    let mut n = entries.len();
+    while size_of(&entries[..n]) > most {
+        n -= 1;
+    }
+    n
 }
 
 fn full(list: &str) -> String {
@@ -924,6 +962,44 @@ mod tests {
         r.songs.change_playlist(PlaylistOp::Take { id: id.clone(), songs: l(&["d:26fc", "f:Hidden", "f:Story", &a]) }).unwrap();
         r.op(set(true));
         assert_eq!(r.written("Battlefield"), before);
+    }
+
+    #[test]
+    fn a_list_an_older_launcher_let_grow_too_long_is_cut_to_what_fits() {
+        let mut r = Rig::new("cut");
+        let songs: Vec<String> = (0..60).map(|i| add_song(&mut r.songs, &format!("{i} {}", "x".repeat(30)), 0.11 + f64::from(i) * 0.001).id).collect();
+        let added = songs.iter().map(|id| custom_key(id)).collect();
+        r.music.lists.insert("Menu".into(), ListChange { added, ..Default::default() });
+        let (files, hosted) = r.music.card_files(&r.card, &r.songs);
+        let menu = files.iter().find(|f| f.path.ends_with("tracklist/Menu.tlst")).unwrap();
+        assert!(menu.data.len() <= tlst::MAX_BYTES && menu.data.len() > tlst::MAX_BYTES - 100);
+        // The page shows the last ones as not playing, and only the songs that play are on the card.
+        let mut rows = r.music.rows(&r.card, &r.songs, "Menu");
+        assert!(rows.iter().all(Row::plays));
+        r.music.mark_left_out(&r.card, &r.songs, "Menu", &mut rows);
+        let playing = tlst::parse(&menu.data).unwrap().len();
+        assert!(playing < rows.len() && rows.iter().enumerate().all(|(i, row)| row.plays() == (i < playing)));
+        assert_eq!(hosted.len(), playing - 1);
+        // It takes no more, but can be made shorter.
+        assert_eq!(r.refused(Op::Add { lists: l(&["Menu"]), key: "f:Story".into() }), "This list is full: Menu.");
+        r.op(Op::On { lists: l(&["Menu"]), key: custom_key(&songs[0]), on: false });
+        r.op(Op::Remove { lists: l(&["Menu"]), key: custom_key(&songs[1]) });
+        // The one track of it plays, wherever it is on the list.
+        r.op(Op::One { lists: l(&["Menu"]), key: Some(custom_key(&songs[59])) });
+        assert_eq!(r.written("Menu").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_list_the_build_itself_makes_longer_can_still_be_changed() {
+        let mut r = Rig::new("long-shipped");
+        let long: Vec<Entry> = (0..90).map(|i| crate::card::tests::card_song(FIRST_CARD_ID + i, &format!("Long/{i} {}", "x".repeat(20)), 40)).collect();
+        assert!(tlst::write(&long).len() > tlst::MAX_BYTES);
+        r.card.lists.insert("Menu".into(), crate::card::List { shipped: long.clone(), card: long });
+        r.op(odds("Menu".into(), &format!("f:Long/3 {}", "x".repeat(20)), 90));
+        let written = r.written("Menu").unwrap();
+        assert!(written.len() == 90 && written[3].1 == 90);
+        let song = add_song(&mut r.songs, "Mine", 0.4).id;
+        assert_eq!(r.refused(Op::Add { lists: l(&["Menu"]), key: custom_key(&song) }), "This list is full: Menu.");
     }
 
     #[test]
