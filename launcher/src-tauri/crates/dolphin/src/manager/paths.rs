@@ -33,6 +33,11 @@ impl DolphinManager {
         node_path::join(&[self.get_installation(DolphinLaunchType::Netplay).user_folder(), DOLPHIN_ONLINE_DIR])
     }
 
+    /// The playback Dolphin's.
+    pub fn playback_online_dir(&self) -> String {
+        node_path::join(&[self.get_installation(DolphinLaunchType::Playback).user_folder(), DOLPHIN_ONLINE_DIR])
+    }
+
     /// The netplay folder: the bundled Dolphin, its User folder, P+'s files (ppo-dolphin-install's paths).
     pub fn netplay_folder(&self) -> String {
         netplay_folder(&self.user_data(), self.0.settings.get().settings.game_files_folder.as_deref())

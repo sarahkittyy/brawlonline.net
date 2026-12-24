@@ -289,6 +289,8 @@ impl DolphinManager {
             test_mode: netplay_test_mode(&test_mode),
         })
         .map_err(from_dolphin)?;
+        let mut params = params;
+        params.extend(self.build_cards_args(CardListUse::Training, Some((PPLUS_ONLINE_GAME.to_owned(), sd_card_image.to_owned()))).await);
         LOG.info(format!("Launching dolphin for Project Punch at path: {dolphin_path} {}", params.join(" ")));
         let dolphin_instance = DolphinInstance::new(&dolphin_path, params, SpawnOptions::default());
         let weak = self.weak();
@@ -322,6 +324,8 @@ impl DolphinManager {
                 })));
                 LOG.warn(format!("Dolphin (Project Punch) exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
                 manager.netplay_exit_logged(&closed);
+                // (Before it may play again: that changes the card.)
+                manager.keep_card_writes().await;
                 run_on_close(on_close.as_ref(), true).await;
                 manager.keep_crash_log(&user_folder, exit_code, signal.as_deref()).await;
             }

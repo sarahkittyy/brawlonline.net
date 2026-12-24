@@ -141,7 +141,7 @@
     "warn (dolphin/emissary): EmissaryRecomp: spawn <dir>\\DolphinTool.exe ENOENT"
    ],
    "asked": [],
-   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false,\n    \"multiview\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
+   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false,\n    \"multiview\": false,\n    \"keepsCardWrites\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
   },
   {
    "name": "emissary_getState {\"refresh\":false}",
@@ -188,7 +188,7 @@
    "lastState": null,
    "log": [],
    "asked": [],
-   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false,\n    \"multiview\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
+   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false,\n    \"multiview\": false,\n    \"keepsCardWrites\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
   },
   {
    "name": "emissary_cancel {}",
@@ -199,7 +199,7 @@
    "lastState": null,
    "log": [],
    "asked": [],
-   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false,\n    \"multiview\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
+   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false,\n    \"multiview\": false,\n    \"keepsCardWrites\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
   },
   {
    "name": "emissary_remove {}",

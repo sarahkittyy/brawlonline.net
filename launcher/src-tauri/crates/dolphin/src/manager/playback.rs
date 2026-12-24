@@ -582,14 +582,26 @@ impl DolphinManager {
             Some(own) => Some(own),
             None => find_playback_textures(netplay_installation.user_folder(), playback_installation.user_folder(), &GfxSettings).await,
         };
-        // Each build's own textures in that folder.
-        let own_card = sd_card_image.clone().filter(|_| textures.is_some()).and_then(|sd| {
+        // The player's skins on the card, as in Play (docs/design/skins-library.md §8.1), and each build's own
+        // textures in that folder.
+        let own_card = sd_card_image.clone().filter(|sd| !sd.is_empty()).and_then(|sd| {
             let id = match &mod_card {
                 Some((_, card)) => card.build.catalog_id.clone()?,
                 None => PPLUS_ONLINE_GAME.to_owned(),
             };
             Some((id, sd))
         });
+        let cards_for = if preview.is_some() || (mod_card.is_none() && release.is_some()) {
+            // (A preview has its own overlay. The skins were made to fit the current release's costumes.)
+            CardListUse::Textures
+        } else if render.is_some() {
+            CardListUse::Renders
+        } else {
+            let state = self.state();
+            let has = |id: &str| own_card.as_ref().is_some_and(|(_, sd)| map_get(&state.playback_cards, id).is_some_and(|c| c.contains(sd)));
+            CardListUse::Replays { running: state.playback_dolphin_instances.iter().any(|(id, _)| id != RENDER_ID && has(id)) }
+        };
+        let textures_shown = textures.is_some();
         let test_mode = self.test_mode()?;
         let mut params = build_playback_dolphin_args(&PlaybackArgsInput {
             input: NetplayArgsInput {
@@ -601,9 +613,6 @@ impl DolphinManager {
             textures,
         })
         .map_err(from_dolphin)?;
-        if own_card.is_some() {
-            params.extend(self.build_cards_args(CardListUse::Textures, own_card).await);
-        }
         // A Multiview cell renders at its window's size (Auto, which follows a zoom), not at the player's
         // internal resolution: four games at it, each shown in a quarter of the window, loaded the PC (§2.7).
         if id.starts_with("multiview-") {
@@ -631,7 +640,7 @@ impl DolphinManager {
                 let folder = mod_card.as_ref().map(|(_, card)| card.build.folder.clone());
                 // A Multiview cell (multiview-<n>) plays from a portable root of its own (docs/design/multiview.md).
                 let root = if id.starts_with("multiview-") { id } else { ppo_emissary::emissary::EMISSARY_PLAYBACK_FOLDER };
-                self.emissary_playback(sd, playback_installation, dolphin_path, folder, Some(boot_file.clone()), root).await
+                self.emissary_playback(sd, playback_installation, dolphin_path, folder, Some(boot_file.clone()), root, cards_for).await
             }
             _ => None,
         };
@@ -651,6 +660,9 @@ impl DolphinManager {
                 )
             }
             None => {
+                if own_card.is_some() && (textures_shown || cards_for != CardListUse::Textures) {
+                    params.extend(self.build_cards_args(cards_for, own_card).await);
+                }
                 LOG.info(format!("Launching playback dolphin at path: {dolphin_path} {}", params.join(" ")));
                 PlaybackDolphinInstance::new(&user_data, dolphin_path, params, SpawnOptions { below_normal, ..Default::default() }, None)
             }

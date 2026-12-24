@@ -37,6 +37,10 @@ As Project Punch's (`crates/project_punch`, the crate kept its name): a copy of 
   #933 the take-over also gives that port the select's key repeat (area 0 `+0x8`, the repeat's pad mask, `1 << port`),
   which the name tag list reads: before, a GameCube controller behind a Steam Deck's own controls moved the hand
   but the tag list took only the Deck's buttons (online's CSS had the same gap, bug #665).
+- **Skins.** The player's skins, stages and music are on it as in Play, through an overlay, and what the game saves goes
+  on the card when it closes ([skins-library.md](skins-library.md) §7.1, bug report #1019). EmissaryRecomp needs the
+  release that has `BRAWL_SD_KEEP_WRITES`. A replay in P+TMM's own list shows the stock costumes: it doesn't read who
+  played in which skin.
 - **Manifest.** `pack: "tmm"`. A manifest without it is Project Punch's: never up to date, so a play updates it
   first (below).
 - **Update before a play.** `projectPunch_play` (the popup's Play, Practice in Training) runs `update_for_play`

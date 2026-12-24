@@ -158,6 +158,7 @@ impl DolphinManager {
         folder: Option<String>,
         boot_file: Option<String>,
         root: &str,
+        cards: CardListUse,
     ) -> Option<RecompStart> {
         let Some(emissary) = self.emissary() else {
             LOG.warn("Playing back in Dolphin, not EmissaryRecomp: it isn't set up");
@@ -192,7 +193,11 @@ impl DolphinManager {
             let log = |message: &str| LOG.info(format!("(playback) {message}"));
             let build = input.folder.as_deref().and_then(|f| ppo_dolphin_mods::plus_family::plus_family_builds().iter().find(|b| b.folder == f).and_then(|b| b.catalog_id.clone()));
             let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
-            self.share_textures(&mut env, sd_card_image, build).await;
+            self.share_textures(&mut env, sd_card_image, build.clone()).await;
+            // A card of no known build has no skins.
+            if cards != CardListUse::Textures && (input.folder.is_none() || build.is_some()) {
+                self.share_skins(&mut env, cards, sd_card_image, Some(build.unwrap_or_else(|| PPLUS_ONLINE_GAME.to_owned()))).await;
+            }
             self.write_background_audio(&input.user_data).await;
             if root.starts_with("multiview-") {
                 self.write_multiview_window(&input.user_data, root).await;
@@ -322,10 +327,14 @@ impl DolphinManager {
         let log = |message: &str| LOG.info(message);
         let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
         self.share_textures(&mut env, sd_card_image, game.catalog_id.clone()).await;
-        // (Not on a card the game writes, Training Mode's: that one is a card of its own, without skins in Dolphin too.)
         if !game.card_writes {
             let build = if plus_family { game.catalog_id.clone() } else { Some(PPLUS_ONLINE_GAME.to_owned()) };
             self.share_skins(&mut env, CardListUse::Play { running: false }, sd_card_image, build).await;
+        } else if emissary.keeps_card_writes(&exe).await {
+            // A card the game writes, Training Mode's. The writes go beside it, as Dolphin's, for keep_card_writes: an
+            // older recomp would lose them, or write the skins' file tables on the card, so it plays without skins.
+            self.share_skins(&mut env, CardListUse::Training, sd_card_image, Some(PPLUS_ONLINE_GAME.to_owned())).await;
+            set_env(&mut env, "BRAWL_SD_KEEP_WRITES", "1".to_owned());
         }
         self.write_background_audio(&input.user_data).await;
         // Dolphin's Controllers window, which the recomp opens over the game (its Controls menu): the

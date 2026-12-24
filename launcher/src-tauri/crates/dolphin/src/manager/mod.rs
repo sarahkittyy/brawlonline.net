@@ -207,8 +207,14 @@ pub enum CardListUse {
     /// Online. `running`: for the Dolphin that is open already.
     Play { running: bool },
     Offline,
+    /// Training Mode's own card.
+    Training,
+    /// Replays and watched games. `running`: a playback Dolphin is open already.
+    Replays { running: bool },
+    /// Videos of replays.
+    Renders,
     Snapshot,
-    /// The builds' texture folders alone (replays, Other Games rooms).
+    /// The builds' texture folders alone (skin previews, older releases' replays, Other Games rooms).
     Textures,
 }
 /// The player's skins on the cards of the Brawl builds, and each build's own textures (ppo-skins).
@@ -729,7 +735,7 @@ impl DolphinManager {
     /// What the game saved in the last netplay Dolphin goes on its card (with skins on, it was kept
     /// beside): when it closes, and before the next one's card is made ready, for a launcher that was
     /// closed first.
-    pub(crate) async fn keep_card_writes(&self) {
+    pub async fn keep_card_writes(&self) {
         let cards = {
             let state = self.state();
             state.build_cards.clone().filter(|_| state.netplay_dolphin_instance.is_none())

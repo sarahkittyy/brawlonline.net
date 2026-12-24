@@ -6,7 +6,7 @@
 //!     cargo run -p ppo-skins --example play_setup -- <user_data> <card> <online_dir> [--disc <dir>] <skin>...
 //!
 //! `--build <id> <folder> <card>`: another build in the list; each skin takes the place of its costume `--no <n>`, else
-//! of the one it is named after (or the best one). `--tool <DolphinTool>`: `--disc` is an image. `--offline`: the list of a game alone. `--keep`, without skins: what the game saved in the
+//! of the one it is named after (or the best one). `--tool <DolphinTool>`: `--disc` is an image. `--offline`: the list of a game alone, `--training`: Training Mode's, `--replays`: a replay's. `--keep`, without skins: what the game saved in the
 //! last Dolphin goes on the card (`keep_written`). `--pplus-no <n>`: in Project+ the skins take the place of its
 //! costume file `n`, instead of being extra costumes.
 //!
@@ -38,6 +38,8 @@ fn main() -> Result<(), String> {
         ppo_skins::library_setup::use_disc(std::sync::Arc::new(move || Some((d.clone(), tool.clone()))));
     }
     let offline = args.iter().position(|a| a == "--offline").map(|i| args.remove(i)).is_some();
+    let training = args.iter().position(|a| a == "--training").map(|i| args.remove(i)).is_some();
+    let replays = args.iter().position(|a| a == "--replays").map(|i| args.remove(i)).is_some();
     let other = args.iter().position(|a| a == "--build").map(|i| {
         args.remove(i);
         (args.remove(i), args.remove(i), PathBuf::from(args.remove(i)))
@@ -54,7 +56,7 @@ fn main() -> Result<(), String> {
         ppo_skins::card_list::keep_written(Path::new(&args[0]));
         return Ok(());
     }
-    if args.len() < 4 {
+    if args.len() < 4 && !(args.len() == 3 && (training || replays)) {
         return Err(
             "usage: play_setup <user_data> <card> <online_dir> [--disc <dir>] <skin>...".into(),
         );
@@ -114,7 +116,12 @@ fn main() -> Result<(), String> {
     }
     let mut builds = vec![BuildCard { id: "pplus".into(), name: "Project+".into(), card, folder: "Project+".into() }];
     builds.extend(other.map(|(id, folder, card)| BuildCard { id: id.clone(), name: id, card, folder }));
-    let use_ = if offline { ListUse::Offline } else { ListUse::Play { running: false } };
+    let use_ = match (offline, training, replays) {
+        (true, _, _) => ListUse::Offline,
+        (_, true, _) => ListUse::Training,
+        (_, _, true) => ListUse::Replays { running: false },
+        _ => ListUse::Play { running: false },
+    };
     let start = std::time::Instant::now();
     let log = ppo_core::log::capture();
     let list = ppo_skins::library_setup::card_list(&user_data, &online_dir, &builds, use_, &|_| Default::default())?;

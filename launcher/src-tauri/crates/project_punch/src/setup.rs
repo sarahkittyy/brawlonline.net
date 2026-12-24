@@ -27,6 +27,9 @@ pub trait PunchDolphin: Send + Sync {
     /// `await dolphinManager.removeCardWithEmissaryLinks(card, remove)`: runs `remove` and takes
     /// EmissaryRecomp's link to the card with it.
     fn remove_card_with_emissary_links(&self, card: String, remove: Box<dyn FnOnce() -> BoxFuture<'static, PpResult<()>> + Send>) -> BoxFuture<'static, Result<(), IpcError>>;
+    /// What the game saved on the card in its last run goes on it (with the player's skins on, that is kept beside).
+    /// Before anything else changes the card.
+    fn keep_card_writes(&self) -> BoxFuture<'static, ()>;
     /// `await dolphinManager.launchProjectPunch(card, onClosed)`: its answer
     /// (`{ emissaryFallback? }`) as it is.
     fn launch_project_punch(&self, card: String, on_closed: Box<dyn FnOnce() + Send>) -> BoxFuture<'static, Result<Value, IpcError>>;
@@ -152,6 +155,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     registry.handle_wire(PROJECT_PUNCH_INSTALL, move |raw: Value| {
         let h = h.clone();
         async move {
+            h.0.setup.dolphin.keep_card_writes().await;
             let answer = match h.project_punch().install().await {
                 Ok(state) => json!({ "ok": true, "state": state }),
                 Err(err) => json!({ "ok": false, "cancelled": err.is_cancelled(), "message": err.message }),
@@ -195,6 +199,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
                 },
                 _ => None,
             };
+            h.0.setup.dolphin.keep_card_writes().await;
             // A card behind the pinned build is updated first (its popup shows how far); Cancel plays nothing.
             if !pp.update_for_play().await? {
                 return hashed(&payload_of(&raw), json!({ "cancelled": true }));

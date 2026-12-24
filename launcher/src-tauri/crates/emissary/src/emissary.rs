@@ -322,10 +322,12 @@ pub struct EmissaryFeatures {
     /// "Multiview: the window at", EmissaryRecomp 984aa3f, v0.7.25). An older one ignores that file and
     /// opens an ordinary window there, framed and movable, so a cell plays in Dolphin instead.
     pub multiview: bool,
+    /// See [`EmissaryRecomp::keeps_card_writes`].
+    pub keeps_card_writes: bool,
 }
 
 /// The features' keys and the marker each is found by, in FEATURE_MARKERS' order.
-pub const FEATURE_MARKERS: [(&str, &str); 10] = [
+pub const FEATURE_MARKERS: [(&str, &str); 11] = [
     ("readOnlyCard", "BRAWL_SD_VOLATILE_WRITES"),
     ("core", "BRAWL_ONLINE_CORE"),
     ("playback", "BRAWL_ONLINE_REPLAY_COMM"),
@@ -336,6 +338,7 @@ pub const FEATURE_MARKERS: [(&str, &str); 10] = [
     ("saveContent", "save content {:016x}"),
     ("switchSnapshots", "BRAWL_ONLINE_SWITCH_SNAPSHOTS"),
     ("multiview", "Multiview: the window at"),
+    ("keepsCardWrites", "BRAWL_SD_KEEP_WRITES"),
 ];
 
 impl EmissaryFeatures {
@@ -352,6 +355,7 @@ impl EmissaryFeatures {
             "saveContent" => self.save_content,
             "switchSnapshots" => self.switch_snapshots,
             "multiview" => self.multiview,
+            "keepsCardWrites" => self.keeps_card_writes,
             _ => false,
         }
     }
@@ -368,6 +372,7 @@ impl EmissaryFeatures {
             "saveContent" => self.save_content = true,
             "switchSnapshots" => self.switch_snapshots = true,
             "multiview" => self.multiview = true,
+            "keepsCardWrites" => self.keeps_card_writes = true,
             _ => {}
         }
     }
@@ -1412,6 +1417,15 @@ impl EmissaryRecomp {
     }
 
     /// Whether the installed release has `feature`: its record's, else its program's (read once per version).
+    /// The installed release plays a card the game writes with the player's skins on it: what the game writes goes in
+    /// the file the launcher's list of cards names, as Dolphin's does.
+    pub async fn keeps_card_writes(&self, exe: &str) -> bool {
+        match self.read_json("current.json").await {
+            Some(current) => self.has_feature(&current, exe, "keepsCardWrites").await,
+            None => false,
+        }
+    }
+
     async fn has_feature(&self, current: &Record, exe: &str, feature: &str) -> bool {
         if let Some(recorded) = current.feature(feature) {
             return recorded;

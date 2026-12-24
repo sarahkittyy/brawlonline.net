@@ -194,6 +194,8 @@ pub struct Library {
     /// The Brawl disc, for the stock costumes the card leaves to it ([`CardAndDisc`]).
     disc: Option<DiscRead>,
     on_costume: Option<OnCostume>,
+    /// [`Library::only_read`].
+    kept_as_is: bool,
 }
 
 /// Told as [`Library::add`] gets through what was found: the costumes done, and of how many.
@@ -294,6 +296,12 @@ impl Library {
         self
     }
 
+    /// Nothing done with this library is saved (a replay's card, which may start while the page changes it).
+    pub fn only_read(mut self) -> Library {
+        self.kept_as_is = true;
+        self
+    }
+
     /// Tells `on_costume` how [`Library::add`] goes.
     pub fn telling(mut self, on_costume: Option<OnCostume>) -> Library {
         self.on_costume = on_costume;
@@ -321,7 +329,7 @@ impl Library {
             },
             Err(_) => Vec::new(),
         };
-        Library { folder, skins, disc: None, on_costume: None }
+        Library { folder, skins, disc: None, on_costume: None, kept_as_is: false }
     }
 
     pub fn files(&self) -> PathBuf {
@@ -345,6 +353,9 @@ impl Library {
     }
 
     fn save(&self) -> Result<(), String> {
+        if self.kept_as_is {
+            return Ok(());
+        }
         ppo_common::fs_stat::create_dir_all(&self.folder).map_err(|e| e.to_string())?;
         let data = serde_json::to_vec_pretty(&Manifest {
             v: MANIFEST_VERSION,

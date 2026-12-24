@@ -1529,6 +1529,7 @@ mod release_manifest_and_features {
             save_content: v["saveContent"] == true,
             switch_snapshots: v["switchSnapshots"] == true,
             multiview: v["multiview"] == true,
+            keeps_card_writes: v["keepsCardWrites"] == true,
         };
         ppo_common::assert_json_eq!(f.to_value(), v);
         f
@@ -1565,6 +1566,10 @@ mod release_manifest_and_features {
         // One that places a Multiview cell's window (its log line, EmissaryRecomp v0.7.25).
         std::fs::write(join(&[&d, "WiiCompiled"]), "BRAWL_ONLINE_CORE Multiview: the window at {},{} {}x{}{}{}").unwrap();
         assert!(release_features(&d).await.multiview);
+        // One that keeps what the game writes on a card with skins.
+        assert!(!release_features(&d).await.keeps_card_writes);
+        std::fs::write(join(&[&d, "WiiCompiled"]), "BRAWL_ONLINE_CORE BRAWL_SD_KEEP_WRITES").unwrap();
+        assert!(release_features(&d).await.keeps_card_writes);
         // macOS: Emissary.app/Contents/MacOS/Emissary.
         let macos = join(&[&d, "MacOS"]);
         std::fs::create_dir(&macos).unwrap();

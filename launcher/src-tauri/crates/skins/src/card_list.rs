@@ -57,9 +57,16 @@ pub enum ListUse {
     Play { running: bool },
     /// A game alone, offline: every skin that can be used.
     Offline,
+    /// Training Mode: a Project+ card of its own (`builds` has that one alone), offline.
+    Training,
+    /// Replays and watched games: the skins that are safe online, nothing the game writes is kept. `running`: a
+    /// Dolphin that reads this list is open, and what it has read stays as it is.
+    Replays { running: bool },
+    /// The hidden Dolphin that makes videos of replays, likewise (one runs at a time).
+    Renders,
     /// A hidden Dolphin that makes a snapshot of a build for Play: the same overlays, nothing kept.
     Snapshot,
-    /// Replays, and rooms where everyone plays the host's card: the texture folders alone.
+    /// Skin previews, an older Project+ release's replays, and rooms where everyone plays the host's card: the texture folders alone.
     Textures,
 }
 
@@ -162,11 +169,21 @@ pub fn write_list(
     ppo_common::fs_stat::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let play = dir.join("play.json");
     let file = match use_ {
-        ListUse::Play { .. } | ListUse::Offline => play.clone(),
+        ListUse::Play { .. } | ListUse::Offline | ListUse::Training => play,
+        ListUse::Replays { .. } => dir.join("replays.json"),
+        ListUse::Renders => dir.join("renders.json"),
         ListUse::Snapshot => dir.join("snapshot.json"),
         ListUse::Textures => dir.join("textures.json"),
     };
-    let old = read_list(&play);
+    // What the game saves is kept only for a game that is played. The others have overlays of their own: Play
+    // may write its meanwhile.
+    let (kind, keeps) = match use_ {
+        ListUse::Play { .. } | ListUse::Offline | ListUse::Training | ListUse::Textures => ("overlay", true),
+        ListUse::Replays { .. } => ("replays.overlay", false),
+        ListUse::Renders => ("renders.overlay", false),
+        ListUse::Snapshot => ("snapshot.overlay", false),
+    };
+    let old = read_list(&file);
     let mut list = List { version: 1, cards: Vec::new() };
     for build in builds {
         let Some((size, time_ms)) = card_stamp(&build.card) else { continue };
@@ -177,10 +194,14 @@ pub fn write_list(
             list.cards.extend(old.cards.iter().find(|c| c.card == card).cloned());
             continue;
         }
+        if use_ == (ListUse::Replays { running: true }) {
+            if let Some(have) = old.cards.iter().find(|c| c.card == card && (c.size, c.time_ms) == (size, time_ms)) {
+                list.cards.push(have.clone());
+                continue;
+            }
+        }
         let mut entry = Entry { card, size, time: time_ms / 1000, time_ms, textures: texture_folder(&build.id), ..Default::default() };
         if use_ != ListUse::Textures {
-            // (A snapshot maker's own copy: Play may write its own meanwhile.)
-            let kind = if use_ == ListUse::Snapshot { "snapshot.overlay" } else { "overlay" };
             let overlay = dir.join(format!("{}.{kind}", build.id));
             let make = |more: &PlayerFiles| {
                 let mut files = match (build.id == PPLUS, use_) {
@@ -209,7 +230,7 @@ pub fn write_list(
             match made {
                 Ok(true) => {
                     entry.overlay = overlay.to_string_lossy().into_owned();
-                    if use_ != ListUse::Snapshot {
+                    if keeps {
                         entry.writes = writes.to_string_lossy().into_owned();
                     }
                 }
@@ -221,6 +242,11 @@ pub fn write_list(
             }
         }
         list.cards.push(entry);
+    }
+    // A Dolphin that is open may read a card that isn't one of `builds` (Training Mode's, another game's replay).
+    if matches!(use_, ListUse::Play { running: true } | ListUse::Replays { running: true }) {
+        let others: Vec<_> = old.cards.iter().filter(|c| !c.overlay.is_empty() && !list.cards.iter().any(|l| l.card == c.card)).cloned().collect();
+        list.cards.extend(others);
     }
     write_whole(&file, &serde_json::to_vec_pretty(&list).map_err(|e| e.to_string())?)?;
     write_whole(&recomp_list(&file), recomp_lines(&list).as_bytes())?;
@@ -343,6 +369,37 @@ mod tests {
         let gone = |b: &BuildCard| PlayerFiles { hosted: vec![VirtualFile { size: u32::MAX, ..more(b).hosted.remove(0) }], ..more(b) };
         let e2 = read_list(&write_list(&dir, &lib, &builds, None, ListUse::Offline, &none, &gone).unwrap()).cards.remove(0);
         assert_eq!(e2.overlay, "");
+
+        // Replays and their videos: overlays of their own, and nothing the game writes is kept. While a Dolphin reads
+        // one, it stays (with those of other cards), and Play's list is not touched.
+        let play = std::fs::read(dir.join("skins/cards/play.json")).unwrap();
+        let file = |u: ListUse, lib: &Library| write_list(&dir, lib, &builds, None, u, &none, &no_more).unwrap();
+        lib.set_replace(&sha, "cobalt-x", Some(1)).unwrap();
+        assert_eq!(entry(ListUse::Replays { running: false }, &lib).overlay, "");
+        lib.set_replace(&sha, "cobalt-x", Some(0)).unwrap();
+        for (use_, name) in [(ListUse::Replays { running: false }, "replays"), (ListUse::Renders, "renders")] {
+            let list = file(use_, &lib);
+            assert_eq!(list.file_name().unwrap().to_str().unwrap(), format!("{name}.json"));
+            let e = read_list(&list).cards.remove(0);
+            assert!(e.overlay.ends_with(&format!("cobalt-x.{name}.overlay")) && e.writes.is_empty(), "{e:?}");
+        }
+        let shown = entry(ListUse::Replays { running: false }, &lib);
+        lib.set_replace(&sha, "cobalt-x", None).unwrap();
+        assert_eq!(entry(ListUse::Replays { running: true }, &lib), shown);
+        let list = write_list(&dir, &lib, &[], None, ListUse::Replays { running: true }, &none, &no_more).unwrap();
+        assert_eq!(read_list(&list).cards, [shown]);
+        assert_eq!(entry(ListUse::Replays { running: false }, &lib).overlay, "");
+        assert!(std::fs::read(dir.join("skins/cards/play.json")).unwrap() == play);
+        lib.set_replace(&sha, "cobalt-x", Some(0)).unwrap();
+
+        // Training Mode's card: what the game writes is kept for it, also when a search's games are listed meanwhile.
+        let own = [BuildCard { id: "pplus".into(), ..builds[0].clone() }];
+        let make = |_: &BuildCard, out: &Path, _: &PlayerFiles| std::fs::write(out, b"x").map(|()| true).map_err(|e| e.to_string());
+        let list = write_list(&dir, &lib, &own, None, ListUse::Training, &make, &no_more).unwrap();
+        let training = read_list(&list).cards.remove(0);
+        assert!(training.writes.ends_with("pplus.writes") && training.overlay.ends_with("pplus.overlay"));
+        let list = write_list(&dir, &lib, &[], None, ListUse::Play { running: true }, &none, &no_more).unwrap();
+        assert_eq!(read_list(&list).cards, [training]);
 
         // Writes for a card that changed since are kept aside.
         std::fs::write(dir.join("skins/cards/play.json"), serde_json::to_vec(&List { version: 1, cards: vec![Entry { time_ms: 5, ..e.clone() }] }).unwrap()).unwrap();

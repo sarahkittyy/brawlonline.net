@@ -36,6 +36,8 @@ const LOG: ppo_core::Scope = ppo_core::Scope::new("skins/cards");
 pub struct SkinCards {
     user_data: PathBuf,
     online_dir: PathBuf,
+    playback_online_dir: PathBuf,
+    render_online_dir: PathBuf,
     pplus_card: PathBuf,
     netplay_user: String,
     builds: BuildsSource,
@@ -49,6 +51,8 @@ impl SkinCards {
         SkinCards {
             user_data,
             online_dir: PathBuf::from(dolphin.netplay_online_dir()),
+            playback_online_dir: PathBuf::from(dolphin.playback_online_dir()),
+            render_online_dir: PathBuf::from(dolphin.render_user_folder()).join("Online"),
             pplus_card: PathBuf::from(dolphin.plain_sd_card_image()),
             netplay_user: dolphin.netplay_user_folder(),
             builds,
@@ -80,26 +84,40 @@ impl BuildCards for SkinCards {
         let for_ = match for_ {
             CardListUse::Play { running } => ListUse::Play { running },
             CardListUse::Offline => ListUse::Offline,
+            CardListUse::Training => ListUse::Training,
+            CardListUse::Replays { running } => ListUse::Replays { running },
+            CardListUse::Renders => ListUse::Renders,
             CardListUse::Snapshot => ListUse::Snapshot,
             CardListUse::Textures => ListUse::Textures,
         };
-        let (user_data, online_dir, turn, others) = (self.user_data.clone(), self.online_dir.clone(), self.turn.clone(), self.builds.clone());
+        let online_dir = match for_ {
+            ListUse::Replays { .. } => &self.playback_online_dir,
+            ListUse::Renders => &self.render_online_dir,
+            _ => &self.online_dir,
+        };
+        let (user_data, online_dir, turn, others) = (self.user_data.clone(), online_dir.clone(), self.turn.clone(), self.builds.clone());
         let (music, stages) = (self.music.clone(), self.stages.clone());
         let pplus = self.pplus();
         async move {
             tokio::task::spawn_blocking(move || {
                 let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
-                let builds = builds_with(pplus, others(), card);
+                // (One card plays a replay, and Training Mode has its own.)
+                let replay = matches!(for_, ListUse::Replays { .. } | ListUse::Renders);
+                let only = card.as_ref().map(|c| c.0.clone()).filter(|_| replay || for_ == ListUse::Training);
+                let mut builds = builds_with(pplus, others(), card);
+                builds.retain(|b| only.as_ref().is_none_or(|id| b.id == *id));
                 let more = |b: &BuildCard| {
                     let build = Build { id: b.id.clone(), name: b.name.clone(), card: b.card.clone(), folder: b.folder.clone() };
-                    // (Music that can't be read leaves the game's own.)
-                    let (files, mut hosted) = music.card_files(&build).unwrap_or_else(|e| {
-                        LOG.error(format!("{}: the music was left out: {e}", b.name));
-                        Default::default()
-                    });
+                    // (Music that can't be read leaves the game's own, and a replay plays with that.)
+                    let (files, mut hosted) = if replay { Default::default() } else {
+                        music.card_files(&build).unwrap_or_else(|e| {
+                            LOG.error(format!("{}: the music was left out: {e}", b.name));
+                            Default::default()
+                        })
+                    };
                     if b.id == ppo_skins::library::PPLUS && for_ != ListUse::Textures {
                         // (Online only those that play as the stock stage does.)
-                        let of = if for_ == ListUse::Offline { For::Offline } else { For::Online };
+                        let of = if matches!(for_, ListUse::Offline | ListUse::Training) { For::Offline } else { For::Online };
                         hosted.extend(stages.card_files(&b.card, of).unwrap_or_else(|e| {
                             LOG.error(format!("{}: the stages were left out: {e}", b.name));
                             Vec::new()
