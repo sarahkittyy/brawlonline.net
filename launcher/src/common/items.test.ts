@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  gameItemFrequencies,
+  gameItemName,
   ITEM_SWITCH,
   ITEM_SWITCH_ITEMS,
   ITEM_SWITCH_SETTINGS,
@@ -49,5 +51,16 @@ describe("item switch", () => {
     expect(itemsSummary(2, PPLUS_ITEM_SWITCH)).toBe("none");
     expect(itemsSummary(2, withAllItems(PPLUS_ITEM_SWITCH, true))).toBe("all");
     expect(itemsSummary(1, withItem(PPLUS_ITEM_SWITCH, 0, true))).toBe(1);
+  });
+
+  it("has Brawl's own items and frequencies on vBrawl, P+'s on every other game", () => {
+    expect(gameItemName("vbrawl-v4", 16)).toBe("Superspicy Curry");
+    expect(gameItemName("vbrawl-v4", 0)).toBeUndefined();
+    expect(gameItemFrequencies("vbrawl-v4")).toEqual(["None", "Low", "Medium", "High"]);
+    // (Combo Mode's card has P+'s item switch)
+    for (const game of [undefined, "cobalt-1.35", "combo-1.2.1"]) {
+      expect(gameItemName(game, 16)).toBeUndefined();
+      expect(gameItemFrequencies(game)).toHaveLength(7);
+    }
   });
 });

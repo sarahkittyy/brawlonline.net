@@ -1,5 +1,9 @@
+import { pplusItems } from "@common/game_special";
+import type { GameRef } from "@common/game_stages";
 import type { ItemSwitchEntry } from "@common/items";
 import {
+  gameItemFrequencies,
+  gameItemName,
   ITEM_FREQUENCIES,
   ITEM_SWITCH_ITEMS,
   ITEM_SWITCH_SETTINGS,
@@ -48,11 +52,14 @@ const useItemIcon = () => {
 
 const ItemCell = ({
   entry,
+  name = entry.name,
   on,
   icon,
   onClick,
 }: {
   entry: ItemSwitchEntry;
+  /** Its name in the ruleset's game, when it isn't P+'s. */
+  name?: string;
   on: boolean;
   icon?: string;
   onClick?: () => void;
@@ -64,7 +71,7 @@ const ItemCell = ({
       ) : (
         <span className={styles.iconPlaceholder} />
       )}
-      <span className={styles.name}>{entry.name}</span>
+      <span className={styles.name}>{name}</span>
       <span className={clsx(styles.state, on ? styles.stateOn : styles.stateOff)}>
         {on ? Messages.on() : Messages.off()}
       </span>
@@ -93,17 +100,19 @@ const ItemCell = ({
  * The rules' items as P+'s ITEM SWITCH shows them (src/common/items.ts): the frequency, ALL ON / ALL OFF and every
  * item with its icon from the game files, then P+'s item settings (Stage Items, EX Items...). Collapsed to a summary
  * line until opened (`bare`: always open, without its header: the editor's Items tab). Without `onChange` it is
- * read-only.
+ * read-only. `game`: the ruleset's game, whose own items these are (vBrawl's are Brawl's, without P+'s settings).
  */
 export const ItemsSection = ({
   frequency,
   itemSwitch,
+  game,
   onChange,
   defaultOpen = false,
   bare = false,
 }: {
   frequency: number;
   itemSwitch: readonly number[];
+  game?: GameRef;
   onChange?: (frequency: number, itemSwitch: number[]) => void;
   defaultOpen?: boolean;
   bare?: boolean;
@@ -112,6 +121,7 @@ export const ItemsSection = ({
   const open = bare || toggled;
   const icon = useItemIcon();
   const editable = onChange !== undefined;
+  const pplus = pplusItems(game);
   const set = (sw: number[]) => onChange?.(frequency, sw);
 
   return (
@@ -140,7 +150,7 @@ export const ItemsSection = ({
                 value={String(frequency)}
                 onChange={(_, v: string | null) => v !== null && onChange?.(Number(v), [...itemSwitch])}
               >
-                {ITEM_FREQUENCIES.map((f, i) => (
+                {gameItemFrequencies(game).map((f, i) => (
                   <ToggleButton key={f} value={String(i)} sx={{ textTransform: "none", py: "2px", px: 1.25 }}>
                     {f}
                   </ToggleButton>
@@ -161,35 +171,41 @@ export const ItemsSection = ({
             )}
           </div>
           {frequency > 0 && frequency !== BOMB_RAIN && itemsOn(itemSwitch).length === 0 && (
-            <p className={styles.note}>{Messages.noneOn()}</p>
+            <p className={styles.note}>{Messages.noneOn(pplus)}</p>
           )}
           {frequency === BOMB_RAIN && <p className={styles.note}>{Messages.bombRain()}</p>}
           {frequency === 0 && itemsOn(itemSwitch).length > 0 && (
-            <p className={styles.note}>{Messages.frequencyNone()}</p>
+            <p className={styles.note}>{Messages.frequencyNone(pplus)}</p>
           )}
           <div className={styles.grid}>
             {ITEM_SWITCH_ITEMS.map((e) => (
               <ItemCell
                 key={e.bit}
                 entry={e}
+                name={gameItemName(game, e.bit)}
                 on={itemOn(itemSwitch, e.bit)}
-                icon={icon(e.bit)}
+                // (the icons are P+'s: none for an item that isn't P+'s)
+                icon={gameItemName(game, e.bit) ? undefined : icon(e.bit)}
                 onClick={editable ? () => set(withItem(itemSwitch, e.bit, !itemOn(itemSwitch, e.bit))) : undefined}
               />
             ))}
           </div>
-          <span className={styles.label}>{Messages.settings()}</span>
-          <div className={styles.grid}>
-            {ITEM_SWITCH_SETTINGS.map((e) => (
-              <ItemCell
-                key={e.bit}
-                entry={e}
-                on={itemOn(itemSwitch, e.bit)}
-                icon={icon(e.bit)}
-                onClick={editable ? () => set(withItem(itemSwitch, e.bit, !itemOn(itemSwitch, e.bit))) : undefined}
-              />
-            ))}
-          </div>
+          {pplus && (
+            <>
+              <span className={styles.label}>{Messages.settings()}</span>
+              <div className={styles.grid}>
+                {ITEM_SWITCH_SETTINGS.map((e) => (
+                  <ItemCell
+                    key={e.bit}
+                    entry={e}
+                    on={itemOn(itemSwitch, e.bit)}
+                    icon={icon(e.bit)}
+                    onClick={editable ? () => set(withItem(itemSwitch, e.bit, !itemOn(itemSwitch, e.bit))) : undefined}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

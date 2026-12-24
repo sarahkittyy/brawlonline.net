@@ -11,6 +11,9 @@
  * Stage Items and EX Items are on in P+'s default (`00 06 00 00 00 00 00 00`).
  */
 
+import { pplusItems } from "./game_special";
+import type { GameRef } from "./game_stages";
+
 export type ItemKind = "item" | "setting";
 
 export type ItemSwitchEntry = {
@@ -91,6 +94,19 @@ export const ITEM_SWITCH_SETTINGS = ITEM_SWITCH.filter((e) => e.kind === "settin
 
 /** P+'s ITEM SWITCH frequency line: Brawl's four, then P+'s VERY HIGH, INTENSE and BOMB RAIN (sudden death's bombs). */
 export const ITEM_FREQUENCIES = ["None", "Low", "Medium", "High", "Very High", "Intense", "Bomb Rain"] as const;
+
+/** The frequencies a game's own ITEM SWITCH has: Brawl's four without P+'s item codes. */
+export function gameItemFrequencies(game: GameRef): readonly string[] {
+  return pplusItems(game) ? ITEM_FREQUENCIES : ITEM_FREQUENCIES.slice(0, 4);
+}
+
+/** Brawl's own items where P+ has another in the same cell. */
+const BRAWL_ITEM_NAMES: Record<number, string> = { 16: "Superspicy Curry" };
+
+/** An item's name in a game, when it isn't P+'s item of that cell; undefined where it is. */
+export function gameItemName(game: GameRef, bit: number): string | undefined {
+  return pplusItems(game) ? undefined : BRAWL_ITEM_NAMES[bit];
+}
 
 export function itemOn(itemSwitch: readonly number[], bit: number): boolean {
   return ((itemSwitch[7 - (bit >> 3)] ?? 0) & (1 << (bit & 7))) !== 0;

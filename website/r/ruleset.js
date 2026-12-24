@@ -8,25 +8,24 @@
 (() => {
   const CODE_RE = /^[BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 
-  // P+ v3.2's legal stages (srStageKind), as the launcher names them (launcher/src/common/rulesets.ts).
-  const STAGES = {
-    1: "Battlefield",
-    2: "Final Destination",
-    3: "Delfino's Secret",
-    4: "Luigi's Mansion",
-    5: "Metal Cavern",
-    6: "Bowser's Castle",
-    9: "Temple of Time",
-    12: "Frigate Husk",
-    13: "Yoshi's Island",
-    28: "Wario Land",
-    31: "Fountain of Dreams",
-    33: "Smashville",
-    35: "Green Hill Zone",
-    45: "Dream Land",
-    46: "Pokémon Stadium 2",
-  };
-  const stageName = (id) => STAGES[id] || `Stage ${id}`;
+  // Each game's own stage names, item switch and Special words (games.js, written from the launcher's tables). A mod
+  // puts its own stages in P+'s numbers, so a stage id means nothing without its game.
+  const GAMES = window.BrawlOnlineGames;
+
+  /**
+   * What the page needs of a ruleset's game: its table in games.js, its name (none for Project+) and whether its
+   * stages take the hazard switch. `list` is mm's games table (GET /v1/games), null when it can't be had: a release
+   * that uses another's tables is then a game the page doesn't know, and its stages show as numbers, not as P+'s.
+   */
+  function gameOf(id, list) {
+    if (!id || id === "pplus") return { ...GAMES.pplus, name: null, hazards: true };
+    const entry = (list || []).find((g) => g.id === id);
+    const table = GAMES[(entry && entry.tables) || id] || { ...GAMES.pplus, stages: {} };
+    // (layout.hazards 1: its stages always play theirs, whatever the rules say)
+    const layout = (entry && entry.layout) || {};
+    return { ...table, name: entry ? entry.name : id, hazards: (layout.hazards || [0])[0] !== 1 };
+  }
+  const stageName = (id, game) => game.stages[id] || `Stage ${id}`;
 
   // P+'s ITEM SWITCH, in its screen order = bit order (launcher/src/common/items.ts, docs/game-code.md §14):
   // bit i of the 8 bytes read as one big-endian number. The last four are P+ settings, not items.
@@ -64,17 +63,11 @@
   const onOff = (b) => (b ? "On" : "Off");
 
   // The default, and the stages with their own (`hazardStages`, the other way): "Off (on: Fountain of Dreams)".
-  function hazardsText(rules) {
+  function hazardsText(rules, game) {
     const own = rules.hazardStages || [];
     if (own.length === 0) return onOff(rules.hazards);
-    return `${onOff(rules.hazards)} (${rules.hazards ? "off" : "on"}: ${own.map(stageName).join(", ")})`;
+    return `${onOff(rules.hazards)} (${rules.hazards ? "off" : "on"}: ${own.map((id) => stageName(id, game)).join(", ")})`;
   }
-
-  // Games whose MORE RULES have Brawl's SCORE DISPLAY and DAMAGE GAUGE in place of P+'s auto L-cancel and input
-  // assist (launcher/src/common/game_special.ts lCancelRules).
-  const BRAWL_MORE_RULES = ["vbrawl-v4", "combo-1.2.1"];
-  // Games whose DAMAGE GAUGE line is the MK stage clause (game_special.ts mkStageClause).
-  const MK_STAGE_CLAUSE = ["vbrawl-v4"];
 
   function rulesRows(rules, game) {
     const style = { stock: "Stock", time: "Time", coin: "Coin" }[rules.style] || rules.style;
@@ -83,7 +76,7 @@
     if (rules.style === "stock") rows.push(["Stocks", String(rules.stocks)]);
     // (as the game plays it: stock matches, or any style with regen's frame control; not with stamina)
     const special = rules.special || {};
-    const regen = special.attack === "regen";
+    const regen = special.attack === "regen" && game.pplusSpecial;
     if (rules.stockControl && (rules.style === "stock" || regen) && special.stamina !== "stamina") {
       rows.push(regen ? ["Frame control", "On: each player picks theirs"] : ["Stock control", "On: each player picks their stocks"]);
     }
@@ -92,16 +85,17 @@
       ["Damage ratio", Number(rules.damageRatio).toFixed(1)],
       ["Team attack", onOff(rules.teamAttack)],
       ["Pause", rules.pause === "hold" ? "Hold START" : "On"],
-      ["Stage hazards", hazardsText(rules)],
     );
-    if (BRAWL_MORE_RULES.includes(game)) {
+    if (game.hazards) rows.push(["Stage hazards", hazardsText(rules, game)]);
+    // Brawl's SCORE DISPLAY and DAMAGE GAUGE, or P+'s auto L-cancel and input assist in their place.
+    if (!game.lCancelRules) {
       rows.push(
         ["Score display", onOff(rules.scoreDisplay)],
-        MK_STAGE_CLAUSE.includes(game)
+        game.mkStageClause
           ? ["MK Stage Clause", onOff(rules.mkStageClause)]
           : ["Damage gauge", onOff(rules.damageGauge !== false)],
       );
-      if (MK_STAGE_CLAUSE.includes(game)) rows.push(["Ice Climbers Clause", onOff(rules.icsFdClause)]);
+      if (game.mkStageClause) rows.push(["Ice Climbers Clause", onOff(rules.icsFdClause)]);
     } else {
       rows.push(["Auto L-cancel", onOff(rules.autoLCancel)], ["Input assist", onOff(rules.inputAssist)]);
     }
@@ -109,11 +103,11 @@
     return rows;
   }
 
-  /** Items as P+ plays them: none when the frequency is None or no item is on. */
-  function itemsGroup(rules) {
+  /** Items as the game plays them: none when the frequency is None or no item is on. */
+  function itemsGroup(rules, game) {
     const box = el("div", "group");
     box.appendChild(el("h2", null, "Items"));
-    const on = ITEMS.filter((_, bit) => itemOn(rules.itemSwitch, bit));
+    const on = ITEMS.map((name, bit) => game.items[bit] || name).filter((_, bit) => itemOn(rules.itemSwitch, bit));
     const freq =
       ["None", "Low", "Medium", "High", "Very High", "Intense", "Bomb Rain"][rules.itemFrequency] ||
       String(rules.itemFrequency);
@@ -130,8 +124,10 @@
       row("Items", on.length === ITEMS.length ? "All items" : `${on.length} of ${ITEMS.length}`);
       row("Frequency", freq);
     }
-    const settings = ITEM_SETTINGS.filter((_, i) => itemOn(rules.itemSwitch, ITEMS.length + i));
-    row("P+ settings", settings.length ? settings.join(", ") : "None");
+    if (game.pplusItems) {
+      const settings = ITEM_SETTINGS.filter((_, i) => itemOn(rules.itemSwitch, ITEMS.length + i));
+      row("P+ settings", settings.length ? settings.join(", ") : "None");
+    }
     box.appendChild(dl);
     if (rules.itemFrequency > 0 && on.length > 0 && on.length < ITEMS.length) {
       const ul = el("ul", "stages");
@@ -141,7 +137,8 @@
     return box;
   }
 
-  // P+'s Special Versus box (docs/design/special-rules.md): the rows that are on.
+  // P+'s Special Versus box (docs/design/special-rules.md): the rows that are on, in the game's own words where its
+  // box has others (games.js).
   const SPECIAL_ROWS = [
     ["stamina", "Stamina", { 300: "300%", stamina: "Stamina (each player picks their HP)" }],
     ["size", "Size", { mega: "Mega", mini: "Mini" }],
@@ -153,13 +150,15 @@
     ["other", "Other", { meter: "Meter", "all-star": "All-Star (a character per stock)" }],
   ];
 
-  function specialRows(rules) {
+  function specialRows(rules, game) {
     const special = rules.special || {};
     const rows = [];
     for (const [key, label, values] of SPECIAL_ROWS) {
-      if (special[key] && special[key] !== "off") rows.push([label, values[special[key]] || special[key]]);
+      const value = special[key];
+      if (!value || value === "off") continue;
+      rows.push([game.specialRows[key] || label, game.specialValues[value] || values[value] || value]);
     }
-    if (special.stamina === "stamina") rows.push(["Stamina type", String(rules.staminaType || 1)]);
+    if (special.stamina === "stamina" && game.pplusSpecial) rows.push(["Stamina type", String(rules.staminaType || 1)]);
     return rows;
   }
 
@@ -172,7 +171,8 @@
       rows.push(["DSR", r.dsr ? "On (no picking a stage you won on)" : "Off"]);
     } else {
       const choice = {
-        "loser-picks": "Game 1 random, then the loser picks",
+        "loser-picks": "Game 1 random, then the loser picks any stage",
+        "loser-picks-list": "Game 1 random, then the loser picks from the list",
         strike: `Strike ${r.strikes.join("-")} from the starters every game`,
         random: "Random every game",
         "anyone-picks": "Every game, anyone picks any stage: the first pick plays",
@@ -195,17 +195,17 @@
     return box;
   }
 
-  function stageList(title, ids) {
+  function stageList(title, ids, game) {
     const box = el("div", "group");
     box.appendChild(el("h2", null, `${title} (${ids.length})`));
     const ul = el("ul", "stages");
-    for (const id of ids) ul.appendChild(el("li", null, stageName(id)));
+    for (const id of ids) ul.appendChild(el("li", null, stageName(id, game)));
     if (ids.length === 0) ul.appendChild(el("li", "none", "None"));
     box.appendChild(ul);
     return box;
   }
 
-  function render(view) {
+  function render(view, game) {
     const r = view.ruleset;
     const card = document.getElementById("card");
     card.textContent = "";
@@ -214,6 +214,7 @@
     const titles = el("div");
     titles.appendChild(el("h1", "name", r.name));
     const meta = el("p", "meta");
+    if (game.name) meta.appendChild(document.createTextNode(`${game.name} · `));
     meta.appendChild(el("span", "version", `v${r.version}`));
     meta.appendChild(document.createTextNode(" · by "));
     meta.appendChild(el("span", "by", r.by));
@@ -242,13 +243,13 @@
 
     const grid = el("div", "grid");
     grid.appendChild(table(null, formatRows(r)));
-    grid.appendChild(table("Rules", rulesRows(r.rules, r.game)));
-    const special = specialRows(r.rules);
+    grid.appendChild(table("Rules", rulesRows(r.rules, game)));
+    const special = specialRows(r.rules, game);
     if (special.length > 0) grid.appendChild(table("Special", special));
-    grid.appendChild(itemsGroup(r.rules));
-    grid.appendChild(stageList(r.bestOf > 0 || r.stageChoice === "strike" ? "Starters" : "Stages", r.stages.starters));
+    grid.appendChild(itemsGroup(r.rules, game));
+    grid.appendChild(stageList(r.bestOf > 0 || r.stageChoice === "strike" ? "Starters" : "Stages", r.stages.starters, game));
     if (r.stages.counterpicks.length > 0 || r.bestOf > 0) {
-      grid.appendChild(stageList("Counterpicks", r.stages.counterpicks));
+      grid.appendChild(stageList("Counterpicks", r.stages.counterpicks, game));
     }
     card.appendChild(grid);
 
@@ -297,7 +298,19 @@
       fail(res.status === 429 ? "Too many requests. Try again in a minute." : `The server answered ${res.status}.`);
       return;
     }
-    render(await res.json());
+    const view = await res.json();
+    const id = view.ruleset.game;
+    render(view, gameOf(id, id ? await gamesTable() : null));
+  }
+
+  /** mm's games (a mod's name, the release whose tables it uses), or null. */
+  async function gamesTable() {
+    try {
+      const res = await fetch("/v1/games", { headers: { accept: "application/json" }, signal: AbortSignal.timeout(4000) });
+      return res.ok ? (await res.json()).games : null;
+    } catch {
+      return null;
+    }
   }
 
   window.BrawlOnlineRuleset = { codeFromLocation };

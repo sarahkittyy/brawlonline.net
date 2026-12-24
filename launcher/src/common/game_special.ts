@@ -48,6 +48,18 @@ export function mkStageClause(game: GameRef): boolean {
 }
 
 const MK_STAGE_CLAUSE = new Set(["vbrawl-v4"]);
+
+/**
+ * Whether a game's ITEM SWITCH is P+'s (common/items.ts): Turbo, the four settings after the items, and P+'s Very High,
+ * Intense and Bomb Rain. vBrawl's is Brawl's own: 49 items, Superspicy Curry where P+ has Turbo, and no settings (its
+ * card's `MenMainItem.<cell + 1>` icons, and no P+ item codes in its codeset, 2026-12-23). Combo Mode's card has P+'s 53.
+ */
+export function pplusItems(game: GameRef): boolean {
+  return !BRAWL_ITEMS.has(tableOf(game));
+}
+
+const BRAWL_ITEMS = new Set(["vbrawl-v4"]);
+
 /** Cobalt's releases (mm's ids): its OTHER 1 is War. */
 const COBALT = new Set(["cobalt-1.34", "cobalt-1.35"]);
 

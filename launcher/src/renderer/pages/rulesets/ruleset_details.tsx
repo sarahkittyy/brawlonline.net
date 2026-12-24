@@ -141,7 +141,7 @@ export const RulesetDetails = ({ ruleset }: { ruleset: Ruleset }) => {
       <Table rows={formatRows(r)} />
       <Table title={Messages.rules()} rows={ruleRows(r)} />
       {specialRows(r).length > 0 && <Table title={Messages.special()} rows={specialRows(r)} />}
-      <ItemsSection frequency={r.rules.itemFrequency} itemSwitch={r.rules.itemSwitch} />
+      <ItemsSection frequency={r.rules.itemFrequency} itemSwitch={r.rules.itemSwitch} game={r.game} />
       <Stages
         title={r.bestOf > 0 || r.stageChoice === "strike" ? Messages.starters() : Messages.stageList()}
         ids={r.stages.starters}

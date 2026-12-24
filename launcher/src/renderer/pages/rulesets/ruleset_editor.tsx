@@ -342,6 +342,7 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
             bare={true}
             frequency={r.rules.itemFrequency}
             itemSwitch={r.rules.itemSwitch}
+            game={r.game}
             onChange={(itemFrequency, itemSwitch) => setRules({ itemFrequency, itemSwitch })}
           />
         )}
