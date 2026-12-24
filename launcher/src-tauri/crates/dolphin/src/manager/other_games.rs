@@ -209,6 +209,7 @@ impl DolphinManager {
             }
             return Err(err.into());
         }
+        super::adapter_let_go::follow(&dolphin_instance, self.netplay_online_dir());
         let mut state = self.state();
         state.netplay_dolphin_instance = Some(dolphin_instance);
         state.netplay_other_game = Some(build.name.clone());
@@ -334,6 +335,7 @@ impl DolphinManager {
             }
             return Err(err.into());
         }
+        super::adapter_let_go::follow(&dolphin_instance, self.netplay_online_dir());
         let mut state = self.state();
         state.netplay_dolphin_instance = Some(dolphin_instance);
         state.netplay_is_emissary = false;
@@ -674,6 +676,7 @@ impl DolphinManager {
             }
             return Err(err.into());
         }
+        super::adapter_let_go::follow(&dolphin_instance, self.netplay_online_dir());
         let mut state = self.state();
         state.netplay_dolphin_instance = Some(dolphin_instance);
         state.netplay_other_game = Some(card.build.name.clone());

@@ -9,7 +9,7 @@
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
-use ppo_common::controller_gate::CONTROLLERS;
+use ppo_common::controller_gate::{GameOpen, CONTROLLERS};
 use ppo_common::node_error::code_of;
 use ppo_common::node_path;
 use ppo_core::{Platform, Scope};
@@ -119,6 +119,8 @@ struct ProcessState {
     running: Option<Running>,
     /// `kill()` ended it: Node reports the signal (`SIGTERM`) and no code then.
     killed: bool,
+    /// Keeps the launcher's controller mode off the GameCube adapter, until the process ended.
+    game_open: Option<GameOpen<'static>>,
 }
 
 struct InstanceInner {
@@ -227,6 +229,12 @@ impl DolphinInstance {
         self.0.process.lock().unwrap().killed
     }
 
+    /// Whether this Dolphin has a game, for controller mode ([`GameOpen::set_has_game`]). False once it has closed.
+    pub(crate) fn set_has_game(&self, has_game: bool) -> bool {
+        let state = self.0.process.lock().unwrap();
+        state.game_open.as_ref().map(|open| open.set_has_game(has_game)).is_some()
+    }
+
     /// Ends the Dolphin process (a spectated stream's end, docs/design/spectating.md §6.2).
     pub fn stop(&self) {
         let mut state = self.0.process.lock().unwrap();
@@ -280,6 +288,7 @@ impl DolphinInstance {
             state.started = true;
             state.pid = Some(pid);
             state.running = Some(Running { killer: child.killer(), alive: true });
+            state.game_open = Some(game_open);
         }
 
         let stdin = child.stdin.take();
@@ -295,9 +304,9 @@ impl DolphinInstance {
             let status = child.wait().await;
             let _ = out_task.await;
             let _ = err_task.await;
-            drop(game_open);
             let killed = {
                 let mut state = this.0.process.lock().unwrap();
+                state.game_open = None;
                 if let Some(running) = state.running.as_mut() {
                     running.alive = false;
                 }

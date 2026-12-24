@@ -55,6 +55,17 @@ launcher has it open, Dolphin and EmissaryRecomp can't. The launcher reads it on
 3. When another program has the adapter, the launcher leaves it alone and says so on the button. It asks again
    once a second for 3 s, then when its window gets the focus or the adapter is plugged in.
 
+A Dolphin without a game is not a game that is open (bug report #1006). The Stop hotkey ends the game and leaves Dolphin's
+own window, and Dolphin also opens without a game for its settings. Such a Dolphin has the adapter only while one of its
+windows is in front. After a second behind another program it lets go and writes `adapter-let-go.json` (`{version, pid}`)
+in its online folder, which it deletes when it takes the adapter back
+(`MainWindow::LetGoOfAdapterWithoutGame`, `GCAdapter::SetLetGo`). The launcher looks for the file twice a second while
+controller mode is on and its window is in front (`crates/dolphin/src/manager/adapter_let_go.rs`), and then counts that
+Dolphin as closed, for the ordinary controllers too.
+
+main.log has a line ("Controller mode: ...") whenever what is read changes: the adapter and how many controllers are in
+it, no adapter, another program that has it, a game that is open, or how reading it failed.
+
 A game started outside of the launcher gets the adapter when its window takes the focus from the launcher's. Dolphin
 tries every 500 ms. EmissaryRecomp tries every second (SDL's patch "GameCube adapter waited for"); versions before that
 tried only once, when they started.

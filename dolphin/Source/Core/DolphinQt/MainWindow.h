@@ -241,6 +241,7 @@ private:
   void UpdateScreenSaverInhibition();
 
   void OnStopComplete();
+  void LetGoOfAdapterWithoutGame();
   void dragEnterEvent(QDragEnterEvent* event) override;
   void dropEvent(QDropEvent* event) override;
   QSize sizeHint() const override;
@@ -262,6 +263,10 @@ private:
   bool m_stop_confirm_showing = false;
   bool m_stop_requested = false;
   bool m_exit_requested = false;
+  // LetGoOfAdapterWithoutGame: how many looks in a row found no game and another program in front,
+  // and whether the GameCube adapter is let go.
+  int m_looks_without_game = 0;
+  bool m_adapter_let_go = false;
   bool m_fullscreen_requested = false;
   bool m_is_screensaver_inhibited = false;
   u32 m_state_slot = 1;

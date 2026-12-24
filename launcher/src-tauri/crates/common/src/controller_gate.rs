@@ -4,7 +4,10 @@
 //! menus (app/src/gamecube_adapter.rs), and EmissaryRecomp looks for it once, as it starts: an adapter still held then
 //! was lost to the game for good. So every game process waits here first ([`ControllerGate::before_game`]), until the
 //! launcher has let go, and the launcher can't take the adapter ([`ControllerGate::take`]) until the last game closed.
+//! A Dolphin left open without a game (stopped with its Stop hotkey) lets go of it too and counts as closed meanwhile
+//! ([`GameOpen::set_has_game`], bug report #1006).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::watch;
@@ -20,6 +23,8 @@ pub static CONTROLLERS: ControllerGate = ControllerGate::new();
 struct State {
     games: usize,
     held: bool,
+    /// Controller mode is on and the launcher's window is in front.
+    wanted: bool,
 }
 
 pub struct ControllerGate {
@@ -29,7 +34,11 @@ pub struct ControllerGate {
 
 /// A game's process, from before its start until it is dropped (at its end).
 #[must_use]
-pub struct GameOpen<'a>(&'a ControllerGate);
+pub struct GameOpen<'a> {
+    gate: &'a ControllerGate,
+    /// Counted in `State::games`: false while its process has no game.
+    counted: AtomicBool,
+}
 
 /// The launcher's hold on the adapter, from before it opens it until it is dropped (once it is closed).
 #[must_use]
@@ -37,7 +46,7 @@ pub struct AdapterHeld<'a>(&'a ControllerGate);
 
 impl ControllerGate {
     pub const fn new() -> Self {
-        ControllerGate { state: Mutex::new(State { games: 0, held: false }), told: Mutex::new(None) }
+        ControllerGate { state: Mutex::new(State { games: 0, held: false, wanted: false }), told: Mutex::new(None) }
     }
 
     fn change(&self, change: impl FnOnce(&mut State)) {
@@ -58,7 +67,7 @@ impl ControllerGate {
     /// is dropped. Returns at once when the launcher holds none.
     pub async fn before_game(&self) -> GameOpen<'_> {
         self.change(|state| state.games += 1);
-        let open = GameOpen(self);
+        let open = GameOpen { gate: self, counted: AtomicBool::new(true) };
         if self.state.lock().unwrap().held {
             let mut state = self.listen();
             let let_go = tokio::time::timeout(LET_GO_AT_MOST, state.wait_for(|state| !state.held)).await;
@@ -91,6 +100,27 @@ impl ControllerGate {
     }
 }
 
+impl ControllerGate {
+    /// Controller mode is on and the launcher's window is in front, or no longer.
+    pub fn set_wanted(&self, wanted: bool) {
+        self.change(|state| state.wanted = wanted);
+    }
+
+    /// Returns once controllers are wanted (`wanted`), or no longer are.
+    pub async fn until_wanted(&self, wanted: bool) {
+        let _ = self.listen().wait_for(|state| state.wanted == wanted).await;
+    }
+}
+
+impl GameOpen<'_> {
+    /// Whether the process has a game: one without counts as closed, until it has one again.
+    pub fn set_has_game(&self, has_game: bool) {
+        if self.counted.swap(has_game, Ordering::SeqCst) != has_game {
+            self.gate.change(|state| if has_game { state.games += 1 } else { state.games -= 1 });
+        }
+    }
+}
+
 impl Default for ControllerGate {
     fn default() -> Self {
         Self::new()
@@ -99,7 +129,7 @@ impl Default for ControllerGate {
 
 impl Drop for GameOpen<'_> {
     fn drop(&mut self) {
-        self.0.change(|state| state.games -= 1);
+        self.set_has_game(false);
     }
 }
 
@@ -154,6 +184,25 @@ mod tests {
         drop(second);
         gate.until_game_open(false).await;
         assert!(gate.take().is_some());
+    }
+
+    #[tokio::test]
+    async fn a_dolphin_without_a_game_counts_as_closed_until_it_has_one_again() {
+        let gate = ControllerGate::new();
+        let dolphin = gate.before_game().await;
+        dolphin.set_has_game(false);
+        dolphin.set_has_game(false);
+        assert!(!gate.game_open());
+        drop(gate.take().expect("free"));
+        dolphin.set_has_game(true);
+        assert!(gate.take().is_none());
+        // Closed without a game: it is not counted off twice.
+        dolphin.set_has_game(false);
+        let other = gate.before_game().await;
+        drop(dolphin);
+        assert!(gate.game_open());
+        drop(other);
+        assert!(!gate.game_open());
     }
 
     #[tokio::test(start_paused = true)]

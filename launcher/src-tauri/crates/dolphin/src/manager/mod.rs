@@ -28,6 +28,7 @@
 // Fields and helpers parts B and C use (launching, cards, snapshot makers) are here already.
 #![allow(dead_code)]
 
+mod adapter_let_go;
 mod bundled;
 mod card_migration;
 mod cards;

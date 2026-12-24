@@ -71,6 +71,7 @@ pub fn register(registry: &mut Registry, events: Events) {
             });
         }
         WANTED.send_replace(Wanted { on: mode.on, focused });
+        CONTROLLERS.set_wanted(mode.on && focused);
         tell(|state| state.game_open = CONTROLLERS.game_open());
         Ok(TOLD.lock().unwrap().unwrap_or_default())
     });
@@ -78,7 +79,9 @@ pub fn register(registry: &mut Registry, events: Events) {
 
 /// The launcher's window came to the front, or left it (or is gone).
 pub fn set_focused(focused: bool) {
-    WANTED.send_if_modified(|wanted| std::mem::replace(&mut wanted.focused, focused) != focused);
+    if WANTED.send_if_modified(|wanted| std::mem::replace(&mut wanted.focused, focused) != focused) {
+        CONTROLLERS.set_wanted(WANTED.borrow().on && focused);
+    }
 }
 
 /// Changes what the page was told, and tells it when that is something new.
@@ -91,6 +94,18 @@ fn tell(change: impl FnOnce(&mut State)) {
         if let (Some(events), Ok(payload)) = (EVENTS.get(), serde_json::to_value(state)) {
             events.emit(STATE, payload);
         }
+    }
+}
+
+/// What controller mode reads, for main.log: a line when it is another than the last one (every return to the launcher
+/// opens the adapter again).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn note(line: String) {
+    static LAST: Mutex<String> = Mutex::new(String::new());
+    let mut last = LAST.lock().unwrap();
+    if *last != line {
+        ppo_core::Scope::new("controllers").warn(format!("Controller mode: {line}"));
+        *last = line;
     }
 }
 
@@ -204,6 +219,9 @@ mod reader {
     pub async fn run() {
         loop {
             let _ = WANTED.subscribe().wait_for(|w| w.on && w.focused).await;
+            if CONTROLLERS.game_open() {
+                note("paused, a game is open".to_owned());
+            }
             CONTROLLERS.until_game_open(false).await;
             session().await;
             tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
@@ -233,6 +251,7 @@ mod reader {
         loop {
             let found = tokio::task::spawn_blocking(|| nusb::list_devices().ok().and_then(|mut all| all.find(is_adapter))).await.ok().flatten();
             let Some(device) = found else {
+                note("no GameCube adapter in Wii U mode is plugged in".to_owned());
                 tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
                 asked = 0;
                 tokio::select! {
@@ -266,6 +285,9 @@ mod reader {
                     let in_use = matches!(other, Ok(Opened::InUse));
                     if let Err(err) = other {
                         LOG.warn(format!("The GameCube adapter can't be read for controller mode: {err}"));
+                    }
+                    if in_use {
+                        note("another program has the GameCube adapter".to_owned());
                     }
                     tell(|state| state.adapter = if in_use { Adapter::InUse } else { Adapter::None });
                     asked += 1;
@@ -334,20 +356,26 @@ mod reader {
             ins.submit(RequestBuffer::new(REPORT_LEN));
         }
         let mut before = [0; 4];
+        let mut seen = None;
         let stopped = loop {
             tokio::select! {
                 biased;
                 () = &mut stop => break true,
                 sent = async { outs.next_complete().await }, if outs.pending() > 0 => {
-                    if sent.status.is_err() {
+                    if let Err(err) = sent.status {
+                        note(format!("the GameCube adapter did not take the request for its reports: {err}"));
                         break false;
                     }
                 }
                 report = ins.next_complete() => {
-                    if report.status.is_err() {
+                    if let Err(err) = report.status {
+                        note(format!("the GameCube adapter stopped answering: {err}"));
                         break false;
                     }
                     if let Some((controllers, buttons)) = buttons_of(&report.data, &mut before) {
+                        if seen.replace(controllers) != Some(controllers) {
+                            note(format!("reading the GameCube adapter, {controllers} controller(s) in it"));
+                        }
                         tell(|state| (state.controllers, state.buttons) = (controllers, buttons));
                     }
                     ins.submit(RequestBuffer::reuse(report.data, REPORT_LEN));

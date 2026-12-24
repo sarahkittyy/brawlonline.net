@@ -31,6 +31,7 @@
 #include <fmt/format.h>
 #include <picojson.h>
 
+#include <algorithm>
 #include <functional>
 #include <future>
 #include <optional>
@@ -100,6 +101,7 @@
 #include "DiscIO/DirectoryBlob.h"
 #include "DiscIO/NANDImporter.h"
 #include "DiscIO/RiivolutionPatcher.h"
+#include "InputCommon/GCAdapter.h"
 
 #include "DolphinQt/AboutDialog.h"
 #include "DolphinQt/Achievements/AchievementsWindow.h"
@@ -266,6 +268,10 @@ static std::vector<std::string> StringListToStdVector(const QStringList& list)
 
 static void LogStopReason(Core::System& system, std::string_view why);
 
+// In the online folder while this Dolphin has let go of the GameCube adapter
+// (LetGoOfAdapterWithoutGame).
+static constexpr char ADAPTER_LET_GO_FILE[] = "adapter-let-go.json";
+
 namespace
 {
 // A quit of the whole app (Cmd-Q, the Dock's Quit, a logout) is QEvent::Quit on the application.
@@ -355,6 +361,7 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
   // game ("Configure", Online::ModsRoom).
   auto* mods_configure_timer = new QTimer(this);
   connect(mods_configure_timer, &QTimer::timeout, this, [this] {
+    LetGoOfAdapterWithoutGame();
     if (Online::ModsRoom::TakeConfigureRequest())
       ShowControllersWindow();
     // The room's game is due (docs/design/room-lobby.md): it boots now.
@@ -424,6 +431,9 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
         ForceStopFor("the room closed this Dolphin");
     }
   });
+  // (A Dolphin that crashed may have left it.)
+  File::Delete(File::GetUserPath(D_ONLINE_IDX) + ADAPTER_LET_GO_FILE,
+               File::IfAbsentBehavior::NoConsoleWarning);
   mods_configure_timer->start(250);
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
@@ -1338,6 +1348,51 @@ void MainWindow::ShowSwitchCardGap(bool show)
   m_switch_card->show();
   m_switch_card->repaint();
   NOTICE_LOG_FMT(CORE, "GameSwitch: the card over the window while the next game boots");
+}
+
+static bool IsDolphinInFront()
+{
+#ifdef _WIN32
+  // (Qt also counts a window that opened behind another program's as active.)
+  DWORD pid = 0;
+  GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+  return pid == GetCurrentProcessId();
+#else
+  return QGuiApplication::applicationState() == Qt::ApplicationActive;
+#endif
+}
+
+// Stopped with the Stop hotkey, a game leaves its Dolphin open, which kept the GameCube adapter and
+// the launcher's controller mode paused ("game open") until the player closed that window too (bug
+// report #1006). Without a game, Dolphin has the adapter only while one of its windows is in front
+// (the controller settings read it there), and says in adapter-let-go.json ({version, pid}) while
+// it has not (docs/design/controller-mode.md).
+void MainWindow::LetGoOfAdapterWithoutGame()
+{
+  // A second of it: a game about to boot, or one booting after another, has none for a moment.
+  constexpr int LOOKS = 4;
+  const bool without_game = Core::IsUninitialized(m_system) && m_pending_boot == nullptr &&
+                            !IsDolphinInFront();
+  m_looks_without_game = without_game ? std::min(m_looks_without_game + 1, LOOKS) : 0;
+  const bool let_go = m_looks_without_game == LOOKS;
+  if (let_go == m_adapter_let_go)
+    return;
+  m_adapter_let_go = let_go;
+  GCAdapter::SetLetGo(let_go);
+  const std::string file = File::GetUserPath(D_ONLINE_IDX) + ADAPTER_LET_GO_FILE;
+  if (!let_go)
+  {
+    File::Delete(file, File::IfAbsentBehavior::NoConsoleWarning);
+    return;
+  }
+  picojson::object state;
+  state["version"] = picojson::value(1.0);
+  state["pid"] = picojson::value(static_cast<double>(QCoreApplication::applicationPid()));
+  if (!File::WriteStringToFile(file + ".tmp", picojson::value(state).serialize()) ||
+      !File::Rename(file + ".tmp", file))
+  {
+    WARN_LOG_FMT(CORE, "Cannot write {}", file);
+  }
 }
 
 void MainWindow::OnStopComplete()

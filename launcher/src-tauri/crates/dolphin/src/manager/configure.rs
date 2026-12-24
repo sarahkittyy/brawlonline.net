@@ -72,6 +72,7 @@ impl DolphinManager {
             // (Logged, not thrown: a throw in the listener would reach no caller.)
             instance.on_error(|err| LOG.error(error_text(&err)));
             instance.start(None).await?;
+            super::adapter_let_go::follow(&instance, self.netplay_online_dir());
             self.state().netplay_dolphin_instance = Some(instance);
         } else if launch_type == DolphinLaunchType::Playback && self.state().playback_count() == 0 {
             self.launch_gate().await?;

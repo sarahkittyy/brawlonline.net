@@ -16,6 +16,9 @@ void Init();
 void ResetRumble();
 void Shutdown();
 void SetAdapterCallback(std::function<void(void)> func);
+// Lets go of the adapter for another program (one at a time can have it open) until called with
+// false. Callable from any thread; the scanning thread closes or opens it moments later.
+void SetLetGo(bool let_go);
 
 // P+ change: for poll rate display
 bool IsReadingAtReducedRate();

@@ -163,6 +163,8 @@ static std::thread s_adapter_detect_thread;
 static Common::Flag s_adapter_detect_thread_running;
 
 static Common::Event s_hotplug_event;
+// SetLetGo: another program may have the adapter now.
+static std::atomic<bool> s_let_go = false;
 
 static Common::Flag s_read_thread_has_init;
 static Common::Flag s_adapter_reads_failing;
@@ -486,16 +488,19 @@ static void ScanThreadFunc()
 
   while (s_adapter_detect_thread_running.IsSet())
   {
-    if (s_handle == nullptr)
+    if (s_let_go.load())
+    {
+      if (s_handle != nullptr)
+        Reset();
+    }
+    else if (s_handle == nullptr)
     {
       std::lock_guard lk(s_init_mutex);
       Setup();
     }
 
-    if (s_libusb_hotplug_enabled)
-      s_hotplug_event.WaitFor(1000ms);
-    else
-      Common::SleepCurrentThread(500);
+    // (Without hotplug the event comes from SetLetGo and StopScanThread alone.)
+    s_hotplug_event.WaitFor(s_libusb_hotplug_enabled ? 1000ms : 500ms);
 
     if (s_read_thread_has_init.IsSet() && s_adapter_reads_failing.IsSet())
       Reset();
@@ -542,6 +547,12 @@ void SetAdapterCallback(std::function<void(void)> func)
 #if GCADAPTER_USE_LIBUSB_IMPLEMENTATION
   s_detect_callback = std::move(func);
 #endif
+}
+
+void SetLetGo(bool let_go)
+{
+  if (s_let_go.exchange(let_go) != let_go)
+    s_hotplug_event.Set();
 }
 
 static void StartScanThread()
