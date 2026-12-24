@@ -57,7 +57,8 @@ another name today, and a Smashville skin fits every Smashville.
 | Its animation has another name | The game asks for it by its number |
 | Its key frames' pace is off in the last bit (tools round 1/length differently) | The stock one's |
 | No model for a platform that goes about | The stock platform stays, and is drawn, with its textures |
-| Its own platform in another file, or one that stands still in any model | The stock platform stays, and draws nothing |
+| Its own platform on another model, that goes another way than the stock one | It is folded away with its rope and shadow, and the stock platform is drawn, with its textures (below) |
+| Its own platform on another model, where both stand still | The stock platform stays, and draws nothing |
 | Nothing for a stock model (a background) | The stock model stays, and draws nothing |
 | An empty model where the stock one is empty too | The stock one stays (below) |
 | Two lists of a model with one name | The right name (below) |
@@ -65,6 +66,25 @@ another name today, and a Smashville skin fits every Smashville.
 | Animations the stage's code waits for go round, where the stock ones end | They end too |
 | An empty model for a stock one, on a stage whose code never looks | The skin's stays (below) |
 | The stage's ARC isn't packed (the game has little room to load the file before it unpacks it) | It is packed |
+
+**Platforms on another model.** Older versions of a layout had the platform on the stage's main model, with one animation.
+Project+'s Green Hill Zones have it in a file of its own (80) with two, for hazards on (602 frames) and off (460, a
+shorter way), and so have the Smashvilles (`_Half`). The file's own animation is all that moves a skin's: it was drawn on
+the old way while fighters stood on the stock one (bug reports #1038 and #1041). So each platform of a skin's is held
+against the stock one of its name, or that it lies over at rest (`Outline::is_over`), wherever it is. When either goes
+anywhere, the skin's isn't seen: every bone that moves like it (`Models::along`; ropes, shadows and copies carry the same
+key frames) gets no size and no animation (`Models::fold`), and the stock platform is. The skin doesn't fit where that
+can't be: a platform over ground that stands still in the stock stage, or one that stands still on the bone all of its model
+hangs on.
+
+**The platform's name.** The game hangs a platform's ground on the first model of its name in all of the stage's files.
+Older Smashvilles have `StgVillageFuyuuAshiba` as their main model, and there fighters stood on the skin's platform, on its
+old way (x -110 instead of -76), only in the game of the player who had the skin: a desync. So a skin's model that has the
+name and bone of stock ground in another file loses its name (`Models::unname`).
+
+**The platform's textures.** All of a stock stage's textures beside the skin's are often more than there is room for, and a
+platform without its own is black. Only those its model names are taken (`brres_edit::only`). Where even they don't fit, the
+skin doesn't.
 
 **The empty models matter.** Old Smashville skins played with other random numbers than the stock stage, which online is
 a desync: their fifty empty models have a bone `Static` where Project+'s have `TopN`, and the stage's code looks for it.
@@ -140,11 +160,13 @@ fighter had to be at the same place, and the game's random numbers the same.
   wasn't.
 - **Offline only**: 120 files over 34 stages' codes. 119 load; one on Flat Zone stops at the start.
 
-A standing fighter only feels the ground under it. That the platforms move the same is from the files, not from this.
+A standing fighter only feels the ground under it. That the platforms move the same is from the files, not from this:
+that a skin's was drawn somewhere else went unseen here. To look at one, play the made file and the stock one with hazards
+off, as online play has them (`gmGlobalModeMelee+0x29` bit 0x20), and compare pictures of the same moments.
 
 ## 4. The player's stages (`library.rs`)
 
-`<userData>/stages/`: `library.json` (the stages, and which layout shows which), `files/<sha256>.pac` (as they came),
+`<userData>/stages/`: `library.json` (the stages, and for each build their verdicts and which layout shows which), `files/<sha256>.pac` (as they came),
 `made/` (the files for the card, by rules, skin and card; what no layout needs is deleted when the launcher starts), `looked/`
 (mods opened in the list, 256 MB of them).
 

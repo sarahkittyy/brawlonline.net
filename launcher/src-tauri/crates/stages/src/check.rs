@@ -7,7 +7,7 @@ use ppo_skins::import::ArchiveFile;
 use serde::{Deserialize, Serialize};
 
 /// Bumped when the checks change: skins checked under older rules are checked again, and so are the published lists.
-pub const CHECK_RULES: u32 = 1;
+pub const CHECK_RULES: u32 = 2;
 
 /// The largest file of a mod that is downloaded or imported, and all a mod's stages may be, unpacked.
 pub const MAX_DOWNLOAD: u64 = 192 << 20;
