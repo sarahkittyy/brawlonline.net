@@ -2,6 +2,7 @@
 //! kept for as long as that stack keeps them.
 
 use crate::parse::Reader;
+use futures::stream::{FuturesUnordered, StreamExt};
 use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::ClientConfig;
 use std::collections::HashMap;
@@ -362,6 +363,10 @@ fn in_turns(addresses: &[std::net::SocketAddr]) -> Vec<std::net::SocketAddr> {
 /// The first connection made to any of `addresses`: the next is tried once the one before has failed, or beside it
 /// after [`NEXT_ADDRESS_AFTER`]. (Node gives the one before up then; here a slow one may still win.) Fails with
 /// the first address's error when every one failed, with None at `deadline`. `tried` is told each address tried.
+///
+/// The attempts run in the caller's task, not in tasks of their own: the first connect has been called once this
+/// is first polled, so of two requests started one after the other the first connects first
+/// (`AccountsManager::prefetch_at_start` in ppo-accounts counts on it).
 async fn first_to_connect<T, F, Fut>(
     addresses: &[std::net::SocketAddr],
     deadline: tokio::time::Instant,
@@ -369,25 +374,23 @@ async fn first_to_connect<T, F, Fut>(
     attempt: F,
 ) -> Result<T, Option<(std::net::SocketAddr, io::Error)>>
 where
-    T: Send + 'static,
     F: Fn(std::net::SocketAddr) -> Fut,
-    Fut: std::future::Future<Output = io::Result<T>> + Send + 'static,
+    Fut: std::future::Future<Output = io::Result<T>>,
 {
     let mut waiting = in_turns(addresses).into_iter();
     // (The attempts still running end when this is dropped.)
-    let mut running = tokio::task::JoinSet::new();
+    let mut running = FuturesUnordered::new();
     let mut failed: Vec<(std::net::SocketAddr, io::Error)> = Vec::new();
     loop {
         if let Some(address) = waiting.next() {
             tried.push(address);
             let connecting = attempt(address);
-            running.spawn(async move { (address, connecting.await) });
+            running.push(async move { (address, connecting.await) });
         }
         let until = if waiting.len() > 0 { deadline.min(tokio::time::Instant::now() + NEXT_ADDRESS_AFTER) } else { deadline };
-        match tokio::time::timeout_at(until, running.join_next()).await {
-            Ok(Some(Ok((_, Ok(made))))) => return Ok(made),
-            Ok(Some(Ok((address, Err(err))))) => failed.push((address, err)),
-            Ok(Some(Err(_))) => {}
+        match tokio::time::timeout_at(until, running.next()).await {
+            Ok(Some((_, Ok(made)))) => return Ok(made),
+            Ok(Some((address, Err(err)))) => failed.push((address, err)),
             Ok(None) => {
                 let first = failed.iter().position(|(a, _)| Some(a) == tried.first()).unwrap_or(0);
                 return Err((!failed.is_empty()).then(|| failed.swap_remove(first)));
@@ -509,6 +512,7 @@ impl Pool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::future::Future;
     use std::net::SocketAddr;
 
     fn addresses(list: &[&str]) -> Vec<SocketAddr> {
@@ -542,6 +546,21 @@ mod tests {
         assert_eq!(got.unwrap(), "1.0.0.1:443".parse().unwrap());
         assert_eq!(start.elapsed(), NEXT_ADDRESS_AFTER);
         assert_eq!(tried.len(), 2);
+    }
+
+    /// The first connect is called at the first poll, not later by a task of its own: two requests started one
+    /// after the other connect in that order.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_connect_is_called_at_once() {
+        let called = std::cell::Cell::new(false);
+        let (list, mut tried) = (addresses(&NAMES), Vec::new());
+        let end = tokio::time::Instant::now() + Duration::from_secs(10);
+        let mut connecting = Box::pin(first_to_connect::<(), _, _>(&list, end, &mut tried, |_| async {
+            called.set(true);
+            std::future::pending().await
+        }));
+        assert!(connecting.as_mut().poll(&mut Context::from_waker(std::task::Waker::noop())).is_pending());
+        assert!(called.get());
     }
 
     #[tokio::test(start_paused = true)]

@@ -14,6 +14,7 @@ testing = []
 [dependencies]
 # (no other crate of the launcher: ppo-common is built on this one)
 tokio = { workspace = true, features = ["rt"] }
+futures.workspace = true
 # The request is written here, over TCP or TLS: hyper and reqwest lower-case and reorder header names and add
 # their own (README.md, "Why not hyper").
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "aws_lc_rs", "tls12", "logging"] }
