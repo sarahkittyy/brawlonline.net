@@ -191,6 +191,23 @@ fn beside_body(names: &[String], fighter: &str, p: &Placement) -> Vec<(String, S
     wanted.map(|no| (from.clone(), format!("{stem}{no:02}.pac"))).collect()
 }
 
+/// Names the effects in a copied `Etc` file after the costume it is for, `no`. Sonic, Knuckles and R.O.B. have
+/// their effects there, a set for each costume (`ef_sonicX05`), and Project+ looks for the set by the costume's
+/// number (its EffectsEX.asm): under another one's name none of them show. Other files stay as they are.
+fn name_effects(etc: &mut [u8], no: u32) {
+    const START: &[u8] = b"ef_";
+    let digits = format!("{no:02}");
+    let mut at = 0;
+    while let Some(found) = etc[at..].windows(START.len()).position(|w| w == START) {
+        let name = at + found + START.len();
+        let end = name + etc[name..].iter().take_while(|c| c.is_ascii_alphanumeric()).count();
+        if etc.get(end) == Some(&0) && end >= name + 4 && etc[end - 3] == b'X' && etc[end - 2..end].iter().all(u8::is_ascii_digit) {
+            etc[end - 2..end].copy_from_slice(digits.as_bytes());
+        }
+        at = end;
+    }
+}
+
 /// Places `requests` (in order: the earlier keeps its slot) on the card.
 pub fn place(
     fighters: &BTreeMap<u32, CardFighter>,
@@ -468,7 +485,11 @@ pub fn overlay_files(
             for (from, to) in beside_body(&file_names(vol, &own_dir), f.name, p) {
                 let path = format!("{own_dir}/{to}");
                 if !files.iter().any(|x| x.path == path) {
-                    files.push(CardFile { path, data: read(&format!("{own_dir}/{from}"))? });
+                    let mut data = read(&format!("{own_dir}/{from}"))?;
+                    if let Some((no, _)) = numbered(std::slice::from_ref(&to), &format!("{}Etc", f.name)).first() {
+                        name_effects(&mut data, *no);
+                    }
+                    files.push(CardFile { path, data });
                 }
             }
             let hats = numbered(&kirby, &format!("Kirby{}", f.name));
@@ -687,6 +708,21 @@ mod tests {
         // (One without its own has the first of its ten.)
         assert_eq!(copies(5, 7), ["FitPeachEtc00.pac > FitPeachEtc07.pac"]);
         assert!(beside_body(&names, "Mario", &placed(0, 50)).is_empty());
+    }
+
+    #[test]
+    fn a_copys_effects_go_by_its_own_number() {
+        let named = |etc: &[u8], no| {
+            let mut etc = etc.to_vec();
+            name_effects(&mut etc, no);
+            etc
+        };
+        assert_eq!(named(b"\0\0ef_sonicX00\0\0TexX00\0", 50), b"\0\0ef_sonicX50\0\0TexX00\0");
+        assert_eq!(named(b"ef_knucklesX34\0ef_robotX05\0", 7), b"ef_knucklesX07\0ef_robotX07\0");
+        // Not a costume's set, or cut short.
+        for other in [&b"ef_sonic\0"[..], b"ef_X00\0", b"ef_sonicX0a\0", b"ef_sonicX00", b"ef_", b""] {
+            assert_eq!(named(other, 50), other);
+        }
     }
 
     #[test]

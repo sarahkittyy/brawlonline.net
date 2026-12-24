@@ -92,6 +92,11 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
     Ganondorf, Pit, Dedede, R.O.B. and Knuckles) is asked for by the costume's number or by the first of its ten,
     so it is copied for both (`beside_body`). Until 2026-12-23 it was not, and a skin of these fighters never
     finished loading.
+  - **The effects in it.** Sonic's, Knuckles' and R.O.B.'s `Etc` files also hold the fighter's effects, a set for
+    each costume named after its number (`ef_sonicX05`), and Project+ looks the set up by the number of the costume
+    being played (`EffectsEX.asm`). The copy's set gets the copy's number (`name_effects`). Until 2026-12-24 it kept
+    the first one's, and offline a skin in a new slot had none of them: no trail or glow on Sonic's spin dash (bug
+    report #1018). Online the skin plays under its base costume's number, so they showed.
   - Two fighters that carry each other's files never get the same number: a Samus skin's copy for Zero Suit Samus
     would otherwise overwrite a Zero Suit Samus skin (`place`, by folder).
 - The overlay also carries:
