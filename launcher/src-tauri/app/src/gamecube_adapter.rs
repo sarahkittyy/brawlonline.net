@@ -39,6 +39,9 @@ struct State {
     controllers: u32,
     /// What is held on any of them ([`buttons_of`]).
     buttons: u32,
+    /// The furthest-tilted controller's main stick, -100..100 (x right, y up), quantized to avoid IPC noise.
+    stick_x: i8,
+    stick_y: i8,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -142,15 +145,28 @@ fn stick(x: u8, y: u8, before: u32) -> u32 {
     }
 }
 
-/// The controllers plugged in and what is held on any of them; `before` is each port's last answer. None for a report
-/// of another kind.
+fn norm_stick_axis(raw: u8) -> i8 {
+    let centered = i32::from(raw) - 128;
+    if centered.abs() < 14 {
+        0
+    } else {
+        // Quantize slightly so resting sensor noise does not spam IPC events.
+        let pct = centered.clamp(-100, 100) as i8;
+        (pct / 3) * 3
+    }
+}
+
+/// The controllers plugged in, what is held on any of them, and the furthest-tilted main stick (`-100..100`);
+/// `before` is each port's last button answer. None for a report of another kind.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn buttons_of(report: &[u8], before: &mut [u32; 4]) -> Option<(u32, u32)> {
+fn report_of(report: &[u8], before: &mut [u32; 4]) -> Option<(u32, u32, i8, i8)> {
     if report.len() < REPORT_LEN || report[0] != 0x21 {
         return None;
     }
     let mut controllers = 0;
     let mut all = 0;
+    let mut best_stick = (0i8, 0i8);
+    let mut best_mag = 0i32;
     for (port, before) in report[1..REPORT_LEN].chunks_exact(9).zip(before.iter_mut()) {
         // (Bit 4: wired; bit 5: a WaveBird.)
         if port[0] & 0x30 == 0 {
@@ -167,8 +183,19 @@ fn buttons_of(report: &[u8], before: &mut [u32; 4]) -> Option<(u32, u32)> {
         now |= if port[7] >= TRIGGER { bits::L } else { 0 } | if port[8] >= TRIGGER { bits::R } else { 0 };
         *before = now;
         all |= now;
+        let (sx, sy) = (norm_stick_axis(port[3]), norm_stick_axis(port[4]));
+        let mag = i32::from(sx) * i32::from(sx) + i32::from(sy) * i32::from(sy);
+        if mag > best_mag {
+            best_mag = mag;
+            best_stick = (sx, sy);
+        }
     }
-    Some((controllers, all))
+    Some((controllers, all, best_stick.0, best_stick.1))
+}
+
+#[cfg(test)]
+fn buttons_of(report: &[u8], before: &mut [u32; 4]) -> Option<(u32, u32)> {
+    report_of(report, before).map(|(controllers, all, _, _)| (controllers, all))
 }
 
 #[cfg(windows)]
@@ -206,7 +233,7 @@ mod reader {
             let _ = WANTED.subscribe().wait_for(|w| w.on && w.focused).await;
             CONTROLLERS.until_game_open(false).await;
             session().await;
-            tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
+            tell(|state| (state.adapter, state.controllers, state.buttons, state.stick_x, state.stick_y) = Default::default());
         }
     }
 
@@ -233,7 +260,7 @@ mod reader {
         loop {
             let found = tokio::task::spawn_blocking(|| nusb::list_devices().ok().and_then(|mut all| all.find(is_adapter))).await.ok().flatten();
             let Some(device) = found else {
-                tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
+                tell(|state| (state.adapter, state.controllers, state.buttons, state.stick_x, state.stick_y) = Default::default());
                 asked = 0;
                 tokio::select! {
                     () = &mut stop => return,
@@ -251,7 +278,7 @@ mod reader {
                     if stopped {
                         return;
                     }
-                    tell(|state| (state.adapter, state.controllers, state.buttons) = Default::default());
+                    tell(|state| (state.adapter, state.controllers, state.buttons, state.stick_x, state.stick_y) = Default::default());
                     // Unplugged, most likely: Windows takes a moment to say so.
                     tokio::select! {
                         () = &mut stop => return,
@@ -347,8 +374,8 @@ mod reader {
                     if report.status.is_err() {
                         break false;
                     }
-                    if let Some((controllers, buttons)) = buttons_of(&report.data, &mut before) {
-                        tell(|state| (state.controllers, state.buttons) = (controllers, buttons));
+                    if let Some((controllers, buttons, stick_x, stick_y)) = report_of(&report.data, &mut before) {
+                        tell(|state| (state.controllers, state.buttons, state.stick_x, state.stick_y) = (controllers, buttons, stick_x, stick_y));
                     }
                     ins.submit(RequestBuffer::reuse(report.data, REPORT_LEN));
                 }

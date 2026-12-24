@@ -20,6 +20,8 @@ type Props<T> = {
   sections: GridSection<T>[];
   /** The least width of an item: as many fit in a row as can, and share its whole width. 0: one to a row. */
   minWidth: number;
+  /** Fixed number of items per row; overrides `minWidth` when set. */
+  columns?: number;
   /** An item's height, by its width. */
   height: (width: number) => number;
   gap: number;
@@ -35,7 +37,16 @@ type Line<T> = { top: number; key: string; head?: ReactNode; items: T[]; first: 
  * Only the items in view (and a little around) are in the DOM: a library or a list of hundreds of skins scrolls as
  * one of a dozen.
  */
-export const VirtualGrid = <T,>({ sections, minWidth, height, gap, itemKey, render, onShown }: Props<T>) => {
+export const VirtualGrid = <T,>({
+  sections,
+  minWidth,
+  columns: fixedColumns,
+  height,
+  gap,
+  itemKey,
+  render,
+  onShown,
+}: Props<T>) => {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [top, setTop] = useState(0);
@@ -57,7 +68,12 @@ export const VirtualGrid = <T,>({ sections, minWidth, height, gap, itemKey, rend
   }, []);
 
   const measured = size.width > 0 && size.height > 0;
-  const columns = minWidth > 0 && measured ? Math.max(1, Math.floor((size.width + gap) / (minWidth + gap))) : 1;
+  const columns =
+    fixedColumns !== undefined && fixedColumns > 0
+      ? Math.max(1, Math.round(fixedColumns))
+      : minWidth > 0 && measured
+      ? Math.max(1, Math.floor((size.width + gap) / (minWidth + gap)))
+      : 1;
   const width = (size.width - gap * (columns - 1)) / columns;
   const itemHeight = Math.round(height(width));
 

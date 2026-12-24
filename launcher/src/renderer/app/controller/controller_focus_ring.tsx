@@ -16,16 +16,31 @@ type RingRect = {
 };
 
 /** How far around the control the ring is. */
-const PADDING = 3;
+const PADDING = 2;
+const BEVEL_PADDING = 2;
 /** Lists move what has the focus without telling (a player comes online): the ring looks again this often. */
 const LOOK_AGAIN_MS = 100;
+
+function isBeveledElement(style: CSSStyleDeclaration): boolean {
+  return style.borderImageSource !== "" && style.borderImageSource !== "none";
+}
+
+function getRingTarget(focused: HTMLElement): { target: Element; isScope: boolean } {
+  const scope = focused.closest<HTMLElement>("[data-focus-scope]");
+  if (scope) {
+    return { target: scope, isScope: true };
+  }
+  const el = boxOf(focused);
+  const isScope = el !== focused && el.matches('[class*="MuiInputBase-root"]');
+  return { target: el, isScope };
+}
 
 /** Scrolled out of its list: the ring would stand on what is over or under the list. */
 function isScrolledOut(el: Element, rect: DOMRect): boolean {
   for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(up).overflowY)) {
       const list = up.getBoundingClientRect();
-      if (rect.bottom <= list.top || rect.top >= list.bottom) {
+      if (rect.bottom <= list.top || rect.top >= list.bottom || rect.right <= list.left || rect.left >= list.right) {
         return true;
       }
     }
@@ -33,16 +48,36 @@ function isScrolledOut(el: Element, rect: DOMRect): boolean {
   return false;
 }
 
-function ringAround(): RingRect | null {
+function computeBorderRadius(style: CSSStyleDeclaration, isScope: boolean, pad: number): string {
+  if (!isScope && isBeveledElement(style)) {
+    return "8px";
+  }
+  const raw = style.borderTopLeftRadius || "";
+  if (raw.endsWith("%")) {
+    return raw;
+  }
+  const px = parseFloat(raw);
+  if (Number.isNaN(px) || px <= 0) {
+    return isScope ? "8px" : "10px";
+  }
+  if (px >= 100) {
+    return "999px";
+  }
+  return `${Math.round(isScope ? px : px + pad)}px`;
+}
+
+function ringAround(): { ring: RingRect | null; target: Element | null } {
   const focused = document.activeElement;
   if (
     !(focused instanceof HTMLElement) ||
     focused === document.body ||
-    (focused.tabIndex < 0 && !focused.getAttribute("role"))
+    focused === document.documentElement ||
+    (focused.tabIndex < 0 && !focused.getAttribute("role")) ||
+    focused.matches('.MuiDrawer-paper, .MuiDialog-paper, [role="dialog"], [role="presentation"]')
   ) {
-    return null;
+    return { ring: null, target: null };
   }
-  const el = boxOf(focused);
+  const { target: el, isScope } = getRingTarget(focused);
   const rect = el.getBoundingClientRect();
   const { innerWidth, innerHeight } = window;
   if (
@@ -54,20 +89,21 @@ function ringAround(): RingRect | null {
     rect.left >= innerWidth ||
     isScrolledOut(el, rect)
   ) {
-    return null;
+    return { ring: null, target: el };
   }
   const style = getComputedStyle(el);
-  // Brawl's buttons are frames drawn as a border image: the ring goes right on their edge.
-  const framed = style.borderImageSource !== "" && style.borderImageSource !== "none";
-  const pad = framed ? 0 : PADDING;
-  const radius = style.borderTopLeftRadius;
+  // Scoped inputs match their container flush; beveled 9-slice buttons keep a crisp 2px halo.
+  const pad = isScope ? 0 : isBeveledElement(style) ? BEVEL_PADDING : PADDING;
   return {
-    top: Math.round(rect.top - pad),
-    left: Math.round(rect.left - pad),
-    width: Math.round(rect.width + pad * 2),
-    height: Math.round(rect.height + pad * 2),
-    borderRadius: framed ? "4px" : radius.endsWith("%") ? radius : `${Math.round((parseFloat(radius) || 5) + pad)}px`,
-    grabbed: el.hasAttribute("data-controller-grabbed"),
+    ring: {
+      top: Math.round(rect.top - pad),
+      left: Math.round(rect.left - pad),
+      width: Math.round(rect.width + pad * 2),
+      height: Math.round(rect.height + pad * 2),
+      borderRadius: computeBorderRadius(style, isScope, pad),
+      grabbed: focused.hasAttribute("data-controller-grabbed") || el.hasAttribute("data-controller-grabbed"),
+    },
+    target: el,
   };
 }
 
@@ -93,16 +129,34 @@ export const ControllerFocusRing = () => {
   const [scrolling, setScrolling] = React.useState(false);
 
   React.useEffect(() => {
+    document.documentElement.toggleAttribute("data-controller-cursor", visible);
+    return () => {
+      document.documentElement.removeAttribute("data-controller-cursor");
+    };
+  }, [visible]);
+
+  React.useEffect(() => {
     if (!visible) {
       setRing(null);
       return;
     }
     let frame = 0;
+    let observed: Element | null = null;
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => look()) : null;
     const look = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const now = ringAround();
-        setRing((before) => (same(before, now) ? before : now));
+        const next = ringAround();
+        setRing((before) => (same(before, next.ring) ? before : next.ring));
+        if (observer && next.target !== observed) {
+          if (observed) {
+            observer.unobserve(observed);
+          }
+          observed = next.target;
+          if (observed) {
+            observer.observe(observed);
+          }
+        }
       });
     };
     // (Not the presses controller_nav.ts makes itself.)
@@ -119,8 +173,12 @@ export const ControllerFocusRing = () => {
       look();
     };
     look();
+    // Follow scroll-into-view animations right after focus changes.
+    const settle = window.setTimeout(look, 140);
     const timer = window.setInterval(look, LOOK_AGAIN_MS);
     document.addEventListener("focusin", look, true);
+    document.addEventListener("focusout", look, true);
+    document.addEventListener("transitionend", look, true);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", look);
     window.addEventListener("pointerdown", byHand, true);
@@ -128,15 +186,19 @@ export const ControllerFocusRing = () => {
     window.addEventListener("keydown", byHand, true);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
       window.clearInterval(timer);
       window.clearTimeout(scrolled);
       setScrolling(false);
       document.removeEventListener("focusin", look, true);
+      document.removeEventListener("focusout", look, true);
+      document.removeEventListener("transitionend", look, true);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", look);
       window.removeEventListener("pointerdown", byHand, true);
       window.removeEventListener("wheel", byHand, true);
       window.removeEventListener("keydown", byHand, true);
+      observer?.disconnect();
     };
   }, [visible, hide]);
 

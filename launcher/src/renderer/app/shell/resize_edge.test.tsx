@@ -24,6 +24,16 @@ describe("dragWidth", () => {
     expect(dragWidth(61, 100, sizes)).toBeNull();
     expect(dragWidth(61, 155, sizes)).toBe(216);
   });
+
+  it("holds at the least open width until dragged past foldSnap", () => {
+    const soft: EdgeSizes = { ...sizes, foldSnap: 60 };
+    expect(dragWidth(216, -20, soft)).toBe(216);
+    expect(dragWidth(216, -60, soft)).toBe(216);
+    expect(dragWidth(216, -61, soft)).toBeNull();
+    // Already folded still requires reaching `min` to reopen.
+    expect(dragWidth(61, 100, soft)).toBeNull();
+    expect(dragWidth(61, 155, soft)).toBe(216);
+  });
 });
 
 describe("clampWidth", () => {

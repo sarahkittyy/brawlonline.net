@@ -27,7 +27,7 @@ export const BugReportButton = ({ placement }: { placement?: TooltipProps["place
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <Tooltip title={Messages.reportABug()} placement={placement}>
+      <Tooltip title={Messages.reportABug()} placement={placement} disableInteractive={true}>
         <IconButton
           onClick={() => setOpen(true)}
           aria-label={Messages.reportABug()}

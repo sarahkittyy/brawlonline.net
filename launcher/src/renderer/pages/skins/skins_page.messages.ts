@@ -57,4 +57,5 @@ export const SkinsPageMessages = {
   // Reused: resetToDefault (settings), somethingWentWrong (not found page).
   resetToDefault: () => "Reset to default",
   somethingWentWrong: () => "Something went wrong.",
+  columns: () => "Panels per row",
 };

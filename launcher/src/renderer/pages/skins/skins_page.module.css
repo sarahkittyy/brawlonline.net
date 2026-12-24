@@ -8,7 +8,7 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: 20px 28px 0;
+  padding: 20px 20px 0;
   box-sizing: border-box;
   container-type: inline-size;
 }
@@ -147,6 +147,40 @@
   align-items: center;
   gap: 8px 10px;
   margin-bottom: 14px;
+}
+
+.columnsSlider {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text-secondary);
+}
+
+.columnsIcon {
+  flex: none;
+  opacity: 0.8;
+}
+
+.columnsTrack {
+  width: 84px !important;
+  padding: 0 !important;
+}
+
+.columnsValue {
+  flex: none;
+  min-width: 1ch;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .picker {

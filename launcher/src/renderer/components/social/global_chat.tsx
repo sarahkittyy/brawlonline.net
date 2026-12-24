@@ -28,8 +28,8 @@ import socialStyles from "./social.module.css";
 /** Folded to its header, remembered on this computer (open by default). */
 export const GLOBAL_CHAT_FOLDED_KEY = "GLOBAL_CHAT_FOLDED";
 /** Its share of the rail's height, as the player dragged it. */
-const HEIGHT_KEY = "GLOBAL_CHAT_HEIGHT";
-const DEFAULT_SHARE = 0.45;
+export const GLOBAL_CHAT_HEIGHT_KEY = "GLOBAL_CHAT_HEIGHT";
+export const GLOBAL_CHAT_DEFAULT_SHARE = 0.45;
 /** Longest message, in code points (the cleaner's limit). */
 const MAX_INPUT = 100;
 /**
@@ -131,7 +131,7 @@ export const timeOf = (at: number, now = Date.now()) => {
  */
 export const GlobalChat = React.memo(function GlobalChat() {
   const [folded, setFolded] = useLocalStorage<boolean>(GLOBAL_CHAT_FOLDED_KEY, false);
-  const [share, setShare] = useLocalStorage<number>(HEIGHT_KEY, DEFAULT_SHARE);
+  const [share, setShare] = useLocalStorage<number>(GLOBAL_CHAT_HEIGHT_KEY, GLOBAL_CHAT_DEFAULT_SHARE);
   const unread = useGlobalUnread();
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -161,7 +161,7 @@ export const GlobalChat = React.memo(function GlobalChat() {
     handle.addEventListener("pointercancel", up);
   };
 
-  const heightShare = Number.isFinite(share) ? share : DEFAULT_SHARE;
+  const heightShare = Number.isFinite(share) ? share : GLOBAL_CHAT_DEFAULT_SHARE;
   return (
     <section
       ref={sectionRef}
@@ -266,6 +266,24 @@ const ChatBody = () => {
     },
     [start, allLines, more, loadingOlder],
   );
+
+  // Always pin to the newest line on initial mount so Global Chat opens at the bottom.
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el) {
+      return;
+    }
+    stuck.current = true;
+    setAtBottom(true);
+    const pin = () => {
+      if (stuck.current && viewRef.current) {
+        viewRef.current.scrollTop = viewRef.current.scrollHeight;
+      }
+    };
+    pin();
+    const raf = requestAnimationFrame(pin);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   // New lines: the view follows them at the bottom; older ones put in above keep what was in view where it was.
   useLayoutEffect(() => {
@@ -434,6 +452,7 @@ const ChatBody = () => {
           placeholder={Messages.typeMessage()}
           disabled={!online}
           spellCheck={true}
+          data-nav-default=""
           data-testid="global-chat-input"
           onChange={(e) => setDraft(Array.from(e.target.value).slice(0, MAX_INPUT).join(""))}
           onKeyDown={(e) => {

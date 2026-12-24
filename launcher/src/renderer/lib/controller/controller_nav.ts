@@ -124,6 +124,13 @@ const canScroll = (el: HTMLElement, sideways: boolean) =>
 const listToScroll = (sideways: boolean): HTMLElement | null => {
   const scope = topOverlay() ?? document.body;
   const from = focused(scope);
+  if (!sideways && from) {
+    const chat = from.closest<HTMLElement>("[data-testid=global-chat]");
+    const lines = chat?.querySelector<HTMLElement>("[data-testid=global-chat-lines]");
+    if (lines && canScroll(lines, false)) {
+      return lines;
+    }
+  }
   let list: HTMLElement | null = null;
   for (let up: HTMLElement | null = from; up && list === null && scope.contains(up); up = up.parentElement) {
     list = canScroll(up, sideways) ? up : null;
@@ -211,12 +218,26 @@ export const move = (dir: PadDirection) => {
     return;
   }
   if (from.matches("[role=slider]") && (grabbed === from || dir === "left" || dir === "right")) {
+    // The Theme Color wheel runs its own smooth 60fps analog loop while grabbed, so skip discrete repeats.
+    if (grabbed === from && from.matches("[data-color-wheel]")) {
+      return;
+    }
     // One of our own (the theme's colour wheel): it hears the arrow keys itself, up and down once A has hold of it.
     const [key, code] = ARROWS[dir];
     pressKey(from, key, code);
     return;
   }
-  const next = nextControl(from, dir, scope);
+  let next = nextControl(from, dir, scope);
+  if (next) {
+    const fromChat = from.closest<HTMLElement>("[data-testid=global-chat]");
+    const nextChat = next.closest<HTMLElement>("[data-testid=global-chat]");
+    if (!fromChat && nextChat) {
+      const preferred = nextChat.querySelector<HTMLElement>("[data-nav-default]:not(:disabled)");
+      if (preferred) {
+        next = preferred;
+      }
+    }
+  }
   if (dir === "up" || dir === "down") {
     // A long text with no control in it is scrolled through, not jumped over.
     const list = scrollerOf(boxOf(from));
@@ -330,6 +351,27 @@ const turnPage = (step: 1 | -1) => {
   }
 };
 
+/** The section before or after the active one in Settings' index. */
+const turnSettingsSection = (step: 1 | -1) => {
+  const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-testid^=settings-index-]:not(:disabled)"));
+  if (sections.length === 0) {
+    return;
+  }
+  const now = sections.findIndex((el) => el.getAttribute("aria-current") === "true");
+  const base = now >= 0 ? now : 0;
+  const target = sections[(base + step + sections.length) % sections.length];
+  if (!target) {
+    return;
+  }
+  target.click();
+  const sectionId = target.dataset.testid?.replace("settings-index-", "");
+  const section = sectionId ? document.querySelector<HTMLElement>(`[data-settings-section="${sectionId}"]`) : null;
+  if (section) {
+    last = null;
+    goTo(firstControl(section));
+  }
+};
+
 /** To the players' column, or back to the page from it. */
 const goToFriends = () => {
   const rail = document.querySelector<HTMLElement>("[data-testid^=players-rail]");
@@ -360,8 +402,12 @@ export const act = (action: PadAction, openSettings: () => void) => {
     return;
   }
   const path = window.location.hash;
-  if (action === "settings" && path.startsWith("#/settings")) {
-    pressKey(document.body, "Escape", 27);
+  if (path.startsWith("#/settings")) {
+    if (action === "settings") {
+      pressKey(document.body, "Escape", 27);
+    } else if (action === "prevPage" || action === "nextPage") {
+      turnSettingsSection(action === "nextPage" ? 1 : -1);
+    }
   } else if (path.startsWith("#/main")) {
     if (action === "settings") {
       last = null;

@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+const LOCAL_STORAGE_EVENT = "ppo-local-storage";
 
 const loadStoredValue = <T>(key: string, defaultValue: T): T => {
   try {
@@ -24,12 +26,41 @@ const storeValue = <T>(key: string, value: T): void => {
 };
 
 export function useLocalStorage<T>(key: string, defaultValue: T) {
-  const stateHook = useState<T>(() => loadStoredValue(key, defaultValue));
-  const value = stateHook[0];
+  const [value, setRawValue] = useState<T>(() => loadStoredValue(key, defaultValue));
+
+  const setValue = useCallback(
+    (next: T | ((prev: T) => T)) => {
+      setRawValue((prev) => {
+        const resolved = typeof next === "function" ? (next as (prev: T) => T)(prev) : next;
+        storeValue(key, resolved);
+        queueMicrotask(() => {
+          window.dispatchEvent(new CustomEvent(LOCAL_STORAGE_EVENT, { detail: { key, value: resolved } }));
+        });
+        return resolved;
+      });
+    },
+    [key],
+  );
 
   useEffect(() => {
-    storeValue(key, value);
-  }, [key, value]);
+    const onCustom = (event: Event) => {
+      const detail = (event as CustomEvent<{ key: string; value: T }>).detail;
+      if (detail?.key === key) {
+        setRawValue((prev) => (Object.is(prev, detail.value) ? prev : detail.value));
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key) {
+        setRawValue(loadStoredValue(key, defaultValue));
+      }
+    };
+    window.addEventListener(LOCAL_STORAGE_EVENT, onCustom);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(LOCAL_STORAGE_EVENT, onCustom);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [key, defaultValue]);
 
-  return stateHook;
+  return [value, setValue] as const;
 }

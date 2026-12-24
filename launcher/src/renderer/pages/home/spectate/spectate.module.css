@@ -346,7 +346,7 @@
 
 /* ---- The redesign (docs/design/launcher-redesign.md §7) ---- */
 .page {
-  padding: 0 28px 20px;
+  padding: 0 20px 20px;
 }
 
 .head {
@@ -717,7 +717,7 @@
   display: flex;
   gap: 14px;
   overflow-x: auto;
-  padding: 3px 3px 4px;
+  padding: 3px 3px 8px;
   margin: -3px -3px 0;
 }
 

@@ -3,8 +3,8 @@ import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoub
 import KeyboardDoubleArrowRightRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowRightRounded";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import useMediaQuery from "@mui/material/useMediaQuery";
 import type { SocialPlayer } from "@social/types";
+import { clsx } from "clsx";
 import React, { useMemo } from "react";
 
 import { MainPicture } from "@/components/main_picture/main_picture";
@@ -21,19 +21,13 @@ import { useTwitchStreams } from "@/lib/twitch/use_twitch";
 import { type PanelTab, OnlinePlayers, TAB_KEY } from "@/pages/home/overview/online_players/online_players";
 
 import styles from "./players_rail.module.css";
-import { type EdgeSizes, clampWidth, ResizeEdge } from "./resize_edge";
+import { clampWidth, RAIL_SIZES, RAIL_WIDTH_KEY, ResizeEdge } from "./resize_edge";
 import { ShellMessages as Messages } from "./shell.messages";
 import { WindowDragStrip } from "./window_drag_strip";
 
-/** The player's choice, remembered on this computer: `auto` folds the rail in a narrow window. */
-type RailChoice = "auto" | "open" | "folded";
+/** Open, or folded to its strip of friends; remembered on this computer (matches the left sidebar's folding). */
+type RailChoice = "open" | "folded";
 const RAIL_KEY = "PLAYERS_RAIL";
-/** The open width, dragged on its left edge (resize_edge.tsx): the width it had before is the least. */
-const RAIL_WIDTH_KEY = "PLAYERS_RAIL_WIDTH";
-const RAIL_SIZES: EdgeSizes = { min: 272, max: 480, folded: 60 };
-
-/** Narrower than this, the rail folds by itself (until the player opens it). */
-const NARROW = "(max-width: 1149px)";
 
 /**
  * The right column on every page (docs/design/launcher-redesign.md §2): the Online / Friends panel that was on Home.
@@ -42,9 +36,8 @@ const NARROW = "(max-width: 1149px)";
  * sizes (30 px buttons, 20 px icons).
  */
 export const PlayersRail = React.memo(function PlayersRail() {
-  const [choice, setChoice] = useLocalStorage<RailChoice>(RAIL_KEY, "auto");
-  const narrow = useMediaQuery(NARROW);
-  const folded = choice === "folded" || (choice === "auto" && narrow);
+  const [choice, setChoice] = useLocalStorage<RailChoice>(RAIL_KEY, "open");
+  const folded = choice === "folded";
   const [storedWidth, setWidth] = useLocalStorage(RAIL_WIDTH_KEY, RAIL_SIZES.min);
   const width = clampWidth(storedWidth, RAIL_SIZES);
   // Before the rail in both its forms, so a drag goes on when the rail folds or opens under it.
@@ -76,58 +69,61 @@ export const PlayersRail = React.memo(function PlayersRail() {
     }
     setChoice("open");
   };
-  if (folded) {
-    return (
-      <>
-        {edge}
-        <FoldedRail
-          onOpen={() => setChoice("open")}
-          onOpenFriends={() => openOn("friends")}
-          onOpenChat={
-            chatOn
-              ? () => {
-                  try {
-                    localStorage.setItem(GLOBAL_CHAT_FOLDED_KEY, JSON.stringify(false));
-                  } catch {
-                    // Opens folded as it was.
-                  }
-                  setChoice("open");
-                }
-              : undefined
-          }
-        />
-      </>
-    );
-  }
   return (
     <>
       {edge}
-      <aside className={styles.rail} style={{ width }} data-testid="players-rail">
-        <OnlinePlayers
-          className={styles.block}
-          trailing={
-            <Tooltip title={Messages.hidePlayers()} placement="top" disableInteractive={true}>
-              <IconButton
-                size="small"
-                className={styles.foldButton}
-                aria-label={Messages.hidePlayers()}
-                data-testid="rail-fold"
-                onClick={() => setChoice("folded")}
-              >
-                <KeyboardDoubleArrowRightRoundedIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          }
-        />
-        {chatOn && <GlobalChat />}
-        {/* Over the top of the tabs, above their names; the icons start lower. */}
-        <WindowDragStrip height={12} />
+      <aside
+        className={clsx(styles.rail, folded && styles.folded)}
+        style={folded ? undefined : { width }}
+        data-testid={folded ? "players-rail-folded" : "players-rail"}
+        data-folded={folded ? "" : undefined}
+      >
+        {folded ? (
+          <FoldedRailContent
+            onOpen={() => setChoice("open")}
+            onOpenFriends={() => openOn("friends")}
+            onOpenChat={
+              chatOn
+                ? () => {
+                    try {
+                      localStorage.setItem(GLOBAL_CHAT_FOLDED_KEY, JSON.stringify(false));
+                    } catch {
+                      // Opens folded as it was.
+                    }
+                    setChoice("open");
+                  }
+                : undefined
+            }
+          />
+        ) : (
+          <>
+            <OnlinePlayers
+              className={styles.block}
+              trailing={
+                <Tooltip key="rail-fold" title={Messages.hidePlayers()} placement="top" disableInteractive={true}>
+                  <IconButton
+                    size="small"
+                    className={styles.foldButton}
+                    aria-label={Messages.hidePlayers()}
+                    data-testid="rail-fold"
+                    onClick={() => setChoice("folded")}
+                  >
+                    <KeyboardDoubleArrowRightRoundedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              }
+            />
+            {chatOn && <GlobalChat />}
+            {/* Over the top of the tabs, above their names; the icons start lower. */}
+            <WindowDragStrip height={12} />
+          </>
+        )}
       </aside>
     </>
   );
 });
 
-const FoldedRail = ({
+const FoldedRailContent = ({
   onOpen,
   onOpenFriends,
   onOpenChat,
@@ -148,8 +144,8 @@ const FoldedRail = ({
   const unread = Object.values(conversations).reduce((n, c) => n + c.unread, 0);
   const chatUnread = useGlobalUnread();
   return (
-    <aside className={styles.folded} data-testid="players-rail-folded">
-      <Tooltip title={Messages.showPlayers()} placement="left">
+    <>
+      <Tooltip key="rail-open" title={Messages.showPlayers()} placement="left">
         <IconButton
           size="small"
           className={styles.foldButton}
@@ -191,7 +187,7 @@ const FoldedRail = ({
       ))}
       {/* Its 12 px over the first button. */}
       <WindowDragStrip height={12} />
-    </aside>
+    </>
   );
 };
 

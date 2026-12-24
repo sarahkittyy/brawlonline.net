@@ -23,12 +23,12 @@ const tooltipOf = (status: ControllerStatus) => {
 };
 
 /** Controller mode on or off, among the sidebar's tools; it shows (and its tooltip says) what the launcher reads. */
-export const ControllerToggle = ({ placement }: { placement?: "right" }) => {
+export const ControllerToggle = ({ placement }: { placement?: "right" | "top" }) => {
   const status = useControllerMode(controllerStatus);
   const setOn = useControllerMode((s) => s.setOn);
   const on = status !== "off";
   return (
-    <Tooltip title={tooltipOf(status)} placement={placement}>
+    <Tooltip title={tooltipOf(status)} placement={placement} disableInteractive={true}>
       <IconButton
         onClick={() => setOn(!on)}
         aria-pressed={on}

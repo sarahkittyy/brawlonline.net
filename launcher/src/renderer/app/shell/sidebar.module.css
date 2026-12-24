@@ -10,6 +10,26 @@
   background-color: var(--shell);
   border-right: 1px solid var(--line-soft);
   overflow: hidden auto;
+  transition:
+    width 200ms cubic-bezier(0.2, 0, 0, 1),
+    padding 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-col-resize] .side {
+  transition: none;
+}
+
+:root[data-col-resize][data-col-snap] .side {
+  transition:
+    width 200ms cubic-bezier(0.2, 0, 0, 1),
+    padding 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side,
+  :root[data-col-resize][data-col-snap] .side {
+    transition: none;
+  }
 }
 
 /* Folded to its icons (sidebar.tsx): as wide as the folded players rail (60 px and its 1 px line), everything in one

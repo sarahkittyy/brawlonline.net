@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchText } from "@/lib/hooks/use_search_text";
 
+import { ColumnsSlider, useSkinsColumns } from "./columns_slider";
 import { CoverShots } from "./cover_shots";
 import { FighterIcon, FighterPicker } from "./fighter";
 import { InstallButton } from "./install_button";
@@ -45,6 +46,7 @@ type ListProps = {
  */
 export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onToggle, onError }: ListProps) => {
   const { kind, search, sort, verifiedOnly, show } = useSkinsView();
+  const [columns, setColumns] = useSkinsColumns();
   const query = useSearchText(search);
   const { items, more, checked, loading, next } = useListing({ kind, query, sort, onError });
 
@@ -93,9 +95,11 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
             {Messages.verified()}
           </button>
         )}
+        <span className={styles.spacer} />
+        <ColumnsSlider value={columns} onChange={setColumns} />
       </div>
       {listed.length === 0 && loading ? (
-        <Skeletons />
+        <Skeletons columns={columns} />
       ) : listed.length === 0 ? (
         <div className={styles.empty} data-testid="skins-none">
           <SearchOffIcon />
@@ -111,6 +115,7 @@ export const InstallList = ({ installed, busy, isFull, onOpen, onInstall, onTogg
           key={`${kind} ${query} ${sort} ${filtering}`}
           sections={sections}
           minWidth={CARD.minWidth}
+          columns={columns}
           height={cardHeight}
           gap={CARD.gap}
           itemKey={(i) => sourceKey(i.source, i.id)}
@@ -271,8 +276,13 @@ const ListingCard = ({ item, badge, skins, busy, isFull, onOpen, onInstall, onTo
 };
 
 /** The cards' places while the first page is on its way. */
-const Skeletons = () => (
-  <div className={styles.skeletons} aria-hidden={true} data-testid="skins-loading">
+const Skeletons = ({ columns }: { columns: number }) => (
+  <div
+    className={styles.skeletons}
+    style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+    aria-hidden={true}
+    data-testid="skins-loading"
+  >
     {Array.from({ length: 12 }, (_, i) => (
       <div key={i} className={styles.skeleton} />
     ))}
