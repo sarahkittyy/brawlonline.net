@@ -15,10 +15,16 @@ const DISC_SONGS_ONLY: [&str; 1] = ["vbrawl"];
 const HIDE_SONGS: [&str; 2] = ["pplus", "cobalt-x"];
 pub const HIDDEN_FROM: u32 = 0xFE00;
 
-/// The menu's list; the only one of no stage that the tab shows.
+/// The menu's list. This one and [`ROOM`] are the only ones of no stage that the tab shows.
 pub const MENU: &str = "Menu";
-/// Lists whose songs the game, or our plugin, also asks for by id: a song that is off stays in them, at odds 0.
-pub const KEEP_ALL: [&str; 3] = ["Results", "Credits", "Training_Room"];
+/// Lists whose songs the game also asks for by id: a song that is off stays in them, at odds 0.
+pub const KEEP_ALL: [&str; 2] = ["Results", "Credits"];
+/// The online waiting room's list. The room is the stage Training Room, so the game reads [`ROOM_STAGE`] for both: this
+/// one is no file of its own but a second set of odds in that one ([`tlst::write_with_room`]), which our plugin draws by.
+pub const ROOM: &str = "Waiting_Room";
+pub const ROOM_STAGE: &str = "Training_Room";
+/// "Online Training Room": what the plugin plays there while the player has changed nothing (training_room.cpp).
+const ROOM_SONG: u32 = 0x26FF;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Layout {
@@ -117,6 +123,12 @@ pub fn read_folder(vol: &Fat32Volume, dir: &str, ending: &str) -> Result<BTreeMa
     Ok(out)
 }
 
+/// The waiting room's songs by the odds of its stage: Brawl's own alone, where that one is on.
+fn room_list(stage: &[Entry]) -> Vec<Entry> {
+    let own = stage.iter().any(|e| e.id == ROOM_SONG && e.odds != 0);
+    stage.iter().map(|e| Entry { odds: if own && e.id != ROOM_SONG { 0 } else { e.odds }, ..e.clone() }).collect()
+}
+
 /// Reads the music of the build in `/<folder>` on the card.
 pub fn read(vol: &Fat32Volume, build: &str, folder: &str) -> Result<CardMusic, String> {
     let has = |p: &str| vol.lookup(p).ok().flatten().is_some_and(|e| e.is_directory);
@@ -162,6 +174,10 @@ pub fn read(vol: &Fat32Volume, build: &str, folder: &str) -> Result<CardMusic, S
         }
     }
     add(MENU);
+    add(ROOM_STAGE);
+    if let Some(l) = lists.get(ROOM_STAGE) {
+        lists.insert(ROOM.to_owned(), List { shipped: room_list(&l.shipped), card: room_list(&l.card) });
+    }
     let custom = !DISC_SONGS_ONLY.contains(&build) && has(&format!("{sound}/strm"));
     let mut first = BTreeMap::new();
     for (name, list) in &lists {
@@ -227,7 +243,8 @@ pub(crate) mod tests {
         let melee = [song(0x26fb, "Menu 2", 40), Entry { id: 0xFE00, hidden: 1, ..card_song(0, "Hidden", 40) }];
         let story = [card_song(0xF001, "DK/Fear Factory", 40), card_song(0xF002, "Story", 20)];
         let menu = [song(0x26fa, "Menu 1", 40)];
-        for (name, list) in [("Battlefield", &battlefield[..]), ("Battlefield_Melee", &melee), ("Story", &story), ("Menu", &menu)] {
+        let room = [card_song(0xF000, "Launcher", 40), song(0x26ff, "Online Training Room", 40), song(0x270d, "Coin Launcher", 40)];
+        for (name, list) in [("Battlefield", &battlefield[..]), ("Battlefield_Melee", &melee), ("Story", &story), ("Menu", &menu), ("Training_Room", &room)] {
             for f in ["tracklist", "netplaylist"] {
                 put(&format!("sound/{f}/{name}.tlst"), &tlst::write(list));
             }
@@ -255,7 +272,10 @@ pub(crate) mod tests {
             Stage { id: 1, layouts: vec![layout(&["", "R"], "Battlefield"), layout(&["L"], "Battlefield_Melee")] },
             Stage { id: 0x2a, layouts: vec![layout(&[""], "Story")] },
         ]);
-        assert_eq!(music.lists.keys().collect::<Vec<_>>(), ["Battlefield", "Battlefield_Melee", "Menu", "Story"]);
+        assert_eq!(music.lists.keys().collect::<Vec<_>>(), ["Battlefield", "Battlefield_Melee", "Menu", "Story", "Training_Room", "Waiting_Room"]);
+        assert_eq!(music.lists[ROOM].shipped.iter().map(|e| e.odds).collect::<Vec<_>>(), [0, 40, 0]);
+        // (A list without that song, as Cobalt's: all of it plays there.)
+        assert_eq!(room_list(&[song(0x270d, "Coin Launcher", 40)])[0].odds, 40);
         assert!(music.custom && music.folders == ["tracklist", "netplaylist"]);
         assert!(!read(&Fat32Volume::open(&card).unwrap(), "vbrawl", "Project+").unwrap().custom);
         assert!(music.hides(0xFE00) && !music.hides(0xF001));

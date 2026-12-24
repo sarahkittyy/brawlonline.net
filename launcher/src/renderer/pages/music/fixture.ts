@@ -89,6 +89,12 @@ export const fixtureState = (): MusicState => ({
       changed: false,
       playlists: [],
     },
+    Waiting_Room: {
+      rows: [row("d:26ff", "Online Training Room"), row("d:270d", "Coin Launcher", 40, false)],
+      one: null,
+      changed: false,
+      playlists: [],
+    },
   },
   everywhere: {},
   songs: [HIP_SHOP, song("b2", "Molgera", { author: "Theophany", loop: null, on: false, seconds: 228 })],

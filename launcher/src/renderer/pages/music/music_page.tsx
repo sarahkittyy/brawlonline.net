@@ -45,7 +45,7 @@ export const MusicPage = () => {
   useEffect(() => stopPlayer, []);
   useEffect(() => window.launcher.music.onAdded(() => void songAdded()), []);
 
-  const places = useMemo(() => (state ? placesOf(state, Messages.menu()) : []), [state]);
+  const places = useMemo(() => (state ? placesOf(state, Messages.menu(), Messages.waitingRoom()) : []), [state]);
   // (A build that can't play added songs has only its stages.)
   const views = state?.custom === false ? VIEWS.slice(0, 1) : VIEWS;
   const tab = views.some((v) => v.id === picked) ? picked : "stages";

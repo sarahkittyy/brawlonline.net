@@ -195,7 +195,10 @@ export const songsCame = async (songs: MusicSong[], here: boolean) => {
     await changePlaylist({ op: "add", id: playlist!, songs: songs.map((s) => s.id) });
     return;
   }
-  const place = here && state && !song ? placesOf(state, Messages.menu()).find((p) => p.id === stage) : undefined;
+  const place =
+    here && state && !song
+      ? placesOf(state, Messages.menu(), Messages.waitingRoom()).find((p) => p.id === stage)
+      : undefined;
   useMusic.setState({ pending: true, error: null });
   if (!place) {
     useMusic.setState({

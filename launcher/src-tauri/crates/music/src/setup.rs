@@ -270,9 +270,9 @@ impl Music {
             })
             .collect();
         files.sort();
-        // (The same changes gave other lists while these could be longer.)
+        // (The same changes gave other lists while these could be longer, and before the waiting room had its own.)
         if !files.is_empty() {
-            files.push(format!("most {MAX_BYTES}"));
+            files.push(format!("most {MAX_BYTES}, room"));
         }
         files.join(",")
     }

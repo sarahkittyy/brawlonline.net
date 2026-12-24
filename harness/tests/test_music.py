@@ -7,6 +7,8 @@ to the match.
   the file it goes on at its start. The card's file is not written.
 - test_only_the_owner_hears_it_online: an Unranked game where one player has it, and a skin on as well: their
   game plays it and shows the skin, the other's plays the stage's own, and the confirmed frames agree.
+- test_the_waiting_room_plays_the_players_songs: two songs for the online waiting room (bug #1021), whose stage keeps its own:
+  the room draws one of the two, by the odds in the stage's file.
 - test_a_list_too_long_leaves_the_fighters_commands_alone: more songs on Battlefield than the game has room for, as an
   older launcher let a player add (bug #1017): P+'s commands after the list are whole, and wavedashes over the edges end.
 - test_an_own_song_on_a_mod: the menu's one track on a mod of P+ (PPHARNESS_MOD_FOLDER).
@@ -275,6 +277,43 @@ def test_only_the_owner_hears_it_online(backend: OnlineBackend, dolphin: Callabl
     for g in (a, b):
         g.c.mm_cancel()
     assert f"bo/{songs[0]}" in streams[0] and not any(s.startswith("bo/") for s in streams[1]), streams
+
+
+@pytest.mark.server
+def test_the_waiting_room_plays_the_players_songs(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                                  gpu_backend: str, tmp_path: Path) -> None:
+    user_data = tmp_path / "launcher"
+    songs: list[str] = []
+    room = ["Waiting_Room"]
+    t = np.arange(4 * RATE) / RATE
+    other = _wav(tmp_path / "other.wav", 0.4 * np.sin(2 * np.pi * 500 * t))
+
+    def own(d: Path) -> None:
+        got = music_setup(user_data, d / "Online", "play", ("pplus", "Project+"), d / "Wii" / "sd.raw",
+                          f"import:{_tones(tmp_path / 'tones.wav')}", f"import:{other}",
+                          {"op": "add", "lists": room, "key": "c:$1"}, {"op": "add", "lists": room, "key": "c:$2"},
+                          {"op": "on", "lists": room, "key": "d:26ff", "on": False})
+        songs.extend(s[0] for s in got["songs"])
+
+    cards = user_data / "skins" / "cards" / "play.json"
+    a = _boot(dolphin, "mus-a", backend, backend.create_user("musr", "MUSR"), gpu_backend, "music-room", "gameplay", tmp_path,
+              before_launch=own, dolphin_ini={"Core": {"WiiSDCardList": str(cards)}})
+    a.to_main_menu()
+    a.to_online_page()
+    a.to_css("unranked")
+    _search_unranked(a)
+    t0 = time.monotonic()
+    while a.scene() != "scMelee" and time.monotonic() - t0 < 40:
+        time.sleep(0.2)
+    time.sleep(3)
+    streams = _streams(game_output(a.inst))
+    count = a.c.read_u32(0x8053F204)
+    odds = [a.c.read_mem(0x8053F20C + 16 * i + 7, 1)[0] for i in range(count)]
+    a.shot("waiting-room")
+    a.c.mm_cancel()
+    print("room", streams[-3:], "odds", odds)
+    assert a.scene() == "scMelee" and streams[-1] in {f"bo/{s}" for s in songs}, streams
+    assert odds == [40] * 7 + [0, 0]   # a match on Training Room has its own seven
 
 
 @pytest.mark.mods_only

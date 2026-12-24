@@ -4,7 +4,7 @@
 //! A song's place in a list has a key: "d:26fc" (the disc's song of that id), "f:DK/Fear Factory" (the card's file),
 //! "c:<id>" (one of the player's own, library.rs). A replaced song keeps its key, so its odds stay.
 
-use crate::card::{CardMusic, HIDDEN_FROM, KEEP_ALL};
+use crate::card::{CardMusic, HIDDEN_FROM, KEEP_ALL, ROOM, ROOM_STAGE};
 use crate::library::{self, Library};
 use crate::tlst::{self, Entry, FIRST_CARD_ID};
 use ppo_skins::card_overlay::{CardFile, VirtualFile};
@@ -293,13 +293,24 @@ impl GameMusic {
 
     /// The bytes of the list with every song that is to play.
     fn size(&self, card: &CardMusic, songs: &Library, list: &str) -> usize {
+        if in_room_file(list) {
+            return self.stage_and_room(card, songs).map_or(0, |(stage, room)| room_file(card, &stage, &room).len());
+        }
         self.entries(card, songs, list).map_or(0, |e| size_of(&e))
     }
 
     /// Marks the rows of the player's that a list too long for the game leaves out ([`fitting`]).
     pub fn mark_left_out(&self, card: &CardMusic, songs: &Library, list: &str, rows: &mut [Row]) {
         let Some(entries) = self.entries(card, songs, list) else { return };
-        let left_out: BTreeSet<&String> = entries[fitting(card, list, &entries)..].iter().map(|(k, _)| k).collect();
+        let fit = match self.stage_and_room(card, songs).filter(|_| in_room_file(list)) {
+            Some((mut stage, mut room)) => {
+                fit_room_file(card, &mut stage, &mut room);
+                let kept: BTreeSet<String> = if list == ROOM { room } else { stage }.into_iter().map(|(k, _)| k).collect();
+                entries.iter().take_while(|(k, e)| e.odds == 0 || kept.contains(k)).count()
+            }
+            None => fitting(card, list, &entries),
+        };
+        let left_out: BTreeSet<&String> = entries[fit..].iter().map(|(k, _)| k).collect();
         rows.iter_mut().filter(|r| left_out.contains(&r.key)).for_each(|r| r.silent = true);
     }
 
@@ -363,18 +374,40 @@ impl GameMusic {
         Some(if out.iter().any(|(_, e)| e.odds != 0) { out } else { with_keys(shipped) })
     }
 
+    /// The songs of the stage Training Room and those that play in the online waiting room, which the game reads from
+    /// one file; None: as the card has them.
+    fn stage_and_room(&self, card: &CardMusic, songs: &Library) -> Option<(Keyed, Keyed)> {
+        let (stage, room) = (self.entries(card, songs, ROOM_STAGE), self.entries(card, songs, ROOM));
+        if stage.is_none() && room.is_none() {
+            return None;
+        }
+        let or_shipped = |e: Option<Keyed>, list: &str| Some(e.unwrap_or(with_keys(&card.lists.get(list)?.shipped)));
+        let (stage, mut room) = (or_shipped(stage, ROOM_STAGE)?, or_shipped(room, ROOM)?);
+        room.retain(|(_, e)| e.odds != 0);
+        Some((stage, room))
+    }
+
     /// The files that put these changes on the build's card.
     pub fn card_files(&self, card: &CardMusic, songs: &Library) -> (Vec<CardFile>, Vec<VirtualFile>) {
         let (mut files, mut wanted) = (Vec::new(), BTreeSet::new());
-        for list in card.lists.keys() {
-            let Some(entries) = self.entries(card, songs, list) else { continue };
+        for list in card.lists.keys().filter(|l| *l != ROOM) {
             // (One is refused when it is made too long; an older launcher let them be longer.)
-            let fit = &entries[..fitting(card, list, &entries)];
-            let entries: Vec<Entry> = match fit.iter().any(|(_, e)| e.odds != 0) {
-                true => fit.iter().map(|(_, e)| e.clone()).collect(),
-                false => card.lists[list].shipped.clone(),
+            let (entries, data) = if list == ROOM_STAGE {
+                let Some((mut stage, mut room)) = self.stage_and_room(card, songs) else { continue };
+                fit_room_file(card, &mut stage, &mut room);
+                let (entries, odds) = with_room(card, &stage, &room);
+                let data = tlst::write_with_room(&entries, &odds);
+                (entries, data)
+            } else {
+                let Some(entries) = self.entries(card, songs, list) else { continue };
+                let fit = &entries[..fitting(card, list, &entries)];
+                let entries: Vec<Entry> = match fit.iter().any(|(_, e)| e.odds != 0) {
+                    true => fit.iter().map(|(_, e)| e.clone()).collect(),
+                    false => card.lists[list].shipped.clone(),
+                };
+                let data = tlst::write(&entries);
+                (entries, data)
             };
-            let data = tlst::write(&entries);
             wanted.extend(entries.iter().filter_map(|e| Some(e.file.as_deref()?.strip_prefix(FOLDER)?.strip_prefix('/')?.to_owned())));
             files.extend(card.folders.iter().map(|f| CardFile { path: format!("{}/{f}/{list}.tlst", card.sound), data: data.clone() }));
         }
@@ -653,7 +686,47 @@ impl GameMusic {
     }
 }
 
-fn with_keys(list: &[Entry]) -> Vec<(String, Entry)> {
+/// Songs with their keys.
+type Keyed = Vec<(String, Entry)>;
+
+/// The game reads this list from the one file of the waiting room and its stage.
+fn in_room_file(list: &str) -> bool {
+    list == ROOM || list == ROOM_STAGE
+}
+
+/// The stage's songs, then those of the waiting room that it has not (at odds 0, so no match draws them), and each one's
+/// odds in the room.
+fn with_room(card: &CardMusic, stage: &Keyed, room: &Keyed) -> (Vec<Entry>, Vec<u8>) {
+    let mut out: Vec<Entry> = stage.iter().map(|(_, e)| e.clone()).collect();
+    let mut odds = vec![0; out.len()];
+    for (_, e) in room {
+        let same = |o: &Entry| o.file == e.file && (e.file.is_some() || o.id == e.id) && !card.hides(o.id);
+        if let Some(at) = out.iter().position(same) {
+            odds[at] = e.odds;
+            continue;
+        }
+        let used: BTreeSet<u32> = out.iter().chain(room.iter().map(|(_, r)| r)).map(|o| o.id).collect();
+        let taken = e.id >= FIRST_CARD_ID && out.iter().any(|o| o.id == e.id);
+        let id = if taken { (FIRST_CARD_ID + 1..HIDDEN_FROM).find(|id| !used.contains(id)).unwrap_or(e.id) } else { e.id };
+        out.push(Entry { id, odds: 0, ..e.clone() });
+        odds.push(e.odds);
+    }
+    (out, odds)
+}
+
+fn room_file(card: &CardMusic, stage: &Keyed, room: &Keyed) -> Vec<u8> {
+    let (entries, odds) = with_room(card, stage, room);
+    tlst::write_with_room(&entries, &odds)
+}
+
+/// Leaves out the last songs of the longer of the two until the game has room for both.
+fn fit_room_file(card: &CardMusic, stage: &mut Keyed, room: &mut Keyed) {
+    while stage.len().max(room.len()) > 1 && room_file(card, stage, room).len() > most(card, ROOM_STAGE) {
+        if stage.len() > room.len() { stage.pop() } else { room.pop() };
+    }
+}
+
+fn with_keys(list: &[Entry]) -> Keyed {
     keys(list).into_iter().zip(list.iter().cloned()).collect()
 }
 
@@ -760,6 +833,54 @@ mod tests {
         r.op(Op::Reset { lists: vec![bf()] });
         assert_eq!((r.written("Battlefield"), r.music.clone()), (None, GameMusic::default()));
         r.refused(Op::Balance { lists: l(&["Nowhere"]) });
+    }
+
+    /// What the game and our plugin read of Training Room's file: (title, odds in a match, odds in the waiting room).
+    fn room(r: &Rig) -> Vec<(String, u8, u8)> {
+        let (files, _) = r.music.card_files(&r.card, &r.songs);
+        assert!(files.iter().all(|f| !f.path.contains(ROOM)));
+        let data = &files.iter().find(|f| f.path.ends_with("/tracklist/Training_Room.tlst")).unwrap().data;
+        assert!(data.len() <= tlst::MAX_BYTES && usize::from(u16::from_be_bytes([data[8], data[9]])) == data.len());
+        let entries = tlst::parse(data).unwrap();
+        let odds = data.strip_suffix(b"ROOM").unwrap();
+        let ids: BTreeSet<u32> = entries.iter().map(|e| e.id).collect();
+        assert_eq!(ids.len(), entries.len());
+        entries.iter().zip(&odds[odds.len() - entries.len()..]).map(|(e, o)| (title_of(e), e.odds, *o)).collect()
+    }
+
+    #[test]
+    fn the_waiting_room_has_songs_of_its_own_in_its_stages_file() {
+        let mut r = Rig::new("room");
+        let t = |v: &[(&str, u8, u8)]| v.iter().map(|(t, a, b)| (t.to_string(), *a, *b)).collect::<Vec<_>>();
+        let own = "d:26ff";
+        let a = add_song(&mut r.songs, "Mine", 0.4).id;
+        let b = add_song(&mut r.songs, "Other", 0.5).id;
+        assert_eq!(r.music.rows(&r.card, &r.songs, ROOM).iter().map(|x| x.on).collect::<Vec<_>>(), [false, true, false]);
+        assert_eq!((r.written(ROOM_STAGE), r.music.changed(&r.card, ROOM)), (None, false));
+        // More songs in the room; a match on the stage keeps its own.
+        r.op(Op::On { lists: l(&[ROOM]), key: "d:270d".into(), on: true });
+        r.op(Op::Add { lists: l(&[ROOM]), key: custom_key(&a) });
+        r.op(odds(ROOM.into(), &custom_key(&a), 90));
+        assert_eq!(room(&r), t(&[("Launcher", 40, 0), ("Online Training Room", 40, 40), ("Coin Launcher", 40, 40), ("Mine", 0, 90)]));
+        assert_eq!(r.music.card_files(&r.card, &r.songs).1.len(), 1);
+        // The stage's own changes leave the room as it is; a song of both is there once.
+        r.op(Op::Add { lists: l(&[ROOM_STAGE]), key: custom_key(&b) });
+        r.op(Op::Add { lists: l(&[ROOM_STAGE]), key: custom_key(&a) });
+        r.op(Op::On { lists: l(&[ROOM_STAGE]), key: own.into(), on: false });
+        assert_eq!(room(&r), t(&[("Launcher", 40, 0), ("Coin Launcher", 40, 40), ("Other", 40, 0), ("Mine", 40, 90), ("Online Training Room", 0, 40)]));
+        // Back to Brawl's own song.
+        r.op(Op::Reset { lists: l(&[ROOM]) });
+        assert_eq!(room(&r).iter().filter(|s| s.2 != 0).cloned().collect::<Vec<_>>(), t(&[("Online Training Room", 0, 40)]));
+        // Both are in one file, so what one takes the other has not.
+        for i in 0..100 {
+            let song = add_song(&mut r.songs, &format!("Song number {i}"), 0.6 + f64::from(i) / 200.0).id;
+            if r.music.apply(&r.card, &r.songs, Op::Add { lists: l(&[ROOM]), key: custom_key(&song) }).is_err() {
+                assert_eq!(r.refused(Op::Add { lists: l(&[ROOM_STAGE]), key: custom_key(&song) }), "This list is full: Training Room.");
+                assert!(i > 40 && room(&r).len() > 40, "{i}");
+                return;
+            }
+        }
+        panic!("the list never was full");
     }
 
     #[test]

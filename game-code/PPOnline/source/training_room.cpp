@@ -741,7 +741,8 @@ namespace TrainingRoom {
     // 5, before ST_SETUP; the scene asks again later with that id in r6) every entry but X07's
     // has frequency 0 during the pick, so P+ itself draws X07; as a vanilla song (no file name) it
     // streams from the disc, which every player has. The frequencies are put back after it. A
-    // card whose tracklist has no X07 keeps its own pick. Brawl's Music setting and ours (the
+    // card whose tracklist has no X07 keeps its own pick, and songs the player chose for the room
+    // are drawn by their own frequencies (roomOdds). Brawl's Music setting and ours (the
     // volume) still apply; the match after the room picks from its stage's list (s_state is none
     // by then). (The stage's song is started from the pick, not through sndSystem::playBGM.)
     static const u32 ROOM_BGM = 0x26FF;   // snd_bgm_X07_ONLINE
@@ -749,6 +750,23 @@ namespace TrainingRoom {
     typedef int (*PickBgmFn)(void* rate, int a, int b, int c);
     static PickBgmFn s_origPickBgm = NULL;
     static u8 s_tlstFrequency[TLST_MAX];
+
+    // The player's own songs for the room (bug report #1021, 2026-12-24: "cant change music of
+    // training room/online waiting room"). The launcher's Music tab has a list for the room beside
+    // the stage Training Room's, and the game reads one file for both: after the names it has the
+    // room's frequency of each song, one byte each, and "ROOM" as the last bytes of the file (+8:
+    // its size, u16). Null: nothing was changed, and the room plays X07.
+    static const u8* roomOdds(const u8* tl, u32 n)
+    {
+        const u32 size = *(const u16*)(tl + 8);
+        if (n == 0 || size > 0x1000 || size < 0xC + 17 * n + 4) return NULL;
+        const u8* end = tl + size - 4;
+        if (end[0] != 'R' || end[1] != 'O' || end[2] != 'O' || end[3] != 'M') return NULL;
+        const u8* odds = end - n;
+        for (u32 i = 0; i < n; i++)
+            if (odds[i] != 0) return odds;
+        return NULL;
+    }
 
     // A list's hidden songs (P+ hides ids of 0xFE00 and more; 2026-12-22). Brawl's pick skips the
     // songs its gmCheckBGMIDUseEnable refuses, both as it adds up the frequencies and as it walks
@@ -768,11 +786,13 @@ namespace TrainingRoom {
         bool forced = false;
         // (A 2v2 party's pair room is the room played together: its song too.)
         const bool room = (s_state != ST_NONE && s_end == END_NONE) || OnlineMatch::pairRoom();
-        for (u32 i = 0; room && i < n && !forced; i++) forced = *(u32*)(tl + 0xC + 16 * i) == ROOM_BGM && tl[0xC + 16 * i + 7] != 0;
+        const u8* const odds = room ? roomOdds(tl, n) : NULL;
+        for (u32 i = 0; room && !odds && i < n && !forced; i++) forced = *(u32*)(tl + 0xC + 16 * i) == ROOM_BGM && tl[0xC + 16 * i + 7] != 0;
         for (u32 i = 0; i < n; i++) {
             u8* e = tl + 0xC + 16 * i;
             const u32 song = *(u32*)e;
             s_tlstFrequency[i] = e[7];
+            if (odds) e[7] = odds[i];
             if ((forced && song != ROOM_BGM) || !((BgmEnabledFn)0x8004F978)(song)) e[7] = 0;
         }
         const int id = s_origPickBgm(rate, a, b, c);

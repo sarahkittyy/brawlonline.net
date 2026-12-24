@@ -7,7 +7,7 @@ import type { MusicArt } from "@music/types";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import type { Place } from "./stages";
-import { listsOf, MENU, pictureOf } from "./stages";
+import { isStage, listsOf, pictureOf } from "./stages";
 
 type Props = {
   art: MusicArt | null;
@@ -21,7 +21,7 @@ type Props = {
 
 /** The stages a song or a playlist is on: a click puts it on one, with all its layouts, or takes it off. */
 export const StagePicker = ({ art, places, on, byPlaylist, onSet }: Props) => {
-  const stages = places.filter((p) => p.id !== MENU);
+  const stages = places.filter(isStage);
   const every = stages.length > 0 && stages.every((p) => on.has(p.id));
   return (
     <>

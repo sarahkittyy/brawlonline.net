@@ -17,7 +17,7 @@ import { Mix, PlayButton, playKey } from "./parts";
 import { StagePlaylists } from "./playlist_menu";
 import { SongPicker } from "./song_picker";
 import type { Place } from "./stages";
-import { listsOf, MENU, pictureOf } from "./stages";
+import { isStage, listsOf, pictureOf } from "./stages";
 
 type Props = { state: MusicState; art: MusicArt | null; places: Place[]; search: string; onOpen: (id: string) => void };
 
@@ -50,8 +50,8 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
   const last = useRef<string | null>(null);
   const chosen = places.filter((p) => ticked.has(p.id));
   const lists = listsOf(chosen);
-  // (The menus are no stage: All leaves them as they are.)
-  const stages = shown.filter((p) => p.id !== MENU);
+  // (All leaves the menus and the waiting room as they are.)
+  const stages = shown.filter(isStage);
   const allTicked = stages.length > 0 && stages.every((p) => ticked.has(p.id));
 
   const tick = (ids: string[], on: boolean) =>

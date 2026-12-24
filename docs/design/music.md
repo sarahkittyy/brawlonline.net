@@ -22,7 +22,10 @@ list.
 - **A layout can have its own list.** The L, R and Z versions of a stage are other stages to the game. Battlefield
   has four lists (Battlefield, Melee, Lunar, SSE). Luigi's Mansion's four layouts share one. On P+, 51 of 68 stage
   slots have more than one list. The stage's `.param` file names the list (string at +0x18).
-- **Menus are lists too**: `Menu`, `Results` (with the victory themes), `Credits`, `Training_Room` (the waiting room).
+- **Menus are lists too**: `Menu`, `Results` (with the victory themes), `Credits`.
+- **The online waiting room** is the stage Training Room, which can also be picked for a match, so both read `Training_Room`.
+  The plugin plays Brawl's own "Online Training Room" there, whatever that list has, until the player changes the
+  waiting room's songs (§4.1).
 
 **An entry** is 16 bytes: the song's id, a start delay in frames (0xFFFF: at GO), a volume (0-127), the odds (one
 byte), the file name, the title, and the time left at which the last-stock song starts.
@@ -104,14 +107,14 @@ the L, R and Z layouts along the top; the launcher extracts only the small icons
 - **Hover** opens the card into its song list with chances and play buttons. **Click** opens the stage.
 - **Search** finds stages and songs: a song's name leaves the stages that have it.
 - The game picker chooses the build. Each build has its own changes; the custom songs are shared.
-- The menu's list is a card after the stages.
+- The menu's list and the online waiting room's (bug report #1021) are cards after the stages.
 - **Many stages at once**: each card has a checkbox (shown on hover), and the bar over the grid has **All**. With some
   ticked, the bar's **Add** puts a song on every layout of each, in one change, so one Undo takes it back.
   - While something is ticked, a click on a card ticks it instead of opening it, Shift+click ticks a range, and the X or Esc
     clears all. The ticks stay after a song is added.
   - **Playlists**, beside Add, has a tick for each playlist: on all of the ticked stages, or off them (§2.6).
   - All ticks what the search leaves, and what was ticked before stays: "mario", All, "zelda", All. It never ticks the
-    menu's card, which can be ticked by hand.
+    menu's card or the waiting room's, which can be ticked by hand.
 
 ### 2.2 One stage (`out/stage.png`)
 
@@ -198,7 +201,7 @@ played before it is installed. Archives are read by `ppo-mod-pack` (zip, rar,
 ### 2.8 Words
 
 Approved: One track, Balance, Loop, Last stock. New since: Music, "Only you hear it.", Undo, Just here, Everywhere, "Changes play from
-the next game start.", Playlists, New playlist, "Playlist 1", and the errors in `crates/music`. The rest are the launcher's own. Song
+the next game start.", Playlists, New playlist, "Playlist 1", Waiting room, and the errors in `crates/music`. The rest are the launcher's own. Song
 names are data.
 
 ## 3. Importing music
@@ -250,8 +253,7 @@ odds, and it is shown as their changes.
 
 **Writing a list** (at Play):
 
-- Songs that are Off are left out, except in `Results`, `Credits` and `Training_Room`, whose songs the game or our
-  plugin also asks for by id.
+- Songs that are Off are left out, except in `Results` and `Credits`, whose songs the game also asks for by id.
 - Card songs are numbered again from the list's first id. Custom songs are `bo/<first 12 of the sha>`, a name no disc
   or card song has: the game takes a file of that name from the disc first when there is one.
 - If custom songs are off, or a file is missing, and nothing on the list is left on, the default list is used.
@@ -261,6 +263,16 @@ odds, and it is shown as their changes.
   desynced. The next thing there is Turbo mode's code at `0x80540098`, in REX and Cobalt too (Cobalt's own longest list, 3,797
   bytes, reaches into it).
 - What an older launcher let grow longer is cut at Play: the last songs are left out, and the page shows them as off.
+
+### 4.1 The waiting room
+
+`Waiting_Room` is a list of the launcher's, not a file: its songs are Training Room's, with only "Online Training Room" on
+(all of them in a build whose list lacks that song, as Cobalt's). When either list is changed, `Training_Room.tlst` gets the
+songs of both. Those only the waiting room has are at odds 0, so no match draws them. After the names come the waiting room's
+odds, one byte for each song, and `ROOM`. The file size in the header counts them, and the game reads nothing there.
+`hkPickBgm` in the plugin draws by those odds while the room runs; without them it plays "Online Training Room".
+
+The two share the file's room (some 50 songs), so either can be the one that is full. Test: `harness/tests/test_music.py`.
 
 ## 5. Getting it into the game
 

@@ -32,6 +32,7 @@ export const MusicMessages = {
   loop: () => "Loop",
   lastStock: () => "Last stock",
   // New.
+  waitingRoom: () => "Waiting room",
   playlists: () => "Playlists",
   newPlaylist: () => "New playlist",
   playlistNo: (n: number) => `Playlist ${n}`,

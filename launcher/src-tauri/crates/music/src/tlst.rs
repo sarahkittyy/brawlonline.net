@@ -103,6 +103,21 @@ pub fn write(entries: &[Entry]) -> Vec<u8> {
     out
 }
 
+/// The end of a [`write_with_room`] list. (Any other ends with a name's zero, or with its last entry.)
+const ROOM_MARK: &[u8; 4] = b"ROOM";
+
+/// The list with the online waiting room's odds, one byte for each song, after its names: the game reads nothing there,
+/// and our plugin draws the room's song by them (training_room.cpp, `roomOdds`).
+pub fn write_with_room(entries: &[Entry], room: &[u8]) -> Vec<u8> {
+    debug_assert_eq!(entries.len(), room.len());
+    let mut out = write(entries);
+    out.extend_from_slice(room);
+    out.extend_from_slice(ROOM_MARK);
+    let size = out.len() as u16;
+    out[8..10].copy_from_slice(&size.to_be_bytes());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

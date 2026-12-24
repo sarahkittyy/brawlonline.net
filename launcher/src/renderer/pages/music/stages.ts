@@ -4,10 +4,15 @@ import type { MusicArt, MusicLayout, MusicState } from "@music/types";
 
 import { assetUrl } from "@/styles/game_theme";
 
-/** What has songs of its own on the page: a stage, or the menus (no id). */
+/** What has songs of its own on the page: a stage, the menus or the online waiting room. */
 export type Place = { id: string; name: string; icon: number | null; layouts: MusicLayout[] };
 
 export const MENU = "Menu";
+/** The waiting room's list (crates/music card.rs, ROOM). */
+export const ROOM = "Waiting_Room";
+
+/** Not the menus or the waiting room: All leaves those as they are. */
+export const isStage = (p: Place) => p.id !== MENU && p.id !== ROOM;
 
 // (A build is named by the games catalog, its stages by mm's release of it: "cobalt-x", "cobalt-1.35.2".)
 const stagesOf = (state: MusicState): { id: number; name: string; icon: number | null }[] => {
@@ -17,16 +22,21 @@ const stagesOf = (state: MusicState): { id: number; name: string; icon: number |
     : state.stages.map((s) => ({ id: s.id, name: s.layouts[0].list.replace(/_/g, " "), icon: null }));
 };
 
-/** The build's stages in its stage select's order (as its lists are named, where that is not known), then the menus. */
-export const placesOf = (state: MusicState, menu: string): Place[] => {
+/** The build's stages in its stage select's order (as its lists are named, where that is not known), then the menus and the waiting room. */
+export const placesOf = (state: MusicState, menu: string, room: string): Place[] => {
   const known = new Map(state.stages.map((s) => [s.id, s]));
   const places = stagesOf(state).flatMap((s): Place[] => {
     const layouts = (known.get(s.id)?.layouts ?? []).filter((l) => state.lists[l.list]);
     known.delete(s.id);
     return layouts.length > 0 ? [{ id: String(s.id), name: s.name, icon: s.icon, layouts }] : [];
   });
-  if (state.lists[MENU]) {
-    places.push({ id: MENU, name: menu, icon: null, layouts: [{ keys: [""], list: MENU }] });
+  for (const [id, name] of [
+    [MENU, menu],
+    [ROOM, room],
+  ]) {
+    if (state.lists[id]) {
+      places.push({ id, name, icon: null, layouts: [{ keys: [""], list: id }] });
+    }
   }
   return places;
 };

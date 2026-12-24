@@ -8,7 +8,7 @@ import { MusicPage } from "./music_page";
 import { oddsForOrder, playing, songsCame, useMusic } from "./music_store";
 import { looped, playerPosition, usePlayer } from "./player";
 import { together } from "./stage_view";
-import { listsOf, placesOf } from "./stages";
+import { isStage, listsOf, placesOf } from "./stages";
 
 let changes: MusicChange[] = [];
 let listChanges: MusicPlaylistChange[] = [];
@@ -38,11 +38,11 @@ const openBattlefield = async () => {
 };
 
 describe("the stages of a build", () => {
-  const names = (build: string) => placesOf({ ...fixtureState(), build }, "Menu").map((p) => p.name);
+  const names = (build: string) => placesOf({ ...fixtureState(), build }, "Menu", "Waiting room").map((p) => p.name);
 
   it("have that build's own names", () => {
     const at7 = [{ id: 7, layouts: [{ keys: [""], list: "Smashville" }] }];
-    const name = (build: string) => placesOf({ ...fixtureState(), build, stages: at7 }, "Menu")[0].name;
+    const name = (build: string) => placesOf({ ...fixtureState(), build, stages: at7 }, "Menu", "Waiting room")[0].name;
     expect(name("pplus")).toBe("Kongo Jungle");
     expect(name("cobalt-x")).toBe("Dive to the Heart");
     for (const build of ["vbrawl", "rex", "rex-raturdays-te", "combo-mode"]) {
@@ -133,8 +133,8 @@ describe("the Music tab", () => {
     expect(screen.getByTestId("music-stage-33")).toBeTruthy();
   });
 
-  // (Every layout of every stage, not the menus.)
-  const everyList = () => listsOf(placesOf(fixtureState(), "Menu").filter((p) => p.id !== "Menu"));
+  // (Every layout of every stage, not the menus or the waiting room.)
+  const everyList = () => listsOf(placesOf(fixtureState(), "Menu", "Waiting room").filter(isStage));
   const bulk = (name: string) => within(screen.getByTestId("music-bulk")).getByRole("button", { name });
   const pickSong = async (name: string) => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
@@ -186,6 +186,15 @@ describe("the Music tab", () => {
     fireEvent.click(bulk("Add"));
     await pickSong("Molgera");
     expect(changes).toEqual([{ op: "add", lists: ["Smashville"], key: "c:b2" }]);
+  });
+
+  it("the waiting room has a card, with songs of its own", async () => {
+    render(<MusicPage />);
+    fireEvent.click(await screen.findByTestId("music-stage-Waiting_Room"));
+    await screen.findByTestId("music-stage");
+    expect(screen.getByRole("heading", { name: "Waiting room" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Coin Launcher" }));
+    await waitFor(() => expect(changes).toEqual([{ op: "on", lists: ["Waiting_Room"], key: "d:270d", on: true }]));
   });
 
   it("hovering a stage lists what plays with its chance", async () => {
