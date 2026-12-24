@@ -591,6 +591,10 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
     portrait's ResFile is part of the port's IfPlayer part (`+0x294`; the port at `+0x24`, the five
     stock icon objects at `+0x8C..+0x9C`, the portrait's at `+0xB8`), which gives the port. Stock
     pictures for a role the file lacks.
+  - The portrait is known by that ResFile and object, not by the name: the name is the one in the file, and
+    Project+ 3.2.1's files have others than `InfFace.<n>` for costumes of 20 fighters (Roy's `Roy_Standard_1_BP`, all of
+    Pikachu's). Until 2026-12-24 the plugin went by the name, so a skin that stands for one of those costumes had the stock
+    portrait and icons online (bug report #1034).
 - **Another game.** The extra slots are Project+'s. In a game switched to in place
   (`docs/design/game-switch.md`) the map is empty; that game's own skins are in its card's overlay
   (§7.2).

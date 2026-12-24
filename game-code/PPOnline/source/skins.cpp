@@ -98,7 +98,7 @@ namespace Skins {
     // pictures, and the match is the same.
     //
     // Brawl's HUD sets both through MuObject 0x800B7224(obj, material, texture name, ResFile*)
-    // (measured with a breakpoint in an online match): the portrait as "InfFace.<n>" from the
+    // (measured with a breakpoint in an online match): the portrait, by the name in its file, from the
     // port's portrait file, the stock icons (P+'s code, 0x80570D38) as "InfStc.<n>" from
     // StockFaceTex. The portrait's ResFile is part of the port's IfPlayer part (+0x294), which
     // has the port at +0x24, the five stock icon objects at +0x8C..+0x9C and the portrait's at
@@ -189,38 +189,38 @@ namespace Skins {
 
     static void hkSetTex(u8* obj, u32 mat, const char* tex, u32* res)
     {
-        if (isPtr((u32)tex) && tex[0] == 'I' && tex[1] == 'n' && tex[2] == 'f') {
-            if (!strncmp(tex, "InfFace", 7) && isPtr((u32)res)) {
-                u8* x = (u8*)res - 0x294;
-                u32 port = isPtr((u32)x) ? *(u32*)(x + 0x24) : 4;
-                u8 has = port < 4 && *(u8**)(x + 0xB8) == obj ? picsOf(port) : 0;
-                if (has) {
-                    Pics& s = s_pics[port];
-                    s.ifp = x;
-                    if (has & HAS_STC) {
-                        for (int k = 0; k < 5; k++) {
-                            u8* o = *(u8**)(x + 0x8C + 4 * k);
-                            if (!isPtr((u32)o)) continue;
-                            s_origSetTex(o, 0, "stc", &s.res);
-                            g_skinPics.stocks++;
-                        }
-                    }
-                    if (has & HAS_BP) {
-                        s_origSetTex(obj, mat, "bp", &s.res);
-                        g_skinPics.portraits++;
-                        return;
+        // The portrait by where it is, not by `tex`: the name is the one in its file, and P+'s files of
+        // Roy's costumes have names of their own ("Roy_Standard_1_BP", bug report #1034).
+        u8* x = (u8*)res - 0x294;
+        if (isPtr((u32)obj) && !((u32)res & 3) && isPtr((u32)res) && isPtr((u32)x) && *(u8**)(x + 0xB8) == obj) {
+            u32 port = *(u32*)(x + 0x24);
+            u8 has = port < 4 ? picsOf(port) : 0;
+            if (has) {
+                Pics& s = s_pics[port];
+                s.ifp = x;
+                if (has & HAS_STC) {
+                    for (int k = 0; k < 5; k++) {
+                        u8* o = *(u8**)(x + 0x8C + 4 * k);
+                        if (!isPtr((u32)o)) continue;
+                        s_origSetTex(o, 0, "stc", &s.res);
+                        g_skinPics.stocks++;
                     }
                 }
-            } else if (!strncmp(tex, "InfStc", 6)) {
-                for (int p = 0; p < 4; p++) {
-                    Pics& s = s_pics[p];
-                    if (!s.ifp || !(g_skinPics.has[p] & HAS_STC)) continue;
-                    for (int k = 0; k < 5; k++) {
-                        if (*(u8**)(s.ifp + 0x8C + 4 * k) != obj) continue;
-                        s_origSetTex(obj, mat, "stc", &s.res);
-                        g_skinPics.stocks++;
-                        return;
-                    }
+                if (has & HAS_BP) {
+                    s_origSetTex(obj, mat, "bp", &s.res);
+                    g_skinPics.portraits++;
+                    return;
+                }
+            }
+        } else if (isPtr((u32)tex) && !strncmp(tex, "InfStc", 6)) {
+            for (int p = 0; p < 4; p++) {
+                Pics& s = s_pics[p];
+                if (!s.ifp || !(g_skinPics.has[p] & HAS_STC)) continue;
+                for (int k = 0; k < 5; k++) {
+                    if (*(u8**)(s.ifp + 0x8C + 4 * k) != obj) continue;
+                    s_origSetTex(obj, mat, "stc", &s.res);
+                    g_skinPics.stocks++;
+                    return;
                 }
             }
         }
