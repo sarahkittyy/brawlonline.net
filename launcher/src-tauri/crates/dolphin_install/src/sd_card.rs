@@ -287,8 +287,18 @@ fn first_five(problems: &[String]) -> String {
 /// Writes `data` to `sd_path` inside `image`, then verifies: the file reads back identical through
 /// the independent reader (`FatImage`), and the FAT check finds no new problem.
 pub async fn patch_image(image: &str, data: &[u8], sd_path: &str, opts: PatchImageOptions<'_>) -> InstallResult<()> {
+    patch_files(image, vec![SdFile { sd_path: sd_path.to_owned(), data: data.to_vec() }], opts).await
+}
+
+/// [`patch_image`] for several files, in one go: the FAT check reads the whole FAT, seconds on an 8 GB card, so it
+/// runs once before and once after them all.
+async fn patch_files(image: &str, files: Vec<SdFile>, opts: PatchImageOptions<'_>) -> InstallResult<()> {
     assert_not_protected(image, opts.protected_paths).await?;
-    let (image_path, sd, bytes, remove) = (image.to_owned(), sd_path.to_owned(), data.to_vec(), opts.remove_paths.to_vec());
+    let written_paths = match files.as_slice() {
+        [one] => one.sd_path.clone(),
+        many => format!("{} files", many.len()),
+    };
+    let (image_path, remove) = (image.to_owned(), opts.remove_paths.to_vec());
     // The writer is synchronous. What it found before writing is handed back with the outcome, so
     // the log line about it comes also when the write fails.
     let (before, written) = blocking(move || {
@@ -298,12 +308,14 @@ pub async fn patch_image(image: &str, data: &[u8], sd_path: &str, opts: PatchIma
             for p in &remove {
                 vol.delete(p)?;
             }
-            vol.write_file(&sd, &bytes)?;
+            for f in &files {
+                vol.write_file(&f.sd_path, &f.data)?;
+            }
             vol.flush()?;
             Ok(vol.check())
         })();
         let closed = vol.close();
-        Ok((before, work.and_then(|after| closed.map(|()| after).map_err(InstallError::from))))
+        Ok((before, work.and_then(|after| closed.map(|()| (after, files)).map_err(InstallError::from))))
     })
     .await?;
     if !before.is_empty() {
@@ -311,16 +323,29 @@ pub async fn patch_image(image: &str, data: &[u8], sd_path: &str, opts: PatchIma
             log(format!("SD card {image} already had FAT problems before patching: {}", first_five(&before)));
         }
     }
-    let after = written?;
+    let (after, files) = written?;
     let added: Vec<String> = after.into_iter().filter(|p| !before.contains(p)).collect();
     if !added.is_empty() {
-        return Err(sd_card_error(format!("FAT check failed after writing {sd_path}: {}", first_five(&added))));
+        return Err(sd_card_error(format!("FAT check failed after writing {written_paths}: {}", first_five(&added))));
     }
-    let read_back = read_file_hash_from_image(image, sd_path).await;
-    if read_back.as_deref() != Some(sha256(data).as_str()) {
-        return Err(sd_card_error(format!("{sd_path} does not read back identical from {image}")));
+    if let Some(wrong) = files_not_on_image(image, files).await?.first() {
+        return Err(sd_card_error(format!("{} does not read back identical from {image}", wrong.sd_path)));
     }
     Ok(())
+}
+
+/// Those of `files` the card does not have as they are (all of them when it cannot be read).
+async fn files_not_on_image(image: &str, files: Vec<SdFile>) -> InstallResult<Vec<SdFile>> {
+    let image = image.to_owned();
+    blocking(move || {
+        let mut fat = FatImage::open(&image).ok();
+        let mut has = |f: &SdFile| -> bool {
+            let Some(fat) = fat.as_mut() else { return false };
+            matches!(fat.stat(&f.sd_path), Ok(Some(e)) if !e.is_directory) && fat.read_file(&f.sd_path).is_ok_and(|data| data == f.data)
+        };
+        Ok(files.into_iter().filter(|f| !has(f)).collect())
+    })
+    .await
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -543,29 +568,36 @@ impl Install<'_> {
         PatchImageOptions { protected_paths: &self.protected_paths, remove_paths: &[], log: self.log }
     }
 
-    // The listed files, and the card's own back for one the copy had from an earlier install and no longer lists.
+    // The listed files, and the card's own back for one the copy had from an earlier install and no longer lists: those
+    // the copy does not have already, all in one go (Cobalt lists over 60; one by one, a new plugin took 3 minutes on
+    // its 8 GB card, and Play waited for it).
     async fn write_files(&self, img: &str, previous: &[String]) -> InstallResult<()> {
-        for f in self.files {
-            patch_image(img, &f.data, &f.sd_path, self.patch_options()).await?;
-        }
+        let mut wanted = self.files.to_vec();
         let listed: Vec<String> = self.files.iter().map(|f| f.sd_path.to_lowercase()).collect();
         let dropped: Vec<String> = previous.iter().filter(|p| !listed.contains(&p.to_lowercase())).cloned().collect();
-        if dropped.is_empty() {
-            return Ok(());
-        }
-        for sd_path in dropped {
-            // (the card is only read, so opening it for each file gives the same as opening it
-            // once and reading it between the writes)
-            let (source_image, p) = (self.source_image.to_owned(), sd_path.clone());
-            let own = blocking(move || {
+        let mut restored = Vec::new();
+        if !dropped.is_empty() {
+            let source_image = self.source_image.to_owned();
+            restored = blocking(move || {
                 let mut card = FatImage::open(&source_image)?;
-                Ok(if card.exists(&p)? { Some(card.read_file(&p)?) } else { None })
+                let mut own = Vec::new();
+                for sd_path in dropped {
+                    if card.exists(&sd_path)? {
+                        own.push(SdFile { data: card.read_file(&sd_path)?, sd_path });
+                    }
+                }
+                Ok(own)
             })
             .await?;
-            if let Some(data) = own {
-                patch_image(img, &data, &sd_path, self.patch_options()).await?;
-                self.log(format!("SD card copy: {sd_path} is the card's own again"));
-            }
+        }
+        let restored_paths: Vec<String> = restored.iter().map(|f| f.sd_path.clone()).collect();
+        wanted.extend(restored);
+        let missing = files_not_on_image(img, wanted).await?;
+        if !missing.is_empty() {
+            patch_files(img, missing, self.patch_options()).await?;
+        }
+        for sd_path in restored_paths {
+            self.log(format!("SD card copy: {sd_path} is the card's own again"));
         }
         Ok(())
     }

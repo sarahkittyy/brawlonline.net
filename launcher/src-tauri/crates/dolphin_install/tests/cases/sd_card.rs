@@ -203,6 +203,35 @@ async fn writes_the_listed_files_over_the_cards_own_keeps_them_and_gives_the_car
 }
 
 #[tokio::test]
+async fn a_new_plugin_leaves_the_listed_files_that_are_right_as_they_are() {
+    let c = Case::new();
+    let files: Vec<SdFile> = (0..20).map(|n| SdFile { sd_path: format!("/Project+/pf/stage/adventure/{n}.asl"), data: pattern(3000, n) }).collect();
+    let with_files = |p| install_plugin_on_sd_card(SdInstallOptions { files: &files, ..c.opts(p) });
+    let (p1, p2) = (plugin(21), plugin_of(22, 30_000));
+    let image = with_files(&p1).await.unwrap().image;
+    let first_clusters = || {
+        let mut vol = Fat32Volume::open(&image).unwrap();
+        let at: Vec<u32> = files.iter().map(|f| vol.lookup(&f.sd_path).unwrap().unwrap().first_cluster).collect();
+        assert_eq!(vol.check(), Vec::<String>::new());
+        vol.close().unwrap();
+        at
+    };
+    let before = first_clusters();
+    // One the game or a player wrote over is written again with the plugin.
+    write_on_card(&image, &files[7].sd_path, b"not ours");
+
+    assert_eq!(with_files(&p2).await.unwrap().action, SdInstallAction::Replaced);
+    assert_eq!(read_on_card(&image, PLUGIN_SD_PATH).unwrap(), p2.data);
+    for f in &files {
+        assert_eq!(read_on_card(&image, &f.sd_path).unwrap(), f.data, "{}", f.sd_path);
+    }
+    let after = first_clusters();
+    for n in (0..files.len()).filter(|n| *n != 7) {
+        assert_eq!(after[n], before[n], "{} was written again", files[n].sd_path);
+    }
+}
+
+#[tokio::test]
 async fn refuses_to_change_the_listed_files_on_a_copy_another_dolphin_has_open() {
     let c = Case::new();
     let menu = "/Project+/pf/menu3/dnet.cmnu";
