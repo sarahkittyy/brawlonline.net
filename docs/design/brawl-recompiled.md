@@ -2136,3 +2136,25 @@ Bug report #985 (PURP#386, launcher 0.2.64, v0.7.33, Windows 11 26200, i7-11700K
 **Checked** on a Ryzen 7 9800X3D + RTX 4070 with a Project+ replay on Direct3D 12, an empty shader cache and the reporter's Predict 180 and 3DS outlines. Old and new at the same moment, each on half the CPU (6 workers), halves swapped each time, six pairs: slow render frames in the match 40 -> 1, game pictures more than 20 ms apart 64 -> 54, time lost to them 473 -> 379 ms. On all 16 threads, one run at a time: 54 slow render frames in 8 old runs, 6 in 6 new ones; the pictures there had bursts of 13-46 ms inside the present call in old and new runs alike, with other games using the GPU, and show no gain. No desyncs. Not checked: the reporter's PC, inputs, an online match, Vulkan. Linux and macOS are unchanged.
 
 **What is left:** each shader still compiles the first time a PC sees it, and is kept after that. On Direct3D 12 that is tens to hundreds of ms each; Vulkan takes 7-37 ms (§62), so Vulkan is the setting to try. Compiling with FXC's optimizer off took 15.5 ms a shader instead of 28.4 (40 of them, one at a time) but gave the driver 2.2 times the bytecode: not taken. Ending first-time compiles in matches would take a list of known pipelines shipped with the game and built in the background at the first start.
+
+## 93. Every start compiled our half of every shader again (board card 2457, 2026-12-24)
+
+A player on Discord asked why Emissary recompiles shaders on every launch. The title card's "Compiling shaders... N to go" is the boot prewarm: every pipeline the PC has ever drawn (`pipeline_cache.bin`, 2,000 to 10,000 on players' PCs) is built again. The drivers' work comes from a file (§62 for Vulkan, §19 for Direct3D 12). Since §84 the prewarm also has half the workers, at low priority: in the bug reports' logs, a typical 16-thread PC went from about 3 s to 6 s.
+
+**Cause:** both files start from the SPIR-V. Making it from the generated GLSL (glslang) was kept nowhere, so each start compiled about 9,000 shaders that had not changed.
+
+**Fix (recomp `brawlonline/windows-build` e4d574b, aurora `gpu/spirv_cache.cpp`):** each shader's SPIR-V is kept in `UserData/Cache/shader_cache_spirv.bin`. The key is the GLSL, its stage and glslang's version, so a changed shader generator only compiles the shaders it changed. Records go through zlib (178 MB of SPIR-V for a 9,900-pipeline P+ cache, 58.5 MiB in the file) and are checked when read; a damaged one is compiled again. The file is read at once at a start and its copy in memory freed when the prewarm ends. If most of it (and at least 8 MiB) went unused, it is written again without the unused shaders. The launcher already copies every file of `Cache` to the playback program. `AURORA_SPIRV_CACHE=off` turns it off. Metal takes the MSL source itself and is unchanged.
+
+**Checked** on a Ryzen 7 9800X3D + RTX 4070 with a real P+ cache (about 9,900 pipelines, 16,910 shaders), from the program's start to the end of the prewarm:
+
+| | Before | First start with the fix (no file yet) | Next starts |
+|---|---|---|---|
+| Vulkan | 8.4-10.6 s | 6.0 s | 2.1 s |
+| Direct3D 12 | 7.7-7.9 s | 5.6 s | 2.0 s |
+| Vulkan, held to 4 logical processors | 17.0 s | 11.0 s | 2.2 s |
+
+The driver's own files were warm in all of them. After a driver update the driver's half is compiled again once, as before. `mkw_spirv_cache_tests` covers a cut-off file, a damaged record, a file of something else and the trimming. Not run on Linux, Android or an AMD GPU.
+
+**Not taken:** more workers while the title card is up. 14 instead of 8 at the same low priority saved about a second on the one start without the file, and a normal program's 1 ms timer woke more than 5 ms late 125 times instead of 3 (§84's complaint).
+
+**Skins** hardly add to the list: 18 downloaded costumes had 8 material and shader setups that none of 1,300 stock costumes has.
