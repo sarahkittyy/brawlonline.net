@@ -158,6 +158,12 @@ fn heard(brstm: &[u8], gain: f64) -> Result<Heard, String> {
     Ok(Heard { pcm: b.decode(brstm), looped, gain })
 }
 
+/// What a song of a game's card is called: its title, else its file's name.
+fn title_of(e: &crate::tlst::Entry) -> String {
+    let file = e.file.as_deref().unwrap_or_default();
+    e.title.clone().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| file.rsplit(['/', '\\']).next().unwrap_or(file).to_owned())
+}
+
 fn added_json((added, refused): (Vec<Song>, Vec<String>)) -> Value {
     json!({ "added": added, "refused": refused })
 }
@@ -431,6 +437,16 @@ impl Music {
         Ok(song)
     }
 
+    /// The songs a game has on its card, for [`Music::take`].
+    fn songs(&self, build: &Build) -> Result<Value, String> {
+        let card = self.card(build)?;
+        // (Two lists can write one file in two ways.)
+        let mut known = std::collections::HashSet::new();
+        let there = card.songs_there(&Music::volume(build)?)?;
+        let songs = there.into_iter().filter(|(k, _)| !k.contains('#') && known.insert(k.to_lowercase().replace('\\', "/")));
+        Ok(songs.map(|(key, e)| json!({ "key": key, "title": title_of(e) })).collect())
+    }
+
     /// Copies a song of a game's card among the player's own, for the games that don't have it: as loud as there, and with
     /// its last-stock song. One they have already is answered as it is.
     pub fn take(&self, build: &Build, key: &str) -> Result<Song, String> {
@@ -444,7 +460,7 @@ impl Music {
         if let Some(have) = self.library().get(&id) {
             return Ok(have.clone());
         }
-        let from = Source { name: e.title.clone().unwrap_or_else(|| file.rsplit('/').next().unwrap_or(file).to_owned()), ..Source::default() };
+        let from = Source { name: title_of(e), ..Source::default() };
         let song = self.add_one(&format!("{file}.brstm"), SongFile::Read(bytes), &from, &Mutex::default())?;
         let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
         let mut songs = self.library();
@@ -644,6 +660,11 @@ pub fn setup(registry: &mut Registry, events: Events, music: &Arc<Music>) {
         blocking(move || m.import(&paths))
     });
     let m = music.clone();
+    registry.handle("music_songs", move |BuildPayload { build }| {
+        let m = m.clone();
+        blocking(move || Ok(json!({ "songs": m.songs(&m.build(&build)?)? })))
+    });
+    let m = music.clone();
     registry.handle("music_take", move |TakePayload { build, key }| {
         let m = m.clone();
         blocking(move || m.take(&m.build(&build)?, &key))
@@ -810,6 +831,7 @@ mod tests {
         let b = build.clone();
         let deps = MusicSetup { user_data: dir.clone(), assets: dir.join("assets"), builds: Arc::new(move || vec![b.clone()]), disc: Arc::new(|_| None) };
         let music = Music::new(deps);
+        assert_eq!(music.songs(&build).unwrap(), json!([{ "key": "f:DK/Fear Factory", "title": "DK/Fear Factory" }, { "key": "f:Story", "title": "Story" }]));
         let song = music.take(&build, "f:DK/Fear Factory").unwrap();
         assert_eq!((song.name.as_str(), song.volume, song.looped.is_some(), song.last_stock.is_some()), ("DK/Fear Factory", 70, true, true));
         // Again, it is the one the player has, as they have it.

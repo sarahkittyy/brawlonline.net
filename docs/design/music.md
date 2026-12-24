@@ -222,7 +222,8 @@ library's lock is held only to save a song, so everything else in the tab is ans
 damaged file is refused and doesn't stop those beside it.
 
 **From another game** (`Music::take`, bug report #1032). The Add and Replace windows list the songs on the cards of the
-player's other games too, each under its game, without those the game shown has itself (the same file name). Picking one
+player's other games too, each under its game, without those the game shown has itself (the same file name). Lists also
+name songs whose file isn't on the card (195 of Cobalt's 1,314), which are left out (`CardMusic::songs_there`). Picking one
 copies its BRSTM into the player's library as a song of theirs, with the volume its list gives it and its last-stock song,
 so it plays in every game and stays when the other game is removed. A song that they have already isn't copied again.
 

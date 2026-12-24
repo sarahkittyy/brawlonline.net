@@ -79,7 +79,11 @@ type Props = {
   children?: React.ReactNode;
 };
 
-type OtherGame = { id: string; name: string; songs: { key: string; title: string }[] };
+type PickSong = { key: string; title: string };
+type OtherGame = { id: string; name: string; songs: PickSong[] };
+
+/** A card song's file is written in more than one way in the games' lists. */
+const sameFile = (key: string) => key.toLowerCase().replaceAll("\\", "/");
 
 /** The songs on the cards of the player's other games: those that `state`'s has not, each under the first that has it.
  * They come in game by game, as each one's card is read. */
@@ -87,13 +91,13 @@ const useOtherGames = (state: MusicState): OtherGame[] => {
   const { build, custom } = state;
   const others = state.builds.filter((b) => custom && b.id !== build);
   const ids = others.map((b) => b.id).join();
-  const [read, setRead] = useState<Record<string, Map<string, string>>>({});
+  const [read, setRead] = useState<Record<string, PickSong[]>>({});
   useEffect(() => {
     let gone = false;
     for (const id of ids.split(",").filter(Boolean)) {
       void window.launcher.music
-        .state(id)
-        .then((s) => !gone && s.custom && setRead((r) => ({ ...r, [id]: builtInSongs(s.lists) })))
+        .cardSongs(id)
+        .then((songs) => !gone && setRead((r) => ({ ...r, [id]: songs })))
         // (A game whose card can't be read has no songs to offer.)
         .catch(() => undefined);
     }
@@ -102,16 +106,13 @@ const useOtherGames = (state: MusicState): OtherGame[] => {
     };
   }, [ids]);
   return useMemo(() => {
-    const known = new Set([...builtInSongs(state.lists).keys()].map((k) => k.toLowerCase()));
+    const known = new Set([...builtInSongs(state.lists).keys()].map(sameFile));
     const mine = new Set(state.songs.map((s) => s.name.toLowerCase()));
     return others.map(({ id, name }) => {
-      const songs = [...(read[id] ?? [])]
-        .filter(
-          ([key, title]) => key.startsWith("f:") && !known.has(key.toLowerCase()) && !mine.has(title.toLowerCase()),
-        )
-        .map(([key, title]) => ({ key, title }))
+      const songs = (read[id] ?? [])
+        .filter((s) => !known.has(sameFile(s.key)) && !mine.has(s.title.toLowerCase()))
         .sort((a, b) => a.title.localeCompare(b.title));
-      songs.forEach((s) => known.add(s.key.toLowerCase()));
+      songs.forEach((s) => known.add(sameFile(s.key)));
       return { id, name, songs };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -32,6 +32,12 @@ export const ipc_musicArt = makeEndpoint.main("music_art", <{ build: string }>_,
 
 export const ipc_musicImport = makeEndpoint.main("music_import", <{ paths: string[] }>_, <MusicAdded>_);
 
+export const ipc_musicSongs = makeEndpoint.main(
+  "music_songs",
+  <{ build: string }>_,
+  <{ songs: { key: string; title: string }[] }>_,
+);
+
 export const ipc_musicTake = makeEndpoint.main("music_take", <{ build: string; key: string }>_, <MusicSong>_);
 
 /** A song came into the library: one of an import that may have more to come. */

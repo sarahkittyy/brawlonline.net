@@ -8,7 +8,7 @@ import type {
   MusicState,
 } from "@music/types";
 
-import { builtInSongs, keyInPlaylist } from "./music_store";
+import { keyInPlaylist } from "./music_store";
 
 /** A small state for the stories and tests, and an api that changes it as ppo-music does. */
 
@@ -103,25 +103,12 @@ export const fixtureState = (): MusicState => ({
   undos: 1,
 });
 
-/** Another game's music: a song on its card that Project+ has as well, and two that it has not. */
-const otherGame = (): MusicState => ({
-  ...fixtureState(),
-  build: "cobalt-x",
-  stages: [],
-  lists: {
-    Menu: {
-      rows: [
-        row("d:26f9", "Menu 1"),
-        row("f:Menu", "Menu (Project+)"),
-        row("f:Rooftop", "Rooftop Run"),
-        row("f:Sky", "Sky Sanctuary"),
-      ],
-      one: null,
-      changed: false,
-      playlists: [],
-    },
-  },
-});
+/** The songs on another game's card: one that Project+ has as well, and two that it has not. */
+const OTHERS = [
+  { key: "f:Menu", title: "Menu (Project+)" },
+  { key: "f:Rooftop", title: "Rooftop Run" },
+  { key: "f:Sky", title: "Sky Sanctuary" },
+];
 
 /** The api over `state`; `changes` and `playlistChanges` get what the page asks for. */
 export const fixtureApi = (
@@ -201,13 +188,14 @@ export const fixtureApi = (
     return structuredClone(state);
   };
   return {
-    state: async (build) => (build === "cobalt-x" ? otherGame() : structuredClone(state)),
+    state: async () => structuredClone(state),
     change: async (_, c) => change(c),
     undo: async () => structuredClone(state),
     art: async () => ({ folder: "music/stages/pplus", names: [] }),
     importSongs: async () => ({ added: [], refused: [] }),
+    cardSongs: async (build) => (build === "cobalt-x" ? OTHERS : []),
     takeSong: async (build, key) => {
-      const title = [...builtInSongs(otherGame().lists)].find(([k]) => k === key)![1];
+      const { title } = OTHERS.find((s) => s.key === key)!;
       const taken = song(`${build}-${title}`, title, { author: "" });
       state.songs.push(taken);
       return taken;
