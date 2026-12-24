@@ -6,10 +6,10 @@ use crate::layouts::{self, Layout, Stock};
 use ppo_core::Scope;
 use ppo_skins::card_overlay::VirtualFile;
 use ppo_skins::import::ArchiveFile;
-use ppo_skins::library::SkinSource;
+use ppo_skins::library::{SkinSource, PPLUS};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 const LOG: Scope = Scope::new("stages/library");
@@ -54,15 +54,38 @@ pub struct From {
 #[serde(rename_all = "camelCase", default)]
 struct Manifest {
     skins: Vec<StageSkin>,
-    /// The layouts ([`layouts::Layout::id`]) that show a skin, and which.
+    /// The layouts ([`layouts::Layout::id`]) of Project+ that show a skin, and which.
     on: BTreeMap<String, String>,
     /// The rules and the build's stages the skins were checked by.
     checked: String,
+    /// The skins that weren't checked for Project+ yet: they came in for another build.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    unchecked: BTreeSet<String>,
+    /// The other builds, by their ids.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    builds: BTreeMap<String, ForBuild>,
 }
 
+/// What is known of the skins for one build.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct ForBuild {
+    on: BTreeMap<String, String>,
+    checked: String,
+    /// By the skin; one that isn't here wasn't checked for this build yet.
+    checks: BTreeMap<String, Checks>,
+}
+
+/// The skins as one build has them: they are the player's for every build, but each build's stages have a ground of their
+/// own, so which skins fit and where they are on is told apart.
 pub struct Library {
     dir: PathBuf,
-    is: Manifest,
+    build: String,
+    skins: Vec<StageSkin>,
+    on: BTreeMap<String, String>,
+    checked: String,
+    unchecked: BTreeSet<String>,
+    others: BTreeMap<String, ForBuild>,
 }
 
 /// Which stages a game's start puts on the card.
@@ -112,9 +135,10 @@ fn apart(paths: &[&str]) -> Vec<String> {
 }
 
 impl Library {
-    pub fn open(dir: &Path) -> Library {
+    /// The library of the folder `dir`, for `build`.
+    pub fn open(dir: &Path, build: &str) -> Library {
         let read = std::fs::read(dir.join("library.json")).ok();
-        let is = read.and_then(|b| match serde_json::from_slice(&b) {
+        let is: Option<Manifest> = read.and_then(|b| match serde_json::from_slice(&b) {
             Ok(is) => Some(is),
             Err(e) => {
                 LOG.error(format!("{}: {e}", dir.join("library.json").display()));
@@ -123,19 +147,56 @@ impl Library {
                 None
             }
         });
-        Library { dir: dir.to_owned(), is: is.unwrap_or_default() }
+        let Manifest { mut skins, on, checked, unchecked, builds: mut others } = is.unwrap_or_default();
+        // (Project+'s are where launchers from before the other builds look for them.)
+        let known = skins.iter().filter(|s| !unchecked.contains(&s.sha256));
+        let checks = known.map(|s| (s.sha256.clone(), s.checks.clone())).collect();
+        others.insert(PPLUS.into(), ForBuild { on, checked, checks });
+        let ForBuild { on, checked, mut checks } = others.remove(build).unwrap_or_default();
+        let mut unchecked = BTreeSet::new();
+        for s in &mut skins {
+            s.checks = checks.remove(&s.sha256).unwrap_or_else(|| {
+                unchecked.insert(s.sha256.clone());
+                Checks::default()
+            });
+        }
+        Library { dir: dir.to_owned(), build: build.to_owned(), skins, on, checked, unchecked, others }
+    }
+
+    /// The library as its file has it.
+    fn manifest(&self) -> Manifest {
+        let mut builds = self.others.clone();
+        let known = self.skins.iter().filter(|s| !self.unchecked.contains(&s.sha256));
+        let checks = known.map(|s| (s.sha256.clone(), s.checks.clone())).collect();
+        builds.insert(self.build.clone(), ForBuild { on: self.on.clone(), checked: self.checked.clone(), checks });
+        let ForBuild { on, checked, mut checks } = builds.remove(PPLUS).unwrap_or_default();
+        let mut unchecked = BTreeSet::new();
+        let mut skins = self.skins.clone();
+        for s in &mut skins {
+            s.checks = checks.remove(&s.sha256).unwrap_or_else(|| {
+                unchecked.insert(s.sha256.clone());
+                Checks::default()
+            });
+        }
+        Manifest { skins, on, checked, unchecked, builds }
     }
 
     pub fn all(&self) -> &[StageSkin] {
-        &self.is.skins
+        &self.skins
     }
 
     pub fn on(&self) -> &BTreeMap<String, String> {
-        &self.is.on
+        &self.on
+    }
+
+    /// Which layout shows which skin, in every build where one does.
+    pub fn everywhere(&self) -> BTreeMap<&str, &BTreeMap<String, String>> {
+        let all = self.others.iter().map(|(b, of)| (b.as_str(), &of.on)).chain([(self.build.as_str(), &self.on)]);
+        all.filter(|(_, on)| !on.is_empty()).collect()
     }
 
     pub fn get(&self, sha: &str) -> Option<&StageSkin> {
-        self.is.skins.iter().find(|s| s.sha256 == sha)
+        self.skins.iter().find(|s| s.sha256 == sha)
     }
 
     pub fn path(&self, sha: &str) -> PathBuf {
@@ -147,26 +208,32 @@ impl Library {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        let json = serde_json::to_vec_pretty(&self.is).map_err(|e| e.to_string())?;
+        let json = serde_json::to_vec_pretty(&self.manifest()).map_err(|e| e.to_string())?;
         write(&self.dir.join("library.json"), &json)
     }
 
-    /// Checks the skins again when the rules or the build's stages are others than the last time.
+    /// Checks the skins again when the rules or the build's stages are others than the last time, and those that weren't
+    /// checked for this build yet. Answers whether what is known of some may have changed.
     pub fn recheck(&mut self, stock: &Stock) -> Result<bool, String> {
         let by = format!("{} {}", check::CHECK_RULES, stock.version);
-        if self.is.checked == by {
+        let all = self.checked != by;
+        if !all && self.unchecked.is_empty() {
             return Ok(false);
         }
-        for i in 0..self.is.skins.len() {
-            let read = std::fs::read(self.path(&self.is.skins[i].sha256));
-            let checks = read.ok().and_then(|b| check(stock, &self.is.skins[i].file, &b));
-            self.is.skins[i].checks = checks.unwrap_or_default();
+        for i in 0..self.skins.len() {
+            if !all && !self.unchecked.contains(&self.skins[i].sha256) {
+                continue;
+            }
+            let read = std::fs::read(self.path(&self.skins[i].sha256));
+            let checks = read.ok().and_then(|b| check(stock, &self.skins[i].file, &b));
+            self.skins[i].checks = checks.unwrap_or_default();
         }
-        let skins = &self.is.skins;
-        self.is.on.retain(|layout, sha| skins.iter().any(|s| s.sha256 == *sha && s.checks.on(layout)));
-        self.is.checked = by;
+        self.unchecked.clear();
+        let skins = &self.skins;
+        self.on.retain(|layout, sha| skins.iter().any(|s| s.sha256 == *sha && s.checks.on(layout)));
+        self.checked = by;
         self.save()?;
-        Ok(!self.is.skins.is_empty())
+        Ok(!self.skins.is_empty())
     }
 
     /// Adds the stages of `files`. One that is there already stays as it is. `told`: how many are done, of how many.
@@ -207,7 +274,7 @@ impl Library {
                 continue;
             }
             write(&self.path(&skin.sha256), &f.data)?;
-            self.is.skins.push(skin.clone());
+            self.skins.push(skin.clone());
             out.added.push(skin);
         }
         self.save()?;
@@ -224,7 +291,7 @@ impl Library {
             }
             write(&self.path(&s.sha256), &std::fs::read(other.path(&s.sha256)).map_err(|e| e.to_string())?)?;
             let s = StageSkin { added_at: ppo_skins::library::now_ms(), ..s.clone() };
-            self.is.skins.push(s.clone());
+            self.skins.push(s.clone());
             out.push(s);
         }
         self.save()?;
@@ -238,16 +305,21 @@ impl Library {
             if !skin.checks.on(layout) {
                 return Err("This stage doesn't fit there.".into());
             }
-            self.is.on.insert(layout.to_owned(), sha.to_owned());
-        } else if self.is.on.get(layout).is_some_and(|s| s == sha) {
-            self.is.on.remove(layout);
+            self.on.insert(layout.to_owned(), sha.to_owned());
+        } else if self.on.get(layout).is_some_and(|s| s == sha) {
+            self.on.remove(layout);
         }
         self.save()
     }
 
     pub fn remove(&mut self, sha: &str) -> Result<(), String> {
-        self.is.skins.retain(|s| s.sha256 != sha);
-        self.is.on.retain(|_, s| s != sha);
+        self.skins.retain(|s| s.sha256 != sha);
+        self.unchecked.remove(sha);
+        self.on.retain(|_, s| s != sha);
+        for b in self.others.values_mut() {
+            b.on.retain(|_, s| s != sha);
+            b.checks.remove(sha);
+        }
         self.save()?;
         let _ = std::fs::remove_file(self.path(sha));
         Ok(())
@@ -255,7 +327,7 @@ impl Library {
 
     /// The files that put the skins that are on on `card`, read from this machine as the game reads them.
     pub fn card_files(&self, card: &Path, root: &str, for_: For) -> Result<Vec<VirtualFile>, String> {
-        let wanted: Vec<(&String, &StageSkin)> = self.is.on.iter().filter_map(|(l, s)| Some((l, self.get(s)?))).filter(|(_, s)| for_ == For::Offline || s.checks.online()).collect();
+        let wanted: Vec<(&String, &StageSkin)> = self.on.iter().filter_map(|(l, s)| Some((l, self.get(s)?))).filter(|(_, s)| for_ == For::Offline || s.checks.online()).collect();
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
@@ -296,7 +368,8 @@ impl Library {
         let on = |name: &str| {
             let mut parts = name.splitn(3, '-');
             let (rules, sha) = (parts.next(), parts.next());
-            rules == Some(check::CHECK_RULES.to_string().as_str()) && self.is.on.values().any(|s| sha.is_some_and(|x| s.starts_with(x)))
+            let shown = || self.others.values().flat_map(|b| b.on.values()).chain(self.on.values());
+            rules == Some(check::CHECK_RULES.to_string().as_str()) && sha.is_some_and(|x| shown().any(|s| s.starts_with(x)))
         };
         for f in std::fs::read_dir(self.made()).into_iter().flatten().flatten() {
             if !on(&f.file_name().to_string_lossy()) {
@@ -308,7 +381,7 @@ impl Library {
     /// The layout a skin is turned on for when the player doesn't say: the first it fits that shows none yet.
     pub fn layout_for(&self, skin: &StageSkin, stock: &Stock) -> Option<String> {
         let fits = &skin.checks.fits;
-        let free = |l: &&String| !self.is.on.contains_key(*l);
+        let free = |l: &&String| !self.on.contains_key(*l);
         // (Only the stage it was made for: the same ground elsewhere is for the player to pick.)
         let own = stage_name(&skin.file).and_then(|n| named_layout(stock, &n).map(|l| l.stage));
         let same = |l: &&String| stock.layout(l).is_some_and(|l| Some(l.stage) == own);
@@ -364,7 +437,7 @@ mod tests {
         let dir = temp_dir("library");
         let card = card(&dir);
         let stock = Stock::read(&card, ROOT).unwrap();
-        let mut lib = Library::open(&dir.join("lib"));
+        let mut lib = Library::open(&dir.join("lib"), PPLUS);
         let files = vec![file("Pack/Red/STGFIELD.pac", 60.0, "Red"), file("Pack/Blue/STGFIELD.pac", 60.0, "Blue"), file("Pack/Odd/STGDAY.pac", 75.0, "Odd"), file("Pack/New/STGNEW.pac", 75.0, "New")];
         let got = lib.add(&stock, files, &mod_of("Pack"), &|_, _| {}).unwrap();
         assert_eq!(got.added.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Pack (Red)", "Pack (Blue)", "Pack (Odd)"]);
@@ -404,11 +477,53 @@ mod tests {
 
         // It is all there after a restart, and what no stage needs goes.
         lib.remove(&sha(2)).unwrap();
-        let mut lib = Library::open(&dir.join("lib"));
+        let mut lib = Library::open(&dir.join("lib"), PPLUS);
         assert_eq!((lib.all().len(), lib.on().len()), (2, 1));
         assert!(!lib.recheck(&stock).unwrap());
         lib.tidy();
         assert_eq!(std::fs::read_dir(dir.join("lib/made")).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn each_build_has_its_own_checks_and_places() {
+        let dir = temp_dir("builds");
+        let card = card(&dir);
+        let stock = Stock::read(&card, ROOT).unwrap();
+        let open = |build: &str| Library::open(&dir.join("lib"), build);
+        let mut lib = open("vbrawl");
+        let sha = lib.add(&stock, vec![file("STGFIELD.pac", 60.0, "Red")], &mod_of("Red"), &|_, _| {}).unwrap().added[0].sha256.clone();
+        lib.turn(&sha, "Field", true).unwrap();
+
+        // Project+ has it too, checked when its stages are looked at, and on nowhere.
+        let mut pplus = open(PPLUS);
+        assert_eq!((pplus.all().len(), pplus.all()[0].checks.usable(), pplus.on().len()), (1, false, 0));
+        assert!(pplus.recheck(&stock).unwrap() && !pplus.recheck(&stock).unwrap());
+        pplus.turn(&sha, "Field", true).unwrap();
+        pplus.turn(&sha, "Field", false).unwrap();
+        assert_eq!(open("vbrawl").on().get("Field"), Some(&sha));
+        assert!(!open("vbrawl").recheck(&stock).unwrap() && !open(PPLUS).recheck(&stock).unwrap());
+
+        // What another build shows stays made; a skin that is removed goes everywhere.
+        assert_eq!(open("vbrawl").card_files(&card, ROOT, For::Online).unwrap().len(), 1);
+        open(PPLUS).tidy();
+        assert_eq!(std::fs::read_dir(dir.join("lib/made")).unwrap().count(), 1);
+        open(PPLUS).remove(&sha).unwrap();
+        assert!(open("vbrawl").all().is_empty() && open("vbrawl").everywhere().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_library_of_an_older_launcher_is_project_plus() {
+        let dir = temp_dir("older");
+        let stock = Stock::read(&card(&dir), ROOT).unwrap();
+        let mut lib = Library::open(&dir.join("lib"), PPLUS);
+        let sha = lib.add(&stock, vec![file("STGFIELD.pac", 60.0, "Red")], &mod_of("Red"), &|_, _| {}).unwrap().added[0].sha256.clone();
+        lib.turn(&sha, "Field", true).unwrap();
+        // (As it was written before the other builds, and is while they have nothing.)
+        let is: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join("lib/library.json")).unwrap()).unwrap();
+        assert_eq!(is.as_object().unwrap().keys().collect::<Vec<_>>(), ["skins", "on", "checked"]);
+        assert_eq!(is["skins"][0]["checks"]["fits"][0], "Field");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

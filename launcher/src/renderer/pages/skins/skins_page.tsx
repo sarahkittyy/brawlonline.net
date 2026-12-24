@@ -170,7 +170,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     if (result.stages.length > 0) {
       setDetail(null);
       setError(null);
-      show({ tab: "stages" });
+      show({ tab: "stages", build: buildFor });
       return stagesCame(result.stages);
     }
     if (result.refusedSongs.length > 0) {
@@ -388,7 +388,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
           ) : tab === "textures" ? (
             <TexturePacks builds={builds} added={packs} />
           ) : tab === "stages" ? (
-            <StagesPage />
+            <StagesPage builds={builds} />
           ) : (
             <MusicPage />
           )}

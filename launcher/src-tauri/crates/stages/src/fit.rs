@@ -310,7 +310,7 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
         findings.push(Finding::OtherMoves);
     }
     let is_cast = |i: i16| place.cast.is_some_and(|(first, last)| (first..=last).contains(&i));
-    let out: Vec<i16> = skin.seen.iter().filter(|s| is_cast(s.index) && s.models.draws && stock.at(s.index).is_none_or(|t| t.models.cast != s.models.cast)).map(|s| s.index).collect();
+    let out: Vec<i16> = skin.seen.iter().filter(|s| is_cast(s.index) && s.models.draws && stock.at(s.index).is_none_or(|t| t.models.cast != s.models.cast || !s.models.times_as(&t.models))).map(|s| s.index).collect();
     let mut free: Vec<i16> = stock.seen.iter().filter(|s| !is_cast(s.index) && s.models.draws && !stock.moves(s.index) && skin.at(s.index).is_none_or(|own| !own.models.draws)).map(|s| s.index).collect();
     // (The trainer's place last, as most stages have nothing to see there.)
     let trainer = |s: &Seen| s.index == TRAINER && !s.models.draws && skin.at(TRAINER).is_none_or(|own| !own.models.draws);
@@ -697,6 +697,10 @@ mod tests {
         };
         assert_eq!(put(with("Mine", "Lfoot1", true), with("Stock", "TopN", false)), [31]);
         assert_eq!(put(with("Mine", "Lfoot1", true), with("Stock", "Lfoot1", true)), [0i16; 0]);
+        // (What one does next, and when, the stage's code draws by lot as an animation ends.)
+        let busy = |looks: &str, frames: u16| [simple(60.0, 20.0, 2, looks), vec![entry(MODEL, 31, moving(looks, "Lfoot1", (0.0, 0.0), frames))]].concat();
+        assert_eq!(put(busy("Mine", 60), busy("Stock", 60)), [0i16; 0]);
+        assert_eq!(put(busy("Mine", 30), busy("Stock", 60)), [31]);
         let (skin, stock) = (read(with("Mine", "Lfoot1", true)), read(with("Stock", "TopN", false)));
         let m = compare(&skin.outline, &stock.outline, Place { cast: Some((31, 67)), ..MAX_STAGE.into() });
         let made = StageFile::read(&fitted(&skin, &stock, &m).0).unwrap().stage;

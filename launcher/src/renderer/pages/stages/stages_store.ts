@@ -5,7 +5,7 @@ import { create } from "zustand";
 
 import type { ListingView } from "../skins/listing_browser";
 import { errorText } from "../skins/refusal";
-import { NO_FILTERS } from "../skins/skins_store";
+import { NO_FILTERS, useSkinsView } from "../skins/skins_store";
 import { sourceKey } from "../skins/source_key";
 import { StagesMessages as Messages } from "./stages_page.messages";
 
@@ -53,27 +53,39 @@ const set = useStages.setState;
 export const setStagesError = (error: string | null) => set({ error });
 const failed = (e: Error) => setStagesError(errorText(e));
 
-/** The library as told; what each layout shows may have changed. */
-const told = (library: StageLibrary) =>
+/** The game picked on the page, which all of this is for. */
+const picked = () => useSkinsView.getState().build;
+
+/** The library as told; what each layout shows may have changed. (Not one of a game picked before.) */
+const told = (library: StageLibrary) => {
+  if (library.build !== picked()) {
+    return;
+  }
   set((was) => ({
     library,
-    changed: was.changed || (was.library !== null && JSON.stringify(was.library.on) !== JSON.stringify(library.on)),
+    changed:
+      was.changed ||
+      (was.library?.build === library.build && JSON.stringify(was.library.on) !== JSON.stringify(library.on)),
   }));
+};
 
-export const loadStages = async () => {
-  void window.launcher.music.art("pplus").then(
-    (art) => set({ art }),
+export const loadStages = async (build: string) => {
+  if (useStages.getState().library?.build !== build) {
+    set({ library: null, art: null, error: null });
+  }
+  void window.launcher.music.art(build).then(
+    (art) => build === picked() && set({ art }),
     () => undefined,
   );
-  await window.launcher.stages.library().then(told, failed);
+  await window.launcher.stages.library(build).then(told, (e: Error) => build === picked() && failed(e));
 };
 
 export const turnStage = async (sha256: string, on: boolean, layout?: string) =>
-  window.launcher.stages.turn(sha256, on, layout).then(told, failed);
+  window.launcher.stages.turn(picked(), sha256, on, layout).then(told, failed);
 
 export const removeStages = async (shas: string[]) => {
   for (const sha of shas) {
-    await window.launcher.stages.remove(sha).then(told, failed);
+    await window.launcher.stages.remove(picked(), sha).then(told, failed);
   }
 };
 
@@ -81,7 +93,7 @@ export const installStage = async (item: ListingItem, shas?: string[]) => {
   const key = sourceKey(item.source, item.id);
   set((was) => ({ busy: new Set(was.busy).add(key), error: null }));
   try {
-    const got = await window.launcher.stages.install(item, shas);
+    const got = await window.launcher.stages.install(picked(), item, shas);
     if (got) {
       told(got.library);
       if (got.added.length === 0) {
@@ -101,5 +113,5 @@ export const stagesCame = async (came: StageSkin[]) => {
   if (came.length === 1) {
     set({ detail: { sha256: came[0].sha256 } });
   }
-  await window.launcher.stages.library().then(told, failed);
+  await window.launcher.stages.library(picked()).then(told, failed);
 };

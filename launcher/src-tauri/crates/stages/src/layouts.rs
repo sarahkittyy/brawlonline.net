@@ -8,6 +8,9 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+/// Where Project+ has its files on its card.
+pub const PPLUS_ROOT: &str = "/Project+/pf";
+
 /// One layout of a stage: what one combination of buttons picks on the stage select.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Layout {
@@ -28,6 +31,12 @@ pub struct Layout {
     /// The code it runs (`st_final.rel`).
     #[serde(skip)]
     pub module: String,
+    /// Which code that is ([`code_key`]).
+    #[serde(skip)]
+    pub code: String,
+    /// Whether it is known to play the same with any looks ([`PROVEN`]). Without it no skin goes on the layout.
+    #[serde(skip)]
+    pub proven: bool,
     /// Its `.param`, and the path on the card of the one that the stage picks without buttons (the preview plays it
     /// from there).
     #[serde(skip)]
@@ -48,7 +57,7 @@ struct Code {
     needs: &'static [(i16, i16)],
 }
 
-const CODES: [Code; 7] = [
+const CODES: [Code; 8] = [
     // The wind is Whispy's.
     Code { module: "st_dreamland64", waits_for: Some(2), cast: None, needs: &[(MISC, 20)] },
     Code { module: "st_dxgreens", waits_for: Some(2), cast: None, needs: &[] },
@@ -58,6 +67,7 @@ const CODES: [Code; 7] = [
     Code { module: "st_dxfountain", waits_for: None, cast: None, needs: &[(MODEL, 81), (MODEL, 180)] },
     // Its villagers.
     Code { module: "st_smashville", waits_for: None, cast: Some((31, 67)), needs: &[] },
+    Code { module: "st_village", waits_for: None, cast: Some((31, 67)), needs: &[] },
     // Who runs by, and the way they take.
     Code { module: "st_greenhill", waits_for: None, cast: Some((10, 13)), needs: &[] },
 ];
@@ -85,6 +95,27 @@ const OWN_OTHER: [(&str, usize); 10] = [
     ("st_dxcorneria", 176_000),
     ("st_mushroomkingdom64", 169_000),
 ];
+
+/// The stage code that played the same with nothing to see and with other animations as with the stock stage
+/// (`examples/module_proofs.rs`, `harness/tools/stage_modules.py`): a line for each, with what it takes of [`SHOWN`]
+/// ("-": as its name says, [`OWN`]).
+const PROVEN: &str = include_str!("proven.txt");
+
+/// What names a stage's code: its bytes, or the disc's file when the card has none (`on_card`).
+pub fn code_key(module: &str, on_card: Option<&[u8]>) -> String {
+    match on_card {
+        Some(b) => Sha256::digest(b).iter().take(8).map(|b| format!("{b:02x}")).collect(),
+        None => format!("disc:{}", module.to_lowercase()),
+    }
+}
+
+/// What the proven code `key` takes of [`SHOWN`], where that was measured.
+fn proven(key: &str) -> Option<Option<usize>> {
+    PROVEN.lines().find_map(|l| {
+        let mut words = l.split_whitespace();
+        (words.next() == Some(key)).then(|| words.next().and_then(|own| own.parse().ok()))
+    })
+}
 
 fn shown(module: &str) -> usize {
     SHOWN - OWN_OTHER.iter().find(|(m, _)| module.to_lowercase().starts_with(m)).map_or(OWN, |(_, own)| *own)
@@ -156,6 +187,21 @@ pub fn read(vol: &Fat32Volume, root: &str) -> Result<Vec<Layout>, String> {
         let numbered = |n: &str| n.strip_prefix(&low).and_then(|r| r.strip_prefix('_')).is_some_and(|r| r.len() >= 2 && r.as_bytes()[..2].iter().all(u8::is_ascii_digit));
         files.iter().filter(|(n, _)| numbered(n)).map(|(_, f)| f.clone()).collect()
     };
+    let mut codes: BTreeMap<String, String> = BTreeMap::new();
+    let mut code_of = |module: &str| -> Result<String, String> {
+        let low = module.to_lowercase();
+        if let Some(key) = codes.get(&low) {
+            return Ok(key.clone());
+        }
+        let path = format!("{root}/module/{module}");
+        let on_card = match vol.lookup(&path).map_err(|e| e.to_string())? {
+            Some(_) => Some(vol.read_file(&path).map_err(|e| e.to_string())?),
+            None => None,
+        };
+        let key = code_key(module, on_card.as_deref());
+        codes.insert(low, key.clone());
+        Ok(key)
+    };
     let mut out: Vec<Layout> = Vec::new();
     for (stem, (_, asl)) in read_folder(vol, &format!("{root}/stage/stageslot"), ".asl")? {
         let (Ok(stage), Some(entries)) = (u32::from_str_radix(&stem, 16), parse_asl(&asl)) else { continue };
@@ -180,7 +226,15 @@ pub fn read(vol: &Fat32Volume, root: &str) -> Result<Vec<Layout>, String> {
             }
             let (of, sizes): (Vec<String>, Vec<u64>) = of.into_iter().unzip();
             let name = if *flags == 0 { String::new() } else { short_name(&id, &base.replace('_', "")) };
-            out.push(Layout { id, stage, keys: keys.into_iter().collect(), name, files: of, size: sizes.iter().sum(), place: place(&module, bytes), module, param: bytes.clone(), base_param: format!("{root}/stage/stageinfo/{base}.param") });
+            let code = code_of(&module)?;
+            let known = proven(&code);
+            let mut place = place(&module, bytes);
+            if let Some(Some(own)) = known {
+                place.shown = SHOWN.saturating_sub(own);
+            }
+            // (Project+'s own are played before a version of the launcher is made for them.)
+            let proven = known.is_some() || root == PPLUS_ROOT;
+            out.push(Layout { code, proven, id, stage, keys: keys.into_iter().collect(), name, files: of, size: sizes.iter().sum(), place, module, param: bytes.clone(), base_param: format!("{root}/stage/stageinfo/{base}.param") });
         }
     }
     Ok(out)
@@ -192,6 +246,10 @@ pub fn version(layouts: &[Layout]) -> String {
     for l in layouts {
         sha.update(format!("{} {:?} {} {}\n", l.id, l.files, l.size, l.param.len()));
         sha.update(&l.param);
+        // (Project+'s code is as its version has it.)
+        if !l.base_param.starts_with(PPLUS_ROOT) {
+            sha.update(format!("{} {} {}\n", l.code, l.proven, l.place.shown));
+        }
     }
     sha.finalize().iter().take(4).map(|b| format!("{b:02x}")).collect()
 }
@@ -208,7 +266,7 @@ pub struct Stock {
 
 impl Stock {
     pub fn read(card: &std::path::Path, root: &str) -> Result<Stock, String> {
-        let layouts = read(&open(card)?, root)?;
+        let mut layouts = read(&open(card)?, root)?;
         let names: Vec<String> = layouts.iter().flat_map(|l| l.files.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
         let next = std::sync::atomic::AtomicUsize::new(0);
         let threads = std::thread::available_parallelism().map_or(2, usize::from).div_ceil(2).clamp(1, 6);
@@ -228,7 +286,18 @@ impl Stock {
             let all: Vec<_> = (0..threads).map(|_| s.spawn(one)).collect();
             all.into_iter().map(|t| t.join().map_err(|_| "a stage could not be read".to_owned())?).collect::<Result<Vec<_>, String>>()
         })?;
-        Ok(Stock { root: root.to_owned(), version: version(&layouts), layouts, outlines: read.into_iter().flatten().collect() })
+        let outlines: BTreeMap<String, Outline> = read.into_iter().flatten().collect();
+        // What unproven code takes of the heap isn't known: no more goes there than the build itself has with it.
+        let built = |l: &Layout| l.files.iter().filter_map(|f| outlines.get(f)).map(Outline::built).max().unwrap_or(0);
+        let mut most: BTreeMap<String, usize> = BTreeMap::new();
+        for l in layouts.iter().filter(|l| !l.proven) {
+            let of = most.entry(l.code.clone()).or_default();
+            *of = built(l).max(*of);
+        }
+        for l in layouts.iter_mut().filter(|l| !l.proven) {
+            l.place.shown = l.place.shown.min(most[&l.code]);
+        }
+        Ok(Stock { root: root.to_owned(), version: version(&layouts), layouts, outlines })
     }
 
     pub fn layout(&self, id: &str) -> Option<&Layout> {
@@ -238,6 +307,15 @@ impl Stock {
     pub fn outline(&self, file: &str) -> Option<&Outline> {
         self.outlines.get(file)
     }
+}
+
+/// Where the build in `/<folder>` has its files on `card` ("/Project+/pf").
+pub fn root_of(card: &std::path::Path, folder: &str) -> Result<String, String> {
+    let vol = open(card)?;
+    // (Combo Mode has Brawl's own folder layout under its own.)
+    let roots = [format!("/{folder}/pf"), format!("/{folder}/rsbe/pf")];
+    let has = |r: &&String| vol.lookup(&format!("{r}/stage/stageslot")).ok().flatten().is_some_and(|e| e.is_directory);
+    roots.iter().find(has).cloned().ok_or_else(|| "This game's stages can't be changed.".into())
 }
 
 pub fn open(card: &std::path::Path) -> Result<Fat32Volume, String> {

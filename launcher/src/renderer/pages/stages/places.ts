@@ -1,18 +1,17 @@
-import { gameStages } from "@common/game_stages";
 import type { MusicArt } from "@music/types";
 import type { StageLayout, StageLibrary, StageSkin } from "@stages/types";
 import { layoutsFor } from "@stages/types";
 
-import { pictureOf } from "../music/stages";
+import { pictureOf, stageSelectOf } from "../music/stages";
 
 /** A stage of the stage select with its layouts. */
 export type StagePlace = { id: number; name: string; icon: number | null; layouts: StageLayout[] };
 
-/** The stages in the stage select's order, then those it doesn't list. */
-export const stagePlaces = (layouts: StageLayout[]): StagePlace[] => {
+/** The stages of a build in its stage select's order, then those it doesn't list. */
+export const stagePlaces = (layouts: StageLayout[], build: string): StagePlace[] => {
   const by = new Map<number, StageLayout[]>();
   layouts.forEach((l) => by.set(l.stage, [...(by.get(l.stage) ?? []), l]));
-  const places = gameStages("pplus").flatMap((s): StagePlace[] => {
+  const places = stageSelectOf(build).flatMap((s): StagePlace[] => {
     const of = by.get(s.id);
     by.delete(s.id);
     return of ? [{ id: s.id, name: s.name, icon: s.icon, layouts: of }] : [];

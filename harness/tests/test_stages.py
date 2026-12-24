@@ -7,6 +7,8 @@ under Dream Land's.
   and the confirmed frames agree.
 - test_one_that_plays_another_way: a narrower Battlefield under Final Destination's name is offline only: a game alone has
   it on the card, Play leaves it off.
+- test_only_the_owner_has_them_on_a_mod: the first on another build (PPHARNESS_MOD_FOLDER): its own Battlefield and Final
+  Destination painted black.
 
 The launcher's example `stages_setup` (ppo-stages) does the launcher's part: PPHARNESS_STAGES_SETUP_TOOL, else cargo run.
 """
@@ -29,6 +31,7 @@ from ppharness.backend import OnlineBackend
 from ppharness.instance import DolphinInstance, InstanceConfig
 
 from test_online_game import ROOT, _boot, _both, _peer_shown, online_set, ppom  # noqa: E402
+from test_music import owner_and_other, two_stages  # noqa: E402,F401  (a fixture)
 from test_online_unranked import _backend, _search_unranked  # noqa: E402
 import fat32  # noqa: E402  (tools/sdcard)
 
@@ -59,7 +62,7 @@ def _from_card(card: Path, files: dict[str, str], out: Path) -> list[Path]:
 
 
 def _unpacked(b: bytes) -> bytes:
-    """A packed entry of an ARC (LZ77, with the long lengths)."""
+    """A packed entry of an ARC: LZ77, with the long lengths (0x11), or without (0x10)."""
     if b[0] not in (0x10, 0x11):
         return b
     size, at, out = int.from_bytes(b[1:4], "little"), 4, bytearray()
@@ -73,6 +76,11 @@ def _unpacked(b: bytes) -> bytes:
             if not flags >> bit & 1:
                 out.append(b[at])
                 at += 1
+                continue
+            if b[0] == 0x10:
+                n, back, at = (b[at] >> 4) + 3, ((b[at] & 0xF) << 8 | b[at + 1]) + 1, at + 2
+                for _ in range(n):
+                    out.append(out[-back])
                 continue
             kind, more = b[at] >> 4, {0: 1, 1: 2}.get(b[at] >> 4, 0)
             whole = int.from_bytes(b[at:at + 2 + more], "big")
@@ -157,6 +165,52 @@ def test_only_the_owner_sees_it_online(backend: OnlineBackend, dolphin: Callable
     # (The picture each took as the match began.)
     seen = [np.asarray(Image.open(next((tmp_path / "stages" / n).glob("*g1-match*.png"))).convert("RGB").resize((320, 240)), dtype=float)
             for n in ("stg-a", "stg-b")]
+    apart = float(np.abs(seen[0] - seen[1]).mean())
+    print("the two screens are", apart, "apart")
+    assert apart > 25
+
+
+def _black(stage: bytes) -> bytes:
+    """The stage's ARC with every texture of its models black."""
+    out = bytearray(stage[:0x40])
+    for head, data in _entries(stage):
+        if int.from_bytes(head[:2], "big") in (2, 3):
+            data = bytearray(_unpacked(data))
+            at = data.find(b"TEX0")
+            while at >= 0:
+                size, start = int.from_bytes(data[at + 4:at + 8], "big"), int.from_bytes(data[at + 0x10:at + 0x14], "big")
+                data[at + start:at + size] = bytes(size - start)
+                at = data.find(b"TEX0", at + size)
+            head = head[:4] + len(data).to_bytes(4, "big") + head[8:]
+        out += head + data
+        out += bytes(-len(out) % 32)
+    return bytes(out)
+
+
+@pytest.mark.server
+@pytest.mark.mods_only
+def test_only_the_owner_has_them_on_a_mod(two_stages: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                          gpu_backend: str, tmp_path: Path) -> None:
+    folder, user_data = os.environ["PPHARNESS_MOD_FOLDER"], tmp_path / "launcher"
+    got: dict[str, Any] = {}
+
+    def own(d: Path) -> None:
+        card, mods = d / "Wii" / "sd.raw", tmp_path / "mods"
+        mods.mkdir()
+        with open(card, "rb") as f:
+            vol = fat32.Fat32(f)
+            for name in ("STGBATTLEFIELD.pac", "STGFINAL.pac", "STGFINALDESTINATION.pac"):
+                path = f"/{folder}/pf/stage/melee/{name}"
+                if vol.lookup(path):
+                    (mods / name).write_bytes(_with(_unpacked(vol.read_file(path)), 1, _black))
+        got.update(_stages_setup(user_data, d / "Online", "play", Path(f"{folder.lower()}={folder}={card}"), *mods.iterdir()))
+        print(json.dumps(got))
+
+    checks, _ = owner_and_other(two_stages, dolphin, gpu_backend, tmp_path, user_data, own)
+    assert len(got["files"]) == 2, got["files"]
+    assert checks["mismatches"] == 0 and checks["compared"] > 300, checks
+    seen = [np.asarray(Image.open(next((tmp_path / "shots" / n).glob("*g1-match*.png"))).convert("RGB").resize((320, 240)), dtype=float)
+            for n in ("own-a", "own-b")]
     apart = float(np.abs(seen[0] - seen[1]).mean())
     print("the two screens are", apart, "apart")
     assert apart > 25

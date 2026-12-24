@@ -453,7 +453,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let music = crate::music_tab::music(&dolphin, PathBuf::from(&user_data), PathBuf::from(game_assets.cache_dir()), brawl_builds.clone());
     ppo_music::setup::setup(registry, events.clone(), &music);
     // The Stages tab (docs/design/stages.md).
-    let stages = crate::stages_tab::stages(&dolphin, PathBuf::from(&user_data), website.clone());
+    let stages = crate::stages_tab::stages(&dolphin, PathBuf::from(&user_data), brawl_builds.clone(), website.clone());
     // The Skins page (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures, and what is
     // brought in there, songs and stages too.
     let preview = ppo_skins::setup::setup(

@@ -14,7 +14,8 @@ import {
 } from "./ipc";
 import type { StagesApi } from "./types";
 
-const mod = (item: ListingItem) => ({
+const mod = (build: string, item: ListingItem) => ({
+  build,
   id: item.id,
   name: item.name,
   author: item.author || undefined,
@@ -22,39 +23,39 @@ const mod = (item: ListingItem) => ({
 });
 
 const stagesApi: StagesApi = {
-  async library() {
-    const { result } = await ipc_stagesLibrary.renderer!.trigger({});
+  async library(build) {
+    const { result } = await ipc_stagesLibrary.renderer!.trigger({ build });
     return result;
   },
-  async turn(sha256, on, layout) {
-    const { result } = await ipc_stagesTurn.renderer!.trigger({ sha256, on, layout });
+  async turn(build, sha256, on, layout) {
+    const { result } = await ipc_stagesTurn.renderer!.trigger({ build, sha256, on, layout });
     return result;
   },
-  async remove(sha256) {
-    const { result } = await ipc_stagesRemove.renderer!.trigger({ sha256 });
+  async remove(build, sha256) {
+    const { result } = await ipc_stagesRemove.renderer!.trigger({ build, sha256 });
     return result;
   },
-  async listing(query, page) {
-    const { result } = await ipc_stagesListing.renderer!.trigger({ ...query, page });
+  async listing(build, query, page) {
+    const { result } = await ipc_stagesListing.renderer!.trigger({ build, ...query, page });
     return result.page;
   },
-  async listingItem(id) {
-    const { result } = await ipc_stagesItem.renderer!.trigger({ id });
+  async listingItem(build, id) {
+    const { result } = await ipc_stagesItem.renderer!.trigger({ build, id });
     return result.item;
   },
-  async look(item) {
-    const { result } = await ipc_stagesLook.renderer!.trigger(mod(item));
+  async look(build, item) {
+    const { result } = await ipc_stagesLook.renderer!.trigger(mod(build, item));
     return result;
   },
-  async install(item, shas) {
-    const { result } = await ipc_stagesInstall.renderer!.trigger({ ...mod(item), shas });
+  async install(build, item, shas) {
+    const { result } = await ipc_stagesInstall.renderer!.trigger({ ...mod(build, item), shas });
     return result.installed;
   },
   async cancel(item) {
     await ipc_stagesCancel.renderer!.trigger({ id: item.id });
   },
-  async preview(sha256, layout, looked) {
-    const { result } = await ipc_stagesPreview.renderer!.trigger({ sha256, layout, looked });
+  async preview(build, sha256, layout, looked) {
+    const { result } = await ipc_stagesPreview.renderer!.trigger({ build, sha256, layout, looked });
     return result;
   },
 };

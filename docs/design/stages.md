@@ -1,7 +1,8 @@
-# Stages tab: stage skins on Project+'s stages
+# Stages tab: stage skins on a game's stages
 
-Status: built 2026-12-23 as the Skins page's Stages tab (board card 2408). Project+ only, in Dolphin and in
-EmissaryRecomp. The files reach the game with the skins, in the same SD card overlay (`skins-library.md` §7.1).
+Status: built 2026-12-23 as the Skins page's Stages tab (board card 2408). Project+ first; since 2026-12-24
+every Brawl build whose card has stage lists (vBrawl, Cobalt X, REX, Raturdays, Combo Mode; bug report #1032), in
+Dolphin and in EmissaryRecomp. The files reach the game with the skins, in the same SD card overlay (`skins-library.md` §7.1).
 
 Code: `launcher/src-tauri/crates/stages` (reading, checks, repairs, library, endpoints), `app/src/{stages_tab,skin_cards}.rs`,
 `crates/skins` (GameBanana's lists `listing.rs`, checked lists `checked.rs`, the page's one import `bring_in.rs`, the live
@@ -30,6 +31,21 @@ Model 101 is where the Pokémon Trainer stands (`PokeTrainer00`), and everything
 stages have more of their looks there, and some skins have all of theirs there. On a few stages it holds more positions
 (its model is a `stagePosition...`), and stays the game's.
 
+### 1.1 Another build's stages, and proven code (`layouts.rs`, `proven.txt`)
+
+All of this is read from the build's own card, under its own `pf`. What differs is the **code** that runs a stage: §2's
+rules were found by playing Project+'s, and other code can look at what a skin changes. So a layout whose code isn't
+**proven** takes a skin offline only: its own file, no larger than the largest file that the build itself has on that code.
+
+- A module is known by the first 8 bytes of its SHA-256, or as `disc:<name>` where the card has none and the disc's runs.
+  `proven.txt` has those that are proven, with the memory each takes for itself. Project+'s own were proven by §3.2.
+- `examples/module_proofs.rs` makes what a module is proven with: up to three of its layouts' own files, and two made from each
+  by §2's steps with a skin as unlike the stock stage as one can be, one with nothing to see and one whose animations take
+  half as long. `harness/tools/stage_modules.py` plays them in Project+'s match. Proven: a fighter stands at the same place and
+  the random numbers are the same in all three.
+- A new version of a build with other code in a stage makes that stage offline only, until it is proven.
+- Villagers (`Code::cast`) draw by lot what they do as an animation ends, so one with other animation times stays out.
+
 ## 2. What a stage skin is made into (`fit.rs`)
 
 The skin's own file is never used online. The launcher makes one from two: **the stock file, with what is seen taken from
@@ -45,7 +61,7 @@ That only looks right when the skin was made over the same ground. So a skin **f
 - the result is within the room the layout has for it (`Place::room`);
 - where the stage's code waits for animations, its own take as long (`Place::waits_for`, below).
 
-It is held against all 260 layouts, not only the one it is named for. Many old Project M stages fit a layout with
+It is held against all of the build's layouts, not only the one it is named for. Many old Project M stages fit a layout with
 another name today, and a Smashville skin fits every Smashville.
 
 **Repairs**, all of them in the file that is made:
@@ -179,14 +195,14 @@ off, as online play has them (`gmGlobalModeMelee+0x29` bit 0x20), and compare pi
 ## 5. The page (`pages/stages`)
 
 Made like the Music tab: **Stages** (the stage select's stages; one opens on its layouts, and a list of what each can
-show, Project+'s own first), **Downloaded**, and **Install**.
+show, Project+'s own first), **Downloaded**, and **Install**. The game is picked at the top, as on the skins' tab.
 
 - Install is the skins' own list (`listing_browser.tsx`): the same sorts, Verified, Added, Featured, Hide installed, Hide
   mature and search, over GameBanana's Brawl stage categories (`listing.rs` `STAGES`; result screens, Subspace and the
   Wi-Fi waiting room are left out).
 - A mod's page shows each stage in it: where it goes, whether it plays online, and a live preview before it is installed.
 - **Live preview**: the skins' preview match, started on that stage. The layout's `.param` stands in for the one its slot
-  picks without buttons, so no buttons are needed.
+  picks without buttons, so no buttons are needed. Another build's stage is shown in Project+'s match too, with its code.
 - The page's one import takes stage files too, from any tab. On the Stages tab they come first.
 
 ## 6. Tests

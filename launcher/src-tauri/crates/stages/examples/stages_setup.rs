@@ -3,6 +3,8 @@
 //!
 //!     cargo run -p ppo-stages --example stages_setup -- <user_data> <online_dir> <play|offline> <card> <file>...
 //!
+//! The card is Project+'s, or `<id>=<folder on it>=<card>` for another build's ("vbrawl=vBrawl=D:/sd.raw").
+//!
 //! Prints JSON: the list's file, the stages with their checks, and the files that go on the card.
 
 use ppo_skins::card_list::{BuildCard, ListUse, PlayerFiles};
@@ -16,17 +18,21 @@ fn main() -> Result<(), String> {
     let [user_data, online_dir, use_, card, files @ ..] = &args[..] else {
         return Err("usage: stages_setup <user_data> <online_dir> <play|offline> <card> <file>...".into());
     };
-    let (user_data, card) = (PathBuf::from(user_data), PathBuf::from(card));
-    let of = card.clone();
-    let stages = Stages::new(StagesSetup { user_data: user_data.clone(), card: Arc::new(move || of.clone()), website: String::new() });
+    let user_data = PathBuf::from(user_data);
+    let build = match card.splitn(3, '=').collect::<Vec<_>>()[..] {
+        [id, folder, card] => BuildCard { id: id.into(), name: folder.into(), card: card.into(), folder: folder.into() },
+        _ => BuildCard { id: "pplus".into(), name: "Project+".into(), card: card.into(), folder: "Project+".into() },
+    };
+    let of = build.clone();
+    let stages = Stages::new(StagesSetup { user_data: user_data.clone(), builds: Arc::new(move || vec![of.clone()]), website: String::new() });
     let mut added = Vec::new();
     for f in files {
-        added.extend(ppo_skins::bring_in::Stages::import(&PageStages(stages.clone()), f.as_ref())?);
+        added.extend(ppo_skins::bring_in::Stages::import(&PageStages(stages.clone()), &build.id, f.as_ref())?);
     }
     let (use_, for_) = if use_ == "play" { (ListUse::Play { running: false }, For::Online) } else { (ListUse::Offline, For::Offline) };
-    let hosted = stages.card_files(&card, for_)?;
+    let hosted = stages.card_files(&build, for_)?;
     let paths: Vec<String> = hosted.iter().map(|f| f.path.clone()).collect();
-    let builds = [BuildCard { id: "pplus".into(), name: "Project+".into(), card: card.clone(), folder: "Project+".into() }];
+    let builds = [build];
     let more = |_: &BuildCard| PlayerFiles { files: Vec::new(), hosted: hosted.clone() };
     let list = ppo_skins::library_setup::card_list(&user_data, &PathBuf::from(online_dir), &builds, use_, &more)?;
     println!("{}", serde_json::json!({ "list": list, "stages": added, "files": paths }));

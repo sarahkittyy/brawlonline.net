@@ -63,12 +63,12 @@ const NO_SONG: &str = "No song found.";
 const NO_STAGE: &str = "No stage found.";
 
 /// The player's stage skins, ppo-stages' (that crate is built on this one). What is brought in is added to them: those
-/// added, as the page has them (`StageSkin`).
+/// added, as the page has them (`StageSkin`). `build`: the game picked on the page, whose stages they are checked by.
 pub trait Stages: Send + Sync {
     /// The stages of a file, an archive or a folder.
-    fn import(&self, path: &Path) -> Result<Vec<serde_json::Value>, String>;
+    fn import(&self, build: &str, path: &Path) -> Result<Vec<serde_json::Value>, String>;
     /// Those of a downloaded file, of the mod `name`.
-    fn add(&self, file: &str, bytes: &[u8], name: &str, author: Option<String>, source: SkinSource) -> Result<Vec<serde_json::Value>, String>;
+    fn add(&self, build: &str, file: &str, bytes: &[u8], name: &str, author: Option<String>, source: SkinSource) -> Result<Vec<serde_json::Value>, String>;
 }
 
 /// The tab of the page that something is brought in from: what has more than one of these in it is brought in for that.
@@ -224,9 +224,10 @@ impl Importer {
         if let Some(songs) = self.songs.clone().filter(|s| s.is_song(&name) && !ppo_common::fs_stat::is_dir(&at)) {
             return files(move || songs.import(&at)).await?.some();
         }
+        let of_build = build.to_owned();
         let others = move |i: &Importer, of: Tab| match of {
             Tab::Music => i.songs.as_ref().map_or_else(|| Err(NO_SONG.into()), |s| s.import(&at)?.found()),
-            _ => i.stages.as_ref().map_or_else(|| Err(NO_STAGE.into()), |s| Brought::stages(s.import(&at)?)),
+            _ => i.stages.as_ref().map_or_else(|| Err(NO_STAGE.into()), |s| Brought::stages(s.import(&of_build, &at)?)),
         };
         self.first_of(tab, self.paths(from, build), Arc::new(others)).await
     }
@@ -238,10 +239,10 @@ impl Importer {
         let crate::library_setup::Link { name, file, bytes, source, author, result: costumes } = self.shelf.add_link(url).await?;
         // (Costumes among them are in the library by now.)
         let tab = if costumes.as_ref().is_ok_and(|r| !r.added.is_empty()) { Tab::Skins } else { tab };
-        let (all, title) = (bytes.clone(), name.clone());
+        let (all, title, of_build) = (bytes.clone(), name.clone(), build.to_owned());
         let others = move |i: &Importer, of: Tab| match of {
             Tab::Music => i.songs.as_ref().map_or_else(|| Err(NO_SONG.into()), |s| s.add(&file, all.clone())?.found()),
-            _ => i.stages.as_ref().map_or_else(|| Err(NO_STAGE.into()), |s| Brought::stages(s.add(&file, &all, &title, author.clone(), source.clone())?)),
+            _ => i.stages.as_ref().map_or_else(|| Err(NO_STAGE.into()), |s| Brought::stages(s.add(&of_build, &file, &all, &title, author.clone(), source.clone())?)),
         };
         self.first_of(tab, self.link(name, bytes, costumes, build), Arc::new(others)).await
     }
@@ -429,11 +430,11 @@ mod tests {
     struct TestStages;
 
     impl Stages for TestStages {
-        fn import(&self, path: &Path) -> Result<Vec<Value>, String> {
+        fn import(&self, _build: &str, path: &Path) -> Result<Vec<Value>, String> {
             let names = std::fs::read_dir(path).into_iter().flatten().flatten().map(|f| f.file_name().to_string_lossy().into_owned());
             Ok(names.filter(|n| n.starts_with("STG")).map(Value::from).collect())
         }
-        fn add(&self, _: &str, _: &[u8], _: &str, _: Option<String>, _: SkinSource) -> Result<Vec<Value>, String> {
+        fn add(&self, _: &str, _: &str, _: &[u8], _: &str, _: Option<String>, _: SkinSource) -> Result<Vec<Value>, String> {
             Ok(Vec::new())
         }
     }
