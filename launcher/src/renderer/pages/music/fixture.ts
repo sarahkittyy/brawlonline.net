@@ -8,6 +8,8 @@ import type {
   MusicState,
 } from "@music/types";
 
+import { keyInPlaylist } from "./music_store";
+
 /** A small state for the stories and tests, and an api that changes it as ppo-music does. */
 
 const row = (key: string, title: string, odds = 40, on = true): MusicRow => ({ key, title, odds, on });
@@ -114,11 +116,12 @@ export const fixtureApi = (
         const id = `${name} ${r.key}`;
         const was = without.get(id) ?? r.on;
         without.set(id, was);
-        r.on = songs.length > 0 ? songs.some((s) => r.key === `c:${s}`) : was;
+        r.on = songs.length > 0 ? songs.some((s) => r.key === keyInPlaylist(s)) : was;
       }
       for (const p of state.playlists.filter((x) => l.playlists.includes(x.id))) {
-        for (const id of p.songs.filter((s) => !l.rows.some((r) => r.key === `c:${s}`))) {
-          l.rows.push({ ...row(`c:${id}`, titleOf(`c:${id}`)), song: id, added: true, playlist: p.id });
+        for (const key of p.songs.map(keyInPlaylist).filter((k) => !l.rows.some((r) => r.key === k))) {
+          const song = key.startsWith("c:") ? { song: key.slice(2) } : {};
+          l.rows.push({ ...row(key, titleOf(key)), ...song, added: true, playlist: p.id });
         }
       }
     }

@@ -11,9 +11,9 @@ import { useState } from "react";
 
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
-import { changeMusic, changePlaylist, clock } from "./music_store";
+import { changeMusic, changePlaylist, clock, keyInPlaylist } from "./music_store";
 import { PlayButton } from "./parts";
-import { placesPlaying, RemovePlaylist, songsOf } from "./playlists_view";
+import { amount, placesPlaying, RemovePlaylist, songsOf } from "./playlists_view";
 import { SongPicker } from "./song_picker";
 import { StagePicker } from "./stage_picker";
 import type { Place } from "./stages";
@@ -40,8 +40,9 @@ export const PlaylistView = ({ state, art, places, playlist, onBack, onSong }: P
       setName(playlist.name);
     }
   };
-  const put = (ids: string[], on: boolean) =>
-    void changePlaylist({ op: on ? "add" : "take", id: playlist.id, songs: ids });
+  const put = (keys: string[], on: boolean) =>
+    void changePlaylist({ op: on ? "add" : "take", id: playlist.id, songs: keys.map((k) => k.replace(/^c:/, "")) });
+  const listed = new Set(playlist.songs.map(keyInPlaylist));
   return (
     <div className={styles.songPage} data-testid="music-playlist-page">
       <div className={styles.songHead}>
@@ -68,31 +69,33 @@ export const PlaylistView = ({ state, art, places, playlist, onBack, onSong }: P
         <div>
           <div className={styles.label}>
             <MusicNoteIcon fontSize="small" />
-            {songs.length} · {clock(songs.reduce((a, s) => a + s.seconds, 0))}
+            {amount(songs)}
             <span className={styles.grow} />
             <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
               {Messages.add()}
             </Button>
           </div>
-          {songs.map((s) => (
+          {songs.map(({ key, title, mine }) => (
             <div
-              key={s.id}
-              className={clsx(styles.listSong, (!s.on || state.customOff) && styles.listSongOff)}
-              data-testid={`music-listed-song-${s.id}`}
+              key={key}
+              className={clsx(styles.listSong, mine && (!mine.on || state.customOff) && styles.listSongOff)}
+              data-testid={`music-listed-song-${key}`}
             >
-              <PlayButton id={`c:${s.id}`} title={s.name} mine={true} build={state.build} />
-              <button type="button" className={styles.songText} onClick={() => onSong(s.id)}>
-                <b>{s.name}</b>
-                <span>
-                  {s.author && `${s.author} · `}
-                  {clock(s.seconds)}
-                </span>
-              </button>
-              <IconButton
-                size="small"
-                aria-label={`${Messages.remove()}: ${s.name}`}
-                onClick={() => put([s.id], false)}
-              >
+              <PlayButton id={key} title={title} mine={mine !== undefined} build={state.build} />
+              {mine ? (
+                <button type="button" className={styles.songText} onClick={() => onSong(mine.id)}>
+                  <b>{title}</b>
+                  <span>
+                    {mine.author && `${mine.author} · `}
+                    {clock(mine.seconds)}
+                  </span>
+                </button>
+              ) : (
+                <div className={styles.songText}>
+                  <b>{title}</b>
+                </div>
+              )}
+              <IconButton size="small" aria-label={`${Messages.remove()}: ${title}`} onClick={() => put([key], false)}>
                 <CloseIcon fontSize="small" />
               </IconButton>
             </div>
@@ -113,10 +116,9 @@ export const PlaylistView = ({ state, art, places, playlist, onBack, onSong }: P
         <SongPicker
           state={state}
           title={`${Messages.add()}: ${playlist.name}`}
-          onlyMine={true}
           has={new Set()}
-          ticked={new Set(playlist.songs.map((id) => `c:${id}`))}
-          onPick={(key) => put([key.slice(2)], !playlist.songs.includes(key.slice(2)))}
+          ticked={listed}
+          onPick={(key) => put([key], !listed.has(key))}
           onImported={(ids) => ids.length > 0 && put(ids, true)}
           onClose={() => setAdding(false)}
         />

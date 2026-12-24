@@ -15,15 +15,13 @@ import { useMemo, useRef, useState } from "react";
 
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
-import { importSongs } from "./music_store";
+import { builtInSongs, importSongs } from "./music_store";
 import { PlayButton } from "./parts";
 
 /** The sound files a song can come from (ppo-music audio.rs, and archives of them). */
 export const SONGS = ".mp3,.wav,.ogg,.flac,.m4a,.aac,.brstm";
 export const SONG_FILES = `${SONGS},.zip,.7z,.rar`;
 export const SONG_FILES_TEXT = "MP3 · WAV · OGG · FLAC · M4A · BRSTM";
-
-const MOST_SHOWN = 200;
 
 export const pathsOf = (files: FileList | null | undefined) =>
   Array.from(files ?? []).map((f) => window.launcher.utils.getFilePath(f));
@@ -85,22 +83,16 @@ export const SongPicker = ({ state, title, onlyMine, has, ticked, onPick, onImpo
   const [search, setSearch] = useState("");
   const words = search.trim().toLowerCase();
   const mine = state.custom ? state.songs.map((s) => ({ key: `c:${s.id}`, title: s.name })) : [];
-  const games = useMemo(() => {
-    const all = new Map<string, string>();
-    for (const { rows } of Object.values(state.lists)) {
-      for (const r of rows) {
-        // (A song that is in a list twice has a second key there, which no other list knows.)
-        if (!r.key.startsWith("c:") && !r.key.includes("#")) {
-          all.set(r.key, r.was ?? r.title);
-        }
-      }
-    }
-    return [...all].map(([key, name]) => ({ key, title: name })).sort((a, b) => a.title.localeCompare(b.title));
-  }, [state.lists]);
+  const games = useMemo(
+    () =>
+      [...builtInSongs(state.lists)]
+        .map(([key, name]) => ({ key, title: name }))
+        .sort((a, b) => a.title.localeCompare(b.title)),
+    [state.lists],
+  );
   const section = (songs: { key: string; title: string }[], own: boolean) =>
     songs
       .filter((s) => !has.has(s.key) && s.title.toLowerCase().includes(words))
-      .slice(0, MOST_SHOWN)
       .map((s) => (
         <div key={s.key} className={clsx(styles.pickRow, own && styles.mineText)}>
           <PlayButton id={s.key} title={s.title} mine={own} build={state.build} />
@@ -110,6 +102,8 @@ export const SongPicker = ({ state, title, onlyMine, has, ticked, onPick, onImpo
           </button>
         </div>
       ));
+  const own = section(mine, true);
+  const builtIn = onlyMine ? [] : section(games, false);
   return (
     <Dialog open={true} onClose={onClose} fullWidth={true} maxWidth="sm">
       <DialogTitle>{title}</DialogTitle>
@@ -132,8 +126,9 @@ export const SongPicker = ({ state, title, onlyMine, has, ticked, onPick, onImpo
           }}
         />
         <div className={styles.pickRows}>
-          {section(mine, true)}
-          {!onlyMine && section(games, false)}
+          {own}
+          {own.length > 0 && builtIn.length > 0 && <hr />}
+          {builtIn}
         </div>
       </DialogContent>
       <DialogActions>

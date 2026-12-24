@@ -51,7 +51,8 @@ export type MusicSong = {
   addedAt: number;
 };
 
-/** Songs of the player's (their ids) that are put on stages together (library.rs Playlist). */
+/** Songs that are put on stages together: the player's by their id, built-in ones by their key (library.rs Playlist).
+ * The game shown may have no song of such a key. */
 export type MusicPlaylist = { id: string; name: string; songs: string[] };
 
 export type MusicState = {

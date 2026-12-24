@@ -164,20 +164,22 @@ stages it plays on. Clicking stages puts the song on them, and **All** on every 
 
 ### 2.6 Playlists
 
-A playlist is a list of the player's own songs, for every game. A stage keeps the playlist, not a copy of its songs: a
-song that joins or leaves it does so on every stage that has it.
+A playlist is a list of songs, the player's own and built-in ones, for every game. A stage keeps the playlist, not a copy
+of its songs: a song that joins or leaves it does so on every stage that has it.
 
 - **Songs into playlists**: each song in Songs, and its own page, has a button with a tick for every playlist and **New
   playlist**. The menu stays open, for several. The button is amber when the song is in one.
-- **A playlist's page**: its name, its songs, and the stages it is on, as on a song's page. **Add** lists the player's songs,
-  and stays open too.
+- **A playlist's page**: its name, its songs, and the stages it is on, as on a song's page. **Add** lists the player's songs
+  and, below a line, every song of the picked game, and stays open too.
+- **Built-in songs** are kept by their key (§4), so a game that has no such song leaves it out, on its stages and on the
+  playlist's page. They take no room on the card, and play on with the custom songs off.
 - **On stages**: from the playlist's page, from the bar over the ticked stages, and with **Playlists** on a stage's page
   (for the layout shown, or all).
 - **Its songs play instead of the stage's**: every other song there, the build's and the player's, moves to Off, and One
   track ends. One of those can be switched on beside the playlist, and Add puts one more beside it. Two playlists on a
   stage play together. Taken off, the list is as it was before it: the switches and added songs from then are kept
-  (`beside` in the file has only what plays with the playlist). An empty playlist, or one whose songs are all off,
-  leaves the stage's own songs playing.
+  (`beside` in the file has only what plays with the playlist, `muted` the playlist's songs that are off there). An
+  empty playlist, or one whose songs are all off, leaves the stage's own songs playing.
 - Each of its songs has its own chance and switch on each list, and the playlist's name beside it. To take one off a
   stage, turn it off there or take it out of the playlist.
 - A song put on a stage by itself too stays there without the playlist. On a song's page, the stages that have it only for

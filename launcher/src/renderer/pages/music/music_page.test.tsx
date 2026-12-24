@@ -344,11 +344,20 @@ describe("the Music tab", () => {
     await waitFor(() =>
       expect(picker.getByRole("button", { name: "Molgera" }).getAttribute("aria-pressed")).toBe("true"),
     );
-    expect(picker.queryByText("Smashville")).toBeNull();
+    // The game's own songs are below the player's, after a line.
+    const rows = Array.from(picker.getByRole("separator").parentElement!.children, (r) => r.textContent);
+    expect(rows.slice(0, 4)).toEqual(["Hip Shop", "Molgera", "", "Battlefield (Brawl)"]);
+    fireEvent.click(picker.getByRole("button", { name: "Smashville" }));
+    await waitFor(() =>
+      expect(picker.getByRole("button", { name: "Smashville" }).getAttribute("aria-pressed")).toBe("true"),
+    );
+    fireEvent.change(picker.getByPlaceholderText("Search"), { target: { value: "molg" } });
+    expect(picker.queryByRole("separator")).toBeNull();
     fireEvent.click(picker.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(page.getByRole("button", { name: "Remove: Hip Shop" }));
-    await waitFor(() => expect(page.queryByTestId("music-listed-song-a1")).toBeNull());
+    await waitFor(() => expect(page.queryByTestId("music-listed-song-c:a1")).toBeNull());
+    expect(within(page.getByTestId("music-listed-song-d:2745")).getByText("Smashville")).toBeTruthy();
     fireEvent.click(page.getByRole("button", { name: "Battlefield" }));
     await waitFor(() =>
       expect(page.getByRole("button", { name: "Battlefield" }).getAttribute("aria-pressed")).toBe("true"),
@@ -356,10 +365,14 @@ describe("the Music tab", () => {
     expect(changes).toEqual([
       { op: "playlist", lists: ["Battlefield", "Battlefield_L", "Battlefield_R"], id: "p1", on: true },
     ]);
-    expect(listChanges.map((c) => c.op)).toEqual(["rename", "add", "take"]);
+    expect(listChanges.slice(1)).toEqual([
+      { op: "add", id: "p1", songs: ["b2"] },
+      { op: "add", id: "p1", songs: ["d:2745"] },
+      { op: "take", id: "p1", songs: ["a1"] },
+    ]);
     // Songs brought in join the playlist that is open.
     await songsCame([HIP_SHOP], true);
-    expect(listChanges[3]).toEqual({ op: "add", id: "p1", songs: ["a1"] });
+    expect(listChanges[4]).toEqual({ op: "add", id: "p1", songs: ["a1"] });
     // One with songs is asked about.
     fireEvent.click(page.getByRole("button", { name: "Remove: Calmer" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));

@@ -53,7 +53,8 @@ pub struct LastStock {
     pub size: u32,
 }
 
-/// Songs of the player's that are put on stages together. A stage keeps the playlist and not its songs, so what is
+/// Songs that are put on stages together: the player's by their id, built-in ones by their key (changes.rs), which a game
+/// that has no such song leaves out. A stage keeps the playlist and not its songs, so what is
 /// changed in one is changed on every stage that has it, in every game.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +62,11 @@ pub struct Playlist {
     pub id: String,
     pub name: String,
     pub songs: Vec<String>,
+}
+
+/// A playlist's song is a game's own. (An id of the player's has no colon.)
+pub fn is_built_in(song: &str) -> bool {
+    song.starts_with("d:") || song.starts_with("f:")
 }
 
 /// What the page changes of the playlists.
@@ -278,7 +284,7 @@ impl Library {
         let named = |name: &str| -> Option<String> { Some(name.trim().chars().take(120).collect()).filter(|n: &String| !n.is_empty()) };
         let known: Vec<String> = self.songs.iter().map(|s| s.id.clone()).collect();
         let join = |p: &mut Playlist, songs: Vec<String>| {
-            for id in songs.into_iter().filter(|id| known.contains(id)) {
+            for id in songs.into_iter().filter(|id| known.contains(id) || is_built_in(id)) {
                 if !p.songs.contains(&id) {
                     p.songs.push(id);
                 }

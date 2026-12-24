@@ -54,9 +54,17 @@ pub struct CardMusic {
     pub stages: Vec<Stage>,
     /// By the names the stages have for them.
     pub lists: BTreeMap<String, List>,
+    /// Where a song of the build is, by its key (changes.rs): the first list that has it, and its place there.
+    first: BTreeMap<String, (String, usize)>,
 }
 
 impl CardMusic {
+    /// A song of the build by its key, from any of its lists.
+    pub fn song(&self, key: &str) -> Option<&Entry> {
+        let (list, at) = self.first.get(key)?;
+        self.lists.get(list)?.shipped.get(*at)
+    }
+
     /// The build has this song in a list, but never plays it from there.
     pub fn hides(&self, id: u32) -> bool {
         self.hides && id >= HIDDEN_FROM
@@ -155,7 +163,13 @@ pub fn read(vol: &Fat32Volume, build: &str, folder: &str) -> Result<CardMusic, S
     }
     add(MENU);
     let custom = !DISC_SONGS_ONLY.contains(&build) && has(&format!("{sound}/strm"));
-    Ok(CardMusic { sound, folders, custom, hides: HIDE_SONGS.contains(&build), stages, lists })
+    let mut first = BTreeMap::new();
+    for (name, list) in &lists {
+        for (at, key) in crate::changes::keys(&list.shipped).into_iter().enumerate() {
+            first.entry(key).or_insert_with(|| (name.clone(), at));
+        }
+    }
+    Ok(CardMusic { sound, folders, custom, hides: HIDE_SONGS.contains(&build), stages, lists, first })
 }
 
 #[cfg(test)]

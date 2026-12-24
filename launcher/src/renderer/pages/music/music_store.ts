@@ -256,6 +256,23 @@ export const oddsForOrder = (rows: MusicRow[], keys: string[], moved: string): R
   return Object.fromEntries(keys.map((k, i) => [k, scaled[i]] as const).filter(([k, o]) => was.get(k) !== o));
 };
 
+/** The key of a playlist's song: the player's are in it by their id, built-in ones by their key. */
+export const keyInPlaylist = (song: string) => (song.includes(":") ? song : `c:${song}`);
+
+/** Every song of the build itself: its title by its key. */
+export const builtInSongs = (lists: MusicState["lists"]): Map<string, string> => {
+  const all = new Map<string, string>();
+  for (const { rows } of Object.values(lists)) {
+    for (const r of rows) {
+      // (A song that is in a list twice has a second key there, which no other list knows.)
+      if (!r.key.startsWith("c:") && !r.key.includes("#")) {
+        all.set(r.key, r.was ?? r.title);
+      }
+    }
+  }
+  return all;
+};
+
 export const clock = (seconds: number) => {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

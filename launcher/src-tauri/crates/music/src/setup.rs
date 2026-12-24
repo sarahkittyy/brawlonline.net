@@ -3,7 +3,7 @@
 use crate::audio;
 use crate::brstm::{Brstm, Pcm};
 use crate::card::{self, CardMusic};
-use crate::changes::{find, GameMusic, Op};
+use crate::changes::{GameMusic, Op};
 use crate::library::{self, Edit, Library, PlaylistOp, Song, Source};
 use crate::listing;
 use crate::tlst::FIRST_CARD_ID;
@@ -279,7 +279,7 @@ impl Music {
             return heard(&std::fs::read(songs.path(&s.file)).map_err(|e| e.to_string())?, f64::from(s.volume) / 127.0);
         }
         let card = self.card(build)?;
-        let e = find(&card, key).ok_or("This game has no such song.")?;
+        let e = card.song(key).ok_or("This game has no such song.")?;
         let on_card = e.id >= FIRST_CARD_ID;
         let file = match &e.file {
             Some(f) if on_card => f.clone(),
