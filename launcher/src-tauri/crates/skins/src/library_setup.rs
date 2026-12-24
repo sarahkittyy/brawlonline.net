@@ -156,7 +156,50 @@ fn skins_overlay(
     let hosted: Vec<_> = play.virtual_files.iter().chain(&more.hosted).cloned().collect();
     write_play_overlay(card, &files, &hosted, out)?;
     LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len() + replaced.len()));
+    log_skins(out, skins_text(&library, &play));
     Ok(Some(play))
+}
+
+/// The skins of a game start, one a line, for bug reports: the fighter, the slot, the name, where it came from, and
+/// whether it shows online (else why not). The game's own log names a skin by its slot and the first part of its ids.
+fn skins_text(library: &Library, play: &play_files::PlayFiles) -> Vec<String> {
+    let line = |kind: u32, ids: &str, place: String, online: bool| {
+        // (Only its ids are in `play`, which start with the file's hash.)
+        let skin = library.all().iter().find(|s| s.kind == kind && s.ids() == ids)?;
+        let fighter = by_kind(kind).map_or("?", |f| f.name);
+        let from = match &skin.source {
+            SkinSource::Gamebanana { mod_id, file_id, .. } => format!("GameBanana mod {mod_id} file {file_id}"),
+            SkinSource::File => "a file".to_string(),
+            SkinSource::Url { .. } => "a link".to_string(),
+        };
+        let shows = match (online, skin.checks.online()) {
+            (true, _) => "online".to_string(),
+            (false, true) => "offline only: no room on the card".to_string(),
+            (false, false) => format!("offline only: {}", skin.checks.findings.join(", ")),
+        };
+        let id: String = ids.chars().take(12).collect();
+        Some(format!("{fighter} {place} ({id}) \"{}\", {from}, {shows}", skin.name))
+    };
+    let own = play.own.iter().filter_map(|o| line(o.kind, &o.ids, format!("slot {}", o.slot), o.online));
+    let replaced = play.replaced.iter().filter_map(|r| {
+        line(r.kind, &r.ids, format!("slot {} in the place of costumes {:?}", r.slot, r.costumes), true)
+    });
+    own.chain(replaced).collect()
+}
+
+/// `lines` in the log for the overlay `out`, when they aren't what it had last. Warnings, as the log file of a release
+/// keeps nothing below.
+fn log_skins(out: &Path, lines: Vec<String>) {
+    static LAST: std::sync::Mutex<BTreeMap<PathBuf, Vec<String>>> = std::sync::Mutex::new(BTreeMap::new());
+    let mut last = LAST.lock().unwrap();
+    if last.get(out) == Some(&lines) {
+        return;
+    }
+    LOG.warn(format!("{} skins in the game ({})", lines.len(), out.file_stem().unwrap_or_default().to_string_lossy()));
+    for line in &lines {
+        LOG.warn(format!("  {line}"));
+    }
+    last.insert(out.to_path_buf(), lines);
 }
 
 /// Puts the skins that take the place of a costume of Project+'s in `files`, with their pictures. Everyone who
@@ -1345,6 +1388,25 @@ mod tests {
         assert_eq!((slots(&overlay), slots(&training)), (0, 1));
         // Training Mode has no online game to tell.
         assert!(!online.join("skins.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_log_names_the_skins_of_a_start_and_why_one_is_offline_only() {
+        let dir = crate::online::testing::temp_dir("skins-text");
+        let card = card(&dir);
+        let (mut lib, shas) = library(&dir, &card, "FitMario00", 2);
+        for sha in &shas {
+            lib.set_enabled(sha, true).unwrap();
+        }
+        let mut play = make_overlay(&dir, &card, &dir.join("a.overlay"), &PlayerFiles::default()).unwrap().unwrap();
+        let lib = open_library(&dir);
+        assert_eq!(play.own.len(), 2);
+        let name = &lib.get(&shas[0]).unwrap().name;
+        let line = |o: &play_files::OwnSlot, shows: &str| format!("Mario slot {} ({}) \"{name}\", a file, {shows}", o.slot, &o.ids[..12]);
+        assert_eq!(skins_text(&lib, &play)[0], line(&play.own[0], "online"));
+        play.own[0].online = false;
+        assert_eq!(skins_text(&lib, &play)[0], line(&play.own[0], "offline only: no room on the card"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

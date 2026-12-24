@@ -171,6 +171,8 @@ constexpr u32 H_SKINS_OFF = 0x20, H_SKINS_SIZE = 0x22;
 // slot of the skin that player plays the match in, 0 none; this machine's own player's is +0x15), and
 // +0x0C looks (per port, this player's too, the skin it shows on this machine, 0 none: Shown::look).
 constexpr u32 SK_PANELS = 0x04, SK_PORTS = 0x08, SK_LOOKS = 0x0C, SK_OWN_SLOT = 0x15;
+// The extra slot of the lock-in whose skin may not show online (ppom.h offlineSlot; 0 in a plugin from before).
+constexpr u32 SK_OFFLINE_SLOT = 0x14;
 constexpr u32 SK_SEQ = 0x00, SK_COUNT = 0x16, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
 constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
 // SKINS' pictures (a plugin with them has the larger section): picsBase (the plugin's: where its
@@ -2846,8 +2848,28 @@ void SyncSkinPictures(const Core::CPUThreadGuard& guard, const Located& loc)
     s_pics_have[p] = ok ? want : 0;
     W32(guard, s_pics_have[p], loc.skins + SK_PICS_HAVE + 4 * p);
     if (want)
-      INFO_LOG_FMT(NETPLAY, "Skins: port {} pictures {} ({} bytes)", p + 1, ok ? "in" : "none", ok ? bytes.size() : 0);
+      INFO_LOG_FMT(NETPLAY, "Skins: port {} plays {}, pictures {} ({} bytes)", p + 1,
+                   Online::Skins::Describe((want >> 8) & 0xFF, want & 0xFF, 0), ok ? "in" : "none", ok ? bytes.size() : 0);
   }
+}
+
+// The skin of this player's lock-in in the log, once a pick (its fighter, slot and costume).
+u32 s_skin_logged = 0;
+
+void LogPickedSkin(const Core::CPUThreadGuard& guard, const Located& loc, const Gprb::Session::LockIn& l)
+{
+  if (loc.skins == 0 || !l.ready)
+    return;
+  const u8 own = R8(guard, loc.skins + SK_OWN_SLOT);
+  const u8 offline = own != 0 ? 0 : R8(guard, loc.skins + SK_OFFLINE_SLOT);
+  const u8 slot = own != 0 ? own : offline;
+  const u32 pick = slot != 0 || !l.skin.empty() ? 1u << 24 | u32(l.char_kind) << 16 | u32(slot) << 8 | l.costume : 0;
+  if (pick == s_skin_logged)
+    return;
+  s_skin_logged = pick;
+  if (pick == 0)
+    return;
+  INFO_LOG_FMT(NETPLAY, "Skins: locked in {}", Online::Skins::Describe(l.char_kind, slot, l.costume));
 }
 
 // The SESSION and LOCAL blocks (design 5.2): the game's lock-in to the gameplay session, the
@@ -2926,6 +2948,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     // The skin picked (its slot is this machine's alone; `costume` is the stock one it stands for).
     if (loc.skins != 0 && (l.costume & ~Gprb::PeerData::MAX_COSTUME) == 0)
       l.skin = Online::Skins::IdsForPick(l.char_kind, l.costume, R8(guard, loc.skins + SK_OWN_SLOT));
+    LogPickedSkin(guard, loc, l);
     // (On RANDOM the others are not shown the character drawn, so nor its skin.)
     Rooms::SetLocalLock(l.ready, l.game, l.char_kind, RandomShown(l), l.port_values[PV_STOCKS], hp,
                         l.css == Gprb::PeerData::CSS_RANDOM ? std::string() : l.skin);

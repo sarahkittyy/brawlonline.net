@@ -8,6 +8,7 @@
 #include <mutex>
 #include <string>
 
+#include <fmt/format.h>
 #include <picojson.h>
 
 #include "Common/CommonPaths.h"
@@ -65,6 +66,23 @@ bool Num(const picojson::object& o, const char* k, u32 max, u32* out)
     return false;
   *out = static_cast<u32>(d);
   return true;
+}
+
+// Part `i` of a skin's ids, "" past the last.
+std::string_view Part(const std::string& ids, size_t i)
+{
+  constexpr size_t n = Gprb::PeerData::SKIN_ID_CHARS;
+  return i * n < ids.size() ? std::string_view(ids).substr(i * n, n) : std::string_view();
+}
+
+std::string Text(u8 kind, u8 slot, const std::string& ids)
+{
+  return fmt::format("{:#04x} slot {} ({})", kind, slot, Part(ids, 0));
+}
+
+std::string Text(const Own& o)
+{
+  return Text(o.kind, o.slot, o.ids) + (o.online ? "" : fmt::format(", offline only: costume {} online", o.base_slot));
 }
 
 void Parse(const std::string& text)
@@ -125,6 +143,8 @@ void Parse(const std::string& text)
   {
     ++s_serial;
     INFO_LOG_FMT(NETPLAY, "Skins: {} own slots", own.size());
+    for (const Own& o : own)
+      INFO_LOG_FMT(NETPLAY, "Skins: {}", Text(o));
   }
   s_own = std::move(own);
   s_replaced = std::move(replaced);
@@ -145,13 +165,6 @@ void RefreshLocked()
     return;
   s_text = text;
   Parse(text);
-}
-
-// Part `i` of a skin's ids, "" past the last.
-std::string_view Part(const std::string& ids, size_t i)
-{
-  constexpr size_t n = Gprb::PeerData::SKIN_ID_CHARS;
-  return i * n < ids.size() ? std::string_view(ids).substr(i * n, n) : std::string_view();
 }
 
 // The very same file (whose skeleton is then the same too).
@@ -266,5 +279,22 @@ std::string PicturesFor(u32 key)
       return r.pictures;
   }
   return {};
+}
+
+std::string Describe(u8 kind, u8 slot, u8 costume)
+{
+  std::lock_guard lk(s_mutex);
+  for (const Own& o : s_own)
+  {
+    if (slot != 0 && o.kind == kind && o.slot == slot)
+      return Text(o);
+  }
+  for (const Replaced& r : s_replaced)
+  {
+    if (r.kind == kind && (slot != 0 ? r.slot == slot :
+                                       std::find(r.costumes.begin(), r.costumes.end(), costume) != r.costumes.end()))
+      return Text(kind, r.slot, r.ids) + fmt::format(", in the place of costume {}", r.costumes.front());
+  }
+  return Text(kind, slot, {});
 }
 }  // namespace Online::Skins

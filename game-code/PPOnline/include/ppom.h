@@ -1044,6 +1044,8 @@ namespace PPOM {
     //     standing in for a slot of the stock list (baseSlot). The lock-in carries baseSlot as its
     //     costume, never the extra slot.
     //   - ownSlot (game, with the lock-in, its seq covers it): the extra slot locked in with, 0 none.
+    //   - offlineSlot (game, with ownSlot): the extra slot picked whose skin may not show online, 0 none. Only for
+    //     Dolphin's log: the port plays baseSlot.
     //   - panels, ports (Dolphin, §8.1): another player's skin that this machine has on too. No file goes
     //     from one machine to another: a lock-in carries what its skin is known by, and Dolphin says
     //     which of this machine's skins it is. For drawing alone, as ownSlot.
@@ -1070,7 +1072,7 @@ namespace PPOM {
                                       // the port shows here, 0 none: two ports with the same one look the
                                       // same, whatever their costumes (online_match.cpp, colour clash)
         u32 _reserved0;       // +0x10
-        u8 _reserved1;        // +0x14
+        u8 offlineSlot;       // +0x14
         u8 ownSlot;           // +0x15
         u8 count;             // +0x16, entries of map
         u8 _pad;

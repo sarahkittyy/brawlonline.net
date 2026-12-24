@@ -88,4 +88,7 @@ std::optional<Shown> Find(u8 kind, u8 costume, const std::string& ids);
 u8 LookOfCostume(u8 kind, u8 costume);
 // The pictures file of `key` (OWN_PICTURES | kind << 8 | an own slot), "" when there is none.
 std::string PicturesFor(u32 key);
+// The skin in `slot` of fighter `kind` (0: the one in the place of costume `costume`) for the log: "0x16 slot 18
+// (159923262718)", with the first part of its ids, which the launcher's log names; and whether it plays offline only.
+std::string Describe(u8 kind, u8 slot, u8 costume);
 }  // namespace Online::Skins

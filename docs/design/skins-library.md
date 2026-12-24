@@ -594,6 +594,12 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
 - **Another game.** The extra slots are Project+'s. In a game switched to in place
   (`docs/design/game-switch.md`) the map is empty; that game's own skins are in its card's overlay
   (§7.2).
+- **In the logs** (for bug reports). The launcher's main.log has the skins of each game start when they changed
+  (`skins_text`): fighter, slot, name, GameBanana mod and file, and whether it shows online or why not. The game's log
+  has each slot at its start, the skin of each lock-in (`Skins: locked in 0x16 slot 18 (159923262718)`) and of each
+  port that plays one, with whether its pictures came. The digits in brackets are the same in both logs. A skin that
+  plays offline only says so: the plugin leaves its slot in SKINS `offlineSlot` (+0x14, reserved before), which
+  nothing else reads.
 - `PPO_SKINS_IN_GAME=0` turns the whole Play overlay off.
 
 Not built: the stage select's cards, the results screen's and the pause's pictures of a skinned port;

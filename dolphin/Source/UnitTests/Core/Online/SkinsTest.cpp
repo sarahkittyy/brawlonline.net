@@ -90,4 +90,10 @@ TEST_F(SkinsTest, ThePlayersSkinsAndTheirs)
 
   EXPECT_EQ(Skins::PicturesFor(Skins::OWN_PICTURES | u32(FOX) << 8 | 128), "p");
   EXPECT_EQ(Skins::PicturesFor(Skins::OWN_PICTURES | u32(FOX) << 8 | 18), "");
+
+  // For the log.
+  EXPECT_EQ(Skins::Describe(FOX, 18, 1), "0x07 slot 18 (aaaaaaaaaaaa)");
+  EXPECT_EQ(Skins::Describe(FOX, 19, 2), "0x07 slot 19 (bbbbbbbbbbbb), offline only: costume 2 online");
+  EXPECT_EQ(Skins::Describe(FOX, 0, 12), "0x07 slot 128 (cccccccccccc), in the place of costume 6");
+  EXPECT_EQ(Skins::Describe(8, 18, 1), "0x08 slot 18 ()");
 }
