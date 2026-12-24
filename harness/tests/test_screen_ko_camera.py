@@ -142,3 +142,83 @@ def test_screen_kos_with_a_player_on_options_screen_standard(
     # Both played with the camera a fresh 16:9 boot has.
     assert cams[0] == cams[1], cams
     assert cams[0]["aspect"] == round(_f32(16 / 9), 6) and cams[0]["wide"], cams
+
+
+def _screen_wide(c: Any) -> bool:
+    rec = _u32(c, _u32(c, B.GAME_GLOBAL_PTR) + SCREEN_RECORD) + SCREEN_BYTE
+    return bool(c.read_mem(rec, 1)[0] & 0x80)
+
+
+@pytest.mark.slow
+def test_standard_camera_comes_back_between_the_games_of_a_set(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Board card 2484: after a match the camera stayed 16:9 until the game was closed, so the
+    character select and the menus of a player on Options > Screen > Standard were the 16:9 ones
+    pressed into their 4:3 picture. A Direct set, the joiner on Standard (Graphics >
+    Aspect Ratio Force 4:3): their camera and setting are 4:3 on the character select after each
+    game and on the menu after the set, the other player's stay 16:9, and every match has the same
+    16:9 camera on both. The games after the first have forced screen KOs, as above: they start from
+    the camera the last game's end put back."""
+    def standard(g: Any) -> None:
+        options_screen_standard(g)
+        g.c.call("config_set", system="Graphics", section="Settings", key="AspectRatio", value="2")
+
+    before: Dict[str, Any] = {}
+
+    def first_css(g: Any) -> None:
+        before.update(camera(g.c))
+        g.shot("css-before-the-set")
+
+    a, b, ua, ub = _connected_direct(backend, dolphin, gpu_backend, "screen-standard-set", ("scsa", "scsb"),
+                                     before_online=(None, standard), on_css=(None, first_css))
+    players = [a, b]
+    wide = round(_f32(16 / 9), 6)
+    narrow = round(_f32(4 / 3), 6)
+    assert before["aspect"] == narrow, before
+
+    def check_css(when: str) -> None:
+        cams = [camera(g.c) for g in players]
+        screens = [_screen_wide(g.c) for g in players]
+        print({"when": when, "cameras": cams, "setting wide": screens}, flush=True)
+        assert cams[0]["aspect"] == wide and screens[0], (when, cams, screens)
+        assert cams[1] == before and not screens[1], (when, cams, screens)
+
+    def check_match(game: int) -> None:
+        online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in players), 240,
+                        f"game {game} running on both")
+        cams = [camera(g.c) for g in players]
+        assert cams[0] == cams[1] and cams[0]["aspect"] == wide and cams[0]["wide"], (game, cams)
+        assert all(_screen_wide(g.c) for g in players), game
+
+    check_match(1)
+    first = online_set.play_game(players, 1, timeout=240, winner=b)
+    assert first["checksums"]["mismatches"] == 0 and first["end"] == ["game set", "game set"], first
+    online_set.back_on_css(players, 1)
+    check_css("after game 1")
+
+    # The bots do not KO off the top in every game: up to three games until one has a screen KO.
+    kos: list = []
+    for game in (2, 3, 4):
+        online_set.lock_in_next(players, game, stage_picks={game: "final_destination"})
+        check_match(game)
+        for g in players:
+            g.c.write_mem(STAR_KO_BRANCH, bytes.fromhex("60000000"))
+        rep = online_set.play_game(players, game, timeout=360, modes=("upsmash", "idle"))
+        host, _ = online_set.roles(players)
+        kos = _top_kos([r for r in host.c.call("frame_trace", since=0)["rows"] if not r[10]])
+        print({"game": game, "checksums": rep["checksums"], "end": rep["end"], "top KOs (game frames)": kos}, flush=True)
+        assert rep["checksums"]["mismatches"] == 0 and rep["end"] == ["game set", "game set"], rep
+        for g in players:
+            assert "desync at frame" not in _log(g) and "the game states differ" not in _log(g), g.name
+        online_set.back_on_css(players, game)
+        check_css(f"after game {game}")
+        if kos:
+            break
+    assert kos, "no KO off the top: the games after the first prove nothing"
+
+    b.steps("hold B 90", "until muMenuMain 900", "wait 90", "tap B", "wait 90", "tap B", "wait 90")
+    b.shot("menu-after-the-set")
+    # (The first camera is the scene's own: 1.31 on the 4:3 character select, 1.35 on the menu.)
+    menu = camera(b.c)
+    assert {**menu, "cameras": menu["cameras"][1:]} == {**before, "cameras": before["cameras"][1:]}, menu
+    assert not _screen_wide(b.c)

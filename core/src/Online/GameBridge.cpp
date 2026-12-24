@@ -2098,9 +2098,10 @@ static bool s_told_standard = false;
 // (a stage's camera is made with it; the plugin's match_hud squeezes its text by it): a Standard
 // byte with the 16:9 camera drew Final Destination's backdrop for 4:3 twice over. So as the main
 // menu closes the byte is put back to the camera's shape (gfCameraManager +0x738): after a restart
-// or a match that is 16:9, and the plugin draws the 4:3 picture from the 16:9 camera as it does
-// online; after the menu's own change to Standard this boot the camera is 4:3 and the game draws
-// it itself, as offline. Not while a session runs (its start pins the byte). Never under a
+// that can be 16:9 (a match puts a 4:3 one back as it ends), and the plugin draws the 4:3 picture
+// from the 16:9 camera as it does online; after the menu's own change to Standard this boot the
+// camera is 4:3 and the game draws it itself, as offline. Not while a session runs (its start
+// pins the byte). Never under a
 // whole-machine session.
 //
 // Wide is bit 0x80 alone (m_isWidescreen: every read of the byte in the DOL is

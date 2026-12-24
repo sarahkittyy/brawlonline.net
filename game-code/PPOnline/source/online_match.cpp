@@ -208,6 +208,26 @@ namespace OnlineMatch {
     typedef void (*SetCameraAspectFn)(void* mgr, int standard);
     static const u32 CAMERA_MANAGER = 0x80019FA4;   // gfCameraManager::getManager
     static const u32 CAMERA_ASPECT = 0x8001A108;
+    static const u32 MANAGER_ASPECT = 0x738;        // 16/9 or 4/3
+    // Options > Screen's setting (gmGlobalRecord, GameGlobal+0x24): bit 0x80 is Wide, all the game reads.
+    static const u32 RECORD_SCREEN = 0x838;
+    static const u8 SCREEN_WIDE = 0x80;
+    static bool s_standardCamera;   // setupMatch took this machine's camera from 4:3 (afterMatch)
+
+    // Options > Screen > Standard's camera and setting back after an online match, as the menu left
+    // them (board card 2484: the menus and the character select were the 16:9 ones pressed into a
+    // 4:3 picture from the first match to the game's end). The next match's setup makes the camera
+    // 16:9 again before anything of the match is made, as it does for a set's first game.
+    static void restoreStandardCamera()
+    {
+        if (!s_standardCamera) return;
+        s_standardCamera = false;
+        ((SetCameraAspectFn)CAMERA_ASPECT)(((GetCameraManagerFn)CAMERA_MANAGER)(), 1);
+        // Dolphin pinned the setting to Wide for the match (PinScreenSetting); it goes with the
+        // camera (match_hud's text is squeezed by it).
+        u8* record = gg(0x24);
+        if (record) record[RECORD_SCREEN] &= (u8)~SCREEN_WIDE;
+    }
 
     typedef void (*PlaySEFn)(void*, int, int, int, int, int);
     static void playSE(int id)
@@ -667,7 +687,10 @@ namespace OnlineMatch {
         // the screen setting itself (PinScreenSetting), and a screen KO, which places the fighter
         // from the camera, desynced (MATT#695, 2026-11-02: 30 of 220 games). The setter with 0,
         // as the boot runs it on a 16:9 Wii; it touches the video mode only when it changes.
-        ((SetCameraAspectFn)CAMERA_ASPECT)(((GetCameraManagerFn)CAMERA_MANAGER)(), 0);
+        // A 4:3 camera is put back once the match is over (restoreStandardCamera).
+        void* camera = ((GetCameraManagerFn)CAMERA_MANAGER)();
+        if (*(const float*)((const u8*)camera + MANAGER_ASPECT) < 1.5f) s_standardCamera = true;
+        ((SetCameraAspectFn)CAMERA_ASPECT)(camera, 0);
         // P+'s special modes (docs/design/special-rules.md): Brawl's Special setup. In a stamina
         // match each player's HP is their pick on their panel (Session.extra, carried by their
         // lock-in; none: the CSS's default, the template's 150), and in All-Star each player's
@@ -964,6 +987,8 @@ namespace OnlineMatch {
         }
         if (se.mode == PPOM::MODE_PAIR) OnlineMenu::pairRoomEnded();
         else if (quitter >= 0) OnlineMenu::noteQuit(quitter);
+        // (a replay's next game would only turn it back)
+        if (!OnlineMenu::playsReplay()) restoreStandardCamera();
         backToCss(seq);
         return 1;
     }
