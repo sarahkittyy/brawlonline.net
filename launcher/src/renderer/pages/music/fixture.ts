@@ -104,10 +104,18 @@ export const fixtureApi = (
   const titleOf = (key: string) =>
     state.songs.find((s) => `c:${s.id}` === key)?.name ??
     rowsOf(Object.keys(state.lists)).find((r) => r.key === key)!.title;
-  // The rows that lists have for their playlists.
+  // The rows that lists have for their playlists, which play instead of the others.
+  const without = new Map<string, boolean>();
   const follow = () => {
-    for (const l of Object.values(state.lists)) {
+    for (const [name, l] of Object.entries(state.lists)) {
       l.rows = l.rows.filter((r) => !r.playlist);
+      const songs = state.playlists.filter((p) => l.playlists.includes(p.id)).flatMap((p) => p.songs);
+      for (const r of l.rows) {
+        const id = `${name} ${r.key}`;
+        const was = without.get(id) ?? r.on;
+        without.set(id, was);
+        r.on = songs.length > 0 ? songs.some((s) => r.key === `c:${s}`) : was;
+      }
       for (const p of state.playlists.filter((x) => l.playlists.includes(x.id))) {
         for (const id of p.songs.filter((s) => !l.rows.some((r) => r.key === `c:${s}`))) {
           l.rows.push({ ...row(`c:${id}`, titleOf(`c:${id}`)), song: id, added: true, playlist: p.id });

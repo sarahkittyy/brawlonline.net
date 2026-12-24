@@ -28,11 +28,25 @@ pub struct ListChange {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub one: Option<String>,
     pub added: Vec<String>,
-    /// The player's playlists here (library.rs), whose songs play as those added do.
+    /// The player's playlists here (library.rs). Their songs play instead of all the others, whose `on` is kept for
+    /// when the playlists are taken off.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub playlists: Vec<String>,
+    /// The other songs that were switched on, or added, beside the playlists.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub beside: BTreeSet<String>,
     /// By the key of the song replaced: the player's song, or none where the one replaced everywhere stays here.
     pub replaced: BTreeMap<String, Option<String>>,
+}
+
+impl ListChange {
+    /// Switches a song. `listed`: the songs of the playlists that play here ([`GameMusic::listed`]).
+    fn switch(&mut self, listed: Option<&BTreeSet<String>>, key: &str, on: bool) {
+        match listed {
+            Some(l) if !l.contains(key) => drop(if on { self.beside.insert(key.to_owned()) } else { self.beside.remove(key) }),
+            _ => drop(self.on.insert(key.to_owned(), on)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -173,8 +187,30 @@ impl GameMusic {
         !self.everywhere.is_empty() && card.lists.get(list).is_some_and(|l| keys(&l.shipped).iter().any(|k| self.everywhere.contains_key(k)))
     }
 
-    /// The list's songs in the build's order, then those added.
+    /// The list's songs in the build's order, then those added. With a playlist on it, only that one's are on, and
+    /// those switched on beside it.
     pub fn rows(&self, card: &CardMusic, songs: &Library, list: &str) -> Vec<Row> {
+        let mut rows = self.all_rows(card, songs, list);
+        if let Some(listed) = self.listed(card, songs, list) {
+            let beside = &self.lists[list].beside;
+            rows.iter_mut().filter(|r| !listed.contains(&r.key)).for_each(|r| r.on = beside.contains(&r.key));
+        }
+        rows
+    }
+
+    /// The songs of the list's playlists; None when nothing would play with them (none on it, an empty one, or its
+    /// songs off): the list is then as it is without.
+    fn listed(&self, card: &CardMusic, songs: &Library, list: &str) -> Option<BTreeSet<String>> {
+        let change = self.lists.get(list).filter(|_| card.custom && !self.custom_off)?;
+        let ids = change.playlists.iter().filter_map(|id| songs.playlist(id)).flat_map(|p| &p.songs);
+        let can: Vec<&String> = ids.filter(|id| songs.playable(id).is_some()).collect();
+        let on = |id: &&String| change.on.get(&custom_key(id)).copied().unwrap_or(true);
+        let plays = can.iter().any(on) || (!can.is_empty() && self.all_rows(card, songs, list).iter().any(|r| !r.silent && change.beside.contains(&r.key)));
+        plays.then(|| can.into_iter().map(|id| custom_key(id)).collect())
+    }
+
+    /// The list's songs, without what its playlists switch off.
+    fn all_rows(&self, card: &CardMusic, songs: &Library, list: &str) -> Vec<Row> {
         let change = self.change(card, list);
         let state = |key: &str, odds: u8, on: bool| (change.odds.get(key).copied().unwrap_or(odds), change.on.get(key).copied().unwrap_or(on));
         let playable = |id: &str| !self.custom_off && songs.playable(id).is_some();
@@ -352,10 +388,13 @@ impl GameMusic {
             Op::Odds { lists, odds } => {
                 for list in lists {
                     let rows = self.rows(card, songs, &list);
+                    let listed = self.listed(card, songs, &list);
+                    // (For every layout of a stage: what a playlist switched off on one of them stays off there.)
+                    let here = |k: &str| rows.iter().any(|r| r.key == k && (r.on || listed.as_ref().is_none_or(|l| l.contains(k))));
                     self.with(card, &list, |c| {
-                        for (key, odds) in odds.iter().filter(|(k, _)| rows.iter().any(|r| r.key == **k)) {
+                        for (key, odds) in odds.iter().filter(|(k, _)| here(k)) {
                             c.odds.insert(key.clone(), (*odds).clamp(1, MOST_ODDS));
-                            c.on.insert(key.clone(), true);
+                            c.switch(listed.as_ref(), key, true);
                         }
                     })?;
                 }
@@ -370,9 +409,8 @@ impl GameMusic {
                     if !on && !rows.iter().any(|r| r.plays() && r.key != key) {
                         return Err("At least one song has to play.".into());
                     }
-                    self.with(card, &list, |c| {
-                        c.on.insert(key.clone(), on);
-                    })?;
+                    let listed = self.listed(card, songs, &list);
+                    self.with(card, &list, |c| c.switch(listed.as_ref(), &key, on))?;
                 }
                 Ok(())
             }
@@ -424,6 +462,7 @@ impl GameMusic {
                     self.with(card, &list, |c| {
                         c.odds.remove(&key);
                         c.on.remove(&key);
+                        c.beside.remove(&key);
                         c.replaced.remove(&key);
                         if global {
                             c.replaced.insert(key.clone(), None);
@@ -440,9 +479,13 @@ impl GameMusic {
                 }
                 for list in lists {
                     let there = self.rows(card, songs, &list).into_iter().find(|r| r.key == key);
+                    let listed = self.listed(card, songs, &list);
                     self.with(card, &list, |c| {
                         if there.is_some() {
-                            c.on.insert(key.clone(), true);
+                            c.switch(listed.as_ref(), &key, true);
+                        }
+                        if listed.is_some() {
+                            c.beside.insert(key.clone());
                         }
                         // (One that a playlist has here also stays without it.)
                         if there.is_none_or(|r| r.playlist.is_some()) {
@@ -455,13 +498,16 @@ impl GameMusic {
             Op::Remove { lists, key } => {
                 for list in lists {
                     let rows = self.rows(card, songs, &list);
-                    if rows.iter().any(|r| r.key == key && r.added) && !rows.iter().any(|r| r.plays() && r.key != key) {
+                    // (One that a playlist has here stays for it.)
+                    let stays = self.listed(card, songs, &list).is_some_and(|l| l.contains(&key));
+                    if !stays && rows.iter().any(|r| r.key == key && r.added) && !rows.iter().any(|r| r.plays() && r.key != key) {
                         return Err("At least one song has to play.".into());
                     }
                     self.with(card, &list, |c| {
                         c.added.retain(|k| *k != key);
                         c.odds.remove(&key);
                         c.on.remove(&key);
+                        c.beside.remove(&key);
                         c.one = c.one.take().filter(|k| *k != key);
                     })?;
                 }
@@ -470,9 +516,10 @@ impl GameMusic {
             Op::Replace { lists, key, song } => {
                 self.may_replace(card, songs, &key, &song)?;
                 for list in lists.iter().filter(|l| has(self, l, &key)).cloned().collect::<Vec<_>>() {
+                    let listed = self.listed(card, songs, &list);
                     self.with(card, &list, |c| {
                         c.replaced.insert(key.clone(), Some(song.clone()));
-                        c.on.insert(key.clone(), true);
+                        c.switch(listed.as_ref(), &key, true);
                     })?;
                 }
                 Ok(())
@@ -510,6 +557,9 @@ impl GameMusic {
                             c.playlists.push(id.clone());
                             // (All of it plays, a song that was off here too.)
                             c.on.retain(|k, _| !keys.contains(k));
+                            c.one = None;
+                        } else if c.playlists.is_empty() {
+                            c.beside.clear();
                         }
                     })?;
                     if on {
@@ -549,6 +599,7 @@ impl GameMusic {
             c.added.retain(|k| *k != key);
             c.odds.remove(&key);
             c.on.remove(&key);
+            c.beside.remove(&key);
             c.replaced.retain(|_, s| s.as_deref() != Some(id));
             c.one = c.one.take().filter(|k| *k != key);
         }
@@ -556,7 +607,12 @@ impl GameMusic {
 
     /// Forgets a playlist that was removed.
     pub fn forget_playlist(&mut self, id: &str) {
-        self.lists.values_mut().for_each(|c| c.playlists.retain(|p| p != id));
+        for c in self.lists.values_mut().filter(|c| c.playlists.iter().any(|p| p == id)) {
+            c.playlists.retain(|p| p != id);
+            if c.playlists.is_empty() {
+                c.beside.clear();
+            }
+        }
     }
 }
 
@@ -743,13 +799,13 @@ mod tests {
         let id = r.songs.change_playlist(PlaylistOp::Create { name: "Best".into(), songs: vec![a.clone()] }).unwrap().id;
         let set = |lists: &[&str], on: bool| Op::Playlist { lists: l(lists), id: id.clone(), on };
         r.op(set(&["Menu", "Story"], true));
-        assert_eq!(r.written("Menu"), s(&[("Menu 1", 40), ("A", 40)]));
+        assert_eq!(r.written("Menu"), s(&[("A", 40)]));
         assert_eq!((r.music.playlists(&r.songs, "Menu"), r.music.has_playlist(&id)), (vec![id.clone()], true));
         // A song that joins it plays on every list that has it, with odds of its own on each.
         r.songs.change_playlist(PlaylistOp::Add { id: id.clone(), songs: vec![b.clone()] }).unwrap();
         r.op(odds("Menu".into(), &custom_key(&b), 90));
-        assert_eq!(r.written("Menu"), s(&[("Menu 1", 40), ("A", 40), ("B", 90)]));
-        assert_eq!(r.written("Story").unwrap().last().unwrap(), &("B".to_string(), 40));
+        assert_eq!(r.written("Menu"), s(&[("A", 40), ("B", 90)]));
+        assert_eq!(r.written("Story"), s(&[("A", 40), ("B", 40)]));
         // One put on the list by itself too stays without the playlist; what the other had here is forgotten.
         r.op(Op::Add { lists: l(&["Menu"]), key: custom_key(&a) });
         let rows = r.music.rows(&r.card, &r.songs, "Menu");
@@ -757,11 +813,9 @@ mod tests {
         r.op(set(&["Menu"], false));
         assert_eq!(r.written("Menu"), s(&[("Menu 1", 40), ("A", 40)]));
         assert!(r.music.lists["Menu"].odds.is_empty());
-        // Something has to play: not refused when the last of it leaves the playlist, the build's own list plays then.
+        // The last of it leaves the playlist: the build's own list plays then.
         r.op(Op::Reset { lists: l(&["Menu"]) });
         r.op(set(&["Menu"], true));
-        r.op(Op::On { lists: l(&["Menu"]), key: "d:26fa".into(), on: false });
-        r.refused(set(&["Menu"], false));
         r.songs.change_playlist(PlaylistOp::Take { id: id.clone(), songs: vec![a, b] }).unwrap();
         assert_eq!(r.written("Menu"), s(&[("Menu 1", 40)]));
         // A playlist that is gone is on none.
@@ -770,6 +824,48 @@ mod tests {
         r.refused(set(&["Menu"], true));
         r.music.forget_playlist(&id);
         assert!(!r.music.has_playlist(&id));
+    }
+
+    #[test]
+    fn a_playlist_plays_instead_of_the_lists_own_songs_until_it_is_taken_off() {
+        use crate::library::PlaylistOp;
+        let mut r = Rig::new("playlist-instead");
+        let [a, b, c] = [("A", 0.4), ("B", 0.5), ("C", 0.6)].map(|(n, secs)| add_song(&mut r.songs, n, secs).id);
+        let [one, two] = [("One", &a), ("Two", &b)].map(|(n, x)| r.songs.change_playlist(PlaylistOp::Create { name: n.into(), songs: vec![x.clone()] }).unwrap().id);
+        let bf = || l(&["Battlefield"]);
+        let set = |id: &String, on: bool| Op::Playlist { lists: bf(), id: id.clone(), on };
+        // The player's own choices for the list, songs added to it too, are kept under the playlist.
+        r.op(Op::On { lists: bf(), key: "d:26fc".into(), on: false });
+        r.op(Op::Add { lists: bf(), key: custom_key(&c) });
+        let before = r.written("Battlefield");
+        assert_eq!(before, s(&[("Menu 1", 40), ("DK/Fear Factory", 40), ("C", 40)]));
+        r.op(set(&one, true));
+        assert_eq!(r.written("Battlefield"), s(&[("A", 40)]));
+        r.refused(Op::On { lists: bf(), key: custom_key(&a), on: false });
+        // One of the others is switched on beside it; odds set for every layout switch none on.
+        r.op(odds("Battlefield".into(), "d:26fa", 70));
+        assert_eq!(r.written("Battlefield"), s(&[("A", 40)]));
+        r.op(Op::On { lists: bf(), key: "d:26fc".into(), on: true });
+        r.op(Op::Add { lists: bf(), key: "f:Story".into() });
+        assert_eq!(r.written("Battlefield"), s(&[("Battlefield", 40), ("Story", 40), ("A", 40)]));
+        // The playlist's own can then be off.
+        r.op(Op::On { lists: bf(), key: custom_key(&a), on: false });
+        assert_eq!(r.written("Battlefield"), s(&[("Battlefield", 40), ("Story", 40)]));
+        r.op(Op::On { lists: bf(), key: custom_key(&a), on: true });
+        r.op(Op::Remove { lists: bf(), key: "f:Story".into() });
+        r.op(Op::On { lists: bf(), key: "d:26fc".into(), on: false });
+        // Two playlists play together, and take the place of One track.
+        r.op(Op::One { lists: bf(), key: Some("d:26fa".into()) });
+        r.op(set(&two, true));
+        assert_eq!(r.written("Battlefield"), s(&[("A", 40), ("B", 40)]));
+        // With the player's songs off, and without the playlists, the list is as it was.
+        r.op(Op::CustomOff { off: true });
+        assert_eq!(r.written("Battlefield"), s(&[("Menu 1", 40), ("DK/Fear Factory", 40)]));
+        r.op(Op::CustomOff { off: false });
+        r.op(set(&one, false));
+        assert_eq!(r.written("Battlefield"), s(&[("B", 40)]));
+        r.op(set(&two, false));
+        assert_eq!(r.written("Battlefield"), before);
     }
 
     #[test]

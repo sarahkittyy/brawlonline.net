@@ -319,6 +319,8 @@ describe("the Music tab", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Calm" }));
     const row = await screen.findByTestId("music-row-c:a1");
     expect(within(row).getByText("Calm")).toBeTruthy();
+    // (Instead of the stage's own.)
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Smashville", hidden: true }).checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "New playlist" }));
     fireEvent.keyDown(screen.getByRole("textbox", { name: "New playlist" }), { key: "Enter" });
     expect(await screen.findByTestId("music-playlist-page")).toBeTruthy();

@@ -173,8 +173,13 @@ song that joins or leaves it does so on every stage that has it.
   and stays open too.
 - **On stages**: from the playlist's page, from the bar over the ticked stages, and with **Playlists** on a stage's page
   (for the layout shown, or all).
-- **Its songs join the stage's**: they don't take the place of the ones there. Each has its own chance and switch on
-  each list, and the playlist's name beside it. To take one off a stage, turn it off there or take it out of the playlist.
+- **Its songs play instead of the stage's**: every other song there, the build's and the player's, moves to Off, and One
+  track ends. One of those can be switched on beside the playlist, and Add puts one more beside it. Two playlists on a
+  stage play together. Taken off, the list is as it was before it: the switches and added songs from then are kept
+  (`beside` in the file has only what plays with the playlist). An empty playlist, or one whose songs are all off,
+  leaves the stage's own songs playing.
+- Each of its songs has its own chance and switch on each list, and the playlist's name beside it. To take one off a
+  stage, turn it off there or take it out of the playlist.
 - A song put on a stage by itself too stays there without the playlist. On a song's page, the stages that have it only for
   a playlist show the playlist icon instead of the tick.
 - A song is refused when a stage that has the playlist would get too long a list (§4: some 60 songs) or the card has no
