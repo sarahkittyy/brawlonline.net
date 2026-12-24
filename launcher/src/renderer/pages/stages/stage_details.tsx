@@ -224,7 +224,7 @@ const ModDetails = ({ item }: { item: ListingItem }) => {
       </div>
       {item.checked && (
         <div className={pageStyles.facts}>
-          <CheckedMark checked={item.checked} text={true} />
+          <CheckedMark checked={item.checked} text={true} of="stages" />
         </div>
       )}
       {error && <Alert severity="warning">{error}</Alert>}

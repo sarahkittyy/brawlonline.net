@@ -7,6 +7,7 @@ import Tooltip from "@mui/material/Tooltip";
 import type { ListingChecked } from "@skins/types";
 import { clsx } from "clsx";
 
+import { StagesMessages } from "../stages/stages_page.messages";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
 
@@ -33,11 +34,20 @@ export const VerifiedMark = ({ text }: MarkProps) =>
 export const OfflineMark = ({ text, testId = "skin-offline-only" }: MarkProps) =>
   withText(Messages.offlineOnly(), <WifiOffIcon data-testid={testId} />, text, styles.warn);
 
-export const UnusableMark = ({ text, testId = "skin-unusable" }: MarkProps) =>
-  withText(Messages.cantUse(), <BlockIcon data-testid={testId} />, text, styles.bad);
-
 /** What of the page a mark is about. */
 type Of = "skins" | "stages" | "music";
+
+export const UnusableMark = ({
+  text,
+  testId = "skin-unusable",
+  of = "skins",
+}: MarkProps & { of?: "skins" | "stages" }) =>
+  withText(
+    of === "stages" ? StagesMessages.noStage() : Messages.cantUse(),
+    <BlockIcon data-testid={testId} />,
+    text,
+    styles.bad,
+  );
 
 export const clientSideText = (of: Of = "skins") =>
   ({ skins: Messages.clientSide, stages: Messages.onlyYouSee, music: Messages.onlyYouHear }[of]());
@@ -53,15 +63,17 @@ export const ClientSideMark = ({ text, of }: MarkProps & { of?: Of }) =>
 export const NextStartMark = ({ name, text }: MarkProps & { name: string }) =>
   withText(Messages.nextStart(name), <RestartAltIcon data-testid="skin-next-start" />, text, styles.accent);
 
+type CheckedProps = MarkProps & { checked: ListingChecked | null; of?: "skins" | "stages" };
+
 /** What our own check found of a mod in the list. */
-export const CheckedMark = ({ checked, text }: MarkProps & { checked: ListingChecked | null }) => {
+export const CheckedMark = ({ checked, text, of }: CheckedProps) => {
   switch (checked) {
     case "verified":
       return <VerifiedMark text={text} />;
     case "offline":
       return <OfflineMark text={text} testId="listing-offline" />;
     case "unusable":
-      return <UnusableMark text={text} testId="listing-unusable" />;
+      return <UnusableMark text={text} testId="listing-unusable" of={of} />;
     default: // (partly: opening the mod shows which costumes)
       return null;
   }

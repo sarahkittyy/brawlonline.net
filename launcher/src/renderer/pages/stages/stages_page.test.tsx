@@ -127,6 +127,16 @@ describe("the stages to install", () => {
     expect(asked).toHaveBeenLastCalledWith({ search: "", sort: "popular", featured: false, since: null }, 1);
   });
 
+  it("say of a mod with no stage that can be used that it fits none, in the list and on its page", async () => {
+    setUp([listed(0, { checked: "unusable" })]);
+    await open("install");
+    const item = await screen.findByTestId("listing-item");
+    expect(within(item).getByRole("img", { name: "Doesn't fit any stage." })).toBeTruthy();
+    fireEvent.click(within(item).getAllByRole("button", { hidden: true })[0]);
+    const page = await screen.findByTestId("stage-mod-details");
+    expect(within(page).getByTestId("listing-unusable").parentElement!.textContent).toBe("Doesn't fit any stage.");
+  });
+
   it("are on once they are installed", async () => {
     setUp([listed(5)]);
     await open("install");

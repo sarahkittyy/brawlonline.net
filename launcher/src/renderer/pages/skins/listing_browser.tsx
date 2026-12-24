@@ -250,6 +250,8 @@ type CardProps = {
   /** In the picture's place while there is none. */
   placeholder: React.ReactNode;
   onOpen: () => void;
+  /** What the list is of. */
+  of?: "skins" | "stages";
 };
 
 /** An entry of the list; `children`: its button, or what it is once installed. */
@@ -259,6 +261,7 @@ export const ListingCard = ({
   badge,
   placeholder,
   onOpen,
+  of,
   children,
 }: React.PropsWithChildren<CardProps>) => {
   const offline = item.checked === "offline";
@@ -278,7 +281,7 @@ export const ListingCard = ({
           <span className={styles.cardName} title={item.name}>
             {item.name}
           </span>
-          {!offline && <CheckedMark checked={item.checked} />}
+          {!offline && <CheckedMark checked={item.checked} of={of} />}
         </span>
         <span className={styles.author}>{item.author}</span>
         <span className={styles.cardFoot}>

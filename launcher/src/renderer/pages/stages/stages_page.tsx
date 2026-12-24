@@ -147,6 +147,7 @@ const StageCard = ({ item, skins, busy }: { item: ListingItem; skins?: StageSkin
       sort={list.sort}
       placeholder={<LandscapeIcon />}
       onOpen={() => set({ detail: { listing: item } })}
+      of="stages"
     >
       {!skins ? (
         <InstallButton
