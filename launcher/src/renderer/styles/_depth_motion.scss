@@ -18,6 +18,8 @@
 
   /* How far things travel as they arrive (0 with reduced motion: they only fade). */
   --rise: 14px;
+  --slide: 36px;
+  --mode-scale: 0.97;
   --card: color-mix(in oklab, var(--page) 97%, white);
   --card-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), 0 1px 2px rgb(0 0 0 / 30%), 0 8px 22px rgb(0 0 0 / 34%);
   --tile: color-mix(in oklab, var(--card) 93%, white);
@@ -44,6 +46,8 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --rise: 0px;
+    --slide: 0px;
+    --mode-scale: 1;
     --dur-hover: 0ms;
     --dur-small: 120ms;
     --dur-enter: 120ms;
@@ -58,6 +62,8 @@
  */
 :root[data-animations-off] {
   --rise: 0px;
+  --slide: 0px;
+  --mode-scale: 1;
   --dur-press: 0ms;
   --dur-hover: 0ms;
   --dur-small: 0ms;
@@ -86,15 +92,105 @@
   }
 }
 
+@keyframes ppoSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide));
+  }
+}
+
+@keyframes ppoSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--slide) * -1));
+  }
+}
+
 @keyframes ppoFade {
   from {
     opacity: 0;
   }
 }
 
+@keyframes ppoBarEnter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--rise) * 1.4)) scale(var(--mode-scale));
+  }
+}
+
+@keyframes ppoSidebarEnter {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--slide) * -1));
+  }
+}
+
+@keyframes ppoModeSettleLeft {
+  from {
+    opacity: 0.72;
+    transform: translateX(calc(var(--slide) * 0.5));
+  }
+}
+
+@keyframes ppoModeSettleRight {
+  from {
+    opacity: 0.72;
+    transform: translateX(calc(var(--slide) * -0.5));
+  }
+}
+
+/* Smooth transition when toggling between regular desktop UI and controller mode (follows reduced motion / Disable Animations). */
+[data-mode-switch="toController"] {
+  [data-testid="sidebar"][data-bar] {
+    transform-origin: center bottom;
+    animation: ppoBarEnter var(--dur-enter) var(--ease-enter) backwards;
+  }
+
+  [data-testid="controller-hints"] {
+    animation: ppoRise var(--dur-enter) var(--ease-enter) 40ms backwards;
+  }
+
+  main {
+    animation: ppoModeSettleLeft var(--dur-enter) var(--ease-enter) backwards;
+  }
+}
+
+[data-mode-switch="toDesktop"] {
+  [data-testid="sidebar"]:not([data-bar]) {
+    animation: ppoSidebarEnter var(--dur-enter) var(--ease-enter) backwards;
+  }
+
+  main {
+    animation: ppoModeSettleRight var(--dur-enter) var(--ease-enter) backwards;
+  }
+}
+
 /* A page as it opens (app.tsx keys it by page, so it plays on every page change). */
 .ppoPageEnter {
   animation: ppoRise var(--dur-enter) var(--ease-enter) backwards;
+}
+
+:root[data-controller-mode] main {
+  overflow-x: clip;
+}
+
+.ppoPageEnter[data-slide="next"] {
+  animation: ppoSlideNext var(--dur-small) var(--ease-enter) backwards;
+}
+
+.ppoPageEnter[data-slide="prev"] {
+  animation: ppoSlidePrev var(--dur-small) var(--ease-enter) backwards;
+}
+
+.ppoPageEnter[data-slide] [data-stagger] > * {
+  animation: none;
+}
+
+/* Hide scrollbar thumbs during horizontal tab slides so they never shift, clip, or subpixel-scale. */
+.ppoPageEnter[data-sliding]::-webkit-scrollbar-thumb,
+.ppoPageEnter[data-sliding] *::-webkit-scrollbar-thumb {
+  background-color: transparent !important;
 }
 
 

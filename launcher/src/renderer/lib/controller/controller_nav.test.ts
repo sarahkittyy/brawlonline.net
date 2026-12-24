@@ -335,3 +335,69 @@ describe("the set-up's page", () => {
     expect(key).not.toHaveBeenCalled();
   });
 });
+
+describe("settings sections", () => {
+  it("cycles sections with prevPage and nextPage", () => {
+    window.location.hash = "#/settings/account";
+    document.body.innerHTML = `
+      <nav>
+        <button id="idx-a" data-testid="settings-index-a" aria-current="true" data-box="0 10 150 30"></button>
+        <button id="idx-b" data-testid="settings-index-b" data-box="0 50 150 30"></button>
+      </nav>
+      <main>
+        <section data-settings-section="a"><button id="ctrl-a" data-box="200 20 120 30"></button></section>
+        <section data-settings-section="b"><button id="ctrl-b" data-box="200 220 120 30"></button></section>
+      </main>`;
+    const clicks: string[] = [];
+    document.getElementById("idx-a")!.addEventListener("click", () => clicks.push("a"));
+    document.getElementById("idx-b")!.addEventListener("click", () => clicks.push("b"));
+
+    act("nextPage", noSettings);
+    expect(clicks).toEqual(["b"]);
+    expect(at()).toBe("ctrl-b");
+
+    act("prevPage", noSettings);
+    expect(clicks).toEqual(["b", "b"]);
+    expect(at()).toBe("ctrl-b");
+
+    document.getElementById("idx-a")!.removeAttribute("aria-current");
+    document.getElementById("idx-b")!.setAttribute("aria-current", "true");
+    act("prevPage", noSettings);
+    expect(clicks).toEqual(["b", "b", "a"]);
+    expect(at()).toBe("ctrl-a");
+  });
+});
+
+describe("global chat navigation", () => {
+  it("lands on the message input when entering global chat and scrolls chat lines with the right stick", () => {
+    document.body.innerHTML = `
+      <aside data-testid="players-rail">
+        <ul><li><div id="friend" role="button" tabindex="0" data-box="1100 100 250 40"></div></li></ul>
+        <section data-testid="global-chat" data-box="1100 200 250 300">
+          <button id="fold" data-box="1300 205 24 24"></button>
+          <div id="lines" data-testid="global-chat-lines" style="overflow-y: auto" data-box="1100 240 250 200">
+            <button id="msg0" data-box="1100 240 240 100"></button>
+          </div>
+          <input id="chat-input" data-nav-default="" data-testid="global-chat-input" data-box="1100 455 240 32" />
+        </section>
+      </aside>`;
+    const lines = document.getElementById("lines")!;
+    let top = 0;
+    Object.defineProperties(lines, {
+      clientHeight: { value: 200 },
+      scrollHeight: { value: 600 },
+      scrollTop: {
+        get: () => top,
+        set: (to: number) => {
+          top = Math.max(0, Math.min(400, to));
+        },
+      },
+    });
+
+    document.getElementById("friend")!.focus();
+    expect(press("down")).toEqual(["chat-input"]);
+
+    scroll("down", 50);
+    expect(lines.scrollTop).toBe(55);
+  });
+});

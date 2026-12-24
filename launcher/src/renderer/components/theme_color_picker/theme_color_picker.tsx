@@ -12,6 +12,8 @@ import log from "electron-log";
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { readControllerStick } from "@/lib/controller/controller_pads";
+import { useControllerMode } from "@/lib/controller/use_controller_mode";
 import { useLauncherFont, useThemeColor } from "@/lib/hooks/use_settings";
 import { launcherFontFamily, launcherFontOf } from "@/styles/game_theme";
 import { useDefaultThemeColor, useShownLauncherFont, useThemeColorDraft } from "@/styles/game_theme_provider";
@@ -195,6 +197,21 @@ const ThemeColorPickerPanel = () => {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const wheelRef = React.useRef<HTMLDivElement>(null);
   const dragging = React.useRef(false);
+  const positionRef = React.useRef(position);
+  const [wheelGrabbed, setWheelGrabbed] = React.useState(false);
+
+  // Watch controller_nav's data-controller-grabbed flag to enable smooth 360-degree analog movement.
+  React.useEffect(() => {
+    const el = wheelRef.current;
+    if (!el) {
+      return;
+    }
+    const sync = () => setWheelGrabbed(el.hasAttribute("data-controller-grabbed"));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(el, { attributes: true, attributeFilter: ["data-controller-grabbed"] });
+    return () => observer.disconnect();
+  }, []);
 
   // Once a frame at most: the slider can move several times a frame.
   React.useEffect(() => {
@@ -208,6 +225,7 @@ const ThemeColorPickerPanel = () => {
   const pick = React.useCallback((next: WheelPosition) => {
     setExact(null);
     setPosition(next);
+    positionRef.current = next;
     pending.current = next;
     if (frame.current === null) {
       frame.current = requestAnimationFrame(() => {
@@ -232,8 +250,10 @@ const ThemeColorPickerPanel = () => {
     const typed = themeColorFromHex(text);
     if (typed) {
       pending.current = null;
+      const next = wheelPositionOf(typed);
+      positionRef.current = next;
       setExact(typed);
-      setPosition(wheelPositionOf(typed));
+      setPosition(next);
       useThemeColorDraft.setState({ draft: typed });
     }
   };
@@ -283,6 +303,37 @@ const ThemeColorPickerPanel = () => {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [back]);
 
+  // Smooth 60fps 360-degree analog stick movement while the color wheel is grabbed by a controller.
+  React.useEffect(() => {
+    if (!wheelGrabbed) {
+      return;
+    }
+    let rafId = 0;
+    let lastTime = performance.now();
+    const SPEED = 0.85;
+    const step = (now: number) => {
+      rafId = requestAnimationFrame(step);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+      if (document.hidden || !document.hasFocus()) {
+        return;
+      }
+      const { x: sx, y: sy } = readControllerStick(useControllerMode.getState().state);
+      if (sx === 0 && sy === 0) {
+        return;
+      }
+      const cur = positionRef.current;
+      const rad = (cur.h * Math.PI) / 180;
+      const nextX = Math.cos(rad) * cur.r + sx * SPEED * dt;
+      const nextY = Math.sin(rad) * cur.r + sy * SPEED * dt;
+      const r = Math.min(1, Math.hypot(nextX, nextY));
+      const h = r > 0.001 ? ((Math.atan2(nextY, nextX) * 180) / Math.PI + 360) % 360 : cur.h;
+      pick({ ...cur, h, r });
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [wheelGrabbed, pick]);
+
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     dragging.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -329,6 +380,7 @@ const ThemeColorPickerPanel = () => {
           style={{ width: WHEEL_SIZE, height: WHEEL_SIZE }}
           role="slider"
           tabIndex={0}
+          data-color-wheel=""
           aria-label={Messages.colorWheel()}
           aria-valuetext={color}
           onPointerDown={onPointerDown}

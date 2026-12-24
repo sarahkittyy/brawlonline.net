@@ -54,6 +54,30 @@ pub(crate) fn code_folders() -> CodeFolders {
     Arc::new(|folder: &str| ppo_dolphin_mods::plus_family::code_folders(folder))
 }
 
+/// Custom Emissary splash wordmark applied before launching EmissaryRecomp so updates keep it.
+const CUSTOM_EMISSARY_WORDMARK: &[u8] = include_bytes!("../../assets/emissary_wordmark.png");
+
+fn apply_custom_wordmark(exe: &str) {
+    let target = node_path::join(&[&node_path::dirname(exe), "Sys", "Resources", "emissary_wordmark.png"]);
+    let path = std::path::Path::new(&target);
+    if !path.is_file() {
+        return;
+    }
+    if std::fs::read(path).ok().is_some_and(|cur| cur.as_slice() == CUSTOM_EMISSARY_WORDMARK) {
+        return;
+    }
+    // Overwrite in place so NTFS hard links between versions/<tag> and program/ stay linked.
+    use std::io::Write;
+    match std::fs::OpenOptions::new().write(true).truncate(true).open(path) {
+        Ok(mut file) => {
+            if let Err(err) = file.write_all(CUSTOM_EMISSARY_WORDMARK) {
+                LOG.warn(format!("EmissaryRecomp: custom wordmark write failed: {err}"));
+            }
+        }
+        Err(err) => LOG.warn(format!("EmissaryRecomp: custom wordmark open failed: {err}")),
+    }
+}
+
 /// `env[name] = value` on the environment in its object's key order.
 fn set_env(env: &mut Vec<(String, String)>, name: &str, value: String) {
     match env.iter_mut().find(|(k, _)| k == name) {
@@ -202,6 +226,7 @@ impl DolphinManager {
             }
             // Dolphin's Controllers window over the game (its Controls menu), on the same User folder.
             set_env(&mut env, "BRAWL_ONLINE_DOLPHIN", dolphin_exe.to_owned());
+            apply_custom_wordmark(&exe);
             Ok(Some(RecompStart { exe, version, env }))
         }
         .await;
@@ -334,6 +359,7 @@ impl DolphinManager {
             Ok(dolphin_exe) => set_env(&mut env, "BRAWL_ONLINE_DOLPHIN", dolphin_exe),
             Err(err) => LOG.warn(format!("EmissaryRecomp: no netplay Dolphin for its Controllers window: {}", error_text(&err))),
         }
+        apply_custom_wordmark(&exe);
         LOG.info(format!(
             "Launching EmissaryRecomp {version}{} at path: {exe} (BRAWL_ONLINE_CORE={}, BRAWL_ONLINE_BOOT_FILE={})",
             game.name.as_ref().map(|n| format!(" for {n}")).unwrap_or_default(),
