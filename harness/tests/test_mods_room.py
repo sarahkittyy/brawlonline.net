@@ -17,6 +17,7 @@ import selectors
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -1329,3 +1330,37 @@ def test_a_refused_join_leaves_the_players_nand_alone(backend: OnlineBackend,
     after = {p.name: p.read_bytes() for p in save.iterdir()}
     assert sorted(after) == sorted(mine)
     assert all(after[n] == mine[n] for n in mine), [n for n in mine if after[n] != mine[n]]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Dolphin.exe, whose window reads the launcher's files")
+def test_a_waiting_lobby_closes_when_the_launcher_asks(backend: OnlineBackend) -> None:
+    """Bug report #1031: a lobby's Dolphin (its game waits for the room's start) that the launcher
+    asked to close (quit-if-idle.json) booted the game that waited while it exited, and crashed in
+    it ("invalid vector subscript": the controllers were gone). It closes without booting."""
+    from test_chat_key import QtInstance
+    user = backend.create_user("lobbyq", "LBYQ")
+    ini = {"Online": {"UseDevServer": True, "MatchmakingPort": backend.mm_port,
+                      "DevAccountsUrl": backend.accounts_url}}
+    room = {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"}
+    inst = QtInstance(os.environ.get("PPHARNESS_INSTANCE_PREFIX", "") + "mods-lobby-quit",
+                      exe=paths.dolphin_gui(), client_timeout=60.0,
+                      config=InstanceConfig(cpu_thread=True, video_backend="Null", dolphin_ini=ini),
+                      env={"PPR_MODS_ROOM": json.dumps(room)})
+    try:
+        user_dir = inst.create()
+        user.write_user_json(user_dir)
+        inst.launch()
+        inst.connect()
+        _logged_in(inst, user)
+        _wait(lambda: (inst.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+        assert "Booting from" not in _log(inst), _log(inst)[-2000:]
+        assert inst.process
+        online = user_dir / "Online"
+        (online / "quit-if-idle.json").write_text(json.dumps({"version": 1, "id": "t1031"}))
+        inst.process.wait(timeout=30)
+        log = _log(inst)
+        assert "which has no game, to close" in log, log[-3000:]
+        assert "Starting core" not in log and "Booting from" not in log, log[-3000:]
+        assert inst.process.returncode == 0, inst.process.returncode
+    finally:
+        inst.stop()
