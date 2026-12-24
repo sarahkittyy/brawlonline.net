@@ -104,6 +104,12 @@ fn the_tool() {
     let fake = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join("fake_dolphin_tool.js");
     // (Only this test starts node in this test binary.)
     std::env::set_var("NODE_OPTIONS", format!("--require \"{}\"", fake.to_string_lossy().replace('\\', "/")));
+    // A temp folder of its own: the files left in it are counted, and a launcher running on this PC makes and
+    // removes files of the same names in the shared one.
+    let old_temp = std::env::var_os("TEMP");
+    let own = std::env::temp_dir().join(format!("ppo-sd-listing-test-{}", std::process::id()));
+    std::fs::create_dir_all(&own).unwrap();
+    std::env::set_var("TEMP", &own);
     let tmp = ppo_common::node_os::tmpdir();
     let scratch = || std::fs::read_dir(&tmp).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("brawl-online-sd-")).count();
     let before = scratch();
@@ -131,5 +137,11 @@ fn the_tool() {
     let e = rt().block_on(compare_sd_listing(&missing, "answer", "u", &[1], &"a".repeat(64))).unwrap_err();
     ppo_common::assert_json_eq!(&json!({ "call": "compare", "mode": "missing", "error": mask(&e.message, &tmp), "code": code_of(&e) }), tools.next().unwrap());
     std::env::remove_var("NODE_OPTIONS");
-    ppo_common::assert_json_eq!(json!(scratch() - before), g["scratchLeft"]);
+    let left = scratch() - before;
+    match old_temp {
+        Some(t) => std::env::set_var("TEMP", t),
+        None => std::env::remove_var("TEMP"),
+    }
+    let _ = std::fs::remove_dir_all(&own);
+    ppo_common::assert_json_eq!(json!(left), g["scratchLeft"]);
 }

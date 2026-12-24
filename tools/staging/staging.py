@@ -80,6 +80,7 @@ import urllib.error
 import urllib.request
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -2136,11 +2137,12 @@ def mac_reset(args: argparse.Namespace) -> None:
 #   linux  the `linux` job's "Launcher checks and tests" (npm typecheck, the page's build, vitest) and its
 #          "Rust tests" (cargo-nextest --profile ci, TZ America/New_York), in the WSL distro config.json
 #          `linux_distro` names (default BrawlTauriLinux: Ubuntu 24.04 with Node 24, rustup and WebKitGTK's
-#          headers), on the commit's files in ~/brawl-ci-tests/src there; then its "Dolphin" step (GCC refuses
-#          code MSVC takes: launcher 0.2.65), when Dolphin's sources changed since they last built (linux_dolphin).
+#          headers), on the commit's files in ~/brawl-ci-tests/src there; the server's e2e tests, which no CI
+#          job runs (E2E_SCRIPT); then its "Dolphin" step (GCC refuses code MSVC takes: launcher 0.2.65), when
+#          Dolphin's sources changed since they last built (linux_dolphin).
 #   win    the `windows-tests` job (CI runs it only when CLIENT_WINDOWS_TESTS is "true"; otherwise this is
 #          the only place they run): cargo-nextest --profile ci in the staging worktree, target folder
-#          run/staging/test-target; then the server's e2e tests, which no CI job runs (server_e2e).
+#          run/staging/test-target.
 # The macOS job runs no tests: what fails there fails to build (`mac build`). Every step runs even after
 # another failed, the failed tests are named at the end, and each result is kept in
 # run/staging/tests/<linux|win>.json for the agent board's Builds panel.
@@ -2214,9 +2216,17 @@ def nextest_archive(sha: str, triple: str) -> tuple[str, Path]:
     return version, f
 
 
-def run_shown(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> tuple[int, list[str]]:
-    """Runs a command with its output shown as it comes (the board's task log) and kept, colours taken out."""
-    say("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
+def show(lines: list[str]) -> None:
+    sys.stdout.buffer.write("".join(line + "\n" for line in lines).encode("utf-8"))
+    sys.stdout.flush()
+
+
+def run_shown(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+              quiet: bool = False) -> tuple[int, list[str]]:
+    """Runs a command with its output shown as it comes (the board's task log; not when `quiet`) and kept, colours
+    taken out."""
+    if not quiet:
+        say("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT)
     lines = []
@@ -2224,8 +2234,8 @@ def run_shown(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | 
     for raw in p.stdout:
         line = ANSI.sub("", raw.decode("utf-8", "replace").rstrip("\r\n"))
         lines.append(line)
-        sys.stdout.buffer.write((line + "\n").encode("utf-8"))
-        sys.stdout.flush()
+        if not quiet:
+            show([line])
     return p.wait(), lines
 
 
@@ -2243,6 +2253,28 @@ class TestRun:
         say(f"== {name}")
         t = time.time()
         rc, lines = run_shown(cmd, **kw)
+        return self.record(name, kind, rc, lines, time.time() - t)
+
+    def together(self, steps: list[tuple[str, list[str], str | None]]) -> list[bool]:
+        """Steps (name, command, kind) that need nothing of each other, at the same time; each one's output is shown
+        whole when it is done, in the order given."""
+        say("== at the same time: " + ", ".join(name for name, _, _ in steps))
+
+        def timed(cmd: list[str]) -> tuple[int, list[str], float]:
+            t = time.time()
+            rc, lines = run_shown(cmd, quiet=True)
+            return rc, lines, time.time() - t
+        with ThreadPoolExecutor(len(steps)) as pool:
+            runs = [pool.submit(timed, cmd) for _, cmd, _ in steps]
+            results = []
+            for (name, _, kind), r in zip(steps, runs):
+                rc, lines, seconds = r.result()
+                say(f"== {name}")
+                show(lines)
+                results.append(self.record(name, kind, rc, lines, seconds))
+        return results
+
+    def record(self, name: str, kind: str | None, rc: int, lines: list[str], seconds: float) -> bool:
         pat = FAILED_LINE.get(kind or "")
         failed = list(dict.fromkeys(m.group(1) for m in map(pat.match, lines) if m)) if pat else []
         stalled: list[str] = []
@@ -2251,7 +2283,7 @@ class TestRun:
         # A run whose only failures were held up by loopback stalls passed as far as CI is concerned.
         ok = rc == 0 or (bool(stalled) and not failed)
         self.steps.append({"name": name, "ok": ok, "code": rc, "failed": failed[:200], "stalled": stalled[:200],
-                           "seconds": round(time.time() - t)})
+                           "seconds": round(seconds)})
         if stalled:
             say(f"{name}: {len(stalled)} held up by this PC's loopback stalls (not a fault of theirs; CI doesn't "
                 "meet them)" + "".join(f"\n    {f}" for f in stalled[:30]))
@@ -2315,6 +2347,35 @@ def linux_dolphin(tr: TestRun, sh, repo: str) -> None:
         passed.write_text(json.dumps({"sha": tr.sha, "inputs": inputs}) + "\n")
 
 
+# The server's e2e tests (server/crates/e2e), which no CI job runs: server.yml deploys without tests. Each test
+# starts its own accounts and mm against a database of its own in a Postgres of this run's own: a cluster in
+# ~/brawl-ci-tests/pgdata, started for the step and stopped after it, of the distro's postgresql-16 package
+# (`create_main_cluster = false` in /etc/postgresql-common/createcluster.conf first: only its programs are used).
+# In WSL, not on Windows, where they ran until 2026-12-23: their thousands of loopback connections set off that
+# PC's loopback stalls, in which tests failed and waited 30 s to be tried again (3 to 10 minutes for what takes
+# 25 s here). Most of a test's time is waiting (tickets, sweeps), so more run at once than there are CPUs.
+E2E_STEP = "Server tests (e2e)"
+E2E_SCRIPT = """\
+B=/usr/lib/postgresql/16/bin; D="$W/pgdata"
+[ -x "$B/initdb" ] || { echo "error: this distro has no Postgres 16: apt-get install postgresql-16 (docs/staging.md)"; exit 1; }
+if [ ! -f "$D/PG_VERSION" ]; then
+  rm -rf "$D"; echo pp-test > "$W/pgpass.tmp"
+  "$B/initdb" -D "$D" -U pp -A scram-sha-256 --pwfile="$W/pgpass.tmp" -E UTF8 --locale=C > /dev/null
+  rm "$W/pgpass.tmp"
+fi
+# One a stopped run left behind.
+"$B/pg_ctl" -D "$D" -m immediate -w stop > /dev/null 2>&1 || true
+"$B/pg_ctl" -D "$D" -l "$W/postgres.log" -w start -o "-p 54349 -c listen_addresses=127.0.0.1 \
+-c unix_socket_directories= -c max_connections=1000 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" \
+> /dev/null || { tail -n 20 "$W/postgres.log"; exit 1; }
+trap '"$B/pg_ctl" -D "$D" -m immediate -w stop > /dev/null' EXIT
+cd "$W/src/server"
+export CARGO_TARGET_DIR="$W/server-target" CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export TEST_DATABASE_URL="postgres://pp:pp-test@127.0.0.1:54349/postgres?sslmode=disable"
+NEXTEST nextest run -p e2e --locked --no-fail-fast --retries 1 --color never -j "$(( $(nproc) * 3 / 2 ))"
+"""
+
+
 def linux_test(args: argparse.Namespace) -> None:
     if not IS_WINDOWS:
         die("`linux test` runs on Windows, in WSL")
@@ -2355,13 +2416,17 @@ def linux_test(args: argparse.Namespace) -> None:
             'cd "$W/src/launcher"; lock=$(sha256sum package-lock.json | cut -c1-64); '
             'if [ "$(cat node_modules/.ci-tests-lock 2>/dev/null)" != "$lock" ]; then '
             'npm ci --no-audit --no-fund; echo "$lock" > node_modules/.ci-tests-lock; fi')):
-        for name in ("Typecheck", "Page build", "Launcher tests (vitest)", "Rust tests (nextest)", DOLPHIN_STEP):
+        for name in ("Typecheck", "Page build", E2E_STEP, "Launcher tests (vitest)", "Rust tests (nextest)", DOLPHIN_STEP):
             tr.skip(name, "no source or dependencies")
         tr.finish()
         return
-    tr.step("Typecheck", sh('cd "$W/src/launcher" && npm run typecheck'), "tsc")
+    _, built, _ = tr.together([
+        ("Typecheck", sh('cd "$W/src/launcher" && nice -n 19 npm run typecheck'), "tsc"),
+        ("Page build", sh('cd "$W/src/launcher" && nice -n 19 npm run build'), None),
+        (E2E_STEP, sh(E2E_SCRIPT.replace("NEXTEST", f'"$W/nextest-{version}/cargo-nextest"')), "nextest"),
+    ])
     # (The tests read the built page.)
-    if tr.step("Page build", sh('cd "$W/src/launcher" && nice -n 19 npm run build')):
+    if built:
         tr.step("Launcher tests (vitest)", sh('cd "$W/src/launcher" && nice -n 19 npm test'), "vitest")
     else:
         tr.skip("Launcher tests (vitest)", "they read the built page")
@@ -2397,7 +2462,6 @@ def win_test(args: argparse.Namespace) -> None:
     if (not marker.exists() or marker.read_text() != lock) and not tr.step(
             "Dependencies", ["cmd", "/c", "npm ci --no-audit --no-fund"], cwd=launcher):
         tr.skip("Rust tests (nextest)", "npm ci failed")
-        server_e2e(tr, exe, SRC / "server")
         tr.finish()
         return
     if marker.parent.exists():
@@ -2407,60 +2471,7 @@ def win_test(args: argparse.Namespace) -> None:
     tr.step("Rust tests (nextest)", [str(exe), "nextest", "run", "--workspace", "--locked", "--profile", "ci",
                                      "--color", "never", *(IGNORED if args.all else [])], "nextest",
             cwd=launcher / "src-tauri", env=env)
-    server_e2e(tr, exe, SRC / "server")
     tr.finish()
-
-
-# The server's e2e tests (server/crates/e2e), which no CI job runs: server.yml deploys without tests. Each test
-# starts its own accounts and mm against a database of its own in a Postgres of this run's own: a cluster in
-# run/staging/test-pgdata on TEST_PG_PORT (not 0x?5??, docs/staging.md), started for the step and stopped
-# after it. They open thousands of loopback connections, which set off this PC's loopback stalls (20-25 s in
-# which every connect to 127.0.0.1 fails), so a few run at once and a failed one is tried again after 30 s,
-# up to 3 times (E2E_NEXTEST, given with --config-file so it holds for any commit's tree).
-TEST_PGDATA = STAGE / "test-pgdata"
-TEST_PG_PORT = 54349
-TEST_PG_PASSWORD = "pp-test"
-SERVER_TEST_TARGET = STAGE / "server-test-target"
-E2E_NEXTEST = """\
-[profile.default]
-test-threads = 4
-fail-fast = false
-retries = { backoff = "fixed", count = 3, delay = "30s" }
-slow-timeout = { period = "60s", terminate-after = 5 }
-"""
-
-
-def server_e2e(tr: TestRun, nextest: Path, server: Path) -> bool:
-    name = "Server tests (e2e)"
-    if not (PG_BIN / f"pg_ctl{EXE}").exists():
-        tr.skip(name, f"no portable Postgres in {PG_BIN}")
-        return False
-    if not (TEST_PGDATA / "PG_VERSION").exists():
-        pw = STAGE / "test-pgpass.tmp"
-        pw.write_text(TEST_PG_PASSWORD)
-        try:
-            run([str(PG_BIN / f"initdb{EXE}"), "-D", str(TEST_PGDATA), "-U", "pp", "-A", "scram-sha-256",
-                 f"--pwfile={pw}", "-E", "UTF8", "--locale=C"], log=LOGS / "test-initdb.log")
-        finally:
-            pw.unlink(missing_ok=True)
-    ctl = [str(PG_BIN / f"pg_ctl{EXE}"), "-D", str(TEST_PGDATA)]
-    # Throwaway databases: no fsync; room for every test's pools at once.
-    if run([*ctl, "-l", str(LOGS / "test-postgres.log"), "-o",
-            f"-p {TEST_PG_PORT} -c listen_addresses=127.0.0.1 -c max_connections=400 -c fsync=off "
-            "-c synchronous_commit=off -c full_page_writes=off", "-w", "start"],
-           log=LOGS / "pg_ctl.log", check=False) != 0:
-        tr.skip(name, f"its Postgres did not start (see {LOGS / 'test-postgres.log'})")
-        return False
-    try:
-        env = dict(os.environ, CARGO_TARGET_DIR=str(SERVER_TEST_TARGET), CARGO_INCREMENTAL="0",
-                   CARGO_PROFILE_DEV_DEBUG="0", CARGO_TERM_COLOR="never", NO_COLOR="1",
-                   TEST_DATABASE_URL=f"postgres://pp:{TEST_PG_PASSWORD}@127.0.0.1:{TEST_PG_PORT}/postgres?sslmode=disable")
-        config = STAGE / "e2e-nextest.toml"
-        config.write_text(E2E_NEXTEST)
-        return tr.step(name, [str(nextest), "nextest", "run", "-p", "e2e", "--locked", "--color", "never",
-                              "--config-file", str(config)], "nextest", cwd=server, env=env)
-    finally:
-        run([*ctl, "-m", "fast", "-w", "stop"], log=LOGS / "pg_ctl.log", check=False)
 
 
 def test_both(args: argparse.Namespace) -> None:
@@ -2596,7 +2607,7 @@ def main() -> None:
 
     c = sub.add_parser("linux", help="CI's Linux tests in WSL")
     cs = c.add_subparsers(dest="cmd", required=True)
-    p = cs.add_parser("test", help="the tests CI's linux job runs (typecheck, page build, vitest, nextest, Dolphin's build), on a commit")
+    p = cs.add_parser("test", help="the tests CI's linux job runs (typecheck, page build, vitest, nextest, Dolphin's build) and the server's e2e tests, on a commit")
     p.add_argument("--ref", default="main", help="commit to test (default main; committed work only)")
     p.add_argument("--all", action="store_true", help="the slow tests too (#[ignore]; docs/ci.md)")
     p.set_defaults(func=linux_test)

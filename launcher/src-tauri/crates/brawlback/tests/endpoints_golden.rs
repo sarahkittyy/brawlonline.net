@@ -4,10 +4,11 @@
 //! the states sent to the page, the calls made of the stand-ins, the log, what the server saw and the
 //! files are as recorded. The steps are read from the file.
 
+mod fake;
+
 use ppo_common::testing::loopback::again_when_held_up;
 use ppo_accounts::session_store::Cipher;
 use ppo_brawlback::setup::{setup, BrawlbackDolphin, BrawlbackSettings, BrawlbackSetup, BrawlbackSocial};
-use ppo_brawlback::testing::FakeBrawlback;
 use ppo_brawlback::transition_window::{HandOverWindow, HandOverWindows, WindowPlace, WorkArea};
 use ppo_brawlback::BoxFuture;
 use ppo_common::node_path::join;
@@ -359,7 +360,7 @@ async fn the_endpoints_do_what_was_recorded() {
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
         let golden: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
         let captured = ppo_core::log::capture();
-        let fake = FakeBrawlback::start().await;
+        let fake = fake::start().await;
         let temp = tempfile::Builder::new().prefix("bbends-").tempdir().unwrap();
         let dir = temp.path().to_string_lossy().into_owned();
         let user_data = join(&[&dir, "userData"]);

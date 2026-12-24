@@ -3,6 +3,8 @@
 //! the clock. Each scenario's log, the states the page was sent, what the server saw and what each
 //! step answered are as recorded.
 
+mod fake;
+
 use ppo_common::testing::loopback::checked_again_when_held_up;
 use futures::future::FutureExt;
 use ppo_brawlback::brawlback::*;
@@ -894,7 +896,7 @@ fn first_difference(path: &str, got: &Value, want: &Value) -> Option<String> {
 
 /// One scenario run against a stand-in server of its own: its differences from the record.
 async fn scenario(name: &str, want: &Value) -> Vec<String> {
-    let fake = FakeBrawlback::start().await;
+    let fake = fake::start().await;
     let dir = tempfile::Builder::new().prefix("bbgold-").tempdir().unwrap();
     let h = H { fake, dir: dir.path().to_string_lossy().into_owned(), notes: Arc::default(), players: Mutex::default(), sockets: Mutex::default() };
     // (A step that panics, such as a wait that gave up, is a failure of this scenario: caught so that the

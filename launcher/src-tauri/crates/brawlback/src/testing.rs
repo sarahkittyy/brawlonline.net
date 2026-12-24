@@ -9,8 +9,8 @@ use std::io::Write;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::mpsc;
 
 /// One entry of `make_zip`. `packed` and `method`: the entry's bytes as some other tool packed them
@@ -710,27 +710,59 @@ trait Pipe: Sized {
 }
 impl<T> Pipe for T {}
 
+/// A connection the stand-in took: TCP, or a named pipe ([`FakeBrawlback::start_on_pipe`]).
+trait Socket: AsyncRead + AsyncWrite + Send + Unpin + 'static {}
+impl<T: AsyncRead + AsyncWrite + Send + Unpin + 'static> Socket for T {}
+
 impl FakeBrawlback {
     /// `startFakeBrawlback({ port: 0 })`.
     pub async fn start() -> FakeBrawlback {
-        let udp = Arc::new(UdpSocket::bind("0.0.0.0:0").await.expect("the rendezvous' socket"));
-        let udp_port = udp.local_addr().unwrap().port();
-        let rendezvous_addr = format!("127.0.0.1:{udp_port}");
         let listener = TcpListener::bind("0.0.0.0:0").await.expect("the server's socket");
         let port = listener.local_addr().unwrap().port();
-        let fake = Arc::new(Fake { state: Mutex::default(), rendezvous_addr: rendezvous_addr.clone(), match_seconds: 120.0, tasks: Mutex::default() });
-        let udp_task = tokio::spawn(rendezvous(fake.clone(), udp));
-        let accept = {
-            let fake = fake.clone();
-            tokio::spawn(async move {
-                loop {
-                    let Ok((stream, _)) = listener.accept().await else { continue };
-                    let _ = stream.set_nodelay(true);
+        Self::start_with(port, move |fake| async move {
+            loop {
+                let Ok((stream, _)) = listener.accept().await else { continue };
+                let _ = stream.set_nodelay(true);
+                let task = tokio::spawn(serve(fake.clone(), stream));
+                fake.tasks.lock().unwrap().push(task.abort_handle());
+            }
+        })
+        .await
+    }
+
+    /// The same behind a named pipe: `behind(port, pipe)` is to have connections to that port of 127.0.0.1 go to
+    /// the pipe (ppo-http's `conn::test_ports`, a feature only tests have; tests/fake). The rendezvous stays UDP.
+    #[cfg(windows)]
+    pub async fn start_on_pipe(behind: impl FnOnce(u16, String)) -> FakeBrawlback {
+        use std::sync::atomic::{AtomicU16, Ordering};
+        use tokio::net::windows::named_pipe::ServerOptions;
+        static NEXT: AtomicU16 = AtomicU16::new(0);
+        let n = NEXT.fetch_add(1, Ordering::SeqCst);
+        let pipe = format!(r"\\.\pipe\ppo-brawlback-test-{}-{n}", std::process::id());
+        let mut waiting = ServerOptions::new().first_pipe_instance(true).create(&pipe).expect("the server's pipe");
+        let port = 42000 + n;
+        behind(port, pipe.clone());
+        Self::start_with(port, move |fake| async move {
+            loop {
+                let connected = waiting.connect().await;
+                let next = ServerOptions::new().create(&pipe).expect("the server's next pipe");
+                let stream = std::mem::replace(&mut waiting, next);
+                if connected.is_ok() {
                     let task = tokio::spawn(serve(fake.clone(), stream));
                     fake.tasks.lock().unwrap().push(task.abort_handle());
                 }
-            })
-        };
+            }
+        })
+        .await
+    }
+
+    async fn start_with<A: std::future::Future<Output = ()> + Send + 'static>(port: u16, accept: impl FnOnce(Arc<Fake>) -> A) -> FakeBrawlback {
+        let udp = Arc::new(UdpSocket::bind("0.0.0.0:0").await.expect("the rendezvous' socket"));
+        let udp_port = udp.local_addr().unwrap().port();
+        let rendezvous_addr = format!("127.0.0.1:{udp_port}");
+        let fake = Arc::new(Fake { state: Mutex::default(), rendezvous_addr: rendezvous_addr.clone(), match_seconds: 120.0, tasks: Mutex::default() });
+        let udp_task = tokio::spawn(rendezvous(fake.clone(), udp));
+        let accept = tokio::spawn(accept(fake.clone()));
         fake.tasks.lock().unwrap().extend([udp_task.abort_handle(), accept.abort_handle()]);
         FakeBrawlback { port, server_url: format!("ws://127.0.0.1:{port}"), http_url: format!("http://127.0.0.1:{port}"), rendezvous_addr, fake }
     }
@@ -905,7 +937,7 @@ impl HttpRequest {
     }
 }
 
-async fn read_request(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> Option<HttpRequest> {
+async fn read_request(stream: &mut impl Socket, buffer: &mut Vec<u8>) -> Option<HttpRequest> {
     let head_end = loop {
         if let Some(at) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
             break at;
@@ -953,7 +985,7 @@ fn bearer(request: &HttpRequest) -> String {
     auth.strip_prefix("Bearer ").unwrap_or(auth).to_string()
 }
 
-async fn serve(fake: Arc<Fake>, mut stream: TcpStream) {
+async fn serve(fake: Arc<Fake>, mut stream: impl Socket) {
     let mut buffer = Vec::new();
     loop {
         let Some(request) = read_request(&mut stream, &mut buffer).await else { return };
@@ -1006,7 +1038,7 @@ async fn serve(fake: Arc<Fake>, mut stream: TcpStream) {
     }
 }
 
-async fn upgrade(fake: Arc<Fake>, mut stream: TcpStream, request: HttpRequest, leftover: Vec<u8>) {
+async fn upgrade(fake: Arc<Fake>, mut stream: impl Socket, request: HttpRequest, leftover: Vec<u8>) {
     use base64::Engine;
     use sha1::Digest;
     let url = url::Url::parse(&format!("http://localhost{}", request.target)).ok();
@@ -1065,7 +1097,7 @@ async fn upgrade(fake: Arc<Fake>, mut stream: TcpStream, request: HttpRequest, l
         let _ = stream.shutdown().await;
         return;
     };
-    let (mut reader, mut writer) = stream.into_split();
+    let (mut reader, mut writer) = tokio::io::split(stream);
     let writer_task = tokio::spawn(async move {
         while let Some(out) = rx.recv().await {
             match out {

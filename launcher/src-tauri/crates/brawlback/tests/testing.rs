@@ -1,9 +1,11 @@
 //! testing.rs' own checks: the hand-written zip reads back, and the
 //! stand-in server answers a session, a WebSocket hello and a queue join as fake_brawlback.mjs does.
 
+mod fake;
+
 use ppo_common::testing::loopback::again_when_held_up;
 use ppo_brawlback::server_api::{BrawlbackServerApi, NodeHttp};
-use ppo_brawlback::testing::{make_zip, until, FakeBrawlback, ZipSource};
+use ppo_brawlback::testing::{make_zip, until, ZipSource};
 use ppo_brawlback::ws_client::{open_web_socket, WsHandlers};
 use ppo_dolphin_install::fetch::{NodeFetch, WithLocalFiles};
 use ppo_dolphin_install::remote_zip::{open_remote_zip, OpenRemoteZip};
@@ -28,7 +30,7 @@ async fn a_hand_written_zip_reads_back() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_stand_in_server_answers_as_fake_brawlback_does() {
     again_when_held_up("the_stand_in_server_answers_as_fake_brawlback_does", || async {
-        let fake = FakeBrawlback::start().await;
+        let fake = fake::start().await;
         let http = NodeHttp::default();
         let api = BrawlbackServerApi::new(&fake.server_url, &http, None).unwrap();
         let session = api.create_test_session(3.0, Some("Red")).await.unwrap();

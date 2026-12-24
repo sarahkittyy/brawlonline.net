@@ -4,6 +4,8 @@
 //! The runtime is tokio's current-thread one, so what the cases wait a turn for happens in a fixed
 //! order.
 
+mod fake;
+
 use ppo_common::testing::loopback::again_when_held_up;
 use futures::future::FutureExt;
 use ppo_brawlback::brawlback::*;
@@ -362,7 +364,7 @@ struct T {
 
 impl T {
     async fn new() -> T {
-        T { fake: FakeBrawlback::start().await, dir: tempfile::Builder::new().prefix("brawlback-").tempdir().unwrap(), players: Mutex::default(), others: Mutex::default() }
+        T { fake: fake::start().await, dir: tempfile::Builder::new().prefix("brawlback-").tempdir().unwrap(), players: Mutex::default(), others: Mutex::default() }
     }
 
     fn dir(&self) -> String {

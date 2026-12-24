@@ -44,6 +44,8 @@ flate2 = "1"
 ppo-social = { path = "../social" }
 
 [dev-dependencies]
+# conn::test_ports (tests/fake): the stand-in server behind a named pipe.
+ppo-http = { path = "../http", features = ["testing"] }
 # tests/auth.rs: a client of the sign-in listener.
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 hex = "0.4"
