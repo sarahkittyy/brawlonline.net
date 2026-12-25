@@ -651,15 +651,40 @@ fn extract_stocks(
         } else {
             &[Origin::Sd, Origin::Disc]
         };
-        let mut done = false;
+        // The first costume's icon, the card's before the disc's; else another costume's. A card's own icon file may
+        // have a texture that can't be read: only that one is passed over.
+        let mut icons: Vec<(Origin, &BrresTexture)> = Vec::new();
+        for &origin in origins {
+            icons.extend(by_origin.get(&origin).and_then(|m| m.get(&stock_texture_name(origin, ch.id, 1))).map(|t| (origin, t)));
+        }
         for &origin in origins {
             let Some(textures) = by_origin.get(&origin) else {
                 continue;
             };
-            let Some(t) = textures.get(&stock_texture_name(origin, ch.id, 1)).filter(|t| usable(t)) else {
+            let mut others: Vec<(u32, &BrresTexture)> = textures
+                .values()
+                .filter_map(|t| match parse_stock_texture_name(origin, &t.tex.name) {
+                    Some((id, costume)) if id == ch.id && costume > 1 => Some((costume, t)),
+                    _ => None,
+                })
+                .collect();
+            others.sort_by_key(|o| o.0);
+            icons.extend(others.into_iter().map(|(_, t)| (origin, t)));
+        }
+        let mut done = false;
+        let mut unread: Option<String> = None;
+        for (origin, t) in icons {
+            if !usable(t) {
                 continue;
+            }
+            let img = match decode_texture(t) {
+                Ok(img) => img,
+                Err(err) => {
+                    unread.get_or_insert_with(|| format!("stock {}: {origin}:{}: {}", ch.key, t.tex.name, err.message));
+                    continue;
+                }
             };
-            let img = decode_texture(t)?;
+            let textures = &by_origin[&origin];
             let file = posix(&["stocks", &format!("{}.png", ch.key)]);
             write_file(cache_dir, &file, &encode_png(img.width, img.height, &img.rgba)?)?;
             let mut entry = Map::new();
@@ -677,7 +702,9 @@ fn extract_stocks(
                     .collect();
                 costumes.sort_by_key(|c| c.1);
                 for (x, costume) in costumes {
-                    let ci = decode_texture(x)?;
+                    let Ok(ci) = decode_texture(x) else {
+                        continue;
+                    };
                     let cf = posix(&["stocks", ch.key, &format!("{costume}.png")]);
                     write_file(cache_dir, &cf, &encode_png(ci.width, ci.height, &ci.rgba)?)?;
                     files.push(json!(cf));
@@ -687,6 +714,9 @@ fn extract_stocks(
             manifest.set("stocks", ch.key, entry)?;
             done = true;
             break;
+        }
+        if let Some(unread) = unread {
+            manifest.push("warnings", unread)?;
         }
         if !done {
             manifest.push("missing", format!("stock:{}", ch.key))?;

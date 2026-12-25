@@ -31,6 +31,11 @@ export function useHasStockIcons(): boolean {
   return useGameAssets((s) => Object.keys(s.state?.manifest?.stocks ?? {}).length > 0);
 }
 
+/** Whether every one of these characters has a stock icon: a grid with a name among its icons needs the room for it. */
+export function useAllStockIcons(keys: readonly string[]): boolean {
+  return useGameAssets((s) => keys.every((key) => key === "random" || s.state?.manifest?.stocks[key]));
+}
+
 /**
  * A character: its stock icon `size` px square, or (no disc, or no icon for it) a rounded tag with its name.
  * `primary` marks the primary main. With `icon` (a player's primary main beside their name), the icon an admin set

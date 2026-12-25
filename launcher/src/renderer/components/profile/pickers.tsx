@@ -6,9 +6,11 @@ import { useMemo, useState } from "react";
 
 import { Flag, NoFlag } from "@/components/flag/flag";
 
-import { CharacterIcon, useHasStockIcons } from "./character_icon";
+import { CharacterIcon, useAllStockIcons, useHasStockIcons } from "./character_icon";
 import { ProfileMessages as Messages } from "./profile.messages";
 import styles from "./profile.module.css";
+
+const KEYS = CHARACTERS.map((c) => c.key);
 
 /**
  * Picks mains: every character's stock icon in a grid (no disc: name tags, wrapping). A click selects or drops one;
@@ -19,6 +21,7 @@ import styles from "./profile.module.css";
 export const MainsPicker = ({ initial, onDone }: { initial: string[]; onDone: (mains: string[]) => void }) => {
   const [picked, setPicked] = useState<string[]>(initial);
   const icons = useHasStockIcons();
+  const allIcons = useAllStockIcons(KEYS);
   const full = picked.length >= MAX_MAINS;
 
   const toggle = (key: string) =>
@@ -28,7 +31,7 @@ export const MainsPicker = ({ initial, onDone }: { initial: string[]; onDone: (m
 
   return (
     <div className={styles.picker} data-testid="mains-picker">
-      <div className={icons ? styles.iconGrid : styles.tagGrid}>
+      <div className={allIcons ? styles.iconGrid : styles.tagGrid}>
         {CHARACTERS.map(({ key, name }) => {
           const selected = picked.includes(key);
           const primary = picked[0] === key;

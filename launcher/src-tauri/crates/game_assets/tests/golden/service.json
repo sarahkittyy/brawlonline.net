@@ -1492,7 +1492,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -3082,7 +3082,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -3612,7 +3612,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -4118,7 +4118,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -4648,7 +4648,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -5153,7 +5153,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -5683,7 +5683,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -6189,7 +6189,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -7718,7 +7718,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -8224,7 +8224,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -8754,7 +8754,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -9255,7 +9255,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -9778,7 +9778,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -10301,7 +10301,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -10824,7 +10824,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -11347,7 +11347,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -12721,7 +12721,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -13224,7 +13224,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -14720,7 +14720,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -15052,7 +15052,7 @@
     {
      "op": "write",
      "rel": "cache/theme/sources.json",
-     "text": "{\n  \"disc\": {\n    \"path\": \"<tmp>/disc\",\n    \"kind\": \"folder\"\n  },\n  \"version\": 1,\n  \"sd\": {\n    \"mtimeMs\": 1764000002250,\n    \"size\": 2597376,\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\"\n  }\n}",
+     "text": "{\n  \"disc\": {\n    \"path\": \"<tmp>/disc\",\n    \"kind\": \"folder\"\n  },\n  \"version\": 2,\n  \"sd\": {\n    \"mtimeMs\": 1764000002250,\n    \"size\": 2597376,\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\"\n  }\n}",
      "output": null,
      "events": [],
      "log": [],
@@ -15223,7 +15223,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"disc\": {\n    \"path\": \"<tmp>/disc\",\n    \"kind\": \"folder\"\n  },\n  \"version\": 1,\n  \"sd\": {\n    \"mtimeMs\": 1764000002250,\n    \"size\": 2597376,\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\"\n  }\n}"
+       "{\n  \"disc\": {\n    \"path\": \"<tmp>/disc\",\n    \"kind\": \"folder\"\n  },\n  \"version\": 2,\n  \"sd\": {\n    \"mtimeMs\": 1764000002250,\n    \"size\": 2597376,\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\"\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -16719,7 +16719,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -18720,7 +18720,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -19225,7 +19225,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  },\n  \"more\": true\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  },\n  \"more\": true\n}"
       ],
       [
        "theme/stages/11.png",
@@ -20721,7 +20721,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1764000002250\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -22228,7 +22228,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -22749,7 +22749,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -24279,7 +24279,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\cache\\\\pplus-card\",\n    \"size\": 0,\n    \"mtimeMs\": 1765000001500\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\cache\\\\pplus-card\",\n    \"size\": 0,\n    \"mtimeMs\": 1765000001500\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -25838,7 +25838,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -26917,7 +26917,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -27912,7 +27912,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -28747,7 +28747,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -29598,7 +29598,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -30449,7 +30449,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -31302,7 +31302,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -32160,7 +32160,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -33065,7 +33065,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -33898,7 +33898,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -34803,7 +34803,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -35669,7 +35669,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -37247,7 +37247,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -38152,7 +38152,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -39677,7 +39677,7 @@
       [
        "theme/sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ],
       [
        "theme/stages/11.png",
@@ -40542,7 +40542,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/User/Wii/sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/User/Wii/sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ]
      ]
     },
@@ -40605,7 +40605,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/User/Wii/sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/User/Wii/sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ]
      ]
     },
@@ -40651,7 +40651,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/User/Wii/sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/User/Wii/sd.raw\",\n    \"size\": 2597376,\n    \"mtimeMs\": 1765000000123.456\n  }\n}"
       ]
      ]
     }
@@ -40764,7 +40764,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  }\n}"
       ]
      ]
     },
@@ -40798,7 +40798,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1764000001500\n  }\n}"
       ]
      ]
     },
@@ -40896,7 +40896,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1765000009750\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"iso\",\n    \"path\": \"<tmp>/game.iso\",\n    \"size\": 43,\n    \"mtimeMs\": 1765000009750\n  }\n}"
       ]
      ]
     }
@@ -41010,7 +41010,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41073,7 +41073,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     }
@@ -41257,7 +41257,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/cards\",\n    \"size\": 0,\n    \"mtimeMs\": 1765000004250\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  },\n  \"sd\": {\n    \"path\": \"<tmp>/cards\",\n    \"size\": 0,\n    \"mtimeMs\": 1765000004250\n  }\n}"
       ]
      ]
     }
@@ -41442,7 +41442,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41521,7 +41521,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41582,7 +41582,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41631,7 +41631,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41680,7 +41680,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41729,7 +41729,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41778,7 +41778,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41825,7 +41825,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41872,7 +41872,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -41939,7 +41939,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     }
@@ -42125,7 +42125,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42361,7 +42361,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42442,7 +42442,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42488,7 +42488,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42536,7 +42536,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42584,7 +42584,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42632,7 +42632,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42680,7 +42680,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42728,7 +42728,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42776,7 +42776,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42824,7 +42824,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -42875,7 +42875,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     }
@@ -43005,7 +43005,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43068,7 +43068,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43099,7 +43099,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43184,7 +43184,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43215,7 +43215,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43300,7 +43300,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43331,7 +43331,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43416,7 +43416,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43443,7 +43443,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43488,7 +43488,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43511,7 +43511,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43580,7 +43580,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43601,7 +43601,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43698,7 +43698,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     }
@@ -43771,7 +43771,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -43804,7 +43804,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     }
@@ -43939,7 +43939,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -44009,7 +44009,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -44134,7 +44134,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -44259,7 +44259,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     }
@@ -44371,7 +44371,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
@@ -44501,14 +44501,14 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
     {
      "op": "write",
      "rel": "sources.json",
-     "text": "{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}",
+     "text": "{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}",
      "output": null,
      "states": [],
      "log": [],
@@ -44534,7 +44534,7 @@
       [
        "sources.json",
        "text",
-       "{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}"
+       "{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}"
       ]
      ]
     },
@@ -44597,14 +44597,14 @@
       [
        "sources.json",
        "text",
-       "{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}"
+       "{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}"
       ]
      ]
     },
     {
      "op": "write",
      "rel": "sources.json",
-     "text": "{\"version\":1.0,\"disc\":{\"path\":\"<tmp>/disc\",\"kind\":\"folder\"}}",
+     "text": "{\"version\":2.0,\"disc\":{\"path\":\"<tmp>/disc\",\"kind\":\"folder\"}}",
      "output": null,
      "states": [],
      "log": [],
@@ -44630,7 +44630,7 @@
       [
        "sources.json",
        "text",
-       "{\"version\":1.0,\"disc\":{\"path\":\"<tmp>/disc\",\"kind\":\"folder\"}}"
+       "{\"version\":2.0,\"disc\":{\"path\":\"<tmp>/disc\",\"kind\":\"folder\"}}"
       ]
      ]
     },
@@ -44727,14 +44727,14 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
     {
      "op": "write",
      "rel": "sources.json",
-     "text": " {\"version\":1e0,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\/disc\"}}\n",
+     "text": " {\"version\":2e0,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\/disc\"}}\n",
      "output": null,
      "states": [],
      "log": [],
@@ -44760,7 +44760,7 @@
       [
        "sources.json",
        "text",
-       " {\"version\":1e0,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\/disc\"}}\n"
+       " {\"version\":2e0,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\/disc\"}}\n"
       ]
      ]
     },
@@ -44823,7 +44823,7 @@
       [
        "sources.json",
        "text",
-       " {\"version\":1e0,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\/disc\"}}\n"
+       " {\"version\":2e0,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\/disc\"}}\n"
       ]
      ]
     },
@@ -44953,14 +44953,14 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
     {
      "op": "write",
      "rel": "sources.json",
-     "text": "{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\\\disc\"}}",
+     "text": "{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\\\disc\"}}",
      "output": null,
      "states": [],
      "log": [],
@@ -44986,7 +44986,7 @@
       [
        "sources.json",
        "text",
-       "{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\\\disc\"}}"
+       "{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>\\\\disc\"}}"
       ]
      ]
     },
@@ -45083,14 +45083,14 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
     {
      "op": "write",
      "rel": "sources.json",
-     "text": "{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"sd\":null}",
+     "text": "{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"sd\":null}",
      "output": null,
      "states": [],
      "log": [],
@@ -45116,7 +45116,7 @@
       [
        "sources.json",
        "text",
-       "{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"sd\":null}"
+       "{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"sd\":null}"
       ]
      ]
     },
@@ -45213,14 +45213,14 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
     {
      "op": "write",
      "rel": "sources.json",
-     "text": "{\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"1\":2,\"version\":1}",
+     "text": "{\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"1\":2,\"version\":2}",
      "output": null,
      "states": [],
      "log": [],
@@ -45246,7 +45246,7 @@
       [
        "sources.json",
        "text",
-       "{\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"1\":2,\"version\":1}"
+       "{\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"},\"1\":2,\"version\":2}"
       ]
      ]
     },
@@ -45343,14 +45343,14 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     },
     {
      "op": "write",
      "rel": "sources.json",
-     "text": "﻿{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}",
+     "text": "﻿{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}",
      "output": null,
      "states": [],
      "log": [],
@@ -45376,7 +45376,7 @@
       [
        "sources.json",
        "text",
-       "﻿{\"version\":1,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}"
+       "﻿{\"version\":2,\"disc\":{\"kind\":\"folder\",\"path\":\"<tmp>/disc\"}}"
       ]
      ]
     },
@@ -45473,7 +45473,7 @@
       [
        "sources.json",
        "text",
-       "{\n  \"version\": 1,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
+       "{\n  \"version\": 2,\n  \"disc\": {\n    \"kind\": \"folder\",\n    \"path\": \"<tmp>/disc\"\n  }\n}"
       ]
      ]
     }
