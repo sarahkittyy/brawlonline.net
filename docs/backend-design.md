@@ -575,6 +575,7 @@ _Added 2026-10-07 with the `matchmaking` branch of `dolphin/` (off `rollback-fix
 | `OnlineClient.{h,cpp}` | What Slippi's EXI device does with `user` / `matchmaking` / `slippi_netplay`: `FindMatch` (FIND_OPPONENT), `Cleanup` (CLEANUP_CONNECTION: a fresh IDLE matchmaking at once, the teardown on a thread), status for the mailbox and the harness. |
 | `Timeouts.h` | Slippi's online timeouts in one place (5.6). |
 | `Config/OnlineSettings.{h,cpp}` | `[Online]`: `MatchmakingHost` (`mm.brawlonline.net`), `MatchmakingPort` (43113), `UseDevServer` (127.0.0.1), `AccountsUrl`, `DevAccountsUrl`, and Slippi's `ForceNetplayPort`/`NetplayPort`/`ForceLanIP`/`LanIP`. |
+| `Online/ServerAddress.{h,cpp}` | mm's IPv4 address for the search, the online connection and the rooms' endpoint probe. DNS is asked every time; its last answer is kept in the online folder's `server-address.json` and used only when a lookup fails (bug report #1047). |
 
 The harness drives it with `online_status`, `mm_search_direct`, `mm_search`, `mm_status` and `mm_cancel` (`docs/harness-protocol.md`, "Online play"). The game drives the same calls through MAILBOX 0xB9/0xB4/0xB3/0xBA (`Online/GameBridge.cpp`, 5.2), verified end to end from the in-game menus by `harness/tests/test_online_game.py`.
 

@@ -39,6 +39,7 @@
 #include "Core/Online/ModsRoom.h"
 #include "BrawlOnline/Online/OnlineClient.h"
 #include "BrawlOnline/Online/SearchGames.h"
+#include "BrawlOnline/Online/ServerAddress.h"
 #include "BrawlOnline/Online/Ranked.h"
 #include "BrawlOnline/Online/RoomWatch.h"
 #include "Core/Online/SpeedCheck.h"
@@ -1728,8 +1729,10 @@ void Thread()
           host->maximumPacketSize = 64 * 1024;
           host->maximumWaitingData = 256 * 1024;
         }
+        // Outside the lock: it can take seconds while the player's DNS is broken.
+        const bool resolved = host && ServerAddress::Resolve(mm_host, &addr);
         std::lock_guard lk(s_mutex);
-        if (!host || enet_address_set_host(&addr, mm_host.c_str()) != 0)
+        if (!resolved)
         {
           close(false);
           OnDropped(now, TEXT_NO_SERVER, false);

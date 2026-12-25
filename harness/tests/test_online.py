@@ -8,6 +8,7 @@ see ``ppharness/backend.py``): ``cargo build --workspace`` in ``server/``, then
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import socket
@@ -469,3 +470,37 @@ def test_mm_server_unreachable(backend: OnlineBackend,
     assert st["error"] == "Can't reach the server.\nA VPN or firewall can block it."
     assert st["error_source"] == "client"
     assert 9 <= time.monotonic() - t0 <= 20
+
+
+def test_failed_dns_uses_the_kept_server_address(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
+    """The server's name cannot be looked up (.invalid never can), as on a player's PC whose DNS
+    fails for a while (bug #1047): a search goes to the address an earlier run kept
+    (Online/ServerAddress.h). Without one it says so at once, as before."""
+    host = "mm.brawlonline.invalid"
+    cfg = InstanceConfig(dolphin_ini={"Online": {
+        "MatchmakingHost": host,
+        "MatchmakingPort": backend.mm_port,
+        "AccountsUrl": backend.accounts_url,
+    }})
+    me = backend.create_user("nora", "NORA")
+
+    first = _launch(dolphin, "online-dns-first", cfg, me)
+    _logged_in(first, me)
+    st = _search_error(first, code=me.connect_code)
+    assert st["error"].startswith("Can't reach the server.")
+    assert st["error_source"] == "client"
+    first.stop()
+
+    inst = dolphin("online-dns-kept", config=cfg, boot=None)
+    inst.create()
+    me.write_user_json(inst.user_dir)
+    (Path(inst.user_dir) / "Online" / "server-address.json").write_text(
+        json.dumps({"host": host, "address": "127.0.0.1"}), encoding="utf-8")
+    inst.launch()
+    inst.connect()
+    _logged_in(inst, me)
+    st = _search_error(inst, code=me.connect_code)
+    assert st["error"] == "That is your own connect code."  # the server's own answer
+    inst.wait_for_log(rf"the lookup of {re.escape(host)} failed \(this PC's DNS\); "
+                      r"using 127\.0\.0\.1 from before")

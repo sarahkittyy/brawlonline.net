@@ -29,6 +29,7 @@ add_library(brawl_online_core STATIC
   include/BrawlOnline/Online/SetFormat.h
   include/BrawlOnline/Online/Spectate.h
   include/BrawlOnline/Online/SearchGames.h
+  include/BrawlOnline/Online/ServerAddress.h
   include/BrawlOnline/Online/Skins.h
   include/BrawlOnline/Online/GameSwitchKept.h
   include/BrawlOnline/Online/SpectatorChat.h
@@ -62,6 +63,7 @@ add_library(brawl_online_core STATIC
   src/Online/RoomMessages.cpp
   src/Online/RoomWatch.cpp
   src/Online/SearchGames.cpp
+  src/Online/ServerAddress.cpp
   src/Online/Skins.cpp
   src/Online/GameSwitchKept.cpp
   src/Online/Rooms.cpp

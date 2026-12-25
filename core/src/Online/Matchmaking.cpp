@@ -36,6 +36,7 @@
 #include "BrawlOnline/Online/GameBridge.h"
 #include "BrawlOnline/Online/Rooms.h"
 #include "BrawlOnline/Online/Ipv6.h"
+#include "BrawlOnline/Online/ServerAddress.h"
 #include "BrawlOnline/Online/Timeouts.h"
 #include "BrawlOnline/Online/User.h"
 #include "BrawlOnline/Rollback/PeerData.h"
@@ -846,7 +847,7 @@ void Matchmaking::StartMatchmaking()
   }
 
   ENetAddress addr{};
-  if (enet_address_set_host(&addr, mm_host.c_str()) != 0)
+  if (!ServerAddress::Resolve(mm_host, &addr))
   {
     // Slippi does not check this; enet_host_connect to 0.0.0.0 then fails the 10 s connect.
     m_state = State::ErrorEncountered;
