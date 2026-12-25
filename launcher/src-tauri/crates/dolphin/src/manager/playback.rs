@@ -79,6 +79,92 @@ struct RenderHandle {
 
 const RENDER_ID: &str = "render";
 
+// playback_engines records the requested engine, even when Emissary fell back to Dolphin.
+// Check the actual player and ignore the hidden Dolphin that encodes every MP4.
+#[derive(Debug, PartialEq, Eq)]
+enum OutlineSource {
+    Off,
+    Play,
+    Playback,
+}
+
+fn outline_source(preference: PlayProjectPlusWith, state: &super::State) -> OutlineSource {
+    if preference == PlayProjectPlusWith::Dolphin {
+        return OutlineSource::Off;
+    }
+    let players = &state.playback_dolphin_instances;
+    let player = map_get(players, "playback").or_else(|| {
+        players.iter().find(|(id, _)| id != RENDER_ID && id != "configure" && !id.starts_with("multiview-"))
+            .map(|(_, instance)| instance)
+    });
+    match player {
+        Some(instance) if instance.is_emissary() => OutlineSource::Playback,
+        Some(_) => OutlineSource::Off,
+        None if state.netplay_dolphin_instance.is_some() && !state.netplay_is_emissary => OutlineSource::Off,
+        None => OutlineSource::Play,
+    }
+}
+
+#[test]
+fn dolphin_playback_ignores_emissary_outlines() {
+    let dir = tempfile::tempdir().unwrap();
+    let user = dir.path().to_str().unwrap();
+    let mut state = super::State::new();
+    let dolphin = PlaybackDolphinInstance::new(user, "Dolphin", vec![], SpawnOptions::default(), None);
+    map_set(&mut state.playback_dolphin_instances, RENDER_ID, dolphin.clone());
+    assert_eq!(outline_source(PlayProjectPlusWith::Dolphin, &state), OutlineSource::Off);
+    assert_eq!(outline_source(PlayProjectPlusWith::Emissary, &state), OutlineSource::Play);
+    map_set(&mut state.playback_dolphin_instances, "playback", dolphin);
+    assert_eq!(outline_source(PlayProjectPlusWith::Emissary, &state), OutlineSource::Off);
+    let recomp = PlaybackDolphinInstance::new(user, "Emissary", vec![], SpawnOptions::default(), Some("BRAWL_ONLINE_REPLAY_COMM".into()));
+    map_set(&mut state.playback_dolphin_instances, "playback", recomp);
+    assert_eq!(outline_source(PlayProjectPlusWith::Emissary, &state), OutlineSource::Playback);
+    assert_eq!(outline_source(PlayProjectPlusWith::Dolphin, &state), OutlineSource::Off);
+}
+
+fn outline_style(config: &str) -> u8 {
+    ppo_emissary::launch::get_toml_value(config, "video", "outlines")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or_default()
+        .clamp(0, 2) as u8
+}
+
+async fn set_render_outlines(comm: &mut Map<String, Value>, user_data: Option<&str>) {
+    let style = match user_data {
+        Some(user) => tokio::fs::read_to_string(node_path::join(&[user, "Config.toml"])).await
+            .map(|config| outline_style(&config)).unwrap_or_default(),
+        None => 0,
+    };
+    comm.insert("fighterOutlines".into(), Value::from(style));
+}
+
+#[tokio::test]
+async fn clip_outline_changes_between_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let user = dir.path().to_str();
+    let path = dir.path().join("Config.toml");
+    let mut comm = Map::new();
+    set_render_outlines(&mut comm, user).await;
+    assert_eq!(comm["fighterOutlines"], 0);
+    for style in [2, 0, 1, 2] {
+        std::fs::write(&path, format!("[video]\noutlines = {style}\n")).unwrap();
+        set_render_outlines(&mut comm, user).await;
+        assert_eq!(comm["fighterOutlines"], style);
+    }
+    // A Dolphin-only job must ignore the Emissary config even if Thick is saved.
+    set_render_outlines(&mut comm, None).await;
+    assert_eq!(comm["fighterOutlines"], 0);
+}
+
+#[test]
+fn clip_outline_styles() {
+    assert_eq!(outline_style("[video]\noutlines = 2 # thick"), 2);
+    assert_eq!(outline_style("[video]\noutlines=1"), 1);
+    assert_eq!(outline_style("[video]\noutlines=0"), 0);
+    assert_eq!(outline_style("[other]\noutlines=2"), 0);
+    assert_eq!(outline_style("[video]\noutlines=bad"), 0);
+}
+
 impl RenderHandle {
     fn manager(&self) -> DolphinResult<DolphinManager> {
         DolphinManager::from_weak(&self.manager).ok_or_else(|| DolphinError::new("The Dolphin manager is gone"))
@@ -437,6 +523,17 @@ impl DolphinManager {
                 if let Err(err) = playback_instance.write_window(Some(&window)).await {
                     LOG.warn(format!("window: {}", error_text(&err)));
                 }
+            }
+            // The render process is reused. Send the style with each job, including Off.
+            // Replay options are saved separately from Play after the playback folder is seeded.
+            if render.is_some() {
+                let source = outline_source(self.0.settings.get().settings.play_project_plus_with, &self.state());
+                let user = match source {
+                    OutlineSource::Off => None,
+                    OutlineSource::Playback => self.emissary().map(|e| e.playback_user_data()),
+                    OutlineSource::Play => self.emissary().map(|e| e.user_data()),
+                };
+                set_render_outlines(&mut replay_comm, user.as_deref()).await;
             }
             // (`play` gives a request without one its commandId, in the caller's object.)
             let has_id = matches!(replay_comm.get("commandId"), Some(Value::String(id)) if !id.is_empty());
