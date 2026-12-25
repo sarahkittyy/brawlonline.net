@@ -43,6 +43,11 @@ rules were found by playing Project+'s, and other code can look at what a skin c
   by §2's steps with a skin as unlike the stock stage as one can be, one with nothing to see and one whose animations take
   half as long. `harness/tools/stage_modules.py` plays them in Project+'s match. Proven: a fighter stands at the same place and
   the random numbers are the same in all three.
+  (The random numbers go on from the stages played before in the same game, so the three are compared only after the same
+  ones: `--most 1` plays each alone.) A code that differs on one layout is out for all the builds that have it.
+- Not proven, by playing: vBrawl's Mario Bros., Norfair and Port Town, and in REX Port Town, Emerald Coast, and the codes of
+  `PACMAZE_L_MARIOBROS` and `PACMAZE_START_QBERT`. Not possible to play: both builds' Castle Siege, vBrawl's Mushroomy Kingdom,
+  Cobalt X's `NORFAIR_DEPTHS_Z_SV`.
 - A new version of a build with other code in a stage makes that stage offline only, until it is proven.
 - Villagers (`Code::cast`) draw by lot what they do as an animation ends, so one with other animation times stays out.
 
@@ -113,6 +118,10 @@ a match with the stock ones in it.)
 **The villagers.** Smashville's code draws random numbers for each villager that has a body (models 31 to 67), and Green
 Hill Zone's for each of those who run by (10 to 13). A skin's that isn't the stock one bone for bone stays out
 (`Place::cast`).
+
+It draws one too each time the plane, the balloon, the UFO or the taxi with its lights has gone by (models 6, 11, 12, 15 and
+16), so a skin's that takes another time than the stock one stays out as well (`Place::passing`). Found by playing with one
+model at a time made twice as fast: 6, 11, 15 and 16 changed the numbers, and the UFO's way is longer than those games were.
 
 **Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
 skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
@@ -214,3 +223,6 @@ show, Project+'s own first), **Downloaded**, and **Install**. The game is picked
 - `harness/tests/test_stages.py`: two copies of the game. One plays a set online with a Smashville skin on, against one
   without: every frame's state is the same on both, and only the owner's screen shows the skin. The other loads a stage
   with other ground in a game alone.
+  `test_only_the_owner_has_them_on_a_mod` is the online one for another build (vBrawl by default).
+- `harness/tools/stage_modules.py` plays what `module_proofs.rs` made and prints the lines for `proven.txt` (§1.1). A play that
+  fails while the computer is busy (no picture in time, a game that stands still) proves nothing: play it again with `--again`.

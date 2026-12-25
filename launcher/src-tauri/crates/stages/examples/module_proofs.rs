@@ -21,23 +21,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// Layouts of one module that are played.
 const EACH: usize = 3;
 
-/// The animations' magics, whose frames are counted at 0x20 (at 0x1C before the user data came in).
-const ANIMATIONS: [&[u8; 4]; 6] = [b"CHR0", b"PAT0", b"SRT0", b"CLR0", b"VIS0", b"SHP0"];
+/// The animations' magics, the version their user data came in with, and where their frames are counted before it (4
+/// further on since).
+const ANIMATIONS: [(&[u8; 4], u32, usize); 6] = [(b"CHR0", 5, 0x1C), (b"SRT0", 5, 0x1C), (b"CLR0", 4, 0x1C), (b"VIS0", 4, 0x1C), (b"SHP0", 4, 0x20), (b"PAT0", 4, 0x2C)];
 
 /// Every animation of a BRRES half as long.
 fn hurried(file: &mut [u8]) {
-    for at in (0..file.len().saturating_sub(0x28)).step_by(4) {
-        if !ANIMATIONS.iter().any(|m| file[at..].starts_with(*m)) {
-            continue;
-        }
+    for at in (0..file.len().saturating_sub(0x34)).step_by(4) {
+        let Some((_, newest, n)) = ANIMATIONS.iter().find(|(m, ..)| file[at..].starts_with(*m)) else { continue };
         let version = u32::from_be_bytes([file[at + 8], file[at + 9], file[at + 10], file[at + 11]]);
-        let newest = match &file[at..at + 4] {
-            b"CHR0" => version >= 5,
-            b"SRT0" => version >= 5,
-            b"PAT0" | b"CLR0" | b"VIS0" | b"SHP0" => version >= 4,
-            _ => false,
-        };
-        let n = at + if newest { 0x20 } else { 0x1C };
+        let n = at + n + if version >= *newest { 4 } else { 0 };
         let frames = u16::from_be_bytes([file[n], file[n + 1]]);
         file[n..n + 2].copy_from_slice(&(frames / 2).max(1).to_be_bytes());
     }

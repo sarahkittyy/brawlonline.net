@@ -198,6 +198,8 @@ class Bench:
                 if n:
                     send(it)
                 done[it["key"]] = r = self.play(inst, it, status, 120 if n == 0 else 75)
+                # (The random numbers go on from the stages before it in this game.)
+                r["after"] = [x["x"]["id"] for x in items[:n]]
                 print(name, it["key"], {k: v for k, v in r.items() if k != "random"}, flush=True)
                 if r["why"]:
                     break
@@ -311,18 +313,23 @@ def main() -> int:
                        **{f"{PF}stage/melee/{name}": Path(host).read_bytes() for name, host, _ in x["sets"][it["which"]]}}
 
     def work(n: int, which: str, group: list[dict[str, Any]]) -> None:
-        todo, part = [it for it in group if it["key"] not in results], 0
+        todo, part, missed = [it for it in group if it["key"] not in results], 0, 0
         while todo:
             for it in todo:
                 fill(it)
-            got = bench.session(f"sm-{os.getpid()}-{n}-{which}-{part}", todo)
+            try:
+                got = bench.session(f"sm-{os.getpid()}-{n}-{which}-{part}", todo)
+            except InstanceError as e:   # (Two games at a time can get the same port.)
+                print(which, str(e).splitlines()[0], flush=True)
+                got = {}
             part += 1
             for key, r in got.items():
-                results[key] = {"key": key, **r}
+                results[key] = json.loads(json.dumps({"key": key, **r}))   # (As those of an earlier run are.)
                 with kept.open("a") as f:
                     f.write(json.dumps(results[key]) + "\n")
             todo = [it for it in todo if it["key"] not in got]
-            if not got:
+            missed = 0 if got else missed + 1
+            if missed == 3:
                 raise RuntimeError("the game never started")
 
     # (The places are the same for the three sets of a layout: the stock one's are given to the others.)
@@ -349,6 +356,9 @@ def main() -> int:
                 why.append(f"{x['layout']}: {failed}")
                 continue
             for w in SETS[1:]:
+                if got[w].get("after") != got["stock"].get("after"):
+                    why.append(f"{x['layout']}: {w} played after other stages than stock, play it --again")
+                    continue
                 for what in ("fighter", "random"):
                     if got[w][what] != got["stock"][what]:
                         why.append(f"{x['layout']}: {what} other than stock with {w}")

@@ -28,11 +28,13 @@ pub struct Place {
     pub blind: bool,
     /// The model files, first to last, that are characters to it: it draws random numbers for each that has a body.
     pub cast: Option<(i16, i16)>,
+    /// The model files that go by now and then: it draws random numbers as their animations end.
+    pub passing: &'static [i16],
 }
 
 impl From<usize> for Place {
     fn from(room: usize) -> Place {
-        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None }
+        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None, passing: &[] }
     }
 }
 
@@ -235,7 +237,7 @@ pub struct Match {
     /// Where the skin has an empty model for one of the stock stage, its own goes there ([`Place::blind`]).
     slim: bool,
     waits_for: Option<i16>,
-    /// The skin's characters where the stock stage has none, or others: they stay out.
+    /// The skin's characters where the stock stage has none, or others, and what goes by in another time: they stay out.
     out: Vec<i16>,
     /// The model files of the stock stage whose platforms are drawn as they are: the skin has none for them, or one that
     /// goes another way.
@@ -310,8 +312,10 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
         findings.push(Finding::OtherMoves);
     }
     let is_cast = |i: i16| place.cast.is_some_and(|(first, last)| (first..=last).contains(&i));
-    let out: Vec<i16> = skin.seen.iter().filter(|s| is_cast(s.index) && s.models.draws && stock.at(s.index).is_none_or(|t| t.models.cast != s.models.cast || !s.models.times_as(&t.models))).map(|s| s.index).collect();
-    let mut free: Vec<i16> = stock.seen.iter().filter(|s| !is_cast(s.index) && s.models.draws && !stock.moves(s.index) && skin.at(s.index).is_none_or(|own| !own.models.draws)).map(|s| s.index).collect();
+    let passes = |i: i16| place.passing.contains(&i);
+    let other = |s: &&Seen| stock.at(s.index).is_none_or(|t| (is_cast(s.index) && t.models.cast != s.models.cast) || !s.models.times_as(&t.models));
+    let out: Vec<i16> = skin.seen.iter().filter(|s| (is_cast(s.index) || passes(s.index)) && s.models.draws).filter(other).map(|s| s.index).collect();
+    let mut free: Vec<i16> = stock.seen.iter().filter(|s| !is_cast(s.index) && !passes(s.index) && s.models.draws && !stock.moves(s.index) && skin.at(s.index).is_none_or(|own| !own.models.draws)).map(|s| s.index).collect();
     // (The trainer's place last, as most stages have nothing to see there.)
     let trainer = |s: &Seen| s.index == TRAINER && !s.models.draws && skin.at(TRAINER).is_none_or(|own| !own.models.draws);
     free.extend(stock.seen.iter().filter(|s| trainer(s)).map(|s| s.index));
@@ -701,6 +705,12 @@ mod tests {
         let busy = |looks: &str, frames: u16| [simple(60.0, 20.0, 2, looks), vec![entry(MODEL, 31, moving(looks, "Lfoot1", (0.0, 0.0), frames))]].concat();
         assert_eq!(put(busy("Mine", 60), busy("Stock", 60)), [0i16; 0]);
         assert_eq!(put(busy("Mine", 30), busy("Stock", 60)), [31]);
+        // (What goes by keeps the skin's bones, as long as it takes the stock one's time. Nothing else takes its place.)
+        let by = |skin: Vec<Entry>, stock: Vec<Entry>| compare(&read(skin).outline, &read(stock).outline.small(), Place { passing: &[31], ..MAX_STAGE.into() });
+        assert_eq!(by(busy("Mine", 60), with("Stock", "TopN", true)).out, [31]);
+        assert_eq!(by(with("Mine", "TopN", true), with("Stock", "Lfoot1", true)).out, [0i16; 0]);
+        assert_eq!(by(busy("Mine", 30), busy("Stock", 60)).out, [31]);
+        assert_eq!(by([simple(60.0, 20.0, 2, "Mine"), vec![entry(MODEL, 40, model("Mine", "Lfoot1", (0.0, 0.0), true))]].concat(), busy("Stock", 60)).findings, [Finding::HiddenModels]);
         let (skin, stock) = (read(with("Mine", "Lfoot1", true)), read(with("Stock", "TopN", false)));
         let m = compare(&skin.outline, &stock.outline, Place { cast: Some((31, 67)), ..MAX_STAGE.into() });
         let made = StageFile::read(&fitted(&skin, &stock, &m).0).unwrap().stage;
