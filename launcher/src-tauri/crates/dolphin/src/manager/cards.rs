@@ -24,6 +24,7 @@ use ppo_dolphin_mods::one_card::MOD_CARD_COPY_PREFIX;
 use ppo_dolphin_mods::plus_family::{identify_plus_family_card, plus_family_build, plus_family_plugin_path, PlusFamilyCard, PlusFamilyGame};
 use ppo_dolphin_mods::room_stage::room_stage_fix;
 use ppo_dolphin_mods::stage_substages::substage_fix;
+use ppo_dolphin_mods::subspace_saves::{subspace_before_main, subspace_stores};
 use ppo_dolphin_mods::syringe_boot::syringe_fix;
 use ppo_dolphin_mods::target_stages::{is_target_stage_file, target_stage_fix};
 use ppo_dolphin_mods::types::ModBuild;
@@ -114,6 +115,17 @@ impl DolphinManager {
         .await;
         if let Err(err) = result {
             LOG.error(format!("Could not seed the Brawl save: {}", err.message));
+        }
+    }
+
+    /// Before `game` (ppo-dolphin-mods' `subspace_game`) starts on the netplay NAND: its Subspace files are the mod's one
+    /// save of it, with what the rooms the player hosted got. A failure is logged and changes nothing.
+    pub(crate) async fn subspace_to_main(&self, installation: &LocalDolphinInstallation, game: &str) {
+        let builds = self.state().mod_builds.clone().map(|f| f()).unwrap_or_default();
+        let stores = subspace_stores(&builds, game, installation.user_folder());
+        let nand_root = installation.nand_root().await;
+        if let Err(err) = subspace_before_main(installation.user_folder(), &nand_root, game, stores, |message| LOG.warn(message)).await {
+            LOG.warn(format!("Subspace: {game}'s save stays as it is: {}", err.message));
         }
     }
 

@@ -58,6 +58,11 @@ fn mod_build(build: Value) -> ModsResult<ModBuild> {
 }
 
 impl ModsDolphin for DolphinManager {
+    fn netplay_nand_root(&self) -> BoxFuture<'static, String> {
+        let installation = self.get_installation(DolphinLaunchType::Netplay);
+        async move { installation.nand_root().await }.boxed()
+    }
+
     fn netplay_user_folder(&self) -> String {
         DolphinManager::netplay_user_folder(self)
     }

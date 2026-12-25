@@ -1,5 +1,6 @@
 import type { PublicModRoom } from "@accounts/types";
 import { withoutIpcPrefix } from "@common/disk_space";
+import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import { BRAWL_NTSC_U_DISC } from "@dolphin/brawl_disc";
 import type { GameEntry } from "@dolphin/games/types";
 import type {
@@ -40,6 +41,7 @@ import { usePlay, usePlayDialogs } from "@/lib/dolphin/use_play";
 import { cancelGameDownload, installGame, refreshGames, removeGame, useGames, watchGames } from "@/lib/games/use_games";
 import { settledAccount, useAccount, useIsAdmin } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useHandOff } from "@/lib/social/use_hand_off";
@@ -102,6 +104,7 @@ export const ModsTab = React.memo(function ModsTab() {
   const currentUser = useAccount((store) => store.user);
   const { setActivateOnlineOpen } = usePlayDialogs();
   const play = usePlay();
+  const { game: online, setGame } = useOnlineGame();
   // A P+ room's code typed here is handed to the game as Home's room code box hands it.
   const handOff = useHandOff();
   const { showError, showSuccess } = useToasts();
@@ -426,6 +429,10 @@ export const ModsTab = React.memo(function ModsTab() {
     }
     setError(null);
     if (item.pplus) {
+      // Play starts the game the client is switched to: Project+ first, as its chip on Home does.
+      if (online.id !== PPLUS_ONLINE_GAME) {
+        await setGame(PPLUS_ONLINE_GAME);
+      }
       await play({ offlineOnly: true, bootGame: true });
       return;
     }
