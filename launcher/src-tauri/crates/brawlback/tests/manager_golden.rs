@@ -700,6 +700,8 @@ async fn run_scenario(name: &str, h: &H) {
             let locked = h.host(&other, "brawl", json!({ "name": "vanilla", "password": "secret", "max_players": 4 })).await;
             a.brawlback.watch_rooms(true);
             until(|| a.brawlback.state().rooms.is_some_and(|r| r.len() == 2), "the list", WAIT).await;
+            // The look for an update runs beside the link, and asks about a ticket: the list can be there first.
+            a.brawlback.settled().await;
             h.note("rooms", serde_json::to_value(a.brawlback.state().rooms).unwrap());
             h.note("wrong password", err_text(a.brawlback.join_room(&locked, "wrong").await));
             h.note("gone", err_text(a.brawlback.join_room("no-such-room", "").await));
@@ -772,6 +774,10 @@ async fn run_scenario(name: &str, h: &H) {
             a.brawlback.set_our_search(OurSearch::Searching);
             until(|| a.d.lock().unwrap().logs.iter().any(|l| l.contains("ENOTFOUND")), "the failed look", WAIT).await;
             a.brawlback.settled().await;
+            // The link opens once the failed look is over, in a task of its own: stopped before it is up, the
+            // search has no server to leave, and neither side records one.
+            until(|| a.d.lock().unwrap().states.last().is_some_and(|s| s["connection"] == "online"), "the link", WAIT).await;
+            until(|| h.fake.events().iter().any(|e| e["event"] == "availability"), "the server to know the player is away", WAIT).await;
             h.note("joined", json!(h.fake.events().iter().any(|e| e["event"] == "queue_join")));
             down.store(false, Ordering::SeqCst);
             *now.lock().unwrap() += 16_000.0;
