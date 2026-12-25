@@ -75,6 +75,13 @@ const WHEEL_RUNS_MS = 500;
 const PLAYER_SCROLLS_MS = 1000;
 /** A wheel or trackpad turned up by less than this in all is a finger resting on it. */
 const WHEEL_UP_PX = 12;
+/**
+ * A trackpad's swipe glides on after the fingers left it, still turning the wheel up, less and less. What is left of it
+ * after a click on "Back to bottom" isn't the player scrolling up again: it undid the click (board card 2498). Turns
+ * this close together, none much more than the least before it, are still that glide, for this long at most.
+ */
+const GLIDE_GAP_MS = 150;
+const GLIDE_MS = 2500;
 /** Keys that scroll a list up. */
 const UP_KEYS = new Set(["PageUp", "Home", "ArrowUp", " "]);
 
@@ -257,6 +264,8 @@ const ChatBody = () => {
   const playerUntil = useRef(0);
   /** How far the wheel has turned up, and when it last did. */
   const wheelUp = useRef({ px: 0, at: 0 });
+  /** What is left of a swipe up from before the view was sent to the bottom: its least turn, and when it is over. */
+  const glide = useRef({ least: 0, until: 0 });
   const newest = useNewestGlobalId();
 
   const allLines = useSteadyLines(chat?.lines, ignored);
@@ -382,10 +391,19 @@ const ChatBody = () => {
       wheelUp.current.px = 0;
     } else if (e.deltaY < 0) {
       const now = performance.now();
-      const going = now - wheelUp.current.at < PLAYER_SCROLLS_MS;
-      wheelUp.current = { px: (going ? wheelUp.current.px : 0) - e.deltaY, at: now };
-      if (wheelUp.current.px >= WHEEL_UP_PX) {
-        playerScrolls();
+      const since = now - wheelUp.current.at;
+      const left = glide.current;
+      const turn = -e.deltaY;
+      if (now < left.until && since < GLIDE_GAP_MS && turn <= 2 * left.least + 2) {
+        // (Twice: two turns can come as one while the page is busy.)
+        left.least = Math.min(left.least, turn);
+        wheelUp.current.at = now;
+      } else {
+        left.until = 0;
+        wheelUp.current = { px: (since < PLAYER_SCROLLS_MS ? wheelUp.current.px : 0) + turn, at: now };
+        if (wheelUp.current.px >= WHEEL_UP_PX) {
+          playerScrolls();
+        }
       }
     }
     // Down at the bottom, nothing moves but what new lines move.
@@ -427,6 +445,7 @@ const ChatBody = () => {
     setAtBottom(true);
     playerUntil.current = 0;
     wheelUp.current.px = 0;
+    glide.current = { least: Infinity, until: performance.now() + GLIDE_MS };
     // Nor does it wait for a wheel's scroll still going.
     wheelTo.current = null;
   };

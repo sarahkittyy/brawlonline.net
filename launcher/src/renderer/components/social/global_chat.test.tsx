@@ -492,6 +492,7 @@ describe("GlobalChat", () => {
       fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
       view.scrollTop = 800;
       fireEvent.scroll(view);
+      act(() => void vi.advanceTimersByTime(300));
       fireEvent.wheel(view, { deltaY: -100 });
       view.scrollTop = 700;
       fireEvent.scroll(view);
@@ -518,6 +519,27 @@ describe("GlobalChat", () => {
       act(() => void vi.advanceTimersByTime(1000));
       expect(view.scrollTop).toBe(31 * 40);
       expect(shown()).toBe(false);
+    });
+
+    it("what is left of a swipe up doesn't undo Back to bottom, a new swipe does (board card 2498)", () => {
+      const view = scrolledUp();
+      fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+      let top = 900;
+      const turn = (deltaY: number) => {
+        act(() => void vi.advanceTimersByTime(16));
+        fireEvent.wheel(view, { deltaY });
+        view.scrollTop = top += deltaY;
+        fireEvent.scroll(view);
+      };
+      view.scrollTop = top;
+      fireEvent.scroll(view);
+      [-60, -50, -40, -30, -20, -10, -5, -2].forEach(turn);
+      expect(shown()).toBe(false);
+      act(() => void vi.advanceTimersByTime(400));
+      expect(view.scrollTop).toBe(1200);
+      top = 1000;
+      [-10, -30, -60].forEach(turn);
+      expect(shown()).toBe(true);
     });
 
     it.each([
