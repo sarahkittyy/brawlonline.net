@@ -121,13 +121,14 @@ describe("Home's line", () => {
       "game:pplus",
       "catalog:vbrawl",
     ]);
-    // The launcher's own list (no home in the catalog): Combo Mode before R+.
-    expect(chipItems(items, HOME_DEFAULT).map((i) => i.key)).toEqual([
+    // The launcher's own list (no home in the catalog): Combo Mode and Brawl Minus before R+.
+    expect(chipItems([...items, catalog("brawl-minus")], HOME_DEFAULT).map((i) => i.key)).toEqual([
       "game:pplus",
       "catalog:vbrawl",
       "catalog:rex",
       "catalog:cobalt-x",
       "catalog:combo-mode",
+      "catalog:brawl-minus",
       "catalog:rex-raturdays-te",
     ]);
   });

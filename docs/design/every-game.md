@@ -66,7 +66,8 @@ Windows, Linux and macOS.
 The row wrapped once there were more games than five (mockups run/design/chip-scaling: `wrap.png`; rounds A/B/C,
 then her round 2, d1-d9). Her calls: some games are always featured by default, with their names (pictures alone say
 too little); "+N more" stays; the "+" goes; "+N more" opens Customize, with the order and the boxes; she sets the
-featured list, and it changes without a launcher release; Combo Mode before R+; while the games fit, nothing changes.
+featured list, and it changes without a launcher release; Combo Mode and Brawl Minus before R+; while the games
+fit, nothing changes.
 
 - **The catalog sets the list** (`catalog.json` `home`: `{ "featured": [ids], "more": [ids] }`, `parseCatalogHome`;
   `games.py home --store <dir> --featured pplus,vbrawl,... --more ...`). `featured` are on every player's line by
