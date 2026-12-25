@@ -97,7 +97,7 @@ fn read_file(file: &str) -> Result<Option<(Vec<u8>, SystemTime)>, NodeError> {
         Err(err) if is_missing(&err) => return Ok(None),
         Err(err) => return Err(NodeError::from_io_read_file(&err, file)),
     };
-    let time = fs::metadata(file).and_then(|m| m.modified()).map_err(|err| NodeError::from_io(&err, "stat", file))?;
+    let time = ppo_common::fs_stat::metadata(file).and_then(|m| m.modified()).map_err(|err| NodeError::from_io(&err, "stat", file))?;
     Ok(Some((bytes, time)))
 }
 
@@ -276,6 +276,10 @@ impl<'a> Sync<'a> {
         }
         // Made anew (a damaged save replaced, a new NAND): not the end of the progress.
         if self.is_new(save) && !self.is_new(&current) {
+            return Ok(current);
+        }
+        // A mod's makers' save, with P+'s finished ones: a player who starts with none gets none from it.
+        if current.is_empty() && self.is_unplayed(save) {
             return Ok(current);
         }
         match mark {

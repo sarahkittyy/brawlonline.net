@@ -7,6 +7,7 @@
 pub mod brawl_save;
 pub mod bundled_dolphin;
 pub mod clock;
+pub mod collection;
 pub mod disk_space;
 pub mod download;
 pub mod error;

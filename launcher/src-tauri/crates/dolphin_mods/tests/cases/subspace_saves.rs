@@ -303,3 +303,20 @@ fn a_build_plays_the_save_of_its_mod() {
     assert_eq!(stores.len(), 1);
     assert!(stores[0].replace('\\', "/").ends_with("/Saves/aaaaaaaaaaaaaaaa"));
 }
+
+#[test]
+fn a_makers_save_with_p_plus_finished_ones_adds_none_to_a_player_who_starts_with_none() {
+    let mut r = Rig::new();
+    r.write_main(&[]);
+    r.home("rex", &[]);
+    // The store of the mod's rooms, as its makers ship it.
+    r.write_store("rex", &["TABOO"]);
+    assert_eq!(r.room("rex", "rex"), None);
+    assert!(r.stored("rex").is_empty());
+    r.home("rex", &["rex"]);
+    assert!(r.main().is_empty());
+    // One with progress of the player's still counts, with all there is in it.
+    r.write_store("rex", &["US", "TABOO"]);
+    r.home("rex", &["rex"]);
+    assert_eq!(r.main(), ["US", "TABOO"]);
+}

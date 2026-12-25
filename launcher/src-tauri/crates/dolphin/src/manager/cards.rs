@@ -9,6 +9,7 @@ use ppo_dolphin_base::setup_progress::OnProgress;
 use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
 use ppo_dolphin_games::games::GAMES_FOLDER;
 use ppo_dolphin_install::brawl_save::{brawl_save_dir, ensure_brawl_save, is_usable_brawl_save, list_brawl_save_files, BrawlSaveResult, EnsureBrawlSave};
+use ppo_dolphin_install::collection::keep_collection;
 use ppo_dolphin_install::local_installation::LocalDolphinInstallation;
 use ppo_dolphin_install::paths::{default_plugin_location, default_user_template, PLUGIN_SD_PATH};
 use ppo_dolphin_install::pplus_release::{netplay_save_store, NETPLAY_SAVE_DIR};
@@ -92,7 +93,9 @@ impl DolphinManager {
                 node_path::join(&[&installation.sys_folder(), NETPLAY_SAVE_DIR]),
             ];
             let log = info_log();
-            let result = ensure_brawl_save(EnsureBrawlSave { broken_only, with_unlocks, log: Some(&log), ..EnsureBrawlSave::new(&nand_root, &template_roots) }).await?;
+            // The netplay Dolphin's save is the player's own; the others' only replays and spectated games play on.
+            let empty_collection = installation.user_folder() == self.get_installation(DolphinLaunchType::Netplay).user_folder();
+            let result = ensure_brawl_save(EnsureBrawlSave { broken_only, with_unlocks, empty_collection, log: Some(&log), ..EnsureBrawlSave::new(&nand_root, &template_roots) }).await?;
             let (removed, backup) = match &result {
                 BrawlSaveResult::Present { .. } => (Vec::new(), None),
                 BrawlSaveResult::Seeded { removed, backup, .. } | BrawlSaveResult::NoTemplate { removed, backup, .. } => (removed.clone(), backup.clone()),
@@ -119,11 +122,17 @@ impl DolphinManager {
     }
 
     /// Before `game` (ppo-dolphin-mods' `subspace_game`) starts on the netplay NAND: its Subspace files are the mod's one
-    /// save of it, with what the rooms the player hosted got. A failure is logged and changes nothing.
+    /// save of it, with what the rooms the player hosted got; and its trophies and stickers are the player's own, not what a
+    /// mod's codes wrote. A failure is logged and changes nothing.
     pub(crate) async fn subspace_to_main(&self, installation: &LocalDolphinInstallation, game: &str) {
         let builds = self.state().mod_builds.clone().map(|f| f()).unwrap_or_default();
         let stores = subspace_stores(&builds, game, installation.user_folder());
         let nand_root = installation.nand_root().await;
+        match keep_collection(installation.user_folder(), &nand_root).await {
+            Ok(true) => LOG.warn("Brawl save: the player's own trophies and stickers are back (vBrawl's or Combo Mode's codes had written 99 of each)"),
+            Ok(false) => {}
+            Err(err) => LOG.warn(format!("Brawl save: its trophies and stickers stay as they are: {}", err.message)),
+        }
         if let Err(err) = subspace_before_main(installation.user_folder(), &nand_root, game, stores, |message| LOG.warn(message)).await {
             LOG.warn(format!("Subspace: {game}'s save stays as it is: {}", err.message));
         }

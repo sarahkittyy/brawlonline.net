@@ -612,7 +612,7 @@ impl ModsManager {
                 continue;
             };
             let with_subspace = match &subspace {
-                Some(bytes) if source != own && tokio::fs::metadata(&source).await.is_ok_and(|m| m.is_dir()) => match crate::subspace_saves::with_subspace(&user, &source, bytes.clone()).await {
+                Some(bytes) if source != own && ppo_common::fs_stat::metadata(&source).is_ok_and(|m| m.is_dir()) => match crate::subspace_saves::with_subspace(&user, &source, bytes.clone()).await {
                     Ok(dir) => Some(dir),
                     Err(err) => {
                         LOG.warn(format!("{name}'s room starts without the player's Subspace save: {}", err.message));
