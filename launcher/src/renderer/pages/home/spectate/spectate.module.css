@@ -228,6 +228,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  /* The last letter is drawn a little past its width: not cut there (user_name.module.css). */
+  padding-right: 0.1em;
+  margin-right: -0.1em;
 }
 
 .vs {
@@ -642,12 +646,35 @@
   gap: 6px;
 }
 
-.players[data-stacked] .side {
+/* All on one line: in the cell's middle. Two sides have half the cell each and meet there, so the ranks beside "vs"
+   are in one place down the list; a side longer than its half moves the middle. */
+.players[data-layout="line"] {
+  justify-content: center;
+}
+
+.twoSides[data-layout="line"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+}
+
+.twoSides[data-layout="line"] .side:first-child {
+  justify-self: end;
+}
+
+/* A player's rank, inwards of their name (spectate_view.tsx LiveRankBadge). */
+.rank {
+  --rank-badge-inline-size: 24px;
+
+  display: inline-flex;
+  flex: none;
+}
+
+.players[data-layout="stacked"] .side {
   flex-direction: column;
   align-items: flex-start;
 }
 
-.players[data-stacked] {
+.players[data-layout="stacked"] {
   flex-direction: column;
   align-items: flex-start;
 }
@@ -658,7 +685,7 @@
   flex-shrink: 0;
 }
 
-.players[data-stacked] .player {
+.players[data-layout="stacked"] .player {
   flex-shrink: 1;
   max-width: 100%;
 }
