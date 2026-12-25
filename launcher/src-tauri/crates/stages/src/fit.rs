@@ -65,6 +65,8 @@ pub enum Finding {
 /// One seen model file of a stage.
 pub struct Seen {
     pub index: i16,
+    /// Which entry of the stage's ARC it is (some files have several of one index, and the game takes the first).
+    entry: usize,
     pub models: Models,
 }
 
@@ -111,8 +113,8 @@ impl Outline {
         let textures = |e: &Entry| Some(e).filter(|e| e.kind == TEXTURE).and_then(|e| brres_edit::sizes(&stage.resolve(e)?.unpacked()?));
         let part = |e: &Entry| Part { kind: e.kind, index: e.index, size: size(e), built: 0, is_seen: stage.resolve(e).is_some_and(|real| is_seen(e, real)), textures: textures(e) };
         let mut parts: Vec<Part> = stage.entries.iter().map(part).collect();
-        let are_seen = || stage.entries.iter().zip(&parts).filter(|(_, p)| p.is_seen).map(|(e, _)| e);
-        let one = |e: &Entry| Some(Seen { index: e.index, models: Models::read(&stage.resolve(e)?.unpacked()?)? });
+        let are_seen = || stage.entries.iter().enumerate().zip(&parts).filter(|(_, p)| p.is_seen).map(|(e, _)| e);
+        let one = |(entry, e): (usize, &Entry)| Some(Seen { index: e.index, entry, models: Models::read(&stage.resolve(e)?.unpacked()?)? });
         let seen: Vec<Seen> = are_seen().filter_map(one).collect();
         let mut collisions = collision::read(stage);
         let lines = collisions.at_rest(|b, p| seen.iter().find_map(|s| s.models.place(&b.model, &b.bone, p)));
@@ -125,7 +127,7 @@ impl Outline {
                 collisions.bound.push(b);
             }
         }
-        let broken = are_seen().filter(|e| !e.data.is_empty()).any(|e| e.unpacked().is_none_or(|b| !names_hold(&b)));
+        let broken = are_seen().filter(|(_, e)| !e.data.is_empty()).any(|(_, e)| e.unpacked().is_none_or(|b| !names_hold(&b)));
         for p in parts.iter_mut().filter(|p| p.is_seen) {
             p.built = seen.iter().find(|s| s.index == p.index).map_or(0, |s| s.models.built);
         }
@@ -456,10 +458,10 @@ pub fn fitted(skin: &Read, stock: &Read, by: &Match) -> (Vec<u8>, usize) {
         };
         entries.push(Entry { data, redirect: -1, ..e.clone() });
     }
-    for (e, p) in own.entries.iter().zip(&skin.parts) {
+    for (n, (e, p)) in own.entries.iter().zip(&skin.parts).enumerate() {
         let (Taken::At(index), Some(real)) = (of_skin(p, skin, stock, by), own.resolve(e)) else { continue };
         let mut data = real.data.clone();
-        if let Some(s) = skin.at(e.index).filter(|_| p.is_seen) {
+        if let Some(s) = skin.seen.iter().find(|s| s.entry == n) {
             let bound: Vec<_> = stock.bound().filter(|(_, t)| t.index == index).collect();
             let timed = stock.at(index).filter(|_| by.waits_for == Some(index));
             if let (true, Some(was), Some(theirs)) = (!bound.is_empty() || timed.is_some(), file.model(e.index), stock_file.model(index)) {
@@ -932,6 +934,21 @@ mod tests {
         worse[twice] = 4;
         skin[2].data = worse.into();
         assert!(Read::new(&stage(skin)).unwrap().outline.broken);
+    }
+
+    #[test]
+    fn several_models_of_one_index_keep_their_own_names() {
+        // (Brawl Minus's Yoshi's Story 64 has two of index 0 and of index 1.)
+        let mut skin = simple(60.0, 20.0, 2, "Mine");
+        // The skin's looks have the platform's name too, so they lose it; behind them an empty model of the same index.
+        skin[2].data = model("StgPlat", "PlatM", (0.0, 0.0), true).into();
+        let small = entry(MODEL, 1, b"bres\0\0\0\0\0\0\0\x20".iter().copied().chain([0; 0x14]).collect());
+        skin.insert(3, small.clone());
+        let out = made(skin, simple(60.0, 20.0, 2, "Stock"));
+        let of: Vec<_> = out.entries.iter().filter(|e| (e.kind, e.index) == (MODEL, 1)).collect();
+        assert_eq!(of.len(), 2);
+        assert!(!Models::read(&of[0].unpacked().unwrap()).unwrap().has_bone("StgPlat", "PlatM"));
+        assert!(of[1].data == small.data);
     }
 
     #[test]

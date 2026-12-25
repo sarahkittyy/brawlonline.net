@@ -44,6 +44,7 @@ from ppharness.recomp import RecompInstance, game_output
 from test_online_game import ROOT, _boot, _both, _peer_shown, online_set, ppom  # noqa: E402
 from test_online_unranked import _backend, _make_backend, _search_unranked  # noqa: E402
 from test_skin_online import SKIN_SOURCE, _play_setup, pick_slot, tag_path  # noqa: E402
+import mod_adapt  # noqa: E402
 import fat32  # noqa: E402  (tools/sdcard)
 import patch_sd  # noqa: E402  (tools/sdcard, on the path from test_online_game)
 
@@ -430,7 +431,9 @@ def test_an_own_song_on_a_mod(dolphin: Callable[..., DolphinInstance], gpu_backe
             B.step(c, 60)
         B.wait_scene(c, [B.Scene.CSS], 60 * 20)
     B.step(c, 60)
-    B.start_match_local(c, {0: "mario", 1: "mario"}, stage="final_destination", stocks=3, minutes=3, force_rules=True)
+    # (vBrawl has 3 stocks whatever the rules say, Brawl Minus 4.)
+    stocks = mod_adapt.stocks()
+    B.start_match_local(c, {0: "mario", 1: "mario"}, stage="final_destination", stocks=stocks, minutes=3, force_rules=True)
     B.step(c, 240)
     in_match = listen()
     c.screenshot(str(tmp_path / "match.png"))

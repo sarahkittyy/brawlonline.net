@@ -368,7 +368,7 @@ followed by the queue. Leaving the Music tab or picking another game stops the s
 | REX | yes | yes | yes |
 | REX Raturdays | only 23 of the 234 lists its stages name exist | yes | yes |
 | Combo Mode | yes (91 lists, under `rsbe/`) | expected, not checked | not checked |
-| Brawl Minus | yes (81 lists) | expected: a changed version of P+'s code | not checked |
+| Brawl Minus | yes (81 lists) | yes (heard in the menu and a match, and online by its owner alone) | not checked |
 | vBrawl | yes | yes, through our plugin (below) | no |
 | Brawl from the disc, other mods | no lists | no | no |
 

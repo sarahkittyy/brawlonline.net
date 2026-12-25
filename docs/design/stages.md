@@ -1,7 +1,7 @@
 # Stages tab: stage skins on a game's stages
 
 Status: built 2026-12-23 as the Skins page's Stages tab (board card 2408). Project+ first; since 2026-12-24
-every Brawl build whose card has stage lists (vBrawl, Cobalt X, REX, Raturdays, Combo Mode; bug report #1032), in
+every Brawl build whose card has stage lists (vBrawl, Cobalt X, REX, Raturdays, Combo Mode; bug report #1032) and Brawl Minus, in
 Dolphin and in EmissaryRecomp. The files reach the game with the skins, in the same SD card overlay (`skins-library.md` §7.1).
 
 Code: `launcher/src-tauri/crates/stages` (reading, checks, repairs, library, endpoints), `app/src/{stages_tab,skin_cards}.rs`,
@@ -48,6 +48,10 @@ rules were found by playing Project+'s, and other code can look at what a skin c
 - Not proven, by playing: vBrawl's Mario Bros., Norfair and Port Town, and in REX Port Town, Emerald Coast, and the codes of
   `PACMAZE_L_MARIOBROS` and `PACMAZE_START_QBERT`. Not possible to play: both builds' Castle Siege, vBrawl's Mushroomy Kingdom,
   Cobalt X's `NORFAIR_DEPTHS_Z_SV`.
+- Brawl Minus 5.1.5: 31 codes of its own are proven. Out by playing: Port Town, Fawful's R stage, the R stages of Donkey
+  Kong, Delfino, Mario Bros., New Pork City, Stadium 2, Norfair and Smashville, and the code that Yoshi's Story 64 shares
+  with Fourside, Fountain of Dreams, Hyrule 64, Kongo Jungle, Metal Cavern, Mushroom Kingdom, Subcon, Saffron and Trophy.
+  Not possible to play: both Castle Sieges, Dream Land and Green Greens, Yoshi's Story.
 - A new version of a build with other code in a stage makes that stage offline only, until it is proven.
 - Villagers (`Code::cast`) draw by lot what they do as an animation ends, so one with other animation times stays out.
 

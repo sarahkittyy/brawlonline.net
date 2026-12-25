@@ -97,13 +97,26 @@ loop's function (`0x80016F8C`), which the recomp only stops at when it interpret
 Project+'s codes patch the function, so it was interpreted there; Minus's do not. The recomp now always
 interprets it for the core (`brawl_online_core.cpp`, `Start`). **Minus needs a recomp release with this.**
 
-## 7. Not done
+## 7. The player's own skins, stages and music
+
+Tried 2026-12-25 in Dolphin, each online with one player who has it: only the owner sees or hears it, 0 mismatched frames.
+
+- **Music**: everything the tab does, on Minus's 81 lists. The card has 774 MB free, so there is room.
+- **Skins** take the place of one of Minus's costumes, as in every mod. Of 41 Project+ costumes tried, one a fighter, 33
+  can be on online. Offline only: Lucario, Samus, Pikachu, Ivysaur, Game & Watch, Wario-Man and Roy, whose skeletons are
+  Minus's own. Roy and Mewtwo have no switch (`missing_from`), though Mewtwo's skeleton is Project+'s. R.O.B.'s was too large.
+- **Stage skins** are the weak one. Those made for Project+ mostly don't fit: Minus's Battlefield, Final Destination,
+  Stadium 2, Smashville, Fountain of Dreams, WarioWare and Spear Pillar have other ground. Dream Land and Yoshi's Story
+  do fit, and their code isn't proven (`stages.md` §1.1), so those are offline only.
+- Install's Verified mark is about Project+, whichever game is picked.
+
+## 8. Not done
 
 - Nobody has played it by hand online yet: everything below is the harness's.
 - The recomp fix is in its repository but not in a release.
 - `0x5D` (Princess Peach's Castle) is refused by the table; its place on the stage select stays visible.
 
-## 8. What was tested
+## 9. What was tested
 
 On the launcher's own copy of the card (Syringe added), 2026-12-24:
 

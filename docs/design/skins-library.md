@@ -441,6 +441,7 @@ started with a list, `[Core] WiiSDCardList`:
   | REX | 8,192 MB | 181 MB |
   | Raturdays | 5,376 MB | 7 MB |
   | vBrawl | 670 MB | 7 MB |
+  | Brawl Minus | 2,048 MB | 774 MB |
   | P+TMM training pack | 2,000 MB | 46 MB |
 
   So Play's overlays show the game a card up to 1 GB larger (`card_overlay.rs GROW_BYTES`, `write_play_overlay`;
@@ -486,7 +487,8 @@ file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
 - The number offered first is the one in the mod's own file name, else the first that can go online.
 - A costume another skin replaces in that game is shown with that skin's name and can't be picked.
 - A game without the fighter has no switch for the skin (`fighters.rs missing_from`): Brawl, whose three Pokémon are
-  the Pokémon Trainer's and which has no Roy, Mewtwo or Knuckles, and Combo Mode, which has no Roy.
+  the Pokémon Trainer's and which has no Roy, Mewtwo or Knuckles, Combo Mode, which has no Roy, and
+  Brawl Minus, whose Roy and Mewtwo are fighters of its own.
 - Only the 42 fighters of Project+ are known (not the newcomers of Cobalt and REX), and only the games
   the launcher downloaded (`<netplay>/games/<id>/sd.raw`), not a card the player added.
 - The pictures (CSS, HUD) stay the replaced costume's.
@@ -670,7 +672,7 @@ in whichever slot it has it there. A player without it sees the stock costume, a
   `cargo test -p skin_check` and `-p ppo-mod-pack`.
 - `harness/tests/test_skin_online.py` (slow, in game): an own skin in a Direct and an Unranked game
   (§10.5); a switch from Project+ to Cobalt with skins in both; the card left as it is
-  with a skin on; vBrawl alone with a skin in a costume's place; a replay of a game played in a skin. `test_skins_shared.py`: players who have the same
+  with a skin on; vBrawl alone with a skin in a costume's place; `test_skin_on_a_mod.py`: the same online, on any mod; a replay of a game played in a skin. `test_skins_shared.py`: players who have the same
   skin on (§8.1), in Unranked, a room, Ranked and 2v2, and a room's watcher. `test_skin_big_online.py`: the largest skins (§11.1).
 - `pages/skins/skins_page.test.tsx` (vitest) covers:
   - the list, and which skins' pictures are asked for

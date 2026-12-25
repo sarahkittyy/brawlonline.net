@@ -136,6 +136,9 @@ Look at every one of these with a screenshot, in 4:3 and 16:9. Nearly all are nu
       (`test_online_slot_colours.py`).
 - [ ] The stars for games won in a room.
 - [ ] Skins, the Stages tab and the Music tab: which of the mod's slots, stages and songs they may change.
+      `test_skin_on_a_mod.py`, and the `on_a_mod` tests of `test_stages.py` and `test_music.py`, all without
+      `PPHARNESS_GAMES_FILE` (they play on Battlefield and Final Destination). Stage skins play online only on
+      code that is proven (`stages.md` §1.1).
 
 A new drawn feature in the plugin gets a line here, with the test that shows it on a mod.
 

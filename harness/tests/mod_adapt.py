@@ -54,6 +54,12 @@ def _game() -> dict:
     return next((g for g in games if g["folder"] == MOD_FOLDER), {})
 
 
+def stocks() -> int:
+    """The stocks of the build's own rules (P+: 4)."""
+    unranked = (_game().get("rulesets") or {}).get("unranked") or {}
+    return (unranked.get("rules") or {}).get("stocks", 4)
+
+
 def layout() -> dict:
     """The build's `layout` in mm's games table: where its screens differ from P+'s (empty: P+)."""
     return dict(_game().get("layout") or {}) if active() else {}
