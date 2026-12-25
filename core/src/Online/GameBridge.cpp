@@ -3474,11 +3474,11 @@ void LogBuildProfile(const Core::CPUThreadGuard& guard, const Located& located)
     return;
   const u32 word = R32(guard, located.build + BUILD_PROFILE);
   static constexpr std::array<const char*, 4> STAGES = {"none known", "P+'s older design",
-                                                        "P+ v3.2's", "?"};
+                                                        "P+ v3.2's", "Project M's"};
   static constexpr std::array<const char*, 4> ALTS = {"none", "P+'s", "hidden alt sets", "?"};
   std::string missing;
   for (const auto& [bit, what] : {std::pair<u32, const char*>{0x100, "the character slot table"},
-                                  {0x200, "a stage select of P+'s"},
+                                  {0x200, "a stage select it knows"},
                                   {0x400, "the File Patch Code's folder"},
                                   {0x800, "a plugin with this kind of build's code (a test build of "
                                           "PPOnline.rel without one of its switches)"}})

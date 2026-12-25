@@ -372,7 +372,7 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
     if size >= 0x4C:
         # The build's profile (game-code build.h Build::profileWord).
         word = struct.unpack(">I", c.read_mem(b.addr + off + 0x48, 4))[0]
-        out["profile"] = {"stage_design": ("none", "pplus-old", "pplus", "?")[word & 3],
+        out["profile"] = {"stage_design": ("none", "pplus-old", "pplus", "project-m")[word & 3],
                           "alt_costumes": ("none", "pplus", "hidden-sets", "?")[(word >> 2) & 3],
                           "code_menu": bool(word & 0x10), "stage_alternates": bool(word & 0x20),
                           "card_folder": bool(word & 0x40), "slot_table": bool(word & 0x80),
