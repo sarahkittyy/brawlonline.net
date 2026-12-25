@@ -75,8 +75,15 @@ Look at every one of these with a screenshot, in 4:3 and 16:9. Nearly all are nu
 **Character select**
 - [ ] Our bar: status line, own code, room lines (`cssBar`, `cssText`). **[bug]** Lines hidden behind a
       taller grid on Cobalt, white text on vBrawl's white art (`b949ada14`).
-- [ ] Room buttons (RULES, PUBLIC, SIT OUT, FFA) are drawn: some mods lack Brawl's online art
-      (`a19039a1c`).
+- [ ] **The room bar with its icon buttons** (RULES, FFA / TEAMS, the room's lock, SIT OUT) and the tags at
+      its side: the places, the accent and the tags' colours are a row in `room_bar.cpp` `LOOKS`, chosen
+      by `lookOf`. A mod nobody gave a row has P+'s teal. Look at each button under the hand, at TEAMS
+      and at FRIENDS (`test_rooms_ui.py::test_room_bar`, it runs on any mod). Some mods lack Brawl's
+      online art (`a19039a1c`).
+- [ ] **Ranked's rating and rank badge** beside the status line: the plate behind the number has the mod's
+      own bar colours (`room_bar.cpp` `PLATE_INK`). **[bug]** Minus had P+'s teal plate on a dark bar.
+      `test_rank_badge.py`. **A player without a rank has no badge**, and new test accounts have none, so
+      pictures from the other Ranked tests never show it.
 - [ ] **Room card name tags, the pencil and the sit-out spot** (`cardPlates`), the state boxes (Open,
       Closed, Choosing, Ready). **[bug]** Clicking Cobalt's pencil sat the player out; REX had no state
       boxes (`712fa9815`).
@@ -102,6 +109,10 @@ Look at every one of these with a screenshot, in 4:3 and 16:9. Nearly all are nu
       own characters. **[bug]** Cobalt's added characters had none (`048cf9978`).
 - [ ] **[bug]** The portraits need the mod's `sc_selcharacter.pac` unpacked in memory. Minus's is 5.6 MB
       (P+'s 2.4 MB) and did not fit, so no portraits showed and nothing said why.
+- [ ] **Each player's rank badge** on those portraits, over the plate's pencil: P+'s cards have the pencil
+      at the left end, Brawl's own at the right (`sss_portraits.cpp` `badgeAt`, by `cardPlates`).
+      **[bug]** Minus's had P+'s place, partly on the controller's icon.
+      `test_ranked_sss_portraits.py::test_ranked_stage_select_rank_badges`, both players ranked.
 - [ ] The (X) STRIKE hint (`sssHint`) if the mod has no legend of its own.
 - [ ] Strikes are drawn, the legal page is right, no player strip over it.
 - [ ] The room's stage switch: P+'s page or Brawl's own? They order the tiles differently and have other
@@ -117,6 +128,16 @@ Look at every one of these with a screenshot, in 4:3 and 16:9. Nearly all are nu
       handicap: ours was 0, so online had no buffer where offline has 10 frames, with every sync test
       green. Search the codeset for reads of `gmSelCharData` (`0x805A00E0` +0x10) and of the set rule.
 - [ ] Names under damage, tags over fighters, pause and quit, results.
+
+**Newer than the first mods.** Each came after the mods we had then, and is easy to forget on a new one:
+- [ ] Quick chat on the character select (`test_quick_chat.py`).
+- [ ] The RANDOM filter, on the mod's own grid (`test_random_filter_view.py`).
+- [ ] The name tag list and tags over the fighters (`test_name_tags.py`), slot colours
+      (`test_online_slot_colours.py`).
+- [ ] The stars for games won in a room.
+- [ ] Skins, the Stages tab and the Music tab: which of the mod's slots, stages and songs they may change.
+
+A new drawn feature in the plugin gets a line here, with the test that shows it on a mod.
 
 ## 4. Characters
 
@@ -213,8 +234,9 @@ See `docs/design/brawl-minus.md` for the first one.
 5. Tests written for P+ may have P+'s stages, strike marks or rating in them. Before calling a failure the
    mod's, run the same test on P+ and see whether the expected value is P+'s own data
    (`harness/tests/mod_adapt.py`).
-6. A skipped test is not a passed one. "Video backend not usable here" also means the game did not
-   boot: Minus with a cut `sy_core.rel` gave exactly that.
+6. A skipped test is not a passed one. The Ranked tests skip a mod unless the file says otherwise
+   (`pplus_only`), which hid that nobody had seen the rank badges on Minus. "Video backend not usable
+   here" also means the game did not boot: Minus with a cut `sy_core.rel` gave exactly that.
 7. Brawl plays a sudden death when a time-out finds equal stocks; P+ decides it by damage. Online our core
    decides it for every build, but offline tools (`gprb_sweep.py`) stop there on a build without P+'s code.
 8. After a fix, run the suite on the **other** mods too. Combo Mode's card fix broke Cobalt's

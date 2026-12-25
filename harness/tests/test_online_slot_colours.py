@@ -24,6 +24,7 @@ from ppharness.backend import OnlineBackend
 from ppharness.client import PadInput
 from ppharness.instance import DolphinInstance
 
+import mod_adapt
 from test_online_alt_costumes import _running
 from test_online_game import Game, _boot, _confirmed_checksums, _connected_direct, backend  # noqa: F401 (fixture)
 from test_rooms_game import ART, create_room, hand, hand_to, pick, room_view, until_view
@@ -38,7 +39,10 @@ PLAYER_BOX = (-26.0, -20.0)  # the online CSS's local panel's player box (hand c
 
 
 def _line(g: Game, port: int) -> int:
-    return g.c.read_u32(SLOT_COLOUR_LINES + 4 * port)
+    line = g.c.read_u32(SLOT_COLOUR_LINES + 4 * port)
+    if not line and mod_adapt.active():
+        pytest.skip("the build has no Code Menu, so no slot colours (Brawl Minus)")
+    return line
 
 
 def lines(g: Game) -> list[int]:

@@ -80,6 +80,9 @@ is allowed, as P+'s is.
 
 - **The name plate** is Brawl's own, the pencil at its right end (`layout.cardPlates`): with P+'s numbers an A
   on the pencil sat the player out.
+- **Rank badges.** On Ranked's stage select they sit over that pencil, as on Cobalt (`sss_portraits.cpp`
+  `badgeAt`). On the character select the rating's plate is dark with white numbers, as Minus's bar is, and
+  the room bar's accent is the READY TO FIGHT band's purple (`room_bar.cpp` `LOOKS`, `PLATE_INK`).
 
 Looked at and left alone:
 

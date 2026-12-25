@@ -54,6 +54,11 @@ def _game() -> dict:
     return next((g for g in games if g["folder"] == MOD_FOLDER), {})
 
 
+def layout() -> dict:
+    """The build's `layout` in mm's games table: where its screens differ from P+'s (empty: P+)."""
+    return dict(_game().get("layout") or {}) if active() else {}
+
+
 def game_modes() -> list[str]:
     """The modes this build's entry of mm's games table lists (none listed: mm's defaults, which
     are Direct, Unranked and rooms for a mod; P+ plays every mode)."""

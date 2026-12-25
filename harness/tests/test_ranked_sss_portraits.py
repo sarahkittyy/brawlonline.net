@@ -21,6 +21,7 @@ from typing import Any, Callable
 
 import pytest
 
+import mod_adapt
 from ppharness import paths as ppharness_paths
 from ppharness import brawl as B
 from ppharness.instance import DolphinInstance
@@ -29,7 +30,10 @@ from test_online_game import CMD_GET_MATCH_STATE, PLUGIN, Game, _boot, _both, _p
 from test_online_ranked import (SSS, STARTERS, _both_on, _paired, _search_ranked, _to_ranked_css,
                                 _wait, _wait_view, backend)  # noqa: F401
 
-pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu, pytest.mark.pplus_only("Ranked")]
+MOD_RANKED = mod_adapt.active() and "ranked" in mod_adapt.game_modes()
+GAME = mod_adapt.game_id() if MOD_RANKED else ""   # ratings.game: the build's own Ranked
+pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu,
+              *([] if MOD_RANKED else [pytest.mark.pplus_only("Ranked")])]
 
 # g_sssPortraits: shown, loads, failed, made, deleted, freed (u32s), texNo[2] (u16), port[2], state,
 # remake (u8), pos[2][3], scale (floats), plateFrame, objs (u32).
@@ -284,7 +288,7 @@ def test_ranked_stage_select_rank_badges(backend, dolphin: Callable[..., Dolphin
     ua, ub = backend.create_user("rsba", "RSBA"), backend.create_user("rsbb", "RSBB")
     for u, rating, rank in ((ua, 1383, 7), (ub, 1460, 9)):   # Gold 2, Platinum 3 (ratings.rank)
         backend.query(f"INSERT INTO ratings (uid, game, rating, sets_played, wins, losses, rank, rd) "
-                      f"VALUES ('{u.uid}', '', {rating}, 12, 8, 4, {rank}, 80)")
+                      f"VALUES ('{u.uid}', '{GAME}', {rating}, 12, 8, 4, {rank}, 80)")
     a = _boot(dolphin, "rsb-a", backend, ua, gpu_backend, test, "gameplay",
               dolphin_ini={"Online": {"RankedOpponent": "Full"}})
     b = _boot(dolphin, "rsb-b", backend, ub, gpu_backend, test, "gameplay",
