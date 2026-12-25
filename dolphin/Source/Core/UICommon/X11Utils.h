@@ -21,6 +21,11 @@ namespace X11Utils
 {
 bool ToggleFullscreen(Display* dpy, Window win);
 
+// Keeps the X server's own screen blanking and monitor power saving (DPMS) from starting, until
+// called with false. Without a desktop environment these are what turns the monitors off, and no
+// D-Bus service holds them back.
+void InhibitScreenSaver(bool inhibit);
+
 #ifdef HAVE_XRANDR
 class XRRConfiguration
 {

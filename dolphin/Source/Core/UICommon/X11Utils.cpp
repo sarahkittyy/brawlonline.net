@@ -3,15 +3,20 @@
 
 #include "UICommon/X11Utils.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <thread>
 
 #include <fmt/format.h>
 
 #include "Common/Contains.h"
+#include "Common/Event.h"
 #include "Common/Logging/Log.h"
+#include "Common/Thread.h"
 #include "Core/Config/MainSettings.h"
 
 extern char** environ;
@@ -38,6 +43,66 @@ bool ToggleFullscreen(Display* dpy, Window win)
   }
 
   return true;
+}
+
+namespace
+{
+// Restarts the X server's idle timers again and again. Controllers are not input to the X server,
+// so without this a player who only touches a controller is idle to it. XResetScreenSaver is part
+// of the core protocol and restarts the DPMS timers too; XScreenSaverSuspend would need libXss,
+// which not every system has.
+class IdleTimerReset
+{
+public:
+  IdleTimerReset() : m_thread(&IdleTimerReset::Run, this) {}
+  ~IdleTimerReset()
+  {
+    m_stop.Set();
+    m_thread.join();
+  }
+
+private:
+  // Shorter than any timeout a player would set.
+  static constexpr std::chrono::seconds INTERVAL{20};
+
+  void Run()
+  {
+    Common::SetCurrentThreadName("X11 keep-awake");
+
+    // A connection of its own: Xlib connections are not shared between threads here.
+    Display* const dpy = XOpenDisplay(nullptr);
+    if (!dpy)
+    {
+      WARN_LOG_FMT(VIDEO, "Screen saver: no X display, its idle timer is not held back");
+      return;
+    }
+
+    int timeout = 0, interval = 0, prefer_blanking = 0, allow_exposures = 0;
+    XGetScreenSaver(dpy, &timeout, &interval, &prefer_blanking, &allow_exposures);
+    NOTICE_LOG_FMT(VIDEO, "Screen saver: holding back the X server's idle timer (blanks after {} s)",
+                   timeout);
+    do
+    {
+      XResetScreenSaver(dpy);
+      XSync(dpy, False);
+    } while (!m_stop.WaitFor(INTERVAL));
+
+    XCloseDisplay(dpy);
+  }
+
+  Common::Event m_stop;
+  // Last, so that it starts after the event exists.
+  std::thread m_thread;
+};
+}  // namespace
+
+void InhibitScreenSaver(bool inhibit)
+{
+  static std::unique_ptr<IdleTimerReset> s_idle_timer_reset;
+  if (!inhibit)
+    s_idle_timer_reset.reset();
+  else if (!s_idle_timer_reset)
+    s_idle_timer_reset = std::make_unique<IdleTimerReset>();
 }
 
 #ifdef HAVE_XRANDR

@@ -57,6 +57,11 @@
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #endif
 
+#ifdef HAVE_X11
+// Last: Xlib defines macros with common names.
+#include "UICommon/X11Utils.h"
+#endif
+
 namespace UICommon
 {
 static Config::ConfigChangedCallbackID s_config_changed_callback_id;
@@ -506,6 +511,11 @@ void InhibitScreenSaver(bool inhibit)
 
 #ifdef HAVE_QTDBUS
   DBusUtils::InhibitScreenSaver(inhibit);
+#endif
+
+#ifdef HAVE_X11
+  // Also when a D-Bus service answered: a portal can accept the request and hold nothing back.
+  X11Utils::InhibitScreenSaver(inhibit);
 #endif
 
 #ifdef _WIN32
