@@ -769,14 +769,14 @@ const LiveFlag = ({ player }: { player: LivePlayer }) =>
     <Flag code={player.country} height={12} title={countryName(player.country)} className={styles.flag} />
   ) : null;
 
-/** A live player's rank in the game's ladder (bug report #1044); first of what shows of them, so the left players' ranks
- * line up down the list; the dotted outline while placing or unranked. None from a server that doesn't say. */
+/** A live player's rank in the game's ladder, before their character (bug report #1044); nothing while placing or
+ * unranked. */
 const LiveRankBadge = ({ player }: { player: LivePlayer }) =>
-  player.rank === undefined ? null : (
+  player.rank ? (
     <span className={styles.rank} data-testid="live-rank" {...OWN_TOOLTIP}>
-      <RankBadge rank={player.rank} size="inline" outlineWhenNone={true} />
+      <RankBadge rank={player.rank} size="inline" />
     </span>
-  );
+  ) : null;
 
 /**
  * Who plays, in one of three shapes only (Sarah's board): all on one line; the first side on one line and "vs" with
@@ -787,7 +787,7 @@ const SidesCell = ({ sides, game }: { sides: LivePlayer[][]; game: LiveGameEntry
   const ref = useRef<HTMLDivElement>(null);
   const [stacked, setStacked] = useState(false);
   const who = sides
-    .map((side) => side.map((p) => `${p.uid}:${p.displayName}:${p.country}:${p.rank === undefined}`).join("&"))
+    .map((side) => side.map((p) => `${p.uid}:${p.displayName}:${p.country}:${!!p.rank}`).join("&"))
     .join("|");
   useLayoutEffect(() => {
     const el = ref.current;

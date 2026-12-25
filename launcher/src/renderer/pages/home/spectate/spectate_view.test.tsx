@@ -911,7 +911,7 @@ describe("SpectateView", () => {
     expect(flags).toEqual(["Japan"]);
   });
 
-  it("shows each player's rank before their name, dotted without one, and none from a server that sends none (bug report #1044)", () => {
+  it("shows each player's rank before their name, and nothing for one without a rank (bug report #1044)", () => {
     const ranked: LiveGameEntry = {
       ...games[0],
       players: [
@@ -928,7 +928,7 @@ describe("SpectateView", () => {
       unmount();
       return result;
     };
-    expect(shown(ranked)).toEqual(["diamond", "ann", "none", "bob"]);
+    expect(shown(ranked)).toEqual(["diamond", "ann", "bob"]);
     expect(shown(games[0])).toEqual(["ann", "bob"]);
   });
 
