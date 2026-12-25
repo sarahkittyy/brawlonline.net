@@ -646,22 +646,7 @@
   gap: 6px;
 }
 
-/* All on one line: in the cell's middle. Two sides have half the cell each and meet there, so the ranks beside "vs"
-   are in one place down the list; a side longer than its half moves the middle. */
-.players[data-layout="line"] {
-  justify-content: center;
-}
-
-.twoSides[data-layout="line"] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(max-content, 1fr));
-}
-
-.twoSides[data-layout="line"] .side:first-child {
-  justify-self: end;
-}
-
-/* A player's rank, inwards of their name (spectate_view.tsx LiveRankBadge). */
+/* A player's rank, before their character (spectate_view.tsx LiveRankBadge). */
 .rank {
   --rank-badge-inline-size: 24px;
 
@@ -669,12 +654,12 @@
   flex: none;
 }
 
-.players[data-layout="stacked"] .side {
+.players[data-stacked] .side {
   flex-direction: column;
   align-items: flex-start;
 }
 
-.players[data-layout="stacked"] {
+.players[data-stacked] {
   flex-direction: column;
   align-items: flex-start;
 }
@@ -685,7 +670,7 @@
   flex-shrink: 0;
 }
 
-.players[data-layout="stacked"] .player {
+.players[data-stacked] .player {
   flex-shrink: 1;
   max-width: 100%;
 }

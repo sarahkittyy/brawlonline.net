@@ -911,7 +911,7 @@ describe("SpectateView", () => {
     expect(flags).toEqual(["Japan"]);
   });
 
-  it("shows the players' ranks in the list, beside vs on one line and after each name when it wraps (bug report #1044)", () => {
+  it("shows each player's rank before their name, dotted without one, and none from a server that sends none (bug report #1044)", () => {
     const ranked: LiveGameEntry = {
       ...games[0],
       players: [
@@ -919,45 +919,17 @@ describe("SpectateView", () => {
         { ...games[0].players[1], rank: null },
       ],
     };
-    // jsdom lays nothing out: each side is 100 px wide, in a cell of `room`.
-    let room = 300;
-    const scroll = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(100);
-    const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => room);
-    try {
-      const shown = (entry: LiveGameEntry) => {
-        const { container, unmount } = view({ kind: "ready", games: [entry] });
-        const cell = container.querySelector<HTMLElement>('[data-testid="live-players"]')!;
-        const sides = Array.from(cell.children).map((side) =>
-          Array.from(side.querySelectorAll("[data-tier], [class*=name]")).map(
-            (e) => (e as HTMLElement).dataset.tier ?? e.textContent,
-          ),
-        );
-        const result = { layout: cell.dataset.layout, sides };
-        unmount();
-        return result;
-      };
-      expect(shown(ranked)).toEqual({
-        layout: "line",
-        sides: [
-          ["ann", "diamond"],
-          ["none", "bob"],
-        ],
-      });
-      const alike = [
-        ["ann", "diamond"],
-        ["bob", "none"],
-      ];
-      room = 150;
-      expect(shown(ranked)).toEqual({ layout: undefined, sides: alike });
-      room = 80;
-      expect(shown(ranked)).toEqual({ layout: "stacked", sides: alike });
-      // A server that sends no ranks: no badges.
-      room = 300;
-      expect(shown(games[0])).toEqual({ layout: "line", sides: [["ann"], ["bob"]] });
-    } finally {
-      scroll.mockRestore();
-      client.mockRestore();
-    }
+    const shown = (entry: LiveGameEntry) => {
+      const { container, unmount } = view({ kind: "ready", games: [entry] });
+      const parts = container.querySelectorAll<HTMLElement>(
+        '[data-testid="live-players"] [data-tier], [data-testid="live-players"] [class*=name]',
+      );
+      const result = Array.from(parts).map((e) => e.dataset.tier ?? e.textContent);
+      unmount();
+      return result;
+    };
+    expect(shown(ranked)).toEqual(["diamond", "ann", "none", "bob"]);
+    expect(shown(games[0])).toEqual(["ann", "bob"]);
   });
 
   it("counts the game's time and the set's score", () => {

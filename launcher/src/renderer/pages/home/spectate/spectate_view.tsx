@@ -769,8 +769,8 @@ const LiveFlag = ({ player }: { player: LivePlayer }) =>
     <Flag code={player.country} height={12} title={countryName(player.country)} className={styles.flag} />
   ) : null;
 
-/** A live player's rank in the game's ladder (bug report #1044); the dotted outline while placing or unranked, so the
- * badges line up down the list. None from a server that doesn't say. */
+/** A live player's rank in the game's ladder (bug report #1044); first of what shows of them, so the left players' ranks
+ * line up down the list; the dotted outline while placing or unranked. None from a server that doesn't say. */
 const LiveRankBadge = ({ player }: { player: LivePlayer }) =>
   player.rank === undefined ? null : (
     <span className={styles.rank} data-testid="live-rank" {...OWN_TOOLTIP}>
@@ -778,22 +778,14 @@ const LiveRankBadge = ({ player }: { player: LivePlayer }) =>
     </span>
   );
 
-/** How a row's sides are laid out (SidesCell): `line`, all on one line; `stacked`, a line for each player. */
-type SidesLayout = "line" | "stacked" | undefined;
-
 /**
  * Who plays, in one of three shapes only (Sarah's board): all on one line; the first side on one line and "vs" with
  * the second side on the next; or, when a side doesn't fit on a line, each player on a line of their own ("vs" before
- * the second side's first). Never a side half wrapped beside one that isn't: the row measures its sides.
- *
- * On one line the players are in the cell's middle. Two sides meet there with the second mirrored, [character] [name]
- * [rank] vs [rank] [name] [character], so the ranks are in one place down the list (bug report #1044). In the other
- * shapes, and with three sides or more, every player reads alike.
+ * the second side's first). Never a side half wrapped beside one that isn't: the row measures its widest side.
  */
 const SidesCell = ({ sides, game }: { sides: LivePlayer[][]; game: LiveGameEntry }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState<SidesLayout>();
-  const two = sides.length === 2;
+  const [stacked, setStacked] = useState(false);
   const who = sides
     .map((side) => side.map((p) => `${p.uid}:${p.displayName}:${p.country}:${p.rank === undefined}`).join("&"))
     .join("|");
@@ -803,17 +795,14 @@ const SidesCell = ({ sides, game }: { sides: LivePlayer[][]; game: LiveGameEntry
       return;
     }
     const check = () => {
-      // Each side laid out on one line for a moment, measured, before paint. (Mirroring doesn't change a side's width.)
-      const was = el.dataset.layout;
-      delete el.dataset.layout;
-      const widths = Array.from(el.children).map((c) => (c as HTMLElement).scrollWidth);
-      const room = el.clientWidth + 0.5;
-      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+      // Each side laid out on one line for a moment, measured, before paint.
+      const was = el.dataset.stacked;
+      delete el.dataset.stacked;
+      const widest = Math.max(0, ...Array.from(el.children).map((c) => (c as HTMLElement).scrollWidth));
       if (was !== undefined) {
-        el.dataset.layout = was;
+        el.dataset.stacked = was;
       }
-      const all = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
-      setLayout(Math.max(0, ...widths) > room ? "stacked" : all <= room ? "line" : undefined);
+      setStacked(widest > el.clientWidth + 0.5);
     };
     check();
     if (typeof ResizeObserver === "undefined") {
@@ -821,34 +810,21 @@ const SidesCell = ({ sides, game }: { sides: LivePlayer[][]; game: LiveGameEntry
     }
     const observer = new ResizeObserver(check);
     observer.observe(el);
-    // A side widens by itself as a player's Twitch logo appears.
-    Array.from(el.children).forEach((side) => observer.observe(side));
     return () => observer.disconnect();
     // Measured again when the players change (not on each clock tick's new array).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [who]);
-  const person = (p: LivePlayer, mirrored: boolean) => {
-    const parts = [
-      <LiveStock key="stock" player={p} game={game} className={styles.stock} size={20} />,
-      <LiveFlag key="flag" player={p} />,
-      <LivePlayerName key="name" player={p} />,
-      <LiveRankBadge key="rank" player={p} />,
-    ];
-    return mirrored ? parts.reverse() : parts;
-  };
   return (
-    <div
-      ref={ref}
-      className={clsx(styles.players, two && styles.twoSides)}
-      data-testid="live-players"
-      data-layout={layout}
-    >
+    <div ref={ref} className={styles.players} data-testid="live-players" data-stacked={stacked ? "" : undefined}>
       {sides.map((side, i) => (
         <span key={i} className={styles.side}>
           {side.map((p, j) => (
             <span key={p.uid} className={styles.player}>
               {i > 0 && j === 0 && <span className={styles.vs}>{Messages.vs()}</span>}
-              {person(p, two && layout === "line" && i === 1)}
+              <LiveRankBadge player={p} />
+              <LiveStock player={p} game={game} className={styles.stock} size={20} />
+              <LiveFlag player={p} />
+              <LivePlayerName player={p} />
               {j < side.length - 1 && <span className={styles.vs}>{Messages.and()}</span>}
             </span>
           ))}
