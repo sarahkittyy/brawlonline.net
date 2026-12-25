@@ -946,9 +946,9 @@ export function pickFeatured(games: readonly LiveGameEntry[], uid?: string): Liv
 
 /**
  * The game above the list (docs/design/launcher-redesign.md §7): its stage, the clock, mode, game and score and the
- * players watching, then each side as [character] [name] vs [name] [character], and Watch. When the players wrap onto
- * more lines, every side reads [character] [name] (Sarah's board): mirrored only while all are on one line. Beside the
- * Twitch row's cards it is a card too (`card`), with the same facts.
+ * players watching, then each side as [rank] [character] [name] vs [name] [character] [rank], and Watch. When the players
+ * wrap onto more lines, every side reads [rank] [character] [name] (Sarah's board): mirrored only while all are on one
+ * line. Beside the Twitch row's cards it is a card too (`card`), with the same facts.
  */
 const FeaturedGame = ({
   game,
@@ -976,7 +976,7 @@ const FeaturedGame = ({
   const onPointerDown = drag ? (e: React.PointerEvent<HTMLElement>) => drag.onPointerDown(e, game) : undefined;
   const playersRef = useRef<HTMLDivElement>(null);
   const [wrapped, setWrapped] = useState(false);
-  const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}`).join("&")).join("|");
+  const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}:${!!p.rank}`).join("&")).join("|");
   useLayoutEffect(() => {
     const el = playersRef.current;
     if (!el) {
@@ -1000,6 +1000,7 @@ const FeaturedGame = ({
   }, [who]);
   const person = (p: LivePlayer, mirrored: boolean) => {
     const parts = [
+      <LiveRankBadge key="rank" player={p} />,
       <LiveStock key="stock" player={p} game={game} className={styles.featuredStock} size={28} />,
       <LiveFlag key="flag" player={p} />,
       <LivePlayerName key="name" player={p} />,

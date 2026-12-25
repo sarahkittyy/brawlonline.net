@@ -257,7 +257,7 @@ describe("SpectateView", () => {
     expect(onWatch).toHaveBeenCalledTimes(2);
   });
 
-  it("shows the top game's characters without ranks, mirrored on one line and all alike when wrapped", () => {
+  it("shows the top game's ranks and characters, mirrored on one line and all alike when wrapped", () => {
     const top = game("dddddddddddd", "2026-10-14T02:01:00Z", {
       players: [
         { uid: "d1", displayName: "sosa", connectCode: "S#1", characterId: 2, costume: 0, teamId: null, wins: 0 },
@@ -275,19 +275,25 @@ describe("SpectateView", () => {
       const order = () =>
         Array.from(screen.getByTestId("featured-players").children)
           .filter((c) => c.tagName === "SPAN" && c.querySelector("img"))
-          .map((side) => Array.from(side.querySelectorAll("img, [class*=name]")).map((e) => e.tagName));
+          .map((side) =>
+            Array.from(side.querySelectorAll<HTMLElement>("[data-tier], img, [class*=name]"))
+              .filter((e) => e.dataset.tier || !e.closest("[data-tier]"))
+              .map((e) => e.dataset.tier ?? (e.tagName === "IMG" ? "character" : e.textContent)),
+          );
       const { unmount } = view({ kind: "ready", games: [top] }, { showFeatured: true });
-      // Only the two characters: no rank badges.
-      expect(screen.getByTestId("featured-players").querySelectorAll("img")).toHaveLength(2);
       expect(screen.getByTestId("featured-players").hasAttribute("data-wrapped")).toBe(false);
-      const [left, right] = order();
-      expect(left[0]).toBe("IMG");
-      expect(right[right.length - 1]).toBe("IMG");
+      expect(order()).toEqual([
+        ["gold", "character", "sosa"],
+        ["doc", "character", "gold"],
+      ]);
       unmount();
       wrap = true;
       view({ kind: "ready", games: [top] }, { showFeatured: true });
       expect(screen.getByTestId("featured-players").hasAttribute("data-wrapped")).toBe(true);
-      expect(order().map((side) => side[0])).toEqual(["IMG", "IMG"]);
+      expect(order()).toEqual([
+        ["gold", "character", "sosa"],
+        ["gold", "character", "doc"],
+      ]);
     } finally {
       top0.mockRestore();
       height.mockRestore();

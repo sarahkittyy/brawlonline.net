@@ -654,6 +654,14 @@
   flex: none;
 }
 
+.featuredPlayer .rank {
+  --rank-badge-inline-size: 32px;
+}
+
+.featuredCard .featuredPlayer .rank {
+  --rank-badge-inline-size: 24px;
+}
+
 .players[data-stacked] .side {
   flex-direction: column;
   align-items: flex-start;
