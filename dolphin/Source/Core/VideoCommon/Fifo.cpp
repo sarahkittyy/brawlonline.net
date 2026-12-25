@@ -583,8 +583,12 @@ void FifoManager::WaitForGpuReads()
   {
     std::unique_lock lk(m_read_seq_mutex);
     m_read_seq_waiting.store(true, std::memory_order_seq_cst);
+    // This load and the store above pair with PublishGpuReadSeq (it stores the sequence, then loads
+    // m_read_seq_waiting): one of the two threads must see the other's store, or the GPU thread
+    // wakes nobody and both threads wait for good. That takes a seq_cst load: an acquire load is an
+    // ldapr on Apple's CPUs, which may run before the store above (bug report #1059).
     m_read_seq_cv.wait(lk, [&] {
-      return m_gpu_sync_seq.load(std::memory_order_acquire) >= target ||
+      return m_gpu_sync_seq.load(std::memory_order_seq_cst) >= target ||
              !m_gpu_mainloop.IsRunning() || !m_emu_running_state.IsSet();
     });
     m_read_seq_waiting.store(false, std::memory_order_relaxed);
