@@ -261,7 +261,7 @@ pub async fn signup(
         e
     };
     let pw_hash = password::hash_async(state.hash_params, req.password).await.map_err(|e| refused(e.into()))?;
-    let (name, recheck) = slur_filter::screen_name(&state, &req.display_name).await;
+    let (name, recheck) = slur_filter::screen_name(&state, &req.display_name, "user").await;
     let user = store::create_user(&state.pool, &email, &pw_hash, &name).await.map_err(|e| {
         refused(match e {
             CreateUserError::EmailTaken => ApiError::conflict("email_taken", e.to_string()),
@@ -556,7 +556,7 @@ pub async fn rename(
     if user.rename_locked_at.is_some() {
         return Err(ApiError::forbidden("rename_locked", "Your name can't be changed. Contact the admins."));
     }
-    let (name, recheck) = slur_filter::screen_name(&state, &req.display_name).await;
+    let (name, recheck) = slur_filter::screen_name(&state, &req.display_name, &user.role).await;
     store::rename(&state.pool, user.uid, &name).await?;
     if name != req.display_name {
         slur_filter::audit_screened(&state, "user.rename", user.uid, &req.display_name, &name).await;

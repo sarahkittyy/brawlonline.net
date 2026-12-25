@@ -1491,7 +1491,7 @@ async fn slur_scan(
     apply: bool,
     concurrency: usize,
 ) -> anyhow::Result<()> {
-    use accounts::slur_filter::{SlurFilter, What};
+    use accounts::slur_filter::{is_reserved, SlurFilter, What};
     use std::sync::Arc;
     let filter = Arc::new(SlurFilter::new(cfg, pool.clone())?);
     if !filter.enabled() {
@@ -1507,7 +1507,11 @@ async fn slur_scan(
         }
         for (what, text) in asks {
             let (filter, gate, uid) = (filter.clone(), gate.clone(), u.uid);
+            let reserved = what == What::DisplayName && is_reserved(&text, &u.role);
             checks.spawn(async move {
+                if reserved {
+                    return (uid, what, text, Ok(true));
+                }
                 let _permit = gate.acquire_owned().await;
                 let mut answer = filter.is_slur(what, &text).await;
                 for _ in 0..2 {

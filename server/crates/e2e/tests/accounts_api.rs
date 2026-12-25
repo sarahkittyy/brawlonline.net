@@ -551,6 +551,44 @@ async fn racial_slurs_in_names_and_codes_are_replaced() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn reserved_names_are_only_for_admins() {
+    use accounts::slur_filter::KIND_NAMES;
+    let s = Stack::start(StackOptions::default()).await.unwrap();
+    let kind_name = |v: &serde_json::Value| KIND_NAMES.contains(&v.as_str().unwrap());
+
+    let (st, body) = s
+        .post(
+            "/v1/auth/signup",
+            None,
+            json!({"email": "a@x.test", "password": "correct horse battery", "displayName": "sarahkitty"}),
+        )
+        .await;
+    assert_eq!(st, 201, "{body}");
+    assert!(kind_name(&body["user"]["displayName"]), "{body}");
+
+    let (session, _) = s.create_player("b@x.test", "Night", "NIGH").await;
+    let (st, body) = s.post("/v1/me/rename", Some(&session), json!({"displayName": "Sarah Kitty 2"})).await;
+    assert_eq!(st, 200, "{body}");
+    assert!(kind_name(&body["displayName"]), "{body}");
+
+    // An admin keeps it.
+    sqlx::query("UPDATE users SET role = 'admin' WHERE email = 'b@x.test'").execute(&s.pool).await.unwrap();
+    let (st, body) = s.post("/v1/me/rename", Some(&session), json!({"displayName": "sarahkitty"})).await;
+    assert_eq!((st, body["displayName"].as_str()), (200, Some("sarahkitty")), "{body}");
+
+    let audits: Vec<(String, String)> =
+        sqlx::query_as("SELECT action, detail->>'from' FROM audit_log WHERE actor = 'slur-filter' ORDER BY id")
+            .fetch_all(&s.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        audits,
+        [("user.signup_name".into(), "sarahkitty".into()), ("user.rename".into(), "Sarah Kitty 2".into())]
+    );
+    s.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_trophy_follows_tournaments_url() {
     let s = Stack::start(StackOptions::default()).await.unwrap();
     let (st, body) = s.get("/v1/launcher", None).await;
