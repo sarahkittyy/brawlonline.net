@@ -19,6 +19,8 @@
 //! ([`recheck_name`], [`recheck_code`]), which replaces it only if the player has not changed it
 //! since. Every replacement is in `audit_log` (actor `slur-filter`; `pp-admin user slur-log` lists
 //! them). `ai` rules are skipped while `DEEPINFRA_API_KEY` is unset.
+//!
+//! Nothing an admin's account (`users.role`) types is checked, so a rule can keep a name for them.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -64,17 +66,6 @@ pub const KIND_NAMES: &[&str] = &[
 
 /// Connect code starts a slur is replaced by.
 pub const KIND_PREFIXES: &[&str] = &["JOY", "LOVE", "KIND", "HUG", "HAPY", "FUN", "TOYS", "PAL", "COZY", "NICE"];
-
-/// Display names only the admins' accounts may have (Sarah's board, 2026-12-25), as [`fold`] writes
-/// them. Anyone else's display name with one in it is replaced like a slur, without the model or a
-/// rule in the database. Chat lines, room names and social media usernames may say them.
-const RESERVED_NAMES: &[&str] = &["sarahkitty"];
-
-/// Whether `name` has one of the [`RESERVED_NAMES`] in it and an account with `role` may not have it.
-pub fn is_reserved(name: &str, role: &str) -> bool {
-    let folded = fold(name);
-    role != "admin" && RESERVED_NAMES.iter().any(|r| folded.contains(r))
-}
 
 /// Who the audit log names for the filter's replacements.
 pub const ACTOR: &str = "slur-filter";
@@ -687,11 +678,11 @@ pub fn kind_prefix() -> &'static str {
     KIND_PREFIXES.choose(&mut rand::thread_rng()).unwrap()
 }
 
-/// The display name to store for `name` (a kind one if it is a slur, or reserved and the account's
-/// `role` is not admin), and whether it still has to be checked ([`recheck_name`] once it is stored).
-pub async fn screen_name(state: &AppState, name: &str, role: &str) -> (String, bool) {
-    if is_reserved(name, role) {
-        return (kind_name().to_string(), false);
+/// The display name to store for `name` (a kind one if it is a slur), and whether it still has
+/// to be checked ([`recheck_name`] once it is stored). `by`: the account, none at sign-up.
+pub async fn screen_name(state: &AppState, by: Option<&store::UserRow>, name: &str) -> (String, bool) {
+    if by.is_some_and(|u| u.is_admin()) {
+        return (name.to_string(), false);
     }
     match state.slur_filter.screen(What::DisplayName, name).await {
         Screened::Clean => (name.to_string(), false),
@@ -702,7 +693,10 @@ pub async fn screen_name(state: &AppState, name: &str, role: &str) -> (String, b
 
 /// The code start to assign for `prefix` (validated, uppercase), and whether the code still
 /// has to be checked ([`recheck_code`] once it is assigned).
-pub async fn screen_code_start(state: &AppState, prefix: &str) -> (String, bool) {
+pub async fn screen_code_start(state: &AppState, by: &store::UserRow, prefix: &str) -> (String, bool) {
+    if by.is_admin() {
+        return (prefix.to_string(), false);
+    }
     match state.slur_filter.screen(What::CodeStart, prefix).await {
         Screened::Clean => (prefix.to_string(), false),
         Screened::Replace(kind) => (kind.to_string(), false),
@@ -712,7 +706,10 @@ pub async fn screen_code_start(state: &AppState, prefix: &str) -> (String, bool)
 
 /// The room name to store for `name` (a kind one if it is a slur), and whether it still has to
 /// be checked ([`recheck_room_name`] once it is stored).
-pub async fn screen_room_name(state: &AppState, name: &str) -> (String, bool) {
+pub async fn screen_room_name(state: &AppState, by: &store::UserRow, name: &str) -> (String, bool) {
+    if by.is_admin() {
+        return (name.to_string(), false);
+    }
     match state.slur_filter.screen(What::RoomName, name).await {
         Screened::Clean => (name.to_string(), false),
         Screened::Replace(kind) => (kind.to_string(), false),
@@ -759,6 +756,9 @@ pub async fn check_tag(State(state): State<AppState>, Json(req): Json<TagCheckRe
         return Ok(Json(json!({"allowed": true})));
     }
     limit(&state, |l, now| l.tag_check.check(&uid, now)).map_err(ApiError::rate_limited)?;
+    if store::user_by_uid(&state.pool, uid).await?.is_some_and(|u| u.is_admin()) {
+        return Ok(Json(json!({"allowed": true})));
+    }
     let flagged = state.slur_filter.is_slur(What::NameTag, &tag).await.map_err(|e| {
         tracing::warn!(%uid, "slur check of a name tag failed: {e:#}");
         ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unchecked", "The name tag could not be checked.")
@@ -1057,21 +1057,6 @@ mod tests {
         assert_eq!(plain_tag("ＡＢｃ１！"), "ABc1!");
         assert_eq!(plain_tag("ア\u{3000}é"), "ア é");
         assert_eq!(RuleKind::parse("allow"), Some(RuleKind::Allow));
-    }
-
-    #[test]
-    fn reserved_names_are_the_admins() {
-        for name in ["sarahkitty", "SarahKitty", "sarah kitty", "S4rah_K1tty!", "sarahkitty2", "xXsarahkittyXx"] {
-            assert!(is_reserved(name, "user"), "{name}");
-            assert!(is_reserved(name, "writer"), "{name}");
-            assert!(!is_reserved(name, "admin"), "{name}");
-        }
-        for name in ["sarah", "kitty", "hello kitty", "sara kitty"] {
-            assert!(!is_reserved(name, "user"), "{name}");
-        }
-        for name in RESERVED_NAMES {
-            assert_eq!(fold(name), *name, "compared with folded names");
-        }
     }
 
     #[test]

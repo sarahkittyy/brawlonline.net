@@ -550,41 +550,45 @@ async fn racial_slurs_in_names_and_codes_are_replaced() {
     s.shutdown().await;
 }
 
+/// A rule can keep a name for the admins: nothing an admin's account types is checked, not even
+/// what the model would flag.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn reserved_names_are_only_for_admins() {
-    use accounts::slur_filter::KIND_NAMES;
-    let s = Stack::start(StackOptions::default()).await.unwrap();
-    let kind_name = |v: &serde_json::Value| KIND_NAMES.contains(&v.as_str().unwrap());
+async fn admins_are_exempt_from_the_name_filter() {
+    use accounts::slur_filter::{self as sf, RuleKind, KIND_NAMES};
+    let url = fake_deepinfra().await;
+    let s = Stack::start(StackOptions { slur_filter_url: Some(url), ..Default::default() }).await.unwrap();
+    sf::add_rule(&s.pool, RuleKind::Regex, "^theadmin$", "", true, "test").await.unwrap();
+    let (session, user) = s.create_player("a@x.test", "Night", "NIGH").await;
 
-    let (st, body) = s
-        .post(
-            "/v1/auth/signup",
-            None,
-            json!({"email": "a@x.test", "password": "correct horse battery", "displayName": "sarahkitty"}),
-        )
-        .await;
-    assert_eq!(st, 201, "{body}");
-    assert!(kind_name(&body["user"]["displayName"]), "{body}");
-
-    let (session, _) = s.create_player("b@x.test", "Night", "NIGH").await;
-    let (st, body) = s.post("/v1/me/rename", Some(&session), json!({"displayName": "Sarah Kitty 2"})).await;
+    // A player: "The Admin 2" folds to the kept name.
+    let (st, body) = s.post("/v1/me/rename", Some(&session), json!({"displayName": "The Admin 2"})).await;
     assert_eq!(st, 200, "{body}");
-    assert!(kind_name(&body["displayName"]), "{body}");
-
-    // An admin keeps it.
-    sqlx::query("UPDATE users SET role = 'admin' WHERE email = 'b@x.test'").execute(&s.pool).await.unwrap();
-    let (st, body) = s.post("/v1/me/rename", Some(&session), json!({"displayName": "sarahkitty"})).await;
-    assert_eq!((st, body["displayName"].as_str()), (200, Some("sarahkitty")), "{body}");
-
-    let audits: Vec<(String, String)> =
-        sqlx::query_as("SELECT action, detail->>'from' FROM audit_log WHERE actor = 'slur-filter' ORDER BY id")
-            .fetch_all(&s.pool)
+    assert!(KIND_NAMES.contains(&body["displayName"].as_str().unwrap()), "{body}");
+    let audits = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM audit_log WHERE actor = 'slur-filter'")
+            .fetch_one(&s.pool)
             .await
-            .unwrap();
-    assert_eq!(
-        audits,
-        [("user.signup_name".into(), "sarahkitty".into()), ("user.rename".into(), "Sarah Kitty 2".into())]
-    );
+            .unwrap()
+    };
+    assert_eq!(audits().await, 1);
+
+    // The same account as an admin, with no code yet.
+    sqlx::query("UPDATE users SET role = 'admin', connect_code = NULL").execute(&s.pool).await.unwrap();
+    for name in ["theadmin", "badword"] {
+        let (st, body) = s.post("/v1/me/rename", Some(&session), json!({"displayName": name})).await;
+        assert_eq!((st, body["displayName"].as_str()), (200, Some(name)), "{body}");
+    }
+    let (st, body) = s.post("/v1/me/netplay", Some(&session), json!({"codeStart": "BADW"})).await;
+    assert_eq!(st, 200, "{body}");
+    assert!(body["connectCode"].as_str().unwrap().starts_with("BADW#"), "{body}");
+    let (st, body) = s.put("/v1/me/room-name", Some(&session), json!({"kind": "pplus", "name": "badword ffa"})).await;
+    assert_eq!((st, body["name"].as_str()), (200, Some("badword ffa")), "{body}");
+    let (st, body) = s.put("/v1/me/profile", Some(&session), json!({"socials": {"twitch": "badword"}})).await;
+    assert_eq!(st, 200, "{body}");
+    let tag = json!({"uid": user.uid, "playKey": user.play_key, "tag": "ＢＡＤＷ"});
+    let (st, body) = s.post("/v1/tag-check", None, tag).await;
+    assert_eq!((st, body["allowed"].as_bool()), (200, Some(true)), "{body}");
+    assert_eq!(audits().await, 1, "nothing more was replaced");
     s.shutdown().await;
 }
 

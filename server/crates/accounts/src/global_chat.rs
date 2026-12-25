@@ -147,7 +147,7 @@ pub async fn send(
     let uid = user.uid.to_string();
     let member = state.social.chat_author(&uid, Instant::now())?;
     let muted = user.chat_muted_at.is_some();
-    let screened = screen(&state, &text).await;
+    let screened = if user.is_admin() { Screen::Clean } else { screen(&state, &text).await };
     if let Screen::Flagged(rule) = screened {
         let (id, _) = insert(&state.pool, user.uid, &text, muted, true).await?;
         audit_flag(&state.pool, user.uid, id, &text, rule, false).await;
