@@ -832,6 +832,19 @@ struct Conn {
     /// When the connection was made (for `idle_timeout`).
     since: Instant,
     state: State,
+    /// The last ticket's `openPort`: where the player's peers reach them ([`Engine::tell_open_ports`]).
+    open_port: Option<u16>,
+}
+
+/// Gives a match's player the others' open ports (`open`, [`Engine::open_ports`]) in place of the
+/// ports mm sees them at. Their own entry keeps what mm sees: it tells their game that the router
+/// changes the port, so it lets the others' packets in first.
+fn tell_open_ports(open: &HashMap<String, String>, players: &mut [Player]) {
+    for p in players.iter_mut().filter(|p| !p.is_local_player) {
+        if let Some(to) = open.get(&p.ip_address) {
+            p.ip_address = to.clone();
+        }
+    }
 }
 
 /// A player's last Unranked or Ranked opponent, when that match was made and how many matches in a
@@ -1201,6 +1214,25 @@ impl Engine {
             emissary_tag: None,
             android_release: None,
             geoip_read: None,
+        }
+    }
+
+    /// The players of these connections whose own forwarded port is open and is not the port mm
+    /// sees them at: the address mm sees, and the one to give the others.
+    fn open_ports(&self, conns: impl Iterator<Item = ConnId>) -> HashMap<String, String> {
+        conns
+            .filter_map(|id| {
+                let c = self.conns.get(&id)?;
+                let (seen, open) = (to_v4(c.addr)?, c.open_port?);
+                (seen.port() != open).then(|| (seen.to_string(), format!("{}:{open}", seen.ip())))
+            })
+            .collect()
+    }
+
+    fn tell_matched_open_ports(&self, matched: &mut [(ConnId, GetTicketResp)]) {
+        let open = self.open_ports(matched.iter().map(|(id, _)| *id));
+        for players in matched.iter_mut().filter_map(|(_, resp)| resp.players.as_mut()) {
+            tell_open_ports(&open, players);
         }
     }
 
@@ -2067,7 +2099,7 @@ impl Engine {
             out.push(Output::Close { conn });
             return;
         }
-        self.conns.insert(conn, Conn { addr, since: now, state: State::Idle });
+        self.conns.insert(conn, Conn { addr, since: now, state: State::Idle, open_port: None });
     }
 
     fn on_packet(&mut self, now: Instant, wall: DateTime<Utc>, conn: ConnId, data: &[u8], out: &mut Vec<Output>) {
@@ -2114,9 +2146,14 @@ impl Engine {
             Ok(ClientMessage::ModsEndpoint(probe)) => {
                 // A Brawl Mods member's session, from its P2P socket: where its peers reach it.
                 let addr = self.conns.get(&conn).map(|c| c.addr);
-                let known = addr.is_some_and(|a| self.mod_rooms.endpoint(&probe.token, a, probe.lan_addr(), out));
+                let open = probe.open_port.filter(|p| *p >= common::port_check::PORT_MIN);
+                let known = addr.is_some_and(|mut a| {
+                    a.set_port(open.unwrap_or(a.port()));
+                    self.mod_rooms.endpoint(&probe.token, a, probe.lan_addr(), out)
+                });
                 let resp = if known {
-                    serde_json::json!({"type": common::mods::MODS_ENDPOINT_RESP})
+                    // `port`: the one mm saw, which tells the session whether its router changes it.
+                    serde_json::json!({"type": common::mods::MODS_ENDPOINT_RESP, "port": addr.map(|a| a.port())})
                 } else {
                     serde_json::json!({"type": common::mods::MODS_ENDPOINT_RESP, "error": crate::mod_rooms::NOT_FOUND})
                 };
@@ -2554,6 +2591,7 @@ impl Engine {
         };
         if let Some(c) = self.conns.get_mut(&conn) {
             c.state = State::Validating(pending);
+            c.open_port = t.open_port.filter(|p| *p >= common::port_check::PORT_MIN);
         }
         out.push(Output::FetchUser { conn, seq, uid });
     }
@@ -2818,10 +2856,11 @@ impl Engine {
         };
         let Some(addr) = self.conns.get(&conn).and_then(|c| to_v4(c.addr)) else { return };
         let addr6 = self.addr6_of(p.ipv6_token.as_deref());
-        let outcome = match self.rooms.pair_ticket(conn, addr, addr6, p.lan.clone(), user.uid, &party) {
+        let mut outcome = match self.rooms.pair_ticket(conn, addr, addr6, p.lan.clone(), user.uid, &party) {
             Ok(o) => o,
             Err(e) => return self.refuse(out, conn, e),
         };
+        self.tell_matched_open_ports(&mut outcome.matched);
         Self::send(out, conn, &CreateTicketResp::ok());
         let region = self.cfg.regions.region_of(SocketAddr::V4(addr));
         if let Some(c) = self.conns.get_mut(&conn) {
@@ -2874,10 +2913,11 @@ impl Engine {
         if self.rooms.game_of(&room).is_some_and(|g| g != p.client.game) {
             return self.refuse(out, conn, msg::ROOM_OTHER_GAME);
         }
-        let outcome = match self.rooms.ticket(conn, addr, addr6, p.lan.clone(), user.uid, &room) {
+        let mut outcome = match self.rooms.ticket(conn, addr, addr6, p.lan.clone(), user.uid, &room) {
             Ok(o) => o,
             Err(e) => return self.refuse(out, conn, e),
         };
+        self.tell_matched_open_ports(&mut outcome.matched);
         Self::send(out, conn, &CreateTicketResp::ok());
         let region = self.cfg.regions.region_of(SocketAddr::V4(addr));
         if let Some(c) = self.conns.get_mut(&conn) {
@@ -3740,9 +3780,11 @@ impl Engine {
             engines = ?entrants.iter().map(|(_, _, w)| w.client.engine_label()).collect::<Vec<_>>(),
             "matched"
         );
+        let open_ports = self.open_ports(entrants.iter().map(|(id, _, _)| *id));
         for (i, (conn, _, _)) in entrants.iter().enumerate() {
             let mut ps = players.clone();
             ps[i].is_local_player = true;
+            tell_open_ports(&open_ports, &mut ps);
             let resp = GetTicketResp {
                 kind: GET_TICKET_RESP.into(),
                 match_id: Some(match_id.clone()),
@@ -4191,6 +4233,31 @@ mod tests {
                 assert!(p["ipAddress"].as_str().unwrap().starts_with("203.0.113."));
             }
         }
+    }
+
+    #[test]
+    fn others_are_told_a_players_open_port_and_the_player_what_mm_sees() {
+        let mut h = Harness::new(EngineConfig::default());
+        let (a, b) = (user("AAAA#1", "alice"), user("BB#22", "bob"));
+        h.add(&a);
+        h.add(&b);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        let mut ticket = |conn, u: &MmUser, target: &str, open: u16| {
+            let mut v = h.ticket_json(u, target, 2);
+            v["openPort"] = json!(open);
+            h.raw(conn, v.to_string().as_bytes())
+        };
+        ticket(1, &a, "bb#22", 2626);
+        // (a system port is no game's: ignored)
+        let out = ticket(2, &b, "AAAA#1", 53);
+        let port_of = |resp: &Value, code: &str| {
+            let p = players_of(resp).into_iter().find(|p| p["connectCode"] == code).unwrap();
+            p["ipAddress"].as_str().unwrap().rsplit_once(':').unwrap().1.to_string()
+        };
+        let (ga, gb) = (&sent(&out, 1)[0], &sent(&out, 2)[1]);
+        assert_eq!((port_of(ga, "AAAA#1"), port_of(ga, "BB#22")), ("41001".into(), "41002".into()));
+        assert_eq!((port_of(gb, "AAAA#1"), port_of(gb, "BB#22")), ("2626".into(), "41002".into()));
     }
 
     #[test]
@@ -6356,10 +6423,17 @@ mod tests {
         // Player 2's session probes from its P2P socket, on a connection of its own.
         h.connect_from(3, "203.0.113.9:51000");
         let out = h.raw(3, json!({"type": "mods-endpoint", "token": token}).to_string().as_bytes());
-        assert_eq!(sent(&out, 3), vec![json!({"type": "mods-endpoint-resp"})]);
+        assert_eq!(sent(&out, 3), vec![json!({"type": "mods-endpoint-resp", "port": 51000})]);
         assert!(disconnected(&out, 3));
         let s1 = sent(&out, 1).into_iter().rev().find(|m| m["type"] == "mods-state").expect("mods-state");
         assert_eq!(s1["slots"][1]["player"]["endpoint"], json!({"host": "203.0.113.9", "port": 51000}));
+        // Its own forwarded port is open: the room gets that one, and it hears what mm saw.
+        h.connect_from(5, "203.0.113.9:51001");
+        let probe = json!({"type": "mods-endpoint", "token": token, "openPort": 2626});
+        let out = h.raw(5, probe.to_string().as_bytes());
+        assert_eq!(sent(&out, 5), vec![json!({"type": "mods-endpoint-resp", "port": 51001})]);
+        let s1 = sent(&out, 1).into_iter().rev().find(|m| m["type"] == "mods-state").expect("mods-state");
+        assert_eq!(s1["slots"][1]["player"]["endpoint"], json!({"host": "203.0.113.9", "port": 2626}));
         // An unknown token is answered with an error, and the connection closes too.
         h.connect_from(4, "203.0.113.10:51000");
         let out = h.raw(4, json!({"type": "mods-endpoint", "token": "00"}).to_string().as_bytes());

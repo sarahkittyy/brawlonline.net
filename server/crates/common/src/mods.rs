@@ -409,6 +409,9 @@ pub struct EndpointProbe {
     /// The session's LAN address and port (`host` an IPv4 or IPv6 address, not a name).
     #[serde(default)]
     pub lan: Option<Endpoint>,
+    /// As a ticket's `openPort` ([`crate::proto::CreateTicket`]).
+    #[serde(default, rename = "openPort")]
+    pub open_port: Option<u16>,
 }
 
 impl EndpointProbe {

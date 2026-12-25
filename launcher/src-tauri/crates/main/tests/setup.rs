@@ -231,6 +231,7 @@ impl Spawner for NoGateway {
 /// A network where no name resolves and no program runs: the check fails at once, on this PC alone.
 fn no_network() -> NetworkEnv {
     NetworkEnv {
+        matchmaking: ("mm.test".to_string(), 1),
         stun_servers: [("stun-a.test".to_string(), 1), ("stun-b.test".to_string(), 1)],
         lookup: Arc::new(|_| Box::pin(async { Err(std::io::Error::other("ENOTFOUND")) })),
         nat_targets: NatTargets { ssdp: "127.0.0.1:9".parse().unwrap(), pmp_client_port: 0, pmp_server_port: 9 },
@@ -312,6 +313,7 @@ async fn the_modules_endpoints_are_registered_and_the_apps_are_left() {
         channels,
         [
             "checkForUpdate",
+            "checkManualPort",
             "checkValidIso",
             "clearTempFolder",
             "downloadLogs",

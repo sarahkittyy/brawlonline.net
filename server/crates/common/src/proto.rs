@@ -125,6 +125,11 @@ pub struct CreateTicket {
     /// IPv6 address they came from. None from games without IPv6 and builds before it.
     #[serde(default, rename = "ipv6Token", skip_serializing_if = "Option::is_none")]
     pub ipv6_token: Option<String>,
+    /// The player's own forwarded port ("Manual Port Forward"), once the game's port check
+    /// ([`crate::port_check`]) got through to it: the others are told this port instead of the one
+    /// mm saw, which a router that gives every destination its own port made up for mm alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_port: Option<u16>,
 }
 
 /// `create-ticket.user`. Brawlback's client sends only `uid` and `playKey`;

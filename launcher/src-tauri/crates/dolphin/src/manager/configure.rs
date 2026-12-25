@@ -202,6 +202,8 @@ impl DolphinManager {
             hold_to_pause: Some(netplay && s.get_hold_to_pause()),
             enable_stream_games: Some(s.get_enable_stream_games()),
             netplay_network: Some(s.get_netplay_network()),
+            // Only the games this PC plays: a replay or a spectated game connects to no player.
+            manual_port_forward: netplay.then(|| s.get_manual_port_forward()),
             pplus_release: Some(self.pplus_versions()?.current_release().to_owned()),
             input_display: Some({
                 // The playback Dolphin's: Show in replays.

@@ -265,6 +265,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     );
     let accounts_manager = accounts.accounts_manager.clone();
     let accounts_api = accounts.service_urls.accounts_api.clone();
+    let matchmaking_host = accounts.service_urls.matchmaking_host.clone();
     // mm's games table from the server in place of the built-in one (a new mod release needs no launcher release).
     ppo_accounts::games_table::setup(
         registry,
@@ -517,7 +518,10 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             app_updater: updater.clone(),
             app: s.app_for_main(),
             iso_checker,
-            network: Arc::new(ppo_main::network_diagnostics::NetworkEnv::default()),
+            network: Arc::new(ppo_main::network_diagnostics::NetworkEnv {
+                matchmaking: (matchmaking_host, ppo_main::port_check::MATCHMAKING_PORT),
+                ..Default::default()
+            }),
         },
     );
     engine.set_listener(Arc::new(update_events));

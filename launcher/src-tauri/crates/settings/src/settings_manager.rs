@@ -22,6 +22,7 @@ use futures::FutureExt;
 use ppo_common::clip_hotkey::current_clip_buttons;
 use ppo_common::input_delay::{input_delay_for_game, normalize_input_delay, offline_delay_frames, split_match_offline};
 use ppo_common::input_display::{normalize_input_display, InputDisplaySettings};
+use ppo_common::manual_port::ManualPortSettings;
 use ppo_common::quick_chat::normalize_quick_chat;
 use ppo_core::AppInfo;
 use ppo_dolphin_base::node_path;
@@ -404,6 +405,10 @@ impl SettingsManager {
 
     pub fn get_netplay_network(&self) -> String {
         self.get().settings.netplay_network
+    }
+
+    pub fn get_manual_port_forward(&self) -> ManualPortSettings {
+        self.get().settings.manual_port_forward
     }
 
     pub fn get_close_dolphin_after_spectating(&self) -> bool {

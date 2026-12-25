@@ -63,9 +63,10 @@ def _boot(dolphin: Callable[..., DolphinInstance], be: OnlineBackend, name: str,
 
 
 def _host(dolphin: Callable[..., DolphinInstance], be: OnlineBackend, name: str, user: OnlineUser,
-          block: str = "", env: dict[str, str] | None = None) -> tuple[DolphinInstance, str]:
+          block: str = "", env: dict[str, str] | None = None,
+          config_args: list[str] | None = None) -> tuple[DolphinInstance, str]:
     host = _boot(dolphin, be, name, user, {"host": True, "build": BUILD, "public": False, "controller": "gc"},
-                 block, env=env)
+                 block, env=env, config_args=config_args)
     code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the room's code")
     _wait(lambda: any(s.get("endpoint") for s in host.client.call("mods_status")["room"]["slots"]), 30,
           "the host's endpoint")
@@ -154,6 +155,29 @@ def test_joiner_with_a_link_joins(backend: OnlineBackend, dolphin: Callable[...,
     assert abs(host_rtc - _local_clock()) < 600, host_rtc
     assert int(joiner.client.call("machine_status")["rtc"]) == host_rtc
     assert f"machine: the session's clock: {host_rtc} (player 1's)" in _log(joiner), _log(joiner)[-3000:]
+
+
+def test_a_room_on_manually_forwarded_ports(backend: OnlineBackend,
+                                            dolphin: Callable[..., DolphinInstance]) -> None:
+    """"Manual Port Forward" in an Other Games room: once the server's packet got through to the
+    port, the session is on it and the room is given it; the two link and play."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as a, \
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as b:
+        a.bind(("0.0.0.0", 0))
+        b.bind(("0.0.0.0", 0))
+        ports = [s.getsockname()[1] for s in (a, b)]
+    args = [["-C", "Dolphin.Online.ForceNetplayPort=True", "-C", f"Dolphin.Online.NetplayPort={p}"]
+            for p in ports]
+    host, code = _host(dolphin, backend, "mods-manual-host", backend.create_user("hostm", "HSTM"),
+                       config_args=args[0])
+    slot = host.client.call("mods_status")["room"]["slots"][0]
+    assert slot["endpoint"] == f"127.0.0.1:{ports[0]}", slot
+    joiner = _boot(dolphin, backend, "mods-manual-join", backend.create_user("joinm", "JNYM"),
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes"},
+                   config_args=args[1])
+    _wait(lambda: "machine: running" in _log(joiner), 90, "the joiner's session running", interval=1)
+    for inst, port in ((host, ports[0]), (joiner, ports[1])):
+        assert f"on the manually forwarded UDP port {port}" in _log(inst)
 
 
 def test_a_joiner_whose_router_shows_the_server_another_port_joins(

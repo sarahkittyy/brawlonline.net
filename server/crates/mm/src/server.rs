@@ -19,6 +19,8 @@
 //! socket of its own: each is noted ([`Input::Ipv6Probe`]) before it is answered, so a game that
 //! has its answer knows mm has its address.
 //!
+//! The ENet socket also answers the port checks (`common::port_check`, [`crate::port_check`]).
+//!
 //! Stopped by a signal (`main`: every deploy restarts mm), the loop saves the rooms to the database
 //! on its way out, and the next mm puts them back before it takes any connection
 //! (`crate::rooms`, bug report #178).
@@ -33,7 +35,6 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use common::db;
-use common::net::EnetSocket;
 use common::playkey::PlayKeySecret;
 use common::proto::{MM_CHANNEL, MM_CHANNEL_COUNT};
 use common::rooms::MmStatus;
@@ -47,6 +48,7 @@ use crate::chat::{report_row, ChatReportRecord};
 use crate::engine::{ConnId, Engine, EngineConfig, FetchResult, Input, MatchRecord, Output, RTT_EVERY};
 use crate::games::Games;
 use crate::live::{Cursor, LiveStore};
+use crate::port_check::MmSocket;
 
 const TICK: Duration = Duration::from_millis(100);
 const IDLE_SLEEP: Duration = Duration::from_millis(2);
@@ -181,7 +183,7 @@ pub fn start_with_ipv6(
     if let Some(a) = addr6 {
         tracing::info!("mm IPv6 probes on udp://{a}");
     }
-    let socket = EnetSocket::bind(listen)?;
+    let socket = MmSocket::bind(listen)?;
     let addr = socket.local_addr()?;
     let host = Host::new(
         socket,
@@ -821,7 +823,7 @@ struct Db {
 }
 
 struct Loop {
-    host: Host<EnetSocket>,
+    host: Host<MmSocket>,
     engine: Engine,
     db: Db,
     peer_conn: HashMap<PeerID, ConnId>,
@@ -1136,7 +1138,7 @@ mod android_release_tests {
 
 #[allow(clippy::too_many_arguments)]
 fn event_loop(
-    host: Host<EnetSocket>,
+    host: Host<MmSocket>,
     mut probe6: Option<Probe6>,
     mut engine: Engine,
     db: Db,

@@ -172,6 +172,38 @@ def test_direct_match(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
         assert f"The server sees us at 127.0.0.1:{port} (port {port})" in log_text
 
 
+def test_direct_match_with_a_manual_port(backend: OnlineBackend,
+                                         dolphin: Callable[..., DolphinInstance]) -> None:
+    """"Manual Port Forward": A's port is open (the server's packet gets through to it), so the
+    match is played on it. B's is held by another program: its search says so and goes on with a
+    port of its own (until 2026-12-25 it failed: "Failed to create mm client")."""
+    ua, ub = backend.create_user("alice", "ALIC"), backend.create_user("bob", "BOB")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free, \
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as taken:
+        free.bind(("0.0.0.0", 0))
+        taken.bind(("0.0.0.0", 0))
+        open_port, taken_port = (s.getsockname()[1] for s in (free, taken))
+        free.close()
+        insts = []
+        for name, user, port in (("a", ua, open_port), ("b", ub, taken_port)):
+            cfg = _online_config(backend)
+            cfg.dolphin_ini["Online"].update({"ForceNetplayPort": True, "NetplayPort": port})
+            insts.append(_launch(dolphin, f"manual-port-{name}", cfg, user))
+        a, b = insts
+        _logged_in(a, ua)
+        _logged_in(b, ub)
+        sa, sb = _search_both(a, b, ua, ub, session="none")
+        _check_match(sa, sb, ua, ub)
+        assert sa["local_port"] == open_port
+        a.wait_for_log(rf"Manual port {open_port}: open from the outside, used")
+        a.wait_for_log(rf"The server sees us at 127.0.0.1:{open_port} "
+                       rf"\(port {open_port}, manually forwarded\)")
+        assert sb["local_port"] != taken_port
+        b.wait_for_log(rf"Manual port {taken_port}: set but in use")
+        for i in insts:
+            assert i.client.mm_cancel()["state"] == "idle"
+
+
 def test_direct_match_cancelled_right_after_the_connect(
         backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
     """Bug report #831: a player whose search is cancelled just after the P2P connect (in the

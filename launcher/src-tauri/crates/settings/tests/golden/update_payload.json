@@ -82,6 +82,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -179,6 +183,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -274,6 +282,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -369,6 +381,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -466,6 +482,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -563,6 +583,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -660,6 +684,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -760,6 +788,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -860,6 +892,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -960,6 +996,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1066,6 +1106,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1169,6 +1213,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1274,6 +1322,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1377,6 +1429,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1491,6 +1547,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1609,6 +1669,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1726,6 +1790,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1832,6 +1900,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -1941,6 +2013,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2063,6 +2139,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2188,6 +2268,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2302,6 +2386,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2419,6 +2507,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2520,6 +2612,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2637,6 +2733,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2753,6 +2853,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2868,6 +2972,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -2989,6 +3097,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3099,6 +3211,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3212,6 +3328,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3331,6 +3451,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3458,6 +3582,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3583,6 +3711,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3706,6 +3838,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3833,6 +3969,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -3961,6 +4101,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -4086,6 +4230,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -4211,6 +4359,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -4337,6 +4489,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -4466,6 +4622,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -4567,6 +4727,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {
@@ -4679,6 +4843,10 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
      "saveSpectatedGames": true,
      "inputDisplay": {

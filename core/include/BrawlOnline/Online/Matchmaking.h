@@ -6,8 +6,9 @@
 // (SlippiNetplay.cpp, ThreadFunc up to "Slippi online connection successful"). It speaks Slippi's
 // ENet + JSON ticket protocol byte for byte with our mm server (server/crates/mm):
 //
-// 1. INITIALIZING: bind UDP 41000 + rand % 10000 (or the forced port); this port is kept for the
-//    P2P connection, which is the hole punch. ENet-connect to the mm server (20 x 500 ms), send
+// 1. INITIALIZING: bind UDP 41000 + rand % 10000 (or the manually forwarded port); this port is
+//    kept for the P2P connection, which is the hole punch. ENet-connect to the mm server
+//    (20 x 500 ms), send
 //    create-ticket with the LAN address, wait 5 s for create-ticket-resp.
 // 2. MATCHMAKING: wait for get-ticket-resp in 2 s windows, forever (the server owns expiry). Pick
 //    each peer's address with Slippi's rule (LAN address when both share an external IP).
@@ -95,8 +96,8 @@ public:
     std::vector<std::string> avoid;
     std::string after;
     // A 2v2 party's pair room (OnlineClient.h; mode Teams, the party's code): it connects beside
-    // the party's 2v2 search, so it binds a port of its own (the forced port + 1 when one is
-    // forced) and maps it in UPnP's second slot, leaving the search's alone.
+    // the party's 2v2 search, so it binds a random port of its own, a manually forwarded port or
+    // not, and maps it in UPnP's second slot, leaving the search's alone.
     bool pair_room = false;
   };
 
@@ -181,6 +182,9 @@ private:
   u64 m_probe6_sent_ms = 0;
   bool m_probe6_answered = false;  // a reply came this search (for the log)
   bool m_upnp_mapped = false;  // the router forwards m_host_port (matchmaking thread only)
+  // m_host_port is the player's own forwarded port, and the server's packet got through to it
+  // (Online/PortCheck.h; matchmaking thread only).
+  bool m_manual_port = false;
   // The server saw us at another port than m_host_port: our router picks a port per
   // destination (matchmaking thread only; for the log of a failed connect).
   bool m_router_changed_port = false;
