@@ -309,6 +309,9 @@ and Reset to default brings back the mod's, or none.
     system.
   - The original reads 4,096 points of a primitive, and some skins have more (one head has 12,561, and came out as a
     cage). The port reads them all.
+  - A bone's place is in the file twice, as a matrix and as its own numbers, and in some costumes they differ. The
+    original goes by the matrix, the port by the numbers, as the game does: a Piglin's head was four units over its
+    body, and four R.O.B.s of Project+'s had no wheels.
   - Snake's weapons, Sheik's needles and Doctor Mario's pill are left out: they are meshes of the game's, and the
     launcher ships none of its data (`launcher/NOTICE`).
   - `art_service.rs` draws two skins at a time in the order they were asked for, the player's before the Auto

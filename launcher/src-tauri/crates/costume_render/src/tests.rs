@@ -41,6 +41,11 @@ impl File {
 
 /// A Mario's file: a ball of `rings` x 2 `rings` squares, all of them in one primitive, around the bone HeadN.
 fn ball(rings: usize) -> Vec<u8> {
+    ball_with_head(rings, 0.0)
+}
+
+/// The same, the matrix of HeadN `up` above its own numbers.
+fn ball_with_head(rings: usize, up: f32) -> Vec<u8> {
     let mut f = File(b"bres".to_vec());
     f.0.resize(16, 0);
     f.0[13] = 16;
@@ -68,6 +73,7 @@ fn ball(rings: usize) -> Vec<u8> {
         for k in [0, 5, 10] {
             f.put(bone + 0x70 + 4 * k, i64::from(1f32.to_bits()));
         }
+        f.put(bone + 0x70 + 4 * 7, if i == 0 { 0 } else { i64::from(up.to_bits()) });
         above = bone;
     }
     let links = f.space(12);
@@ -156,6 +162,12 @@ fn a_primitive_of_many_points_is_drawn_whole() {
     for (few, many) in [(few.csp, many.csp), (few.bp, many.bp), (few.stc, many.stc)] {
         assert!((drawn(&few.rgba) - drawn(&many.rgba)).abs() < 0.03, "{} {}", drawn(&few.rgba), drawn(&many.rgba));
     }
+}
+
+#[test]
+fn a_head_is_where_the_game_puts_it() {
+    let [usual, moved] = [0.0, 5.0].map(|up| render(&ball_with_head(12, up), "Mario").unwrap());
+    assert!(usual.csp == moved.csp && usual.stc == moved.stc);
 }
 
 #[test]

@@ -24,7 +24,10 @@ pub struct Bone<'a> {
     pub index: i32,
     pub parent: Option<usize>,
     pub visible: bool,
+    /// Where it was when the model was made, which the points go by.
     pub bind: Matrix,
+    /// Its place on its parent, which the game puts it at.
+    pub place: Vec3,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -259,6 +262,7 @@ fn read_bones<'a>(b: Bytes<'a>, group: i64) -> Vec<Bone<'a>> {
                 parent,
                 visible: b.i32(bone + 20) >> 8 & 1 == 1,
                 bind: std::array::from_fn(|k| b.f32(bone + 0x70 + 4 * k as i64)),
+                place: Vec3 { x: b.f32(bone + 0x38), y: b.f32(bone + 0x3C), z: b.f32(bone + 0x40) },
             }
         })
         .collect()

@@ -71,6 +71,15 @@ fn is_hidden(actor: &Actor, bone: &Bone) -> bool {
         })
 }
 
+/// Where a bone is before it is posed. Some skins have a bone at one place in their matrices and at another in its
+/// own numbers (a head four units up): the game goes by the numbers.
+fn place_on_parent(model: &Model, bone: &Bone, rest: Vec3) -> Vec3 {
+    const FAR: f32 = 0.05;
+    let place = bone.parent.map_or(rest, |p| transform(&model.bones[p].bind, bone.place));
+    let gap = place - rest;
+    if gap.dot(gap) > FAR * FAR { place } else { rest }
+}
+
 fn pose_bones(actor: &Actor, model: &Model) -> Posed {
     let count = model.bones.len();
     let mut posed = Posed { bones: Vec::with_capacity(count), hidden: Vec::new(), loose: Vec::new(), in_head: vec![false; count] };
@@ -87,7 +96,7 @@ fn pose_bones(actor: &Actor, model: &Model) -> Posed {
             }
         });
         let rest = vec3(bone.bind[3], bone.bind[7], bone.bind[11]);
-        let mut at = parent.map_or(rest, |p| transform(&p, rest));
+        let mut at = parent.map_or(rest, |p| transform(&p, place_on_parent(model, bone, rest)));
         if let Some(change) = change {
             at = at + change.shift;
         }

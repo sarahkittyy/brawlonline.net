@@ -7,6 +7,7 @@
 //!
 //! What differs from it:
 //! - a part may have any number of points to one primitive (it reads 4096: a head of 4,000 triangles had holes);
+//! - a bone is where its own numbers put it, as in the game, and not where its matrix does (a head hung in the air);
 //! - no `prop` meshes (pose.rs);
 //! - one size, twice the game's; a costume with no head of its own has an icon of all of it.
 
