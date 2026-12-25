@@ -103,19 +103,22 @@ namespace RoomPlay {
         const char* label;
         const char* labelTex;
         const char* valueTex;
+        const char* valueTex2;   // ... on a build whose row has another strip
         s16 box[2];         // the value cell's x in the strip (texels: the strips' cells are 160 wide;
                             // its y is the strip's height less 2 at each edge)
         s16 labelW;         // the label's box width (left-aligned, as P+'s labels)
     };
     enum { ROW_RULESET = 0, ROW_SET = 1 };
     static const Row ROWS[2] = {
-        {0x58, "RULESET", "MenMainRule00font.06", "MenMainRule03Sel03", {4, 156}, 118},
-        {0x50, "SET", "MenMainRule00font.04", "MenMainRule03Sel02", {4, 156}, 52},
+        {0x58, "RULESET", "MenMainRule00font.06", "MenMainRule03Sel03", NULL, {4, 156}, 118},
+        // (Brawl Minus's row, its BUFFER, has MORE RULES' OFF / ON strip: 192 texels, cells of 96)
+        {0x50, "SET", "MenMainRule00font.04", "MenMainRule03Sel02", "MenMainAddRuleSel02", {4, 156}, 52},
     };
 
     struct RowTex {
         u8* label;          // our TEX0 copies (Labels::copyTexture, until the CSS is gone)
         u8* value[2];
+        const char* valueName;      // the strip's name in this build's row
         int shown;          // the value copy the model shows
         char text[40];      // ... and its text
         u32 origLabel, origValue;   // the game's image words
@@ -133,7 +136,9 @@ namespace RoomPlay {
         if (!isPtr((u32)mdl)) return;
         if (!T.label || !T.value[0] || !T.value[1]) {
             u8* lab = Labels::boundTexture(mdl, R.labelTex);
-            u8* val = Labels::boundTexture(mdl, R.valueTex);
+            T.valueName = R.valueTex;
+            u8* val = Labels::boundTexture(mdl, T.valueName);
+            if (!val && R.valueTex2) val = Labels::boundTexture(mdl, T.valueName = R.valueTex2);
             if (!lab || !val) return;
             if (!T.label) {
                 T.origLabel = Labels::imageWord(lab);
@@ -157,8 +162,10 @@ namespace RoomPlay {
         }
         // (P+'s strips are 40 tall; vBrawl's SET strip 32: a box 38 tall lost the letters' bottoms)
         int valueH = *(u16*)(T.value[0] + 0x1E);
+        const bool narrow = *(u16*)(T.value[0] + 0x1C) <= 192;
         if (strcmp(T.text, value) != 0 &&
-            Labels::render(T.value[T.shown ^ 1], value, R.box[0], 2, R.box[1], valueH - 2, 0)) {
+            (narrow ? Labels::renderCells(T.value[T.shown ^ 1], value, 96)
+                    : Labels::render(T.value[T.shown ^ 1], value, R.box[0], 2, R.box[1], valueH - 2, 0))) {
             T.shown ^= 1;
             strncpy(T.text, value, sizeof(T.text) - 1);
             T.text[sizeof(T.text) - 1] = 0;
@@ -167,7 +174,7 @@ namespace RoomPlay {
         u32 fromLabel[1] = {T.origLabel};
         Labels::bindTexture(obj, R.labelTex, T.label, fromLabel, 1);
         u32 fromValue[3] = {T.origValue, Labels::imageWord(T.value[0]), Labels::imageWord(T.value[1])};
-        Labels::bindTexture(obj, R.valueTex, T.value[T.shown], fromValue, 3);
+        Labels::bindTexture(obj, T.valueName, T.value[T.shown], fromValue, 3);
         strncpy(g_roomPlay.value[r], value, sizeof(g_roomPlay.value[r]) - 1);
     }
 

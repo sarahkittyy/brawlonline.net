@@ -1,0 +1,122 @@
+# Brawl Minus as a game of its own
+
+Brawl Minus 5.1.5 (official v5.1.5-1, 2026-11-07) with queues, Ranked, rooms and Direct, on the same
+plugin as P+. It is the first mod that has no Syringe, and the first with Project M's stage select.
+The general list for a new mod is `adding-a-mod.md`; this page is what is particular to Minus.
+
+## 1. What it is built on
+
+Its codeset is built from P+'s sources (File Patch Code, BrawlEx's 0x80 character slots, P+'s Special
+Versus), so its character select meets the plugin's contract. What it does not have:
+
+| Missing | What we do |
+|---|---|
+| Syringe | The launcher adds it to our copy of the card (section 2) |
+| P+'s stage select files (`.rss`) | The plugin knows Project M's design: pages in the codeset, one strike bit per slot (`build.cpp`, `variant/old_stage_select.cpp`) |
+| P+'s stage switch page | Brawl's own random stage page is used, with its own tile order and texts (`stage_switch.cpp`) |
+| `NETPLAY.GCT`, Code Menu | One codeset for offline and online; nothing to turn off. The launcher gives EmissaryRecomp `RSBE01.GCT` for online play (`emissary/src/launch.rs`) |
+| Hazard switch | `layout.hazards: [1]`: stages play their hazards |
+| Auto L-cancel | Not offered (`game_special`) |
+
+## 2. The card: Syringe added by the launcher
+
+`crates/dolphin_mods/src/syringe_boot.rs` writes P+'s Syringe boot code into a card whose codeset has
+P+'s File Patch Code and no Syringe, and puts `sy_core.rel` beside it. It looks at what the card has,
+not at the mod's name. The boot codes change, so the card has two keys, and both are in mm's table:
+
+| Card | Key |
+|---|---|
+| As its makers publish it | `79c664131758faa3c12f093162b6d4dd` |
+| With Syringe | `7ab01604e9d79eb27c493c62e67e19da` |
+
+## 3. Stages
+
+The table has the 60 stages the stage select offers. `0x5D` (Princess Peach's Castle) has a place there
+but no `5D.asl` on the card, so it is not playable online. `0x43` is King of the Hill.
+
+The lists are the mod's official ruleset for 4.2 (April 2018), the newest its makers have posted:
+
+- Starters: Battlefield, Final Destination, Pokémon Stadium 2, Smashville, Dream Land 64.
+- Counterpicks: Spear Pillar, Yoshi's Story, Fountain of Dreams, WarioWare.
+- Unranked and Direct: those nine and Minus Arena, which a 2024 tournament had as a starter.
+- 4 stocks, 8 minutes, best of three, no items.
+
+Every stage has an alternate on R (`<stage>_R`, a few on Y): online the picker holds R as offline, and
+both games load it. The turn line sits between the two grids of the stage select, the player cards at
+its left (`layout.sssLine`, `sssCards`).
+
+## 4. Characters
+
+BrawlEx fighters: Pichu `0x3F`, Roy `0x40`, Mewtwo `0x41`, Waluigi `0x42`, Dr. Mario `0x44`, Ridley `0x50`.
+Holding shield as the match starts plays another form: Bowser is Giga Bowser (kind `0x2C`), Wario is
+Wario-Man (`0x2D`), Ice Climbers are Sopo (`0x3D`). The first two are banned online on every build; Sopo
+is allowed, as P+'s is.
+
+## 5. Codes that had to change online
+
+- **The waiting room's HUD file.** Brawl passes its "background" flag as the read offset for five HUD
+  files. A disc read ignores it; the File Patch Code reads a card file from byte 1. Minus has
+  `info_wifi_practice.brres` on its card, so the waiting room crashed. `training_room.cpp`
+  (`readHudFilesWhole`) reads them from the start, on every build.
+
+- **Ranked's player cards on the stage select.** They are cut out of `sc_selcharacter.pac`, and Minus's
+  unpacks to 10 KB more than the largest free block there. `sss_portraits.cpp` then unpacks only its first
+  4.5 MB, which has the cards.
+
+- **Other players' room cards.** The mod's name tag codes (`0x8069B860` to `0x8069B87C`), which Brawl
+  runs when it prints a card's plate, leave their own values in `r15` and `r17` to `r19`. The plugin kept
+  "is sitting out" and the box's colour there, so Mario, Luigi and Dr. Mario had a CPU's grey card and a
+  state box could keep the old team's colour. Every call into that module now restores them
+  (`SEL_CHAR_FN`, `room_css.cpp`).
+
+- **The number behind a portrait** (`area+0xB4`) stayed the panel's own: a joiner at P4 read P1 on their
+  card. It now follows the slot, on every build.
+
+- **The input buffer.** Minus plays each player's handicap as their input buffer (the code at
+  `0x8085B784`: `gmSelCharData`'s record +0x26 / 10 frames; its box on the character select says "Buffer").
+  Offline starts everyone at 100, 10 frames. Our records had 0, no buffer at all; on a build with that code
+  (`Build::handicapIsBuffer`) they now have 100. **Everyone plays 10 online**: a player's own Buffer from
+  offline is not carried over yet. Stock control, which keeps its counts in the handicap, stays off.
+
+- **The name plate** is Brawl's own, the pencil at its right end (`layout.cardPlates`): with P+'s numbers an A
+  on the pencil sat the player out.
+
+Looked at and left alone:
+
+- **Spear Pillar's buttons.** Three Gecko lines pick the stage's version from controller 1's buttons at
+  `0x804F9FC2`, which would differ between the two players. Brawl never writes that address (checked
+  with A+Y held, on the menus and through a load), so the lines never run.
+
+## 6. EmissaryRecomp
+
+The recomp found the plugin but its online core never ran: the core hangs on addresses inside the main
+loop's function (`0x80016F8C`), which the recomp only stops at when it interprets that function.
+Project+'s codes patch the function, so it was interpreted there; Minus's do not. The recomp now always
+interprets it for the core (`brawl_online_core.cpp`, `Start`). **Minus needs a recomp release with this.**
+
+## 7. Not done
+
+- Nobody has played it by hand online yet: everything below is the harness's.
+- The recomp fix is in its repository but not in a release.
+- `0x5D` (Princess Peach's Castle) is refused by the table; its place on the stage select stays visible.
+
+## 8. What was tested
+
+On the launcher's own copy of the card (Syringe added), 2026-12-24:
+
+| What | Result |
+|---|---|
+| Every character of the roster against Fox, one minute, every frame rolled back | in sync |
+| Every stage of the lists, the same way | in sync |
+| Unranked, waiting room, a set of 2 | 0 mismatched frames |
+| Ranked, a set of 3 with strikes and bans | 0 mismatched frames, rated |
+| Direct, a set of 3 with R alternates | 0 mismatched frames, the alternates loaded on both |
+| A room's best of 3, 2v2 sets, three players in teams, random teams, sitting out, the host's rules | played to their ends, in sync |
+| The input buffer in a match, on a clean line and a bad one | 10 frames for both players, in sync |
+| Unranked, recomp against Dolphin and recomp against recomp (with section 6) | 0 mismatched frames |
+| P+'s online tests | what fails is P+'s own data: Code Menu, slot colours, tag costumes, secret stage lists, stock control, scripted players that say they play P+ |
+
+A one minute game that ends level goes to sudden death, which `gprb_sweep.py` reports as `HANG frames
+3818`. Its report has `desyncs_detected`: 0 is in sync. In that sweep the three Pokémon are kinds `0x1E`,
+`0x20` and `0x22` (what `0x800AF80C` gives for their slots); the first byte of the slot table is
+Pokémon Trainer's, whose modules do not fit.

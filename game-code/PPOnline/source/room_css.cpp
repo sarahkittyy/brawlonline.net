@@ -75,17 +75,10 @@ namespace RoomCss {
 
     static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
 
-    typedef void (*SetCharPicFn)(u8* area, int css, int kind, int costume, int isTeam, int team, int teamSet);
-    typedef void (*AreaFn)(u8* area);
     typedef void (*StateSetFn)(u8* obj, int state);
     typedef void (*StateUpdateFn)(u8* obj);
     typedef void (*SetVisFn)(void* scnMdl, bool vis);
-    typedef void (*StarsFn)(u8* area, int count, int kind);
     typedef void (*StateColorFn)(u8* obj, int color);
-    static const StarsFn SHOW_STARS = (StarsFn)0x806977FC;
-    static const SetCharPicFn SET_CHAR_PIC = (SetCharPicFn)0x8069742C;
-    static const AreaFn DECIDE = (AreaFn)0x8069A4DC;
-    static const AreaFn SHOW_TEAM = (AreaFn)0x80698A1C;
     static const StateSetFn STATE_SET = (StateSetFn)0x800FD96C;
     static const StateUpdateFn STATE_UPDATE = (StateUpdateFn)0x800FD8E0;
     // The state model's colour (its CLR0 frame: 0 red, 1 blue, 2 yellow, 3 green), as the state
@@ -93,40 +86,54 @@ namespace RoomCss {
     static const StateColorFn STATE_COLOR = (StateColorFn)0x800FD878;
     static const SetVisFn SET_VIS = (SetVisFn)0x80043D20;   // nwSMSetVisibility
 
-    // setChar (0x80696F60) with r14-r31 put back after it. P+'s All-Star code in it (sel_char
-    // 0x806970EC -> 0x80555CD0, the end mark 0xAC of the CSS twin table at 0x80588300 + 0x70 *
-    // player + 0x69) uses r15 as scratch and leaves 0xAC there. Brawl's callers keep nothing in
-    // r15; apply kept its panel view there, so with All-Star on it read the view at 0xAC ("Invalid
-    // read from 0x000000ac"), the panel looked changed again on every frame, and every frame's
-    // setChar / setCharPic made P+'s AsyncRSP copy the 0.9 MB portrait byte by byte: the room CSS
-    // at 45 fps after one game in All-Star (2026-10-29).
-    __attribute__((naked)) static void setChar(u8* area, int css)
-    {
-        asm volatile(
-            "stwu 1, -0x60(1)\n\t"
-            "mflr 0\n\t"
-            "stw 0, 0x64(1)\n\t"
-            "stmw 14, 0x10(1)\n\t"
-            "lis 12, 0x8069\n\t"
-            "ori 12, 12, 0x6F60\n\t"
-            "mtctr 12\n\t"
-            "bctrl\n\t"
-            "lmw 14, 0x10(1)\n\t"
-            "lwz 0, 0x64(1)\n\t"
-            "mtlr 0\n\t"
-            "addi 1, 1, 0x60\n\t"
-            "blr\n\t");
+    // sel_char's functions at 0x8069<lo>, called with r14-r31 and the condition register put back
+    // after them: a build's codes in them use saved registers as scratch, and the callers here keep
+    // their own values in those.
+    // - P+'s All-Star code in setChar (0x806970EC -> 0x80555CD0, the end mark 0xAC of the CSS twin
+    //   table at 0x80588300 + 0x70 * player + 0x69) leaves 0xAC in r15. apply kept its panel view
+    //   there, so with All-Star on it read the view at 0xAC ("Invalid read from 0x000000ac"), the
+    //   panel looked changed again on every frame, and every frame's setChar / setCharPic made P+'s
+    //   AsyncRSP copy the 0.9 MB portrait byte by byte: the room CSS at 45 fps after one game in
+    //   All-Star (2026-10-29).
+    // - Brawl Minus's name tag codes (0x8069B860-0x8069B87C, reached from showTeam, which prints the
+    //   plate) leave their own values in r15 and r17-r19, where apply kept "sitting out" and the state
+    //   box's colour: a player's card was a CPU's grey and their box the wrong team's (2026-12-24).
+#define SEL_CHAR_FN(name, params, lo)            \
+    __attribute__((naked)) static void name params \
+    {                                            \
+        asm volatile(                            \
+            "stwu 1, -0x60(1)\n\t"               \
+            "mflr 0\n\t"                         \
+            "stw 0, 0x64(1)\n\t"                 \
+            "mfcr 0\n\t"                         \
+            "stw 0, 0xC(1)\n\t"                  \
+            "stmw 14, 0x10(1)\n\t"               \
+            "lis 12, 0x8069\n\t"                 \
+            "ori 12, 12, " lo "\n\t"             \
+            "mtctr 12\n\t"                       \
+            "bctrl\n\t"                          \
+            "lmw 14, 0x10(1)\n\t"                \
+            "lwz 0, 0xC(1)\n\t"                  \
+            "mtcrf 0xFF, 0\n\t"                  \
+            "lwz 0, 0x64(1)\n\t"                 \
+            "mtlr 0\n\t"                         \
+            "addi 1, 1, 0x60\n\t"                \
+            "blr\n\t");                          \
     }
+    SEL_CHAR_FN(setChar, (u8* area, int css), "0x6F60")
+    SEL_CHAR_FN(SET_CHAR_PIC, (u8* area, int css, int kind, int costume, int isTeam, int team, int teamSet), "0x742C")
+    SEL_CHAR_FN(SHOW_STOCK_BOX, (u8* area, int on), "0x7720")
+    SEL_CHAR_FN(SHOW_STARS, (u8* area, int count, int kind), "0x77FC")
+    SEL_CHAR_FN(SHOW_TEAM, (u8* area), "0x8A1C")
+    SEL_CHAR_FN(DECIDE, (u8* area), "0xA4DC")
+    SEL_CHAR_FN(PICKER_CLOSE, (u8* area), "0xAED0")   // area+0x1FC: the list (picker) closed
+    SEL_CHAR_FN(HAND_CLOSE, (u8* hand, int a, int b), "0xCC0C")
+#undef SEL_CHAR_FN
 
-    typedef void (*ShowBoxFn)(u8* area, int on);
     typedef void (*ObjFrameFn)(u8* obj, float frame);
     typedef u8* (*HandOfFn)(u8* task, int i);
-    typedef void (*HandCloseFn)(u8* hand, int a, int b);
-    static const ShowBoxFn SHOW_STOCK_BOX = (ShowBoxFn)0x80697720;
     static const ObjFrameFn BOX_FRAME[3] = {(ObjFrameFn)0x800B7900, (ObjFrameFn)0x800B7798, (ObjFrameFn)0x800B7A18};
     static const HandOfFn HAND_OF = (HandOfFn)0x806862A0;        // the CSS's hand i (task+0x648 hands)
-    static const HandCloseFn HAND_CLOSE = (HandCloseFn)0x8069CC0C;
-    static const AreaFn PICKER_CLOSE = (AreaFn)0x8069AED0;       // area+0x1FC: the list (picker) closed
     static const u32 TASK_HANDICAP_MODE = 0x5CC, TASK_HANDS = 0x648;
     static const u32 AREA_STOCK_BOX = 0xD4, AREA_STOCKS = 0x1D0;
     static const u32 HAND_MODE = 0xA4, HAND_AREA = 0xA8, HAND_BUTTON = 0xAC;
@@ -1008,6 +1015,11 @@ namespace RoomCss {
         *(int*)(ar + AREA_PLAYER_KIND) = kind;
         g_cssPicHold = 0;
         *(u32*)(ar + 0x1B0) = own;
+        // The player number on the card (its model Cplynm4, area+0xB4, on the texture of the port:
+        // frame port + 1), which showTeam leaves at the area's own: Brawl Minus shows it behind the
+        // portrait, and a joiner's card at P4 said P1 (2026-12-24).
+        u8* number = *(u8**)(ar + 0xB4);
+        if (isPtr((u32)number)) ((ObjFrameFn)0x800B7900)(number, (float)(areaSlot(a) + 1));
         if (a == 0) s_myTagShown = -2;   // showTeam printed the plate: the name again (myPlate)
     }
 

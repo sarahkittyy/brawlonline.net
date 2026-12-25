@@ -147,6 +147,7 @@ mod tests {
                 ("rplus", "R+ Online"),
                 ("vbrawl-v4", "Brawl Online"),
                 ("combo-1.2.1", "Combo Mode Online"),
+                ("minus-5.1.5", "Brawl Minus Online"),
             ]
         );
     }
@@ -184,6 +185,7 @@ mod tests {
                 ["rplus", "#00b0a0", "rex-raturdays-te", true, true],
                 ["vbrawl-v4", "#b8343a", "vbrawl", true, true],
                 ["combo-1.2.1", "#00b471", "combo-mode", true, true],
+                ["minus-5.1.5", "#8a3ffc", "brawl-minus", true, true],
             ])
         );
         // Every build's name, also one the client can't switch to.

@@ -24,6 +24,8 @@ import pytest
 
 from ppharness import brawl as B
 
+import mod_adapt
+
 from test_rooms_ui import FOX, ROOT, Game, PadInput, ppom, roomsim
 
 pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
@@ -86,6 +88,11 @@ def page1(g: Game) -> list[int]:
     return B.read_stage_pages(g.c.read_mem)[0]
 
 
+def tile_kinds(g: Game) -> list[int]:
+    """The stage kinds by the switch page's tiles: page1's, or Brawl's own page's order (Brawl Minus)."""
+    return B.read_stage_switch_tiles(g.c.read_mem)
+
+
 def tiles(g: Game) -> int:
     """How many tiles the page shows: its two groups', 31 and 10 at the most (P+'s pages have 21
     stages at the most, REX's first 37)."""
@@ -97,7 +104,7 @@ def by_role(g: Game, starters: list[int], counterpicks: list[int]) -> tuple[int,
     P+'s FD, Fountain of Dreams and Yoshi's Story where the page has them so (a build with its own
     stage kinds: REX's Fountain of Dreams is 0x07), else the first starter, the last counterpick
     (on a page with more than 31 stages one of its second group of tiles) and the first one off."""
-    shown = page1(g)[:41]
+    shown = tile_kinds(g)[:41]
 
     def pick(want: int, pool: list[int], last: bool = False) -> int:
         return want if want in pool else pool[-1 if last else 0]
@@ -108,7 +115,7 @@ def by_role(g: Game, starters: list[int], counterpicks: list[int]) -> tuple[int,
 def goto_stage(g: Game, kind: int) -> None:
     """Down from the bar to the stage's row, then along it: the page is drawn in rows of 7 (page 1's
     21 stages: three full rows), and the cursor moves so (down from the bar keeps the column)."""
-    p = page1(g).index(kind)
+    p = tile_kinds(g).index(kind)
     to_bar(g)
     g.tap("DDOWN")
     g.wait(10)
@@ -162,15 +169,14 @@ def close_menu(g: Game) -> None:
 def switch_bits(g: Game) -> int:
     """P+'s switch of page 1: {u16 positions 31.., u32 positions 0..30} (a build's page may be
     longer than 31: REX's has 37)."""
-    ext, main = struct.unpack(">HI", g.c.read_mem(B.stage_random_switch(g.c.read_mem), 6))
+    ext, main = struct.unpack(">HI", B.read_stage_switch(g.c.read_mem)[:6])
     return ext << 31 | main
 
 
 def page1_bits(g: Game, kinds: list[int]) -> int:
     """The switch of page 1 with `kinds` on, by the build's own page (P+'s: Yoshi's Story 0 ...
     Luigi's Mansion 20, POS)."""
-    pos = {k: i for i, k in enumerate(page1(g))}
-    return sum(1 << pos[k] for k in kinds if k in pos)
+    return sum(1 << i for i, k in enumerate(page1(g)) if k in kinds)
 
 
 def in_room(g: Game, host: bool) -> roomsim.RoomSim:
@@ -197,7 +203,7 @@ def in_room(g: Game, host: bool) -> roomsim.RoomSim:
 def test_host_edits_the_rooms_stages(game: Game) -> None:
     g = game
     sim = in_room(g, host=True)
-    own = g.c.read_mem(B.stage_random_switch(g.c.read_mem), 30)
+    own = B.read_stage_switch(g.c.read_mem)
     room = sim.room.starters + sim.room.counterpicks
     room_starters = list(sim.room.starters)
     # The stages edited, by what they are in the room (P+'s: FD, Fountain of Dreams, Yoshi's
@@ -241,7 +247,7 @@ def test_host_edits_the_rooms_stages(game: Game) -> None:
     # (P+'s page 1 has three full rows; a mod's as many as the stages it shows fill.)
     n = tiles(g)
     rows = (n + 6) // 7
-    goto_stage(g, page1(g)[0])
+    goto_stage(g, tile_kinds(g)[0])
     to_bar(g)
     seen = []
     for k in ["DDOWN"] * (rows + 2) + ["DLEFT"]:
@@ -273,14 +279,16 @@ def test_host_edits_the_rooms_stages(game: Game) -> None:
     close_menu(g)
     g.wait(30)
 
-    assert g.c.read_mem(B.stage_random_switch(g.c.read_mem), 30) == own, "the player's own switch was not put back"
+    assert B.read_stage_switch(g.c.read_mem) == own, "the player's own switch was not put back"
     assert len(sim.stages_requests) == 1, sim.stages_requests
     choice, starters, counterpicks = sim.stages_requests[0]
     assert choice == 3
     assert starters == sorted(set(room_starters) - {starter} | {counterpick}), starters   # (P+: BF, FoD, SV, DL, PS2)
     assert off in counterpicks and starter not in counterpicks and starter not in starters, counterpicks
     assert sim.room.rules[0x10] == 1, "the hazards did not go with the rules"
-    assert sim.room.rules[0x18:0x20] == bytes([starter]).ljust(8, b"\0"), sim.room.rules[0x18:0x20].hex()
+    # (a build whose stages always play their hazards, layout.hazards: Z does nothing there)
+    other = b"" if mod_adapt.hazards_always() else bytes([starter])
+    assert sim.room.rules[0x18:0x20] == other.ljust(8, b"\0"), sim.room.rules[0x18:0x20].hex()
     # The page shows the room's new stages when it opens again.
     open_switch(g)
     assert switch_bits(g) == page1_bits(g, starters + counterpicks)

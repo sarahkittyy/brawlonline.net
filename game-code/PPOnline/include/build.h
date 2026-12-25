@@ -9,7 +9,7 @@
 //
 // The contract (docs/design/pplus-mods.md section 0). The plugin is built on P+'s codes, so a
 // build plays online when it has them where one of the known designs keeps them: the character
-// select's slot table behind Brawl's own lookup, one of P+'s two stage select designs, and the
+// select's slot table behind Brawl's own lookup, one of the three stage select designs, and the
 // File Patch Code's folder (which names the build to mm). profile() says what was found, in one
 // word, for Dolphin's log and the tests; a build that does not meet the contract has its online
 // modes locked on the ONLINE page (OnlineMenu::modesLocked) instead of failing in the middle of
@@ -17,7 +17,7 @@
 // costumes need too, and it is within a KB or two of what they leave.) A table that is not found is not there: it reads as
 // empty and nothing is written, never P+'s address used anyway.
 namespace Build {
-    enum { STAGES_NONE, STAGES_PPLUS_OLD, STAGES_PPLUS };          // the stage select's design
+    enum { STAGES_NONE, STAGES_PPLUS_OLD, STAGES_PPLUS, STAGES_PROJECT_M };   // the stage select's design
     enum { ALTS_NONE, ALTS_PPLUS, ALTS_HIDDEN_SETS };              // "hold Z / R on START"
     // The build as it is now, in one word (its tables are set up while it boots: read again on
     // every call, a few words each), as PPOM's BUILD carries it to Dolphin and the tests: the
@@ -165,6 +165,12 @@ namespace Build {
     // are Brawl's SCORE DISPLAY and DAMAGE GAUGE, rules of their own (the rules' scoreDisplay and
     // damageGauge, SESSION's Special.scoreDisplay / hideDamage).
     bool lCancelRules();
+    // Brawl Minus's handicap is each player's input buffer (its CSS box says "Buffer"): a code at
+    // 0x8085B784 takes gmSelCharData's player record +0x26 / 10 as the frames, all through the
+    // match. True on a build with that code: the match's records then need Brawl's own 100 (10
+    // frames, what offline play starts with), and there is no stock control, whose counts P+ keeps
+    // in the handicap.
+    bool handicapIsBuffer();
     // A build with P+'s solo Pokémon whose codes leave the three on Brawl's shared ft_poke.rel
     // (Combo Mode 1.2.1) gets P+'s module of each one's own (bug report #679: two of them in a
     // match, then one player's next fighter did not fit in the overlay heap). Every tick.
@@ -175,7 +181,10 @@ namespace Build {
     // u8 slot[39]} at 0x8042C524 with the slot table after them, and P+'s older one (REX 0.5),
     // pointers to the slot table and each page's slots at 0x80495D00 with the page counts in the
     // stage select's own page records. Both have the same random switch, strike table and page
-    // index, at the design's addresses. Five pages; CURRENT_PAGE (0x80496000) is both designs'.
+    // index, at the design's addresses. The third is Project M's striking (SSSbuttons.asm) on the
+    // older design's pages, as Brawl Minus 5.1.5 has it: the random switch is Brawl's own, and both
+    // tables have a bit per slot instead of one per page and position. Five pages; CURRENT_PAGE
+    // (0x80496000) is all designs'.
     const int STAGE_PAGES = 5;
     const int STAGE_PAGE_MAX = 39;
     const u32 STAGE_CURRENT_PAGE = 0x80496000;
@@ -187,14 +196,34 @@ namespace Build {
     int stageKindOfSlot(int slot);             // the slot's srStageKind, -1 none
     // P+ v3.2's page table, which only that design lets be rewritten (Ranked's set page); 0 else.
     u32 stagePageTable();
-    // The random switch (page p at +6p: u16 positions 31.., u32 positions 0..30), the strike
-    // table (same layout), the page the strike art was last drawn for, and the byte whose bit 0
-    // lets P+'s random draw a stage builder stage. 0 when this build's are not where its design
-    // keeps them: nothing is written then.
-    u32 stageRandomSwitch();
-    u32 stageStrikeTable();
+    // The random switch (what the build's random may draw) and the strike table (what it shows
+    // struck, and refuses), written from the stages that are on, a mask per page; whatever is on
+    // no page is off and struck. False where this build keeps none: nothing is written then.
+    struct StageMask {
+        u16 ext;    // positions 31..38, bit 0 = 31
+        u32 main;   // positions 0..30
+    };
+    bool stageTables();
+    void setStageSwitch(const StageMask* on);
+    bool setStageStrikes(const StageMask* on);   // whether it changed anything
+    void clearStageStrikes();
+    // The player's own switch, as its bytes (the builder stages' part of it is apart, below).
+    const int STAGE_SWITCH_BYTES = STAGE_PAGES * 6;
+    void saveStageSwitch(u8* out);
+    void restoreStageSwitch(const u8* in);
+    // Whether the build's random may draw a stage builder stage.
+    bool builderRandom();
+    void setBuilderRandom(bool on);
+    // The byte with the page the strike art was last drawn for (0 without tables).
     u32 stageStrikePageIndex();
-    u32 stageRandomBonus();
+    // P+'s secret stage lists (Net-StageFiles.asm), whose places are the game's own on a build of
+    // Project M's design.
+    bool secretStageLists();
+    // The rules menu's stage switch page is Brawl's own (Project M's design): its 31 Brawl and 10
+    // Melee stages in Brawl's order, a tile for each bit of the switch and no more pages, where
+    // P+'s shows its stage select's pages. ownSwitchKind: the stage on a tile of it, or -1.
+    bool ownSwitchPage();
+    int ownSwitchKind(int tile);
     // P+ v3.2's RANDOM_LAST_STAGEKIND (Random.asm): the slot its random drew last, which its
     // random never draws next (-1 at boot: none). 0 for a build of another design.
     u32 stageRandomLast();

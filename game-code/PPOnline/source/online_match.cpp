@@ -552,6 +552,8 @@ namespace OnlineMatch {
             0x78, 0, 0, 0, 0, 0, 0, 0x08, 0, 0, 0, 0, 0, 0x96};
         u8 tmpl[PLAYER_SIZE];
         memcpy(tmpl, TEMPLATE, PLAYER_SIZE);
+        // Brawl Minus's input buffer, everyone's its own 10 frames (0 here was a match without any).
+        if (Build::handicapIsBuffer()) *(u16*)(tmpl + MM_HANDICAP) = 100;
         u8 costume[4];
         u8 alt[4] = {0, 0, 0, 0};
         // Each port's controller (s_portPad): the port's GameCube pad, or its Wii Remote pad for
@@ -1630,6 +1632,43 @@ namespace OnlineMatch {
             "bctr\n\t");
     }
 
+    // ---- Colour clash on a build without Brawl's shades ----
+    // A fighter's start draws its shade (gmPlayerInitData +0x0A) as its colour blend module's sub
+    // colour: 0x80834138 gets it, 0x80834144 skips it for -1, vtable +0x48 sets it from the table
+    // at [[r1+0x8A0]+0x48]. "Smash 4 Style Team Battles" (Brawl Minus 5.1.5) makes that skip
+    // unconditional (its team glow has the colours), so two players with one character and costume
+    // looked the same online. At 0x80834174, where the skip lands, r3 is still the shade: ours of
+    // a match that is not a team battle is set as Brawl would. Nothing on a build that sets it.
+    static const u32 SHADE_SKIP = 0x80834144;
+    extern "C" __attribute__((used)) void pponline_tintClash(int shade, u8* accesser, u8* sp)
+    {
+        if ((*(const u32*)SHADE_SKIP >> 26) != 18 || shade <= 0 || shade > 3) return;
+        if (!g_onlineCss || !g_onlineMatchGame || TrainingRoom::active() || PPOM::g_block.session.teams) return;
+        u32* const colours = *(u32**)(*(u8**)(sp + 0x8A0) + 0x48);
+        void* const blend = *(void**)(*(u8**)(accesser + 0xD8) + 0xAC);
+        typedef void (*SetSubColorFn)(void* module, u32* rgba, int on);
+        ((SetSubColorFn)(*(u32**)blend)[0x48 / 4])(blend, colours + shade, 1);
+    }
+
+    // sora_melee text+0x129760 (0x80834174) `lwz r3,0xD8(r29)`: the volatile registers are loaded
+    // anew after it, and the function saved LR.
+    __attribute__((naked)) void hookFighterShade()
+    {
+        asm volatile(
+            "extsb 3, 3\n\t"
+            "mr 4, 29\n\t"
+            "mr 5, 1\n\t"
+            "lis 12, pponline_tintClash@ha\n\t"
+            "addi 12, 12, pponline_tintClash@l\n\t"
+            "mtctr 12\n\t"
+            "bctrl\n\t"
+            "lwz 3, 0xD8(29)\n\t"
+            "lis 12, 0x8083\n\t"
+            "ori 12, 12, 0x4178\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
     // ---- No snapshot online ----
     // Z on the pause screen takes Brawl's snapshot (bug report #53, 2026-10-18: CISS#598
     // "screenshot crashes the game"). IfPhoto's update (DOL 0x800F157C) plays its sound, logs
@@ -2116,5 +2155,6 @@ namespace OnlineMatch {
         api->syReplaceFunc(0x8005033C, reinterpret_cast<void*>(hkMatchPlayers), (void**)&s_origMatchPlayers);
         api->sySimpleHook(0x800F16DC, reinterpret_cast<void*>(hookSnapshot));
         api->sySimpleHookRel(0x00256EF0, reinterpret_cast<void*>(hookPauseResult), 27 /* SORA_MELEE */);
+        api->sySimpleHookRel(0x00129760, reinterpret_cast<void*>(hookFighterShade), 27 /* SORA_MELEE */);
     }
 }

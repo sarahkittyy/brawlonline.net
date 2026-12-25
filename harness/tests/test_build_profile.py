@@ -32,13 +32,13 @@ def test_the_build_meets_the_plugins_contract(backend: OnlineBackend, dolphin: C
     assert prof["missing"] == [], prof
     # The plugin on the card is the one built for this kind of build (the games table's `plugin`).
     assert prof["plugin"] == ppharness_paths.plugin_variant(), prof
-    assert prof["slot_table"] and prof["card_folder"] and prof["stage_design"] in ("pplus", "pplus-old"), prof
+    assert prof["slot_table"] and prof["card_folder"] and prof["stage_design"] in ("pplus", "pplus-old", "project-m"), prof
     if not mod_adapt.active():
         # Project+ v3.2 itself: its own stage select, alt costumes, Code Menu and alternate stages.
         assert prof == {"stage_design": "pplus", "alt_costumes": "pplus", "code_menu": True,
                         "stage_alternates": True, "card_folder": True, "slot_table": True,
                         "plugin": "pplus", "missing": []}, prof
-    g.inst.wait_for_log(r"GameBridge: the game's build: stage select P\+.*; it meets the plugin's contract",
+    g.inst.wait_for_log(r"GameBridge: the game's build: stage select P.*; it meets the plugin's contract",
                         timeout=15)
     # Its online modes are open: the ONLINE page's WITH FRIENDS opens its page (a build that does
     # not meet the contract only gets the buzzer there: OnlineMenu::modesLocked).

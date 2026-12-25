@@ -105,7 +105,7 @@ def test_online_css_settings_are_locked(backend: OnlineBackend,
         g.to_css(mode)
         g.steps("wait 20")
         assert _hidden(g, TASK_ITEM) and _hidden(g, TASK_STAGE), mode
-        before = (g.c.read_mem(RECORD_MENU, 0x10), g.c.read_mem(B.stage_random_switch(g.c.read_mem), 0x40))
+        before = (g.c.read_mem(RECORD_MENU, 0x10), B.read_stage_switch(g.c.read_mem))
         g.shot(f"{mode}-01-css")
         for i, (xy, button) in enumerate(((ITEM_XY, BUTTON_ITEM), (STAGE_XY, BUTTON_STAGE))):
             presses = _scratch(g, SCR_CSS) & 0xFF
@@ -117,7 +117,7 @@ def test_online_css_settings_are_locked(backend: OnlineBackend,
             assert _scratch(g, SCR_CSS) & 0xFF == presses + (1 if hit else 0)
             g.shot(f"{mode}-0{2 + i}-A-on-{'item' if button == BUTTON_ITEM else 'stage'}")
             assert g.scene() == "scSelctCharacter"
-        assert (g.c.read_mem(RECORD_MENU, 0x10), g.c.read_mem(B.stage_random_switch(g.c.read_mem), 0x40)) == before
+        assert (g.c.read_mem(RECORD_MENU, 0x10), B.read_stage_switch(g.c.read_mem)) == before
         refused = _scratch(g, SCR_CSS) >> 24
         g.c.pad_script(0, CODE_MENU_COMBO)
         g.steps("wait 40")

@@ -24,6 +24,7 @@ use ppo_dolphin_mods::one_card::MOD_CARD_COPY_PREFIX;
 use ppo_dolphin_mods::plus_family::{identify_plus_family_card, plus_family_build, plus_family_plugin_path, PlusFamilyCard, PlusFamilyGame};
 use ppo_dolphin_mods::room_stage::room_stage_fix;
 use ppo_dolphin_mods::stage_substages::substage_fix;
+use ppo_dolphin_mods::syringe_boot::syringe_fix;
 use ppo_dolphin_mods::target_stages::{is_target_stage_file, target_stage_fix};
 use ppo_dolphin_mods::types::ModBuild;
 use std::future::Future;
@@ -55,6 +56,7 @@ fn sd_files(files: Vec<CardFile>) -> Vec<SdFile> {
 /// And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
 /// And an alt costume whose Etc file the card lacks (Cobalt X's Zero AltZ): the fighter's first Etc as a stand-in.
 /// And Break the Targets on a card without a stage list per fighter (vBrawl): its one list for each.
+/// And a mod whose codes load no plugins (Brawl Minus): Syringe's codes and its core.
 fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> BoxFuture<'static, ManagerResult<Vec<SdFile>>> + Clone + Send + 'static {
     let (image, folder, id) = (image.to_owned(), card.build.folder.clone(), card.build.id.clone());
     move || {
@@ -66,7 +68,8 @@ fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> Bo
             files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(alt_etc_fix(&image, &folder, Some(log.clone())).await));
-            files.extend(sd_files(target_stage_fix(&image, &folder, Some(log)).await));
+            files.extend(sd_files(target_stage_fix(&image, &folder, Some(log.clone())).await));
+            files.extend(sd_files(syringe_fix(&image, &folder, Some(log)).await));
             Ok(files)
         }
         .boxed()

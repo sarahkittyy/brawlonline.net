@@ -87,8 +87,10 @@ namespace AnyoneMenu {
         if (!g_anyonePage) return NULL;
         if (Online::msbinLineContains(msbin, (int)lineIdx, "someone else fight")) return "Play unranked matches.";
         if (Online::msbinLineContains(msbin, (int)lineIdx, "quick fight with someone") ||
-            Online::msbinLineContains(msbin, (int)lineIdx, "quick brawl with someone")) return "Play ranked matches.";
-        if (Online::msbinLineContains(msbin, (int)lineIdx, "Form a team with someone")) return "Play 2v2 with random teams.";
+            Online::msbinLineContains(msbin, (int)lineIdx, "quick brawl with someone") ||
+            Online::msbinLineContains(msbin, (int)lineIdx, "Pin Clock was here")) return "Play ranked matches.";   // Brawl Minus's
+        if (Online::msbinLineContains(msbin, (int)lineIdx, "Form a team with someone") ||
+            Online::msbinLineContains(msbin, (int)lineIdx, "Sammi Husky is his teammate")) return "Play 2v2 with random teams.";
         return NULL;
     }
 

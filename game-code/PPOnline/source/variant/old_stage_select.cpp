@@ -1,5 +1,5 @@
-// P+'s older stage select design (build_parts.h; build.cpp "Stage select" has both designs'
-// places; variant.h PPON_OLD_STAGE_SELECT: in the plugins built for a build of that design,
+// P+'s older stage select design and Project M's on the same pages (build_parts.h; build.cpp
+// "Stage select" has the designs' places; variant.h PPON_OLD_STAGE_SELECT: in the plugins built for a build of that design,
 // empty in the others, to which such a build has no stage select and needs another plugin).
 #include "variant.h"
 #if PPON_OLD_STAGE_SELECT
@@ -13,14 +13,37 @@ namespace Build {
 
     static bool codePtr(u32 p) { return p >= 0x80000000 && p < 0x81800000; }
 
-    // The slot table's and every page's pointer set (by the codeset) and its .rss path in place.
-    bool olderDesign()
+    // The slot table's and every page's pointer set (by the codeset).
+    static bool pointersSet()
     {
         for (int i = 0; i <= STAGE_PAGES; i++) {
             if (!codePtr(*(const u32*)(OLD_SLOTS_PTR + 4 * i))) return false;
         }
-        return hasRssPath(OLD_STAGE_PATH);
+        return true;
     }
+
+    bool olderDesign() { return pointersSet() && hasRssPath(OLD_STAGE_PATH); }
+
+    // "Stage Striking & Page Switch" of Project M (SSSbuttons.asm): a Gecko hook in the stage
+    // select's button code whose body takes Brawl's own random switch (`ori r26, r26, 0xBE70`).
+    // The stage select's module is only loaded with it, but the code handler writes the branch
+    // every frame. The answer is kept: a codeset does not change while the game runs.
+    bool projectMDesign()
+    {
+        static const u32 STRIKE_HOOK = 0x806B586C, ORI_SWITCH = 0x635ABE70;
+        static const int BODY_WORDS = 24;   // (the 14th of Brawl Minus 5.1.5's)
+        static bool s_found = false;
+        if (s_found) return true;
+        if (!pointersSet() || hasRssPath(OLD_STAGE_PATH)) return false;
+        const u32 branch = *(const u32*)STRIKE_HOOK;
+        if ((branch >> 26) != 18 || (branch & 3)) return false;
+        const u32 body = STRIKE_HOOK + (u32)((s32)(branch << 6) >> 6);
+        if (!codePtr(body)) return false;
+        for (int i = 0; i < BODY_WORDS && !s_found; i++) s_found = ((const u32*)body)[i] == ORI_SWITCH;
+        return s_found;
+    }
+
+    bool olderPages() { return olderDesign() || projectMDesign(); }
 
     int olderPageCount(int page)
     {

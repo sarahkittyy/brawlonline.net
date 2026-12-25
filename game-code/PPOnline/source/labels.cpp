@@ -306,6 +306,21 @@ namespace Labels {
         return renderImpl(tex0, text, x0, y0, x1, y1, rim, 0, false, darkIA4);
     }
 
+    bool renderCells(u8* tex0, const char* text, int cellW)
+    {
+        const int w = *(u16*)(tex0 + 0x1C), h = *(u16*)(tex0 + 0x1E);
+        if (!render(tex0, text, 3, 2, cellW - 3, h - 2, 0)) return false;
+        u8* img = tex0 + 0x40;
+        const int bpr = (w + 7) / 8, rows = (h + 7) / 8, cell = cellW / 8;   // I4: blocks of 8x8
+        for (int by = 0; by < rows; by++) {
+            for (int c = 1; (c + 1) * cell <= bpr; c++) {
+                memcpy(img + (by * bpr + c * cell) * 32, img + by * bpr * 32, cell * 32);
+            }
+        }
+        DCFlushRange(tex0, textureSize(tex0));
+        return true;
+    }
+
     bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool pixel)
     {
         return renderImpl(tex0, text, x0, y0, x1, y1, rim, 1, pixel);

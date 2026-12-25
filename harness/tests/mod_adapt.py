@@ -49,7 +49,8 @@ def _game() -> dict:
     """mm's entry of this build (server/config/games.json, by the card folder)."""
     import json
     from ppharness import paths
-    games = json.loads((paths.workspace_root() / "server" / "config" / "games.json").read_text())["games"]
+    source = os.environ.get("PPHARNESS_GAMES_FILE") or paths.workspace_root() / "server" / "config" / "games.json"
+    games = json.loads(Path(source).read_text(encoding="utf-8"))["games"]
     return next((g for g in games if g["folder"] == MOD_FOLDER), {})
 
 
@@ -91,6 +92,17 @@ def game_name() -> str:
 def game_id() -> str:
     """mm's id of this build ("cobalt-1.34"): what its rooms, records and rulesets carry."""
     return _game().get("id", "")
+
+
+def hazards_always() -> bool:
+    """The build's stages always play their hazards (its entry's layout.hazards)."""
+    return active() and _game().get("layout", {}).get("hazards") == [1]
+
+
+def ranked_starters() -> list[int]:
+    """The five starters of this build's Ranked where its entry has them (none: P+'s rules)."""
+    starters = _game().get("rulesets", {}).get("ranked", {}).get("starters", []) if active() else []
+    return list(starters) if len(starters) == 5 else []
 
 
 def _install_ruleset_game():
@@ -567,6 +579,32 @@ def _install_network_heap():
     m._banner_shown = banner_shown
 
 
+def _install_stage_pick_held() -> None:
+    """The alternates the sets' loser picks (online_set.STAGE_PICK_HELD: Final Destination's Z,
+    Battlefield's L) where the build's stage lists have them, else the list's first alternate
+    (Brawl Minus: R on every stage). pf/stage/stageslot/<kind>.asl: "ASLS", u16 entries, u16 names'
+    offset, then per entry u16 buttons (0 the stage itself, 0x4000 / 0x8000 its secret list), u16 name."""
+    import fat32
+    import online_set
+    from ppharness import brawl as B, paths
+    try:
+        fs = fat32.open_image(paths.template_user_dir() / "Wii" / "sd.raw")
+    except OSError:
+        return
+    held = dict(online_set.STAGE_PICK_HELD)
+    for game, buttons in online_set.STAGE_PICK_HELD.items():
+        kind = B.STAGE_KIND[online_set.STAGE_PICKS[game]]
+        try:
+            asl = fs.read_file(f"/{MOD_FOLDER}/pf/stage/stageslot/{kind:02X}.asl")
+        except OSError:
+            continue
+        count = struct.unpack_from(">H", asl, 4)[0]
+        has = [struct.unpack_from(">H", asl, 8 + 4 * i)[0] for i in range(count)] if asl[:4] == b"ASLS" else []
+        if sum(online_set.ASL_VALUE[b] for b in buttons) not in has:
+            held[game] = next(([b] for v in has for b, bit in online_set.ASL_VALUE.items() if v == bit), [])
+    online_set.STAGE_PICK_HELD = held
+
+
 def install() -> None:
     """Called by conftest.py when the tests are collected, on a mod only."""
     if not active():
@@ -595,6 +633,7 @@ def install() -> None:
     _install_card_folder()
     _install_hover_other()
     _install_network_heap()
+    _install_stage_pick_held()
     m = sys.modules.get("test_waiting_room")
     if m is not None and not getattr(m, "_mod_song", False):
         m._mod_song = True

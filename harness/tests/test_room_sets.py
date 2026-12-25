@@ -131,6 +131,7 @@ def bo3_room(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gp
         _wait(lambda g=g: rooms(g).get("ruleset", {}).get("code") == rs_code, 30, f"{g.name}: the room's ruleset")
         _wait(lambda g=g: (session_rules(g) or {}).get("stocks") == 1, 20, f"{g.name}: the ruleset's rules")
     assert room_view(a)["code"] == code
+    b.steps("wait 50")   # START does nothing for 45 frames after a typed code (START_GUARD_FRAMES)
     return a, b, code
 
 
@@ -176,6 +177,8 @@ def test_room_set_secret_stage(backend: OnlineBackend, dolphin: Callable[..., Do
     _wait(lambda: ppom.read_room(b.c, ppom.find_block(b.c))["slots"][0]["bits"] & ppom.SLOT_READY, 20, "B sees A ready")
     b.steps("tap START 8", "wait 10")
     online_set.wait(lambda: all(online_set.scene(g.c) == SSS for g in players), 120, "game 1: both on the stage select")
+    if B.project_m_stage_design(a.c.read_mem):
+        pytest.skip("a build without P+'s secret stage lists")
     play_steps(players, 1)
     g1 = online_set.play_game(players, 1)
     assert g1["checksums"]["mismatches"] == 0, g1
@@ -215,6 +218,10 @@ def test_room_bo3_set(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
         # The set's stages on one page, as Ranked's (stage_legal.cpp; Sarah's board, 2026-11-22: P+'s
         # page could not be turned in a set): its counterpicks (the top row), then its starters.
         page = _page(g)
+        if B.project_m_stage_design(g.c.read_mem):
+            # Brawl Minus: its own pages, the set's other stages struck (setPage's outcome 5)
+            assert page == pplus_page and _debug(g)["outcome"] == 5, (g.name, page, _debug(g))
+            continue
         assert page != pplus_page and len(page) == len(set(page)) <= 33, (g.name, page, _debug(g))
         assert sorted(page[-len(STARTERS):]) == sorted(setup_starters(g)) == STARTERS, (g.name, page, _debug(g))
         assert _debug(g)["outcome"] == 0 and _debug(g)["set"] >= 1, _debug(g)
@@ -1041,11 +1048,13 @@ def test_room_set_characters_between_games(backend: OnlineBackend, dolphin: Call
     b.steps("tap B 8", "wait 30")
     held = B.read_css_area(b.c.read_mem, 0)
     assert held is not None and held.placed, held
-    # The winner changes character (B, a row down, A: the hand rests on the token), locks in, and
+    # The winner changes character (B, a row down, A: the hand rests on the token; up on Brawl Minus,
+    # whose Fox is near the grid's bottom), locks in, and
     # then A on the locked-in token does nothing (Slippi: it stays put; staging 2026-10-12, a
     # ready player picked it up and could not put it down).
+    other_row = "stick up 6" if B.project_m_stage_design(a.c.read_mem) else "stick down 12"
     a_old = B.read_css_area(a.c.read_mem, 0).character
-    a.steps("tap B 8", "wait 30", "stick down 12", "wait 20", "tap A 8", "wait 30")
+    a.steps("tap B 8", "wait 30", other_row, "wait 20", "tap A 8", "wait 30")
     a_new = B.read_css_area(a.c.read_mem, 0)
     assert a_new is not None and a_new.placed and a_new.character not in (a_old, 0x28), (a_old, a_new)
     a.steps("tap START 8", "wait 30")
@@ -1059,7 +1068,7 @@ def test_room_set_characters_between_games(backend: OnlineBackend, dolphin: Call
     assert v["text"].startswith(f"Your turn: {a.name} picked "), v
     # B calls the token back, the hand takes it down a row onto another character, A puts it.
     old_css = B.read_css_area(b.c.read_mem, 0).character
-    b.steps("tap B 8", "wait 30", "stick down 12", "wait 20", "tap A 8", "wait 30")
+    b.steps("tap B 8", "wait 30", other_row, "wait 20", "tap A 8", "wait 30")
     placed = B.read_css_area(b.c.read_mem, 0)
     assert placed is not None and placed.placed and placed.character not in (old_css, 0x28), (old_css, placed)
     _wait(lambda: room_view(b)["slots"][0]["bits"] & ppom.SLOT_READY and room_view(b)["slots"][0]["char"] != 0xFF,

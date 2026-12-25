@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "games": [
     {
       "id": "pplus",
@@ -372,6 +372,49 @@
           "stages": [2, 64, 67, 3, 66, 1, 20, 33, 13, 65],
           "items": 0,
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+        }
+      }
+    },
+    {
+      "id": "minus-5.1.5",
+      "name": "Brawl Minus 5.1.5",
+      "onlineName": "Brawl Minus Online",
+      "themeColor": "#8a3ffc",
+      "catalogId": "brawl-minus",
+      "folder": "Minusery",
+      "codes": ["79c664131758faa3c12f093162b6d4dd", "7ab01604e9d79eb27c493c62e67e19da"],
+      "ownLauncher": true,
+      "layout": {
+        "hazards": [1],
+        "sssLine": [240, -172, 700, -212, 0.7],
+        "sssCards": [-31.6, -2, -16.4, -2, 0.92],
+        "cardPlates": [-23.3, 15, 5]
+      },
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"],
+      "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 66, 67, 68, 69, 71, 72, 73, 75, 76, 79, 80, 81, 83, 86, 87, 97, 98, 99],
+      "starters": [1, 2, 20, 33, 45],
+      "counterpicks": [21, 42, 98, 28],
+      "rulesets": {
+        "ranked": {
+          "stages": [21, 42, 98, 28, 1, 2, 20, 33, 45],
+          "starters": [1, 2, 20, 33, 45],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+        },
+        "direct": {
+          "stages": [1, 2, 20, 33, 45, 21, 42, 98, 28, 97],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": true}
+        },
+        "unranked": {
+          "stages": [1, 2, 20, 33, 45, 21, 42, 98, 28, 97],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+        },
+        "twos": {
+          "stages": [21, 42, 98, 28, 1, 2, 20, 33, 45],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
         }
       }
     }

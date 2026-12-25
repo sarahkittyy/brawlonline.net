@@ -126,11 +126,14 @@ pub fn netplay_gecko_config_of(card: &mut FatImage, folder: &str, boot_file: Opt
 }
 
 /// The folder's codeset as the game's launcher loads it: from the first of `codeFolders(folder)`
-/// that has it (Combo Mode's files are in `ComboMode+/rsbe`, its codesets one folder up).
+/// that has it (Combo Mode's files are in `ComboMode+/rsbe`, its codesets one folder up). A mod with
+/// no netplay codeset boots its one, `RSBE01.GCT`, online too (Brawl Minus).
 pub fn read_netplay_codeset(card: &mut FatImage, folder: &str, codeset: &str, code_folders: &CodeFolders) -> EmissaryResult<Vec<u8>> {
-    for codes in code_folders(folder) {
-        if card.exists(&netplay_codeset(&codes, codeset))? {
-            return Ok(card.read_file(&netplay_codeset(&codes, codeset))?);
+    for name in [codeset, OFFLINE_CODESET] {
+        for codes in code_folders(folder) {
+            if card.exists(&netplay_codeset(&codes, name))? {
+                return Ok(card.read_file(&netplay_codeset(&codes, name))?);
+            }
         }
     }
     Ok(card.read_file(&netplay_codeset(folder, codeset))?)

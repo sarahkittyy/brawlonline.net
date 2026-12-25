@@ -79,9 +79,11 @@ namespace RulesPages {
     // MATCH SETUP's rows on MORE RULES' (rules task offsets of their MuObjects; the label texture,
     // the value strip; the label's box width, left-aligned as P+'s).
     enum { R_BANS = 0, R_DSR, R_CHOICE, R_STRIKES, R_CONTROL, R_ALTS, ROWS };
-    struct Row { u32 obj; const char* labelTex; const char* valueTex; };
+    // (labelTex2: the label's name on a build whose row has another)
+    struct Row { u32 obj; const char* labelTex; const char* valueTex; const char* labelTex2; };
     static const Row ROW[ROWS] = {
-        {0x90, "MenMainRule00font.02", NULL},                     // TIME LIMIT: P+'s digits
+        // TIME LIMIT: P+'s digits (Brawl's own label, Brawl Minus's STOCK TIME LIMIT)
+        {0x90, "MenMainRule00font.02", NULL, "MenMainAddRulefont01"},
         {0x94, "MenMainAddRulefont02", "MenMainAddRuleSel02"},   // TEAM ATTACK
         {0x98, "MenMainAddRulefont03", "MenMainAddRuleSel05"},   // PAUSE
         {0x9C, "MenMainAddRulefont04", "MenMainAddRuleSel02"},   // AUTO L-CANCEL
@@ -114,6 +116,7 @@ namespace RulesPages {
         bool formatEdited, rulesEdited;
         // The textures (labels: one copy, values and the button's label: two).
         Tex label[ROWS], value[ROWS];
+        const char* labelName[ROWS];   // the labels' names in this build's rows
         u8* block;           // every copy, one Fighter1Resoruce block
         u32 blockUsed, blockSize;
         bool noCopies;       // the block could not be had: MATCH SETUP stays P+'s rows
@@ -193,7 +196,7 @@ namespace RulesPages {
         case R_DSR: return s.bestOf ? (s.dsr ? "ON" : "OFF") : "-";
         case R_CHOICE: return s.bestOf ? "SET" : CHOICES[s.choice <= PPOM::CHOICE_ANYONE_PICKS ? s.choice : 0];
         case R_STRIKES: strikeText(buf); return buf;
-        case R_CONTROL: return s.stockControl ? "ON" : "OFF";
+        case R_CONTROL: return s.stockControl && !Build::handicapIsBuffer() ? "ON" : "OFF";
         case R_ALTS: return s.alternates ? "ALT STAGES: ON" : "ALT STAGES: OFF";
         }
         return "";
@@ -237,7 +240,7 @@ namespace RulesPages {
                 return s.stockControl ? "Each player can set the amount of frames before their damage resets."
                                       : "Every player's damage resets after 90 frames.";
             }
-            return s.stockControl ? "Each player can set an individual stock count."
+            return s.stockControl && !Build::handicapIsBuffer() ? "Each player can set an individual stock count."
                                   : "Players are all given the same stock count.";
         case R_ALTS:
             return "Hold L, R or Z on a stage pick for its alternate layout.";
@@ -263,7 +266,9 @@ namespace RulesPages {
         for (int r = 0; r < ROWS; r++) {
             u8* mdl = rowMdl(r);
             if (!mdl) return false;
-            u8* lab = Labels::boundTexture(mdl, ROW[r].labelTex);
+            s.labelName[r] = ROW[r].labelTex;
+            u8* lab = Labels::boundTexture(mdl, s.labelName[r]);
+            if (!lab && ROW[r].labelTex2) lab = Labels::boundTexture(mdl, s.labelName[r] = ROW[r].labelTex2);
             u8* val = ROW[r].valueTex ? Labels::boundTexture(mdl, ROW[r].valueTex) : NULL;
             if (!lab || (ROW[r].valueTex && !val)) {
                 s.noCopies = true;
@@ -315,15 +320,7 @@ namespace RulesPages {
         int w = *(u16*)(t + 0x1C), h = *(u16*)(t + 0x1E);
         bool ok;
         if (strip) {
-            const int cellW = w <= 192 ? 96 : 160;
-            ok = Labels::render(t, text, 3, 2, cellW - 3, h - 2, 0);
-            u8* img = t + 0x40;
-            const int bpr = (w + 7) / 8, rows = (h + 7) / 8, cell = cellW / 8;
-            for (int by = 0; ok && by < rows; by++) {
-                for (int c = 1; (c + 1) * cell <= bpr; c++) {
-                    memcpy(img + (by * bpr + c * cell) * 32, img + by * bpr * 32, cell * 32);
-                }
-            }
+            ok = Labels::renderCells(t, text, w <= 192 ? 96 : 160);
         } else {
             int need = 17 * (int)strlen(text) + 2;   // (P+'s label font: about 17 texels a letter)
             if (labelW > 0 && need > labelW) need = labelW;
@@ -795,7 +792,7 @@ namespace RulesPages {
             break;
         }
         case R_CONTROL:
-            if (s.setOn) { playSE(SE_ERROR); return; }
+            if (s.setOn || Build::handicapIsBuffer()) { playSE(SE_ERROR); return; }
             s.stockControl ^= 1;
             s.rulesEdited = true;
             break;
@@ -889,7 +886,7 @@ namespace RulesPages {
             char buf[32];
             for (int r = 0; r < ROWS; r++) {
                 draw(s.label[r], r == R_ALTS ? valueText(r, buf) : labelText(r), false, r == R_ALTS ? 300 : 200);
-                bind(r, s.label[r], ROW[r].labelTex, true);
+                bind(r, s.label[r], s.labelName[r], true);
                 if (s.value[r].orig) {
                     draw(s.value[r], valueText(r, buf), true, 0);
                     bind(r, s.value[r], ROW[r].valueTex, true);
@@ -901,7 +898,7 @@ namespace RulesPages {
         } else if (s.restoreFrames > 0 && s.block) {
             s.restoreFrames--;
             for (int r = 0; r < ROWS; r++) {
-                bind(r, s.label[r], ROW[r].labelTex, false);
+                bind(r, s.label[r], s.labelName[r], false);
                 if (s.value[r].orig) bind(r, s.value[r], ROW[r].valueTex, false);
             }
         }
@@ -943,7 +940,7 @@ namespace RulesPages {
         PageHints::close(menuThere);
         if (menuThere && s.block) {
             for (int r = 0; r < ROWS; r++) {
-                bind(r, s.label[r], ROW[r].labelTex, false);
+                bind(r, s.label[r], s.labelName[r], false);
                 if (s.value[r].orig) bind(r, s.value[r], ROW[r].valueTex, false);
             }
             digitsBack();
@@ -952,7 +949,7 @@ namespace RulesPages {
             // Closed from outside: the task and its models are gone, but their MDL0s are the
             // menu archive's (the CSS keeps it) and still point at our copies: back to P+'s.
             for (int r = 0; r < ROWS; r++) {
-                if (s.label[r].mdl) Labels::bindModel(s.label[r].mdl, ROW[r].labelTex, s.label[r].orig);
+                if (s.label[r].mdl) Labels::bindModel(s.label[r].mdl, s.labelName[r], s.label[r].orig);
                 if (s.value[r].mdl) Labels::bindModel(s.value[r].mdl, ROW[r].valueTex, s.value[r].orig);
             }
         }

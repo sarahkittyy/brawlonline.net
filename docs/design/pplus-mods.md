@@ -729,6 +729,8 @@ is running.
 
 ## 6. Adding a build
 
+The full checklist, with what went wrong on the builds before, is `adding-a-mod.md`; the steps in short:
+
 1. `harness/tools/mod_template.py` on its card, then `harness/tools/mod_suite.py --template` on
    the template. The plugin's log line says at once whether the build meets the contract and
    which of P+'s codes it has. Fix what the suite finds in the plugin or Dolphin for every build,

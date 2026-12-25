@@ -129,6 +129,12 @@ const COMBO: Record<number, string> = {
   0x61: "snake", // Snake (P+)
 };
 
+/** Brawl Minus 5.1.5 (2026-12-24). Its others there (Pichu 0x3f, Waluigi, Dr. Mario, Ridley) P+ has not. */
+const MINUS: Record<number, string> = {
+  0x40: "roy",
+  0x41: "mewtwo",
+};
+
 /** The mods' fighters past P+'s kinds, by mm's id (server/config/games.json). */
 const EX_FIGHTERS: Record<string, Record<number, string>> = {
   "cobalt-1.34": COBALT,
@@ -138,6 +144,7 @@ const EX_FIGHTERS: Record<string, Record<number, string>> = {
   rplus: RATURDAYS,
   "vbrawl-v4": {},
   "combo-1.2.1": COMBO,
+  "minus-5.1.5": MINUS,
 };
 
 /** The first kind past P+'s range: BrawlEx's own fighters. */

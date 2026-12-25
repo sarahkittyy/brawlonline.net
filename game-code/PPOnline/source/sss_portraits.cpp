@@ -763,6 +763,7 @@ namespace SssPortraits {
     }
 
     static const u32 SLICE = 0x10000;   // compressed bytes decompressed per frame
+    static const u32 CSS_FRONT = 0x480000;   // of a CSS file too big to unpack whole (the portraits need the rest)
 
     void tick()
     {
@@ -820,6 +821,13 @@ namespace SssPortraits {
             } else {
                 s_cssSize = CX_SIZE(s_cssRead.buf);
                 s_css = s_cssSize > 0x40 && s_cssSize < 0x800000 ? (u8*)HEAP_ALLOC(HEAP_FIGHTER3, s_cssSize + 0x20) : NULL;
+                // Too big for the heap (0x553400): its front, which has the cards' brres. Brawl
+                // Minus's file is 5.6 MB unpacked, 10 KB over, and its cards end at 4.3 MB.
+                bool front = !s_css && s_cssSize > CSS_FRONT && s_cssSize < 0x800000;
+                if (front) {
+                    s_cssSize = CSS_FRONT;
+                    s_css = (u8*)HEAP_ALLOC(HEAP_FIGHTER3, CSS_FRONT + 0x20);
+                }
                 if (!s_css) {
                     g_sssPortraits.failed++;
                     freeBuf(s_cssRead.buf);
@@ -827,6 +835,7 @@ namespace SssPortraits {
                     return;
                 }
                 CX_INIT_LZ(s_ctx, s_css);
+                if (front) *(s32*)(s_ctx + 8) = CSS_FRONT;   // forceDestCount: unpack this much, then done
                 s_cssDone = 0;
             }
             g_sssPortraits.state = 2;

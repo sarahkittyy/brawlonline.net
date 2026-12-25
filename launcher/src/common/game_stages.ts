@@ -20,6 +20,7 @@ import { PPLUS_STAGES } from "./stages";
  *   "(Melee)" added to Melee's Yoshi's Island, which the game names like Brawl's.
  * - Project+ Ex 1.8: not read (no card here); P+'s own until it is.
  * - Combo Mode 1.2.1 (P+ v3.2's design over vanilla Brawl, 2026-12-12): its SwitchFF.rss, as COMBO says.
+ * - Brawl Minus 5.1.5 (P+'s older design, 2026-12-24): its `StageTable.asm`, as MINUS says.
  */
 
 /** [stage id, name, icon]. */
@@ -282,6 +283,78 @@ const VBRAWL: StageRow[] = [
 ];
 
 /**
+ * Brawl Minus 5.1.5 (P+'s older design with Project M's striking, 2026-12-24): its `Source/Project+/StageTable.asm`,
+ * each stage once (its pages name Lavender Town twice, and King of the Hill's slot also under Lavaville's icon). Left out:
+ * Princess Peach's Castle 0x5D, whose stage list `stageslot/5D.asl` is not on the card. No page sizes: its pages have empty
+ * places, and its random switch goes by slot, not by a place on a page.
+ */
+const MINUS: StageRow[] = [
+  // Page 1
+  [0x29, "Temple", 50],
+  [0x19, "Castle Siege", 21],
+  [0x32, "Brinstar", 58],
+  [0x07, "75 m", 7],
+  [0x03, "Delfino Plaza", 3],
+  [0x0c, "Frigate Orpheon", 12],
+  [0x0b, "Norfair", 11],
+  [0x08, "Rumble Falls", 8],
+  [0x04, "Luigi's Mansion", 4],
+  [0x53, "Peach's Castle 64", 62],
+  [0x1e, "Skyworld", 24],
+  [0x0d, "Yoshi's Island", 13],
+  [0x4f, "Hyrule Castle 64", 47],
+  [0x20, "New Pork City", 26],
+  [0x50, "Another Dimension", 48],
+  [0x2d, "Dream Land 64", 54],
+  [0x2a, "Yoshi's Story", 51],
+  [0x13, "Lylat Cruise", 15],
+  [0x2e, "Pokémon Stadium", 59],
+  [0x15, "Spear Pillar", 17],
+  [0x1c, "WarioWare, Inc.", 22],
+  [0x21, "Smashville", 27],
+  [0x23, "Green Hill Zone", 29],
+  [0x62, "Fountain of Dreams", 77],
+  [0x01, "Battlefield", 1],
+  [0x02, "Final Destination", 2],
+  [0x61, "Brawl Minus Arena", 76],
+  // Page 2
+  [0x48, "Venus Lighthouse", 40],
+  [0x1f, "Mario Bros.", 25],
+  [0x2c, "Onett", 53],
+  [0x4b, "Mushroom Kingdom", 43],
+  [0x30, "Corneria", 56],
+  [0x16, "Port Town Aero Dive", 18],
+  [0x2f, "Rainbow Cruise", 55],
+  [0x4c, "Kongo Jungle 64", 44],
+  [0x31, "Big Blue", 57],
+  [0x49, "Trophy Room", 41],
+  [0x05, "Mushroomy Kingdom", 5],
+  [0x1d, "Distant Planet", 23],
+  [0x0e, "Halberd", 14],
+  [0x51, "Meta-Crystal 64", 49],
+  [0x56, "Yoshi's Island (Melee)", 65],
+  [0x18, "Lavender Town", 20],
+  [0x63, "Gyromite", 74],
+  [0x09, "Pirate Ship", 9],
+  [0x33, "Bridge of Eldin", 10],
+  [0x06, "Mario Circuit", 6],
+  [0x22, "Shadow Moses Island", 28],
+  [0x17, "Summit", 19],
+  [0x57, "Flat Zone 2", 66],
+  [0x25, "Hanenbow", 31],
+  [0x24, "PictoChat", 30],
+  [0x2b, "Jungle Japes", 52],
+  [0x14, "Pokémon Stadium 2", 16],
+  // Page 3
+  [0x37, "Training Room", 60],
+  [0x42, "Green Greens", 63],
+  [0x43, "King of the Hill", 64],
+  [0x44, "Hammer Express", 61],
+  [0x45, "Subspace", 68],
+  [0x47, "Fawful's Lair", 67],
+];
+
+/**
  * Combo Mode 1.2.1 (P+ v3.2's design over vanilla Brawl, 2026-12-12): its SwitchFF.rss (49 slots on pages of 14, 14
  * and 21; Switch00..02 have the same pages), the icon its slot's cosmetic (the card's sc_selmap.pac names its icons by
  * cosmetic, 32 and 35-41 for its own stages); the names are its name images. Two are "GREEN HILL ZONE" there: 0x43 is
@@ -413,6 +486,7 @@ const TABLES: Record<string, readonly StageInfo[]> = {
   rplus: rows(RATURDAYS),
   "vbrawl-v4": rows(VBRAWL),
   "combo-1.2.1": rows(shown("combo-1.2.1", COMBO)),
+  "minus-5.1.5": rows(MINUS),
 };
 
 /**

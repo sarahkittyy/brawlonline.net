@@ -133,8 +133,8 @@ def check_css_remembers(p: Any, before: Dict[str, int], where: str) -> Dict[str,
 
 def struck(c) -> bytes:
     """P+'s stage striking (5 pages x 6 bytes; all zero = nothing struck), where the build keeps it
-    (B.stage_strike_table: P+ v3.2's 0x8042C822 or P+'s older design's)."""
-    return c.read_mem(B.stage_strike_table(c.read_mem), 30)
+    (P+ v3.2's 0x8042C822, P+'s older design's or Project M's)."""
+    return B.read_stage_strikes(c.read_mem)
 
 
 # --------------------------------------------------------------------------- no reboot
@@ -512,7 +512,9 @@ def play_set(players: Sequence[Any], games: int = 2, mode: str = "direct",
             assert g["stage"] == want, ("the loser's pick was not played", g)
             asl = rep["lock_ins"][-1]["asl"]
             loaded = rep["lock_ins"][-1].get("asl_loaded", asl)   # (a secret stage: 0x8000 / 0x4000 + index)
-            assert g["asl"] == [asl, asl] and g["asl_loaded"] == [loaded, loaded], (
+            # (ASL_LOADED is P+'s stage loader's; Brawl Minus's keeps it elsewhere)
+            own_loader = B.project_m_stage_design(players[0].c.read_mem)
+            assert g["asl"] == [asl, asl] and (own_loader or g["asl_loaded"] == [loaded, loaded]), (
                 "the loser's alternate stage was not played", g["asl"], g["asl_loaded"], asl, loaded)
     for p in players:
         m = boot_marks(p.c)

@@ -1299,12 +1299,26 @@ OLD_SLOTS_PTR, OLD_RSS_EXDATA, OLD_RSS_PATH = 0x80495D00, 0x806AEDA0, 0x806AEDE0
 OLD_COUNTS = (0x806B929C, 0x806B92A4, 0x80496002, 0x80496003, 0x80496004)
 
 
+# Project M's striking on the same pages (Brawl Minus 5.1.5's SSSbuttons.asm): no ".rss" path, its
+# hook in the stage select's buttons, and tables with a bit per slot (build.cpp "Stage select").
+PM_STRIKE_HOOK, PM_SWITCH, PM_STRIKES = 0x806B586C, 0x9017BE70, 0x8053E570
+
+
+def project_m_stage_design(read_mem: ReadMem) -> bool:
+    """The build has the older design's pages with Project M's striking (Brawl Minus)."""
+    m = Mem(read_mem)
+    if _older_stage_design(m) is None or _try(lambda: m.read(OLD_RSS_PATH, len(RSS_PATH))) == RSS_PATH:
+        return False
+    return (_try(lambda: m.u32(PM_STRIKE_HOOK)) or 0) >> 26 == 18
+
+
 def _older_stage_design(m: "Mem") -> Optional[Tuple[int, List[int]]]:
-    """(slot table, [page pointer] * 5) of the older design, or None."""
+    """(slot table, [page pointer] * 5) of the older design's pages, or None."""
     ptrs = _try(lambda: struct.unpack(">6I", m.read(OLD_SLOTS_PTR, 24)))
     if not ptrs or not all(0x80000000 <= p < 0x81800000 for p in ptrs):
         return None
-    if _try(lambda: m.read(OLD_RSS_PATH, len(RSS_PATH))) != RSS_PATH:
+    if (_try(lambda: m.read(OLD_RSS_PATH, len(RSS_PATH))) != RSS_PATH
+            and (_try(lambda: m.u32(PM_STRIKE_HOOK)) or 0) >> 26 != 18):
         return None
     return ptrs[0], list(ptrs[1:])
 
@@ -1318,6 +1332,35 @@ def stage_random_switch(read_mem: ReadMem) -> int:
 def stage_strike_table(read_mem: ReadMem) -> int:
     """The build's stage strike table: 0x1A after its .rss path string in both designs."""
     return (OLD_RSS_PATH if _older_stage_design(Mem(read_mem)) else V32_RSS_PATH) + 0x1A
+
+
+def _pages_of_slot_bits(m: "Mem", older: Tuple[int, List[int]], at: int, strikes: bool) -> bytes:
+    """Project M's table at `at` (a bit per slot: {u8[3] slots 31.., pad, u32 slots 0..30, strikes only: u32 slots
+    43..}) as P+'s: 5 pages x {u16 positions 31.., u32 positions 0..30}."""
+    melee, brawl, more = struct.unpack(">3I", m.read(at, 12))
+    on = brawl & 0x7FFFFFFF | (melee >> 8 & 0xFFF) << 31 | (more << 43 if strikes else 0)
+    out = b""
+    for page, ptr in enumerate(older[1]):
+        count = min(m.u8(OLD_COUNTS[page]), 39)
+        bits = sum((on >> slot & 1) << i for i, slot in enumerate(m.read(ptr, count) if count else b""))
+        out += struct.pack(">HI", bits >> 31 & 0xFFFF, bits & 0x7FFFFFFF)
+    return out
+
+
+def read_stage_switch(read_mem: ReadMem) -> bytes:
+    """The build's random switch, 5 pages x {u16 positions 31.., u32 positions 0..30}."""
+    m = Mem(read_mem)
+    if project_m_stage_design(read_mem):
+        return _pages_of_slot_bits(m, _older_stage_design(m), PM_SWITCH, False)
+    return m.read(stage_random_switch(read_mem), 30)
+
+
+def read_stage_strikes(read_mem: ReadMem) -> bytes:
+    """The build's struck stages, as read_stage_switch."""
+    m = Mem(read_mem)
+    if project_m_stage_design(read_mem):
+        return _pages_of_slot_bits(m, _older_stage_design(m), PM_STRIKES, True)
+    return m.read(stage_strike_table(read_mem), 30)
 
 
 def read_stage_pages(read_mem: Optional[ReadMem] = None) -> List[List[int]]:
@@ -1350,6 +1393,17 @@ def read_stage_pages(read_mem: Optional[ReadMem] = None) -> List[List[int]]:
         slots = raw[0x28 * p + 1:0x28 * p + 1 + count]
         pages.append([kinds[2 * s] if 2 * s < len(kinds) else -1 for s in slots])
     return pages
+
+
+def read_stage_switch_tiles(read_mem: ReadMem) -> List[int]:
+    """The stage kinds on the random stage switch's first page, by tile: the stage select's first page,
+    but on a build with Brawl's own switch page (Brawl Minus) Brawl's order (build.cpp ownSwitchKind)."""
+    m = Mem(read_mem)
+    if not project_m_stage_design(read_mem):
+        return read_stage_pages(read_mem)[0]
+    slots_at = _older_stage_design(m)[0]
+    slots = list(struct.unpack(">31I", m.read(OLD_RSS_EXDATA, 31 * 4))) + list(range(31, 41))
+    return [m.u8(slots_at + 2 * s) for s in slots]
 
 
 def stage_positions(kind: int, read_mem: Optional[ReadMem] = None) -> List[Tuple[int, int]]:

@@ -67,7 +67,6 @@ namespace StageLegal {
     // are not where its design keeps them: nothing of them is written.
     const u32 CURRENT_PAGE = Build::STAGE_CURRENT_PAGE;
     static const int PAGES = Build::STAGE_PAGES;
-    static const int PAGE_BYTES = PAGES * 6;
 
     // P+ v3.2's legal list (Switch00.rss "Default", docs/game-code.md section 11), srStageKind.
     static const u8 PPLUS_LEGAL[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x09, 0x0C,
@@ -75,8 +74,8 @@ namespace StageLegal {
     static u8 s_kinds[64];
     static int s_count = -1;            // -1: P+'s legal list
 
-    static u8 s_savedSwitch[PAGE_BYTES];
-    static u8 s_savedBonus = 0;
+    static u8 s_savedSwitch[Build::STAGE_SWITCH_BYTES];
+    static bool s_savedBuilder = false;
     static bool s_switchSaved = false;
 
     void setList(const u8* kinds, int n)
@@ -320,6 +319,7 @@ namespace StageLegal {
     static const u32 STAGELIST_KIND = 0x8042C841;  // the srStageKind of the list loaded
     static const u32 STAGELIST_TYPE = 0x8042C842;  // its type: 'L', 'R', 0 the stage builder's
     static const u8 LIST_L = 0x4C, LIST_R = 0x52;
+    static u8 listType() { return Build::secretStageLists() ? *(u8*)STAGELIST_TYPE : 0; }
     static bool s_secretStart = false;   // this frame's START opens a list (H1, for H2)
 
     static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
@@ -338,7 +338,7 @@ namespace StageLegal {
     {
         u8* task = Online::inScene("scSelStage") ? sssTask() : NULL;
         if (!task || *(u8*)(task + 0x605A) == 0xFF) return false;
-        const u8 type = *(u8*)STAGELIST_TYPE;
+        const u8 type = listType();
         return type == LIST_L || type == LIST_R;
     }
 
@@ -359,7 +359,7 @@ namespace StageLegal {
         if (!type || !isPtr(ft)) return false;
         if (!(*(u8*)(ft + 0x58) & 0x40) || *(u32*)(ft + 0x60) == 0) return false;
         const int kind = kindAt(Build::stageCurrentPage(), *(int*)(task + 0x248));
-        return kind > 0 && *(u8*)STAGELIST_KIND == kind && *(u8*)STAGELIST_TYPE == type;
+        return kind > 0 && *(u8*)STAGELIST_KIND == kind && listType() == type;
     }
 
     bool noteSecretStart(u32 held, u32 pressed)
@@ -501,13 +501,6 @@ namespace StageLegal {
         }
     }
 
-    static bool put16(u32 addr, u16 v)
-    {
-        if (*(u16*)addr == v) return false;
-        *(u16*)addr = v;
-        return true;
-    }
-
     // The strike art of the page shown, drawn here instead of by P+ (Random.asm's buttonProc hook),
     // the same way: icon n (task+0x8C + 4n) shows its stage's icon frame (0x806B8F50 the slot of
     // page position n, 0x800AF6A0 its icon frame), + 400.0 (the set with the X) when its strike bit
@@ -524,18 +517,15 @@ namespace StageLegal {
     static const IconFrameFn ICON_FRAME = (IconFrameFn)0x800AF6A0;
     static const SetFrameFn SET_FRAME = (SetFrameFn)0x800B7900;
 
-    static void drawStrikes(u8* task, int page, u32 strikeTable)
+    static void drawStrikes(u8* task, int page, const Build::StageMask& on)
     {
         if (page < 0 || page >= PAGES || Build::stagePageCount(page) == 0) return;
-        const u8* t = (const u8*)(strikeTable + page * 6);
-        const u32 ext = (u32)(t[0] << 8 | t[1]);
-        const u32 main = (u32)(t[2] << 24 | t[3] << 16 | t[4] << 8 | t[5]);
         int n = *(u8*)(task + 0x230);
         if (n > PAGE_MAX) n = PAGE_MAX;
         for (int pos = 0; pos < n; pos++) {
             void* icon = *(void**)(task + 0x8C + 4 * pos);
             if (!isPtr((u32)icon)) continue;
-            const bool struck = pos < 31 ? (main >> pos) & 1 : (ext >> (pos - 31)) & 1;
+            const bool struck = !(pos < 31 ? (on.main >> pos) & 1 : (on.ext >> (pos - 31)) & 1);
             float frame = ICON_FRAME(SSS_SLOT_AT(page, pos));
             if (struck) frame += 400.0f;
             SET_FRAME(icon, frame);
@@ -547,36 +537,24 @@ namespace StageLegal {
     // pick (only the random switch: P+'s random draws from the list). Idempotent.
     static void apply(bool strike = true, u8* task = NULL)
     {
-        const u32 RSS_EXDATA = Build::stageRandomSwitch(), STRIKE_TABLE = Build::stageStrikeTable();
-        const u32 PAGE_INDEX = Build::stageStrikePageIndex(), RSS_EXDATA_BONUS = Build::stageRandomBonus();
-        if (!RSS_EXDATA) return;
+        if (!Build::stageTables()) return;
+        const u32 PAGE_INDEX = Build::stageStrikePageIndex();
         if (!s_switchSaved) {
-            memcpy(s_savedSwitch, (const void*)RSS_EXDATA, PAGE_BYTES);
-            s_savedBonus = *(u8*)RSS_EXDATA_BONUS;
+            Build::saveStageSwitch(s_savedSwitch);
+            s_savedBuilder = Build::builderRandom();
             s_switchSaved = true;
         }
-        *(u8*)RSS_EXDATA_BONUS &= ~1;   // no stage builder stage from P+'s random
-        bool changed = false;
-        for (int page = 0; page < PAGES; page++) {
-            u16 ext;
-            u32 main;
-            pageMask(page, &ext, &main);
-            // Halfword stores: the tables are only 2-aligned.
-            u32 sw = RSS_EXDATA + page * 6, st = STRIKE_TABLE + page * 6;
-            put16(sw, ext);
-            put16(sw + 2, (u16)(main >> 16));
-            put16(sw + 4, (u16)main);
-            if (!strike) continue;
-            changed |= put16(st, (u16)~ext);
-            changed |= put16(st + 2, (u16)(~main >> 16));
-            changed |= put16(st + 4, (u16)~main);
-        }
+        Build::setBuilderRandom(false);   // no stage builder stage from P+'s random
+        Build::StageMask on[PAGES];
+        for (int page = 0; page < PAGES; page++) pageMask(page, &on[page].ext, &on[page].main);
+        Build::setStageSwitch(on);
+        const bool changed = strike && Build::setStageStrikes(on);
         // The page's strike art: drawn here when the table changed or the page turned, and P+'s
         // page index says it is drawn, so P+ does not draw it again (drawStrikes). Without the
         // task, P+ redraws it.
         const int page = Build::stageCurrentPage();
         if (task && (changed || *(u8*)PAGE_INDEX != page)) {
-            drawStrikes(task, page, STRIKE_TABLE);
+            if (page >= 0 && page < PAGES) drawStrikes(task, page, on[page]);
             *(u8*)PAGE_INDEX = (u8)page;
         } else if (changed) {
             *(u8*)PAGE_INDEX = 0xFF;
@@ -592,29 +570,26 @@ namespace StageLegal {
     // the next one as soon as it shows (pponline_sssButtons, P+'s own page button), takes none of
     // its stages (pponline_sssCustomPos), and P+'s random draws none (noBuilderRandom; the
     // player's own switch is put back by tick).
-    static bool s_bonusOff = false;
-    static u8 s_bonusWas = 0;
+    static bool s_builderOff = false;
+    static bool s_builderWas = false;
     bool builderPage(int page)
     {
         return page >= PAGES || Build::stagePageCount(page) == 0;
     }
     void noBuilderRandom()
     {
-        const u32 RSS_EXDATA_BONUS = Build::stageRandomBonus();
-        if (!RSS_EXDATA_BONUS) return;
-        if (!s_bonusOff) {
-            s_bonusWas = *(u8*)RSS_EXDATA_BONUS & 1;
-            s_bonusOff = true;
+        if (!Build::stageTables()) return;
+        if (!s_builderOff) {
+            s_builderWas = Build::builderRandom();
+            s_builderOff = true;
         }
-        *(u8*)RSS_EXDATA_BONUS &= ~1;
+        Build::setBuilderRandom(false);
     }
 
     void tick()
     {
-        const u32 RSS_EXDATA = Build::stageRandomSwitch(), STRIKE_TABLE = Build::stageStrikeTable();
-        const u32 RSS_EXDATA_BONUS = Build::stageRandomBonus();
-        if (!RSS_EXDATA) {   // (set only where these are)
-            s_switchSaved = s_bonusOff = false;
+        if (!Build::stageTables()) {   // (set only where these are)
+            s_switchSaved = s_builderOff = false;
         }
         if (!Online::inScene("scSelStage")) {
             s_sssMsg = NULL;
@@ -623,14 +598,14 @@ namespace StageLegal {
         // The random switch is the player's own preset: put it back once the stage select (and
         // its random roulette) is gone.
         if (s_switchSaved && !Online::inScene("scSelStage")) {
-            memcpy((void*)RSS_EXDATA, s_savedSwitch, PAGE_BYTES);
-            *(u8*)RSS_EXDATA_BONUS = (u8)((*(u8*)RSS_EXDATA_BONUS & ~1) | (s_savedBonus & 1));
-            memset((void*)STRIKE_TABLE, 0, PAGE_BYTES);   // P+'s random without a screen reads it too
+            Build::restoreStageSwitch(s_savedSwitch);
+            Build::setBuilderRandom(s_savedBuilder);
+            Build::clearStageStrikes();   // P+'s random without a screen reads them too
             s_switchSaved = false;
         }
-        if (s_bonusOff && !Online::inScene("scSelStage")) {
-            *(u8*)RSS_EXDATA_BONUS = (u8)((*(u8*)RSS_EXDATA_BONUS & ~1) | s_bonusWas);
-            s_bonusOff = false;
+        if (s_builderOff && !Online::inScene("scSelStage")) {
+            Build::setBuilderRandom(s_builderWas);
+            s_builderOff = false;
         }
         // P+'s pages back once the stage select that showed the set's page is gone (seen as the
         // scene first: the page is written while the stage select is being made).
@@ -746,7 +721,7 @@ extern "C" {
         bool online = st || StageLegal::roomPicksFromList();
         // (only for P+'s strike art, so only where the build has P+'s strike table: with 1
         // Brawl's own stage select is the Versus one, which loads the stage itself as it leaves)
-        if (online && Build::stageStrikeTable() && mgr >= 0x80000000 && mgr < 0x81800000) *(int*)(mgr + 0x284) = 1;
+        if (online && Build::stageTables() && mgr >= 0x80000000 && mgr < 0x81800000) *(int*)(mgr + 0x284) = 1;
         if (!st) return out;
         // START (random; with L / R the pick's secret list, noteSecretStart), Z (hazards: the
         // online rules set them)
@@ -968,14 +943,14 @@ extern "C" {
     // B on a restricted stage select: let Brawl's back-out happen (see hookBack).
     __attribute__((used)) void pponline_sssBack()
     {
-        if (StageLegal::active() && Build::stageStrikeTable()) memset((void*)Build::stageStrikeTable(), 0, 30);
+        if (StageLegal::active()) Build::clearStageStrikes();
     }
 
     // H3: the entry A / START takes on the custom page (`sel`, -1 none), or -1.
     __attribute__((used)) int pponline_sssCustomPos(int sel, u8* task)
     {
         const int any = OnlineMenu::anyoneSss();
-        const u8 type = *(u8*)StageLegal::STAGELIST_TYPE;
+        const u8 type = StageLegal::listType();
         const bool secret = (type == StageLegal::LIST_L || type == StageLegal::LIST_R) &&
                             *(u8*)(task + 0x605A) != 0xFF;
         // Once it leaves (anyone picks: the host took a pick, or the session is gone), any entry it

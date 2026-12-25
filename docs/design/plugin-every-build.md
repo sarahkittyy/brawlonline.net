@@ -87,8 +87,9 @@ REX). The plugin has no per-build list and keys nothing to a build's name.
 
 What it can't do today, whatever the plugin: spectate a mod (spectator Dolphin on P+'s card),
 Ranked's P+-only test coverage on mods, Sectonia's Gem in a list, and anything for a build that
-does not meet the contract (Brawl Minus, vanilla discs with only Gecko codes: the plugin locks its
-online modes, or never loads without Syringe).
+does not meet the contract (vanilla discs with only Gecko codes: the plugin locks its
+online modes, or never loads without Syringe). Brawl Minus was one until 2026-12-24: the launcher adds
+Syringe to its card (`brawl-minus.md`).
 
 ## 2. The heap, as it stands
 

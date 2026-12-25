@@ -62,9 +62,9 @@ namespace StageSwitch {
     }
     static u32 fileSize(u8* bres) { return isPtr((u32)bres) && *(u32*)bres == 0x62726573 /* bres */ ? *(u32*)(bres + 8) : 0; }
 
-    // P+'s random switch, page p at +6p {u16 31.., u32 0..30}, where this build's design keeps it
-    // (Build::stageRandomSwitch: 0 when it is not there, and the menu leaves it alone).
-    static const int PAGES = Build::STAGE_PAGES, PAGE_BYTES = PAGES * 6;
+    // (The build's random switch: Build::stageTables false when it is not there, and the menu
+    // leaves it alone.)
+    static const int PAGES = Build::STAGE_PAGES;
     static const u32 RULES_SWITCH = 0x274;      // muRuleTask: the stage switch page
     static const u32 RULES_MORE_ROW = 0xA4;     // muRuleTask: MORE RULES' RANDOM STAGE SWITCH row
     // muRuleTask: MORE RULES' fifth row (Brawl's DAMAGE GAUGE, P+'s INPUT ASSIST) and its label.
@@ -86,7 +86,7 @@ namespace StageSwitch {
     static const int COLS = 5;
     static const int GROUP_1 = 31, MAX_TILES = 41;
     // The page's objects (P+'s muObjects indices).
-    static const int OBJ_FRAME = 0x54, OBJ_BAR = 0x55, OBJ_TILE0 = 0x57, OBJ_CURSOR = 0x81;
+    static const int OBJ_FRAME = 0x54, OBJ_BAR = 0x55, OBJ_BUTTON = 0x56, OBJ_TILE0 = 0x57, OBJ_CURSOR = 0x81;
     static const int ANIM_CLR = 0x10;
     // module 18 (sora_menu_rule) and the DOL
     typedef void (*SetAnimFn)(u8* page, int obj, int kinds, float value);
@@ -97,6 +97,8 @@ namespace StageSwitch {
     static const char* const CLR_TILE = "MenMainSwitch0105_TopN__0";
     typedef void (*SetPosFn)(u8* obj, float* pos);
     static const SetPosFn SET_POS = (SetPosFn)0x800B6838;            // MuObject::setPos (an offset)
+    typedef void (*SetVisFn)(u8* scn, bool on);
+    static const SetVisFn SET_VIS = (SetVisFn)0x80043D20;            // nwSMSetVisibility
     typedef void (*SetCursorFn)(u8* page);
     static const SetCursorFn SET_CURSOR = (SetCursorFn)0x806ACD80;   // muProcStageSwitch::setCursor
     // The stage select's rows of 7 (a short last row centred), from P+'s rows of 5: the tiles'
@@ -126,6 +128,9 @@ namespace StageSwitch {
         char text[2][28];
     };
 
+    // One text of a label drawn in parts, and its box (texels).
+    struct BarText { const char* text; int box[4]; };
+
     static struct {
         bool on;              // the menu shows the room's stages
         bool canEdit;
@@ -135,7 +140,7 @@ namespace StageSwitch {
         u8 fixedChoice;                             // with 0xFF: CHOICE_STRIKE, CHOICE_RANDOM, or 0xFF a set
         bool hazards;                               // the default
         u8 hazStages[PPOM::MAX_HAZARD_STAGES];      // the stages the other way, 0 after the last
-        u8 savedSwitch[PAGE_BYTES];
+        u8 savedSwitch[Build::STAGE_SWITCH_BYTES];
         bool saved;
         int activeFrames;     // the switch page's input was read lately: it is the page shown
         bool drawn;           // the page's tiles drawn since it was entered
@@ -145,6 +150,7 @@ namespace StageSwitch {
         int navCol;           // the column the cursor goes up and down in (rows of 7)
         u8* page;             // the switch page, while it is shown (its cursor: the footer's text)
         LabelTex title, bar, moreRow;
+        LabelTex barAll;      // the bar's "TURN ALL" (Brawl's own page)
         LabelTex mkRow;       // MORE RULES' DAMAGE GAUGE row as the MK stage clause (vBrawl)
         // Starters: their tiles' ON label (MenMainSwitch05On, the same in every tile's model)
         // swapped for "STR" in each tile's own ScnMdl.
@@ -256,10 +262,10 @@ namespace StageSwitch {
         memcpy(s.hazStages, se.rules.hazardStages, sizeof(s.hazStages));
         s.canEdit = canEdit;
         // P+'s switch for the menu: the room's stages on.
-        const u32 RSS_EXDATA = Build::stageRandomSwitch();
-        if (!RSS_EXDATA) return;
-        memcpy(s.savedSwitch, (const void*)RSS_EXDATA, PAGE_BYTES);
+        if (!Build::stageTables()) return;
+        Build::saveStageSwitch(s.savedSwitch);
         s.saved = true;
+        Build::StageMask on[PAGES];
         for (int p = 0; p < PAGES; p++) {
             u32 main = 0;
             u16 ext = 0;
@@ -269,11 +275,10 @@ namespace StageSwitch {
                 if (pos < 31) main |= 1u << pos;
                 else ext |= (u16)(1u << (pos - 31));
             }
-            u8* sw = (u8*)RSS_EXDATA + p * 6;   // (2-aligned: halfword stores)
-            *(u16*)sw = ext;
-            *(u16*)(sw + 2) = (u16)(main >> 16);
-            *(u16*)(sw + 4) = (u16)main;
+            on[p].ext = ext;
+            on[p].main = main;
         }
+        Build::setStageSwitch(on);
     }
 
     void hazards(PPOM::Rules& ru)
@@ -322,13 +327,19 @@ namespace StageSwitch {
         return true;
     }
 
+    // The stage on a tile of the page.
+    static int tileKind(u8* page, int tile)
+    {
+        return Build::ownSwitchPage() ? Build::ownSwitchKind(tile) : StageLegal::kindAt(*(u8*)(page + PAGE_NUMBER), tile);
+    }
+
     // The stage under the page's cursor, or 0 (the top row).
     static int hoveredKind(u8* page)
     {
         if (!isPtr((u32)page)) return 0;
         int tile = cursorTile(page);
         if (tile < 0 || tile >= tileCount(page)) return 0;
-        return StageLegal::kindAt(*(u8*)(page + PAGE_NUMBER), tile);
+        return tileKind(page, tile);
     }
 
     static void unlabel(LabelTex& L, const char* name);
@@ -337,9 +348,10 @@ namespace StageSwitch {
     {
         unlabel(s.title, "MenMainSwitch10Panel");
         unlabel(s.bar, "MenMainSwitch11Panel");
+        unlabel(s.barAll, "MenMainSwitch08All");
         unlabel(s.moreRow, "MenMainAddRulefont05");
         unlabel(s.mkRow, MK_ROW_TEX);
-        if (s.saved && Build::stageRandomSwitch()) memcpy((void*)Build::stageRandomSwitch(), s.savedSwitch, PAGE_BYTES);
+        if (s.saved) Build::restoreStageSwitch(s.savedSwitch);
         s.saved = false;
         bool changed = s.on && s.canEdit &&
                        (!same(s.starters, s.roomStarters, 32) || !same(s.counterpicks, s.roomCounterpicks, 32) ||
@@ -356,6 +368,7 @@ namespace StageSwitch {
     {
         memset(&s.title, 0, sizeof(s.title));
         memset(&s.bar, 0, sizeof(s.bar));
+        memset(&s.barAll, 0, sizeof(s.barAll));
         memset(&s.moreRow, 0, sizeof(s.moreRow));
         memset(&s.mkRow, 0, sizeof(s.mkRow));
         s.strTex = NULL;
@@ -377,9 +390,20 @@ namespace StageSwitch {
     // ------------------------------------------------------------------------------------------
     // Labels.
 
-    // Draw `text` into a copy of the object's `name` texture (two copies, one per text: `which`)
-    // and show it.
-    static void label(u8* obj, const char* name, LabelTex& L, int which, const char* text, int box[4])
+    // Draw the texts, each in its box, into a copy of the object's `name` texture (two copies, one
+    // per text: `which`) and show it.
+    static bool renderParts(u8* tex, const BarText* parts, int n, int rim)
+    {
+        // (the first part's render clears the rest of the image, renderOver keeps it)
+        for (int i = 0; i < n; i++) {
+            const int* b = parts[i].box;
+            if (!(i == 0 ? Labels::render(tex, parts[i].text, b[0], b[1], b[2], b[3], rim)
+                         : Labels::renderOver(tex, parts[i].text, b[0], b[1], b[2], b[3], rim))) return false;
+        }
+        return true;
+    }
+    static void label(u8* obj, const char* name, LabelTex& L, int which, const char* text, int box[4],
+                      const BarText* parts = NULL, int nParts = 0)
     {
         if (!isPtr((u32)obj)) return;
         u8* mdl = *(u8**)(obj + 8);
@@ -400,7 +424,7 @@ namespace StageSwitch {
             int w = *(u16*)(L.copy[which] + 0x1C), h = *(u16*)(L.copy[which] + 0x1E);
             int x0 = box ? box[0] : 1, y0 = box ? box[1] : 1, x1 = box ? box[2] : w - 1, y1 = box ? box[3] : h - 1;
             u32 fmt = *(u32*)(L.copy[which] + 0x20);
-            if (!Labels::render(L.copy[which], text, x0, y0, x1, y1, fmt == 2 ? 3 : 0)) return;
+            if (parts ? !renderParts(L.copy[which], parts, nParts, fmt == 2 ? 3 : 0) : !Labels::render(L.copy[which], text, x0, y0, x1, y1, fmt == 2 ? 3 : 0)) return;
             strncpy(L.text[which], text, sizeof(L.text[which]) - 1);
             L.text[which][sizeof(L.text[which]) - 1] = 0;
         }
@@ -416,6 +440,11 @@ namespace StageSwitch {
                 L.shown = L.copy[which];
             }
         }
+    }
+
+    static void label(u8* obj, const char* name, LabelTex& L, int which, const BarText* parts, int nParts)
+    {
+        label(obj, name, L, which, parts[0].text, NULL, parts, nParts);
     }
 
     // The game's texture again (the menu is closed: its brres stays with the CSS).
@@ -537,6 +566,13 @@ namespace StageSwitch {
         return best;
     }
 
+    // The footer printed again (MuMsg::printIndex, through Text's hook: menuText).
+    static void reprintFooter()
+    {
+        typedef void (*PrintIndexFn)(void* msg, u32 window, u32 line, const void* msbin);
+        if (isPtr((u32)s.footMsg)) ((PrintIndexFn)0x800B91B8)(s.footMsg, 0, s.footLine, s.footMsbin);
+    }
+
     // A D-pad move on the page, in rows of 7: P+'s cursor (rows of 5) set to the tile, and its
     // setCursor (the highlight, the footer) as P+'s own move does. Row 0 is the bar (left) and the
     // page button (right, over the last two columns).
@@ -550,6 +586,7 @@ namespace StageSwitch {
         if (tile >= n) tile = n - 1;
         float vcol = tile >= 0 ? gridCol(tile, n) : (col >= COLS ? GRID - 1 : (s.navCol < GRID - 2 ? s.navCol : 0));
         int target = tile;                 // -1: row 0
+        const bool hasButton = !Build::ownSwitchPage();
         bool pageButton = row == 0 && col >= COLS;
         if (dirs & 1) {                    // up
             if (tile < 0) target = tileIn(rows - 1, vcol, n);
@@ -569,6 +606,7 @@ namespace StageSwitch {
                 vcol = gridCol(target, n);
             }
         }
+        if (!hasButton) pageButton = false;
         if (target >= 0) {
             cursorToTile(page, target);
             s.navCol = (int)(gridCol(target, n) + 0.5f);
@@ -579,6 +617,7 @@ namespace StageSwitch {
         if (*(int*)(page + PAGE_COL) != col || *(int*)(page + PAGE_ROW) != row) {
             playSE(SE_MOVE);
             SET_CURSOR(page);
+            if (target < 0 && Build::ownSwitchPage()) reprintFooter();   // Brawl's own prints nothing on the bar
             // The cursor's offset for its new tile now: P+'s place for it changed this frame, and
             // with the old tile's offset until the next tick it showed for a frame over another
             // stage (staging feedback 2026-10-12, "the highlight flickers on other stages").
@@ -617,8 +656,21 @@ namespace StageSwitch {
         if (!objs) return;
         label(objs[OBJ_FRAME], "MenMainSwitch10Panel", s.title, 0, "STAGE SWITCH", NULL);
         if (!s.on) return;
-        label(objs[OBJ_BAR], "MenMainSwitch11Panel", s.bar, 0, "LOSER PICKS FROM LIST", NULL);
-        int pnum = *(u8*)(page + PAGE_NUMBER);
+        const bool own = Build::ownSwitchPage();
+        if (own) {
+            // Brawl's bar is three pieces of art: "TURN ALL" and two parts of a strip that has the
+            // button's text too, "PAGE 1" (texels 84-185 on Brawl Minus) and "STAGES".
+            static const BarText PARTS[2] = {{"PICKS", {87, 1, 183, 19}}, {"FROM LIST", {193, 1, 284, 19}}};
+            static int ALL_BOX[4] = {22, 1, 119, 19};   // of 120, right against "PICKS"
+            label(objs[OBJ_BAR], "MenMainSwitch08All", s.barAll, 0, "LOSER", ALL_BOX);
+            label(objs[OBJ_BAR], "MenMainSwitch11Panel", s.bar, 0, PARTS, 2);
+            // The button turns Brawl's second group of stages on or off: nothing in a room.
+            u8* scn = isPtr((u32)objs[OBJ_BUTTON]) ? *(u8**)(objs[OBJ_BUTTON] + 0x10) : NULL;
+            if (isPtr((u32)scn)) SET_VIS(scn, false);
+        } else {
+            label(objs[OBJ_BAR], "MenMainSwitch11Panel", s.bar, 0, "LOSER PICKS FROM LIST", NULL);
+        }
+        int pnum = own ? 0 : *(u8*)(page + PAGE_NUMBER);
         if (!s.drawn || pnum != s.shownPage) {
             // Entered, or another page: P+ drew its tiles from the switch; ours over them.
             memset(s.tileShown, 0xFF, sizeof(s.tileShown));
@@ -629,7 +681,7 @@ namespace StageSwitch {
         int n = tileCount(page);
         placeTiles(page, objs, n);
         for (int i = 0; i < n; i++) {
-            int kind = StageLegal::kindAt(pnum, i);
+            int kind = tileKind(page, i);
             int role = kind > 0 ? roleOf(kind) : OFF;
             if (s.tileShown[i] != role) showTile(page, objs, i, role);
             if (isPtr((u32)objs[OBJ_TILE0 + i])) starterLabel(objs[OBJ_TILE0 + i], i, role == STARTER);
@@ -652,13 +704,6 @@ namespace StageSwitch {
         return b;
     }
 
-    // The footer printed again (MuMsg::printIndex, through Text's hook: menuText).
-    static void reprintFooter()
-    {
-        typedef void (*PrintIndexFn)(void* msg, u32 window, u32 line, const void* msbin);
-        if (isPtr((u32)s.footMsg)) ((PrintIndexFn)0x800B91B8)(s.footMsg, 0, s.footLine, s.footMsbin);
-    }
-
     u32 input(u8* page, u32 bits)
     {
         s.activeFrames = 2;
@@ -670,7 +715,7 @@ namespace StageSwitch {
         }
         int col = *(int*)(page + PAGE_COL), row = *(int*)(page + PAGE_ROW);
         bool pageButton = row == 0 && col >= COLS;
-        if ((bits & IN_A) && pageButton) keep |= bits & IN_A;   // P+ turns the page, for everyone
+        if ((bits & IN_A) && pageButton && !(s.on && Build::ownSwitchPage())) keep |= bits & IN_A;   // P+ turns the page, for everyone
         if (!s.on || !s.canEdit) return keep;
         if (bits & IN_A) {
             int tile = cursorTile(page);
@@ -684,7 +729,7 @@ namespace StageSwitch {
                     reprintFooter();   // it says what A does now
                 }
             } else if (tile >= 0 && tile < n) {
-                int kind = StageLegal::kindAt(*(u8*)(page + PAGE_NUMBER), tile);
+                int kind = tileKind(page, tile);
                 if (kind > 0) {
                     int role = (roleOf(kind) + 1) % 3;   // Off -> Counterpick -> Starter -> Off
                     setBit(s.counterpicks, kind, role == COUNTERPICK);
@@ -755,7 +800,12 @@ namespace StageSwitch {
     const char* menuText(void* msg, const void* msbin, u32 line)
     {
         if (!s.on) return NULL;
-        bool switchLines = Online::msbinLineContains(msbin, 0, "swap preset");
+        // Brawl's own page prints the stages' names from a message of its own (one line a stage in
+        // the tiles' order, 41 of them), another than P+'s presets and names.
+        const bool own = Build::ownSwitchPage() && s.activeFrames > 0 && Online::msbinLineContains(msbin, 0, "Battlefield")
+                         && Online::msbinLineContains(msbin, 2, "Delfino");
+        bool switchLines = own || Online::msbinLineContains(msbin, 0, "swap preset");
+        const bool onStage = own ? line < MAX_TILES && hoveredKind(s.page) > 0 : line >= 8;
         // Another page printing with the same message: P+'s window again.
         if (!switchLines && s.footWin && isPtr((u32)msg) && *(u8**)((u8*)msg + 0xC) == s.footWin) {
             memcpy(s.footWin + FW_Y1, s.footSaved, sizeof(s.footSaved));
@@ -769,7 +819,7 @@ namespace StageSwitch {
             s.footLine = line;
             static char buf[160];
             int n = 0;
-            if (line >= 8) {
+            if (onStage) {
                 int len = 0;
                 const char* name = Online::msbinLine(msbin, (int)line, &len);
                 if (!name) return NULL;
@@ -785,7 +835,7 @@ namespace StageSwitch {
             // The hazards: on a stage its own, on the top row the default; none on a build whose
             // stages always play theirs.
             const char* z = s.canEdit ? " (Z)" : "";
-            int kind = line >= 8 ? hoveredKind(s.page) : 0;
+            int kind = onStage ? hoveredKind(s.page) : 0;
             int other = hazardCount();
             n += sprintf(buf + n, "\nON = counterpick   STR = starter   OFF = not played   ");
             if (g_hazardKind == HAZARDS_NONE) {
@@ -801,7 +851,8 @@ namespace StageSwitch {
             return buf;
         }
         if (Online::msbinLineContains(msbin, (int)line, "open/clos")) return " ";
-        if (Online::msbinLineContains(msbin, (int)line, "Adjust stages in random selection")) {
+        if (Online::msbinLineContains(msbin, (int)line, "Adjust stages in random selection")
+            || Online::msbinLineContains(msbin, (int)line, "Exclude stages from random selection")) {
             if (g_hazardKind == HAZARDS_NONE)
                 return s.canEdit ? "The room's stages: starters and counterpicks." : "The room's stages.";
             return s.canEdit ? "The room's stages: starters, counterpicks and hazards." : "The room's stages and hazards.";
