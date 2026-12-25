@@ -3648,6 +3648,13 @@ impl Engine {
         let releases = || entrants.iter().map(|(_, _, w)| parse_version(&w.client.app_version));
         let played = rules.rules.for_releases(releases());
         let mk_ics_strikes = played.mk_ics_strikes(releases()).then_some(true);
+        // (held to what the build's stages can do with hazards: common::rooms::Layout::hazards)
+        let hazard_kind = common::rooms::hazards_of(self.cfg.games.get(&game).layout.as_ref());
+        let mut played_here = common::rooms::hazards_for(hazard_kind, &played);
+        if hazard_kind == common::rooms::HAZARDS_NONE {
+            // (the stages of the build's own rules that the game code stops itself)
+            played_here.hazard_stages = played.frozen_stages(releases());
+        }
         self.match_counter += 1;
         let match_id = format!(
             "mode.{}-{}-{:x}",
@@ -3744,11 +3751,7 @@ impl Engine {
                 stages: Some(rules.stages.clone()),
                 starters: (mode == Mode::Ranked && !rules.starters.is_empty()).then(|| rules.starters.clone()),
                 items: Some(rules.items),
-                // (held to what the build's stages can do with hazards: common::rooms::Layout::hazards)
-                rules: Some(common::rooms::hazards_for(
-                    common::rooms::hazards_of(self.cfg.games.get(&game).layout.as_ref()),
-                    &played,
-                )),
+                rules: Some(played_here.clone()),
                 // The friends' modes keep P+'s alternate stages on the loser's pick (Slippi does
                 // not restrict Direct's pick); Unranked has no pick, Ranked's steps none.
                 alternate_stages: matches!(mode, Mode::Direct | Mode::Teams).then_some(true),
@@ -8198,6 +8201,61 @@ mod tests {
             for c in [11, 12] {
                 let resp = sent(&out, c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
                 assert_eq!(resp.get("mkIcsStrikes"), known, "room {n} {two}");
+            }
+        }
+    }
+
+    /// Bug report #1049: Brawl Minus's Ranked and 2v2 keep Pokémon Stadium 2 from transforming, only when every
+    /// player's game code does; its Direct transforms.
+    #[test]
+    fn minus_ranked_and_2v2_freeze_stadium_2_when_every_build_can() {
+        const MINUS: &str = "Minusery:79c664131758faa3c12f093162b6d4dd";
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        let frozen = json!([0x14]);
+        let cases = [
+            (0, "0.2.75", "0.2.75", Some(&frozen)),
+            (0, "0.2.75", "0.2.74", None),
+            (0, "0.2.64", "0.2.75", None),
+            (0, "0.1.0", "0.2.76", Some(&frozen)),
+            (2, "0.2.75", "0.2.75", None),
+        ];
+        for (n, (mode, one, two, want)) in cases.into_iter().enumerate() {
+            let base = 10 * (n as ConnId + 1);
+            h.now += Duration::from_secs(3600);
+            for (c, u, other, version) in [(1, &u[0], &u[1], one), (2, &u[1], &u[0], two)] {
+                h.connect(base + c, 41000 + c as u16);
+                let code = if mode == 2 { other.connect_code.as_deref().unwrap() } else { "" };
+                let mut v = h.ticket_json(u, code, mode);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(MINUS);
+                let out = h.raw(base + c, v.to_string().as_bytes());
+                if c == 2 {
+                    for c in [1, 2] {
+                        let resp = sent(&out, base + c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                        assert_eq!(resp["rules"]["hazards"], true);
+                        assert_eq!(resp["rules"].get("hazardStages"), want, "{mode} {one} {two}");
+                    }
+                }
+            }
+        }
+
+        // 2v2 the same: all four players' game code.
+        for (last, want) in [("0.2.75", Some(&frozen)), ("0.2.74", None)] {
+            let mut h = Harness::new(EngineConfig::default());
+            let us = h.users(4);
+            let mut out = Vec::new();
+            for (c, (u, version)) in (1..).zip(us.iter().zip(["0.2.75", "0.2.75", "0.2.75", last])) {
+                h.connect(c, 1);
+                let mut v = h.ticket_json(u, "", 5);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(MINUS);
+                out = h.raw(c, v.to_string().as_bytes());
+            }
+            for c in 1..=4 {
+                assert_eq!(resp(&out, c)["rules"].get("hazardStages"), want, "2v2 {last}");
             }
         }
     }

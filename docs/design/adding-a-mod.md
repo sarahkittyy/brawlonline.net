@@ -54,6 +54,8 @@ Legend: **[bug]** = a player or a test met it, with the commit or bug number tha
 - [ ] `bannedCharacters`. See section 4.
 - [ ] Hazards: do its stages read P+'s hazard switch? If not, `layout.hazards: [1]` and rules with
       hazards on. **[bug]** REX, R+ and vBrawl showed a switch that did nothing (`c4cd2b1ff`).
+- [ ] No hazard switch, and a Ranked stage that transforms? **[bug]** Minus's Pokémon Stadium 2 (#1049):
+      `hazardStages` in the queue's rules, and the plugin stops the stage itself (`freezeStadium`).
 - [ ] Auto L-cancel: does the mod have it, and is it on by default? **[bug]** Cobalt's matches had it on and
       its waiting room off (`8ce053023`); Combo Mode and vBrawl do not have it at all and showed the
       line anyway (`16e0b6ffa`).

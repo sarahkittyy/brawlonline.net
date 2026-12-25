@@ -322,6 +322,11 @@ pub const MAX_HAZARD_STAGES: usize = 8;
 pub const VBRAWL_CLAUSES_RELEASE: (u64, u64, u64) = (0, 2, 65);
 /// The first release whose games know `GetTicketResp::mk_ics_strikes`.
 pub const MK_ICS_STRIKES_RELEASE: (u64, u64, u64) = (0, 2, 75);
+/// The first release whose game code keeps Pokémon Stadium 2 from transforming where the build has no hazard
+/// switch ([`MatchRules::frozen_stages`]).
+pub const FROZEN_STAGES_RELEASE: (u64, u64, u64) = (0, 2, 75);
+/// The stages it can do that to: Pokémon Stadium 2 (the disc's `st_stadium.rel`, which Brawl Minus plays).
+pub const FREEZABLE_STAGES: [u16; 1] = [0x14];
 /// The `appVersion` of a build CI did not stamp (staging, the harness): today's code.
 const DEVELOPMENT_RELEASE: (u64, u64, u64) = (0, 1, 0);
 
@@ -346,6 +351,16 @@ impl MatchRules {
     /// older build in the game, everyone plays the clause's older rule (Final Destination out).
     pub fn mk_ics_strikes(&self, releases: impl IntoIterator<Item = (u64, u64, u64)>) -> bool {
         self.ics_fd_clause && releases.into_iter().all(|r| r >= MK_ICS_STRIKES_RELEASE || r == DEVELOPMENT_RELEASE)
+    }
+
+    /// For a build with no hazard switch ([`crate::rooms::HAZARDS_NONE`]): the `hazard_stages` whose hazards the game
+    /// code turns off itself (Brawl Minus's Ranked and 2v2: Pokémon Stadium 2, bug report #1049). Only when every
+    /// player's build does: the stage would change on one machine and not on the other.
+    pub fn frozen_stages(&self, releases: impl IntoIterator<Item = (u64, u64, u64)>) -> Vec<u16> {
+        if !self.hazards || !releases.into_iter().all(|r| r >= FROZEN_STAGES_RELEASE || r == DEVELOPMENT_RELEASE) {
+            return Vec::new();
+        }
+        self.hazard_stages.iter().copied().filter(|s| FREEZABLE_STAGES.contains(s)).collect()
     }
 
     /// The damage ratio as Brawl keeps it (times 10, 5-20).

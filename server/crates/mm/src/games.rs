@@ -835,8 +835,10 @@ mod tests {
             let r = g.rules(minus, mode, &shared);
             assert_eq!(&r.stages, stages, "{mode:?}");
             assert_eq!((r.rules.stocks, r.rules.time_minutes), (4, 8), "{mode:?}");
-            // its stages always play their hazards
-            assert!(r.rules.hazards && r.rules.hazard_stages.is_empty(), "{mode:?}");
+            // its stages always play their hazards, but Ranked's and 2v2's Pokémon Stadium 2, which the game code
+            // keeps from transforming (bug report #1049)
+            let frozen: &[u16] = if matches!(mode, Mode::Ranked | Mode::Twos) { &[0x14] } else { &[] };
+            assert!(r.rules.hazards && r.rules.hazard_stages == frozen, "{mode:?}");
         }
         assert_eq!(minus.layout.clone().unwrap().hazards, Some([1.0]));
     }

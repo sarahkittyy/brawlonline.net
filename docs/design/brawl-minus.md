@@ -15,7 +15,7 @@ Versus), so its character select meets the plugin's contract. What it does not h
 | P+'s stage select files (`.rss`) | The plugin knows Project M's design: pages in the codeset, one strike bit per slot (`build.cpp`, `variant/old_stage_select.cpp`) |
 | P+'s stage switch page | Brawl's own random stage page is used, with its own tile order and texts (`stage_switch.cpp`) |
 | `NETPLAY.GCT`, Code Menu | One codeset for offline and online; nothing to turn off. The launcher gives EmissaryRecomp `RSBE01.GCT` for online play (`emissary/src/launch.rs`) |
-| Hazard switch | `layout.hazards: [1]`: stages play their hazards |
+| Hazard switch | `layout.hazards: [1]`: stages play their hazards, but Pokémon Stadium 2 in Ranked and 2v2 (below) |
 | Auto L-cancel | Not offered (`game_special`) |
 
 ## 2. The card: Syringe added by the launcher
@@ -47,9 +47,18 @@ writes each page's count again every frame, so the plugin changes that line as w
 after the stage select (`old_stage_select.cpp` `writeProjectMPage`). Minus's own layout for nine icons is
 rows of three, four and two.
 
-Pokémon Stadium 2 transforms, online as offline: Minus has no hazard switch and its `Pokemon_Stadium_2.param`
-loads the disc's `st_stadium.rel`. The official ruleset names the stage and says nothing of its
-transformations. (`st_stadium_static.rel` on the card is Minus Arena's.)
+**Pokémon Stadium 2 does not transform in Ranked and 2v2** (bug report #1049, 2026-12-25); in Unranked, Direct,
+rooms and offline it does. Minus has no hazard switch and its `Pokemon_Stadium_2.param` loads the disc's
+`st_stadium.rel`, which never reads one. (`st_stadium_static.rel` on the card is Minus Arena's.)
+
+- The rule: Ranked's and 2v2's `rules` in `games.json` have `hazardStages: [20]`. On a build with no hazard switch mm
+  keeps only the stages the plugin can stop (`MatchRules::frozen_stages`), only for the queues (a room's rules still
+  lose them) and only when every player's release is 0.2.75 or later: with an older build in the game the stage
+  transforms for everyone, as it would change on one machine only.
+- The plugin (`online_match.cpp` `freezeStadium`): every match frame it stops the stage's wait for its next
+  transformation (`stStadium`'s `grTenganEvent` at +0x1DC). The rule is in the replay, so a replay and a watched game
+  do the same.
+- Test: `harness/tests/test_minus_stadium.py` (Ranked never changes, Direct does).
 
 Every stage has an alternate on R (`<stage>_R`, a few on Y): online the picker holds R as offline, and
 both games load it. The turn line sits over the player cards, left of the icons, where no page's

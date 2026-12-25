@@ -1336,6 +1336,36 @@ namespace OnlineMatch {
         return g_onlineCss && g_onlineMatchGame && PPOM::g_block.session.mode == PPOM::MODE_PAIR;
     }
 
+    // Pokemon Stadium 2 without its transformations on Brawl Minus (bug report #1049), when the
+    // rules have its hazards off (`hazardStages`: Minus's Ranked and 2v2 lists). Minus has no
+    // hazard switch: it plays the disc's stage module (st_stadium.rel), which never reads the
+    // stage select's hazard bit. The stage counts down to the next transformation in its
+    // grTenganEvent at +0x1DC (stStadium::update, module text+0x27E0: once it has run out, and none
+    // is under way, the next one starts); stopped (its state 0, as grTenganEvent::end leaves it) it
+    // never runs out. The stage is in the memory the session rolls back, and the rules are the same
+    // on every machine and in the replay. Minus's stage select (Project M's) only: P+'s Stadium
+    // 2 reads the hazard bit itself. The big screen (the event at +0x6E8) goes on as before.
+    static void freezeStadium()
+    {
+        static const int PS2 = 0x14;
+        // g_stLoaderManager (sora_melee .bss+0x5910), its stage loader; the loader's module name
+        // and Stage (stLoaderStage::entryEntity, text+0x23FB80), the Stage's srStageKind.
+        static const u32 LOADER_MANAGER = 0x80B8A6D0, MANAGER_STAGE = 0x1C, LOADER_MODULE = 0x88,
+                         LOADER_STAGE = 0xC4, STAGE_KIND = 0x44;
+        static const u32 NEXT_CHANGE = 0x1DC, EVENT_LEFT = 0x0C, EVENT_STATE = 0xA4;
+        const PPOM::Rules& ru = PPOM::g_block.session.rules;
+        if (!ru.valid || PPOM::hazardsOn(ru, PS2) || Build::stageDesign() != Build::STAGES_PROJECT_M) return;
+        const u32 mgr = *(u32*)LOADER_MANAGER;
+        const u32 loader = isPtr(mgr) ? *(u32*)(mgr + MANAGER_STAGE) : 0;
+        const u32 stage = isPtr(loader) ? *(u32*)(loader + LOADER_STAGE) : 0;
+        const u32 module = isPtr(loader) ? *(u32*)(loader + LOADER_MODULE) : 0;
+        if (!isPtr(stage) || *(int*)(stage + STAGE_KIND) != PS2 || !isPtr(module) ||
+            strncmp((const char*)module, "st_stadium", 10) != 0) return;
+        if (*(u32*)(stage + NEXT_CHANGE + EVENT_STATE) == 0) return;
+        *(u32*)(stage + NEXT_CHANGE + EVENT_STATE) = 0;
+        *(float*)(stage + NEXT_CHANGE + EVENT_LEFT) = 0.0f;
+    }
+
     // In a match (scMelee), every frame, also in resimulated frames: nothing here may depend on
     // anything that differs between the machines while the match runs under rollback. LOCAL's
     // `disconnected` only changes once Dolphin has ended the rollback session.
@@ -1355,6 +1385,7 @@ namespace OnlineMatch {
         if (g_onlineCss && g_onlineMatchGame) {
             banHomeMenu(true);
             noPause();
+            freezeStadium();
         }
         if ((g_onlineCss && g_onlineMatchGame) || (dbg.cfg & PPOM::CFG_TEST_GONE)) tickPlayers();
         if (pairRoom()) TrainingRoom::pairSandbag(*(u32*)GAME_FRAME);

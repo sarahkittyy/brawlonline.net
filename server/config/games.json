@@ -399,7 +399,7 @@
           "stages": [21, 42, 98, 28, 1, 2, 20, 33, 45],
           "starters": [1, 2, 20, 33, 45],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true, "hazardStages": [20]}
         },
         "direct": {
           "stages": [1, 2, 20, 33, 45, 21, 42, 98, 28, 97],
@@ -414,7 +414,7 @@
         "twos": {
           "stages": [21, 42, 98, 28, 1, 2, 20, 33, 45],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true, "hazardStages": [20]}
         }
       }
     }
