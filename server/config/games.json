@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "games": [
     {
       "id": "pplus",
@@ -386,7 +386,7 @@
       "ownLauncher": true,
       "layout": {
         "hazards": [1],
-        "sssLine": [240, -172, 700, -212, 0.7],
+        "sssLine": [-110, -243, 350, -283, 0.7],
         "sssCards": [-31.6, -2, -16.4, -2, 0.92],
         "cardPlates": [-23.3, 15, 5]
       },

@@ -45,6 +45,10 @@ namespace Build {
     int olderPageCount(int page);              // the page's stages (uncapped)
     int olderSlotAt(int page, int pos);        // the page's slot at a position
     const u8* olderSlots();                    // slot -> {srStageKind, cosmetic}
+    // Project M's design: the page's stages rewritten in the codeset's own tables. False: no line
+    // of the codeset that sets the page's count was found (nothing is written).
+    bool projectMPagesWritable();
+    void writeProjectMPage(int page, const u8* slots, int n);
 #else
     static inline bool olderPages() { return false; }
     static inline bool olderDesign() { return false; }
@@ -52,6 +56,8 @@ namespace Build {
     static inline int olderPageCount(int) { return 0; }
     static inline int olderSlotAt(int, int) { return -1; }
     static inline const u8* olderSlots() { return NULL; }
+    static inline bool projectMPagesWritable() { return false; }
+    static inline void writeProjectMPage(int, const u8*, int) {}
 #endif
 
     // ---- The character select's models by name (PPON_MODELS_BY_NAME; variant/models_by_name.cpp)

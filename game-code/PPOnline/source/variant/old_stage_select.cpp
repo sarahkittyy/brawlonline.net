@@ -4,6 +4,7 @@
 #include "variant.h"
 #if PPON_OLD_STAGE_SELECT
 #include <types.h>
+#include <string.h>
 #include "build.h"
 #include "build_parts.h"
 
@@ -54,5 +55,38 @@ namespace Build {
     int olderSlotAt(int page, int pos) { return ((const u8*)*(const u32*)(OLD_PAGES_PTR + 4 * page))[pos]; }
 
     const u8* olderSlots() { return (const u8*)*(const u32*)OLD_SLOTS_PTR; }
+
+    // The codeset's line `006B929C 000000nn` (a byte written every frame) that sets the page's
+    // count, a little after the pages, which are data between its lines (StageTable.asm): the
+    // count's place alone would have the codeset's again a frame later. NULL: not there.
+    static u32* countLine(int page)
+    {
+        static const int SCAN_WORDS = 0x100;
+        const u32 at = page == 0 ? OLD_COUNT_1 : page == 1 ? OLD_COUNT_2 : OLD_COUNT_EX + page - 2;
+        u32* w = (u32*)(*(const u32*)OLD_PAGES_PTR & ~3u);
+        for (int i = 0; i < SCAN_WORDS; i++) {
+            if (w[i] == (at & 0x01FFFFFF) && w[i + 1] <= 0xFF) return w + i + 1;
+        }
+        return NULL;
+    }
+
+    bool projectMPagesWritable()
+    {
+        if (!projectMDesign()) return false;
+        for (int page = 0; page < STAGE_PAGES; page++) {
+            if (!countLine(page)) return false;
+        }
+        return true;
+    }
+
+    void writeProjectMPage(int page, const u8* slots, int n)
+    {
+        u32* line = countLine(page);
+        if (!line) return;
+        memcpy((void*)*(const u32*)(OLD_PAGES_PTR + 4 * page), slots, n);
+        *line = (u32)n;
+        // This frame's too: the stage select reads it before the codeset's lines run again.
+        *(u8*)(page == 0 ? OLD_COUNT_1 : page == 1 ? OLD_COUNT_2 : OLD_COUNT_EX + page - 2) = (u8)n;
+    }
 }
 #endif

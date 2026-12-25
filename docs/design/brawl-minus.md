@@ -41,9 +41,19 @@ The lists are the mod's official ruleset for 4.2 (April 2018), the newest its ma
 - Unranked and Direct: those nine and Minus Arena, which a 2024 tournament had as a starter.
 - 4 stocks, 8 minutes, best of three, no items.
 
+A set's stage select (Ranked's, a room's) shows only the set's stages, on one page, as Project+'s does
+(bug report #1049: Pokémon Stadium 2 is on the mod's page 2). Minus's page table is in its codeset, which
+writes each page's count again every frame, so the plugin changes that line as well and puts both back
+after the stage select (`old_stage_select.cpp` `writeProjectMPage`). Minus's own layout for nine icons is
+rows of three, four and two.
+
+Pokémon Stadium 2 transforms, online as offline: Minus has no hazard switch and its `Pokemon_Stadium_2.param`
+loads the disc's `st_stadium.rel`. The official ruleset names the stage and says nothing of its
+transformations. (`st_stadium_static.rel` on the card is Minus Arena's.)
+
 Every stage has an alternate on R (`<stage>_R`, a few on Y): online the picker holds R as offline, and
-both games load it. The turn line sits between the two grids of the stage select, the player cards at
-its left (`layout.sssLine`, `sssCards`).
+both games load it. The turn line sits over the player cards, left of the icons, where no page's
+layout has any (`layout.sssLine`, `sssCards`); between the mod's two grids, the set page's icons covered it.
 
 ## 4. Characters
 

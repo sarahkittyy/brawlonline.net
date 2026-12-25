@@ -448,14 +448,13 @@ namespace StageLegal {
             g_sssPage[2] = 4;
             return;
         }
-        // Only P+ v3.2's page table is rewritten (another design: its own page, the rest struck).
-        const u32 table = Build::stagePageTable();
-        if (!table) {
-            g_sssPage[2] = 5;
-            return;
-        }
+        // P+ v3.2's page table and Project M's are rewritten (Brawl Minus: bug report #1049); P+'s
+        // older design (REX) keeps its own page, the rest struck.
         if (!s_pagesSaved) {
-            memcpy(s_savedPages, (const void*)table, sizeof(s_savedPages));
+            if (!Build::saveStagePages(s_savedPages)) {
+                g_sssPage[2] = 5;
+                return;
+            }
             s_pagesSaved = true;
         }
         u8 slots[PAGE_MAX];
@@ -477,13 +476,11 @@ namespace StageLegal {
             g_sssPage[2] = 5;   // none on P+'s pages: its own page, the rest struck
             return;
         }
-        if (n > SET_PAGE_MAX) {
+        if (n > SET_PAGE_MAX || n > Build::stagePageRoom(s_savedPages, page)) {
             g_sssPage[2] = 7;   // P+'s pages, the rest struck, its page button on
             return;
         }
-        u8* p = (u8*)(table + PAGE_SIZE * page);
-        p[0] = (u8)n;
-        memcpy(p + 1, slots, n);
+        Build::writeStagePage(page, slots, n);
         s_page = true;
         g_sssPage[1]++;
     }
@@ -611,7 +608,7 @@ namespace StageLegal {
         // scene first: the page is written while the stage select is being made).
         if (s_pagesSaved && Online::inScene("scSelStage")) s_pagesSeen = true;
         if (s_pagesSaved && s_pagesSeen && !Online::inScene("scSelStage")) {
-            if (Build::stagePageTable()) memcpy((void*)Build::stagePageTable(), s_savedPages, sizeof(s_savedPages));
+            Build::restoreStagePages(s_savedPages);
             g_sssPage[3]++;
             s_pagesSaved = false;
             s_pagesSeen = false;

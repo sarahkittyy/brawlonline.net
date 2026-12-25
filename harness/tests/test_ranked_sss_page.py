@@ -4,7 +4,8 @@ docs/game-code.md §11, "Ranked's stage select page").
 Two instances are paired from the Ranked queue. On every stage select the page P+ shows is the
 set's nine stages in the server's order (P+ lays nine out as a row of four over a row of five: the
 counterpicks over the starters); game 1 has the counterpicks struck. Once the stage select is gone
-P+'s own pages are back.
+P+'s own pages are back. Brawl Minus's stage select (Project M's) does the same with its own nine
+(bug report #1049: Pokemon Stadium 2 was on its page 2); REX's older one keeps its pages.
 
 Screenshots go to run/artifacts/game-bridge/ranked-sss-page/. Needs what test_online_ranked.py
 needs.
@@ -17,6 +18,7 @@ from typing import Callable, Iterator
 
 import pytest
 
+import mod_adapt
 from ppharness import brawl as B
 from ppharness import paths
 from ppharness.backend import OnlineBackend
@@ -24,17 +26,21 @@ from ppharness.instance import DolphinInstance
 
 from test_online import _make_backend
 from test_online_game import Game, _boot, _both, _peer_shown, online_set
-from test_ranked_sss_portraits import _sym
+from test_ranked_sss_portraits import MOD_RANKED, _sym
 from test_online_ranked import (SSS, STARTERS, _both_on, _paired, _ranked, _search_ranked, _strike,
                                 _strike_to, _to_ranked_css, _wait, _wait_view)
 
-pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu, pytest.mark.pplus_only("Ranked")]
+pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu,
+              *([] if MOD_RANKED else [pytest.mark.pplus_only("Ranked")])]
 
 # server/config/rulesets.json "ranked": its stages and starters, in order (the stage select's rows,
 # the user's, 2026-10-16: Green Hill Zone, Fountain of Dreams, Frigate Husk, Dream Land over Temple
 # of Time, Smashville, Battlefield, PS2, Luigi's Mansion).
 RANKED_STAGES = [35, 31, 12, 45, 9, 33, 1, 46, 4]
 RANKED_STARTERS = [9, 33, 1, 46, 4]
+if MOD_RANKED and mod_adapt.ranked_starters():   # the mod's own (server/config/games.json)
+    RANKED_STARTERS = mod_adapt.ranked_starters()
+    RANKED_STAGES = mod_adapt.ranked_counterpicks() + RANKED_STARTERS
 
 
 @pytest.fixture(scope="module")
@@ -64,13 +70,15 @@ def _page(g: Game) -> list[int]:
 @pytest.mark.slow
 def test_ranked_stage_select_shows_only_the_sets_stages(backend, dolphin: Callable[..., DolphinInstance],
                                                         gpu_backend: str) -> None:
-    test = "ranked-sss-page"
+    test = f"ranked-sss-page{'-' + mod_adapt.MOD_FOLDER.lower() if MOD_RANKED else ''}"
     ua, ub = backend.create_user("rpga", "RPGA"), backend.create_user("rpgb", "RPGB")
     a = _boot(dolphin, "rspg-a", backend, ua, gpu_backend, test, "gameplay")
     b = _boot(dolphin, "rspg-b", backend, ub, gpu_backend, test, "gameplay")
     _both(a.to_main_menu, b.to_main_menu)
     _both(a.to_online_page, b.to_online_page)
     _both(lambda: a.to_css("ranked"), lambda: b.to_css("ranked"))
+    if B.older_stage_design(a.c.read_mem) and not B.project_m_stage_design(a.c.read_mem):
+        pytest.skip("this stage select keeps its own pages")
     pplus_page = B.read_stage_pages(a.c.read_mem)[0]
     assert len(pplus_page) > len(RANKED_STAGES), pplus_page
     _to_ranked_css(a, b)
@@ -82,8 +90,8 @@ def test_ranked_stage_select_shows_only_the_sets_stages(backend, dolphin: Callab
     players = [a, b]
     host = a if _ranked(a)["local_port"] == 0 else b
     join = b if host is a else a
-    assert sorted(RANKED_STARTERS) == STARTERS and RANKED_STAGES[4:] == RANKED_STARTERS
-    others = RANKED_STAGES[:4]
+    assert sorted(RANKED_STARTERS) == STARTERS and RANKED_STAGES[-5:] == RANKED_STARTERS
+    others = RANKED_STAGES[:-5]
     page = RANKED_STAGES
 
     _both_on(players, SSS, "game 1: both on the stage select")

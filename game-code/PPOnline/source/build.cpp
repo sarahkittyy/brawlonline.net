@@ -660,7 +660,51 @@ namespace Build {
         return t[2 * slot];
     }
 
-    u32 stagePageTable() { return stageDesign() == STAGES_PPLUS ? V32_PAGES : 0; }
+    static const int PAGE_SIZE = 1 + STAGE_PAGE_MAX;   // {count, slot[39]}, as P+ v3.2's table has them
+
+    bool saveStagePages(u8* out)
+    {
+        const int design = stageDesign();
+        if (design != STAGES_PPLUS && !(design == STAGES_PROJECT_M && projectMPagesWritable())) return false;
+        if (design == STAGES_PPLUS) {
+            memcpy(out, (const void*)V32_PAGES, STAGE_PAGES * PAGE_SIZE);
+            return true;
+        }
+        memset(out, 0, STAGE_PAGES * PAGE_SIZE);
+        for (int page = 0; page < STAGE_PAGES; page++, out += PAGE_SIZE) {
+            out[0] = (u8)stagePageCount(page);
+            for (int i = 0; i < out[0]; i++) out[1 + i] = (u8)stageSlotAt(page, i);
+        }
+        return true;
+    }
+
+    // Project M's pages are only as long as their stages.
+    int stagePageRoom(const u8* saved, int page)
+    {
+        return stageDesign() == STAGES_PPLUS ? STAGE_PAGE_MAX : saved[PAGE_SIZE * page];
+    }
+
+    void writeStagePage(int page, const u8* slots, int n)
+    {
+        if (stageDesign() == STAGES_PROJECT_M) {
+            writeProjectMPage(page, slots, n);
+            return;
+        }
+        if (stageDesign() != STAGES_PPLUS) return;
+        u8* p = (u8*)(V32_PAGES + PAGE_SIZE * page);
+        p[0] = (u8)n;
+        memcpy(p + 1, slots, n);
+    }
+
+    void restoreStagePages(const u8* saved)
+    {
+        if (stageDesign() == STAGES_PPLUS) {
+            memcpy((void*)V32_PAGES, saved, STAGE_PAGES * PAGE_SIZE);
+            return;
+        }
+        for (int page = 0; page < STAGE_PAGES; page++)
+            writeStagePage(page, saved + PAGE_SIZE * page + 1, saved[PAGE_SIZE * page]);
+    }
 
     static u32 rssPath()
     {

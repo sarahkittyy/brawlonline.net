@@ -115,6 +115,8 @@ Look at every one of these with a screenshot, in 4:3 and 16:9. Nearly all are nu
       `test_ranked_sss_portraits.py::test_ranked_stage_select_rank_badges`, both players ranked.
 - [ ] The (X) STRIKE hint (`sssHint`) if the mod has no legend of its own.
 - [ ] Strikes are drawn, the legal page is right, no player strip over it.
+- [ ] A set shows its stages on one page. **[bug]** Minus kept its own pages, with Pokémon Stadium 2 on the
+      second (#1049). `test_ranked_sss_page.py`; REX's older design still keeps its pages.
 - [ ] The room's stage switch: P+'s page or Brawl's own? They order the tiles differently and have other
       texts. **[bug]** On Minus (Brawl's own) the marks went on the wrong stages.
 - [ ] Holding START as the stage select opens does not pick a random stage. **[bug]** Minus's opens fast

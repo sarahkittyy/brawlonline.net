@@ -116,6 +116,12 @@ def ranked_starters() -> list[int]:
     return list(starters) if len(starters) == 5 else []
 
 
+def ranked_counterpicks() -> list[int]:
+    """The other stages of this build's Ranked, in its order."""
+    stages = _game().get("rulesets", {}).get("ranked", {}).get("stages", []) if active() else []
+    return [k for k in stages if k not in ranked_starters()]
+
+
 def _install_ruleset_game():
     """The tests publish rulesets for their rooms (POST /v1/rulesets). A ruleset says which build
     its stage ids are of and a room plays its own build's only (Ruleset.game): on a mod the tests'

@@ -194,8 +194,14 @@ namespace Build {
     int stagePageCount(int page);              // 0..39; 0 for a page with none (or no tables)
     int stageSlotAt(int page, int pos);        // the page's slot at a position, -1 none
     int stageKindOfSlot(int slot);             // the slot's srStageKind, -1 none
-    // P+ v3.2's page table, which only that design lets be rewritten (Ranked's set page); 0 else.
-    u32 stagePageTable();
+    // The pages as they are, `out` STAGE_PAGES x {count, slot[STAGE_PAGE_MAX]}, for a page to be
+    // rewritten (a set's page, StageLegal::setPage). False: this design's pages can't be (P+'s
+    // older one's: REX keeps its own pages, the rest struck).
+    bool saveStagePages(u8* out);
+    // The most stages that fit on `page` of the saved pages.
+    int stagePageRoom(const u8* saved, int page);
+    void writeStagePage(int page, const u8* slots, int n);
+    void restoreStagePages(const u8* saved);
     // The random switch (what the build's random may draw) and the strike table (what it shows
     // struck, and refuses), written from the stages that are on, a mask per page; whatever is on
     // no page is off and struck. False where this build keeps none: nothing is written then.

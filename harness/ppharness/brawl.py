@@ -1312,6 +1312,11 @@ def project_m_stage_design(read_mem: ReadMem) -> bool:
     return (_try(lambda: m.u32(PM_STRIKE_HOOK)) or 0) >> 26 == 18
 
 
+def older_stage_design(read_mem: ReadMem) -> bool:
+    """The build has the older design's pages (REX's, and Brawl Minus's: project_m_stage_design)."""
+    return _older_stage_design(Mem(read_mem)) is not None
+
+
 def _older_stage_design(m: "Mem") -> Optional[Tuple[int, List[int]]]:
     """(slot table, [page pointer] * 5) of the older design's pages, or None."""
     ptrs = _try(lambda: struct.unpack(">6I", m.read(OLD_SLOTS_PTR, 24)))

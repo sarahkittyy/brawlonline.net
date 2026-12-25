@@ -218,10 +218,6 @@ def test_room_bo3_set(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
         # The set's stages on one page, as Ranked's (stage_legal.cpp; Sarah's board, 2026-11-22: P+'s
         # page could not be turned in a set): its counterpicks (the top row), then its starters.
         page = _page(g)
-        if B.project_m_stage_design(g.c.read_mem):
-            # Brawl Minus: its own pages, the set's other stages struck (setPage's outcome 5)
-            assert page == pplus_page and _debug(g)["outcome"] == 5, (g.name, page, _debug(g))
-            continue
         assert page != pplus_page and len(page) == len(set(page)) <= 33, (g.name, page, _debug(g))
         assert sorted(page[-len(STARTERS):]) == sorted(setup_starters(g)) == STARTERS, (g.name, page, _debug(g))
         assert _debug(g)["outcome"] == 0 and _debug(g)["set"] >= 1, _debug(g)
