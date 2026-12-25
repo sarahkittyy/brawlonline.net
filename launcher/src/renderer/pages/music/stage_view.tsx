@@ -6,6 +6,8 @@ import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import LooksOneOutlinedIcon from "@mui/icons-material/LooksOneOutlined";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import PlaylistPlayIcon from "@mui/icons-material/PlaylistPlay";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import Button from "@mui/material/Button";
@@ -26,8 +28,10 @@ import { useRef, useState } from "react";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import { changeMusic, oddsForOrder, playing, plays } from "./music_store";
-import { Mix, PlayButton, playKey } from "./parts";
+import { Mix, PlayButton } from "./parts";
+import { addToQueue, playTracks } from "./player";
 import { StagePlaylists } from "./playlist_menu";
+import { playKey, rowTrack, tracksOf } from "./queue";
 import { SongPicker } from "./song_picker";
 import type { Place } from "./stages";
 import { pictureOf } from "./stages";
@@ -275,6 +279,21 @@ export const StageView = ({ state, art, place, onBack, onSong }: Props) => {
       <div className={styles.actions}>
         <Button
           size="small"
+          variant="outlined"
+          startIcon={<PlayArrowIcon />}
+          onClick={() =>
+            playTracks(
+              tracksOf(
+                state.build,
+                rows.filter((s) => s.chance > 0).map((s) => s.row),
+              ),
+            )
+          }
+        >
+          {Messages.play()}
+        </Button>
+        <Button
+          size="small"
           variant={one !== null ? "contained" : "outlined"}
           aria-pressed={one !== null}
           startIcon={<LooksOneOutlinedIcon />}
@@ -319,6 +338,10 @@ export const StageView = ({ state, art, place, onBack, onSong }: Props) => {
       </div>
 
       <Menu open={menu !== null} anchorEl={menu?.anchor} onClose={() => setMenu(null)}>
+        {menu &&
+          item(<PlaylistPlayIcon fontSize="small" />, Messages.addToQueue(), (row) =>
+            addToQueue(rowTrack(state.build, row)),
+          )}
         {menu &&
           !menu.row.silent &&
           one !== menu.row.key && [

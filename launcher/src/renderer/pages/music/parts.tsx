@@ -1,6 +1,9 @@
 import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import PlaylistPlayIcon from "@mui/icons-material/PlaylistPlay";
 import RepeatIcon from "@mui/icons-material/Repeat";
+import SkipNextIcon from "@mui/icons-material/SkipNext";
+import SkipPreviousIcon from "@mui/icons-material/SkipPrevious";
 import VolumeUpIcon from "@mui/icons-material/VolumeUp";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
@@ -13,7 +16,18 @@ import { useEffect, useRef, useState } from "react";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import { clock, playing } from "./music_store";
-import { playerPosition, seekPlayer, setPlayerVolume, togglePlay, usePlayer } from "./player";
+import type { Track } from "./player";
+import {
+  addToQueue,
+  playerPosition,
+  playNext,
+  playPrevious,
+  seekPlayer,
+  setPlayerVolume,
+  togglePlay,
+  usePlayer,
+} from "./player";
+import { QueueMenu } from "./queue_menu";
 
 type PlayProps = {
   id: string;
@@ -36,7 +50,7 @@ export const PlayButton = ({ id, title, mine = false, whole, preview, build }: P
       onClick={(e) => {
         e.stopPropagation();
         const what = preview ? { preview } : whole ? { whole: id.slice(2) } : { build, key: id };
-        void togglePlay(id, title, mine, what, whole?.loop);
+        void togglePlay({ id, title, mine, what }, whole?.loop);
       }}
     >
       {state === "loading" ? (
@@ -50,8 +64,14 @@ export const PlayButton = ({ id, title, mine = false, whole, preview, build }: P
   );
 };
 
-/** What a row's play button plays: the player's song where one replaces it. */
-export const playKey = (r: MusicRow) => (r.song ? `c:${r.song}` : r.key);
+/** Puts a song at the end of the queue. */
+export const QueueButton = ({ track }: { track: Track }) => (
+  <Tooltip title={Messages.addToQueue()}>
+    <IconButton size="small" aria-label={`${Messages.addToQueue()}: ${track.title}`} onClick={() => addToQueue(track)}>
+      <PlaylistPlayIcon fontSize="small" />
+    </IconButton>
+  </Tooltip>
+);
 
 /** A list's songs as a bar: one part for each, as wide as its chance. */
 export const Mix = ({ rows, one, tall }: { rows: MusicRow[]; one: string | null; tall?: boolean }) => (
@@ -97,7 +117,8 @@ export const usePosition = () => {
 
 /** The player at the page's bottom. */
 export const PlayerBar = ({ build }: { build: string }) => {
-  const { id, title, mine, state, seconds, loop, volume, error } = usePlayer();
+  const { id, title, mine, state, seconds, loop, volume, error, now, queue } = usePlayer();
+  const [listing, setListing] = useState<HTMLElement | null>(null);
   const [at, setAt] = usePosition();
   const bar = useRef<HTMLDivElement>(null);
   if (id === null) {
@@ -117,8 +138,26 @@ export const PlayerBar = ({ build }: { build: string }) => {
   };
   return (
     <div className={styles.player} data-testid="music-player">
-      <PlayButton id={id} title={title} mine={mine} build={build} />
-      <b className={clsx(styles.playerTitle, mine && styles.mineText)}>{title}</b>
+      <div className={styles.playerButtons}>
+        <IconButton
+          size="small"
+          aria-label={Messages.previous()}
+          onClick={() => {
+            playPrevious();
+            setAt(playerPosition());
+          }}
+        >
+          <SkipPreviousIcon fontSize="small" />
+        </IconButton>
+        <PlayButton id={id} title={title} mine={mine} build={build} />
+        <IconButton size="small" aria-label={Messages.next()} disabled={queue.length === 0} onClick={playNext}>
+          <SkipNextIcon fontSize="small" />
+        </IconButton>
+      </div>
+      <div className={styles.playerTitle}>
+        <b className={clsx(mine && styles.mineText)}>{title}</b>
+        {now?.place && <span>{now.place}</span>}
+      </div>
       <div
         ref={bar}
         className={styles.seek}
@@ -165,6 +204,21 @@ export const PlayerBar = ({ build }: { build: string }) => {
           </IconButton>
         </span>
       </Tooltip>
+      <Tooltip title={Messages.queue()}>
+        <span>
+          <IconButton
+            size="small"
+            className={styles.queueButton}
+            aria-label={Messages.queue()}
+            disabled={queue.length === 0}
+            onClick={(e) => setListing(e.currentTarget)}
+          >
+            <PlaylistPlayIcon fontSize="small" />
+            {queue.length > 0 && <b>{queue.length}</b>}
+          </IconButton>
+        </span>
+      </Tooltip>
+      <QueueMenu anchor={listing} queue={queue} onClose={() => setListing(null)} />
       <VolumeUpIcon fontSize="small" className={styles.dim} />
       <Slider
         className={styles.volume}

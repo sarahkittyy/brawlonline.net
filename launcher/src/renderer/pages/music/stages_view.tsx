@@ -3,6 +3,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import LooksOneOutlinedIcon from "@mui/icons-material/LooksOneOutlined";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import PersonIcon from "@mui/icons-material/Person";
+import ShuffleIcon from "@mui/icons-material/Shuffle";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
@@ -13,8 +14,10 @@ import { useEffect, useRef, useState } from "react";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import { changeMusic, playing } from "./music_store";
-import { Mix, PlayButton, playKey } from "./parts";
+import { Mix, PlayButton } from "./parts";
+import { playTracks } from "./player";
 import { StagePlaylists } from "./playlist_menu";
+import { drawTracks, playKey } from "./queue";
 import { SongPicker } from "./song_picker";
 import type { Place } from "./stages";
 import { isStage, listsOf, pictureOf } from "./stages";
@@ -32,7 +35,7 @@ type CardProps = Pick<Props, "state" | "art"> & {
 
 /**
  * Every stage with how its songs share it; hovering one lists them. A song or a playlist can be put on
- * all the ticked ones (every layout of each) at once.
+ * all the ticked ones (every layout of each) at once. Shuffle plays a song of each, or of the ticked ones.
  */
 export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
   const words = search.trim().toLowerCase();
@@ -106,7 +109,20 @@ export const StagesView = ({ state, art, places, search, onOpen }: Props) => {
               <CloseIcon fontSize="small" />
             </IconButton>
             <b data-testid="music-ticked">{chosen.length}</b>
-            <span className={styles.grow} />
+          </>
+        )}
+        <span className={styles.grow} />
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<ShuffleIcon />}
+          disabled={!ticking && stages.length === 0}
+          onClick={() => playTracks(drawTracks(state, ticking ? chosen : stages))}
+        >
+          {Messages.shuffle()}
+        </Button>
+        {ticking && (
+          <>
             {state.custom && <StagePlaylists state={state} lists={lists} onOpen={setListing} />}
             <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
               {Messages.add()}

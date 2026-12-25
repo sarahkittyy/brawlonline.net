@@ -345,6 +345,20 @@ GStreamer, which without gst-plugins-good reads no WAV and has no output, so not
 page plays them on macOS, on a Linux without libpulse-simple and with the AppImage's own WebKitGTK. All loop at the
 sample, as the game does. A song nothing can play says "This song can't be played.", and main.log says why.
 
+**The queue** (bug report #1015) is the page's (`player.ts`, `queue.ts`). A song in it plays to its loop's end, fades out for 4
+seconds over the loop's start, and the next one plays. With nothing after it a song stays in its loop. A song
+that can't be read is skipped. A whole song on its own page (its loop is being set) and an Install preview are not
+followed by the queue. Leaving the Music tab or picking another game stops the song and empties the queue.
+
+- **Play** on a stage's page: the songs that can play on the layout shown, the likeliest first. On a playlist's page: its songs.
+- **Shuffle** over the stages: one song of each stage in any order, or of each ticked one, from one of its layouts and
+  by the songs' chances, as a match there would have. No song comes twice. The player names the stage.
+- **Add to queue** is in a song's menu on a stage, and a button in Songs and on a playlist's page.
+- The player has Previous (the song again from 3 seconds on), Next, and the queue's list: a click plays a song and skips
+  those before it; each can be taken out; Shuffle and Clear are for all of it.
+- The next song has a timer of its own, not the fade's: the web view runs chained timers once a minute when its window
+  is hidden for long.
+
 ## 6. Which games
 
 | Game | Odds, One track, Balance, Off | Custom songs | Last-stock song |
