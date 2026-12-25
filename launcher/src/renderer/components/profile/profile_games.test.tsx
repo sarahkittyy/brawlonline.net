@@ -103,8 +103,8 @@ describe("profiles per game", () => {
       "rex-0.5",
       "cobalt-1.34",
       "combo-1.2.1",
-      "rex-raturdays-1.2.0",
       "minus-5.1.5",
+      "rex-raturdays-1.2.0",
     ]);
   });
 
