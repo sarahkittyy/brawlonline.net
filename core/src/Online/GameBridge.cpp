@@ -201,6 +201,9 @@ constexpr u32 L_CSS_PICKS = 0x180, CSS_PADS = 8;
 // v15, game-written with the lock-in: the alternate-stage buttons above its asl byte (ppom.h
 // lockAslHigh; Gprb::Session::AslWord).
 constexpr u32 L_LOCK_ASL_HIGH = 0x1A0;
+// (still v15) 1: L_ASPECT is Options > Screen > Standard's picture, so a match is drawn as Brawl's
+// own 4:3 looks (ppom.h Local.standard).
+constexpr u32 L_STANDARD = 0x1A1;
 using CssPick = std::array<u8, 4>;  // present, CSS id, costume (including alt), slot colour
 constexpr u32 PX_V9 = static_cast<u32>(Gprb::Session::PORT_EXTRA_V9_SIZE);
 constexpr u32 PX_MORE = static_cast<u32>(Gprb::Session::PORT_EXTRA_SIZE) - PX_V9;
@@ -2236,6 +2239,8 @@ void PutAspect(std::vector<u8>& local)
   s_told_screen = aspect != 0.0f;
   s_told_standard = standard && aspect != 0.0f;
   PutU32(local, L_ASPECT, std::bit_cast<u32>(aspect));
+  if (local.size() >= L_STANDARD + 1)
+    local[L_STANDARD] = s_told_standard ? 1 : 0;
 }
 
 // v11: the launcher's potato mode ([Online] PotatoMode), in the LOCAL writes of the games this

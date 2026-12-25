@@ -18,7 +18,8 @@ bottom is an eighth of the screen higher), and gfCameraManager's cameras stay as
 Destination at damage ratio 2.0, every KO off the top made a screen KO (``0x8087C314``, the branch
 that picks a star KO, a nop on both), one machine drawing for 21:9 and the other for 4:3
 (``--aspects``, written into LOCAL as Dolphin does). The match runs through its screen KOs with
-every confirmed checksum equal. About 4 minutes.
+every confirmed checksum equal. About 4 minutes. ``standard``: the 4:3 machine is on Options > Screen
+> Standard, whose match is drawn as Brawl's own 4:3 looks (board card 2484).
 """
 
 from __future__ import annotations
@@ -157,7 +158,8 @@ def test_the_game_draws_for_the_screens_shape(dolphin: Callable[..., DolphinInst
 
 @pytest.mark.dolphin
 @pytest.mark.slow
-def test_screen_kos_between_a_21_9_and_a_4_3_screen(tmp_path: Path) -> None:
+@pytest.mark.parametrize("standard", [False, True], ids=["force-4-3", "standard"])
+def test_screen_kos_between_a_21_9_and_a_4_3_screen(tmp_path: Path, standard: bool) -> None:
     import gprb_session
 
     if not PLUGIN.exists():
@@ -168,9 +170,9 @@ def test_screen_kos_between_a_21_9_and_a_4_3_screen(tmp_path: Path) -> None:
         "--preset", "typical", "--cpu", "dc", "--ports", "1,2", "--chars", "zelda,mario",
         "--stage", "final_destination", "--frames", "7000", "--timeout", "400",
         "--modes", "upsmash,idle", "--damage-ratio", "2.0",
-        "--plugin", str(PLUGIN), "--aspects", ",".join(f"{s:.4f}" for s in shapes),
+        "--plugin", str(PLUGIN), "--aspects", ",".join(f"{s:.4f}" for s in shapes) + ("s" if standard else ""),
         "--poke-match", f"{STAR_KO_BRANCH:#x}=60000000",
-        "--name-prefix", "pytest-screenko-shape", "--save-traces", str(traces), "--json", str(report),
+        "--name-prefix", f"pytest-screenko-{'standard' if standard else 'shape'}", "--save-traces", str(traces), "--json", str(report),
     ])
     run = json.loads(report.read_text())[0]
     print(json.dumps({k: run.get(k) for k in ("aspect_state", "checksums", "trace")}, indent=1)[:3000])
@@ -179,6 +181,9 @@ def test_screen_kos_between_a_21_9_and_a_4_3_screen(tmp_path: Path) -> None:
     for state, shape in zip(run["aspect_state"], shapes):
         assert abs(state["local"] - shape) < 0.001 and state["samples"] > 50, run["aspect_state"]
         assert abs(state["drawn_min"] - shape) < 0.005 and abs(state["drawn_max"] - shape) < 0.005, run["aspect_state"]
+    # Standard's HUD at its full size (m11 of its 20 degree camera, cot 10), else in the 16:9 band.
+    hud = 5.671 if standard else 5.671 * shapes[1] / GAME_ASPECT
+    assert any(abs(m - hud) < 0.01 for m in run["aspect_state"][1]["m11"]), run["aspect_state"]
     rows = json.loads(next(traces.glob("*.json")).read_text())["p1"]
     kos = _top_kos([r for r in rows if not r[10]])
     assert kos, "no KO off the top: the test proves nothing"

@@ -11,7 +11,8 @@ picture stretched across a 16:9 box ("4:3 stretched"), Auto shows it as it is (4
 byte is switched to Standard as Options > Screen does: LOCAL holds Force 4:3's shape, Dolphin.ini
 keeps the choice, and the screenshot box follows Graphics > Aspect Ratio (69:40 stretched, Auto
 4:3). Dolphin is closed and started again: at the main menu the byte is Standard again and the
-picture still 4:3. In a local Versus match the scene is drawn for 4:3 from the 16:9 cameras.
+picture still 4:3. In a local Versus match the scene is drawn for 4:3 from the 16:9 cameras, as
+Brawl's own 4:3 looks (board card 2484): the scene at 0.835 of its 16:9 size, the HUD at its full size.
 As the main menu closes the
 byte goes back to the camera's 16:9, which the rest of the game reads with it. Back to Wide on the menu: LOCAL is back to 69:40 and Dolphin.ini says so. Screenshots:
 run/artifacts/screen-standard/.
@@ -20,6 +21,7 @@ run/artifacts/screen-standard/.
 from __future__ import annotations
 
 import json
+import math
 import struct
 import sys
 import time
@@ -39,7 +41,7 @@ sys.path.insert(0, str(ROOT / "tools" / "gamecode"))
 sys.path.insert(0, str(ROOT / "tools" / "sdcard"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_screen_ko_local_aspect import _cameras, _drawn, _local_aspect  # noqa: E402
+from test_screen_ko_local_aspect import _cameras, _drawn, _local_aspect, _panel_pixels  # noqa: E402
 
 PLUGIN = ppharness_paths.plugin_path()
 ARTIFACTS = ROOT / "run" / "artifacts" / "screen-standard"
@@ -83,6 +85,17 @@ def _kept(inst: DolphinInstance) -> str | None:
 def _box(c: Any, value: str) -> None:
     c.call("config_set", system="Graphics", section="Settings", key="AspectRatio", value=value)
     time.sleep(1.5)
+
+
+def _told_standard(c: Any) -> int:
+    import ppom
+    return c.read_mem(ppom.find_block(c).local + ppom.L_STANDARD, 1)[0]
+
+
+def _drawn_sizes(c: Any) -> list[float]:
+    """The vertical scales (m11, cot of half the camera's angle) the scene and the HUD are drawn with."""
+    import gprb_session
+    return sorted({round(m11, 3) for _, m11 in gprb_session.drawn_projections(c)})
 
 
 def _shot(c: Any, name: str) -> float:
@@ -146,9 +159,11 @@ def test_standard_is_kept_and_drawn_at_4_3(dolphin: Callable[..., DolphinInstanc
         assert time.monotonic() < deadline, "the match never started"
         time.sleep(0.5)
     seen["match"] = {"screen": _screen(c), "local": _local_aspect(c), "drawn": _drawn(c), "cameras": _cameras(c),
+                     "told": _told_standard(c), "sizes": _drawn_sizes(c),
                      "shot_pm_wide": _shot(c, "final-destination-standard-69-40")}
     _box(c, ASPECT_AUTO)
     seen["match"]["shot_auto"] = _shot(c, "final-destination-standard-auto")
+    seen["match"]["panels"] = _panel_pixels(ARTIFACTS / "final-destination-standard-auto.png")
     _box(c, ASPECT_PM_WIDE)
     print(json.dumps(seen, indent=1), flush=True)
     (ARTIFACTS / "seen.json").write_text(json.dumps(seen, indent=1))
@@ -173,6 +188,12 @@ def test_standard_is_kept_and_drawn_at_4_3(dolphin: Callable[..., DolphinInstanc
     for edge in ("min", "max"):
         assert abs(m["drawn"][edge] - standard) < 0.005, seen
     assert abs(m["cameras"][0] - 16 / 9) < 0.001, seen
+    # Drawn as Brawl's own 4:3 looks: the match camera's 30 degrees at 0.835 of their size, the HUD
+    # camera's 20 at their full size with the panels at the bottom.
+    assert m["told"] == 1, seen
+    scene, hud = 0.835 / math.tan(math.radians(15)), 1 / math.tan(math.radians(10))
+    assert m["sizes"] and all(min(abs(s - scene), abs(s - hud)) < 0.01 for s in m["sizes"]), (scene, hud, seen)
+    assert len(m["sizes"]) == 2 and m["panels"] > 200, (scene, hud, seen)
     assert abs(m["shot_pm_wide"] - PM_WIDE) < 0.01 and abs(m["shot_auto"] - standard) < 0.02, seen
 
     # Wide again on the main menu: kept, and drawn as before.
@@ -190,6 +211,7 @@ def test_standard_is_kept_and_drawn_at_4_3(dolphin: Callable[..., DolphinInstanc
     _pick(c, False)
     assert _screen(c) & 0xC0 == 0x80, hex(_screen(c))
     assert _kept(inst) == "False" and abs(_local_aspect(c) - PM_WIDE) < 0.005, (_kept(inst), _local_aspect(c))
+    assert _told_standard(c) == 0
 
 
 # Brawl's save keeps Options > Screen (gmGlobalRecord, from file offset 8 of autosv0.bin and its copy

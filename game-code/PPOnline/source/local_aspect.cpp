@@ -35,6 +35,23 @@
 // and stay with the fighter. Which HUD models: the timer's, and a player's panel pieces (the models
 // its IfPlayer holds) that sit at the picture's bottom. Only the GX state and the HUD models'
 // callback switches are written, none of which the match reads.
+//
+// Options > Screen > Standard (LOCAL.standard; board card 2484). With Brawl's own Standard the match
+// camera is a 4:3 one, which stands about 1.2 times further away, and the HUD fills the 4:3 screen.
+// The match cannot have that camera (above), so its picture is drawn from the 16:9 one: the scene
+// (the scene root's camera and the match camera) at SCENE_SIZE of the size it has in the 16:9
+// picture, which is the size the 4:3 camera gives the fighters, its sides cut off by the screen; and
+// everything else (the HUD root's camera, the plugin's 2D) at its full size with the 16:9 picture's
+// sides past the screen's, which is where the 4:3 HUD is. The HUD models that follow a fighter are
+// placed by the game from the 16:9 camera: they are moved for their draw, the name tag to where the
+// fighter is drawn, the bubble and its arrow to the edge the game keeps them at in 4:3. And the game
+// places the damage panels of 3 and 4 players further apart in 16:9 than fits a 4:3 screen: they are
+// drawn as far apart as it places them in 4:3.
+//
+// The game shows a bubble only for a fighter outside the 16:9 picture. So that none is out of sight
+// without one, the scene is drawn smaller while a name tag is near a side that would be cut, down to
+// the size that shows the 16:9 picture's whole width (what a narrower screen gets without Standard),
+// and stays as it is while there is a bubble: the fighter comes back through the same side.
 #include "local_aspect.h"
 #include "online.h"
 #include "ppom.h"
@@ -89,8 +106,8 @@ namespace LocalAspect {
     static float s_ratio = 1.0f;
     static float s_edge;
     static float s_moved;
-    static float s_drawMoved;
-    // The HUD's models have the draw callbacks (marked in frame() while s_edge is set).
+    static float s_drawMoved, s_drawMovedX;
+    // The HUD's models have the draw callbacks (marked in frame() while one of them is to be moved).
     static bool s_marked;
     // The timer's models this frame: g_IfMngr (*0x805A02D0) +0x44 is the HUD's centre object, whose
     // first seven MuObjects (+0x10..+0x28; a MuObject's ScnMdl is its +0xC) are the timer's digits
@@ -107,6 +124,66 @@ namespace LocalAspect {
     static const u32 CALLBACK_OBJECT = 0x8;   // a MuObject's callback's MuObject
 
     using Online::isPtr;
+
+    // Standard in a match (frame()): the scene's size, of its size in the 16:9 picture (s_ratio: all
+    // of that picture's width is on the screen); 0 otherwise.
+    static float s_scene;
+    // The match camera's distance over the 4:3 one's: the median over 239 moments of 6 replays on 6
+    // stages, each played with both cameras; within 5% of it in 4 of 5 of them.
+    static const float SCENE_SIZE = 0.835f;
+    // A name tag further out than this (the screen's half width is 1) makes the scene smaller, at
+    // most this much a frame, and back.
+    static const float TAG_SIDE = 0.93f, SCENE_OUT = 0.012f, SCENE_IN = 0.003f;
+    // The furthest name tag drawn this frame, from the middle of the 16:9 picture (its half width is 1).
+    static float s_tagX;
+    static bool s_bubble;   // a bubble was drawn this frame
+
+    // gfSceneRoot (*0x8059FF80) +0x40 is the scene's ScnRoot, +0x44 the HUD's (which the pause screen
+    // is in too); a ScnRoot's current camera is its +0xF8 + 0x10C * the byte at +0xF4.
+    static const u32 SCENE_ROOT = 0x8059FF80, ROOT_SCENE = 0x40, ROOT_CAMERA = 0xF4,
+                     ROOT_CAMERAS = 0xF8, ROOT_CAMERA_SIZE = 0x10C;
+
+    // IfPlayer's callback (vtable 0x8045A3A8) on the models that follow its fighter: where it puts
+    // the model in the HUD camera's space (a matrix at +0x4), what the model is at +0x44 (0 the name
+    // tag, 1 the bubble's arrow, 2 the bubble, 3 the other thing drawn over a fighter). It places the
+    // model at timing 2 only; its two draw entries are empty functions, and the models' timing (2)
+    // and kinds of work (1) have none of the bits below.
+    static const u32 FOLLOW_CALLBACK_VTABLE = 0x8045A3A8, FOLLOW_KIND = 0x44;
+    static const u32 FOLLOW_ARROW = 1, FOLLOW_BUBBLE = 2;
+    static const u32 FOLLOW_DRAW_OPA = FOLLOW_CALLBACK_VTABLE + 0x18, FOLLOW_DRAW_XLU = FOLLOW_CALLBACK_VTABLE + 0x1C;
+    static DrawCallbackFn s_origFollowOpa, s_origFollowXlu;
+    // The furthest from the middle the game puts a bubble in 4:3, in the HUD camera's space
+    // (0x804088A0; 37.6 in 16:9, and 19.6 up and down in both).
+    static const float BUBBLE_SIDE = 25.6f;
+    static const u32 SCN_VIEW_X = 0x6C + 0xC;
+    static bool s_followMarked;
+    static float s_followX, s_followY;   // how far the draw in progress is moved
+
+    // The players' panels (an IfPlayer's MuObject at +0x30 has the panel's place): from the middle,
+    // the game has them at -28.5, -9.5, 9.5 and 27.5 in 16:9 and at -21.5, -7.5, 6.5 and 20.5 in 4:3
+    // with 4 players, at 18 and 16 to the sides with 3, and at 10 in both with 2.
+    static const u32 PLAYER_PANEL = 0x30;
+    static const float PANELS_4 = 21.5f / 28.5f, PANELS_3 = 16.0f / 18.0f;
+    static int s_panels;   // the most seen in this match: a player who is out may have none
+
+    // How a camera's picture (its CameraData; null: the match camera, gfCamera) goes on the screen:
+    // what its projection's x and y are scaled by.
+    static void cameraScale(const void* data, float* x, float* y)
+    {
+        *x = s_ratio > 1.0f ? 1.0f / s_ratio : 1.0f;
+        *y = s_ratio > 1.0f ? 1.0f : s_ratio;
+        if (s_scene == 0.0f) return;
+        *x = 1.0f / s_ratio;
+        *y = 1.0f;
+        if (data) {
+            const u32 roots = *(u32*)SCENE_ROOT;
+            const u32 root = isPtr(roots) ? *(u32*)(roots + ROOT_SCENE) : 0;
+            if (!isPtr(root) ||
+                (u32)data != root + ROOT_CAMERAS + ROOT_CAMERA_SIZE * *(u8*)(root + ROOT_CAMERA)) return;
+        }
+        *x *= s_scene;
+        *y = s_scene;
+    }
 
     static void findTimer()
     {
@@ -176,10 +253,10 @@ namespace LocalAspect {
         return ratio;
     }
 
-    static void fitProjection(bool cameras)
+    // `cameras`: a camera's projection, whose CameraData is `data` (cameraScale); else the plugin's 2D.
+    static void fitProjection(bool cameras, const void* data)
     {
-        const float aspect = s_ratio;
-        if (aspect == 1.0f) return;
+        if (s_ratio == 1.0f) return;
         u8* gx;
         asm volatile("lwz %0, -0x5b70(2)" : "=r"(gx));
         // A camera's orthographic projection is left as it is: the scene, the HUD and the menus
@@ -189,44 +266,131 @@ namespace LocalAspect {
         // The whole picture only: a camera drawing into a smaller viewport draws a texture.
         const float* size = (const float*)(gx + GX_VIEWPORT_SIZE);
         if (size[0] < 600.0f || size[1] < 440.0f) return;
-        float* p = (float*)(gx + GX_PROJECTION);
-        if (aspect > 1.0f) {
-            const float k = 1.0f / aspect;
-            p[0] *= k;
-            p[1] *= k;
+        float x, y;
+        if (cameras || s_scene == 0.0f) {
+            cameraScale(data, &x, &y);
         } else {
-            p[2] *= aspect;
-            p[3] *= aspect;
+            x = 1.0f / s_ratio;   // Standard: with the HUD
+            y = 1.0f;
         }
+        float* p = (float*)(gx + GX_PROJECTION);
+        p[0] *= x;
+        p[1] *= x;
+        p[2] *= y;
+        p[3] *= y;
     }
 
-    // Moves the projection in the GX state up (positive) or down by `by` of GX's -1..1. A
-    // perspective projection's fourth number is subtracted from y / -z, an orthographic one's
-    // added to y.
-    static void moveProjection(float by)
+    // Moves the projection in the GX state up (positive) or down by `by` of GX's -1..1, and to the
+    // right by `right`. A perspective projection's second and fourth numbers are subtracted from
+    // x / -z and y / -z, an orthographic one's added to x and y.
+    static void moveProjection(float by, float right = 0.0f)
     {
         u8* gx;
         asm volatile("lwz %0, -0x5b70(2)" : "=r"(gx));
         float* p = (float*)(gx + GX_PROJECTION);
-        if (*(u32*)(gx + GX_PROJECTION_KIND) == 0) p[3] -= by;
-        else p[3] += by;
+        if (*(u32*)(gx + GX_PROJECTION_KIND) == 0) {
+            p[1] -= right;
+            p[3] -= by;
+        } else {
+            p[1] += right;
+            p[3] += by;
+        }
         *(u32*)(gx + GX_DIRTY) |= GX_DIRTY_PROJECTION;
+    }
+
+    // Gives the models that follow a fighter their draw callbacks (on) or takes them back.
+    static void markFollow(bool on)
+    {
+        const u32 mngr = *(u32*)IF_MNGR;
+        if (!isPtr(mngr)) return;
+        for (u32 i = 0; i < 4; i++) {
+            const u32 player = *(u32*)(mngr + MNGR_PLAYERS + 4 * i);
+            if (!isPtr(player)) continue;
+            for (u32 at = PLAYER_OBJECTS; at < PLAYER_OBJECTS_END; at += 4) {
+                const u32 object = *(u32*)(player + at);
+                if (!isPtr(object)) continue;
+                u8* scn = *(u8**)(object + MU_OBJECT_MODEL);
+                if (!isPtr((u32)scn) || *(u32*)scn != SCN_MDL_VTABLE) continue;
+                const u32 callback = *(u32*)(scn + SCN_CALLBACK);
+                if (!isPtr(callback) || *(u32*)callback != FOLLOW_CALLBACK_VTABLE) continue;
+                if (on) {
+                    scn[SCN_CB_TIMING] |= CB_BEFORE | CB_AFTER;
+                    *(u16*)(scn + SCN_CB_KINDS) |= CB_DRAW;
+                } else {
+                    scn[SCN_CB_TIMING] &= (u8)~(CB_BEFORE | CB_AFTER);
+                    *(u16*)(scn + SCN_CB_KINDS) &= (u16)~CB_DRAW;
+                }
+            }
+        }
+    }
+
+    static const u8* panelModel(u32 player)
+    {
+        const u32 object = isPtr(player) ? *(u32*)(player + PLAYER_PANEL) : 0;
+        const u32 scn = isPtr(object) ? *(u32*)(object + MU_OBJECT_MODEL) : 0;
+        return isPtr(scn) && *(u32*)scn == SCN_MDL_VTABLE ? (const u8*)scn : 0;
+    }
+
+    static void countPanels()
+    {
+        const u32 mngr = *(u32*)IF_MNGR;
+        if (!isPtr(mngr)) return;
+        int n = 0;
+        for (u32 i = 0; i < 4; i++) {
+            const u8* scn = panelModel(*(u32*)(mngr + MNGR_PLAYERS + 4 * i));
+            if (scn && *(const float*)(scn + SCN_VIEW_Z) < -1.0f) n++;   // 0: not a player of this match
+        }
+        if (n > s_panels) s_panels = n;
+    }
+
+    // Standard in a match: the next frame's scene size, from this frame's name tags.
+    static void frameStandard(bool on)
+    {
+        if (on) {
+            float size = SCENE_SIZE;
+            if (s_tagX * size > TAG_SIDE * s_ratio) size = TAG_SIDE * s_ratio / s_tagX;
+            if (size < s_ratio) size = s_ratio;
+            if (s_scene != 0.0f) {
+                if (size < s_scene - SCENE_OUT) size = s_scene - SCENE_OUT;
+                if (size > s_scene + SCENE_IN) size = s_scene + SCENE_IN;
+                if (size > s_scene && s_bubble) size = s_scene;
+                if (size < s_ratio) size = s_ratio;   // the screen's shape changed
+            }
+            s_scene = size;
+        } else {
+            s_scene = 0.0f;
+        }
+        s_tagX = 0.0f;
+        s_bubble = false;
     }
 
     void frame()
     {
         s_ratio = screenOverGame();
         const bool match = Online::inScene("scMelee");
-        s_edge = s_ratio < 1.0f && match ? 1.0f - s_ratio : 0.0f;
-        if (s_edge != 0.0f) {
+        const bool standard = match && s_ratio < 1.0f && PPOM::g_block.local.standard != 0;
+        frameStandard(standard);
+        if (standard) countPanels();
+        else s_panels = 0;
+        if (standard) {
+            if (s_origFollowOpa) {
+                markFollow(true);
+                s_followMarked = true;
+            }
+        } else if (s_followMarked) {
+            if (match) markFollow(false);
+            s_followMarked = false;
+        }
+        s_edge = s_ratio < 1.0f && match && !standard ? 1.0f - s_ratio : 0.0f;
+        if (s_edge != 0.0f || panelSpacing() != 1.0f) {
             findTimer();
             if (s_origDrawOpa) {
                 markHud(true);
                 s_marked = true;
             }
         } else if (s_marked) {
-            // The screen is no longer narrower: the HUD's models go back to no draw callbacks. Out
-            // of the match the HUD is gone with them.
+            // Nothing to move any more: the HUD's models go back to no draw callbacks. Out of the
+            // match the HUD is gone with them.
             if (match) markHud(false);
             s_marked = false;
         }
@@ -234,9 +398,15 @@ namespace LocalAspect {
 
     float wider() { return s_ratio > 1.0f ? s_ratio : 1.0f; }
 
+    float panelSpacing()
+    {
+        if (s_scene == 0.0f || s_panels < 3) return 1.0f;
+        return s_panels == 3 ? PANELS_3 : PANELS_4;
+    }
+
     void fit()
     {
-        fitProjection(false);
+        fitProjection(false, 0);
         s_moved = 0.0f;
     }
 
@@ -255,7 +425,8 @@ namespace LocalAspect {
     // GAME! too, stay in the picture). The HUD's models are in the HUD camera's space; the
     // picture's half height there is the depth over the projection's y scale (the GX state's,
     // which fitProjection made smaller by the band's height).
-    static int edgeOf(const u8* scn)
+    // `*player`: whose panel, for -1.
+    static int edgeOf(const u8* scn, u32* player)
     {
         if (!isPtr((u32)scn) || *(u32*)scn != SCN_MDL_VTABLE) return 0;
         const u32 callback = *(u32*)(scn + SCN_CALLBACK);
@@ -269,17 +440,20 @@ namespace LocalAspect {
         const float depth = -*(const float*)(scn + SCN_VIEW_Z);
         if (!(depth > 1.0f)) return 0;
         // y in the 16:9 picture's -1..1: the damage panels are at -0.71, the stock icons at -0.67.
+        // (With Standard the HUD's y is not scaled.)
         const float y = *(const float*)(scn + SCN_VIEW_Y) * ((const float*)(gx + GX_PROJECTION))[2] /
-                        (depth * s_ratio);
+                        (depth * (s_scene != 0.0f ? 1.0f : s_ratio));
         if (!(y < -0.5f)) return 0;
         const u32 object = *(u32*)(callback + CALLBACK_OBJECT);
         const u32 mngr = *(u32*)IF_MNGR;
         if (!isPtr(mngr)) return 0;
         for (u32 i = 0; i < 4; i++) {
-            const u32 player = *(u32*)(mngr + MNGR_PLAYERS + 4 * i);
-            if (!isPtr(player)) continue;
+            const u32 of = *(u32*)(mngr + MNGR_PLAYERS + 4 * i);
+            if (!isPtr(of)) continue;
             for (u32 at = PLAYER_OBJECTS; at < PLAYER_OBJECTS_END; at += 4) {
-                if (*(u32*)(player + at) == object) return -1;
+                if (*(u32*)(of + at) != object) continue;
+                *player = of;
+                return -1;
             }
         }
         return 0;
@@ -290,13 +464,22 @@ namespace LocalAspect {
     static void drawCallback(u32 timing, u8* scn)
     {
         if (timing == CB_BEFORE) {
-            const int side = s_edge != 0.0f ? edgeOf(scn) : 0;
+            const float spacing = panelSpacing();
+            u32 player = 0;
+            const int side = s_edge != 0.0f || spacing != 1.0f ? edgeOf(scn, &player) : 0;
             if (side == 0) return;
             s_drawMoved = (float)side * s_edge;
-            moveProjection(s_drawMoved);
-        } else if (timing == CB_AFTER && s_drawMoved != 0.0f) {
-            moveProjection(-s_drawMoved);
-            s_drawMoved = 0.0f;
+            const u8* panel = side < 0 && spacing != 1.0f ? panelModel(player) : 0;
+            if (panel) {
+                u8* gx;
+                asm volatile("lwz %0, -0x5b70(2)" : "=r"(gx));
+                s_drawMovedX = *(const float*)(panel + SCN_VIEW_X) * (spacing - 1.0f) *
+                               ((const float*)(gx + GX_PROJECTION))[0] / -*(const float*)(scn + SCN_VIEW_Z);
+            }
+            moveProjection(s_drawMoved, s_drawMovedX);
+        } else if (timing == CB_AFTER && (s_drawMoved != 0.0f || s_drawMovedX != 0.0f)) {
+            moveProjection(-s_drawMoved, -s_drawMovedX);
+            s_drawMoved = s_drawMovedX = 0.0f;
         }
     }
 
@@ -312,10 +495,61 @@ namespace LocalAspect {
         s_origDrawXlu(callback, timing, scn, a, b);
     }
 
+    // A model that follows a fighter, just before its draw (moves the projection for it) and just
+    // after it (moves it back).
+    static void followCallback(const u8* callback, u32 timing, const u8* scn)
+    {
+        u8* gx;
+        asm volatile("lwz %0, -0x5b70(2)" : "=r"(gx));
+        float* p = (float*)(gx + GX_PROJECTION);
+        if (timing == CB_BEFORE) {
+            if (s_scene == 0.0f || *(u32*)(gx + GX_PROJECTION_KIND) != 0) return;
+            const float depth = -*(const float*)(scn + SCN_VIEW_Z);
+            if (!(depth > 1.0f)) return;
+            const float x = *(const float*)(scn + SCN_VIEW_X), side = x < 0.0f ? -x : x;
+            const u32 kind = *(const u32*)(callback + FOLLOW_KIND);
+            // To the middle by this much: the scene's size, or in from the 16:9 picture's sides on
+            // the line from the middle to the fighter, as the game does for 4:3.
+            float to = s_scene;
+            if (kind == FOLLOW_ARROW || kind == FOLLOW_BUBBLE) {
+                to = side > BUBBLE_SIDE ? BUBBLE_SIDE / side : 1.0f;
+                s_bubble = true;
+            } else {
+                const float at = side * p[0] * s_ratio / depth;
+                if (at > s_tagX) s_tagX = at;
+            }
+            s_followX = x * (to - 1.0f) * p[0] / depth;
+            s_followY = *(const float*)(scn + SCN_VIEW_Y) * (to - 1.0f) * p[2] / depth;
+        } else if (timing == CB_AFTER) {
+            s_followX = -s_followX;
+            s_followY = -s_followY;
+        } else {
+            return;
+        }
+        if (s_followX != 0.0f || s_followY != 0.0f) {
+            p[1] -= s_followX;
+            p[3] -= s_followY;
+            *(u32*)(gx + GX_DIRTY) |= GX_DIRTY_PROJECTION;
+        }
+        if (timing == CB_AFTER) s_followX = s_followY = 0.0f;
+    }
+
+    static void hkFollowOpa(void* callback, u32 timing, u8* scn, u32 a, u32 b)
+    {
+        followCallback((const u8*)callback, timing, scn);
+        s_origFollowOpa(callback, timing, scn, a, b);
+    }
+
+    static void hkFollowXlu(void* callback, u32 timing, u8* scn, u32 a, u32 b)
+    {
+        followCallback((const u8*)callback, timing, scn);
+        s_origFollowXlu(callback, timing, scn, a, b);
+    }
+
     static void hkSetGX(void* camera)
     {
         s_origSetGX(camera);
-        fitProjection(true);
+        fitProjection(true, 0);
     }
 
     static void hkG3dProjection(void* camera)
@@ -323,7 +557,7 @@ namespace LocalAspect {
         s_origG3dProjection(camera);
         // A Camera without its data sets nothing (the function returns at once): the projection
         // in the GX state is then an earlier one, already fitted.
-        if (*(void**)camera) fitProjection(true);
+        if (*(void**)camera) fitProjection(true, *(void**)camera);
     }
 
     // The texture matrix of a projection map from a camera that fitProjection fits (perspective,
@@ -333,21 +567,18 @@ namespace LocalAspect {
     static void hkProjectionTexMtx(void* camera, float* m)
     {
         s_origProjectionTexMtx(camera, m);
-        const float aspect = s_ratio;
-        if (aspect == 1.0f || !m) return;
+        if (s_ratio == 1.0f || !m) return;
         const u8* data = *(const u8**)camera;
         if (!data || (*(const u32*)(data + CAMERA_FLAGS) & CAMERA_ORTHOGRAPHIC)) return;
         const float* size = (const float*)(data + CAMERA_VIEWPORT_SIZE);
         if (size[0] < 600.0f || size[1] < 440.0f) return;
         const float* trans = (const float*)(data + CAMERA_TEX_TRANS);
-        if (aspect > 1.0f) {
-            const float k = 1.0f / aspect;
-            m[0] *= k;
-            m[2] = (m[2] + trans[0]) * k - trans[0];
-        } else {
-            m[5] *= aspect;
-            m[6] = (m[6] + trans[1]) * aspect - trans[1];
-        }
+        float x, y;
+        cameraScale(data, &x, &y);
+        m[0] *= x;
+        m[2] = (m[2] + trans[0]) * x - trans[0];
+        m[5] *= y;
+        m[6] = (m[6] + trans[1]) * y - trans[1];
     }
 
     void install(CoreApi* api)
@@ -362,6 +593,13 @@ namespace LocalAspect {
             s_origDrawXlu = *(DrawCallbackFn*)MU_CALLBACK_DRAW_XLU;
             *(DrawCallbackFn*)MU_CALLBACK_DRAW_OPA = hkDrawOpa;
             *(DrawCallbackFn*)MU_CALLBACK_DRAW_XLU = hkDrawXlu;
+        }
+        // And IfPlayer's, for Standard; without them a name tag is a little off its fighter there.
+        if (*(u32*)FOLLOW_DRAW_OPA == 0x80065450 && *(u32*)FOLLOW_DRAW_XLU == 0x8006544C) {
+            s_origFollowOpa = *(DrawCallbackFn*)FOLLOW_DRAW_OPA;
+            s_origFollowXlu = *(DrawCallbackFn*)FOLLOW_DRAW_XLU;
+            *(DrawCallbackFn*)FOLLOW_DRAW_OPA = hkFollowOpa;
+            *(DrawCallbackFn*)FOLLOW_DRAW_XLU = hkFollowXlu;
         }
     }
 }

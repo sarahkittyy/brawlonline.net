@@ -630,7 +630,10 @@ namespace PPOM {
         // v15, game, with the lock-in (its seq covers it): the alternate stage's buttons above
         // lockIn.asl (ASL_HIGH; aslWord).
         u8 lockAslHigh;
-        u8 _pad15[3];
+        // Dolphin (still v15, this was padding), every frame: 1 = `aspect` is Options > Screen >
+        // Standard's picture. A match is then drawn as Brawl's own 4:3 looks (local_aspect.cpp).
+        u8 standard;
+        u8 _pad15[2];
     };                    // 0x1A4
 
 

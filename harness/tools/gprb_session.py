@@ -48,19 +48,25 @@ CONFIRM_MARGIN = 16  # frames behind the slower peer's current frame that can no
 GX_STATE_PTR = 0x805A37B0  # the game's GX state (r2 - 0x5B70): its projection is at +0x528
 
 
+def drawn_projections(c, samples: int = 300) -> List[tuple[float, float]]:
+    """(m00, m11) of the perspective projections seen in a machine's GX state over `samples` reads,
+    only those drawn into the whole picture (drawn_aspects)."""
+    gx = int.from_bytes(c.read_mem(GX_STATE_PTR, 4), "big")
+    seen: List[tuple[float, float]] = []
+    for _ in range(samples):
+        kind, m00, _m02, m11, _m12, _m22, _m23, _x, _y, w, h = struct.unpack(">I10f", c.read_mem(gx + 0x528, 44))
+        if kind == 0 and m00 > 0 and w >= 600.0 and h >= 440.0:
+            seen.append((m00, m11))
+    return seen
+
+
 def drawn_aspects(c, samples: int = 300) -> List[float]:
     """What a machine draws (docs/game-code.md, Any screen shape): the perspective projections
     seen in its GX state over `samples` reads, as aspects (m11 / m00: a camera's projection has
     m11 = cot(fov / 2) and m00 = m11 / aspect). Only those drawn into the whole picture, as the
     plugin fits only those (local_aspect.cpp): a camera drawing into a texture (shadows 512x512,
     the 64x64 passes) keeps its own shape."""
-    gx = int.from_bytes(c.read_mem(GX_STATE_PTR, 4), "big")
-    seen: List[float] = []
-    for _ in range(samples):
-        kind, m00, _m02, m11, _m12, _m22, _m23, _x, _y, w, h = struct.unpack(">I10f", c.read_mem(gx + 0x528, 44))
-        if kind == 0 and m00 > 0 and w >= 600.0 and h >= 440.0:
-            seen.append(m11 / m00)
-    return seen
+    return [m11 / m00 for m00, m11 in drawn_projections(c, samples)]
 
 
 def sound_opts(args) -> Dict[str, bool]:
@@ -703,7 +709,10 @@ def run_session_n(preset: str, cpu: str, args: argparse.Namespace, run: int) -> 
     ports = [int(p) - 1 for p in args.ports.split(",")]
     potato_ports = {int(p) - 1 for p in args.potato_ports.split(",") if p}
     # --aspects: the shape each machine shows its picture at (in --ports order; 0 or empty: none).
-    aspects = [float(a or 0) for a in args.aspects.split(",")] if args.aspects else []
+    # An "s" after one: that shape is Options > Screen > Standard's picture.
+    shapes = args.aspects.split(",") if args.aspects else []
+    aspects = [float(a.rstrip("s") or 0) for a in shapes]
+    standards = [a.endswith("s") for a in shapes]
     if aspects and len(aspects) != len(ports):
         raise SystemExit("--aspects: one screen shape per port")
     if aspects and not args.plugin:
@@ -780,6 +789,8 @@ def run_session_n(preset: str, cpu: str, args: argparse.Namespace, run: int) -> 
                             raise RuntimeError(f"--aspects: the plugin is PPOM v{block.version}, whose LOCAL "
                                                f"({block.local_size:#x} bytes) has no aspect (v12)")
                         c.write_mem(block.local + ppom.L_ASPECT, struct.pack(">f", aspects[ports.index(own_port)]))
+                        if standards[ports.index(own_port)]:
+                            c.write_mem(block.local + ppom.L_STANDARD, b"\x01")
                 G.par([lambda c=c, p=p: to_css(c, ports[0], p) for c, p in zip(clients, ports)])
             G.par([lambda c=c: B.wait_scene(c, [B.Scene.CSS], 60 * 120) for c in clients])
             udp = [free_udp_port() for _ in ports]
@@ -836,8 +847,10 @@ def run_session_n(preset: str, cpu: str, args: argparse.Namespace, run: int) -> 
                     time.sleep(5)
                     for c in clients:
                         local = struct.unpack(">f", c.read_mem(ppom.find_block(c).local + ppom.L_ASPECT, 4))[0]
-                        seen = drawn_aspects(c)
+                        projections = drawn_projections(c)
+                        seen = [m11 / m00 for m00, m11 in projections]
                         states.append({"local": round(local, 4), "samples": len(seen),
+                                       "m11": sorted({round(m11, 3) for _, m11 in projections}),
                                        "drawn_min": round(min(seen), 4) if seen else None,
                                        "drawn_max": round(max(seen), 4) if seen else None})
                     rep["aspect_state"] = states
@@ -940,7 +953,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--aspects", default="",
                     help="with --plugin: the shape each machine shows its picture at (width / height, one per "
                          "port in --ports order, e.g. 2.3333,1.3333; 0: the game's own), written into LOCAL as "
-                         "Dolphin does from Graphics > Aspect Ratio (docs/game-code.md, Any screen shape); the "
+                         "Dolphin does from Graphics > Aspect Ratio (docs/game-code.md, Any screen shape); an s "
+                         "after one (1.3028s): as Options > Screen > Standard's picture; the "
                          "JSON's aspect_state says what each machine's LOCAL and GX projection held")
     ap.add_argument("--potato-ports", default="",
                     help="with --plugin: potato mode on these players' machines (1-based ports, e.g. 1); the JSON's "

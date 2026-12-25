@@ -349,6 +349,8 @@ CODE_NO_SCREEN_SHAKE, CODE_RED_FLASH_L_CANCEL, CODE_HOLD_TO_PAUSE = 1 << 0, 1 <<
 # v12: any screen shape (LOCAL; docs/game-code.md, Any screen shape): the shape this machine shows
 # the picture at (width / height, f32), Dolphin's every frame; 0 = as the game draws it.
 L_ASPECT = 0xF4
+# (still v15) 1: that shape is Options > Screen > Standard's picture (a match is drawn as Brawl's 4:3).
+L_STANDARD = 0x1A1
 
 
 # BUILD (ppom.h Build; docs/game-code.md, "The build's own tables"): what the build of the game can

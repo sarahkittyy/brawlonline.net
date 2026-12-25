@@ -13,6 +13,9 @@ namespace LocalAspect {
     // The screen's width over the 16:9 picture's on a wider screen, else 1: the plugin's 640-wide
     // 2D space is that picture, and the screen goes on past its side edges by half of the rest.
     float wider();
+    // How far apart the damage panels are drawn, of how far apart the game has them (from the HUD's
+    // middle): less than 1 with 3 or 4 players on Options > Screen > Standard, else 1.
+    float panelSpacing();
     // After a GXSetProjection of something drawn in the 16:9 picture's space: fits it to the screen.
     void fit();
     // After fit(), in a match: what is drawn next belongs at the screen's bottom edge (-1), its top
