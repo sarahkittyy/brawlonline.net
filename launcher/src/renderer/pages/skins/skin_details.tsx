@@ -73,13 +73,6 @@ export const SkinDetails = ({
   const ok = skinUsable(skin);
   const { mod, variant } = splitName(skin.name);
   const missing = missingArt(skin).filter((kind) => !edit.making.includes(kind));
-  // (The game makes them: the live preview would keep it.)
-  const make: PictureEdit["onMake"] =
-    edit.onMake &&
-    ((kinds) => {
-      setPreviewing(false);
-      edit.onMake?.(kinds);
-    });
   const stills: Still[] = thumb ? [{ key: skin.sha256, small: thumb, full: thumb }] : [];
   return (
     <DetailFrame
@@ -116,13 +109,13 @@ export const SkinDetails = ({
         {skin.author && <Author name={skin.author} page={about?.authorPage} />}
       </div>
       <div className={styles.portraits}>
-        <SkinPictureRow pictures={pictures} large={true} edit={{ ...edit, onMake: make }} />
+        <SkinPictureRow pictures={pictures} large={true} edit={edit} />
         {missing.length > 0 ? (
           <Button
             size="small"
             className={styles.generate}
             startIcon={<AutoFixHighIcon />}
-            onClick={() => make?.(missing)}
+            onClick={() => edit.onMake?.(missing)}
             data-testid="skin-generate"
           >
             {Messages.generateMissing()}

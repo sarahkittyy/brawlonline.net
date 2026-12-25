@@ -291,7 +291,7 @@ removes its picture.
 The live view stays as the detail view. Clicking a picture starts it for that skin, and a close
 button stops it, so the 700 MB Dolphin runs only while someone is looking.
 
-### 5.1 A skin's own pictures: uploaded or made (`art.rs`, `portraits.rs`, `posed_model.rs`)
+### 5.1 A skin's own pictures: uploaded or made (`art.rs`, `art_service.rs`, `crates/costume_render`)
 
 Many skins come without a CSS portrait, stock icon or battle portrait. The player can give a skin one of their own,
 or have the launcher make it. Either is kept as the skin's picture (§2), so the game shows it from the next start,
@@ -299,21 +299,26 @@ and Reset to default brings back the mod's, or none.
 
 - **Uploaded** (`skins_pictureSet`): a PNG or JPEG of up to 32 MB. One of the picture's shape fills it, an opaque one
   of another shape is cut to its middle, and one with see-through parts is kept whole, standing on the bottom.
-- **Made** (`skins_picturesMake`, told by `skins_picturesMade`): the thumbnail Dolphin photographs the skin in
-  1920×1080, before any thumbnail that waits, 8 skins to a start.
-  - Two swaps for each skin (`posed_model.rs`): its body turned towards the camera, then only its head. The turn is
-    set on the model's `YRotN`, which is renamed with it: the animation finds bones by name and would undo it. For
-    the head, every triangle that isn't of the head's bones (`HeadN`, `Head1N`, else `NeckN`) becomes a point.
-  - Five frames of each, within the first 0.4 s: 0.55 s after a swap the game puts "P1" over the fighter. The frame
-    most like the others is used, which passes over a blink.
-  - `portraits.rs` makes the pictures out of these: the whole fighter; its head and shoulders, by the head's place;
-    and the head alone in a black line. Kirby, Jigglypuff and Meta Knight are all head: their icon and
-    battle portrait are the whole fighter.
-  - 7 s for the first skin, then about 3 s each. Checked on Project+'s own costume of every fighter
-    (`--example thumb_times` with a folder after its arguments).
-  - A skin whose picture doesn't come is tried once more, in another Dolphin. When the picture stream ends (Dolphin
-    closed, or hung up on a viewer that took nothing for a second), the skins left go on in another too.
+- **Made** (`skins_picturesMake`, told by `skins_picturesMade`): `costume_render` draws all three from the costume
+  file, with no Dolphin, no card and no disc.
+  - It is a port to Rust of crephobia's costume-renderer (<https://github.com/crephobia/costume-renderer>, MIT), and
+    draws what that does: the fighter in the pose of Project+'s own portraits, with their camera, lights, shadows and
+    framing. The poses are text files made of CSProject 2.6's scenes (`poses/`, `CREDITS.md`).
+  - A port, not the C program: the files are strangers' (every read is bounds-checked; models, textures and pictures
+    have a largest size), the C builds with GCC and Clang only, and there is no second program to ship for each
+    system.
+  - The original reads 4,096 points of a primitive, and some skins have more (one head has 12,561, and came out as a
+    cage). The port reads them all.
+  - Snake's weapons, Sheik's needles and Doctor Mario's pill are left out: they are meshes of the game's, and the
+    launcher ships none of its data (`launcher/NOTICE`).
+  - `art_service.rs` draws two skins at a time in the order they were asked for, the player's before the Auto
+    switch's.
+  - About 0.2 s a skin on one core. Checked against the original on 538 costumes of Project+'s card and 42 skins:
+    the same pictures but for the above. `--example render` draws a file's.
 - Pictures are kept at twice the game's sizes: 256×320, 192×224 and 64×64.
+
+Until 2026-12-25 the thumbnail Dolphin photographed each skin twice, its body and then its head: 7 s for the first
+skin and 3 s for each after it, in the fighter's standing pose, seen from its side.
 
 ## 6. The page (`pages/skins/skins_page.tsx`)
 
@@ -392,13 +397,13 @@ Downloaded, with how many skins there are, and Install.
     to default once it is the player's (§5.1), which shows at once (the page has the picture under it, `before`). While one is made it has a spinner (`use_picture_art.ts`)
     with an X in it that cancels it.
   - Generate missing art, on a skin's page and in Downloaded's toolbar (for the skins listed), makes the ones they
-    came without. It closes the live preview, which would keep the Dolphin. While they are made the button is Cancel
-    (`skins_picturesCancel`): the skins not photographed yet are left out, and the Dolphin closes when none are left.
+    came without. While they are made the button is Cancel (`skins_picturesCancel`): the skins not begun yet are left
+    out.
   - The toolbar's button (`generate_art.tsx`) can always be clicked: with no art missing it shows a tick.
   - The Auto switch beside that button (`use_auto_art.ts`; on at first) makes missing art by itself: the whole
     library's, then that of each skin that comes. It does so once for a skin: one whose art was
     cancelled, reset, or could not be made is left to the button, until the switch is turned off and on. What it asks
-    for waits while a game is open (`auto` of `skins_picturesMake`), also in the middle of a batch.
+    for waits while a game is open (`auto` of `skins_picturesMake`).
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
   skins, or the cache (pictures and looked-at mods, both made again when needed).
 - **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns

@@ -35,3 +35,7 @@ opt-level = 1
 # A song is decoded, resampled and encoded in it: half a minute without this, two seconds with it.
 [profile.dev.package.ppo-music]
 opt-level = 3
+
+# (A skin's pictures, 0.2 s in a release build.)
+[profile.dev.package.costume_render]
+opt-level = 3

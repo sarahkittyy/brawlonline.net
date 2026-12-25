@@ -35,6 +35,8 @@ crc32fast = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 # The checks of a costume file: what the game's memory holds, bounds, the skeleton.
 skin_check = { path = "../skin_check" }
+# The pictures a skin came without, drawn of its costume file.
+costume_render = { path = "../costume_render" }
 # Mods' archives (zip, RAR, 7z), their sources, the report of a check.
 ppo-mod-pack = { path = "../mod_pack" }
 

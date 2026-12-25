@@ -1,0 +1,11 @@
+[package]
+name = "costume_render"
+description = "Draws a costume file's portrait, battle portrait and stock icon without the game: a port of crephobia's costume-renderer (docs/design/skins-library.md §5.1). No dependencies."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dev-dependencies]
+png = "0.18"
+

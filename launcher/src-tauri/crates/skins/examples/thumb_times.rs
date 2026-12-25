@@ -4,8 +4,7 @@
 //!
 //! `userData` holds `skins/library.json` and its files (a copy: its thumbs are written there);
 //! `args.txt` the render Dolphin's command line, one argument to a line (the launcher's log has it),
-//! without the overlay's and `-i`. With a folder after it, the skins are photographed and get
-//! the pictures the launcher makes for skins without any: `<name>.csp.png`, `.stc.png` and `.bp.png`.
+//! without the overlay's and `-i`.
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -13,9 +12,7 @@ use ppo_dolphin_base::error::{DolphinError, DolphinResult};
 use ppo_dolphin_base::netplay_args::CardOverlay;
 use ppo_dolphin_base::render_queue::RenderDolphin;
 use ppo_dolphin_base::types::ReplayPlaybackStatus;
-use ppo_skins::import::encode_png;
 use ppo_skins::library::Library;
-use ppo_skins::portraits::portraits;
 use ppo_skins::thumbnail_service::{ThumbDeps, ThumbnailService};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
@@ -73,8 +70,8 @@ impl RenderDolphin for Runner {
 #[tokio::main]
 async fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let (Some([user_data, card, exe, args]), photos) = (a.first_chunk(), a.get(4).map(PathBuf::from)) else {
-        panic!("<userData> <sd.raw> <Dolphin.exe> <args.txt> [<photos>]")
+    let Some([user_data, card, exe, args]) = a.first_chunk() else {
+        panic!("<userData> <sd.raw> <Dolphin.exe> <args.txt>")
     };
     let user_data = PathBuf::from(user_data);
     let args: Vec<String> = std::fs::read_to_string(args).unwrap().lines().map(str::to_owned).collect();
@@ -95,34 +92,12 @@ async fn main() {
             Arc::new(Runner { exe: exe.clone(), args, card: c.clone(), comm: comm.clone(), overlay, child: Mutex::new(None) })
         }),
         busy: Arc::new(|| false),
-        playing: Arc::new(|| false),
-        on_ready: Arc::new({
-            let tx = tx.clone();
-            move |sha, png| {
-                let _ = tx.send((sha, png.map(|p| p.len())));
-            }
-        }),
-        on_photos: Arc::new({
-            let out = photos.clone().unwrap_or_default();
-            move |sha, photos| {
-                let name = library.get(&sha).map_or(sha.clone(), |s| s.name.clone());
-                let made = photos.as_ref().and_then(portraits);
-                for (what, picture) in ["csp", "stc", "bp"].iter().zip(made.iter().flatten()) {
-                    std::fs::write(out.join(format!("{name}.{what}.png")), encode_png(picture).unwrap()).unwrap();
-                }
-                let _ = tx.send((sha, made.map(|m| m[0].rgba.len())));
-            }
+        on_ready: Arc::new(move |sha, png| {
+            let _ = tx.send((sha, png.map(|p| p.len())));
         }),
     });
     let started = Instant::now();
-    let have = match &photos {
-        Some(out) => {
-            ppo_common::fs_stat::create_dir_all(out).unwrap();
-            service.photograph(&shas, false);
-            0
-        }
-        None => service.request(&shas).len(),
-    };
+    let have = service.request(&shas).len();
     println!("{} skins, {have} made before", shas.len());
     for _ in have..shas.len() {
         let (sha, size) = rx.recv().await.unwrap();

@@ -594,14 +594,14 @@ describe("SkinsPage", () => {
     expect(page.getByTestId("skin-stc-default").getAttribute("src")).toBe("data:default");
     await act(async () => done({ skins: [METAL, ODD], folder: "C:/u/skins/library" }));
 
-    // Made of the skin: the live preview, which would keep the game, closes.
+    // Made of the skin: the live preview stays.
     fireEvent.click(page.getByText("Preview"));
     await waitFor(() => expect(skins.preview).toHaveBeenCalled());
     fireEvent.click(page.getByTestId("skin-stc-edit"));
     fireEvent.click(screen.getByText("Auto generate"));
     expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }], false);
-    await waitFor(() => expect(skins.stopPreview).toHaveBeenCalled());
     expect(page.getByTestId("skin-stc-making")).toBeTruthy();
+    expect(skins.stopPreview).not.toHaveBeenCalled();
     fireEvent.click(page.getByText("Generate missing art"));
     expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["csp", "bp"] }], false);
     expect(page.queryByText("Generate missing art")).toBeNull();

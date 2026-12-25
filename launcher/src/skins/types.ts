@@ -288,7 +288,7 @@ export type SkinsApi = {
   /** Takes the player's picture off a skin: it has the one it came with again, or none. */
   resetPicture(sha256: string, kind: PictureKind): Promise<Library>;
   /**
-   * Makes these pictures of these skins, in the game; each skin's come to `onPicturesMade`. `auto`: the player didn't
+   * Makes these pictures of these skins; each skin's come to `onPicturesMade`. `auto`: the player didn't
    * ask for them now, so they wait while a game is open.
    */
   makePictures(wanted: { sha256: string; kinds: PictureKind[] }[], auto?: boolean): Promise<void>;

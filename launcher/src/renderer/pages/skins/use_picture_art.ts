@@ -24,14 +24,14 @@ export type ArtPage = {
   /** A picture of a skin is being reset: what it had before shows at once. */
   onReset: (sha256: string, kind: PictureKind) => void;
   onError: (e: Error) => void;
-  /** The game made what was asked of these skins or could not, or the player cancelled or reset it. */
+  /** What was asked of these skins is made or could not be, or the player cancelled or reset it. */
   onTried: (shas: string[]) => void;
 };
 
 /** The player's own pictures for their skins, uploaded or made of the skin. */
 export const usePictureArt = (page: ArtPage) => {
   const [making, setMaking] = useState<Making>({});
-  /** The skins the game was asked for since it last had none to make, and whether each is done. */
+  /** The skins asked for since there last were none to make, and whether each is done. */
   const [asked, setAsked] = useState<Record<string, boolean>>({});
   // (The page's handlers are new at each render, and the event is listened to once.)
   const latest = useRef(page);
@@ -63,17 +63,17 @@ export const usePictureArt = (page: ArtPage) => {
       }),
     [],
   );
-  /** The kinds the game makes of each skin (an upload is only waited for). */
-  const inGame = useRef<Making>({});
+  /** The kinds the launcher makes of each skin (an upload is only waited for). */
+  const toMake = useRef<Making>({});
   /** The skins of those the Auto switch asked for. */
   const byItself = useRef(new Set<string>());
 
   useEffect(
     () =>
       window.launcher.skins.onPicturesMade((sha256, made) => {
-        const wanted = inGame.current[sha256];
+        const wanted = toMake.current[sha256];
         free(sha256, wanted ?? []);
-        delete inGame.current[sha256];
+        delete toMake.current[sha256];
         const auto = byItself.current.delete(sha256);
         if (wanted) {
           latest.current.onTried([sha256]);
@@ -95,7 +95,7 @@ export const usePictureArt = (page: ArtPage) => {
   const make = useCallback(
     (wanted: { sha256: string; kinds: PictureKind[] }[], auto = false) => {
       wanted.forEach(({ sha256, kinds }) => {
-        inGame.current[sha256] = [...(inGame.current[sha256] ?? []), ...kinds];
+        toMake.current[sha256] = [...(toMake.current[sha256] ?? []), ...kinds];
         if (auto) {
           byItself.current.add(sha256);
         } else {
@@ -120,16 +120,16 @@ export const usePictureArt = (page: ArtPage) => {
     [busy, free],
   );
 
-  /** Stops the game making these; the rest it was asked for are still made. */
+  /** Stops making these; the rest asked for are still made. */
   const cancel = useCallback(
     (unwanted: { sha256: string; kinds: PictureKind[] }[]) => {
       const gone = new Set<string>();
       unwanted.forEach(({ sha256, kinds }) => {
-        const left = (inGame.current[sha256] ?? []).filter((kind) => !kinds.includes(kind));
+        const left = (toMake.current[sha256] ?? []).filter((kind) => !kinds.includes(kind));
         if (left.length > 0) {
-          inGame.current[sha256] = left;
+          toMake.current[sha256] = left;
         } else {
-          delete inGame.current[sha256];
+          delete toMake.current[sha256];
           byItself.current.delete(sha256);
           gone.add(sha256);
         }
@@ -144,15 +144,15 @@ export const usePictureArt = (page: ArtPage) => {
     },
     [free],
   );
-  /** Stops all the game is making. */
+  /** Stops making all of them. */
   const cancelAll = useCallback(
-    () => cancel(Object.entries(inGame.current).map(([sha256, kinds]) => ({ sha256, kinds }))),
+    () => cancel(Object.entries(toMake.current).map(([sha256, kinds]) => ({ sha256, kinds }))),
     [cancel],
   );
   /** Stops what the Auto switch asked for. */
   const stopAuto = useCallback(() => {
     if (byItself.current.size > 0) {
-      cancel([...byItself.current].map((sha256) => ({ sha256, kinds: inGame.current[sha256] ?? [] })));
+      cancel([...byItself.current].map((sha256) => ({ sha256, kinds: toMake.current[sha256] ?? [] })));
     }
   }, [cancel]);
 
@@ -163,7 +163,7 @@ export const usePictureArt = (page: ArtPage) => {
       return {
         making: making[sha256] ?? [],
         // (An upload is only waited for. `making` changes with it.)
-        cancellable: (making[sha256] ?? []).filter((kind) => inGame.current[sha256]?.includes(kind)),
+        cancellable: (making[sha256] ?? []).filter((kind) => toMake.current[sha256]?.includes(kind)),
         onCancel: (kinds) => cancel([{ sha256, kinds }]),
         onUpload: (kind, file) => {
           busy(sha256, [kind]);
@@ -184,9 +184,9 @@ export const usePictureArt = (page: ArtPage) => {
   /** Makes what these skins came without; `auto`: by itself, so not while a game is open. */
   const makeMissing = useCallback(
     (skins: LibrarySkin[], auto = false) => {
-      // (`making` can be drawn late: Auto would ask again for one the game has yet to make.)
+      // (`making` can be drawn late: Auto would ask again for one still to be made.)
       const wanted = skins
-        .filter((s) => !auto || !inGame.current[s.sha256])
+        .filter((s) => !auto || !toMake.current[s.sha256])
         .map((s) => ({ sha256: s.sha256, kinds: missingArt(s) }))
         .filter((w) => w.kinds.length > 0);
       if (wanted.length > 0) {
@@ -197,7 +197,7 @@ export const usePictureArt = (page: ArtPage) => {
   );
 
   const all = Object.values(asked);
-  /** How far the game is with the skins it makes pictures of (0 to 1), while it makes any. */
+  /** How many of the skins asked for are done (0 to 1), while there are any left. */
   const progress = all.length > 0 ? all.filter(Boolean).length / all.length : undefined;
 
   return { making, progress, edit, makeMissing, cancelAll, stopAuto };

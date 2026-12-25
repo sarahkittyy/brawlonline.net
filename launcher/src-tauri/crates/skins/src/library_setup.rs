@@ -3,6 +3,7 @@
 //! a Dolphin starts with (`card_list`; card_list.rs), with Project+'s overlay (`play_overlay`).
 
 use crate::art::{picture_of, KINDS};
+use crate::art_service::{self, Art, ArtDeps, ArtService};
 use crate::build_online::{online_in, slots_in, turn_on};
 use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles};
 use crate::checked::Checked;
@@ -20,10 +21,9 @@ use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_item, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::pack::DiscRead;
-use crate::portraits::portraits;
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
-use crate::thumbnail_service::{Photos, ThumbDeps, ThumbnailService};
+use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry};
@@ -480,25 +480,24 @@ struct Asked {
 /// The kinds of picture asked to be made of each skin (its sha256).
 type Wanted = Arc<std::sync::Mutex<BTreeMap<String, std::collections::BTreeSet<String>>>>;
 
-/// Skins photographed: the pictures `wanted` of each go in the library, and the page is told.
-fn photos_taken(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events) -> Arc<dyn Fn(String, Option<Photos>) + Send + Sync> {
+/// Skins drawn (art_service.rs): the pictures `wanted` of each go in the library, and the page is told.
+fn art_drawn(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events) -> Arc<dyn Fn(String, Option<Art>) + Send + Sync> {
     let (wanted, lock, user_data, events) = (wanted.clone(), lock.clone(), user_data.to_owned(), events.clone());
-    Arc::new(move |sha, photos| {
-        // (Cancelled, or made with another asked for while it was photographed.)
+    Arc::new(move |sha, art| {
+        // (Cancelled, or made with another asked for while it was drawn.)
         let Some(kinds) = wanted.lock().unwrap_or_else(|e| e.into_inner()).remove(&sha) else { return };
         let (lock, user_data, events) = (lock.clone(), user_data.clone(), events.clone());
         tokio::spawn(async move {
             let id = sha.clone();
-            let made = tokio::task::spawn_blocking(move || photos.as_ref().and_then(portraits)).await.ok().flatten();
-            let kept = match made {
-                Some(made) => {
+            let kept = match art {
+                Some(art) => {
                     with_library(&lock, &user_data, move |lib| {
-                        let mut asked = KINDS.iter().zip(&made).filter(|(k, _)| kinds.contains(**k));
+                        let mut asked = KINDS.iter().zip(&art).filter(|(k, _)| kinds.contains(**k));
                         asked.try_for_each(|(k, img)| lib.set_picture(&sha, k, img))
                     })
                     .await
                 }
-                None => Err(IpcError::new("nothing to make them of")),
+                None => Err(IpcError::new("it could not be drawn")),
             };
             if let Err(e) = &kept {
                 LOG.warn(format!("No pictures made of {id}: {}", e.message));
@@ -811,11 +810,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         card: deps.card.clone(),
         launch: deps.launch_thumbs.clone(),
         busy: deps.render_busy.clone(),
-        playing: deps.playing.clone(),
         on_ready: Arc::new(move |sha, png| {
             events_t.emit(SKINS_THUMB_READY, json!({ "sha256": sha, "url": png.as_deref().map(png_url) }));
         }),
-        on_photos: photos_taken(&wanted, &lock, &user_data, &events),
+    });
+    let u = user_data.clone();
+    let art = ArtService::new(ArtDeps {
+        draw: Arc::new(move |sha| art_service::draw(&u, sha)),
+        playing: deps.playing.clone(),
+        on_drawn: art_drawn(&wanted, &lock, &user_data, &events),
     });
 
     let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
@@ -1078,13 +1081,12 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    let (t, w) = (thumbs.clone(), wanted.clone());
+    let (a, w) = (art.clone(), wanted.clone());
     registry.handle(SKINS_PICTURES_CANCEL, move |MakePayload { wanted: cancelled, .. }| {
-        t.dont_photograph(&unwant(&w, cancelled));
+        a.cancel(&unwant(&w, cancelled));
         async move { Ok(ppo_ipc::Success::OK) }
     });
 
-    let t = thumbs.clone();
     registry.handle(SKINS_PICTURES_MAKE, move |MakePayload { wanted: asked, auto }| {
         let shas: Vec<String> = asked.iter().map(|a| a.sha256.clone()).collect();
         let mut all = wanted.lock().unwrap_or_else(|e| e.into_inner());
@@ -1092,7 +1094,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             all.entry(sha256).or_default().extend(kinds);
         }
         drop(all);
-        t.photograph(&shas, auto);
+        art.make(&shas, auto);
         async move { Ok(ppo_ipc::Success::OK) }
     });
 
@@ -1217,17 +1219,14 @@ mod tests {
         assert!(installs.all().is_empty());
     }
 
-    /// A frame of the live view: a fighter on the key colour.
-    fn photo() -> crate::extra_slots::Image {
-        let (w, h) = (320, 240);
-        let inside = |i: u32| (130..190).contains(&(i % w)) && (60..180).contains(&(i / w));
-        let rgba = (0..w * h).flat_map(|i| if inside(i) { [20, 200, 40, 255] } else { [crate::thumbnails::KEY[0], crate::thumbnails::KEY[1], crate::thumbnails::KEY[2], 255] });
-        crate::extra_slots::Image { width: w, height: h, rgba: rgba.collect() }
+    fn art() -> Art {
+        [costume_render::CSP, costume_render::STC, costume_render::BP]
+            .map(|(width, height)| crate::extra_slots::Image { width, height, rgba: vec![255; (width * height * 4) as usize] })
     }
 
     #[tokio::test]
-    async fn a_photographed_skin_gets_the_pictures_asked_for_and_the_page_is_told() {
-        let dir = crate::online::testing::temp_dir("photos-taken");
+    async fn a_drawn_skin_gets_the_pictures_asked_for_and_the_page_is_told() {
+        let dir = crate::online::testing::temp_dir("art-drawn");
         let sha = "a".repeat(64);
         ppo_common::fs_stat::create_dir_all(dir.join("skins").join("library")).unwrap();
         let skin = json!({
@@ -1237,7 +1236,7 @@ mod tests {
         std::fs::write(dir.join("skins").join("library.json"), json!({ "v": 1, "skins": [skin] }).to_string()).unwrap();
         let sent = ppo_ipc::RecordedEvents::new();
         let (wanted, lock) = (Wanted::default(), Lock::default());
-        let taken = photos_taken(&wanted, &lock, &dir, &Events::new(sent.clone()));
+        let drawn = art_drawn(&wanted, &lock, &dir, &Events::new(sent.clone()));
         let told = |sent: Arc<ppo_ipc::RecordedEvents>| async move {
             for _ in 0..500 {
                 let got = sent.take();
@@ -1250,14 +1249,14 @@ mod tests {
         };
 
         wanted.lock().unwrap().insert(sha.clone(), ["bp", "stc"].map(String::from).into());
-        taken(sha.clone(), Some(Photos { body: vec![photo()], head: vec![] }));
+        drawn(sha.clone(), Some(art()));
         assert_eq!(told(sent.clone()).await, [(SKINS_PICTURES_MADE.to_owned(), json!({ "sha256": sha, "made": true }))]);
         let skin = open_library(&dir).get(&sha).unwrap().clone();
         assert_eq!((skin.has_csp, skin.has_stc, skin.has_bp, skin.custom.len()), (false, true, true, 2));
 
         let ask = |kinds: [&str; 2]| wanted.lock().unwrap().insert(sha.clone(), kinds.map(String::from).into());
         ask(["bp", "stc"]);
-        taken(sha.clone(), None);
+        drawn(sha.clone(), None);
         assert_eq!(told(sent.clone()).await[0].1["made"], json!(false));
 
         // One of two cancelled: the other is still made. Both: nothing is, and the page is told nothing.
@@ -1265,7 +1264,7 @@ mod tests {
         ask(["bp", "csp"]);
         assert!(cancel("bp").is_empty());
         assert_eq!(cancel("csp"), [sha.as_str()]);
-        taken(sha.clone(), Some(Photos { body: vec![photo()], head: vec![] }));
+        drawn(sha.clone(), Some(art()));
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         assert!(sent.take().is_empty());
         assert!(!open_library(&dir).get(&sha).unwrap().has_csp);

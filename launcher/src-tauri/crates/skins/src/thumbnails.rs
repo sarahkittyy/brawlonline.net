@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 const RETURN: u8 = 0x01;
 
 /// The MDL0s of a BRRES at `at` of `buf`: their offsets.
-pub(crate) fn models(buf: &[u8], at: usize) -> Vec<usize> {
+fn models(buf: &[u8], at: usize) -> Vec<usize> {
     let Ok(root) = read_u16be(buf, (at + 0x0C) as i64) else { return Vec::new() };
     let root = (at + root as usize) as i64;
     let mut out = Vec::new();
@@ -175,18 +175,17 @@ const HUD_BOTTOM: f32 = 0.80;
 const MIN_PIXELS: usize = 300;
 
 /// The fighter keyed out of a live-view frame.
-pub(crate) struct Cut {
+struct Cut {
     /// The frame, its colours premultiplied by the coverage: the key taken out of the blend.
-    pub image: Image,
+    image: Image,
     /// The box of what is the fighter's (its corners, within).
-    pub area: Area,
+    area: Area,
 }
 
-pub(crate) type Area = (usize, usize, usize, usize);
+type Area = (usize, usize, usize, usize);
 
-/// Keys the fighter out of a frame (RGBA, the background [`KEY`]). `None`: no fighter is in it. `one`: only its
-/// highest part of some size, and not what floats around it (a head drawn alone, over Charizard's tail flame).
-pub(crate) fn cut_out(frame: &Image, one: bool) -> Option<Cut> {
+/// Keys the fighter out of a frame (RGBA, the background [`KEY`]). `None`: no fighter is in it.
+fn cut_out(frame: &Image) -> Option<Cut> {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let (top, bottom) = ((h as f32 * HUD_TOP) as usize, (h as f32 * HUD_BOTTOM) as usize);
     let mut alpha = vec![0f32; w * h];
@@ -203,30 +202,13 @@ pub(crate) fn cut_out(frame: &Image, one: bool) -> Option<Cut> {
     }
     let parts = parts(&alpha, w, h);
     let largest = parts.iter().map(Vec::len).max()?;
-    let least = if one { largest / 6 } else { largest.div_ceil(50) };
-    let mut kept: Vec<&Vec<usize>> = parts.iter().filter(|p| p.len() >= least).collect();
-    if one {
-        // (They come in the order of their first pixels, row by row.)
-        kept.truncate(1);
-    }
+    let kept: Vec<&Vec<usize>> = parts.iter().filter(|p| p.len() >= largest.div_ceil(50)).collect();
     if kept.iter().map(|p| p.len()).sum::<usize>() < MIN_PIXELS {
         return None;
     }
     let mut b = (usize::MAX, usize::MAX, 0, 0);
     for (x, y) in kept.iter().flat_map(|p| p.iter()).map(|i| (i % w, i / w)) {
         b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
-    }
-    if one {
-        // Its own pixels, and the soft edge around them.
-        let mut own = vec![false; w * h];
-        for (x, y) in kept[0].iter().map(|i| (i % w, i / w)) {
-            for ny in y.saturating_sub(1)..=(y + 1).min(h - 1) {
-                own[ny * w + x.saturating_sub(1)..=ny * w + (x + 1).min(w - 1)].fill(true);
-            }
-        }
-        for (p, _) in rgba.chunks_exact_mut(4).zip(own).filter(|(_, own)| !own) {
-            p.fill(0);
-        }
     }
     Some(Cut {
         image: Image { width: frame.width, height: frame.height, rgba },
@@ -236,7 +218,7 @@ pub(crate) fn cut_out(frame: &Image, one: bool) -> Option<Cut> {
 
 /// Premultiplied colours made straight. An edge keeps none of the key's colour (red and blue both over green,
 /// magenta's spill).
-pub(crate) fn straight(img: &mut Image) {
+fn straight(img: &mut Image) {
     for p in img.rgba.chunks_exact_mut(4) {
         let a = p[3];
         if a == 0 {
@@ -258,7 +240,7 @@ pub(crate) fn straight(img: &mut Image) {
 /// [`THUMB_WIDTH`] x [`THUMB_HEIGHT`] picture with transparency, its feet at the bottom. `None`
 /// when no fighter is in it.
 pub fn key_frame(frame: &Image) -> Option<Image> {
-    let Cut { image, area: (x0, y0, x1, y1) } = cut_out(frame, false)?;
+    let Cut { image, area: (x0, y0, x1, y1) } = cut_out(frame)?;
     // The box, premultiplied, scaled to fit, then straight alpha again.
     let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
     let row = image.width as usize * 4;
@@ -488,21 +470,6 @@ mod tests {
         // Fitted: the taller side fills the room.
         let rows = (0..THUMB_HEIGHT).filter(|&y| at(THUMB_WIDTH / 2, y)[3] > 0).count() as u32;
         assert!(rows >= THUMB_HEIGHT - 2 * MARGIN - 4, "{rows}");
-    }
-
-    #[test]
-    fn one_part_is_the_highest_of_some_size() {
-        // A head, a larger flame lower down, and a speck above both.
-        let mut frame = frame_with(320, 240, (100, 70, 140, 110), [40, 200, 60]);
-        for (x0, y0, x1, y1) in [(200, 120, 260, 180), (110, 50, 114, 54)] {
-            for i in (y0..y1).flat_map(|y| (x0..x1).map(move |x| (y * 320 + x) * 4)) {
-                frame.rgba[i..i + 3].copy_from_slice(&[30, 30, 200]);
-            }
-        }
-        let cut = cut_out(&frame, true).unwrap();
-        assert_eq!(cut.area, (99, 69, 140, 110));
-        assert_eq!(cut.image.rgba[(150 * 320 + 230) * 4 + 3], 0, "the flame is gone");
-        assert!(cut_out(&frame, false).unwrap().area.2 > 250);
     }
 
     #[test]

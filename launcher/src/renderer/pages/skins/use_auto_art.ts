@@ -9,7 +9,7 @@ import { missingArt, usePictureArt } from "./use_picture_art";
 /**
  * The player's own pictures for their skins (use_picture_art.ts), with a switch, on at first, that makes the ones the
  * library's skins lack by itself: of every skin there is, then of each that comes. It does so once for a skin. One
- * whose art the player cancelled or reset, or the game could not make, is left to the button.
+ * whose art the player cancelled or reset, or that could not be made, is left to the button.
  */
 export const useAutoArt = (skins: LibrarySkin[], page: Omit<ArtPage, "onTried">) => {
   const [auto, setAuto] = useLocalStorage("skins-auto-art", true);
