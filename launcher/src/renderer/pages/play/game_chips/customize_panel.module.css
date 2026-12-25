@@ -172,8 +172,28 @@
   font-size: 14px;
 }
 
+/* A button as large as the row allows, its icon where the count of the other rows ends. */
 .download {
-  font-size: 16px !important;
+  flex: none;
+  width: 28px;
+  height: 26px;
+  margin-right: -6px !important;
+  border-radius: 6px !important;
+  color: var(--text-secondary) !important;
+}
+
+.download:hover,
+.download:focus-visible {
+  background-color: rgb(255 255 255 / 12%) !important;
+  color: var(--text-primary) !important;
+}
+
+.download svg {
+  font-size: 16px;
+}
+
+.waiting {
+  font-size: 14px !important;
   color: var(--text-secondary);
 }
 
