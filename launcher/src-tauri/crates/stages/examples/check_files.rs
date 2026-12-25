@@ -31,7 +31,7 @@ fn main() -> Result<(), String> {
             let files = if c.online() { dressed(&stock.root, &open(card)?, l, &bytes)? } else { instead(l, &bytes) };
             for (file, data) in files {
                 let host = Path::new(out).join(format!("{n}-{file}"));
-                std::fs::write(&host, data).map_err(|e| e.to_string())?;
+                std::fs::write(&host, ppo_stages::scenery::marked(data)).map_err(|e| e.to_string())?;
                 made.push(json!([card_path(&stock.root, &file), host]));
             }
         }

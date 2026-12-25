@@ -3,6 +3,7 @@
 
 use crate::check::{self, check, dressed, named_layout, stage_name, Checks};
 use crate::layouts::{self, Layout, Stock};
+use crate::scenery;
 use ppo_core::Scope;
 use ppo_skins::card_overlay::VirtualFile;
 use ppo_skins::import::ArchiveFile;
@@ -13,6 +14,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 const LOG: Scope = Scope::new("stages/library");
+
+/// Bumped when the files made for the card change and the checks don't ([`check::CHECK_RULES`]).
+const MADE_RULES: u32 = 1;
+
+/// What the names of the files made by these rules start with.
+fn made_by() -> String {
+    format!("{}.{MADE_RULES}", check::CHECK_RULES)
+}
 
 /// A stage skin of the player's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -340,11 +349,11 @@ impl Library {
         wanted.sort_by_key(|(l, _)| std::cmp::Reverse(l.files.len()));
         let mut out: BTreeMap<String, VirtualFile> = BTreeMap::new();
         for (layout, skin) in wanted {
-            let made = |file: &str| self.made().join(format!("{}-{}-{version}-{file}", check::CHECK_RULES, &skin.sha256[..16]));
+            let made = |file: &str| self.made().join(format!("{}-{}-{version}-{file}", made_by(), &skin.sha256[..16]));
             if !layout.files.iter().all(|f| ppo_common::fs_stat::is_file(made(f))) {
                 let bytes = std::fs::read(self.path(&skin.sha256)).map_err(|e| e.to_string());
                 match bytes.and_then(|b| if skin.checks.online() { dressed(root, &vol, layout, &b) } else { Ok(check::instead(layout, &b)) }) {
-                    Ok(files) => files.iter().try_for_each(|(f, b)| write(&made(f), b))?,
+                    Ok(files) => files.into_iter().try_for_each(|(f, b)| write(&made(&f), &scenery::marked(b)))?,
                     // One that can't be made leaves the stage as it is.
                     Err(e) => {
                         LOG.error(format!("{} on {}: {e}", skin.name, layout.id));
@@ -369,7 +378,7 @@ impl Library {
             let mut parts = name.splitn(3, '-');
             let (rules, sha) = (parts.next(), parts.next());
             let shown = || self.others.values().flat_map(|b| b.on.values()).chain(self.on.values());
-            rules == Some(check::CHECK_RULES.to_string().as_str()) && sha.is_some_and(|x| shown().any(|s| s.starts_with(x)))
+            rules == Some(made_by().as_str()) && sha.is_some_and(|x| shown().any(|s| s.starts_with(x)))
         };
         for f in std::fs::read_dir(self.made()).into_iter().flatten().flatten() {
             if !on(&f.file_name().to_string_lossy()) {
@@ -469,7 +478,7 @@ mod tests {
         assert_eq!(night.iter().map(|s| lib.layout_for(s, &stock).unwrap()).collect::<Vec<_>>(), ["Day_01_Night", "Day"]);
         lib.turn(&night[0].sha256, "Day_01_Night", true).unwrap();
         lib.turn(&night[1].sha256, "Day", true).unwrap();
-        let hosts: Vec<_> = paths(&lib, For::Online).iter().map(|f| f.host.file_name().unwrap().to_string_lossy()[2..18].to_owned()).collect();
+        let hosts: Vec<_> = paths(&lib, For::Online).iter().map(|f| f.host.file_name().unwrap().to_string_lossy()[4..20].to_owned()).collect();
         assert_eq!(hosts, [&night[1].sha256[..16], &night[0].sha256[..16], &sha(1)[..16]]);
         lib.remove(&night[0].sha256).unwrap();
         lib.remove(&night[1].sha256).unwrap();

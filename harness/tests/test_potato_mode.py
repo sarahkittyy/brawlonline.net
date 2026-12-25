@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "tools" / "sdcard"))
 
 import gameplay_rollback as G  # noqa: E402
 import gprb_synctest as T  # noqa: E402
+import fat32  # noqa: E402
 import patch_sd  # noqa: E402
 from ppharness import paths as ppharness_paths
 import ppom  # noqa: E402
@@ -43,14 +44,22 @@ PLUGIN = ppharness_paths.plugin_path()
 BATTLEFIELD_HIDDEN = ["grBattleFieldSky[0]", "grBattleFieldSun[0]", "grBattleFieldMoon[0]", "grBattleFieldStar[0]",
                       "grBattleFieldCloud[0]", "grBattleFieldMainBg[0]", "grBattleFieldFlare[0]"]
 SHADOW_ON = 0x40
+MELEE = "/Project+/pf/stage/melee"
 
 
-def _local_match_potato_state(potato: bool, stage: str) -> dict:
+def _local_match_potato_state(potato: bool, stage: str, files: tuple[str, str] | None = None) -> dict:
     """Boot P+ with the plugin and [Online] PotatoMode, play a local Versus match on `stage` (GameBridge
-    on, as on an install) and read the potato state 5 s into the match."""
+    on, as on an install; `files`: a stage file of the card, and the one that gets its
+    bytes) and read the potato state 5 s into the match."""
     inst = G.make_instance(f"potato-{'on' if potato else 'off'}", cpu_thread=True, video="Null", controllers=(0, 1),
                            config=[f"Dolphin.Online.PotatoMode={'True' if potato else 'False'}"])
-    patch_sd.patch_image(inst.user_dir / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    card = inst.user_dir / "Wii" / "sd.raw"
+    patch_sd.patch_image(card, [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    if files:
+        with open(card, "r+b") as f:
+            vol = fat32.Fat32(f, True)
+            vol.write_file(f"{MELEE}/{files[1]}", vol.read_file(f"{MELEE}/{files[0]}"))
+            vol.flush()
     try:
         inst.start()
         c = inst.client
@@ -91,6 +100,17 @@ def test_potato_mode_fountain_keeps_its_sky() -> None:
     on = _local_match_potato_state(True, "fountain_of_dreams")
     assert on == {"potato": 1, "shadow_bit": 0,
                   "no_draw_models": ["grIzumiMainBg[1]", "grIzumiMainBg[3]"]}, on
+
+
+def test_potato_mode_yoshis_island_keeps_its_ground() -> None:
+    # Project+'s ground is a model of its own, so the hills (grCrayonSeason) are only scenery. In the
+    # older stage, which is Brawl's too, hills and ground are one model, and hiding it left nothing to
+    # stand on (bug report #1058).
+    sky = ["grCrayonStatic[0]", "grCrayonKumom[0]"]
+    on = _local_match_potato_state(True, "yoshis_story")
+    assert on == {"potato": 1, "shadow_bit": 0, "no_draw_models": [*sky, "grCrayonSeason[0]"]}, on
+    older = _local_match_potato_state(True, "yoshis_story", ("STGYOSHISISLAND_Z_PROJECTM.pac", "STGYOSHISISLAND.pac"))
+    assert older == {"potato": 1, "shadow_bit": 0, "no_draw_models": sky}, older
 
 
 def test_potato_player_against_a_normal_player_stays_in_sync(tmp_path: Path) -> None:

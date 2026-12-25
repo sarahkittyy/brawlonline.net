@@ -4,7 +4,7 @@ Two of Project+'s own stages stand in for a mod's: the beach Smashville, under t
 under Dream Land's.
 
 - test_only_the_owner_sees_it_online: an Unranked game where one player has them. The two machines show different stages
-  and the confirmed frames agree.
+  and the confirmed frames agree. Again with the owner in Potato Mode, which hides the skins' scenery (bug report #1058).
 - test_one_that_plays_another_way: a narrower Battlefield under Final Destination's name is offline only: a game alone has
   it on the card, Play leaves it off.
 - test_only_the_owner_has_them_on_a_mod: the first on another build (PPHARNESS_MOD_FOLDER): its own Battlefield and Final
@@ -128,8 +128,9 @@ def backend(tmp_path_factory: pytest.TempPathFactory) -> Iterator[OnlineBackend]
 
 
 @pytest.mark.server
+@pytest.mark.parametrize("potato", [False, True], ids=["whole", "potato"])
 def test_only_the_owner_sees_it_online(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
-                                       gpu_backend: str, tmp_path: Path) -> None:
+                                       gpu_backend: str, tmp_path: Path, potato: bool) -> None:
     user_data = tmp_path / "launcher"
     got: dict[str, Any] = {}
 
@@ -141,7 +142,7 @@ def test_only_the_owner_sees_it_online(backend: OnlineBackend, dolphin: Callable
     ua, ub = backend.create_user("stga", "STGA"), backend.create_user("stgb", "STGB")
     cards = user_data / "skins" / "cards" / "play.json"
     a = _boot(dolphin, "stg-a", backend, ua, gpu_backend, "stages", "gameplay", tmp_path, before_launch=own,
-              dolphin_ini={"Core": {"WiiSDCardList": str(cards)}})
+              dolphin_ini={"Core": {"WiiSDCardList": str(cards)}, "Online": {"PotatoMode": potato}})
     b = _boot(dolphin, "stg-b", backend, ub, gpu_backend, "stages", "gameplay", tmp_path)
     # Every file of Smashville's (one for each time of day), and Dream Land's one.
     assert len([f for f in got["files"] if "SMASHVILLE" in f.upper()]) == 5 and len(got["files"]) == 6, got["files"]
