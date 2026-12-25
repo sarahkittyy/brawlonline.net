@@ -160,7 +160,7 @@ What changed:
   - At the default width the three fit on one line, with "Joins with" under them.
   - In a 1150 px window with the rail open they wrap to two lines, and the row grows (`05-other-games-1150.png`).
 - **Spectate's top game** reads [rank] [character] [name] vs [name] [character] [rank] (ranks since 2026-12-25); when the players wrap onto more lines, every side reads [rank] [character] [name].
-- **Leaderboard:** "871 ranked players" sits under the title, left-aligned.
+- **Leaderboard:** "871 ranked players" sits under the title, left-aligned. Under 680 px of page (a Steam Deck with the players rail open) the search goes under the title, and the columns shrink to their contents, the day's change under the position, so a name still shows; nothing scrolls sideways.
 - **No P+ pill** on Play. "128 players in-game" stays beside the title.
 - **The player's card** (bottom left) has a lighter rounded background, and is lighter still on hover and on the profile page.
 - **Settings** is unchanged: its own page with its own menu, as today.

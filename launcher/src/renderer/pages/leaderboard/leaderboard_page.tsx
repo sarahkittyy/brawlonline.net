@@ -317,17 +317,18 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
  * The columns' widths, the same in the list and the pinned row under it. The table's layout is fixed (the CSS): sized
  * from its rows, the columns moved left and right as pages of other names and numbers loaded in while scrolling
  * (Sarah's board). Each width holds its widest content (padding included): the position with a change beside it
- * ("1234 ▼-123"), the badge, the main, "9999.9", "999-999"; the player's column takes the rest.
+ * ("1234 ▼-123"), the badge, the main, "9999.9", "999-999"; the player's column takes the rest. The widths are the
+ * CSS's, which has smaller ones for a narrow page: at the wide ones, a Steam Deck's page left the player none.
  */
 export const LeaderboardColumns = React.memo(function LeaderboardColumns() {
   return (
     <colgroup>
-      <col style={{ width: 120 }} />
-      <col style={{ width: 88 }} />
+      <col className={styles.positionCol} />
+      <col className={styles.rankCol} />
       <col />
-      <col style={{ width: 72 }} />
-      <col style={{ width: 104 }} />
-      <col style={{ width: 104 }} />
+      <col className={styles.mainCol} />
+      <col className={styles.ratingCol} />
+      <col className={styles.recordCol} />
     </colgroup>
   );
 });
@@ -337,7 +338,7 @@ export const LeaderboardHead = React.memo(function LeaderboardHead({ game }: { g
     <TableHead>
       <TableRow>
         <TableCell>
-          <span style={positionStyle}>{Messages.position()}</span>
+          <span className={styles.position}>{Messages.position()}</span>
         </TableCell>
         <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
           {/* The word, and a "?" for the cutoffs and how rare each tier is (Sarah's board). */}
@@ -368,7 +369,7 @@ export const LeaderboardRow = React.memo(function LeaderboardRow({
   return (
     <TableRow data-me={isMe || undefined} data-stuck={stuck ?? undefined} className={isMe ? styles.meRow : undefined}>
       <TableCell sx={{ whiteSpace: "nowrap", ...strong }}>
-        <span style={positionStyle}>{entry.position}</span>
+        <span className={styles.position}>{entry.position}</span>
         <PositionChange change={entry.positionChange} />
       </TableCell>
       <TableCell align="center" sx={{ paddingY: "4px" }}>
@@ -398,18 +399,6 @@ export const LeaderboardRow = React.memo(function LeaderboardRow({
   );
 });
 
-/** The position, right-aligned in a fixed width so the change fits beside it. */
-const positionStyle: React.CSSProperties = { display: "inline-block", width: 34, textAlign: "right" };
-
-const changeStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 3,
-  marginLeft: 8,
-  fontSize: 11,
-  fontWeight: 600,
-};
-
 /**
  * How far a player moved in the last 24 hours, small beside the position: a green triangle up and
  * the places, a red one down and `-places`, `NEW` for a player who placed since; nothing when
@@ -421,7 +410,8 @@ export const PositionChange = React.memo(function PositionChange({ change }: { c
       <Tooltip title={Messages.newEntryTooltip()}>
         <span
           data-testid="position-change"
-          style={{ ...changeStyle, color: RATING_UP_COLOR, fontSize: 9, letterSpacing: 0.5 }}
+          className={styles.change}
+          style={{ color: RATING_UP_COLOR, fontSize: 9, letterSpacing: 0.5 }}
         >
           {Messages.newEntry().toUpperCase()}
         </span>
@@ -434,7 +424,11 @@ export const PositionChange = React.memo(function PositionChange({ change }: { c
   const up = change > 0;
   return (
     <Tooltip title={up ? Messages.movedUp(change) : Messages.movedDown(-change)}>
-      <span data-testid="position-change" style={{ ...changeStyle, color: up ? RATING_UP_COLOR : RATING_DOWN_COLOR }}>
+      <span
+        data-testid="position-change"
+        className={styles.change}
+        style={{ color: up ? RATING_UP_COLOR : RATING_DOWN_COLOR }}
+      >
         <svg width={7} height={6} viewBox="0 0 7 6" aria-hidden={true}>
           <path d={up ? "M3.5 0L7 6H0z" : "M0 0h7L3.5 6z"} fill="currentColor" />
         </svg>

@@ -6,6 +6,7 @@
   min-width: 0;
   padding: 20px 28px 0;
   box-sizing: border-box;
+  container-type: inline-size;
 }
 
 .head {
@@ -72,6 +73,40 @@
 .list table,
 .me table {
   table-layout: fixed;
+}
+
+/* (LeaderboardColumns) */
+.positionCol {
+  width: 120px;
+}
+
+.rankCol {
+  width: 88px;
+}
+
+.mainCol {
+  width: 72px;
+}
+
+.ratingCol,
+.recordCol {
+  width: 104px;
+}
+
+/* The position, right-aligned in a fixed width so the change fits beside it. */
+.position {
+  display: inline-block;
+  width: 34px;
+  text-align: right;
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 /* The player's own row, pinned under the list while it isn't loaded in it yet (it is then below). */
@@ -156,9 +191,10 @@
   scrollbar-gutter: stable;
 }
 
-/* The same room beside the pinned row, so its columns line up with the list's. */
+/* The same room beside the pinned row, so its columns line up with the list's. Hidden both ways: with overflow-y alone
+   it scrolled sideways by itself, away from the list's columns. */
 .me {
-  overflow-y: hidden;
+  overflow: hidden;
   scrollbar-gutter: stable;
 }
 
@@ -166,4 +202,70 @@
 .titleGame {
   color: var(--text-secondary);
   font-weight: 600;
+}
+
+/* A narrow page (a Steam Deck, or a small window with the players rail open: 436px inside the padding at the least).
+   The search goes under the title, and the columns are as narrow as their contents, the day's change under the
+   position, so the player's column keeps room for a name. */
+@container (width < 680px) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+
+  .positionCol {
+    width: 48px;
+  }
+
+  .rankCol {
+    width: 72px;
+  }
+
+  .mainCol {
+    width: 46px;
+  }
+
+  .ratingCol {
+    width: 64px;
+  }
+
+  .recordCol {
+    width: 72px;
+  }
+
+  .list th,
+  .list td,
+  .me td {
+    padding-right: 5px;
+    padding-left: 5px;
+  }
+
+  /* (Clear of the "?" after Rank.) */
+  .list th:nth-child(3),
+  .list td:nth-child(3),
+  .me td:nth-child(3) {
+    padding-left: 10px;
+  }
+
+  .list th:first-child,
+  .list td:first-child,
+  .me td:first-child {
+    text-align: center;
+  }
+
+  .position {
+    display: block;
+    width: auto;
+    text-align: center;
+  }
+
+  .change {
+    display: flex;
+    justify-content: center;
+    margin-left: 0;
+    line-height: 1;
+  }
 }
