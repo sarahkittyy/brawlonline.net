@@ -526,7 +526,6 @@ span.grip {
 
 /* The song picker */
 .picker {
-  background: inherit;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -539,7 +538,10 @@ span.grip {
 .pickRows {
   height: 380px;
   overflow: auto;
-  background: inherit;
+  border-radius: 8px;
+
+  /* (A colour of its own: a dialog in Brawl's frame has none, and the songs scroll under the games' names.) */
+  background: var(--shell);
 }
 
 .pickRows > hr {
@@ -595,7 +597,7 @@ span.grip {
   padding: 0 8px;
   border: none;
   border-top: 1px solid rgb(255 255 255 / 14%);
-  background: inherit;
+  background: var(--shell);
   color: inherit;
   font: inherit;
   font-size: 13px;
