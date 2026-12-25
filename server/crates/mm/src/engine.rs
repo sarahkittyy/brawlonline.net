@@ -3645,7 +3645,9 @@ impl Engine {
         let game = entrants[0].2.game.clone();
         let rules = self.cfg.games.rules(self.cfg.games.get(&game), mode, &self.cfg.rulesets);
         // (without the rules a player's build is too old to know)
-        let played = rules.rules.for_releases(entrants.iter().map(|(_, _, w)| parse_version(&w.client.app_version)));
+        let releases = || entrants.iter().map(|(_, _, w)| parse_version(&w.client.app_version));
+        let played = rules.rules.for_releases(releases());
+        let mk_ics_strikes = played.mk_ics_strikes(releases()).then_some(true);
         self.match_counter += 1;
         let match_id = format!(
             "mode.{}-{}-{:x}",
@@ -3753,6 +3755,7 @@ impl Engine {
                 // Direct: both players pick every game's stage at once, the first pick played
                 // (Sarah's board, 2026-10-29), not Slippi's game 1 random then the loser's pick.
                 anyone_picks: (mode == Mode::Direct).then_some(true),
+                mk_ics_strikes,
                 splits: splits.clone(),
                 ..Default::default()
             };
@@ -8134,6 +8137,68 @@ mod tests {
             let resp = sent(&out, c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
             assert_eq!(clauses(&resp["rules"]), (false, false));
             assert_eq!(resp["rules"]["mkStageClause"], true);
+        }
+    }
+
+    /// 2026-12-25: Meta Knight against Ice Climbers strikes as usual, only when every game knows it
+    /// (each works out the steps itself).
+    #[test]
+    fn mk_against_ics_strikes_as_usual_when_every_build_knows_it() {
+        const VBRAWL: &str = "vBrawl:674a794ad300efdf60d8ee38928479a0";
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        let yes = json!(true);
+        let cases = [
+            ("0.2.75", "0.2.75", Some(&yes)),
+            ("0.2.75", "0.2.74", None),
+            ("0.2.64", "0.2.75", None),
+            ("0.1.0", "0.2.76", Some(&yes)),
+        ];
+        for (n, (one, two, known)) in cases.into_iter().enumerate() {
+            let base = 10 * (n as ConnId + 1);
+            h.now += Duration::from_secs(3600);
+            for (c, u, version) in [(1, &u[0], one), (2, &u[1], two)] {
+                h.connect(base + c, 41000 + c as u16);
+                let mut v = h.ticket_json(u, "", 0);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(VBRAWL);
+                let out = h.raw(base + c, v.to_string().as_bytes());
+                if c == 2 {
+                    for c in [1, 2] {
+                        let resp = sent(&out, base + c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                        assert_eq!(resp.get("mkIcsStrikes"), known, "{one} {two}");
+                    }
+                }
+            }
+        }
+
+        // A room's game the same.
+        for (n, (two, known)) in [("0.2.75", Some(&yes)), ("0.2.74", None)].into_iter().enumerate() {
+            let mut h = Harness::new(default_rules());
+            let u = h.users(2);
+            for (c, u, version) in [(1, &u[0], "0.2.75"), (2, &u[1], two)] {
+                h.connect(c, c as u16);
+                let v = json!({
+                    "type": "hello",
+                    "user": {"uid": u.uid.to_string(), "playKey": h.secret.derive(u.uid, u.play_key_version)},
+                    "appVersion": version, "netcode": 2, "game": VBRAWL,
+                });
+                h.raw(c, v.to_string().as_bytes());
+            }
+            let out = h.room(1, json!({"type": "room-create"}));
+            let code = state_of(&out, 1)["code"].as_str().unwrap().to_string();
+            h.room(2, json!({"type": "room-join", "code": code}));
+            h.room(1, json!({"type": "room-ready", "ready": true}));
+            h.room(2, json!({"type": "room-ready", "ready": true}));
+            h.connect(11, 41011);
+            h.connect(12, 41012);
+            h.ticket_of(11, &u[0], &code, 3, VBRAWL);
+            let out = h.ticket_of(12, &u[1], &code, 3, VBRAWL);
+            for c in [11, 12] {
+                let resp = sent(&out, c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                assert_eq!(resp.get("mkIcsStrikes"), known, "room {n} {two}");
+            }
         }
     }
 

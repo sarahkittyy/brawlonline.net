@@ -84,7 +84,8 @@ pub struct MatchRules {
     /// a set (or a struck game) where one side plays Ice Climbers and the other has none, Final
     /// Destination is not played and the Ice Climbers side's first strike or ban is spent on it
     /// (a side that only picks in that game just cannot pick it). With it, Meta Knight against
-    /// Ice Climbers is no MK stage clause game (the usual steps). Set in the launcher only (the
+    /// Ice Climbers is neither clause's game: the usual steps, Final Destination among them
+    /// ([`MatchRules::mk_ics_strikes`]). Set in the launcher only (the
     /// game's rules menu has no line for it: a room's rules edited there keep it). Not written
     /// when off (an older client refuses rules with it).
     #[serde(skip_serializing_if = "is_false")]
@@ -319,6 +320,8 @@ pub const MAX_HAZARD_STAGES: usize = 8;
 
 /// The first Brawl Online release whose games know `icsFdClause` and `ledgeGrabLimit`.
 pub const VBRAWL_CLAUSES_RELEASE: (u64, u64, u64) = (0, 2, 65);
+/// The first release whose games know `GetTicketResp::mk_ics_strikes`.
+pub const MK_ICS_STRIKES_RELEASE: (u64, u64, u64) = (0, 2, 75);
 /// The `appVersion` of a build CI did not stamp (staging, the harness): today's code.
 const DEVELOPMENT_RELEASE: (u64, u64, u64) = (0, 1, 0);
 
@@ -335,6 +338,14 @@ impl MatchRules {
             rules.ledge_grab_limit = 0;
         }
         rules
+    }
+
+    /// Whether these rules (as [`MatchRules::for_releases`] gives them) play Meta Knight against Ice
+    /// Climbers with the usual strikes, Final Destination among them (`GetTicketResp::mk_ics_strikes`;
+    /// Sarah's, 2026-12-25). Each game works out the stage steps itself, so all must know it: with an
+    /// older build in the game, everyone plays the clause's older rule (Final Destination out).
+    pub fn mk_ics_strikes(&self, releases: impl IntoIterator<Item = (u64, u64, u64)>) -> bool {
+        self.ics_fd_clause && releases.into_iter().all(|r| r >= MK_ICS_STRIKES_RELEASE || r == DEVELOPMENT_RELEASE)
     }
 
     /// The damage ratio as Brawl keeps it (times 10, 5-20).

@@ -57,8 +57,13 @@ struct Format
   // Destination is not played, and the Ice Climbers side's first strike or ban is spent on it
   // (made for it; a side that only picks in that game just cannot pick it). A team with Ice
   // Climbers is an Ice Climbers side; both sides with them (the ditto): the usual steps. With it
-  // on, Meta Knight against Ice Climbers is no MK stage clause game: the usual steps and this.
+  // on, Meta Knight against Ice Climbers is no MK stage clause game (and see mk_ics_strikes).
   bool ics_clause = false;
+  // With ics_clause, Meta Knight against Ice Climbers is neither clause's game: the usual steps
+  // with Final Destination in them (Sarah's, 2026-12-25). mm's `mkIcsStrikes`: only when both
+  // players' builds know it, since both must find the same steps; without it, ics_clause's older
+  // rule (no free pick, Final Destination out).
+  bool mk_ics_strikes = false;
 };
 
 // Meta Knight's and the Ice Climbers' gmCharacterKind (Brawl's, every build's; 0x11, P+'s Popo

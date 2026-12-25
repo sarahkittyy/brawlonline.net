@@ -1325,3 +1325,32 @@ def test_room_set_mk_stage_clause(backend: OnlineBackend, dolphin: Callable[...,
     play_steps(players, 2)
     rep = online_set.play_game(players, 2)
     assert rep["checksums"]["mismatches"] == 0, rep
+
+
+@pytest.mark.slow
+def test_room_set_mk_against_ice_climbers(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                          gpu_backend: str) -> None:
+    """vBrawl's Meta Knight against Ice Climbers (2026-12-25; SetFormat.h Format::mk_ics_strikes), on the
+    vBrawl template (PPHARNESS_TEMPLATE; skipped elsewhere): with both clauses on, neither applies, so
+    game 1 is struck as usual from all five starters, Final Destination among them."""
+    a, b, _code = bo3_room(backend, dolphin, gpu_backend, "mkics",
+                           dict(MK_BO3, name="MK ICs Test", rules=dict(MK_BO3["rules"], icsFdClause=True)))
+    layout = ppom.read_layout(a.c, ppom.find_block(a.c)) or {}
+    if "mkClause" not in layout.get("set", []):
+        pytest.skip(f"not a build with the MK stage clause (layout {layout.get('set')})")
+    for g, character in ((a, "meta_knight"), (b, "ice_climbers")):
+        placed = B.css_pick_character(g.c, 0, B.CSS_ID[character])
+        assert placed.placed and placed.character == B.CSS_ID[character], placed
+    a.steps("tap START 8", "wait 40")
+    _wait(lambda: ppom.read_room(b.c, ppom.find_block(b.c))["slots"][0]["bits"] & ppom.SLOT_READY, 20, "B sees A ready")
+    b.steps("tap START 8", "wait 10")
+    players = [a, b]
+    online_set.wait(lambda: all(online_set.scene(g.c) == SSS for g in players), 120, "game 1: both on the stage select")
+    for g in players:
+        v = until_setup(g, lambda v: v["active"] and v["type"] in (1, 2), "game 1's steps")
+        assert v["type"] == 1 and sorted(v["selectable"]) == sorted(VB_STARTERS), (g.name, v)
+        st = g.c.online_status()["ranked"]["setup"]
+        assert st["mk_clause"] and st["ics_clause"], (g.name, st)
+        assert (st["mk_picker"], st["fd_side"]) == (-1, -1), (g.name, st)
+        g.shot("01-mk-ics-strikes")
+    play_steps(players, 1)                                  # 1-2-1, both agree on the stage left

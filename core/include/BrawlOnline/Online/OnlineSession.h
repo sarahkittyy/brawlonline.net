@@ -97,6 +97,9 @@ struct Match
   // Every player picks every game's stage at once, game 1 too; the first pick the host sees plays
   // (get-ticket-resp `anyonePicks`: Direct, 2026-10-29).
   bool anyone_picks = false;
+  // Meta Knight against Ice Climbers strikes as usual (get-ticket-resp `mkIcsStrikes`, SetFormat.h
+  // Format::mk_ics_strikes): every player's build knows it.
+  bool mk_ics_strikes = false;
   // Ranked: the starter stages struck for game 1 (get-ticket-resp `starters`, ours; Slippi's
   // client has them built in). Empty: Online::GameSetup's default.
   std::vector<u16> starters;

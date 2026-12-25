@@ -428,8 +428,28 @@ TEST(SetFormat, IceClimbersClause)
   // Meta Knight with Ice Climbers against neither: the MK stage clause only (the picker may take
   // Final Destination).
   EXPECT_EQ(clauses({MK, ICS}, {FOX, FOX}), Clauses(1));
+  // With mk_ics_strikes (every player's build knows it): neither clause in that match-up alone.
+  f.mk_ics_strikes = true;
+  EXPECT_EQ(clauses({MK}, {ICS}), Clauses{});
+  EXPECT_EQ(clauses({ICS}, {MK}), Clauses{});
+  EXPECT_EQ(clauses({MK, FOX}, {ICS, FOX}), Clauses{});
+  EXPECT_EQ(clauses({MK}, {FOX}), Clauses(1));
+  EXPECT_EQ(clauses({ICS}, {FOX}).fd_side, 0);
+  EXPECT_EQ(clauses({MK, ICS}, {FOX, FOX}), Clauses(1));
+  // Its steps are the usual ones: 1-2-1 over all five starters, Final Destination among them.
+  const Steps usual = EvaluateSteps(f, {}, 1, {nullptr, nullptr}, clauses({MK}, {ICS}));
+  ASSERT_EQ(usual.steps.size(), 3u);
+  EXPECT_EQ(usual.steps[1].count, 2);
+  EXPECT_EQ(usual.remaining.size(), 5u);
+  EXPECT_EQ(std::count(usual.remaining.begin(), usual.remaining.end(), 0x02), 1);
+  // Without the MK stage clause too.
+  f.mk_clause = false;
+  EXPECT_EQ(clauses({MK}, {ICS}), Clauses{});
+  f.mk_clause = true;
   // Without the Ice Climbers' clause, Meta Knight against Ice Climbers is an MK clause game.
   f.ics_clause = false;
+  EXPECT_EQ(clauses({MK}, {ICS}), Clauses(1));
+  f.mk_ics_strikes = false;
   EXPECT_EQ(clauses({MK}, {ICS}), Clauses(1));
   f.ics_clause = true;
 

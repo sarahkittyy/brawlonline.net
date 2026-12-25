@@ -450,6 +450,7 @@ void OnSessionStart(const Match& match)
     GameSetup::SetTicket set = *match.set;
     set.format.mk_clause = mk_clause;
     set.format.ics_clause = ics_clause;
+    set.format.mk_ics_strikes = match.mk_ics_strikes;
     GameSetup::Begin(room_local_port, set, match.room_host_port - 1, match.alternate_stages);
     std::array<std::string, GameSetup::MAX_PORTS> names;
     for (const auto& p : match.players)
@@ -468,7 +469,8 @@ void OnSessionStart(const Match& match)
       if (p.is_local)
         local_port = p.is_local == match.is_host ? 0 : 1;
     }
-    GameSetup::Begin(local_port, match.starters, match.stages, mk_clause, ics_clause);
+    GameSetup::Begin(local_port, match.starters, match.stages, mk_clause, ics_clause,
+                     match.mk_ics_strikes);
     // Ranked's in-game ports: the host 0, the joiner 1.
     // (Blind: the opponent's name is "????" in the steps' lines: "Opponent: ???? - Press START".)
     std::array<std::string, GameSetup::MAX_PORTS> names;

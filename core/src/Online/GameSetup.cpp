@@ -890,7 +890,7 @@ std::optional<Format> OwnFallback(const std::vector<u16>& starters,
 }  // namespace
 
 void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpicks, bool mk_clause,
-           bool ics_clause)
+           bool ics_clause, bool mk_ics_strikes)
 {
   // Striking 1-2-1 leaves one of exactly five; a game 2+ needs a stage after the two bans and
   // Dave's rule. Both machines get the same lists from the server, so both fall back alike.
@@ -931,6 +931,7 @@ void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpi
                                                       std::move(counterpicks));
   format.mk_clause = mk_clause;
   format.ics_clause = ics_clause;
+  format.mk_ics_strikes = mk_ics_strikes;
   Begin(local_port, std::move(format));
   std::lock_guard lk(s_mutex);
   s_both_pick_first = true;
@@ -1017,6 +1018,7 @@ void Begin(int local_port, Format format)
 {
   const bool mk_clause = format.mk_clause;  // (kept by a fallback below)
   const bool ics_clause = format.ics_clause;
+  const bool mk_ics_strikes = format.mk_ics_strikes;
   if (const auto why = CheckFormat(format))
   {
     WARN_LOG_FMT(NETPLAY, "GameSetup: the set's format cannot be played ({}); Ranked's instead",
@@ -1038,6 +1040,7 @@ void Begin(int local_port, Format format)
   }
   format.mk_clause = mk_clause;
   format.ics_clause = ics_clause;
+  format.mk_ics_strikes = mk_ics_strikes;
   const int best_of = format.best_of;
   {
     std::lock_guard lk(s_mutex);
@@ -1076,8 +1079,9 @@ void Begin(int local_port, Format format)
   }
   Gprb::Session::SetLocalExtra({});
   Gprb::Session::SetStageDecider(Decide);
-  NOTICE_LOG_FMT(NETPLAY, "GameSetup: set (best of {}), player {}{}{}", best_of, local_port + 1,
-                 mk_clause ? ", MK stage clause" : "", ics_clause ? ", Ice Climbers clause" : "");
+  NOTICE_LOG_FMT(NETPLAY, "GameSetup: set (best of {}), player {}{}{}{}", best_of, local_port + 1,
+                 mk_clause ? ", MK stage clause" : "", ics_clause ? ", Ice Climbers clause" : "",
+                 ics_clause && mk_ics_strikes ? " (not against Meta Knight)" : "");
 }
 
 void End()

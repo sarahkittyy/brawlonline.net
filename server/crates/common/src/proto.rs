@@ -234,6 +234,11 @@ pub struct GetTicketResp {
     /// the loser picks).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anyone_picks: Option<bool>,
+    /// With the rules' `icsFdClause`: Meta Knight against Ice Climbers strikes, bans and picks as
+    /// usual, Final Destination among the stages (`MatchRules::mk_ics_strikes`: every player's build
+    /// knows it). Absent: Final Destination is out there too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mk_ics_strikes: Option<bool>,
     /// 2v2 (ours, 2026-11-02): the team splits the session may play, each a team (0 red, 1 blue)
     /// per in-game port (index 0 = P1), the most even first by the players' 2v2 ratings. Game 1
     /// plays the first; every later game the most even one that is not the last game's (the
