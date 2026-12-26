@@ -54,6 +54,9 @@
 #     takes, and never an older version over a newer one. Linux and Windows never wait for it,
 #     and a failed or skipped macOS build never holds them back.
 #
+# The Wii: the wii job calls wii.yml, which publishes a console's files only when they changed. Changes under wii/
+# alone run that workflow by itself, not this one.
+#
 # Concurrency is per job (group client-<job>, never cancelled while running): a newer push's
 # Linux and Windows builds start as soon as the previous ones finish, even while that run's macOS
 # job still waits for Apple; each job still finishes and saves its caches, and each platform's
@@ -179,6 +182,15 @@ jobs:
             client/game-code/PPOnline/PPOnline.rel
           retention-days: 1
           if-no-files-found: error
+
+  wii:
+    # What a real Wii downloads, when this release changes it (wii.yml). No other job waits for it.
+    needs: plugin
+    uses: ./.github/workflows/wii.yml
+    with:
+      version: ${{ needs.plugin.outputs.version }}
+      publish: ${{ needs.plugin.outputs.publish }}
+    secrets: inherit
 
   linux:
     needs: plugin

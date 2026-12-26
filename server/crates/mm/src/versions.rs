@@ -23,6 +23,10 @@
 //! ([`ANDROID_RELEASES_URL`], its `manifest-android.json`'s `brawlOnline`), so phones keep playing
 //! until there is a version for them to update to. A build that can't play the others is kept
 //! apart by `netcode`, as any other. [`ANDROID_FEED`] in the feed folder comes first.
+//!
+//! A real Wii (`platform: wii`) is held to [`WII_FEED`] alone. Its files are built from the same
+//! commits, but most launcher releases change nothing in them, and then there is nothing for a
+//! console to download: the Wii's release tool names a new version there only with new files.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -61,6 +65,13 @@ pub const ANDROID_FEED: &str = "latest-emissary-android.yml";
 /// The Android app's releases as GitHub's API lists them. The repository has the iOS app's too
 /// (`ios-v*`), and the list is not in the order they were published.
 pub const ANDROID_RELEASES_URL: &str = "https://api.github.com/repos/KittenBrix/brawlonline.net/releases?per_page=100";
+
+/// The platform a real Wii reports (`game-code/PPOnline/source/wii`).
+pub const WII: &str = "wii";
+
+/// The Wii's feed file: `version:` is the oldest Brawl Online release a Wii's files may be from,
+/// written when new ones are published (`tools/wii/release.py`).
+pub const WII_FEED: &str = "latest-wii.yml";
 
 /// From GitHub's list of releases: the `manifest-android.json` address of the Android release
 /// published last (`android-v*`) that a phone can install: not a draft or a prerelease, with an APK.
@@ -143,6 +154,8 @@ pub struct FeedVersions {
     emissary: BTreeMap<&'static str, String>,
     /// The Android app's: [`ANDROID_FEED`], or its newest release.
     android: Option<String>,
+    /// The Wii's: [`WII_FEED`].
+    wii: Option<String>,
 }
 
 fn read_feeds(dir: &Path, feeds: &[(&'static str, &str)]) -> BTreeMap<&'static str, String> {
@@ -162,6 +175,7 @@ impl FeedVersions {
             by_platform: read_feeds(dir, &FEEDS),
             emissary: read_feeds(dir, &EMISSARY_FEEDS),
             android: read_feeds(dir, &[(ANDROID, ANDROID_FEED)]).remove(ANDROID),
+            wii: read_feeds(dir, &[(WII, WII_FEED)]).remove(WII),
         }
     }
 
@@ -205,7 +219,7 @@ impl FeedVersions {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.by_platform.is_empty() && self.emissary.is_empty() && self.android.is_none()
+        self.by_platform.is_empty() && self.emissary.is_empty() && self.android.is_none() && self.wii.is_none()
     }
 
     /// The version a build of `version` for `platform` must have: its own feed's. A build that
@@ -217,9 +231,13 @@ impl FeedVersions {
     ///
     /// `engine` ([`common::client_engine::name`]): an `emissary` build is held to its platform's
     /// recomp feed when there is one; otherwise, and for any other engine, as our Dolphin. The
-    /// Android app's games, of either engine, are held to the app's version once it is known.
+    /// Android app's games, of either engine, are held to the app's version once it is known, and
+    /// a Wii to [`WII_FEED`]'s.
     pub fn required(&self, engine: &str, platform: &str, version: &str) -> Option<&str> {
         if let Some(v) = self.android().filter(|_| platform == ANDROID) {
+            return Some(v);
+        }
+        if let Some(v) = self.wii.as_deref().filter(|_| platform == WII) {
             return Some(v);
         }
         if engine == common::client_engine::EMISSARY {
@@ -247,6 +265,7 @@ impl std::fmt::Display for FeedVersions {
         let parts: Vec<String> = (self.by_platform.iter().map(|(p, v)| format!("{p} {v}")))
             .chain(self.emissary.iter().map(|(p, v)| format!("emissary-{p} {v}")))
             .chain(self.android.iter().map(|v| format!("{ANDROID} {v}")))
+            .chain(self.wii.iter().map(|v| format!("{WII} {v}")))
             .collect();
         f.write_str(&parts.join(", "))
     }
@@ -300,6 +319,27 @@ mod tests {
         // Versions compare as numbers, not text.
         let v = FeedVersions::from_pairs(&[("win", "0.1.100"), ("mac", "0.1.99")]);
         assert_eq!(v.required("dolphin", "linux", "0.1.50"), Some("0.1.99"));
+    }
+
+    #[test]
+    fn a_wii_is_held_to_its_own_feed_alone() {
+        let dir = std::env::temp_dir().join(format!("mm-wii-feed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (file, v) in [("latest.yml", "0.2.80"), ("latest-mac.yml", "0.2.79"), ("latest-linux.yml", "0.2.80")] {
+            std::fs::write(dir.join(file), format!("version: {v}\n")).unwrap();
+        }
+        // No Wii feed yet: as any platform without one.
+        assert_eq!(FeedVersions::read(&dir).required("wii-native", WII, "0.2.77"), Some("0.2.79"));
+        std::fs::write(dir.join(WII_FEED), "version: 0.2.77\n").unwrap();
+        let v = FeedVersions::read(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        // Launcher releases that change nothing in a Wii's files leave it be.
+        assert_eq!(v.required("wii-native", WII, "0.2.77"), Some("0.2.77"));
+        assert_eq!(v.required("wii-native", WII, "0.2.76"), Some("0.2.77"));
+        // It says nothing about any other build, nor about one that names no platform.
+        assert_eq!(v.required("dolphin", "win", "0.2.77"), Some("0.2.80"));
+        assert_eq!(v.required("dolphin", "", "0.2.77"), Some("0.2.79"));
+        assert!(v.to_string().ends_with("wii 0.2.77"), "{v}");
     }
 
     #[test]

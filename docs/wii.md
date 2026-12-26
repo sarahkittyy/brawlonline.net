@@ -1,0 +1,125 @@
+# Brawl Online on a real Wii
+
+Project+ 3.2.1 on a console, against launcher players and other consoles: Direct, Unranked, rooms, chat, rollback and
+less input lag. The port is by Hero88go and Seimy (GPL-3.0-or-later, https://github.com/seiiimy/brawl-online-wii);
+taken in from `d6d8672` and kept up to date with the plugin here.
+
+| Part | Where |
+| --- | --- |
+| The app (Homebrew Channel): sign in, updates, starts the game | `wii/app` |
+| The game plugin, built with `WII_NATIVE=1` | `game-code/PPOnline/source/wii`, `PPOnlineRollback`, `PPOnlineChat`, `PPOnlineRooms` |
+| Less input lag, alone and for online play | `tools/wii/low_lag_card.py`, `tools/wii/lag_codes.py` |
+| Builds, signs and lays out what a Wii downloads | `tools/wii/release.py`, `.github/workflows/wii.yml` |
+| The launcher's card, with a player's own skins | `launcher/src-tauri/crates/wii_card`, `launcher/src/wii_card` |
+| The page with the four downloads | `website/wii` (brawlonline.net/wii) |
+| A console and a PC in a real match, in Dolphin | `harness/tests/test_wii_online.py` |
+
+The desktop plugin is the same file, byte for byte, as without the port: everything of the Wii's is behind
+`WII_NATIVE`.
+
+## Rollback on the console
+
+A PC runs the game several times faster than the screen and saves its whole state every frame. A Wii can do neither.
+
+- **Saving costs only what changed.** The game's state is mapped through a page table with every page read-only. The
+  first store to a page in a frame traps, the handler copies that page (4 KB) and lets the store go on. A saved frame is
+  the few pages the frame wrote, and going back copies them back (`rb_mem.cpp`).
+- **Frames played again are cheap.** Their scene is not drawn, no sound starts twice, no picture is made and nothing
+  waits for the screen (`rb_replay.cpp`). What is left is the game's logic.
+- **The depth follows the console.** Each match measures what a frame, a frame played again, a save and a restore cost,
+  and allows only as many guessed frames as can be made up for within about two refreshes: at most seven with two
+  players, one with four. Past that the game waits for the input.
+- **It isn't free.** A rollback deeper than the time left in a refresh shows the last picture once more. Input delay
+  makes them rarer, below.
+- **It checks itself.** A self-test looks at every kind of store once a session. If one doesn't trap as it should, or
+  memory is short, the match is played without rollback, waiting for both inputs. Every confirmed frame's checksum is
+  compared with the other side's.
+
+## Input delay
+
+A player's own delay only smooths their own screen, so a Wii may use more than the PC it plays and costs that player
+nothing. Smooth (the default) on a console is the PC's Smooth, or more when the console can't play enough frames again
+within a refresh (`include/wii/delay.h`). `fits` is how many it can, from the last match (0 before the first):
+
+| Ping | PC | Wii, fits 0 / 1 / 2 |
+| --- | --- | --- |
+| 20 ms | 1 | 1 / 1 / 1 |
+| 40-60 ms | 2 | 2 / 2 / 2 |
+| 80-100 ms | 3 | 3 / 3 / 3 |
+| 120 ms | 3 | 4 / 3 / 3 |
+| 150 ms | 4 | 5 / 4 / 4 |
+
+From pad read to picture, in Dolphin with its video output emulated: Project+ alone 62.4 ms (48.6 to 65.3, it drifts),
+with the lag codes 32.6 ms, always the same. Online at delay 1 about 49 ms, at delay 2 about 66 ms.
+
+The codes are for a game on SD. With the USB loader there is no room left for them among Project+'s own, and the lag is
+the stock one.
+
+## The four cards
+
+| | Less input lag | Project+'s own lag |
+| --- | --- | --- |
+| Brawl Online | `BrawlOnline-Wii.zip` | `BrawlOnline-Wii-Stock-Lag.zip` |
+| Offline only | the visitor's `RSBE01.GCT`, patched on the page | Project+'s own download |
+
+The two zips differ only in `lag.bin`, how the app's Less input lag switch starts, so both get the same updates and
+either can be unzipped over the other.
+
+**From the launcher** (Skins page, Wii SD card) any of the four is made in a folder or on a card, with the player's
+skins, stages and music and signed in already. Project+'s files come from the PC card, which has all of the Wii
+release's but 14: those (2.6 MB) are read out of Project+'s own zip on GitHub. A Wii has no extra costume slots, so a
+skin takes the place of the costume it is made for; one too large for that place is left out and named. Making the card
+again changes only the files that differ, so switching between the four takes a second or two.
+
+## Signing in
+
+The app asks for the email and password of a Brawl Online account, once, over HTTPS (BearSSL, certificates pinned to
+public roots in `roots.c`), and keeps the play key in `Project+/pf/plugins/bo-player.bin` on the card. The password is
+not kept. Whoever has the card can play as that account until its play key changes, as with a PC's `user.json`.
+
+## Updates
+
+The app looks at `https://brawlonline.net/updates/launcher/latest-wii.yml` when it starts:
+
+```
+version: 0.2.80     the launcher release the plugin is from
+app: 3              the app's number
+game: 12            the plugin's number
+```
+
+and downloads `wii-app-<n>.bwc` or `wii-game-<n>.bwg` when its own number is lower. Both are signed (ECDSA P-256); the
+app holds the public key (`release_key.h`) and refuses anything else, so neither the site nor the connection can put
+code on a console.
+
+**Which releases a Wii needs.** Nobody has to decide. Every launcher release runs `tools/wii/release.py build`, which
+builds the plugin and the app with the published version and number in them and compares the bytes with the published
+files. The builds are reproducible, so equal bytes mean that nothing a console runs has changed, and nothing is
+published. Otherwise the changed file gets the next number. A change under `wii/` alone starts the workflow by itself
+and publishes only the app.
+
+mm holds a Wii to `latest-wii.yml`'s `version` and to nothing else (`server/crates/mm/src/versions.rs`), so consoles
+aren't turned away after a launcher release that brought them nothing. `NETCODE_VERSION` is compiled into the plugin:
+raising it always makes a new one.
+
+The first release needs the repository secret `WII_SIGNING_KEY` (the PEM of the private key). Without it the workflow
+warns and builds nothing. Losing the key means installed apps can't be updated any more: every player would have to
+download the card's files again.
+
+## What is not ours
+
+No file of Brawl's or Project+'s is published, but the app has Project+'s own code list built in (102 KB, `usb_gct_prefix.h`),
+which a game on USB needs with the USB reader's codes added. The zips on the site are unpacked over Project+'s official Wii SD card,
+and the page patches a visitor's own `RSBE01.GCT` in their browser. The app checks the files of Project+ it depends on
+by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, music and stages may be anyone's.
+
+## Tests
+
+- `game-code/PPOnline/tests/test_*.py`: the port's own, against the PC client's sources and GekkoNet. Those that load
+  a DLL run on Windows with `toolchains/`, those with g++ in Linux or WSL.
+- `harness/tests/test_wii_online.py`: needs a Dolphin started with `PPR_PLAIN_WII=1` for the console's side: our own
+  hooks into Brawl off, and page protection on (`HLE.cpp`, `MMU.cpp`). `PPHARNESS_WII_WAITING=1` plays a console
+  without rollback, `PPHARNESS_WII_BURN_MS` a slower one.
+- `python tools/wii/lag_codes.py`: the codes in the app, the tool and the website are the same.
+
+Dolphin's CPU and GPU aren't timed like a Wii's: how deep a rollback a console really affords, and the lag on a CRT, can
+only be measured on one.

@@ -1,0 +1,130 @@
+# Wii: what a real Wii downloads (docs/wii.md): the app (wii/app) and the game plugin built for a console, signed,
+# published to https://brawlonline.net/updates/launcher/ (latest-wii.yml, wii-*.bwc, wii-*.bwg) and as
+# https://brawlonline.net/downloads/BrawlOnline-Wii.zip (and BrawlOnline-Wii-Stock-Lag.zip).
+#
+# client.yml calls it in every release of the launcher, with that release's version. tools/wii/release.py builds both
+# files as the published ones were built and compares the bytes: the same, and nothing is published, so a Wii is asked
+# to update only by releases that change its files. A push that touches only wii/ starts it by itself, for the app
+# alone: that is no release of the launcher, and the plugin keeps its version.
+#
+# It never holds back a release of the launcher: a failed Wii build leaves the Wii's files as they were. (If that
+# release also raised NETCODE_VERSION, consoles and launchers don't meet until it is built.)
+#
+# Secret WII_SIGNING_KEY: the private half (PEM) of wii/app/release_key.h. Installed apps accept no other key.
+name: wii
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      publish:
+        description: '"true" publishes; anything else is a dry run'
+        type: string
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - "wii/**"
+      - "tools/wii/**"
+      - ".github/workflows/wii.yml"
+
+permissions:
+  contents: read
+
+env:
+  # devkitPPC, libogc and libfat (devkitpro/devkitppc:20261102).
+  WII_APP_IMAGE: devkitpro/devkitppc@sha256:f97cca81c09ce3a24ebb34cc3e0eb515a9d0490ae3c8be6f1d8e7f4960f17170
+  BEARSSL_SHA256: 6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14
+
+jobs:
+  build:
+    concurrency:
+      group: wii-build${{ inputs.version && inputs.publish != 'true' && '-dry-run' || '' }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+      publish: ${{ steps.build.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v5
+        with:
+          path: ~/ci-cache/toolchains
+          key: gamecode-toolchain-${{ hashFiles('tools/gamecode/setup_toolchain.py') }}
+      - uses: actions/cache@v5
+        with:
+          path: ~/ci-cache/bearssl
+          key: bearssl-${{ env.BEARSSL_SHA256 }}
+      - name: Toolchains
+        run: |
+          git submodule update --init --recursive --depth 1 -- game-code \
+            dolphin/Externals/enet/enet dolphin/Externals/xxhash/xxHash
+          mkdir -p ~/ci-cache/toolchains ~/ci-cache/bearssl
+          ln -sfn ~/ci-cache/toolchains toolchains
+          python3 tools/gamecode/setup_toolchain.py
+          tgz=~/ci-cache/bearssl/bearssl-0.6.tar.gz
+          [ -f "$tgz" ] || curl -fsSL --retry 5 --max-time 60 https://bearssl.org/bearssl-0.6.tar.gz -o "$tgz"
+          echo "$BEARSSL_SHA256  $tgz" | sha256sum -c
+          tar -xzf "$tgz" -C "$RUNNER_TEMP"
+          docker pull -q "$WII_APP_IMAGE"
+      - name: Build
+        id: build
+        env:
+          RANK_BADGES_TOKEN: ${{ secrets.RANK_BADGES_TOKEN }}
+          WII_SIGNING_KEY: ${{ secrets.WII_SIGNING_KEY }}
+          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ (!inputs.version || inputs.publish == 'true') && 'true' || 'false' }}
+        run: |
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          if [ -z "$WII_SIGNING_KEY" ]; then
+            echo "::warning title=Wii::no WII_SIGNING_KEY: the Wii's files are not built"
+            exit 0
+          fi
+          if [ -n "$VERSION" ]; then what=(--version "$VERSION"); else what=(--app-only); fi
+          python3 tools/wii/release.py build "${what[@]}" --bearssl "$RUNNER_TEMP/bearssl-0.6" --out out
+          if [ -d out ]; then
+            python3 tools/wii/release.py check out
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "::notice title=Wii::$([ -d out ] && tr '\n' ' ' < out/latest-wii.yml || echo 'nothing for a Wii to download')"
+      - uses: actions/upload-artifact@v7
+        if: steps.build.outputs.changed == 'true'
+        with:
+          name: wii${{ steps.build.outputs.publish != 'true' && '-dry-run' || '' }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: ${{ needs.build.outputs.changed == 'true' && needs.build.outputs.publish == 'true' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: wii-publish
+      cancel-in-progress: false
+    runs-on: [self-hosted, linux, x64, sarahvps2, brawlonline]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: wii
+          path: ${{ runner.temp }}/wii
+      - name: Publish
+        run: sudo -n /usr/local/sbin/pp-release wii "$RUNNER_TEMP/wii"
+      - name: Check
+        run: |
+          base=https://brawlonline.net
+          curl -fsS --max-time 20 "$base/updates/launcher/latest-wii.yml?nocache=$GITHUB_RUN_ID" | diff - "$RUNNER_TEMP/wii/latest-wii.yml"
+          for f in "$RUNNER_TEMP"/wii/wii-*; do
+            curl -fsS --max-time 60 "$base/updates/launcher/${f##*/}" | cmp - "$f"
+          done
+          for f in "$RUNNER_TEMP"/wii/*.zip; do
+            curl -fsS --max-time 20 -o /dev/null -r 0-0 -w "${f##*/}: %{http_code}\n" "$base/downloads/${f##*/}?v=$GITHUB_RUN_ID"
+          done
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/wii"

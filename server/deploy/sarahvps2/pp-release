@@ -14,6 +14,9 @@
 #                                      (downloads/ and updates/ there are left alone)
 #   sudo pp-release client DIR         publish launcher builds from DIR: the launcher's update feed
 #                                      in updates/launcher/ and the stable names in downloads/
+#   sudo pp-release wii DIR            publish the Wii's files (tools/wii/release.py's output): its
+#                                      feed and packages in updates/launcher/, the SD card's zip in
+#                                      downloads/
 #   sudo pp-release pplus DIR          publish the older Project+ releases' files for replays
 #                                      (tools/pplus_packs/make_packs.py's output) to updates/pplus/
 #   sudo pp-release check-mods DIR     install the daily check of GameBanana's mods (check-mods and
@@ -34,6 +37,7 @@ WWW=/var/www/brawlonline
 SOURCE_ROOTS=(/home/brawlrunner/actions-runner/_work /home/debian)
 KEEP_RELEASES=3        # server releases kept by deploy: the active, the previous and 1 more
 KEEP_CLIENT=3          # launcher versions kept in updates/launcher
+KEEP_WII=3             # numbers of the Wii's app and of its game plugin kept there
 MAX_BIN=$((200 << 20)) # per server binary
 CHECK_MODS=/opt/pp-check-mods
 MAX_SITE=$((200 << 20))
@@ -324,6 +328,62 @@ publish_client() { # dir
   echo "published $count files from $src"
 }
 
+# The Wii's feed names the numbers of its two packages, which a console checks by their signature.
+# mm reads its version (server/crates/mm/src/versions.rs): it turns away games from before it.
+publish_wii() { # dir
+  local src upd dl n feed kind value old name
+  src=$(source_dir "$1")
+  new_stage
+  mapfile -t names < <(as_caller find "$src" -maxdepth 1 -type f -printf '%f\n' | sort)
+  for n in "${names[@]}"; do
+    [[ "$n" =~ ^(latest-wii\.yml|wii-app-[1-9][0-9]*\.bwc|wii-game-[1-9][0-9]*\.bwg|BrawlOnline-Wii(-Stock-Lag)?\.zip)$ ]] ||
+      die "unexpected file $n"
+    stage_file "$src" "$n" $((16 << 20))
+  done
+  feed="$STAGE/latest-wii.yml"
+  for n in latest-wii.yml BrawlOnline-Wii.zip BrawlOnline-Wii-Stock-Lag.zip; do
+    [ -f "$STAGE/$n" ] || die "no $n in $src"
+  done
+  [[ "$(yml_field "$feed" version)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "latest-wii.yml: bad version"
+  upd="$WWW/updates/launcher"
+  dl="$WWW/downloads"
+  install -d -m 0755 "$WWW/updates" "$upd" "$dl"
+  for kind in app:bwc:BWC1 game:bwg:BWG1; do
+    IFS=: read -r kind name value <<<"$kind"
+    n=$(yml_field "$feed" "$kind")
+    [[ "$n" =~ ^[1-9][0-9]{0,8}$ ]] || die "latest-wii.yml: bad $kind"
+    name="wii-$kind-$n.$name"
+    [ -f "$STAGE/$name" ] || die "latest-wii.yml names $name, which is missing"
+    # product, number (big endian), signature
+    [ "$(head -c 8 "$STAGE/$name" | od -An -v -tx1 | tr -d ' \n')" = "$(printf %s "$value" | od -An -v -tx1 | tr -d ' \n')$(printf %08x "$n")" ] ||
+      die "$name is not $kind $n"
+    if [ -f "$upd/latest-wii.yml" ]; then
+      old=$(yml_field "$upd/latest-wii.yml" "$kind")
+      [ "$n" -ge "${old:-0}" ] || die "$kind $n is older than the published $old"
+    fi
+    # One number, one file: consoles keep the one they have.
+    if [ -f "$upd/$name" ] && ! cmp -s "$STAGE/$name" "$upd/$name"; then die "$name is published with other bytes"; fi
+  done
+  for n in "$STAGE"/wii-*; do
+    n=$(basename "$n")
+    install -m 0644 "$STAGE/$n" "$upd/.$n.tmp"
+    mv -f "$upd/.$n.tmp" "$upd/$n"
+  done
+  for n in BrawlOnline-Wii.zip BrawlOnline-Wii-Stock-Lag.zip; do
+    install -m 0644 "$STAGE/$n" "$dl/.$n.tmp"
+    mv -f "$dl/.$n.tmp" "$dl/$n"
+  done
+  install -m 0644 "$feed" "$upd/.latest-wii.yml.tmp"
+  mv -f "$upd/.latest-wii.yml.tmp" "$upd/latest-wii.yml"
+  for kind in app game; do
+    ls -1 "$upd" | grep -E "^wii-$kind-[0-9]+\.bw[cg]$" | sort -t- -k3 -n | head -n "-$KEEP_WII" | while read -r n; do
+      echo "removing old Wii file $n"
+      rm -f -- "${upd:?}/$n"
+    done
+  done
+  echo "published for the Wii: $(tr '\n' ' ' <"$feed")"
+}
+
 # pp-cdn-sync (installed with /etc/pp-cdn/r2.env) copies the new files to the R2 bucket behind
 # cdn.brawlonline.net and redirects them there. A failure only means this server serves them.
 cdn_sync() {
@@ -501,6 +561,10 @@ client)
   need_root; lock
   publish_client "${2:?DIR}"
   ;;
+wii)
+  need_root; lock
+  publish_wii "${2:?DIR}"
+  ;;
 pplus)
   need_root; lock
   publish_pplus "${2:?DIR}"
@@ -517,7 +581,7 @@ list)
   done
   ;;
 *)
-  sed -n '4,27p' "$0"
+  sed -n '4,29p' "$0"
   exit 2
   ;;
 esac

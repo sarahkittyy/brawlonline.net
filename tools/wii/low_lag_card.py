@@ -97,6 +97,7 @@ CODES = {
 }
 HEADER = bytes.fromhex("00d0c0de00d0c0de")
 END = bytes.fromhex("f000000000000000")
+OURS = {0x8002BA70, 0x80023CB4, 0x80023AFC, 0x80023FD0, 0x80023AE4, 0x80023C98}  # where the codes go
 LIMIT = 0x80580000 - 0x80566528  # the card's gc.txt: codeliststart, codelistend
 
 
@@ -104,10 +105,9 @@ def build(stock: bytes) -> bytes:
     if stock[:8] != HEADER or stock[-8:] != END:
         raise SystemExit("This is not a Gecko code file (header or end missing).")
     add = b"".join(bytes.fromhex(c) for c in CODES.values())
-    ours = {0x8002BA70, 0x80023CB4, 0x80023AFC, 0x80023FD0, 0x80023AE4, 0x80023C98}
     for i in range(0, len(stock) - 8, 4):
         w = struct.unpack_from(">I", stock, i)[0]
-        if w >> 24 in (0x04, 0xC2) and (0x80000000 | (w & 0xFFFFFF)) in ours:
+        if w >> 24 in (0x04, 0xC2) and (0x80000000 | (w & 0xFFFFFF)) in OURS:
             raise SystemExit(f"The file already changes {0x80000000 | (w & 0xFFFFFF):#x}: patched before, or a clash.")
     out = stock[:-8] + add + END
     if len(out) > max(LIMIT, len(stock)):
