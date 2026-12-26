@@ -2162,3 +2162,17 @@ The driver's own files were warm in all of them. After a driver update the drive
 **Not taken:** more workers while the title card is up. 14 instead of 8 at the same low priority saved about a second on the one start without the file, and a normal program's 1 ms timer woke more than 5 ms late 125 times instead of 3 (§84's complaint).
 
 **Skins** hardly add to the list: 18 downloaded costumes had 8 material and shader setups that none of 1,300 stock costumes has.
+
+## 94. A DIY controller's "Button 2" could not be bound (bug report #1073, 2026-12-26)
+
+**Report:** ODIE#867 (launcher 0.2.76, Linux, a rectangle controller on an Arduino Leonardo): one button does nothing in Options > Controls. Dolphin lists it as "Button 2" with SDL and "C" with evdev, and the player's GCPadNew.ini has it on X.
+
+**Cause:** the Button rows and aurora's PAD code only knew SDL's named gamepad buttons. For a controller it has no entry for, SDL on Linux makes the names from the evdev codes and gives `BTN_C` and `BTN_Z` none. Such a button never reached the prompt, which cleared the row after its 10 seconds. Dolphin offers these buttons by their joystick number.
+
+**Fix (recomp `brawlonline/windows-build` e4939f8):**
+
+- A joystick button the mapping leaves out can be bound. It shows as "BUTTON N" with Dolphin's number, and Config.toml's `[controller]` holds `button_N` (0 to 63). The game, L and R's travel, and the options menu's own A and B all read it.
+- It is bound when it is let go, and only if no trigger moved. A PlayStation pad on Linux without SDL's own driver reports L2 as such a button as well as an axis, and L2 has to stay analog.
+- The `[controller]` lines are shared by every pad. On a pad where joystick button N has a name, a `button_N` line is skipped and that pad keeps its own binding.
+
+**Checked** on Windows with an SDL virtual joystick that has the Leonardo's button order and the names SDL's Linux code gives it, against the options menu's own prompt code: binding, reading, the saved line, a new start, and the PlayStation L2 case. The whole program builds with it. Not run on Linux or with the player's controller.
