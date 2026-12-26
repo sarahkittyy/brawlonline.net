@@ -26,8 +26,9 @@ extern const Info<bool> ONLINE_USE_DEV_SERVER;
 extern const Info<std::string> ONLINE_ACCOUNTS_URL;
 extern const Info<std::string> ONLINE_DEV_ACCOUNTS_URL;
 
-// "Force Netplay Port": bind this UDP port for matchmaking and the P2P connection instead of a
-// random one in 41000-50999.
+// "Force Netplay Port", the launcher's "Manual Port Forward": bind this UDP port for matchmaking
+// and the P2P connection instead of a random one in 41000-50999, if it is open from the outside
+// (Online/PortCheck.h).
 extern const Info<bool> ONLINE_FORCE_NETPLAY_PORT;
 extern const Info<int> ONLINE_NETPLAY_PORT;
 // "Force LAN IP": report this address as ipAddressLan instead of the detected one. The launcher's

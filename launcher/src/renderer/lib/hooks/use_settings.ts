@@ -97,7 +97,9 @@ export const useHoldToPause = () => useSetting("holdToPause");
 export const useRankedOpponent = () => useSetting("rankedOpponent");
 export const useEnableStreamGames = () => useSetting("enableStreamGames");
 export const useNetplayNetwork = () => useSetting("netplayNetwork");
+export const useManualPortForward = () => useSetting("manualPortForward");
 export const useCloseDolphinAfterSpectating = () => useSetting("closeDolphinAfterSpectating");
+export const useSaveSpectatedGames = () => useSetting("saveSpectatedGames");
 
 export const useLaunchGameOnPlay = () => useSetting("launchGameOnPlay");
 export const usePlayProjectPlusWith = () => useSetting("playProjectPlusWith");

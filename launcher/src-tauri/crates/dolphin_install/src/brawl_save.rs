@@ -11,7 +11,8 @@
 //! (the files Dolphin's WiiRoot.cpp copies into the NAND of a Dolphin netplay session), which
 //! the launcher already downloads (pplus_release). Only the save's data files are copied:
 //! Dolphin writes the title's TMD itself when the disc boots, and the template's would be the
-//! TMD of one disc revision.
+//! TMD of one disc revision. A player's own save starts without the template's trophies, stickers and Subspace saves
+//! (`empty_collection`).
 //!
 //! Never overwrites a save that has its banner.bin (of the game's size), so what the game writes (name tags, rules,
 //! records) stays. A save folder with files but no banner.bin is replaced: Brawl takes such a save
@@ -44,6 +45,7 @@
 
 use ppo_common::fs_stat::PathStat as _;
 use crate::error::InstallResult;
+use crate::collection::without_collection;
 use crate::{clock, fsx};
 use ppo_dolphin_base::node_path;
 
@@ -195,12 +197,15 @@ pub struct EnsureBrawlSave<'a> {
     /// and the template seeded: for the NANDs of replays and spectated games, which hold no player's
     /// save.
     pub with_unlocks: bool,
+    /// The save seeded becomes the player's own: without the template's trophies, stickers and Subspace saves
+    /// (collection). Not for replays and spectated games.
+    pub empty_collection: bool,
     pub log: Option<&'a (dyn Fn(String) + Send + Sync)>,
 }
 
 impl<'a> EnsureBrawlSave<'a> {
     pub fn new(nand_root: &'a str, template_roots: &'a [String]) -> Self {
-        Self { nand_root, template_roots, backup_root: None, broken_only: false, with_unlocks: false, log: None }
+        Self { nand_root, template_roots, backup_root: None, broken_only: false, with_unlocks: false, empty_collection: false, log: None }
     }
 }
 
@@ -208,7 +213,7 @@ impl<'a> EnsureBrawlSave<'a> {
 /// NAND already has a save. A template root is laid out like a NAND root (`title/...`), as P+'s
 /// `Sys/NetplaySave` is.
 pub async fn ensure_brawl_save(opts: EnsureBrawlSave<'_>) -> InstallResult<BrawlSaveResult> {
-    let EnsureBrawlSave { nand_root, template_roots, backup_root, broken_only, with_unlocks, log } = opts;
+    let EnsureBrawlSave { nand_root, template_roots, backup_root, broken_only, with_unlocks, empty_collection, log } = opts;
     let default_backup_root = node_path::join(&[&node_path::dirname(nand_root), "SaveBackups", "RSBE"]);
     let backup_root = backup_root.unwrap_or(&default_backup_root);
     let log = |message: String| {
@@ -272,7 +277,13 @@ pub async fn ensure_brawl_save(opts: EnsureBrawlSave<'_>) -> InstallResult<Brawl
         let mut bytes = 0u64;
         for f in &files {
             let staged = node_path::join(&[&staging, &f.name]);
-            fsx::copy_file(&node_path::join(&[&from, &f.name]), &staged).await?;
+            let source = node_path::join(&[&from, &f.name]);
+            fsx::copy_file(&source, &staged).await?;
+            if empty_collection {
+                if let Some(own) = without_collection(&f.name, &fsx::read_file(&source).await?) {
+                    fsx::write_file(&staged, &own).await?;
+                }
+            }
             bytes += fsx::stat(&staged).await?.len();
         }
         // The game (or another Play) may have written a save meanwhile: then keep that one.

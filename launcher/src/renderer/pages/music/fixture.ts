@@ -36,6 +36,7 @@ export const fixtureState = (): MusicState => ({
   builds: [
     { id: "pplus", name: "Project+" },
     { id: "vbrawl", name: "vBrawl" },
+    { id: "cobalt-x", name: "Cobalt" },
   ],
   build: "pplus",
   custom: true,
@@ -101,6 +102,13 @@ export const fixtureState = (): MusicState => ({
   playlists: [{ id: "p1", name: "Calm", songs: ["a1"] }],
   undos: 1,
 });
+
+/** The songs on another game's card: one that Project+ has as well, and two that it has not. */
+const OTHERS = [
+  { key: "f:Menu", title: "Menu (Project+)" },
+  { key: "f:Rooftop", title: "Rooftop Run" },
+  { key: "f:Sky", title: "Sky Sanctuary" },
+];
 
 /** The api over `state`; `changes` and `playlistChanges` get what the page asks for. */
 export const fixtureApi = (
@@ -185,6 +193,13 @@ export const fixtureApi = (
     undo: async () => structuredClone(state),
     art: async () => ({ folder: "music/stages/pplus", names: [] }),
     importSongs: async () => ({ added: [], refused: [] }),
+    cardSongs: async (build) => (build === "cobalt-x" ? OTHERS : []),
+    takeSong: async (build, key) => {
+      const { title } = OTHERS.find((s) => s.key === key)!;
+      const taken = song(`${build}-${title}`, title, { author: "" });
+      state.songs.push(taken);
+      return taken;
+    },
     onAdded: () => () => undefined,
     editSong: async () => undefined,
     setLastStock: async () => undefined,

@@ -2,17 +2,20 @@ import CheckIcon from "@mui/icons-material/Check";
 import LandscapeIcon from "@mui/icons-material/Landscape";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
-import type { ListingItem } from "@skins/types";
+import type { BrawlBuild, ListingItem } from "@skins/types";
 import type { StageSkin } from "@stages/types";
 import { stageUsable } from "@stages/types";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import musicStyles from "../music/music_page.module.css";
+import { BuildSelect } from "../skins/build_select";
+import { PPLUS } from "../skins/builds";
 import { InstallButton } from "../skins/install_button";
 import { ListingBrowser, ListingCard } from "../skins/listing_browser";
 import { SearchBox } from "../skins/search_box";
 import { SkinSwitch } from "../skins/skin_switch";
 import pageStyles from "../skins/skins_page.module.css";
+import { useSkinsView } from "../skins/skins_store";
 import { sourceKey } from "../skins/source_key";
 import { DownloadedStages } from "./downloaded_stages";
 import { onOf, stagePlaces } from "./places";
@@ -43,14 +46,16 @@ const byMod = (skins: StageSkin[]) => {
 };
 
 /**
- * The Skins page's Stages tab (docs/design/stages.md): which of Project+'s stages show one of the player's, the
+ * The Skins page's Stages tab (docs/design/stages.md): which of a build's stages show one of the player's, the
  * player's own, and GameBanana's. A stage opens on a page of its own (stage_details.tsx, over the list).
+ * `builds`: the other Brawl builds installed.
  */
-export const StagesPage = () => {
+export const StagesPage = ({ builds }: { builds: BrawlBuild[] }) => {
   const { view, library, art, stage, search, list, busy, changed, error } = useStages();
-  useEffect(() => void loadStages(), []);
+  const build = useSkinsView((s) => s.build);
+  useEffect(() => void loadStages(build), [build]);
 
-  const places = useMemo(() => (library ? stagePlaces(library.layouts) : []), [library]);
+  const places = useMemo(() => (library ? stagePlaces(library.layouts, library.build) : []), [library]);
   const place = view === "stages" ? places.find((p) => p.id === stage) : undefined;
   const installed = useMemo(() => byMod(library?.skins ?? []), [library]);
 
@@ -63,23 +68,36 @@ export const StagesPage = () => {
   }, [inList, view, stage]);
 
   const listing = useCallback<React.ComponentProps<typeof ListingBrowser>["list"]>(
-    (query, page) => window.launcher.stages.listing(query, page),
-    [],
+    (query, page) => window.launcher.stages.listing(build, query, page),
+    [build],
   );
-  const seg = (
-    <div className={pageStyles.seg}>
-      {VIEWS.map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={id === view}
-          onClick={() => set({ view: id, stage: null, search: "" })}
-          data-testid={`stages-view-${id}`}
-        >
-          {label()}
-        </button>
-      ))}
-    </div>
+  const head = (
+    <>
+      <div className={pageStyles.seg}>
+        {VIEWS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === view}
+            onClick={() => set({ view: id, stage: null, search: "" })}
+            data-testid={`stages-view-${id}`}
+          >
+            {label()}
+          </button>
+        ))}
+      </div>
+      {builds.length > 0 && (
+        <BuildSelect
+          value={build}
+          builds={builds}
+          onChange={(id) => {
+            set({ stage: null, layout: null });
+            useSkinsView.getState().show({ build: id });
+          }}
+          testId="stages-build"
+        />
+      )}
+    </>
   );
   return (
     <div className={musicStyles.page} data-testid="stages-page">
@@ -93,7 +111,7 @@ export const StagesPage = () => {
           list={listing}
           view={list}
           onView={(next) => set((was) => ({ list: { ...was.list, ...next } }))}
-          head={seg}
+          head={head}
           installed={installed}
           busy={busy}
           onError={setStagesError}
@@ -105,7 +123,7 @@ export const StagesPage = () => {
       ) : (
         <>
           <div className={pageStyles.filters}>
-            {seg}
+            {head}
             <div className={musicStyles.find}>
               <SearchBox value={search} onChange={(text) => set({ search: text, stage: null })} />
             </div>
@@ -125,7 +143,13 @@ export const StagesPage = () => {
             ) : view === "downloaded" ? (
               <DownloadedStages library={library} art={art} places={places} search={search} />
             ) : place ? (
-              <StageView key={place.id} library={library} art={art} place={place} />
+              <StageView
+                key={place.id}
+                library={library}
+                art={art}
+                place={place}
+                game={[PPLUS, ...builds].find((b) => b.id === build)?.name ?? ""}
+              />
             ) : (
               <StagesGrid library={library} art={art} places={places} search={search} />
             )}
@@ -147,6 +171,7 @@ const StageCard = ({ item, skins, busy }: { item: ListingItem; skins?: StageSkin
       sort={list.sort}
       placeholder={<LandscapeIcon />}
       onOpen={() => set({ detail: { listing: item } })}
+      of="stages"
     >
       {!skins ? (
         <InstallButton

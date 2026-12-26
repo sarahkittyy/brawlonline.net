@@ -8,6 +8,7 @@ see ``ppharness/backend.py``): ``cargo build --workspace`` in ``server/``, then
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import socket
@@ -169,6 +170,38 @@ def test_direct_match(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
         assert "UPnP: mapped" not in log_text
         port = s["local_port"]
         assert f"The server sees us at 127.0.0.1:{port} (port {port})" in log_text
+
+
+def test_direct_match_with_a_manual_port(backend: OnlineBackend,
+                                         dolphin: Callable[..., DolphinInstance]) -> None:
+    """"Manual Port Forward": A's port is open (the server's packet gets through to it), so the
+    match is played on it. B's is held by another program: its search says so and goes on with a
+    port of its own (until 2026-12-25 it failed: "Failed to create mm client")."""
+    ua, ub = backend.create_user("alice", "ALIC"), backend.create_user("bob", "BOB")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free, \
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as taken:
+        free.bind(("0.0.0.0", 0))
+        taken.bind(("0.0.0.0", 0))
+        open_port, taken_port = (s.getsockname()[1] for s in (free, taken))
+        free.close()
+        insts = []
+        for name, user, port in (("a", ua, open_port), ("b", ub, taken_port)):
+            cfg = _online_config(backend)
+            cfg.dolphin_ini["Online"].update({"ForceNetplayPort": True, "NetplayPort": port})
+            insts.append(_launch(dolphin, f"manual-port-{name}", cfg, user))
+        a, b = insts
+        _logged_in(a, ua)
+        _logged_in(b, ub)
+        sa, sb = _search_both(a, b, ua, ub, session="none")
+        _check_match(sa, sb, ua, ub)
+        assert sa["local_port"] == open_port
+        a.wait_for_log(rf"Manual port {open_port}: open from the outside, used")
+        a.wait_for_log(rf"The server sees us at 127.0.0.1:{open_port} "
+                       rf"\(port {open_port}, manually forwarded\)")
+        assert sb["local_port"] != taken_port
+        b.wait_for_log(rf"Manual port {taken_port}: set but in use")
+        for i in insts:
+            assert i.client.mm_cancel()["state"] == "idle"
 
 
 def test_direct_match_cancelled_right_after_the_connect(
@@ -469,3 +502,37 @@ def test_mm_server_unreachable(backend: OnlineBackend,
     assert st["error"] == "Can't reach the server.\nA VPN or firewall can block it."
     assert st["error_source"] == "client"
     assert 9 <= time.monotonic() - t0 <= 20
+
+
+def test_failed_dns_uses_the_kept_server_address(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
+    """The server's name cannot be looked up (.invalid never can), as on a player's PC whose DNS
+    fails for a while (bug #1047): a search goes to the address an earlier run kept
+    (Online/ServerAddress.h). Without one it says so at once, as before."""
+    host = "mm.brawlonline.invalid"
+    cfg = InstanceConfig(dolphin_ini={"Online": {
+        "MatchmakingHost": host,
+        "MatchmakingPort": backend.mm_port,
+        "AccountsUrl": backend.accounts_url,
+    }})
+    me = backend.create_user("nora", "NORA")
+
+    first = _launch(dolphin, "online-dns-first", cfg, me)
+    _logged_in(first, me)
+    st = _search_error(first, code=me.connect_code)
+    assert st["error"].startswith("Can't reach the server.")
+    assert st["error_source"] == "client"
+    first.stop()
+
+    inst = dolphin("online-dns-kept", config=cfg, boot=None)
+    inst.create()
+    me.write_user_json(inst.user_dir)
+    (Path(inst.user_dir) / "Online" / "server-address.json").write_text(
+        json.dumps({"host": host, "address": "127.0.0.1"}), encoding="utf-8")
+    inst.launch()
+    inst.connect()
+    _logged_in(inst, me)
+    st = _search_error(inst, code=me.connect_code)
+    assert st["error"] == "That is your own connect code."  # the server's own answer
+    inst.wait_for_log(rf"the lookup of {re.escape(host)} failed \(this PC's DNS\); "
+                      r"using 127\.0\.0\.1 from before")

@@ -106,11 +106,6 @@ impl SpectateSettings for SpectateSettingsOf {
         // (Nothing takes it off: the subscription is dropped, which leaves the listener on.)
         let _ = self.0.on_setting_change("disableChat", move |_, _| listener());
     }
-
-    /// `settingsManager.getRootSlpPath()`
-    fn get_root_slp_path(&self) -> String {
-        self.0.get_root_slp_path()
-    }
 }
 
 /// The accounts manager's error as ppo-dolphin-mods' setup reads it: `code`, `status` (it looks for
@@ -233,6 +228,23 @@ pub fn saved_clips(clips: &[ppo_dolphin_base::types::SavedClip]) -> Vec<ppo_repl
             end_frame: clip.end_frame.0,
         })
         .collect()
+}
+
+/// The spectated game a PLAYBACK_STATUS event is of (`None`: a replay's, or one that says no game).
+pub fn watching(instance: &str, status: &ppo_dolphin_base::types::ReplayPlaybackStatus) -> Option<ppo_replays::highlights::manual_clips::Watching> {
+    let is = |key: &str| status.raw_field(key) == Some(Value::Bool(true));
+    if !is("mirror") {
+        return None;
+    }
+    // (`at_end` alone may still be the game's before it while the next one loads.)
+    let held = matches!(status.raw_field("state")?.as_str()?, "ended" | "between" | "next" | "close");
+    Some(ppo_replays::highlights::manual_clips::Watching {
+        instance: instance.to_owned(),
+        command_id: status.command_id.clone()?,
+        index: status.raw_field("index")?.as_f64()?,
+        path: status.replay.clone().filter(|path| !path.is_empty())?,
+        at_end: held && is("at_end"),
+    })
 }
 
 /// A replay's marks as the replays module makes them, in the Dolphin manager's type (through
@@ -436,6 +448,23 @@ mod tests {
         // Nothing stored: the new clips alone.
         s.1.update_setting("manualClips", serde_json::json!([])).await.unwrap();
         ppo_common::assert_json_eq!(manual_clips_to_save(&s.1, vec![new.clone()]), serde_json::json!([serde_json::to_value(&new).unwrap()]));
+    }
+
+    #[test]
+    fn a_spectated_game_s_status_says_when_it_is_held_at_its_end() {
+        let status = |state: &str, at_end: bool, mirror: bool| {
+            ppo_dolphin_base::types::ReplayPlaybackStatus::from_raw(serde_json::json!({
+                "commandId": "spectate-1", "state": state, "index": 1, "count": 2, "replay": "s\\2.brep", "mirror": mirror, "at_end": at_end
+            }))
+        };
+        let at_end = |state: &str| watching("multiview-2", &status(state, true, true)).unwrap().at_end;
+        assert!(["ended", "between", "next", "close"].into_iter().all(at_end));
+        // (The game before it was held at its end: this one is loading, or plays.)
+        assert!(!["loading", "waiting", "playing"].into_iter().any(at_end));
+        let playing = watching("multiview-2", &status("playing", false, true)).unwrap();
+        assert_eq!((playing.instance.as_str(), playing.command_id.as_str(), playing.index, playing.path.as_str()), ("multiview-2", "spectate-1", 1.0, "s\\2.brep"));
+        // A replay's.
+        assert_eq!(watching("playback", &status("ended", true, false)), None);
     }
 
     #[test]

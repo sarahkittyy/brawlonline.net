@@ -38,8 +38,16 @@ export type StageSkin = {
   picture?: string;
 };
 
-/** The layouts of the game's stages, the player's stages, and which layout shows which (by sha256). */
-export type StageLibrary = { layouts: StageLayout[]; skins: StageSkin[]; on: Record<string, string> };
+/**
+ * The stages of the game `build`: its layouts, the player's stages as they were checked for it, and which layout shows
+ * which (by sha256).
+ */
+export type StageLibrary = {
+  build: string;
+  layouts: StageLayout[];
+  skins: StageSkin[];
+  on: Record<string, string>;
+};
 
 /** A mod looked at before it is installed: its stages, and those that can't be used. */
 export type LookedStages = { key: string; added: StageSkin[]; refused: StageSkin[]; layouts: StageLayout[] };
@@ -54,20 +62,21 @@ export const layoutsFor = (skin: StageSkin): string[] =>
 export const stageOnline = (skin: StageSkin) => skin.checks.fits.length > 0;
 export const stageUsable = (skin: StageSkin) => layoutsFor(skin).length > 0;
 
+/** (`build`: the game it is for, `BrawlBuild.id`.) */
 export type StagesApi = {
-  library(): Promise<StageLibrary>;
+  library(build: string): Promise<StageLibrary>;
   /** Puts a stage on a layout, or takes it off; no layout: the one it was made for, or all it is on. */
-  turn(sha256: string, on: boolean, layout?: string): Promise<StageLibrary>;
-  remove(sha256: string): Promise<StageLibrary>;
-  /** GameBanana's stages, page from 1. */
-  listing(query: Omit<ListingQuery, "kind">, page: number): Promise<ListingPage>;
+  turn(build: string, sha256: string, on: boolean, layout?: string): Promise<StageLibrary>;
+  remove(build: string, sha256: string): Promise<StageLibrary>;
+  /** GameBanana's stages, page from 1. (Only Project+'s have marks: the checked list is of its stages.) */
+  listing(build: string, query: Omit<ListingQuery, "kind">, page: number): Promise<ListingPage>;
   /** The mod with this id, as the list has it. */
-  listingItem(id: string): Promise<ListingItem>;
+  listingItem(build: string, id: string): Promise<ListingItem>;
   /** Downloads and checks an entry without installing it. (Its progress is told by the skins' `onListingProgress`.) */
-  look(item: ListingItem): Promise<LookedStages>;
+  look(build: string, item: ListingItem): Promise<LookedStages>;
   /** Installs an entry; `shas`: only these of its stages. Null: it was cancelled. */
-  install(item: ListingItem, shas?: string[]): Promise<InstalledStages | null>;
+  install(build: string, item: ListingItem, shas?: string[]): Promise<InstalledStages | null>;
   cancel(item: ListingItem): Promise<void>;
   /** Shows a stage in the skins' live preview, on `layout`; `looked`: of a mod looked at (its `key`). */
-  preview(sha256: string, layout: string, looked?: string): Promise<SkinPreviewResult>;
+  preview(build: string, sha256: string, layout: string, looked?: string): Promise<SkinPreviewResult>;
 };

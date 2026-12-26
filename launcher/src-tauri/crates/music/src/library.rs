@@ -182,6 +182,9 @@ fn made(x: &Pcm, looped: Option<[f64; 2]>) -> Result<Vec<u8>, String> {
     brstm::encode(&cut, Some(start))
 }
 
+/// How much of a song's id its file on the card is named by.
+const CARD_NAME: usize = 6;
+
 /// A song's id: of its file's bytes.
 pub fn id_of(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().take(6).map(|b| format!("{b:02x}")).collect()
@@ -270,6 +273,11 @@ impl Library {
     }
     pub fn get(&self, id: &str) -> Option<&Song> {
         self.songs.iter().find(|s| s.id == id)
+    }
+    /// The song's file name on the card: short, since a stage's list has little room, and no other song's.
+    pub fn card_name<'a>(&self, id: &'a str) -> &'a str {
+        let short = id.get(..CARD_NAME).unwrap_or(id);
+        if self.songs.iter().any(|s| s.id != id && s.id.starts_with(short)) { id } else { short }
     }
     pub fn playlists(&self) -> &[Playlist] {
         &self.playlists

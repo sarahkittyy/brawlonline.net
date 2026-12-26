@@ -276,12 +276,14 @@ namespace MatchHud {
             name[len] = 0;
             if (!len) continue;
             float x;
+            const float spacing = LocalAspect::panelSpacing(), maxW = NAME_MAX_W * spacing;
             if (!panelX(i, &x)) x = SCREEN_W * 0.5f + ((float)k - (float)(count - 1) * 0.5f) * PANEL_GAP;
+            x += (x - HUD_CENTRE) * (spacing - 1.0f);
             // the width at NAME_SCALE (textWidth reads the CharWriter's scale: set it first)
             setF32(0x24, NAME_SCALE * s_aspectX);
             float w = textWidth(name);
             float scale = NAME_SCALE;
-            if (w > NAME_MAX_W) scale = NAME_SCALE * NAME_MAX_W / w;
+            if (w > maxW) scale = NAME_SCALE * maxW / w;
             // same height for a narrower name: only x shrinks, y keeps NAME_SCALE
             printCentredXY(name, x, NAME_TOP, scale, NAME_SCALE, 0xFFFFFFFF);
         }

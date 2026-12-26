@@ -832,6 +832,19 @@ struct Conn {
     /// When the connection was made (for `idle_timeout`).
     since: Instant,
     state: State,
+    /// The last ticket's `openPort`: where the player's peers reach them ([`Engine::tell_open_ports`]).
+    open_port: Option<u16>,
+}
+
+/// Gives a match's player the others' open ports (`open`, [`Engine::open_ports`]) in place of the
+/// ports mm sees them at. Their own entry keeps what mm sees: it tells their game that the router
+/// changes the port, so it lets the others' packets in first.
+fn tell_open_ports(open: &HashMap<String, String>, players: &mut [Player]) {
+    for p in players.iter_mut().filter(|p| !p.is_local_player) {
+        if let Some(to) = open.get(&p.ip_address) {
+            p.ip_address = to.clone();
+        }
+    }
 }
 
 /// A player's last Unranked or Ranked opponent, when that match was made and how many matches in a
@@ -1201,6 +1214,25 @@ impl Engine {
             emissary_tag: None,
             android_release: None,
             geoip_read: None,
+        }
+    }
+
+    /// The players of these connections whose own forwarded port is open and is not the port mm
+    /// sees them at: the address mm sees, and the one to give the others.
+    fn open_ports(&self, conns: impl Iterator<Item = ConnId>) -> HashMap<String, String> {
+        conns
+            .filter_map(|id| {
+                let c = self.conns.get(&id)?;
+                let (seen, open) = (to_v4(c.addr)?, c.open_port?);
+                (seen.port() != open).then(|| (seen.to_string(), format!("{}:{open}", seen.ip())))
+            })
+            .collect()
+    }
+
+    fn tell_matched_open_ports(&self, matched: &mut [(ConnId, GetTicketResp)]) {
+        let open = self.open_ports(matched.iter().map(|(id, _)| *id));
+        for players in matched.iter_mut().filter_map(|(_, resp)| resp.players.as_mut()) {
+            tell_open_ports(&open, players);
         }
     }
 
@@ -2067,7 +2099,7 @@ impl Engine {
             out.push(Output::Close { conn });
             return;
         }
-        self.conns.insert(conn, Conn { addr, since: now, state: State::Idle });
+        self.conns.insert(conn, Conn { addr, since: now, state: State::Idle, open_port: None });
     }
 
     fn on_packet(&mut self, now: Instant, wall: DateTime<Utc>, conn: ConnId, data: &[u8], out: &mut Vec<Output>) {
@@ -2114,9 +2146,14 @@ impl Engine {
             Ok(ClientMessage::ModsEndpoint(probe)) => {
                 // A Brawl Mods member's session, from its P2P socket: where its peers reach it.
                 let addr = self.conns.get(&conn).map(|c| c.addr);
-                let known = addr.is_some_and(|a| self.mod_rooms.endpoint(&probe.token, a, probe.lan_addr(), out));
+                let open = probe.open_port.filter(|p| *p >= common::port_check::PORT_MIN);
+                let known = addr.is_some_and(|mut a| {
+                    a.set_port(open.unwrap_or(a.port()));
+                    self.mod_rooms.endpoint(&probe.token, a, probe.lan_addr(), out)
+                });
                 let resp = if known {
-                    serde_json::json!({"type": common::mods::MODS_ENDPOINT_RESP})
+                    // `port`: the one mm saw, which tells the session whether its router changes it.
+                    serde_json::json!({"type": common::mods::MODS_ENDPOINT_RESP, "port": addr.map(|a| a.port())})
                 } else {
                     serde_json::json!({"type": common::mods::MODS_ENDPOINT_RESP, "error": crate::mod_rooms::NOT_FOUND})
                 };
@@ -2554,6 +2591,7 @@ impl Engine {
         };
         if let Some(c) = self.conns.get_mut(&conn) {
             c.state = State::Validating(pending);
+            c.open_port = t.open_port.filter(|p| *p >= common::port_check::PORT_MIN);
         }
         out.push(Output::FetchUser { conn, seq, uid });
     }
@@ -2818,10 +2856,11 @@ impl Engine {
         };
         let Some(addr) = self.conns.get(&conn).and_then(|c| to_v4(c.addr)) else { return };
         let addr6 = self.addr6_of(p.ipv6_token.as_deref());
-        let outcome = match self.rooms.pair_ticket(conn, addr, addr6, p.lan.clone(), user.uid, &party) {
+        let mut outcome = match self.rooms.pair_ticket(conn, addr, addr6, p.lan.clone(), user.uid, &party) {
             Ok(o) => o,
             Err(e) => return self.refuse(out, conn, e),
         };
+        self.tell_matched_open_ports(&mut outcome.matched);
         Self::send(out, conn, &CreateTicketResp::ok());
         let region = self.cfg.regions.region_of(SocketAddr::V4(addr));
         if let Some(c) = self.conns.get_mut(&conn) {
@@ -2874,10 +2913,11 @@ impl Engine {
         if self.rooms.game_of(&room).is_some_and(|g| g != p.client.game) {
             return self.refuse(out, conn, msg::ROOM_OTHER_GAME);
         }
-        let outcome = match self.rooms.ticket(conn, addr, addr6, p.lan.clone(), user.uid, &room) {
+        let mut outcome = match self.rooms.ticket(conn, addr, addr6, p.lan.clone(), user.uid, &room) {
             Ok(o) => o,
             Err(e) => return self.refuse(out, conn, e),
         };
+        self.tell_matched_open_ports(&mut outcome.matched);
         Self::send(out, conn, &CreateTicketResp::ok());
         let region = self.cfg.regions.region_of(SocketAddr::V4(addr));
         if let Some(c) = self.conns.get_mut(&conn) {
@@ -3645,7 +3685,16 @@ impl Engine {
         let game = entrants[0].2.game.clone();
         let rules = self.cfg.games.rules(self.cfg.games.get(&game), mode, &self.cfg.rulesets);
         // (without the rules a player's build is too old to know)
-        let played = rules.rules.for_releases(entrants.iter().map(|(_, _, w)| parse_version(&w.client.app_version)));
+        let releases = || entrants.iter().map(|(_, _, w)| parse_version(&w.client.app_version));
+        let played = rules.rules.for_releases(releases());
+        let mk_ics_strikes = played.mk_ics_strikes(releases()).then_some(true);
+        // (held to what the build's stages can do with hazards: common::rooms::Layout::hazards)
+        let hazard_kind = common::rooms::hazards_of(self.cfg.games.get(&game).layout.as_ref());
+        let mut played_here = common::rooms::hazards_for(hazard_kind, &played);
+        if hazard_kind == common::rooms::HAZARDS_NONE {
+            // (the stages of the build's own rules that the game code stops itself)
+            played_here.hazard_stages = played.frozen_stages(releases());
+        }
         self.match_counter += 1;
         let match_id = format!(
             "mode.{}-{}-{:x}",
@@ -3731,9 +3780,11 @@ impl Engine {
             engines = ?entrants.iter().map(|(_, _, w)| w.client.engine_label()).collect::<Vec<_>>(),
             "matched"
         );
+        let open_ports = self.open_ports(entrants.iter().map(|(id, _, _)| *id));
         for (i, (conn, _, _)) in entrants.iter().enumerate() {
             let mut ps = players.clone();
             ps[i].is_local_player = true;
+            tell_open_ports(&open_ports, &mut ps);
             let resp = GetTicketResp {
                 kind: GET_TICKET_RESP.into(),
                 match_id: Some(match_id.clone()),
@@ -3742,17 +3793,14 @@ impl Engine {
                 stages: Some(rules.stages.clone()),
                 starters: (mode == Mode::Ranked && !rules.starters.is_empty()).then(|| rules.starters.clone()),
                 items: Some(rules.items),
-                // (held to what the build's stages can do with hazards: common::rooms::Layout::hazards)
-                rules: Some(common::rooms::hazards_for(
-                    common::rooms::hazards_of(self.cfg.games.get(&game).layout.as_ref()),
-                    &played,
-                )),
+                rules: Some(played_here.clone()),
                 // The friends' modes keep P+'s alternate stages on the loser's pick (Slippi does
                 // not restrict Direct's pick); Unranked has no pick, Ranked's steps none.
                 alternate_stages: matches!(mode, Mode::Direct | Mode::Teams).then_some(true),
                 // Direct: both players pick every game's stage at once, the first pick played
                 // (Sarah's board, 2026-10-29), not Slippi's game 1 random then the loser's pick.
                 anyone_picks: (mode == Mode::Direct).then_some(true),
+                mk_ics_strikes,
                 splits: splits.clone(),
                 ..Default::default()
             };
@@ -4185,6 +4233,31 @@ mod tests {
                 assert!(p["ipAddress"].as_str().unwrap().starts_with("203.0.113."));
             }
         }
+    }
+
+    #[test]
+    fn others_are_told_a_players_open_port_and_the_player_what_mm_sees() {
+        let mut h = Harness::new(EngineConfig::default());
+        let (a, b) = (user("AAAA#1", "alice"), user("BB#22", "bob"));
+        h.add(&a);
+        h.add(&b);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        let mut ticket = |conn, u: &MmUser, target: &str, open: u16| {
+            let mut v = h.ticket_json(u, target, 2);
+            v["openPort"] = json!(open);
+            h.raw(conn, v.to_string().as_bytes())
+        };
+        ticket(1, &a, "bb#22", 2626);
+        // (a system port is no game's: ignored)
+        let out = ticket(2, &b, "AAAA#1", 53);
+        let port_of = |resp: &Value, code: &str| {
+            let p = players_of(resp).into_iter().find(|p| p["connectCode"] == code).unwrap();
+            p["ipAddress"].as_str().unwrap().rsplit_once(':').unwrap().1.to_string()
+        };
+        let (ga, gb) = (&sent(&out, 1)[0], &sent(&out, 2)[1]);
+        assert_eq!((port_of(ga, "AAAA#1"), port_of(ga, "BB#22")), ("41001".into(), "41002".into()));
+        assert_eq!((port_of(gb, "AAAA#1"), port_of(gb, "BB#22")), ("2626".into(), "41002".into()));
     }
 
     #[test]
@@ -6350,10 +6423,17 @@ mod tests {
         // Player 2's session probes from its P2P socket, on a connection of its own.
         h.connect_from(3, "203.0.113.9:51000");
         let out = h.raw(3, json!({"type": "mods-endpoint", "token": token}).to_string().as_bytes());
-        assert_eq!(sent(&out, 3), vec![json!({"type": "mods-endpoint-resp"})]);
+        assert_eq!(sent(&out, 3), vec![json!({"type": "mods-endpoint-resp", "port": 51000})]);
         assert!(disconnected(&out, 3));
         let s1 = sent(&out, 1).into_iter().rev().find(|m| m["type"] == "mods-state").expect("mods-state");
         assert_eq!(s1["slots"][1]["player"]["endpoint"], json!({"host": "203.0.113.9", "port": 51000}));
+        // Its own forwarded port is open: the room gets that one, and it hears what mm saw.
+        h.connect_from(5, "203.0.113.9:51001");
+        let probe = json!({"type": "mods-endpoint", "token": token, "openPort": 2626});
+        let out = h.raw(5, probe.to_string().as_bytes());
+        assert_eq!(sent(&out, 5), vec![json!({"type": "mods-endpoint-resp", "port": 51001})]);
+        let s1 = sent(&out, 1).into_iter().rev().find(|m| m["type"] == "mods-state").expect("mods-state");
+        assert_eq!(s1["slots"][1]["player"]["endpoint"], json!({"host": "203.0.113.9", "port": 2626}));
         // An unknown token is answered with an error, and the connection closes too.
         h.connect_from(4, "203.0.113.10:51000");
         let out = h.raw(4, json!({"type": "mods-endpoint", "token": "00"}).to_string().as_bytes());
@@ -8134,6 +8214,123 @@ mod tests {
             let resp = sent(&out, c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
             assert_eq!(clauses(&resp["rules"]), (false, false));
             assert_eq!(resp["rules"]["mkStageClause"], true);
+        }
+    }
+
+    /// 2026-12-25: Meta Knight against Ice Climbers strikes as usual, only when every game knows it
+    /// (each works out the steps itself).
+    #[test]
+    fn mk_against_ics_strikes_as_usual_when_every_build_knows_it() {
+        const VBRAWL: &str = "vBrawl:674a794ad300efdf60d8ee38928479a0";
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        let yes = json!(true);
+        let cases = [
+            ("0.2.75", "0.2.75", Some(&yes)),
+            ("0.2.75", "0.2.74", None),
+            ("0.2.64", "0.2.75", None),
+            ("0.1.0", "0.2.76", Some(&yes)),
+        ];
+        for (n, (one, two, known)) in cases.into_iter().enumerate() {
+            let base = 10 * (n as ConnId + 1);
+            h.now += Duration::from_secs(3600);
+            for (c, u, version) in [(1, &u[0], one), (2, &u[1], two)] {
+                h.connect(base + c, 41000 + c as u16);
+                let mut v = h.ticket_json(u, "", 0);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(VBRAWL);
+                let out = h.raw(base + c, v.to_string().as_bytes());
+                if c == 2 {
+                    for c in [1, 2] {
+                        let resp = sent(&out, base + c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                        assert_eq!(resp.get("mkIcsStrikes"), known, "{one} {two}");
+                    }
+                }
+            }
+        }
+
+        // A room's game the same.
+        for (n, (two, known)) in [("0.2.75", Some(&yes)), ("0.2.74", None)].into_iter().enumerate() {
+            let mut h = Harness::new(default_rules());
+            let u = h.users(2);
+            for (c, u, version) in [(1, &u[0], "0.2.75"), (2, &u[1], two)] {
+                h.connect(c, c as u16);
+                let v = json!({
+                    "type": "hello",
+                    "user": {"uid": u.uid.to_string(), "playKey": h.secret.derive(u.uid, u.play_key_version)},
+                    "appVersion": version, "netcode": 2, "game": VBRAWL,
+                });
+                h.raw(c, v.to_string().as_bytes());
+            }
+            let out = h.room(1, json!({"type": "room-create"}));
+            let code = state_of(&out, 1)["code"].as_str().unwrap().to_string();
+            h.room(2, json!({"type": "room-join", "code": code}));
+            h.room(1, json!({"type": "room-ready", "ready": true}));
+            h.room(2, json!({"type": "room-ready", "ready": true}));
+            h.connect(11, 41011);
+            h.connect(12, 41012);
+            h.ticket_of(11, &u[0], &code, 3, VBRAWL);
+            let out = h.ticket_of(12, &u[1], &code, 3, VBRAWL);
+            for c in [11, 12] {
+                let resp = sent(&out, c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                assert_eq!(resp.get("mkIcsStrikes"), known, "room {n} {two}");
+            }
+        }
+    }
+
+    /// Bug report #1049: Brawl Minus's Ranked and 2v2 keep Pokémon Stadium 2 from transforming, only when every
+    /// player's game code does; its Direct transforms.
+    #[test]
+    fn minus_ranked_and_2v2_freeze_stadium_2_when_every_build_can() {
+        const MINUS: &str = "Minusery:79c664131758faa3c12f093162b6d4dd";
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        let frozen = json!([0x14]);
+        let cases = [
+            (0, "0.2.75", "0.2.75", Some(&frozen)),
+            (0, "0.2.75", "0.2.74", None),
+            (0, "0.2.64", "0.2.75", None),
+            (0, "0.1.0", "0.2.76", Some(&frozen)),
+            (2, "0.2.75", "0.2.75", None),
+        ];
+        for (n, (mode, one, two, want)) in cases.into_iter().enumerate() {
+            let base = 10 * (n as ConnId + 1);
+            h.now += Duration::from_secs(3600);
+            for (c, u, other, version) in [(1, &u[0], &u[1], one), (2, &u[1], &u[0], two)] {
+                h.connect(base + c, 41000 + c as u16);
+                let code = if mode == 2 { other.connect_code.as_deref().unwrap() } else { "" };
+                let mut v = h.ticket_json(u, code, mode);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(MINUS);
+                let out = h.raw(base + c, v.to_string().as_bytes());
+                if c == 2 {
+                    for c in [1, 2] {
+                        let resp = sent(&out, base + c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                        assert_eq!(resp["rules"]["hazards"], true);
+                        assert_eq!(resp["rules"].get("hazardStages"), want, "{mode} {one} {two}");
+                    }
+                }
+            }
+        }
+
+        // 2v2 the same: all four players' game code.
+        for (last, want) in [("0.2.75", Some(&frozen)), ("0.2.74", None)] {
+            let mut h = Harness::new(EngineConfig::default());
+            let us = h.users(4);
+            let mut out = Vec::new();
+            for (c, (u, version)) in (1..).zip(us.iter().zip(["0.2.75", "0.2.75", "0.2.75", last])) {
+                h.connect(c, 1);
+                let mut v = h.ticket_json(u, "", 5);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(MINUS);
+                out = h.raw(c, v.to_string().as_bytes());
+            }
+            for c in 1..=4 {
+                assert_eq!(resp(&out, c)["rules"].get("hazardStages"), want, "2v2 {last}");
+            }
         }
     }
 

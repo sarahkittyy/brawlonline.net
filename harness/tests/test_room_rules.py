@@ -16,6 +16,7 @@ from ppharness.instance import DolphinInstance
 from test_online import _wait
 from test_online_game import Game, _boot, backend  # noqa: F401  (the backend fixture)
 from test_rooms_game import ART, CSS, _all, create_room, pick, room_view, to_join_room, type_room_code, until_view
+import mod_adapt
 import ppom  # noqa: E402  (on sys.path through test_rooms_game)
 from ppharness import brawl as B  # noqa: E402
 
@@ -155,6 +156,10 @@ def test_host_edits_the_room_rules_everyone_plays_them(backend: OnlineBackend,
             # P+'s default ruleset's Fountain of Dreams (0x1F) plays its hazards (mm's rulesets.json;
             # the harness gives every build P+'s rules)
             "hazardStages": [0x1F]}
+    if "hazards" in ppom.layout_of(mod_adapt.MOD_FOLDER or "Project+"):
+        # No hazard switch on this build (REX, vBrawl, Brawl Minus): its stages always play theirs.
+        want["hazards"] = True
+        del want["hazardStages"]
     for g in (a, b):
         _wait(lambda g=g: session_rules(g) == want, 20, f"{g.name}: the host's rules", interval=0.3)
         assert brawl_rules(g) == ((False, True) if alc else (True, False)), (g.name, brawl_rules(g))

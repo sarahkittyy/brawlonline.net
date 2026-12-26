@@ -37,7 +37,7 @@ pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
 PLUGIN = paths.plugin_path()
 ART = ROOT / "run" / "artifacts" / "game-code" / "sss-strike-hint"
 # g_sssStrikeHint.state: 1 the hint, 2 the stage select's own legend, 3 not P+ v3.2's stage select
-EXPECTED_STATE = {"vBrawl": 1, "rex_": 3}
+EXPECTED_STATE = {"vBrawl": 1, "rex_": 3, "Minusery": 3}
 
 
 def sym(c: Any, name: str) -> int:

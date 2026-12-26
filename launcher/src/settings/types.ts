@@ -35,6 +35,9 @@ export type RankedOpponentView = "full" | "nameOnly" | "blind";
  * Settings Schema
  * This is the single source of truth for all application settings
  */
+/** A UDP port the player forwarded (src-tauri/crates/common/src/manual_port.rs). */
+export type ManualPortSettings = { enabled: boolean; port: number };
+
 export interface SettingsSchema {
   // Path settings
   isoPath: string | null;
@@ -146,9 +149,18 @@ export interface SettingsSchema {
   // ForceLanIP` and `LanIP` (Config::GetChosenNetwork).
   netplayNetwork: string;
 
+  // Online: "Manual Port Forward": the UDP port the player forwarded on their router to this PC. The game uses it while
+  // it is open from the outside, and plays as with this off when it is not. Synced to Dolphin.ini `[Online]
+  // ForceNetplayPort` and `NetplayPort`.
+  manualPortForward: ManualPortSettings;
+
   // Spectating: "Close Dolphin after a spectated game ends" (docs/design/spectating.md §6.2): at a stream's end the
   // playback Dolphin holds the last frame for 5 s, then closes. Auto play overrides it.
   closeDolphinAfterSpectating: boolean;
+
+  // Spectating: "Save Spectated Games" (docs/design/spectating.md §6.1): a spectated game watched to its end is copied
+  // to <Root Replay Folder>/Spectated.
+  saveSpectatedGames: boolean;
 
   // "Input Display" (common/input_display.ts, card 775): the player's controller drawn over the
   // game, where the preview put it. Synced to Dolphin.ini `[Online] InputDisplay*` (netplay and

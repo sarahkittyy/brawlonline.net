@@ -223,6 +223,40 @@ describe("GameChipsView", () => {
     expect(onDownload).toHaveBeenCalledWith(rex);
   });
 
+  it("downloads a game from its button in Customize, which is not a click on its row", () => {
+    const onDownload = vi.fn();
+    const onToggleLine = vi.fn();
+    const cobalt = item("catalog:cobalt-x", "Cobalt X", { inGame: 2 });
+    const rplus = item("catalog:rplus", "R+", { inGame: 9 });
+    const { getByTestId, queryByTestId } = view({
+      rest: [
+        { item: cobalt, label: "Cobalt X" },
+        { item: rplus, label: "R+" },
+      ],
+      downloads: {
+        "catalog:rex": { kind: "needed", bytes: null },
+        "catalog:cobalt-x": { kind: "running", fill: 0.42 },
+        "catalog:rplus": { kind: "queued" },
+      },
+      onDownload,
+      onToggleLine,
+    });
+    fireEvent.click(getByTestId("game-chips-more"));
+    const button = getByTestId("customize-download-catalog:rex");
+    fireEvent.keyDown(button, { key: "Enter" });
+    fireEvent.click(button);
+    expect(onDownload).toHaveBeenCalledTimes(1);
+    expect(onDownload).toHaveBeenCalledWith(rex);
+    expect(onToggleLine).not.toHaveBeenCalled();
+    // One on its way has how far it is, and no button.
+    expect(getByTestId("customize-catalog:cobalt-x").textContent).toBe("Cobalt X42%");
+    expect(queryByTestId("customize-download-catalog:cobalt-x")).toBeNull();
+    expect(queryByTestId("customize-download-catalog:rplus")).toBeNull();
+    // The rest of the row is still its box.
+    fireEvent.click(getByTestId("customize-catalog:rex"));
+    expect(onToggleLine).toHaveBeenCalledWith(rex);
+  });
+
   it("drags a chip to another place, the click that ends the drag not ticking it", () => {
     const onReorder = vi.fn();
     const cobalt = item("catalog:cobalt-x", "Cobalt X");

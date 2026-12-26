@@ -4,6 +4,7 @@ use ppo_common::fs_stat::PathStat as _;
 use crate::types::{AccountData, AppSettings, PlayProjectPlusWith, SettingsSchema};
 use ppo_common::input_delay::INPUT_DELAY_NORMAL;
 use ppo_common::input_display::DEFAULT_INPUT_DISPLAY;
+use ppo_common::manual_port::DEFAULT_MANUAL_PORT;
 use ppo_common::product::{LEGACY_PRODUCT_NAMES, PRODUCT_NAME};
 use ppo_common::quick_chat::DEFAULT_QUICK_CHAT;
 use ppo_core::{AppInfo, Platform, Scope};
@@ -78,7 +79,9 @@ pub fn default_app_settings_at(root_slp_path: String) -> AppSettings {
             ranked_opponent: "full".to_string(),
             enable_stream_games: true,
             netplay_network: String::new(),
+            manual_port_forward: DEFAULT_MANUAL_PORT,
             close_dolphin_after_spectating: true,
+            save_spectated_games: true,
             input_display: DEFAULT_INPUT_DISPLAY,
             clip_on_lrz: true,
             clip_hotkeys: Vec::new(),

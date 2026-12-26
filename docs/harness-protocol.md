@@ -212,7 +212,7 @@ The online client (`Source/Core/Core/Online/`) logs in from `user.json` and find
 | `MatchmakingHost`, `MatchmakingPort` | `mm.brawlonline.net`, `43113` | the mm server |
 | `UseDevServer` | `False` | Slippi's dev host: matchmaking on `127.0.0.1:MatchmakingPort`, accounts at `DevAccountsUrl` |
 | `AccountsUrl`, `DevAccountsUrl` | `https://brawlonline.net`, `http://127.0.0.1:8080` | for the users-rest lookup after a login |
-| `ForceNetplayPort`, `NetplayPort` | `False`, `2626` | Slippi's "Force Netplay Port"; otherwise a random port in 41000-50999 |
+| `ForceNetplayPort`, `NetplayPort` | `False`, `2626` | the launcher's "Manual Port Forward" (Slippi's "Force Netplay Port"): used if the server's packet gets through to it (docs/backend-design.md 1.4); otherwise a random port in 41000-50999 |
 | `ForceLanIP`, `LanIP` | `False`, `""` | Slippi's "Force LAN IP" |
 | `UPnP` | `True` | ask the router to forward the search's UDP port before contacting mm (not with mm on 127.0.0.1); docs/backend-design.md 1.4 |
 

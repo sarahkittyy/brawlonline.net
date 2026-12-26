@@ -87,6 +87,14 @@ mod read_netplay_codeset {
         assert!(read_netplay_codeset(&mut fat, "ComboMode+/rsbe", OFFLINE_CODESET, &f).is_err());
         fat.close().unwrap();
     }
+
+    #[test]
+    fn a_mod_with_one_codeset_plays_online_with_it() {
+        let root = Scratch::new("launch-one-codeset");
+        let image = card(root.path(), "minus.raw", &[("/Minusery/RSBE01.GCT", "minus codes")]);
+        let mut fat = FatImage::open(&image).unwrap();
+        assert_eq!(latin1(&read_netplay_codeset(&mut fat, "Minusery", NETPLAY_CODESET, &code_folders()).unwrap()), "minus codes");
+    }
 }
 
 mod netplay_gecko_config_of {

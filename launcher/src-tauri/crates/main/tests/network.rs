@@ -409,6 +409,7 @@ async fn the_check_finds_a_normal_nat_a_router_with_upnp_and_nat_pmp_and_no_nat_
         let traced = Arc::new(Mutex::new(Vec::new()));
         let traced_by = traced.clone();
         let env = NetworkEnv {
+            matchmaking: ("mm.test".to_string(), 1),
             stun_servers: [("stun-a.test".to_string(), stun1), ("stun-b.test".to_string(), stun2)],
             lookup: Arc::new(move |host| {
                 Box::pin(async move { Ok(if host == "stun-a.test" { Ipv4Addr::LOCALHOST } else { second.parse().unwrap() }) })
@@ -453,6 +454,7 @@ async fn the_check_finds_a_normal_nat_a_router_with_upnp_and_nat_pmp_and_no_nat_
 async fn the_check_says_failed_for_what_it_could_not_ask() {
     // No name resolves and the gateway's programs fail: no address, so no traceroute either.
     let env = NetworkEnv {
+        matchmaking: ("mm.test".to_string(), 1),
         stun_servers: [("stun-a.test".to_string(), 1), ("stun-b.test".to_string(), 1)],
         lookup: Arc::new(|_| Box::pin(async { Err(std::io::Error::other("ENOTFOUND")) })),
         nat_targets: NatTargets { ssdp: "127.0.0.1:9".parse().unwrap(), pmp_client_port: 0, pmp_server_port: 9 },
@@ -482,6 +484,7 @@ async fn a_port_changing_router_is_symmetric_and_more_hops_are_a_nat_above_the_r
     let stun2 = stun_server("127.0.0.2", (Ipv4Addr::new(109, 55, 79, 131), 12114)).await;
     let silent = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let env = NetworkEnv {
+        matchmaking: ("mm.test".to_string(), 1),
         stun_servers: [("a".to_string(), stun1), ("b".to_string(), stun2)],
         lookup: Arc::new(|host| Box::pin(async move { Ok(if host == "a" { Ipv4Addr::LOCALHOST } else { Ipv4Addr::new(127, 0, 0, 2) }) })),
         // A router that answers neither the search nor NAT-PMP.
@@ -526,4 +529,41 @@ fn the_pcs_addresses_are_what_node_lists() {
         }
     }
     ppo_common::assert_json_eq!(serde_json::json!(ours), serde_json::json!(expected));
+}
+
+/// A stand-in for mm's side of the port check: `probes` whether its packet gets through.
+async fn port_check_server(answers: bool, probes: bool) -> u16 {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let port = socket.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let mut buf = [0u8; 256];
+        while let Ok((n, from)) = socket.recv_from(&mut buf).await {
+            assert_eq!((n, &buf[..5]), (128, &b"BOPC\x01"[..]));
+            let forwarded = u16::from_be_bytes([buf[5], buf[6]]);
+            let token = buf[8..8 + buf[7] as usize].to_vec();
+            if probes {
+                socket.send_to(&[b"BOPC\x82", &token[..]].concat(), ("127.0.0.1", forwarded)).await.unwrap();
+            }
+            if answers {
+                socket.send_to(&[b"BOPC\x81", &token[..16]].concat(), from).await.unwrap();
+            }
+        }
+    });
+    port
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_manual_port_is_open_when_the_servers_packet_arrives() {
+    use ppo_main::port_check::{check_manual_port, ManualPortStatus::*};
+    let env = |port| NetworkEnv { matchmaking: ("127.0.0.1".to_string(), port), ..NetworkEnv::default() };
+    let free = || std::net::UdpSocket::bind("0.0.0.0:0").unwrap().local_addr().unwrap().port();
+    let (open, closed, old) =
+        (env(port_check_server(true, true).await), env(port_check_server(true, false).await), env(port_check_server(false, false).await));
+    let (a, b, c) = (free(), free(), free());
+    // (Together: the last two wait their time out.)
+    let results = tokio::join!(check_manual_port(&open, a), check_manual_port(&closed, b), check_manual_port(&old, c));
+    assert_eq!(results, (Open, Closed, Unknown));
+
+    let taken = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+    assert_eq!(check_manual_port(&open, taken.local_addr().unwrap().port()).await, InUse);
 }

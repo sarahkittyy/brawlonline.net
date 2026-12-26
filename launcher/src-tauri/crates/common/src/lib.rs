@@ -35,6 +35,7 @@ pub mod input_display;
 pub mod interface_zoom;
 pub mod items;
 pub mod launcher_update;
+pub mod manual_port;
 pub mod online_games;
 pub mod pplus_releases;
 pub mod preconditions;

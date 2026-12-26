@@ -592,6 +592,8 @@ impl ModsManager {
             }
         }
         let user = self.user();
+        // The mod's one Subspace save: in the store, or beside the save the room starts from while the store has none.
+        let subspace = self.subspace_to_store(&id).await;
         let game_save = truthy_text(build, "catalogId").and_then(|cid| {
             self.state().catalog_games.as_ref().and_then(|games| games.iter().find(|g| g.id == cid).and_then(|g| g.save_dir.clone()))
         });
@@ -609,7 +611,18 @@ impl ModsManager {
             let Some(source) = source.filter(|s| !s.is_empty()) else {
                 continue;
             };
-            let Some(packed) = pack_room_save(&source, if gamecube { RoomSaveKind::Gamecube } else { RoomSaveKind::Wii }).await? else {
+            let with_subspace = match &subspace {
+                Some(bytes) if source != own && ppo_common::fs_stat::metadata(&source).is_ok_and(|m| m.is_dir()) => match crate::subspace_saves::with_subspace(&user, &source, bytes.clone()).await {
+                    Ok(dir) => Some(dir),
+                    Err(err) => {
+                        LOG.warn(format!("{name}'s room starts without the player's Subspace save: {}", err.message));
+                        None
+                    }
+                },
+                _ => None,
+            };
+            let from = with_subspace.as_ref().unwrap_or(&source);
+            let Some(packed) = pack_room_save(from, if gamecube { RoomSaveKind::Gamecube } else { RoomSaveKind::Wii }).await? else {
                 continue;
             };
             let vff = if brawl { (self.0.collect_vff)(user.clone()).await? } else { None };
@@ -637,6 +650,23 @@ impl ModsManager {
         }
         LOG.info(format!("{name}'s room starts with no save (none yet): the host's game keeps what it writes"));
         Ok(Some(HostSave { key: None, dir: None, store: true }))
+    }
+
+    /// Before a game starts on its build's store: the store's Subspace files are the mod's one save of it, as Home plays
+    /// (subspace_saves.rs). With no save in the store, that save. A failure is logged and changes nothing.
+    async fn subspace_to_store(&self, id: &str) -> Option<Vec<u8>> {
+        let build = super::typed(&self.find_build(id).ok()?);
+        let game = crate::subspace_saves::subspace_game(&build)?;
+        let user = self.user();
+        let store = save_store_dir(&user, build.hash.as_deref().filter(|h| !h.is_empty())?);
+        let nand = self.0.dolphin.netplay_nand_root().await;
+        match crate::subspace_saves::subspace_before_store(&user, &nand, &game, &store, |message| LOG.warn(message)).await {
+            Ok(save) => save,
+            Err(err) => {
+                LOG.warn(format!("Subspace: {}'s save stays as it is: {}", build.name, err.message));
+                None
+            }
+        }
     }
 
     /// "Play offline" (Other Games' right-click menu, on any game): the game alone in the netplay Dolphin, no room,
@@ -734,6 +764,10 @@ impl ModsManager {
         }
         if let Err(err) = self.seed_catalog_save(build).await {
             LOG.warn(format!("starting {}'s save from its catalog's: {err}", tpl(build.get("name"))));
+        }
+        // (A room's host did this as its save was packed; a joiner plays the host's.)
+        if offline.is_some() {
+            self.subspace_to_store(&id_of(build)).await;
         }
         // Lobbies' start saves from before (no Dolphin of this launcher runs now).
         let keep = match &room {

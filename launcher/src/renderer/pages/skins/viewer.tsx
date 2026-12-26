@@ -13,14 +13,14 @@ import styles from "./skins_page.module.css";
 /** What a pick answers when a newer one came while it waited (ppo-skins preview_service.rs). */
 const SUPERSEDED = "superseded";
 
-/** A stage to show, of the library or of a mod looked at (its `key`). */
-export type StagePreview = { sha256: string; layout: string; looked?: string };
+/** A stage of the game `build` to show, of the library or of a mod looked at (its `key`). */
+export type StagePreview = { build: string; sha256: string; layout: string; looked?: string };
 
 type Pick = SkinPreviewRequest | StagePreview;
 
 const start = (pick: Pick) =>
   "layout" in pick
-    ? window.launcher.stages.preview(pick.sha256, pick.layout, pick.looked)
+    ? window.launcher.stages.preview(pick.build, pick.sha256, pick.layout, pick.looked)
     : window.launcher.skins.preview(pick);
 
 /**

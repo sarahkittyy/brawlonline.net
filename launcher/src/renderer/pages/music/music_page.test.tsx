@@ -6,7 +6,8 @@ import { useSkinsView } from "../skins/skins_store";
 import { fixtureApi, fixtureState, HIP_SHOP } from "./fixture";
 import { MusicPage } from "./music_page";
 import { oddsForOrder, playing, songsCame, useMusic } from "./music_store";
-import { looped, playerPosition, usePlayer } from "./player";
+import { addToQueue, looped, playerPosition, playTracks, seekPlayer, stopPlayer, usePlayer } from "./player";
+import { drawTracks, trackOf } from "./queue";
 import { together } from "./stage_view";
 import { isStage, listsOf, placesOf } from "./stages";
 
@@ -19,6 +20,7 @@ beforeEach(() => {
   changes = [];
   listChanges = [];
   localStorage.clear();
+  stopPlayer();
   useMusic.setState(fresh, true);
   useSkinsView.setState(freshPage, true);
   (window as any).launcher = {
@@ -144,7 +146,7 @@ describe("the Music tab", () => {
   it("adds a song to every stage at once", async () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");
-    expect(within(screen.getByTestId("music-bulk")).queryByRole("button")).toBeNull();
+    expect(within(screen.getByTestId("music-bulk")).queryByRole("button", { name: "Add" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "All" }));
     expect(screen.getByTestId("music-ticked").textContent).toBe("3");
     fireEvent.click(bulk("Add"));
@@ -353,9 +355,9 @@ describe("the Music tab", () => {
     await waitFor(() =>
       expect(picker.getByRole("button", { name: "Molgera" }).getAttribute("aria-pressed")).toBe("true"),
     );
-    // The game's own songs are below the player's, after a line.
-    const rows = Array.from(picker.getByRole("separator").parentElement!.children, (r) => r.textContent);
-    expect(rows.slice(0, 4)).toEqual(["Hip Shop", "Molgera", "", "Battlefield (Brawl)"]);
+    // The game's own songs are below the player's, under its name.
+    const rows = Array.from(picker.getByTestId("music-game-pplus").parentElement!.children, (r) => r.textContent);
+    expect(rows.slice(0, 4)).toEqual(["Hip Shop", "Molgera", "Project+", "Battlefield (Brawl)"]);
     fireEvent.click(picker.getByRole("button", { name: "Smashville" }));
     await waitFor(() =>
       expect(picker.getByRole("button", { name: "Smashville" }).getAttribute("aria-pressed")).toBe("true"),
@@ -399,6 +401,27 @@ describe("the Music tab", () => {
     const tile = within(await screen.findByTestId("music-song-page")).getByRole("button", { name: "Smashville" });
     expect(tile.getAttribute("aria-pressed")).toBe("false");
     expect(tile.querySelector("u")).toBeTruthy();
+  });
+
+  it("offers the songs of the other games, copied among the player's own", async () => {
+    await openBattlefield();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const game = await screen.findByTestId("music-game-cobalt-x");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("button", { name: "Play: Menu 1" })).toBeTruthy();
+    expect(dialog.queryByText("Rooftop Run")).toBeNull();
+    fireEvent.click(game);
+    // Only what this game has not itself.
+    expect(dialog.getAllByRole("button", { name: /^Play:/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Play: Hip Shop",
+      "Play: Molgera",
+      "Play: Rooftop Run",
+      "Play: Sky Sanctuary",
+    ]);
+    fireEvent.click(dialog.getByRole("button", { name: "Rooftop Run" }));
+    await waitFor(() =>
+      expect(changes).toEqual([{ op: "add", lists: ["Battlefield"], key: "c:cobalt-x-Rooftop Run" }]),
+    );
   });
 
   it("a build that can't play added songs has only its stages", async () => {
@@ -496,5 +519,155 @@ describe("the Music tab", () => {
     await openBattlefield();
     fireEvent.click(within(screen.getByTestId("music-row-d:26fa")).getByRole("checkbox"));
     expect(await screen.findByText("At least one song has to play.")).toBeTruthy();
+  });
+});
+
+describe("the queue", () => {
+  const tracks = (...names: string[]) => names.map((n) => trackOf("pplus", n, n, false));
+  const titles = () => {
+    const { title, queue, past } = usePlayer.getState();
+    return [past.map((t) => t.title).join(" "), title, queue.map((t) => t.title).join(" ")];
+  };
+  const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+  /** The songs are 124 s long, with a loop from 11.5 to 121.8. */
+  const music = () => (window as any).launcher.music;
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    stopPlayer();
+    vi.useRealTimers();
+  });
+
+  it("plays each song to its loop's end, fades it out and goes on; the last one stays in its loop", async () => {
+    const volumes = vi.fn(async (_: number) => undefined);
+    Object.assign(music(), { setVolume: volumes });
+    playTracks(tracks("a", "b"));
+    await pass(121);
+    expect(titles()).toEqual(["", "a", "b"]);
+    expect(volumes).not.toHaveBeenCalled();
+    await pass(2.8);
+    expect(volumes.mock.lastCall![0]).toBeCloseTo(0.25, 1);
+    await pass(2.5);
+    expect(titles()).toEqual(["a", "b", ""]);
+    await pass(1000);
+    expect(titles()).toEqual(["a", "b", ""]);
+    expect(usePlayer.getState().state).toBe("playing");
+  });
+
+  it("goes on after a song without a loop at its end, and past one that can't be read", async () => {
+    music().play = vi.fn(async ({ key }: { key: string }) => {
+      if (key === "bad") {
+        throw new Error("This song's file is missing.");
+      }
+      return { file: "a.wav", seconds: 10, loop: null, gain: 1 };
+    });
+    playTracks(tracks("a", "bad", "c"));
+    await pass(9.5);
+    expect(titles()).toEqual(["", "a", "bad c"]);
+    await pass(1);
+    expect(titles()).toEqual(["a", "c", ""]);
+    await pass(11);
+    expect(usePlayer.getState()).toMatchObject({ title: "c", state: "paused", error: null });
+  });
+
+  it("a song that is put in the queue plays at once when none does, else after those there", async () => {
+    addToQueue(tracks("a")[0]);
+    await pass(300);
+    expect(titles()).toEqual(["", "a", ""]);
+    // (300 s are 178.2 past the loop's end, and 67.9 into its second round: 42.4 are left of it.)
+    addToQueue(tracks("b")[0]);
+    addToQueue(tracks("c")[0]);
+    await pass(40);
+    expect(titles()).toEqual(["", "a", "b c"]);
+    await pass(8);
+    expect(titles()).toEqual(["a", "b", "c"]);
+  });
+
+  it("the volume comes back when nothing is left to fade out for", async () => {
+    const volumes = vi.fn(async (_: number) => undefined);
+    Object.assign(music(), { setVolume: volumes });
+    render(<MusicPage />);
+    playTracks(tracks("a", "b"));
+    await pass(1);
+    seekPlayer(118);
+    await pass(6);
+    expect(volumes.mock.lastCall![0]).toBeLessThan(0.3);
+    fireEvent.click(screen.getByRole("button", { name: "Queue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(volumes.mock.lastCall![0]).toBe(0.5);
+    await pass(10);
+    expect(titles()).toEqual(["", "a", ""]);
+  });
+
+  it("skips to a song of the list, takes one out, and goes back", async () => {
+    render(<MusicPage />);
+    playTracks(tracks("a", "b", "c", "d"));
+    await pass(5);
+    fireEvent.click(screen.getByRole("button", { name: "Queue" }));
+    const list = within(screen.getByTestId("music-queue"));
+    fireEvent.click(list.getByRole("button", { name: "Remove: d" }));
+    fireEvent.click(list.getByRole("button", { name: "c" }));
+    await pass(5);
+    expect(titles()).toEqual(["a b", "c", ""]);
+    const previous = screen.getByLabelText("Previous");
+    // From further on, it starts again.
+    fireEvent.click(previous);
+    await pass(1);
+    expect(titles()).toEqual(["a b", "c", ""]);
+    fireEvent.click(previous);
+    await pass(1);
+    expect(titles()).toEqual(["a", "b", "c"]);
+    fireEvent.click(screen.getByLabelText("Next"));
+    await pass(1);
+    expect(titles()).toEqual(["a b", "c", ""]);
+  });
+
+  it("draws a song that can play for every stage, none twice", () => {
+    const state = fixtureState();
+    const places = placesOf(state, "Menu", "Waiting room").filter(isStage);
+    for (let i = 0; i < 50; i++) {
+      const drawn = drawTracks(state, places);
+      expect(new Set(drawn.map((t) => t.id)).size).toBe(places.length);
+      expect(drawn.map((t) => t.place).sort()).toEqual(places.map((p) => p.name).sort());
+      // (Final Destination has One track, and Shin Onigashima is off.)
+      expect(drawn.find((t) => t.place === "Final Destination")!.id).toBe("d:2701");
+      expect(drawn.map((t) => t.id)).not.toContain("f:Shin");
+    }
+  });
+});
+
+describe("what plays in a row", () => {
+  const queued = () => {
+    const { title, queue } = usePlayer.getState();
+    return [title, ...queue.map((t) => t.title)];
+  };
+
+  it("is a stage's songs that can play, the likeliest first", async () => {
+    await openBattlefield();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(queued()).toEqual(["Battlefield (Melee)", "Hip Shop", "Battlefield (Brawl)"]);
+    // One that is off can be put after them.
+    fireEvent.click(screen.getByRole("button", { name: "More: Shin Onigashima" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add to queue" }));
+    expect(queued()).toHaveLength(4);
+  });
+
+  it("is a song of every stage, or of the ticked ones", async () => {
+    render(<MusicPage />);
+    await screen.findByTestId("music-stage-1");
+    fireEvent.click(screen.getByRole("button", { name: "Shuffle" }));
+    expect(queued()).toHaveLength(3);
+    fireEvent.click(within(screen.getByTestId("music-stage-2")).getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Shuffle" }));
+    expect(queued()).toEqual(["Final Destination (Melee)"]);
+    expect(usePlayer.getState().now?.place).toBe("Final Destination");
+  });
+
+  it("is a playlist's songs", async () => {
+    render(<MusicPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Playlists" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Calm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(queued()).toEqual(["Hip Shop"]);
   });
 });

@@ -7,7 +7,7 @@ use ppo_skins::import::ArchiveFile;
 use serde::{Deserialize, Serialize};
 
 /// Bumped when the checks change: skins checked under older rules are checked again, and so are the published lists.
-pub const CHECK_RULES: u32 = 1;
+pub const CHECK_RULES: u32 = 2;
 
 /// The largest file of a mod that is downloaded or imported, and all a mod's stages may be, unpacked.
 pub const MAX_DOWNLOAD: u64 = 192 << 20;
@@ -152,7 +152,8 @@ pub fn check(stock: &Stock, path: &str, bytes: &[u8]) -> Option<Checks> {
     let named = named_layout(stock, &name);
     let mut out = Checks::default();
     let mut near: Vec<(&Layout, f32)> = Vec::new();
-    for l in &stock.layouts {
+    // (On code that isn't proven a skin is as its maker made it: offline.)
+    for l in stock.layouts.iter().filter(|l| l.proven) {
         match over(&skin, stock, l) {
             Ok(m) => near.push((l, m.distance)),
             // (Why it doesn't fit where it is meant to, or where it nearly does.)

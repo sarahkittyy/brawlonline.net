@@ -3,6 +3,7 @@
 
 #include "VideoCommon/ShaderCache.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -491,16 +492,61 @@ static void SerializePipelineUid(const UidType& uid, SerializedUidType& serializ
   serialized_uid.blending_state_bits = uid.blending_state.hex;
 }
 
-template <typename UidType, typename SerializedUidType>
-static void UnserializePipelineUid(const SerializedUidType& uid, UidType& real_uid)
+// Whether a vertex declaration read from disk is one a vertex loader can make. The backends index
+// their format tables by its types and component counts, so a damaged one crashes Dolphin, at every
+// boot until the file is deleted (bug report #1046).
+static bool IsValidVertexDeclaration(const PortableVertexDeclaration& decl)
 {
-  real_uid.vertex_format = VertexLoaderManager::GetOrCreateMatchingFormat(uid.vertex_decl);
+  const auto valid = [&decl](const AttributeFormat& attribute) {
+    // Read as bytes: a damaged bool may hold anything.
+    u8 enable;
+    u8 integer;
+    std::memcpy(&enable, &attribute.enable, sizeof(enable));
+    std::memcpy(&integer, &attribute.integer, sizeof(integer));
+    if (enable > 1 || integer > 1)
+      return false;
+    if (enable == 0)
+      return true;
+    return attribute.type >= ComponentFormat::UByte &&
+           attribute.type <= ComponentFormat::InvalidFloat7 && attribute.components >= 1 &&
+           attribute.components <= 4 && attribute.offset >= 0 && attribute.offset < decl.stride;
+  };
+  // Every vertex has a position. A record of zeros has none.
+  return valid(decl.position) && decl.position.enable && std::ranges::all_of(decl.normals, valid) &&
+         std::ranges::all_of(decl.colors, valid) && std::ranges::all_of(decl.texcoords, valid) &&
+         valid(decl.posmtx);
+}
+
+// Whether the shader generators can be given the UIDs: they index arrays of 8 by the number of
+// texture coordinates, which is stored in 4 bits.
+static bool HasValidShaderUids(const GXPipelineUid& uid)
+{
+  return uid.vs_uid.GetUidData()->numTexGens <= 8 && uid.gs_uid.GetUidData()->numTexGens <= 8 &&
+         uid.ps_uid.GetUidData()->genMode_numtexgens <= 8;
+}
+
+static bool HasValidShaderUids(const GXUberPipelineUid& uid)
+{
+  return uid.vs_uid.GetUidData()->num_texgens <= 8 && uid.gs_uid.GetUidData()->numTexGens <= 8 &&
+         uid.ps_uid.GetUidData()->num_texgens <= 8;
+}
+
+// False if the record is damaged: real_uid is then not to be used.
+template <typename UidType, typename SerializedUidType>
+[[nodiscard]] static bool UnserializePipelineUid(const SerializedUidType& uid, UidType& real_uid)
+{
+  // Copied out of the packed record, whose members may be unaligned.
+  const PortableVertexDeclaration vertex_decl = uid.vertex_decl;
   real_uid.vs_uid = uid.vs_uid;
   real_uid.gs_uid = uid.gs_uid;
   real_uid.ps_uid = uid.ps_uid;
+  if (!IsValidVertexDeclaration(vertex_decl) || !HasValidShaderUids(real_uid))
+    return false;
+  real_uid.vertex_format = VertexLoaderManager::GetOrCreateMatchingFormat(vertex_decl);
   real_uid.rasterization_state.hex = uid.rasterization_state_bits;
   real_uid.depth_state.hex = uid.depth_state_bits;
   real_uid.blending_state.hex = uid.blending_state_bits;
+  return true;
 }
 
 // The id this boot's shader caches were named by before SConfig::GetShaderCacheGameID, when that
@@ -670,7 +716,8 @@ void ShaderCache::LoadPipelineCache(T& cache, Common::LinearDiskCache<DiskKeyTyp
         return false;
 
       KeyType real_uid;
-      UnserializePipelineUid(key, real_uid);
+      if (!UnserializePipelineUid(key, real_uid))
+        return false;
 
       // Skip those which are already compiled.
       if (failed || cache.contains(real_uid))
@@ -1303,6 +1350,7 @@ void ShaderCache::LoadPipelineUIDCache()
     u32 existing_magic;
     u32 existing_version;
     bool uid_file_valid = false;
+    size_t damaged = 0;
     if (m_gx_pipeline_uid_cache_file.ReadBytes(&existing_magic, sizeof(existing_magic)) &&
         m_gx_pipeline_uid_cache_file.ReadBytes(&existing_version, sizeof(existing_version)) &&
         existing_magic == CACHE_FILE_MAGIC && existing_version == GX_PIPELINE_UID_VERSION)
@@ -1323,7 +1371,8 @@ void ShaderCache::LoadPipelineUIDCache()
           if (m_gx_pipeline_uid_cache_file.ReadBytes(&serialized_uid, sizeof(serialized_uid)))
           {
             // This just adds the pipeline to the map, it is compiled later.
-            AddSerializedGXPipelineUID(serialized_uid);
+            if (!AddSerializedGXPipelineUID(serialized_uid))
+              ++damaged;
           }
           else
           {
@@ -1337,6 +1386,11 @@ void ShaderCache::LoadPipelineUIDCache()
       if (uid_file_valid)
         uid_file_valid = m_gx_pipeline_uid_cache_file.Seek(expected_size, File::SeekOrigin::Begin);
     }
+
+    // Damaged records stay in the file and are left out at each boot. Writing the file again without
+    // them would truncate it under another Dolphin that has it open.
+    if (damaged != 0)
+      WARN_LOG_FMT(VIDEO, "Left out {} damaged pipeline UIDs of {}", damaged, filename);
 
     // If the file is invalid, close it. We re-open and truncate it below.
     if (!uid_file_valid)
@@ -1382,8 +1436,8 @@ void ShaderCache::LoadPipelineUIDCache()
     while (old_file.ReadBytes(&serialized_uid, sizeof(serialized_uid)))
     {
       GXPipelineUid real_uid;
-      UnserializePipelineUid(serialized_uid, real_uid);
-      if (m_gx_pipeline_cache.contains(real_uid))
+      if (!UnserializePipelineUid(serialized_uid, real_uid) ||
+          m_gx_pipeline_cache.contains(real_uid))
         continue;
       m_gx_pipeline_cache[real_uid].second = false;
       AppendGXPipelineUID(real_uid);
@@ -1403,18 +1457,20 @@ void ShaderCache::ClosePipelineUIDCache()
   m_gx_pipeline_uid_cache_file.Close();
 }
 
-void ShaderCache::AddSerializedGXPipelineUID(const SerializedGXPipelineUid& uid)
+bool ShaderCache::AddSerializedGXPipelineUID(const SerializedGXPipelineUid& uid)
 {
   GXPipelineUid real_uid;
-  UnserializePipelineUid(uid, real_uid);
+  if (!UnserializePipelineUid(uid, real_uid))
+    return false;
 
   auto iter = m_gx_pipeline_cache.find(real_uid);
   if (iter != m_gx_pipeline_cache.end())
-    return;
+    return true;
 
   // Flag it as empty with a null pipeline object, for later compilation.
   auto& entry = m_gx_pipeline_cache[real_uid];
   entry.second = false;
+  return true;
 }
 
 void ShaderCache::AppendGXPipelineUID(const GXPipelineUid& config)
@@ -1424,7 +1480,11 @@ void ShaderCache::AppendGXPipelineUID(const GXPipelineUid& config)
 
   SerializedGXPipelineUid disk_uid;
   SerializePipelineUid(config, disk_uid);
-  if (!m_gx_pipeline_uid_cache_file.WriteBytes(&disk_uid, sizeof(disk_uid)))
+  // Flushed record by record: two Dolphins may have the file open (every Brawl build shares it),
+  // each writing at its own position. Whole records over each other leave whole records; the
+  // stdio buffer's blocks end in the middle of one, and left halves of two different ones.
+  if (!m_gx_pipeline_uid_cache_file.WriteBytes(&disk_uid, sizeof(disk_uid)) ||
+      !m_gx_pipeline_uid_cache_file.Flush())
   {
     WARN_LOG_FMT(VIDEO, "Writing pipeline UID to cache failed, closing file.");
     m_gx_pipeline_uid_cache_file.Close();

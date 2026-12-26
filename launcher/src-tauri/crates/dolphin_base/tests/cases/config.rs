@@ -266,6 +266,29 @@ async fn leaves_a_force_lan_ip_set_by_hand_no_prefix_alone_on_automatic() {
     assert!(text.contains("LanIP = 192.168.5.5"));
 }
 
+// online settings: manual port forward
+
+#[tokio::test]
+async fn writes_the_manual_port_and_undoes_only_its_own() {
+    let f = fixture();
+    let manual = |enabled, port| PartialSyncedDolphinSettings {
+        manual_port_forward: Some(ppo_common::manual_port::ManualPortSettings { enabled, port }),
+        ..Default::default()
+    };
+    write(&f.ini_path, "[Online]\nForceNetplayPort = True\nNetplayPort = 2626\n");
+    let mut ini = IniFile::init(&f.ini_path).await;
+    set_online_settings(&mut ini, &manual(false, 41000)).await.unwrap();
+    assert!(read(&f.ini_path).contains("ForceNetplayPort = True"), "set by hand: left alone");
+
+    set_online_settings(&mut ini, &manual(true, 41000)).await.unwrap();
+    let text = read(&f.ini_path);
+    assert!(online_has(&text, "ForceNetplayPort = True"));
+    assert!(online_has(&text, "NetplayPort = 41000"));
+
+    set_online_settings(&mut ini, &manual(false, 41000)).await.unwrap();
+    assert!(online_has(&read(&f.ini_path), "ForceNetplayPort = False"));
+}
+
 // The golden file: setOnlineSettings, addGamePath, setDefaultIso and setChatKey on many files,
 // and what getOnlineSettings and getChatKey read from them.
 

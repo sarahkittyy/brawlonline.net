@@ -36,6 +36,8 @@
 #include "BrawlOnline/Online/GameBridge.h"
 #include "BrawlOnline/Online/Rooms.h"
 #include "BrawlOnline/Online/Ipv6.h"
+#include "BrawlOnline/Online/PortCheck.h"
+#include "BrawlOnline/Online/ServerAddress.h"
 #include "BrawlOnline/Online/Timeouts.h"
 #include "BrawlOnline/Online/User.h"
 #include "BrawlOnline/Rollback/PeerData.h"
@@ -808,13 +810,18 @@ void Matchmaking::StartMatchmaking()
   // the server refuses those modes for now anyway.
 
   const UserInfo user_info = m_user->GetUserInfo();
+  // The player's own forwarded port, if it is open (Slippi's "Force Netplay Port" uses it
+  // unchecked, and cannot search at all while another program has it). Not for a pair room, whose
+  // party's search has it.
+  std::optional<u16> manual_port;
+  if (!m_search_settings.pair_room)
+    manual_port = PortCheck::OpenManualPort([this] { return m_is_mm_terminated.load(); });
+  m_manual_port = false;
   while (m_client == nullptr && retry_count < 15)
   {
-    if (Config::Get(Config::ONLINE_FORCE_NETPLAY_PORT))
-      m_host_port = static_cast<u16>(Config::Get(Config::ONLINE_NETPLAY_PORT) +
-                                     (m_search_settings.pair_room ? 1 : 0));
-    else
-      m_host_port = static_cast<u16>(41000 + (m_generator() % 10000));
+    m_manual_port = manual_port && retry_count == 0;
+    m_host_port = m_manual_port ? *manual_port :
+                                  static_cast<u16>(41000 + (m_generator() % 10000));
     INFO_LOG_FMT(NETPLAY, "[Matchmaking] Port to use: {}...", m_host_port.load());
 
     // Slippi: "We are explicitly setting the client address because we are trying to utilize our
@@ -846,7 +853,7 @@ void Matchmaking::StartMatchmaking()
   }
 
   ENetAddress addr{};
-  if (enet_address_set_host(&addr, mm_host.c_str()) != 0)
+  if (!ServerAddress::Resolve(mm_host, &addr))
   {
     // Slippi does not check this; enet_host_connect to 0.0.0.0 then fails the 10 s connect.
     m_state = State::ErrorEncountered;
@@ -860,10 +867,12 @@ void Matchmaking::StartMatchmaking()
   // router uses the mapped port for the server too (Common::UPnP::MapUdpPort). Without it, a
   // router that gives every destination its own port (2026-10-12: a player whose 50590 became
   // 42831, 46463 became 62131) reaches nobody whose router checks the sender's port. Skipped for
-  // a server on this machine (the tests), where it would only add mappings to the router.
+  // a server on this machine (the tests), where it would only add mappings to the router, and for
+  // a manually forwarded port, which a router may answer with an error or a second mapping.
   m_upnp_mapped = false;
 #ifdef USE_UPNP
-  if (Config::Get(Config::ONLINE_UPNP) && reinterpret_cast<const u8*>(&addr.host)[0] != 127)
+  if (!m_manual_port && Config::Get(Config::ONLINE_UPNP) &&
+      reinterpret_cast<const u8*>(&addr.host)[0] != 127)
     m_upnp_mapped =
         Common::UPnP::MapUdpPort(m_host_port, UPNP_WAIT, m_search_settings.pair_room ? 1 : 0);
 #endif
@@ -1033,6 +1042,10 @@ void Matchmaking::StartMatchmaking()
   if (const std::string game = GameBuild::Key(); !game.empty())
     request["game"] = picojson::value(game);
   request["ipAddressLan"] = picojson::value(lan_addr);
+  // mm gives the others this port, not the one it sees us at (a router that changes the port of
+  // everything we send made that one up for mm alone).
+  if (m_manual_port)
+    request["openPort"] = picojson::value(static_cast<double>(m_host_port.load()));
   if (!m_ipv6_token.empty())
   {
     request["ipv6Token"] = picojson::value(m_ipv6_token);
@@ -1338,11 +1351,15 @@ void Matchmaking::HandleMatchmaking()
         m_router_changed_port = !same_port;
         m_carrier_changed_port = false;
         INFO_LOG_FMT(NETPLAY, "[Matchmaking] The server sees us at {} (port {}{}{})",
-                     player.ip_address, m_host_port.load(), m_upnp_mapped ? ", UPnP-mapped" : "",
+                     player.ip_address, m_host_port.load(),
+                     m_manual_port ? ", manually forwarded" :
+                     m_upnp_mapped ? ", UPnP-mapped" :
+                                     "",
                      same_port ? "" : "; the router changed the port");
 #ifdef USE_UPNP
         m_carrier_changed_port =
-            !same_port && !m_upnp_mapped && Common::UPnP::RouterHasNoIPv4Address();
+            !same_port && !m_upnp_mapped && !m_manual_port &&
+            Common::UPnP::RouterHasNoIPv4Address();
         // The router's own internet address, if it answered UPnP. Another one than the server
         // sees means our traffic leaves through something else too (the ISP's NAT, a second
         // router, a VPN), whose ports the router's mapping does not open.
@@ -1510,6 +1527,7 @@ void Matchmaking::HandleMatchmaking()
   match.pick_from_stages = GetBool(get_resp, "pickFromStages");
   match.alternate_stages = GetBool(get_resp, "alternateStages");
   match.anyone_picks = GetBool(get_resp, "anyonePicks");
+  match.mk_ics_strikes = GetBool(get_resp, "mkIcsStrikes");
   match.items = static_cast<u32>(GetInt(get_resp, "items", 0, 0xFFFFFFFF).value_or(0));
   // The match's rules (MatchRules.h). Rules that are there but unusable refuse the match: playing
   // under other rules than the server set up is worse than not playing.
@@ -1572,8 +1590,10 @@ void Matchmaking::HandleMatchmaking()
   // mm learns of the match first and its connect leaves first: a router that shuts a pair of ports
   // when the peer's packet comes in before its own went out lost 20 of one pair's 23 room games to
   // that race (bug report #325). Not to this machine (the tests), where nothing is in the way.
+  // Not either with an open forwarded port behind a router that changes our port: the opener would
+  // shut the peers out of it (forwarded_first below).
   m_opened_ms = 0;
-  if (m_client)
+  if (m_client && !(m_manual_port && m_router_changed_port))
   {
     size_t opened = 0;
     for (const auto& r : match.remotes)
@@ -1722,6 +1742,11 @@ void Matchmaking::HandleConnecting()
   std::vector<ENetAddress> remote_addrs;
   // Our connect to these waits for their packets (PEER_FIRST_MS); servers[i] is null until then.
   std::vector<bool> held;
+  // Our forwarded port is open, but our router changes the port of what we send: a packet of ours
+  // to a peer would leave an entry in it that shuts that peer's out of the forwarded port, and
+  // reach the peer from a port it never saw. Theirs first, and ours are answers to them, from the
+  // forwarded port (as with a carrier's NAT, PEER_FIRST_MS).
+  const bool forwarded_first = m_manual_port && m_router_changed_port;
   // Tests (PPR_TEST_FAILED_CONNECTS=N): as if the last N connects with every player had failed,
   // players on this machine included.
   const char* const test_failures = std::getenv("PPR_TEST_FAILED_CONNECTS");
@@ -1742,7 +1767,7 @@ void Matchmaking::HandleConnecting()
       failures = FailedConnects(match.players[p].uid);
     const bool our_turn = self != match.players.end() && p < match.players.size() &&
                           LetsPeerSendFirst(match.match_id, *self, match.players[p], failures);
-    held.push_back((m_carrier_changed_port || our_turn) &&
+    held.push_back((m_carrier_changed_port || forwarded_first || our_turn) &&
                    (test_failures || at_internet_address(i, addr)));
     if (failures > 0)
     {
@@ -1760,6 +1785,13 @@ void Matchmaking::HandleConnecting()
         SetError(ErrorSource::Client, "Couldn't create peer.");
         return;
       }
+    }
+    else if (forwarded_first)
+    {
+      INFO_LOG_FMT(NETPLAY,
+                   "[Matchmaking] Our router changes our port, and {} was given our forwarded one: "
+                   "our connect waits up to {} ms for theirs",
+                   r.ToString(), PEER_FIRST_MS);
     }
     else if (!m_carrier_changed_port)
     {

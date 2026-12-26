@@ -2,11 +2,13 @@ import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
+import HourglassEmptyRoundedIcon from "@mui/icons-material/HourglassEmptyRounded";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import RestartAltRoundedIcon from "@mui/icons-material/RestartAltRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import ButtonBase from "@mui/material/ButtonBase";
 import Popover from "@mui/material/Popover";
+import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import React, { useRef, useState } from "react";
 
@@ -14,11 +16,13 @@ import { ShellMessages } from "@/app/shell/shell.messages";
 import { CodesMessages } from "@/pages/home/mods/codes.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
+import { ModsMessages } from "@/pages/home/mods/mods.messages";
 import { LeaderboardPageMessages } from "@/pages/leaderboard/leaderboard_page.messages";
 import { ThemeColorMessages } from "@/pages/settings/appearance_settings/theme_color/theme_color.messages";
 import { GameSettingsMessages } from "@/pages/settings/game_settings/game_settings.messages";
 
 import styles from "./customize_panel.module.css";
+import type { ChipDownload } from "./game_chips_view";
 import { useChipDrag } from "./use_chip_drag";
 
 export type CustomizeGame = {
@@ -27,8 +31,8 @@ export type CustomizeGame = {
   /** On Home's line. */
   on: boolean;
   players: number;
-  /** Not on this computer (its download mark in place of players). */
-  absent?: boolean;
+  /** Its files, where they are not here and whole: its download button, or how far it is, in place of players. */
+  download?: ChipDownload;
   /** Not shown here before ("New"). */
   isNew?: boolean;
   /** Its box can't be cleared: the one ticked chip (Home always has one). */
@@ -65,7 +69,8 @@ const SEARCH_FROM = 11;
 /**
  * Customize (docs/design/every-game.md §1.1), opened from "+N more": every game with a chip, the ones on Home's line
  * first (in its order, dragged into another), then the others by who plays them now. A box puts a game on the line or
- * takes it off; Reset to default goes back to the catalog's line; Games opens the Games page, where every other game is.
+ * takes it off; a game not here has a download button; Reset to default goes back to the catalog's line; Games opens
+ * the Games page, where every other game is.
  */
 export const CustomizePanel = ({
   at,
@@ -73,6 +78,7 @@ export const CustomizePanel = ({
   coversUrl,
   onClose,
   onToggle,
+  onDownload,
   onReorder,
   onReset,
   onOpenGames,
@@ -83,6 +89,8 @@ export const CustomizePanel = ({
   coversUrl: string | null;
   onClose: () => void;
   onToggle: (item: GameItem) => void;
+  /** Gets a game's files (its row's download button). */
+  onDownload: (item: GameItem) => void;
   /** The line's games in a new order (their keys). */
   onReorder: (keys: string[]) => void;
   onReset: () => void;
@@ -121,6 +129,43 @@ export const CustomizePanel = ({
   const topRows = top.map((k) => (byKey.get(k)?.on ? order[next++] : k)).map((k) => byKey.get(k) as CustomizeGame);
   const bottomRows = bottom.map((k) => byKey.get(k) as CustomizeGame);
 
+  /** A row's end: its download (a button, then how far it is), else who plays it. */
+  const end = (g: CustomizeGame) => {
+    switch (g.download?.kind) {
+      case "needed":
+        // Its press and click are not the row's (its drag, its box).
+        return (
+          <Tooltip title={ModsMessages.download()} placement="top" disableInteractive={true}>
+            <ButtonBase
+              className={styles.download}
+              aria-label={ModsMessages.download()}
+              data-testid={`customize-download-${g.item.key}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDownload(g.item);
+              }}
+            >
+              <DownloadRoundedIcon />
+            </ButtonBase>
+          </Tooltip>
+        );
+      case "queued":
+        return <HourglassEmptyRoundedIcon className={styles.waiting} />;
+      case "running":
+        return <span className={styles.count}>{`${Math.floor(g.download.fill * 100)}%`}</span>;
+      default:
+        return (
+          g.players > 0 && (
+            <span className={styles.count}>
+              <PersonOutlineIcon />
+              {g.players}
+            </span>
+          )
+        );
+    }
+  };
+
   const row = (g: CustomizeGame, draggable: boolean) => (
     <div
       key={g.item.key}
@@ -144,7 +189,8 @@ export const CustomizePanel = ({
         onToggle(g.item);
       }}
       onKeyDown={(e) => {
-        if ((e.key === " " || e.key === "Enter") && !g.locked) {
+        // (not the keys of its download button)
+        if (e.target === e.currentTarget && (e.key === " " || e.key === "Enter") && !g.locked) {
           e.preventDefault();
           onToggle(g.item);
         }
@@ -157,16 +203,7 @@ export const CustomizePanel = ({
         <span className={styles.label}>{g.label}</span>
         {g.isNew && <span className={styles.newTag}>{LeaderboardPageMessages.newEntry()}</span>}
       </span>
-      {g.absent ? (
-        <DownloadRoundedIcon className={styles.download} />
-      ) : (
-        g.players > 0 && (
-          <span className={styles.count}>
-            <PersonOutlineIcon />
-            {g.players}
-          </span>
-        )
-      )}
+      {end(g)}
     </div>
   );
 

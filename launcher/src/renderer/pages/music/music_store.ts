@@ -179,6 +179,10 @@ export const importSongs = async (paths: string[]): Promise<MusicSong[]> => {
   return got?.added ?? [];
 };
 
+/** Copies a song of another game among the player's own; answers that one. */
+export const takeSong = (build: string, key: string): Promise<MusicSong | null> =>
+  withSongs(() => window.launcher.music.takeSong(build, key));
+
 /**
  * Songs the page brought in, in the library by now: on the stage or in the playlist that is open (`here`: on the Music
  * tab), else shown among the player's.

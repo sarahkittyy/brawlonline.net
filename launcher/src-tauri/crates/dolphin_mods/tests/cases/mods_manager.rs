@@ -1775,6 +1775,64 @@ mod brawl_onlines_own_project_plus {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_mods_rooms_and_play_offline_play_its_one_subspace_save() {
+        // Board card: Subspace played in a private room was not in Play offline.
+        let r = Rig::new();
+        let iso = install_pplus(&r);
+        let subspace = |name: &str| crate::subspace_saves::save(&[name]);
+        let main = node_path::join(&[&r.user(), "Wii", "title", "00010000", "52534245", "data"]);
+        let template = node_path::join(&[&r.user(), "NetplaySave", "title", "00010000", "52534245", "data"]);
+        let write_subspace = |dir: &str, name: &str| {
+            for file in ppo_dolphin_mods::subspace_saves::SUBSPACE_FILES {
+                std::fs::create_dir_all(dir).unwrap();
+                std::fs::write(node_path::join(&[dir, file]), subspace(name)).unwrap();
+            }
+        };
+        write_subspace(&main, "OFFLINE");
+        write_subspace(&template, "TABOO");
+        write(&node_path::join(&[&main, "autosv0.bin"]), "my tags");
+        write(&node_path::join(&[&template, "autosv0.bin"]), "P+'s rules");
+        let vff = r.p(&["empty.vff"]);
+        write(&vff, "empty collect.vff");
+        let collect_vff: CollectVffFn = Arc::new(move |_| {
+            let vff = vff.clone();
+            async move { Ok(Some(vff)) }.boxed()
+        });
+        let m = r.manager(vec![], Opts { saves: Some((Arc::new(SaveServer::default()), collect_vff)), ..with_iso(vec![], json!(iso)) });
+        m.mods.refresh_built_in().await;
+        let pplus = || m.mods.typed_builds().into_iter().find(|b| b.built_in == Some(true) && b.built_in_game.is_none()).expect("P+ in the list");
+        wait_for(|| pplus().hash.is_some(), WAIT).await;
+        let id = pplus().id;
+        let read_in = |dir: &str, name: &str| std::fs::read(node_path::join(&[dir, name])).unwrap();
+
+        // The store has no save: P+'s own, its rules, with the player's Subspace save.
+        m.mods.host(host_opts(&id, Some("host"), None)).await.unwrap();
+        let start = s(&m.launches()[0], "start_save");
+        assert_eq!(read_in(&start, "autosv0.bin"), b"P+'s rules");
+        assert_eq!(read_in(&start, "advsv0.bin"), subspace("OFFLINE"));
+        m.close_all().await;
+
+        // What the room wrote is the save Home plays next, and the next room's.
+        let store = save_store_dir(&r.user(), &pplus().hash.unwrap());
+        let data = title_data_dir(&store, "0001000052534245").unwrap();
+        write(&node_path::join(&[&data, "autosv0.bin"]), "the room's tags");
+        write_subspace(&data, "HOSTED");
+        let stores = ppo_dolphin_mods::subspace_saves::subspace_stores(&m.mods.typed_builds(), "pplus", &r.user());
+        assert_eq!(stores, [store]);
+        ppo_dolphin_mods::subspace_saves::subspace_before_main_sync(&r.user(), &node_path::join(&[&r.user(), "Wii"]), "pplus", &stores, &|_| {}).unwrap();
+        assert_eq!(read_in(&main, "advsv0.bin"), subspace("HOSTED"));
+        assert_eq!(read_in(&main, "autosv0.bin"), b"my tags");
+        write_subspace(&main, "OFFLINE 2");
+        m.mods.host(host_opts(&id, Some("host"), None)).await.unwrap();
+        let next = m.launches()[1].clone();
+        assert_match(&next, json!({ "start_save_is_store": true }));
+        assert_eq!(read_in(&s(&next, "start_save"), "advsv0.bin"), subspace("OFFLINE 2"));
+        assert_eq!(read_in(&s(&next, "start_save"), "autosv0.bin"), b"the room's tags");
+        assert_eq!(read_in(&data, "advsv1.bin"), subspace("OFFLINE 2"));
+        m.close_all().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn makes_a_game_the_player_added_that_is_a_catalog_game_file_for_file_that_game_its_codes_kept() {
         let r = Rig::new();
         let iso = install_pplus(&r);

@@ -162,8 +162,8 @@ fn name_at(buf: &[u8], at: usize) -> Result<Vec<u8>, String> {
 /// A BRRES index group: each entry's name and where its data is.
 type Group = Vec<(Vec<u8>, usize)>;
 
-/// A texture for `new_brres`: its name, TEX0 and PLT0 (for C8).
-type NewSub = (Vec<u8>, Vec<u8>, Option<Vec<u8>>);
+/// A texture for `new_brres`: its name, TEX0 and PLT0 (for C8). (In the game's files a palette can be alone.)
+type NewSub = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
 
 fn read_group(buf: &[u8], at: usize) -> Result<Group, String> {
     let count = rd32(buf, at + 4)?;
@@ -504,12 +504,12 @@ pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
                 palette,
             } => subs.push((
                 t.name.as_bytes().to_vec(),
-                ppo_brawl_assets::formats::brres::build_tex0(
+                Some(ppo_brawl_assets::formats::brres::build_tex0(
                     gx_format::C8,
                     *width,
                     *height,
                     indices,
-                ),
+                )),
                 Some(ppo_brawl_assets::formats::brres::build_plt0(
                     palette_format::RGB5A3,
                     palette,
@@ -522,12 +522,68 @@ pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
                 data,
             } => subs.push((
                 t.name.as_bytes().to_vec(),
-                ppo_brawl_assets::formats::brres::build_tex0(*format, *width, *height, data),
+                Some(ppo_brawl_assets::formats::brres::build_tex0(*format, *width, *height, data)),
                 None,
             )),
             TextureSource::CopyOf(_) => return Err(err("a copy in a new file")),
         }
     }
+    Ok(of_subs(&subs))
+}
+
+/// The textures and palettes of a BRRES of nothing else, by name. `None`: it can't be taken apart (some share their
+/// pixels).
+fn apart(brres: &[u8]) -> Option<Vec<NewSub>> {
+    if !brres.starts_with(b"bres") {
+        return None;
+    }
+    let sub = |at: usize, tag: &[u8]| {
+        let size = usize::try_from(rd32(brres, at + 4).ok()?).ok()?;
+        let data = usize::try_from(rd32(brres, at + 0x10).ok()?).ok()?;
+        let sub = brres.get(at..at.checked_add(size)?)?;
+        (sub.starts_with(tag) && (0x40..=size).contains(&data)).then(|| sub.to_vec())
+    };
+    let mut out: Vec<NewSub> = Vec::new();
+    let mut palettes = Vec::new();
+    for (folder, at) in read_group(brres, usize::from(read_u16be(brres, 0x0C).ok()?) + 8).ok()? {
+        for (name, at) in read_group(brres, at).ok()? {
+            match folder.as_slice() {
+                TEXTURES => out.push((name, Some(sub(at, b"TEX0")?), None)),
+                PALETTES => palettes.push((name, sub(at, b"PLT0")?)),
+                _ => return None,
+            }
+        }
+    }
+    for (name, palette) in palettes {
+        match out.iter_mut().find(|(n, _, own)| *n == name && own.is_none()) {
+            Some(with) => with.2 = Some(palette),
+            None => out.push((name, None, Some(palette))),
+        }
+    }
+    Some(out)
+}
+
+/// The textures (and palettes) of `brres` that [`only`] can take out of it, with at most how many bytes each is there.
+pub fn sizes(brres: &[u8]) -> Option<Vec<(String, usize)>> {
+    let size = |(name, tex, pal): NewSub| {
+        let bytes: usize = [tex, pal].into_iter().flatten().map(|b| b.len().next_multiple_of(0x20)).sum();
+        (String::from_utf8_lossy(&name).into_owned(), bytes + 2 * 16 + name.len() + 8)
+    };
+    Some(apart(brres)?.into_iter().map(size).collect())
+}
+
+/// What a BRRES of textures takes besides them, at most.
+pub const AROUND: usize = 0x100;
+
+/// `brres` with only the textures and palettes that `is_kept`.
+pub fn only(brres: &[u8], is_kept: impl Fn(&str) -> bool) -> Option<Vec<u8>> {
+    let mut subs = apart(brres)?;
+    subs.retain(|(name, ..)| is_kept(&String::from_utf8_lossy(name)));
+    Some(of_subs(&subs))
+}
+
+fn of_subs(subs: &[NewSub]) -> Vec<u8> {
+    let with_tex = subs.iter().filter(|s| s.1.is_some()).count();
     let with_pal = subs.iter().filter(|s| s.2.is_some()).count();
     let folders: Vec<&[u8]> = if with_pal > 0 {
         vec![TEXTURES, PALETTES]
@@ -536,8 +592,8 @@ pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
     };
     let root_group = 0x18usize;
     let tex_group = root_group + group_size(folders.len());
-    let pal_group = tex_group + group_size(subs.len());
-    let mut at = (pal_group
+    let pal_group = tex_group + group_size(with_tex);
+    let start = (pal_group
         + if with_pal > 0 {
             group_size(with_pal)
         } else {
@@ -545,20 +601,17 @@ pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
         })
     .div_ceil(0x20)
         * 0x20;
-    let mut out = vec![0u8; at];
+    let mut out = vec![0u8; start];
     let mut placed = Vec::new();
-    for (_, tex, pal) in &subs {
-        let t = at;
-        out.extend_from_slice(tex);
-        out.resize(out.len().div_ceil(0x20) * 0x20, 0);
-        let p = pal.as_ref().map(|pal| {
-            let p = out.len();
-            out.extend_from_slice(pal);
-            out.resize(out.len().div_ceil(0x20) * 0x20, 0);
-            p
-        });
-        at = out.len();
-        placed.push((t, p));
+    for (_, tex, pal) in subs {
+        placed.push([tex, pal].map(|file| {
+            file.as_ref().map(|file| {
+                let at = out.len();
+                out.extend_from_slice(file);
+                out.resize(out.len().div_ceil(0x20) * 0x20, 0);
+                at
+            })
+        }));
     }
     let name_at = |out: &mut Vec<u8>, name: &[u8]| -> usize {
         out.resize(out.len().div_ceil(4) * 4, 0);
@@ -573,14 +626,13 @@ pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
     out.resize(out.len().div_ceil(4) * 4, 0);
     let mut tex_entries = Vec::new();
     let mut pal_entries = Vec::new();
-    for (i, (t, p)) in placed.iter().enumerate() {
-        put_i32be(&mut out, -(*t as i32), t + 0x0C);
-        put_i32be(&mut out, sub_names[i] as i32 - *t as i32, t + 0x14);
-        tex_entries.push((subs[i].0.clone(), sub_names[i], *t));
-        if let Some(p) = p {
-            put_i32be(&mut out, -(*p as i32), p + 0x0C);
-            put_i32be(&mut out, sub_names[i] as i32 - *p as i32, p + 0x14);
-            pal_entries.push((subs[i].0.clone(), sub_names[i], *p));
+    for (i, files) in placed.iter().enumerate() {
+        for (at, entries) in files.iter().zip([&mut tex_entries, &mut pal_entries]) {
+            if let Some(at) = at {
+                put_i32be(&mut out, -(*at as i32), at + 0x0C);
+                put_i32be(&mut out, sub_names[i] as i32 - *at as i32, at + 0x14);
+                entries.push((subs[i].0.clone(), sub_names[i], *at));
+            }
         }
     }
     write_group(&mut out, tex_group, &tex_entries);
@@ -606,11 +658,11 @@ pub fn new_brres(textures: &[NewTexture]) -> Result<Vec<u8>, String> {
         (if with_pal > 0 {
             pal_group + group_size(with_pal)
         } else {
-            tex_group + group_size(subs.len())
+            tex_group + group_size(with_tex)
         } - 0x10) as u32,
         0x14,
     );
-    Ok(out)
+    out
 }
 
 fn to_rgb5a3(c: [u8; 4]) -> u16 {
@@ -867,6 +919,28 @@ mod tests {
         )
         .unwrap();
         assert_eq!(&img.rgba[..4], &[255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_files_textures_are_cut_to_some() {
+        let (tex, pal) = (|v: u8| build_tex0(gx_format::C8, 8, 4, &[v; 32]), |v: u16| build_plt0(2, &[v; 4]));
+        let plain = build_tex0(gx_format::I8, 8, 4, &[9; 32]);
+        let file = ppo_brawl_assets::formats::brres::build_brres(&[("a", tex(1)), ("b", tex(2)), ("c", plain)], &[("a", pal(3)), ("b", pal(4)), ("d", pal(5))]);
+        let all = sizes(&file).unwrap();
+        assert_eq!(all.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["a", "b", "c", "d"]);
+        for kept in [&["b"][..], &["c"], &["b", "c"], &["c", "d"], &[]] {
+            let out = only(&file, |n| kept.contains(&n)).unwrap();
+            for (n, pixel, colour) in [("a", Some(1u8), Some([0, 3])), ("b", Some(2), Some([0, 4])), ("c", Some(9), None), ("d", None, Some([0, 5]))] {
+                let there = |folder: &str, len: usize| game_data(&out, folder, n, len).map(|d| d.1);
+                let is_kept = kept.contains(&n);
+                assert_eq!(there("Textures(NW4R)", 32), pixel.filter(|_| is_kept).map(|p| vec![p; 32]), "{n} of {kept:?}");
+                assert_eq!(there("Palettes(NW4R)", 2), colour.filter(|_| is_kept).map(|c| c.to_vec()), "{n} of {kept:?}");
+            }
+            assert!(out.len() <= AROUND + all.iter().filter(|(n, _)| kept.contains(&n.as_str())).map(|(_, s)| s).sum::<usize>());
+        }
+        // One whose pixels are another's can't be.
+        let copy = NewTexture { name: "d".into(), source: TextureSource::CopyOf("a".into()) };
+        assert_eq!((sizes(&add_textures(&file, &[copy]).unwrap()), sizes(b"bres")), (None, None));
     }
 
     #[test]

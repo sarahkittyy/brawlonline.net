@@ -30,6 +30,7 @@ export const WIDE = skin(3, "Wide Battlefield", {
 export const LOST = skin(4, "Lost", { fits: [], findings: ["otherLayout"] });
 
 export const fixtureLibrary = (): StageLibrary => ({
+  build: "pplus",
   layouts: [
     { id: "Battlefield", stage: 1, keys: [""], name: "" },
     { id: "Battlefield_L_BF_Melee", stage: 1, keys: ["L"], name: "BF Melee" },
@@ -62,10 +63,10 @@ export const listed = (n: number, over: Partial<ListingItem> = {}): ListingItem 
 
 /** The tab's API over `library`, which it changes. */
 export const fixtureApi = (library: StageLibrary, listing = Array.from({ length: 12 }, (_, i) => listed(i))) => {
-  const now = () => structuredClone(library);
+  const now = (build = library.build) => ({ ...structuredClone(library), build });
   const api: StagesApi = {
-    library: async () => now(),
-    turn: async (sha256, on, layout) => {
+    library: async (build) => now(build),
+    turn: async (build, sha256, on, layout) => {
       const of = library.skins.find((s) => s.sha256 === sha256)!;
       const where = layout ? [layout] : on ? [layoutsFor(of)[0]] : Object.keys(library.on);
       where.forEach((id) => {
@@ -75,29 +76,33 @@ export const fixtureApi = (library: StageLibrary, listing = Array.from({ length:
           delete library.on[id];
         }
       });
-      return now();
+      return now(build);
     },
-    remove: async (sha256) => {
+    remove: async (build, sha256) => {
       library.skins = library.skins.filter((s) => s.sha256 !== sha256);
       library.on = Object.fromEntries(Object.entries(library.on).filter(([, s]) => s !== sha256));
-      return now();
+      return now(build);
     },
-    listing: async () => ({ items: listing, more: false, checked: true }),
-    listingItem: async (id) => listing.find((i) => i.id === id) ?? listing[0],
-    look: async (item) => ({
+    listing: async (build) => ({
+      items: listing.map((i): ListingItem => (build === "pplus" ? i : { ...i, checked: null })),
+      more: false,
+      checked: build === "pplus",
+    }),
+    listingItem: async (_build, id) => listing.find((i) => i.id === id) ?? listing[0],
+    look: async (_build, item) => ({
       key: "x",
       added: [MELEE, { ...WIDE, name: `${item.name} (Wide)` }],
       refused: [{ ...LOST, name: `${item.name} (Lost)` }],
       layouts: library.layouts,
     }),
-    install: async (item, shas) => {
+    install: async (build, item, shas) => {
       const source = { kind: "gamebanana", modId: Number(item.id), fileId: 1, page: item.page } as const;
       const added = [skin(50, item.name, { fits: ["FinalDestination"] })]
         .filter((s) => !shas || shas.includes(s.sha256))
         .map((s) => ({ ...s, source }));
       library.skins.push(...added);
       added.forEach((s) => (library.on[s.checks.fits[0]] ??= s.sha256));
-      return { added, refused: [], library: now() };
+      return { added, refused: [], library: now(build) };
     },
     cancel: async () => undefined,
     preview: async () => ({ ok: false, error: "none" }),

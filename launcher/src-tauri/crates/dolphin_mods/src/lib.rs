@@ -42,6 +42,8 @@ pub mod sd_listing;
 pub mod search_room;
 pub mod setup;
 pub mod stage_substages;
+pub mod subspace_saves;
+pub mod syringe_boot;
 pub mod target_stages;
 pub mod template_saves;
 pub mod types;

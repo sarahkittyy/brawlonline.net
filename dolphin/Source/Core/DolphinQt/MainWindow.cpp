@@ -1423,7 +1423,12 @@ void MainWindow::OnStopComplete()
   {
     if (m_assembler_widget->ApplicationCloseRequest())
     {
+      // Nothing boots any more: a game started here ran into the controllers' shutdown and crashed
+      // ("invalid vector subscript", bug report #1031: a lobby's Dolphin, its game waiting for the
+      // room's start, that the launcher asked to close).
+      m_pending_boot.reset();
       QGuiApplication::exit(0);
+      return;
     }
     else
     {
@@ -1431,8 +1436,9 @@ void MainWindow::OnStopComplete()
     }
   }
 
-  // If the current emulation prevented the booting of another, do that now
-  if (m_pending_boot != nullptr)
+  // If the current emulation prevented the booting of another, do that now. (A room's game that
+  // waits for its start boots when the room says so.)
+  if (m_pending_boot != nullptr && !m_mods_boot_waits)
   {
     StartGame(std::move(m_pending_boot));
     m_pending_boot.reset();

@@ -32,7 +32,8 @@ import { ShellMessages } from "@/app/shell/shell.messages";
 import { CharacterNameTooltip } from "@/components/character_name_tooltip";
 import { Flag } from "@/components/flag/flag";
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
-import { RowTooltip } from "@/components/row_tooltip";
+import { RankBadge } from "@/components/rank_badge/rank_badge";
+import { OWN_TOOLTIP, RowTooltip } from "@/components/row_tooltip";
 import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { useRowsShown } from "@/lib/hooks/use_rows_shown";
@@ -768,6 +769,15 @@ const LiveFlag = ({ player }: { player: LivePlayer }) =>
     <Flag code={player.country} height={12} title={countryName(player.country)} className={styles.flag} />
   ) : null;
 
+/** A live player's rank in the game's ladder, before their character (bug report #1044); nothing while placing or
+ * unranked. */
+const LiveRankBadge = ({ player }: { player: LivePlayer }) =>
+  player.rank ? (
+    <span className={styles.rank} data-testid="live-rank" {...OWN_TOOLTIP}>
+      <RankBadge rank={player.rank} size="inline" />
+    </span>
+  ) : null;
+
 /**
  * Who plays, in one of three shapes only (Sarah's board): all on one line; the first side on one line and "vs" with
  * the second side on the next; or, when a side doesn't fit on a line, each player on a line of their own ("vs" before
@@ -776,7 +786,9 @@ const LiveFlag = ({ player }: { player: LivePlayer }) =>
 const SidesCell = ({ sides, game }: { sides: LivePlayer[][]; game: LiveGameEntry }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [stacked, setStacked] = useState(false);
-  const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}:${p.country}`).join("&")).join("|");
+  const who = sides
+    .map((side) => side.map((p) => `${p.uid}:${p.displayName}:${p.country}:${!!p.rank}`).join("&"))
+    .join("|");
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) {
@@ -803,12 +815,13 @@ const SidesCell = ({ sides, game }: { sides: LivePlayer[][]; game: LiveGameEntry
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [who]);
   return (
-    <div ref={ref} className={styles.players} data-stacked={stacked ? "" : undefined}>
+    <div ref={ref} className={styles.players} data-testid="live-players" data-stacked={stacked ? "" : undefined}>
       {sides.map((side, i) => (
         <span key={i} className={styles.side}>
           {side.map((p, j) => (
             <span key={p.uid} className={styles.player}>
               {i > 0 && j === 0 && <span className={styles.vs}>{Messages.vs()}</span>}
+              <LiveRankBadge player={p} />
               <LiveStock player={p} game={game} className={styles.stock} size={20} />
               <LiveFlag player={p} />
               <LivePlayerName player={p} />
@@ -933,9 +946,9 @@ export function pickFeatured(games: readonly LiveGameEntry[], uid?: string): Liv
 
 /**
  * The game above the list (docs/design/launcher-redesign.md §7): its stage, the clock, mode, game and score and the
- * players watching, then each side as [character] [name] vs [name] [character], and Watch. When the players wrap onto
- * more lines, every side reads [character] [name] (Sarah's board): mirrored only while all are on one line. Beside the
- * Twitch row's cards it is a card too (`card`), with the same facts.
+ * players watching, then each side as [rank] [character] [name] vs [name] [character] [rank], and Watch. When the players
+ * wrap onto more lines, every side reads [rank] [character] [name] (Sarah's board): mirrored only while all are on one
+ * line. Beside the Twitch row's cards it is a card too (`card`), with the same facts.
  */
 const FeaturedGame = ({
   game,
@@ -963,7 +976,7 @@ const FeaturedGame = ({
   const onPointerDown = drag ? (e: React.PointerEvent<HTMLElement>) => drag.onPointerDown(e, game) : undefined;
   const playersRef = useRef<HTMLDivElement>(null);
   const [wrapped, setWrapped] = useState(false);
-  const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}`).join("&")).join("|");
+  const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}:${!!p.rank}`).join("&")).join("|");
   useLayoutEffect(() => {
     const el = playersRef.current;
     if (!el) {
@@ -987,6 +1000,7 @@ const FeaturedGame = ({
   }, [who]);
   const person = (p: LivePlayer, mirrored: boolean) => {
     const parts = [
+      <LiveRankBadge key="rank" player={p} />,
       <LiveStock key="stock" player={p} game={game} className={styles.featuredStock} size={28} />,
       <LiveFlag key="flag" player={p} />,
       <LivePlayerName key="name" player={p} />,

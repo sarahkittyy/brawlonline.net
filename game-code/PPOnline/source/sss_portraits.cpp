@@ -645,7 +645,7 @@ namespace SssPortraits {
     // Where a badge goes on its card (centre x, y and height, card units): 40 of 480 lines tall at
     // P+'s card scale (0.92), over the pencil (measured on screenshots of each build).
     static const float PPLUS_BADGE_AT[3] = {-6.2f, -8.1f, 4.65f};
-    static const float COBALT_BADGE_AT[3] = {6.0f, -6.4f, 4.65f};
+    static const float BRAWL_BADGE_AT[3] = {6.0f, -6.4f, 4.65f};
     static const u8 BADGE_PRIORITY = 0x16;   // over every part of the cards (Cchareff4's 0x15 the last)
     static u8 s_hiddenNames = 0;
     static u8* s_badgeObj = NULL;          // our model, its draws the badges' (off the screen)
@@ -763,6 +763,7 @@ namespace SssPortraits {
     }
 
     static const u32 SLICE = 0x10000;   // compressed bytes decompressed per frame
+    static const u32 CSS_FRONT = 0x480000;   // of a CSS file too big to unpack whole (the portraits need the rest)
 
     void tick()
     {
@@ -820,6 +821,13 @@ namespace SssPortraits {
             } else {
                 s_cssSize = CX_SIZE(s_cssRead.buf);
                 s_css = s_cssSize > 0x40 && s_cssSize < 0x800000 ? (u8*)HEAP_ALLOC(HEAP_FIGHTER3, s_cssSize + 0x20) : NULL;
+                // Too big for the heap (0x553400): its front, which has the cards' brres. Brawl
+                // Minus's file is 5.6 MB unpacked, 10 KB over, and its cards end at 4.3 MB.
+                bool front = !s_css && s_cssSize > CSS_FRONT && s_cssSize < 0x800000;
+                if (front) {
+                    s_cssSize = CSS_FRONT;
+                    s_css = (u8*)HEAP_ALLOC(HEAP_FIGHTER3, CSS_FRONT + 0x20);
+                }
                 if (!s_css) {
                     g_sssPortraits.failed++;
                     freeBuf(s_cssRead.buf);
@@ -827,6 +835,7 @@ namespace SssPortraits {
                     return;
                 }
                 CX_INIT_LZ(s_ctx, s_css);
+                if (front) *(s32*)(s_ctx + 8) = CSS_FRONT;   // forceDestCount: unpack this much, then done
                 s_cssDone = 0;
             }
             g_sssPortraits.state = 2;
@@ -892,9 +901,9 @@ namespace SssPortraits {
             }
             g_sssPortraits.scale = g_sssCards[4];
             // The badges over the plate's pencil: at its left end on P+'s card, its right end on
-            // Cobalt's (whose left end has the controller's icon; of the builds with Ranked, Cobalt
-            // alone has BrawlEx's 0x80 slots, as room_bar.cpp tells it).
-            memcpy(g_sssPortraits.badgeAt, Build::slotCount() == 0x80 ? COBALT_BADGE_AT : PPLUS_BADGE_AT,
+            // Brawl's own (Cobalt, Brawl Minus: layout.cardPlates' plate ends left of the pencil,
+            // narrower than P+'s 6.0), whose left end has the controller's icon.
+            memcpy(g_sssPortraits.badgeAt, g_cardPlates[2] < 5.9f ? BRAWL_BADGE_AT : PPLUS_BADGE_AT,
                    sizeof(g_sssPortraits.badgeAt));
             makeCard(task, 0);
             makeCard(task, 1);

@@ -217,7 +217,7 @@ private:
   // Whether the shaders the pipeline uses are all compiled (loaded from the disk cache).
   bool HasPipelineShaders(const GXPipelineUid& uid) const;
   bool HasPipelineShaders(const GXUberPipelineUid& uid) const;
-  void AddSerializedGXPipelineUID(const SerializedGXPipelineUid& uid);
+  bool AddSerializedGXPipelineUID(const SerializedGXPipelineUid& uid);
   void AppendGXPipelineUID(const GXPipelineUid& config);
 
   // ASync Compiler Methods

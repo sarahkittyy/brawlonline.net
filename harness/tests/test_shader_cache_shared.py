@@ -109,3 +109,44 @@ def test_brawl_launchers_share_one_shader_cache(dolphin: Callable[..., DolphinIn
     shared_uids = (cache / "RSBE01.uidcache").read_bytes()
     assert len(shared_uids) >= len(uid_bytes) and shared_uids[:8] == uid_bytes[:8]
     assert re.search(r"Moved \d+ pipeline UIDs from .*?" + re.escape(NET_OLD), log)
+
+
+def _uid_record_size(uids: bytes) -> int:
+    """The size of a .uidcache's records (header 8 bytes): each starts with its vertex declaration,
+    whose position (after the stride) is always enabled floats, 2 or 3 of them."""
+    body = uids[8:]
+    for size in range(244, len(body) + 1, 4):
+        if len(body) % size == 0 and all(
+                struct.unpack_from("<I", body, o + 4)[0] == 4 and body[o + 16] == 1
+                and struct.unpack_from("<I", body, o + 8)[0] in (2, 3)
+                for o in range(0, len(body), size)):
+            return size
+    raise AssertionError("no record size fits the .uidcache")
+
+
+def test_damaged_pipeline_uids_do_not_stop_the_boot(dolphin: Callable[..., DolphinInstance],
+                                                    gpu_backend: str) -> None:
+    """Bug report #1046: a .uidcache of the right size with a damaged record in it. Its vertex
+    format had an attribute enabled with no components, which crashed Dolphin (Vulkan) while it
+    loaded the file, at every boot of every Brawl build. Such records are left out now."""
+    first, _ = _boot(dolphin, gpu_backend, "uid-cache-good", "offline", lambda c: None)
+    good = (first.user_dir / "Cache" / "RSBE01.uidcache").read_bytes()
+    size = _uid_record_size(good)
+    record = good[8:8 + size]
+
+    no_components = bytearray(record)
+    struct.pack_into("<I", no_components, 8, 0)
+    bad_type = bytearray(record)
+    struct.pack_into("<I", bad_type, 4, 0x3F800000)
+    # The end of one record after a hole: what a block missing from the file leaves.
+    half = bytes(size // 2) + record[size // 2:]
+    noise = b"\xff" * size
+    damaged = [bytes(no_components), bytes(bad_type), half, noise, bytes(size)]
+    seeded = good[:8] + b"".join(damaged) + good[8:]
+
+    second, log = _boot(dolphin, gpu_backend, "uid-cache-damaged", "offline",
+                        lambda c: (c / "RSBE01.uidcache").write_bytes(seeded))
+    assert f"Left out {len(damaged)} damaged pipeline UIDs" in log
+    after = (second.user_dir / "Cache" / "RSBE01.uidcache").read_bytes()
+    assert after[:len(seeded)] == seeded, "the good records are kept, new ones go after them"
+    assert (len(after) - 8) % size == 0

@@ -11,7 +11,9 @@ to the match.
   the room draws one of the two, by the odds in the stage's file.
 - test_a_list_too_long_leaves_the_fighters_commands_alone: more songs on Battlefield than the game has room for, as an
   older launcher let a player add (bug #1017): P+'s commands after the list are whole, and wavedashes over the edges end.
-- test_an_own_song_on_a_mod: the menu's one track on a mod of P+ (PPHARNESS_MOD_FOLDER).
+- test_only_the_owner_hears_it_on_a_mod: an Unranked game on another build (PPHARNESS_MOD_FOLDER) with one player's song.
+- test_an_own_song_on_a_mod: one song for the menu and another for a match, heard in the sound of another build
+  (PPHARNESS_MOD_FOLDER).
 
 Either engine: with PPHARNESS_RECOMP the instances PPHARNESS_RECOMP_NAMES matches (music, mus-a, musmod) are
 EmissaryRecomp's, whose sound is its own dump (WIICOMPILED_AUDIO_DUMP).
@@ -40,8 +42,9 @@ from ppharness.instance import DolphinInstance, InstanceConfig
 from ppharness.recomp import RecompInstance, game_output
 
 from test_online_game import ROOT, _boot, _both, _peer_shown, online_set, ppom  # noqa: E402
-from test_online_unranked import _backend, _search_unranked  # noqa: E402
+from test_online_unranked import _backend, _make_backend, _search_unranked  # noqa: E402
 from test_skin_online import SKIN_SOURCE, _play_setup, pick_slot, tag_path  # noqa: E402
+import mod_adapt  # noqa: E402
 import fat32  # noqa: E402  (tools/sdcard)
 import patch_sd  # noqa: E402  (tools/sdcard, on the path from test_online_game)
 
@@ -145,7 +148,7 @@ def test_an_own_song_plays_and_loops(dolphin: Callable[..., DolphinInstance], gp
     log = game_output(inst)   # (all of it: only the match's stage has the song)
     c.screenshot(str(tmp_path / "match.png"))
     inst.stop()
-    assert f"bo/{song}" in _streams(log), _streams(log)
+    assert f"bo/{song[:6]}" in _streams(log), _streams(log)
     heard = _heard(dump, a, b)
     # Each tone by itself, in order; the fighters' few sounds between them don't count.
     near = [min(TONES, key=lambda t: abs(t - hz)) for hz in heard if min(abs(t - hz) for t in TONES) <= 6]
@@ -170,7 +173,7 @@ def test_a_list_too_long_leaves_the_fighters_commands_alone(dolphin: Callable[..
     if PLUGIN.exists():
         patch_sd.patch_image(card, [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
     t = np.arange(RATE) / RATE
-    waves = [_wav(tmp_path / f"{i:02} A song with a name.wav", 0.4 * np.sin(2 * np.pi * (300 + 10 * i) * t)) for i in range(56)]
+    waves = [_wav(tmp_path / f"{i:03} A song with a name.wav", 0.4 * np.sin(2 * np.pi * (300 + 5 * i) * t)) for i in range(130)]
     setup = (user_data, inst.user_dir / "Online", "offline", ("pplus", "Project+"), card)
     got = music_setup(*setup, *(f"import:{w}" for w in waves), {"op": "add", "lists": ["Battlefield"], "key": "c:$1"})
     # As a launcher that let more on the list wrote it.
@@ -222,7 +225,7 @@ def test_a_list_too_long_leaves_the_fighters_commands_alone(dolphin: Callable[..
     print("wavedashes", seen, "longest landing", longest)
     c.screenshot(str(tmp_path / "match.png"))
     inst.stop()
-    assert whole and count > 40
+    assert whole and count > 100   # (their titles cut, bug #1037)
     assert longest < 30, seen
 
 
@@ -276,7 +279,7 @@ def test_only_the_owner_hears_it_online(backend: OnlineBackend, dolphin: Callabl
     streams = [_streams(game_output(g.inst)) for g in (a, b)]
     for g in (a, b):
         g.c.mm_cancel()
-    assert f"bo/{songs[0]}" in streams[0] and not any(s.startswith("bo/") for s in streams[1]), streams
+    assert f"bo/{songs[0][:6]}" in streams[0] and not any(s.startswith("bo/") for s in streams[1]), streams
 
 
 @pytest.mark.server
@@ -310,10 +313,78 @@ def test_the_waiting_room_plays_the_players_songs(backend: OnlineBackend, dolphi
     count = a.c.read_u32(0x8053F204)
     odds = [a.c.read_mem(0x8053F20C + 16 * i + 7, 1)[0] for i in range(count)]
     a.shot("waiting-room")
+    scene = a.scene()   # (the cancel leaves the room)
     a.c.mm_cancel()
     print("room", streams[-3:], "odds", odds)
-    assert a.scene() == "scMelee" and streams[-1] in {f"bo/{s}" for s in songs}, streams
+    assert scene == "scMelee" and streams[-1] in {f"bo/{s[:6]}" for s in songs}, streams
     assert odds == [40] * 7 + [0, 0]   # a match on Training Room has its own seven
+
+
+@pytest.fixture(scope="module")
+def two_stages(tmp_path_factory: pytest.TempPathFactory) -> Iterator[OnlineBackend]:
+    """Unranked on Battlefield and Final Destination, which every build has under one id."""
+    rules = json.loads((ROOT / "server" / "config" / "rulesets.json").read_text(encoding="utf-8"))
+    rules["unranked"]["stages"] = [1, 2]
+    path = tmp_path_factory.mktemp("rulesets") / "rulesets.json"
+    path.write_text(json.dumps(rules), encoding="utf-8")
+    be = _make_backend(rulesets_file=path)
+    try:
+        yield be
+    finally:
+        be.stop()
+
+
+def owner_and_other(be: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, tmp_path: Path,
+                    user_data: Path, own: Callable[[Path], None]) -> tuple[dict[str, Any], list[list[str]]]:
+    """An Unranked game of one whose card `own` changes (own-a) against one without (own-b): how the frames' checksums
+    compare, and the songs each opened."""
+    ua, ub = be.create_user("owna", "OWNA"), be.create_user("ownb", "OWNB")
+    cards = user_data / "skins" / "cards" / "play.json"
+    a = _boot(dolphin, "own-a", be, ua, gpu_backend, "shots", "gameplay", tmp_path, before_launch=own,
+              dolphin_ini={"Core": {"WiiSDCardList": str(cards)}})
+    b = _boot(dolphin, "own-b", be, ub, gpu_backend, "shots", "gameplay", tmp_path)
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    B.tap(b.c, 0, ["X"], release=30)   # (another costume: both have the same fighter)
+    _search_unranked(a)
+    _search_unranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    rep = online_set.play_set([a, b], games=1, mode="unranked")
+    assert rep["games"], rep
+    checks = rep["games"][0]["checksums"]
+    print("checksums", checks)
+    streams = [_streams(game_output(g.inst)) for g in (a, b)]
+    for g in (a, b):
+        g.c.mm_cancel()
+    return checks, streams
+
+
+@pytest.mark.server
+@pytest.mark.mods_only
+def test_only_the_owner_hears_it_on_a_mod(two_stages: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                          gpu_backend: str, tmp_path: Path) -> None:
+    folder, user_data = os.environ["PPHARNESS_MOD_FOLDER"], tmp_path / "launcher"
+    songs: list[str] = []
+
+    def own(d: Path) -> None:
+        got = music_setup(user_data, d / "Online", "play", (folder.lower(), folder), d / "Wii" / "sd.raw",
+                          f"import:{_tones(tmp_path / 'tones.wav')}", *_one_track("Battlefield", "Final_Destination"))
+        songs.append(f"bo/{got['songs'][0][0][:6]}")
+
+    checks, streams = owner_and_other(two_stages, dolphin, gpu_backend, tmp_path, user_data, own)
+    assert checks["mismatches"] == 0 and checks["compared"] > 300, checks
+    assert songs[0] in streams[0] and songs[0] not in streams[1], streams
+
+
+def _tones_heard(dump: Path, part: tuple[int, int], tones: list[int]) -> float:
+    """How much of the sound between two byte offsets is these tones."""
+    heard = _heard(dump, *part)
+    return sum(min(abs(t - hz) for t in tones) <= 6 for hz in heard) / max(1, len(heard))
 
 
 @pytest.mark.mods_only
@@ -321,20 +392,53 @@ def test_an_own_song_on_a_mod(dolphin: Callable[..., DolphinInstance], gpu_backe
     folder = os.environ["PPHARNESS_MOD_FOLDER"]
     user_data = tmp_path / "launcher"
     cards = user_data / "skins" / "cards" / "play.json"
-    inst = dolphin("musmod", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
-                                                   dolphin_ini={"Core": {"WiiSDCardList": str(cards)}}), client_timeout=60.0)
+    ini = {"DSP": {"DumpAudio": True, "DumpAudioSilent": True}, "Core": {"WiiSDCardList": str(cards)}}
+    inst = dolphin("musmod", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend, dolphin_ini=ini), client_timeout=60.0)
     card = inst.create() / "Wii" / "sd.raw"
     if PLUGIN.exists():
         patch_sd.patch_image(card, [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
-    got = music_setup(user_data, inst.user_dir / "Online", "play", (folder.lower(), folder), card,
-                      f"import:{_tones(tmp_path / 'tones.wav')}", *_one_track("Menu"))
+    # (One for the menu, another for the match: the second starts while the first still plays.)
+    match_tones = [hz + 55 for hz in TONES]
+    t = np.arange(RATE) / RATE
+    second = _wav(tmp_path / "match.wav", np.concatenate([0.4 * np.sin(2 * np.pi * hz * t) for hz in match_tones]))
+    music_setup(user_data, inst.user_dir / "Online", "play", (folder.lower(), folder), card,
+                f"import:{_tones(tmp_path / 'tones.wav')}", f"import:{second}", *_one_track("Menu"),
+                {"op": "one", "lists": ["Final_Destination"], "key": "c:$2"})
+    if isinstance(inst, RecompInstance):
+        inst.env["WIICOMPILED_AUDIO_DUMP"] = str(tmp_path / "audio.raw")
     inst.launch()
     inst.connect()
     c: Any = inst.client
     c.wait_state("running", timeout=120)
+
+    def sound() -> Path:
+        dumps = [tmp_path / "audio.raw"] if isinstance(inst, RecompInstance) else sorted((inst.user_dir / "Dump" / "Audio").glob("*dspdump.wav"))
+        return dumps[-1]
+
+    def listen() -> tuple[int, int]:
+        """The next 8 s of sound."""
+        a = sound().stat().st_size
+        while sound().stat().st_size < a + 8 * RATE * 4:
+            B.step(c, 30)
+        return a, sound().stat().st_size
+
     B.wait_scene(c, [B.Scene.MAIN_MENU, B.Scene.CSS], 60 * 90)
-    t0 = time.monotonic()
-    want = f"bo/{got['songs'][0][0]}"
-    while want not in _streams(game_output(inst)) and time.monotonic() - t0 < 20:
-        B.step(c, 30)
-    assert want in _streams(game_output(inst)), _streams(game_output(inst))
+    B.step(c, 120)
+    in_menu = listen()
+    if B.read_scene(c.read_mem).scene != B.Scene.CSS:
+        for buttons in (["B"], ["DUP"], ["A"], ["A"]):        # the ONLINE page -> main menu -> Versus
+            B.tap(c, 0, buttons, hold=4, release=4)
+            B.step(c, 60)
+        B.wait_scene(c, [B.Scene.CSS], 60 * 20)
+    B.step(c, 60)
+    # (vBrawl has 3 stocks whatever the rules say, Brawl Minus 4.)
+    stocks = mod_adapt.stocks()
+    B.start_match_local(c, {0: "mario", 1: "mario"}, stage="final_destination", stocks=stocks, minutes=3, force_rules=True)
+    B.step(c, 240)
+    in_match = listen()
+    c.screenshot(str(tmp_path / "match.png"))
+    streams, dump = _streams(game_output(inst)), sound()
+    inst.stop()   # (the sound can be read once the game is closed)
+    menu, match = _tones_heard(dump, in_menu, TONES), _tones_heard(dump, in_match, match_tones)
+    print("menu", menu, "match", match, streams)
+    assert menu > 0.7 and match > 0.7, (menu, match)

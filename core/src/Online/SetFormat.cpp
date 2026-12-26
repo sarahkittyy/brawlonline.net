@@ -238,6 +238,9 @@ Clauses CharacterClauses(const Format& f, const std::array<std::vector<u8>, 2>& 
   };
   const std::array<bool, 2> mk{has(0, KIND_META_KNIGHT), has(1, KIND_META_KNIGHT)};
   const std::array<bool, 2> ics{has(0, KIND_ICE_CLIMBERS), has(1, KIND_ICE_CLIMBERS)};
+  // Meta Knight against Ice Climbers: neither clause, every stage struck as usual.
+  if (f.ics_clause && f.mk_ics_strikes && mk[0] != mk[1] && ics[mk[0] ? 1 : 0])
+    return c;
   if (f.mk_clause && mk[0] != mk[1])
   {
     const int picker = mk[0] ? 1 : 0;

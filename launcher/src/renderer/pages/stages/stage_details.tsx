@@ -22,6 +22,7 @@ import { CheckedMark, OfflineMark } from "../skins/marks";
 import { errorText } from "../skins/refusal";
 import { SkinSwitch } from "../skins/skin_switch";
 import pageStyles from "../skins/skins_page.module.css";
+import { useSkinsView } from "../skins/skins_store";
 import { sourceKey } from "../skins/source_key";
 import { useAboutMod } from "../skins/use_about_mod";
 import type { StagePreview } from "../skins/viewer";
@@ -50,13 +51,14 @@ export const StageDetails = () => {
 /** One of the player's stages: a switch for every layout it can be on. */
 const OwnDetails = ({ skin }: { skin: StageSkin }) => {
   const { library, art } = useStages();
+  const build = useSkinsView((s) => s.build);
   const modId = skin.source.kind === "gamebanana" ? String(skin.source.modId) : null;
   const about = useAboutMod(modId);
   const [preview, setPreview] = useState<StagePreview | null>(null);
-  const places = useMemo(() => stagePlaces(library?.layouts ?? []), [library]);
+  const places = useMemo(() => stagePlaces(library?.layouts ?? [], build), [library, build]);
   const layouts = layoutsFor(skin);
   const stills = skin.picture ? [{ key: skin.picture, small: skin.picture, full: skin.picture }] : [];
-  const show = (layout: string) => setPreview({ sha256: skin.sha256, layout });
+  const show = (layout: string) => setPreview({ build, sha256: skin.sha256, layout });
   const first = whereIs(places, layouts[0]);
   const stock = first && placePicture(art, first.place, first.layout);
   return (
@@ -150,6 +152,7 @@ const PreviewButton = ({ onClick }: { onClick: () => void }) => (
  */
 const ModDetails = ({ item }: { item: ListingItem }) => {
   const { library, busy: installing } = useStages();
+  const build = useSkinsView((s) => s.build);
   const about = useAboutMod(item.id);
   const [looked, setLooked] = useState<LookedStages | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -157,13 +160,13 @@ const ModDetails = ({ item }: { item: ListingItem }) => {
   useEffect(() => {
     let live = true;
     window.launcher.stages
-      .look(item)
+      .look(build, item)
       .then((l) => live && setLooked(l))
       .catch((e: Error) => live && setError(errorText(e)));
     return () => {
       live = false;
     };
-  }, [item]);
+  }, [build, item]);
 
   const busy = installing.has(sourceKey(item.source, item.id));
   const have = useMemo(() => new Map(library?.skins.map((s) => [s.sha256, s])), [library]);
@@ -175,10 +178,10 @@ const ModDetails = ({ item }: { item: ListingItem }) => {
       stages.some((l) => l.sha256 === s.sha256),
   );
   const installed = looked && stages.length > 0 ? stages.every((s) => have.has(s.sha256)) : own.length > 0;
-  const places = useMemo(() => stagePlaces(looked?.layouts ?? []), [looked]);
+  const places = useMemo(() => stagePlaces(looked?.layouts ?? [], build), [looked, build]);
   const stills = useMemo(() => item.shots.map((s) => ({ key: s.full, ...s })), [item]);
   const show = (s: StageSkin) =>
-    looked && setPreview({ sha256: s.sha256, layout: layoutsFor(s)[0], looked: looked.key });
+    looked && setPreview({ build, sha256: s.sha256, layout: layoutsFor(s)[0], looked: looked.key });
   return (
     <DetailFrame
       testId="stage-mod-details"
@@ -224,7 +227,7 @@ const ModDetails = ({ item }: { item: ListingItem }) => {
       </div>
       {item.checked && (
         <div className={pageStyles.facts}>
-          <CheckedMark checked={item.checked} text={true} />
+          <CheckedMark checked={item.checked} text={true} of="stages" />
         </div>
       )}
       {error && <Alert severity="warning">{error}</Alert>}

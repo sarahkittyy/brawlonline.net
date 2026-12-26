@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CONTROLLER_SCROLL } from "@/lib/controller/controller_nav";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useGlobalChatSeen } from "@/lib/social/global_chat_seen";
 import { useSocial } from "@/lib/social/use_social";
@@ -106,6 +107,15 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** The player's wheel takes the view up to `top` from the bottom. */
+const wheelUpTo = (view: HTMLElement, top: number) => {
+  view.scrollTop = view.scrollHeight;
+  fireEvent.scroll(view);
+  fireEvent.wheel(view, { deltaY: -100 });
+  view.scrollTop = top;
+  fireEvent.scroll(view);
+};
+
 describe("GlobalChat", () => {
   it("shows each author and line, hides ignored players and dims the player's own line until it is sent", () => {
     setChat([line(1, BOB, "hi all"), line(2, TROLL, "spam"), line(3, ME, "hey bob", true)]);
@@ -208,8 +218,7 @@ describe("GlobalChat", () => {
     Object.defineProperty(view, "scrollHeight", { configurable: true, value: 3000 });
     Object.defineProperty(view, "clientHeight", { configurable: true, value: 200 });
     social.loadOlderGlobal.mockClear();
-    view.scrollTop = 1000;
-    fireEvent.scroll(view);
+    wheelUpTo(view, 1000);
     expect(screen.getByTestId("global-chat-to-bottom").textContent).toBe("Back to bottom");
     expect(social.loadOlderGlobal).not.toHaveBeenCalled();
     // Within 800 px of the top: they are read well before the view gets there (bug reports #600, #611).
@@ -235,8 +244,7 @@ describe("GlobalChat", () => {
     Object.defineProperty(view, "scrollHeight", { configurable: true, value: 5000 });
     Object.defineProperty(view, "clientHeight", { configurable: true, value: 600 });
     social.loadOlderGlobal.mockClear();
-    view.scrollTop = 1300;
-    fireEvent.scroll(view);
+    wheelUpTo(view, 1300);
     expect(social.loadOlderGlobal).not.toHaveBeenCalled();
     view.scrollTop = 1100;
     fireEvent.scroll(view);
@@ -254,8 +262,7 @@ describe("GlobalChat", () => {
       const view = screen.getByTestId("global-chat-lines");
       Object.defineProperty(view, "scrollHeight", { configurable: true, value: 1000 });
       Object.defineProperty(view, "clientHeight", { configurable: true, value: 200 });
-      view.scrollTop = 0;
-      fireEvent.scroll(view);
+      wheelUpTo(view, 0);
       act(() =>
         setChat([line(3, BOB, "three"), line(4, BOB, "four"), line(5, BOB, "five"), line(6, BOB, "six")], true),
       );
@@ -295,8 +302,7 @@ describe("GlobalChat", () => {
       expect(texts()).toHaveLength(CHAT_STEP);
       expect(texts().at(-1)).toContain(`l${many.length}`);
       // Scrolled up, not yet near the top: the same lines; a new line goes in under them.
-      view.scrollTop = 1500;
-      fireEvent.scroll(view);
+      wheelUpTo(view, 1500);
       expect(texts()).toHaveLength(CHAT_STEP);
       const more = [...many, line(many.length + 1, BOB, "new")];
       act(() => setChat(more));
@@ -349,7 +355,7 @@ describe("GlobalChat", () => {
         setChat(few);
         renderChat();
         const view = screen.getByTestId("global-chat-lines");
-        view.scrollTop = 900;
+        wheelUpTo(view, 900);
         fireEvent.wheel(view, { deltaY: 100 });
         fireEvent.scroll(view);
         expect(screen.getByTestId("global-chat-to-bottom")).toBeTruthy();
@@ -360,6 +366,37 @@ describe("GlobalChat", () => {
         expect(screen.queryByTestId("global-chat-to-bottom")).toBeNull();
         act(() => void vi.advanceTimersByTime(1000));
         expect(view.scrollTop).toBe(31 * 40);
+      } finally {
+        vi.useRealTimers();
+        restore();
+      }
+    });
+
+    it.each([false, true])("keeps up with a busy chat after a scroll down (Back to bottom clicked: %s)", (click) => {
+      const restore = lineTops();
+      vi.useFakeTimers();
+      try {
+        setChat(many.slice(0, 30));
+        renderChat();
+        const view = screen.getByTestId("global-chat-lines");
+        view.scrollTo = vi.fn() as any;
+        wheelUpTo(view, 500);
+        fireEvent.wheel(view, { deltaY: 100 });
+        view.scrollTop = click ? 600 : 1000;
+        fireEvent.scroll(view);
+        if (click) {
+          fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+        }
+        // A line every 200 ms, each with a scroll event of its own: the scroll never seems to end.
+        for (let n = 31; n <= 45; n++) {
+          act(() => setChat(many.slice(0, n)));
+          if (click) {
+            expect(view.scrollTop).toBe(n * 40);
+          }
+          fireEvent.scroll(view);
+          act(() => void vi.advanceTimersByTime(200));
+        }
+        expect(view.scrollTop).toBe(45 * 40);
       } finally {
         vi.useRealTimers();
         restore();
@@ -385,6 +422,140 @@ describe("GlobalChat", () => {
         vi.useRealTimers();
         restore();
       }
+    });
+  });
+
+  describe("on its way to the bottom (board card 2465)", () => {
+    // jsdom lays nothing out: 40 px a line, 200 px of them in view, and scrollTo is a smooth scroll the test moves.
+    const few = Array.from({ length: 30 }, (_, i) => line(i + 1, BOB, `l${i + 1}`));
+    let restore = () => {};
+    beforeEach(() => {
+      const spies = [
+        vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200),
+        vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+          return this.children.length * 40;
+        }),
+      ];
+      restore = () => spies.forEach((s) => s.mockRestore());
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      restore();
+    });
+    const scrolledUp = () => {
+      setChat(few);
+      renderChat();
+      const view = screen.getByTestId("global-chat-lines");
+      view.scrollTo = vi.fn() as any;
+      wheelUpTo(view, 500);
+      return view;
+    };
+    const shown = () => screen.queryByTestId("global-chat-to-bottom") !== null;
+
+    it("Back to bottom gets there and follows when a line comes during its scroll", () => {
+      const view = scrolledUp();
+      fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+      view.scrollTop = 800;
+      fireEvent.scroll(view);
+      expect(shown()).toBe(false);
+      act(() => setChat([...few, line(31, BOB, "new")]));
+      // The scroll ends where the bottom was at the click: a line short of it now.
+      view.scrollTop = 1000;
+      fireEvent.scroll(view);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(view.scrollTop).toBe(31 * 40);
+      expect(shown()).toBe(false);
+      act(() => setChat([...few, line(31, BOB, "new"), line(32, BOB, "newer")]));
+      expect(view.scrollTop).toBe(32 * 40);
+    });
+
+    it("a sent message is followed through what is left of a scroll, and through the server's answer", async () => {
+      const view = scrolledUp();
+      const input = screen.getByTestId("global-chat-input");
+      fireEvent.change(input, { target: { value: "mine" } });
+      await act(async () => {
+        fireEvent.keyDown(input, { key: "Enter" });
+      });
+      act(() => setChat([...few, line(1, ME, "mine", true)]));
+      view.scrollTop = 1000;
+      fireEvent.scroll(view);
+      expect(shown()).toBe(false);
+      act(() => setChat([...few, line(31, ME, "mine")]));
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(view.scrollTop).toBe(31 * 40);
+      expect(shown()).toBe(false);
+    });
+
+    it("stops when the player scrolls up", () => {
+      const view = scrolledUp();
+      fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+      view.scrollTop = 800;
+      fireEvent.scroll(view);
+      act(() => void vi.advanceTimersByTime(300));
+      fireEvent.wheel(view, { deltaY: -100 });
+      view.scrollTop = 700;
+      fireEvent.scroll(view);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(view.scrollTop).toBe(700);
+      expect(shown()).toBe(true);
+    });
+
+    it("a view moved off the bottom by anything but the player follows on and goes back (board card 2498)", () => {
+      const view = scrolledUp();
+      fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+      view.scrollTop = 1200;
+      fireEvent.scroll(view);
+      act(() => void vi.advanceTimersByTime(5000));
+      // Long after the click, at rest: the view ends up a message or two short. A finger rests on the trackpad.
+      fireEvent.wheel(view, { deltaY: -4 });
+      view.scrollTop = 940;
+      fireEvent.scroll(view);
+      expect(shown()).toBe(false);
+      act(() => setChat([...few, line(31, BOB, "new")]));
+      expect(view.scrollTop).toBe(31 * 40);
+      view.scrollTop = 940;
+      fireEvent.scroll(view);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(view.scrollTop).toBe(31 * 40);
+      expect(shown()).toBe(false);
+    });
+
+    it("what is left of a swipe up doesn't undo Back to bottom, a new swipe does (board card 2498)", () => {
+      const view = scrolledUp();
+      fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+      let top = 900;
+      const turn = (deltaY: number) => {
+        act(() => void vi.advanceTimersByTime(16));
+        fireEvent.wheel(view, { deltaY });
+        view.scrollTop = top += deltaY;
+        fireEvent.scroll(view);
+      };
+      view.scrollTop = top;
+      fireEvent.scroll(view);
+      [-60, -50, -40, -30, -20, -10, -5, -2].forEach(turn);
+      expect(shown()).toBe(false);
+      act(() => void vi.advanceTimersByTime(400));
+      expect(view.scrollTop).toBe(1200);
+      top = 1000;
+      [-10, -30, -60].forEach(turn);
+      expect(shown()).toBe(true);
+    });
+
+    it.each([
+      ["the scrollbar", (view: HTMLElement) => fireEvent.pointerDown(view)],
+      ["a key", () => fireEvent.keyDown(document.body, { key: "PageUp" })],
+      ["the controller", (view: HTMLElement) => fireEvent(view, new Event(CONTROLLER_SCROLL))],
+    ])("stops following when the player scrolls up by %s", (_, by) => {
+      setChat(few);
+      renderChat();
+      const view = screen.getByTestId("global-chat-lines");
+      by(view);
+      view.scrollTop = 700;
+      fireEvent.scroll(view);
+      expect(shown()).toBe(true);
+      act(() => setChat([...few, line(31, BOB, "new")]));
+      expect(view.scrollTop).toBe(700);
     });
   });
 

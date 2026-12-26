@@ -16,7 +16,7 @@ use std::path::Path;
 pub const ODDS: u8 = 40;
 /// The most the page's slider gives, as My Music's.
 pub const MOST_ODDS: u8 = 100;
-/// The player's songs on the card: `strm/bo/<id>.brstm`. No build has a folder of that name.
+/// The player's songs on the card: `strm/bo/<card_name>.brstm`. No build has a folder of that name.
 const FOLDER: &str = "bo";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -291,10 +291,10 @@ impl GameMusic {
         with.find(|l| self.size(card, songs, l) > most(card, l)).map(|l| full(l))
     }
 
-    /// The bytes of the list with every song that is to play.
+    /// The least bytes of the list with every song that is to play.
     fn size(&self, card: &CardMusic, songs: &Library, list: &str) -> usize {
         if in_room_file(list) {
-            return self.stage_and_room(card, songs).map_or(0, |(stage, room)| room_file(card, &stage, &room).len());
+            return self.stage_and_room(card, songs).map_or(0, |(stage, room)| room_size(card, &stage, &room));
         }
         self.entries(card, songs, list).map_or(0, |e| size_of(&e))
     }
@@ -351,7 +351,7 @@ impl GameMusic {
                     delay: 0,
                     volume: s.volume,
                     odds,
-                    file: Some(format!("{FOLDER}/{}", s.id)),
+                    file: Some(format!("{FOLDER}/{}", songs.card_name(&s.id))),
                     title: Some(s.name.clone()),
                     // (As the build's own songs with a last-stock one have it.)
                     switch: if s.last_stock.is_some() { 1800 } else { 0 },
@@ -395,16 +395,18 @@ impl GameMusic {
             let (entries, data) = if list == ROOM_STAGE {
                 let Some((mut stage, mut room)) = self.stage_and_room(card, songs) else { continue };
                 fit_room_file(card, &mut stage, &mut room);
-                let (entries, odds) = with_room(card, &stage, &room);
+                let (mut entries, odds) = with_room(card, &stage, &room);
+                tlst::fit_titles(&mut entries, most(card, list) - tlst::room_bytes(odds.len()));
                 let data = tlst::write_with_room(&entries, &odds);
                 (entries, data)
             } else {
                 let Some(entries) = self.entries(card, songs, list) else { continue };
                 let fit = &entries[..fitting(card, list, &entries)];
-                let entries: Vec<Entry> = match fit.iter().any(|(_, e)| e.odds != 0) {
+                let mut entries: Vec<Entry> = match fit.iter().any(|(_, e)| e.odds != 0) {
                     true => fit.iter().map(|(_, e)| e.clone()).collect(),
                     false => card.lists[list].shipped.clone(),
                 };
+                tlst::fit_titles(&mut entries, most(card, list));
                 let data = tlst::write(&entries);
                 (entries, data)
             };
@@ -412,8 +414,8 @@ impl GameMusic {
             files.extend(card.folders.iter().map(|f| CardFile { path: format!("{}/{f}/{list}.tlst", card.sound), data: data.clone() }));
         }
         let mut hosted = Vec::new();
-        for s in wanted.iter().filter_map(|id| songs.playable(id)) {
-            let path = |b: &str| format!("{}/strm/{FOLDER}/{}{b}.brstm", card.sound, s.id);
+        for s in songs.all().iter().filter(|s| wanted.contains(songs.card_name(&s.id))).filter_map(|s| songs.playable(&s.id)) {
+            let path = |b: &str| format!("{}/strm/{FOLDER}/{}{b}.brstm", card.sound, songs.card_name(&s.id));
             hosted.push(VirtualFile { path: path(""), host: songs.path(&s.file), size: s.size });
             if let Some(l) = s.last_stock.as_ref().filter(|l| ppo_common::fs_stat::is_file(songs.path(&l.file))) {
                 hosted.push(VirtualFile { path: path("_b"), host: songs.path(&l.file), size: l.size });
@@ -714,14 +716,14 @@ fn with_room(card: &CardMusic, stage: &Keyed, room: &Keyed) -> (Vec<Entry>, Vec<
     (out, odds)
 }
 
-fn room_file(card: &CardMusic, stage: &Keyed, room: &Keyed) -> Vec<u8> {
+fn room_size(card: &CardMusic, stage: &Keyed, room: &Keyed) -> usize {
     let (entries, odds) = with_room(card, stage, room);
-    tlst::write_with_room(&entries, &odds)
+    least_bytes(entries) + tlst::room_bytes(odds.len())
 }
 
 /// Leaves out the last songs of the longer of the two until the game has room for both.
 fn fit_room_file(card: &CardMusic, stage: &mut Keyed, room: &mut Keyed) {
-    while stage.len().max(room.len()) > 1 && room_file(card, stage, room).len() > most(card, ROOM_STAGE) {
+    while stage.len().max(room.len()) > 1 && room_size(card, stage, room) > most(card, ROOM_STAGE) {
         if stage.len() > room.len() { stage.pop() } else { room.pop() };
     }
 }
@@ -731,7 +733,14 @@ fn with_keys(list: &[Entry]) -> Keyed {
 }
 
 fn size_of(entries: &[(String, Entry)]) -> usize {
-    tlst::write(&entries.iter().map(|(_, e)| e.clone()).collect::<Vec<_>>()).len()
+    least_bytes(entries.iter().map(|(_, e)| e.clone()).collect())
+}
+
+/// The bytes of a list with its titles as short as they get. One of more songs than our plugin reads is too long at any size.
+fn least_bytes(mut entries: Vec<Entry>) -> usize {
+    tlst::cut_titles(&mut entries, 1);
+    let too_many = entries.len().saturating_sub(tlst::MAX_SONGS);
+    tlst::write(&entries).len() + too_many * 0x1_0000
 }
 
 /// The most bytes a list may have: [`tlst::MAX_BYTES`], or what the build itself gives it (Cobalt's longest are longer).
@@ -872,7 +881,7 @@ mod tests {
         r.op(Op::Reset { lists: l(&[ROOM]) });
         assert_eq!(room(&r).iter().filter(|s| s.2 != 0).cloned().collect::<Vec<_>>(), t(&[("Online Training Room", 0, 40)]));
         // Both are in one file, so what one takes the other has not.
-        for i in 0..100 {
+        for i in 0..140 {
             let song = add_song(&mut r.songs, &format!("Song number {i}"), 0.6 + f64::from(i) / 200.0).id;
             if r.music.apply(&r.card, &r.songs, Op::Add { lists: l(&[ROOM]), key: custom_key(&song) }).is_err() {
                 assert_eq!(r.refused(Op::Add { lists: l(&[ROOM_STAGE]), key: custom_key(&song) }), "This list is full: Training Room.");
@@ -906,7 +915,7 @@ mod tests {
         assert_eq!(r.written("Battlefield"), s(&[("Mine", 40)]));
         assert_eq!(r.written("Battlefield_Melee"), s(&[("Mine", 40)]));
         let (_, hosted) = r.music.card_files(&r.card, &r.songs);
-        assert_eq!(hosted.iter().map(|h| h.path.clone()).collect::<Vec<_>>(), [format!("/Project+/pf/sound/strm/bo/{a}.brstm")]);
+        assert_eq!(hosted.iter().map(|h| h.path.clone()).collect::<Vec<_>>(), [format!("/Project+/pf/sound/strm/bo/{}.brstm", &a[..6])]);
         assert_eq!(u64::from(hosted[0].size), std::fs::metadata(&hosted[0].host).unwrap().len());
         r.op(Op::Reset { lists: l(&["Battlefield", "Battlefield_Melee"]) });
 
@@ -955,7 +964,7 @@ mod tests {
         r.op(Op::Remove { lists: l(&["Menu"]), key: "f:Story".into() });
         r.refused(Op::Add { lists: l(&["Menu"]), key: "f:Nothing".into() });
         let mut full = false;
-        for i in 0..60 {
+        for i in 0..140 {
             let song = add_song(&mut r.songs, &format!("{i} {}", "x".repeat(110)), 0.11 + f64::from(i) * 0.001).id;
             if let Err(e) = r.music.apply(&r.card, &r.songs, Op::Add { lists: l(&["Menu"]), key: custom_key(&song) }) {
                 assert_eq!(e, "This list is full: Menu.");
@@ -1088,7 +1097,7 @@ mod tests {
     #[test]
     fn a_list_an_older_launcher_let_grow_too_long_is_cut_to_what_fits() {
         let mut r = Rig::new("cut");
-        let songs: Vec<String> = (0..60).map(|i| add_song(&mut r.songs, &format!("{i} {}", "x".repeat(30)), 0.11 + f64::from(i) * 0.001).id).collect();
+        let songs: Vec<String> = (0..140).map(|i| add_song(&mut r.songs, &format!("{i} {}", "x".repeat(30)), 0.11 + f64::from(i) * 0.001).id).collect();
         let added = songs.iter().map(|id| custom_key(id)).collect();
         r.music.lists.insert("Menu".into(), ListChange { added, ..Default::default() });
         let (files, hosted) = r.music.card_files(&r.card, &r.songs);
@@ -1106,7 +1115,7 @@ mod tests {
         r.op(Op::On { lists: l(&["Menu"]), key: custom_key(&songs[0]), on: false });
         r.op(Op::Remove { lists: l(&["Menu"]), key: custom_key(&songs[1]) });
         // The one track of it plays, wherever it is on the list.
-        r.op(Op::One { lists: l(&["Menu"]), key: Some(custom_key(&songs[59])) });
+        r.op(Op::One { lists: l(&["Menu"]), key: Some(custom_key(&songs[139])) });
         assert_eq!(r.written("Menu").unwrap().len(), 1);
     }
 
@@ -1127,13 +1136,36 @@ mod tests {
     fn a_playlist_that_makes_a_list_too_long_is_told() {
         use crate::library::PlaylistOp;
         let mut r = Rig::new("playlist-full");
-        let songs: Vec<String> = (0..40).map(|i| add_song(&mut r.songs, &format!("{i} {}", "x".repeat(110)), 0.11 + f64::from(i) * 0.001).id).collect();
+        let songs: Vec<String> = (0..130).map(|i| add_song(&mut r.songs, &format!("{i} {}", "x".repeat(110)), 0.11 + f64::from(i) * 0.001).id).collect();
         let id = r.songs.change_playlist(PlaylistOp::Create { name: "Long".into(), songs: songs[..2].to_vec() }).unwrap().id;
         r.op(Op::Playlist { lists: l(&["Menu"]), id: id.clone(), on: true });
         assert_eq!(r.music.full_with(&r.card, &r.songs, &id), None);
         r.songs.change_playlist(PlaylistOp::Add { id: id.clone(), songs }).unwrap();
         assert_eq!(r.music.full_with(&r.card, &r.songs, &id).as_deref(), Some("This list is full: Menu."));
         assert_eq!(r.refused(Op::Playlist { lists: l(&["Story"]), id, on: true }), "This list is full: Story.");
+    }
+
+    #[test]
+    fn a_playlist_of_seventy_songs_plays_whole_on_a_stage() {
+        use crate::library::PlaylistOp;
+        let mut r = Rig::new("seventy");
+        let name = |i: usize| format!("{i:02} A song with quite a long name of its own");
+        let songs: Vec<String> = (0..70).map(|i| add_song(&mut r.songs, &name(i), 0.11 + i as f64 * 0.001).id).collect();
+        let id = r.songs.change_playlist(PlaylistOp::Create { name: "Mine".into(), songs }).unwrap().id;
+        r.op(Op::Playlist { lists: l(&["Battlefield", ROOM_STAGE, ROOM]), id, on: true });
+        // Their titles are cut to what the game has room for.
+        let written = r.written("Battlefield").unwrap();
+        assert_eq!(written.len(), 70);
+        assert!(written.iter().enumerate().all(|(i, (title, odds))| *odds == ODDS && title.len() >= 18 && name(i).starts_with(title)), "{written:?}");
+        assert_eq!(room(&r).iter().filter(|s| s.1 == ODDS && s.2 == ODDS).count(), 70);
+        let (files, hosted) = r.music.card_files(&r.card, &r.songs);
+        assert!(hosted.len() == 70 && files.iter().all(|f| f.data.len() <= tlst::MAX_BYTES));
+        // The game finds each song's file.
+        let list = files.iter().find(|f| f.path.ends_with("tracklist/Battlefield.tlst")).unwrap();
+        for e in tlst::parse(&list.data).unwrap() {
+            let path = format!("/Project+/pf/sound/strm/{}.brstm", e.file.unwrap());
+            assert_eq!(hosted.iter().filter(|h| h.path == path).count(), 1, "{path}");
+        }
     }
 
     #[test]

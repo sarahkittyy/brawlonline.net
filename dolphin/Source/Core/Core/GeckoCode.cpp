@@ -242,6 +242,14 @@ void Shutdown()
   s_code_handler_installed = Installation::Uninstalled;
 }
 
+bool RunsFromVI()
+{
+  if (!Config::AreCheatsEnabled() || CardCodes::IsInstalled())
+    return false;
+  std::lock_guard codes_lock(s_active_codes_lock);
+  return s_code_handler_installed == Installation::Installed || !s_active_codes.empty();
+}
+
 void RunCodeHandler(const Core::CPUThreadGuard& guard)
 {
   if (!Config::AreCheatsEnabled())

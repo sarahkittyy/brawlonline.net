@@ -30,6 +30,8 @@ const NATPMP_TIMEOUT_MS: u64 = 1800;
 #[derive(Clone)]
 pub struct NetworkEnv {
     pub stun_servers: [(String, u16); 2],
+    /// The matchmaking server, for the manual port's check (port_check.rs).
+    pub matchmaking: (String, u16),
     /// `(await lookup(host, { family: 4 })).address`.
     pub lookup: Arc<dyn Fn(String) -> BoxFuture<'static, std::io::Result<Ipv4Addr>> + Send + Sync>,
     pub nat_targets: NatTargets,
@@ -46,6 +48,7 @@ impl Default for NetworkEnv {
     fn default() -> Self {
         Self {
             stun_servers: [(STUN_SERVER1.0.to_string(), STUN_SERVER1.1), (STUN_SERVER2.0.to_string(), STUN_SERVER2.1)],
+            matchmaking: (ppo_common::product::default_service_urls().matchmaking_host, crate::port_check::MATCHMAKING_PORT),
             lookup: Arc::new(|host| Box::pin(lookup_v4(host))),
             nat_targets: NatTargets::default(),
             platform: Platform::current(),

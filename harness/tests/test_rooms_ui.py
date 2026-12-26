@@ -822,6 +822,9 @@ def test_rules_button(rules_game: Game) -> None:
     c.game_bridge_config(enabled=False)
     create_room(g)
     sim = g.sim
+    import mod_adapt
+    if mod_adapt.hazards_always():   # (as mm's rooms on a build without a hazard switch)
+        sim.room.rules = sim.room.rules[:16] + b"\1" + sim.room.rules[17:]
     rb = RulesButton(g)
 
     # Made once, left of PUBLIC / FFA, level with PUBLIC (SIT OUT is under it, level with FFA:
@@ -1459,7 +1462,9 @@ def test_viewer_opens_rules_panels_stay(play_game: Game) -> None:
     g.wait(90)
     assert sim.room is not None and sim.me() == 2
     want = [round(g.panel_offset(i), 2) for i in range(4)]
-    assert abs(want[0] - 2 * SLOT_POS) < 0.1 and abs(want[2] + 2 * SLOT_POS) < 0.1, want
+    # (two slots of the build's own row: Brawl Minus's is 15 a slot)
+    import mod_adapt
+    assert abs(want[0] + want[2]) < 0.1 and (mod_adapt.active() or abs(want[0] - 2 * SLOT_POS) < 0.1), want
     joins, leaves = len(sim.room_ops("join")), len(sim.room_ops("leave"))
     g.shot("17-viewer-before")
     rb = RulesButton(g)

@@ -108,6 +108,7 @@ namespace OnlineMenu {
         char status[128];
         bool statusRed;
         bool statusDirty;
+        u32 lineColour;            // the CSS's rule line's own colour (RGBA; lineColourOf)
         char quitNotice[PPOM::NAME_LEN * 3 + 8];   // "<name> quit": the last game ended by a quit
         u32 quitNoticeFrames;               // frames left to show it on the CSS
         u8 quitNoticePort;                  // whose quit it is
@@ -117,6 +118,7 @@ namespace OnlineMenu {
         u32 startGuard;         // frames START presses are dropped after the keypad (see codeEntered)
         bool cssSeen;           // the online CSS was up last frame (holdBGuard)
         bool bGuard;            // B still held from before this CSS: taken out until released
+        bool sssStartHeld;      // START is down since before the stage select opened (sssStartGuard)
         bool startOnLanding;    // START pressed while the coin flew to its place (startWithCoinUp)
         bool startDropHeld;     // the START that put the coin down is still held
         u32 roomLeaveFrames;    // frames on the CSS since the search started for the room
@@ -374,6 +376,16 @@ namespace OnlineMenu {
             s.bGuard = false;
         }
         if (s.bGuard) maskButtons(BTN_B);
+    }
+
+    // The same for START on the online stage select, where it is a random stage: the CSS takes it
+    // out of the pads (maskStart), so the START that locked the last player in, still down when the
+    // stage select opens, was a new press there, and picked. Brawl Minus's opens soon enough for a
+    // tap of 8 frames. Until it is let go it is taken out of every pad: true meanwhile.
+    static bool sssStartGuard()
+    {
+        if (!(padButtons(0x0) & BTN_START)) s.sssStartHeld = false;
+        return s.sssStartHeld;
     }
 
     // Takes `mask` out of this frame's presses only (pressed, pressed2), so a press the plugin
@@ -1833,7 +1845,7 @@ namespace OnlineMenu {
     {
         const PPOM::Session& se = PPOM::g_block.session;
         const PPOM::Rules& ru = se.rules;
-        if (!ru.valid || !ru.stockControl || staminaOn()) return false;
+        if (!ru.valid || !ru.stockControl || staminaOn() || Build::handicapIsBuffer()) return false;
         return ru.style == PPOM::STYLE_STOCK || (se.special.rows[PPOM::SR_ATTACK] == 2 && Build::pplusSpecial());
     }
 
@@ -2461,14 +2473,31 @@ namespace OnlineMenu {
         PPOM::g_block.debug.scratch[12] |= 0x80000000u;   // tests: the own code is shown
     }
 
-    // MuMsg::printf does not apply the msbin's style tags, so set the colour (black as the
-    // original line, red for errors).
+    // The colour a line of the CSS's messages starts with (its tags: 0x12 and 0x0D styles, 0x0C the
+    // RGBA), black without one: P+'s rule line is black on its light bar, Brawl Minus's white on a
+    // dark one.
+    static u32 lineColourOf(const void* msbin, u32 line)
+    {
+        int len = 0;
+        const u8* p = (const u8*)Online::msbinLine(msbin, (int)line, &len);
+        for (int i = 0; p && i + 5 <= len;) {
+            if (p[i] == 0x0C) return ((u32)p[i + 1] << 24) | ((u32)p[i + 2] << 16) | ((u32)p[i + 3] << 8) | p[i + 4];
+            if (p[i] == 0x12) i += 2;
+            else if (p[i] == 0x0D) i += 3;
+            else break;
+        }
+        return 0x000000FF;
+    }
+
+    // MuMsg::printf does not apply the msbin's style tags, so set the colour (the original
+    // line's, red for errors).
     static void printCssStatus()
     {
         if (s.statusRed) {
             s.cssMsg->setFontColor(s.cssWindow, 255, 0, 0, 255);   // Slippi's error red FF0000FF
         } else {
-            s.cssMsg->setFontColor(s.cssWindow, 0, 0, 0, 255);
+            const u32 c = s.lineColour;
+            s.cssMsg->setFontColor(s.cssWindow, (u8)(c >> 24), (u8)(c >> 16), (u8)(c >> 8), (u8)c);
         }
         WindowSetting* ws = cssWindowSetting();
         char text[164];
@@ -5821,7 +5850,10 @@ namespace OnlineMenu {
         bool onCss = g_onlineCss && s.mode >= 0 && characterSelect;
         if (!onCss) s.stepFloor = s.stepSeq;   // only a step asked for on the CSS counts there
         g_onlineCssLock = (onCss && (lockedIn() || waitsForCharTurn() || resumeStep())) ? 1 : 0;
-        if (g_onlineCss && s.mode >= 0 && strcmp(scene, "scSelStage") == 0) {
+        const bool onSss = g_onlineCss && s.mode >= 0 && strcmp(scene, "scSelStage") == 0;
+        if (!onSss) s.sssStartHeld = true;
+        if (onSss) {
+            if (sssStartGuard()) maskButtons(BTN_START);
             if (s.quitNoticeFrames) --s.quitNoticeFrames;   // shown with the step (rankedText)
             // Direct's loser picks the stage on P+'s stage select. The pick is the stage and its
             // alternate (L/R); P+'s hazard toggle (Z on a stage or on Random) is a rule, which the
@@ -6067,7 +6099,12 @@ namespace OnlineMenu {
         if (caller < SEL_CHAR_TEXT || caller >= SEL_CHAR_TEXT_END) return NULL;
         // The rule line: "-minute KO fest!" / "-stock Smash!" / ... / "-score KO fest!"; vanilla Brawl's
         // stock line (vBrawl's CSS) is "-man survival test!", which P+ changed (docs/design/every-game.md).
-        if (!(Online::msbinLineContains(msbin, (int)line, "fest!") ||
+        // Brawl Minus: " STOCK BRAWL!", " MINUTE COIN FEST!", "BRAWL 'TIL YOUR LAST BREATH..."
+        if (!(Online::msbinLineContains(msbin, (int)line, "BRAWL!") ||
+              Online::msbinLineContains(msbin, (int)line, "COIN FEST!") ||
+              Online::msbinLineContains(msbin, (int)line, "BRAWL 'TIL") ||
+              Online::msbinLineContains(msbin, (int)line, "BEAT 'EM UP") ||
+              Online::msbinLineContains(msbin, (int)line, "fest!") ||
               Online::msbinLineContains(msbin, (int)line, "survival test!") ||
               Online::msbinLineContains(msbin, (int)line, "Smash!") ||
               Online::msbinLineContains(msbin, (int)line, "'til you drop") ||
@@ -6078,6 +6115,7 @@ namespace OnlineMenu {
             s.haveWindow = s.ownShown = s.roomBtnsShown = s.gamesShown = false;   // a new CSS
         s.cssMsg = msg;
         s.cssWindow = window;
+        s.lineColour = lineColourOf(msbin, line);
         s.statusDirty = true;   // re-printed by the next tick with our colour
         // (returning " " here froze the display on the CSS: presents stopped; keep real text.
         // The cause was Text::printStyled's style prefix, fixed for bug report #272.)
@@ -6125,6 +6163,10 @@ namespace Text {
         // main menu PLAY ONLINE where the line is Brawl's own (Combo Mode: "Play different
         // modes while connected to Nintendo WFC.")
         {"muMenuMain", "Play different modes while connected", "Compete against online opponents."},
+        // Brawl Minus's own texts for the same lines (its mu_menumain.pac)
+        {"muMenuMain", "Online Practice Stage", "Compete against online opponents."},
+        {"muMenuMain", "Pin Clock was here", "Play a specific person."},
+        {"muMenuMain", "Sammi Husky is his teammate", "Join a room with its code."},
     };
 
     const char* overrideFor(MuMsg* msg, u32 window, u32 line, const void* msbin, u32 caller)
@@ -6147,7 +6189,7 @@ namespace Text {
             if (strcmp(scene, r.scene) != 0) continue;
             if (!Online::msbinLineContains(msbin, (int)line, r.match)) continue;
             // The ONLINE page's two buttons on a build that cannot play (Build::conforms): why.
-            if (i >= 1 && i <= 3 && !Build::conforms()) return Build::NOT_ONLINE;
+            if (((i >= 1 && i <= 3) || strcmp(r.match, "Online Practice Stage") == 0) && !Build::conforms()) return Build::NOT_ONLINE;
             return r.text;
         }
         return NULL;

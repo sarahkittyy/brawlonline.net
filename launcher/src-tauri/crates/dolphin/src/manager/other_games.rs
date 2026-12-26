@@ -577,6 +577,7 @@ impl DolphinManager {
         let store_dir = project_plus_store_folder(&self.netplay_folder());
         ensure_netplay_save(&store_dir, installation.user_folder()).await?;
         self.ensure_brawl_save(&installation, &store_dir, false, false).await;
+        self.subspace_to_main(&installation, card.build.catalog_id.as_deref().unwrap_or(&card.build.id)).await;
         installation.set_default_iso(&build.disc_path).await?;
         let in_use = self.state().playback_has_card(&sd_path);
         let sd_card_image = self.prepare_plus_family_sd_card(&sd_path, &card, DolphinLaunchType::Netplay, in_use, true).await?;

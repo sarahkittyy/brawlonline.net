@@ -187,7 +187,7 @@ of its songs: a song that joins or leaves it does so on every stage that has it.
   stage, turn it off there or take it out of the playlist.
 - A song put on a stage by itself too stays there without the playlist. On a song's page, the stages that have it only for
   a playlist show the playlist icon instead of the tick.
-- A song is refused when a stage that has the playlist would get too long a list (§4: some 50 songs) or the card has no
+- A song is refused when a stage that has the playlist would get too long a list (§4: some 120 songs) or the card has no
   room (§5.2), in any game.
 - Undo is for what is on stages, not for the playlists themselves. Removing a playlist with songs asks first.
 
@@ -220,6 +220,12 @@ is the only compressed one its streaming has, and a lower rate or mono would sou
 (one, of those over 24 MB), and each song is in the library, and on the page (`music_added`), as soon as it is done. The
 library's lock is held only to save a song, so everything else in the tab is answered meanwhile (bug report #1003). A
 damaged file is refused and doesn't stop those beside it.
+
+**From another game** (`Music::take`, bug report #1032). The Add and Replace windows list the songs on the cards of the
+player's other games too, each under its game, without those the game shown has itself (the same file name). Lists also
+name songs whose file isn't on the card (195 of Cobalt's 1,314), which are left out (`CardMusic::songs_there`). Picking one
+copies its BRSTM into the player's library as a song of theirs, with the volume its list gives it and its last-stock song,
+so it plays in every game and stays when the other game is removed. A song that they have already isn't copied again.
 
 **Size**: 2.2 MB a minute in stereo. P+'s 304 songs are 958 MB: half of them are under 2.9 MB (they loop early), the
 largest is 9.6 MB. A song with a short loop can be cut to it; a whole 3-minute song is about 7 MB.
@@ -254,10 +260,13 @@ odds, and it is shown as their changes.
 **Writing a list** (at Play):
 
 - Songs that are Off are left out, except in `Results` and `Credits`, whose songs the game also asks for by id.
-- Card songs are numbered again from the list's first id. Custom songs are `bo/<first 12 of the sha>`, a name no disc
-  or card song has: the game takes a file of that name from the disc first when there is one.
+- Card songs are numbered again from the list's first id. Custom songs are `bo/<first 6 of the sha>`
+  (12 when two songs begin the same), a name no disc or card song has: the game takes a file of that name from the disc first when there is one.
 - If custom songs are off, or a file is missing, and nothing on the list is left on, the default list is used.
-- A list has at most 3,328 bytes (some 50 songs), or as many as the build itself gives it. The game reads it to `0x8053F200`,
+- When a list is too long with its titles, the longest are cut until it fits: 70 songs keep some 20 characters each, 100 songs
+  some 6 (bug #1037: a playlist of 70 songs was refused at some 60). The game shows a title as the match starts.
+- A list has at most 3,328 bytes (some 120 songs), and 128 songs (`TLST_MAX` in the plugin), or as many bytes as the build itself
+  gives it. The game reads it to `0x8053F200`,
   and P+ 3.2.1 (and Raturdays) keep the fighter commands of a landing at an edge at `0x8053FF00` (`Edge.asm`). The limit was
   3,797 until bug #1017: a longer list went over those commands, a wavedash at an edge froze the fighter, and online games
   desynced. The next thing there is Turbo mode's code at `0x80540098`, in REX and Cobalt too (Cobalt's own longest list, 3,797
@@ -272,7 +281,7 @@ songs of both. Those only the waiting room has are at odds 0, so no match draws 
 odds, one byte for each song, and `ROOM`. The file size in the header counts them, and the game reads nothing there.
 `hkPickBgm` in the plugin draws by those odds while the room runs; without them it plays "Online Training Room".
 
-The two share the file's room (some 50 songs), so either can be the one that is full. Test: `harness/tests/test_music.py`.
+The two share the file's room (some 120 songs), so either can be the one that is full. Test: `harness/tests/test_music.py`.
 
 ## 5. Getting it into the game
 
@@ -336,6 +345,20 @@ GStreamer, which without gst-plugins-good reads no WAV and has no output, so not
 page plays them on macOS, on a Linux without libpulse-simple and with the AppImage's own WebKitGTK. All loop at the
 sample, as the game does. A song nothing can play says "This song can't be played.", and main.log says why.
 
+**The queue** (bug report #1015) is the page's (`player.ts`, `queue.ts`). A song in it plays to its loop's end, fades out for 4
+seconds over the loop's start, and the next one plays. With nothing after it a song stays in its loop. A song
+that can't be read is skipped. A whole song on its own page (its loop is being set) and an Install preview are not
+followed by the queue. Leaving the Music tab or picking another game stops the song and empties the queue.
+
+- **Play** on a stage's page: the songs that can play on the layout shown, the likeliest first. On a playlist's page: its songs.
+- **Shuffle** over the stages: one song of each stage in any order, or of each ticked one, from one of its layouts and
+  by the songs' chances, as a match there would have. No song comes twice. The player names the stage.
+- **Add to queue** is in a song's menu on a stage, and a button in Songs and on a playlist's page.
+- The player has Previous (the song again from 3 seconds on), Next, and the queue's list: a click plays a song and skips
+  those before it; each can be taken out; Shuffle and Clear are for all of it.
+- The next song has a timer of its own, not the fade's: the web view runs chained timers once a minute when its window
+  is hidden for long.
+
 ## 6. Which games
 
 | Game | Odds, One track, Balance, Off | Custom songs | Last-stock song |
@@ -345,13 +368,16 @@ sample, as the game does. A song nothing can play says "This song can't be playe
 | REX | yes | yes | yes |
 | REX Raturdays | only 23 of the 234 lists its stages name exist | yes | yes |
 | Combo Mode | yes (91 lists, under `rsbe/`) | expected, not checked | not checked |
-| Brawl Minus | yes (81 lists) | expected: a changed version of P+'s code | not checked |
-| vBrawl | yes | no: its codes have My Music's part, not the part for files on the card. The page has only Stages there | no |
+| Brawl Minus | yes (81 lists) | yes (heard in the menu and a match, and online by its owner alone) | not checked |
+| vBrawl | yes | yes, through our plugin (below) | no |
 | Brawl from the disc, other mods | no lists | no | no |
+
+**vBrawl** has My Music's part of the codes, not the part for songs on the card. There the plugin plays them
+(`own_songs.cpp`, `docs/game-code.md`; bug report #1032).
 
 ## 7. Later
 
-1. Custom songs in vBrawl, standing in for a disc song's file on every stage that has it.
+1. Last-stock songs in vBrawl.
 2. Finding loops, victory themes by fighter, sharing a set of changes.
 
 ## 8. Decided

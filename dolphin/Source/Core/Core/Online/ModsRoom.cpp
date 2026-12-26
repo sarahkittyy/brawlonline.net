@@ -24,6 +24,7 @@
 #include "BrawlOnline/Online/Ipv6.h"
 #include "BrawlOnline/Online/OnlineClient.h"
 #include "BrawlOnline/Online/Rooms.h"
+#include "BrawlOnline/Online/ServerAddress.h"
 #include "BrawlOnline/Online/User.h"
 #include "Core/Rollback/MachineSession.h"
 
@@ -863,7 +864,7 @@ bool OnServerMessage(const std::string& text)
       probed = !m->host.empty();
   }
   Machine::SetRoom(view->you - 1, members);
-  Machine::ProbeEndpoint(Config::GetMatchmakingHost(),
+  Machine::ProbeEndpoint(ServerAddress::TextFor(Config::GetMatchmakingHost()),
                          static_cast<u16>(Config::GetMatchmakingPort()), view->token, probed);
   return true;
 }

@@ -121,13 +121,14 @@ describe("Home's line", () => {
       "game:pplus",
       "catalog:vbrawl",
     ]);
-    // The launcher's own list (no home in the catalog): Combo Mode before R+.
-    expect(chipItems(items, HOME_DEFAULT).map((i) => i.key)).toEqual([
+    // The launcher's own list (no home in the catalog): Combo Mode and Brawl Minus before R+.
+    expect(chipItems([...items, catalog("brawl-minus")], HOME_DEFAULT).map((i) => i.key)).toEqual([
       "game:pplus",
       "catalog:vbrawl",
       "catalog:rex",
       "catalog:cobalt-x",
       "catalog:combo-mode",
+      "catalog:brawl-minus",
       "catalog:rex-raturdays-te",
     ]);
   });
@@ -230,14 +231,14 @@ describe("what a game can do", () => {
     expect(onlineGameOf(item("own-other", { build: { plusFamily: null } as GameItem["build"] }))).toBeNull();
 
     // A game no build of mm's table is: whole-machine lobbies only, no search (Sarah's board, 2026-12-07).
-    expect(gameCaps(catalog("brawl-minus"))).toEqual({
+    expect(gameCaps(catalog("some-other-mod"))).toEqual({
       online: null,
       unranked: false,
       ranked: false,
       twos: false,
       rooms: "lobby",
     });
-    expect(chipLabel(catalog("brawl-minus"))).toBe("BRAWL-MINUS");
+    expect(chipLabel(catalog("some-other-mod"))).toBe("SOME-OTHER-MOD");
   });
 });
 

@@ -811,6 +811,38 @@ mod tests {
         }
     }
 
+    /// Brawl Minus 5.1.5 (docs/design/brawl-minus.md): its own card and our copy with the plugin loader's
+    /// codes are two keys of one game. Its lists are Minus's official ones (4.2, 2018): starters
+    /// Battlefield, Final Destination, Pokémon Stadium 2, Smashville, Dream Land 64; counterpicks Spear
+    /// Pillar, Yoshi's Story, Fountain of Dreams 0x62, WarioWare. Unranked and Direct add Brawl Minus Arena.
+    #[test]
+    fn brawl_minus_plays_its_official_lists() {
+        let g = Games::default();
+        let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
+        for key in ["79c664131758faa3c12f093162b6d4dd", "7ab01604e9d79eb27c493c62e67e19da"] {
+            assert_eq!(g.resolve(&format!("Minusery:{key}")).unwrap().id, "minus-5.1.5");
+        }
+        let minus = g.get("minus-5.1.5");
+        assert!(minus.own_launcher);
+        assert_eq!(minus.starters, [0x01, 0x02, 0x14, 0x21, 0x2D]);
+        assert_eq!(minus.counterpicks, [0x15, 0x2A, 0x62, 0x1C]);
+        // Princess Peach's Castle 0x5D has a place on its stage select and no stage list on the card.
+        assert_eq!(minus.stage_select.len(), 60);
+        assert!(!minus.stage_select.contains(&0x5D));
+        let nine: Vec<u16> = minus.counterpicks.iter().chain(&minus.starters).copied().collect();
+        let casual: Vec<u16> = minus.starters.iter().chain(&minus.counterpicks).copied().chain([0x61]).collect();
+        for (mode, stages) in [(Mode::Ranked, &nine), (Mode::Twos, &nine), (Mode::Unranked, &casual), (Mode::Direct, &casual)] {
+            let r = g.rules(minus, mode, &shared);
+            assert_eq!(&r.stages, stages, "{mode:?}");
+            assert_eq!((r.rules.stocks, r.rules.time_minutes), (4, 8), "{mode:?}");
+            // its stages always play their hazards, but Ranked's and 2v2's Pokémon Stadium 2, which the game code
+            // keeps from transforming (bug report #1049)
+            let frozen: &[u16] = if matches!(mode, Mode::Ranked | Mode::Twos) { &[0x14] } else { &[] };
+            assert!(r.rules.hazards && r.rules.hazard_stages == frozen, "{mode:?}");
+        }
+        assert_eq!(minus.layout.clone().unwrap().hazards, Some([1.0]));
+    }
+
     /// REX Raturdays TE 1.2.0's own stage table (its Source/Project+/StageTable.asm and
     /// pf/stage/stageslot): 0x07 is Q*bert, 0x0C Lumine Hall and 0x1F Brinstar there, not REX's
     /// Fountain of Dreams and Frigate Husk. Its lists (the user's Ranked list, 2026-12-07):

@@ -10,6 +10,7 @@ import type {
   MusicPlaylist,
   MusicPlaylistChange,
   MusicPlayRequest,
+  MusicSong,
   MusicSongEdit,
   MusicSound,
   MusicState,
@@ -30,6 +31,14 @@ export const ipc_musicUndo = makeEndpoint.main("music_undo", <{ build: string }>
 export const ipc_musicArt = makeEndpoint.main("music_art", <{ build: string }>_, <MusicArt>_);
 
 export const ipc_musicImport = makeEndpoint.main("music_import", <{ paths: string[] }>_, <MusicAdded>_);
+
+export const ipc_musicSongs = makeEndpoint.main(
+  "music_songs",
+  <{ build: string }>_,
+  <{ songs: { key: string; title: string }[] }>_,
+);
+
+export const ipc_musicTake = makeEndpoint.main("music_take", <{ build: string; key: string }>_, <MusicSong>_);
 
 /** A song came into the library: one of an import that may have more to come. */
 export const ipc_musicAddedEvent = makeEndpoint.renderer("music_added", <{ id: string }>_);

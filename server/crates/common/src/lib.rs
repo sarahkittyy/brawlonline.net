@@ -16,6 +16,7 @@ pub mod db;
 pub mod mods;
 pub mod net;
 pub mod playkey;
+pub mod port_check;
 pub mod probe6;
 pub mod profile;
 pub mod proto;

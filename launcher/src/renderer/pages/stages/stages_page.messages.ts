@@ -8,7 +8,6 @@ export const StagesMessages = {
   uninstall: () => "Uninstall",
   preview: () => "Preview",
   back: () => "Back",
-  projectPlus: () => "Project+",
   // New (card 2408).
   noStage: () => "Doesn't fit any stage.",
 };

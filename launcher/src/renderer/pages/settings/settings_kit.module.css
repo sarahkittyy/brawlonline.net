@@ -295,6 +295,31 @@ label.label {
   color: var(--text-secondary);
 }
 
+/* A box for a number (a port). */
+.number {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  width: 64px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.number:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: 1px;
+}
+
+.number:disabled {
+  opacity: 0.45;
+}
+
 /* (Its width, not a flex-basis: the control's own width is worked out from it.) */
 .path {
   flex: 0 1 auto;

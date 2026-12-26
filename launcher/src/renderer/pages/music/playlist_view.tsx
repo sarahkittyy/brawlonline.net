@@ -2,6 +2,7 @@ import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
@@ -12,8 +13,10 @@ import { useState } from "react";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import { changeMusic, changePlaylist, clock, keyInPlaylist } from "./music_store";
-import { PlayButton } from "./parts";
+import { PlayButton, QueueButton } from "./parts";
+import { playTracks } from "./player";
 import { amount, placesPlaying, RemovePlaylist, songsOf } from "./playlists_view";
+import { trackOf } from "./queue";
 import { SongPicker } from "./song_picker";
 import { StagePicker } from "./stage_picker";
 import type { Place } from "./stages";
@@ -32,6 +35,7 @@ export const PlaylistView = ({ state, art, places, playlist, onBack, onSong }: P
   const [name, setName] = useState(playlist.name);
   const [adding, setAdding] = useState(false);
   const songs = songsOf(state, playlist);
+  const tracks = songs.map((s) => trackOf(state.build, s.key, s.title, s.mine !== undefined));
   const rename = () => {
     const next = name.trim();
     if (next && next !== playlist.name) {
@@ -71,11 +75,20 @@ export const PlaylistView = ({ state, art, places, playlist, onBack, onSong }: P
             <MusicNoteIcon fontSize="small" />
             {amount(songs)}
             <span className={styles.grow} />
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<PlayArrowIcon />}
+              disabled={songs.length === 0}
+              onClick={() => playTracks(tracks)}
+            >
+              {Messages.play()}
+            </Button>
             <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
               {Messages.add()}
             </Button>
           </div>
-          {songs.map(({ key, title, mine }) => (
+          {songs.map(({ key, title, mine }, i) => (
             <div
               key={key}
               className={clsx(styles.listSong, mine && (!mine.on || state.customOff) && styles.listSongOff)}
@@ -95,6 +108,7 @@ export const PlaylistView = ({ state, art, places, playlist, onBack, onSong }: P
                   <b>{title}</b>
                 </div>
               )}
+              <QueueButton track={tracks[i]} />
               <IconButton size="small" aria-label={`${Messages.remove()}: ${title}`} onClick={() => put([key], false)}>
                 <CloseIcon fontSize="small" />
               </IconButton>

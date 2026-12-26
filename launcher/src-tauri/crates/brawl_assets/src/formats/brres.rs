@@ -8,7 +8,7 @@
 
 use indexmap::IndexMap;
 
-use super::gx::{decode_gx, decode_palette, gx_format_name_or_fmt, is_paletted};
+use super::gx::{decode_gx, decode_palette, gx_format_name_or_fmt, gx_image_size, is_paletted};
 use crate::js::{
     align, c_string, copy_into, latin1_slice, put_i32be, put_u16be, put_u32be, read_i32be, read_u16be, read_u32be,
     subarray, subarray_from, utf16_len, write_latin1, Error, Result,
@@ -59,6 +59,15 @@ pub fn read_resource_group(buf: &[u8], group_off: i64) -> Result<Vec<GroupEntry>
     Ok(out)
 }
 
+/// Where the pixels of the TEX0 at `at` end, from its start. Textures may share pixels that come after the last of
+/// their headers, and the game reads them there whatever size the texture's own section says it has.
+fn tex0_pixels_end(buf: &[u8], at: i64) -> Option<i64> {
+    let data = read_i32be(buf, at + 0x10).ok()? as i64;
+    let (width, height) = (read_u16be(buf, at + 0x1c).ok()?, read_u16be(buf, at + 0x1e).ok()?);
+    let pixels = gx_image_size(read_u32be(buf, at + 0x20).ok()?, width as usize, height as usize).ok()?;
+    (data > 0).then_some(data + pixels as i64)
+}
+
 pub fn parse_brres(buf: &[u8]) -> Result<Brres> {
     if !is_brres(buf) {
         return Err(Error::new("Not a BRRES file"));
@@ -71,7 +80,10 @@ pub fn parse_brres(buf: &[u8]) -> Result<Brres> {
     for folder in read_resource_group(buf, root_off + 8)? {
         for f in read_resource_group(buf, folder.data_offset)? {
             let tag = latin1_slice(buf, f.data_offset, f.data_offset + 4);
-            let size = read_u32be(buf, f.data_offset + 4)? as i64;
+            let mut size = read_u32be(buf, f.data_offset + 4)? as i64;
+            if tag == "TEX0" {
+                size = size.max(tex0_pixels_end(buf, f.data_offset).unwrap_or(0));
+            }
             files.push(BrresFile {
                 folder: folder.name.clone(),
                 name: f.name,

@@ -28,6 +28,8 @@ mod save_import;
 mod sd_listing;
 mod search_room;
 mod stage_substages;
+mod subspace_saves;
+mod syringe_boot;
 mod target_stages;
 mod template_saves;
 mod wad;

@@ -28,6 +28,9 @@ const scrollerOf = (el: Element): HTMLElement | null => {
   return null;
 };
 
+/** Sent to a list the player scrolls with the controller: its scroll is theirs, as after a wheel's turn. */
+export const CONTROLLER_SCROLL = "controller-scroll";
+
 /** Where a scrolled list shows `el` no more. */
 const scrolledOut = (el: Element, list: HTMLElement): boolean => {
   const [inner, outer] = [boxOf(el).getBoundingClientRect(), list.getBoundingClientRect()];
@@ -164,6 +167,7 @@ export const scroll = (dir: PadDirection, ms: number) => {
   const whole = Math.floor(by);
   scrollRest = by - whole;
   scrolling.list[sideways ? "scrollLeft" : "scrollTop"] += dir === "down" || dir === "right" ? whole : -whole;
+  scrolling.list.dispatchEvent(new Event(CONTROLLER_SCROLL));
 };
 
 /** Our own slider (the theme's colour wheel) that A took hold of: the stick moves in it until A or B lets go. */
@@ -230,6 +234,7 @@ export const move = (dir: PadDirection) => {
       const inList = there !== undefined;
       if (room > 1 && (!inList || Math.abs(there - (here ?? there)) > list.clientHeight)) {
         list.scrollTop += sign * page;
+        list.dispatchEvent(new Event(CONTROLLER_SCROLL));
         if (room > CLEAR) {
           return;
         }

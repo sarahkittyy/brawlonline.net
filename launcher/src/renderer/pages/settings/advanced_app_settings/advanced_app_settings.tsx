@@ -7,6 +7,7 @@ import { useAutoUpdateLauncher, useHardwareAcceleration } from "@/lib/hooks/use_
 import { useToasts } from "@/lib/hooks/use_toasts";
 
 import { SettingsCreateMessages } from "../create.messages";
+import { ManualPortSetting } from "../game_settings/manual_port_setting";
 import { NetplayNetworkSetting } from "../game_settings/netplay_network_setting";
 import { NetworkDiagnosticsButton } from "../help_page/support_box/network_diagnostics_button/network_diagnostics_button";
 import { SETTINGS_GROUP } from "../paths";
@@ -50,6 +51,7 @@ export const AdvancedGroup = React.memo(() => {
       </SettingRow>
       {/* For VPN users (ZeroTier and the like) in Direct and rooms: was Settings > Game > Online. */}
       <NetplayNetworkSetting />
+      <ManualPortSetting />
       {/* Help's network check too (was Settings > Game > Online). */}
       <SettingActions>
         <NetworkDiagnosticsButton />

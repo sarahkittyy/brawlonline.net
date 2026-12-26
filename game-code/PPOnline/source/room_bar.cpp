@@ -35,8 +35,8 @@
 extern "C" {
     // For tests: whether the bar is on and drawn, the buttons' rects (left, right, top, bottom in
     // hand units: RULES, the mode, the room's PUBLIC..., SIT OUT; 0 when not shown), the hand's
-    // button, the look (0 P+, 1 Combo Mode, 2 vBrawl, 3 REX's), the screen's edges, what the bar
-    // and the tags show.
+    // button, the look (0 P+, 1 Combo Mode, 2 vBrawl, 3 REX's, 4 Brawl Minus), the screen's edges,
+    // what the bar and the tags show.
     struct RoomBarDebug {
         u32 on;
         u32 drawn;
@@ -136,13 +136,15 @@ namespace RoomBar {
         float splitTop;   // REX's: the tags beside its READY banner, their top (0: a column under the bar)
         float gridLeft;   // where the character grid starts: the tags' words end before it (0: not known)
     };
-    // P+ (and the mods that have its bar), Combo Mode, vBrawl, REX's (REX 0.5, Raturdays, R+).
-    static const Look LOOKS[4] = {
+    // P+ (and the mods that have its bar), Combo Mode, vBrawl, REX's (REX 0.5, Raturdays, R+), Brawl
+    // Minus (P+'s places, the accent its READY TO FIGHT band's).
+    static const Look LOOKS[5] = {
         // (P+'s grid: Mario's and Pikachu's diamonds start at x -28.0, Mario's glove at -27.5)
         {-20.0f, 19.15f, 0x3FC7B4FF, 2.50f, 36 * PX, 0.0f, -28.4f},
         {-20.0f, 19.15f, 0x62D1A4FF, 1.20f, 24 * PX, 0.0f, 0.0f},
         {-20.0f, 18.70f, 0xC0607EFF, 2.08f, 22 * PX, 0.0f, 0.0f},
         {-33.0f, 21.05f, 0x9A6BFFFF, 0.0f, 20 * PX, -1.03f, 0.0f},
+        {-20.0f, 19.15f, 0xC060DCFF, 2.50f, 36 * PX, 0.0f, -28.4f},
     };
     static const u32 BAR_BG = 0x08080AFF, BTN_BG = 0x2A2B30FF, BTN_RIM = 0x5A5C64FF;
     static const u32 WHITE = 0xFFFFFFFF, STATUS = 0xF4F4F4FF, RED = 0xFF5050FF;
@@ -159,12 +161,14 @@ namespace RoomBar {
 
     // The look by what the build's layout already says of it (games.json `layout`, layout.h): REX's
     // character select has no online art (its buttons were words), vBrawl's alone has the MK clause
-    // line, Combo Mode's alone the Final Smash guard; every other build's is P+'s.
+    // line, Combo Mode's alone the Final Smash guard, Brawl Minus alone has its input buffer in the
+    // handicap; every other build's is P+'s.
     static int lookOf(u8* task)
     {
         if (WordButtons::artlessCss(task)) return 3;
         if (g_mkClauseLine) return 2;
         if (g_finalSmashGuard) return 1;
+        if (Build::handicapIsBuffer()) return 4;
         return 0;
     }
 
@@ -926,12 +930,13 @@ namespace RoomBar {
         bool pill;
     };
     // By LOOKS, then Cobalt's (sampled from each build's status bar at 2484 x 1440).
-    enum { INK_COBALT = 4 };
-    static const PlateInk PLATE_INK[5] = {
+    enum { INK_COBALT = 5 };
+    static const PlateInk PLATE_INK[6] = {
         {0x202020FF, 0x80E0CEFF, 0x72A69DFF, 0x101010FF, false},
         {0x202020FF, 0xF0F0F078, 0xF0F0F078, 0x101010FF, false},   // (Combo Mode's bar: white, half seen through)
         {0x868B83FF, 0xFFFFFFFF, 0xECECECFF, 0x141414FF, true},
         {0x101010FF, 0x8F8D90FF, 0x838287FF, 0x101010FF, false},
+        {0x000000FF, 0x282828FF, 0x282828FF, 0xFFFFFFFF, false},   // (white words on a dark bar)
         {0x202020FF, 0x6D9696FF, 0x6D9696FF, 0x101010FF, false},
     };
     // The plate's ink on this character select: its look's, but Cobalt's bar is P+'s in a greyer

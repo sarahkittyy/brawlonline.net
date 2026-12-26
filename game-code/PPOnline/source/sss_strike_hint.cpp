@@ -160,7 +160,7 @@ namespace SssStrikeHint {
     // 1 the hint, 2 a legend of its own, 3 none; 0 not yet (no background yet).
     static u8 decide(u8* task)
     {
-        if (!ownPlace() && (Build::stageDesign() != Build::STAGES_PPLUS || !Build::stageStrikeTable())) return 3;
+        if (!ownPlace() && (Build::stageDesign() != Build::STAGES_PPLUS)) return 3;
         u8* back = find(task, "MenSelmapBack");
         if (!back) return 0;
         if (ownPlace()) return 1;

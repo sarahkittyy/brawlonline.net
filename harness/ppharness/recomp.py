@@ -215,9 +215,10 @@ class RecompInstance(DolphinInstance):
             parts = folder.split("/")
             code_folders = ["/".join(parts[:len(parts) - i]) for i in range(len(parts))]
             gct = None
-            for codes_at in code_folders:
+            # A mod with no netplay codeset plays its one, RSBE01.GCT, online too (Brawl Minus).
+            for file in [f"/{c}/{name}" for name in (gct_name, "RSBE01.GCT") for c in code_folders]:
                 try:
-                    gct = fat.read_file(f"/{codes_at}/{gct_name}")
+                    gct = fat.read_file(file)
                     break
                 except FileNotFoundError:
                     pass

@@ -14,9 +14,15 @@ export const ROOM = "Waiting_Room";
 /** Not the menus or the waiting room: All leaves those as they are. */
 export const isStage = (p: Place) => p.id !== MENU && p.id !== ROOM;
 
-// (A build is named by the games catalog, its stages by mm's release of it: "cobalt-x", "cobalt-1.35.2".)
+/**
+ * The stage select's stages of a Brawl build (`BrawlBuild.id`), none when they aren't known. (A build is named by the
+ * games catalog, its stages by mm's release of it: "cobalt-x", "cobalt-1.35.2".)
+ */
+export const stageSelectOf = (build: string) =>
+  gameStages(ONLINE_GAMES.find((g) => g.catalogId === build)?.id ?? build);
+
 const stagesOf = (state: MusicState): { id: number; name: string; icon: number | null }[] => {
-  const known = gameStages(ONLINE_GAMES.find((g) => g.catalogId === state.build)?.id ?? state.build);
+  const known = stageSelectOf(state.build);
   return known.length > 0
     ? [...known]
     : state.stages.map((s) => ({ id: s.id, name: s.layouts[0].list.replace(/_/g, " "), icon: null }));

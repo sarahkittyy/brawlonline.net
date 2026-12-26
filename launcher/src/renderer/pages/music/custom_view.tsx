@@ -9,8 +9,9 @@ import { clsx } from "clsx";
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
 import { changeMusic, clock, withSongs } from "./music_store";
-import { PlayButton, Wave } from "./parts";
+import { PlayButton, QueueButton, Wave } from "./parts";
 import { SongPlaylists } from "./playlist_menu";
+import { trackOf } from "./queue";
 import { ImportButton, SONG_FILES_TEXT } from "./song_picker";
 import { PlacePictures } from "./stage_picker";
 import type { Place } from "./stages";
@@ -80,6 +81,7 @@ const Song = ({ state, art, song, at, onOpen }: SongProps) => (
       <Wave song={song} count={60} />
     </div>
     <PlacePictures art={art} at={at} />
+    <QueueButton track={trackOf(state.build, `c:${song.id}`, song.name, true)} />
     <SongPlaylists state={state} song={song} />
     <Switch
       size="small"

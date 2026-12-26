@@ -22,10 +22,13 @@ export const StageView = ({
   library,
   art,
   place,
+  game,
 }: {
   library: StageLibrary;
   art: MusicArt | null;
   place: StagePlace;
+  /** What its own stage is called by. */
+  game: string;
 }) => {
   const picked = useStages((s) => s.layout);
   const layout = place.layouts.find((l) => l.id === picked) ?? place.layouts[0];
@@ -73,12 +76,12 @@ export const StageView = ({
             size="small"
             checked={!shown}
             onChange={() => on && void turnStage(on, false, layout.id)}
-            inputProps={{ "aria-label": Messages.projectPlus() }}
+            inputProps={{ "aria-label": game }}
           />
           <span className={styles.picture} style={{ backgroundImage: stock }} />
           <span className={styles.text}>
             <b>{layout.name || place.name}</b>
-            <span>{Messages.projectPlus()}</span>
+            <span>{game}</span>
           </span>
         </label>
         {skins.map((s) => (

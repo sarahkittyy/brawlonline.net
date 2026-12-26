@@ -82,7 +82,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -178,7 +183,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -272,7 +282,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -366,7 +381,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -462,7 +482,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -558,7 +583,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -654,7 +684,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -753,7 +788,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -852,7 +892,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -951,7 +996,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1056,7 +1106,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1158,7 +1213,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1262,7 +1322,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1364,7 +1429,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1477,7 +1547,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1594,7 +1669,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1710,7 +1790,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1815,7 +1900,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -1923,7 +2013,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2044,7 +2139,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2168,7 +2268,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2281,7 +2386,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2397,7 +2507,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2497,7 +2612,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2613,7 +2733,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2728,7 +2853,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2842,7 +2972,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -2962,7 +3097,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3071,7 +3211,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3183,7 +3328,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3301,7 +3451,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3427,7 +3582,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3551,7 +3711,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3673,7 +3838,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3799,7 +3969,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -3926,7 +4101,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4050,7 +4230,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4174,7 +4359,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4299,7 +4489,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4427,7 +4622,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4527,7 +4727,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,
@@ -4638,7 +4843,12 @@
      "rankedOpponent": "full",
      "enableStreamGames": true,
      "netplayNetwork": "",
+     "manualPortForward": {
+      "enabled": false,
+      "port": 41000
+     },
      "closeDolphinAfterSpectating": true,
+     "saveSpectatedGames": true,
      "inputDisplay": {
       "enabled": false,
       "x": 20,

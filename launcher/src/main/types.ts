@@ -59,6 +59,12 @@ export type AppBootstrap = {
   testMode: boolean;
 };
 
+/**
+ * "Manual Port Forward"'s check (src-tauri/crates/main/src/port_check.rs). "unknown": the server did not answer, so
+ * nothing is said about the port.
+ */
+export type ManualPortStatus = "open" | "closed" | "inUse" | "unknown";
+
 /** One of the PC's IPv4 networks, for Settings > Game > Netplay network. */
 export type NetplayNetwork = {
   /** The adapter's name ("ZeroTier One [8056c2e21c000001]", "Ethernet", "ztks54inm2"). */

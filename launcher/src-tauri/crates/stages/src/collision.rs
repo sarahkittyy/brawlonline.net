@@ -125,7 +125,8 @@ fn from_line(p: (f32, f32), l: &Line) -> f32 {
     (p.0 - l.from.0 - t * dx).hypot(p.1 - l.from.1 - t * dy)
 }
 
-fn farthest(a: &[Line], b: &[Line], most: f32) -> f32 {
+/// How far `a` goes from `b` at the worst place, looked for up to `most`.
+pub fn farthest(a: &[Line], b: &[Line], most: f32) -> f32 {
     let mut worst = 0f32;
     for l in a {
         for p in [l.from, l.to, ((l.from.0 + l.to.0) / 2.0, (l.from.1 + l.to.1) / 2.0)] {

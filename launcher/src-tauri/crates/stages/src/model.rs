@@ -1,6 +1,6 @@
 //! What of a stage's models the game plays by: the bones moving platforms hang on, and those bones' movements.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 
 const MODELS: &str = "3DModels(NW4R)";
@@ -10,6 +10,12 @@ const FLOWS: &str = "AnmTexSrt(NW4R)";
 
 /// The bits of a bone's flags that say which of its scale, rotation and translation do nothing.
 const PLACE_FLAGS: u8 = 0x1F;
+/// Those of them that say that all of it does, and its scale.
+const NO_CHANGE: u8 = 1;
+const SIZE_ONE: u8 = 8;
+/// Names that no bone and no model has.
+const NOBODY: &str = "(folded)";
+const NO_MODEL: &str = "(looks)";
 
 fn i32_at(b: &[u8], at: usize) -> Option<i32> {
     Some(i32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
@@ -54,10 +60,29 @@ impl Bone {
     }
 }
 
+/// Where a file has a name: from where it is counted, and the number.
+type NameAt = (usize, usize);
+
+/// Writes `name` behind all of the BRRES `file`, for the places `named`.
+fn rename(file: &mut Vec<u8>, name: &str, named: impl Iterator<Item = NameAt>) {
+    file.resize(file.len().next_multiple_of(4), 0);
+    file.extend_from_slice(&(name.len() as u32).to_be_bytes());
+    let new = file.len();
+    file.extend_from_slice(name.as_bytes());
+    file.resize((new + name.len() + 1).next_multiple_of(0x20), 0);
+    let size = (file.len() as u32).to_be_bytes();
+    file[8..12].copy_from_slice(&size);
+    for (from, at) in named {
+        file[at..at + 4].copy_from_slice(&((new - from) as u32).to_be_bytes());
+    }
+}
+
 /// One model file (BRRES) of a stage.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Models {
     models: BTreeMap<String, BTreeMap<String, Bone>>,
+    /// Where the file has the names of its models.
+    named: Vec<(String, NameAt)>,
     /// The bone animations, in the file's order.
     moves: Vec<(String, Move)>,
     /// How many animations change its textures (a character's face).
@@ -69,13 +94,15 @@ pub struct Models {
     pub built: usize,
     /// Something of it is drawn (stages have empty models where another version shows something).
     pub draws: bool,
+    /// The names of the textures and palettes it is drawn with, when that is known (some animations change them).
+    pub textures: Option<BTreeSet<String>>,
 }
 
 fn bones(b: &[u8], model: usize) -> Option<BTreeMap<String, Bone>> {
     let mut by_place = BTreeMap::new();
     let mut list = group(b, shifted(model, i32_at(b, model + 0x14)?)?)?;
     // (Some have two of one name: the game finds the first.)
-    let mut names = std::collections::BTreeSet::new();
+    let mut names = BTreeSet::new();
     for (name, at) in &mut list {
         if !names.insert(name.clone()) {
             *name = format!("{name}\0{at}");
@@ -97,14 +124,18 @@ fn bones(b: &[u8], model: usize) -> Option<BTreeMap<String, Bone>> {
         .collect()
 }
 
-/// How many the `list`th list of the MDL0 at `model` has: 8 is its materials and 10 its objects (6 and 8 before furs
-/// came in).
-fn count(b: &[u8], model: usize, list: usize) -> Option<usize> {
+/// The `list`th list of the MDL0 at `model`: 8 is its materials, 10 its objects, 11 and 12 the textures and palettes they
+/// use (two less of each before furs came in).
+fn listed(b: &[u8], model: usize, list: usize) -> Option<Vec<(String, usize)>> {
     let list = if i32_at(b, model + 8)? >= 10 { list } else { list - 2 };
     match i32_at(b, model + 0x10 + list * 4)? {
-        0 => Some(0),
-        at => Some(group(b, shifted(model, at)?)?.len()),
+        0 => Some(Vec::new()),
+        at => group(b, shifted(model, at)?),
     }
+}
+
+fn count(b: &[u8], model: usize, list: usize) -> Option<usize> {
+    Some(listed(b, model, list)?.len())
 }
 
 /// Whether the MDL0 at `model` has anything to draw.
@@ -180,7 +211,19 @@ struct Track {
     bytes: Vec<u8>,
     /// Where its key frames are in the file.
     keys: Vec<usize>,
+    /// What of it changes, by what it is (0..9: scale, rotation, translation): its values at [`LOOKS`] moments.
+    curves: Vec<(usize, [f32; LOOKS])>,
+    /// Where the file has its bone's name.
+    named: [NameAt; 2],
 }
+
+/// How often a movement is looked at.
+const LOOKS: usize = 24;
+/// Two that are nearer than this all the way are one movement: degrees, or a twentieth of a fighter's height. (Tools
+/// write the same swing a little differently.)
+const ALIKE: f32 = 1.0;
+/// What changes by less stands still: a scale, a turn (which moves the end of a platform by two units) and a place.
+const STILL: [f32; 3] = [0.1, 5.0, 2.0];
 
 impl PartialEq for Track {
     fn eq(&self, other: &Track) -> bool {
@@ -205,8 +248,10 @@ fn moved(b: &[u8], chr: usize) -> Option<Move> {
     let info = chr + if i32_at(b, chr + 8)? >= 5 { 0x20 } else { 0x1C };
     let frames = usize::from(u16_at(b, info)?);
     let mut out = BTreeMap::new();
-    for (name, at) in group(b, shifted(chr, i32_at(b, chr + 0x10)?)?)? {
+    let list = shifted(chr, i32_at(b, chr + 0x10)?)?;
+    for (n, (name, at)) in group(b, list)?.into_iter().enumerate() {
         let flags = i32_at(b, at + 4)? as u32;
+        let mut curves = Vec::new();
         let mut bytes = flags.to_be_bytes().to_vec();
         let mut value_at = at + 8;
         let mut keys = Vec::new();
@@ -224,7 +269,16 @@ fn moved(b: &[u8], chr: usize) -> Option<Move> {
                 } else {
                     let keys_at = shifted(at, value)?;
                     let from = bytes.len();
-                    bytes.extend_from_slice(track(b, keys_at, format, frames)?);
+                    let own = track(b, keys_at, format, frames)?;
+                    bytes.extend_from_slice(own);
+                    let mut curve = [0f32; LOOKS];
+                    for (k, v) in curve.iter_mut().enumerate() {
+                        *v = value_at_moment(own, format, frames, (k * frames) as f32 / LOOKS as f32).unwrap_or(0.0);
+                    }
+                    let (low, high) = curve.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(l, h), v| (l.min(*v), h.max(*v)));
+                    if high - low > STILL[part] {
+                        curves.push((part * 3 + axis, curve));
+                    }
                     // (Those with every frame in them have none.)
                     if format <= 3 {
                         bytes[from..][PACE].fill(0);
@@ -234,7 +288,7 @@ fn moved(b: &[u8], chr: usize) -> Option<Move> {
                 value_at += 4;
             }
         }
-        out.insert(name, Track { bytes, keys });
+        out.insert(name, Track { bytes, keys, curves, named: [(list, list + 8 + (n + 1) * 16 + 8), (at, at)] });
     }
     Some(Move { frames, round: i32_at(b, info + 4)?, round_at: info + 4, bones: out })
 }
@@ -254,23 +308,82 @@ fn track(b: &[u8], at: usize, format: u32, frames: usize) -> Option<&[u8]> {
     b.get(at..at.checked_add(size)?)
 }
 
+/// What the key frames `b` ([`track`]) say at the moment `at`.
+fn value_at_moment(b: &[u8], format: u32, frames: usize, at: f32) -> Option<f32> {
+    let f32_at = |at: usize| Some(f32::from_bits(i32_at(b, at)? as u32));
+    if format > 3 {
+        let n = (at as usize).min(frames.checked_sub(1)?);
+        return match format {
+            4 => Some(f32::from(*b.get(8 + n)?) * f32_at(0)? + f32_at(4)?),
+            5 => Some(f32::from(u16_at(b, 8 + n * 2)?) * f32_at(0)? + f32_at(4)?),
+            _ => f32_at(n * 4),
+        };
+    }
+    // Its moment, its value and how steep it is there.
+    let key = |i: usize| -> Option<(f32, f32, f32)> {
+        Some(match format {
+            1 => {
+                let k = i32_at(b, 16 + i * 4)? as u32;
+                let steep = ((k << 20) as i32 >> 20) as f32 / 32.0;
+                ((k >> 24) as f32, (k >> 12 & 0xFFF) as f32 * f32_at(8)? + f32_at(12)?, steep)
+            }
+            2 => {
+                let k = 16 + i * 6;
+                (f32::from(u16_at(b, k)?) / 32.0, f32::from(u16_at(b, k + 2)?) * f32_at(8)? + f32_at(12)?, f32::from(u16_at(b, k + 4)? as i16) / 256.0)
+            }
+            _ => (f32_at(8 + i * 12)?, f32_at(12 + i * 12)?, f32_at(16 + i * 12)?),
+        })
+    };
+    let mut before = key(0)?;
+    for i in 1..usize::from(u16_at(b, 0)?) {
+        let next = key(i)?;
+        if at < next.0 {
+            let long = next.0 - before.0;
+            let t = ((at - before.0) / long).max(0.0);
+            let (t2, t3) = (t * t, t * t * t);
+            return Some(before.1 * (2.0 * t3 - 3.0 * t2 + 1.0) + next.1 * (3.0 * t2 - 2.0 * t3) + long * (before.2 * (t3 - 2.0 * t2 + t) + next.2 * (t3 - t2)));
+        }
+        before = next;
+    }
+    Some(before.1)
+}
+
+/// A bone's movement that changes something: how long it takes, and what it does meanwhile.
+pub type Swing = (usize, usize, [f32; LOOKS]);
+
+fn alike(a: &Swing, b: &Swing) -> bool {
+    a.0.abs_diff(b.0) <= 1 && a.1 == b.1 && a.2.iter().zip(&b.2).all(|(a, b)| (a - b).abs() < ALIKE)
+}
+
 impl Models {
     pub fn read(b: &[u8]) -> Option<Models> {
         if !b.starts_with(b"bres") {
             return None;
         }
         let root = usize::from(u16_at(b, 0x0C)?);
-        let mut out = Models::default();
+        let mut out = Models { textures: Some(BTreeSet::new()), ..Models::default() };
         let (mut materials, mut flows) = (0, false);
         for (folder, at) in group(b, root + 8)? {
-            for (name, file) in group(b, at)? {
+            for (n, (name, file)) in group(b, at)?.into_iter().enumerate() {
                 match folder.as_str() {
                     MODELS => {
+                        // (In the list of them, and in its own head after its lists.)
+                        let head = file + if i32_at(b, file + 8)? >= 10 { 0x48 } else { 0x3C };
+                        let own = i32_at(b, head).and_then(|by| text(b, shifted(file, by)?)).filter(|own| *own == name).map(|_| (file, head));
+                        out.named.extend([Some((at, at + 8 + (n + 1) * 16 + 8)), own].into_iter().flatten().map(|place| (name.clone(), place)));
                         out.draws |= draws(b, file).unwrap_or(true);
                         materials += count(b, file, 8).unwrap_or(0);
+                        let used = listed(b, file, 11).zip(listed(b, file, 12)).map(|(t, p)| t.into_iter().chain(p).map(|(n, _)| n));
+                        out.textures = out.textures.zip(used).map(|(mut all, own)| {
+                            all.extend(own);
+                            all
+                        });
                         out.models.insert(name, bones(b, file)?);
                     }
-                    FACES => out.faces += 1,
+                    FACES => {
+                        out.faces += 1;
+                        out.textures = None;
+                    }
                     FLOWS => flows = true,
                     MOVES => {
                         out.moves.push((name, moved(b, file).unwrap_or_default()));
@@ -356,6 +469,47 @@ impl Models {
     /// Whether no animation touches a bone `bone` of `model` hangs on.
     pub fn stands(&self, model: &str, bone: &str) -> bool {
         self.chain(model, bone).is_some_and(|c| self.moves.iter().all(|(_, m)| c.iter().all(|(n, _)| !m.bones.contains_key(*n))))
+    }
+
+    /// How the bones move that `bone` of `model` hangs on, the ones that stand still aside: by each animation.
+    pub fn swings(&self, model: &str, bone: &str) -> Vec<Swing> {
+        let chain = self.chain(model, bone).unwrap_or_default();
+        self.moves.iter().flat_map(|(_, m)| chain.iter().filter_map(|(n, _)| m.bones.get(*n)).flat_map(|t| t.curves.iter().map(|(what, c)| (m.frames, *what, *c)))).collect()
+    }
+
+    /// Whether what hangs on `bone` of `model` goes anywhere. (An animation can hold a bone where it is.)
+    pub fn goes(&self, model: &str, bone: &str) -> bool {
+        !self.swings(model, bone).is_empty()
+    }
+
+    /// Whether `bone` of `model` is one that others hang on (the model's first).
+    pub fn is_first(&self, model: &str, bone: &str) -> bool {
+        self.models.get(model).and_then(|bones| bones.get(bone)).is_some_and(|b| b.parent.is_none())
+    }
+
+    /// The bones that move like one of `swings`: those of a platform, and of its ropes and shadow.
+    pub fn along(&self, swings: &[Swing]) -> Vec<String> {
+        let is = |frames: usize, t: &Track| t.curves.iter().any(|(what, c)| swings.iter().any(|s| alike(s, &(frames, *what, *c))));
+        let mut out: Vec<String> = self.moves.iter().flat_map(|(_, m)| m.bones.iter().filter(|(_, t)| is(m.frames, t)).map(|(n, _)| n.clone())).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Takes all that hangs on `bones` out of sight, in `file` (this model file's bytes): they get no size, and no
+    /// animation (which would give them one).
+    pub fn fold(&self, bones: &[String], file: &mut Vec<u8>) {
+        for bone in self.models.values().flat_map(|own| bones.iter().filter_map(|n| own.get(n))) {
+            file[bone.at + 0x20..bone.at + 0x2C].fill(0);
+            file[bone.at + 0x17] &= !(NO_CHANGE | SIZE_ONE);
+        }
+        // (The animation finds its bones by name: this one is no bone's.)
+        rename(file, NOBODY, self.moves.iter().flat_map(|(_, m)| bones.iter().filter_map(|n| m.bones.get(n))).flat_map(|t| t.named));
+    }
+
+    /// Gives `model` a name that nothing looks for, in `file` (this model file's bytes).
+    pub fn unname(&self, model: &str, file: &mut Vec<u8>) {
+        rename(file, NO_MODEL, self.named.iter().filter(|(name, _)| name == model).map(|(_, place)| *place));
     }
 
     /// The animation that stands for the one called `name`, the `at`th of `of`'s: the game asks for one by its number, so

@@ -17,6 +17,7 @@ import selectors
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -62,9 +63,10 @@ def _boot(dolphin: Callable[..., DolphinInstance], be: OnlineBackend, name: str,
 
 
 def _host(dolphin: Callable[..., DolphinInstance], be: OnlineBackend, name: str, user: OnlineUser,
-          block: str = "", env: dict[str, str] | None = None) -> tuple[DolphinInstance, str]:
+          block: str = "", env: dict[str, str] | None = None,
+          config_args: list[str] | None = None) -> tuple[DolphinInstance, str]:
     host = _boot(dolphin, be, name, user, {"host": True, "build": BUILD, "public": False, "controller": "gc"},
-                 block, env=env)
+                 block, env=env, config_args=config_args)
     code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the room's code")
     _wait(lambda: any(s.get("endpoint") for s in host.client.call("mods_status")["room"]["slots"]), 30,
           "the host's endpoint")
@@ -153,6 +155,29 @@ def test_joiner_with_a_link_joins(backend: OnlineBackend, dolphin: Callable[...,
     assert abs(host_rtc - _local_clock()) < 600, host_rtc
     assert int(joiner.client.call("machine_status")["rtc"]) == host_rtc
     assert f"machine: the session's clock: {host_rtc} (player 1's)" in _log(joiner), _log(joiner)[-3000:]
+
+
+def test_a_room_on_manually_forwarded_ports(backend: OnlineBackend,
+                                            dolphin: Callable[..., DolphinInstance]) -> None:
+    """"Manual Port Forward" in an Other Games room: once the server's packet got through to the
+    port, the session is on it and the room is given it; the two link and play."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as a, \
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as b:
+        a.bind(("0.0.0.0", 0))
+        b.bind(("0.0.0.0", 0))
+        ports = [s.getsockname()[1] for s in (a, b)]
+    args = [["-C", "Dolphin.Online.ForceNetplayPort=True", "-C", f"Dolphin.Online.NetplayPort={p}"]
+            for p in ports]
+    host, code = _host(dolphin, backend, "mods-manual-host", backend.create_user("hostm", "HSTM"),
+                       config_args=args[0])
+    slot = host.client.call("mods_status")["room"]["slots"][0]
+    assert slot["endpoint"] == f"127.0.0.1:{ports[0]}", slot
+    joiner = _boot(dolphin, backend, "mods-manual-join", backend.create_user("joinm", "JNYM"),
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes"},
+                   config_args=args[1])
+    _wait(lambda: "machine: running" in _log(joiner), 90, "the joiner's session running", interval=1)
+    for inst, port in ((host, ports[0]), (joiner, ports[1])):
+        assert f"on the manually forwarded UDP port {port}" in _log(inst)
 
 
 def test_a_joiner_whose_router_shows_the_server_another_port_joins(
@@ -1329,3 +1354,37 @@ def test_a_refused_join_leaves_the_players_nand_alone(backend: OnlineBackend,
     after = {p.name: p.read_bytes() for p in save.iterdir()}
     assert sorted(after) == sorted(mine)
     assert all(after[n] == mine[n] for n in mine), [n for n in mine if after[n] != mine[n]]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Dolphin.exe, whose window reads the launcher's files")
+def test_a_waiting_lobby_closes_when_the_launcher_asks(backend: OnlineBackend) -> None:
+    """Bug report #1031: a lobby's Dolphin (its game waits for the room's start) that the launcher
+    asked to close (quit-if-idle.json) booted the game that waited while it exited, and crashed in
+    it ("invalid vector subscript": the controllers were gone). It closes without booting."""
+    from test_chat_key import QtInstance
+    user = backend.create_user("lobbyq", "LBYQ")
+    ini = {"Online": {"UseDevServer": True, "MatchmakingPort": backend.mm_port,
+                      "DevAccountsUrl": backend.accounts_url}}
+    room = {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"}
+    inst = QtInstance(os.environ.get("PPHARNESS_INSTANCE_PREFIX", "") + "mods-lobby-quit",
+                      exe=paths.dolphin_gui(), client_timeout=60.0,
+                      config=InstanceConfig(cpu_thread=True, video_backend="Null", dolphin_ini=ini),
+                      env={"PPR_MODS_ROOM": json.dumps(room)})
+    try:
+        user_dir = inst.create()
+        user.write_user_json(user_dir)
+        inst.launch()
+        inst.connect()
+        _logged_in(inst, user)
+        _wait(lambda: (inst.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+        assert "Booting from" not in _log(inst), _log(inst)[-2000:]
+        assert inst.process
+        online = user_dir / "Online"
+        (online / "quit-if-idle.json").write_text(json.dumps({"version": 1, "id": "t1031"}))
+        inst.process.wait(timeout=30)
+        log = _log(inst)
+        assert "which has no game, to close" in log, log[-3000:]
+        assert "Starting core" not in log and "Booting from" not in log, log[-3000:]
+        assert inst.process.returncode == 0, inst.process.returncode
+    finally:
+        inst.stop()

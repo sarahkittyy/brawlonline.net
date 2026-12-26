@@ -23,6 +23,7 @@ pub mod geo;
 pub mod live;
 pub mod messages;
 pub mod mod_rooms;
+pub mod port_check;
 pub mod region;
 pub mod room_set;
 pub mod rooms;

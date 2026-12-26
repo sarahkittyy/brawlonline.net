@@ -122,6 +122,8 @@ pub fn missing_from(build: &str) -> &'static [u8] {
     match build {
         "vbrawl" => &[0x1e, 0x20, 0x22, 0x32, 0x33, 0x35],
         "combo-mode" => &[0x32],
+        // (its Roy and Mewtwo are fighters of its own, 0x40 and 0x41)
+        "brawl-minus" => &[0x32, 0x33, 0x35],
         _ => &[],
     }
 }

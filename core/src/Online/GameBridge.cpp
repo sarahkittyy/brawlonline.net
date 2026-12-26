@@ -201,6 +201,9 @@ constexpr u32 L_CSS_PICKS = 0x180, CSS_PADS = 8;
 // v15, game-written with the lock-in: the alternate-stage buttons above its asl byte (ppom.h
 // lockAslHigh; Gprb::Session::AslWord).
 constexpr u32 L_LOCK_ASL_HIGH = 0x1A0;
+// (still v15) 1: L_ASPECT is Options > Screen > Standard's picture, so a match is drawn as Brawl's
+// own 4:3 looks (ppom.h Local.standard).
+constexpr u32 L_STANDARD = 0x1A1;
 using CssPick = std::array<u8, 4>;  // present, CSS id, costume (including alt), slot colour
 constexpr u32 PX_V9 = static_cast<u32>(Gprb::Session::PORT_EXTRA_V9_SIZE);
 constexpr u32 PX_MORE = static_cast<u32>(Gprb::Session::PORT_EXTRA_SIZE) - PX_V9;
@@ -2098,9 +2101,10 @@ static bool s_told_standard = false;
 // (a stage's camera is made with it; the plugin's match_hud squeezes its text by it): a Standard
 // byte with the 16:9 camera drew Final Destination's backdrop for 4:3 twice over. So as the main
 // menu closes the byte is put back to the camera's shape (gfCameraManager +0x738): after a restart
-// or a match that is 16:9, and the plugin draws the 4:3 picture from the 16:9 camera as it does
-// online; after the menu's own change to Standard this boot the camera is 4:3 and the game draws
-// it itself, as offline. Not while a session runs (its start pins the byte). Never under a
+// that can be 16:9 (a match puts a 4:3 one back as it ends), and the plugin draws the 4:3 picture
+// from the 16:9 camera as it does online; after the menu's own change to Standard this boot the
+// camera is 4:3 and the game draws it itself, as offline. Not while a session runs (its start
+// pins the byte). Never under a
 // whole-machine session.
 //
 // Wide is bit 0x80 alone (m_isWidescreen: every read of the byte in the DOL is
@@ -2235,6 +2239,8 @@ void PutAspect(std::vector<u8>& local)
   s_told_screen = aspect != 0.0f;
   s_told_standard = standard && aspect != 0.0f;
   PutU32(local, L_ASPECT, std::bit_cast<u32>(aspect));
+  if (local.size() >= L_STANDARD + 1)
+    local[L_STANDARD] = s_told_standard ? 1 : 0;
 }
 
 // v11: the launcher's potato mode ([Online] PotatoMode), in the LOCAL writes of the games this
@@ -3473,11 +3479,11 @@ void LogBuildProfile(const Core::CPUThreadGuard& guard, const Located& located)
     return;
   const u32 word = R32(guard, located.build + BUILD_PROFILE);
   static constexpr std::array<const char*, 4> STAGES = {"none known", "P+'s older design",
-                                                        "P+ v3.2's", "?"};
+                                                        "P+ v3.2's", "Project M's"};
   static constexpr std::array<const char*, 4> ALTS = {"none", "P+'s", "hidden alt sets", "?"};
   std::string missing;
   for (const auto& [bit, what] : {std::pair<u32, const char*>{0x100, "the character slot table"},
-                                  {0x200, "a stage select of P+'s"},
+                                  {0x200, "a stage select it knows"},
                                   {0x400, "the File Patch Code's folder"},
                                   {0x800, "a plugin with this kind of build's code (a test build of "
                                           "PPOnline.rel without one of its switches)"}})

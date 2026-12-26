@@ -110,7 +110,7 @@ where
 }
 
 /// Bump when the catalog or decoders change in a way that needs a re-extraction.
-pub const EXTRACTION_VERSION: u32 = 1;
+pub const EXTRACTION_VERSION: u32 = 2;
 
 const SOURCES_FILE: &str = "sources.json";
 const MANIFEST_FILE: &str = "manifest.json";
@@ -305,6 +305,9 @@ impl GameAssetsManager {
         };
         if let Some(missing) = missing {
             LOG.warn(format!("Assets not found: {missing}"));
+        }
+        if let Some(Value::Array(warnings)) = manifest.get("warnings").filter(|w| js::truthy(w.get(0))) {
+            LOG.warn(format!("Assets with something wrong: {}", js::js_join(warnings, "; ")));
         }
         LOG.info(format!(
             "Extracted the game assets from {}{} in {} s",

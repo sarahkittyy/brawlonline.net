@@ -11,9 +11,11 @@ import {
   ipc_musicPlaylist,
   ipc_musicRemove,
   ipc_musicSong,
+  ipc_musicSongs,
   ipc_musicStart,
   ipc_musicState,
   ipc_musicStop,
+  ipc_musicTake,
   ipc_musicUndo,
   ipc_musicVolume,
 } from "./ipc";
@@ -38,6 +40,14 @@ const musicApi: MusicApi = {
   },
   async importSongs(paths) {
     const { result } = await ipc_musicImport.renderer!.trigger({ paths });
+    return result;
+  },
+  async cardSongs(build) {
+    const { result } = await ipc_musicSongs.renderer!.trigger({ build });
+    return result.songs;
+  },
+  async takeSong(build, key) {
+    const { result } = await ipc_musicTake.renderer!.trigger({ build, key });
     return result;
   },
   onAdded(handle) {

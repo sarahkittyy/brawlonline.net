@@ -115,10 +115,10 @@ impl BuildCards for SkinCards {
                             Default::default()
                         })
                     };
-                    if b.id == ppo_skins::library::PPLUS && for_ != ListUse::Textures {
+                    if for_ != ListUse::Textures {
                         // (Online only those that play as the stock stage does.)
                         let of = if matches!(for_, ListUse::Offline | ListUse::Training) { For::Offline } else { For::Online };
-                        hosted.extend(stages.card_files(&b.card, of).unwrap_or_else(|e| {
+                        hosted.extend(stages.card_files(b, of).unwrap_or_else(|e| {
                             LOG.error(format!("{}: the stages were left out: {e}", b.name));
                             Vec::new()
                         }));

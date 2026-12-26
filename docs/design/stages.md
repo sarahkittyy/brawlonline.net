@@ -1,7 +1,8 @@
-# Stages tab: stage skins on Project+'s stages
+# Stages tab: stage skins on a game's stages
 
-Status: built 2026-12-23 as the Skins page's Stages tab (board card 2408). Project+ only, in Dolphin and in
-EmissaryRecomp. The files reach the game with the skins, in the same SD card overlay (`skins-library.md` §7.1).
+Status: built 2026-12-23 as the Skins page's Stages tab (board card 2408). Project+ first; since 2026-12-24
+every Brawl build whose card has stage lists (vBrawl, Cobalt X, REX, Raturdays, Combo Mode; bug report #1032) and Brawl Minus, in
+Dolphin and in EmissaryRecomp. The files reach the game with the skins, in the same SD card overlay (`skins-library.md` §7.1).
 
 Code: `launcher/src-tauri/crates/stages` (reading, checks, repairs, library, endpoints), `app/src/{stages_tab,skin_cards}.rs`,
 `crates/skins` (GameBanana's lists `listing.rs`, checked lists `checked.rs`, the page's one import `bring_in.rs`, the live
@@ -30,6 +31,30 @@ Model 101 is where the Pokémon Trainer stands (`PokeTrainer00`), and everything
 stages have more of their looks there, and some skins have all of theirs there. On a few stages it holds more positions
 (its model is a `stagePosition...`), and stays the game's.
 
+### 1.1 Another build's stages, and proven code (`layouts.rs`, `proven.txt`)
+
+All of this is read from the build's own card, under its own `pf`. What differs is the **code** that runs a stage: §2's
+rules were found by playing Project+'s, and other code can look at what a skin changes. So a layout whose code isn't
+**proven** takes a skin offline only: its own file, no larger than the largest file that the build itself has on that code.
+
+- A module is known by the first 8 bytes of its SHA-256, or as `disc:<name>` where the card has none and the disc's runs.
+  `proven.txt` has those that are proven, with the memory each takes for itself. Project+'s own were proven by §3.2.
+- `examples/module_proofs.rs` makes what a module is proven with: up to three of its layouts' own files, and two made from each
+  by §2's steps with a skin as unlike the stock stage as one can be, one with nothing to see and one whose animations take
+  half as long. `harness/tools/stage_modules.py` plays them in Project+'s match. Proven: a fighter stands at the same place and
+  the random numbers are the same in all three.
+  (The random numbers go on from the stages played before in the same game, so the three are compared only after the same
+  ones: `--most 1` plays each alone.) A code that differs on one layout is out for all the builds that have it.
+- Not proven, by playing: vBrawl's Mario Bros., Norfair and Port Town, and in REX Port Town, Emerald Coast, and the codes of
+  `PACMAZE_L_MARIOBROS` and `PACMAZE_START_QBERT`. Not possible to play: both builds' Castle Siege, vBrawl's Mushroomy Kingdom,
+  Cobalt X's `NORFAIR_DEPTHS_Z_SV`.
+- Brawl Minus 5.1.5: 31 codes of its own are proven. Out by playing: Port Town, Fawful's R stage, the R stages of Donkey
+  Kong, Delfino, Mario Bros., New Pork City, Stadium 2, Norfair and Smashville, and the code that Yoshi's Story 64 shares
+  with Fourside, Fountain of Dreams, Hyrule 64, Kongo Jungle, Metal Cavern, Mushroom Kingdom, Subcon, Saffron and Trophy.
+  Not possible to play: both Castle Sieges, Dream Land and Green Greens, Yoshi's Story.
+- A new version of a build with other code in a stage makes that stage offline only, until it is proven.
+- Villagers (`Code::cast`) draw by lot what they do as an animation ends, so one with other animation times stays out.
+
 ## 2. What a stage skin is made into (`fit.rs`)
 
 The skin's own file is never used online. The launcher makes one from two: **the stock file, with what is seen taken from
@@ -45,7 +70,7 @@ That only looks right when the skin was made over the same ground. So a skin **f
 - the result is within the room the layout has for it (`Place::room`);
 - where the stage's code waits for animations, its own take as long (`Place::waits_for`, below).
 
-It is held against all 260 layouts, not only the one it is named for. Many old Project M stages fit a layout with
+It is held against all of the build's layouts, not only the one it is named for. Many old Project M stages fit a layout with
 another name today, and a Smashville skin fits every Smashville.
 
 **Repairs**, all of them in the file that is made:
@@ -57,7 +82,8 @@ another name today, and a Smashville skin fits every Smashville.
 | Its animation has another name | The game asks for it by its number |
 | Its key frames' pace is off in the last bit (tools round 1/length differently) | The stock one's |
 | No model for a platform that goes about | The stock platform stays, and is drawn, with its textures |
-| Its own platform in another file, or one that stands still in any model | The stock platform stays, and draws nothing |
+| Its own platform on another model, that goes another way than the stock one | It is folded away with its rope and shadow, and the stock platform is drawn, with its textures (below) |
+| Its own platform on another model, where both stand still | The stock platform stays, and draws nothing |
 | Nothing for a stock model (a background) | The stock model stays, and draws nothing |
 | An empty model where the stock one is empty too | The stock one stays (below) |
 | Two lists of a model with one name | The right name (below) |
@@ -65,6 +91,25 @@ another name today, and a Smashville skin fits every Smashville.
 | Animations the stage's code waits for go round, where the stock ones end | They end too |
 | An empty model for a stock one, on a stage whose code never looks | The skin's stays (below) |
 | The stage's ARC isn't packed (the game has little room to load the file before it unpacks it) | It is packed |
+
+**Platforms on another model.** Older versions of a layout had the platform on the stage's main model, with one animation.
+Project+'s Green Hill Zones have it in a file of its own (80) with two, for hazards on (602 frames) and off (460, a
+shorter way), and so have the Smashvilles (`_Half`). The file's own animation is all that moves a skin's: it was drawn on
+the old way while fighters stood on the stock one (bug reports #1038 and #1041). So each platform of a skin's is held
+against the stock one of its name, or that it lies over at rest (`Outline::is_over`), wherever it is. When either goes
+anywhere, the skin's isn't seen: every bone that moves like it (`Models::along`; ropes, shadows and copies carry the same
+key frames) gets no size and no animation (`Models::fold`), and the stock platform is. The skin doesn't fit where that
+can't be: a platform over ground that stands still in the stock stage, or one that stands still on the bone all of its model
+hangs on.
+
+**The platform's name.** The game hangs a platform's ground on the first model of its name in all of the stage's files.
+Older Smashvilles have `StgVillageFuyuuAshiba` as their main model, and there fighters stood on the skin's platform, on its
+old way (x -110 instead of -76), only in the game of the player who had the skin: a desync. So a skin's model that has the
+name and bone of stock ground in another file loses its name (`Models::unname`).
+
+**The platform's textures.** All of a stock stage's textures beside the skin's are often more than there is room for, and a
+platform without its own is black. Only those its model names are taken (`brres_edit::only`). Where even they don't fit, the
+skin doesn't.
 
 **The empty models matter.** Old Smashville skins played with other random numbers than the stock stage, which online is
 a desync: their fifty empty models have a bone `Static` where Project+'s have `TopN`, and the stage's code looks for it.
@@ -77,6 +122,10 @@ a match with the stock ones in it.)
 **The villagers.** Smashville's code draws random numbers for each villager that has a body (models 31 to 67), and Green
 Hill Zone's for each of those who run by (10 to 13). A skin's that isn't the stock one bone for bone stays out
 (`Place::cast`).
+
+It draws one too each time the plane, the balloon, the UFO or the taxi with its lights has gone by (models 6, 11, 12, 15 and
+16), so a skin's that takes another time than the stock one stays out as well (`Place::passing`). Found by playing with one
+model at a time made twice as fast: 6, 11, 15 and 16 changed the numbers, and the UFO's way is longer than those games were.
 
 **Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
 skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
@@ -140,11 +189,13 @@ fighter had to be at the same place, and the game's random numbers the same.
   wasn't.
 - **Offline only**: 120 files over 34 stages' codes. 119 load; one on Flat Zone stops at the start.
 
-A standing fighter only feels the ground under it. That the platforms move the same is from the files, not from this.
+A standing fighter only feels the ground under it. That the platforms move the same is from the files, not from this:
+that a skin's was drawn somewhere else went unseen here. To look at one, play the made file and the stock one with hazards
+off, as online play has them (`gmGlobalModeMelee+0x29` bit 0x20), and compare pictures of the same moments.
 
 ## 4. The player's stages (`library.rs`)
 
-`<userData>/stages/`: `library.json` (the stages, and which layout shows which), `files/<sha256>.pac` (as they came),
+`<userData>/stages/`: `library.json` (the stages, and for each build their verdicts and which layout shows which), `files/<sha256>.pac` (as they came),
 `made/` (the files for the card, by rules, skin and card; what no layout needs is deleted when the launcher starts), `looked/`
 (mods opened in the list, 256 MB of them).
 
@@ -157,14 +208,14 @@ A standing fighter only feels the ground under it. That the platforms move the s
 ## 5. The page (`pages/stages`)
 
 Made like the Music tab: **Stages** (the stage select's stages; one opens on its layouts, and a list of what each can
-show, Project+'s own first), **Downloaded**, and **Install**.
+show, Project+'s own first), **Downloaded**, and **Install**. The game is picked at the top, as on the skins' tab.
 
 - Install is the skins' own list (`listing_browser.tsx`): the same sorts, Verified, Added, Featured, Hide installed, Hide
   mature and search, over GameBanana's Brawl stage categories (`listing.rs` `STAGES`; result screens, Subspace and the
   Wi-Fi waiting room are left out).
 - A mod's page shows each stage in it: where it goes, whether it plays online, and a live preview before it is installed.
 - **Live preview**: the skins' preview match, started on that stage. The layout's `.param` stands in for the one its slot
-  picks without buttons, so no buttons are needed.
+  picks without buttons, so no buttons are needed. Another build's stage is shown in Project+'s match too, with its code.
 - The page's one import takes stage files too, from any tab. On the Stages tab they come first.
 
 ## 6. Tests
@@ -176,3 +227,6 @@ show, Project+'s own first), **Downloaded**, and **Install**.
 - `harness/tests/test_stages.py`: two copies of the game. One plays a set online with a Smashville skin on, against one
   without: every frame's state is the same on both, and only the owner's screen shows the skin. The other loads a stage
   with other ground in a game alone.
+  `test_only_the_owner_has_them_on_a_mod` is the online one for another build (vBrawl by default).
+- `harness/tools/stage_modules.py` plays what `module_proofs.rs` made and prints the lines for `proven.txt` (§1.1). A play that
+  fails while the computer is busy (no picture in time, a game that stands still) proves nothing: play it again with `--again`.

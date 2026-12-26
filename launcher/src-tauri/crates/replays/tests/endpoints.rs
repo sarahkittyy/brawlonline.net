@@ -168,6 +168,7 @@ fn wire(folder: &Folder, user_data: String, is_development: bool) -> Wired {
             root_slp_path: Arc::new(move || root.clone()),
             spectate_dir: Arc::new(move || spectate.clone()),
             room_watch_dir: Arc::new(move || room_watch.clone()),
+            save_spectated: Arc::new(|| true),
         },
         managed_replay_indexing_pool_for(8),
     );

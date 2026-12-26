@@ -9,6 +9,7 @@
 //! `SettingsManager::get_value`.
 
 use ppo_common::input_display::InputDisplaySettings;
+use ppo_common::manual_port::ManualPortSettings;
 use ppo_ipc::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -157,6 +158,13 @@ impl Lenient for InputDisplaySettings {
             Some(v) => Self::deserialize(v).unwrap_or_else(|_| ppo_common::input_display::normalize_input_display(v)),
             None => *default,
         }
+    }
+}
+
+/// As the game gets it (`normalize_manual_port`).
+impl Lenient for ManualPortSettings {
+    fn read(value: Option<&Value>, default: &Self) -> Self {
+        value.map_or(*default, ppo_common::manual_port::normalize_manual_port)
     }
 }
 
@@ -311,9 +319,18 @@ pub struct SettingsSchema {
     /// ForceLanIP` and `LanIP` (Config::GetChosenNetwork).
     pub netplay_network: String,
 
+    /// Online: "Manual Port Forward" (common/manual_port.rs): the UDP port the player forwarded on their router to
+    /// this PC, used while it is open from the outside. Synced to Dolphin.ini `[Online] ForceNetplayPort` and
+    /// `NetplayPort`.
+    pub manual_port_forward: ManualPortSettings,
+
     /// Spectating: "Close Dolphin after a spectated game ends" (docs/design/spectating.md §6.2): at a stream's end the
     /// playback Dolphin holds the last frame for 5 s, then closes. Auto play overrides it.
     pub close_dolphin_after_spectating: bool,
+
+    /// "Save Spectated Games" (docs/design/spectating.md §6.1): a spectated game watched to its end is copied to
+    /// `<Root Replay Folder>/Spectated`.
+    pub save_spectated_games: bool,
 
     /// "Input Display" (common/input_display.ts, card 775): the player's controller drawn over the
     /// game, where the preview put it. Synced to Dolphin.ini `[Online] InputDisplay*` (netplay and
@@ -394,7 +411,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 56] = [
+pub const SETTINGS_KEYS: [&str; 58] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -425,7 +442,9 @@ pub const SETTINGS_KEYS: [&str; 56] = [
     "rankedOpponent",
     "enableStreamGames",
     "netplayNetwork",
+    "manualPortForward",
     "closeDolphinAfterSpectating",
+    "saveSpectatedGames",
     "inputDisplay",
     "clipOnLrz",
     "clipHotkeys",
@@ -491,7 +510,9 @@ impl SettingsSchema {
             ranked_opponent: f(s, "rankedOpponent", &d.ranked_opponent),
             enable_stream_games: f(s, "enableStreamGames", &d.enable_stream_games),
             netplay_network: f(s, "netplayNetwork", &d.netplay_network),
+            manual_port_forward: f(s, "manualPortForward", &d.manual_port_forward),
             close_dolphin_after_spectating: f(s, "closeDolphinAfterSpectating", &d.close_dolphin_after_spectating),
+            save_spectated_games: f(s, "saveSpectatedGames", &d.save_spectated_games),
             input_display: f(s, "inputDisplay", &d.input_display),
             clip_on_lrz: f(s, "clipOnLrz", &d.clip_on_lrz),
             clip_hotkeys: f(s, "clipHotkeys", &d.clip_hotkeys),

@@ -228,6 +228,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  /* The last letter is drawn a little past its width: not cut there (user_name.module.css). */
+  padding-right: 0.1em;
+  margin-right: -0.1em;
 }
 
 .vs {
@@ -640,6 +644,22 @@
 
 .player {
   gap: 6px;
+}
+
+/* A player's rank, before their character (spectate_view.tsx LiveRankBadge). */
+.rank {
+  --rank-badge-inline-size: 24px;
+
+  display: inline-flex;
+  flex: none;
+}
+
+.featuredPlayer .rank {
+  --rank-badge-inline-size: 32px;
+}
+
+.featuredCard .featuredPlayer .rank {
+  --rank-badge-inline-size: 24px;
 }
 
 .players[data-stacked] .side {

@@ -787,6 +787,12 @@ fn setup_settings_subscriptions(
         ..Default::default()
     });
 
+    // Manual Port Forward: from the next game opened.
+    netplay_option("manualPortForward", |port| PartialSyncedDolphinSettings {
+        manual_port_forward: Some(ppo_common::manual_port::normalize_manual_port(port)),
+        ..Default::default()
+    });
+
     // A different Dolphin build: re-check it like Slippi re-checks after an install
     for (key, dolphin_type) in [("netplayDolphinPath", DolphinLaunchType::Netplay), ("playbackDolphinPath", DolphinLaunchType::Playback)] {
         let dolphin = dolphin_manager.clone();
@@ -1138,6 +1144,11 @@ mod tests {
             ("enableStreamGames", json!(false), vec![r#"netplay.updateSettings({"enableStreamGames":false})"#]),
             ("netplayNetwork", json!("10.0.0.0/8"), vec![r#"netplay.updateSettings({"netplayNetwork":"10.0.0.0/8"})"#]),
             ("netplayNetwork", json!(""), vec![r#"netplay.updateSettings({"netplayNetwork":""})"#]),
+            (
+                "manualPortForward",
+                json!({ "enabled": true, "port": 2626 }),
+                vec![r#"netplay.updateSettings({"manualPortForward":{"enabled":true,"port":2626}})"#],
+            ),
             ("netplayDolphinPath", json!("D:\\Dolphin\\Dolphin.exe"), vec![r#"installDolphin("netplay")"#]),
             ("playbackDolphinPath", json!("D:\\Dolphin\\Dolphin.exe"), vec![r#"installDolphin("playback")"#]),
             // No subscriber.

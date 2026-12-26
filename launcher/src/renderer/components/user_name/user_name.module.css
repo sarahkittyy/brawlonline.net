@@ -29,6 +29,15 @@
   text-overflow: ellipsis;
 }
 
+/* Letters are drawn a little past their width (the menu font's y; any letter in bold, which the font hasn't, so the
+   web view thickens it) and were cut there: each clips a tenth of an em later, taking no more room for it. */
+.text,
+.name,
+.code {
+  padding-right: 0.1em;
+  margin-right: -0.1em;
+}
+
 /* The name comes first: it keeps its width (up to the whole line) and the code gives way, all of it at once
    rather than cut in half (one that doesn't fit wraps onto a second line, past the height). */
 .text > :not(.code) {

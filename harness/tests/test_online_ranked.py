@@ -58,11 +58,11 @@ pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu,
               *([] if MOD_RANKED else [pytest.mark.pplus_only("Ranked")])]
 
 DEFAULT_RATING = 1400.0   # common::ranked::DEFAULT_RATING
-FIRST_SET_SWING = 100.0   # K_START / 2: a first set between two players at the same rating
+FIRST_SET_SWING = 67.744  # a first set between two new players: K_START / 2, less for an opponent as
+                          # unsettled as they are (common::ranked::opponent_weight, 2026-12-11)
 # server/config/rulesets.json ranked.starters: Battlefield, Luigi's Mansion, Temple of Time,
-# Smashville, PS2 (on a mod too: the harness's mm plays every build by the shared rules,
-# ppharness/backend.py).
-STARTERS = [0x01, 0x04, 0x09, 0x21, 0x2E]
+# Smashville, PS2; a build with a list of its own has five of its own (server/config/games.json).
+STARTERS = sorted(mod_adapt.ranked_starters() or [0x01, 0x04, 0x09, 0x21, 0x2E])
 # `/user/{uid}?game=`: the rating of the build's own Ranked (P+'s without it).
 RANK_GAME = f"&game={mod_adapt.game_id()}" if MOD_RANKED else ""
 SSS = "scSelStage"
@@ -196,11 +196,11 @@ def test_ranked_set_is_rated(backend: OnlineBackend, dolphin: Callable[..., Dolp
     assert _view(host)["text"].startswith("Strike 1 stage"), _view(host)
     assert _view(join)["text"].startswith("Opponent is striking"), _view(join)
     # Out of turn: the joiner's X does nothing, nor does A on the same stage (it takes no stage).
-    B.sss_pick_stage(join.c, 0x01, 0, button="X")
+    B.sss_pick_stage(join.c, STARTERS[0], 0, button="X")
     join.steps("wait 30", "tap A 8", "wait 40")
     assert online_set.scene(join.c) == SSS, online_set.scene(join.c)
     assert sorted(_view(join)["selectable"]) == STARTERS and _view(join)["my_turn"] is False
-    _strike(host, 0x04, join)
+    _strike(host, STARTERS[1], join)
     v = _wait_view(join, lambda v: v["my_turn"], "the joiner's turn")
     assert v["count"] == 2 and v["text"].startswith("Strike 2 stages"), v
     # START (P+'s random pick) and B (back to the CSS) leave no ranked stage select: neither the
@@ -211,13 +211,13 @@ def test_ranked_set_is_rated(backend: OnlineBackend, dolphin: Callable[..., Dolp
         assert online_set.scene(g.c) == SSS, (g.inst.name, online_set.scene(g.c))
     v = _view(join)
     assert v["my_turn"] and v["count"] == 2 and len(v["selectable"]) == 4, v
-    _strike(join, 0x21, host)
-    _strike(join, 0x2E, host)
+    _strike(join, STARTERS[3], host)
+    _strike(join, STARTERS[4], host)
     join.shot("g1-sss-after-join")
-    _strike(host, 0x09, join)
-    # Battlefield is left: both leave for the CSS and the match.
+    _strike(host, STARTERS[2], join)
+    # The first (P+: Battlefield) is left: both leave for the CSS and the match.
     rep1 = online_set.play_game(players, 1)
-    assert rep1["stage"] == 0x01, rep1
+    assert rep1["stage"] == STARTERS[0], rep1
     games = [rep1]
 
     game = 1
@@ -422,11 +422,11 @@ def test_ranked_has_no_pause_and_closing_abandons(backend: OnlineBackend, dolphi
     join = b if host is a else a
     _both_on(players, SSS, "game 1: both on the stage select")
     _wait_view(host, lambda v: v["type"] == 1 and v["my_turn"], "the host's strike")
-    _strike(host, 0x04, join)
+    _strike(host, STARTERS[1], join)
     _wait_view(join, lambda v: v["my_turn"], "the joiner's turn")
-    _strike(join, 0x21, host)
-    _strike(join, 0x2E, host)
-    _strike(host, 0x09, join)
+    _strike(join, STARTERS[3], host)
+    _strike(join, STARTERS[4], host)
+    _strike(host, STARTERS[2], join)
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in players), 240,
                     "game 1 running on both")
 
@@ -766,7 +766,7 @@ def _paired(*players: Game) -> None:
 # The two players' clocks on 2026-10-12 (Pacific and Eastern time). Smashville's variant comes
 # from the clock: it was 03 on the host's machine and 06 on the joiner's.
 HOST_CLOCK, JOIN_CLOCK = "2026-10-11T22:05:00", "2026-10-12T01:05:00"
-SMASHVILLE = 0x21
+SMASHVILLE = 0x21 if 0x21 in STARTERS else STARTERS[3]
 
 
 @pytest.mark.slow
@@ -800,7 +800,7 @@ def test_ranked_after_a_set_cut_short(backend: OnlineBackend, dolphin: Callable[
     host_user, join_user = (ua, ub) if host is a else (ub, ua)
 
     # Set 1, game 1 on Battlefield; the joiner's window closes in the middle of it.
-    _strike_to(host, join, 0x01)
+    _strike_to(host, join, STARTERS[0])
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (host, join)), 240,
                     "set 1 game 1 running on both")
     assert online_set.gstatus(host.c)["match_index"] == 0
@@ -899,7 +899,7 @@ def test_ranked_result_on_its_way_shows_on_the_css(backend: OnlineBackend,
     host = a if _ranked(a)["local_port"] == 0 else b
     join = b if host is a else a
 
-    _strike_to(host, join, 0x01)
+    _strike_to(host, join, STARTERS[0])
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (host, join)), 240,
                     "game 1 running on both")
     host.steps("wait 120")
@@ -956,7 +956,7 @@ def test_ranked_failed_start_is_a_disconnect(backend: OnlineBackend, dolphin: Ca
     host = a if _ranked(a)["local_port"] == 0 else b
     join = b if host is a else a
     quitter, other = (host, join) if giver == 1 else (join, host)
-    _strike_to(host, join, 0x01)
+    _strike_to(host, join, STARTERS[0])
 
     # Both games are told. GameBridge cleans the session up right after, so it is read when it
     # says so.
@@ -1017,7 +1017,7 @@ def test_setup_mismatch_logs_the_fields(backend: OnlineBackend, dolphin: Callabl
     _paired(a, b)
     host = a if _ranked(a)["local_port"] == 0 else b
     join = b if host is a else a
-    _strike_to(host, join, 0x01)
+    _strike_to(host, join, STARTERS[0])
     for g in players:
         _wait(lambda g=g: online_set.gstatus(g.c)["disconnected"] or None, 120,
               f"{g.inst.name}: told of the drop", interval=0.05)
@@ -1096,7 +1096,7 @@ def test_ranked_random_draws_every_game(backend: OnlineBackend, dolphin: Callabl
             drawn[g.inst.name].append(lock["char_kind"])
         print(f"game {game}: drawn {drawn}", flush=True)
 
-    _strike_to(host, join, 0x01)
+    _strike_to(host, join, STARTERS[0])
     winners = {1: b, 2: a, 3: b}   # 1-1, so game 3 decides
     note_setup(1, online_set.play_game(players, 1, winner=winners[1]))
     game = 1
@@ -1173,11 +1173,11 @@ def test_ranked_poor_match_quality_aborts_and_voids(backend: OnlineBackend,
     join = b if host is a else a
     _both_on(players, SSS, "game 1: both on the stage select")
     _wait_view(host, lambda v: v["type"] == 1 and v["my_turn"], "the host's strike")
-    _strike(host, 0x04, join)
+    _strike(host, STARTERS[1], join)
     _wait_view(join, lambda v: v["my_turn"], "the joiner's turn")
-    _strike(join, 0x21, host)
-    _strike(join, 0x2E, host)
-    _strike(host, 0x09, join)
+    _strike(join, STARTERS[3], host)
+    _strike(join, STARTERS[4], host)
+    _strike(host, STARTERS[2], join)
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in players), 240,
                     "game 1 running on both")
 
@@ -1245,11 +1245,11 @@ def test_ranked_pc_slowing_down_mid_set_loses_it(backend: OnlineBackend,
     join = b if host is a else a
     _both_on(players, SSS, "game 1: both on the stage select")
     _wait_view(host, lambda v: v["type"] == 1 and v["my_turn"], "the host's strike")
-    _strike(host, 0x04, join)
+    _strike(host, STARTERS[1], join)
     _wait_view(join, lambda v: v["my_turn"], "the joiner's turn")
-    _strike(join, 0x21, host)
-    _strike(join, 0x2E, host)
-    _strike(host, 0x09, join)
+    _strike(join, STARTERS[3], host)
+    _strike(join, STARTERS[4], host)
+    _strike(host, STARTERS[2], join)
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in players), 240,
                     "game 1 running on both")
 

@@ -229,7 +229,10 @@
 .single span,
 .cardName span,
 .peekRow span,
-.playerTitle,
+.playerTitle b,
+.playerTitle span,
+.queued b,
+.queued span,
 .rowTitle span,
 .rowTitle s,
 .rowTitle em,
@@ -535,6 +538,10 @@ span.grip {
 .pickRows {
   height: 380px;
   overflow: auto;
+  border-radius: 8px;
+
+  /* (A colour of its own: a dialog in Brawl's frame has none, and the songs scroll under the games' names.) */
+  background: var(--shell);
 }
 
 .pickRows > hr {
@@ -576,6 +583,35 @@ span.grip {
 
 .pickRow > button:last-child svg {
   opacity: 0.6;
+}
+
+/* A game's songs in the picker */
+.pickGame {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border: none;
+  border-top: 1px solid rgb(255 255 255 / 14%);
+  background: var(--shell);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickGame span {
+  flex: 1;
+}
+
+.pickGame[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 /* The player's songs */
@@ -949,8 +985,76 @@ span.grip {
   font-size: 13px;
 }
 
+.playerButtons {
+  display: flex;
+  align-items: center;
+}
+
 .playerTitle {
+  display: grid;
   flex: 0 1 230px;
+}
+
+.playerTitle span {
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.queueButton b {
+  margin-left: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What plays next, over the player (and outside the page). */
+.queue {
+  --mine: #f0b34a;
+  --dim: var(--text-secondary, #8b91ad);
+}
+
+.queueHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+
+.queueRows {
+  width: 320px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.queueRow {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.queueRow:hover {
+  background: var(--card);
+}
+
+.queued {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.queued span {
+  color: var(--dim);
+  font-size: 11px;
 }
 
 .seek {

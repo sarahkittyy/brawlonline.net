@@ -181,6 +181,11 @@ pub trait ModsDolphin: Send + Sync {
     fn netplay_user_folder(&self) -> String;
     /// `dolphin.netplayOnlineDir()`
     fn netplay_online_dir(&self) -> String;
+    /// The netplay Dolphin's NAND: its User folder's `Wii`, or the one its settings name.
+    fn netplay_nand_root(&self) -> BoxFuture<'static, String> {
+        let nand = ppo_common::node_path::join(&[&self.netplay_user_folder(), "Wii"]);
+        async move { nand }.boxed()
+    }
     /// `dolphin.isNetplayRunning()`
     fn is_netplay_running(&self) -> bool;
     /// `await dolphin.closeNetplayForOtherGame()`

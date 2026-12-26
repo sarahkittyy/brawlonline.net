@@ -16,7 +16,7 @@
 use crate::game_stages::{is_pplus, GameRef};
 
 const BRAWL_SPECIAL: [&str; 2] = ["vbrawl-v4", "combo-1.2.1"];
-const NO_L_CANCEL: [&str; 2] = ["vbrawl-v4", "combo-1.2.1"];
+const NO_L_CANCEL: [&str; 3] = ["vbrawl-v4", "combo-1.2.1", "minus-5.1.5"];
 const MK_STAGE_CLAUSE: [&str; 1] = ["vbrawl-v4"];
 /// Cobalt's releases (mm's ids; a later one names one of these in `tables`): its OTHER 1 is War.
 const COBALT: [&str; 2] = ["cobalt-1.34", "cobalt-1.35"];
@@ -36,8 +36,8 @@ pub fn pplus_special<'a>(game: impl Into<GameRef<'a>>) -> bool {
 }
 
 /// Whether a game has P+'s auto L-cancel and input assist (P+'s L-Cancel.asm, which turns the rules menu's SCORE
-/// DISPLAY and DAMAGE GAUGE lines into them). vBrawl and Combo Mode have neither: their lines are Brawl's, rules of
-/// their own (the rules' scoreDisplay and damageGauge; Build::lCancelRules), so a ruleset of theirs shows those two
+/// DISPLAY and DAMAGE GAUGE lines into them). vBrawl, Combo Mode and Brawl Minus have neither: their lines are Brawl's,
+/// rules of their own (the rules' scoreDisplay and damageGauge; Build::lCancelRules), so a ruleset of theirs shows those two
 /// switches instead.
 pub fn l_cancel_rules<'a>(game: impl Into<GameRef<'a>>) -> bool {
     !NO_L_CANCEL.contains(&table_of(game.into()))

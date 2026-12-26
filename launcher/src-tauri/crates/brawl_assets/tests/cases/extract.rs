@@ -164,6 +164,53 @@ fn prefers_the_sd_copy_of_a_file_when_it_contains_the_texture() {
     assert!(manifest.missing().contains(&"stock:roy"));
 }
 
+/// A card's own StockFaceTex (bug report #1056): one icon that can't be read left every character after it without one.
+#[test]
+fn a_stock_icon_that_cannot_be_read_costs_only_itself() {
+    let tmp = TempDir::new("brawl-extract-test-");
+    let mut disc = DiscFolderSource::open(&make_synthetic_disc(&tmp.join("disc"))).unwrap();
+    let c4 = vec![0x11u8; 32 * 16];
+    let name = |id, costume| stock_texture_name(Origin::Sd, id, costume);
+    let (mario, luigi, roy, roy2, sonic) = (name(0, 1), name(8, 1), name(39, 1), name(39, 2), name(46, 1));
+    let tex = || build_tex0(gx_format::C4, 32, 32, &c4);
+    let plt = || build_plt0(palette_format::RGB5A3, &[0, 0x801f]);
+    // Mario's, Luigi's and Roy's first have no palette: Mario has the disc's, Roy a second costume, Luigi nothing.
+    let stocks = build_brres(
+        &[(&mario, tex()), (&luigi, tex()), (&roy, tex()), (&roy2, tex()), (&sonic, tex())],
+        &[(&roy2, plt()), (&sonic, plt())],
+    );
+    let mut sd = FakeSource::sd("fake-sd", &[("menu/common/StockFaceTex.brres", stocks)]);
+    let cache_dir = text(&tmp.join("cache"));
+    let manifest =
+        run_extraction(&mut disc, Some(&mut sd as &mut dyn GameFileSource), RunOptions::new(&cache_dir)).unwrap();
+    let origin = |key: &str| manifest["stocks"][key]["origin"].as_str();
+    assert_eq!(
+        ["mario", "luigi", "roy", "snake", "sonic"].map(origin),
+        [Some("disc"), None, Some("sd"), Some("disc"), Some("sd")]
+    );
+    let roy = decode_png(&read(&cache_dir, manifest["stocks"]["roy"]["file"].as_str().unwrap())).unwrap();
+    assert_eq!(roy.rgba[..4], [0, 0, 255, 255]);
+    assert!(manifest.missing().contains(&"stock:luigi"));
+    assert!(!manifest.missing().contains(&"stocks"));
+    let warnings = manifest["warnings"].to_string();
+    assert!(warnings.contains("stock luigi: sd:InfStc.0401: TEX0 InfStc.0401: palette required for C4"), "{warnings}");
+}
+
+/// Textures that share pixels, the first's section ending with its header: the game reads the pixels all the same.
+#[test]
+fn a_texture_s_pixels_are_read_past_the_end_of_its_section() {
+    use ppo_brawl_assets::formats::brres::{decode_tex0, list_brres_textures, parse_brres};
+    let i4 = vec![0xf0u8; 32 * 16];
+    let mut header = build_tex0(gx_format::I4, 32, 32, &i4);
+    header.truncate(0x40);
+    header[4..8].copy_from_slice(&0x40u32.to_be_bytes());
+    header[0x10..0x14].copy_from_slice(&0x80u32.to_be_bytes());
+    let file = build_brres(&[("shared", header), ("whole", build_tex0(gx_format::I4, 32, 32, &i4))], &[]);
+    let textures = list_brres_textures(&parse_brres(&file).unwrap()).unwrap();
+    let pixels = |n: usize| decode_tex0(&textures[n].tex, None).unwrap().rgba;
+    assert_eq!(pixels(0), pixels(1));
+}
+
 /// keepSdFiles replaces `dest_dir` with `rm(destDir, { recursive: true, force: true })`, libuv's calls
 /// (ppo-common's `node_fs::rm_blocking`): a file of the old folder another program holds open shared
 /// for delete is left pending, so the folder's rmdir fails with ENOTEMPTY and keepSdFiles with it

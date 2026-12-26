@@ -53,6 +53,8 @@ The player's own `[OnFrame]` patches (`User/GameSettings`) were not pinned: `Pat
 
 **Determinism.** Gecko and AR codes run from `ApplyFramePatches`, a VI event: emulated time, the same on every machine and in every re-run. An AR code that fails is dropped from Dolphin's list (`RunAllActive`) and stays dropped through a rollback: the same on every machine (it fails on all), so it does not desync.
 
+**When the handler runs** (2026-12-24, the likely cause of bug reports #893 and #1031: Sonic Riders TE froze for the whole room after 20-40 minutes, no desync). Dolphin sends the game into the code handler at a VI event, wherever the game is, and builds the handler's stack frame (676 bytes) under the stack pointer. It waited only while address translation was off, which is Nintendo's exception entry. libogc's (homebrew, and mods built with it, as Riders TE) saves the interrupted code's CR, LR, CTR and XER under the stack pointer, turns translation on, and moves the stack pointer one instruction later (Riders TE 3.0: `0x80268CD8`): a handler run there overwrote them and the interrupt returned to garbage. With the two recommended codes that moment comes every few minutes, nearly always in the idle thread, which does not mind; with one more short code it came at every boot, and the game hung (`harness/tests/test_riders_codes.py`). `ApplyFramePatches` now also waits (1000 cycles, then again) while `MSR.RI` and `MSR.EE` are both off, if there are codes to run. Every machine of a session does the same (`PROTOCOL_VERSION` 10).
+
 **Security.** Nothing new: a joiner already loads the host's whole RAM, so a code can do nothing an image could not; the codes are part of what every player vouches for.
 
 ## 5. Checked

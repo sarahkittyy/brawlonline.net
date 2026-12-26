@@ -425,6 +425,7 @@ fn search_once(opts: &SearchOptions) -> anyhow::Result<SearchResult> {
         game: if opts.game.is_empty() { default_game() } else { opts.game.clone() },
         ip_address_lan: lan_address,
         ipv6_token: None,
+        open_port: None,
     };
     send_raw(&mut host, mm, serde_json::to_vec(&ticket)?.as_slice());
 
@@ -541,6 +542,7 @@ pub fn search_and_linger(
         game: if opts.game.is_empty() { default_game() } else { opts.game.clone() },
         ip_address_lan: format!("127.0.0.1:{local_port}"),
         ipv6_token: None,
+        open_port: None,
     };
     send_raw(&mut host, mm, serde_json::to_vec(&ticket)?.as_slice());
     let deadline = Instant::now() + Duration::from_secs(30);

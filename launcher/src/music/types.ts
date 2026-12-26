@@ -125,6 +125,10 @@ export type MusicApi = {
   undo(build: string): Promise<MusicState>;
   art(build: string): Promise<MusicArt>;
   importSongs(paths: string[]): Promise<MusicAdded>;
+  /** The songs on `build`'s card, by their keys. */
+  cardSongs(build: string): Promise<{ key: string; title: string }[]>;
+  /** Copies a song of `build`'s card among the player's own; answers that one. */
+  takeSong(build: string, key: string): Promise<MusicSong>;
   /** Each song as it comes into the library, before its import is done. */
   onAdded(handle: (id: string) => void): () => void;
   editSong(id: string, edit: MusicSongEdit): Promise<void>;

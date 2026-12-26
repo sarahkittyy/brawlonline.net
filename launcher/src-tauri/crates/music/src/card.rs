@@ -6,9 +6,9 @@ use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-/// Builds whose codes play only the disc's songs: a card song in a list is not found there, so the player's own
-/// can't be added (vBrawl has My Music's code, not the one for songs on the card).
-const DISC_SONGS_ONLY: [&str; 1] = ["vbrawl"];
+/// Builds without a song file on their card, whose codes play only the disc's: the player's own play there through our
+/// plugin (own_songs.cpp).
+const PLUGIN_PLAYS_CARD_SONGS: [&str; 1] = ["vbrawl"];
 
 /// Builds whose code never draws a song with an id from [`HIDDEN_FROM`] up (`gmCheckBGMIDUseEnable` in MyMusic.asm). REX
 /// and Raturdays leave that out, and such songs of theirs play.
@@ -69,6 +69,27 @@ impl CardMusic {
     pub fn song(&self, key: &str) -> Option<&Entry> {
         let (list, at) = self.first.get(key)?;
         self.lists.get(list)?.shipped.get(*at)
+    }
+
+    /// The songs whose files are on the card, by their keys: a list can name some that are not.
+    pub fn songs_there(&self, vol: &Fat32Volume) -> Result<Vec<(&str, &Entry)>, String> {
+        let text = |e: ppo_brawl_assets::js::Error| e.to_string();
+        let mut there = std::collections::HashSet::new();
+        let top = vol.lookup(&format!("{}/strm", self.sound)).map_err(text)?;
+        let mut folders: Vec<_> = top.into_iter().map(|d| (String::new(), d.first_cluster)).collect();
+        while let Some((path, at)) = folders.pop() {
+            for e in vol.list_dir(at).map_err(text)? {
+                let name = format!("{path}{}", e.name.to_lowercase());
+                match e.is_directory {
+                    true if e.name.starts_with('.') => {}
+                    true => folders.push((format!("{name}/"), e.first_cluster)),
+                    false => drop(there.insert(name)),
+                }
+            }
+        }
+        let of = |key: &String| self.song(key).filter(|e| e.id >= tlst::FIRST_CARD_ID);
+        let has = |e: &Entry| e.file.as_ref().is_some_and(|f| there.contains(&format!("{}.brstm", f.to_lowercase().replace('\\', "/"))));
+        Ok(self.first.keys().filter_map(|k| Some((k.as_str(), of(k).filter(|e| has(e))?))).collect())
     }
 
     /// The build has this song in a list, but never plays it from there.
@@ -178,7 +199,7 @@ pub fn read(vol: &Fat32Volume, build: &str, folder: &str) -> Result<CardMusic, S
     if let Some(l) = lists.get(ROOM_STAGE) {
         lists.insert(ROOM.to_owned(), List { shipped: room_list(&l.shipped), card: room_list(&l.card) });
     }
-    let custom = !DISC_SONGS_ONLY.contains(&build) && has(&format!("{sound}/strm"));
+    let custom = PLUGIN_PLAYS_CARD_SONGS.contains(&build) || has(&format!("{sound}/strm"));
     let mut first = BTreeMap::new();
     for (name, list) in &lists {
         for (at, key) in crate::changes::keys(&list.shipped).into_iter().enumerate() {
@@ -277,7 +298,8 @@ pub(crate) mod tests {
         // (A list without that song, as Cobalt's: all of it plays there.)
         assert_eq!(room_list(&[song(0x270d, "Coin Launcher", 40)])[0].odds, 40);
         assert!(music.custom && music.folders == ["tracklist", "netplaylist"]);
-        assert!(!read(&Fat32Volume::open(&card).unwrap(), "vbrawl", "Project+").unwrap().custom);
+        let there = music.songs_there(&Fat32Volume::open(&card).unwrap()).unwrap();
+        assert_eq!(there.iter().map(|(k, _)| *k).collect::<Vec<_>>(), ["f:DK/Fear Factory", "f:Story"]);
         assert!(music.hides(0xFE00) && !music.hides(0xF001));
         assert!(!read(&Fat32Volume::open(&card).unwrap(), "rex", "Project+").unwrap().hides(0xFE00));
         assert!(read(&Fat32Volume::open(&card).unwrap(), "x", "Other").unwrap().lists.is_empty());

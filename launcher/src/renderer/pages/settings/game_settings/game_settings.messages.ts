@@ -51,7 +51,13 @@ export const GameSettingsMessages = {
   netplayNetwork: () => "Network for online games",
   netplayNetworkAuto: () => "Automatic",
   netplayNetworkMissing: (address: string) => "{0} (not connected)",
+  // Sarah's words (her board, 2026-12-25).
+  manualPort: () => "Manual Port Forward",
+  manualPortOpen: () => "Port is accessible from the outside",
+  manualPortClosed: () => "Port cannot be reached from the outside",
+  manualPortInUse: () => "Manual port set but in use",
   closeDolphinAfterSpectating: () => "Close Dolphin after a spectated game ends",
+  saveSpectatedGames: () => "Save Spectated Games",
   inputDisplay: () => "Input Display",
   inputDisplayCustomize: () => "Customize",
   inputDisplayInReplays: () => "Show in replays",

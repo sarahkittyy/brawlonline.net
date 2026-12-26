@@ -8,7 +8,7 @@ import { PREVIEW_KINDS } from "@skins/kinds";
 import { clsx } from "clsx";
 import { useState } from "react";
 
-import { CharacterIcon, useHasStockIcons } from "@/components/profile/character_icon";
+import { CharacterIcon, useAllStockIcons, useStockIcon } from "@/components/profile/character_icon";
 
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
@@ -18,9 +18,18 @@ export const fighterName = (kind: number) => {
   return characterName(key) ?? key;
 };
 
-/** A fighter's stock icon, or nothing before the game's icons are there (the name is beside it then). */
-export const FighterIcon = ({ kind, size }: { kind: number; size: number }) =>
-  useHasStockIcons() ? <CharacterIcon character={characterStockKeys[kind] ?? ""} size={size} /> : null;
+const KEYS = PREVIEW_KINDS.map((k) => characterStockKeys[k] ?? "");
+
+/** A fighter's stock icon, or nothing when there is none of it (the name is beside it then). */
+export const FighterIcon = ({ kind, size }: { kind: number; size: number }) => {
+  const key = characterStockKeys[kind] ?? "";
+  return useStockIcon(key) ? <CharacterIcon character={key} size={size} /> : null;
+};
+
+const FighterChoice = ({ kind }: { kind: number }) => {
+  const key = characterStockKeys[kind] ?? "";
+  return useStockIcon(key) ? <CharacterIcon character={key} size={34} /> : <>{fighterName(kind)}</>;
+};
 
 type Props = {
   value: number | null;
@@ -31,7 +40,7 @@ type Props = {
 
 /** Whose skins show: every fighter's, or one's, picked from the stock icons. An X goes back to every fighter's. */
 export const FighterPicker = ({ value, onChange, counts }: Props) => {
-  const icons = useHasStockIcons();
+  const icons = useAllStockIcons(KEYS);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const pick = (kind: number | null) => {
     setAnchor(null);
@@ -93,7 +102,7 @@ export const FighterPicker = ({ value, onChange, counts }: Props) => {
               onClick={() => pick(k)}
               data-testid={`skin-fighter-${k}`}
             >
-              {icons ? <CharacterIcon character={characterStockKeys[k] ?? ""} size={34} /> : fighterName(k)}
+              <FighterChoice kind={k} />
             </button>
           ))}
         </div>

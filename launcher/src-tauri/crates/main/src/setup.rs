@@ -27,6 +27,7 @@ use ppo_dolphin_base::node_path;
 use ppo_dolphin_base::types::DolphinLaunchType;
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
 use serde::Serialize;
+use crate::port_check::{check_manual_port, ManualPortStatus};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -43,6 +44,7 @@ pub const INSTALL_UPDATE: &str = "installUpdate";
 pub const CLEAR_TEMP_FOLDER: &str = "clearTempFolder";
 pub const RUN_NETWORK_DIAGNOSTICS: &str = "runNetworkDiagnostics";
 pub const LIST_NETPLAY_NETWORKS: &str = "listNetplayNetworks";
+pub const CHECK_MANUAL_PORT: &str = "checkManualPort";
 pub const LIST_SYSTEM_FONTS: &str = "listSystemFonts";
 pub const LAUNCHER_UPDATE_FOUND_EVENT: &str = "launcherupdate_found";
 pub const LAUNCHER_UPDATE_DOWNLOADING_EVENT: &str = "launcherupdate_download";
@@ -430,6 +432,22 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
             networks: Vec<NetplayNetwork>,
         }
         js_payload::hashed(&js_payload::of(&raw), Networks { networks: list_netplay_networks() })
+    });
+
+    // "Manual Port Forward": whether the port is open from the outside.
+    // One at a time: a second one at once would find the port in use by the first.
+    let (network, one_at_a_time) = (deps.network.clone(), Arc::new(tokio::sync::Mutex::new(())));
+    registry.handle_wire(CHECK_MANUAL_PORT, move |raw: Value| {
+        #[derive(Serialize)]
+        struct Checked {
+            status: ManualPortStatus,
+        }
+        let (network, one_at_a_time) = (network.clone(), one_at_a_time.clone());
+        async move {
+            let _turn = one_at_a_time.lock().await;
+            let port = ppo_common::manual_port::normalize_manual_port(&raw).port;
+            js_payload::hashed(&js_payload::of(&raw), Checked { status: check_manual_port(&network, port).await })
+        }
     });
 
     // The installed fonts for the theme picker's Pick Your Own list; the first call reads them (off the runtime).

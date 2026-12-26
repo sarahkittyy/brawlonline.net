@@ -605,7 +605,8 @@ namespace Build {
     static const u32 PPLUS_ALT_STEP = 0x5C;
     // P+Ex's (Hidden Alt Costume Sets, in Cobalt and P+Ex): request bytes, build_parts.h.
     // ---------------------------------------------------------------------------------------
-    // Stage select. Two designs of P+'s stage select codes are known (build.h), with the same
+    // Stage select. Two designs of P+'s stage select codes are known (build.h; a third, Project
+    // M's, below), with the same
     // pieces at other addresses (the codesets' Random.asm aliases):
     //                         P+ v3.2 and its mods         P+'s older design (REX 0.5)
     //   pages                 0x8042C524: 5 x {count,      0x80495D04: 5 pointers to slot
@@ -631,6 +632,7 @@ namespace Build {
     int stageDesign()
     {
         if (olderDesign()) return STAGES_PPLUS_OLD;
+        if (projectMDesign()) return STAGES_PROJECT_M;
         return hasRssPath(V32_PATH) ? STAGES_PPLUS : STAGES_NONE;
     }
 
@@ -638,7 +640,7 @@ namespace Build {
     {
         if (page < 0 || page >= STAGE_PAGES) return 0;
         int n;
-        if (olderDesign()) n = olderPageCount(page);
+        if (olderPages()) n = olderPageCount(page);
         else if (stageDesign() == STAGES_PPLUS) n = *(const u8*)(V32_PAGES + 0x28 * page);
         else return 0;   // (STAGES_NONE)
         return n > STAGE_PAGE_MAX ? STAGE_PAGE_MAX : n;
@@ -647,32 +649,219 @@ namespace Build {
     int stageSlotAt(int page, int pos)
     {
         if (pos < 0 || pos >= stagePageCount(page)) return -1;
-        if (olderDesign()) return olderSlotAt(page, pos);
+        if (olderPages()) return olderSlotAt(page, pos);
         return *(const u8*)(V32_PAGES + 0x28 * page + 1 + pos);
     }
 
     int stageKindOfSlot(int slot)
     {
         if (slot < 0 || slot >= 0x80 || stageDesign() == STAGES_NONE) return -1;
-        const u8* t = olderDesign() ? olderSlots() : (const u8*)V32_SLOTS;
+        const u8* t = olderPages() ? olderSlots() : (const u8*)V32_SLOTS;
         return t[2 * slot];
     }
 
-    u32 stagePageTable() { return stageDesign() == STAGES_PPLUS ? V32_PAGES : 0; }
+    static const int PAGE_SIZE = 1 + STAGE_PAGE_MAX;   // {count, slot[39]}, as P+ v3.2's table has them
+
+    bool saveStagePages(u8* out)
+    {
+        const int design = stageDesign();
+        if (design != STAGES_PPLUS && !(design == STAGES_PROJECT_M && projectMPagesWritable())) return false;
+        if (design == STAGES_PPLUS) {
+            memcpy(out, (const void*)V32_PAGES, STAGE_PAGES * PAGE_SIZE);
+            return true;
+        }
+        memset(out, 0, STAGE_PAGES * PAGE_SIZE);
+        for (int page = 0; page < STAGE_PAGES; page++, out += PAGE_SIZE) {
+            out[0] = (u8)stagePageCount(page);
+            for (int i = 0; i < out[0]; i++) out[1 + i] = (u8)stageSlotAt(page, i);
+        }
+        return true;
+    }
+
+    // Project M's pages are only as long as their stages.
+    int stagePageRoom(const u8* saved, int page)
+    {
+        return stageDesign() == STAGES_PPLUS ? STAGE_PAGE_MAX : saved[PAGE_SIZE * page];
+    }
+
+    void writeStagePage(int page, const u8* slots, int n)
+    {
+        if (stageDesign() == STAGES_PROJECT_M) {
+            writeProjectMPage(page, slots, n);
+            return;
+        }
+        if (stageDesign() != STAGES_PPLUS) return;
+        u8* p = (u8*)(V32_PAGES + PAGE_SIZE * page);
+        p[0] = (u8)n;
+        memcpy(p + 1, slots, n);
+    }
+
+    void restoreStagePages(const u8* saved)
+    {
+        if (stageDesign() == STAGES_PPLUS) {
+            memcpy((void*)V32_PAGES, saved, STAGE_PAGES * PAGE_SIZE);
+            return;
+        }
+        for (int page = 0; page < STAGE_PAGES; page++)
+            writeStagePage(page, saved + PAGE_SIZE * page + 1, saved[PAGE_SIZE * page]);
+    }
 
     static u32 rssPath()
     {
         if (olderDesign()) return OLD_STAGE_PATH;
         return hasRssPath(V32_PATH) ? V32_PATH : 0;
     }
-    u32 stageRandomSwitch()
+    // P+'s designs: page p at +6p, a StageMask of the page's positions.
+    static u32 pageSwitch() { return olderDesign() ? OLD_STAGE_SWITCH : V32_SWITCH; }
+
+    // Project M's design (SSSbuttons.asm, Random.asm): a bit per slot, in a table of
+    //   +0   u8[3], big endian: slots 31..41 (bit 0 = 31), and bit 10 (slot 41's) in the switch the
+    //        stage builder's stages
+    //   +4   u32: slots 0..30
+    //   +8   u32: slots 43.. (strikes only: its random draws none of these)
+    //   +0xC u32: strikes only, a timer
+    // The switch is Brawl's own, in the save data; the byte before the strikes is the page index.
+    static const u32 PM_SWITCH = 0x9017BE70, PM_STRIKES = 0x8053E570;
+    static const int PM_SWITCH_BYTES = 8;
+    static const u8 PM_BUILDER_BIT = 0x04;   // of byte +1
+    struct SlotBits { u32 brawl, melee, more; };
+
+    // The slots on some page whose bit in the page's mask is set.
+    static SlotBits slotBits(const StageMask* on)
     {
-        if (olderDesign()) return OLD_STAGE_SWITCH;
-        return rssPath() ? V32_SWITCH : 0;
+        SlotBits b = {0, 0, 0};
+        for (int page = 0; page < STAGE_PAGES; page++) {
+            const int n = stagePageCount(page);
+            for (int pos = 0; pos < n; pos++) {
+                const bool set = pos < 31 ? (on[page].main >> pos) & 1 : (on[page].ext >> (pos - 31)) & 1;
+                if (!set) continue;
+                const int slot = stageSlotAt(page, pos);
+                if (slot < 31) b.brawl |= 1u << slot;
+                else if (slot < 43) b.melee |= 1u << (slot - 31);
+                else if (slot < 75) b.more |= 1u << (slot - 43);
+            }
+        }
+        return b;
     }
-    u32 stageStrikeTable() { u32 p = rssPath(); return p ? p + PATH_TO_STRIKE : 0; }
-    u32 stageStrikePageIndex() { u32 p = rssPath(); return p ? p + PATH_TO_PAGE_INDEX : 0; }
-    u32 stageRandomBonus() { u32 p = rssPath(); return p ? p + PATH_TO_BONUS : 0; }
+
+    static bool put8(u32 at, u8 v)
+    {
+        if (*(u8*)at == v) return false;
+        *(u8*)at = v;
+        return true;
+    }
+    static bool put16(u32 at, u16 v)
+    {
+        if (*(u16*)at == v) return false;
+        *(u16*)at = v;
+        return true;
+    }
+    static bool put32(u32 at, u32 v)
+    {
+        if (*(u32*)at == v) return false;
+        *(u32*)at = v;
+        return true;
+    }
+    static bool put24(u32 at, u32 v)
+    {
+        bool changed = put8(at, (u8)(v >> 16));
+        changed |= put16(at + 1, (u16)v);
+        return changed;
+    }
+    // Halfword stores: P+'s tables are only 2-aligned.
+    static bool putPages(u32 at, const StageMask* m, u16 flip)
+    {
+        bool changed = false;
+        for (int page = 0; page < STAGE_PAGES; page++, at += 6) {
+            changed |= put16(at, (u16)(m[page].ext ^ flip));
+            changed |= put16(at + 2, (u16)((m[page].main >> 16) ^ flip));
+            changed |= put16(at + 4, (u16)(m[page].main ^ flip));
+        }
+        return changed;
+    }
+
+    bool stageTables() { return stageDesign() != STAGES_NONE; }
+
+    void setStageSwitch(const StageMask* on)
+    {
+        if (!stageTables()) return;
+        if (stageDesign() != STAGES_PROJECT_M) {
+            putPages(pageSwitch(), on, 0);
+            return;
+        }
+        const SlotBits b = slotBits(on);
+        const bool builder = builderRandom();
+        put24(PM_SWITCH, b.melee);
+        put32(PM_SWITCH + 4, b.brawl);
+        setBuilderRandom(builder);
+    }
+
+    bool setStageStrikes(const StageMask* on)
+    {
+        if (!stageTables()) return false;
+        if (stageDesign() != STAGES_PROJECT_M) return putPages(rssPath() + PATH_TO_STRIKE, on, 0xFFFF);
+        const SlotBits b = slotBits(on);
+        bool changed = put24(PM_STRIKES, ~b.melee);
+        changed |= put32(PM_STRIKES + 4, ~b.brawl);
+        changed |= put32(PM_STRIKES + 8, ~b.more);
+        return changed;
+    }
+
+    void clearStageStrikes()
+    {
+        if (!stageTables()) return;
+        if (stageDesign() == STAGES_PROJECT_M) memset((void*)PM_STRIKES, 0, 16);
+        else memset((void*)(rssPath() + PATH_TO_STRIKE), 0, STAGE_PAGES * 6);
+    }
+
+    void saveStageSwitch(u8* out)
+    {
+        if (!stageTables()) return;
+        if (stageDesign() == STAGES_PROJECT_M) memcpy(out, (const void*)PM_SWITCH, PM_SWITCH_BYTES);
+        else memcpy(out, (const void*)pageSwitch(), STAGE_SWITCH_BYTES);
+    }
+
+    void restoreStageSwitch(const u8* in)
+    {
+        if (!stageTables()) return;
+        if (stageDesign() == STAGES_PROJECT_M) memcpy((void*)PM_SWITCH, in, PM_SWITCH_BYTES);
+        else memcpy((void*)pageSwitch(), in, STAGE_SWITCH_BYTES);
+    }
+
+    // P+'s designs keep it as bit 0 of a byte after the strikes.
+    bool builderRandom()
+    {
+        if (!stageTables()) return false;
+        if (stageDesign() == STAGES_PROJECT_M) return (*(const u8*)(PM_SWITCH + 1) & PM_BUILDER_BIT) != 0;
+        return (*(const u8*)(rssPath() + PATH_TO_BONUS) & 1) != 0;
+    }
+
+    void setBuilderRandom(bool on)
+    {
+        if (!stageTables()) return;
+        const bool pm = stageDesign() == STAGES_PROJECT_M;
+        u8* at = (u8*)(pm ? PM_SWITCH + 1 : rssPath() + PATH_TO_BONUS);
+        const u8 bit = pm ? PM_BUILDER_BIT : 1;
+        *at = (u8)(on ? *at | bit : *at & ~bit);
+    }
+
+    u32 stageStrikePageIndex()
+    {
+        if (!stageTables()) return 0;
+        return stageDesign() == STAGES_PROJECT_M ? PM_STRIKES - 1 : rssPath() + PATH_TO_PAGE_INDEX;
+    }
+
+    bool secretStageLists() { return stageDesign() != STAGES_PROJECT_M; }
+
+    // (build.h) sora_menu_rule's table of the bit of each Brawl tile (u32; the Melee tiles' are in
+    // order), where P+'s older design has its switch.
+    static const u32 TILE_BITS = OLD_STAGE_SWITCH;
+    bool ownSwitchPage() { return stageDesign() == STAGES_PROJECT_M; }
+    int ownSwitchKind(int tile)
+    {
+        if (tile < 0 || tile > 40) return -1;
+        return stageKindOfSlot(tile < 31 ? *(const int*)(TILE_BITS + 4 * tile) : tile);
+    }
     u32 stageRandomLast() { return stageDesign() == STAGES_PPLUS ? V32_PATH + PATH_TO_LAST : 0; }
 
     static int altCostumes()
@@ -716,6 +905,18 @@ namespace Build {
     static const u32 DAMAGE_GAUGE_READ = 0x8005063C, LI_R3_1 = 0x38600001;
     bool damageAlwaysShown() { return *(const u32*)DAMAGE_GAUGE_READ == LI_R3_1; }
     bool lCancelRules() { return damageAlwaysShown(); }
+
+    // (build.h) The hook's branch (sora_melee, loaded for good) to the code: `lwz r4,0x10(r4)`
+    // (gmSelCharData) and `addi r4,r4,0xDE` (its first record's handicap) are its 4th and 6th words.
+    static const u32 BUFFER_HOOK = 0x8085B784;
+    bool handicapIsBuffer()
+    {
+        const u32 w = *(const u32*)BUFFER_HOOK;
+        if ((w >> 26) != 18 || (w & 3)) return false;
+        const u32 code = BUFFER_HOOK + (((s32)(w << 6)) >> 6);
+        if (code < 0x80003000 || code >= 0x81800000 - 24) return false;
+        return ((const u32*)code)[3] == 0x80840010 && ((const u32*)code)[5] == 0x388400DE;
+    }
 
     // (build.h) Bug report #679. A fighter's module file comes from a table of names by fighter
     // kind, which sora_melee's loader reads at 0x8084E59C (`lis r3` / `rlwinm r0,r4,2` / `addi

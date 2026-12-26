@@ -3,6 +3,7 @@ import type { StageLibrary } from "@stages/types";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useSkinsView } from "../skins/skins_store";
 import { fixtureApi, fixtureLibrary, listed, MELEE, NIGHT, WIDE } from "./fixture";
 import { stagePlaces } from "./places";
 import { StageDetails } from "./stage_details";
@@ -30,6 +31,7 @@ const setUp = (listing?: ListingItem[]) => {
 
 beforeEach(() => {
   useStages.setState(fresh, true);
+  useSkinsView.setState({ build: "pplus" });
   setUp();
 });
 afterEach(cleanup);
@@ -38,7 +40,7 @@ const open = async (view: "stages" | "downloaded" | "install") => {
   useStages.setState({ view });
   render(
     <>
-      <StagesPage />
+      <StagesPage builds={[{ id: "vbrawl", name: "Brawl" }]} />
       <StageDetails />
     </>,
   );
@@ -47,7 +49,7 @@ const open = async (view: "stages" | "downloaded" | "install") => {
 
 describe("the stages of the stage select", () => {
   it("come in its order, each with its layouts", () => {
-    const places = stagePlaces([...fixtureLibrary().layouts].reverse());
+    const places = stagePlaces([...fixtureLibrary().layouts].reverse(), "pplus");
     expect(places.map((p) => [p.name, p.layouts.length])).toEqual([
       ["Final Destination", 1],
       ["Battlefield", 2],
@@ -78,6 +80,42 @@ describe("the stages of the stage select", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "night" } });
     await waitFor(() => expect(screen.queryByTestId("stage-2")).toBeNull());
     expect(screen.getByTestId("stage-1")).toBeTruthy();
+  });
+});
+
+describe("the game the stages are of", () => {
+  it("is picked on every view, and all of them are its own", async () => {
+    const asked = (["library", "listing", "look", "install"] as const).map((f) => vi.spyOn(stages, f as "library"));
+    await open("stages");
+    fireEvent.click(await screen.findByTestId("stage-1"));
+    fireEvent.change(screen.getByTestId("stages-build"), { target: { value: "vbrawl" } });
+    await waitFor(() => expect(useStages.getState().library?.build).toBe("vbrawl"));
+    // Back at its stages, and nothing was changed by it.
+    fireEvent.click(await screen.findByTestId("stage-1"));
+    expect(screen.getByRole("radio", { name: "Brawl" })).toBeTruthy();
+    expect(screen.queryByText("Changes play from the next game start.")).toBeNull();
+    fireEvent.click(screen.getByTestId("stages-view-install"));
+    // (Nothing is known of the mods there: they are all listed.)
+    const items = await screen.findAllByTestId("listing-item");
+    expect(items).toHaveLength(12);
+    expect(screen.queryByTestId("skins-verified")).toBeNull();
+    fireEvent.click(within(items[1]).getByRole("button", { name: "Install" }));
+    fireEvent.click(within(items[3]).getAllByRole("button", { hidden: true })[0]);
+    await waitFor(() => asked.forEach((f) => expect(f.mock.lastCall![0]).toBe("vbrawl")));
+  });
+
+  it("keeps an answer for the one picked before out", async () => {
+    await open("stages");
+    let late: (library: StageLibrary) => void = () => undefined;
+    stages.library = () => new Promise((resolve) => (late = resolve));
+    fireEvent.change(screen.getByTestId("stages-build"), { target: { value: "vbrawl" } });
+    await waitFor(() => expect(useStages.getState().library).toBeNull());
+    stages.library = async (build) => ({ ...fixtureLibrary(), build });
+    fireEvent.change(screen.getByTestId("stages-build"), { target: { value: "pplus" } });
+    await waitFor(() => expect(useStages.getState().library?.build).toBe("pplus"));
+    late({ ...fixtureLibrary(), build: "vbrawl" });
+    await Promise.resolve();
+    expect(useStages.getState().library?.build).toBe("pplus");
   });
 });
 
@@ -124,7 +162,17 @@ describe("the stages to install", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Hide installed" }));
     // (Mod 700 is NIGHT's.)
     await waitFor(() => expect(items()).not.toContain("Night Battlefield"));
-    expect(asked).toHaveBeenLastCalledWith({ search: "", sort: "popular", featured: false, since: null }, 1);
+    expect(asked).toHaveBeenLastCalledWith("pplus", { search: "", sort: "popular", featured: false, since: null }, 1);
+  });
+
+  it("say of a mod with no stage that can be used that it fits none, in the list and on its page", async () => {
+    setUp([listed(0, { checked: "unusable" })]);
+    await open("install");
+    const item = await screen.findByTestId("listing-item");
+    expect(within(item).getByRole("img", { name: "Doesn't fit any stage." })).toBeTruthy();
+    fireEvent.click(within(item).getAllByRole("button", { hidden: true })[0]);
+    const page = await screen.findByTestId("stage-mod-details");
+    expect(within(page).getByTestId("listing-unusable").parentElement!.textContent).toBe("Doesn't fit any stage.");
   });
 
   it("are on once they are installed", async () => {

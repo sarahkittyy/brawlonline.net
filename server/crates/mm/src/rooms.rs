@@ -2729,7 +2729,9 @@ impl RoomBook {
             })
             .collect();
         // (without the rules a player's build is too old to know)
-        let rules = room.ruleset.rules.for_releases(in_game.iter().map(|(_, m)| m.info.release));
+        let releases = || in_game.iter().map(|(_, m)| m.info.release);
+        let rules = room.ruleset.rules.for_releases(releases());
+        let mk_ics_strikes = rules.mk_ics_strikes(releases()).then_some(true);
         for (i, t) in &tickets {
             let mut ps = players.clone();
             for p in &mut ps {
@@ -2748,6 +2750,7 @@ impl RoomBook {
                     set: set_ticket.clone(),
                     pick_from_stages: room.ruleset.pick_from_stages().then_some(true),
                     alternate_stages: room.ruleset.alternate_stages.then_some(true),
+                    mk_ics_strikes,
                     ..Default::default()
                 },
             ));

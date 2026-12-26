@@ -65,6 +65,7 @@ pytestmark = [pytest.mark.dolphin, pytest.mark.gpu, pytest.mark.slow]
 LAUNCHER = ROOT / "launcher" / "src-tauri"
 TEST = "skin-online"
 FOX_KIND = 7          # gmCharacterKind (launcher fighters.rs)
+ROY_KIND = 0x32
 OWN_SLOT, BASE_SLOT = 3, 1   # the CSS slot with the skin, the stock slot it stands for
 # Another fighter's skin in the same slot number (each fighter's are counted on their own).
 MARIO_SKIN = {"kind": 0, "slot": OWN_SLOT, "baseSlot": BASE_SLOT, "online": True}
@@ -115,6 +116,12 @@ def own_skin_setup(skin: bytes, kind: int, folder: str, name: str, slot: int, ba
         p.write_text(json.dumps({"version": 1, "own": [*others, own]}), encoding="utf-8")
 
     return put
+
+
+def _roy_setup(pictures: bytes | None = None) -> Callable[[Path], None]:
+    with open(patch_sd.TEMPLATE_SD, "rb") as f:
+        skin = fat32.Fat32(f).read_file("/Project+/pf/fighter/roy/FitRoy02.pac")
+    return own_skin_setup(skin, ROY_KIND, "roy", "Roy", OWN_SLOT, BASE_SLOT, pictures, (MARIO_SKIN,))
 
 
 def _fox_setup(pictures: bytes | None = None) -> Callable[[Path], None]:
@@ -265,15 +272,18 @@ def test_a_skin_in_a_costumes_place_in_a_direct_game(backend: OnlineBackend, dol
         g.c.mm_cancel()
 
 
+@pytest.mark.parametrize("fighter", ["fox", "roy"])
 def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
-                                   gpu_backend: str) -> None:
+                                   gpu_backend: str, fighter: str) -> None:
     """A locks in Fox's CSS slot 3, which their launcher gave a skin standing for stock slot 1. The
     lock-in carries costume 1; A's machine lends A's port the skin's marker tag, P+'s loader opens
     FitFox$E001E003.pac for it and the HUD shows the skin's pictures. B's machine shows costume 1 with
-    its stock pictures. The confirmed checksums agree."""
-    test = "skin-online-pictures"
+    its stock pictures. The confirmed checksums agree. Roy likewise: the picture in the portrait files of his
+    costumes is not named InfFace.<n> as Fox's is (bug report #1034)."""
+    test = "skin-online-pictures" if fighter == "fox" else f"skin-online-pictures-{fighter}"
+    kind, name, set_up = (FOX_KIND, "Fox", _fox_setup) if fighter == "fox" else (ROY_KIND, "Roy", _roy_setup)
     ua, ub = backend.create_user("skia", "SKIA"), backend.create_user("skib", "SKIB")
-    a = _boot(dolphin, "sk-a", backend, ua, gpu_backend, test, "gameplay", before_launch=_fox_setup(_pictures_bytes()))
+    a = _boot(dolphin, "sk-a", backend, ua, gpu_backend, test, "gameplay", before_launch=set_up(_pictures_bytes()))
     b = _boot(dolphin, "sk-b", backend, ub, gpu_backend, test, "gameplay")
     _both(a.to_main_menu, b.to_main_menu)
     _both(a.to_online_page, b.to_online_page)
@@ -282,7 +292,9 @@ def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[...
         B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
         ppom.allow_test_rules(g.c)
     sk = ppom.read_skins(a.c, ppom.find_block(a.c))
-    assert sk is not None and sk["map"] == OWN_MAP, sk
+    assert sk is not None and sk["map"] == [OWN_MAP[0], (kind, *OWN_MAP[1][1:])], sk
+    if fighter != "fox":
+        B.css_pick_character(a.c, 0, B.CSS_ID[fighter])
     pick_slot(a, OWN_SLOT)
     _search(a, 1)
     _search(b, 1)
@@ -296,7 +308,7 @@ def test_own_skin_and_its_pictures(backend: OnlineBackend, dolphin: Callable[...
     # A's port has the skin's marker tag on A's machine, nobody has one on B's.
     tags_a, tags_b = a.c.read_mem(TAG_COSTUME_TAG, 4), b.c.read_mem(TAG_COSTUME_TAG, 4)
     assert tags_a[aport] < 0x78 and tags_a[bport] >= 0x78, tags_a.hex()
-    assert tag_path(a).endswith(f"/fox/FitFox${ppom.own_skin_hex(OWN_SLOT)}.pac"), tag_path(a)
+    assert tag_path(a).endswith(f"/{fighter}/Fit{name}${ppom.own_skin_hex(OWN_SLOT)}.pac"), tag_path(a)
     assert all(t >= 0x78 for t in tags_b), tags_b.hex()
     _wait(lambda: skin_pics(a)["portraits"] >= 1, 30, "A's machine shows the skin's battle portrait")
     pa, pb = skin_pics(a), skin_pics(b)

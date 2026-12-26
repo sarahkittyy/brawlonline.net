@@ -21,7 +21,8 @@ references are to `every-game` unless they say main.
 | EmissaryRecomp | P+ on main; mods on `emissary-mods` | never (no Syringe, or not Brawl) |
 
 The plugin can run only on a build with P+'s code base (Syringe, File Patch Code, one of P+'s two stage select
-designs). Brawl Minus, PM Reload and the others are machine games because they lack it, not by choice.
+designs). PM Reload and the others are machine games because they lack it, not by choice. (Brawl Minus was one
+until 2026-12-24: `brawl-minus.md`.)
 
 ## 1. Stage selects
 
@@ -332,7 +333,7 @@ work is in main as 0054-0056); a database that ran it must be made again, as not
 | Mod stage names and icons in the launcher | not built | every stage table is P+'s | medium: same per-build stage tables |
 | Old mod releases for replays | not built | catalog has one entry per game | medium (section 6) |
 | Replays list per game | not built | indexer has no `gameBuild` | small |
-| Plugin on Brawl Minus / PM Reload | can't | no Syringe / P+ framework | large: one more design in `Build` per base |
+| Plugin on PM Reload (Brawl Minus: done 2026-12-24, `brawl-minus.md`) | can't | no Syringe / P+ framework | large: one more design in `Build` per base |
 | EmissaryRecomp on macOS/Linux mods live | untested | | testing only |
 
 ## 13. Cards opened from this review (board, "For Later")

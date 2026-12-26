@@ -72,10 +72,6 @@ pub trait SpectateSettings: Send + Sync {
     fn get_close_dolphin_after_spectating(&self) -> bool;
     /// `settingsManager.onSettingChange("disableChat", listener)`: the listener lives as long as the app.
     fn on_disable_chat_change(&self, listener: Box<dyn Fn() + Send + Sync>);
-    /// `settingsManager.getRootSlpPath()`: the replays folder (Multiview Replays is in it).
-    fn get_root_slp_path(&self) -> String {
-        String::new()
-    }
 }
 
 /// What `setupSpectateIpc` took.

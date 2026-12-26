@@ -15,7 +15,8 @@
 // ~0.8 s into the match's load), and dropping the load's audio cut it 50 ms in.
 //
 // Never in a whole-machine session or Dolphin netplay, where every frame's timing is shared with
-// the other players, nor for a replay or a spectated game. `[Online] LoadFastForward` turns it off.
+// the other players. A replay's or a spectated game's boot has it too (bug report #1050).
+// `[Online] LoadFastForward` turns it off.
 
 #pragma once
 

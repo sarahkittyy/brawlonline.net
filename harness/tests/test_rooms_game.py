@@ -665,6 +665,13 @@ def sel_teams(g: Game) -> int:
     return g.c.read_mem(_u32(g, _u32(g, 0x805A00E0) + 0x10) + 0x33, 1)[0]
 
 
+def rainbow_kind(g: Game) -> int:
+    """sel_teams in a room's team battle: 2, or Brawl's own 1 on a build without P+'s team battle
+    kinds (the plugin's Build::teamKinds: no branch at P+'s hook in sqVsMelee::setupMelee), as
+    vBrawl and Brawl Minus."""
+    return 2 if _u32(g, 0x806DCEF8) >> 26 == 18 else 1
+
+
 def costume_colour(g: Game, css: int, costume: int) -> int:
     """A costume's colour in P+'s CSS slot table (0x80585B00 + css * 0x10, +8: 2-byte entries, the
     first byte the colour; online_match.cpp costumeList)."""
@@ -781,7 +788,7 @@ def test_room_three_players_teams(backend: OnlineBackend, dolphin: Callable[...,
         assert se["teams"] == ppom.TEAMS_RAINBOW and se["game"] == game, se
         assert [pl["team"] for pl in se["players"][:3]] == [0, 0, 1], se
         # P+'s rainbow team battle: the team glow on every fighter (Teams.asm, Fighter::start).
-        assert sel_teams(g) == 2, (g.name, sel_teams(g))
+        assert sel_teams(g) == rainbow_kind(g), (g.name, sel_teams(g))
     setups = [B.read_match_setup(g.c.read_mem) for g in gs]
     assert setups[0] == setups[1] == setups[2], setups
     # Every player in the costume they locked in, not their team's.
@@ -1090,7 +1097,7 @@ def test_room_random_teams(backend: OnlineBackend, dolphin: Callable[..., Dolphi
         se = ppom.read_session(g.c, ppom.find_block(g.c))
         assert se["teams"] == ppom.TEAMS_RAINBOW and se["game"] == game, se
         assert [pl["team"] for pl in se["players"][:3]] == played, se
-        assert sel_teams(g) == 2, (g.name, sel_teams(g))   # the rainbow team battle: the glow
+        assert sel_teams(g) == rainbow_kind(g), (g.name, sel_teams(g))   # the rainbow team battle: the glow
     time.sleep(8)
     for g in gs:
         g.shot("04-random-teams-battle")

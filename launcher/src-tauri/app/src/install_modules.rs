@@ -265,6 +265,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     );
     let accounts_manager = accounts.accounts_manager.clone();
     let accounts_api = accounts.service_urls.accounts_api.clone();
+    let matchmaking_host = accounts.service_urls.matchmaking_host.clone();
     // mm's games table from the server in place of the built-in one (a new mod release needs no launcher release).
     ppo_accounts::games_table::setup(
         registry,
@@ -453,7 +454,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let music = crate::music_tab::music(&dolphin, PathBuf::from(&user_data), PathBuf::from(game_assets.cache_dir()), brawl_builds.clone());
     ppo_music::setup::setup(registry, events.clone(), &music);
     // The Stages tab (docs/design/stages.md).
-    let stages = crate::stages_tab::stages(&dolphin, PathBuf::from(&user_data), website.clone());
+    let stages = crate::stages_tab::stages(&dolphin, PathBuf::from(&user_data), brawl_builds.clone(), website.clone());
     // The Skins page (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures, and what is
     // brought in there, songs and stages too.
     let preview = ppo_skins::setup::setup(
@@ -517,7 +518,10 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             app_updater: updater.clone(),
             app: s.app_for_main(),
             iso_checker,
-            network: Arc::new(ppo_main::network_diagnostics::NetworkEnv::default()),
+            network: Arc::new(ppo_main::network_diagnostics::NetworkEnv {
+                matchmaking: (matchmaking_host, ppo_main::port_check::MATCHMAKING_PORT),
+                ..Default::default()
+            }),
         },
     );
     engine.set_listener(Arc::new(update_events));
@@ -613,7 +617,8 @@ fn discord_setup(dolphin: &DolphinManager, netplay_online_dir: Arc<dyn Fn() -> I
 
 /// The replays module, and what it gives the Dolphin manager.
 fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostServices>, settings: &SettingsManager, dolphin: &DolphinManager) -> ppo_replays::setup::Replays {
-    let (s1, s2, s3, s4, s5) = (settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone());
+    let (s1, s2, s3, s4, s5, s6) =
+        (settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone());
     let (d1, d2) = (dolphin.clone(), dolphin.clone());
     let replays = ppo_replays::setup::setup(
         registry,
@@ -646,6 +651,7 @@ fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostService
             room_watch_dir: Arc::new(move || {
                 ppo_common::node_path::join(&[&d2.netplay_online_dir(), ppo_dolphin_base::room_watch_files::ROOM_WATCH_FOLDER])
             }),
+            save_spectated: Arc::new(move || s6.get_save_spectated_games()),
         },
     );
     // A replay folder moved into the Brawl Online folder keeps its indexed games and highlights.
@@ -666,6 +672,9 @@ fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostService
         let _ = dolphin.subscribe(move |event| {
             if let ppo_dolphin_base::types::DolphinEvent::PlaybackStatus(event) = event {
                 replays.on_playback_status(&adapters::saved_clips(event.status.saved_clips.as_deref().unwrap_or_default()));
+                if let Some(watching) = adapters::watching(&event.instance_id, &event.status) {
+                    replays.on_watching(watching);
+                }
             }
         });
     }

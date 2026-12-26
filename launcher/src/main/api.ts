@@ -8,6 +8,7 @@ import { send } from "tauri/bridge/host";
 import {
   ipc_brawlLinkEvent,
   ipc_checkForUpdate,
+  ipc_checkManualPort,
   ipc_checkValidIso,
   ipc_clearTempFolder,
   ipc_controllerStateEvent,
@@ -85,6 +86,10 @@ export default {
   async listNetplayNetworks() {
     const { result } = await ipc_listNetplayNetworks.renderer!.trigger({});
     return result.networks;
+  },
+  async checkManualPort(port: number) {
+    const { result } = await ipc_checkManualPort.renderer!.trigger({ port });
+    return result.status;
   },
   /** The installed fonts' family names, sorted (read once a run). */
   async listSystemFonts(): Promise<string[]> {

@@ -125,6 +125,15 @@ pub fn with_faces(name: &str, bone: &str, frames: u16, faces: &[&str]) -> Vec<u8
     bres(&[("3DModels(NW4R)", model), ("AnmChr(NW4R)", group(&[(name, chr0(bone, frames, 5.0))])), ("AnmTexPat(NW4R)", group(&faces))])
 }
 
+/// `file` (of [`model`] or [`moving`]) drawn with the texture `name`.
+pub fn textured(file: &[u8], name: &str) -> Vec<u8> {
+    let at = file.windows(4).position(|w| w == b"MDL0").unwrap();
+    let mut out = file.to_vec();
+    out[at + 0x3C..at + 0x40].copy_from_slice(&((file.len() - at) as u32).to_be_bytes());
+    out.extend(group(&[(name, vec![0; 8])]));
+    out
+}
+
 /// `file` (of [`moving`]) with key frames for the bone, `pace` as one over its length.
 pub fn keyed(file: &[u8], pace: f32) -> Vec<u8> {
     let (held, keyed) = (1u32 << 24 | 1 << 6 | 1 << 19, 1u32 << 24 | 1 << 6 | 1 << 30);
@@ -136,6 +145,25 @@ pub fn keyed(file: &[u8], pace: f32) -> Vec<u8> {
     out.extend([0; 4]);
     out.extend(pace.to_be_bytes());
     out.extend([0; 8]);
+    out
+}
+
+/// `file` (of [`moving`]) with its bone going from side to side: `far` each way, and back where it was.
+pub fn swinging(file: &[u8], far: f32) -> Vec<u8> {
+    let mut out = keyed(file, 1.0);
+    // (Three key frames over the first 600: four bytes, the pace, then each one's moment, value and how steep.)
+    let one = (1u32 << 24 | 1 << 6 | 1 << 30).to_be_bytes();
+    let flags = out.windows(4).position(|w| w == one).unwrap();
+    out[flags..flags + 4].copy_from_slice(&(u32::from_be_bytes(one) | 1 << 31).to_be_bytes());
+    let at = out.len() - 16;
+    out.truncate(at);
+    out.extend([0, 3, 0, 0]);
+    out.extend(1.0f32.to_be_bytes());
+    for (moment, value) in [(0.0f32, -far), (300.0, far), (600.0, -far)] {
+        for v in [moment, value, 0.0] {
+            out.extend(v.to_be_bytes());
+        }
+    }
     out
 }
 

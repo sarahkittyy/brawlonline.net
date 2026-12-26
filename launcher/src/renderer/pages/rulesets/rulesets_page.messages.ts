@@ -127,7 +127,8 @@ export const RulesetEditorMessages = {
   mkStageClause: () => "MK Stage Clause",
   mkStageClauseHelp: () => "Give a non-MK player full stage choice against MK.",
   icsFdClause: () => "Ice Climbers Clause",
-  icsFdClauseHelp: () => "Against Ice Climbers, Final Destination takes their first strike or ban.",
+  icsFdClauseHelp: () =>
+    "Against Ice Climbers (not as Meta Knight), Final Destination takes their first strike or ban.",
   ledgeGrabLimit: () => "Ledge grab limit",
   ledgeGrabLimitHelp: () => "At a time-out, a player over the limit loses. 0: no limit.",
   stockControl: () => "Stock control",

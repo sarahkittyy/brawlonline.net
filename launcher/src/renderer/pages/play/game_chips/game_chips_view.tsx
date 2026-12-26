@@ -51,7 +51,7 @@ export type GameChipsViewProps = {
   onTick: (key: string) => void;
   /** The line's chips dragged into a new order (their keys); absent: they do not move. */
   onReorder?: (keys: string[]) => void;
-  /** Gets a game's files (a "needed" one, after its "Download?"). */
+  /** Gets a game's files (a "needed" one, after its chip's "Download?" or by its button in Customize). */
   onDownload?: (item: GameItem) => void;
   /** A chip's right click (its game, where the pointer was): its menu (game_chip_menu.tsx). */
   onChipMenu?: (item: GameItem, x: number, y: number) => void;
@@ -348,7 +348,7 @@ export const GameChipsView = ({
     label: c.label,
     on,
     players: c.players ?? playersOf(c.item),
-    absent: downloads[c.item.key]?.kind === "needed",
+    download: downloads[c.item.key],
     isNew: newKeys.includes(c.item.key),
     locked: on && ticked.length === 1 && ticked[0] === c.item.key,
   }));
@@ -417,6 +417,7 @@ export const GameChipsView = ({
         coversUrl={coversUrl}
         onClose={() => setCustomizeAt(null)}
         onToggle={(item) => onToggleLine?.(item)}
+        onDownload={(item) => onDownload?.(item)}
         onReorder={(keys) => onReorder?.(keys)}
         onReset={() => onResetLine?.()}
         onOpenGames={() => {

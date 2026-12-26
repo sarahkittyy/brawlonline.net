@@ -2,6 +2,7 @@ import { isBrawlOnlineDolphinVersion } from "@dolphin/brawl_online_build";
 import { DolphinLaunchType } from "@dolphin/types";
 import ExitToAppOutlinedIcon from "@mui/icons-material/ExitToAppOutlined";
 import RestartAltOutlinedIcon from "@mui/icons-material/RestartAltOutlined";
+import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import SportsEsportsOutlinedIcon from "@mui/icons-material/SportsEsportsOutlined";
 import TerminalOutlinedIcon from "@mui/icons-material/TerminalOutlined";
 import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
@@ -10,7 +11,7 @@ import React from "react";
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
 import { useDolphinActions } from "@/lib/dolphin/use_dolphin_actions";
 import { DolphinStatus, useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
-import { useCloseDolphinAfterSpectating, useDolphinPath } from "@/lib/hooks/use_settings";
+import { useCloseDolphinAfterSpectating, useDolphinPath, useSaveSpectatedGames } from "@/lib/hooks/use_settings";
 import { useServices } from "@/services";
 
 import { GameSettingsMessages } from "../game_settings/game_settings.messages";
@@ -80,10 +81,11 @@ export const DolphinConfigureRow = ({ dolphinType }: { dolphinType: DolphinLaunc
   );
 };
 
-/** Settings > Replays' Replay Dolphin group: Configure, and whether it closes after a spectated game. */
+/** Settings > Replays' Replay Dolphin group: Configure, and what happens after a spectated game. */
 export const PlaybackDolphinGroup = () => (
   <SettingGroup id={SETTINGS_GROUP.playbackDolphin} title={Messages.playbackDolphin()}>
     <DolphinConfigureRow dolphinType={DolphinLaunchType.PLAYBACK} />
+    <SaveSpectatedGamesSetting />
     <CloseAfterSpectatingSetting />
   </SettingGroup>
 );
@@ -181,6 +183,19 @@ export const DolphinAdvancedGroup = ({ dolphinType }: { dolphinType: DolphinLaun
         </ConfirmationModal>
       </SettingRow>
     </SettingGroup>
+  );
+};
+
+/** A spectated game watched to its end is kept in Replays > Spectated. */
+const SaveSpectatedGamesSetting = () => {
+  const [saveSpectatedGames, setSaveSpectatedGames] = useSaveSpectatedGames();
+  return (
+    <SettingToggle
+      value={saveSpectatedGames}
+      onChange={(checked) => void setSaveSpectatedGames(checked)}
+      icon={<SaveOutlinedIcon />}
+      label={GameSettingsMessages.saveSpectatedGames()}
+    />
   );
 };
 

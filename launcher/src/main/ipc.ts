@@ -4,7 +4,7 @@ import type { IsoValidity, NatType, PortMapping, Presence } from "@common/types"
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { ControllerState, NetplayNetwork, OpenDialogOptions } from "./types";
+import type { ControllerState, ManualPortStatus, NetplayNetwork, OpenDialogOptions } from "./types";
 
 export const ipc_checkValidIso = makeEndpoint.main(
   "checkValidIso",
@@ -56,6 +56,13 @@ export const ipc_listNetplayNetworks = makeEndpoint.main(
   "listNetplayNetworks",
   <EmptyPayload>_,
   <{ networks: NetplayNetwork[] }>_,
+);
+
+/** Whether a UDP port of this PC is open from the outside, for Settings' "Manual Port Forward". */
+export const ipc_checkManualPort = makeEndpoint.main(
+  "checkManualPort",
+  <{ port: number }>_,
+  <{ status: ManualPortStatus }>_,
 );
 
 /** The installed fonts' family names, for the theme picker's Pick Your Own list (src-tauri/crates/main/src/system_fonts.rs). */

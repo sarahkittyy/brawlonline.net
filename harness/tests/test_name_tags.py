@@ -21,6 +21,7 @@ import pytest
 from ppharness.backend import OnlineBackend
 from ppharness.instance import DolphinInstance
 
+import mod_adapt
 from test_online import _wait
 from test_online_game import ROOT, Game, _boot, _connected_direct, online_set
 from test_online_game import backend  # noqa: F401  (the backend fixture)
@@ -219,16 +220,18 @@ def test_tag_list_follows_the_controller_used(backend: OnlineBackend, dolphin: C
     assert r(area() + 0x1DC) == 0, "the room's CSS is port 1's"
     # Port 2's stick: a tilt past the plugin's STICK_SIDE gives it the hand, then small ones take
     # the hand onto the pencil left of the plate (P+'s card: x -34..-27.75, y -17.75..-21;
-    # room_css.cpp).
+    # room_css.cpp; Brawl's own card has it right of the plate, layout.cardPlates: x -18.3 on).
+    plates = mod_adapt.layout().get("cardPlates")
+    left, right = (plates[0] + plates[2], plates[0] + plates[2] + 2) if plates else (-33, -29)
     g.c.pad_set(1)   # (the harness's pad reads as unplugged until set)
     g.steps("wait 30")
     g.c.pad_script(1, [PadInput(main=(48, 128), hold=1), PadInput(hold=2)])
     g.steps("wait 5")
     for _ in range(80):
         x, y = hand_at()
-        if -33 < x < -29 and -20.5 < y < -18.5:
+        if left < x < right and -20.5 < y < -18.5:
             break
-        dx = -30 if x > -29.5 else (30 if x < -32.5 else 0)
+        dx = -30 if x > right - 0.5 else (30 if x < left + 0.5 else 0)
         dy = 30 if y < -20 else (-30 if y > -19 else 0)
         g.c.pad_script(1, [PadInput(main=(128 + dx, 128 + dy), hold=2), PadInput(hold=2)])
         g.steps("wait 5")

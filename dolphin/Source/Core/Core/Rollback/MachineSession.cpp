@@ -50,6 +50,7 @@
 #include "Core/Config/MainSettings.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Online/Ipv6.h"
+#include "BrawlOnline/Online/PortCheck.h"
 #include "Core/Config/SYSCONFSettings.h"
 #include "Core/Config/SessionSettings.h"
 #include "Core/Config/WiimoteSettings.h"
@@ -203,9 +204,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // the SI's channels at its start (RelatchAtPassStart), 7 since a Wii Remote nobody plays does not
 // answer the game's page (WiimoteAnswers), 8 since Sonic Riders Tournament Edition's skinning loop
 // runs in C++ (HLE_RidersSkin), 9 since the field boundary comes before the retrace interrupt in
-// Melee with Input Lag Reduction (ReadsPadsAtRetrace). Players of different versions refuse each
-// other's joins.
-constexpr int PROTOCOL_VERSION = 9;
+// Melee with Input Lag Reduction (ReadsPadsAtRetrace), 10 since a room's Gecko codes wait while the
+// game enters or leaves an exception handler (PatchEngine's IsInExceptionEntry). Players of
+// different versions refuse each other's joins.
+constexpr int PROTOCOL_VERSION = 10;
 // A session clock (Options::rtc), seconds since 1970: from 2000-01-01, the console's epoch, to
 // 2100-01-01.
 constexpr u64 RTC_MIN = 946684800;
@@ -515,6 +517,10 @@ struct State
   std::atomic<bool> net_run{false};
   // A room session's UPnP mapping of its port (MapRoomPort), removed by StopNetwork.
   bool upnp_mapped = false;
+  // Its port is the player's own forwarded one, open from the outside (TakeManualPort), and mm saw
+  // the endpoint probe come from another port: the router changes the port of what we send.
+  bool manual_port = false;
+  bool router_changes_port = false;
   std::array<PeerLink, MAX_PLAYERS> peers;  // by slot (this player's unused)
 
   // At exit without Stop (a session never started, an error, the process ending): a joinable
@@ -2702,6 +2708,9 @@ void SendProbe(ENetPeer* peer)
     l["port"] = picojson::value(static_cast<double>(s.host->address.port));
     m["lan"] = picojson::value(l);
   }
+  // The room gets this port, not the one mm sees (Online/PortCheck.h).
+  if (s.manual_port && s.host)
+    m["openPort"] = picojson::value(static_cast<double>(s.host->address.port));
   const std::string text = picojson::value(m).serialize();
   enet_peer_send(peer, 0, enet_packet_create(text.data(), text.size(), ENET_PACKET_FLAG_RELIABLE));
 }
@@ -2733,6 +2742,16 @@ void OnProbeAnswer(ENetPeer* peer, const u8* data, size_t size)
     s.probe.state = "done";
     s.probe.answered = Clock::now();
     AddLog(fmt::format("endpoint probe answered (attempt {})", s.probe.attempts));
+    // The port mm saw (none from an mm without the port check).
+    const auto port = o.find("port");
+    if (port != o.end() && port->second.is<double>() && s.host)
+      s.router_changes_port = port->second.get<double>() != s.host->address.port;
+    if (s.manual_port && s.router_changes_port)
+    {
+      AddLog(fmt::format("the router sends from port {}: the others are given the forwarded {}, and "
+                         "their packets go first",
+                         port->second.get<double>(), s.host->address.port));
+    }
   }
   enet_peer_disconnect(peer, 0);
 }
@@ -3531,6 +3550,10 @@ void SendQueuedSuggestions()
 // TTL-2 datagram: a member behind one that shuts as above still never links with such a joiner.
 constexpr auto NEWCOMER_CONNECT_AFTER = std::chrono::milliseconds(250);
 constexpr auto MEMBER_CONNECT_AFTER = std::chrono::milliseconds(750);
+// A forwarded port that is open (TakeManualPort) needs no opening. With a router that changes the
+// port of what we send, a packet of ours would even shut the peer's out: this much more time for
+// theirs to come first (Matchmaking.cpp's PEER_FIRST_MS).
+constexpr auto PEER_FIRST = std::chrono::milliseconds(1000);
 
 // Net thread, under net_mutex: opens our router toward a peer whose endpoint is new (once per
 // endpoint), and whether this side may connect to it yet.
@@ -3544,7 +3567,7 @@ bool MayConnect(PeerLink& p, Clock::time_point now)
     p.opened_at = now;
     ENetAddress addr{};
     // Not to a LAN or chosen-network address, nor to this machine (the tests).
-    if (p.internet && enet_address_set_host(&addr, host.c_str()) == 0 &&
+    if (!s.manual_port && p.internet && enet_address_set_host(&addr, host.c_str()) == 0 &&
         reinterpret_cast<const u8*>(&addr.host)[0] != 127)
     {
       addr.port = port;
@@ -3555,9 +3578,10 @@ bool MayConnect(PeerLink& p, Clock::time_point now)
   // Until mm has our endpoint, the peer cannot open its router toward us.
   if (s.probe.state == "probing")
     return false;
+  const auto wait = s.manual_port && s.router_changes_port ? PEER_FIRST : PEER_FIRST * 0;
   if (s.probe.answered != Clock::time_point{} && p.opened_at <= s.probe.answered)
-    return now >= s.probe.answered + NEWCOMER_CONNECT_AFTER;
-  return now >= p.opened_at + MEMBER_CONNECT_AFTER;
+    return now >= s.probe.answered + NEWCOMER_CONNECT_AFTER + wait;
+  return now >= p.opened_at + MEMBER_CONNECT_AFTER + wait;
 }
 
 // Net thread, under net_mutex: a room member still without a link 10 s and 30 s after it came,
@@ -3588,6 +3612,37 @@ void LogNoLink(PeerLink& p, Clock::time_point now)
                      "kept){}",
                      p.slot + 1, p.code, host, port, after.count(), p.attempts, latest,
                      p.unkept_hellos, probe));
+}
+
+// Net thread, before anything is sent from the session's socket: "Manual Port Forward"
+// (Online/PortCheck.h) in a room session. If the port is open from the outside, the session's host
+// is made again on it; else it stays on its random port, for UPnP. Nothing uses the host yet.
+bool TakeManualPort()
+{
+  {
+    std::lock_guard lk(s.net_mutex);
+    if (!s.opts.room || !s.host || s.opts.local_port != 0)
+      return false;
+  }
+  const auto port = Online::PortCheck::OpenManualPort([] { return !s.net_run.load(); });
+  if (!port)
+    return false;
+  std::lock_guard lk(s.net_mutex);
+  ENetAddress addr{};
+  addr.host = ENET_HOST_ANY;
+  addr.port = *port;
+  ENetHost* const host = enet_host_create(&addr, MAX_PLAYERS * 4, CHANNEL_COUNT, 0, 0);
+  if (!host)
+    return false;
+  host->intercept = s.host->intercept;
+  host->mtu = s.host->mtu;
+  s.qos4.reset();
+  enet_host_destroy(s.host);
+  s.host = host;
+  s.qos4.emplace(static_cast<Online::MatchQoS::NativeSocket>(host->socket), false);
+  s.manual_port = true;
+  AddLog(fmt::format("on the manually forwarded UDP port {}", *port));
+  return true;
 }
 
 // Net thread, before anything is sent from the session's socket: a room session asks the router
@@ -3626,7 +3681,8 @@ void MapRoomPort()
 void NetThread()
 {
   Common::SetCurrentThreadName("Machine session");
-  MapRoomPort();
+  if (!TakeManualPort())
+    MapRoomPort();
   while (s.net_run.load())
   {
     std::unique_lock lk(s.net_mutex);
@@ -4193,6 +4249,8 @@ void StopNetwork()
   }
   s.streaming.reset();
   s.seen_endpoint6.clear();
+  s.manual_port = false;
+  s.router_changes_port = false;
   s.upnp_mapped = false;
   s.gekko_rx.clear();
   s.gekko_tx.clear();
@@ -10505,7 +10563,10 @@ void SetRoom(int local_slot, const std::vector<RoomMember>& members)
     {
       s.seen_endpoint = seen;
       AddLog(fmt::format("room: the server sees this player at {} (UDP port {}{}{})", seen,
-                         s.host->address.port, s.upnp_mapped ? ", UPnP-mapped" : "",
+                         s.host->address.port,
+                         s.manual_port ? ", manually forwarded" :
+                         s.upnp_mapped ? ", UPnP-mapped" :
+                                         "",
                          self->port == s.host->address.port ? "" : "; the router changed the port"));
     }
   }

@@ -66,7 +66,8 @@ Windows, Linux and macOS.
 The row wrapped once there were more games than five (mockups run/design/chip-scaling: `wrap.png`; rounds A/B/C,
 then her round 2, d1-d9). Her calls: some games are always featured by default, with their names (pictures alone say
 too little); "+N more" stays; the "+" goes; "+N more" opens Customize, with the order and the boxes; she sets the
-featured list, and it changes without a launcher release; Combo Mode before R+; while the games fit, nothing changes.
+featured list, and it changes without a launcher release; Combo Mode and Brawl Minus before R+; while the games
+fit, nothing changes.
 
 - **The catalog sets the list** (`catalog.json` `home`: `{ "featured": [ids], "more": [ids] }`, `parseCatalogHome`;
   `games.py home --store <dir> --featured pplus,vbrawl,... --more ...`). `featured` are on every player's line by
@@ -92,7 +93,8 @@ featured list, and it changes without a launcher release; Combo Mode before R+; 
   line's games with ticked boxes, in its order, dragged into another (the whole row; `useChipDrag` with axis "y");
   a line; the other games by who plays them now. A click or Space on a row puts it on the line or takes it off;
   taking a ticked chip off unticks it, and the one ticked chip's box is locked (Home always has one ticked). A game
-  not here shows the download mark, a new one "New" (the Leaderboard's word). The foot: Reset to default (clears
+  not here has a download button (it downloads at once and ticks its chip, so it is on the line; the row's click is still
+  its box), then its percent or the wait's hourglass; a new one "New" (the Leaderboard's word). The foot: Reset to default (clears
   on/off and the order) and Games (the Games page).
   While it is open it stays where it opened and its rows keep their places: a box ticked or cleared changes only
   the box (the line behind it changes at once), and the next opening puts each row in its group. Dragging moves the

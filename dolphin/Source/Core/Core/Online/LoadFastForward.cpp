@@ -30,11 +30,13 @@ namespace
 using Clock = std::chrono::steady_clock;
 
 // The longest the boot runs fast, in emulated seconds. At full speed the boot to the first menu
-// is ~6 s (P+'s launcher, the strap, the save check). Past the cap the boot goes on at normal
-// speed: a save prompt waiting for a press, a launcher that never starts the game
-// (CoreTimingManager::Throttle ends it then, with no loop top running).
-constexpr u32 BOOT_SECONDS = 20;
-constexpr u32 REBOOT_SECONDS = 60;
+// is ~6 s on P+ (its launcher, the strap, the save check), and ~38 s on Brawl Minus, whose opening
+// screen stays up until it times out or a button is pressed (a playback takes no buttons: bug
+// report #1050). Past the cap the boot goes on at normal speed: a save prompt waiting for a press,
+// a launcher that never starts the game (CoreTimingManager::Throttle ends it then, with no loop top
+// running). A game switch's reboot, which runs fast to the new game's character select, has the
+// same.
+constexpr u32 BOOT_SECONDS = 60;
 
 // The log's name for the frames with no scene.
 constexpr std::string_view NO_SCENE = "(no scene)";
@@ -51,14 +53,15 @@ struct Boot
 Boot s_boot;  // CPU thread
 
 // Not in a whole-machine session or Dolphin netplay, where every frame's timing is shared with the
-// other players, nor for a replay or a spectated game: a spectator plays a game as far behind the
-// players as its load and the stream put it (docs/spectate-protocol.md), and a faster load would
-// change that.
+// other players. A replay or a spectated game, armed about a second into the boot, has it too: its
+// match starts at the menus, after the boot, and the match's own load runs at its own speed. A
+// spectated game then waits for its first frames at its barrier, as a set's next games do, which
+// have no boot (docs/spectate-protocol.md). Without it a spectator sat through the whole boot:
+// about 30 s of Brawl Minus's opening screen (bug report #1050).
 bool Allowed()
 {
   return Config::Get(Config::ONLINE_LOAD_FAST_FORWARD) && !Machine::IsArmed() &&
-         !NetPlay::IsNetPlayRunning() && !Gprb::Session::IsRunning() &&
-         !Gprb::Session::IsPlayback();
+         !NetPlay::IsNetPlayRunning() && !Gprb::Session::IsRunning();
 }
 
 // The current scene's name, or "" when there is none (the boot before the scene manager, or the
@@ -113,10 +116,8 @@ void OnBoot(Core::System& system)
     return;
   auto& ct = system.GetCoreTiming();
   const s64 now = static_cast<s64>(ct.GetTicks());
-  // (A game switch's reboot runs fast to the new game's character select: longer.)
-  const s64 seconds = Online::GameSwitchKept::RebootHolding() ? s64{REBOOT_SECONDS} : s64{BOOT_SECONDS};
   s_boot = {.on = true,
-            .until = now + seconds * system.GetSystemTimers().GetTicksPerSecond(),
+            .until = now + s64{BOOT_SECONDS} * system.GetSystemTimers().GetTicksPerSecond(),
             .since = Clock::now(),
             .since_ticks = now};
   ct.SetLoadFastForward(true, s_boot.until);

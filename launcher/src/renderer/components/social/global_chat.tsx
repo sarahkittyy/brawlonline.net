@@ -9,6 +9,7 @@ import { clsx } from "clsx";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
+import { CONTROLLER_SCROLL } from "@/lib/controller/controller_nav";
 import { useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -58,6 +59,31 @@ const wheelRunsOn = () => /AppleWebKit\/605\./.test(navigator.userAgent);
 const SCROLL_ENDED_MS = 300;
 /** A turn of the wheel moves the view within this long (over half a second when the page is busy). */
 const WHEEL_STARTS_MS = 1000;
+/**
+ * New lines wait for a wheel's scroll no longer than this after its last turn (one still going then only puts the view
+ * back for a moment). In a busy chat no scroll seemed to end: each new line's own scroll events put the end off again,
+ * so the view stayed where it was with line after line going in below it (board card 2498).
+ */
+const WHEEL_RUNS_MS = 500;
+
+/**
+ * Only the player moving the view up ends its following of new lines, for this long after they last did. Any scroll that
+ * left the bottom ended it before, and views move by themselves: a smooth scroll ends where the bottom was when it set
+ * out, macOS bounces at the end of a list and finishes a trackpad's scroll by itself. Each could leave the view a
+ * message short of the bottom, following no more, with "Back to bottom" showing again (board cards 2465, 2498).
+ */
+const PLAYER_SCROLLS_MS = 1000;
+/** A wheel or trackpad turned up by less than this in all is a finger resting on it. */
+const WHEEL_UP_PX = 12;
+/**
+ * A trackpad's swipe glides on after the fingers left it, still turning the wheel up, less and less. What is left of it
+ * after a click on "Back to bottom" isn't the player scrolling up again: it undid the click (board card 2498). Turns
+ * this close together, none much more than the least before it, are still that glide, for this long at most.
+ */
+const GLIDE_GAP_MS = 150;
+const GLIDE_MS = 2500;
+/** Keys that scroll a list up. */
+const UP_KEYS = new Set(["PageUp", "Home", "ArrowUp", " "]);
 
 /** The first line drawn: a line's key, or (when that line is gone) the first line from its time on. */
 type DrawnFrom = { key: string; at: number };
@@ -232,6 +258,14 @@ const ChatBody = () => {
   const scrollEnd = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** The last line when the wheel last turned down: a scroll that gets to it got to the bottom, whatever came since. */
   const wheelTo = useRef<HTMLElement | null>(null);
+  /** When the wheel last turned (only where wheelRunsOn). */
+  const wheelAt = useRef(0);
+  /** Until when a scroll up is the player's (PLAYER_SCROLLS_MS; Infinity while they press in the chat). */
+  const playerUntil = useRef(0);
+  /** How far the wheel has turned up, and when it last did. */
+  const wheelUp = useRef({ px: 0, at: 0 });
+  /** What is left of a swipe up from before the view was sent to the bottom: its least turn, and when it is over. */
+  const glide = useRef({ least: 0, until: 0 });
   const newest = useNewestGlobalId();
 
   const allLines = useSteadyLines(chat?.lines, ignored);
@@ -276,7 +310,8 @@ const ChatBody = () => {
     const was = firstLine.current;
     if (stuck.current) {
       // A wheel's scroll still going would take the view back: it goes to the bottom at the scroll's end.
-      if (scrollEnd.current === undefined || !wheelTo.current) {
+      const wheelRuns = wheelTo.current !== null && performance.now() - wheelAt.current < WHEEL_RUNS_MS;
+      if (scrollEnd.current === undefined || !wheelRuns) {
         el.scrollTop = el.scrollHeight;
       }
     } else if (was.key !== undefined && lines[0]?.key !== was.key && was.el?.isConnected) {
@@ -317,44 +352,107 @@ const ChatBody = () => {
     scrollEnd.current = setTimeout(() => scrollEnded.current(), endsIn);
   };
 
+  /** The player may move the view up from now on. */
+  const playerScrolls = useCallback((ms = PLAYER_SCROLLS_MS) => {
+    playerUntil.current = Math.max(playerUntil.current, performance.now() + ms);
+  }, []);
+
+  // A press (the scrollbar, a selection dragged up) lasts until it is let go, wherever that is; the keys scroll the
+  // list last clicked without it having the focus; the controller's stick says so itself (controller_nav.ts).
+  useEffect(() => {
+    const el = viewRef.current;
+    const letGo = () => {
+      if (playerUntil.current === Infinity) {
+        playerUntil.current = performance.now() + PLAYER_SCROLLS_MS;
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (UP_KEYS.has(e.key) && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        playerScrolls();
+      }
+    };
+    const onStick = () => playerScrolls();
+    window.addEventListener("pointerup", letGo);
+    window.addEventListener("pointercancel", letGo);
+    window.addEventListener("keydown", onKey, true);
+    el?.addEventListener(CONTROLLER_SCROLL, onStick);
+    return () => {
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("pointercancel", letGo);
+      window.removeEventListener("keydown", onKey, true);
+      el?.removeEventListener(CONTROLLER_SCROLL, onStick);
+    };
+  }, [playerScrolls]);
+
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const down = e.deltaY > 0;
-    // Down at the very bottom, nothing moves.
-    if (wheelRunsOn() && !(down && el.scrollHeight - el.scrollTop - el.clientHeight < 1)) {
+    if (down) {
+      wheelUp.current.px = 0;
+    } else if (e.deltaY < 0) {
+      const now = performance.now();
+      const since = now - wheelUp.current.at;
+      const left = glide.current;
+      const turn = -e.deltaY;
+      if (now < left.until && since < GLIDE_GAP_MS && turn <= 2 * left.least + 2) {
+        // (Twice: two turns can come as one while the page is busy.)
+        left.least = Math.min(left.least, turn);
+        wheelUp.current.at = now;
+      } else {
+        left.until = 0;
+        wheelUp.current = { px: (since < PLAYER_SCROLLS_MS ? wheelUp.current.px : 0) + turn, at: now };
+        if (wheelUp.current.px >= WHEEL_UP_PX) {
+          playerScrolls();
+        }
+      }
+    }
+    // Down at the bottom, nothing moves but what new lines move.
+    if (wheelRunsOn() && !(down && (stuck.current || el.scrollHeight - el.scrollTop - el.clientHeight < 1))) {
       wheelTo.current = down ? (el.lastElementChild as HTMLElement | null) : null;
+      wheelAt.current = performance.now();
       scrolling(WHEEL_STARTS_MS);
     }
   };
 
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    if (wheelRunsOn()) {
-      scrolling(SCROLL_ENDED_MS);
-    }
     const viewEnd = el.scrollTop + el.clientHeight;
     const to = wheelTo.current?.isConnected ? wheelTo.current : null;
-    const bottom =
+    const there =
       el.scrollHeight - viewEnd <= STICK_PX ||
       (to !== null && to.offsetTop - el.offsetTop + to.offsetHeight - viewEnd <= STICK_PX);
-    stuck.current = bottom;
-    setAtBottom(bottom);
+    const movedUp = el.scrollTop < lastScroll.current;
+    stuck.current = there || (stuck.current && !(movedUp && performance.now() < playerUntil.current));
+    setAtBottom(stuck.current);
+    // Off the bottom by itself: it goes back there once the scroll has ended.
+    if (wheelRunsOn() || (stuck.current && !there)) {
+      scrolling(SCROLL_ENDED_MS);
+    }
     // Back at the bottom, only the newest lines stay drawn; scrolled up, the first line drawn stays where it is.
-    if (bottom) {
+    if (there) {
       setFrom(null);
-    } else if (from === null && lines.length > 0) {
+    } else if (!stuck.current && from === null && lines.length > 0) {
       setFrom({ key: lines[0].key, at: lines[0].at });
     }
     lastScroll.current = el.scrollTop;
     if (nearTop(el)) {
-      loadOlder(bottom);
+      loadOlder(there);
     }
+  };
+
+  const followFromNow = () => {
+    stuck.current = true;
+    setAtBottom(true);
+    playerUntil.current = 0;
+    wheelUp.current.px = 0;
+    glide.current = { least: Infinity, until: performance.now() + GLIDE_MS };
+    // Nor does it wait for a wheel's scroll still going.
+    wheelTo.current = null;
   };
 
   const toBottom = () => {
     const el = viewRef.current;
-    stuck.current = true;
-    setAtBottom(true);
+    followFromNow();
     if (el?.scrollTo) {
       el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior() });
     } else if (el) {
@@ -369,8 +467,7 @@ const ChatBody = () => {
     }
     setDraft("");
     // The player's own line: the view goes to it.
-    stuck.current = true;
-    setAtBottom(true);
+    followFromNow();
     const result = await window.launcher.social.sendGlobal(text);
     if (!result.ok) {
       showError(result.message);
@@ -405,6 +502,8 @@ const ChatBody = () => {
           className={styles.lines}
           ref={viewRef}
           onWheel={onWheel}
+          onPointerDown={() => playerScrolls(Infinity)}
+          onFocus={() => playerScrolls()}
           onScroll={onScroll}
           data-testid="global-chat-lines"
         >

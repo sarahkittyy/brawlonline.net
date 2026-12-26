@@ -76,9 +76,10 @@ export function useLibrary(): Library {
 
 /**
  * The catalog games with a chip, after Project+, in this order, while the catalog sets none (an older catalog, or one
- * never read): Combo Mode before R+ (board card, 2026-12-13). The catalog's `home` is the list the launcher follows.
+ * never read): Combo Mode and Brawl Minus before R+ (board cards, 2026-12-13 and 2026-12-24). The catalog's `home` is
+ * the list the launcher follows.
  */
-export const CHIP_GAMES = ["vbrawl", "rex", "cobalt-x", "combo-mode", "rex-raturdays-te"] as const;
+export const CHIP_GAMES = ["vbrawl", "rex", "cobalt-x", "combo-mode", "brawl-minus", "rex-raturdays-te"] as const;
 
 /** Home's chips while the catalog sets none: every chip game featured, in CHIP_GAMES' order. */
 export const HOME_DEFAULT: CatalogHome = { featured: ["pplus", ...CHIP_GAMES], more: [] };

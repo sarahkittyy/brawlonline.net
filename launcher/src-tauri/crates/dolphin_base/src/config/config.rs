@@ -7,6 +7,7 @@ use crate::from_others::{
 };
 use crate::js::{number_to_string, JsNumber};
 use serde::{Deserialize, Serialize};
+use ppo_common::manual_port::ManualPortSettings;
 use ppo_common::node_error::NodeError;
 
 /// Settings the launcher and Dolphin keep in sync (Slippi's replay settings, and the input delay).
@@ -34,6 +35,9 @@ pub struct SyncedDolphinSettings {
     /// "a.b.c.d/prefix". Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netplay_network: Option<String>,
+    /// "Manual Port Forward" (`[Online] ForceNetplayPort` and `NetplayPort`; ppo_common::manual_port). Written only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manual_port_forward: Option<ManualPortSettings>,
     /// The Project+ release on the card (`[Online] PPlusRelease`): replays record it. Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pplus_release: Option<String>,
@@ -87,6 +91,9 @@ pub struct PartialSyncedDolphinSettings {
     pub enable_stream_games: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netplay_network: Option<String>,
+    /// "Manual Port Forward" (`[Online] ForceNetplayPort` and `NetplayPort`; ppo_common::manual_port). Written only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manual_port_forward: Option<ManualPortSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pplus_release: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -198,6 +205,16 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
         }
         _ => {}
     }
+    if let Some(ManualPortSettings { enabled, port }) = options.manual_port_forward {
+        let port = port.to_string();
+        if enabled {
+            section.set("ForceNetplayPort", "True");
+            section.set("NetplayPort", &port);
+        } else if section.get("NetplayPort", "") == port {
+            // Undoes the launcher's own choice, not a port set by hand.
+            section.set("ForceNetplayPort", "False");
+        }
+    }
     if let Some(value) = options.background_audio {
         ini_file.get_or_create_section("DSP").set("BackgroundAudio", convert_boolean_to_ini_val(value));
     }
@@ -245,6 +262,7 @@ pub fn get_online_settings(ini_file: &mut IniFile, default_root_slp_path: &str) 
         red_flash_l_cancel,
         enable_stream_games,
         netplay_network: None,
+        manual_port_forward: None,
         pplus_release: None,
         input_display: None,
         show_rank: None,

@@ -148,6 +148,7 @@ impl DolphinManager {
             let _ = ensure_netplay_save(&store_dir, netplay_installation.user_folder()).await;
             self.ensure_brawl_save(&netplay_installation, &store_dir, true, false).await;
         }
+        self.subspace_to_main(&netplay_installation, PPLUS_ONLINE_GAME).await;
         // A playback Dolphin (a replay, a spectated game) may have the card open.
         let in_use = self.state().playback_has_card(&netplay_installation.sd_card_image());
         let sd_card_image = self

@@ -349,6 +349,8 @@ CODE_NO_SCREEN_SHAKE, CODE_RED_FLASH_L_CANCEL, CODE_HOLD_TO_PAUSE = 1 << 0, 1 <<
 # v12: any screen shape (LOCAL; docs/game-code.md, Any screen shape): the shape this machine shows
 # the picture at (width / height, f32), Dolphin's every frame; 0 = as the game draws it.
 L_ASPECT = 0xF4
+# (still v15) 1: that shape is Options > Screen > Standard's picture (a match is drawn as Brawl's 4:3).
+L_STANDARD = 0x1A1
 
 
 # BUILD (ppom.h Build; docs/game-code.md, "The build's own tables"): what the build of the game can
@@ -372,7 +374,7 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
     if size >= 0x4C:
         # The build's profile (game-code build.h Build::profileWord).
         word = struct.unpack(">I", c.read_mem(b.addr + off + 0x48, 4))[0]
-        out["profile"] = {"stage_design": ("none", "pplus-old", "pplus", "?")[word & 3],
+        out["profile"] = {"stage_design": ("none", "pplus-old", "pplus", "project-m")[word & 3],
                           "alt_costumes": ("none", "pplus", "hidden-sets", "?")[(word >> 2) & 3],
                           "code_menu": bool(word & 0x10), "stage_alternates": bool(word & 0x20),
                           "card_folder": bool(word & 0x40), "slot_table": bool(word & 0x80),

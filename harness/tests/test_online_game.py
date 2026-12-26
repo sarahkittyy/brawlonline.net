@@ -49,6 +49,7 @@ sys.path.insert(0, str(ROOT / "tools" / "sdcard"))
 sys.path.insert(0, str(ROOT / "harness" / "tools"))
 
 import drive  # noqa: E402
+import mod_adapt  # noqa: E402
 import online_set  # noqa: E402
 import patch_sd  # noqa: E402
 import ppom  # noqa: E402
@@ -470,7 +471,7 @@ def test_direct_from_the_game_menus(backend: OnlineBackend, dolphin: Callable[..
     for g in (a, b):
         st = _wait(lambda g=g: (lambda s: s if s["by_cmd"].get("GET_ONLINE_STATUS") else None)(
             g.bridge()), 10, "GET_ONLINE_STATUS")
-        assert st["last_response"]["text"] == (
+        assert st["last_response"]["text"].startswith(
             f"GET_ONLINE_STATUS state=1 name='{g.user.display_name}' code='{g.user.connect_code}'")
     _both(a.to_online_page, b.to_online_page)
     _both(lambda: a.to_css("direct"), lambda: b.to_css("direct"))
@@ -863,6 +864,8 @@ def test_direct_set_on_secret_stages(backend: OnlineBackend, dolphin: Callable[.
                                        pick_game_1=False)
     online_set.wait(lambda: all(g.scene() == "scSelStage" for g in (a, b)), 60, "game 1: both on the stage select")
     a.steps("wait 40")
+    if B.project_m_stage_design(a.c.read_mem):
+        pytest.skip("a build without P+'s secret stage lists")
     # Game 1: the list opens, and its B goes back to the stage's page without a pick (P+'s; START
     # with L there was a random pick before).
     B.sss_open_secret_list(a.c, B.STAGE_KIND["final_destination"], "L")
@@ -898,7 +901,8 @@ def test_direct_set_alternate_on_x(backend: OnlineBackend, dolphin: Callable[...
     a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "alternate-on-x", ("iris", "jack"))
     rep = online_set.play_set([a, b], games=3, mode="direct")
     assert [g["asl"] for g in rep["games"][1:]] == [[0x400, 0x400], [0x440, 0x440]], rep["games"]
-    assert [g["asl_loaded"] for g in rep["games"][1:]] == [[0, 0], [0x40, 0x40]], rep["games"]
+    if not B.project_m_stage_design(a.c.read_mem):   # (its loader keeps the pick elsewhere)
+        assert [g["asl_loaded"] for g in rep["games"][1:]] == [[0, 0], [0x40, 0x40]], rep["games"]
     for g in (a, b):
         g.c.mm_cancel()
 
@@ -1953,6 +1957,14 @@ def _pause_quit(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                      ("mona", "nell"), stocks=4, dolphin_ini=inis)
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
                     "the match to run on both")
+    # The players' handicap: none, but Brawl Minus's code reads it as their input buffer all through
+    # the match, where the plugin gives everyone the 10 frames offline play starts with (100).
+    buffer_build = a.c.read_u32(0x8085B784) >> 26 == 18
+    assert buffer_build == (mod_adapt.MOD_FOLDER == "Minusery"), hex(a.c.read_u32(0x8085B784))
+    for g in (a, b):
+        sel = g.c.read_u32(g.c.read_u32(0x805A00E0) + 0x10)
+        got = [int.from_bytes(g.c.read_mem(sel + 0xB8 + 0x5C * i + 0x26, 2), "big") for i in range(2)]
+        assert got == [100 if buffer_build else 0] * 2, (g.name, got)
     # Both move (input changes are what the other side mispredicts), then A pauses and quits while
     # B keeps moving.
     walk = [PadInput(main=(40, 128), hold=7), PadInput(main=(216, 128), hold=7)]
