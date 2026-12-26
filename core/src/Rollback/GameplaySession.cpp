@@ -13622,6 +13622,18 @@ bool OnLoopEnd(const Core::CPUThreadGuard& guard)
   return true;
 }
 
+// The match's heaps are made by now and its objects are not: their free memory gets the same
+// bytes on every machine, and in every playback (FillFreeMatchMemory).
+void FillMatchMemory(Core::System& system, std::string_view who)
+{
+  const auto since = Clock::now();
+  const FreeMemoryFill fill = FillFreeMatchMemory(system.GetMemory());
+  INFO_LOG_FMT(BRAWLBACK, "{}: match memory cleared: {} heaps, {} KB free, {} KB of it left over "
+                          "from before ({:.1f} ms)",
+               who, fill.heaps, fill.bytes / 1024, fill.stale / 1024,
+               std::chrono::duration<double, std::milli>(Clock::now() - since).count());
+}
+
 void OnStageCreate(const Core::CPUThreadGuard& guard)
 {
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
@@ -13631,6 +13643,7 @@ void OnStageCreate(const Core::CPUThreadGuard& guard)
     if (s.phase != Phase::Armed || s.await_scene_exit)
       return;
     auto& system = guard.GetSystem();
+    FillMatchMemory(system, "replay");
     if (!s.did_frame0)
     {
       ApplyPlaybackStart(system, "at the stage's construction");
@@ -13657,6 +13670,7 @@ void OnStageCreate(const Core::CPUThreadGuard& guard)
   INFO_LOG_FMT(BRAWLBACK, "gprb: stage constructed (match {}, seeded {})", s.match_index, s.did_frame0);
   if (s.phase != Phase::Connected || s.await_scene_exit || !(IsHost() || s.have_seed))
     return;
+  FillMatchMemory(system, "gprb");
   if (!s.did_frame0)
   {
     ApplyMatchStart(system, "at the stage's construction", false);

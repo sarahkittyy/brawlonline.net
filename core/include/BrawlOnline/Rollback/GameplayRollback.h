@@ -129,6 +129,23 @@ struct HeapInfo
 };
 std::vector<HeapInfo> ReadHeapTable(const Guest& g);
 
+// The free blocks of a heap (gfMemoryPool), without their headers. Empty when the heap's block
+// list does not add up (a heap of another kind, or not created).
+std::vector<std::pair<u32, u32>> ReadFreeBlocks(const Guest& g, const HeapInfo& heap);
+
+struct FreeMemoryFill
+{
+  u32 heaps = 0;  // heaps found
+  u32 bytes = 0;  // free bytes in them
+  u32 stale = 0;  // of those, the bytes that did not hold the fill
+};
+// Fills the free memory of the heaps that a match's fighters, articles, items and stage objects are
+// made in with 0xCC, Brawl's own fill at boot. Brawl never clears a freed block, so an object made
+// in it starts with whatever the menus and the earlier matches of this machine left there, and
+// game data that reads a variable nothing set (an article script past its variable array) then
+// plays differently on each machine.
+FreeMemoryFill FillFreeMatchMemory(Memory::MemoryManager& memory);
+
 struct ModuleSection
 {
   u32 module_id;

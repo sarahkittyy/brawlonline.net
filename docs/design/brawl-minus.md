@@ -103,6 +103,23 @@ is allowed, as P+'s is.
   `badgeAt`). On the character select the rating's plate is dark with white numbers, as Minus's bar is, and
   the room bar's accent is the READY TO FIGHT band's purple (`room_bar.cpp` `LOOKS`, `PLATE_INK`).
 
+- **Buffered Dashes read two bytes of leftovers** (2026-12-25; seven of the mod's first nine desyncs). When a
+  fighter goes into a walk (status 1) or a slow turn (6) and the stick was flicked in the last 10 frames, the
+  code at `0x807812DC` makes that a dash (3) or a dash turn (7), but only for transitions checked without a kind
+  filter. `r25` points at that filter, a halfword on the caller's stack (Brawl reads it with `lha`,
+  `0x807B5D80`); the code reads it with `lwz`, with the two bytes after it, which nothing sets. They are
+  usually 0 and otherwise what earlier calls and interrupts left there, so one PC dashed and the other walked:
+  the position, the damage and the random numbers are equal at the desync and one fighter's status is 1
+  against 3, or 6 against 7. `Build::repairBufferedDashes` (every tick, both engines) makes it `lha`. A
+  replay recorded before plays the dash wherever leftovers had stopped it. Test: `test_minus_buffered_dashes.py`.
+
+- **Dr. Mario's pill reads a variable it does not have** (the other two). Its bounce script plays an effect
+  if `LA-Basic[29] < 7`; the pill has 7 int variables and `getIntWork` (`0x8079920C`) checks no bounds, so it reads
+  a word of the pill's memory that nothing writes: `0xCCCCCCCC` on a fresh boot (the effect plays, 6 random
+  numbers), leftovers of an earlier match on a PC that has played one. The session now fills the free memory of
+  the match's heaps when the stage is constructed (`docs/gameplay-rollback-status.md`, "The match's memory
+  starts the same"), for every game. Link's, Toon Link's and other articles have such reads too.
+
 Looked at and left alone:
 
 - **Spear Pillar's buttons.** Three Gecko lines pick the stage's version from controller 1's buttons at

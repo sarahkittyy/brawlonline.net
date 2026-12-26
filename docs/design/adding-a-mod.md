@@ -190,6 +190,10 @@ A new drawn feature in the plugin gets a line here, with the test that shows it 
 - [ ] Codes that read a controller directly, or leave a screen on a button combination (L+R+A on the
       stage select): each player's game must do the same thing. Search the codeset's source for them.
 - [ ] Movesets that point at the wrong memory. **[bug]** Master Chief's up tilt (`7518f791f`).
+- [ ] Codes and scripts that read memory nothing wrote: a word where the game keeps a halfword or a byte
+      (`lwz` on a pointer Brawl reads with `lha`/`lbz`), a script's variable past its article's array.
+      **[bug]** Minus's Buffered Dashes and Dr. Mario's pill (`brawl-minus.md` §5). Our tests are blind to
+      these: two harness Dolphins have the same leftovers. Play a clean game back with the leftovers changed.
 - [ ] The rollback memory list covers the heaps the mod added or enlarged.
 
 ## 7. The launcher and website

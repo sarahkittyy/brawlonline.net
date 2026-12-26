@@ -918,6 +918,24 @@ namespace Build {
         return ((const u32*)code)[3] == 0x80840010 && ((const u32*)code)[5] == 0x388400DE;
     }
 
+    // (build.h) Brawl Minus's "Buffered Dashes" (the card's Source/codes/Minus/PSA.asm, at
+    // 0x807812DC in sora_melee, loaded for good): when a fighter goes into a walk (1) or a slow turn
+    // (6) and the stick was flicked in the last 10 frames, it makes that a dash (3) or a dash turn
+    // (7). It does so only for transitions checked without a kind filter: r25 points at that filter,
+    // a halfword on the caller's stack (Brawl reads it with lha, 0x807B5D80), and the code tests it
+    // with lwz, so with the two bytes after it, which nothing sets. They are 0 most of the time and
+    // otherwise what earlier calls and interrupts left there, which differs between two machines: one
+    // dashed, the other walked, and the game desynced. With lha it tests the filter alone.
+    static const u32 BUFFERED_DASHES = 0x807812DC, LWZ_R4_R25 = 0x80990000, LHA_R4_R25 = 0xA8990000;
+    void repairBufferedDashes()
+    {
+        const u32 code = branchTarget(BUFFERED_DASHES);
+        if (!code) return;
+        const u32* w = (const u32*)code;   // cmplwi r3,1 / bne / lwz r4,0(r25) / cmpwi r4,0
+        if (w[0] == 0x28030001 && w[2] == LWZ_R4_R25 && w[3] == 0x2C040000 && w[5] == 0x83980000)
+            writeWord(code + 8, LHA_R4_R25);
+    }
+
     // (build.h) Bug report #679. A fighter's module file comes from a table of names by fighter
     // kind, which sora_melee's loader reads at 0x8084E59C (`lis r3` / `rlwinm r0,r4,2` / `addi
     // r3,r3` / `lwzx r4,r3,r0`): Brawl's own at 0x80AD80A0, a char* per kind into its strings,

@@ -196,6 +196,77 @@ std::vector<HeapInfo> ReadHeapTable(const Guest& g)
   return out;
 }
 
+std::vector<std::pair<u32, u32>> ReadFreeBlocks(const Guest& g, const HeapInfo& heap)
+{
+  // gfMemoryPool sits at the heap's start; +0x20 is its sentinel block (size 0). Blocks follow each
+  // other up to the heap's end, each with a 0x20-byte header: +0 the pool, +4 the size with the
+  // header, +8 the next free block (the list starts at the sentinel and ends back at it).
+  constexpr u32 HEADER = 0x20;
+  const auto in_heap = [&](u32 a) {
+    return a > heap.start && a % 4 == 0 && a < heap.end && heap.end - a >= HEADER;
+  };
+  const auto sentinel = g.U32(heap.start + 0x20);
+  if (!sentinel || !in_heap(*sentinel) || g.U32(*sentinel + 4) != 0u)
+    return {};
+  // Every block, and that they fill the heap: a list that does not add up is not touched.
+  std::vector<std::pair<u32, u32>> blocks;
+  for (u32 a = *sentinel + HEADER; a != heap.end;)
+  {
+    if (!in_heap(a) || g.U32(a) != heap.start)
+      return {};
+    const u32 size = g.U32(a + 4).value_or(0);
+    if (size < HEADER || size % 4 != 0 || size > heap.end - a)
+      return {};
+    blocks.emplace_back(a, size);
+    a += size;
+  }
+  std::vector<std::pair<u32, u32>> out;
+  for (u32 f = g.U32(*sentinel + 8).value_or(0); f != 0 && f != *sentinel;
+       f = g.U32(f + 8).value_or(0))
+  {
+    const auto it = std::lower_bound(blocks.begin(), blocks.end(), std::pair<u32, u32>(f, 0));
+    if (it == blocks.end() || it->first != f || out.size() >= blocks.size())
+      return {};
+    if (it->second > HEADER)
+      out.emplace_back(f + HEADER, it->second - HEADER);
+  }
+  return out;
+}
+
+FreeMemoryFill FillFreeMatchMemory(Memory::MemoryManager& memory)
+{
+  constexpr u8 FILL = 0xCC;
+  // (The names are the game's own. Articles live in their fighter's heap.)
+  static constexpr std::array<std::string_view, 9> HEAPS = {
+      "Fighter1Instance", "Fighter2Instance", "Fighter3Instance", "Fighter4Instance",
+      "FighterTechqniq",  "ItemInstance",     "StageInstance",    "Physics",
+      "InfoInstance"};
+  const Guest g(memory);
+  FreeMemoryFill out;
+  std::vector<u8> fill;
+  for (const HeapInfo& heap : ReadHeapTable(g))
+  {
+    if (std::find(HEAPS.begin(), HEAPS.end(), heap.name) == HEAPS.end())
+      continue;
+    ++out.heaps;
+    for (const auto& [addr, size] : ReadFreeBlocks(g, heap))
+    {
+      const u8* p = g.Ptr(addr, size);
+      if (!p)
+        continue;
+      out.bytes += size;
+      const u32 stale = size - static_cast<u32>(std::count(p, p + size, FILL));
+      if (stale == 0)
+        continue;
+      out.stale += stale;
+      if (fill.size() < size)
+        fill.resize(size, FILL);
+      memory.CopyToEmu(addr, fill.data(), size);
+    }
+  }
+  return out;
+}
+
 std::vector<ModuleSection> ReadModuleSections(const Guest& g)
 {
   std::vector<ModuleSection> out;
