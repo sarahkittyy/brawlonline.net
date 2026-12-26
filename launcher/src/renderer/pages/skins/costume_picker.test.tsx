@@ -24,19 +24,29 @@ const skin = (sha256: string, over: Partial<LibrarySkin> = {}): LibrarySkin => (
 });
 
 const SLOTS: ReplaceSlot[] = [
-  { no: 0, online: true, css: [0, 1, 2], portraits: ["data:a", "data:b", "data:c"] },
-  { no: 1, online: true, css: [3], portraits: ["data:d"] },
-  { no: 2, online: false, css: [4], portraits: ["data:e"] },
+  { no: 0, online: true, others: true, css: [0, 1, 2], portraits: ["data:a", "data:b", "data:c"] },
+  { no: 1, online: true, others: true, css: [3], portraits: ["data:d"] },
+  { no: 2, online: false, others: false, css: [4], portraits: ["data:e"] },
 ];
 
-const open = (mine: LibrarySkin, skins: LibrarySkin[]) => {
+const open = (mine: LibrarySkin, skins: LibrarySkin[], side: "you" | "others" = "you") => {
   (window as any).launcher = { skins: { replaceSlots: vi.fn(async () => SLOTS) } };
-  const [onExtra, onReplace] = [vi.fn(), vi.fn()];
+  const [onExtra, onReplace, onFallback, onSide] = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
   const shown = { thumbs: {}, pictures: {}, want: vi.fn() };
   render(
-    <CostumePicker skin={mine} skins={skins} shown={shown} onClose={vi.fn()} onExtra={onExtra} onReplace={onReplace} />,
+    <CostumePicker
+      skin={mine}
+      skins={skins}
+      shown={shown}
+      side={side}
+      onSide={onSide}
+      onClose={vi.fn()}
+      onExtra={onExtra}
+      onReplace={onReplace}
+      onFallback={onFallback}
+    />,
   );
-  return { onExtra, onReplace };
+  return { onExtra, onReplace, onFallback, onSide };
 };
 
 afterEach(cleanup);
@@ -70,6 +80,34 @@ describe("the costume picker", () => {
     expect(screen.getByTestId("place-extra").textContent).toBe("0 / 2");
     fireEvent.click(screen.getByTestId("place-extra"));
     expect(onExtra).toHaveBeenCalled();
+  });
+
+  it("lets the others see any costume of the skin's skeleton, whatever other skins have", async () => {
+    const other = skin("a", { enabled: true, replaces: { pplus: 1 } });
+    const mine = skin("b", { enabled: true, baseSlot: 1, fallback: 3 });
+    const { onFallback, onSide } = open(mine, [other, mine], "others");
+    const at = (css: number) => screen.findByTestId<HTMLButtonElement>(`others-${css}`);
+    // Each costume by itself, those that share a file too; one of another skeleton can't be it.
+    expect((await at(3)).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("side-others").querySelector("img")?.getAttribute("src")).toBe("data:d");
+    expect((await at(4)).disabled).toBe(true);
+    expect(screen.queryByTestId("place-extra")).toBeNull();
+    fireEvent.click(await at(2));
+    expect(onFallback).toHaveBeenLastCalledWith(2);
+    // The one its file is named after is the default.
+    fireEvent.click(await at(1));
+    expect(onFallback).toHaveBeenLastCalledWith(undefined);
+    fireEvent.click(screen.getByTestId("fallback-reset"));
+    expect(onFallback).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByTestId("side-you"));
+    expect(onSide).toHaveBeenCalledWith("you");
+  });
+
+  it("shows the others the costume a skin has the place of, unless the player wants another", async () => {
+    const mine = skin("b", { enabled: true, replaces: { pplus: 1 } });
+    open(mine, [mine], "others");
+    expect((await screen.findByTestId("others-3")).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("fallback-reset")).toBeNull();
   });
 });
 

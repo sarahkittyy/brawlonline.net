@@ -105,6 +105,10 @@ pub struct LibrarySkin {
     pub kind: u32,
     /// The build's own CSS slot the skin stands for.
     pub base_slot: u32,
+    /// The CSS slot of the costume the player wants the others to see it as. Absent: `base_slot`'s, or of a skin in a
+    /// costume's place that costume.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<u32>,
     /// Its CSS slot on this machine while enabled (worked out from the card at each start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<u32>,
@@ -490,6 +494,7 @@ impl Library {
                 fighter: u32::from(f.fighter.cosmetic),
                 kind,
                 base_slot,
+                fallback: None,
                 slot: None,
                 file_no: None,
                 enabled: false,
@@ -611,6 +616,11 @@ impl Library {
             }
         }
         self.save()
+    }
+
+    /// What the other players see the skin as ([`LibrarySkin::fallback`]).
+    pub fn set_fallback(&mut self, sha256: &str, slot: Option<u32>) -> Result<(), String> {
+        self.change(sha256, |s| s.fallback = slot)
     }
 
     /// The costumes of `fighter` that skins replace in `build`, but for the skin `sha256`'s.

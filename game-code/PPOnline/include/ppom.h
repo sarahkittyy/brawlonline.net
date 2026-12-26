@@ -1045,8 +1045,10 @@ namespace PPOM {
     // card has none.
     //   - map (Dolphin, from the launcher's Online/skins.json): this machine's extra CSS slots, each
     //     standing in for a slot of the stock list (baseSlot). The lock-in carries baseSlot as its
-    //     costume, never the extra slot.
-    //   - ownSlot (game, with the lock-in, its seq covers it): the extra slot locked in with, 0 none.
+    //     costume, never the extra slot. Also the slots of costumes that a skin has the place of here and
+    //     that the others see as another one (baseSlot): `marker` names the skin's file then.
+    //   - ownSlot (game, with the lock-in, its seq covers it): the marker's slot of the skin locked in with
+    //     (an extra slot's is its own), 0 none.
     //   - offlineSlot (game, with ownSlot): the extra slot picked whose skin may not show online, 0 none. Only for
     //     Dolphin's log: the port plays baseSlot.
     //   - panels, ports (Dolphin, §8.1): another player's skin that this machine has on too. No file goes
@@ -1063,7 +1065,8 @@ namespace PPOM {
         u8 slot;          // this machine's CSS slot of it (the costume number the CSS shows)
         u8 baseSlot;      // the slot of the stock list it stands in for
         u8 flags;         // SKIN_SHOWN_ONLINE
-        u32 _reserved;
+        u8 marker;        // the slot in the name of its file's marker, 0 `slot` (a Dolphin from before too)
+        u8 _reserved[3];
     };                    // 8
     struct Skins {
         u32 seq;              // Dolphin: bumped after each write of the map

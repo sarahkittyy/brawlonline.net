@@ -52,6 +52,9 @@ export const SkinsPageMessages = {
   replaceCostume: () => "Replace a costume",
   // New (board card): the picker's extra costume.
   newCostume: () => "New Costume",
+  // New (board card): the two sides of a skin's costume picker, reviewed.
+  youSee: () => "You see",
+  othersSee: () => "Others see",
   // New (board card): an installed mod's Install button.
   uninstall: () => "Uninstall",
   // New (card 2363): a skin's pictures.

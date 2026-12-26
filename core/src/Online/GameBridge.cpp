@@ -2796,14 +2796,14 @@ bool SyncRoomWatch(const Core::CPUThreadGuard& guard, const Located& loc,
   return true;
 }
 
-// SKINS (Online/Skins.h): this machine's extra CSS slots (the map, whenever the launcher's file
+// SKINS (Online/Skins.h): this machine's CSS slots that stand for another (the map, whenever the launcher's file
 // changed and no match runs).
 void PutSkinMap(const Core::CPUThreadGuard& guard, const Located& loc)
 {
   if (loc.skins == 0)
     return;
   u32 serial = 0;
-  const auto own = Online::Skins::OwnSlots(&serial);
+  const auto own = Online::Skins::SlotMap(&serial);
   if (serial == s_skins_serial)
     return;
   s_skins_serial = serial;
@@ -2813,6 +2813,7 @@ void PutSkinMap(const Core::CPUThreadGuard& guard, const Located& loc)
     const Online::Skins::Own o = i < n ? own[i] : Online::Skins::Own{};
     W32(guard, u32(o.kind) << 24 | u32(o.slot) << 16 | u32(o.base_slot) << 8 | (o.online ? 1u : 0u),
         loc.skins + SK_MAP + SK_ENTRY * i);
+    W32(guard, u32(o.marker) << 24, loc.skins + SK_MAP + SK_ENTRY * i + 4);
   }
   PowerPC::MMU::HostWrite<u8>(guard, static_cast<u8>(n), loc.skins + SK_COUNT);
   W32(guard, R32(guard, loc.skins + SK_SEQ) + 1, loc.skins + SK_SEQ);

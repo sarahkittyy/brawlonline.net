@@ -5,6 +5,7 @@ import {
   ipc_skinsBuilds,
   ipc_skinsClearCache,
   ipc_skinsDisk,
+  ipc_skinsFallback,
   ipc_skinsHdCancel,
   ipc_skinsHdInstall,
   ipc_skinsHdProgressEvent,
@@ -118,6 +119,10 @@ const skinsApi: SkinsApi = {
   },
   async replaceCostume(sha256, build, on, no) {
     const { result } = await ipc_skinsReplace.renderer!.trigger({ sha256, build, on, no });
+    return result;
+  },
+  async setFallback(sha256, slot) {
+    const { result } = await ipc_skinsFallback.renderer!.trigger({ sha256, slot });
     return result;
   },
   async turnSkins(shas, build, on) {

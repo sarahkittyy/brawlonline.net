@@ -150,7 +150,8 @@ fn skins_overlay(
     let room = free.saturating_sub(extra + more.size() + play_files::CARD_MARGIN.min(free / 4));
     let dir = pictures::pictures_dir(user_data);
     library_pictures(&library, &dir);
-    let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
+    let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, with_fallback(&library, &vol, s)))).collect();
+    let replaced: Vec<_> = replaced.into_iter().map(|(s, css)| (with_fallback(&library, &vol, s), css)).collect();
     let play = play_files::plan(PPLUS_ROOT, &placed, &replaced, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
     files.extend(more.files.iter().cloned());
     let hosted: Vec<_> = play.virtual_files.iter().chain(&more.hosted).cloned().collect();
@@ -182,7 +183,8 @@ fn skins_text(library: &Library, play: &play_files::PlayFiles) -> Vec<String> {
     };
     let own = play.own.iter().filter_map(|o| line(o.kind, &o.ids, format!("slot {}", o.slot), o.online));
     let replaced = play.replaced.iter().filter_map(|r| {
-        line(r.kind, &r.ids, format!("slot {} in the place of costumes {:?}", r.slot, r.costumes), true)
+        let seen = r.base_slot.map(|b| format!(", costume {b} to the others")).unwrap_or_default();
+        line(r.kind, &r.ids, format!("slot {} in the place of costumes {:?}{seen}", r.slot, r.costumes), true)
     });
     own.chain(replaced).collect()
 }
@@ -351,7 +353,9 @@ fn pplus_slots(library: &Library, card: &Path, stock: &StockPictures, sha256: &s
     let all: Vec<(u32, u32)> = slots.iter().flat_map(|(css, _)| css).map(|s| (skin.kind, *s)).collect();
     let pictures = stock.of(card, &all);
     let portrait = |css: &u32| pictures.get(&(skin.kind, *css)).and_then(|p| p[0].as_ref()).map(|png| png_url(png));
-    let one = |(css, s): &(Vec<u32>, ReplaceSlot)| json!({ "no": s.no, "online": s.online, "css": css, "portraits": css.iter().filter_map(portrait).collect::<Vec<_>>() });
+    let same = of.costumes.same_skeleton(&pac);
+    let others = |no: u32| !skin.checks.online() || same.contains(&no);
+    let one = |(css, s): &(Vec<u32>, ReplaceSlot)| json!({ "no": s.no, "online": s.online, "others": others(s.no), "css": css, "portraits": css.iter().filter_map(portrait).collect::<Vec<_>>() });
     Ok(slots.iter().map(one).collect())
 }
 
@@ -361,6 +365,33 @@ fn may_replace(library: &Library, card: &Path, sha256: &str, no: u32) -> Result<
     let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
     let of = PplusCostumes::read(&open_card(card)?, skin.kind)?;
     Ok(of.costumes.file_for(&pac, no).is_some_and(|(_, online)| online))
+}
+
+/// Whether the other players may see `skin` as Project+'s costume of CSS slot `slot`. The match goes on with that
+/// costume's skeleton on their machines, so it must be the skin's. (One for offline play is on nobody's port online: any.)
+fn may_stand_for(library: &Library, vol: &Fat32Volume, skin: &LibrarySkin, slot: u32) -> Result<bool, String> {
+    let list = read_fighter(vol, PPLUS_ROOT, skin.kind)?.list;
+    let Some(no) = list.get(slot as usize).map(|p| costume_file_no(skin.kind, u32::from(p.1))) else { return Ok(false) };
+    if !skin.checks.online() {
+        return Ok(true);
+    }
+    let fighter = by_kind(skin.kind).ok_or("Unknown fighter")?;
+    let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
+    let of = BuildCostumes::read(vol, PPLUS_ROOT, fighter, disc_of_settings().as_ref(), Some(&[no].into()))?;
+    Ok(of.same_skeleton(&pac).contains(&no))
+}
+
+/// `skin` for this start: without the costume the player wants the others to see when it can't be that (any more:
+/// the card has another Project+, or the skin was fitted again).
+fn with_fallback(library: &Library, vol: &Fat32Volume, mut skin: LibrarySkin) -> LibrarySkin {
+    if let Some(slot) = skin.fallback {
+        let may = may_stand_for(library, vol, &skin, slot);
+        if may != Ok(true) {
+            LOG.warn(format!("Play: the others can't see {} as costume {slot}: {may:?}", skin.name));
+            skin.fallback = None;
+        }
+    }
+    skin
 }
 
 
@@ -384,6 +415,13 @@ struct BuildPayload {
 struct ReplaceSlotsPayload {
     sha256: String,
     build: String,
+}
+
+#[derive(Deserialize)]
+struct FallbackPayload {
+    sha256: String,
+    #[serde(default)]
+    slot: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -896,6 +934,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             let build = build?;
             let slots = with_library(&l, &u, move |lib| replace_slots(lib, &build, &sha256)).await?.0;
             Ok(json!({ "slots": slots }))
+        }
+    });
+
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_FALLBACK, move |FallbackPayload { sha256, slot }| {
+        let (l, u, card) = (l.clone(), u.clone(), card());
+        async move {
+            with_library(&l, &u, move |lib| {
+                if let Some(slot) = slot {
+                    let skin = lib.get(&sha256).ok_or("No such skin")?;
+                    if !may_stand_for(lib, &open_card(Path::new(&card))?, skin, slot)? {
+                        return Err("Can't be used with this fighter.".into());
+                    }
+                }
+                lib.set_fallback(&sha256, slot)?;
+                Ok(skins_json(lib, &card))
+            })
+            .await
         }
     });
 
@@ -1421,6 +1477,17 @@ mod tests {
         let one = |i: usize| (slots[i]["no"].clone(), slots[i]["online"].clone(), slots[i]["css"].clone(), slots[i]["portraits"].as_array().unwrap().len());
         assert_eq!([one(0), one(1)], [(json!(0), json!(true), json!([0]), 1), (json!(6), json!(false), json!([1]), 1)]);
         assert!(may_replace(&lib, &card, &shas[0], 0).unwrap() && !may_replace(&lib, &card, &shas[0], 6).unwrap());
+        // Nor may the others see it as that one (CSS slot 1), unless it is for offline play: then nobody has it online.
+        let others = |i: usize| slots[i]["others"].clone();
+        assert_eq!([others(0), others(1)], [json!(true), json!(false)]);
+        let skin = lib.get(&shas[0]).unwrap().clone();
+        let may = |skin: &LibrarySkin, slot| may_stand_for(&lib, &vol, skin, slot).unwrap();
+        assert_eq!([0, 1, 99].map(|slot| may(&skin, slot)), [true, false, false]);
+        let mut offline = skin.clone();
+        offline.checks.verdict = Some(crate::library::Verdict::OfflineOnly);
+        assert!(may(&offline, 1) && !may(&offline, 99));
+        let kept = |slot| with_fallback(&lib, &vol, LibrarySkin { fallback: Some(slot), ..skin.clone() }).fallback;
+        assert_eq!([kept(0), kept(1)], [Some(0), None]);
         let replaced = |lib: &Library, vol: &Fat32Volume| {
             let mut files = Vec::new();
             replace_costumes(lib, vol, &mut files).unwrap();

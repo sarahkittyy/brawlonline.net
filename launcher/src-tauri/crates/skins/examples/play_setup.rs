@@ -8,7 +8,8 @@
 //! `--build <id> <folder> <card>`: another build in the list; each skin takes the place of its costume `--no <n>`, else
 //! of the one it is named after (or the best one). `--tool <DolphinTool>`: `--disc` is an image. `--offline`: the list of a game alone, `--training`: Training Mode's, `--replays`: a replay's. `--keep`, without skins: what the game saved in the
 //! last Dolphin goes on the card (`keep_written`). `--pplus-no <n>`: in Project+ the skins take the place of its
-//! costume file `n`, instead of being extra costumes.
+//! costume file `n`, instead of being extra costumes. `--others <slot>`: the others see them as the costume of that
+//! CSS slot of Project+.
 //!
 //! Prints each skin's verdict and the own slots the game is told about.
 
@@ -51,6 +52,10 @@ fn main() -> Result<(), String> {
     let pplus_no = args.iter().position(|a| a == "--pplus-no").map(|i| {
         args.remove(i);
         args.remove(i).parse::<u32>().expect("--pplus-no <n>")
+    });
+    let others = args.iter().position(|a| a == "--others").map(|i| {
+        args.remove(i);
+        args.remove(i).parse::<u32>().expect("--others <slot>")
     });
     if args.get(1).is_some_and(|a| a == "--keep") {
         ppo_skins::card_list::keep_written(Path::new(&args[0]));
@@ -109,6 +114,7 @@ fn main() -> Result<(), String> {
                 None if s.checks.usable() => lib.set_enabled(&s.sha256, true)?,
                 None => {}
             }
+            lib.set_fallback(&s.sha256, others)?;
         }
         for r in &result.refused {
             println!("refused: {r:?}");

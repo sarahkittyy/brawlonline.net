@@ -16,6 +16,7 @@ import { StageDetails } from "../stages/stage_details";
 import { StagesPage } from "../stages/stages_page";
 import { stagesCame, useStages } from "../stages/stages_store";
 import { isOn, PPLUS, turnOn } from "./builds";
+import type { PlaceSide } from "./costume_picker";
 import { CostumePicker } from "./costume_picker";
 import { Downloaded } from "./downloaded";
 import { ImportButton } from "./import_button";
@@ -67,6 +68,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const [detail, setDetail] = useState<Detail | null>(null);
   /** The skin whose place in Project+ is being chosen. */
   const [placing, setPlacing] = useState<string | null>(null);
+  const [side, setSide] = useState<PlaceSide>("you");
   const [importing, setImporting] = useState(false);
   const [dropping, setDropping] = useState(false);
   /** Texture packs brought in since the page opened. */
@@ -251,10 +253,15 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     apply(lib);
   };
 
+  const place = (skin: LibrarySkin | undefined, of: PlaceSide = "you") => {
+    setSide(of);
+    setPlacing(skin?.sha256 ?? null);
+  };
+
   const toggle = async (build: string, which: LibrarySkin[], on: boolean) => {
     // (No room after the fighter's costumes: it can take the place of one.)
     if (on && turnOn(which, skins, build) === "replace") {
-      setPlacing(which.find((s) => !isOn(s, build))?.sha256 ?? null);
+      place(which.find((s) => !isOn(s, build)));
       return;
     }
     const turned = which.filter((s) => isOn(s, build) !== on).map((s) => s.sha256);
@@ -285,6 +292,12 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const makeExtra = (skin: LibrarySkin) => {
     setChanged((was) => new Set(was).add(changeKey(PPLUS.id, skin.sha256)));
     void window.launcher.skins.enableSkin(skin.sha256, true).then(apply).catch(failed);
+  };
+
+  /** What the others see it as; undefined: the default. */
+  const setFallback = (skin: LibrarySkin, slot: number | undefined) => {
+    setChanged((was) => new Set(was).add(changeKey(PPLUS.id, skin.sha256)));
+    void window.launcher.skins.setFallback(skin.sha256, slot).then(apply).catch(failed);
   };
 
   const remove = (shas: string[]) => {
@@ -381,7 +394,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               onOpen={({ sha256 }) => setDetail({ sha256 })}
               onToggle={toggle}
               onReplace={replace}
-              onPlace={(skin) => setPlacing(skin.sha256)}
+              onPlace={(skin) => place(skin)}
               onRemove={remove}
               onClearCache={() => void window.launcher.skins.clearCache().then(measure)}
             />
@@ -425,7 +438,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             onBack={() => setDetail(null)}
             onToggle={(build, on) => toggle(build, [open], on)}
             onReplace={(build, no) => replace(build, open, no)}
-            onPlace={() => setPlacing(open.sha256)}
+            onPlace={(of) => place(open, of)}
             onRemove={() => remove([open.sha256])}
           />
         )}
@@ -436,15 +449,12 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
           skin={toPlace}
           skins={skins}
           shown={shown}
+          side={side}
+          onSide={setSide}
           onClose={() => setPlacing(null)}
-          onExtra={() => {
-            setPlacing(null);
-            makeExtra(toPlace);
-          }}
-          onReplace={(no) => {
-            setPlacing(null);
-            replace(PPLUS.id, toPlace, no);
-          }}
+          onExtra={() => makeExtra(toPlace)}
+          onReplace={(no) => replace(PPLUS.id, toPlace, no)}
+          onFallback={(slot) => setFallback(toPlace, slot)}
         />
       )}
       {dropping && (

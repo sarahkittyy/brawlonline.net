@@ -1,0 +1,47 @@
+/* The two sides of a skin, small (place_faces.tsx). */
+.faces {
+  flex: none;
+  display: inline-flex;
+  height: 36px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.faces button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px 0 5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-standard);
+}
+
+.faces button + button {
+  border-left: 1px solid var(--line-soft);
+}
+
+.faces button:hover {
+  background: var(--tile-hover);
+}
+
+.faces button:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent-primary-bright);
+}
+
+.faces svg {
+  font-size: 15px;
+}
+
+.faces img,
+.faces span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  object-fit: cover;
+  object-position: 50% 8%;
+}

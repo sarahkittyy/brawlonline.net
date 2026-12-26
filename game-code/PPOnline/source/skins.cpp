@@ -27,6 +27,8 @@ namespace Skins {
 
     static u8 s_pendingSlot = 0;
     static u8 s_pendingOffline = 0;   // (one that may not show online: for Dolphin's log)
+    static u8 s_pendingCss = 0;       // the CSS slot of s_pendingSlot's skin
+    static u8 s_ownCss = 0;           // and of ownSlot's
 
     static void flush(void* p, u32 n)
     {
@@ -45,7 +47,8 @@ namespace Skins {
         for (int i = 0; i < n && slot >= 0; i++) {
             const PPOM::SkinSlot& e = k.map[i];
             if (e.kind != kind || e.slot != slot || e.baseSlot >= 0x20) continue;
-            ((e.flags & PPOM::SKIN_SHOWN_ONLINE) ? s_pendingSlot : s_pendingOffline) = (u8)slot;
+            ((e.flags & PPOM::SKIN_SHOWN_ONLINE) ? s_pendingSlot : s_pendingOffline) = e.marker ? e.marker : (u8)slot;
+            s_pendingCss = (u8)slot;
             return e.baseSlot;
         }
         return (slot >= 0 && slot < 0x20) ? slot : 0;
@@ -56,8 +59,11 @@ namespace Skins {
         PPOM::Skins& k = PPOM::g_block.skins;
         k.ownSlot = ready ? s_pendingSlot : 0;
         k.offlineSlot = ready ? s_pendingOffline : 0;
+        s_ownCss = s_pendingCss;
         flush(&k.offlineSlot, 2);
     }
+
+    int ownCssSlot() { return PPOM::g_block.skins.ownSlot ? s_ownCss : -1; }
 
     bool tagName(u16* out)
     {

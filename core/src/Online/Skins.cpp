@@ -28,6 +28,7 @@ constexpr u64 MAX_FILE = 256 * 1024;
 std::mutex s_mutex;
 std::vector<Own> s_own;  // (under s_mutex)
 std::vector<Replaced> s_replaced;  // (under s_mutex)
+std::vector<Own> s_map;  // (under s_mutex) SlotMap
 u32 s_serial = 0;
 std::string s_text = "\x01";  // the file as last read (never matches at first)
 Clock::time_point s_read_at{};
@@ -106,7 +107,7 @@ void Parse(const std::string& text)
           continue;
         const auto on = eo.find("online");
         const bool online = on == eo.end() || !on->second.is<bool>() || on->second.get<bool>();
-        own.push_back({static_cast<u8>(kind), static_cast<u8>(slot), static_cast<u8>(base), online,
+        own.push_back({static_cast<u8>(kind), static_cast<u8>(slot), static_cast<u8>(base), online, 0,
                        Gprb::PeerData::SkinIds(Str(eo, "ids")), Str(eo, "pictures")});
       }
     }
@@ -123,7 +124,9 @@ void Parse(const std::string& text)
             costumes == eo.end() || !costumes->second.is<picojson::array>())
           continue;
         Replaced r{static_cast<u8>(kind), static_cast<u8>(slot), {},
-                   Gprb::PeerData::SkinIds(Str(eo, "ids")), Str(eo, "pictures")};
+                   std::nullopt, Gprb::PeerData::SkinIds(Str(eo, "ids")), Str(eo, "pictures")};
+        if (u32 base; Num(eo, "baseSlot", 0x1F, &base))
+          r.base_slot = static_cast<u8>(base);
         for (const auto& c : costumes->second.get<picojson::array>())
         {
           if (c.is<double>() && c.get<double>() >= 0 && c.get<double>() <= Gprb::PeerData::MAX_COSTUME)
@@ -134,10 +137,19 @@ void Parse(const std::string& text)
       }
     }
   }
-  const bool changed = own.size() != s_own.size() ||
-                       !std::equal(own.begin(), own.end(), s_own.begin(), [](const Own& a, const Own& b) {
+  std::vector<Own> map = own;
+  for (const Replaced& r : replaced)
+  {
+    for (const u8 c : r.costumes)
+    {
+      if (r.base_slot && *r.base_slot != c && map.size() < MAX_OWN)
+        map.push_back({r.kind, c, *r.base_slot, true, r.slot, r.ids, r.pictures});
+    }
+  }
+  const bool changed = map.size() != s_map.size() ||
+                       !std::equal(map.begin(), map.end(), s_map.begin(), [](const Own& a, const Own& b) {
                          return a.kind == b.kind && a.slot == b.slot && a.base_slot == b.base_slot &&
-                                a.online == b.online;
+                                a.online == b.online && a.marker == b.marker;
                        });
   if (changed)
   {
@@ -145,7 +157,13 @@ void Parse(const std::string& text)
     INFO_LOG_FMT(NETPLAY, "Skins: {} own slots", own.size());
     for (const Own& o : own)
       INFO_LOG_FMT(NETPLAY, "Skins: {}", Text(o));
+    for (size_t i = own.size(); i < map.size(); ++i)
+    {
+      INFO_LOG_FMT(NETPLAY, "Skins: {}, costume {} is {} to the others", Text(map[i].kind, map[i].marker, map[i].ids),
+                   map[i].slot, map[i].base_slot);
+    }
   }
+  s_map = std::move(map);
   s_own = std::move(own);
   s_replaced = std::move(replaced);
 }
@@ -187,7 +205,7 @@ bool SameSkin(const std::string& a, const std::string& b)
 }
 }  // namespace
 
-std::vector<Own> OwnSlots(u32* serial)
+std::vector<Own> SlotMap(u32* serial)
 {
   std::lock_guard lk(s_mutex);
   RefreshLocked();
@@ -195,7 +213,7 @@ std::vector<Own> OwnSlots(u32* serial)
   // (The top bit tells the map of another game from this one's, so a switch rewrites it.)
   if (serial)
     *serial = here ? s_serial : (s_serial | 0x80000000u);
-  return here ? s_own : std::vector<Own>{};
+  return here ? s_map : std::vector<Own>{};
 }
 
 std::string IdsForPick(u8 kind, u8 costume, u8 own_slot)
@@ -210,6 +228,11 @@ std::string IdsForPick(u8 kind, u8 costume, u8 own_slot)
     {
       if (o.kind == kind && o.slot == own_slot)
         return o.online ? o.ids : std::string();
+    }
+    for (const Replaced& r : s_replaced)
+    {
+      if (r.kind == kind && r.slot == own_slot)
+        return r.ids;
     }
     return {};
   }

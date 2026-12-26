@@ -1,8 +1,8 @@
 //! `<User>/Online/skins.json`, launcher -> game (docs/design/skins-library.md §8; the core's
 //! Online/Skins.h reads it at most once a second): `{ "version": 1, "own": [{ kind, slot, baseSlot,
-//! online, ids, pictures? }], "replaced": [{ kind, slot, costumes, ids, pictures? }] }`, this machine's
+//! online, ids, pictures? }], "replaced": [{ kind, slot, costumes, baseSlot?, ids, pictures? }] }`, this machine's
 //! extra CSS slots of this Play start and its skins in a costume's place. The lock-in carries
-//! their base slot. `ids`: what the game tells the other players of a picked skin, and knows theirs by (§8.1).
+//! their base slot (a costume's place without one: the costume itself). `ids`: what the game tells the other players of a picked skin, and knows theirs by (§8.1).
 //! `pictures`: the skin's pictures file ([`super::pictures`]) when it has one, which
 //! Dolphin copies into the game for a port that plays the skin.
 
@@ -54,7 +54,7 @@ mod tests {
             OwnSlot { kind: 0, slot: 20, base_slot: 1, online: true, ids: "0a1b2c3d4e5f".into(), pictures: Some(pictures.clone()) },
             OwnSlot { kind: 7, slot: 15, base_slot: 2, online: false, ids: String::new(), pictures: None },
         ];
-        let replaced = [ReplacedSlot { kind: 7, slot: 0x80, costumes: vec![6], ids: "5f4e3d2c1b0a".into(), pictures: None }];
+        let replaced = [6, 7].map(|c| ReplacedSlot { kind: 7, slot: 0x7A + c, costumes: vec![c], base_slot: (c == 7).then_some(0), ids: "5f4e3d2c1b0a".into(), pictures: None });
         assert!(write_skins_file(&online, &own, &replaced).unwrap());
         assert!(!write_skins_file(&online, &own, &replaced).unwrap(), "unchanged: not written again");
         let read: Value = serde_json::from_slice(&std::fs::read(skins_file_path(&online)).unwrap()).unwrap();
@@ -63,7 +63,10 @@ mod tests {
             json!({ "version": 1, "own": [
                 { "kind": 0, "slot": 20, "baseSlot": 1, "online": true, "ids": "0a1b2c3d4e5f", "pictures": pictures },
                 { "kind": 7, "slot": 15, "baseSlot": 2, "online": false },
-            ], "replaced": [{ "kind": 7, "slot": 128, "costumes": [6], "ids": "5f4e3d2c1b0a" }] })
+            ], "replaced": [
+                { "kind": 7, "slot": 128, "costumes": [6], "ids": "5f4e3d2c1b0a" },
+                { "kind": 7, "slot": 129, "costumes": [7], "baseSlot": 0, "ids": "5f4e3d2c1b0a" },
+            ] })
         );
         // No skins this start: the last start's slots go.
         assert!(write_skins_file(&online, &[], &[]).unwrap());

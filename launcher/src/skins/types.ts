@@ -69,6 +69,11 @@ export type LibrarySkin = {
   kind: number;
   /** The build's own CSS slot it stands for (its team colour). */
   baseSlot: number;
+  /**
+   * The CSS slot of the Project+ costume the player wants the others to see it as. Absent: the default, `baseSlot`'s, or
+   * the costume it has the place of.
+   */
+  fallback?: number;
   /** Its CSS slot on this machine as of the last game start, while enabled. */
   slot?: number;
   fileNo?: number;
@@ -113,6 +118,8 @@ export type ReplaceSlot = {
   /** Project+'s: the costumes on the character select screen that load the file, and their portraits (data: URLs). */
   css?: number[];
   portraits?: string[];
+  /** Project+'s: the other players may see the skin as this costume. */
+  others?: boolean;
 };
 
 /** The most skins on in one game (ppo-skins library.rs). */
@@ -267,6 +274,8 @@ export type SkinsApi = {
    * would. Those that can't be used there are left out. `places`: how many of the build's costumes each may replace.
    */
   buildOnline(build: string): Promise<{ online: Record<string, boolean>; places: Record<string, number> }>;
+  /** What the other players see the skin as in Project+: the costume of CSS slot `slot`, absent the default. */
+  setFallback(sha256: string, slot?: number): Promise<Library>;
   /** The costumes of `build` a skin may replace. */
   replaceSlots(sha256: string, build: string): Promise<ReplaceSlot[]>;
   /**

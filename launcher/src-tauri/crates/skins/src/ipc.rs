@@ -40,11 +40,15 @@ pub const SKINS_BUILDS: &str = "skins_builds";
 /// the costume it replaces or would replace; not those that can't be used there. `places`: how many of the build's
 /// costumes each may replace.
 pub const SKINS_BUILD_ONLINE: &str = "skins_buildOnline";
-/// `{ sha256, build }` → `{ slots: { no, online }[] }`: that build's costumes the skin may replace.
+/// `{ sha256, build }` → `{ slots: { no, online }[] }`: that build's costumes the skin may replace. Project+'s also
+/// have `css` and `portraits`, and `others`: the other players may see the skin as this one.
 pub const SKINS_REPLACE_SLOTS: &str = "skins_replaceSlots";
 /// `{ sha256, build, on, no? }` → `{ skins, folder }`: the skin in the place of a costume of that build
 /// (`no` absent: the best one), or off it.
 pub const SKINS_REPLACE: &str = "skins_replace";
+/// `{ sha256, slot? }` → `{ skins, folder }`: the CSS slot of the Project+ costume the other players see the skin as
+/// (absent: the default).
+pub const SKINS_FALLBACK: &str = "skins_fallback";
 /// `{ shas, build, on }` → `{ skins, folder }`: these on or off in the build ("pplus" too). On: as many as it has
 /// room for, in their order; none takes another skin's place.
 pub const SKINS_TURN: &str = "skins_turn";

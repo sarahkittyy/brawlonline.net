@@ -30,6 +30,7 @@
 #include "online.h"
 #include "online_menu.h"
 #include "ppom.h"
+#include "skins.h"
 #include "training_room.h"
 
 extern "C" {
@@ -546,11 +547,11 @@ namespace TrainingRoom {
         u8* rec = (u8*)selp + 0xB8;
         rec[0x00] = li.charKind;
         rec[0x01] = 0;                                   // human
-        // The colour. In a skin (Skins) its own extra slot, which the CSS's fighter already is and
+        // The colour. In a skin (Skins) its own CSS slot, which the CSS's fighter already is and
         // only this machine sees here: the lock-in has the stock slot it stands in for, so the
         // room showed that one and the skin looked as if it did not load (bug reports #992, #993).
-        const u8 own = PPOM::g_block.skins.ownSlot;
-        rec[0x05] = own && !(li.costume & PPOM::COSTUME_ALTS) ? own : li.costume & PPOM::COSTUME_COLOUR;
+        const int own = Skins::ownCssSlot();
+        rec[0x05] = own >= 0 && !(li.costume & PPOM::COSTUME_ALTS) ? (u8)own : li.costume & PPOM::COSTUME_COLOUR;
         // P+'s alt (hold Z / R on the search's START) from the lock-in, and none in the other
         // slots: P+ sets the costume from its alt words every frame, and the room's fighter (slot
         // 0) wore whatever alt the last online match had left on that slot (bug report #38).

@@ -39,6 +39,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
   - `kind`: gmCharacterKind
   - `baseSlot`: the CSS slot of the build's own list that the skin stands for. It gives the team
     colour and is the fallback for anyone without the file.
+  - `fallback`: the CSS slot the player chose for the others to see instead (§8.2); not set = `baseSlot`, or the
+    costume the skin takes the place of
   - `slot` and `fileNo`: set only while the skin is enabled, and local to this machine
   - `enabled`, `name`, `source` (`file` or `gamebanana` with mod id, file id and page), `addedAt`
   - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`
@@ -516,6 +518,7 @@ same way (`replaces["pplus"]`, the number in the costume file's name; `library_s
 - Game & Watch's costumes 0-15 share one file and 20-23 another, so replacing one replaces its whole group.
 - `costume_picker.tsx`: the first tile is the extra costume with how many of the fighter's are used, the others are
   the fighter's costumes. The arrows beside a skin's switch open it, and so does the switch of a skin without room.
+  On the skin's own page the two faces under "You see" and "Others see" open it, each on its side (`place_faces.tsx`, §8.2).
 - Tested in a Direct game where both players pick the replaced costume (`test_skin_online.py`): the one machine
   shows the skin on both, the other the stock costume, 3,169 checksums compared and none different.
 
@@ -567,7 +570,7 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
   for (`baseSlot`), never the slot or its file number. Every other machine, replays and spectators
   show that costume, unless they have the same skin on (§8.1).
 - **`Online/skins.json`** (launcher -> game, written at Play): `{"version": 1, "own": [{kind, slot,
-  baseSlot, online, ids, pictures}], "replaced": [{kind, slot, costumes, ids, pictures}]}`, every extra slot of
+  baseSlot, online, ids, pictures}], "replaced": [{kind, slot, costumes, baseSlot?, ids, pictures}]}`, every extra slot of
   this start and every skin in a costume's place. The core reads it again when it
   changes (`Online/Skins`), and GameBridge writes it into the plugin's SKINS section (`ppom.h`) as
   the map the plugin looks the picked slot up in. SKINS keeps the words the catalog's version uses
@@ -658,6 +661,29 @@ in whichever slot it has it there. A player without it sees the stock costume, a
   playback Dolphin has the card open, a second one (Multiview) gets the same overlay. An older Project+ release's replay
   plays on that release's card, whose costumes the skins were not checked against: textures only.
 
+### 8.2 The costume the others see
+
+The player can choose which of Project+'s costumes the others see for a skin (`LibrarySkin::fallback`), whether the
+skin is an extra costume or takes the place of one. So two skins that stand for one costume, or that replace two
+costumes, can each look different to everyone else.
+
+- **Which costumes.** Only one with exactly the skin's skeleton, as the others' machines play the match with it
+  (`same_skeleton`; `others` in `skins_replace_slots`, the rest are greyed out). A skin that plays offline only may have
+  any: it is never on its player's port online. Checked when it is chosen (`may_stand_for`) and again at each Play
+  (`with_fallback`): one that no longer fits is left out for that start, with a line in main.log.
+- **An extra costume.** Its `baseSlot` in `skins.json` is the chosen one. Nothing in the game had to change for it.
+- **In the place of a costume.** The picked slot is then one of Project+'s own, so `skins.json`'s `replaced` has a
+  `baseSlot`, and `Online/Skins` puts each replaced costume in the plugin's map as it does an extra slot. The map's entry has
+  the marker of the skin's file (`SkinSlot.marker`, reserved before): these have numbers from 0x80, not their CSS slot,
+  which also makes the default costume (slot 0) work. The lock-in has the chosen costume, and the player's own port
+  shows the skin by its marker file.
+- The waiting room, which is this machine's alone, keeps the slot the player picked (`Skins::ownCssSlot`).
+- Not chosen: as before, `baseSlot`, or the replaced costume itself with no entry in the map.
+- A Dolphin from before this ignores the `baseSlot` of a replaced costume: the others see the replaced one.
+- **Shared skins** (§8.1): the same stored file is still found. When two players' copies are packed differently, they
+  match only while both stand for the same costume, so choosing different ones there means each sees the stock costume.
+- Project+ only.
+
 ## 9. Tests
 
 - `cargo test -p ppo-skins --lib` covers:
@@ -680,7 +706,8 @@ in whichever slot it has it there. A player without it sees the stock costume, a
   `cargo test -p skin_check` and `-p ppo-mod-pack`.
 - `harness/tests/test_skin_online.py` (slow, in game): an own skin in a Direct and an Unranked game
   (§10.5); a switch from Project+ to Cobalt with skins in both; the card left as it is
-  with a skin on; vBrawl alone with a skin in a costume's place; `test_skin_on_a_mod.py`: the same online, on any mod; a replay of a game played in a skin. `test_skins_shared.py`: players who have the same
+  with a skin on; the costume the others see, for an extra costume and for a skin in the default costume's place
+  (`test_own_skin_in_the_waiting_room_and_every_game`); vBrawl alone with a skin in a costume's place; `test_skin_on_a_mod.py`: the same online, on any mod; a replay of a game played in a skin. `test_skins_shared.py`: players who have the same
   skin on (§8.1), in Unranked, a room, Ranked and 2v2, and a room's watcher. `test_skin_big_online.py`: the largest skins (§11.1).
 - `pages/skins/skins_page.test.tsx` (vitest) covers:
   - the list, and which skins' pictures are asked for

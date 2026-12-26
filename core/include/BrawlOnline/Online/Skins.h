@@ -7,7 +7,7 @@
 //   {"version": 1,
 //    "own": [{"kind": 37, "slot": 18, "baseSlot": 3, "online": true,
 //             "ids": "0a1b2c3d4e5f", "pictures": "C:/.../skins/pictures/<sha256>.brres"}, ...],
-//    "replaced": [{"kind": 7, "slot": 128, "costumes": [6], "ids": "5f4e3d2c1b0a"}, ...]}
+//    "replaced": [{"kind": 7, "slot": 128, "costumes": [6], "baseSlot": 1, "ids": "5f4e3d2c1b0a"}, ...]}
 //
 // `own`: this machine's extra CSS slots (the skin library's, past the stock list), each standing
 // in for a stock slot (`baseSlot`), which the lock-in carries (the plugin's SKINS map, GameBridge):
@@ -15,7 +15,8 @@
 // online checks): this machine shows the stock slot online too.
 //
 // `replaced`: its skins in the place of costumes of the game's own (the CSS slots `costumes`), each with
-// its file under the marker of `slot` too, which no CSS slot has.
+// its file under the marker of `slot` too, which no CSS slot has. With a `baseSlot` the lock-in carries that
+// costume instead of the one picked, as for an extra slot, and this player's port has the skin by its marker.
 //
 // `ids` (Gprb::PeerData::SkinIds): what a skin is known by. The lock-in carries those of the skin picked
 // (IdsForPick), and a machine that has the same skin on shows it on that player's port (Find), from
@@ -47,6 +48,7 @@ struct Own
   u8 slot = 0;
   u8 base_slot = 0;
   bool online = true;  // it may show on this player's port online
+  u8 marker = 0;       // the slot of its file's marker, 0 `slot` itself (SlotMap: a replaced costume's)
   std::string ids;       // what other machines know it by, "" nothing (a launcher from before)
   std::string pictures;  // its pictures file, if the launcher made one
 };
@@ -57,6 +59,7 @@ struct Replaced
   u8 kind = 0;
   u8 slot = 0;  // its marker's
   std::vector<u8> costumes;
+  std::optional<u8> base_slot;  // what the other players see, nullopt the costume picked
   std::string ids;
   std::string pictures;
 };
@@ -73,11 +76,12 @@ struct Shown
 // skin's CSS slot (each fighter's slots are counted on their own).
 constexpr u32 OWN_PICTURES = 0x80000000u;
 
-// This machine's extra CSS slots (at most MAX_OWN), and a counter bumped when they change. The file
-// is read again when it changed (at most once a second). Any thread.
-std::vector<Own> OwnSlots(u32* serial = nullptr);
+// The CSS slots of this machine whose lock-in carries another slot's costume (at most MAX_OWN): the extra ones, then
+// the replaced costumes with a base slot. And a counter bumped when they change. The file is read again when it
+// changed (at most once a second). Any thread.
+std::vector<Own> SlotMap(u32* serial = nullptr);
 // The ids of the skin a player of this machine picked: fighter `kind` with the lock-in's `costume`, from the
-// extra slot `own_slot` (0 none). "" when it is no skin, or one that may not show online.
+// slot `own_slot` of SlotMap (its marker, 0 none). "" when it is no skin, or one that may not show online.
 std::string IdsForPick(u8 kind, u8 costume, u8 own_slot);
 // This machine's skin that is the one of `ids`, picked by a player with fighter `kind` in `costume` (the
 // lock-in's, a stock one), or nullopt: not on here. The skeleton must be that costume's: it is when
