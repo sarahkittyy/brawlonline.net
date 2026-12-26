@@ -56,6 +56,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
     and file words decide which is which, with vBrawl/Brawl versions last.
   - Matches pictures to costumes by name. When there is only one costume, the only picture of
     each kind goes with it.
+  - Some packs count their pictures from 1 instead of using the costumes' numbers (costumes 00, 01, 03
+    with pictures 1 to 3). Where there are as many as costumes, they go to the costumes in order.
   - Limits: 64 MB for a picked file or a download, 32 MB unpacked for one entry, 2048² for a
     picture.
   - .rar and .7z are read too (§10.2).
