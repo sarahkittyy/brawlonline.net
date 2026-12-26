@@ -88,6 +88,66 @@ pub fn describe_display_session(env: &dyn Fn(&str) -> Option<String>, switch_val
     .join(", ")
 }
 
+/// The variables that choose a program's graphics driver on Linux.
+const GRAPHICS_VARIABLES: [&str; 17] = [
+    "__EGL_VENDOR_LIBRARY_FILENAMES",
+    "__EGL_VENDOR_LIBRARY_DIRS",
+    "__EGL_EXTERNAL_PLATFORM_CONFIG_FILENAMES",
+    "__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS",
+    "__GLX_VENDOR_LIBRARY_NAME",
+    "__NV_PRIME_RENDER_OFFLOAD",
+    "EGL_PLATFORM",
+    "GBM_BACKEND",
+    "GBM_BACKENDS_PATH",
+    "LIBGL_ALWAYS_SOFTWARE",
+    "LIBGL_DRIVERS_PATH",
+    "MESA_LOADER_DRIVER_OVERRIDE",
+    "GALLIUM_DRIVER",
+    "VK_DRIVER_FILES",
+    "VK_ICD_FILENAMES",
+    "SteamGameId",
+    "PPO_STEAM_LD_PRELOAD",
+];
+
+/// What decides which OpenGL driver Dolphin gets on Linux: the variables set for it, the drivers installed for EGL,
+/// and NVIDIA's kernel module and EGL library, whose versions must match. Bug reports #1092 and #1094 (RTX 5070 Ti,
+/// Hyprland): Dolphin drew on the CPU (Mesa's llvmpipe) at 45 fps, and nothing in the report said why NVIDIA's EGL was
+/// passed over. `list`: a folder's names (none when it isn't there), `read`: a file's text.
+pub fn describe_graphics_setup(
+    env: &dyn Fn(&str) -> Option<String>,
+    list: &dyn Fn(&str) -> Vec<String>,
+    read: &dyn Fn(&str) -> Option<String>,
+) -> String {
+    let or_none = |mut names: Vec<String>| {
+        names.sort();
+        if names.is_empty() { "none".to_string() } else { names.join(" ") }
+    };
+    let set = GRAPHICS_VARIABLES.iter().filter_map(|name| env(name).filter(|v| !v.is_empty()).map(|v| format!("{name}={v}"))).collect();
+    let all = |dirs: &[&str]| dirs.iter().flat_map(|dir| list(dir)).collect::<Vec<_>>();
+    let libraries = all(&["/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu"]);
+    let mut nvidia: Vec<String> = libraries.into_iter().filter(|name| name.starts_with("libEGL_nvidia.so.")).collect();
+    nvidia.sort();
+    nvidia.dedup();
+    let module = read("/proc/driver/nvidia/version").and_then(|text| text.lines().next().map(|line| line.trim().to_string()));
+    [
+        format!("variables {}", or_none(set)),
+        format!("EGL drivers {}", or_none(all(&["/etc/glvnd/egl_vendor.d", "/usr/share/glvnd/egl_vendor.d"]))),
+        format!("EGL platforms {}", or_none(all(&["/etc/egl/egl_external_platform.d", "/usr/share/egl/egl_external_platform.d"]))),
+        format!("NVIDIA EGL {}", or_none(nvidia)),
+        format!("NVIDIA module {}", module.unwrap_or_else(|| "none".to_string())),
+    ]
+    .join("; ")
+}
+
+/// [`describe_graphics_setup`] of this PC.
+pub fn linux_graphics_setup() -> String {
+    describe_graphics_setup(
+        &|name| std::env::var(name).ok(),
+        &|dir| std::fs::read_dir(dir).map(|all| all.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default(),
+        &|file| std::fs::read_to_string(file).ok(),
+    )
+}
+
 /// A screen as the app gives it (id, size in DIPs, scale factor, refresh rate).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DisplayLike {
@@ -150,6 +210,26 @@ mod tests {
             line,
             "session wayland, desktop Hyprland, WAYLAND_DISPLAY set, DISPLAY set, --ozone-platform -, \
              --ozone-platform-hint auto, ELECTRON_OZONE_PLATFORM_HINT -"
+        );
+    }
+
+    #[test]
+    fn names_what_picks_the_graphics_driver() {
+        let env = |name: &str| (name == "__EGL_VENDOR_LIBRARY_DIRS").then(|| "/x".to_string());
+        let list = |dir: &str| match dir {
+            "/usr/share/glvnd/egl_vendor.d" => vec!["50_mesa.json".to_string(), "10_nvidia.json".to_string()],
+            "/usr/lib" | "/usr/lib64" => vec!["libEGL_nvidia.so.0".to_string(), "libEGL_nvidia.so.620.85.02".to_string(), "libc.so.6".to_string()],
+            _ => Vec::new(),
+        };
+        let read = |_: &str| Some("NVRM version: NVIDIA 620.85.02\nGCC version: 15\n".to_string());
+        assert_eq!(
+            describe_graphics_setup(&env, &list, &read),
+            "variables __EGL_VENDOR_LIBRARY_DIRS=/x; EGL drivers 10_nvidia.json 50_mesa.json; EGL platforms none; \
+             NVIDIA EGL libEGL_nvidia.so.0 libEGL_nvidia.so.620.85.02; NVIDIA module NVRM version: NVIDIA 620.85.02"
+        );
+        assert_eq!(
+            describe_graphics_setup(&|_| None, &|_| Vec::new(), &|_| None),
+            "variables none; EGL drivers none; EGL platforms none; NVIDIA EGL none; NVIDIA module none"
         );
     }
 

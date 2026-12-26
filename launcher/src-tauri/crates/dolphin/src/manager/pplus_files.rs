@@ -7,6 +7,7 @@ use futures::future::BoxFuture;
 use futures::FutureExt;
 use ppo_dolphin_install::pplus_card_update::BeforeCardWrite;
 use ppo_dolphin_install::InstallResult;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Weak;
 use ppo_common::node_path;
 use ppo_common::online_games::{online_game, PPLUS_ONLINE_GAME};
@@ -129,6 +130,7 @@ impl DolphinManager {
         let user_folder = installation.user_folder().to_owned();
         let weak = self.weak();
         let task = deferred(async move {
+            let started = AtomicBool::new(false);
             let result: ManagerResult<()> = async {
                 if let Some(before) = before {
                     let _ = before.await;
@@ -141,15 +143,13 @@ impl DolphinManager {
                     missing.retain(|m| m != NETPLAY_SAVE_DIR);
                 }
                 if !missing.is_empty() {
-                    // The button changes with the first progress report (installDolphin ends it).
-                    let mut started = false;
+                    // The button changes with the first progress report (end_shown_setup ends it).
                     let progress_of = weak.clone();
-                    let mut on_progress = move |progress: PPlusProgress| {
+                    let mut on_progress = |progress: PPlusProgress| {
                         let Some(manager) = DolphinManager::from_weak(&progress_of) else {
                             return;
                         };
-                        if !started {
-                            started = true;
+                        if !started.swap(true, Ordering::SeqCst) {
                             manager.on_start(DolphinLaunchType::Netplay);
                         }
                         manager.on_progress(
@@ -176,6 +176,7 @@ impl DolphinManager {
             .await;
             if let Some(manager) = DolphinManager::from_weak(&weak) {
                 manager.state().project_plus_install = None;
+                manager.end_shown_setup(&started);
             }
             result
         });
@@ -200,16 +201,15 @@ impl DolphinManager {
         let user_folder = installation.user_folder().to_owned();
         let weak = self.weak();
         let task = deferred(async move {
+            let started = AtomicBool::new(false);
             let result: ManagerResult<()> = async {
                 if !missing_project_plus_boot_files(&target, Some(&release)).await.is_empty() {
-                    let mut started = false;
                     let progress_of = weak.clone();
-                    let mut on_progress = move |current: u64, total: u64| {
+                    let mut on_progress = |current: u64, total: u64| {
                         let Some(manager) = DolphinManager::from_weak(&progress_of) else {
                             return;
                         };
-                        if !started {
-                            started = true;
+                        if !started.swap(true, Ordering::SeqCst) {
                             manager.on_start(DolphinLaunchType::Netplay);
                         }
                         manager.on_progress(DolphinLaunchType::Netplay, current as f64, total as f64, Some(DolphinSetupPhase::DownloadGameFiles));
@@ -229,6 +229,7 @@ impl DolphinManager {
             .await;
             if let Some(manager) = DolphinManager::from_weak(&weak) {
                 manager.state().mod_boot_install = None;
+                manager.end_shown_setup(&started);
             }
             result
         });
@@ -236,6 +237,15 @@ impl DolphinManager {
         self.state().mod_boot_install = Some(promise.clone());
         task.start();
         promise.await
+    }
+
+    /// Ends the set-up the Play button shows once a share of Project+'s files that showed one is through, in place or
+    /// failed. Whatever asked for the files: a replay played after Project+ was removed got them again and left the
+    /// button at "Extracting Project+ 100%", with Play refused, until the next start (bug report #1094).
+    fn end_shown_setup(&self, started: &AtomicBool) {
+        if started.load(Ordering::SeqCst) {
+            self.on_complete(DolphinLaunchType::Netplay, self.cached_version(DolphinLaunchType::Netplay));
+        }
     }
 
     /// Whether the run that just ended waited long for the disc image's drive (its log says so): the

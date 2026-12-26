@@ -183,6 +183,10 @@ pub trait AppForMain: Send + Sync {
     /// ([`crate::power_info::linux_power_line`]). Windows: the CPU's clocks and limit, the charger, battery and
     /// battery saver (`windows_power_line`). `None` elsewhere.
     fn power_state(&self) -> Option<String>;
+    /// Linux: what decides which graphics driver Dolphin gets ([`crate::drawing_info::linux_graphics_setup`]). `None` elsewhere.
+    fn graphics_setup(&self) -> Option<String> {
+        None
+    }
     fn show_save_dialog(&self, options: SaveDialogOptions) -> BoxFuture<'static, MainResult<SaveDialogResult>>;
     /// `shell.showItemInFolder(path)`.
     fn show_item_in_folder(&self, path: &str);
@@ -597,6 +601,9 @@ pub async fn system_info(deps: &MainSetup) -> String {
     // On Linux, Wayland or X11 (bug report #626).
     if app.platform() == "linux" {
         lines.push(("Display session", describe_display_session(&|name| app.env(name), &|name| app.switch_value(name))));
+    }
+    if let Some(graphics) = app.graphics_setup() {
+        lines.push(("Graphics setup", graphics));
     }
     lines.push((
         "Displays",

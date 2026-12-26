@@ -8,6 +8,7 @@ use ppo_core::AppInfo;
 use ppo_dolphin::manager::{DolphinHost, DolphinManager, MessageBoxOptions, ProjectPlusLook, TestHooks};
 use ppo_dolphin_install::error::ErrorKind;
 use ppo_dolphin_install::fetch::{Fetch, Request, Response};
+use ppo_dolphin_install::remote_zip::crc32;
 use ppo_dolphin_install::InstallError;
 use ppo_emissary::emissary::{EmissaryOptions, EmissaryRecomp};
 use ppo_ipc::{Events, RecordedEvents};
@@ -67,8 +68,100 @@ fn state_of(file: &str) -> &'static str {
     }
 }
 
+/// A zip of `files`, stored.
+fn make_zip(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let (mut parts, mut central) = (Vec::<u8>::new(), Vec::<u8>::new());
+    for (name, data) in files {
+        let offset = parts.len() as u32;
+        // Method, time and date (zero: stored), the CRC, both sizes, the name's length.
+        let mut shared = vec![0u8; 6];
+        shared.extend(crc32(data, 0).to_le_bytes());
+        shared.extend((data.len() as u32).to_le_bytes());
+        shared.extend((data.len() as u32).to_le_bytes());
+        shared.extend((name.len() as u16).to_le_bytes());
+        parts.extend(b"PK\x03\x04\x14\0\0\0");
+        parts.extend(&shared);
+        parts.extend([0u8; 2]);
+        parts.extend(name.as_bytes());
+        parts.extend(*data);
+        central.extend(b"PK\x01\x02\x14\0\x14\0\0\0");
+        central.extend(&shared);
+        central.extend([0u8; 12]);
+        central.extend(offset.to_le_bytes());
+        central.extend(name.as_bytes());
+    }
+    let mut end = b"PK\x05\x06\0\0\0\0".to_vec();
+    end.extend((files.len() as u16).to_le_bytes());
+    end.extend((files.len() as u16).to_le_bytes());
+    end.extend((central.len() as u32).to_le_bytes());
+    end.extend((parts.len() as u32).to_le_bytes());
+    end.extend([0u8; 2]);
+    parts.extend(central);
+    parts.extend(end);
+    parts
+}
+
+/// A PC whose Project+ release is the one given (`PPO_PPLUS_RELEASE`).
+struct HostWithRelease(String);
+
+impl DolphinHost for HostWithRelease {
+    fn env(&self, name: &str) -> Option<String> {
+        (name == "PPO_PPLUS_RELEASE").then(|| self.0.clone())
+    }
+
+    fn show_message_box(&self, _options: MessageBoxOptions) -> BoxFuture<'static, u32> {
+        async { 0 }.boxed()
+    }
+}
+
 mod remove_project_plus {
     use super::*;
+
+    /// Bug report #1094: a replay played after Project+ was removed gets its files again, which the Play button shows.
+    /// The button was left at "Extracting Project+ 100%", as only Play, Download and start-up ended the set-up.
+    #[tokio::test]
+    async fn a_replay_that_gets_the_files_again_ends_the_set_up_the_play_button_shows() {
+        for whole in [true, false] {
+            let tmp = tempfile::Builder::new().prefix("remove-project-plus-").tempdir().unwrap();
+            let dir = tmp.path().to_string_lossy().into_owned();
+            let app = AppInfo::for_tests(&dir);
+            let settings = SettingsManager::new(&app, Events::new(RecordedEvents::new())).unwrap();
+            let mut files: Vec<(&str, &[u8])> = vec![
+                ("user/Wii/sd.raw", b"a card"),
+                ("user/Launcher/Project+ Netplay Launcher.dol", b"dol"),
+                ("user/Launcher/Project+ Offline Launcher.dol", b"dol"),
+            ];
+            // Without a save template the release's zip can't be used: the set-up fails.
+            if whole {
+                files.push(("Sys/NetplaySave/title/data.bin", b"save"));
+            }
+            let zip = make_zip(&files);
+            // The download an earlier start left there: no request is made.
+            let kept = join(&[&dir, "userData", "netplay", "pplus", "downloads", "pplus-9.9.9.zip"]);
+            std::fs::create_dir_all(Path::new(&kept).parent().unwrap()).unwrap();
+            std::fs::write(&kept, &zip).unwrap();
+            let sha256 = ppo_dolphin_install::pplus_release::sha256_file(&kept, None).await.unwrap();
+            let release = serde_json::json!({ "version": "9.9.9", "url": "http://127.0.0.1:9/none.zip", "size": zip.len(), "sha256": sha256 });
+            let manager = DolphinManager::new(settings, app, Arc::new(HostWithRelease(release.to_string())));
+            manager.set_test_hooks(TestHooks { pplus_versions_fetch: Some(Arc::new(Offline)), ..TestHooks::default() });
+            let events = Arc::new(Mutex::new(Vec::<String>::new()));
+            let heard = events.clone();
+            let _subscription = manager.subscribe(move |event| {
+                let event = serde_json::to_value(event).unwrap();
+                heard.lock().unwrap().push(event["type"].as_str().unwrap().to_owned());
+            });
+
+            // (The older release itself then fails to come: this PC is offline.)
+            assert!(manager.prepare_pplus_release("3.1.5", None, None, None).await.is_err());
+
+            let card = join(&[&dir, "userData", "netplay", "User", "Wii", "sd.raw"]);
+            assert_eq!(exists(&card), whole);
+            let events = events.lock().unwrap();
+            assert_eq!(events.first().map(String::as_str), Some("DOWNLOAD_START"), "{events:?}");
+            assert_eq!(events.last().map(String::as_str), Some("DOWNLOAD_COMPLETE"), "{events:?}");
+            assert!(!manager.is_busy());
+        }
+    }
 
     #[tokio::test]
     async fn deletes_the_card_play_boots_and_what_is_kept_beside_it_keeps_what_the_other_games_need_and_the_look_first() {

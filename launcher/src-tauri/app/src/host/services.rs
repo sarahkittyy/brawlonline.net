@@ -300,6 +300,9 @@ impl AppForMain for MainApp {
         #[cfg(not(windows))]
         (self.platform() == "linux").then(ppo_main::power_info::linux_power_line)
     }
+    fn graphics_setup(&self) -> Option<String> {
+        (self.platform() == "linux").then(ppo_main::drawing_info::linux_graphics_setup)
+    }
     fn show_save_dialog(&self, options: SaveDialogOptions) -> BoxFuture<'static, MainResult<SaveDialogResult>> {
         async move { Ok(crate::host::save_dialog::show_save_dialog(options).await) }.boxed()
     }
