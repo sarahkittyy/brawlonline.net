@@ -521,7 +521,17 @@ file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
   Brawl Minus, whose Roy and Mewtwo are fighters of its own.
 - Only the 42 fighters of Project+ are known (not the newcomers of Cobalt and REX), and only the games
   the launcher downloaded (`<netplay>/games/<id>/sd.raw`), not a card the player added.
-- The pictures (CSS, HUD) stay the replaced costume's.
+- **Pictures** (`build_pictures.rs`, bug report #1069; until 2026-12-26 they stayed the replaced costume's): the skin's
+  portrait, battle portrait and stock icon show in every CSS slot that loads the costume's file, for the skin's player
+  alone. One the skin lacks, or that can't be painted, stays the costume's.
+  - Which slots: `BrawlEx/CSSSlotConfig` (kind at 0x10, colour and file pairs from 0x20; from slot 0x3F on they are the
+    mod's own fighters), else Brawl's list in `main.dol` (table at `0x80455458`), copied into `BRAWL`.
+  - The pictures are painted into the build's own files in the format and size they have, so no file the game reads
+    into memory grows. Only where textures share their pixels is one added beside them, as for the extra slots.
+  - Vanilla numbers them CharNo * 10 (`InfFace211`, `InfStc.211`), BrawlEx builds CharNo * 50 with four digits.
+  - Vanilla's character select shows the portraits in `menu2/sc_selcharacter.pac` (each packed by itself in its entry
+    20), not `char_bust_tex/`, which the plugin's cards on the stage select read. The players' icons on the stage select
+    are in `menu2/sc_selmap.pac`, the match's portrait is `info/portrite/InfFace<n>.brres` from the disc.
 
 ### 7.2.1 In the place of a Project+ costume
 

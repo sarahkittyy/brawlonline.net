@@ -98,6 +98,30 @@ pub fn parse_arc(buf: &[u8]) -> Result<ArcArchive> {
     Ok(ArcArchive { name, entries })
 }
 
+/// `arc` with each entry's data as `change` makes it (`None`: as it is); the headers stay, but for the sizes. `None`:
+/// nothing changed.
+pub fn with_changed_entries(arc: &[u8], mut change: impl FnMut(&[u8]) -> Option<Vec<u8>>) -> Result<Option<Vec<u8>>> {
+    let entries = parse_arc(arc)?.entries;
+    let mut out = arc[..0x40].to_vec();
+    let mut changed = false;
+    let mut off = 0x40usize;
+    for e in &entries {
+        let head = out.len();
+        out.extend_from_slice(&arc[off..off + 0x20]);
+        off = align(off + 0x20 + e.data.len(), 0x20);
+        let new = change(&e.data);
+        changed |= new.is_some();
+        let data = new.as_deref().unwrap_or(&e.data);
+        put_i32be(&mut out, data.len() as i32, head + 4);
+        out.extend_from_slice(data);
+        let end = align(out.len(), 0x20);
+        out.resize(end, 0);
+    }
+    // (What follows the last entry, if anything.)
+    out.extend_from_slice(arc.get(off..).unwrap_or_default());
+    Ok(changed.then_some(out))
+}
+
 pub struct ArcBuildFile<'a> {
     pub r#type: i16,
     pub file_index: i16,

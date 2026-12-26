@@ -210,6 +210,57 @@ impl GameTexture {
         let rgba = decode_gx(self.format, &file[self.first_level()], self.width as usize, self.height as usize, palette.as_deref()).ok()?;
         Some(Image { width: self.width, height: self.height, rgba })
     }
+
+    /// What puts `img` in the texture's place, in the format and size it has. None: a format the launcher can't write.
+    fn painted(&self, img: &Image) -> Option<Vec<(Range<usize>, Vec<u8>)>> {
+        let level = |i: usize| scaled(img, (self.width >> i).max(1), (self.height >> i).max(1));
+        let levels = self.levels.iter().enumerate();
+        let Some(p) = &self.palette else {
+            return levels.map(|(i, at)| Some((at.clone(), encode(self.format, &level(i))?))).collect();
+        };
+        let px: Vec<[u8; 4]> = level(0).rgba.as_chunks::<4>().0.iter().map(|c| [c[0], c[1], c[2], if c[3] < 16 { 0 } else { c[3] }]).collect();
+        let room = (p.data.len() / 2).min(if self.format == gx_format::C4 { 16 } else { 256 });
+        if room == 0 {
+            return None;
+        }
+        let colours = palette_of(&px, room);
+        let mut writes = levels.map(|(i, at)| Some((at.clone(), encode_indices(self.format, &level(i), &colours)?))).collect::<Option<Vec<_>>>()?;
+        let mut data: Vec<u8> = colours.iter().flat_map(|&c| rgb5a3(c).to_be_bytes()).collect();
+        data.resize(p.data.len(), 0);
+        writes.push((p.data.clone(), data));
+        writes.push((p.format_at..p.format_at + 4, palette_format::RGB5A3.to_be_bytes().to_vec()));
+        Some(writes)
+    }
+
+    /// The bytes of the file that its picture is made of.
+    fn bytes(&self) -> impl Iterator<Item = Range<usize>> + '_ {
+        self.levels.iter().cloned().chain(self.palette.iter().map(|p| p.data.clone()))
+    }
+}
+
+fn meets(a: &Range<usize>, b: &Range<usize>) -> bool {
+    a.start < b.end && b.start < a.end
+}
+
+/// `img` as the texture `name` of the BRRES `file` (none: its only one), in the format and size it has: the file
+/// stays as long as it is. False, and nothing written: no such texture, or its bytes are another's too.
+pub(crate) fn repaint(file: &mut [u8], name: Option<&str>, img: &Image) -> bool {
+    let mut textures = Vec::new();
+    if brres_textures(file, 0..file.len(), &mut textures).is_none() {
+        return false;
+    }
+    let at = match name {
+        Some(name) => textures.iter().position(|t| t.name == name),
+        None => (textures.len() == 1).then_some(0),
+    };
+    let Some(at) = at else { return false };
+    let t = textures.swap_remove(at);
+    let shared = textures.iter().flat_map(GameTexture::bytes).any(|b| t.bytes().any(|a| meets(&a, &b)));
+    let Some(writes) = t.painted(img).filter(|w| !shared && w.iter().all(|(at, data)| at.len() == data.len())) else { return false };
+    for (at, data) in writes {
+        file[at].copy_from_slice(&data);
+    }
+    true
 }
 
 /// The textures of the BRRES at `at` of `file`.
@@ -455,42 +506,21 @@ fn paint(pack: &Pack, arc: &mut [u8], pictures: &mut dyn FnMut(usize) -> Result<
     for t in &textures {
         let files = pack.of(t, arc);
         let Some(&first) = files.first() else {
-            kept.extend(t.levels.iter().cloned().chain(t.palette.iter().map(|p| p.data.clone())));
+            kept.extend(t.bytes());
             continue;
         };
         let img = pictures(first)?;
-        let level = |i: usize| scaled(&img, (t.width >> i).max(1), (t.height >> i).max(1));
-        let whole = level(0);
+        let whole = scaled(&img, t.width, t.height);
         if let Some(old) = t.picture(arc) {
             most = most.max(changed(&seen_as(t.format, &old), &seen_as(t.format, &whole)));
         }
-        let cant = || format!("{} is in a format the launcher can't write", t.name);
-        if let Some(p) = &t.palette {
-            let px: Vec<[u8; 4]> = whole.rgba.as_chunks::<4>().0.iter().map(|c| [c[0], c[1], c[2], if c[3] < 16 { 0 } else { c[3] }]).collect();
-            let room = (p.data.len() / 2).min(if t.format == gx_format::C4 { 16 } else { 256 });
-            if room == 0 {
-                return Err(cant());
-            }
-            let colours = palette_of(&px, room);
-            for (i, at) in t.levels.iter().enumerate() {
-                writes.push((at.clone(), encode_indices(t.format, &level(i), &colours).ok_or_else(cant)?));
-            }
-            let mut data: Vec<u8> = colours.iter().flat_map(|&c| rgb5a3(c).to_be_bytes()).collect();
-            data.resize(p.data.len(), 0);
-            writes.push((p.data.clone(), data));
-            writes.push((p.format_at..p.format_at + 4, palette_format::RGB5A3.to_be_bytes().to_vec()));
-        } else {
-            for (i, at) in t.levels.iter().enumerate() {
-                writes.push((at.clone(), encode(t.format, &level(i)).ok_or_else(cant)?));
-            }
-        }
+        writes.extend(t.painted(&img).ok_or_else(|| format!("{} is in a format the launcher can't write", t.name))?);
         painted.push((t, files));
     }
     if most <= CHANGED {
         return Err("its textures are the game's own, sharper".into());
     }
     // Textures may share pixels or colours: then they can't be painted apart.
-    let meets = |a: &Range<usize>, b: &Range<usize>| a.start < b.end && b.start < a.end;
     for (i, (at, data)) in writes.iter().enumerate() {
         if at.len() != data.len() || kept.iter().any(|k| meets(at, k)) || writes[..i].iter().any(|(a, d)| meets(at, a) && (a, d) != (at, data)) {
             return Err("its textures share their pixels with others".into());

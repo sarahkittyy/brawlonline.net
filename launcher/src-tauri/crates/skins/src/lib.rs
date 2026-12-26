@@ -7,6 +7,7 @@ pub mod art;
 pub mod art_service;
 pub mod bring_in;
 pub mod build_online;
+pub mod build_pictures;
 pub mod brres_edit;
 pub mod card_costumes;
 pub mod card_list;

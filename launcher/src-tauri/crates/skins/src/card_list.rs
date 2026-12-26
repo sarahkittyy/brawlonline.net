@@ -5,6 +5,7 @@
 //! `<build>.overlay`, `<build>.writes`, `play.json` (or another use's). EmissaryRecomp reads the same
 //! overlays from a list of its own beside it ([`recomp_list`]).
 
+use crate::build_pictures::{picture_files, BuildLook};
 use crate::card_overlay::{write_play_overlay, CardFile, VirtualFile};
 use crate::card_writes::{put_on_card, JOURNAL_MAGIC};
 use crate::fighters::{by_cosmetic, missing_from};
@@ -18,6 +19,9 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 const LOG: Scope = Scope::new("skins/cards");
+
+/// The folder on the card of the build whose costumes are Brawl's own.
+const VANILLA: &str = "vBrawl";
 
 /// A Brawl build on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,7 +131,7 @@ fn write_whole(file: &Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, file)).map_err(|e| format!("{}: {e}", file.display()))
 }
 
-/// The files that put `build`'s skins on its card.
+/// The files that put `build`'s skins on its card, with their pictures.
 fn replaced_files(library: &Library, build: &BuildCard, disc: Option<&DiscRead>, online: bool) -> Result<Vec<CardFile>, String> {
     let mut wanted: Vec<_> = library.all().iter().filter_map(|s| Some((s, *s.replaces.get(&build.id)?))).collect();
     if wanted.is_empty() {
@@ -135,20 +139,30 @@ fn replaced_files(library: &Library, build: &BuildCard, disc: Option<&DiscRead>,
     }
     wanted.sort_by_key(|(s, no)| (s.fighter, *no));
     let vol = Fat32Volume::open(&build.card).map_err(|e| format!("Could not read the SD card: {e}"))?;
+    let root = format!("/{}", build.folder);
     let mut out = Vec::new();
+    let mut looks = Vec::new();
     let mut costumes: Option<(u32, BuildCostumes)> = None;
     for (skin, no) in wanted {
         let Some(fighter) = by_cosmetic(skin.fighter).filter(|f| !missing_from(&build.id).contains(&f.kind)) else { continue };
         if costumes.as_ref().is_none_or(|(f, _)| *f != skin.fighter) {
-            costumes = Some((skin.fighter, BuildCostumes::read(&vol, &format!("/{}", build.folder), fighter, disc, None)?));
+            costumes = Some((skin.fighter, BuildCostumes::read(&vol, &root, fighter, disc, None)?));
         }
         let of = &costumes.as_ref().unwrap().1;
         let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
         match of.file_for(&pac, no) {
-            Some((file, safe)) if safe || !online => out.push(file),
+            Some((file, safe)) if safe || !online => {
+                out.push(file);
+                looks.push(BuildLook { kind: skin.kind, no, pictures: library.pictures(&skin.sha256) });
+            }
             Some(_) => LOG.info(format!("{}: {} plays offline only", build.name, skin.name)),
             None => LOG.warn(format!("{}: {} can't replace costume {no} of {}", build.name, skin.name, of.describe())),
         }
+    }
+    if !out.is_empty() {
+        let pictures = picture_files(&vol, &root, build.folder == VANILLA, disc, &looks);
+        LOG.info(format!("{}: {} costumes replaced, {} files with their pictures", build.name, out.len(), pictures.len()));
+        out.extend(pictures);
     }
     Ok(out)
 }
@@ -210,9 +224,6 @@ pub fn write_list(
                     (true, _) => return pplus(build, &overlay, more),
                     _ => replaced_files(library, build, disc, use_ != ListUse::Offline)?,
                 };
-                if !files.is_empty() {
-                    LOG.info(format!("{}: {} costumes replaced", build.name, files.len()));
-                }
                 files.extend(more.files.iter().cloned());
                 if files.is_empty() && more.hosted.is_empty() {
                     return Ok(false);
