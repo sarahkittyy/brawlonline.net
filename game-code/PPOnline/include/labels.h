@@ -69,6 +69,9 @@ namespace Labels {
     // that loads fighters: Brawl decompresses costumes in the Network heap, bug #75); the
     // modules forget theirs first (forgetCopies) and make them again on the next menu.
     u8* copyBlock(u32 size);
+    // Takes the top of the Network heap's largest free block, all but room for one block of `size`
+    // bytes: what is allocated before the caller frees it goes to the bottom. NULL: no room.
+    void* coverTop(u32 size);
     bool holdsCopies();
     void releaseCopies();
     // Point a MuObject's model `name` at `want` (the MDL0's texture links and lists), and its
