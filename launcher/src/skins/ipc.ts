@@ -105,6 +105,8 @@ export const ipc_skinsTurn = makeEndpoint.main(
   <Library>_,
 );
 
+export const ipc_skinsVoice = makeEndpoint.main("skins_voice", <{ shas: string[]; on: boolean }>_, <Library>_);
+
 export const ipc_skinsLibraryClear = makeEndpoint.main("skins_libraryClear", <{ shas: string[] }>_, <Library>_);
 
 export const ipc_skinsLibraryPictures = makeEndpoint.main(

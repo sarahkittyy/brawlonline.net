@@ -362,6 +362,7 @@ pub fn setup(registry: &mut Registry, dolphin: Arc<dyn SkinsDolphin>, shelf: She
                     Ok(one) => {
                         out.result.added.extend(one.result.added);
                         out.result.refused.extend(one.result.refused);
+                        out.result.voices_refused.extend(one.result.voices_refused);
                         out.packs += one.packs;
                         out.songs.added.extend(one.songs.added);
                         out.songs.refused.extend(one.songs.refused);

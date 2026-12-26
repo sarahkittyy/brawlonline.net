@@ -1109,6 +1109,22 @@ describe("SkinsPage", () => {
     expect(await screen.findByText("No costume of a fighter found.")).toBeTruthy();
   });
 
+  it("tells of a voice that a mod's skins were added without", async () => {
+    skins.importFiles.mockResolvedValueOnce({
+      added: [METAL],
+      refused: [],
+      packs: 0,
+      voicesRefused: [METAL.name],
+      songs: [],
+      refusedSongs: [],
+      stages: [],
+    });
+    library();
+    const file = new File([], "mia.zip");
+    fireEvent.drop(screen.getByTestId("skins-page"), { dataTransfer: { types: ["Files"], files: [file] } });
+    expect(await screen.findByText(/voice isn't compatible/)).toBeTruthy();
+  });
+
   it("brings in a folder from any tab, and shows where it went", async () => {
     render(<SkinsPage />);
     const folder = () => {

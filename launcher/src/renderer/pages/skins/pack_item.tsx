@@ -14,6 +14,7 @@ import { SkinSwitch } from "./skin_switch";
 import { SkinThumb } from "./skin_thumb";
 import { SkinsPageMessages as Messages } from "./skins_page.messages";
 import styles from "./skins_page.module.css";
+import { VoiceButton } from "./voice_button";
 
 /** As many of its skins as a pack shows while it is closed. */
 export const PACK_FACES = 4;
@@ -35,6 +36,7 @@ type Props = {
   onOpen: () => void;
   onToggle: (skins: LibrarySkin[], on: boolean) => Promise<void>;
   onRemove: () => void;
+  onVoice: (on: boolean) => void;
 };
 
 /** The skins of one download as one entry: its switch is for all of them, or as many as fit, and it opens to show each with its own. */
@@ -52,10 +54,13 @@ export const PackItem = ({
   onOpen,
   onToggle,
   onRemove,
+  onVoice,
 }: Props) => {
   const usable = pack.skins.filter(skinUsable);
   const on = noFighter ? 0 : usable.filter((s) => isOn(s, build)).length;
   const all = switchOf(usable, skins, build, room);
+  const voices = pack.skins.filter((s) => s.hasVoice);
+  const muted = voices.every((s) => s.voiceOff);
   const removeButton = (
     <Tooltip title={Messages.remove()}>
       <IconButton size="small" className={styles.remove} aria-label={Messages.remove()} onClick={onRemove}>
@@ -113,6 +118,11 @@ export const PackItem = ({
           />
         )}
       </span>
+      {voices.length > 0 && (
+        <span className={styles.voice}>
+          <VoiceButton muted={muted} onClick={() => onVoice(muted)} />
+        </span>
+      )}
     </div>
   );
 };

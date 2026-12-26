@@ -40,6 +40,7 @@ import {
   ipc_skinsThumbReadyEvent,
   ipc_skinsThumbs,
   ipc_skinsTurn,
+  ipc_skinsVoice,
 } from "./ipc";
 import type { SkinsApi } from "./types";
 
@@ -122,6 +123,10 @@ const skinsApi: SkinsApi = {
   },
   async turnSkins(shas, build, on) {
     const { result } = await ipc_skinsTurn.renderer!.trigger({ shas, build, on });
+    return result;
+  },
+  async setVoice(shas, on) {
+    const { result } = await ipc_skinsVoice.renderer!.trigger({ shas, on });
     return result;
   },
   async removeSkins(shas) {

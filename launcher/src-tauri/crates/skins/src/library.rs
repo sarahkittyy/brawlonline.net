@@ -124,6 +124,12 @@ pub struct LibrarySkin {
     pub has_stc: bool,
     #[serde(default)]
     pub has_bp: bool,
+    /// It brings its fighter's sound bank (voices.rs, `<sha256>.sawnd`).
+    #[serde(default)]
+    pub has_voice: bool,
+    /// The player muted that voice: the skin is as it was, with its fighter's own sounds.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub voice_off: bool,
     /// The pictures the player gave it, by kind (art.rs), and when they last changed (milliseconds since 1970).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom: Vec<String>,
@@ -232,12 +238,14 @@ pub fn picture_suffix(kind: &str) -> Option<&'static str> {
         "csp.mod" => Some("csp.mod.png"),
         "stc.mod" => Some("stc.mod.png"),
         "bp.mod" => Some("bp.mod.png"),
+        // Its fighter's sound bank (voices.rs).
+        "voice" => Some("sawnd"),
         _ => None,
     }
 }
 
-/// The picture files a skin may have.
-const PICTURE_FILES: [&str; 6] = ["csp", "stc", "bp", "csp.mod", "stc.mod", "bp.mod"];
+/// The files a skin may have beside its costume: its pictures and its voice.
+const SIDE_FILES: [&str; 7] = ["csp", "stc", "bp", "csp.mod", "stc.mod", "bp.mod", "voice"];
 
 /// Why an import added nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -256,6 +264,9 @@ pub struct ImportResult {
     /// The skins added (or already there).
     pub added: Vec<LibrarySkin>,
     pub refused: Vec<ImportRefusal>,
+    /// The names of the skins added without the voice they came with: the game can't take it (voices.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub voices_refused: Vec<String>,
 }
 
 /// `make` of each of `all`, in order, on half the computer's cores (4 at most: a game may be running).
@@ -294,6 +305,15 @@ impl Library {
     pub fn with_disc(mut self, disc: Option<DiscRead>) -> Library {
         self.disc = disc;
         self
+    }
+
+    pub(crate) fn disc(&self) -> Option<&DiscRead> {
+        self.disc.as_ref()
+    }
+
+    /// The disc's sound banks, as they were needed (voices.rs).
+    pub(crate) fn banks(&self) -> PathBuf {
+        self.folder.join("banks")
     }
 
     /// Nothing done with this library is saved (a replay's card, which may start while the page changes it).
@@ -482,7 +502,11 @@ impl Library {
                     }
                 }
             }
+            let has_voice = f.voice.as_ref().is_some_and(|v| self.keep_voice(vol.as_ref(), kind, &sha, v));
             let skin_name = skin_name(name, f.fighter, &f.variant, several);
+            if f.voice.is_some() && !has_voice {
+                result.voices_refused.push(skin_name.clone());
+            }
             let skin = LibrarySkin {
                 sha256: sha,
                 size: pac.len() as u64,
@@ -499,6 +523,8 @@ impl Library {
                 has_csp: pictures[0],
                 has_stc: pictures[1],
                 has_bp: pictures[2],
+                has_voice,
+                voice_off: false,
                 custom: Vec::new(),
                 pictures_at: None,
                 checks,
@@ -543,12 +569,24 @@ impl Library {
         self.save()
     }
 
+    /// Mutes each skin's voice (true) or lets it be heard, in the library's order; `None` leaves it (voices.rs).
+    pub(crate) fn set_voices_off(&mut self, off: &[Option<bool>]) -> Result<(), String> {
+        for (skin, off) in self.skins.iter_mut().zip(off) {
+            skin.voice_off = off.unwrap_or(skin.voice_off);
+        }
+        self.save()
+    }
+
     /// Runs `add`, and turns on the skins it brought: extra costumes of Project+, as many as there is room
     /// for on `card`, in the order they came. One that was in the library before stays on or off.
     pub fn adding(&mut self, card: &Path, add: impl FnOnce(&mut Library) -> Result<ImportResult, String>) -> Result<ImportResult, String> {
         let had: BTreeSet<String> = self.skins.iter().map(|s| s.sha256.clone()).collect();
         let mut result = add(self)?;
         self.turn_on_new(&had, card)?;
+        let new: Vec<String> = self.skins.iter().filter(|s| s.has_voice && !had.contains(&s.sha256)).map(|s| s.sha256.clone()).collect();
+        if !new.is_empty() {
+            self.set_voice(&new, true)?;
+        }
         for s in &mut result.added {
             if let Some(now) = self.get(&s.sha256) {
                 *s = now.clone();
@@ -701,7 +739,7 @@ impl Library {
             new.base_slot = base_slot;
             if new_sha != skin.sha256 {
                 std::fs::write(self.pac_path(&new_sha), &new_pac).map_err(|e| format!("Could not save the skin: {e}"))?;
-                for kind in PICTURE_FILES {
+                for kind in SIDE_FILES {
                     if let (Some(from), Some(to)) = (self.picture_path(&skin.sha256, kind), self.picture_path(&new_sha, kind)) {
                         let _ = std::fs::rename(from, to);
                     }
@@ -751,7 +789,7 @@ impl Library {
         for skin in from.all().iter().filter(|s| shas.is_none_or(|w| w.contains(&s.sha256))) {
             if self.get(&skin.sha256).is_none() {
                 std::fs::copy(from.pac_path(&skin.sha256), self.pac_path(&skin.sha256)).map_err(|e| format!("Could not save the skin: {e}"))?;
-                for kind in PICTURE_FILES {
+                for kind in SIDE_FILES {
                     if let (Some(a), Some(b)) = (from.picture_path(&skin.sha256, kind), self.picture_path(&skin.sha256, kind)) {
                         let _ = std::fs::copy(a, b);
                     }
@@ -781,7 +819,7 @@ impl Library {
             return Ok(());
         }
         let _ = std::fs::remove_file(self.pac_path(sha256));
-        for kind in PICTURE_FILES {
+        for kind in SIDE_FILES {
             if let Some(p) = self.picture_path(sha256, kind) {
                 let _ = std::fs::remove_file(p);
             }
@@ -954,6 +992,7 @@ mod tests {
             }),
             stc: None,
             bp: None,
+            voice: None,
         }
     }
 

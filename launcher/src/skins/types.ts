@@ -91,6 +91,10 @@ export type LibrarySkin = {
   hasCsp: boolean;
   hasStc: boolean;
   hasBp: boolean;
+  /** It brought a voice for its fighter (ppo-skins voices.rs). */
+  hasVoice?: boolean;
+  /** The player muted that voice. */
+  voiceOff?: boolean;
   /**
    * The other builds it is on in (`BrawlBuild.id`), and the costume file's number it replaces there; "pplus" while it
    * takes a costume's place in Project+ instead of being an extra one.
@@ -139,7 +143,12 @@ export type LookedMod = { key: string; folder: string; result: ImportResult };
 /** Bytes on disk: the library, and what is made again when needed (thumbnails, mods looked at). */
 export type SkinsDisk = { skins: number; cache: number };
 
-export type ImportResult = { added: LibrarySkin[]; refused: ImportRefusal[] };
+export type ImportResult = {
+  added: LibrarySkin[];
+  refused: ImportRefusal[];
+  /** The names of the skins added without the voice they came with: the game can't take it. */
+  voicesRefused?: string[];
+};
 
 /** What was brought in: skins, how many texture packs, stages, and songs (and why others were not taken). */
 export type Imported = ImportResult & {
@@ -279,6 +288,8 @@ export type SkinsApi = {
    * skin's place.
    */
   turnSkins(shas: string[], build: string, on: boolean): Promise<Library>;
+  /** Mutes the voices these skins brought, or lets them be heard (any other of the same fighter is then muted). */
+  setVoice(shas: string[], on: boolean): Promise<Library>;
   /** Removes these skins. */
   removeSkins(shas: string[]): Promise<Library>;
   /** The pictures of these skins, of the library or of a mod looked at (its `key`). */

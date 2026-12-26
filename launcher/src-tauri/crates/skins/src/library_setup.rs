@@ -21,6 +21,7 @@ use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_item, ga
 use crate::online::{online_files, pictures, play_files};
 use crate::pack::DiscRead;
 use crate::portraits::portraits;
+use crate::voices::voice_files;
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
 use crate::thumbnail_service::{Photos, ThumbDeps, ThumbnailService};
@@ -140,6 +141,9 @@ fn skins_overlay(
         LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
     }
     let replaced = replace_costumes(&library, &vol, &mut files)?;
+    let in_game = |s: &&LibrarySkin| placements.iter().any(|p| p.sha256 == s.sha256) || replaced.iter().any(|(r, _)| r.sha256 == s.sha256);
+    let (voices, voices_text) = voice_files(&library, &vol, library.all().iter().filter(in_game));
+    files.extend(voices);
     if files.is_empty() && placements.is_empty() {
         return without_skins(card, out, more);
     }
@@ -156,7 +160,7 @@ fn skins_overlay(
     let hosted: Vec<_> = play.virtual_files.iter().chain(&more.hosted).cloned().collect();
     write_play_overlay(card, &files, &hosted, out)?;
     LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len() + replaced.len()));
-    log_skins(out, skins_text(&library, &play));
+    log_skins(out, skins_text(&library, &play).into_iter().chain(voices_text).collect());
     Ok(Some(play))
 }
 
@@ -367,6 +371,12 @@ fn may_replace(library: &Library, card: &Path, sha256: &str, no: u32) -> Result<
 #[derive(Deserialize)]
 struct EnablePayload {
     sha256: String,
+    on: bool,
+}
+
+#[derive(Deserialize)]
+struct VoicePayload {
+    shas: Vec<String>,
     on: bool,
 }
 
@@ -846,6 +856,18 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                     return Err("There is no room for more skins of this fighter.".into());
                 }
                 lib.set_enabled(&sha256, on)?;
+                Ok(skins_json(lib, &card))
+            })
+            .await
+        }
+    });
+
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_VOICE, move |VoicePayload { shas, on }| {
+        let (l, u, card) = (l.clone(), u.clone(), card());
+        async move {
+            with_library(&l, &u, move |lib| {
+                lib.set_voice(&shas, on)?;
                 Ok(skins_json(lib, &card))
             })
             .await
@@ -1388,6 +1410,157 @@ mod tests {
         assert_eq!((slots(&overlay), slots(&training)), (0, 1));
         // Training Mode has no online game to tell.
         assert!(!online.join("skins.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The card as the game reads it through the overlay `out`.
+    fn seen_through(card: &Path, out: &Path) -> Fat32Volume {
+        let seen = crate::card_overlay::tests::apply_overlay_v2(&std::fs::read(card).unwrap(), &std::fs::read(out).unwrap());
+        let file = out.with_extension("seen");
+        std::fs::write(&file, seen).unwrap();
+        open_card(&file).unwrap()
+    }
+
+    #[test]
+    fn a_skins_voice_is_in_the_place_of_its_fighters_bank_while_it_is_on() {
+        use crate::voices::tests::bank;
+        const BANK: &str = "/Project+/pf/sfx/001.sawnd";
+        let dir = crate::online::testing::temp_dir("voices");
+        let card = card(&dir);
+        let mut lib = Library::open(&dir);
+        let mut add = |fill: u8, voice: Vec<u8>, card: Option<&Path>| {
+            let costume = ArchiveFile { path: "FitMario00.pac".into(), data: crate::stock::tests::skin_file(0, fill) };
+            let found = find_skins(vec![costume, ArchiveFile { path: "001.sawnd".into(), data: voice }]);
+            lib.add(found, card, SkinSource::File, &format!("Skin {fill}")).unwrap().added.remove(0)
+        };
+        // Neither the card nor a disc has the fighter's bank to compare with: kept, but not heard (below).
+        let early = add(1, bank(1), Some(&card));
+        assert!(early.has_voice);
+        Library::open(&dir).set_enabled(&early.sha256, true).unwrap();
+        let out = dir.join("a.overlay");
+        assert!(play_overlay(&dir, &card, &dir.join("Online"), &out, &PlayerFiles::default()).unwrap());
+        assert!(seen_through(&card, &out).read_file(BANK).is_err());
+        Library::open(&dir).set_enabled(&early.sha256, false).unwrap();
+        let mut w = Fat32Volume::open_with(&card, true).unwrap();
+        w.write_file(BANK, &bank(0)).unwrap();
+        w.close().unwrap();
+        assert!(!add(2, bank(2)[1..].to_vec(), Some(&card)).has_voice);
+        let (old, new) = (add(3, bank(3), Some(&card)), add(4, bank(4), Some(&card)));
+        assert!(old.has_voice && new.has_voice);
+        // One that came before the card was there, and doesn't fit it.
+        let unfit = add(5, bank(5)[1..].to_vec(), None);
+        assert!(unfit.has_voice);
+
+        let out = dir.join("a.overlay");
+        let heard = |replay: bool| {
+            let made = if replay { replay_overlay(&dir, &card, &dir.join("Online"), &out, &PlayerFiles::default()) } else { play_overlay(&dir, &card, &dir.join("Online"), &out, &PlayerFiles::default()) };
+            made.unwrap().then(|| seen_through(&card, &out).read_file(BANK).unwrap())
+        };
+        assert_eq!(heard(false), None);
+        // The skin added last has it, while it is on; a bank that doesn't fit is left out.
+        for (sha, on, want) in [(&old, true, 3), (&new, true, 4), (&unfit, true, 4), (&new, false, 3)] {
+            Library::open(&dir).set_enabled(&sha.sha256, on).unwrap();
+            assert!(heard(false).unwrap() == bank(want), "{want}");
+            assert!(heard(true).unwrap() == bank(want), "{want}");
+        }
+        Library::open(&dir).set_enabled(&old.sha256, false).unwrap();
+        assert!(heard(false).unwrap() == bank(0));
+        // In a costume's place too.
+        Library::open(&dir).set_replace(&old.sha256, PPLUS, Some(0)).unwrap();
+        assert!(heard(false).unwrap() == bank(3));
+        // The card itself is as it was, and the voice goes with its skin.
+        assert!(open_card(&card).unwrap().read_file(BANK).unwrap() == bank(0));
+        let mut lib = Library::open(&dir);
+        let file = lib.picture_path(&old.sha256, "voice").unwrap();
+        let mut other = Library::open(&dir.join("other"));
+        other.take(&lib, None).unwrap();
+        assert!(file.exists() && other.picture_path(&old.sha256, "voice").unwrap().exists());
+        lib.remove(&old.sha256).unwrap();
+        assert!(!file.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn one_voice_of_a_fighter_is_on_and_it_can_be_muted() {
+        use crate::voices::tests::bank;
+        const BANK: &str = "/Project+/pf/sfx/001.sawnd";
+        let dir = crate::online::testing::temp_dir("mute");
+        let card = card(&dir);
+        let mut w = Fat32Volume::open_with(&card, true).unwrap();
+        w.write_file(BANK, &bank(0)).unwrap();
+        w.close().unwrap();
+        // Two mods as they are imported: Mia's two costumes with one voice, then Lucina's.
+        let import = |name: &str, fills: &[u8], voice: Vec<u8>| {
+            let mut files: Vec<_> = fills.iter().map(|&f| ArchiveFile { path: format!("FitMario0{f}.pac"), data: crate::stock::tests::skin_file(0, f) }).collect();
+            files.push(ArchiveFile { path: "001.sawnd".into(), data: voice });
+            let mut lib = Library::open(&dir);
+            let result = lib.adding(&card, |lib| lib.add(find_skins(files), Some(&card), SkinSource::File, name)).unwrap();
+            (result.added.iter().map(|s| s.sha256.clone()).collect::<Vec<_>>(), result.voices_refused)
+        };
+        let muted = || Library::open(&dir).all().iter().map(|s| s.voice_off).collect::<Vec<_>>();
+        let out = dir.join("a.overlay");
+        let heard = || {
+            assert!(play_overlay(&dir, &card, &dir.join("Online"), &out, &PlayerFiles::default()).unwrap());
+            seen_through(&card, &out).read_file(BANK).unwrap()
+        };
+        let (mia, none) = import("Mia", &[1, 2], bank(1));
+        assert_eq!((none, muted()), (vec![], vec![false, false]));
+        assert!(heard() == bank(1));
+        // The one that came last is on, and mutes the other.
+        let (lucina, _) = import("Lucina", &[3], bank(3));
+        assert_eq!(muted(), [true, true, false]);
+        assert!(heard() == bank(3));
+        // So does turning one on, and its skins stay in the game.
+        Library::open(&dir).set_voice(&mia, true).unwrap();
+        assert_eq!(muted(), [false, false, true]);
+        assert!(heard() == bank(1));
+        // Muted, the fighter's own sounds are back. The other stays muted.
+        Library::open(&dir).set_voice(&mia, false).unwrap();
+        assert_eq!(muted(), [true, true, true]);
+        assert!(heard() == bank(0));
+        assert!(Library::open(&dir).all().iter().all(|s| s.enabled));
+        // A voice the game can't take is told of. It mutes nothing.
+        Library::open(&dir).set_voice(&lucina, true).unwrap();
+        let (_, refused) = import("Broken", &[4], bank(4)[1..].to_vec());
+        assert_eq!((refused.len(), muted()), (1, vec![true, true, false, false]));
+        assert!(heard() == bank(3));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_voice_of_a_fighter_whose_bank_only_the_disc_has() {
+        use crate::voices::tests::{archive, bank};
+        use crate::voices::archive_bank;
+        const BANK: &str = "/Project+/pf/sfx/001.sawnd";
+        let dir = crate::online::testing::temp_dir("disc-voice");
+        let card = card(&dir);
+        let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let disc: DiscRead = {
+            let reads = reads.clone();
+            Arc::new(move |p: &str| {
+                (p == "sound/smashbros_sound.brsar").then(|| {
+                    reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    archive(5)
+                })
+            })
+        };
+        let voice = archive_bank(&archive(9), 1).unwrap();
+        let mut lib = Library::open(&dir).with_disc(Some(disc));
+        let mut add = |fill: u8, voice: Vec<u8>| {
+            let costume = ArchiveFile { path: "FitMario00.pac".into(), data: crate::stock::tests::skin_file(0, fill) };
+            let found = find_skins(vec![costume, ArchiveFile { path: "001.sawnd".into(), data: voice }]);
+            lib.add(found, Some(&card), SkinSource::File, &format!("Skin {fill}")).unwrap().added.remove(0)
+        };
+        let skin = add(1, voice.clone());
+        assert!(skin.has_voice);
+        assert!(!add(2, bank(2)).has_voice, "other files than the disc's");
+        // The disc is asked once. The game then finds the voice where the card has nothing.
+        assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), 1);
+        Library::open(&dir).set_enabled(&skin.sha256, true).unwrap();
+        let out = dir.join("a.overlay");
+        assert!(play_overlay(&dir, &card, &dir.join("Online"), &out, &PlayerFiles::default()).unwrap());
+        assert!(open_card(&card).unwrap().read_file(BANK).is_err());
+        assert!(seen_through(&card, &out).read_file(BANK).unwrap() == voice);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

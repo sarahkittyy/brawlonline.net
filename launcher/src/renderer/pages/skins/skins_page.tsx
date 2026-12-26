@@ -137,7 +137,9 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   /** What an install or import answered: the library again, where Downloaded shows what came, or why it added nothing. */
   const added = useCallback(
     (result: ImportResult) => {
-      setError(result.added.length === 0 ? refusalText(result) : null);
+      const voiceRefused = (result.voicesRefused ?? []).length > 0;
+      const warning = voiceRefused ? Messages.voiceNotUsed() : null;
+      setError(result.added.length === 0 ? refusalText(result) : warning);
       if (result.added.length > 0) {
         show({ ownKind: null, ownSearch: "", reveal: result.added[0].sha256 });
       }
@@ -292,6 +294,10 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
     void (shas.length === 1 ? removeSkin(shas[0]) : removeSkins(shas)).then(apply).catch(failed);
   };
 
+  const setVoice = (shas: string[], on: boolean) => {
+    void window.launcher.skins.setVoice(shas, on).then(apply).catch(failed);
+  };
+
   const isChanged = (build: string, skin: LibrarySkin) => changed.has(changeKey(build, skin.sha256));
   return (
     <div
@@ -383,6 +389,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               onReplace={replace}
               onPlace={(skin) => setPlacing(skin.sha256)}
               onRemove={remove}
+              onVoice={setVoice}
               onClearCache={() => void window.launcher.skins.clearCache().then(measure)}
             />
           ) : tab === "textures" ? (

@@ -644,7 +644,7 @@ fn make(pack: &Pack, vol: &Fat32Volume, disc: Option<&DiscRead>, s: &Seen, p: &P
     let files = used.iter().map(|&i| &pack.files[i]).flat_map(|f| std::iter::once(&f.path).chain(f.levels.iter().map(|l| &l.1)));
     let path = format!("Fit{}{:02}.pac", s.fighter.name, s.no);
     let painted = Painted { path: path.clone(), used: files.cloned().collect(), sharp };
-    Ok((Found { fighter: s.fighter, variant: format!("{:02}", s.no), path, pac: arc, csp, stc, bp }, painted))
+    Ok((Found { fighter: s.fighter, variant: format!("{:02}", s.no), path, pac: arc, csp, stc, bp, voice: None }, painted))
 }
 
 fn sharp_dir(user: &str, sha256: &str) -> PathBuf {

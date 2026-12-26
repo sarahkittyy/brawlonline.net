@@ -97,7 +97,7 @@ mod tests {
     use crate::stock::tests::skin_file;
 
     fn found(variant: &str, fill: u8) -> Found {
-        Found { fighter: &FIGHTERS[0], variant: variant.into(), path: format!("FitMario{variant}.pac"), pac: skin_file(0, fill), csp: None, stc: None, bp: None }
+        Found { fighter: &FIGHTERS[0], variant: variant.into(), path: format!("FitMario{variant}.pac"), pac: skin_file(0, fill), csp: None, stc: None, bp: None, voice: None }
     }
 
     #[test]

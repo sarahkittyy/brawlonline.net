@@ -40,6 +40,7 @@ import type { PictureArt } from "./use_auto_art";
 import { useInBuild } from "./use_online";
 import { splitName } from "./variant";
 import { VirtualGrid } from "./virtual_grid";
+import { VoiceButton } from "./voice_button";
 
 type View = "tiles" | "list";
 
@@ -72,6 +73,7 @@ type Props = {
   /** Asks where a skin goes in Project+. */
   onPlace: (skin: LibrarySkin) => void;
   onRemove: (shas: string[]) => void;
+  onVoice: (shas: string[], on: boolean) => void;
   onClearCache: () => void;
 };
 
@@ -93,6 +95,7 @@ export const Downloaded = ({
   onReplace,
   onPlace,
   onRemove,
+  onVoice,
   onClearCache,
 }: Props) => {
   const { ownKind: kind, ownSearch: search, build, openPacks, reveal, show } = useSkinsView();
@@ -187,6 +190,12 @@ export const Downloaded = ({
       onOpen={() => show({ openPacks: open ? openPacks.filter((k) => k !== pack.key) : [...openPacks, pack.key] })}
       onToggle={(which, on) => onToggle(build, which, on)}
       onRemove={() => onRemove(pack.skins.map((s) => s.sha256))}
+      onVoice={(on) =>
+        onVoice(
+          pack.skins.map((s) => s.sha256),
+          on,
+        )
+      }
     />
   );
   const item = (skin: LibrarySkin, of?: SkinPack) => (
@@ -208,6 +217,7 @@ export const Downloaded = ({
       onReplace={(no) => onReplace(build, skin, no)}
       onPlace={() => onPlace(skin)}
       onRemove={() => onRemove([skin.sha256])}
+      onVoice={(on) => onVoice([skin.sha256], on)}
     />
   );
   return (
@@ -295,6 +305,7 @@ type ItemProps = {
   onReplace: (no: number) => void;
   onPlace: () => void;
   onRemove: () => void;
+  onVoice: (on: boolean) => void;
 };
 
 const SkinItem = ({
@@ -315,6 +326,7 @@ const SkinItem = ({
   onReplace,
   onPlace,
   onRemove,
+  onVoice,
 }: ItemProps) => {
   const ok = skinUsable(skin);
   const pplus = build === PPLUS.id;
@@ -322,6 +334,7 @@ const SkinItem = ({
   const on = ok && !noFighter && isOn(skin, build);
   const tiles = view === "tiles";
   const { mod, variant } = of ? { mod: nameInPack(skin, of), variant: null } : splitName(skin.name);
+  const muted = !!skin.voiceOff;
   const removeButton = (
     <Tooltip title={Messages.remove()}>
       <IconButton size="small" className={styles.remove} aria-label={Messages.remove()} onClick={onRemove}>
@@ -375,6 +388,11 @@ const SkinItem = ({
           />
         )}
       </span>
+      {skin.hasVoice && !of && (
+        <span className={styles.voice}>
+          <VoiceButton muted={muted} onClick={() => onVoice(muted)} />
+        </span>
+      )}
     </div>
   );
 };
