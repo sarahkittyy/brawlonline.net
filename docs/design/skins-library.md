@@ -31,6 +31,7 @@ commit that made this branch client-side is one removal, so reverting it brings 
   The SHA is of these bytes, which are the bytes the game loads.
 - Optional pictures: `<sha256>.csp.png`, `.stc.png` and `.bp.png`. When the player gave the skin another (§5.1),
   the mod's is kept beside it as `<sha256>.<kind>.mod.png`.
+- Optional voice: `<sha256>.sawnd` (§4.5).
 - The manifest is `<userData>/skins/library.json`: `{ "v": 1, "skins": [LibrarySkin…] }`. If the
   manifest is damaged, it is moved aside to `library.json.bad` and the library starts empty.
 - `LibrarySkin` (camelCase) has these fields:
@@ -43,7 +44,7 @@ commit that made this branch client-side is one removal, so reverting it brings 
     costume the skin takes the place of
   - `slot` and `fileNo`: set only while the skin is enabled, and local to this machine
   - `enabled`, `name`, `source` (`file` or `gamebanana` with mod id, file id and page), `addedAt`
-  - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`
+  - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`, `hasVoice`, `voiceOff`
   - `origin`, `fileSha256`: the costume's path in what was imported, and the SHA-256 of its file there (§8.1)
   - `custom`: the kinds of picture the player gave it (`csp`, `stc`, `bp`); `picturesAt`: when one last changed
     (milliseconds), so the pictures file for matches (§8) is made again
@@ -247,7 +248,8 @@ A player has "a skin", and can't tell whether it is a costume file or a folder o
 there is one import, Link and Import (a file or a folder) in the page's head, the same on every tab, and it takes
 whatever is in them (`skins_libraryImport`, `skins_importLink`):
 
-- costume files (`.pac`, `.pcs`), in an archive or a folder, become skins with the pictures beside them;
+- costume files (`.pac`, `.pcs`), in an archive or a folder, become skins with the pictures beside them,
+  and the voice (§4.5);
 - textures that repaint a costume of Project+ become skins (§7.4), any others a texture pack (skins.md §4.1) of the
   game picked on the tab, Project+ on Characters > Install;
 - both at once: the costume files are the skins. Their textures become a pack, unless they repaint a costume of
@@ -258,6 +260,42 @@ whatever is in them (`skins_libraryImport`, `skins_importLink`):
 The page then opens where it went: Characters > Downloaded for a skin, Textures for a pack. An error or a refusal shows only
 when nothing came of it. Downloaded then lists every fighter's skins, without a search, and scrolls to the first
 that came (`reveal` in `skins_store.ts`); after an install from the list it does so when Downloaded is opened. An archive of more than 64 MB is read for its textures alone.
+
+### 4.5 A skin's voice (`voices.rs`)
+
+A mod can bring its fighter's sound bank, named as the game names it (`145.sawnd` for Roy). One named otherwise
+(`Mia [Voice].sawnd`, `26.sawnd`) goes by the sound group in it, but for Project+'s own fighters, whose banks have
+another's. Play's overlay puts it at `pf/sfx/<bank>.sawnd` while the skin is on in Project+, as an extra costume or in a costume's place.
+
+- **Everyone who plays that fighter has the voice, on this machine.** The game loads one bank per fighter, whatever the
+  costume. Nothing about it is sent, and it is in none of a skin's ids (§8.1). Zelda and Sheik share a bank, and so do
+  Samus and Zero Suit Samus.
+- **One voice of a bank is on.** A skin's voice can be muted (`voiceOff`, `skins_voice`), and the fighter's own sounds are
+  back while the skin stays. Turning one on mutes the others of that bank, and so does bringing in a mod with a voice, so
+  what shows as on is what plays. The skins of one mod share their voice and are muted together.
+- **The page**: a skin or pack that brought a voice has a speaker button (`voice_button.tsx`), at a tile's top right and
+  after a row's trash bin. A pack has one for all its skins.
+- **A voice the game can't take** is left out and the skin kept. The page says so after an import (`voicesRefused`).
+- **Import.** Each costume takes its own fighter's bank, the one nearest to it when the archive has several. A bank
+  without a costume is not imported. A skin that was in the library before is kept as it is, without the voice.
+- **The check** is against the game's own bank (the card's or the disc's), at import and again at each game start (another release's may differ):
+  the same size, tables and header lengths, the same sounds and as many waves, each inside its data. What may differ is
+  the waves, and how each sound plays its own (wave, volume, pan, pitch). Two reasons: loading a bank writes its lengths into the
+  sound archive's tables for the rest of the boot (docs/game-code.md, "P+'s stage soundbanks put back"), and the game
+  plays sounds by their number.
+- **Mods' banks are often of another size** (those made for Brawl), so `fit` makes them the card's before the check: a
+  file of the bank with less data than the card's is filled up with silence, never with the fighter's own sounds.
+  Effects with more data are left out for the card's own, which only the log says. A voice with more is refused. A line
+  of the fighter's that the mod itself has is kept: it can't be told from one left on purpose. The library keeps the
+  bank as it came. A bank that fails is left out, with why in the log; the skin is not.
+- **Fighters whose bank is only on the disc** (Fox, Wolf). The game looks for the same file for them, and loads the
+  disc's when there is none, so theirs goes to the same place. It is checked against the group in the disc's sound
+  archive, which is 60 MB: the banks taken out of it are kept in `skins/banks`. Without the disc the voice is kept
+  and not used, and looked at again at the next game start.
+- The fighters' bank numbers (`sound_bank`) are those of Project+ Ex's fighter configs. Wario has none there: his is
+  the one left between Ganondorf's and Olimar's.
+- **Replays and watched games** have the voices too. Other builds don't.
+- **Tested in a game**: Roy's and Marth's, offline. Online only one match (Roy's), without a desync.
 
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
@@ -714,6 +752,8 @@ costumes, can each look different to everyone else.
   - blank-stage editing, including the nested packed ARC
   - keying and the cache
   - pictures uploaded, made and reset, and the model with only its head
+  - voices: which bank a costume takes, the check, and the card as the game reads it through the overlay
+    (`PPO_SAWNDS=<a card's pf/sfx> ... real_banks -- --ignored` checks real banks)
   - multipart reading
   - texture packs, mods looked at, and the costumes' own pictures
   - GameBanana parsing

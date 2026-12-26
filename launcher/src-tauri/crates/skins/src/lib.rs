@@ -40,3 +40,4 @@ pub mod texture_encode;
 pub mod texture_packs;
 pub mod texture_skins;
 pub mod types;
+pub mod voices;

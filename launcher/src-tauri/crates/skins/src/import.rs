@@ -7,6 +7,7 @@
 
 use crate::extra_slots::Image;
 use crate::fighters::{Fighter, FIGHTERS};
+use crate::voices::{bank_of, sound_bank};
 use ppo_dolphin_install::remote_zip::{crc32, parse_central_directory, ZipEntry};
 use std::io::Read;
 
@@ -281,6 +282,8 @@ pub struct Found {
     pub csp: Option<Image>,
     pub stc: Option<Image>,
     pub bp: Option<Image>,
+    /// The fighter's sound bank that came with it (voices.rs), not checked yet.
+    pub voice: Option<Vec<u8>>,
 }
 
 /// Decodes a PNG of any colour type to RGBA8.
@@ -357,15 +360,18 @@ fn words(s: &str) -> String {
 
 /// The skins of an import: `files` (an archive's, or one file's), each costume once (the P+
 /// version when the archive has one per build), with the pictures whose names match it (or the
-/// only one of a kind when there is one costume).
+/// only one of a kind when there is one costume) and its fighter's sound bank.
 pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
     let mut costumes: Vec<(&'static Fighter, String, ArchiveFile)> = Vec::new();
     let mut pictures: Vec<(PictureKind, ArchiveFile)> = Vec::new();
+    let mut banks: Vec<(u32, ArchiveFile)> = Vec::new();
     for f in files {
         if let Some((fighter, variant)) = costume_name(&f.path) {
             costumes.push((fighter, variant, f));
         } else if let Some(kind) = picture_kind(&f.path) {
             pictures.push((kind, f));
+        } else if let Some(bank) = bank_of(&f.path, &f.data) {
+            banks.push((bank, f));
         }
     }
     costumes.sort_by_key(|c| build_rank(&c.2.path));
@@ -385,7 +391,14 @@ pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
             csp: None,
             stc: None,
             bp: None,
+            voice: None,
         });
+    }
+    for f in &mut found {
+        // (An archive with a voice for each of its folders: the one nearest to the costume.)
+        let shared = |path: &str| path.split('/').zip(f.path.split('/')).take_while(|(a, b)| a == b).count();
+        let of = banks.iter().filter(|(bank, _)| sound_bank(u32::from(f.fighter.kind)) == Some(*bank));
+        f.voice = of.min_by_key(|(_, b)| std::cmp::Reverse(shared(&b.path))).map(|(_, b)| b.data.clone());
     }
     let single = found.len() == 1;
     for (kind, file) in pictures {
@@ -547,6 +560,23 @@ mod tests {
         assert_eq!(picture_kind("Cosmetics/BP/Metal.png"), Some(PictureKind::Portrait));
         assert_eq!(picture_kind("CSPs, BPs, and Stocks/Fox.png"), None);
         assert_eq!(picture_kind("Textures/FitFoxBody.png"), None);
+    }
+
+    #[test]
+    fn a_costume_takes_its_fighters_bank_the_nearest_one() {
+        let found = find_skins(vec![
+            file("Sora/One/FitRoy00 [One].pac", vec![1]),
+            file("Sora/Two/FitRoy00 [Two].pac", vec![2]),
+            file("Sora/FitMario00.pac", vec![3]),
+            file("Sora/One/145.sawnd", vec![10]),
+            file("Sora/Two/145.sawnd", vec![20]),
+            file("Sora/002.sawnd", vec![30]),
+            file("Sora/1145.sawnd", vec![40]),
+        ]);
+        let voices: Vec<_> = found.iter().map(|f| (f.fighter.name, f.variant.as_str(), f.voice.as_deref())).collect();
+        assert_eq!(voices, [("Roy", "00 [One]", Some(&[10u8][..])), ("Roy", "00 [Two]", Some(&[20])), ("Mario", "00", None)]);
+        // A bank alone is no skin.
+        assert!(find_skins(vec![file("145.sawnd", vec![1])]).is_empty());
     }
 
     #[test]

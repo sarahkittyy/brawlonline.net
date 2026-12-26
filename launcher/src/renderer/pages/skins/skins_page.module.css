@@ -1108,6 +1108,21 @@
   color: #f08a8a !important;
 }
 
+/* The voice a skin came with: a tile's top right corner, after a row's trash bin. */
+.voice {
+  z-index: 1;
+}
+
+.tile .voice {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+}
+
+.row .voice {
+  order: 1;
+}
+
 /* What a row has at its end is in columns, there or not: the same in every row, a pack's and its skins'. */
 .row {
   display: flex;

@@ -22,10 +22,10 @@ use crate::stock::{NoStock, Stock};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_mod_pack::verify::{is_dolphin_texture, Finding, Kind, Report, Verdict};
 
-/// What an archive's entries are read for: costumes and their pictures.
+/// What an archive's entries are read for: costumes, their pictures and their voices.
 pub fn wanted(path: &str, _size: u64) -> bool {
     let low = path.to_lowercase();
-    low.ends_with(".pac") || low.ends_with(".pcs") || (low.ends_with(".png") && !is_dolphin_texture(path))
+    low.ends_with(".pac") || low.ends_with(".pcs") || low.ends_with(".sawnd") || (low.ends_with(".png") && !is_dolphin_texture(path))
 }
 
 fn is_plain_arc(pac: &[u8]) -> bool {

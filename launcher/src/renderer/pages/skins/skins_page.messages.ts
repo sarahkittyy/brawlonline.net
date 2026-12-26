@@ -3,6 +3,10 @@ export const SkinsPageMessages = {
   install: () => "Install",
   cancel: () => "Cancel",
   remove: () => "Remove",
+  enableVoice: () => "Enable Voice",
+  disableVoice: () => "Disable Voice",
+  voicePplusOnly: () => "Voices only work in Project+.",
+  voiceNotUsed: () => "This mod's voice isn't compatible, so it was added without it.",
   retry: () => "Retry",
   // Reused from other pages: importFile (addons settings), installed (addons settings), newest (spectate),
   // openInBrowser (profile), nextStart (addons settings' staged).
