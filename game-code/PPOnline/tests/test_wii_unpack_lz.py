@@ -1,9 +1,8 @@
-"""The costume files' unpacking from several pieces (include/wii/unpack_lz.h): real Project+ costumes from the test card, LZ10 and LZ11 made
+"""The costume files' unpacking from several pieces (include/wii/unpack_lz.h): real Project+ costumes (PPHARNESS_WII_CARD: a card's Project+ folder; without it, not these), LZ10 and LZ11 made
 here, cut at any place, against a plain decoder; then broken files: never a write past the output, never a byte from outside the pieces."""
-import ctypes as c,random,sys
+import ctypes as c,os,random,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent/"host")); from build import dll
-sys.path[:0]=["C:/BrawlLab/native/run/deps","C:/BrawlLab/native/tools/sdcard"]
 L=dll("unpack_lz",r"""
 #include "wii/unpack_lz.h"
 static wii::Pieces s;
@@ -60,18 +59,17 @@ for wide in (0,1):
         raw=b"".join(rng.choice([bytes([rng.randrange(256)])*rng.randint(1,700),rng.randbytes(rng.randint(1,60)),b"costume"*rng.randint(1,30)]) for _ in range(rng.randint(1,40))); d=pack(raw,wide,rng); assert plain(d)==raw
         r,o=ours(d,[rng.randint(0,len(d)) for _ in range(rng.randint(0,11))],len(raw)); assert r and o==raw; n+=1
 print("PASS",n,"files packed here, both formats, cut into up to 12 pieces at any byte")
-import fat32; done=0
-with open("C:/BrawlLab/check_sd.raw","rb") as f:
-    card=fat32.Fat32(f)
+done=0; card=os.environ.get("PPHARNESS_WII_CARD")
+if card:
     for name in ("sheik/FitSheik00","zelda/FitZelda00","samus/FitSamus27","samus/FitSamus09","fox/FitFox00","link/FitLink00"):
-        try: d=bytes(card.read_file(f"/Project+/pf/fighter/{name}.pac"))
+        try: d=(Path(card)/f"pf/fighter/{name}.pac").read_bytes()
         except Exception as e: print("   not on the card:",name,type(e).__name__); continue
         if d[0]&0xf0!=0x10: print("   not packed:",name,hex(d[0]),len(d)); continue
         raw=plain(d)
         for cuts in ([],[700000],[500000,700000],[100000*i for i in range(1,10)],[rng.randrange(len(d)) for _ in range(11)]):
             r,o=ours(d,[x for x in cuts if x<len(d)],len(raw)); assert r and o==raw,name
         done+=1; print("PASS",name,len(d),"to",len(raw),"bytes, five ways to cut it")
-assert done>=3,"too few real costumes were tested"
+assert done>=3 or not card,"too few real costumes were tested"
 raw=b"abcabcabcabd"*200; d=pack(raw,1,rng); bad=0
 for _ in range(60000):
     x=bytearray(d)

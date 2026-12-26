@@ -1,4 +1,5 @@
 #ifndef WII_STAGING
+#include "wii/build_info.h"
 #include "wii/player.h"
 #include "wii/menu.h"
 #include "wii/rooms_api.h"
@@ -58,7 +59,7 @@ void playerTick(unsigned ms) {
             menu.loginNotice="Not signed in. Press A to sign in.";
             return;
         }
-        player={profile.uid,profile.key,profile.code,profile.name,"0.2.77","0.1.0-wii",profile.game};
+        player={profile.uid,profile.key,profile.code,profile.name,WII_VERSION,"0.1.0-wii",profile.game};
     }
     if(!player.uid) return;
     // The block signs in: at once when it is there, never when it is refused.

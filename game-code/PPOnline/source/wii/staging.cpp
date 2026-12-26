@@ -70,6 +70,11 @@ namespace {
 struct PlayerProtocol { static constexpr unsigned version=19, variant=0; };
 constexpr PlayerProtocol cfg{};
 static unsigned padIndex,playerRound;
+#ifdef WII_LOCAL
+#define SAY(...) ((void(*)(const char*,...))0x801d8600)(__VA_ARGS__)   // the match's start, for harness/tests/test_wii_online.py
+#else
+#define SAY(...) ((void)0)
+#endif
 #define OSReport(...) ((void)0)
 int delaySetting=-2;
 Transport* udp;
@@ -127,7 +132,7 @@ void publish(PPOM::Session& shadow) {
         shadow.rules.timeMinutes=1;
         shadow.rules.damageRatio=10;
         if(cfg.version>=19) {
-            // Sarahkittyy's server/config/rulesets.json for Project+.
+            // The server/config/rulesets.json for Project+.
             // Stage 31 inverts the default hazards-off rule in both queues.
             shadow.rules.hazardStages[0]=31;
             shadow.rules.teamAttack=1;
@@ -686,6 +691,7 @@ extern "C" void boRestorePads() {
     ++restored;
     restoreSlots();
 }
+static unsigned replayFits; // InputDelay::affords, as this session's last match measured it; 0 before the first
 #ifdef WII_ROLLBACK
 #include "rb_match.inc"
 static bool rollbackHoldsResult(unsigned frame,unsigned stage,int a,int b,unsigned da,unsigned db) {
@@ -713,7 +719,7 @@ static bool sampleLatest(Sample& out) {
 }
 // Gameplay baseline. Consume only confirmed remote pads. The staging
 // controllers are game-scripted or sampled from independent Dolphin pads.
-// First 133 bytes of Sarahkittyy's SetupKey for ordinary GC singles.
+// First 133 bytes of the desktop's SetupKey for ordinary GC singles.
 // A diagnostic only. Never acknowledge a barrier using a partial key.
 struct GameScheduler {
     unsigned base;
@@ -886,7 +892,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
         memcpy(key+34+4*i,p+4,2);
     }
     memcpy(key+48,pads,48);
-    // Match Sarahkittyy's SetupKey. Fold the active Wii layout into the
+    // Match the desktop's SetupKey. Fold the active Wii layout into the
     // corresponding unused GC slot, preserving the fixed 48-byte key.
     for(unsigned pad=0;pad<4;++pad) {
         for(unsigned slot=0;slot<4;++slot) {
@@ -939,7 +945,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
                     if(room.haveStart) break;
                     OSSleepTicks(60750);
                 } while(true);
-                OSReport("[BO-Wii] host sync=%u packets=%u flags=%u names=%u bytes=%u peer=%u mask=%x\n",
+                SAY("[BO-Wii] host sync=%u packets=%u flags=%u names=%u bytes=%u peer=%u mask=%x\n",
                          room.haveStart,room.startPackets,room.startData.flags,room.startData.count,
                          room.startData.used,room.peerStatus.atS,room.parts.mask);
                 if(room.haveStart && (host || applyStart())) {
@@ -958,7 +964,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
                     // skip frame 119, the only boundary for the first pad.
                     // Pace the countdown too, before enabling network inputs.
                     if(barrier.countdown && !barrier.mismatch) { boDriveGame=1; countdownPads(); }
-                    OSReport("[BO-Wii] countdown=%u\n",barrier.countdown);
+                    SAY("[BO-Wii] countdown=%u\n",barrier.countdown);
                 }
             }
         }
@@ -983,7 +989,7 @@ extern "C" void pponline_pinFile(unsigned char* mm) {
     if(pinSubstage((volatile unsigned char*)0x8053ef80,mm+8,room.seeds[0],true))
         OSReport("[BO-Wii] file stage=%u substage=%u index=%u\n",mm[27],mm[28],room.index);
 }
-// Mirror Sarahkittyy's second seed at stMelee construction.
+// Mirror the desktop's second seed at stMelee construction.
 void stagingStage(unsigned char* init) {
     if(cfg.version<19 || !menu.inRoom || !room.agreed.configured ||
        !init || init[18] || init[19]!=room.agreed.setup.stage) return;
@@ -1036,12 +1042,12 @@ static bool desktopStart() {
             // The first pad poll is still in this callback. Its clock must
             // include the time already spent at the start barrier.
             clockMs+=elapsed;
-            OSReport("[BO-Wii] desktop started ms=%u syncs=%u\n",elapsed,link1v1.syncs);
+            SAY("[BO-Wii] desktop started ms=%u syncs=%u\n",elapsed,link1v1.syncs);
             return true;
         }
         OSSleepTicks(60750);
     } while(true);
-    OSReport("[BO-Wii] desktop start failed syncs=%u go=%u at=%u\n",
+    SAY("[BO-Wii] desktop start failed syncs=%u go=%u at=%u\n",
              link1v1.syncs,room.peerStatus.go,room.peerStatus.atStart);
     return false;
 }
@@ -1165,7 +1171,7 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
     if(cfg.version<7 || (last==game && !resuming) || failed) return;
     if(desktop && !room.barrier.started) {
         if(game!=120 || !desktopStart()) {
-            OSReport("[BO-Wii] start boundary failed game=%u tick=%u\n",game,tick);
+            SAY("[BO-Wii] start boundary failed game=%u tick=%u\n",game,tick);
             failed=true; return;
         }
         boDriveGame=1;
@@ -1183,7 +1189,7 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
     if(game<120) {
         if(!countdown && game>=1) {
             countdown=syncGame(game);
-            if(!countdown) { failed=true; OSReport("[BO-Wii] barrier mismatch\n"); }
+            if(!countdown) { failed=true; SAY("[BO-Wii] barrier mismatch\n"); }
         }
         return;
     }
@@ -1208,7 +1214,9 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
     const unsigned first=desktop?0:601, target=first+tick;
     const unsigned port=room.match.localPort-1;
 #ifdef WII_ROLLBACK
-    if(!tick && !drive.on) rollbackOpen();
+    // Once a match (drive.log is on from there to rollbackClose): the first tick passes here again and again while
+    // it waits for the opponent, and a console whose self-test failed would test itself each time.
+    if(!tick && !drive.log) rollbackOpen();
     const bool behind=drive.on?stream.next>target:stream.next!=target;
 #else
     const bool behind=stream.next!=target;
@@ -1240,8 +1248,8 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
         latestSeq=0;
 #endif
         // Stock-to-stock fixtures keep their original two-frame delay.
-        profile=desktop?room.timing.frames(delaySetting):(classic?3:2);
-        lead=desktop?room.timing.lead(delaySetting,classic):2;
+        profile=desktop?room.timing.frames(delaySetting,replayFits):(classic?3:2);
+        lead=desktop?room.timing.lead(delaySetting,classic,replayFits):2;
         OSReport("[BO-Wii] delay setting=%d ping=%u frames=%u lead=%u early=%u\n",
                  delaySetting,unsigned(room.timing.controlMs),profile,lead,unsigned(classic));
     }
@@ -1698,7 +1706,7 @@ static bool meshPlay(Link::Pad* four) {
 }
 extern "C" { unsigned boMeshCounts[3]; }          // frames compared, mismatched, the first such (the bench reads them)
 static unsigned meshSum() { return rb::checksum(); }
-static unsigned meshLead(const InputDelay& d) { return d.frames(delaySetting); }
+static unsigned meshLead(const InputDelay& d) { return d.frames(delaySetting,replayFits?1:0); } // 3-4 players: one frame ahead at most (depth())
 static bool meshLoad(unsigned n) {
     resetMatchStats();
     drive.result.pending=false;

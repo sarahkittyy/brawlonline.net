@@ -1,10 +1,10 @@
-"""Chat's cryptography (source/wii/chat_crypto.cpp): Sarah's published vectors, then random input against her own ChatCrypto.cpp and
-Monocypher in both directions, with address and undefined-behaviour checks. Needs WSL's g++. Upstream is read with `git show`."""
+"""Chat's cryptography (source/wii/chat_crypto.cpp): the published vectors, then random input against the PC client's ChatCrypto.cpp and
+Monocypher in both directions, with address and undefined-behaviour checks. Needs WSL's g++."""
 import ctypes as c,os,re,subprocess,sys,tempfile
 from pathlib import Path
 here=Path(__file__).resolve().parent; root=here.parent; sys.path.insert(0,str(here/"host")); from build import dll
-REPO=os.environ.get("BO_UPSTREAM","C:/BrawlLab/native"); REF="origin/main:"
-show=lambda p: subprocess.run(["git","-C",REPO,"show",REF+p],check=True,capture_output=True).stdout
+REPO=Path(__file__).resolve().parents[3]
+show=lambda p: (REPO/p).read_bytes()
 L=dll("chatcrypto",r'''
 #include "wii/chat_crypto.h"
 using namespace wii::chatcrypto;

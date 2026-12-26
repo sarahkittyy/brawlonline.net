@@ -1,5 +1,4 @@
-"""Chat's text cleaner and quick chat (chat_text.cpp, chat_quick.cpp) against the PC client's ChatText.cpp and QuickChat.cpp (read with
-`git show`): the same bytes, pads, times and answers into both, every output compared. ASan and UBSan. Needs WSL's g++."""
+"""Chat's text cleaner and quick chat (chat_text.cpp, chat_quick.cpp) against the PC client's ChatText.cpp and QuickChat.cpp: the same bytes, pads, times and answers into both, every output compared. ASan and UBSan. Needs WSL's g++."""
 import re,subprocess,sys,tempfile
 from pathlib import Path
 sys.argv=[sys.argv[0]]+sys.argv[1:]; here=Path(__file__).resolve().parent; root=here.parent

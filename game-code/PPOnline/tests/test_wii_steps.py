@@ -1,8 +1,8 @@
 """Differential test: the PC client's own step, team and placing rules (compiled from UPSTREAM, unchanged) against
-source/wii/set_steps.cpp on random input. Needs WSL's g++ and upstream's core sources (BO_UPSTREAM_CORE)."""
+source/wii/set_steps.cpp on random input. Needs WSL's g++ and upstream's core sources."""
 import os,subprocess,tempfile
 from pathlib import Path
-core=Path(os.environ.get("BO_UPSTREAM_CORE","C:/BrawlLab/o64ref/core")); here=Path(__file__).parent
+core=Path(__file__).resolve().parents[3]/"core"; here=Path(__file__).parent
 prefix=["wsl","--"] if os.name=="nt" else []
 def w(p):
     p=Path(p).resolve()

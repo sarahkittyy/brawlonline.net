@@ -63,7 +63,7 @@ static rb::Match rmatch[4]; static RbPort::Held heldR[4]; static MeshRb rbs[4]; 
 static Toy toyNow() { Console& c=me(); Toy x={c.state,c.alive,c.frames,c.set,{c.gone[0],c.gone[1],c.gone[2],c.gone[3]},c.quitPorts,c.quitStays}; return x; }
 static bool fBegin(unsigned f) { saved[turn][f%64]=toyNow(); savedFrame[turn][f%64]=f; return true; }
 static bool fRestore(unsigned f) { if(savedFrame[turn][f%64]!=f) return false; const Toy& x=saved[turn][f%64]; Console& c=me(); c.state=x.state; c.alive=x.alive; c.frames=x.frames; c.set=x.set; for(int i=0;i<4;++i) c.gone[i]=x.gone[i]; c.quitPorts=x.quitPorts; c.quitStays=x.quitStays; ++restores[turn]; rstats[turn].restoreTicks=100; return true; }
-static bool fTrue() { return true; } static void fNone() {} static bool fHas(unsigned) { return true; } static void fConfirm(unsigned) {} static unsigned fRoom() { return plan.ports==15?512:100000; }
+static bool fTrue() { return true; } static bool fFalse() { return false; } static void fNone() {} static bool fHas(unsigned) { return true; } static void fConfirm(unsigned) {} static unsigned fRoom() { return plan.ports==15?512:100000; }
 static unsigned fIdle(unsigned) {
     // Any return of nonzero would previously starve the network worker.
     // This deliberately busy worker must never be called by a blocking wait.
@@ -165,7 +165,7 @@ EXPORT int session(unsigned seed,unsigned mask,unsigned host,unsigned games,unsi
     for(unsigned p=0;p<4;++p) if(mask>>p&1) {
         turn=int(p); Console& c=k[p]; t[p]=Transport{}; t[p].phase=Playing; q.localPort=(unsigned char)p; Endpoint to[3]; unsigned n=0; for(unsigned o=0;o<4;++o) if(o!=p && (mask>>o&1)) to[n++]=q.player[o].address;
         t[p].peer=to[0]; t[p].otherCount=n-1; for(unsigned o=1;o<n;++o) t[p].others[o-1]=to[o];
-        fake[p]=rb::Api{rb::Api::Version,&rstats[p],&rerun[p],&render[p],fTrue,fNone,fBegin,fHas,fConfirm,fRestore,fRoom,fStore,fSounds,fNone,fHide,fLoads,fSum,fReport,fZero,nullptr,fPlayers,fIdle};
+        fake[p]=rb::Api{rb::Api::Version,&rstats[p],&rerun[p],&render[p],fTrue,fNone,fBegin,fHas,fConfirm,fRestore,fRoom,fStore,fSounds,fNone,fHide,fLoads,fSum,fReport,fZero,nullptr,fPlayers,fIdle,p&1?fTrue:fFalse};   // every other console has the less-lag codes
         rstats[p]=rb::Stats{}; rstats[p].images=100000; fakeApi[p]=&fake[p]; rmatch[p]=rb::Match{}; rstats[p].packed=0; rmatch[p].force=mask==15?2:8; heldR[p]=RbPort::Held{}; auditTotal[p]=rbFrames[p]=restores[p]=0;
         rbport[p]=RbPort{&fakeApi[p],rbLoad,rbUnload,rbBack,play,&heldR[p],rbDeliver,&rmatch[p],audit};
         ports[p]={ms,sleep_,capture,apply,held,sample,hold,countdown,play,checksum,lead,setSeen,&c.finished,c.counts,c.gone,&c.quitLeft,&c.desynced,&c.quitPorts,&c.quitStays,&rbport[p]};

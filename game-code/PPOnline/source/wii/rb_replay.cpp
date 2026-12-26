@@ -1,5 +1,5 @@
 // What a frame played again must not do twice: sounds, pictures, rumble, waits for the screen.
-// Ports of Sarahkittyy's GameplaySession.cpp (OnSoundAlloc, OnSoundAttached, OnSoundStop, ResimHide,
+// Ports of the desktop's GameplaySession.cpp (OnSoundAlloc, OnSoundAttached, OnSoundStop, ResimHide,
 // RunIoWait). Her hooks run in the emulator; these are four calls and two functions of the game that
 // point here while rollback is on (patch(true) to patch(false)) and are the game's own otherwise.
 #ifdef WII_ROLLBACK_MODULE
@@ -146,22 +146,51 @@ __attribute__((naked)) void stopSound() { asm volatile(
 // shows anything nor waits. The last one before the new frame draws what the new frame's start will
 // show, so it needs a clean frame buffer: the same copy, into a small texture nobody reads.
 U scratch; bool hide;
+// The less-lag codes (tools/wii/lag_codes.py) copy a picture at the end of its own frame and only clear when the next one
+// starts to draw. Project+'s code handler writes their branches again in every frame, so they cannot be hooked here:
+// they look for a key in the frame buffer object (Ours) and come to RenderStub and EndStub while it is there. `undrawn`: frames
+// played again drew over the picture that was shown last, so the next new frame clears without copying it once more.
+enum : U { Screen=0x805b5030u, ClearNext=0x75, Order=0x76, Ours=0x77 };
+bool less,undrawn;
 struct Cleared { unsigned char* at; unsigned char was,now; } cleared[19];
 U clearedCount;
 }
+static void clearOnly(U buffer);
 extern "C" __attribute__((used)) U boRbRenderStart(U buffer) {
+    if(less) {
+        if(rerun) { undrawn=true; return 1; }
+        auto order=(volatile unsigned char*)(buffer+Order);
+        *(volatile unsigned char*)(buffer+ClearNext)=*order!=2;
+        if(*order!=1) { if(atRender) atRender(); return 0; } // the end of a frame: the game's own copy, without the clear
+        clearOnly(buffer);
+        return 1;
+    }
     if(!rerun) { if(atRender) atRender(); return 0; }
     if(!hide) ((void(*)(U))0x80023ecc)(buffer);
     return 1;
 }
 // GXCopyDisp, called by fn_80023ECC alone among the patched calls.
 extern "C" __attribute__((used)) void boRbCopy(U to,U clear) {
-    if(!rerun) { ((void(*)(U,U))0x801f1d24)(to,clear); return; }
-    U app=0x805b5030; // gfFrameBuffer: +0x34 and +0x36, the size copied
+    if(!rerun && !undrawn) { ((void(*)(U,U))0x801f1d24)(to,clear); return; }
+    U app=Screen; // gfFrameBuffer: +0x34 and +0x36, the size copied
     ((void(*)(U,U,U,U))0x801f1564)(0,0,*(unsigned short*)(app+0x34),*(unsigned short*)(app+0x36));
     ((void(*)(U,U,U,U))0x801f15c8)(320,240,1,1); // half size, 8 bits: 76,800 bytes
     ((void(*)(U,U))0x801f1e60)(scratch,1);
 }
+// What the `start` code does for a new frame: the picture copied last goes to its buffer once more, to clear the frame
+// buffer behind it (0xf1: none was copied yet). After frames played again it is their drawing that is there: only cleared.
+static void clearOnly(U buffer) {
+    auto b=(volatile unsigned char*)buffer;
+    if(b[6]!=0xf1) {
+        const unsigned char next=b[7];
+        b[7]=b[6];
+        ((void(*)(U))0x80023ecc)(buffer);
+        b[7]=next;
+    }
+    undrawn=false;
+}
+// The `end` code asks: 1, this frame was played again, no picture and no wait.
+extern "C" __attribute__((used)) U boRbEnd() { return rerun?1:0; }
 namespace {
 __attribute__((naked)) void renderStart() { asm volatile(
     "stwu 1,-32(1)\n\tmflr 0\n\tstw 0,36(1)\n\tstw 3,8(1)\n\tbl boRbRenderStart\n\t"
@@ -180,6 +209,18 @@ const Call calls[]={
 const Entry entries[]={
     {0x801bc684,{0x9421ffd0,0x7c0802a6,0x90010034,0x3c004330},U(&stopSound)},
     {0x80023ae4,{0x9421fff0,0x7c0802a6,0x90010014,0x93e1000c},U(&renderStart)}};
+enum : U { CodesFrom=0x80566528u, CodesTo=0x80580000u }; // Project+'s code list (the card's gc.txt)
+// A C2 code's branch at `at`, to a body that begins with these words.
+bool codeAt(U at,U first,U second) {
+    const U w=word(at);
+    if((w&0xfc000003u)!=0x48000000u) return false;
+    const U to=at+(U(int(w<<6)>>6)&~3u);
+    return to>=CodesFrom && to<CodesTo-8 && word(to)==first && word(to+4)==second;
+}
+bool lessLagCodes() {
+    return word(0x80023afc)==0x60000000 && word(0x80023fd0)==0x889e0075 && word(0x8002ba70)==0x60000000 &&
+           codeAt(0x80023ae4,0x89830077,0x280c00a5) && codeAt(0x80023c98,0x806dbbdc,0x89830077);
+}
 enum : U { Hole=0x800004a0u, CallCount=sizeof(calls)/sizeof(*calls) };
 bool patched; // the holes' words stay for the session (rb_mem.cpp, hook)
 void put(U at,const U* w,U n) {
@@ -193,7 +234,9 @@ void jumpTo(U at,U to) {
 }
 bool patchable() {
     for(auto& c:calls) if(word(c.at)!=c.was) return false;
-    for(auto& e:entries) for(U i=0;i<4;++i) if(word(e.at+4*i)!=e.was[i]) return false;
+    const bool codes=lessLagCodes();
+    for(auto& e:entries) for(U i=codes && &e==&entries[1]?1:0;i<4;++i) if(word(e.at+4*i)!=e.was[i]) return false;
+    less=codes;
     return true;
 }
 // Interrupts off.
@@ -205,8 +248,13 @@ void patch(bool on) {
         if(on) jumpTo(hole,calls[i].to);
         put(calls[i].at,&code,1);
     }
-    for(U i=0;i<2;++i) hook(entries[i].at,entries[i].was[0],i?RenderStub:StopStub,on?entries[i].to:0);
+    hook(entries[0].at,entries[0].was[0],StopStub,on?entries[0].to:0);
+    if(!less) { hook(entries[1].at,entries[1].was[0],RenderStub,on?entries[1].to:0); return; }
+    if(on) { jumpTo(RenderStub,entries[1].to); jumpTo(EndStub,U(&boRbEnd)); }
+    undrawn=false;
+    *(volatile unsigned char*)(Screen+Ours)=on?0xa5:0; // last: the jumps are there
 }
+bool lessLag() { return less; }
 unsigned bookBytes() { return sizeof(Book); }
 void replayReset(unsigned scratchTexture,unsigned firstFrame,void* memory) {
     book=(Book*)memory;
@@ -215,7 +263,7 @@ void replayReset(unsigned scratchTexture,unsigned firstFrame,void* memory) {
     fresh.count=earlier.count=0; newest=firstFrame-1; player=again=ageNext=0;
     passOpen=stopping=hide=noSong=false; clearedCount=0; scratch=scratchTexture;
 }
-// The scene's nine layers and the shadow pass off (Sarahkittyy, 2026-11-08): their drawing only. The
+// The scene's nine layers and the shadow pass off: their drawing only. The
 // effects still draw, which is when the game frees the finished ones. Put back at the next loop top,
 // unless the game wrote the byte itself.
 void hideScene(bool on) {

@@ -12,7 +12,7 @@
 #include "rules_rebuild.h"
 
 namespace RulesRebuild {
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
     static const u32 TASK_RULES = 0x62C, TASK_RULES_OPEN = 0x630;   // muSelCharTask
     static const u32 OPEN_RULES = 0x80692E9C;                        // sel_char text+0x105D8
 

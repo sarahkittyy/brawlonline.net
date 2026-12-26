@@ -125,7 +125,13 @@ $(OFILES_SOURCES) : $(HFILES)
 # were compiled with. One compiled before -mlongcall (2026-10-10) kept a relative branch to
 # the DOL's sscanf out of the plugin (Syringe::Version in rel.cpp), which cannot reach MEM2;
 # a link-time -mattr does not change that (each function carries its own target features).
+CXXFLAGS += -DMEM2_END=$(if $(filter 1,$(WII_NATIVE)),0x93400000,0x94000000) # PPOnline/Makefile
+# A Wii that plays against the servers of this PC (harness/tests/test_wii_online.py); never a release.
+ifeq ($(WII_LOCAL),1)
+CXXFLAGS += -DWII_LOCAL=1
+endif
 ifeq ($(WII_NATIVE),1)
+include $(TOPDIR)/PPOnlineWii.mk
 CXXFLAGS += -DWII_NATIVE=1
 ifeq ($(WII_PLAYER),1)
 CXXFLAGS += -DWII_PLAYER=1

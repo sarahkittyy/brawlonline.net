@@ -159,11 +159,11 @@ namespace Loader {
         if (disp & 0x02000000) disp -= 0x04000000;
         u32* bl = (u32*)(target + disp) + 6;
         if (*bl != (0x48000001 | (((u32)thunk - (u32)bl) & 0x03FFFFFC))) return;
+#if defined(WII_NATIVE)
         if (bl[1] == LWZ_R0_8 && bl[3] == LWZ_R0_94) {
             bl[1] = LWZ_R0_94;
             bl[3] = LWZ_R0_8;
         }
-#if defined(WII_NATIVE)
         // The displaced instruction and the 12 inline words may cross
         // three cache lines. Publish the whole stub before its caller.
         DCFlushRange(bl - 6, 13 * 4);
@@ -171,6 +171,9 @@ namespace Loader {
         DCFlushRange((void*)target, 4);
         ICInvalidateRange((void*)target, 4);
 #else
+        if (bl[1] != LWZ_R0_8 || bl[3] != LWZ_R0_94) return;   // v3.2.0's order already
+        bl[1] = LWZ_R0_94;
+        bl[3] = LWZ_R0_8;
         DCFlushRange(bl, 16);
         ICInvalidateRange(bl, 16);
 #endif

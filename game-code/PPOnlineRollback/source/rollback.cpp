@@ -20,7 +20,7 @@ const Api api={Api::Version,&stats,&rerun,&atRender,start,stop,begin,has,confirm
 #else
     nullptr,
 #endif
-    setPlayers,idle
+    setPlayers,idle,lessLag
 };
 }
 } }

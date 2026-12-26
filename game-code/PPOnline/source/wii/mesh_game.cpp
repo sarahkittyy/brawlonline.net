@@ -260,7 +260,7 @@ bool play(MeshGame& g,MeshRb& d,unsigned x,bool again,bool begun=false) {
     *a.rerun=again;
     d.sim=x; d.passing=true;
     a.soundsBegin(x);
-    if(again && x+1<d.cur) a.hideScene(true);
+    if(again && (x+1<d.cur || a.lessLag())) a.hideScene(true);
     const unsigned match=g.ports(),some=match&(match-1);
     if(some&(some-1)) for(unsigned p=0;p<4;++p) if(match>>p&1) g.port->gone[p]=d.gone[x&7]>>p&1;
     d.begun=d.rendered=tb();
@@ -383,6 +383,7 @@ bool MeshRb::top(MeshGame& g,unsigned game) {
             // made a frame look as long as a refresh, and depth() then guessed nothing for the rest of the match.
             const unsigned woke=woken(); unsigned wait=0;
             if(int(woke-rendered)>0 && int(t-woke)>0) wait=woke-rendered;
+            if(a.lessLag()) wait=t-rendered;   // rb_match.inc
             average(cpu,t-begun-wait);
         }
         *a.rerun=false;
@@ -469,7 +470,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             ++confirmed; known=true;
         }
         if(!known) {
-            const unsigned woke=woken(),into=(t-woke)%Field,need=cpu/2+snap+Field/8;
+            const unsigned woke=woken(),into=(t-woke)%Field,need=(a.lessLag()?cpu:cpu/2)+snap+Field/8;
             const bool late=into+need>=Field || t-newAt>=Field;
             // Startup inputs are neutral on the wire (see sample above). Avoid
             // taking speculative copies while the scene is still initializing.

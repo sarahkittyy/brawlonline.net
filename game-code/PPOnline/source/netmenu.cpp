@@ -37,6 +37,7 @@ extern "C" {
 
 namespace NetMenu {
 
+#ifdef WII_NATIVE
     // Brawl Online skips the original WFC session. Some menu and
     // teardown paths still touch its optional records. Keep the original
     // operations on live records. For absent records return "not set" or
@@ -112,6 +113,7 @@ namespace NetMenu {
             "mtctr 12\n\t"
             "bctr\n\t");
     }
+#endif
 
     // 0x8014B5F8 `li r6,0` before the DWC login call: load "logged in" (3) into r4 ...
     __attribute__((naked)) void setToLoggedIn()
@@ -214,7 +216,7 @@ namespace NetMenu {
     static const char* const ANYONE_TEXT[3] = {"UNRANKED", "RANKED", "2V2"};
     static int s_returnButton = -1;   // the button to highlight when the page opens again
 
-    static bool menuPtr(u32 p) { return p >= 0x80000000 && p < 0x93400000; }
+    static bool menuPtr(u32 p) { return p >= 0x80000000 && p < MEM2_END; }
 
     // ------------------------------------------------------------------------------------------
     // Create Room in Direct 1v1's pill (the same shape, size, icon circle and two-line label as
@@ -991,12 +993,14 @@ namespace NetMenu {
     void install(CoreApi* api)
     {
         api->syReplaceFunc(0x800B2404, reinterpret_cast<void*>(hkMuCreate), (void**)&s_origMuCreate);
+#ifdef WII_NATIVE
         api->sySimpleHook(0x801491E8, reinterpret_cast<void*>(storeWifiResult));
         api->sySimpleHook(0x80145BB8, reinterpret_cast<void*>(readWifiStatus));
         api->sySimpleHook(0x800CCEBC, reinterpret_cast<void*>(wifiFlag));
         api->sySimpleHook(0x8014BF68, reinterpret_cast<void*>(updateWifiRecord));
         api->sySimpleHook(0x800CF748, reinterpret_cast<void*>(storeWifiState));
         api->sySimpleHook(0x800CD284, reinterpret_cast<void*>(storeWifiFlag));
+#endif
         api->sySimpleHook(0x8014B5F8, reinterpret_cast<void*>(setToLoggedIn));
         api->sySimpleHook(0x8014B5FC, reinterpret_cast<void*>(setToLoggedIn2));
         api->sySimpleHook(0x80033b48, reinterpret_cast<void*>(disableMiiRender));

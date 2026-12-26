@@ -1,7 +1,7 @@
 #pragma once
 // Savestates of the running match for rollback (source/wii/rb_mem.cpp).
 //
-// The state is Sarahkittyy's region set gp-v29 (heaps by name, the modules' data, DOL globals). While
+// The state is the desktop's region set gp-v29 (heaps by name, the modules' data, DOL globals). While
 // active, MEM1 and MEM2 are mapped page by page instead of by BAT. A page of the set that has not been
 // written since the last snapshot is read only: its first store traps, the trap keeps the page's 4 KB
 // as they were and lets the store go on. Restoring copies those pages back.

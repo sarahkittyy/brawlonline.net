@@ -14,10 +14,8 @@
 //                          fullwidth form or a lookalike it has (Text::fallbackChar)
 #ifdef WII_NATIVE
 #include "wii/menu.h"
-#ifdef WII_PLAYER
+#ifdef WII_LOCAL
 namespace wii {
-void diagnosticTick(unsigned);
-bool reportsEnabled();
 void captureException(unsigned,void*,unsigned,unsigned);
 extern void (*originalException)(unsigned,void*,unsigned,unsigned);
 }
@@ -250,7 +248,6 @@ namespace Online {
         wii::stagingTick(ms);
 #else
 #ifdef WII_PLAYER
-        wii::diagnosticTick(ms);
         wii::gca::tick();
         if(Online::inScene("muMenuMain")) wii::roomsCode::load();
         wii::playerTick(ms);
@@ -526,14 +523,10 @@ namespace Online {
 #endif
 #if defined(WII_NATIVE) && defined(WII_PLAYER)
         wii::installUnpack(api);
-        if(
 #ifdef WII_LOCAL
-           (wii::reportsEnabled() || true)
-#else
-           wii::reportsEnabled()
-#endif
-           && *(volatile u32*)0x801d8a44==0x9421ffd0)
+        if(*(volatile u32*)0x801d8a44==0x9421ffd0)
             api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::captureException),(void**)&wii::originalException);
+#endif
 #endif
         PPOM::g_block.debug.cfg = PPOM::CFG_TEXT | PPOM::CFG_WIFI_HOOKS | PPOM::CFG_LOG;
         PPOM::g_block.local.lockTeam = PPOM::TEAM_NONE;   // no team picked (the CSS has no team control yet)

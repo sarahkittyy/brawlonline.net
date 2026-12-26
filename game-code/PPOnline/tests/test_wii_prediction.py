@@ -1,4 +1,4 @@
-"""Run the same stream against the native predictor and Sarah's real InputBuffer."""
+"""Run the same stream against the native predictor and the desktop's real InputBuffer."""
 from pathlib import Path
 import tempfile
 import subprocess

@@ -118,7 +118,7 @@ by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, musi
   a DLL run on Windows with `toolchains/`, those with g++ in Linux or WSL.
 - `harness/tests/test_wii_online.py`: needs a Dolphin started with `PPR_PLAIN_WII=1` for the console's side: our own
   hooks into Brawl off, and page protection on (`HLE.cpp`, `MMU.cpp`). `PPHARNESS_WII_WAITING=1` plays a console
-  without rollback, `PPHARNESS_WII_BURN_MS` a slower one.
+  without rollback, `PPHARNESS_WII_BURN_MS` a slower one, `PPHARNESS_WII_LINK=bad_wifi` over a bad connection (netsim).
 - `python tools/wii/lag_codes.py`: the codes in the app, the tool and the website are the same.
 
 Dolphin's CPU and GPU aren't timed like a Wii's: how deep a rollback a console really affords, and the lag on a CRT, can

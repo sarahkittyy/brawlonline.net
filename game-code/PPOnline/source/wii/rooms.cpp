@@ -1,3 +1,4 @@
+#include "wii/build_info.h"
 #include "wii/rooms.h"
 #include "wii/mm.h"
 namespace wii {
@@ -172,7 +173,7 @@ bool readView(const Json& o,RoomView64& v,const char*& why) {
 unsigned writeHello(const Identity& id,char* out,unsigned cap) {
     JsonOut o(out,cap);
     o.open('{').key("type").text("hello").key("user").open('{').key("uid").text(id.uid).key("playKey").text(id.playKey).close('}');
-    o.key("platform").text("wii").key("engine").text("wii-native").key("netcode").num(2);
+    o.key("platform").text("wii").key("engine").text("wii-native").key("netcode").num(WII_NETCODE);
     o.key("appVersion").text(id.version).key("engineVersion").text(id.engineVersion).key("game").text(id.game);
     if(id.chatKey) o.key("chatKey").text(id.chatKey);
     // No "pairRoom": a Wii does not play a 2v2 party's pair room (a second socket and a second match beside the search's),

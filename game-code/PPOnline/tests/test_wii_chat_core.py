@@ -1,10 +1,10 @@
-"""Chat's protocol (source/wii/chat_core.cpp) against the PC client's own Chat.cpp, ChatText.cpp and ChatCrypto.cpp (read with `git show`):
+"""Chat's protocol (source/wii/chat_core.cpp) against the PC client's own Chat.cpp, ChatText.cpp and ChatCrypto.cpp:
 the same player on both, one against the other, and junk. Address and undefined-behaviour checks. Needs WSL's g++.
 test_wii_chat_core.py [SCALE [SEED]]: scale 1 is the ordinary length, SEED moves all eight seeds."""
 import os,re,subprocess,sys,tempfile
 from pathlib import Path
-here=Path(__file__).resolve().parent; root=here.parent; REPO=os.environ.get("BO_UPSTREAM","C:/BrawlLab/native"); scale=float(sys.argv[1]) if len(sys.argv)>1 else 1; seed=int(sys.argv[2]) if len(sys.argv)>2 else 0
-show=lambda p: subprocess.run(["git","-C",REPO,"show","origin/main:"+p],check=True,capture_output=True).stdout
+here=Path(__file__).resolve().parent; root=here.parent; REPO=Path(__file__).resolve().parents[3]; scale=float(sys.argv[1]) if len(sys.argv)>1 else 1; seed=int(sys.argv[2]) if len(sys.argv)>2 else 0
+show=lambda p: (REPO/p).read_bytes()
 w=lambda p: re.sub(r"^([A-Za-z]):",lambda m:"/mnt/"+m[1].lower(),str(p).replace("\\","/"))
 SHIMS={
 "Common/CommonTypes.h":"#include <cstdint>\n#include <cstddef>\nusing u8=uint8_t; using u16=uint16_t; using u32=uint32_t; using u64=uint64_t; using s32=int32_t;\n",

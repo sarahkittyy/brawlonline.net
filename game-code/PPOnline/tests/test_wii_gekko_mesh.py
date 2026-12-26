@@ -1,11 +1,11 @@
-"""The Wii's input exchange for 3 and 4 players against the PC client's own GekkoNet (Sarah's copy at the release, 41240e3622081c7bf3190ba360336395034ffae8), as in
-GameplaySession.cpp. Needs g++ (msys64/mingw64) and C:/BrawlLab/native."""
-import concurrent.futures,os,pathlib,subprocess,sys,tarfile,tempfile,io
-P=pathlib.Path; ROOT=P(__file__).resolve().parents[1]; GXX=P("C:/msys64/mingw64/bin/g++.exe")
+"""The Wii's input exchange for 3 and 4 players against the PC client's own GekkoNet (this repository's), as in
+GameplaySession.cpp. Needs g++ (on Windows msys64's mingw64)."""
+import concurrent.futures,os,pathlib,shutil,subprocess,sys,tempfile
+P=pathlib.Path; ROOT=P(__file__).resolve().parents[1]; GXX=P("C:/msys64/mingw64/bin/g++.exe") if os.name=="nt" else P("/usr/bin/g++")
 os.environ["PATH"]=str(GXX.parent)+os.pathsep+os.environ["PATH"]
 sub="dolphin/Source/Core/Core/Brawlback/include/gekkonet/GekkoLib"
 with tempfile.TemporaryDirectory(prefix="gekko-mesh-") as tmp:
-    tmp=P(tmp); tarfile.open(fileobj=io.BytesIO(subprocess.run(["git","-C","C:/BrawlLab/native","archive","41240e3622081c7bf3190ba360336395034ffae8",sub],check=True,capture_output=True).stdout)).extractall(tmp,filter="data")
+    tmp=P(tmp); shutil.copytree(ROOT.parents[1]/sub,tmp/sub)
     lib=tmp/sub; log=tmp/"Common/Logging/Log.h"; log.parent.mkdir(parents=True); log.write_text("#define INFO_LOG_FMT(...)\n#define WARN_LOG_FMT(...)\n")
     # The library's clock is ours: a match takes as long as it needs, and the same seed plays the same match.
     clock=tmp/"clock.h"; clock.write_text("#pragma once\n#include <chrono>\nextern long long virtualMs;\nnamespace std { namespace chrono { struct VirtualClock { using duration=milliseconds; using rep=duration::rep; using period=duration::period; using time_point=std::chrono::time_point<VirtualClock>; static time_point now() { return time_point(milliseconds(virtualMs)); } }; } }\n#define steady_clock VirtualClock\n")
@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix="gekko-mesh-") as tmp:
     exe=tmp/"mesh.exe"; subprocess.run([GXX,"-static",*map(str,objs),"-o",str(exe)],check=True)
     # Every match is decided by its seed, so they are shared out: 126 a round, 4 processes at idle priority.
     rounds=sys.argv[1] if len(sys.argv)>1 else "20"; N=4
-    runs=[subprocess.Popen([exe,rounds,str(i),str(N)],stdout=open(tmp/f"out{i}.txt","w"),creationflags=0x40) for i in range(N)]; bad=0
+    runs=[subprocess.Popen([exe,rounds,str(i),str(N)],stdout=open(tmp/f"out{i}.txt","w"),creationflags=0x40 if os.name=="nt" else 0) for i in range(N)]; bad=0
     try:
         for i,r in enumerate(runs):
             bad|=r.wait(timeout=900)

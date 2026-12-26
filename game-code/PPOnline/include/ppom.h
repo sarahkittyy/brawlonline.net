@@ -31,7 +31,11 @@
 
 namespace PPOM {
 
+#ifdef WII_LOCAL
+    const u32 MAGIC = 0x50504F57; // "PPOW": the test's "Wii" is our Dolphin, whose GameBridge must not answer it
+#else
     const u32 MAGIC = 0x50504F4D; // "PPOM"
+#endif
     // 4: 3-4 player matches (docs/nplayer/setup.md): each player's team, the stage pickers, the
     // elimination order, the per-port "gone" flags and the teams switch in SESSION (0x220), the
     // lock-in's team in LOCAL.

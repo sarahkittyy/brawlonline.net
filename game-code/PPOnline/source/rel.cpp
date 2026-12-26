@@ -63,14 +63,17 @@ namespace RelStubs {
         const u32* t = (const u32*)thunk;
         if (t[0] != (0x3D800000 | (replacement >> 16)) || t[1] != (0x618C0000 | (replacement & 0xFFFF)))
             return;
+#ifdef WII_NATIVE
         if (bl[1] == LWZ_R0_8 && bl[3] == LWZ_R0_94) {
             bl[1] = LWZ_R0_94;
             bl[3] = LWZ_R0_8;
         }
-#ifdef WII_NATIVE
         publishCode(stub, 13 * 4);
         publishCode(target, 4);
 #else
+        if (bl[1] != LWZ_R0_8 || bl[3] != LWZ_R0_94) return;   // v3.2.0's order already
+        bl[1] = LWZ_R0_94;
+        bl[3] = LWZ_R0_8;
         DCFlushRange(bl, 16);
         ICInvalidateRange(bl, 16);
 #endif
@@ -81,10 +84,10 @@ namespace RelStubs {
         gfModuleHeader* header = info->m_module->header;
         const u32 text = header->getTextSectionAddr();
         for (int i = 0; i < s_count; i++) {
+#ifdef WII_NATIVE
             const Hook& h = s_hooks[i];
             if (h.moduleId != (int)header->id) continue;
             const u32 target = text + h.offset;
-#ifdef WII_NATIVE
             // The original is a two-word trampoline for replacements.
             // Simple hooks have only the single branch in the hook record.
             if (!h.replacement) {
@@ -95,8 +98,10 @@ namespace RelStubs {
                 publishCode(target, 4);
                 continue;
             }
-#endif
             fix(target, h.replacement);
+#else
+            if (s_hooks[i].moduleId == (int)header->id) fix(text + s_hooks[i].offset, s_hooks[i].replacement);
+#endif
         }
     }
 

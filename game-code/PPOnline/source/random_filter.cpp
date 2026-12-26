@@ -40,7 +40,7 @@ namespace RandomFilter {
     static u8 s_lookLeft[4];   // frames it still is after that
     static int s_lookPort = 0;   // the last port that asked: one filter is shown at a time
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     static u8* padSystem()
     {

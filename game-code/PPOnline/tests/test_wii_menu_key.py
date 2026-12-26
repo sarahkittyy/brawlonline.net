@@ -1,4 +1,4 @@
-"""Differential test against Sarahkittyy's P+ Code Menu reader."""
+"""Differential test against the desktop's P+ Code Menu reader."""
 from pathlib import Path
 import subprocess
 import tempfile

@@ -6,7 +6,7 @@ namespace wii {
 struct Link {
     using Byte=unsigned char;
     struct Pad { Byte data[64]; };
-    // Match Sarahkittyy's PeerData::SanitizePad on big-endian guest bytes.
+    // Match the desktop's PeerData::SanitizePad on big-endian guest bytes.
     static void sanitize(Pad& pad) {
         Byte* p=pad.data;
         if(p[60] || p[61] || p[62] || p[63]>3) p[60]=p[61]=p[62]=p[63]=0;

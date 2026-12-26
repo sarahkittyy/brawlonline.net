@@ -1,3 +1,4 @@
+#include "wii/build_info.h"
 #include "wii/mm.h"
 
 namespace wii {
@@ -110,7 +111,7 @@ unsigned encode(char* out, unsigned capacity, const Identity& id, Request kind,
         }
         w.raw(R"(},"ipAddressLan":)"); w.quote(lan);
     }
-    w.raw(R"(,"platform":"wii","engine":"wii-native","netcode":2,"appVersion":)");
+    w.raw(R"(,"platform":"wii","engine":"wii-native","netcode":)" WII_NETCODE_TEXT R"(,"appVersion":)");
     w.quote(id.version);
     w.raw(R"(,"engineVersion":)"); w.quote(id.engineVersion);
     w.raw(R"(,"game":)"); w.quote(id.game);

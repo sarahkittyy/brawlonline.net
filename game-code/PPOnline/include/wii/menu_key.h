@@ -1,5 +1,5 @@
 #pragma once
-// P+ Code Menu key, following Sarahkittyy's CodeMenuValueLines and
+// P+ Code Menu key, following the desktop's CodeMenuValueLines and
 // AppendCodeMenuValues. The 64 KiB guest range is read only.
 namespace wii {
 struct MenuKey {

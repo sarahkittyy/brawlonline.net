@@ -60,7 +60,7 @@ namespace wii { void observeStocks(unsigned,int); bool trialRunning(); bool trac
 #endif
 namespace OnlineMatch {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     static u8* gameGlobal()
     {

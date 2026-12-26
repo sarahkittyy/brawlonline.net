@@ -4,7 +4,7 @@
 // An nw4r font's character map, for the files that read one (labels.cpp;
 // source/variant/other_fonts.cpp). Local to each file that includes it, as their other helpers.
 namespace FontCmap {
-    static inline bool ptr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static inline bool ptr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // A CMAP chain's glyph for `code`, -1 if no block maps it (a direct table's 0xFFFF, "none",
     // goes on to the next block).

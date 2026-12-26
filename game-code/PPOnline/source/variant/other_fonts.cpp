@@ -7,7 +7,7 @@
 #include "other_fonts.h"
 
 namespace OtherFonts {
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // Whether a font (an nw4r ResFont: +0x10 its RFNT file) has a glyph of its own for `code` (not
     // its stand-in for a missing one): P+'s keypad font has the full-width '＃' and no ASCII '#',

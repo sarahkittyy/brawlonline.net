@@ -39,7 +39,7 @@ namespace RedFlash {
     static const u32 GAME_GLOBAL = 0x805A00E0, MODE_MELEE = 0x08, PLAYERS = 0x98, PLAYER_SIZE = 0x5C;
     static const u8 PLAYER_HUMAN = 0;
 
-    static bool isRam(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isRam(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     static bool isHuman(int playerNo)
     {

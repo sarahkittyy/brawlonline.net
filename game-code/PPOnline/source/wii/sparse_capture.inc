@@ -50,7 +50,7 @@ struct MatchCapture {
             if(first) tracked[i]={a,n};
             else if(tracked[i].address!=a || tracked[i].bytes!=n) return false;
         }
-        // Sarahkittyy's ReadModuleSections, restricted to the verified
+        // The desktop's ReadModuleSections, restricted to the verified
         // sora_melee BSS of this fixture.
         U m=*(volatile U*)0x800030c8;
         for(U i=0;i<64 && validRange(m,0x34);++i) {

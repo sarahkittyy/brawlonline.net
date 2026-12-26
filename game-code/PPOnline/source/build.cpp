@@ -23,7 +23,7 @@
 
 namespace Build {
     // A pointer into the game's memory (MEM1 or MEM2).
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     static const u32 TO_SELCH = 0x800AF708;
     static const u32 TO_KIND = 0x800AF80C;

@@ -351,7 +351,7 @@ void submit(unsigned ms) {
 // ---- The sign-in screen (Api version 3): a Wii with no account pressed A on an online mode (netmenu.cpp
 // lockedOnlineButtons). The launcher's three ways (console/signin.h): with a phone or on this Wii start Brawl Online for
 // Wii on that sign-in screen, through the Wii Menu channel 00010001-BOWI with the request in MEM2 (wii/signin_boot.h);
-// from a PC is Link Wii.bat, as before. Up only on the main menu; everything of it is in this block.
+// from a PC is the launcher's Wii SD card. Up only on the main menu; everything of it is in this block.
 namespace {
 enum SignStep : unsigned char { SignClosed,SignChoosing,SignPc,SignStarting,SignNoChannel };
 SignStep signStep;
@@ -434,7 +434,7 @@ bool signinDraw() {
         centred("Online play needs your Brawl Online account.",y0+50,12,Grey);
         static const char* const title[2]={"On this Wii","From a PC"};
         static const char* const hint[2]={"Wii Remote, controller or USB keyboard",
-                                          "Run Link Wii.bat with your USB or SD connected"};
+                                          "In the launcher: Skins, then Wii SD card"};
         for(unsigned i=0;i<2;++i) {
             const float y=y0+74+float(i)*48;
             const bool on=signRow==i;
@@ -446,7 +446,7 @@ bool signinDraw() {
         centred("A  Select        B  Back",y1-24,12,Grey);
     } else if(signStep==SignPc) {
         centred("Sign in to Brawl Online on PC first.",y0+92,14,White);
-        centred("Run Link Wii.bat with your USB or SD connected.",y0+122,13,Grey);
+        centred("In the launcher: Skins, then Wii SD card.",y0+122,13,Grey);
         centred("B  Back",y1-24,12,Grey);
     } else if(signStep==SignStarting) {
         centred("Opening Brawl Online for Wii...",y0+104,15,White);

@@ -1,7 +1,7 @@
 #pragma once
 
 namespace wii {
-// Sarahkittyy's GameplaySession.cpp AgreedSubstage / PinSubstage.
+// The desktop's GameplaySession.cpp AgreedSubstage / PinSubstage.
 // Table begins 0x80 bytes before STEX. Preserve a world already loaded
 // so the barrier can detect a mismatch instead of relabeling its file.
 inline bool pinSubstage(volatile unsigned char* table, unsigned char* init,

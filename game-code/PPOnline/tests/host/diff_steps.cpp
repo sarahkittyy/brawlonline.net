@@ -1,4 +1,4 @@
-// Random sets, steps, presses, teams and endings through Sarah's SetFormat.cpp / GameSetup.cpp and through ours.
+// Random sets, steps, presses, teams and endings through the desktop's SetFormat.cpp / GameSetup.cpp and through ours.
 #include <cstdio>
 #include <cstring>
 #include <random>

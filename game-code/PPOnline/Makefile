@@ -56,8 +56,16 @@ CCFLAGS		:= -target powerpc-gekko-ibm-kuribo-eabi -fuse-ld=lld \
 # No -mlongcall (until 2026-11-03): calls inside the plugin are plain `bl`, the game's functions
 # called by name go through source/dol_calls.cpp's stubs (about 18 KB less).
 CXXFLAGS	:= $(CCFLAGS)
+# The end of the MEM2 a pointer may be in (Online::isPtr and the like). On a Wii IOS has what is above, and reading it
+# there stops the console; in Dolphin and the recomp the plugin itself is there (PPOnlineLoader pluginHeap).
+CXXFLAGS += -DMEM2_END=$(if $(filter 1,$(WII_NATIVE)),0x93400000,0x94000000)
+# A Wii that plays against the servers of this PC (harness/tests/test_wii_online.py); never a release.
+ifeq ($(WII_LOCAL),1)
+CXXFLAGS += -DWII_LOCAL=1
+endif
 ifeq ($(WII_NATIVE),1)
-dol_calls.o online.o online_menu.o online_match.o match_hud.o room_css.o rel.o room_bar.o sss_portraits.o: CXXFLAGS += -DWII_NATIVE=1
+include $(TOPDIR)/PPOnlineWii.mk
+dol_calls.o online.o online_menu.o online_match.o match_hud.o room_css.o rel.o room_bar.o sss_portraits.o netmenu.o: CXXFLAGS += -DWII_NATIVE=1
 # Memory first on a console: the room bar was built without optimization (24 KB).
 room_bar.o: CXXFLAGS += -Oz -fno-builtin-memcmp -fno-builtin-bcmp
 # The rest that was still -O0 (2026-12-20): none of it is hot.

@@ -53,6 +53,7 @@ static void logMatch() {
 }
 // Every way out of a match comes here. Safe at any time on the main thread.
 void rollbackClose() {
+    if(rb::match.cpu) replayFits=InputDelay::affords(fieldTicks,rb::match.cpu,rb::match.again,rb::match.snapshot,rb::match.restore);
     if(roomsCode::meshRbOn()) roomsCode::api->meshRbClose();
     logMatch();
     if(!drive.on) { rb::unload(); return; }
@@ -129,10 +130,13 @@ static bool rollbackPlay(unsigned f,bool again) {
     d.sim=f; d.guessing=guess; d.passing=true;
     rb::api->soundsBegin(f);
     // Of the frames played again only the last one's picture is ever shown.
-    if(again && f+1<d.cur) rb::api->hideScene(true);
+    // With the less-lag codes not even that: a new frame's picture is its own.
+    if(again && (f+1<d.cur || rb::api->lessLag())) rb::api->hideScene(true);
     rollbackPads(f);
     d.begun=d.rendered=ticks();
-    //@burn
+#ifdef WII_LOCAL
+    for(unsigned at=ticks();ticks()-at<rb::match.burn;) {} // a slower console (rb_stats.h)
+#endif
     return true;
 }
 // The frame f again: the opponent's real input as far as it is known, the newest guess beyond.
@@ -232,6 +236,8 @@ static bool rollbackTop(unsigned game,unsigned port) {
             // Not the wait for the screen in the middle of the pass (fn_80023AE4 keeps its end time).
             unsigned woke=*(volatile unsigned*)0x805b5094,wait=0;
             if(int(woke-d.rendered)>0 && int(t-woke)>0) wait=woke-d.rendered;
+            // With the less-lag codes the screen is waited for at the frame's end, and then the pads: all after the mark.
+            if(rb::api->lessLag()) wait=t-d.rendered;
             average(m.cpu,t-d.begun-wait);
         }
         *rb::api->rerun=false;
@@ -336,7 +342,8 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
             // Time left before this pass must start to make the next refresh costs nothing to wait.
             unsigned woke=*(volatile unsigned*)0x805b5094;
             unsigned into=(t-woke)%fieldTicks;
-            unsigned need=m.cpu/2+m.snapshot+fieldTicks/8;
+            // With the less-lag codes the picture is ready at the pass's end, not in the middle.
+            unsigned need=(rb::api->lessLag()?m.cpu:m.cpu/2)+m.snapshot+fieldTicks/8;
             // After frames played again the refresh is past already: no waiting for the end of the next one too.
             bool late=into+need>=fieldTicks || t-d.newAt>=fieldTicks;
             if(f-stream.next>=m.limit || (!late && !m.force)) {

@@ -83,7 +83,7 @@ extern "C" {
 #endif
 namespace RoomBar {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     typedef u8* (*CreateFn)(void* modelRes, const char* name, int priority, void* texRes, int heap);
     typedef void (*NameFn)(u8* obj, const char* name);

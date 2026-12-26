@@ -47,7 +47,7 @@
 
 namespace StageSwitch {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // Every word `from` in a resource file becomes `to`: the TEX0 pointers a PAT0 resolved when
     // it was bound (the title's texture is set from one every frame, so a rebound model alone

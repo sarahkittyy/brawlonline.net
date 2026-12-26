@@ -271,7 +271,7 @@ namespace OnlineMenu {
     static const u32 SEL_CHAR_TEXT = 0x806828C4;
     static const u32 SEL_CHAR_TEXT_END = 0x806A07F0;
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // gfPadSystem (g_gfPadSystem 0x805A0040, BrawlHeaders gf_pad_system.h): gfPadStatus arrays
     // of 8 pads at +0x244 (debug = "sys", what getSysPadStatus returns), +0x444 (game), +0x644
@@ -6002,6 +6002,9 @@ namespace OnlineMenu {
             }
             return;
         }
+#ifndef WII_NATIVE   // (notes for a bug report's log, which a Wii has not)
+        watchHand();
+#endif
 #if defined(WII_STAGING) && defined(WII_TRAINING_TEST)
         // Private controller script. Drive the normal coin and search handlers
         // only on the idle or unlocked rematch grid for Direct and Unranked.
@@ -6044,11 +6047,16 @@ namespace OnlineMenu {
         }
         // 2v2: the group ended on the plain CSS: search again (once SESSION has the party's code
         // back), or back to the party's CSS (built again, as for a launcher join).
+#ifdef WII_NATIVE
         // When somebody leaves in-game, prepareCss can already have
         // rebuilt the party panels before the end notice is delivered.
         // Requeue from either layout. A return-only notice still needs
         // a reload solely when the party panels are absent.
-        if (s.mode == PPOM::MODE_TWOS && (!twosParty() || s.twosRequeue) && s.phase == PH_IDLE && !CodeEntry::active()) {
+        const bool twosBack = !twosParty() || s.twosRequeue;
+        if (s.mode == PPOM::MODE_TWOS && twosBack && s.phase == PH_IDLE && !CodeEntry::active()) {
+#else
+        if (s.mode == PPOM::MODE_TWOS && !twosParty() && s.phase == PH_IDLE && !CodeEntry::active()) {
+#endif
             const bool partyBack = !roomActive() || (PPOM::g_block.session.roomFlags & PPOM::RF_IN);
             if (s.twosRequeue && partyBack) {
                 startTwosSearch();
