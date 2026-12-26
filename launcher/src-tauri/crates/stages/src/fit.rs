@@ -6,7 +6,7 @@
 //! layout: its own collisions lie where the stock ones do.
 
 use crate::collision::{self, Binding, Collisions, Line};
-use crate::model::{mended, names_hold, Models};
+use crate::model::{mended, names_hold, scenes, Models};
 use crate::pac::{Archive, Entry, StageFile, MODEL, SCENE, TEXTURE};
 use ppo_skins::brres_edit;
 use serde::{Deserialize, Serialize};
@@ -30,11 +30,13 @@ pub struct Place {
     pub cast: Option<(i16, i16)>,
     /// The model files that go by now and then: it draws random numbers as their animations end.
     pub passing: &'static [i16],
+    /// It takes one of its scenes by the hour, and hangs without that one.
+    pub by_hour: bool,
 }
 
 impl From<usize> for Place {
     fn from(room: usize) -> Place {
-        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None, passing: &[] }
+        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None, passing: &[], by_hour: false }
     }
 }
 
@@ -77,6 +79,8 @@ struct Part {
     size: usize,
     built: usize,
     is_seen: bool,
+    /// The scenes in it.
+    scenes: Vec<String>,
     /// The textures that can be taken out of it, with the size of each.
     textures: Option<Vec<(String, usize)>>,
 }
@@ -88,7 +92,7 @@ pub struct Outline {
     seen: Vec<Seen>,
     /// The game would hang on one of its models.
     pub broken: bool,
-    /// Its collisions at rest.
+    /// Its collisions at rest. (`bound`: also for ground with points of its own, when its bone moves.)
     lines: Vec<Line>,
 }
 
@@ -111,14 +115,16 @@ impl Outline {
         let size = |e: &Entry| (0x20 + e.data.len()).next_multiple_of(0x20);
         // (One that stands for another takes no room of its own.)
         let textures = |e: &Entry| Some(e).filter(|e| e.kind == TEXTURE).and_then(|e| brres_edit::sizes(&stage.resolve(e)?.unpacked()?));
-        let part = |e: &Entry| Part { kind: e.kind, index: e.index, size: size(e), built: 0, is_seen: stage.resolve(e).is_some_and(|real| is_seen(e, real)), textures: textures(e) };
+        let scenes_of = |e: &Entry| Some(e).filter(|e| e.kind == SCENE).and_then(|e| Some(scenes(&stage.resolve(e)?.unpacked()?))).unwrap_or_default();
+        let part = |e: &Entry| Part { kind: e.kind, index: e.index, size: size(e), built: 0, is_seen: stage.resolve(e).is_some_and(|real| is_seen(e, real)), scenes: scenes_of(e), textures: textures(e) };
         let mut parts: Vec<Part> = stage.entries.iter().map(part).collect();
         let are_seen = || stage.entries.iter().enumerate().zip(&parts).filter(|(_, p)| p.is_seen).map(|(e, _)| e);
         let one = |(entry, e): (usize, &Entry)| Some(Seen { index: e.index, entry, models: Models::read(&stage.resolve(e)?.unpacked()?)? });
         let seen: Vec<Seen> = are_seen().filter_map(one).collect();
         let mut collisions = collision::read(stage);
-        let lines = collisions.at_rest(|b, p| seen.iter().find_map(|s| s.models.place(&b.model, &b.bone, p)));
+        let mut lines = collisions.at_rest(|b, p| seen.iter().find_map(|s| s.models.place(&b.model, &b.bone, p)));
         let moves = |b: &Binding| seen.iter().any(|s| s.models.has_bone(&b.model, &b.bone) && !s.models.stands(&b.model, &b.bone));
+        let loose = collisions.loose.clone();
         let (moving, still) = std::mem::take(&mut collisions.loose).into_iter().partition(moves);
         collisions.loose = still;
         let moving: Vec<Binding> = moving;
@@ -126,6 +132,9 @@ impl Outline {
             if !collisions.bound.contains(&b) {
                 collisions.bound.push(b);
             }
+        }
+        for l in &mut lines {
+            l.bound = l.bound.or_else(|| l.loose.and_then(|n| collisions.bound.iter().position(|b| *b == loose[n])));
         }
         let broken = are_seen().filter(|(_, e)| !e.data.is_empty()).any(|(_, e)| e.unpacked().is_none_or(|b| !names_hold(&b)));
         for p in parts.iter_mut().filter(|p| p.is_seen) {
@@ -246,6 +255,8 @@ pub struct Match {
     shown: Vec<i16>,
     /// What of the skin's model files goes that other way, and isn't seen: the bones.
     folded: Vec<(i16, Vec<String>)>,
+    /// The stock stage's scenes stay ([`Place::by_hour`]).
+    own_scenes: bool,
 }
 
 impl Match {
@@ -274,11 +285,6 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
         let theirs = stock.bound().find(|(s, _)| *s == b).filter(|of| same(*of));
         theirs.map_or_else(|| skin.seen.iter().find_map(|s| s.models.place(&b.model, &b.bone, p)), |(_, s)| s.models.place(&b.model, &b.bone, p))
     });
-    let distance = collision::distance(&own, &stock.lines, 200.0);
-    let mut findings = Vec::new();
-    if distance > NEAR {
-        findings.push(Finding::OtherLayout);
-    }
     // (Ground can hang on a bone the stock stage doesn't have, and lies where it is written. The skin's own would take it along.)
     let has = |s: &Seen, b: &Binding| s.models.has_bone(&b.model, &b.bone);
     let astray = stock.collisions.bound.iter().filter(|b| !stock.seen.iter().any(|s| has(s, b))).any(|b| skin.seen.iter().any(|s| s.models.draws && has(s, b) && !s.models.does_nothing(&b.model, &b.bone)));
@@ -302,7 +308,16 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
     }
     let nothing_there = |i: i16| !aside.contains(&i) && put(i).is_none_or(|own| !own.models.draws);
     let without = |(b, s): &(&Binding, &Seen)| nothing_there(s.index) && !s.models.stands(&b.model, &b.bone) && !skin.bound().any(|(o, own)| own.models.draws && skin.is_over(o, b, stock));
-    shown.extend(stock.bound().filter(without).map(|(_, s)| s.index));
+    let kept: Vec<(&Binding, &Seen)> = stock.bound().filter(without).collect();
+    shown.extend(kept.iter().map(|(_, s)| s.index));
+    // (Those are seen as the stock stage has them, so the skin needs no ground there: the clouds of Project+'s Yoshi's
+    // Island, which its R layout is without, and so the skins of that.)
+    let spare = |l: &Line| l.bound.is_some_and(|n| kept.iter().any(|(b, _)| **b == stock.collisions.bound[n]));
+    let distance = collision::distance(&own, &stock.lines, spare, 200.0);
+    let mut findings = Vec::new();
+    if distance > NEAR {
+        findings.push(Finding::OtherLayout);
+    }
     let folded_in = |s: &Seen| {
         let mut bones = if stock.moves(s.index) { Vec::new() } else { s.models.along(&swings) };
         bones.extend(hidden_bones.iter().filter(|(i, _)| *i == s.index).map(|(_, b)| b.clone()));
@@ -332,7 +347,9 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
             }
         }
     }
-    let mut out = Match { distance, findings, moved, aside, slim: place.blind, waits_for: place.waits_for, out, shown, folded };
+    let scenes_of = |o: &Outline| o.parts.iter().filter(|p| p.kind == SCENE).map(|p| p.scenes.clone()).collect::<Vec<_>>();
+    let own_scenes = place.by_hour && scenes_of(skin) != scenes_of(stock);
+    let mut out = Match { distance, findings, moved, aside, slim: place.blind, waits_for: place.waits_for, out, shown, folded, own_scenes };
     if out.fits() && (size(skin, stock, &out) > place.room || built(skin, stock, &out) > place.shown) {
         out.findings.push(Finding::TooLarge);
     }
@@ -374,7 +391,7 @@ fn of_stock(p: &Part, skin: &Outline, stock: &Outline, by: &Match) -> Taken {
         let after = skin.parts.iter().filter(|p| p.kind == TEXTURE).map(|p| p.index + 1).max().unwrap_or(0);
         return if kept(p, skin, stock, by).is_some_and(|size| size > 0) { Taken::At(after + p.index) } else { Taken::No };
     }
-    if p.kind == SCENE && has_scene() {
+    if p.kind == SCENE && has_scene() && !by.own_scenes {
         return Taken::No;
     }
     Taken::At(p.index)
@@ -404,7 +421,7 @@ fn kept(p: &Part, skin: &Outline, stock: &Outline, by: &Match) -> Option<usize> 
 /// What is taken of the skin's entry `p`: its models, where the stage shows them, its textures and scenes.
 fn of_skin(p: &Part, skin: &Outline, stock: &Outline, by: &Match) -> Taken {
     if !p.is_seen {
-        return if matches!(p.kind, TEXTURE | SCENE) { Taken::At(p.index) } else { Taken::No };
+        return if p.kind == TEXTURE || (p.kind == SCENE && !by.own_scenes) { Taken::At(p.index) } else { Taken::No };
     }
     let Some(own) = skin.at(p.index).filter(|_| !by.out.contains(&p.index)) else { return Taken::No };
     if let Some((_, to)) = by.moved.iter().find(|(from, _)| *from == p.index) {
@@ -513,7 +530,7 @@ pub fn fitted(skin: &Read, stock: &Read, by: &Match) -> (Vec<u8>, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::made_up::{collisions, entry, keyed, swinging, textured, loose, misnamed, model, moving, simple, stage, twin, DRAW_LIST, forest, with_faces};
+    use crate::made_up::{collisions, entry, keyed, swinging, textured, loose, misnamed, model, moving, simple, stage, twin, DRAW_LIST, forest, scenes_file, with_faces};
     use crate::pac::MISC;
 
     fn read(entries: Vec<Entry>) -> Read {
@@ -776,6 +793,70 @@ mod tests {
         assert_eq!(findings(loose("Mine", going(500)), loose("Stock", going(600))), [Finding::OtherMoves]);
         assert_eq!(findings(loose("Mine", going(600)), loose("Stock", still())), [Finding::OtherMoves]);
         assert_eq!(findings(loose("Mine", still()), loose("Stock", still())), []);
+    }
+
+    #[test]
+    fn a_stage_that_takes_its_scene_by_the_hour_keeps_its_own() {
+        let with = |looks: &str, scenes: &[&str]| {
+            let mut s = simple(60.0, 20.0, 2, looks);
+            s[6].data = scenes_file(looks, scenes).into();
+            s
+        };
+        let on = |by_hour: bool, skin: Vec<Entry>| {
+            let (skin, stock) = (read(skin), read(with("Stock", &["Asa", "Yoru"])));
+            let m = compare(&skin.outline, &stock.outline, Place { by_hour, ..MAX_STAGE.into() });
+            StageFile::read(&fitted(&skin, &stock, &m).0).unwrap().stage.entries.iter().filter(|e| e.kind == SCENE).map(|e| e.data.clone()).collect::<Vec<_>>()
+        };
+        let (one, same) = (with("Mine", &["Rain"]), with("Mine", &["Asa", "Yoru"]));
+        assert_eq!(on(false, one.clone()), [one[6].data.clone()]);
+        assert_eq!(on(true, one), [with("Stock", &["Asa", "Yoru"])[6].data.clone()]);
+        assert_eq!(on(true, same.clone()), [same[6].data.clone()]);
+    }
+
+    #[test]
+    fn a_wall_can_be_further_off_than_a_floor() {
+        let with = |looks: &str, floor: f32, wall: f32| {
+            let mut s = simple(60.0, 20.0, 2, looks);
+            // (The platform's object is made a wall that stands by itself.)
+            let mut ground = collisions(60.0, Some(("StgPlat", "PlatM")));
+            let last = ground.len() - 0x6C;
+            ground[last + 0x2C..last + 0x6C].fill(0);
+            ground[0x28 + 4 * 8 + 16 + 0x0D] = 2;
+            for (at, v) in [(0x28 + 4, floor), (0x28 + 12, floor), (0x28 + 20, wall), (0x28 + 28, wall)] {
+                ground[at..at + 4].copy_from_slice(&v.to_be_bytes());
+            }
+            s[0].data = ground.into();
+            s
+        };
+        assert_eq!(findings(with("Mine", 0.0, -23.2), with("Stock", 0.0, -20.0)), []);
+        assert_eq!(findings(with("Mine", 0.0, -25.0), with("Stock", 0.0, -20.0)), [Finding::OtherLayout]);
+        assert_eq!(findings(with("Mine", 3.2, -20.0), with("Stock", 0.0, -20.0)), [Finding::OtherLayout]);
+    }
+
+    #[test]
+    fn a_skin_without_the_stock_stages_clouds_shows_the_stock_ones() {
+        let clouds = |data: Vec<u8>| {
+            let mut s = simple(60.0, 20.0, 80, "Stock");
+            let mut ground = collisions(60.0, Some(("StgPlat", "PlatM")));
+            let last = ground.len() - 0x6C;
+            ground[last + 0x11] = 2;
+            // (Its points are the stage's.)
+            for at in [0x28 + 20, 0x28 + 28] {
+                ground[at..at + 4].copy_from_slice(&20f32.to_be_bytes());
+            }
+            s[0].data = ground.into();
+            s[3].data = data.into();
+            s
+        };
+        let going = || moving("StgPlat", "PlatM", (0.0, 20.0), 600);
+        let mut skin = simple(60.0, 20.0, 80, "Mine");
+        skin[0].data = collisions(60.0, None).into();
+        skin.remove(3);
+        assert_eq!(data(&made(skin.clone(), clouds(going())), MODEL, 80), going().into());
+        // Not ground that stands still, nor one that the skin has something else for.
+        assert_eq!(findings(skin.clone(), clouds(model("StgPlat", "PlatM", (0.0, 20.0), true))), [Finding::OtherLayout]);
+        skin.push(entry(MODEL, 80, model("StgMore", "TopN", (0.0, 0.0), true)));
+        assert!(findings(skin, clouds(going())).contains(&Finding::OtherLayout));
     }
 
     #[test]

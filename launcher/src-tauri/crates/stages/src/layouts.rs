@@ -54,6 +54,8 @@ struct Code {
     waits_for: Option<i16>,
     cast: Option<(i16, i16)>,
     passing: &'static [i16],
+    /// Of a layout with a file for each time of day, it takes a scene by the hour.
+    by_hour: bool,
     /// What the file has to have: the game hangs without it.
     needs: &'static [(i16, i16)],
 }
@@ -63,17 +65,17 @@ const PASSING: [i16; 5] = [6, 11, 12, 15, 16];
 
 const CODES: [Code; 8] = [
     // The wind is Whispy's.
-    Code { module: "st_dreamland64", waits_for: Some(2), cast: None, passing: &[], needs: &[(MISC, 20)] },
-    Code { module: "st_dxgreens", waits_for: Some(2), cast: None, passing: &[], needs: &[] },
-    Code { module: "st_ridley_stage", waits_for: Some(2), cast: None, passing: &[], needs: &[] },
-    Code { module: "st_bobomb", waits_for: Some(2), cast: None, passing: &[], needs: &[] },
+    Code { module: "st_dreamland64", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[(MISC, 20)] },
+    Code { module: "st_dxgreens", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[] },
+    Code { module: "st_ridley_stage", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[] },
+    Code { module: "st_bobomb", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[] },
     // Its platforms, and what the water mirrors.
-    Code { module: "st_dxfountain", waits_for: None, cast: None, passing: &[], needs: &[(MODEL, 81), (MODEL, 180)] },
+    Code { module: "st_dxfountain", waits_for: None, cast: None, passing: &[], by_hour: false, needs: &[(MODEL, 81), (MODEL, 180)] },
     // Its villagers, and what goes by.
-    Code { module: "st_smashville", waits_for: None, cast: Some((31, 67)), passing: &PASSING, needs: &[] },
-    Code { module: "st_village", waits_for: None, cast: Some((31, 67)), passing: &PASSING, needs: &[] },
+    Code { module: "st_smashville", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, needs: &[] },
+    Code { module: "st_village", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, needs: &[] },
     // Who runs by, and the way they take.
-    Code { module: "st_greenhill", waits_for: None, cast: Some((10, 13)), passing: &[], needs: &[] },
+    Code { module: "st_greenhill", waits_for: None, cast: Some((10, 13)), passing: &[], by_hour: false, needs: &[] },
 ];
 
 fn code(module: &str) -> Option<&'static Code> {
@@ -127,7 +129,7 @@ fn shown(module: &str) -> usize {
 
 fn place(module: &str, param: &[u8]) -> Place {
     let own = code(module);
-    Place { room: room(param), shown: shown(module), waits_for: own.and_then(|c| c.waits_for), cast: own.and_then(|c| c.cast), passing: own.map_or(&[], |c| c.passing), blind: BLIND.iter().any(|m| module.to_lowercase().starts_with(m)) }
+    Place { room: room(param), shown: shown(module), waits_for: own.and_then(|c| c.waits_for), cast: own.and_then(|c| c.cast), passing: own.map_or(&[], |c| c.passing), blind: BLIND.iter().any(|m| module.to_lowercase().starts_with(m)), by_hour: false }
 }
 
 /// Whether the code `module` can take `file` in the place of its own.
@@ -240,6 +242,12 @@ pub fn read(vol: &Fat32Volume, root: &str) -> Result<Vec<Layout>, String> {
             let proven = known.is_some() || root == PPLUS_ROOT;
             out.push(Layout { code, proven, id, stage, keys: keys.into_iter().collect(), name, files: of, size: sizes.iter().sum(), place, module, param: bytes.clone(), base_param: format!("{root}/stage/stageinfo/{base}.param") });
         }
+    }
+    // (Smashville with a file for each time of day: played at 2:00 and 13:00 with one scene, it never got into the match. Its
+    // other layouts, of one file, do at any hour.)
+    let timed: std::collections::BTreeSet<String> = out.iter().filter(|l| l.files.len() > 1).flat_map(|l| l.files.clone()).collect();
+    for l in &mut out {
+        l.place.by_hour = code(&l.module).is_some_and(|c| c.by_hour) && l.files.iter().any(|f| timed.contains(f));
     }
     Ok(out)
 }

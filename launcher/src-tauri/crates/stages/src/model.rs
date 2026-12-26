@@ -45,6 +45,12 @@ fn group(b: &[u8], at: usize) -> Option<Vec<(String, usize)>> {
         .collect()
 }
 
+/// The scenes (lights, fog) in the BRRES `b`, in their order.
+pub fn scenes(b: &[u8]) -> Vec<String> {
+    let of = || group(b, group(b, usize::from(u16_at(b, 0x0C)?) + 8)?.into_iter().find(|(name, _)| name == "AnmScn(NW4R)")?.1);
+    of().unwrap_or_default().into_iter().map(|(name, _)| name).collect()
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct Bone {
     parent: Option<String>,

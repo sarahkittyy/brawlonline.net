@@ -7,7 +7,7 @@ use ppo_skins::import::ArchiveFile;
 use serde::{Deserialize, Serialize};
 
 /// Bumped when the checks change: skins checked under older rules are checked again, and so are the published lists.
-pub const CHECK_RULES: u32 = 2;
+pub const CHECK_RULES: u32 = 3;
 
 /// The largest file of a mod that is downloaded or imported, and all a mod's stages may be, unpacked.
 pub const MAX_DOWNLOAD: u64 = 192 << 20;
@@ -121,6 +121,15 @@ pub fn named_layout<'a>(stock: &'a Stock, name: &str) -> Option<&'a Layout> {
     stock.layouts.iter().filter(|l| l.keys.iter().any(String::is_empty)).filter(|l| alike(&l.id, name) == l.id.len()).max_by_key(|l| l.id.len())
 }
 
+/// The time of day a file of Brawl's or Project M's is for ("STGVILLAGE_01.pac"), where the stage has a layout for each.
+pub fn time_of_day<'a>(stock: &'a Stock, path: &str) -> Option<&'a Layout> {
+    let name = stage_name(path)?;
+    let (old, time) = name.split_at_checked(name.len().checked_sub(3)?)?;
+    let (_, id) = OLD_NAMES.iter().find(|(n, _)| *n == old)?;
+    let of = |l: &&Layout| l.stage == *id && l.keys.is_empty() && l.id.contains(&format!("{time}_"));
+    stock.layouts.iter().find(of).filter(|_| time.starts_with('_') && time[1..].bytes().all(|c| c.is_ascii_digit()))
+}
+
 /// How the skin lies over every file of `layout`, or nothing when it doesn't fit one of them.
 fn over(skin: &Read, stock: &Stock, layout: &Layout) -> Result<Match, Vec<Finding>> {
     let mut first = None;
@@ -164,7 +173,9 @@ pub fn check(stock: &Stock, path: &str, bytes: &[u8]) -> Option<Checks> {
     let rank = |l: &Layout, d: f32| {
         let same = named.is_some_and(|n| n == l);
         let stage = named.is_some_and(|n| n.stage == l.stage);
-        (!same, !stage, (d * 4.0) as u32, std::cmp::Reverse(alike(&l.id, &name)))
+        // (A stage's plain layout before those behind a button: Smashville, not Big Blue's R.)
+        let plain = l.keys.iter().any(String::is_empty);
+        (!same, !stage, !plain, (d * 4.0) as u32, std::cmp::Reverse(alike(&l.id, &name)))
     };
     near.sort_by_key(|(l, d)| rank(l, *d));
     out.fits = near.into_iter().map(|(l, _)| l.id.clone()).collect();

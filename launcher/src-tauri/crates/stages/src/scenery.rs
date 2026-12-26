@@ -413,7 +413,7 @@ mod tests {
         assert_eq!(marked(plain.clone()), plain);
         assert_eq!(marked(b"no stage".to_vec()), b"no stage");
         let whole = squares("StgMine", &[BODY, (4000.0, 0.0, -3000.0)]);
-        let ground = [Line { floor: true, from: (-60.0, 0.0), to: (60.0, 0.0), bound: None }];
+        let ground = [Line { floor: true, from: (-60.0, 0.0), to: (60.0, 0.0), bound: None, loose: None }];
         for n in 0..whole.len() {
             mark(&mut [whole[..n].to_vec()], &ground);
             let mut b = whole.clone();

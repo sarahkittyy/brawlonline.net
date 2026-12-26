@@ -17,6 +17,8 @@ pub struct Line {
     pub to: (f32, f32),
     /// Its place in [`Collisions::bound`]: the points are from that bone's place.
     pub bound: Option<usize>,
+    /// Its place in [`Collisions::loose`].
+    pub loose: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -70,7 +72,7 @@ fn read_one(b: &[u8], out: &mut Collisions) -> Option<()> {
         let at = planes_at + i * PLANE;
         let kind = u16::from_be_bytes(b.get(at + 0x0C..at + 0x0E)?.try_into().ok()?);
         let ends = point(i16_at(b, at)?).zip(point(i16_at(b, at + 2)?));
-        lines.push(ends.map(|(from, to)| Line { floor: kind & 0xF == 1, from, to, bound: None }));
+        lines.push(ends.map(|(from, to)| Line { floor: kind & 0xF == 1, from, to, bound: None, loose: None }));
     }
     for i in 0..objects {
         let at = objects_at + i * OBJECT;
@@ -79,7 +81,9 @@ fn read_one(b: &[u8], out: &mut Collisions) -> Option<()> {
         if bone.model.is_empty() {
             continue;
         }
+        let (first, count) = (count_at(b, at)?, count_at(b, at + 2)?);
         if flags & INDEPENDENT != 0 {
+            lines.iter_mut().skip(first).take(count).flatten().for_each(|l| l.loose = Some(out.loose.len()));
             out.loose.push(bone);
             continue;
         }
@@ -87,8 +91,7 @@ fn read_one(b: &[u8], out: &mut Collisions) -> Option<()> {
             out.bound.push(bone);
             out.bound.len() - 1
         });
-        let first = count_at(b, at)?;
-        for l in lines.iter_mut().skip(first).take(count_at(b, at + 2)?).flatten() {
+        for l in lines.iter_mut().skip(first).take(count).flatten() {
             l.bound = Some(n);
         }
     }
@@ -125,13 +128,18 @@ fn from_line(p: (f32, f32), l: &Line) -> f32 {
     (p.0 - l.from.0 - t * dx).hypot(p.1 - l.from.1 - t * dy)
 }
 
+/// How much of its distance counts for a wall or an underside: nobody stands there, so it can be seen a little further
+/// off. (Project+ made the two sides of Smashville's underside alike, 3.2 units from where all older skins have it.)
+const NO_FLOOR: f32 = 0.5;
+
 /// How far `a` goes from `b` at the worst place, looked for up to `most`.
 pub fn farthest(a: &[Line], b: &[Line], most: f32) -> f32 {
     let mut worst = 0f32;
     for l in a {
         for p in [l.from, l.to, ((l.from.0 + l.to.0) / 2.0, (l.from.1 + l.to.1) / 2.0)] {
             // (A floor is only near a floor.)
-            worst = worst.max(b.iter().filter(|o| o.floor == l.floor).map(|o| from_line(p, o)).fold(f32::INFINITY, f32::min));
+            let far = b.iter().filter(|o| o.floor == l.floor).map(|o| from_line(p, o)).fold(f32::INFINITY, f32::min);
+            worst = worst.max(if l.floor { far } else { far * NO_FLOOR });
             if worst > most {
                 return worst;
             }
@@ -140,10 +148,12 @@ pub fn farthest(a: &[Line], b: &[Line], most: f32) -> f32 {
     worst
 }
 
-/// How far the two are apart at the worst place, looked for up to `most`.
-pub fn distance(a: &[Line], b: &[Line], most: f32) -> f32 {
-    if a.is_empty() || b.is_empty() {
+/// How far a skin's lines and the stock ones are apart at the worst place, looked for up to `most`. The skin can do
+/// without the stock ones that `spare` is true for.
+pub fn distance(skin: &[Line], stock: &[Line], spare: impl Fn(&Line) -> bool, most: f32) -> f32 {
+    if skin.is_empty() || stock.is_empty() {
         return f32::INFINITY;
     }
-    farthest(a, b, most).max(farthest(b, a, most))
+    let needed: Vec<Line> = stock.iter().filter(|l| !spare(l)).copied().collect();
+    farthest(skin, stock, most).max(farthest(&needed, skin, most))
 }

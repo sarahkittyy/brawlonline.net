@@ -153,6 +153,12 @@ pub fn moving(name: &str, bone: &str, place: (f32, f32), frames: u16) -> Vec<u8>
     bres(&[("3DModels(NW4R)", group(&[(name, mdl0(bone, place, true))])), ("AnmChr(NW4R)", group(&[(name, chr0(bone, frames, 5.0))]))])
 }
 
+/// A file with a scene of each name; `looks` is in each.
+pub fn scenes_file(looks: &str, names: &[&str]) -> Vec<u8> {
+    let scenes: Vec<_> = names.iter().map(|n| (*n, format!("SCN0{looks:8}").into_bytes())).collect();
+    bres(&[("AnmScn(NW4R)", group(&scenes))])
+}
+
 /// A file with a model of each name.
 pub fn forest(names: &[String]) -> Vec<u8> {
     let trees: Vec<_> = names.iter().map(|n| (n.as_str(), mdl0("TopN", (0.0, 0.0), true))).collect();
