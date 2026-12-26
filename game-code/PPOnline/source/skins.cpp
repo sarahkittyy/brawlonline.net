@@ -106,9 +106,11 @@ namespace Skins {
     // Brawl's HUD sets both through MuObject 0x800B7224(obj, material, texture name, ResFile*)
     // (measured with a breakpoint in an online match): the portrait, by the name in its file, from the
     // port's portrait file, the stock icons (P+'s code, 0x80570D38) as "InfStc.<n>" from
-    // StockFaceTex. The portrait's ResFile is part of the port's IfPlayer part (+0x294), which
-    // has the port at +0x24, the five stock icon objects at +0x8C..+0x9C and the portrait's at
-    // +0xB8. P+ sets the icons first, so the port's icons are set again with its portrait, and
+    // StockFaceTex. The portrait's ResFile is part of the port's IfPlayer (+0x294), which has the
+    // five stock icon objects at +0x8C..+0x9C and the portrait's at +0xB8. Its port is its place in
+    // g_IfMngr's list (portOf): its +0x24, taken for the port until 2026-12-26, is the player's
+    // colour, the team's in a team battle, where a red player's skin had its pictures on every red
+    // player (bug report #1081). P+ sets the icons first, so the port's icons are set again with its portrait, and
     // any icon set later on one of those objects gets the skin's too.
     static const u32 PICS_BASE = 0x937C0000, PICS_SIZE = 0x10000;
     static const u8 HAS_BP = 1, HAS_STC = 2;
@@ -120,7 +122,7 @@ namespace Skins {
     struct Pics {
         u32 key;       // the key whose file was taken (ResFile::Init), 0 none
         u32 res;       // the file (a ResFile value)
-        u8* ifp;       // the port's IfPlayer part, once its portrait is set
+        u8* ifp;       // the port's IfPlayer, once its portrait is set
     };
     static Pics s_pics[4];
 
@@ -193,13 +195,23 @@ namespace Skins {
         return g_skinPics.has[port];
     }
 
+    // The port whose IfPlayer `x` is (g_IfMngr +0x4C, one per port), 4 none.
+    static u32 portOf(const u8* x)
+    {
+        const u32 mgr = *(u32*)0x805A02D0;
+        for (u32 p = 0; isPtr(mgr) && p < 4; p++) {
+            if (*(const u8**)(mgr + 0x4C + 4 * p) == x) return p;
+        }
+        return 4;
+    }
+
     static void hkSetTex(u8* obj, u32 mat, const char* tex, u32* res)
     {
         // The portrait by where it is, not by `tex`: the name is the one in its file, and P+'s files of
         // Roy's costumes have names of their own ("Roy_Standard_1_BP", bug report #1034).
         u8* x = (u8*)res - 0x294;
         if (isPtr((u32)obj) && !((u32)res & 3) && isPtr((u32)res) && isPtr((u32)x) && *(u8**)(x + 0xB8) == obj) {
-            u32 port = *(u32*)(x + 0x24);
+            const u32 port = portOf(x);
             u8 has = port < 4 ? picsOf(port) : 0;
             if (has) {
                 Pics& s = s_pics[port];
