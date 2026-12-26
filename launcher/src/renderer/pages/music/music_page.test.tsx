@@ -539,6 +539,22 @@ describe("the Music tab", () => {
     await waitFor(() => expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ loop: null })));
   });
 
+  it("has its volume in percent on its own page", async () => {
+    const editSong = vi.fn(async () => undefined);
+    Object.assign((window as any).launcher.music, { editSong });
+    render(<MusicPage />);
+    await songsCame([HIP_SHOP], false);
+    const page = within(await screen.findByTestId("music-song-page"));
+    // (80 of the 127 in the game's lists.)
+    expect(page.getByText("63%")).toBeTruthy();
+    const slider = page.getByRole("slider", { name: "Volume" });
+    fireEvent.change(slider, { target: { value: 50 } });
+    expect(page.getByText("50%")).toBeTruthy();
+    expect(editSong).toHaveBeenLastCalledWith(HIP_SHOP.id, { volume: 64 });
+    fireEvent.change(slider, { target: { value: 100 } });
+    expect(editSong).toHaveBeenLastCalledWith(HIP_SHOP.id, { volume: 127 });
+  });
+
   it("says why a change was refused", async () => {
     (window as any).launcher.music.change = async () => {
       throw new Error("At least one song has to play.");

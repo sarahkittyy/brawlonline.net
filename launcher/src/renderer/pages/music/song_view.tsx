@@ -33,13 +33,18 @@ const precise = (seconds: number) => {
   return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, "0")}`;
 };
 
+/** A song's volume is 0-127 in the game's lists; every whole percent has a value of its own there. */
+const LOUDEST = 127;
+const percentOf = (volume: number) => Math.round((volume * 100) / LOUDEST);
+const volumeOf = (percent: number) => Math.round((percent * LOUDEST) / 100);
+
 type Props = { state: MusicState; art: MusicArt | null; places: Place[]; song: MusicSong; onBack: () => void };
 
 /** One of the player's songs: its name, loop, volume, last-stock song, playlists and stages. */
 export const SongView = ({ state, art, places, song, onBack }: Props) => {
   const [name, setName] = useState(song.name);
   const [loop, setLoop] = useState(song.loop);
-  const [volume, setVolume] = useState(song.volume);
+  const [volume, setVolume] = useState(percentOf(song.volume));
   const wave = useRef<HTMLDivElement>(null);
   const lastStock = useRef<HTMLInputElement>(null);
   const id = `c:${song.id}`;
@@ -194,12 +199,14 @@ export const SongView = ({ state, art, places, song, onBack }: Props) => {
           className={styles.songVolume}
           size="small"
           min={0}
-          max={127}
+          max={100}
           value={volume}
           aria-label={Messages.volume()}
+          getAriaValueText={(v) => `${v}%`}
           onChange={(_, v) => setVolume(v as number)}
-          onChangeCommitted={(_, v) => edit({ volume: v as number })}
+          onChangeCommitted={(_, v) => edit({ volume: volumeOf(v as number) })}
         />
+        <span className={styles.time}>{volume}%</span>
         <span className={styles.grow} />
         {Messages.lastStock()}
         {song.lastStock ? (
