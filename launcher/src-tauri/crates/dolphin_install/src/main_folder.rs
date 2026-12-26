@@ -52,7 +52,7 @@ async fn usable_main_folder(dir: &str) -> InstallResult<bool> {
         Err(err) if err.code() == "ENOTDIR" => return Ok(false),
         Err(err) => return Err(err),
     };
-    Ok(names.iter().all(|name| MAIN_FOLDER_ENTRIES.contains(&name.as_str()) || SYSTEM_FILES.contains(&js_lower(name).as_str())))
+    Ok(names.iter().all(|name| is_main_folder_entry(name)))
 }
 
 /// The Brawl Online folder when the player picks `picked`: the folder itself when it is missing,
@@ -68,6 +68,60 @@ pub async fn choose_main_folder(picked: &str, subfolder_name: &str) -> InstallRe
         return Ok(inside);
     }
     Err(main_folder_error(format!("{inside} already exists and is not empty.")))
+}
+
+/// The Brawl Online folder a new install starts with beside a launcher installed on another drive.
+pub const FIRST_START_FOLDER: &str = "Brawl Online Files";
+/// Dolphin and Project+'s files (4.2 GB with the margin) and some room for replays.
+const FIRST_START_BYTES: f64 = 5e9;
+
+/// What [`first_start_main_folder`] looks at.
+pub struct FirstStart<'a> {
+    /// `paths::launcher_install_folder`.
+    pub install_folder: Option<&'a str>,
+    pub user_data: &'a str,
+    /// `disk_space::disk_place` on Windows ("C:").
+    pub drive_of: &'a dyn Fn(&str) -> String,
+    pub free_bytes: &'a dyn Fn(&str) -> Option<f64>,
+}
+
+/// Where a new install keeps its game files and replays when the player installed the launcher on
+/// another drive than the profile's: `<install folder's parent>/Brawl Online Files`, else the same
+/// folder at the drive's root when that parent cannot be written. Never inside the install folder,
+/// which updates delete. `None`: the defaults (the launcher is on the profile's drive, or the other
+/// drive has no room or cannot be written). The folder with its `Game Files` is made.
+/// Bug report #1075: a full C:, the launcher installed on Z:, and 4 GB still went to C:.
+pub fn first_start_main_folder(start: &FirstStart<'_>) -> Option<String> {
+    let install = start.install_folder?;
+    let drive = (start.drive_of)(install);
+    if drive == (start.drive_of)(start.user_data) || !(start.free_bytes)(install).is_some_and(|free| free >= FIRST_START_BYTES) {
+        return None;
+    }
+    let mut parents = vec![node_path::dirname(install)];
+    let root = format!("{drive}\\");
+    if drive.ends_with(':') && !same_path(&parents[0], &root) {
+        parents.push(root);
+    }
+    parents.into_iter().map(|parent| node_path::join(&[&parent, FIRST_START_FOLDER])).find(|folder| {
+        !same_path(folder, install)
+            && !is_subdirectory(install, folder)
+            && usable_names(std::fs::read_dir(folder).map(|entries| {
+                entries.flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>()
+            }))
+            && ppo_common::fs_stat::create_dir_all(std::path::Path::new(&node_path::join(&[folder, MAIN_FOLDER_GAME_FILES]))).is_ok()
+    })
+}
+
+/// [`usable_main_folder`] of a listing already read.
+fn usable_names(names: std::io::Result<Vec<String>>) -> bool {
+    match names {
+        Ok(names) => names.iter().all(|name| is_main_folder_entry(name)),
+        Err(err) => err.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+fn is_main_folder_entry(name: &str) -> bool {
+    MAIN_FOLDER_ENTRIES.contains(&name) || SYSTEM_FILES.contains(&js_lower(name).as_str())
 }
 
 /// `p` after `move_`: its new path when it is `move_.from` or inside it, else `None`.

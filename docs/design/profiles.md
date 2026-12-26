@@ -165,12 +165,13 @@ A profile shows the Ranked of every game with a ladder, not Project+'s alone. Sa
 - **Edit mode** (the pencil): the pictures pick the game the profile shows first, starred; the pick is saved at once (`PUT /v1/me/profile` `primaryGame`). Out of edit mode a picture only shows a game.
 - **Default**: Project+, always, for everyone who has not picked.
 - **The hover card**: the rank, rating and badge of the player's pick, with that game's picture in a small circle at the bottom right of the profile part: the end of the mains' row, else after the rating. A live Twitch stream stays under it, full width, so the circle never sits on the stream.
+- **The sidebar's account card**: the badge of the player's pick (since 2026-12-26, bug report #1070; Project+'s until then), nothing while the profile loads. Play's refresh button reads it again too.
 - **The leaderboard**: its names' hover cards and profiles show the leaderboard's game, not the player's pick (`ProfileGameContext` around the page).
 - **Box art** (Brawl's) stands whole inside its square: the picture's limits are in pixels, as a percentage of the square's grid cell left it at full width and taller than the square. In the hover card's circle it fills the circle instead, cropped (`data-cover`); logos fit inside it.
 
 **Server**: `profiles.primary_game` (migration 0061; the ladder as `ratings.game` names it, `''` Project+). `GET /v1/profiles/<id>` adds `primaryGame` and `primaryRanked` (that game's standing; `ranked` stays the game asked for, Project+'s without `?game=`). `PUT /v1/me/profile` takes `primaryGame` (`""` or `pplus` for Project+; any other value is checked for its form only, as `?game=` is). An older server sends neither and the launcher reads Project+.
 
-**Unchanged**: the web page (`/profile/<code>`) and the sidebar's own badge show Project+'s rank; the Ranked card on Play and the leaderboard follow the game picked there.
+**Unchanged**: the web page (`/profile/<code>`) shows Project+'s rank; the Ranked card on Play and the leaderboard follow the game picked there.
 
 ## 12. Highest rank (2026-12-22)
 

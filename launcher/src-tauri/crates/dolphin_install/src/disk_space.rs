@@ -81,6 +81,23 @@ pub async fn free_disk_bytes(dir: &str) -> Option<f64> {
     }
 }
 
+/// [`free_disk_bytes`] without a task, for the launcher's start.
+pub fn free_disk_bytes_now(dir: &str) -> Option<f64> {
+    let mut at = node_path::resolve(&[dir]);
+    loop {
+        match statfs_free(&at) {
+            Ok(free) => return Some(free),
+            Err(err) => {
+                let parent = node_path::dirname(&at);
+                if ppo_common::node_error::code_of(&err) != "ENOENT" || parent == at {
+                    return None;
+                }
+                at = parent;
+            }
+        }
+    }
+}
+
 /// [`free_disk_bytes`] as a [`FreeBytes`].
 pub fn free_disk_bytes_boxed(dir: &str) -> BoxFuture<'static, Option<f64>> {
     let dir = dir.to_owned();

@@ -52,6 +52,15 @@
   flex-wrap: wrap;
 }
 
+.hideShort {
+  flex: none;
+  white-space: nowrap;
+}
+
+.hideShort > span {
+  font-size: 12px;
+}
+
 .session {
   margin-bottom: 6px;
 }

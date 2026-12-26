@@ -45,7 +45,7 @@ pub fn disk_space_message(space: DiskSpace<'_>) -> String {
         None => format!("the disk is full{}", free.map(|free| format!(" ({free})")).unwrap_or_default()),
         Some(need) => format!("{} needed{}", format_bytes(need), free.map(|free| format!(", {free}")).unwrap_or_default()),
     };
-    format!("{DISK_SPACE_MESSAGE_PREFIX} on {place} for {what}: {detail}. Free up space on {place}, then restart the launcher.")
+    format!("{DISK_SPACE_MESSAGE_PREFIX} on {place} for {what}: {detail}. Free up space on {place} and restart the launcher, or move your Brawl Online folder to another drive in Settings > Folders.")
 }
 
 /// An error's message without the "Error invoking remote method '…': Error: " prefix an endpoint's error may carry
@@ -77,15 +77,15 @@ mod tests {
     fn name_the_drive_what_needs_the_room_the_sizes_and_what_to_do() {
         assert_eq!(
             disk_space_message(DiskSpace { what: "Dolphin", place: "C:", need_bytes: Some(4.2e9), free_bytes: Some(1.25e9) }),
-            "Not enough disk space on C: for Dolphin: 4.2 GB needed, 1.3 GB free. Free up space on C:, then restart the launcher."
+            "Not enough disk space on C: for Dolphin: 4.2 GB needed, 1.3 GB free. Free up space on C: and restart the launcher, or move your Brawl Online folder to another drive in Settings > Folders."
         );
         assert_eq!(
             disk_space_message(DiskSpace { what: "Dolphin's set-up", place: "C:", need_bytes: None, free_bytes: Some(12e6) }),
-            "Not enough disk space on C: for Dolphin's set-up: the disk is full (12 MB free). Free up space on C:, then restart the launcher."
+            "Not enough disk space on C: for Dolphin's set-up: the disk is full (12 MB free). Free up space on C: and restart the launcher, or move your Brawl Online folder to another drive in Settings > Folders."
         );
         assert_eq!(
             disk_space_message(DiskSpace { what: "the game", place: "D:", need_bytes: None, free_bytes: None }),
-            "Not enough disk space on D: for the game: the disk is full. Free up space on D:, then restart the launcher."
+            "Not enough disk space on D: for the game: the disk is full. Free up space on D: and restart the launcher, or move your Brawl Online folder to another drive in Settings > Folders."
         );
     }
 

@@ -16,8 +16,9 @@
 //! The page reads two Melee lookups: a move's name (slippi-js `moves`, `MoveLandedType.moveId`) and
 //! a KO's direction (slippi-js `animations.getDeathDirection`, `StockType.deathAnimation`). Their ids
 //! are generic (move 14 is "Forward Air", dead state 1 a KO off the left side), so Brawl's moves and
-//! KOs are written with them. A special is Neutral / Side / Up / Down B by the stick when B began it
-//! (fighter-specific statuses have no common names). Frames are the replay's (playback's and the
+//! KOs are written with them. A special is Neutral / Side / Up / Down B by the status it begins in
+//! (0x112-0x115 for every fighter), or by the stick when B began it where a fighter goes straight to a
+//! status of its own; it keeps that name until it ends. Frames are the replay's (playback's and the
 //! highlights').
 //!
 //! Only what the page shows is computed: of the action counts, rolls, air dodges, spot dodges,
@@ -78,7 +79,8 @@ const CLIFF_ATTACK: i32 = 0x76;
 const SLIP_STAND_ATTACK: i32 = 0x8f; // trip attack
 const DEAD: i32 = 0xbd;
 const STANDBY: i32 = 0x10b; // P+'s state after a KO (before the stock goes)
-const SPECIALS: i32 = 0x112; // fighter-specific statuses (the specials) from here on
+const SPECIALS: i32 = 0x112; // the specials from here on: Neutral, Side, Up, Down B, then each fighter's own statuses
+const SPECIAL_LW: i32 = 0x115;
 
 // Motion kinds.
 const ATTACK_11: i32 = 0x48; // jab 1; 0x49, 0x4a are jabs 2 and 3
@@ -130,6 +132,8 @@ const BUTTON_B: u32 = 0x200;
 const STICK_FULL: f64 = 127.0;
 /// slippi-js's stick region threshold (0.2875 of full tilt).
 const STICK_REGION: f64 = 0.2875 * STICK_FULL;
+/// How far the stick goes for a Side, Up or Down B (from where 0x112-0x115 begin in recorded games).
+const SPECIAL_STICK: f64 = 55.0;
 /// slippi-js counts a trigger press past 0.3.
 const TRIGGER_PRESS: f64 = 0.3 * 255.0;
 /// A special's B press is found at most this many frames before the move began (a buffered press).
@@ -178,15 +182,20 @@ fn stick_at(pads: &[u8], f: usize, c: bool) -> (f64, f64) {
     (pad(pads, f, if c { 6 } else { 4 }) as i8 as f64, pad(pads, f, if c { 7 } else { 5 }) as i8 as f64)
 }
 
-/// Neutral / Side / Up / Down B by a stick (Brawl: the larger axis wins).
+/// Neutral / Side / Up / Down B by a stick: up and down go before the side (a diagonal is Up or Down B).
 fn special_from_stick((x, y): (f64, f64)) -> i32 {
-    if math_hypot(x, y) < STICK_REGION {
-        return MOVE_NEUTRAL_B;
-    }
-    if y.abs() > x.abs() {
+    if y.abs() >= SPECIAL_STICK {
         return if y > 0.0 { MOVE_UP_B } else { MOVE_DOWN_B };
     }
-    MOVE_SIDE_B
+    if x.abs() >= SPECIAL_STICK {
+        return MOVE_SIDE_B;
+    }
+    MOVE_NEUTRAL_B
+}
+
+/// The special a status is for every fighter; `None` for a fighter's own.
+fn special_of_status(s: i32) -> Option<i32> {
+    (SPECIALS..=SPECIAL_LW).contains(&s).then(|| MOVE_NEUTRAL_B + (s - SPECIALS))
 }
 
 /// Which special began at `start`: the stick at its B press, else the C-stick (P+'s C-stick specials).
@@ -211,7 +220,7 @@ fn move_id_at(t: &Timeline, p: usize, f: usize) -> i32 {
     let s = t.status[p][f];
     let m = t.motion[p][f];
     if s >= SPECIALS {
-        return special_at(&t.pads[p], f);
+        return special_of_status(s).unwrap_or_else(|| special_at(&t.pads[p], f));
     }
     match s {
         ATTACK => {
@@ -263,8 +272,16 @@ fn last_attacks(t: &Timeline, p: usize, starts: &[i32]) -> Vec<i32> {
     let mut out = vec![MOVE_MISC; t.frames];
     let mut current = MOVE_MISC;
     for f in 0..t.frames {
+        let s = t.status[p][f];
         // A move's id is taken when it begins (a special's later states, an aerial's landing: the same move).
-        if is_attack(t.status[p][f]) && (f == 0 || starts[f] != starts[f - 1]) {
+        let begins = if f > 0 && s >= SPECIALS && t.status[p][f - 1] >= SPECIALS {
+            // `starts` also changes when a special's animation does (Meta Knight's cape, its stick held to
+            // a side by then): it is another special only once it enters another one's status.
+            s != t.status[p][f - 1] && special_of_status(s).is_some()
+        } else {
+            is_attack(s) && (f == 0 || starts[f] != starts[f - 1])
+        };
+        if begins {
             current = move_id_at(t, p, f);
         }
         out[f] = current;

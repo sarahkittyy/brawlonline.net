@@ -27,6 +27,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { CreateAppMessages } from "@/app/create.messages";
+import { Checkbox } from "@/components/form/checkbox";
 import { IconMenu } from "@/components/icon_menu";
 import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/infinite_scroll_container";
 import { PagedListStatus } from "@/components/paged_list_status/paged_list_status";
@@ -75,7 +76,16 @@ import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer } from "@
 
 import { FavoriteStar, fileNameOf } from "./favorite_replays";
 import { ListModeSelect, LOCAL_MODES } from "./list_mode_select";
-import { leaveJump, setCharacter, setMode, setPlayers, useJumpedTo, useListView } from "./list_view";
+import {
+  leaveJump,
+  setCharacter,
+  setHideShortGames,
+  setMode,
+  setPlayers,
+  useJumpedTo,
+  useListView,
+  useShownSets,
+} from "./list_view";
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
 import styles from "./match_history_page.module.css";
 import type { MatchSet, Me } from "./match_sets";
@@ -123,6 +133,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   const character = useListView((store) => store.character);
   const picked = useListView((store) => store.mode);
   const jump = useListView((store) => store.jump);
+  const hideShortGames = useListView((store) => store.hideShortGames);
   const uid = user?.uid;
   const mode = uid || LOCAL_MODES.includes(picked) ? picked : "all";
 
@@ -153,6 +164,15 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
             onDelete={leaveJump}
             deleteIcon={<CloseRoundedIcon />}
             data-testid="replays-day"
+          />
+        )}
+        {/* (Favorites lists what the player starred, whatever its length.) */}
+        {mode !== "favorites" && (
+          <Checkbox
+            className={styles.hideShort}
+            label={Messages.hideShortGames()}
+            checked={hideShortGames}
+            onChange={() => setHideShortGames(!hideShortGames)}
           />
         )}
       </div>
@@ -289,7 +309,7 @@ const MatchHistory = ({
     return local.filter((g) => runs.has(g.fullPath));
   }, [rows, found.games, local]);
   const joinedEndings = useJoinedEndings(joined);
-  const sets = useMemo(
+  const allSets = useMemo(
     () =>
       mergeSets({
         rows,
@@ -300,6 +320,7 @@ const MatchHistory = ({
       }),
     [rows, found, local, joined, joinedEndings, withLocal, pages.hasMore],
   );
+  const sets = useShownSets(allSets);
   // The set jumped to can be on a later page of its day's.
   const looking = jump?.state === "looking" && !isLoading;
   const { hasMore, isLoadingMore, loadMore } = pages;
@@ -320,9 +341,9 @@ const MatchHistory = ({
       >
         {players.length === 1 && <HeadToHead player={players[0]} me={me} myUid={uid} character={character} />}
         <SetList sets={sets} me={me} myUid={uid} isLoading={isLoading} />
-        {!isLoading && !pages.error && sets.length === 0 && (
+        {!isLoading && !pages.error && sets.length === 0 && (allSets.length === 0 || !pages.hasMore) && (
           <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
-            {!picking ? Messages.noMatches() : ReplayBrowserMessages.noSlpFilesFound()}
+            {!picking && allSets.length === 0 ? Messages.noMatches() : ReplayBrowserMessages.noSlpFilesFound()}
           </Typography>
         )}
         <PagedListStatus pages={pages} />
@@ -382,6 +403,7 @@ const FavoriteSets = ({ me, myUid, players, character }: LocalListProps) => {
       myUid={myUid}
       games={games}
       listId={`favorites:${codes.join(",")}:${character}`}
+      everyLength={true}
       empty={codes.length > 0 || character !== null ? ReplayBrowserMessages.noSlpFilesFound() : Messages.noFavorites()}
     />
   );
@@ -394,6 +416,7 @@ const LocalSets = ({
   games,
   listId,
   empty,
+  everyLength = false,
 }: {
   me: Me;
   myUid?: string;
@@ -401,8 +424,12 @@ const LocalSets = ({
   listId: string;
   /** Said when there are none. */
   empty: string;
+  /** Short games too, whatever Hide short games says. */
+  everyLength?: boolean;
 }) => {
-  const sets = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: games, complete: true }), [games]);
+  const all = useMemo(() => mergeSets({ rows: [], games: new Map(), localOnly: games, complete: true }), [games]);
+  const shown = useShownSets(all);
+  const sets = everyLength ? all : shown;
   return (
     <div style={{ flex: 1, minHeight: 0 }}>
       <InfiniteScrollContainer

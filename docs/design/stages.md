@@ -64,7 +64,7 @@ both machines.
 That only looks right when the skin was made over the same ground. So a skin **fits** a layout when
 
 - its collisions, with every bone at rest, lie within 2 units of the stock ones everywhere, floors compared with floors
-  (`NEAR`; a fighter is about 20 units tall);
+  (`NEAR`; a fighter is about 20 units tall). Walls and undersides may be 4 away (`NO_FLOOR`): nobody stands on them;
 - each moving platform hangs on the same bones, and the animations move those bones the same (the CHR0's own bytes);
 - every model of its has a place that the stage's code shows;
 - the result is within the room the layout has for it (`Place::room`);
@@ -102,6 +102,14 @@ key frames) gets no size and no animation (`Models::fold`), and the stock platfo
 can't be: a platform over ground that stands still in the stock stage, or one that stands still on the bone all of its model
 hangs on.
 
+**Smashville's underside, and Yoshi's Island's clouds** (bug report #1072). Project+ made the left underside of Smashville
+like the right one, up to 3.2 units from where all older skins have it. By the floors' 2 units none of them fitted
+Smashville, and they went to Big Blue's R layout, the only one with the old underside. And Project+'s Yoshi's Island has two
+clouds that go about, which its R layout is without, on the same ground: every skin of that layout went to R. A platform that
+goes about and that the skin has nothing for is drawn as the stock stage has it, so the skin needs no ground there
+(`spare` in `compare`). Two heavy Smashvilles of six still don't fit there: with what the stage's own code needs, they are
+more than the game has room for.
+
 **The platform's name.** The game hangs a platform's ground on the first model of its name in all of the stage's files.
 Older Smashvilles have `StgVillageFuyuuAshiba` as their main model, and there fighters stood on the skin's platform, on its
 old way (x -110 instead of -76), only in the game of the player who had the skin: a desync. So a skin's model that has the
@@ -126,6 +134,12 @@ Hill Zone's for each of those who run by (10 to 13). A skin's that isn't the sto
 It draws one too each time the plane, the balloon, the UFO or the taxi with its lights has gone by (models 6, 11, 12, 15 and
 16), so a skin's that takes another time than the stock one stays out as well (`Place::passing`). Found by playing with one
 model at a time made twice as fast: 6, 11, 15 and 16 changed the numbers, and the UFO's way is longer than those games were.
+
+**The scenes.** Smashville with a file for each time of day takes one of its scenes (lights, fog) by the hour. A skin with one
+scene for all hung the game before the match at 2:00 and 13:00, and ran at 18:00. So there a skin whose scenes aren't the
+stock ones by name gets the stock ones (`Place::by_hour`). The code's layouts of one file (Big Blue's R, Smashville's R,
+Onett's R) ran at all three hours with one scene, and keep the skin's. Try such a thing at several hours (Dolphin's
+`Core.EnableCustomRTC` and `CustomRTCValue`).
 
 **Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
 skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
@@ -215,7 +229,11 @@ off, as online play has them (`gmGlobalModeMelee+0x29` bit 0x20), and compare pi
 (mods opened in the list, 256 MB of them).
 
 - One layout shows one stage. A stage can be on several layouts.
-- A newly installed stage is on at once, on the first layout of its stage that shows none of the player's.
+- A newly installed stage is on at once, on the first layout of its stage that shows none of the player's. One whose name
+  says no stage goes to a plain layout before one behind a button. Of files for the times of day (`STGVILLAGE_01.pac`), the
+  first has all of Smashville and each other one its time.
+- When the checks change, a skin that is on the only layout it fitted, another stage's, moves to its own stage if it fits
+  there now and nothing is on it (`bring_home`). Where the player had a choice nothing moves.
 - Play puts the online ones on the card, a game alone all of them (`For`). Snapshots of a game's start have the online
   ones, like Play.
 - The files replace the card's own (`allocate_file` in the overlay), so stages need no room on the card.

@@ -8,9 +8,10 @@
 //!
 //! - the longer `.masq` (the new pair: the base slot's team colour, the file number),
 //! - `Fit<Name><NN>.pac`, the skin,
-//! - the files that follow a costume's number: Kirby's hat of it when the card has numbered hats for
-//!   the fighter, the partner's costume (Sheik for Zelda and back, Zero Suit Samus, Wario-Man, Giga
-//!   Bowser), copied from the base slot's (the game waits for good on a file it can't open),
+//! - the files that follow a costume's number: the partner's costume (Sheik for Zelda and back, Zero
+//!   Suit Samus, Wario-Man, Giga Bowser) and, for a Kirby skin, Kirby's copy hats that go by Kirby's
+//!   costume ([`kirby_hats`]), copied from the base slot's (the game waits for good on a file it can't
+//!   open),
 //! - the CSS portrait (`MenSelchrFaceB.<CharNo*10+1+slot>` added to the fighter's portrait file),
 //!   the battle portrait (`info/portrite/InfFace<CharNo*50+slot+1>.brres`) and the stock icon
 //!   (`InfStc.<CharNo*50+slot+1>` added to `menu/common/StockFaceTex.brres`): the skin's own when
@@ -19,10 +20,12 @@
 use crate::brres_edit::{add_textures, encode_indexed, new_brres, NewTexture, TextureSource};
 use crate::card_overlay::CardFile;
 use crate::costume_slots::{costume_file_path, masq_path, MAX_SLOTS};
-use crate::fighters::{by_kind, candidate_numbers, Fighter, GAME_WATCH};
+use crate::fighters::{by_kind, candidate_numbers, Fighter, FIGHTERS, GAME_WATCH};
 use crate::library::MAX_SKINS_ON;
+use crate::pack::DiscRead;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use serde::Serialize;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Project+'s folder on its card.
@@ -106,14 +109,6 @@ pub fn read_fighter(vol: &Fat32Volume, root: &str, kind: u32) -> Result<CardFigh
                 .map(|n| n.0),
         );
     }
-    used.extend(
-        numbered(
-            &file_names(vol, &fighter_dir(root, "kirby")),
-            &format!("Kirby{}", f.name),
-        )
-        .into_iter()
-        .map(|n| n.0),
-    );
     if f.kind == GAME_WATCH {
         // A number stands for its range's model file (costume_slots.rs).
         let taken: BTreeSet<u32> = used.iter().map(|&n| gw_range(n)).collect();
@@ -189,6 +184,40 @@ fn beside_body(names: &[String], fighter: &str, p: &Placement) -> Vec<(String, S
     let stem = &from[..from.len() - 6];
     let wanted = BTreeSet::from([p.file_no, p.file_no / 10 * 10]).into_iter().filter(|no| !have.iter().any(|n| n.0 == *no));
     wanted.map(|no| (from.clone(), format!("{stem}{no:02}.pac"))).collect()
+}
+
+const KIRBY: u32 = 0x06;
+
+/// The files a Kirby skin needs for what Kirby copies: the file number of the fighter's hat, and its bytes. The
+/// game asks for some fighters' hats by Kirby's own costume (`FitKirbyDonkey50.pac` with costume 50), and waits
+/// for good when there is none. Those are the fighters with a hat past 00 among `names`, the files of Kirby's
+/// folder: the others have one hat for every costume (`FitKirbyMarth00.pac`, `FitKirbyFox.pac`). The base
+/// costume's hat may be the disc's (Project+'s card has 06 on for most); one the card has, when that can't be read.
+fn kirby_hats(
+    names: &[String],
+    p: &Placement,
+    read: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+    disc: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut out = Vec::new();
+    for f in &FIGHTERS {
+        let hats = numbered(names, &format!("Kirby{}", f.name));
+        let by_costume = hats.iter().any(|h| h.0 != 0);
+        let Some((_, first)) = hats.first().filter(|_| by_costume && hats.iter().all(|h| h.0 != p.file_no)) else {
+            continue;
+        };
+        let own = hats.iter().find(|h| h.0 == p.base_no);
+        let on_disc = || disc(&format!("fighter/kirby/FitKirby{}{:02}.pac", f.name, p.base_no));
+        let data = match own {
+            Some((_, name)) => read(name)?,
+            None => match on_disc() {
+                Some(data) => data,
+                None => read(first)?,
+            },
+        };
+        out.push((format!("FitKirby{}{:02}.pac", f.name, p.file_no), data));
+    }
+    Ok(out)
 }
 
 /// Names the effects in a copied `Etc` file after the costume it is for, `no`. Sonic, Knuckles and R.O.B. have
@@ -405,12 +434,13 @@ pub fn replace_pictures(vol: &Fat32Volume, root: &str, files: &mut Vec<CardFile>
     Ok(())
 }
 
-/// The files the card gets for `skins` (placed on this card).
+/// The files the card gets for `skins` (placed on this card). `disc`: the Brawl disc, for what the card leaves to it.
 pub fn overlay_files(
     vol: &Fat32Volume,
     root: &str,
     fighters: &BTreeMap<u32, CardFighter>,
     skins: &[SkinData],
+    disc: Option<&DiscRead>,
 ) -> Result<Vec<CardFile>, String> {
     let mut files: Vec<CardFile> = Vec::new();
     let mut kinds: BTreeMap<u32, Vec<&SkinData>> = BTreeMap::new();
@@ -421,7 +451,9 @@ pub fn overlay_files(
         vol.read_file(path)
             .map_err(|e| format!("Could not read {path}: {e}"))
     };
-    let kirby = file_names(vol, &fighter_dir(root, "kirby"));
+    // (Each file once: an image is read through DolphinTool, a start of it each time.)
+    let from_disc: RefCell<BTreeMap<String, Option<Vec<u8>>>> = RefCell::default();
+    let disc = |path: &str| from_disc.borrow_mut().entry(path.to_owned()).or_insert_with(|| disc?(path)).clone();
     let mut stock_adds: Vec<NewTexture> = Vec::new();
     for (kind, skins) in &kinds {
         let f: &Fighter = by_kind(*kind).ok_or("Unknown fighter")?;
@@ -492,18 +524,9 @@ pub fn overlay_files(
                     files.push(CardFile { path, data });
                 }
             }
-            let hats = numbered(&kirby, &format!("Kirby{}", f.name));
-            if let Some((_, from)) = hats
-                .iter()
-                .find(|n| n.0 == p.base_no)
-                .or_else(|| hats.first())
-            {
-                let dir = fighter_dir(root, "kirby");
-                let stem = &from[..from.len() - 6];
-                files.push(CardFile {
-                    path: format!("{dir}/{stem}{:02}.pac", p.file_no),
-                    data: read(&format!("{dir}/{from}"))?,
-                });
+            if *kind == KIRBY {
+                let hats = kirby_hats(&file_names(vol, &own_dir), p, &|name| read(&format!("{own_dir}/{name}")), &disc)?;
+                files.extend(hats.into_iter().map(|(name, data)| CardFile { path: format!("{own_dir}/{name}"), data }));
             }
             // CSS portrait.
             let base_tex = format!(
@@ -708,6 +731,27 @@ mod tests {
         // (One without its own has the first of its ten.)
         assert_eq!(copies(5, 7), ["FitPeachEtc00.pac > FitPeachEtc07.pac"]);
         assert!(beside_body(&names, "Mario", &placed(0, 50)).is_empty());
+    }
+
+    #[test]
+    fn a_kirby_skin_has_the_hats_that_go_by_kirbys_costume() {
+        let names = [
+            "FitKirby06.pac", "FitKirbyDonkey.pac", "FitKirbyDonkey06.pac", "FitKirbyDonkey20.pac", "FitKirbyDonkey_R.pac",
+            "FitKirbyFox.pac", "FitKirbyMarth00.pac", "FitKirbyMarthSpy.pac", "FitKirbyPurin00.pac", "FitKirbyPurin06.pac",
+        ]
+        .map(String::from);
+        let placed = |base_no| Placement { base_no, ..place(&[(6, fighter(6, &[(0, 0)], &[]))].into(), &[req("a", 6, 0)])[0].1.clone().unwrap() };
+        let read = |name: &str| Ok(format!("card {name}").into_bytes());
+        let hats = |base_no, disc: &dyn Fn(&str) -> Option<Vec<u8>>| {
+            kirby_hats(&names, &placed(base_no), &read, disc).unwrap().into_iter().map(|(to, data)| format!("{to}: {}", String::from_utf8(data).unwrap())).collect::<Vec<_>>()
+        };
+        let disc = |path: &str| Some(format!("disc {path}").into_bytes());
+        // Not Fox's or Marth's, the same for every costume.
+        assert_eq!(hats(6, &disc), ["FitKirbyDonkey50.pac: card FitKirbyDonkey06.pac", "FitKirbyPurin50.pac: card FitKirbyPurin06.pac"]);
+        // The disc has the first costumes' of most.
+        assert_eq!(hats(0, &disc), ["FitKirbyDonkey50.pac: disc fighter/kirby/FitKirbyDonkey00.pac", "FitKirbyPurin50.pac: card FitKirbyPurin00.pac"]);
+        // Without it, another costume's.
+        assert_eq!(hats(0, &|_| None), ["FitKirbyDonkey50.pac: card FitKirbyDonkey06.pac", "FitKirbyPurin50.pac: card FitKirbyPurin00.pac"]);
     }
 
     #[test]

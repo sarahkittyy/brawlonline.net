@@ -28,7 +28,10 @@ const CAPTURE_THROWN: i32 = 0x42;
 const DAMAGE_FLY: i32 = 0x45;
 const DAMAGE_SONG: i32 = 0x5d; // asleep
 const DEAD: i32 = 0xbd;
-const SPECIAL: i32 = 0x115; // a fighter-specific status
+const SPECIAL_N: i32 = 0x112;
+const SPECIAL_HI: i32 = 0x114;
+const SPECIAL_LW: i32 = 0x115;
+const SPECIAL_OWN: i32 = 0x117; // the first of a fighter's own statuses
 const MOTION_ATTACK_AIR_F: i32 = 0x63;
 const MOTION_ATTACK_AIR_B: i32 = 0x64;
 const MOTION_LANDING_AIR_F: i32 = 0x68;
@@ -43,7 +46,9 @@ fn move_name(id: i64) -> &'static str {
         14 => "Forward Air",
         15 => "Back Air",
         18 => "Neutral B",
+        19 => "Side B",
         20 => "Up B",
+        21 => "Down B",
         53 => "Forward Throw",
         _ => "?",
     }
@@ -253,18 +258,54 @@ fn keeps_a_star_kos_percent_while_the_stock_goes_130_frames_later() {
     assert_eq!((c.did_kill, c.start_percent, c.current_percent, c.end_percent), (true, 0.0, 120.0, Some(120.0)));
 }
 
+/// The moves of the first opening, each with its hits.
+fn landed(t: &Timeline) -> Vec<(&'static str, i64)> {
+    let s = compute_stats(t, true);
+    s.conversions[0].moves.iter().map(|m| (move_name(m.move_id), m.hit_count)).collect()
+}
+
 #[test]
-fn names_a_special_by_the_stick_when_b_began_it_and_counts_one_move_for_its_chain_of_states() {
+fn names_a_special_by_its_status_and_counts_one_move_for_its_chain_of_states() {
     let mut t = timeline(200);
-    press(&mut t, 0, 20, B, (0, 127)); // up and B
-    state(&mut t, 0, 20, 30, SPECIAL);
-    state(&mut t, 0, 30, 50, SPECIAL + 1);
+    // Down and side at once is a Down B.
+    press(&mut t, 0, 20, B, (100, -100));
+    state(&mut t, 0, 20, 30, SPECIAL_LW);
+    state(&mut t, 0, 30, 50, SPECIAL_OWN);
     hit(&mut t, 1, 25, 4.0);
     hit(&mut t, 1, 35, 4.0);
     state(&mut t, 1, 25, 60, DAMAGE_FLY);
-    let s = compute_stats(&t, true);
-    let c = &s.conversions[0];
-    assert_eq!(c.moves.iter().map(|m| (move_name(m.move_id), m.hit_count)).collect::<Vec<_>>(), vec![("Up B", 2)]);
+    assert_eq!(landed(&t), vec![("Down B", 2)]);
+}
+
+#[test]
+fn keeps_a_specials_name_when_its_animation_changes_with_the_stick_to_a_side_bug_1045() {
+    // Meta Knight's Down B, the stick then held to a side: he comes back with another animation and hits.
+    let mut t = timeline(200);
+    press(&mut t, 0, 20, B, (0, -127));
+    state(&mut t, 0, 20, 40, SPECIAL_LW);
+    state(&mut t, 0, 40, 80, SPECIAL_OWN);
+    for f in 21..80 {
+        press(&mut t, 0, f, 0, (127, 0));
+    }
+    t.motion[0][60..80].fill(0x1c0);
+    hit(&mut t, 1, 65, 16.0);
+    state(&mut t, 1, 65, 100, DAMAGE_FLY);
+    assert_eq!(landed(&t), vec![("Down B", 1)]);
+}
+
+#[test]
+fn names_a_special_that_begins_in_a_fighters_own_status_by_the_stick_and_a_special_out_of_another_by_its_status() {
+    for (stick, name) in [((0, 0), "Neutral B"), ((100, 40), "Side B"), ((100, 100), "Up B"), ((-85, -56), "Down B")] {
+        let mut t = timeline(200);
+        press(&mut t, 0, 20, B, stick);
+        state(&mut t, 0, 20, 50, SPECIAL_OWN);
+        hit(&mut t, 1, 25, 4.0);
+        state(&mut t, 1, 25, 60, DAMAGE_FLY);
+        assert_eq!(landed(&t), vec![(name, 1)]);
+        // The same, but it goes into an Up B before it hits.
+        state(&mut t, 0, 22, 50, SPECIAL_HI);
+        assert_eq!(landed(&t), vec![("Up B", 1)]);
+    }
 }
 
 #[test]
@@ -274,7 +315,7 @@ fn keeps_the_kos_move_when_the_kod_fighter_takes_the_off_screen_bubbles_1_after_
     let mut t = timeline(400);
     state_with(&mut t, 0, 20, 40, ATTACK_AIR, MOTION_ATTACK_AIR_B);
     press(&mut t, 0, 45, B, (0, 0));
-    state(&mut t, 0, 45, 200, SPECIAL);
+    state(&mut t, 0, 45, 200, SPECIAL_N);
     hit(&mut t, 1, 30, 14.0);
     state(&mut t, 1, 30, 160, DAMAGE_FLY);
     damage_only(&mut t, 1, 90, 1.0);
@@ -303,7 +344,7 @@ fn counts_a_rise_with_no_hit_record_as_the_move_still_hitting_a_throw_or_a_hit_t
     let mut t = timeline(300);
     // A multi-hit's repeat (no new record) while its move is still on: the same move.
     press(&mut t, 0, 10, B, (0, 127));
-    state(&mut t, 0, 10, 40, SPECIAL);
+    state(&mut t, 0, 10, 40, SPECIAL_HI);
     hit(&mut t, 1, 20, 4.0);
     damage_only(&mut t, 1, 24, 2.0);
     state(&mut t, 1, 20, 50, DAMAGE_FLY);

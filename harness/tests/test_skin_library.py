@@ -29,7 +29,8 @@ from typing import Callable
 
 import pytest
 
-from ppharness import brawl as B
+from ppharness import brawl as B, paths
+from ppharness._platform import exe_name
 from ppharness.instance import DolphinInstance, InstanceConfig
 from ppharness.recomp import RecompInstance
 
@@ -59,6 +60,12 @@ def _png(w: int, h: int, rgba: tuple[int, int, int, int]) -> bytes:
 # name on the CSS: folder, file name, Masquerade's id, who it plays.
 FIGHTERS = {"mario": ("mario", "Mario", 0, "fox"), "fox": ("fox", "Fox", 7, "mario"),
             "ness": ("ness", "Ness", 11, "mario")}
+# Kirby's hats of these go by Kirby's own costume, so a Kirby skin needs its own of each. Three a match.
+HATS = {"dk-falco-mewtwo": ("kirby", ("donkey_kong", "falco", "mewtwo")),
+        "olimar-puff-snake": ("kirby", ("olimar", "jigglypuff", "snake")),
+        # The other way round nothing more is needed: a skin of the fighter copied, against a plain Kirby.
+        "dk-skin": ("donkey_kong", ("kirby",))}
+COPIED = {"kirby": ("kirby", "Kirby", 6), "donkey_kong": ("donkey", "Donkey", 1)}
 BP, STC = (230, 0, 230), (0, 230, 230)
 
 
@@ -66,7 +73,7 @@ def _skins_from_card(card: Path, out: Path, fighter: str) -> list[Path]:
     """Two skins made of P+'s own costumes, with plain pictures."""
     import zipfile
     img = open_image(card)
-    folder, name, _, _ = FIGHTERS[fighter]
+    folder, name = {**FIGHTERS, **COPIED}[fighter][:2]
     at = f"/Project+/pf/fighter/{folder}"
     own = [n for n in range(1, 60) if img.lookup(f"{at}/Fit{name}{n:02d}.pac")][-2:]
     pack = out / f"card-skins-{fighter}.zip"
@@ -91,7 +98,9 @@ def _overlay(card: Path, out: Path, skins: list[Path]) -> str:
     """Runs the launcher's overlay writer; its report."""
     tool = os.environ.get("PPHARNESS_SKIN_OVERLAY_TOOL")
     cmd = ([tool] if tool else ["cargo", "run", "-q", "-p", "ppo-skins", "--example", "library_overlay", "--"])
-    r = subprocess.run([*cmd, str(card), str(out), *map(str, skins)], cwd=LAUNCHER, capture_output=True, text=True,
+    disc = [] if tool else ["--disc", str(paths.game_iso() or paths.fallback_iso()),
+                               "--dolphin-tool", str(paths.binaries_dir() / exe_name("DolphinTool"))]
+    r = subprocess.run([*cmd, str(card), str(out), *map(str, skins), *disc], cwd=LAUNCHER, capture_output=True, text=True,
                        timeout=600)
     assert r.returncode == 0, r.stderr + r.stdout
     return r.stdout
@@ -180,3 +189,45 @@ def test_extra_slots_on_the_css(dolphin: Callable[..., DolphinInstance], gpu_bac
         plain = (_plain(shot, BP), _plain(shot, STC))
         print("of the HUD in the skin's battle portrait's and stock icon's colours:", plain)
         assert plain[0] > 0.004 and plain[1] > 0.0005, plain
+
+
+@pytest.mark.parametrize("case", list(HATS))
+def test_a_skin_and_kirbys_hats(dolphin: Callable[..., DolphinInstance], gpu_backend: str, case: str) -> None:
+    """A match loads with a Kirby skin and the fighters whose hats go by Kirby's costume (bug report #1077: it
+    waited for good on FitKirbyDonkey50.pac), and with a skin of one of them and a plain Kirby."""
+    fighter, others = HATS[case]
+    ART.mkdir(parents=True, exist_ok=True)
+    cfg = InstanceConfig(cpu_thread=True, video_backend=gpu_backend, standard_controllers=(0, 1, 2, 3),
+                         dolphin_ini={"DSP": {"Volume": 0}})
+    inst = dolphin(f"skinhats-{case}", config=cfg, client_timeout=60.0)
+    card = inst.create() / "Wii" / "sd.raw"
+    stock = _masq_count(card, COPIED[fighter][2])
+    overlay = ART / f"hats-{case}.overlay"
+    print(_overlay(card, overlay, _skins_from_card(card, ART, fighter)))
+    _give(inst, card, overlay)
+    inst.launch()
+    c = inst.connect()
+    st = c.wait_state("running", timeout=120)
+    c.wait_frame(st.frame + 300, timeout_ms=120000)
+    B.boot_to_css(c, 0)
+    B.wait_css_ready(c, [0, 1])
+    B.css_pick_character(c, 0, B.CSS_ID[fighter])
+
+    def costume() -> int:
+        area = B.read_css_area(c.read_mem, 0)
+        assert area is not None
+        return struct.unpack(">I", c.read_mem(area.area + AREA_COSTUME, 4))[0]
+
+    for _ in range(stock + 2):
+        if costume() == stock:
+            break
+        B.tap(c, 0, ["X"], hold=3, release=12)
+    assert costume() == stock
+    for port, other in enumerate(others, 1):
+        B.css_pick_character(c, port, B.CSS_ID[other])
+    B.css_start(c, 0)
+    B.sss_pick_stage(c, B.STAGE_KIND["battlefield"], 0)
+    B.wait_match_start(c)
+    c.wait_frame(c.status().frame + 120, timeout_ms=60000)
+    c.screenshot(str(ART / f"hats-{case}.png"))
+    assert sum(p.x is not None for p in B.read_players(c.read_mem)) == 1 + len(others)

@@ -2,14 +2,16 @@
 
 use super::{deferred, error_message, error_text, settings_error, DolphinManager, ManagerResult, MessageBoxOptions, LOG};
 use ppo_common::file_exists::file_exists;
+use ppo_common::fs_stat::PathStat as _;
 use ppo_common::is_subdirectory::is_subdirectory;
 use ppo_common::node_path;
 use ppo_common::product::PRODUCT_NAME;
 use ppo_common::remove_tree::remove_tree_node as remove_tree;
 use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
+use ppo_dolphin_install::disk_space::{disk_place, free_disk_bytes_now};
 use ppo_dolphin_install::main_folder::{
-    choose_main_folder, is_own_replay_folder, same_path, try_rebase_settings, FolderMove, RebaseSettingsInput, MAIN_FOLDER_GAME_FILES,
-    MAIN_FOLDER_REPLAYS,
+    choose_main_folder, first_start_main_folder, is_own_replay_folder, same_path, try_rebase_settings, FirstStart, FolderMove, RebaseSettingsInput,
+    MAIN_FOLDER_GAME_FILES, MAIN_FOLDER_REPLAYS,
 };
 use ppo_dolphin_install::move_game_files::{
     check_game_files_target, choose_game_files_target, game_files_move_error, is_in_install_folder, move_entries, move_game_files,
@@ -17,6 +19,7 @@ use ppo_dolphin_install::move_game_files::{
 };
 use ppo_dolphin_install::paths::default_netplay_folder;
 use ppo_dolphin_install::InstallResult;
+use ppo_settings::types::SettingUpdate;
 use serde::Serialize;
 
 /// `GameFilesMoveResult["action"]`.
@@ -531,6 +534,46 @@ impl DolphinManager {
             LOG.warn(format!("Could not delete the old replays in {}: Error: {}", replays_move.from, err.message));
         }
         Ok(())
+    }
+
+    /// A new install whose launcher the player put on another drive starts with its Brawl Online folder
+    /// there (main_folder's `first_start_main_folder`, bug report #1075), not on the profile's drive.
+    /// Before anything reads the folders. Replays already in the default folder stay there.
+    pub fn choose_first_start_folder(&self) {
+        let user_data = self.user_data();
+        let settings = self.0.settings.get().settings;
+        if self.0.app.platform != ppo_core::Platform::Windows
+            || !self.0.settings.fresh_install()
+            || settings.main_folder.is_some()
+            || settings.game_files_folder.is_some()
+            || std::path::Path::new(&node_path::join(&[&default_netplay_folder(&user_data), "User"])).fs_exists()
+        {
+            return;
+        }
+        let Some(folder) = first_start_main_folder(&FirstStart {
+            install_folder: self.launcher_install_folder().as_deref(),
+            user_data: &user_data,
+            drive_of: &|dir| disk_place(dir, ppo_core::Platform::Windows),
+            free_bytes: &free_disk_bytes_now,
+        }) else {
+            return;
+        };
+        self.use_first_start_folder(&folder);
+    }
+
+    fn use_first_start_folder(&self, folder: &str) {
+        let replays = self.0.settings.get().settings.root_slp_path;
+        let mut updates = vec![
+            SettingUpdate::new("mainFolder", folder),
+            SettingUpdate::new("gameFilesFolder", node_path::join(&[folder, MAIN_FOLDER_GAME_FILES])),
+        ];
+        let has_replays = std::fs::read_dir(&replays).is_ok_and(|mut entries| entries.next().is_some());
+        if !has_replays {
+            updates.push(SettingUpdate::new("rootSlpPath", node_path::join(&[folder, MAIN_FOLDER_REPLAYS])));
+        }
+        LOG.warn(format!("New install on another drive than the profile's: the Brawl Online folder is {folder}"));
+        // (In use at once; the Settings file is saved behind it.)
+        drop(self.0.settings.update_settings(updates));
     }
 
     /// Game files moved into the launcher's install folder (before Settings refused it) are deleted

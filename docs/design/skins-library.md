@@ -87,10 +87,16 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - **Room.** Each skin comes to the page with `room`, how many more like it fit (`Library::extra_room`): 32 to 35
   for most fighters on 3.2.1, 2 for Game & Watch, 0 for Wario in the classic suit, whose six numbers Project+ has
   taken. A skin that finds no room is turned off (`drop_unplaced`), so none is on that isn't in the game.
-- Files that follow a costume's number are copied from the base slot under the new number:
-  Kirby's hat of the fighter (when the card has numbered hats), and the partner's costume (Sheik
-  for Zelda and back, Zero Suit Samus, Wario-Man, Giga Bowser). The game waits for good on a file
-  it can't open.
+- Files that follow a costume's number are copied from the base slot under the new number: the
+  partner's costume (Sheik for Zelda and back, Zero Suit Samus, Wario-Man, Giga Bowser). The game
+  waits for good on a file it can't open.
+  - **Kirby's hats** (`kirby_hats`). When Kirby is in a match the game loads a hat for each other fighter, and those
+    of Donkey Kong, Falco, Mewtwo, Olimar, Jigglypuff and Snake go by Kirby's own costume (`FitKirbyDonkey<NN>.pac`);
+    the other fighters have one for every costume. So a Kirby skin gets those six under its number, the base
+    costume's: from the card, or from the disc, which has 00-05 of four of them (another costume's when the disc
+    can't be read). Until 2026-12-26 they were copied for a skin of the fighter copied instead, which needs none, and
+    a match with a Kirby skin and one of the six never finished loading (bug report #1077). A hat that comes with a
+    skin is not used. Online the skin plays under the stock costume's number, so its hats are there.
   - **The model beside the body** (`Fit<Name>Etc<NN>.pac`: Peach's parasol and Toad, Link's hookshot; also
     Ganondorf, Pit, Dedede, R.O.B. and Knuckles) is asked for by the costume's number or by the first of its ten,
     so it is copied for both (`beside_body`). Until 2026-12-23 it was not, and a skin of these fighters never
@@ -260,6 +266,10 @@ whatever is in them (`skins_libraryImport`, `skins_importLink`):
 The page then opens where it went: Characters > Downloaded for a skin, Textures for a pack. An error or a refusal shows only
 when nothing came of it. Downloaded then lists every fighter's skins, without a search, and scrolls to the first
 that came (`reveal` in `skins_store.ts`); after an install from the list it does so when Downloaded is opened. An archive of more than 64 MB is read for its textures alone.
+
+A file or folder that gives nothing for 20 s (a network drive that is gone, a cloud folder that stopped) is not
+imported, and the page says so (bug report #1076: Import turned without an end). `main.log` names it, and also any
+import that takes 20 s after its file was read.
 
 ### 4.5 A skin's voice (`voices.rs`)
 
@@ -559,7 +569,17 @@ file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
   Brawl Minus, whose Roy and Mewtwo are fighters of its own.
 - Only the 42 fighters of Project+ are known (not the newcomers of Cobalt and REX), and only the games
   the launcher downloaded (`<netplay>/games/<id>/sd.raw`), not a card the player added.
-- The pictures (CSS, HUD) stay the replaced costume's.
+- **Pictures** (`build_pictures.rs`, bug report #1069; until 2026-12-26 they stayed the replaced costume's): the skin's
+  portrait, battle portrait and stock icon show in every CSS slot that loads the costume's file, for the skin's player
+  alone. One the skin lacks, or that can't be painted, stays the costume's.
+  - Which slots: `BrawlEx/CSSSlotConfig` (kind at 0x10, colour and file pairs from 0x20; from slot 0x3F on they are the
+    mod's own fighters), else Brawl's list in `main.dol` (table at `0x80455458`), copied into `BRAWL`.
+  - The pictures are painted into the build's own files in the format and size they have, so no file the game reads
+    into memory grows. Only where textures share their pixels is one added beside them, as for the extra slots.
+  - Vanilla numbers them CharNo * 10 (`InfFace211`, `InfStc.211`), BrawlEx builds CharNo * 50 with four digits.
+  - Vanilla's character select shows the portraits in `menu2/sc_selcharacter.pac` (each packed by itself in its entry
+    20), not `char_bust_tex/`, which the plugin's cards on the stage select read. The players' icons on the stage select
+    are in `menu2/sc_selmap.pac`, the match's portrait is `info/portrite/InfFace<n>.brres` from the disc.
 
 ### 7.2.1 In the place of a Project+ costume
 

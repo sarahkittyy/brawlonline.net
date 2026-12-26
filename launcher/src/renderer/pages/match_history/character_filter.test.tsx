@@ -167,6 +167,53 @@ describe("Replays' fighter filter", () => {
   }, 30_000);
 });
 
+describe("Hide short games", () => {
+  it("is on, and lists the sets of quick quits once turned off, the next time too", async () => {
+    // Every third match was quit in its first game, 10 seconds in.
+    const quit = (m: number) => m % 3 === 0;
+    const played = games
+      .map((g) => ({ g, m: Number(g.game.sessionId!.slice(1)) }))
+      .filter(({ g, m }) => !quit(m) || g.game.gameNumber === 1)
+      .map(({ g, m }) =>
+        quit(m)
+          ? {
+              ...g,
+              game: { ...g.game, lastFrame: 477, players: g.game.players.map((p) => ({ ...p, isWinner: false })) },
+            }
+          : g,
+      );
+    listGames.mockImplementation(async (filters: ReplayFilter[]) =>
+      played.filter((g) => filters.every((f) => keeps(g, f))),
+    );
+    const everyPage = fetchMatchHistory.getMockImplementation()!;
+    fetchMatchHistory.mockImplementation(async (...args: unknown[]) => {
+      const page = await everyPage(...args);
+      return {
+        ...page,
+        matches: page.matches.map((m: MatchHistoryItem) =>
+          quit(Number(m.matchId.slice(1))) ? { ...m, players: m.players.map((p) => ({ ...p, wins: 0 })) } : m,
+        ),
+      };
+    });
+    useListView.setState({ mode: "all", character: null, jump: null });
+    const page = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MatchHistoryPage />
+      </QueryClientProvider>,
+    );
+    const rows = () => page.container.querySelectorAll('[data-part="score"]').length;
+    await waitFor(() => expect(rows()).toBe(40), { timeout: 8000 });
+
+    const box = page.getByLabelText("Hide short games") as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await act(async () => void fireEvent.click(box));
+    await waitFor(() => expect(rows()).toBe(60), { timeout: 8000 });
+    expect(localStorage.getItem("REPLAYS_HIDE_SHORT_GAMES")).toBe("false");
+    await act(async () => void fireEvent.click(box));
+    await waitFor(() => expect(rows()).toBe(40), { timeout: 8000 });
+  }, 30_000);
+});
+
 describe("a highlight's Show in Replays", () => {
   const showInReplays = async (path: string) => {
     const { result } = renderHook(() => useShowInReplays());

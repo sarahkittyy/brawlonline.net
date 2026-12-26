@@ -358,6 +358,31 @@ export function mergeSets({
     .map(({ set }) => set);
 }
 
+/** 30 seconds, as a replay counts frames (its first is -123): the old Replays list's Hide short games. */
+const SHORT_GAME_FRAMES = 30 * 60 - 123;
+
+/** A game under 30 seconds that nobody won (a quit, a disconnect); one of unknown length is not. */
+export const isShortGame = ({ game }: FileResult): boolean =>
+  game.lastFrame != null && game.lastFrame < SHORT_GAME_FRAMES && !game.players.some((p) => p.isWinner);
+
+/**
+ * The sets without their short games (isShortGame), but for the ones `keep` says; a set of nothing else is left out.
+ * One with a result on the server (its won games' replays aren't here, or it changed a rating) stays as it is.
+ */
+export function withoutShortGames(sets: readonly MatchSet[], keep: (game: FileResult) => boolean): MatchSet[] {
+  return sets.flatMap((set) => {
+    const games = set.games.filter((g) => !isShortGame(g) || keep(g));
+    if (games.length === set.games.length) {
+      return [set];
+    }
+    if (games.length === 0) {
+      return set.item?.players.some((p) => p.wins > 0 || p.place != null || p.ratingChange) ? [set] : [];
+    }
+    const hidden = new Set(set.games.filter((g) => !games.includes(g)).map((g) => g.fullPath));
+    return [{ ...set, games, replays: set.replays && set.replays.filter((r) => !hidden.has(r.path)) }];
+  });
+}
+
 /** A local set's endings: a game with a winner won; the others are not known without reading the file. */
 const localEndings = (games: readonly FileResult[]): MatchReplay[] =>
   games.map((g) => ({

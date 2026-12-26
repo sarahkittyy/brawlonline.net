@@ -2,19 +2,21 @@
 costumes, on the machine of the player who has it alone.
 
 An Unranked game of two of one fighter (PPHARNESS_MOD_FOLDER). The skin is the fighter's own costume with magenta
-textures, in its own place. The owner's game reads it, the other's doesn't, and the confirmed frames agree. The screenshots have
-the magenta fighter in own-a's match only.
+textures, in its own place, and comes with plain green pictures. The owner's game reads it, the other's doesn't, and the
+confirmed frames agree. The screenshots have the magenta fighter, and the green portrait at the bottom, in own-a's match only.
 
 Which: PPHARNESS_MOD_SKIN, `<fighter folder>/<file>` on the build's card or the disc (`fox/FitFox00.pac`), and
-PPHARNESS_DISC_FOLDER for a costume of the disc's.
+PPHARNESS_DISC_FOLDER (`DATA/files` of an extracted disc) for a costume and pictures of the disc's (vBrawl's are).
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import threading
 import time
+import zipfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -49,6 +51,17 @@ def _magenta(costume: bytes) -> bytes:
     return bytes(out)
 
 
+def _pack(at: Path, name: str, costume: bytes) -> Path:
+    """The skin as a mod has it: the costume `name` (FitFox00.pac), and its pictures by its number, all green."""
+    with zipfile.ZipFile(at, "w") as z:
+        z.writestr(name, costume)
+        for kind, size in (("CSP", (128, 160)), ("Stock", (32, 32)), ("BP", (48, 56))):
+            png = io.BytesIO()
+            Image.new("RGBA", size, (0, 255, 0, 255)).save(png, "PNG")
+            z.writestr(f"{name[3:-6]}_{name[-6:-4]}_{kind}.png", png.getvalue())
+    return at
+
+
 def test_only_the_owner_sees_a_skin_on_a_mod(two_stages: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                              gpu_backend: str, tmp_path: Path) -> None:
     user_data = tmp_path / "launcher"
@@ -56,7 +69,7 @@ def test_only_the_owner_sees_a_skin_on_a_mod(two_stages: OnlineBackend, dolphin:
     said: list[str] = []
 
     def own(d: Path) -> None:
-        card, skin = d / "Wii" / "sd.raw", tmp_path / name
+        card = d / "Wii" / "sd.raw"
         with open(card, "rb") as f:
             vol, path = fat32.Fat32(f), f"/{folder}/pf/fighter/{SKIN}"
             stock = vol.read_file(path) if vol.lookup(path) else None
@@ -65,7 +78,7 @@ def test_only_the_owner_sees_a_skin_on_a_mod(two_stages: OnlineBackend, dolphin:
             stock = (Path(disc) / "fighter" / SKIN).read_bytes()
         if stock is None:
             pytest.skip(f"{SKIN} is the disc's (PPHARNESS_DISC_FOLDER)")
-        skin.write_bytes(_magenta(_unpacked(stock)))
+        skin = _pack(tmp_path / f"{name[:-4]}.zip", name, _magenta(_unpacked(stock)))
         said.append(_play_setup(user_data, PPLUS_CARD, d / "Online", skin, "--build", mod_adapt.game_id(), folder, str(card),
                                 "--no", name[-6:-4]))
         print(said[0])
@@ -100,10 +113,13 @@ def test_only_the_owner_sees_a_skin_on_a_mod(two_stages: OnlineBackend, dolphin:
     lists = json.loads((user_data / "skins" / "cards" / "play.json").read_text())["cards"]
     assert len({c["card"] for c in lists}) == len(lists) and any(c.get("overlay") for c in lists), said
     assert checks["mismatches"] == 0 and checks["compared"] > 200, checks
-    shown = []
+    shown, portraits = [], []
     for n in ("own-a", "own-b"):
         shot = tmp_path / f"{n}.png"
-        red, green, blue = np.moveaxis(np.asarray(Image.open(shot).convert("RGB").resize((640, 360)), dtype=int)[:270], 2, 0)
-        shown.append(float(((red > 110) & (blue > 110) & (green < 0.5 * np.minimum(red, blue))).mean()))
-        print(n, "magenta:", shown[-1], shot)
+        red, green, blue = np.moveaxis(np.asarray(Image.open(shot).convert("RGB").resize((640, 360)), dtype=int), 2, 0)
+        magenta, plain_green = (red > 110) & (blue > 110) & (green < 0.5 * np.minimum(red, blue)), (green > 200) & (red < 60) & (blue < 60)
+        shown.append(float(magenta[:270].mean()))
+        portraits.append(float(plain_green[270:].mean()))
+        print(n, "magenta:", shown[-1], "green portrait:", portraits[-1], shot)
     assert shown[0] > shown[1] + 0.001, shown
+    assert portraits[0] > portraits[1] + 0.005, portraits

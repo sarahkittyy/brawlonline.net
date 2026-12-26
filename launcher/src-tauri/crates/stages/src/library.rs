@@ -234,8 +234,9 @@ impl Library {
                 continue;
             }
             let read = std::fs::read(self.path(&self.skins[i].sha256));
-            let checks = read.ok().and_then(|b| check(stock, &self.skins[i].file, &b));
-            self.skins[i].checks = checks.unwrap_or_default();
+            let checks = read.ok().and_then(|b| check(stock, &self.skins[i].file, &b)).unwrap_or_default();
+            let before = std::mem::replace(&mut self.skins[i].checks, checks);
+            self.bring_home(i, &before, stock);
         }
         self.unchecked.clear();
         let skins = &self.skins;
@@ -243,6 +244,21 @@ impl Library {
         self.checked = by;
         self.save()?;
         Ok(!self.skins.is_empty())
+    }
+
+    /// The `i`th skin goes to the stage it was made for, when it fits there now and the only layout it fitted before was
+    /// another stage's: nobody picked that one. (Smashvilles were on Big Blue: bug report #1072.)
+    fn bring_home(&mut self, i: usize, before: &Checks, stock: &Stock) {
+        let (skin, [was]) = (&self.skins[i], &before.fits[..]) else { return };
+        let stage = |id: &str| stock.layout(id).map(|l| l.stage);
+        let own = stage_name(&skin.file).and_then(|n| named_layout(stock, &n)).map(|l| l.stage);
+        let to = self.layout_for(skin, stock).filter(|l| own.is_some() && stage(l) == own && stage(was) != own && !self.on.contains_key(l));
+        if let Some(to) = to.filter(|_| self.on.get(was) == Some(&skin.sha256)) {
+            LOG.info(format!("{} is on {to} now, not on {was}", skin.name));
+            let sha = skin.sha256.clone();
+            self.on.remove(was);
+            self.on.insert(to, sha);
+        }
     }
 
     /// Adds the stages of `files`. One that is there already stays as it is. `told`: how many are done, of how many.
@@ -437,6 +453,19 @@ mod tests {
         let other = checks("a/STGField.pac", 75.0);
         assert_eq!((other.online(), other.offline.as_deref(), &other.findings[..]), (false, Some("Field"), &[Finding::OtherLayout][..]));
         assert!(!checks("a/STGNew.pac", 75.0).usable());
+        // A stage's plain layout before one behind a button, though that has the very same ground.
+        let mut stock = stock;
+        let field = stock.layouts.iter().position(|l| l.id == "Field").unwrap();
+        stock.layouts[field].keys = vec!["L".into()];
+        stock.layouts.push(Layout { id: "Meadow".into(), stage: 9, keys: vec![String::new()], ..stock.layouts[field].clone() });
+        let first = |path: &str| check(&stock, path, &stage(simple(61.0, 20.0, 2, "Mine"))).unwrap().fits.remove(0);
+        assert_eq!((first("a/STGOther.pac").as_str(), first("a/STGField.pac").as_str()), ("Meadow", "Field"));
+        // Brawl's files for the times of day.
+        stock.layouts[field].stage = 0x21;
+        let day = Layout { id: "Village_01_Noon".into(), keys: Vec::new(), ..stock.layouts[field].clone() };
+        stock.layouts.push(day);
+        let time = |path: &str| check::time_of_day(&stock, path).map(|l| l.id.as_str());
+        assert_eq!((time("a/STGVILLAGE_01.pac"), time("a/STGVILLAGE_02.pac"), time("a/STGVILLAGE.pac"), time("é.pac")), (Some("Village_01_Noon"), None, None, None));
         assert_eq!(check(&stock, "a/STGField.pac", b"no stage"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -491,6 +520,29 @@ mod tests {
         assert!(!lib.recheck(&stock).unwrap());
         lib.tidy();
         assert_eq!(std::fs::read_dir(dir.join("lib/made")).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_skin_that_had_only_another_stage_goes_home_when_it_fits_there() {
+        let dir = temp_dir("home");
+        let stock = Stock::read(&card(&dir), ROOT).unwrap();
+        let mut lib = Library::open(&dir.join("lib"), PPLUS);
+        let sha = lib.add(&stock, vec![file("STGFIELD.pac", 60.0, "Red")], &mod_of("Red"), &|_, _| {}).unwrap().added[0].sha256.clone();
+        // As older rules had it on `on`, one of the layouts `fits`.
+        let mut then = |fits: &[&str], on: &str, taken: bool| {
+            lib.on = [(on.to_owned(), sha.clone())].into();
+            if taken {
+                lib.on.insert("Field".into(), "another".into());
+            }
+            let before = Checks { fits: fits.iter().map(|f| (*f).to_owned()).collect(), ..Default::default() };
+            lib.bring_home(0, &before, &stock);
+            lib.on.iter().filter(|(_, s)| **s == sha).map(|(l, _)| l.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(then(&["Day"], "Day", false), ["Field"]);
+        // Not where there was a choice, nor where another skin is.
+        assert_eq!(then(&["Day", "Day_01_Night"], "Day", false), ["Day"]);
+        assert_eq!(then(&["Day"], "Day", true), ["Day"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

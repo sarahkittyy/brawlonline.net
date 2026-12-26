@@ -1,6 +1,6 @@
 import type { DateFilter } from "@database/filters/types";
 import type { FileResult } from "@replays/types";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { create } from "zustand";
 
@@ -11,7 +11,8 @@ import { useServices } from "@/services";
 
 import { fileNameOf } from "./favorite_replays";
 import type { ListMode } from "./list_mode_select";
-import { isSpectatedFile } from "./match_sets";
+import type { MatchSet } from "./match_sets";
+import { isSpectatedFile, withoutShortGames } from "./match_sets";
 import type { TaggedPlayer } from "./player_filter";
 
 /** A game the list was opened at (a highlight's Show in Replays): the list is its day's until another is picked. */
@@ -26,6 +27,17 @@ export type Jump = {
   state: "looking" | "found" | "seen";
 };
 
+const HIDE_SHORT_GAMES_KEY = "REPLAYS_HIDE_SHORT_GAMES";
+
+/** Hide short games: on until turned off, and kept on this computer. */
+const hidesShortGames = (): boolean => {
+  try {
+    return localStorage.getItem(HIDE_SHORT_GAMES_KEY) !== "false";
+  } catch {
+    return true;
+  }
+};
+
 /**
  * The list as the player left it, for the launcher's run: its filters and opened sets (and its scroll, the list's
  * persistScrollId), so back from a game's stats page they are where they were, not the list's top.
@@ -37,13 +49,35 @@ export const useListView = create<{
   mode: ListMode;
   open: ReadonlySet<string>;
   jump: Jump | null;
+  hideShortGames: boolean;
 }>(() => ({
   players: [],
   character: null,
   mode: "all",
   open: new Set(),
   jump: null,
+  hideShortGames: hidesShortGames(),
 }));
+
+export const setHideShortGames = (hideShortGames: boolean) => {
+  try {
+    localStorage.setItem(HIDE_SHORT_GAMES_KEY, String(hideShortGames));
+  } catch {
+    // Ignore storage errors: it is on again next launch.
+  }
+  useListView.setState({ hideShortGames });
+};
+
+/** The sets the list shows: without the short games while they are hidden, but for starred ones and the one jumped to. */
+export const useShownSets = (sets: MatchSet[]): MatchSet[] => {
+  const hide = useListView((store) => store.hideShortGames);
+  const jumpedTo = useListView((store) => store.jump?.path);
+  const favorites = useSettings((store) => store.settings.favoriteReplays);
+  return useMemo(
+    () => (hide ? withoutShortGames(sets, (g) => g.fullPath === jumpedTo || favorites.includes(g.fullPath)) : sets),
+    [hide, sets, jumpedTo, favorites],
+  );
+};
 
 // (A filter picked is of the whole list again, not of the day jumped to.)
 export const setPlayers = (players: TaggedPlayer[]) => useListView.setState({ players, jump: null });

@@ -41,7 +41,7 @@ export function diskSpaceMessage({
     needBytes == null
       ? `the disk is full${free ? ` (${free})` : ""}`
       : `${formatBytes(needBytes)} needed${free ? `, ${free}` : ""}`;
-  return `${DISK_SPACE_MESSAGE_PREFIX} on ${place} for ${what}: ${detail}. Free up space on ${place}, then restart the launcher.`;
+  return `${DISK_SPACE_MESSAGE_PREFIX} on ${place} for ${what}: ${detail}. Free up space on ${place} and restart the launcher, or move your Brawl Online folder to another drive in Settings > Folders.`;
 }
 
 /** An error's message without the "Error invoking remote method '…': Error: " prefix of a failed call to the app. */

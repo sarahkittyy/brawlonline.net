@@ -9,6 +9,7 @@ export const MatchHistoryPageMessages = {
   spectated: () => "Spectated",
   /** A 2v2 match: the games that player's team won (the teams change every game). */
   twosWins: (wins: number) => (wins === 1 ? "1 win" : `${wins} wins`),
+  hideShortGames: () => "Hide short games",
   noReplays: () => "Not on this computer",
   noReplaysHint: () => "Replays are saved by the computer that played the match (Settings > Replays)",
   /** Beside the score: the match's games on this computer that added no win (GameEnding). */

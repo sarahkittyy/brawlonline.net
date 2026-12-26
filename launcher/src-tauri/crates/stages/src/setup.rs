@@ -1,7 +1,7 @@
 //! The Stages tab's endpoints, and the files a game's start puts on its card ([`Stages::card_files`]).
 
 use crate::check::{self, dressed, instead, stages_in};
-use crate::layouts::{self, Stock};
+use crate::layouts::{self, Layout, Stock};
 use crate::library::{stages_dir, Added, For, From, Library, StageSkin};
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry, Success};
@@ -97,9 +97,16 @@ impl Stages {
         Ok(json!({ "build": build, "layouts": stock.layouts, "skins": lib.all(), "on": lib.on() }))
     }
 
-    /// New ones show at once, each on the first stage it fits that shows none of the player's yet.
+    /// New ones show at once, each on the first stage it fits that shows none of the player's yet. Of a mod with a file
+    /// for each time of day, the first has the whole stage and the others their time.
     fn turn_on(lib: &mut Library, stock: &Stock, new: &[StageSkin]) -> Result<(), String> {
         for s in new {
+            let free = |l: &&Layout| s.checks.on(&l.id) && !lib.on().contains_key(&l.id);
+            let with = |l: &&Layout| stock.layouts.iter().any(|w| w.stage == l.stage && w.keys.iter().any(String::is_empty) && lib.on().get(&w.id).is_some_and(|sha| new.iter().any(|n| n.sha256 == *sha)));
+            if let Some(time) = check::time_of_day(stock, &s.file).filter(free).filter(with) {
+                lib.turn(&s.sha256, &time.id, true)?;
+                continue;
+            }
             if let Some(layout) = lib.layout_for(s, stock).filter(|l| !lib.on().contains_key(l)) {
                 lib.turn(&s.sha256, &layout, true)?;
             }
