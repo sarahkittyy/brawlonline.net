@@ -6,7 +6,7 @@ import type { LibrarySkin } from "@skins/types";
 import { skinUsable } from "@skins/types";
 import { clsx } from "clsx";
 
-import { isAtLimit, isOn, switchOf } from "./builds";
+import { isAtLimit, isOn, PPLUS, switchOf } from "./builds";
 import type { SkinsPictures } from "./downloaded";
 import { NextStartMark, OfflineMark, UnusableMark } from "./marks";
 import type { SkinPack } from "./packs";
@@ -120,7 +120,7 @@ export const PackItem = ({
       </span>
       {voices.length > 0 && (
         <span className={styles.voice}>
-          <VoiceButton muted={muted} onClick={() => onVoice(muted)} />
+          <VoiceButton muted={muted} disabled={build !== PPLUS.id} onClick={() => onVoice(muted)} />
         </span>
       )}
     </div>

@@ -390,7 +390,7 @@ const SkinItem = ({
       </span>
       {skin.hasVoice && !of && (
         <span className={styles.voice}>
-          <VoiceButton muted={muted} onClick={() => onVoice(muted)} />
+          <VoiceButton muted={muted} disabled={!pplus} onClick={() => onVoice(muted)} />
         </span>
       )}
     </div>
