@@ -194,6 +194,9 @@ A new drawn feature in the plugin gets a line here, with the test that shows it 
       (`lwz` on a pointer Brawl reads with `lha`/`lbz`), a script's variable past its article's array.
       **[bug]** Minus's Buffered Dashes and Dr. Mario's pill (`brawl-minus.md` §5). Our tests are blind to
       these: two harness Dolphins have the same leftovers. Play a clean game back with the leftovers changed.
+      The same for fighters: P+ gives one 100 ints, 74 floats and 128 flags (`LA-*`); a script that uses a higher
+      number reads the rest of its port's record at `0x935F0000`, which no build resets. **[bug]** REX's Zero and
+      Shadow. The session zeroes the records at the start of a match, where the build has P+'s code for them.
 - [ ] The rollback memory list covers the heaps the mod added or enlarged.
 
 ## 7. The launcher and website

@@ -233,6 +233,48 @@ std::vector<std::pair<u32, u32>> ReadFreeBlocks(const Guest& g, const HeapInfo& 
   return out;
 }
 
+namespace
+{
+// P+'s records of the fighters' variables: 0x880 bytes for each of the four ports.
+constexpr u32 FIGHTER_VARIABLES = 0x935F0000;
+constexpr u32 FIGHTER_VARIABLES_SIZE = 4 * 0x880;
+
+// Whether the build keeps the variables there: its code at the fighter's constructor
+// (sora_melee 0x80585540) loads the records' address in its first instructions.
+bool HasFighterVariableRecords(const Guest& g)
+{
+  constexpr u32 HOOK = 0x80585540;
+  const u32 branch = g.U32(HOOK).value_or(0);
+  if (branch >> 26 != 18 || (branch & 3) != 0)
+    return false;
+  const u32 target = HOOK + static_cast<u32>(static_cast<s32>(branch << 6) >> 6);
+  for (u32 i = 0; i < 16; ++i)
+  {
+    // lis rX, 0x935F
+    if ((g.U32(target + 4 * i).value_or(0) & 0xFC1FFFFF) == (0x3C000000 | FIGHTER_VARIABLES >> 16))
+      return true;
+  }
+  return false;
+}
+
+u32 ClearFighterVariables(Memory::MemoryManager& memory, const Guest& g)
+{
+  if (!HasFighterVariableRecords(g))
+    return 0;
+  const u8* p = g.Ptr(FIGHTER_VARIABLES, FIGHTER_VARIABLES_SIZE);
+  if (!p)
+    return 0;
+  const u32 stale = FIGHTER_VARIABLES_SIZE -
+                    static_cast<u32>(std::count(p, p + FIGHTER_VARIABLES_SIZE, u8{0}));
+  if (stale != 0)
+  {
+    const std::vector<u8> zeros(FIGHTER_VARIABLES_SIZE);
+    memory.CopyToEmu(FIGHTER_VARIABLES, zeros.data(), zeros.size());
+  }
+  return stale;
+}
+}  // namespace
+
 FreeMemoryFill FillFreeMatchMemory(Memory::MemoryManager& memory)
 {
   constexpr u8 FILL = 0xCC;
@@ -264,6 +306,7 @@ FreeMemoryFill FillFreeMatchMemory(Memory::MemoryManager& memory)
       memory.CopyToEmu(addr, fill.data(), size);
     }
   }
+  out.fighter_variables = ClearFighterVariables(memory, g);
   return out;
 }
 

@@ -13630,8 +13630,8 @@ void FillMatchMemory(Core::System& system, std::string_view who)
   const auto since = Clock::now();
   const FreeMemoryFill fill = FillFreeMatchMemory(system.GetMemory());
   INFO_LOG_FMT(BRAWLBACK, "{}: match memory cleared: {} heaps, {} KB free, {} KB of it left over "
-                          "from before ({:.1f} ms)",
-               who, fill.heaps, fill.bytes / 1024, fill.stale / 1024,
+                          "from before, {} bytes of fighter variables ({:.1f} ms)",
+               who, fill.heaps, fill.bytes / 1024, fill.stale / 1024, fill.fighter_variables,
                std::chrono::duration<double, std::milli>(Clock::now() - since).count());
 }
 

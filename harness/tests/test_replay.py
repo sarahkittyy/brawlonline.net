@@ -45,6 +45,10 @@ from ppharness import replay as R  # noqa: E402
 
 ARTIFACTS = ROOT / "run" / "artifacts" / "replays"
 
+# P+'s record of a port's fighter variables (Memory.asm, "LA Variables Expansion"), and how much of it the port's
+# first fighter has: nothing writes the rest in a 2-player match, and scripts read it.
+FIGHTER_VARIABLES, PORT_RECORD, FIRST_FIGHTER = 0x935F0000, 0x880, 0x2D4
+
 pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu]
 
 
@@ -107,8 +111,13 @@ def _seek_around(v: Game, path: Path) -> dict[str, Any]:
     def ctl(action: str, arg: float | None = None) -> None:
         v.c.call("replay_control", action=action, **({"arg": arg} if arg is not None else {}))
 
+    rest = [(FIGHTER_VARIABLES + PORT_RECORD * port + FIRST_FIGHTER, PORT_RECORD - FIRST_FIGHTER) for port in range(4)]
+    for addr, size in rest:   # what earlier games leave there
+        v.c.write_mem(addr, b"\xff" * size)
     v.c.call("replay_play", path=str(path), hold_at_end=True)
     _wait(lambda: _status(v)["started"], 240, "the replay's match to start")
+    # (A leftover flag had REX's Zero land in half the time: a desync with a player who had none.)
+    assert not any(any(v.c.read_mem(addr, size)) for addr, size in rest), "fighter variables left over from before the match"
     # (Past the 5 s jumped back below, and before the end of a 1-stock game, ~470 frames.)
     st = _wait(lambda: (lambda s: s if s["shown"] >= 400 else None)(_status(v)), 240, "frame 400")
     last = st["last_frame"]
