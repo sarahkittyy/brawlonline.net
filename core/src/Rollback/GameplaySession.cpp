@@ -11588,6 +11588,7 @@ PlaybackView GetPlaybackView()
   v.room_watch = s.pb.room_watch;
   v.starting = s.phase == Phase::Armed && !s.pb.stopped && !s.await_scene_exit;
   v.stopping = PlaybackStoppingLocked();
+  v.live = s.pb.live;
   v.buffering = s.pb.buffering;
   v.skins = s.pb.skins;
   return v;

@@ -2244,17 +2244,17 @@ void PutAspect(std::vector<u8>& local)
 }
 
 // v11: the launcher's potato mode ([Online] PotatoMode), in the LOCAL writes of the games this
-// PC plays (live and a watched room game). A playback (a replay, a highlight or clip render, a
-// Spectate tab game) always draws the whole stage: `playing` false writes 0. Never under a
-// whole-machine session (an Other Games room, or the netplay backend): its machines compare all of
-// guest RAM, and what potato mode leaves undrawn differs there. (GameBridge does not run under
-// NetPlay at all; that hand-off boots the game again, LOCAL zeroed.)
-void PutPotato(std::vector<u8>& local, bool playing)
+// PC plays or spectates (from its room, the Spectate tab, Multiview). A replay and a highlight or
+// clip render always draw the whole stage: `on` false writes 0. Never under a whole-machine session
+// (an Other Games room, or the netplay backend): its machines compare all of guest RAM, and what
+// potato mode leaves undrawn differs there. (GameBridge does not run under NetPlay at all; that
+// hand-off boots the game again, LOCAL zeroed.)
+void PutPotato(std::vector<u8>& local, bool on)
 {
   if (local.size() >= L_POTATO + 1)
   {
     local[L_POTATO] =
-        playing && Config::Get(Config::ONLINE_POTATO_MODE) && !Machine::IsArmed() ? 1 : 0;
+        on && Config::Get(Config::ONLINE_POTATO_MODE) && !Machine::IsArmed() ? 1 : 0;
   }
 }
 
@@ -2716,7 +2716,7 @@ void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
   local[L_DISCONNECTED] = pv.disconnected ? 1 : 0;
   for (u32 i = L_LOCK; i < local.size(); ++i)
     local[i] = R8(guard, loc.local + i);
-  PutPotato(local, false);
+  PutPotato(local, pv.live);
   PutAspect(local);
   PutCodes(local, false);
   local[L_DESYNCED] = pv.desynced ? 1 : 0;
