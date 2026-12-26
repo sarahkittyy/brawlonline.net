@@ -12,24 +12,24 @@ before the buffer is marked as filled, so on a real video output the picture sti
 
   pad    Brawl reads the pads on a timer of its own (59.941 Hz against the video's 59.940), so the read's age slides
          through a whole field about every 17 minutes. Here an alarm 0.8 ms after each retrace does the timer's work:
-         just after the field's first controller poll. The polling rate is the game's own (twice a field); asking 8
-         times a field stopped a B0XX in its console mode.
-  end    Copies the picture at the end of its own frame, waits for the retrace, then for the pads.
+         just after the field's first controller poll. The polling rate is the game's own (twice a field).
+  end    Copies the picture at the end of its own frame, then waits for the field's pads.
+  nodone The copy no longer waits for the drawing: it is a command to the GPU, in line behind the drawing.
   start, clear
          The frame buffer is cleared only when the next frame starts to draw (a second copy of the same picture into
          the same buffer): Brawl keeps the last picture on screen during a load by reading it from there.
-  logic  Times the frame's logic, for `end`.
 
-A frame then has to be computed and drawn within one field; the stock loop's spare buffer hides one that takes a
-little longer. So `end` goes back to the stock loop after two late frames close together (a load does not count), and
-returns when 128 frames in a row would have fitted (logic + drawing under 11.9 ms); a short return doubles that, up to
-1024.
+One finished picture is always waiting, as in the stock loop, so a frame that takes a little longer is hidden the same
+way and the lag never changes. Two earlier versions did without it, for one more field less:
+  - always: on a real Wii, 3 players on Bowser's Castle slowed down. It also asked the controllers 8 times a field, and
+    a B0XX then worked only in its USB adapter mode.
+  - only while frames were short enough: the lag then changes during a match.
 
 Measured in Dolphin with the emulated video output (not the immediate one), Project+ 3.2.1's Wii codes: pad read ->
-picture 62.4 ms stock (48.6 to 65.3 with the timer), 15.9 here; a press changes the picture in the 6th field and in
-the 2nd. 3 players on Bowser's Castle with Dolphin's CPU at 27%: 60 pictures a second like stock, after 3 lost at the
-switch. Dolphin's CPU and GPU are not timed like a Wii's. On a real Wii the first version (always low lag, 8 polls a
-field) felt faster, but slowed down with 3 players on Bowser's Castle.
+picture 62.4 ms stock (48.6 to 65.3 with the timer), 32.6 here, always. 3 players on Bowser's Castle with Dolphin's CPU
+at 45% down to 10%, and 4 players at 45% down to 25%: as many pictures a second as stock at each speed. Dolphin's CPU
+and GPU are not timed like a Wii's. After a heavy overload (15% and less) both cards run the game at up to 3 times its
+speed until the missed frames are made up: that is Brawl's own loop.
 
 The codes go in RSBE01.GCT, not BOOST.GCT: that one is loaded with the game running, after the timer has started. In
 assembly, write the clock read as the 750's own mftb (.long 0x7c0c42e6 | r << 21): clang's is mfspr 268.
@@ -54,11 +54,8 @@ CODES = {
         "7d8903a64e800421"
         "6000000000000000"
     ),
-    "logic": (
-        "c20178b000000003"
-        "7c7e1b787d8c42e6"
-        "7d9c6050558cd1be"
-        "b183006200000000"
+    "nodone": (
+        "04023afc60000000"
     ),
     "clear": (
         "04023fd0889e0075"
@@ -83,60 +80,18 @@ CODES = {
         "6000000000000000"
     ),
     "end": (
-        "c2023c9800000036"
-        "9421ffe093e10008"
-        "93c1000c48000019"
-        "0000000000000000"
-        "0000000000000000"
-        "000000407fe802a6"
-        "83cdbbdc801f0000"
-        "2c000000408200fc"
-        "816dc42c819f0004"
-        "7d8c5850817f0008"
-        "2c0c000341810014"
-        "2c0c000040810010"
-        "396b000448000014"
-        "396000002c0b0000"
-        "41820008396bffff"
-        "917f000838000002"
-        "981e00767fc3f378"
-        "4800010d38000001"
-        "981e0076817f0008"
-        "2c0b000740800060"
-        "3d80801e618c892c"
-        "7d8903a64e800421"
-        "818dbc202c0c0000"
-        "4182002c814c0030"
-        "7d6c42e6800c0030"
-        "7c00500040820018"
-        "7c0c42e67c0b0050"
-        "5400843e2c000000"
-        "4182ffe4800dc42c"
-        "901f0004817f000c"
-        "396b0001917f000c"
-        "480000ac38000001"
-        "901f0000819f000c"
-        "38000000901f0008"
-        "901f000c817f0010"
-        "2c0c025841800008"
-        "396000402c0b0400"
-        "4080007c7d6b5a14"
-        "917f001048000070"
-        "38000000981e0076"
-        "a17e000a556b3032"
-        "819e00547d6b6214"
-        "3d80000b7c0b6040"
-        "817f000c396b0001"
-        "4180000839600000"
-        "917f000c819f0010"
-        "7c0b600041800030"
-        "38000000901f0000"
-        "901f0008901f000c"
-        "800dc42c901f0004"
-        "480000143d808002"
+        "c2023c980000000c"
+        "806dbbdc38000002"
+        "980300763d808002"
         "618c3ae47d8903a6"
-        "4e80042083e10008"
-        "83c1000c38210020"
+        "4e800421806dbbdc"
+        "3800000198030076"
+        "818dbc202c0c0000"
+        "418200287d6c42e6"
+        "800c00002c000000"
+        "418200187c0c42e6"
+        "7c0b00505400843e"
+        "2c0000004182ffe4"
         "8001001400000000"
     ),
 }
@@ -149,7 +104,7 @@ def build(stock: bytes) -> bytes:
     if stock[:8] != HEADER or stock[-8:] != END:
         raise SystemExit("This is not a Gecko code file (header or end missing).")
     add = b"".join(bytes.fromhex(c) for c in CODES.values())
-    ours = {0x8002BA70, 0x80023CB4, 0x800178B0, 0x80023FD0, 0x80023AE4, 0x80023C98}
+    ours = {0x8002BA70, 0x80023CB4, 0x80023AFC, 0x80023FD0, 0x80023AE4, 0x80023C98}
     for i in range(0, len(stock) - 8, 4):
         w = struct.unpack_from(">I", stock, i)[0]
         if w >> 24 in (0x04, 0xC2) and (0x80000000 | (w & 0xFFFFFF)) in ours:
