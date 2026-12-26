@@ -14,6 +14,7 @@ import { useAccountDialogs } from "@/lib/hooks/use_account_dialogs";
 import { useAppStore } from "@/lib/hooks/use_app_store";
 import { useMainPictures } from "@/lib/hooks/use_main_pictures";
 import { useOwnProfileHint } from "@/lib/hooks/use_own_profile_hint";
+import { useOwnRank } from "@/lib/hooks/use_own_rank";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
 import { useEnableRankDisplay } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -62,7 +63,6 @@ export const UserMenu = ({
   const { showSuccess, showError } = useToasts();
   const openProfile = useProfileView((store) => store.open);
   const ownProfileOpened = useOwnProfileHint((store) => store.opened);
-  const rankedProfile = useAccount((store) => store.userData?.rankedNetplayProfile);
   // Settings > Appearance's "Show Ranking" hides this badge too (Sarah's board).
   const [showRank] = useEnableRankDisplay();
   const accountDialog = useAccountDialogs((store) => store.open);
@@ -72,6 +72,7 @@ export const UserMenu = ({
   const [switching, setSwitching] = React.useState(false);
   const [reAuthEmail, setReAuthEmail] = React.useState<string | undefined>();
   const isOnline = useAppStore((state) => state.isOnline);
+  const ownRank = useOwnRank(user.uid, isOnline);
 
   // Pictures: each account's primary main's stock icon (MainPicture). The other accounts' profiles only while Switch
   // account is open.
@@ -224,9 +225,9 @@ export const UserMenu = ({
               </span>
             )}
           </span>
-          {showRank && rankedProfile && !errMessage && (
+          {showRank && ownRank && !errMessage && (
             <span className={styles.sidebarRank}>
-              <RankBadge rank={rankedProfile.rank ?? null} setsToPlace={rankedProfile.setsToPlace} size="inline" />
+              <RankBadge rank={ownRank.rank ?? null} setsToPlace={ownRank.setsToPlace} size="inline" />
             </span>
           )}
         </>

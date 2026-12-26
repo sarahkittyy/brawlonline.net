@@ -2,7 +2,7 @@ import CachedIcon from "@mui/icons-material/Cached";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -195,12 +195,15 @@ const RefreshRating = ({ onRefreshed }: { onRefreshed: () => Promise<unknown> })
   const updateRanking = useAccount((s) => s.updateRanking);
   const user = useAccount((s) => s.user);
   const { backendService } = useServices();
+  const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: async (uid: string) => {
       const profile: RankedProfile | undefined = await backendService.fetchRankedNetplayProfile(uid);
       if (profile && user?.uid === uid) {
         updateRanking(profile);
       }
+      // The sidebar's badge is from the profile when the player's main game is a mod (use_own_rank.ts).
+      void queryClient.invalidateQueries({ queryKey: ["profile", uid] });
       await onRefreshed();
       return profile;
     },
