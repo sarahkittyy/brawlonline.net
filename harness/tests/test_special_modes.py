@@ -11,6 +11,7 @@ from __future__ import annotations
 import struct
 import threading
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 import pytest
@@ -66,11 +67,14 @@ def match_special(g: Game) -> dict[str, Any]:
 
 def special_room(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str,
                  test: str, ruleset: dict[str, Any],
-                 before_pick: Callable[[Game], None] | None = None) -> tuple[Game, Game, str]:
+                 before_pick: Callable[[Game], None] | None = None,
+                 before_launch: Callable[[Path], Any] | None = None) -> tuple[Game, Game, str]:
     """A and B in a room playing `ruleset` (published by A, the room created from the launcher's
-    box): A, B and the room code. `before_pick` runs on A's room CSS before A picks a character."""
+    box): A, B and the room code. `before_pick` runs on A's room CSS before A picks a character,
+    `before_launch` on A's user folder before its Dolphin starts."""
     ua, ub = backend.create_user(f"{test[:4]}ah", "SPAH"), backend.create_user(f"{test[:4]}bj", "SPBJ")
-    a = _boot(dolphin, "sp-a", backend, ua, gpu_backend, test, "gameplay", artifacts=SPECIAL_ART)
+    a = _boot(dolphin, "sp-a", backend, ua, gpu_backend, test, "gameplay", artifacts=SPECIAL_ART,
+              before_launch=before_launch)
     b = _boot(dolphin, "sp-b", backend, ub, gpu_backend, test, "gameplay", artifacts=SPECIAL_ART)
     _all(a.to_main_menu, b.to_main_menu)
     _all(a.to_online_page, b.to_online_page)
@@ -301,6 +305,86 @@ def test_all_star_costume_files(backend: OnlineBackend, dolphin: Callable[..., D
         assert [mm[i * PLAYER_SIZE + 5] for i in range(2)] == [want_a, want_b], (g.name, mm[5], mm[PLAYER_SIZE + 5])
         g.shot("match")
     rep = online_set.play_game(players, 1)
+    assert rep["checksums"]["mismatches"] == 0, rep
+
+
+def all_star_starts(a: Game, b: Game, what: str) -> list[dict[str, Any]]:
+    """Both lock in; the match runs on both. Their SESSIONs."""
+    a.steps("tap START 8", "wait 40")
+    _wait(lambda: ppom.read_room(b.c, ppom.find_block(b.c))["slots"][0]["bits"] & ppom.SLOT_READY, 20, "B sees A ready")
+    b.steps("tap START 8", "wait 10")
+    try:
+        online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 120,
+                        "both in the match")
+    except TimeoutError:
+        raise AssertionError(f"the match never ran: {what}") from None
+    a.steps("wait 200")
+    for g in (a, b):
+        g.shot("match")
+    return [ppom.read_session(g.c, ppom.find_block(g.c)) for g in (a, b)]
+
+
+@pytest.mark.pplus_only("Skins")
+def test_all_star_own_skin(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                           gpu_backend: str) -> None:
+    """A roster fighter in a skin that only its player has (bug reports #1067, #1068): P+'s CSS put the
+    skin's own file in the roster (FitFox56.pac), the other machine waited for good for a file it does
+    not have, and the match never started. It goes as the stock costume the skin's slot stands in for,
+    and in All-Star the port has neither the skin's marker nor its pictures (they are the last coin's,
+    for every fighter of the roster)."""
+    from test_skin_online import FOX_KIND, SKIN_SOURCE
+    from test_skins_shared import marked, own, set_up
+    import fat32
+    import patch_sd
+    slot, base, skin_file = 3, 1, 56
+
+    def skin(user_dir: Path) -> None:
+        set_up(own(slot))(user_dir)
+        with open(patch_sd.TEMPLATE_SD, "rb") as f:
+            pac = fat32.Fat32(f).read_file(SKIN_SOURCE)
+        patch_sd.patch_image(user_dir / "Wii" / "sd.raw", [(pac, f"/Project+/pf/fighter/fox/FitFox{skin_file}.pac")])
+
+    a, b, _code = special_room(backend, dolphin, gpu_backend, "sp-allstar-skin",
+                               ruleset_with("All-Star skin", stocks=2, special={"other": "all-star"}), before_launch=skin)
+    fox, marth = B.CSS_ID["fox"], B.CSS_ID["marth"]
+    marth_kind = B.CSS_TO_CHAR_KIND[marth]
+    costume_on_css(b, marth, 0)
+    all_star_roster(b, [(marth_kind, 0, 0, marth)])
+    costume_on_css(a, fox, slot)
+    # As P+'s CSS leaves it on a card with the extra slot: the slot, and the file of its costume.
+    all_star_roster(a, [(FOX_KIND, skin_file, slot, fox), (marth_kind, 0, 0, marth), (FOX_KIND, skin_file, slot, fox)])
+    want = (FOX_KIND, costume_files(a, fox)[base], base, fox)
+    for se in all_star_starts(a, b, "a file only A has was asked of B"):
+        assert se["extra"][0]["roster"] == [want, (marth_kind, 0, 0, marth), want], se["extra"][0]
+    for g in (a, b):
+        sk = ppom.read_skins(g.c, ppom.find_block(g.c))
+        assert not any(marked(g)[:2]), (g.name, marked(g), sk)
+        assert sk is not None and sk["pics_want"][:2] == [0, 0], (g.name, sk)
+    rep = online_set.play_game([a, b], 1)
+    assert rep["checksums"]["mismatches"] == 0, rep
+
+
+def test_all_star_random_coin(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                              gpu_backend: str) -> None:
+    """RANDOM coins on an All-Star roster (bug report #1068): each is drawn at the lock-in, both machines
+    get the same characters, and a lost stock brings the next one in."""
+    a, b, _code = special_room(backend, dolphin, gpu_backend, "sp-allstar-random",
+                               ruleset_with("All-Star random", stocks=2, special={"other": "all-star"}))
+    all_star_roster(a, [])
+    all_star_roster(b, [])
+    costume_on_css(a, B.CSS_ID["marth"], 0)
+    costume_on_css(a, B.CSS_RANDOM, 0)
+    costume_on_css(b, B.CSS_RANDOM, 0)
+    costume_on_css(b, B.CSS_ID["fox"], 0)
+    costume_on_css(b, B.CSS_RANDOM, 0)
+    print("tables", [g.c.read_mem(ALL_STAR_TABLE, 0x10).hex() for g in (a, b)])
+    sessions = all_star_starts(a, b, "a RANDOM coin's character did not load")
+    rosters = [[x["roster"] for x in se["extra"][:2]] for se in sessions]
+    print("rosters", rosters[0])
+    assert rosters[0] == rosters[1], rosters
+    assert [len(r) for r in rosters[0]] == [2, 3], rosters[0]
+    assert all(e[0] != 0x3D and e[3] != B.CSS_RANDOM for r in rosters[0] for e in r), rosters[0]
+    rep = online_set.play_game([a, b], 1)
     assert rep["checksums"]["mismatches"] == 0, rep
 
 
