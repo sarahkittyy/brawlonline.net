@@ -226,10 +226,12 @@ impl OnlineClient {
         self.drain(Duration::ZERO)
     }
 
-    /// Disconnects politely (as a game that closes).
+    /// Leaves its room and disconnects politely (as a game that closes: a connection that only goes
+    /// away keeps its slot for a while).
     pub fn close(mut self) {
         if self.connected {
-            self.host.peer_mut(self.mm).disconnect(0);
+            self.send(&RoomRequest::Leave);
+            self.host.peer_mut(self.mm).disconnect_later(0);
             let deadline = Instant::now() + Duration::from_secs(1);
             while Instant::now() < deadline {
                 if let Ok(Some(Event::Disconnect { .. })) = self.host.service() {
