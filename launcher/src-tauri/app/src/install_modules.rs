@@ -241,6 +241,10 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
 
     // The Dolphin manager.
     let dolphin = DolphinManager::new(settings.clone(), app.clone(), dolphin_host.clone());
+    // Before any module reads the game files' folder.
+    if matches!(start, Start::First) && !s.test_mode_active {
+        dolphin.choose_first_start_folder();
+    }
     // A game starts only while the launcher is up to date.
     {
         let updater = updater.clone();

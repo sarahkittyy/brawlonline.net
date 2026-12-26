@@ -698,7 +698,7 @@
    "name": "install: no room",
    "error": {
     "class": "DiskSpaceError",
-    "message": "Not enough disk space on <drive> for the SD card copy: 244 MB needed, 1 MB free. Free up space on <drive>, then restart the launcher.",
+    "message": "Not enough disk space on <drive> for the SD card copy: 244 MB needed, 1 MB free. Free up space on <drive> and restart the launcher, or move your Brawl Online folder to another drive in Settings > Folders.",
     "code": null
    },
    "logs": [

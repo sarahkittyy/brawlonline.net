@@ -3,7 +3,7 @@
 use crate::support::{join, resolve, write, TempDir};
 use ppo_dolphin_install::error::ErrorKind;
 use ppo_dolphin_install::main_folder::{
-    choose_main_folder, is_own_replay_folder, rebase_path, rebase_settings, FolderMove, RebaseSettingsInput,
+    choose_main_folder, first_start_main_folder, is_own_replay_folder, rebase_path, rebase_settings, FirstStart, FolderMove, RebaseSettingsInput,
 };
 use ppo_settings::types::SettingUpdate;
 use serde_json::{json, Value};
@@ -126,4 +126,41 @@ fn is_never_a_replay_folder_the_player_chose() {
     let def = resolve(&["/data/Documents/Brawl Online"]);
     assert!(!is_own_replay_folder(&resolve(&["/slippi"]), &def, None));
     assert!(!is_own_replay_folder(&resolve(&["/slippi"]), &def, Some(&resolve(&["/bo"]))));
+}
+
+// first_start_main_folder (bug report #1075)
+
+/// `first_start_main_folder` for a launcher in `<dir>/Z/Brawl Online`: `Z` is a drive of its own with `free` bytes.
+fn first_start(dir: &str, profile: &str, free: f64) -> Option<String> {
+    let other = join(&[dir, "Z"]);
+    let drive_of = |p: &str| if p.starts_with(&other) { "other".to_owned() } else { "system".to_owned() };
+    first_start_main_folder(&FirstStart {
+        install_folder: Some(&join(&[dir, "Z", "Brawl Online"])),
+        user_data: &join(&[dir, profile]),
+        drive_of: &drive_of,
+        free_bytes: &|_| Some(free),
+    })
+}
+
+#[test]
+fn a_new_install_on_another_drive_keeps_its_files_beside_the_launcher() {
+    let (_root, dir) = case();
+    write(&join(&[&dir, "Z", "Brawl Online", "Brawl Online.exe"]), "x");
+    let folder = join(&[&dir, "Z", "Brawl Online Files"]);
+    assert_eq!(first_start(&dir, "C", 50e9), Some(folder.clone()));
+    assert!(std::path::Path::new(&join(&[&folder, "Game Files"])).is_dir());
+    // Installed again: the files of the time before are used.
+    write(&join(&[&folder, "Game Files", "User", "x"]), "x");
+    assert_eq!(first_start(&dir, "C", 50e9), Some(folder));
+}
+
+#[test]
+fn a_new_install_keeps_the_defaults_on_the_profiles_drive_without_room_or_beside_other_things() {
+    let (_root, dir) = case();
+    let folder = join(&[&dir, "Z", "Brawl Online Files"]);
+    assert_eq!(first_start(&dir, "Z", 50e9), None);
+    assert_eq!(first_start(&dir, "C", 2e9), None);
+    assert!(!std::path::Path::new(&folder).exists());
+    write(&join(&[&folder, "other.txt"]), "x");
+    assert_eq!(first_start(&dir, "C", 50e9), None);
 }
