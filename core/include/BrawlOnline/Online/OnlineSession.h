@@ -100,6 +100,12 @@ struct Match
   // Meta Knight against Ice Climbers strikes as usual (get-ticket-resp `mkIcsStrikes`, SetFormat.h
   // Format::mk_ics_strikes): every player's build knows it.
   bool mk_ics_strikes = false;
+  // Ranked: the winner's bans before the loser picks (get-ticket-resp `bans`, 0-3; mm sends it only when
+  // every player's build knows it). nullopt: Format::bans' two.
+  std::optional<u8> bans;
+  // Lucario's 999% taunt is off in this match (get-ticket-resp `noMaxAura`: Brawl Minus; sent only when
+  // every player's build knows it). SESSION's Special.noMaxAura.
+  bool no_max_aura = false;
   // Ranked: the starter stages struck for game 1 (get-ticket-resp `starters`, ours; Slippi's
   // client has them built in). Empty: Online::GameSetup's default.
   std::vector<u16> starters;

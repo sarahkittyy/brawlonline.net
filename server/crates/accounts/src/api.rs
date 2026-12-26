@@ -261,7 +261,7 @@ pub async fn signup(
         e
     };
     let pw_hash = password::hash_async(state.hash_params, req.password).await.map_err(|e| refused(e.into()))?;
-    let (name, recheck) = slur_filter::screen_name(&state, &req.display_name).await;
+    let (name, recheck) = slur_filter::screen_name(&state, None, &req.display_name).await;
     let user = store::create_user(&state.pool, &email, &pw_hash, &name).await.map_err(|e| {
         refused(match e {
             CreateUserError::EmailTaken => ApiError::conflict("email_taken", e.to_string()),
@@ -521,7 +521,7 @@ pub async fn init_netplay(
     }
     let prefix =
         validate_code_start(&req.code_start).map_err(|e| ApiError::bad_request("invalid_code", e.to_string()))?;
-    let (screened, recheck) = slur_filter::screen_code_start(&state, &prefix).await;
+    let (screened, recheck) = slur_filter::screen_code_start(&state, &user, &prefix).await;
     let code = store::assign_connect_code(&state.pool, user.uid, &screened).await.map_err(|e| match e {
         store::AssignCodeError::AlreadyAssigned => ApiError::conflict("code_already_set", e.to_string()),
         store::AssignCodeError::Exhausted => ApiError::conflict("prefix_exhausted", e.to_string()),
@@ -556,7 +556,7 @@ pub async fn rename(
     if user.rename_locked_at.is_some() {
         return Err(ApiError::forbidden("rename_locked", "Your name can't be changed. Contact the admins."));
     }
-    let (name, recheck) = slur_filter::screen_name(&state, &req.display_name).await;
+    let (name, recheck) = slur_filter::screen_name(&state, Some(&user), &req.display_name).await;
     store::rename(&state.pool, user.uid, &name).await?;
     if name != req.display_name {
         slur_filter::audit_screened(&state, "user.rename", user.uid, &req.display_name, &name).await;

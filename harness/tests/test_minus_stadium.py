@@ -5,7 +5,8 @@ report #1049; game-code/PPOnline/source/online_match.cpp freezeStadium, server/c
 Minus has no hazard switch: the stage is the disc's, whose own timer starts each transformation
 (stStadium, a grTenganEvent at +0x1DC). Two players stand still on it until past the longest that timer
 can take: in Ranked it stands stopped and the stage never changes; in Direct it runs out and the stage
-changes. Then the game is played to its end in sync. Run with a Brawl Minus template
+changes. Then the game is played to its end in sync. (Ranked's half needs a games table whose Ranked list
+has the stage with `hazardStages`: Minus's own left it on 2026-12-25, PPHARNESS_GAMES_FILE.) Run with a Brawl Minus template
 (PPHARNESS_TEMPLATE, harness/tools/mod_template.py). Screenshots: run/artifacts/game-bridge/minus-stadium-*/.
 """
 from __future__ import annotations
@@ -66,6 +67,8 @@ def _long_games(g: Game) -> None:
 def test_stadium_2_transforms_only_outside_ranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                                   gpu_backend: str, mode: str) -> None:
     test = f"minus-stadium-{mode}"
+    if mode == "ranked" and STADIUM_2 not in mod_adapt.ranked_starters():
+        pytest.skip("Pokémon Stadium 2 is not a Ranked starter in this games table")
     if mode == "ranked":
         ua, ub = backend.create_user("stra", "STRA"), backend.create_user("strb", "STRB")
         a = _boot(dolphin, "str-a", backend, ua, gpu_backend, test, "gameplay")

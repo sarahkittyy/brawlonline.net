@@ -394,7 +394,32 @@
 }
 
 .actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
   padding: 10px 0 8px;
+}
+
+/* (Two groups: Playlists and Add go to the next line together.) */
+.actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* (Too narrow for the first group on one line: all of them one after the other.) */
+@container (max-width: 440px) {
+  .actions {
+    justify-content: flex-start;
+  }
+
+  .actions > div {
+    display: contents;
+  }
 }
 
 .bigMix {

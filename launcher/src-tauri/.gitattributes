@@ -4,6 +4,7 @@
 *.zip binary
 *.sqlite binary
 *.dat binary
+*.lzma binary
 # LevelDB files of the page storage fixtures (app/tests/fixtures/legacy_local_storage).
 app/tests/fixtures/legacy_local_storage/**/*.ldb binary
 app/tests/fixtures/legacy_local_storage/**/*.log binary

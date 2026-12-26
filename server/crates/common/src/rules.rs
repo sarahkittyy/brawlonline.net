@@ -325,10 +325,20 @@ pub const MK_ICS_STRIKES_RELEASE: (u64, u64, u64) = (0, 2, 75);
 /// The first release whose game code keeps Pokémon Stadium 2 from transforming where the build has no hazard
 /// switch ([`MatchRules::frozen_stages`]).
 pub const FROZEN_STAGES_RELEASE: (u64, u64, u64) = (0, 2, 75);
+/// The first release whose games know `GetTicketResp::bans` (a Ranked set's bans when they are not two).
+pub const RANKED_BANS_RELEASE: (u64, u64, u64) = (0, 2, 76);
+/// The first release whose game code can keep Lucario's 999% taunt off (`GetTicketResp::no_max_aura`).
+pub const NO_MAX_AURA_RELEASE: (u64, u64, u64) = (0, 2, 76);
 /// The stages it can do that to: Pokémon Stadium 2 (the disc's `st_stadium.rel`, which Brawl Minus plays).
 pub const FREEZABLE_STAGES: [u16; 1] = [0x14];
 /// The `appVersion` of a build CI did not stamp (staging, the harness): today's code.
 const DEVELOPMENT_RELEASE: (u64, u64, u64) = (0, 1, 0);
+
+/// Whether every one of `releases` (each player's `appVersion`, parsed) is `first` or later, or a development build.
+/// For what every game of a match works out itself: one that does not know it would play another match.
+pub fn all_know(first: (u64, u64, u64), releases: impl IntoIterator<Item = (u64, u64, u64)>) -> bool {
+    releases.into_iter().all(|r| r >= first || r == DEVELOPMENT_RELEASE)
+}
 
 impl MatchRules {
     /// These rules as games of `releases` (each player's `appVersion`, parsed) can all play them:

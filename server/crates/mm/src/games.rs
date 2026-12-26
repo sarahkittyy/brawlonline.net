@@ -104,6 +104,11 @@ pub struct Game {
     /// plays the slot's own character for such an L-load, and refuses one from another machine.
     #[serde(default)]
     pub banned_characters: Vec<u8>,
+    /// Lucario's "MAX aura" up taunt (Brawl Minus: it takes him to 999%) does nothing past the taunt in the build's
+    /// online matches. It goes to the match in `get-ticket-resp` (`noMaxAura`), only when every player's build knows
+    /// it (`common::rules::NO_MAX_AURA_RELEASE`).
+    #[serde(default)]
+    pub no_max_aura: bool,
     /// The launcher's (`launcher/src-tauri/crates/dolphin_mods/src/plus_family.rs`, which reads this table): the
     /// build boots its own launcher file instead of P+'s Netplay Launcher. mm does not use it.
     #[serde(default)]
@@ -747,7 +752,7 @@ mod tests {
             assert!(!g.rules(vb, mode, &shared).rules.mk_stage_clause, "{mode:?}");
         }
         // The Ice Climbers clause with it, and a ledge grab limit of 30 in every mode (board card,
-        // 2026-12-22); no other game has either.
+        // 2026-12-22); no other game has the clause, and Brawl Minus alone a limit (its own, 40).
         assert!(ranked.rules.ics_fd_clause);
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
             assert_eq!(g.rules(vb, mode, &shared).rules.ledge_grab_limit, 30, "{mode:?}");
@@ -755,7 +760,8 @@ mod tests {
         for other in g.all().iter().filter(|o| o.id != vb.id) {
             for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct] {
                 let r = g.rules(other, mode, &shared).rules;
-                assert!(!r.ics_fd_clause && r.ledge_grab_limit == 0, "{} {mode:?}", other.id);
+                let limit = if other.id == "minus-5.1.5" { 40 } else { 0 };
+                assert!(!r.ics_fd_clause && r.ledge_grab_limit == limit, "{} {mode:?}", other.id);
             }
         }
         assert_eq!(vb.layout.as_ref().and_then(|l| l.mk_clause), Some([1.0]));
@@ -812,9 +818,10 @@ mod tests {
     }
 
     /// Brawl Minus 5.1.5 (docs/design/brawl-minus.md): its own card and our copy with the plugin loader's
-    /// codes are two keys of one game. Its lists are Minus's official ones (4.2, 2018): starters
-    /// Battlefield, Final Destination, Pokémon Stadium 2, Smashville, Dream Land 64; counterpicks Spear
-    /// Pillar, Yoshi's Story, Fountain of Dreams 0x62, WarioWare. Unranked and Direct add Brawl Minus Arena.
+    /// codes are two keys of one game. Ranked's list is Minus's 5.1.5 tournament ruleset (2026-12-25): starters
+    /// Battlefield, Final Destination, Smashville, Spear Pillar, Brawl Minus Arena; counterpicks Lylat Cruise,
+    /// WarioWare, Yoshi's Story; three bans, a ledge grab limit of 40 and Lucario's 999% taunt off. 2v2, Unranked
+    /// and Direct play Sarah's thirteen, those but WarioWare and six more.
     #[test]
     fn brawl_minus_plays_its_official_lists() {
         let g = Games::default();
@@ -824,21 +831,22 @@ mod tests {
         }
         let minus = g.get("minus-5.1.5");
         assert!(minus.own_launcher);
-        assert_eq!(minus.starters, [0x01, 0x02, 0x14, 0x21, 0x2D]);
-        assert_eq!(minus.counterpicks, [0x15, 0x2A, 0x62, 0x1C]);
+        assert_eq!(minus.starters, [0x01, 0x02, 0x21, 0x15, 0x61]);
+        assert_eq!(minus.counterpicks, [0x13, 0x1C, 0x2A]);
+        assert!(minus.no_max_aura && g.all().iter().filter(|o| o.no_max_aura).count() == 1);
         // Princess Peach's Castle 0x5D has a place on its stage select and no stage list on the card.
         assert_eq!(minus.stage_select.len(), 60);
         assert!(!minus.stage_select.contains(&0x5D));
-        let nine: Vec<u16> = minus.counterpicks.iter().chain(&minus.starters).copied().collect();
-        let casual: Vec<u16> = minus.starters.iter().chain(&minus.counterpicks).copied().chain([0x61]).collect();
-        for (mode, stages) in [(Mode::Ranked, &nine), (Mode::Twos, &nine), (Mode::Unranked, &casual), (Mode::Direct, &casual)] {
+        let eight: Vec<u16> = minus.counterpicks.iter().chain(&minus.starters).copied().collect();
+        let casual = vec![0x01, 0x02, 0x08, 0x0D, 0x13, 0x62, 0x15, 0x61, 0x21, 0x24, 0x2A, 0x23, 0x2D];
+        for (mode, stages) in [(Mode::Ranked, &eight), (Mode::Twos, &casual), (Mode::Unranked, &casual), (Mode::Direct, &casual)] {
             let r = g.rules(minus, mode, &shared);
             assert_eq!(&r.stages, stages, "{mode:?}");
             assert_eq!((r.rules.stocks, r.rules.time_minutes), (4, 8), "{mode:?}");
-            // its stages always play their hazards, but Ranked's and 2v2's Pokémon Stadium 2, which the game code
-            // keeps from transforming (bug report #1049)
-            let frozen: &[u16] = if matches!(mode, Mode::Ranked | Mode::Twos) { &[0x14] } else { &[] };
-            assert!(r.rules.hazards && r.rules.hazard_stages == frozen, "{mode:?}");
+            assert_eq!((r.rules.ledge_grab_limit, r.bans), (40, (mode == Mode::Ranked).then_some(3)), "{mode:?}");
+            // its stages always play their hazards (Pokémon Stadium 2, frozen in Ranked and 2v2 until
+            // 2026-12-25, is in no list any more)
+            assert!(r.rules.hazards && r.rules.hazard_stages.is_empty(), "{mode:?}");
         }
         assert_eq!(minus.layout.clone().unwrap().hazards, Some([1.0]));
     }

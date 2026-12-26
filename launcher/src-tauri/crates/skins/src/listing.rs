@@ -461,16 +461,59 @@ pub struct AboutMod {
     pub author_page: Option<String>,
     /// What they wrote about it, as GameBanana has it: HTML (the page shows its text only).
     pub description: String,
+    /// Everyone it credits, in its author's own groups ("Key Authors", "Original Authors").
+    pub credits: Vec<CreditGroup>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CreditGroup {
+    pub name: String,
+    pub people: Vec<CreditedPerson>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CreditedPerson {
+    pub name: String,
+    /// What they did, in the author's words ("" when it doesn't say).
+    pub role: String,
+    /// Their page on GameBanana. (Many have none; a link to another site stays on the mod's own page, as those of its
+    /// description do.)
+    pub page: Option<String>,
+}
+
+/// `_aCredits`: `{ "Key Authors": [[name, role, member id, link], ...], ... }`. The id is a number or its text, 0 for
+/// someone who is no member; the link may be missing.
+fn parse_credits(json: &Value) -> Vec<CreditGroup> {
+    let text = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or_default().trim().replace("&amp;", "&");
+    let person = |p: &Value| {
+        let name = text(p.get(0));
+        let member = p.get(2).and_then(|id| id.as_u64().or_else(|| id.as_str()?.parse().ok())).filter(|id| *id > 0);
+        let link = p.get(3).and_then(Value::as_str).filter(|l| l.starts_with("https://gamebanana.com/"));
+        let page = member.map(member_page).or_else(|| link.map(str::to_owned));
+        (!name.is_empty()).then(|| CreditedPerson { name, role: text(p.get(1)), page })
+    };
+    let groups = json.get("_aCredits").and_then(Value::as_object).into_iter().flatten();
+    groups
+        .map(|(name, people)| CreditGroup {
+            name: text(Some(&Value::from(name.as_str()))),
+            people: people.as_array().into_iter().flatten().filter_map(person).collect(),
+        })
+        .filter(|g| !g.people.is_empty())
+        .collect()
+}
+
+fn member_page(id: u64) -> String {
+    format!("https://gamebanana.com/members/{id}")
 }
 
 fn parse_about(json: &Value) -> AboutMod {
     let member = json.pointer("/_aSubmitter/_idRow").and_then(Value::as_u64);
-    AboutMod { author_page: member.map(|id| format!("https://gamebanana.com/members/{id}")), description: str_of(json, "_sText") }
+    AboutMod { author_page: member.map(member_page), description: str_of(json, "_sText"), credits: parse_credits(json) }
 }
 
 /// What GameBanana says of its mod `id`.
 pub async fn gamebanana_about(id: u64) -> Result<AboutMod, String> {
-    let body = get(&format!("{API}/Mod/{id}?_csvProperties=_aSubmitter,_sText"), 1024 * 1024).await?;
+    let body = get(&format!("{API}/Mod/{id}?_csvProperties=_aSubmitter,_sText,_aCredits"), 1024 * 1024).await?;
     Ok(parse_about(&serde_json::from_slice(&body).map_err(|e| e.to_string())?))
 }
 
@@ -659,7 +702,46 @@ mod tests {
         let about = parse_about(&json!({ "_aSubmitter": { "_idRow": 1740524, "_sName": "SJS" }, "_sText": "Gold.<br>Shiny." }));
         assert_eq!(about.author_page.as_deref(), Some("https://gamebanana.com/members/1740524"));
         assert_eq!(about.description, "Gold.<br>Shiny.");
-        assert_eq!(parse_about(&json!({})), AboutMod { author_page: None, description: String::new() });
+        assert_eq!(parse_about(&json!({})), AboutMod { author_page: None, description: String::new(), credits: vec![] });
+    }
+
+    #[test]
+    fn reads_who_a_mod_credits() {
+        let about = parse_about(&json!({ "_aCredits": {
+            "Key Authors": [["MarioDox", "Recolors", 1397397, ""], ["Puzzled", "Texture template", "1585661"]],
+            "Original Authors": [
+                ["DrDean", "", 0, ""],
+                ["Smash 3C Team", "", 0, "https://gamebanana.com/studios/35147"],
+                ["Puyo&amp;SonicFAN", "", "", "https://elsewhere.example/puyo"],
+                ["", "", 0, ""]
+            ],
+            "Nobody": []
+        } }));
+        let all: Vec<_> = about
+            .credits
+            .iter()
+            .flat_map(|g| g.people.iter().map(|p| (g.name.as_str(), p.name.as_str(), p.role.as_str(), p.page.as_deref())))
+            .collect();
+        assert_eq!(
+            all,
+            [
+                ("Key Authors", "MarioDox", "Recolors", Some("https://gamebanana.com/members/1397397")),
+                ("Key Authors", "Puzzled", "Texture template", Some("https://gamebanana.com/members/1585661")),
+                ("Original Authors", "DrDean", "", None),
+                ("Original Authors", "Smash 3C Team", "", Some("https://gamebanana.com/studios/35147")),
+                ("Original Authors", "Puyo&SonicFAN", "", None),
+            ]
+        );
+        assert_eq!(about.credits.len(), 2, "a group with nobody in it is left out");
+    }
+
+    /// Against GameBanana itself: `cargo test -p ppo-skins the_site_has_credits -- --ignored`.
+    #[tokio::test]
+    #[ignore = "asks gamebanana.com"]
+    async fn the_site_has_credits() {
+        let credits = gamebanana_about(555254).await.unwrap().credits;
+        assert_eq!(credits[0].name, "Key Authors");
+        assert!(credits[0].people[0].page.is_some() && credits.len() > 1);
     }
 
     #[test]

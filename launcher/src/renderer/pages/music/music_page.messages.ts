@@ -36,6 +36,7 @@ export const MusicMessages = {
   waitingRoom: () => "Waiting room",
   playlists: () => "Playlists",
   newPlaylist: () => "New playlist",
+  copyToPlaylist: () => "Copy to playlist",
   playlistNo: (n: number) => `Playlist ${n}`,
   undo: () => "Undo",
   shuffle: () => "Shuffle",

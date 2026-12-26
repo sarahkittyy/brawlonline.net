@@ -329,8 +329,10 @@ stays (hollow) until Favorites is opened again, so the rows under it don't move 
 
 **Search and more sections** (the user, 2026-10-24). Left of the sort, a search box keeps the
 rows showing a player whose name or code has the text (any case), in every section: a highlight's
-attacker and victim (in teams, their teammates too), an L+R+Z clip's player, any player of a manual
-clip (its row shows them all). A free-for-all's third player doesn't bring up A vs B's rows. Between
+attacker and victim (in teams, their teammates too), any player of the game of an L+R+Z clip or a
+manual clip (their rows show them all; until 2026-12-25 an L+R+Z clip was found by its own player
+only, never by their opponent: bug report #1065). A free-for-all's third player doesn't bring up A vs B's
+highlights. Between
 All highlights and Favorites the sidebar has **My Highlights** (highlights whose attacker is this
 machine's player: the replay's recorder port, kept in each replay's highlights as `recorderPort`),
 **Opponent Highlights** (attacker not me, nor my teammate in a team battle) and **L+R+Z
@@ -686,7 +688,10 @@ and every highlight, is kept with its numbers:
 A replay looked at for its highlights has its strings kept from the same reading. The older ones are read again the
 first time the filter's section is opened, so someone who never uses it pays nothing (0.13 s a replay in a debug build, and the pause
 of 50 ms after each); closing the launcher loses nothing. While that goes on the list is searched for again every 3 s,
-under the bar that counts the replays. A search is of the table alone and reads no replay. An answer has 20,000 strings at
+under the bar that counts the replays. A search is of the table alone and reads no replay. The page asks for one at a
+time, then for the newest one wanted, never for those between (bug report #1066: picks clicked quickly queued a search
+each, and the list and every other call to the database waited for all of them). The bar is under the section, not above
+the toolbar, so the picks stay under the mouse. An answer has 20,000 strings at
 most, the first in the list's order; the count then has a "+".
 
 Favorites also has the starred highlights only the filter finds, whether it is on or not (`starredHighlightStrings`).

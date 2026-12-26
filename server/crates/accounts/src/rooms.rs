@@ -426,7 +426,7 @@ pub async fn set_room_name(
     let typed = name.clone();
     let (name, recheck) = match name {
         Some(n) => {
-            let (n, recheck) = slur_filter::screen_room_name(&state, &n).await;
+            let (n, recheck) = slur_filter::screen_room_name(&state, &user, &n).await;
             (Some(n), recheck)
         }
         None => (None, false),

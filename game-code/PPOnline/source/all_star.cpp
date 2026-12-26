@@ -17,6 +17,29 @@ namespace AllStar {
     static const u32 TABLE = 0x80588000, ENTRY_SIZE = 0xA0;
     static const u32 TWIN = 0x80588300, TWIN_SIZE = 0x70;
 
+    bool on(const PPOM::Session& se)
+    {
+        return OnlineMenu::specialOn() && se.special.rows[PPOM::SR_OTHER] == 2 && Build::pplusSpecial();
+    }
+
+    // P+'s CSS writes the slot the panel shows and its costume's file, which for a skin of the
+    // player's own (an extra CSS slot, FitFox56.pac) is on their card alone: the other machines
+    // waited for good for a file they do not have, or, when it was a later fighter of the roster,
+    // brought it in on another frame and desynced (bug reports #1067, #1068). The lock-in's own
+    // costume goes the same way (Skins::lockCostume). P+'s alt marks (0x3D / 0x3E) stay.
+    void stockEntry(PPOM::RosterEntry& e)
+    {
+        const PPOM::Skins& k = PPOM::g_block.skins;
+        const int n = k.count < PPOM::SKIN_MAP ? k.count : PPOM::SKIN_MAP;
+        for (int i = 0; i < n; i++) {
+            const PPOM::SkinSlot& s = k.map[i];
+            if (s.kind != e.charKind || s.slot != e.costume || s.baseSlot >= 0x20) continue;
+            e.costume = s.baseSlot;
+            if (e.colour != 0x3D && e.colour != 0x3E) e.colour = OnlineMatch::costumeFile(e.charKind, s.baseSlot);
+            return;
+        }
+    }
+
     void writeTables(const PPOM::Session& se)
     {
         // (OTHER 2 is the Angled camera on a build of Brawl's own Special Brawl: no tables there)

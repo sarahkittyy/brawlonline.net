@@ -187,6 +187,7 @@ namespace Online {
         PPOM::g_block.debug.frames++;
         useOwnTracklists();
         Build::soloPokemonModules();
+        Build::repairBufferedDashes();
         Build::publish();
         RandomFilter::tick();
         OnlineMenu::tick();

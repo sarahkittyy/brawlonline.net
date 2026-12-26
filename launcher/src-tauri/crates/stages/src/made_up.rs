@@ -47,6 +47,47 @@ fn mdl0(bone: &str, place: (f32, f32), drawn: bool) -> Vec<u8> {
     out
 }
 
+/// A model file with one model: upright squares, `half` to each side of a middle at (0, y, z), each an object.
+pub fn squares(name: &str, of: &[(f32, f32, f32)]) -> Vec<u8> {
+    let mut bone = vec![0u8; 0x60];
+    for k in [0x20, 0x24, 0x28] {
+        bone[k..k + 4].copy_from_slice(&1.0f32.to_be_bytes());
+    }
+    let names: Vec<String> = (0..of.len()).map(|n| format!("polygon{n}")).collect();
+    let points = |&(half, y, z): &(f32, f32, f32)| {
+        let mut b = vec![0u8; 0x20];
+        // (Its numbers are at 0x20: three axes, whole floats, four points.)
+        (b[0x0B], b[0x17], b[0x1B], b[0x1D], b[0x1F]) = (0x20, 1, 4, 12, 4);
+        for (x, up) in [(-half, -half), (half, -half), (half, half), (-half, half)] {
+            [x, y + up, z].iter().for_each(|v| b.extend(v.to_be_bytes()));
+        }
+        b
+    };
+    let object = |n: usize| {
+        let mut b = vec![0u8; 0x4C];
+        let draw = [0x80, 0, 4, 0, 1, 2, 3, 0];
+        // (Points by number, in one byte.)
+        let set_up = [0x08, 0x50, 0, 0, 4, 0];
+        (b[0x1B], b[0x23], b[0x27], b[0x2F], b[0x49]) = (set_up.len() as u8, 0x4C - 0x18, draw.len() as u8, 0x4C + set_up.len() as u8 - 0x24, n as u8);
+        b.extend(set_up);
+        b.extend(draw);
+        b
+    };
+    let listed = |f: &dyn Fn(usize) -> Vec<u8>| group(&names.iter().enumerate().map(|(n, name)| (name.as_str(), f(n))).collect::<Vec<_>>());
+    let mut out = vec![0u8; 0x80];
+    out[..4].copy_from_slice(b"MDL0");
+    out[0x0B] = 9;
+    out[0x43] = 0x40;
+    out[0x44..0x48].copy_from_slice(&(-0x40i32).to_be_bytes());
+    for (list, data) in [(1, group(&[("TopN", bone)])), (2, listed(&|n| points(&of[n]))), (8, listed(&object))] {
+        out.resize(out.len().next_multiple_of(4), 0);
+        let at = (out.len() as u32).to_be_bytes();
+        out[0x10 + list * 4..0x14 + list * 4].copy_from_slice(&at);
+        out.extend(data);
+    }
+    bres(&[("3DModels(NW4R)", group(&[(name, out)]))])
+}
+
 /// A bone animation of `frames` that holds `bone` at one place.
 fn chr0(bone: &str, frames: u16, y: f32) -> Vec<u8> {
     let mut out = vec![0u8; 0x28];

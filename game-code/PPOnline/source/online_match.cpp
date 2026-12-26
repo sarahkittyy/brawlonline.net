@@ -609,16 +609,20 @@ namespace OnlineMatch {
             // This player's skin (Skins, PPOM SKINS) takes the place of their tag: a record named with
             // its marker, so P+'s loader opens the skin's file the launcher put on the card.
             // Another player's skin that this machine has on too, likewise (§8.1). Not in the teams' costumes
-            // when that gives the player another costume than the one the skin stands for.
+            // when that gives the player another costume than the one the skin stands for. And not in
+            // All-Star: the marker and the pictures are the port's, for the skin of the last coin placed,
+            // so every fighter of the roster had that skin's portrait and stock icons on the machines
+            // that have it and their own on the others (bug report #1068).
+            const bool allStar = AllStar::on(se);
             static u16 skinName[4][PPOM::TAG_CHARS + 1];
             bool skinned = false;   // (this player's own port)
             bool inSkins[4] = {false, false, false, false};
             for (int i = 0; i < se.numPlayers && i < 4; i++) {
                 if (!se.players[i].present) continue;
-                if (ownSlot && !replay && i == me && Skins::tagName(skinName[i])) {
+                if (!allStar && ownSlot && !replay && i == me && Skins::tagName(skinName[i])) {
                     names[i] = skinName[i];
                     skinned = inSkins[i] = true;
-                } else if (!(ownSlot && !replay && i == me) && costume[i] == (se.players[i].costume & PPOM::COSTUME_COLOUR) &&
+                } else if (!allStar && !(ownSlot && !replay && i == me) && costume[i] == (se.players[i].costume & PPOM::COSTUME_COLOUR) &&
                            !alt[i] && Skins::portTagName(i, skinName[i])) {
                     names[i] = skinName[i];
                     inSkins[i] = true;

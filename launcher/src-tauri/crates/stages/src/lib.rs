@@ -9,4 +9,5 @@ mod made_up;
 pub mod model;
 pub mod pac;
 pub mod library;
+pub mod scenery;
 pub mod setup;

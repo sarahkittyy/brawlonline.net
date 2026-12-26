@@ -40,6 +40,9 @@ impl UserRow {
     pub fn is_banned(&self) -> bool {
         self.banned_until.is_some_and(|t| t > Utc::now())
     }
+    pub fn is_admin(&self) -> bool {
+        self.role == "admin"
+    }
     pub fn email_verified(&self) -> bool {
         self.email_verified_at.is_some()
     }

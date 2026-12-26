@@ -424,11 +424,20 @@ bool VideoBackendBase::InitializeShared(std::unique_ptr<AbstractGfx> gfx,
   {
     const auto& adapters = g_backend_info.Adapters;
     const size_t adapter = static_cast<size_t>(std::max(g_Config.iAdapter, 0));
-    NOTICE_LOG_FMT(CORE, "Video: {} on {} (GPU {} of {}), internal resolution {}x, MSAA {}, V-Sync {}",
+    // The GPUs it did not take (#1060: a laptop drew on its integrated GPU, the log did not say
+    // whether it had a faster one).
+    std::string others;
+    for (size_t i = 0; i < adapters.size(); ++i)
+    {
+      if (i != adapter)
+        others += fmt::format("{}{}", others.empty() ? "; other GPUs: " : ", ", adapters[i]);
+    }
+    NOTICE_LOG_FMT(CORE,
+                   "Video: {} on {} (GPU {} of {}), internal resolution {}x, MSAA {}, V-Sync {}{}",
                    GetDisplayName(), adapter < adapters.size() ? adapters[adapter] : "an unnamed GPU",
                    adapter + 1, adapters.size(), g_ActiveConfig.iEFBScale,
                    static_cast<u32>(g_ActiveConfig.iMultisamples),
-                   g_ActiveConfig.bVSync ? "on" : "off");
+                   g_ActiveConfig.bVSync ? "on" : "off", others);
   }
 
   auto& system = Core::System::GetInstance();

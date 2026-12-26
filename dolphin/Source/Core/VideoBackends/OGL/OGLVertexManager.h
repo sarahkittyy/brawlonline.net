@@ -52,6 +52,8 @@ protected:
 private:
   std::unique_ptr<StreamBuffer> m_vertex_buffer;
   std::unique_ptr<StreamBuffer> m_index_buffer;
+  // Between ResetBuffer and CommitBuffer: the vertex and index buffers are mapped.
+  bool m_buffers_mapped = false;
   std::unique_ptr<StreamBuffer> m_texel_buffer;
   std::array<GLuint, NUM_TEXEL_BUFFER_FORMATS> m_texel_buffer_views{};
 };

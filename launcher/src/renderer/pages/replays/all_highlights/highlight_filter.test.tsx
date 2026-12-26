@@ -26,7 +26,18 @@ const { replayService, settings } = vi.hoisted(() => ({
 const services = vi.hoisted(() => ({ dolphinService: {} }));
 vi.mock("@/services", () => ({ useServices: () => ({ ...services, replayService }) }));
 vi.mock("@/lib/hooks/use_settings", () => ({ useSetting: (key: string) => [settings[key]] }));
-vi.mock("@/components/player_search/replay_player_search", () => ({ ReplayPlayerSearch: () => null }));
+vi.mock("@/components/player_search/replay_player_search", () => ({
+  ReplayPlayerSearch: (p: {
+    text: string;
+    onTextChange: (text: string) => void;
+    onChange: (tagged: unknown[]) => void;
+  }) => (
+    <>
+      <input data-testid="search" value={p.text} onChange={(e) => p.onTextChange(e.target.value)} />
+      <button data-testid="tag-bob" onClick={() => p.onChange([{ connectCode: "BOB#2" }])} />
+    </>
+  ),
+}));
 vi.mock("@/pages/match_history/list_view", () => ({ useShowInReplays: () => async () => undefined }));
 vi.mock("@/pages/skins/fighter", () => ({ FighterPicker: () => null, fighterName: () => "" }));
 vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_list", () => ({
@@ -35,11 +46,13 @@ vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_list", () => ({
     entries: HighlightEntry[];
     headerExtra: React.ReactNode;
     headerBelow: React.ReactNode;
+    topNote: React.ReactNode;
     emptyNote: string | null;
   }) => (
     <>
       {p.headerExtra}
       {p.headerBelow}
+      <div data-testid="top-note">{p.topNote}</div>
       <p data-testid="note">{p.emptyNote}</p>
       <ul>
         {p.entries.map((e) => (
@@ -90,6 +103,36 @@ beforeEach(() => {
 const rows = (page: ReturnType<typeof render>) =>
   Array.from(page.container.querySelectorAll("li")).map((li) => li.textContent);
 
+describe("the Highlights tab's player search", () => {
+  // Ann (this machine's player) against Bob, with Cat in it too: a highlight of Ann's on Bob, and a hotkey clip.
+  beforeEach(() => {
+    const played = game("a", [100], 700);
+    played.highlights.players = ["Ann", "Bob", "Cat"].map((displayName, i) => ({
+      port: i + 1,
+      displayName,
+      connectCode: `${displayName.toUpperCase()}#${i + 1}`,
+    })) as ReplayHighlights["players"];
+    replayService.getAllHighlights.mockResolvedValue({ games: [played], pending: 0, total: 1 });
+  });
+
+  it("finds a hotkey clip by anyone in its game, a highlight by the two in it (bug report #1065)", async () => {
+    const page = render(<AllHighlightsPage />);
+    const both = ["a highlight 100", "a clip 700"];
+    await waitFor(() => expect(rows(page)).toEqual(both));
+    const search = (value: string) => {
+      fireEvent.change(page.getByTestId("search"), { target: { value } });
+      return rows(page);
+    };
+    expect(search("ann")).toEqual(both);
+    expect(search("bob")).toEqual(both);
+    expect(search("cat")).toEqual(["a clip 700"]);
+    expect(search("dan")).toEqual([]);
+    search("");
+    fireEvent.click(page.getByTestId("tag-bob"));
+    expect(rows(page)).toEqual(both);
+  });
+});
+
 describe("the Highlights tab's filter", () => {
   it("has the detector's highlights and reads no replay until it is used", async () => {
     const page = render(<AllHighlightsPage />);
@@ -124,6 +167,39 @@ describe("the Highlights tab's filter", () => {
     expect(rows(again)).toEqual(filtered);
     fireEvent.click(again.getByTestId("highlight-filter-reset"));
     await waitFor(() => expect(rows(again)).toEqual(["a highlight 100", "a clip 700"]));
+  });
+
+  it("asks for one search at a time, then for the last one picked (bug report #1066)", async () => {
+    const answers: ((found: { games: GameHighlights[]; capped: boolean }) => void)[] = [];
+    replayService.searchHighlightStrings.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const asked = () =>
+      replayService.searchHighlightStrings.mock.calls.map(([s]) => (s as HighlightStringSearch).criteria);
+    const answer = async (path: string) =>
+      act(async () => answers[answers.length - 1]({ games: [game(path, [100])], capped: false }));
+    const page = render(<AllHighlightsPage />);
+    const pick = (id: string) => fireEvent.click(page.getByTestId(`highlight-pick-${id}`));
+    pick("kos");
+    pick("fast");
+    pick("kos");
+    pick("no-missed");
+    pick("fast");
+    expect(asked()).toEqual([{ kill: true }]);
+    // The first one's answer is no longer the list's; the last one is asked for, those between are not.
+    await answer("first");
+    expect(rows(page)).not.toContain("first highlight 100");
+    expect(page.getByTestId("top-note").textContent).not.toBe("");
+    expect(asked()).toEqual([{ kill: true }, { maxMissed: 0 }]);
+    await answer("last");
+    expect(rows(page)).toContain("last highlight 100");
+    expect(page.getByTestId("top-note").textContent).toBe("");
+
+    // Turned off while one is asked for: nothing more is, and the list is the detector's.
+    pick("fast");
+    pick("fast");
+    pick("no-missed");
+    await answer("late");
+    expect(asked()).toHaveLength(3);
+    expect(rows(page)).toEqual(["a highlight 100", "a clip 700"]);
   });
 
   it("searches once a slider is let go, and says when nothing fits", async () => {

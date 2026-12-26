@@ -890,7 +890,7 @@ std::optional<Format> OwnFallback(const std::vector<u16>& starters,
 }  // namespace
 
 void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpicks, bool mk_clause,
-           bool ics_clause, bool mk_ics_strikes)
+           bool ics_clause, bool mk_ics_strikes, std::optional<u8> bans)
 {
   // Striking 1-2-1 leaves one of exactly five; a game 2+ needs a stage after the two bans and
   // Dave's rule. Both machines get the same lists from the server, so both fall back alike.
@@ -932,6 +932,8 @@ void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpi
   format.mk_clause = mk_clause;
   format.ics_clause = ics_clause;
   format.mk_ics_strikes = mk_ics_strikes;
+  if (bans)
+    format.bans = *bans;
   Begin(local_port, std::move(format));
   std::lock_guard lk(s_mutex);
   s_both_pick_first = true;

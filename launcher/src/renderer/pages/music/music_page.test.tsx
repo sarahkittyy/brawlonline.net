@@ -338,6 +338,33 @@ describe("the Music tab", () => {
     expect(changes[1]).toEqual({ op: "playlist", lists: ["Smashville"], id: "p2", on: true });
   });
 
+  it("copies the songs that are on for a stage to a playlist with its name", async () => {
+    const copy = async () => {
+      fireEvent.click(await screen.findByTestId("music-stage-playlists"));
+      await menu();
+      fireEvent.click(screen.getByRole("button", { name: "Copy to playlist" }));
+      await screen.findByTestId("music-playlist-page");
+    };
+    const back = async () => {
+      view("Stages");
+      fireEvent.click(await screen.findByTestId("music-stage-1"));
+    };
+    await openBattlefield();
+    await copy();
+    // The player's song where it replaces one, and not the one that is off.
+    const songs = ["f:Battlefield_Melee", "a1", "d:26fa"];
+    expect(listChanges).toEqual([{ op: "create", name: "Battlefield", songs }]);
+    await back();
+    await copy();
+    expect(listChanges[1]).toEqual({ op: "create", name: "Battlefield 2", songs });
+    await back();
+    fireEvent.click(await screen.findByRole("tab", { name: /^L/ }));
+    await copy();
+    expect(listChanges[2]).toEqual({ op: "create", name: "Battlefield (L)", songs: ["f:Battlefield_Melee"] });
+    // The stage is as it was.
+    expect(changes).toEqual([]);
+  });
+
   it("a playlist's page has its name, songs and stages", async () => {
     render(<MusicPage />);
     await screen.findByTestId("music-stage-1");

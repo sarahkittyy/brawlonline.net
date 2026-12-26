@@ -1,6 +1,9 @@
 // Potato mode (docs/game-code.md, Potato mode): with LOCAL.potato set (Dolphin, from the launcher's
 // setting), a match draws no shadows and none of the listed stage pieces (backgrounds and scenery).
 // The stage the fighters stand on, the fighters, effects and the HUD look as usual.
+// The names are the game's own stages'. A stage skin of the player's (docs/design/stages.md) can
+// have its ground under any of them, so the launcher marks each of its models, and here a mark
+// goes before the names.
 //
 // Only drawing changes. The shadow pass and the hidden models only read the game state, so the
 // machines' gameplay stays the same whatever each one draws: the sessions compare the gameplay
@@ -35,6 +38,14 @@ namespace Potato {
     // offset, from the block's start, follows the section offsets: 11 of them up to version 9,
     // 14 from version 10).
     static const u32 SCN_MDL_RES = 0xE8, MDL0_MAGIC = 0x4D444C30;
+    // The launcher's mark (scenery.rs of ppo-stages), where a tool would say what file the model was
+    // made from, which the game never reads: +0x18 into the MDL0's info, 4 bytes after the name.
+    static const u32 MARK = 0x18 + 4;
+    static const u32 MARK_STAGE = 0x504F5473;     // "POTs": the stage's, whatever its name
+    static const u32 MARK_SCENERY = 0x504F5468;   // "POTh": all of it is scenery
+    static const u32 MARK_BOTH = 0x504F546F;      // "POTo": those of its objects that say so
+    // An object's flags (ResShpData +0x34): the launcher's, and nw4r's own "invisible".
+    static const u32 SHP_FLAGS = 0x34, SHP_SCENERY = 0x80000000, SHP_INVISIBLE = 2;
     // nw4r::g3d::ScnObj flags (+0xCC): FLAG_DISABLE_DRAW_OPA 0x20 | FLAG_DISABLE_DRAW_XLU 0x40.
     static const u32 SCNOBJ_FLAGS = 0xCC, NO_DRAW = 0x60;
     // g_gfSceneRoot (.sbss 0x8059FF80): +0x464 bit 0x40 = draw the shadow pass (fn_8000F4F0,
@@ -82,7 +93,7 @@ namespace Potato {
         {"grFinalMainBg", "Husk"},
         {"grFinalMainBg", "Glow"},
         {"grFinalMainBg", "BigStars"},
-        // Yoshi's Story (crayon): the sky, the clouds, the hills behind the stage.
+        // Yoshi's Island (crayon): the sky, the clouds, the hills behind the stage (HILLS below).
         {"grCrayonStatic", "StgCrayon00F"},
         {"grCrayonKumom", "StgCrayon00K"},
         {"grCrayonSeason", "StgCrayon00N"},
@@ -115,23 +126,61 @@ namespace Potato {
         {"grStadiumSearchLight", "StgStadium00SeachLight"},
     };
     static const int HIDE_COUNT = sizeof(HIDE) / sizeof(HIDE[0]);
+    // Yoshi's Island's hills are one model with the ground in Brawl's stage and in P+'s older one
+    // (bug report #1058). They are only scenery where the ground has a model of its own.
+    static const char* const HILLS = "StgCrayon00N";
+    static const char* const HILLS_GROUND = "StgCrayon00MainPlat";
 
     // The models found for the stage's grounds (matched once per set of grounds, by name).
     static const int HIDDEN_MAX = 32;
     static u32 s_hidden[HIDDEN_MAX];
     static int s_hiddenCount = 0;
+    // The model files (MDL0s) with some objects to hide.
+    static const int PARTLY_MAX = 16;
+    static u32 s_partly[PARTLY_MAX];
+    static int s_partlyCount = 0;
+    // While matching: the hills, and whether the ground they need was seen.
+    static u32 s_hills = 0;
+    static bool s_hillsGround = false;
     static u32 s_groundsKey = 0;   // walkGrounds' key of the grounds the list is for
 
     static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
 
     static bool isModel(u32 mdl) { return isPtr(mdl) && *(u32*)mdl == SCN_MDL_VTABLE; }
 
-    static const char* modelName(u32 mdl)
+    // The model's MDL0; 0 when it has none.
+    static u32 modelRes(u32 mdl)
     {
         u32 res = *(u32*)(mdl + SCN_MDL_RES);
-        if (!isPtr(res) || *(u32*)res != MDL0_MAGIC) return NULL;
-        u32 sections = *(u32*)(res + 8) >= 10 ? 14 : 11;
-        u32 off = *(u32*)(res + 0x10 + 4 * sections);
+        return isPtr(res) && *(u32*)res == MDL0_MAGIC ? res : 0;
+    }
+
+    // Where an MDL0 has the offset of its name, after those of its lists.
+    static u32 nameAt(u32 res) { return res + 0x10 + 4 * (*(u32*)(res + 8) >= 10 ? 14 : 11); }
+
+    // Hides the objects of the MDL0 that the launcher marked. The flags are in the stage's file in
+    // memory, so once done it stays: `again` looks only at the first one, for a rollback to before.
+    static void hideObjects(u32 res, bool again)
+    {
+        u32 off = *(u32*)(res + 0x10 + 4 * (*(u32*)(res + 8) >= 10 ? 10 : 8));
+        u32 group = res + off;
+        if (off == 0 || !isPtr(group)) return;
+        u32 count = *(u32*)(group + 4);
+        for (u32 i = 1; i <= count && i < 4096; i++) {
+            u32 shp = group + *(u32*)(group + 8 + 16 * i + 12);
+            if (!isPtr(shp)) return;
+            u32* flags = (u32*)(shp + SHP_FLAGS);
+            if (!(*flags & SHP_SCENERY)) continue;
+            if (again && (*flags & SHP_INVISIBLE)) return;
+            *flags |= SHP_INVISIBLE;
+        }
+    }
+
+    static const char* modelName(u32 mdl)
+    {
+        u32 res = modelRes(mdl);
+        if (!res) return NULL;
+        u32 off = *(u32*)nameAt(res);
         // The name is in the stage file's string table, after the MDL0 block.
         if (off == 0 || off >= 0x01000000 || !isPtr(res + off)) return NULL;
         return (const char*)(res + off);
@@ -144,11 +193,25 @@ namespace Potato {
         for (int i = 0; i < GROUND_MODELS_MAX; i++) {
             u32 mdl = ((u32*)list)[i];
             if (!isModel(mdl)) break;
+            u32 res = modelRes(mdl);
+            u32 mark = res ? *(u32*)(nameAt(res) + MARK) : 0;
+            if (mark == MARK_STAGE) continue;
+            if (mark == MARK_SCENERY) {
+                if (s_hiddenCount < HIDDEN_MAX) s_hidden[s_hiddenCount++] = mdl;
+                continue;
+            }
+            if (mark == MARK_BOTH) {
+                hideObjects(res, false);
+                if (s_partlyCount < PARTLY_MAX) s_partly[s_partlyCount++] = res;
+                continue;
+            }
             const char* name = modelName(mdl);
             if (!name) continue;
+            if (strcmp(name, HILLS_GROUND) == 0) s_hillsGround = true;
             for (int h = 0; h < HIDE_COUNT && s_hiddenCount < HIDDEN_MAX; h++) {
                 if (strcmp(groundName, HIDE[h].ground) == 0 && strcmp(name, HIDE[h].model) == 0) {
-                    s_hidden[s_hiddenCount++] = mdl;
+                    if (strcmp(name, HILLS) == 0) s_hills = mdl;
+                    else s_hidden[s_hiddenCount++] = mdl;
                     break;
                 }
             }
@@ -188,6 +251,7 @@ namespace Potato {
         if (!PPOM::g_block.local.potato || !Online::inScene("scMelee")) {
             s_groundsKey = 0;
             s_hiddenCount = 0;
+            s_partlyCount = 0;
             return;
         }
         u32 root = *(u32*)SCENE_ROOT;
@@ -201,12 +265,17 @@ namespace Potato {
         if (key != s_groundsKey) {   // the stage's grounds or their models came: match again
             s_groundsKey = key;
             s_hiddenCount = 0;
+            s_partlyCount = 0;
+            s_hills = 0;
+            s_hillsGround = false;
             walkGrounds(sched, true);
+            if (s_hills && s_hillsGround && s_hiddenCount < HIDDEN_MAX) s_hidden[s_hiddenCount++] = s_hills;
         }
         for (int i = 0; i < s_hiddenCount; i++) {
             if (!isModel(s_hidden[i])) continue;
             u32* flags = (u32*)(s_hidden[i] + SCNOBJ_FLAGS);
             if ((*flags & NO_DRAW) != NO_DRAW) *flags |= NO_DRAW;
         }
+        for (int i = 0; i < s_partlyCount; i++) hideObjects(s_partly[i], true);
     }
 }

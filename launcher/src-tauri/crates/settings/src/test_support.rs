@@ -21,7 +21,14 @@ pub fn scratch(name: &str) -> PathBuf {
     let dir = base.join("ppo-settings").join(format!("{name}-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a scratch folder");
-    dir
+    real_path(&dir)
+}
+
+/// The folder without a link on its way (the build's folder may be behind one): a save's error names the real path.
+fn real_path(dir: &std::path::Path) -> PathBuf {
+    let real = dir.canonicalize().expect("the scratch folder's real path");
+    // Windows gives it in its `\\?\` form, which the app does not show.
+    real.to_str().and_then(|p| p.strip_prefix(r"\\?\")).map(PathBuf::from).unwrap_or(real)
 }
 
 /// The golden file `tests/golden/<name>` (gzipped when its name ends in ".gz"), read as JSON.

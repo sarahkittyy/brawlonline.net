@@ -152,6 +152,21 @@ Some tool wrote `DrawOpa` on the `NodeMix` too, and the game hangs while it load
 148994). A list's first command says which it is, so the name is put right, for a game alone as well. One that can't be is
 unusable.
 
+### 2.1 What is only scenery (`scenery.rs`)
+
+Potato Mode draws a stage without its background (`docs/game-code.md`, Potato mode). The plugin knows the game's own stages by
+their models' names, which say nothing on a skin: backgrounds stayed, and a skin with its ground under a listed name lost it
+(bug report #1058). So every file for the card, an offline one too, gets marks that the plugin goes by.
+
+- An object is scenery when none of its triangles is within 100 units of the ground (five fighters), or of the places 80 and
+  160 below it, where a stage has its rock and its pillars. Bones are at rest for this.
+- A model of scenery alone is marked as that. One with both has the mark on each object, as many skins have all they show in
+  one model.
+- What can't be read is the stage's. So is everything, when less than half of the ground would have anything left at it: some
+  animation puts the stage where it is seen.
+- The marks change nothing in a game without Potato Mode, and are no part of the checks. `MADE_RULES` (`library.rs`) is
+  bumped when they change, and the files are made again.
+
 ## 3. Verdicts (`check.rs`)
 
 - **Online**: it fits at least one layout. It can be on any of those.

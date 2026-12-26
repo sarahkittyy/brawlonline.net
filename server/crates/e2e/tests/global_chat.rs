@@ -264,6 +264,10 @@ async fn global_chat_lines_filter_mute_and_admin_delete() {
     assert_eq!(texts, ["carol 1", "carol 2"]);
     let (_, feed) = stack.get(&format!("/v1/bot/chat?after={last}"), Some(e2e::BOT_FEED_TOKEN)).await;
     assert_eq!(feed["lines"], json!([]));
+
+    // Alice is an admin now: her lines are not filtered.
+    let (st, body) = stack.post("/v1/social/chat", Some(&sa), json!({"text": "you badword"})).await;
+    assert_eq!((st, body["line"]["text"].as_str()), (200, Some("you badword")), "{body}");
     stack.shutdown().await;
 }
 

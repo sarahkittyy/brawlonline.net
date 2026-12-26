@@ -60,6 +60,9 @@ pub struct ReplacedSlot {
     pub slot: u32,
     /// The CSS slots that show it on this machine.
     pub costumes: Vec<u32>,
+    /// The slot whose costume the others see on a player who picks one of `costumes`; absent: that costume itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_slot: Option<u32>,
     pub ids: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pictures: Option<PathBuf>,
@@ -77,7 +80,7 @@ pub struct PlayFiles {
 /// entries), within `room` bytes of the card. Every slot is told to the game, whose lock-in must carry
 /// its base slot; one whose file finds no room, or that may not show online, plays its stock costume
 /// there. `replaced`: the skins in a costume's place, with the CSS slots that show them; they get what room is
-/// left. `costume`, `pictures`: a skin's files by its SHA-256.
+/// left. A skin's `fallback` is what the others see of it, in both. `costume`, `pictures`: a skin's files by its SHA-256.
 pub fn plan(
     root: &str,
     placed: &[(Placement, LibrarySkin)],
@@ -100,11 +103,12 @@ pub fn plan(
     let pictures = |skin: &LibrarySkin| Some(pictures(&skin.sha256)).filter(|f: &PathBuf| ppo_common::fs_stat::exists(Path::new(f)));
     for (p, skin) in placed {
         let online = on_card(p.kind, p.slot, skin);
-        out.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: p.base_slot, online, ids: skin.ids(), pictures: pictures(skin) });
+        out.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: skin.fallback.unwrap_or(p.base_slot), online, ids: skin.ids(), pictures: pictures(skin) });
     }
     for ((skin, costumes), slot) in replaced.iter().zip(REPLACED_SLOTS..) {
         if on_card(skin.kind, slot, skin) {
-            out.replaced.push(ReplacedSlot { kind: skin.kind, slot, costumes: costumes.clone(), ids: skin.ids(), pictures: pictures(skin) });
+            let base_slot = skin.fallback.filter(|f| !costumes.contains(f));
+            out.replaced.push(ReplacedSlot { kind: skin.kind, slot, costumes: costumes.clone(), base_slot, ids: skin.ids(), pictures: pictures(skin) });
         }
     }
     out.virtual_files = files;
@@ -161,8 +165,15 @@ mod tests {
         let replaced = [(library_skin(&shas[2], "safe"), vec![4, 5])];
         let p = plan("/Project+", &placed[..1], &replaced, &costume, &pictures, 2000);
         assert_eq!(p.virtual_files[1].path, "/Project+/pf/fighter/mario/FitMario$E001E080.pac");
-        assert_eq!(p.replaced, [ReplacedSlot { kind: 0, slot: 0x80, costumes: vec![4, 5], ids: ids(&shas[2]), pictures: None }]);
+        assert_eq!(p.replaced, [ReplacedSlot { kind: 0, slot: 0x80, costumes: vec![4, 5], base_slot: None, ids: ids(&shas[2]), pictures: None }]);
         assert!(plan("/Project+", &placed[..1], &replaced, &costume, &pictures, 1999).replaced.is_empty());
+        // What the player wants the others to see; one of the costumes it is in the place of needs no word.
+        let seen_as = |f| LibrarySkin { fallback: Some(f), ..library_skin(&shas[2], "safe") };
+        let base = |f| {
+            let p = plan("/Project+", &[(placement(&shas[2], 20), seen_as(f))], &[(seen_as(f), vec![4, 5])], &costume, &pictures, 2000);
+            (p.own[0].base_slot, p.replaced[0].base_slot)
+        };
+        assert_eq!((base(7), base(4)), ((7, Some(7)), (4, None)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

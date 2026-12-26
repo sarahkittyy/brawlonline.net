@@ -2,9 +2,9 @@
 docs/game-code.md §11, "Ranked's stage select page").
 
 Two instances are paired from the Ranked queue. On every stage select the page P+ shows is the
-set's nine stages in the server's order (P+ lays nine out as a row of four over a row of five: the
+set's stages in the server's order (P+ lays nine out as a row of four over a row of five: the
 counterpicks over the starters); game 1 has the counterpicks struck. Once the stage select is gone
-P+'s own pages are back. Brawl Minus's stage select (Project M's) does the same with its own nine
+P+'s own pages are back. Brawl Minus's stage select (Project M's) does the same with its own
 (bug report #1049: Pokemon Stadium 2 was on its page 2); REX's older one keeps its pages.
 
 Screenshots go to run/artifacts/game-bridge/ranked-sss-page/. Needs what test_online_ranked.py
@@ -118,10 +118,13 @@ def test_ranked_stage_select_shows_only_the_sets_stages(backend, dolphin: Callab
     winner.steps("wait 30")
     winner.shot("g2-sss-winner")
     loser.shot("g2-sss-loser")
-    # A top-row stage is banned and a starter picked, through the new layout.
-    _strike(winner, others[0], loser)
-    _wait_view(winner, lambda v: v["type"] == 1 and v["my_turn"] and v["count"] == 1, "the second ban")
-    _strike(winner, RANKED_STARTERS[0], loser)
+    # A top-row stage is banned and a starter picked, through the new layout. (Brawl Minus: three bans.)
+    bans = [others[0], *RANKED_STARTERS][:mod_adapt.ranked_bans()]
+    assert v["count"] == len(bans), v
+    for n, kind in enumerate(bans):
+        _wait_view(winner, lambda v, n=n: v["type"] == 1 and v["my_turn"] and v["count"] == len(bans) - n,
+                   f"ban {n + 1}")
+        _strike(winner, kind, loser)
     v = _wait_view(loser, lambda v: v["type"] == 2 and v["my_turn"], "the pick")
     loser.shot("g2-sss-loser-picks")
     pick = others[1]

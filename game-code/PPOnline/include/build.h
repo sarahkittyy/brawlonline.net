@@ -175,6 +175,9 @@ namespace Build {
     // (Combo Mode 1.2.1) gets P+'s module of each one's own (bug report #679: two of them in a
     // match, then one player's next fighter did not fit in the overlay heap). Every tick.
     void soloPokemonModules();
+    // Brawl Minus's "Buffered Dashes" code reads one halfword too many: repaired, on a build with
+    // it (build.cpp). Every tick.
+    void repairBufferedDashes();
 
     // The build's stage select tables (build.cpp, "Stage select"). Two designs of P+'s
     // Random.asm / StageTable.asm are known: P+ v3.2's (and its mods'), five pages of {u8 count,

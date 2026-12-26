@@ -82,15 +82,16 @@ const hasPlayer = (game: ReplayHighlights, who: Who) => game.players.some(who);
 
 /**
  * A player the row shows is `who`: a highlight's attacker and victim (in teams, with their
- * teammates), an L+R+Z clip's player; not the others in the game (a free-for-all's third player).
- * (A manual clip's row shows every player: hasPlayer.)
+ * teammates), not the others in the game (a free-for-all's third player); anyone in the game of a
+ * hotkey clip or a manual clip, whose rows show every player (bug report #1065: a hotkey clip was
+ * found by the player who made it only, so never by their opponent).
  */
 const rowHasPlayer = (e: HighlightEntry, who: Who) => {
   const { row, game } = e;
-  if (row.kind === "manual") {
+  if (row.kind !== "highlight") {
     return hasPlayer(game, who);
   }
-  const ports = row.kind === "highlight" ? [row.attackerPort, row.victimPort] : [row.port];
+  const ports = [row.attackerPort, row.victimPort];
   return game.players.some((p) => ports.some((port) => sameSide(game, port, p.port)) && who(p));
 };
 
@@ -392,21 +393,25 @@ export const AllHighlightsPage = React.memo(() => {
     <div className={styles.outer}>
       <div className={styles.split}>
         <div className={styles.content}>
-          {(waiting || finding) && (
-            <div className={styles.finding}>
-              <div className={styles.findingText}>
-                {looked && finding ? Messages.findingOf(looked.done, looked.total) : Messages.finding()}
-              </div>
-              <LinearProgress
-                variant={looked && finding ? "determinate" : "indeterminate"}
-                value={looked && looked.total ? (looked.done / looked.total) * 100 : 0}
-              />
-            </div>
-          )}
           <HighlightRows
             sourceId="highlights"
             entries={entries}
             resetKey={view}
+            // (Under the toolbar and the filters: above them it moved them as it came and went, and a quick second click
+            // on a pick was on the toolbar.)
+            topNote={
+              waiting || finding ? (
+                <div className={styles.finding}>
+                  <div className={styles.findingText}>
+                    {looked && finding ? Messages.findingOf(looked.done, looked.total) : Messages.finding()}
+                  </div>
+                  <LinearProgress
+                    variant={looked && finding ? "determinate" : "indeterminate"}
+                    value={looked && looked.total ? (looked.done / looked.total) * 100 : 0}
+                  />
+                </div>
+              ) : null
+            }
             emptyNote={emptyNote}
             showDates={true}
             byDate={sort === "newest" && view !== "manual"}

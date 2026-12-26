@@ -48,7 +48,7 @@ use crate::engine::{ConnId, Output, RulesetFetch};
 use crate::messages as msg;
 use crate::room_set::{self, SetProgress};
 use crate::ruleset::ModeRules;
-use common::rules::{MatchRules, Ruleset, StageChoice, StageLists};
+use common::rules::{all_know, MatchRules, Ruleset, StageChoice, StageLists, NO_MAX_AURA_RELEASE};
 
 #[derive(Debug, Clone)]
 pub struct RoomsConfig {
@@ -112,6 +112,8 @@ pub struct GameDefaults {
     pub mk_stage_clause: bool,
     pub ics_fd_clause: bool,
     pub ledge_grab_limit: u8,
+    /// Lucario's 999% taunt is off in its rooms, whatever their ruleset (`crate::games::Game::no_max_aura`).
+    pub no_max_aura: bool,
 }
 
 impl Default for RoomsConfig {
@@ -2676,6 +2678,7 @@ impl RoomBook {
         let items = self.items_of(self.game_of(code).unwrap_or_default());
         let stages = self.rooms.get(code).map(|r| self.random_stages(r)).unwrap_or_default();
         let hazards = self.game_of(code).and_then(|g| self.cfg.games.get(g)).map_or(0, |g| g.hazards);
+        let max_aura_off = self.game_of(code).and_then(|g| self.cfg.games.get(g)).is_some_and(|g| g.no_max_aura);
         let room = self.rooms.get_mut(code).ok_or(msg::ROOM_NOT_FOUND)?;
         let slot = room.members().find(|(_, m)| m.info.uid == uid).map(|(i, _)| i).ok_or(msg::NOT_A_MEMBER)?;
         let (match_id, tickets, old, member_slots, host) = {
@@ -2732,6 +2735,7 @@ impl RoomBook {
         let releases = || in_game.iter().map(|(_, m)| m.info.release);
         let rules = room.ruleset.rules.for_releases(releases());
         let mk_ics_strikes = rules.mk_ics_strikes(releases()).then_some(true);
+        let no_max_aura = (max_aura_off && all_know(NO_MAX_AURA_RELEASE, releases())).then_some(true);
         for (i, t) in &tickets {
             let mut ps = players.clone();
             for p in &mut ps {
@@ -2751,6 +2755,7 @@ impl RoomBook {
                     pick_from_stages: room.ruleset.pick_from_stages().then_some(true),
                     alternate_stages: room.ruleset.alternate_stages.then_some(true),
                     mk_ics_strikes,
+                    no_max_aura,
                     ..Default::default()
                 },
             ));
@@ -3633,6 +3638,7 @@ mod tests {
                 mk_stage_clause: false,
                 ics_fd_clause: false,
                 ledge_grab_limit: 0,
+                no_max_aura: false,
             },
         );
         let mut t = T { book: RoomBook::new(cfg), now: Instant::now() };

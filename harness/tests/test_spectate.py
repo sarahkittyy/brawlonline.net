@@ -36,6 +36,7 @@ from test_online import _make_backend  # noqa: E402
 from test_online_game import PLUGIN, ROOT, Game, _connected_direct  # noqa: E402
 import online_set  # noqa: E402
 import patch_sd  # noqa: E402
+import ppom  # noqa: E402
 from ppharness import replay as R  # noqa: E402
 
 ARTIFACTS = ROOT / "run" / "artifacts" / "spectate"
@@ -273,11 +274,12 @@ def test_a_direct_game_streams_from_the_player_who_allows_it(
 
 
 def _viewer(be: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str,
-            comm: Path, out: Path) -> Game:
+            comm: Path, out: Path, online_ini: dict[str, Any] | None = None) -> Game:
     """The launcher's playback Dolphin: `-i <comm>`, no account, booted from the menus."""
     cfg = InstanceConfig(cpu_thread=True, video_backend=gpu_backend, extra_args=("-i", str(comm)),
                          dolphin_ini={"Online": {"UseDevServer": True, "MatchmakingPort": be.mm_port,
-                                                 "DevAccountsUrl": be.accounts_url}})
+                                                 "DevAccountsUrl": be.accounts_url,
+                                                 **(online_ini or {})}})
     inst = dolphin("viewer", config=cfg, client_timeout=60.0)
     d = inst.create()
     patch_sd.patch_image(d / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
@@ -587,3 +589,64 @@ def test_another_game_picked_mid_game_plays_it(
     assert not st["paused"] or st["at_end"], st
     online_set.wait(lambda: file_status().get("state") == "close", 60, "the viewer to ask to be closed")
     assert "InternalResolution = 5" in gfx.read_text(), "the resolution wasn't saved before the close"
+
+
+@pytest.mark.slow
+def test_potato_mode_is_for_spectated_games_and_not_for_replays(
+        spectate_backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """The launcher's Potato Mode (docs/game-code.md, Potato mode) in the playback Dolphin: a spectated game
+    draws less, every frame still the recorded one, also after a seek back; the same game as a replay, picked in
+    the same Dolphin while the spectated one plays, draws the whole stage and its shadows again."""
+    be = spectate_backend
+    out = ARTIFACTS / "potato"
+    out.mkdir(parents=True, exist_ok=True)
+    comm = out / "comm.json"
+    status_file = Path(str(comm) + ".status.json")
+    status_file.unlink(missing_ok=True)
+
+    a, b, _, _ = _connected_direct(be, dolphin, gpu_backend, "spectate-potato", ("sora", "tobi"), test_rules=False)
+    online_set.play_set([a, b], games=1, mode="direct", panels={g.name: g.panel for g in (a, b)})
+    online_set.wait(lambda: not any(g.c.call("replay_recording")["recording"] for g in (a, b)), 60,
+                    "both recordings to end")
+    path = out / "game.brep"
+    path.write_bytes(Path(a.c.call("replay_recording", flush=True)["path"]).read_bytes())
+    for g in (a, b):
+        g.c.mm_cancel()
+
+    def request(body: dict[str, Any]) -> None:
+        tmp = comm.with_suffix(".tmp")
+        tmp.write_text(json.dumps(body))
+        os.replace(tmp, comm)
+
+    def shown(command: str, after_serial: int, frame: int, what: str) -> dict[str, Any]:
+        def check() -> dict[str, Any] | None:
+            fs = json.loads(status_file.read_text()) if status_file.exists() else {}
+            assert fs.get("state") != "error", fs
+            st = v.c.call("replay_status")
+            ready = (fs.get("commandId") == command and st.get("serial", 0) > after_serial and st["started"]
+                     and st.get("shown", -1) >= frame)
+            return st if ready else None
+        return online_set.wait(check, 240, what)
+
+    request({"mode": "mirror", "commandId": "live", "queue": [{"path": str(path), "cut": False}],
+             "streamOver": True, "closeOnEnd": False})
+    v = _viewer(be, dolphin, gpu_backend, comm, out, {"PotatoMode": True})
+    st = shown("live", 0, 400, "the spectated game")
+    assert st["live"], st
+    spectated = ppom.potato_state(v.c, ppom.find_block(v.c))
+    v.shot("spectated")
+    v.c.call("replay_control", action="seek", arg=200)
+    st = shown("live", 0, 600, "the spectated game after a seek back")
+    after_seek = ppom.potato_state(v.c, ppom.find_block(v.c))
+    assert st["desync_frame"] == -1 and st["frames_checked"] >= 600, st
+
+    request({"mode": "normal", "commandId": "replay", "replay": str(path)})
+    st = shown("replay", st["serial"], 400, "the replay")
+    assert not st["live"] and st["desync_frame"] == -1, st
+    replayed = ppom.potato_state(v.c, ppom.find_block(v.c))
+    v.shot("replayed")
+    print("spectated:", spectated, "after a seek:", after_seek, "replayed:", replayed, sep="\n")
+    assert spectated["potato"] == 1 and spectated["shadow_bit"] == 0, spectated
+    assert after_seek == spectated
+    assert replayed["potato"] == 0 and replayed["shadow_bit"] == 0x40, replayed
+    assert not set(spectated["no_draw_models"]) & set(replayed["no_draw_models"]), (spectated, replayed)

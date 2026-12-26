@@ -140,6 +140,7 @@ beforeEach(() => {
   skins.aboutMod.mockImplementation(async (id: string) => ({
     authorPage: `https://gamebanana.com/members/of-${id}`,
     description: "Mario in gold.<br><br>- Shiny<br>- Tall",
+    credits: [],
   }));
   skins.disk.mockImplementation(async () => ({ skins: 2_000_000, cache: 30_000_000 }));
   skins.clearCache.mockImplementation(async () => undefined);
@@ -594,14 +595,14 @@ describe("SkinsPage", () => {
     expect(page.getByTestId("skin-stc-default").getAttribute("src")).toBe("data:default");
     await act(async () => done({ skins: [METAL, ODD], folder: "C:/u/skins/library" }));
 
-    // Made of the skin: the live preview, which would keep the game, closes.
+    // Made of the skin: the live preview stays.
     fireEvent.click(page.getByText("Preview"));
     await waitFor(() => expect(skins.preview).toHaveBeenCalled());
     fireEvent.click(page.getByTestId("skin-stc-edit"));
     fireEvent.click(screen.getByText("Auto generate"));
     expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["stc"] }], false);
-    await waitFor(() => expect(skins.stopPreview).toHaveBeenCalled());
     expect(page.getByTestId("skin-stc-making")).toBeTruthy();
+    expect(skins.stopPreview).not.toHaveBeenCalled();
     fireEvent.click(page.getByText("Generate missing art"));
     expect(skins.makePictures).toHaveBeenLastCalledWith([{ sha256: METAL.sha256, kinds: ["csp", "bp"] }], false);
     expect(page.queryByText("Generate missing art")).toBeNull();
@@ -788,6 +789,67 @@ describe("SkinsPage", () => {
     // One of the two.
     fireEvent.click(within(costumes[1]).getByRole("button", { name: "Install" }));
     await waitFor(() => expect(skins.installListing).toHaveBeenCalledWith(LISTING.items[0], [other.sha256]));
+  });
+
+  it("lists everyone a mod credits over Credits, which the pointer can move onto", async () => {
+    skins.aboutMod.mockImplementation(async () => ({
+      authorPage: "https://gamebanana.com/members/7",
+      description: "",
+      credits: [
+        {
+          name: "Key Authors",
+          people: [{ name: "someone", role: "Recolors", page: "https://gamebanana.com/members/7" }],
+        },
+        {
+          name: "Original Authors",
+          people: [
+            { name: "Puzzled", role: "Template", page: "https://gamebanana.com/members/8" },
+            { name: "DrDean", role: "", page: null },
+          ],
+        },
+      ],
+    }));
+    skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
+    render(<SkinsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));
+    const credits = await screen.findByRole("button", { name: "Credits" });
+    expect(screen.queryByText("Original Authors")).toBeNull();
+
+    fireEvent.mouseOver(credits);
+    const list = await screen.findByTestId("mod-credits");
+    // From the word onto the list: it stays, past the time it takes to go.
+    fireEvent.mouseLeave(credits);
+    fireEvent.mouseOver(list);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(within(list).getByText("Original Authors")).toBeTruthy();
+    expect(within(list).getByRole("link", { name: "Puzzled" }).getAttribute("href")).toBe(
+      "https://gamebanana.com/members/8",
+    );
+    // No page: a name.
+    expect(within(list).getByText("DrDean")).toBeTruthy();
+    expect(within(list).queryByRole("link", { name: "DrDean" })).toBeNull();
+
+    // Pressed (a controller, the keyboard): open until it is closed, and Escape closes only it.
+    fireEvent.click(credits);
+    const dialog = await screen.findByRole("dialog", { name: "Credits" });
+    expect(within(dialog).getByRole("link", { name: "Puzzled" })).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Credits" })).toBeNull());
+    expect(screen.getByTestId("listing-details")).toBeTruthy();
+  });
+
+  it("shows no Credits when a mod credits only its uploader", async () => {
+    skins.aboutMod.mockImplementation(async () => ({
+      authorPage: "https://gamebanana.com/members/7",
+      description: "",
+      credits: [{ name: "Key Authors", people: [{ name: "someone", role: "", page: null }] }],
+    }));
+    skins.lookAtListing.mockImplementation(() => new Promise(() => undefined));
+    render(<SkinsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gold Mario" }));
+    const details = within(await screen.findByTestId("listing-details"));
+    await details.findByRole("link", { name: "someone" });
+    expect(details.queryByRole("button", { name: "Credits" })).toBeNull();
   });
 
   it("copies the link to a mod's page, and says so over the button", async () => {

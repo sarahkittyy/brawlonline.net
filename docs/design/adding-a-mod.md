@@ -48,10 +48,13 @@ Legend: **[bug]** = a player or a test met it, with the commit or bug number tha
 - [ ] `stageSelect`: every stage id its stage select offers. **[bug]** An id means another stage on another
       build (P+'s Temple of Time is vanilla's Pirate Ship), so a list copied from P+ is wrong.
 - [ ] `starters`, `counterpicks`, and `rulesets` for `ranked`, `direct`, `unranked`, `twos`.
-- [ ] Legal list notes: at least five starters or there is no set; Ranked, 2v2 and room sets share a
-      list, Unranked, Direct and a room's random draws share the casual one.
+- [ ] Legal list notes: at least five starters or there is no set; Ranked and room sets share a
+      list, Unranked, Direct and a room's random draws share the casual one; 2v2 has either.
 - [ ] Stocks and minutes (vBrawl plays 3 stocks, Cobalt and Combo Mode 4).
 - [ ] `bannedCharacters`. See section 4.
+- [ ] The mod's own tournament ruleset: its lists, `bans` (Ranked; none: two), `ledgeGrabLimit`, and moves it bans
+      (Minus's `noMaxAura`). What each game works out itself goes to a match only when every player's release knows it
+      (`common::rules::all_know`), or the game desyncs.
 - [ ] Hazards: do its stages read P+'s hazard switch? If not, `layout.hazards: [1]` and rules with
       hazards on. **[bug]** REX, R+ and vBrawl showed a switch that did nothing (`c4cd2b1ff`).
 - [ ] No hazard switch, and a Ranked stage that transforms? **[bug]** Minus's Pokémon Stadium 2 (#1049):
@@ -190,6 +193,13 @@ A new drawn feature in the plugin gets a line here, with the test that shows it 
 - [ ] Codes that read a controller directly, or leave a screen on a button combination (L+R+A on the
       stage select): each player's game must do the same thing. Search the codeset's source for them.
 - [ ] Movesets that point at the wrong memory. **[bug]** Master Chief's up tilt (`7518f791f`).
+- [ ] Codes and scripts that read memory nothing wrote: a word where the game keeps a halfword or a byte
+      (`lwz` on a pointer Brawl reads with `lha`/`lbz`), a script's variable past its article's array.
+      **[bug]** Minus's Buffered Dashes and Dr. Mario's pill (`brawl-minus.md` §5). Our tests are blind to
+      these: two harness Dolphins have the same leftovers. Play a clean game back with the leftovers changed.
+      The same for fighters: P+ gives one 100 ints, 74 floats and 128 flags (`LA-*`); a script that uses a higher
+      number reads the rest of its port's record at `0x935F0000`, which no build resets. **[bug]** REX's Zero and
+      Shadow. The session zeroes the records at the start of a match, where the build has P+'s code for them.
 - [ ] The rollback memory list covers the heaps the mod added or enlarged.
 
 ## 7. The launcher and website

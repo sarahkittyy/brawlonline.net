@@ -18,7 +18,7 @@ namespace
 {
 constexpr u8 FOX = 7;
 const std::string A = "aaaaaaaaaaaa", B = "bbbbbbbbbbbb", C = "cccccccccccc", D = "dddddddddddd", E = "eeeeeeeeeeee",
-                  F = "ffffffffffff", MOD = "123456789abc";
+                  F = "ffffffffffff", G = "abababababab", MOD = "123456789abc";
 
 class SkinsTest : public ::testing::Test
 {
@@ -36,7 +36,8 @@ protected:
     const std::string text = R"({"version":1,"own":[)" + own(18, 1, true, A + MOD) + "," + own(19, 2, false, B) + "," +
                              own(20, 2, true, "not ids") + R"(],"replaced":[)" +
                              R"({"kind":7,"slot":128,"costumes":[6,12],"ids":")" + C + D + R"(","pictures":"p"},)" +
-                             R"({"kind":7,"slot":129,"costumes":[],"ids":")" + E + "\"}]}";
+                             R"({"kind":7,"slot":129,"costumes":[],"ids":")" + E + R"("},)" +
+                             R"({"kind":7,"slot":130,"costumes":[0,3],"baseSlot":3,"ids":")" + G + "\"}]}";
     ASSERT_TRUE(File::WriteStringToFile(File::GetUserPath(D_ONLINE_IDX) + "skins.json", text));
   }
   void TearDown() override { File::DeleteDirRecursively(m_dir); }
@@ -64,6 +65,16 @@ TEST_F(SkinsTest, ThePlayersSkinsAndTheirs)
   EXPECT_EQ(Skins::IdsForPick(FOX, 1, 0), "");    // the stock costume
   EXPECT_EQ(Skins::IdsForPick(FOX, 12, 0), C + D);
   EXPECT_EQ(Skins::IdsForPick(8, 1, 18), "");
+
+  // In the place of a costume the others see as another: by its marker (the costume 0 is a slot like any).
+  EXPECT_EQ(Skins::IdsForPick(FOX, 3, 130), G);
+  const auto map = Skins::SlotMap();
+  ASSERT_EQ(map.size(), 4u);
+  EXPECT_EQ(map[0].slot, 18);
+  EXPECT_EQ(map[0].marker, 0);
+  EXPECT_EQ(map[3].slot, 0);
+  EXPECT_EQ(map[3].base_slot, 3);
+  EXPECT_EQ(map[3].marker, 130);
 
   // The same file: in whichever slot, and whichever costume it stands for there.
   ExpectShown(1, A, 18, 18, 18);

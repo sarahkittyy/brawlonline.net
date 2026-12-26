@@ -448,7 +448,7 @@ enum UserCmd {
     /// Check every account's display name and connect code start with the name filter's rules
     /// that are on (`filter list`; ai ones need DEEPINFRA_API_KEY, as accounts), and list the
     /// ones it flags. With --apply, give those a
-    /// kind name or code start, as accounts does at sign-up. Banned accounts are skipped.
+    /// kind name or code start, as accounts does at sign-up. Banned accounts and admins are skipped.
     SlurScan {
         /// Replace the flagged names and codes (default: only list them).
         #[arg(long)]
@@ -1482,8 +1482,8 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `user slur-scan`: the slur filter over every account that is not banned; the flagged ones
-/// are listed, and with `apply` replaced (only if unchanged since the read).
+/// `user slur-scan`: the slur filter over every account that is not banned or an admin's; the
+/// flagged ones are listed, and with `apply` replaced (only if unchanged since the read).
 async fn slur_scan(
     pool: &PgPool,
     actor: &str,
@@ -1497,7 +1497,8 @@ async fn slur_scan(
     if !filter.enabled() {
         eprintln!("no DEEPINFRA_API_KEY: only the word, regex and allow rules are used");
     }
-    let users: Vec<UserRow> = store::list_users(pool).await?.into_iter().filter(|u| !u.is_banned()).collect();
+    let users: Vec<UserRow> =
+        store::list_users(pool).await?.into_iter().filter(|u| !u.is_banned() && !u.is_admin()).collect();
     let gate = Arc::new(tokio::sync::Semaphore::new(concurrency));
     let mut checks = tokio::task::JoinSet::new();
     for u in &users {

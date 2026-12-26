@@ -127,6 +127,14 @@ impl BuildCostumes {
         StockCostume::of(&arc, skin_check::check_unpacked(&arc).ok()?).ok()
     }
 
+    /// The costumes with exactly the skeleton of `pac` (a library skin) as it is: what other machines may play in its
+    /// place in the same match.
+    pub fn same_skeleton(&self, pac: &[u8]) -> BTreeSet<u32> {
+        let Some(skin) = unpack(pac).ok().and_then(|arc| skin_check::check_unpacked(&arc).ok()) else { return BTreeSet::new() };
+        let same = |no: &u32| self.stock(*no).is_some_and(|stock| skin_check::same_skeletons(&skin, &stock).is_ok());
+        self.files.keys().copied().filter(same).collect()
+    }
+
     /// `skin` (an unpacked costume and its checks) in the place of costume `no`: what the file holds,
     /// and whether it may show online.
     fn fitted(&self, arc: &[u8], skin: Option<&Costume>, no: u32, most: usize) -> (Option<Vec<u8>>, bool) {

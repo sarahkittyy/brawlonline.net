@@ -763,6 +763,7 @@ struct PlaybackView
   bool room_watch = false;     // ArmPlayback's `room_watch`
   bool starting = false;       // armed, its match not started yet (the game is on its way to it)
   bool stopping = false;       // PlaybackStopping
+  bool live = false;           // a spectated game (ArmPlayback's `live`), not a replay
   bool buffering = false;      // a live game out of frames: it stands still until more come
   std::array<std::string, MAX_LOBBY_PLAYERS> skins{};  // the recorded setup's LobbyPlayer::skin
 };

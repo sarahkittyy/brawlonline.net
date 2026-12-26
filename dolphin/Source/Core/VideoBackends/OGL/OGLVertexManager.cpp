@@ -160,6 +160,17 @@ void VertexManager::ResetBuffer(u32 vertex_stride)
 {
   CheckBufferBinding();
 
+  // A batch that was never drawn (its shaders still compile in the background, or its XF and BP
+  // stages mismatch) was not committed, so the buffers are still mapped. Mapping a mapped buffer
+  // fails, and the vertices were then written to a null pointer (bug report #1059: macOS, whose
+  // OpenGL has no persistent mapping).
+  if (m_buffers_mapped)
+  {
+    m_vertex_buffer->Unmap(0);
+    m_index_buffer->Unmap(0);
+  }
+  m_buffers_mapped = true;
+
   auto buffer = m_vertex_buffer->Map(MAXVBUFFERSIZE, vertex_stride);
   m_cur_buffer_pointer = m_base_buffer_pointer = buffer.first;
   m_end_buffer_pointer = buffer.first + MAXVBUFFERSIZE;
@@ -180,6 +191,7 @@ void VertexManager::CommitBuffer(u32 num_vertices, u32 vertex_stride, u32 num_in
   CheckBufferBinding();
   m_vertex_buffer->Unmap(vertex_data_size);
   m_index_buffer->Unmap(index_data_size);
+  m_buffers_mapped = false;
 
   ADDSTAT(g_stats.this_frame.bytes_vertex_streamed, vertex_data_size);
   ADDSTAT(g_stats.this_frame.bytes_index_streamed, index_data_size);

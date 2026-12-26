@@ -34,12 +34,25 @@ not at the mod's name. The boot codes change, so the card has two keys, and both
 The table has the 60 stages the stage select offers. `0x5D` (Princess Peach's Castle) has a place there
 but no `5D.asl` on the card, so it is not playable online. `0x43` is King of the Hill.
 
-The lists are the mod's official ruleset for 4.2 (April 2018), the newest its makers have posted:
+Ranked follows the mod's 5.1.5 tournament ruleset (since 2026-12-25; before, the official one for 4.2, 2018):
 
-- Starters: Battlefield, Final Destination, Pokémon Stadium 2, Smashville, Dream Land 64.
-- Counterpicks: Spear Pillar, Yoshi's Story, Fountain of Dreams, WarioWare.
-- Unranked and Direct: those nine and Minus Arena, which a 2024 tournament had as a starter.
-- 4 stocks, 8 minutes, best of three, no items.
+- Starters: Battlefield, Final Destination, Smashville, Spear Pillar, Minus Arena.
+- Counterpicks: Lylat Cruise, WarioWare, Yoshi's Story.
+- The winner bans **three** (`bans` in Ranked's ruleset), everyone else's Ranked two.
+- 4 stocks, 8 minutes, best of three, no items; a ledge grab limit of 40 at a time-out (every mode).
+- Lucario's 999% taunt is off (section 4).
+
+2v2, Unranked and Direct play thirteen: Battlefield, Final Destination, Rumble Falls, Yoshi's Island (`0x0D`),
+Lylat Cruise, Fountain of Dreams, Spear Pillar, Minus Arena, Smashville, PictoChat, Yoshi's Story, Green Hill
+Zone, Dream Land 64.
+
+Not as that ruleset: an exact tie (the last stocks lost on one frame, or a time-out with the same stocks and
+damage) plays Brawl's sudden death, where the ruleset plays another game of one stock and three minutes.
+
+**The bans and the taunt need release 0.2.76 on every player's side**: each game works both out itself, so mm sends
+`bans` and `noMaxAura` in `get-ticket-resp` only when every player's build knows them (`rules.rs`
+`RANKED_BANS_RELEASE`, `NO_MAX_AURA_RELEASE`); with an older one in the game it is two bans and the taunt as the mod has
+it, for everyone. The lists and the ledge grab limit need no release.
 
 A set's stage select (Ranked's, a room's) shows only the set's stages, on one page, as Project+'s does
 (bug report #1049: Pokémon Stadium 2 is on the mod's page 2). Minus's page table is in its codeset, which
@@ -47,11 +60,12 @@ writes each page's count again every frame, so the plugin changes that line as w
 after the stage select (`old_stage_select.cpp` `writeProjectMPage`). Minus's own layout for nine icons is
 rows of three, four and two.
 
-**Pokémon Stadium 2 does not transform in Ranked and 2v2** (bug report #1049, 2026-12-25); in Unranked, Direct,
-rooms and offline it does. Minus has no hazard switch and its `Pokemon_Stadium_2.param` loads the disc's
+**Pokémon Stadium 2 without its transformations** (bug report #1049, 2026-12-25). It was in the lists until later that
+day and is in none now, so no entry asks for this; the code stays for the replays of those games, and for a list
+that has the stage again. In Direct, rooms and offline it transforms. Minus has no hazard switch and its `Pokemon_Stadium_2.param` loads the disc's
 `st_stadium.rel`, which never reads one. (`st_stadium_static.rel` on the card is Minus Arena's.)
 
-- The rule: Ranked's and 2v2's `rules` in `games.json` have `hazardStages: [20]`. On a build with no hazard switch mm
+- The rule: a queue's `rules` in `games.json` with `hazardStages: [20]`. On a build with no hazard switch mm
   keeps only the stages the plugin can stop (`MatchRules::frozen_stages`), only for the queues (a room's rules still
   lose them) and only when every player's release is 0.2.75 or later: with an older build in the game the stage
   transforms for everyone, as it would change on one machine only.
@@ -70,6 +84,13 @@ BrawlEx fighters: Pichu `0x3F`, Roy `0x40`, Mewtwo `0x41`, Waluigi `0x42`, Dr. M
 Holding shield as the match starts plays another form: Bowser is Giga Bowser (kind `0x2C`), Wario is
 Wario-Man (`0x2D`), Ice Climbers are Sopo (`0x3D`). The first two are banned online on every build; Sopo
 is allowed, as P+'s is.
+
+**Lucario's MAX aura** is off in every online match, rooms too, and stays offline. In `FitLucario.pac` the up taunt
+(subactions `0x1BC`, `0x1BD`) sets `LA-Bit[147]` when the button is held, and its first event changes to action `0x115`
+(down special) while that bit is set; `0x115` with the bit plays subaction 4 in place of the special, 30 hits of 34%
+on himself. The entry's `noMaxAura` reaches the match as SESSION's `Special.noMaxAura` (+0x2EA, also in the replay);
+with it `final_smash.cpp` (`stopMaxAura`) refuses that request from the taunt and clears the bit, so the taunt plays to
+its end and the next down special is the plain one. Test: `harness/tests/test_minus_ruleset.py`.
 
 ## 5. Codes that had to change online
 
@@ -102,6 +123,23 @@ is allowed, as P+'s is.
 - **Rank badges.** On Ranked's stage select they sit over that pencil, as on Cobalt (`sss_portraits.cpp`
   `badgeAt`). On the character select the rating's plate is dark with white numbers, as Minus's bar is, and
   the room bar's accent is the READY TO FIGHT band's purple (`room_bar.cpp` `LOOKS`, `PLATE_INK`).
+
+- **Buffered Dashes read two bytes of leftovers** (2026-12-25; seven of the mod's first nine desyncs). When a
+  fighter goes into a walk (status 1) or a slow turn (6) and the stick was flicked in the last 10 frames, the
+  code at `0x807812DC` makes that a dash (3) or a dash turn (7), but only for transitions checked without a kind
+  filter. `r25` points at that filter, a halfword on the caller's stack (Brawl reads it with `lha`,
+  `0x807B5D80`); the code reads it with `lwz`, with the two bytes after it, which nothing sets. They are
+  usually 0 and otherwise what earlier calls and interrupts left there, so one PC dashed and the other walked:
+  the position, the damage and the random numbers are equal at the desync and one fighter's status is 1
+  against 3, or 6 against 7. `Build::repairBufferedDashes` (every tick, both engines) makes it `lha`. A
+  replay recorded before plays the dash wherever leftovers had stopped it. Test: `test_minus_buffered_dashes.py`.
+
+- **Dr. Mario's pill reads a variable it does not have** (the other two). Its bounce script plays an effect
+  if `LA-Basic[29] < 7`; the pill has 7 int variables and `getIntWork` (`0x8079920C`) checks no bounds, so it reads
+  a word of the pill's memory that nothing writes: `0xCCCCCCCC` on a fresh boot (the effect plays, 6 random
+  numbers), leftovers of an earlier match on a PC that has played one. The session now fills the free memory of
+  the match's heaps when the stage is constructed (`docs/gameplay-rollback-status.md`, "The match's memory
+  starts the same"), for every game. Link's, Toon Link's and other articles have such reads too.
 
 Looked at and left alone:
 

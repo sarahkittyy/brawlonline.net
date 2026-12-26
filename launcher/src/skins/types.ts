@@ -69,6 +69,11 @@ export type LibrarySkin = {
   kind: number;
   /** The build's own CSS slot it stands for (its team colour). */
   baseSlot: number;
+  /**
+   * The CSS slot of the Project+ costume the player wants the others to see it as. Absent: the default, `baseSlot`'s, or
+   * the costume it has the place of.
+   */
+  fallback?: number;
   /** Its CSS slot on this machine as of the last game start, while enabled. */
   slot?: number;
   fileNo?: number;
@@ -117,6 +122,8 @@ export type ReplaceSlot = {
   /** Project+'s: the costumes on the character select screen that load the file, and their portraits (data: URLs). */
   css?: number[];
   portraits?: string[];
+  /** Project+'s: the other players may see the skin as this costume. */
+  others?: boolean;
 };
 
 /** The most skins on in one game (ppo-skins library.rs). */
@@ -239,7 +246,14 @@ export type AboutMod = {
   authorPage: string | null;
   /** What they wrote about it: HTML, as the site has it (only ever shown as text: description_blocks.ts). */
   description: string;
+  /** Everyone it credits, in its author's own groups ("Key Authors", "Original Authors"). */
+  credits: CreditGroup[];
 };
+
+export type CreditGroup = { name: string; people: CreditedPerson[] };
+
+/** `role`: what they did ("" when it doesn't say); `page`: theirs on the site, which many have none of. */
+export type CreditedPerson = { name: string; role: string; page: string | null };
 
 export type SkinsApi = {
   /** How many costumes `kind` has on the character select screen (0: none, or no card). */
@@ -276,6 +290,8 @@ export type SkinsApi = {
    * would. Those that can't be used there are left out. `places`: how many of the build's costumes each may replace.
    */
   buildOnline(build: string): Promise<{ online: Record<string, boolean>; places: Record<string, number> }>;
+  /** What the other players see the skin as in Project+: the costume of CSS slot `slot`, absent the default. */
+  setFallback(sha256: string, slot?: number): Promise<Library>;
   /** The costumes of `build` a skin may replace. */
   replaceSlots(sha256: string, build: string): Promise<ReplaceSlot[]>;
   /**
@@ -299,7 +315,7 @@ export type SkinsApi = {
   /** Takes the player's picture off a skin: it has the one it came with again, or none. */
   resetPicture(sha256: string, kind: PictureKind): Promise<Library>;
   /**
-   * Makes these pictures of these skins, in the game; each skin's come to `onPicturesMade`. `auto`: the player didn't
+   * Makes these pictures of these skins; each skin's come to `onPicturesMade`. `auto`: the player didn't
    * ask for them now, so they wait while a game is open.
    */
   makePictures(wanted: { sha256: string; kinds: PictureKind[] }[], auto?: boolean): Promise<void>;

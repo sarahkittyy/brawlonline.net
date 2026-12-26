@@ -99,6 +99,8 @@ export const ipc_skinsReplace = makeEndpoint.main(
   <Library>_,
 );
 
+export const ipc_skinsFallback = makeEndpoint.main("skins_fallback", <{ sha256: string; slot?: number }>_, <Library>_);
+
 export const ipc_skinsTurn = makeEndpoint.main(
   "skins_turn",
   <{ shas: string[]; build: string; on: boolean }>_,

@@ -2870,7 +2870,7 @@
     ],
     [
      "userData/playback/User/Config/Dolphin.ini",
-     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = False\nDisableChat = True\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
+     "[Online]\nReplayDir = <tmp>/home/Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = False\nHoldToPause = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nRankedOpponent = Full\nClipHotkey = 112\n[DSP]\nBackgroundAudio = True\n"
     ],
     [
      "userData/temp/"

@@ -40,6 +40,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
   - `kind`: gmCharacterKind
   - `baseSlot`: the CSS slot of the build's own list that the skin stands for. It gives the team
     colour and is the fallback for anyone without the file.
+  - `fallback`: the CSS slot the player chose for the others to see instead (§8.2); not set = `baseSlot`, or the
+    costume the skin takes the place of
   - `slot` and `fileNo`: set only while the skin is enabled, and local to this machine
   - `enabled`, `name`, `source` (`file` or `gamebanana` with mod id, file id and page), `addedAt`
   - `checks` (§4), `hasCsp`, `hasStc`, `hasBp`, `hasVoice`, `voiceOff`
@@ -200,7 +202,7 @@ where it was):
 
 (`--downloads 8 --checks 6` on a PC with cores to spare.) Numbers: §11.3.
 
-### 4.3 Cards another tool changed (`stock.rs`)
+### 4.3 Cards another tool changed (`stock.rs`, `card_costumes.rs`)
 
 Players come from other skin tools. The P+ Modding Tool (github.com/LastZodiac/P-Modding-Tool) writes its
 skins on the Project+ card itself, in the place of Project+'s costumes, and allows bones up to 0.01 off.
@@ -216,6 +218,26 @@ player has.
   Project+'s, one of the same team colour first, that it is safe with (`pack::prepare_for_card`). Its own
   pictures, when the mod has none, are then that costume's too.
 - None left: offline only (`noCard`), and checked again each time until one is back.
+
+**Online** (`card_costumes.rs`, 2026-12-25). Until then nothing looked at such a costume itself, and it played online
+with its own bones. Shown for one player's Mario: all 4 of their desyncs come back checksum for checksum when that
+costume's bones are moved by 0.000001. 201 Project+ desyncs were played with the wrong player's costumes moved by 0.0001:
+18 more go wrong on the recorded frame but with other values (likely the same, not shown), and 166 do not change.
+
+- For Play, replays, videos and snapshots, every costume file on the Project+ card (numbered, `AltR`, `AltZ`) is
+  compared by sha256 with the release's. One that isn't Project+'s gets exactly the bones of the costume it replaces
+  (`align::fit`, §10.4) and goes in the overlay in the place of the card's: the player sees their skin as before.
+- One that can't be fitted (another model's bones) is not shown online: a costume of Project+'s with the right bones is
+  in its place, or none is left on the card and it plays as it is (the log says that it may desync).
+- The card itself never changes; offline and in Training Mode the skins play as they are.
+- `stock_skeletons.lzma` (140 KB, `tools/pplus_packs/stock_skeletons.py`) has the release's shas and the bones of each
+  costume, so a card on which every costume was replaced can be put right too. A file where Project+ has none is
+  compared with the disc's. Only on a card with the release's own `NETPLAY.GCT`.
+- What was made is kept in `<userData>/skins/card-costumes/<card>/` and used until the card changes. Reading a card's
+  854 costumes takes under a second; fitting one, a fraction of that.
+- main.log has a line for each such costume (`skins/card-costumes`).
+- Not covered: a tag's costume (`FitSheik$<tag>.pac`), which takes the place of whichever costume its player picks, so
+  there is no one skeleton for it; costumes of the other builds; Knuckles', R.O.B.'s and Sonic's `Etc` files.
 
 The tool's texture packs are folders of `Load/Textures/RSBE01`, which the Textures tab switches as one.
 Packs put there while it is off join the others when it goes on again (`texture_packs.rs` `merge`).
@@ -329,7 +351,7 @@ removes its picture.
 The live view stays as the detail view. Clicking a picture starts it for that skin, and a close
 button stops it, so the 700 MB Dolphin runs only while someone is looking.
 
-### 5.1 A skin's own pictures: uploaded or made (`art.rs`, `portraits.rs`, `posed_model.rs`)
+### 5.1 A skin's own pictures: uploaded or made (`art.rs`, `art_service.rs`, `crates/costume_render`)
 
 Many skins come without a CSS portrait, stock icon or battle portrait. The player can give a skin one of their own,
 or have the launcher make it. Either is kept as the skin's picture (§2), so the game shows it from the next start,
@@ -337,21 +359,29 @@ and Reset to default brings back the mod's, or none.
 
 - **Uploaded** (`skins_pictureSet`): a PNG or JPEG of up to 32 MB. One of the picture's shape fills it, an opaque one
   of another shape is cut to its middle, and one with see-through parts is kept whole, standing on the bottom.
-- **Made** (`skins_picturesMake`, told by `skins_picturesMade`): the thumbnail Dolphin photographs the skin in
-  1920×1080, before any thumbnail that waits, 8 skins to a start.
-  - Two swaps for each skin (`posed_model.rs`): its body turned towards the camera, then only its head. The turn is
-    set on the model's `YRotN`, which is renamed with it: the animation finds bones by name and would undo it. For
-    the head, every triangle that isn't of the head's bones (`HeadN`, `Head1N`, else `NeckN`) becomes a point.
-  - Five frames of each, within the first 0.4 s: 0.55 s after a swap the game puts "P1" over the fighter. The frame
-    most like the others is used, which passes over a blink.
-  - `portraits.rs` makes the pictures out of these: the whole fighter; its head and shoulders, by the head's place;
-    and the head alone in a black line. Kirby, Jigglypuff and Meta Knight are all head: their icon and
-    battle portrait are the whole fighter.
-  - 7 s for the first skin, then about 3 s each. Checked on Project+'s own costume of every fighter
-    (`--example thumb_times` with a folder after its arguments).
-  - A skin whose picture doesn't come is tried once more, in another Dolphin. When the picture stream ends (Dolphin
-    closed, or hung up on a viewer that took nothing for a second), the skins left go on in another too.
+- **Made** (`skins_picturesMake`, told by `skins_picturesMade`): `costume_render` draws all three from the costume
+  file, with no Dolphin, no card and no disc.
+  - It is a port to Rust of crephobia's costume-renderer (<https://github.com/crephobia/costume-renderer>, MIT), and
+    draws what that does: the fighter in the pose of Project+'s own portraits, with their camera, lights, shadows and
+    framing. The poses are text files made of CSProject 2.6's scenes (`poses/`, `CREDITS.md`).
+  - A port, not the C program: the files are strangers' (every read is bounds-checked; models, textures and pictures
+    have a largest size), the C builds with GCC and Clang only, and there is no second program to ship for each
+    system.
+  - The original reads 4,096 points of a primitive, and some skins have more (one head has 12,561, and came out as a
+    cage). The port reads them all.
+  - A bone's place is in the file twice, as a matrix and as its own numbers, and in some costumes they differ. The
+    original goes by the matrix, the port by the numbers, as the game does: a Piglin's head was four units over its
+    body, and four R.O.B.s of Project+'s had no wheels.
+  - Snake's weapons, Sheik's needles and Doctor Mario's pill are left out: they are meshes of the game's, and the
+    launcher ships none of its data (`launcher/NOTICE`).
+  - `art_service.rs` draws two skins at a time in the order they were asked for, the player's before the Auto
+    switch's.
+  - About 0.2 s a skin on one core. Checked against the original on 538 costumes of Project+'s card and 42 skins:
+    the same pictures but for the above. `--example render` draws a file's.
 - Pictures are kept at twice the game's sizes: 256×320, 192×224 and 64×64.
+
+Until 2026-12-25 the thumbnail Dolphin photographed each skin twice, its body and then its head: 7 s for the first
+skin and 3 s for each after it, in the fighter's standing pose, seen from its side.
 
 ## 6. The page (`pages/skins/skins_page.tsx`)
 
@@ -430,13 +460,13 @@ Downloaded, with how many skins there are, and Install.
     to default once it is the player's (§5.1), which shows at once (the page has the picture under it, `before`). While one is made it has a spinner (`use_picture_art.ts`)
     with an X in it that cancels it.
   - Generate missing art, on a skin's page and in Downloaded's toolbar (for the skins listed), makes the ones they
-    came without. It closes the live preview, which would keep the Dolphin. While they are made the button is Cancel
-    (`skins_picturesCancel`): the skins not photographed yet are left out, and the Dolphin closes when none are left.
+    came without. While they are made the button is Cancel (`skins_picturesCancel`): the skins not begun yet are left
+    out.
   - The toolbar's button (`generate_art.tsx`) can always be clicked: with no art missing it shows a tick.
   - The Auto switch beside that button (`use_auto_art.ts`; on at first) makes missing art by itself: the whole
     library's, then that of each skin that comes. It does so once for a skin: one whose art was
     cancelled, reset, or could not be made is left to the button, until the switch is turned off and on. What it asks
-    for waits while a game is open (`auto` of `skins_picturesMake`), also in the middle of a batch.
+    for waits while a game is open (`auto` of `skins_picturesMake`).
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
   skins, or the cache (pictures and looked-at mods, both made again when needed).
 - **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns
@@ -546,6 +576,7 @@ same way (`replaces["pplus"]`, the number in the costume file's name; `library_s
 - Game & Watch's costumes 0-15 share one file and 20-23 another, so replacing one replaces its whole group.
 - `costume_picker.tsx`: the first tile is the extra costume with how many of the fighter's are used, the others are
   the fighter's costumes. The arrows beside a skin's switch open it, and so does the switch of a skin without room.
+  On the skin's own page the two faces under "You see" and "Others see" open it, each on its side (`place_faces.tsx`, §8.2).
 - Tested in a Direct game where both players pick the replaced costume (`test_skin_online.py`): the one machine
   shows the skin on both, the other the stock costume, 3,169 checksums compared and none different.
 
@@ -597,7 +628,7 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
   for (`baseSlot`), never the slot or its file number. Every other machine, replays and spectators
   show that costume, unless they have the same skin on (§8.1).
 - **`Online/skins.json`** (launcher -> game, written at Play): `{"version": 1, "own": [{kind, slot,
-  baseSlot, online, ids, pictures}], "replaced": [{kind, slot, costumes, ids, pictures}]}`, every extra slot of
+  baseSlot, online, ids, pictures}], "replaced": [{kind, slot, costumes, baseSlot?, ids, pictures}]}`, every extra slot of
   this start and every skin in a costume's place. The core reads it again when it
   changes (`Online/Skins`), and GameBridge writes it into the plugin's SKINS section (`ppom.h`) as
   the map the plugin looks the picked slot up in. SKINS keeps the words the catalog's version uses
@@ -688,6 +719,29 @@ in whichever slot it has it there. A player without it sees the stock costume, a
   playback Dolphin has the card open, a second one (Multiview) gets the same overlay. An older Project+ release's replay
   plays on that release's card, whose costumes the skins were not checked against: textures only.
 
+### 8.2 The costume the others see
+
+The player can choose which of Project+'s costumes the others see for a skin (`LibrarySkin::fallback`), whether the
+skin is an extra costume or takes the place of one. So two skins that stand for one costume, or that replace two
+costumes, can each look different to everyone else.
+
+- **Which costumes.** Only one with exactly the skin's skeleton, as the others' machines play the match with it
+  (`same_skeleton`; `others` in `skins_replace_slots`, the rest are greyed out). A skin that plays offline only may have
+  any: it is never on its player's port online. Checked when it is chosen (`may_stand_for`) and again at each Play
+  (`with_fallback`): one that no longer fits is left out for that start, with a line in main.log.
+- **An extra costume.** Its `baseSlot` in `skins.json` is the chosen one. Nothing in the game had to change for it.
+- **In the place of a costume.** The picked slot is then one of Project+'s own, so `skins.json`'s `replaced` has a
+  `baseSlot`, and `Online/Skins` puts each replaced costume in the plugin's map as it does an extra slot. The map's entry has
+  the marker of the skin's file (`SkinSlot.marker`, reserved before): these have numbers from 0x80, not their CSS slot,
+  which also makes the default costume (slot 0) work. The lock-in has the chosen costume, and the player's own port
+  shows the skin by its marker file.
+- The waiting room, which is this machine's alone, keeps the slot the player picked (`Skins::ownCssSlot`).
+- Not chosen: as before, `baseSlot`, or the replaced costume itself with no entry in the map.
+- A Dolphin from before this ignores the `baseSlot` of a replaced costume: the others see the replaced one.
+- **Shared skins** (§8.1): the same stored file is still found. When two players' copies are packed differently, they
+  match only while both stand for the same costume, so choosing different ones there means each sees the stock costume.
+- Project+ only.
+
 ## 9. Tests
 
 - `cargo test -p ppo-skins --lib` covers:
@@ -712,7 +766,8 @@ in whichever slot it has it there. A player without it sees the stock costume, a
   `cargo test -p skin_check` and `-p ppo-mod-pack`.
 - `harness/tests/test_skin_online.py` (slow, in game): an own skin in a Direct and an Unranked game
   (§10.5); a switch from Project+ to Cobalt with skins in both; the card left as it is
-  with a skin on; vBrawl alone with a skin in a costume's place; `test_skin_on_a_mod.py`: the same online, on any mod; a replay of a game played in a skin. `test_skins_shared.py`: players who have the same
+  with a skin on; the costume the others see, for an extra costume and for a skin in the default costume's place
+  (`test_own_skin_in_the_waiting_room_and_every_game`); vBrawl alone with a skin in a costume's place; `test_skin_on_a_mod.py`: the same online, on any mod; a replay of a game played in a skin. `test_skins_shared.py`: players who have the same
   skin on (§8.1), in Unranked, a room, Ranked and 2v2, and a room's watcher. `test_skin_big_online.py`: the largest skins (§11.1).
 - `pages/skins/skins_page.test.tsx` (vitest) covers:
   - the list, and which skins' pictures are asked for

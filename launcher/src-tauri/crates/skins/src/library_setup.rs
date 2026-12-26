@@ -3,7 +3,9 @@
 //! a Dolphin starts with (`card_list`; card_list.rs), with Project+'s overlay (`play_overlay`).
 
 use crate::art::{picture_of, KINDS};
+use crate::art_service::{self, Art, ArtDeps, ArtService};
 use crate::build_online::{online_in, slots_in, turn_on};
+use crate::card_costumes::online_costumes;
 use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles};
 use crate::checked::Checked;
 use crate::card_overlay::{play_room, write_play_overlay, CardFile};
@@ -20,11 +22,10 @@ use crate::stock_pictures::StockPictures;
 use crate::listing::{gamebanana_about, gamebanana_downloads, gamebanana_item, gamebanana_mod, readable_name, Gamebanana, ListingFile, ListingQuery, ListingSort, SkinListing, GAMEBANANA, MAX_DOWNLOAD};
 use crate::online::{online_files, pictures, play_files};
 use crate::pack::DiscRead;
-use crate::portraits::portraits;
 use crate::voices::voice_files;
 use crate::replace::{default_slot, named_number, BuildCostumes, ReplaceSlot};
 use ppo_mod_pack::sources::{fetch_link, parse_source, OnBytes, SourceRef};
-use crate::thumbnail_service::{Photos, ThumbDeps, ThumbnailService};
+use crate::thumbnail_service::{ThumbDeps, ThumbnailService};
 use base64::Engine;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry};
@@ -54,10 +55,24 @@ pub fn card_list(
     use_: ListUse,
     more: &dyn Fn(&BuildCard) -> PlayerFiles,
 ) -> Result<PathBuf, String> {
-    let pplus = |build: &BuildCard, out: &Path, more: &PlayerFiles| match use_ {
-        ListUse::Play { .. } => play_overlay(user_data, &build.card, online_dir, out, more),
-        ListUse::Replays { .. } | ListUse::Renders => replay_overlay(user_data, &build.card, online_dir, out, more),
-        _ => make_overlay(user_data, &build.card, out, more).map(|made| made.is_some()),
+    let pplus = |build: &BuildCard, out: &Path, more: &PlayerFiles| {
+        let mut more = more.clone();
+        if use_ != ListUse::Training {
+            // Costumes another tool put on the card, with the bones every other player's have.
+            match online_costumes(user_data, &build.card, disc_of_settings().as_ref()) {
+                Ok(files) if files.is_empty() => {}
+                Ok(files) => {
+                    LOG.info(format!("Play: {} costumes of the card's own put right for online play", files.len()));
+                    more.files.extend(files);
+                }
+                Err(e) => LOG.error(format!("Play: the card's costumes were not checked: {e}")),
+            }
+        }
+        match use_ {
+            ListUse::Play { .. } => play_overlay(user_data, &build.card, online_dir, out, &more),
+            ListUse::Replays { .. } | ListUse::Renders => replay_overlay(user_data, &build.card, online_dir, out, &more),
+            _ => make_overlay(user_data, &build.card, out, &more).map(|made| made.is_some()),
+        }
     };
     write_list(user_data, &open_library(user_data), builds, disc_of_settings().as_ref(), use_, &pplus, more)
 }
@@ -154,9 +169,12 @@ fn skins_overlay(
     let room = free.saturating_sub(extra + more.size() + play_files::CARD_MARGIN.min(free / 4));
     let dir = pictures::pictures_dir(user_data);
     library_pictures(&library, &dir);
-    let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, s))).collect();
+    let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, with_fallback(&library, &vol, s)))).collect();
+    let replaced: Vec<_> = replaced.into_iter().map(|(s, css)| (with_fallback(&library, &vol, s), css)).collect();
     let play = play_files::plan(PPLUS_ROOT, &placed, &replaced, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
-    files.extend(more.files.iter().cloned());
+    // (A skin in a costume's place goes before what the card's own costume there would be.)
+    let taken: std::collections::HashSet<String> = files.iter().map(|f| f.path.to_lowercase()).collect();
+    files.extend(more.files.iter().filter(|f| !taken.contains(&f.path.to_lowercase())).cloned());
     let hosted: Vec<_> = play.virtual_files.iter().chain(&more.hosted).cloned().collect();
     write_play_overlay(card, &files, &hosted, out)?;
     LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len() + replaced.len()));
@@ -186,7 +204,8 @@ fn skins_text(library: &Library, play: &play_files::PlayFiles) -> Vec<String> {
     };
     let own = play.own.iter().filter_map(|o| line(o.kind, &o.ids, format!("slot {}", o.slot), o.online));
     let replaced = play.replaced.iter().filter_map(|r| {
-        line(r.kind, &r.ids, format!("slot {} in the place of costumes {:?}", r.slot, r.costumes), true)
+        let seen = r.base_slot.map(|b| format!(", costume {b} to the others")).unwrap_or_default();
+        line(r.kind, &r.ids, format!("slot {} in the place of costumes {:?}{seen}", r.slot, r.costumes), true)
     });
     own.chain(replaced).collect()
 }
@@ -355,7 +374,9 @@ fn pplus_slots(library: &Library, card: &Path, stock: &StockPictures, sha256: &s
     let all: Vec<(u32, u32)> = slots.iter().flat_map(|(css, _)| css).map(|s| (skin.kind, *s)).collect();
     let pictures = stock.of(card, &all);
     let portrait = |css: &u32| pictures.get(&(skin.kind, *css)).and_then(|p| p[0].as_ref()).map(|png| png_url(png));
-    let one = |(css, s): &(Vec<u32>, ReplaceSlot)| json!({ "no": s.no, "online": s.online, "css": css, "portraits": css.iter().filter_map(portrait).collect::<Vec<_>>() });
+    let same = of.costumes.same_skeleton(&pac);
+    let others = |no: u32| !skin.checks.online() || same.contains(&no);
+    let one = |(css, s): &(Vec<u32>, ReplaceSlot)| json!({ "no": s.no, "online": s.online, "others": others(s.no), "css": css, "portraits": css.iter().filter_map(portrait).collect::<Vec<_>>() });
     Ok(slots.iter().map(one).collect())
 }
 
@@ -365,6 +386,33 @@ fn may_replace(library: &Library, card: &Path, sha256: &str, no: u32) -> Result<
     let pac = std::fs::read(library.pac_path(sha256)).map_err(|e| e.to_string())?;
     let of = PplusCostumes::read(&open_card(card)?, skin.kind)?;
     Ok(of.costumes.file_for(&pac, no).is_some_and(|(_, online)| online))
+}
+
+/// Whether the other players may see `skin` as Project+'s costume of CSS slot `slot`. The match goes on with that
+/// costume's skeleton on their machines, so it must be the skin's. (One for offline play is on nobody's port online: any.)
+fn may_stand_for(library: &Library, vol: &Fat32Volume, skin: &LibrarySkin, slot: u32) -> Result<bool, String> {
+    let list = read_fighter(vol, PPLUS_ROOT, skin.kind)?.list;
+    let Some(no) = list.get(slot as usize).map(|p| costume_file_no(skin.kind, u32::from(p.1))) else { return Ok(false) };
+    if !skin.checks.online() {
+        return Ok(true);
+    }
+    let fighter = by_kind(skin.kind).ok_or("Unknown fighter")?;
+    let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
+    let of = BuildCostumes::read(vol, PPLUS_ROOT, fighter, disc_of_settings().as_ref(), Some(&[no].into()))?;
+    Ok(of.same_skeleton(&pac).contains(&no))
+}
+
+/// `skin` for this start: without the costume the player wants the others to see when it can't be that (any more:
+/// the card has another Project+, or the skin was fitted again).
+fn with_fallback(library: &Library, vol: &Fat32Volume, mut skin: LibrarySkin) -> LibrarySkin {
+    if let Some(slot) = skin.fallback {
+        let may = may_stand_for(library, vol, &skin, slot);
+        if may != Ok(true) {
+            LOG.warn(format!("Play: the others can't see {} as costume {slot}: {may:?}", skin.name));
+            skin.fallback = None;
+        }
+    }
+    skin
 }
 
 
@@ -394,6 +442,13 @@ struct BuildPayload {
 struct ReplaceSlotsPayload {
     sha256: String,
     build: String,
+}
+
+#[derive(Deserialize)]
+struct FallbackPayload {
+    sha256: String,
+    #[serde(default)]
+    slot: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -490,25 +545,24 @@ struct Asked {
 /// The kinds of picture asked to be made of each skin (its sha256).
 type Wanted = Arc<std::sync::Mutex<BTreeMap<String, std::collections::BTreeSet<String>>>>;
 
-/// Skins photographed: the pictures `wanted` of each go in the library, and the page is told.
-fn photos_taken(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events) -> Arc<dyn Fn(String, Option<Photos>) + Send + Sync> {
+/// Skins drawn (art_service.rs): the pictures `wanted` of each go in the library, and the page is told.
+fn art_drawn(wanted: &Wanted, lock: &Lock, user_data: &Path, events: &Events) -> Arc<dyn Fn(String, Option<Art>) + Send + Sync> {
     let (wanted, lock, user_data, events) = (wanted.clone(), lock.clone(), user_data.to_owned(), events.clone());
-    Arc::new(move |sha, photos| {
-        // (Cancelled, or made with another asked for while it was photographed.)
+    Arc::new(move |sha, art| {
+        // (Cancelled, or made with another asked for while it was drawn.)
         let Some(kinds) = wanted.lock().unwrap_or_else(|e| e.into_inner()).remove(&sha) else { return };
         let (lock, user_data, events) = (lock.clone(), user_data.clone(), events.clone());
         tokio::spawn(async move {
             let id = sha.clone();
-            let made = tokio::task::spawn_blocking(move || photos.as_ref().and_then(portraits)).await.ok().flatten();
-            let kept = match made {
-                Some(made) => {
+            let kept = match art {
+                Some(art) => {
                     with_library(&lock, &user_data, move |lib| {
-                        let mut asked = KINDS.iter().zip(&made).filter(|(k, _)| kinds.contains(**k));
+                        let mut asked = KINDS.iter().zip(&art).filter(|(k, _)| kinds.contains(**k));
                         asked.try_for_each(|(k, img)| lib.set_picture(&sha, k, img))
                     })
                     .await
                 }
-                None => Err(IpcError::new("nothing to make them of")),
+                None => Err(IpcError::new("it could not be drawn")),
             };
             if let Err(e) = &kept {
                 LOG.warn(format!("No pictures made of {id}: {}", e.message));
@@ -821,11 +875,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         card: deps.card.clone(),
         launch: deps.launch_thumbs.clone(),
         busy: deps.render_busy.clone(),
-        playing: deps.playing.clone(),
         on_ready: Arc::new(move |sha, png| {
             events_t.emit(SKINS_THUMB_READY, json!({ "sha256": sha, "url": png.as_deref().map(png_url) }));
         }),
-        on_photos: photos_taken(&wanted, &lock, &user_data, &events),
+    });
+    let u = user_data.clone();
+    let art = ArtService::new(ArtDeps {
+        draw: Arc::new(move |sha| art_service::draw(&u, sha)),
+        playing: deps.playing.clone(),
+        on_drawn: art_drawn(&wanted, &lock, &user_data, &events),
     });
 
     let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
@@ -915,6 +973,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             let build = build?;
             let slots = with_library(&l, &u, move |lib| replace_slots(lib, &build, &sha256)).await?.0;
             Ok(json!({ "slots": slots }))
+        }
+    });
+
+    let (l, u, card) = (lock.clone(), user_data.clone(), deps.card.clone());
+    registry.handle(SKINS_FALLBACK, move |FallbackPayload { sha256, slot }| {
+        let (l, u, card) = (l.clone(), u.clone(), card());
+        async move {
+            with_library(&l, &u, move |lib| {
+                if let Some(slot) = slot {
+                    let skin = lib.get(&sha256).ok_or("No such skin")?;
+                    if !may_stand_for(lib, &open_card(Path::new(&card))?, skin, slot)? {
+                        return Err("Can't be used with this fighter.".into());
+                    }
+                }
+                lib.set_fallback(&sha256, slot)?;
+                Ok(skins_json(lib, &card))
+            })
+            .await
         }
     });
 
@@ -1100,13 +1176,12 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    let (t, w) = (thumbs.clone(), wanted.clone());
+    let (a, w) = (art.clone(), wanted.clone());
     registry.handle(SKINS_PICTURES_CANCEL, move |MakePayload { wanted: cancelled, .. }| {
-        t.dont_photograph(&unwant(&w, cancelled));
+        a.cancel(&unwant(&w, cancelled));
         async move { Ok(ppo_ipc::Success::OK) }
     });
 
-    let t = thumbs.clone();
     registry.handle(SKINS_PICTURES_MAKE, move |MakePayload { wanted: asked, auto }| {
         let shas: Vec<String> = asked.iter().map(|a| a.sha256.clone()).collect();
         let mut all = wanted.lock().unwrap_or_else(|e| e.into_inner());
@@ -1114,7 +1189,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             all.entry(sha256).or_default().extend(kinds);
         }
         drop(all);
-        t.photograph(&shas, auto);
+        art.make(&shas, auto);
         async move { Ok(ppo_ipc::Success::OK) }
     });
 
@@ -1239,17 +1314,14 @@ mod tests {
         assert!(installs.all().is_empty());
     }
 
-    /// A frame of the live view: a fighter on the key colour.
-    fn photo() -> crate::extra_slots::Image {
-        let (w, h) = (320, 240);
-        let inside = |i: u32| (130..190).contains(&(i % w)) && (60..180).contains(&(i / w));
-        let rgba = (0..w * h).flat_map(|i| if inside(i) { [20, 200, 40, 255] } else { [crate::thumbnails::KEY[0], crate::thumbnails::KEY[1], crate::thumbnails::KEY[2], 255] });
-        crate::extra_slots::Image { width: w, height: h, rgba: rgba.collect() }
+    fn art() -> Art {
+        [costume_render::CSP, costume_render::STC, costume_render::BP]
+            .map(|(width, height)| crate::extra_slots::Image { width, height, rgba: vec![255; (width * height * 4) as usize] })
     }
 
     #[tokio::test]
-    async fn a_photographed_skin_gets_the_pictures_asked_for_and_the_page_is_told() {
-        let dir = crate::online::testing::temp_dir("photos-taken");
+    async fn a_drawn_skin_gets_the_pictures_asked_for_and_the_page_is_told() {
+        let dir = crate::online::testing::temp_dir("art-drawn");
         let sha = "a".repeat(64);
         ppo_common::fs_stat::create_dir_all(dir.join("skins").join("library")).unwrap();
         let skin = json!({
@@ -1259,7 +1331,7 @@ mod tests {
         std::fs::write(dir.join("skins").join("library.json"), json!({ "v": 1, "skins": [skin] }).to_string()).unwrap();
         let sent = ppo_ipc::RecordedEvents::new();
         let (wanted, lock) = (Wanted::default(), Lock::default());
-        let taken = photos_taken(&wanted, &lock, &dir, &Events::new(sent.clone()));
+        let drawn = art_drawn(&wanted, &lock, &dir, &Events::new(sent.clone()));
         let told = |sent: Arc<ppo_ipc::RecordedEvents>| async move {
             for _ in 0..500 {
                 let got = sent.take();
@@ -1272,14 +1344,14 @@ mod tests {
         };
 
         wanted.lock().unwrap().insert(sha.clone(), ["bp", "stc"].map(String::from).into());
-        taken(sha.clone(), Some(Photos { body: vec![photo()], head: vec![] }));
+        drawn(sha.clone(), Some(art()));
         assert_eq!(told(sent.clone()).await, [(SKINS_PICTURES_MADE.to_owned(), json!({ "sha256": sha, "made": true }))]);
         let skin = open_library(&dir).get(&sha).unwrap().clone();
         assert_eq!((skin.has_csp, skin.has_stc, skin.has_bp, skin.custom.len()), (false, true, true, 2));
 
         let ask = |kinds: [&str; 2]| wanted.lock().unwrap().insert(sha.clone(), kinds.map(String::from).into());
         ask(["bp", "stc"]);
-        taken(sha.clone(), None);
+        drawn(sha.clone(), None);
         assert_eq!(told(sent.clone()).await[0].1["made"], json!(false));
 
         // One of two cancelled: the other is still made. Both: nothing is, and the page is told nothing.
@@ -1287,7 +1359,7 @@ mod tests {
         ask(["bp", "csp"]);
         assert!(cancel("bp").is_empty());
         assert_eq!(cancel("csp"), [sha.as_str()]);
-        taken(sha.clone(), Some(Photos { body: vec![photo()], head: vec![] }));
+        drawn(sha.clone(), Some(art()));
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         assert!(sent.take().is_empty());
         assert!(!open_library(&dir).get(&sha).unwrap().has_csp);
@@ -1595,6 +1667,17 @@ mod tests {
         let one = |i: usize| (slots[i]["no"].clone(), slots[i]["online"].clone(), slots[i]["css"].clone(), slots[i]["portraits"].as_array().unwrap().len());
         assert_eq!([one(0), one(1)], [(json!(0), json!(true), json!([0]), 1), (json!(6), json!(false), json!([1]), 1)]);
         assert!(may_replace(&lib, &card, &shas[0], 0).unwrap() && !may_replace(&lib, &card, &shas[0], 6).unwrap());
+        // Nor may the others see it as that one (CSS slot 1), unless it is for offline play: then nobody has it online.
+        let others = |i: usize| slots[i]["others"].clone();
+        assert_eq!([others(0), others(1)], [json!(true), json!(false)]);
+        let skin = lib.get(&shas[0]).unwrap().clone();
+        let may = |skin: &LibrarySkin, slot| may_stand_for(&lib, &vol, skin, slot).unwrap();
+        assert_eq!([0, 1, 99].map(|slot| may(&skin, slot)), [true, false, false]);
+        let mut offline = skin.clone();
+        offline.checks.verdict = Some(crate::library::Verdict::OfflineOnly);
+        assert!(may(&offline, 1) && !may(&offline, 99));
+        let kept = |slot| with_fallback(&lib, &vol, LibrarySkin { fallback: Some(slot), ..skin.clone() }).fallback;
+        assert_eq!([kept(0), kept(1)], [Some(0), None]);
         let replaced = |lib: &Library, vol: &Fat32Volume| {
             let mut files = Vec::new();
             replace_costumes(lib, vol, &mut files).unwrap();

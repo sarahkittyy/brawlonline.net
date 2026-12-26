@@ -13,6 +13,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -128,6 +129,35 @@ struct HeapInfo
   u32 end;
 };
 std::vector<HeapInfo> ReadHeapTable(const Guest& g);
+
+// The free blocks of a heap (gfMemoryPool), without their headers. Empty when the heap's block
+// list does not add up (a heap of another kind, or not created).
+std::vector<std::pair<u32, u32>> ReadFreeBlocks(const Guest& g, const HeapInfo& heap);
+
+struct FreeMemoryFill
+{
+  u32 heaps = 0;  // heaps found
+  u32 bytes = 0;  // free bytes in them
+  u32 stale = 0;  // of those, the bytes that did not hold the fill
+  u32 fighter_variables = 0;  // bytes left over in P+'s records of the fighters' script variables
+};
+// Fills the free memory of the heaps that a match's fighters, articles, items and stage objects are
+// made in with 0xCC, Brawl's own fill at boot. Brawl never clears a freed block, so an object made
+// in it starts with whatever the menus and the earlier matches of this machine left there, and
+// game data that reads a variable nothing set (an article script past its variable array) then
+// plays differently on each machine.
+// The same for the records P+ and the builds made from it keep the fighters' script variables in
+// (P+'s "LA Variables Expansion"): one per port at a fixed address above every heap, of which a new
+// fighter resets only its own part. They are zeroed, as at boot. REX's Zero sets flag 993 of his 128
+// there and lands four times as fast while it is set, for as long as the game is open.
+FreeMemoryFill FillFreeMatchMemory(Memory::MemoryManager& memory);
+
+// gfTask ids (GameplaySession.cpp MoveTaskIdsOutOf): a task an earlier match left alive is given an
+// id from KEPT_TASK_ID_BASE up, and gfTask::updateId's own are 0x8000xxxx.
+constexpr u32 KEPT_TASK_ID_BASE = 0x7FFF0000;
+// The value for the task id counter when the host's (or the recording's) is `wanted` and the tasks
+// alive here have `live_ids`: `wanted`, or the first value above every id of the match in use here.
+u32 TaskIdCounterFrom(u32 wanted, std::span<const u32> live_ids);
 
 struct ModuleSection
 {

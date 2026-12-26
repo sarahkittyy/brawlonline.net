@@ -161,6 +161,31 @@ const stub: Partial<SkinsApi> = {
       authorPage: "https://gamebanana.com/members/1",
       description:
         "Mario, in metal.<br><br>Two sets of costumes:<br><ul><li>Gold</li><li>Metal</li><li>Metal64</li></ul><br>Thanks to everyone who helped with the textures!",
+      credits: [
+        {
+          name: "Key Authors",
+          people: [
+            {
+              name: "MarioDox",
+              role: "Recolors, patterns, fixes and moves glasses on cap, renders and cosmetics",
+              page: "https://gamebanana.com/members/1397397",
+            },
+            { name: "Puzzled", role: "Texture template", page: "https://gamebanana.com/members/1585661" },
+          ],
+        },
+        {
+          name: "Original Authors",
+          people: [
+            { name: "DrDean", role: "Original Vacation mario skin", page: null },
+            { name: "Project M Developement Team", role: "PM Mario assets", page: null },
+            {
+              name: "Cosmetic Standardization Project Backroom",
+              role: "Assets for renders and cosmetics",
+              page: null,
+            },
+          ],
+        },
+      ],
     };
   },
   async listingItem(id) {

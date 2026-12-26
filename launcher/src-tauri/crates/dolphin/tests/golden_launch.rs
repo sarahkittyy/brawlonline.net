@@ -256,7 +256,8 @@ impl Run {
     async fn ran(&mut self) -> Value {
         let file = self.at(&["bin", "run.json"]);
         let f = file.clone();
-        self.until(move |_| Path::new(&f).exists()).await;
+        // (Whole: the file is there, empty, before the stand-in has written it.)
+        self.until(move |_| std::fs::read_to_string(&f).is_ok_and(|text| serde_json::from_str::<Value>(&text).is_ok())).await;
         let run: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         std::fs::remove_file(&file).unwrap();
         let env: Vec<Value> =

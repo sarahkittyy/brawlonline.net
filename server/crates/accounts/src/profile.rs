@@ -425,7 +425,7 @@ pub async fn update(
                 ));
             }
             if let Some(h) = &handle {
-                if handles[i].as_deref() != Some(h.as_str()) {
+                if handles[i].as_deref() != Some(h.as_str()) && !user.is_admin() {
                     match state.slur_filter.is_slur(crate::slur_filter::What::SocialHandle, h).await {
                         Ok(true) => {
                             return Err(ApiError::bad_request(

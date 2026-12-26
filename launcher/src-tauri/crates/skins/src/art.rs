@@ -1,5 +1,5 @@
 //! Pictures the player gives a skin (docs/design/skins-library.md §5.1), of their own or made of the skin
-//! (portraits.rs): its portrait on the character select screen, its stock icon and its battle portrait. They
+//! (art_service.rs): its portrait on the character select screen, its stock icon and its battle portrait. They
 //! take the place of what its mod had, which is kept beside them and comes back when they are taken off.
 
 use crate::extra_slots::Image;

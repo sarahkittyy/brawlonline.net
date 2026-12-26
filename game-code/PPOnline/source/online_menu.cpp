@@ -14,6 +14,7 @@
 
 #include "variant.h"
 #include "online.h"
+#include "all_star.h"
 #include "build.h"
 #include "button_art.h"
 #include "online_menu.h"
@@ -719,6 +720,7 @@ namespace OnlineMenu {
                 e.costume = a[3 * n + 2];
                 e.css = b[2 * n];
             }
+            AllStar::stockEntry(e);
         }
         if (n == 0) {
             // (P+'s entry has the costume's file, which the match loads: the costume number is

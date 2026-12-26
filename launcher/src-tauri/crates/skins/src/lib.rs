@@ -4,9 +4,11 @@
 
 pub mod align;
 pub mod art;
+pub mod art_service;
 pub mod bring_in;
 pub mod build_online;
 pub mod brres_edit;
+pub mod card_costumes;
 pub mod card_list;
 pub mod card_overlay;
 pub mod card_writes;
@@ -26,7 +28,6 @@ pub mod looked;
 pub mod online;
 pub mod pack;
 pub mod portraits;
-pub mod posed_model;
 pub mod thumbnail_service;
 pub mod thumbnails;
 pub mod preview_replay;

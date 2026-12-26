@@ -94,6 +94,32 @@ TEST(SetFormat, TournamentFormats)
   EXPECT_EQ(e.steps[0].type, StepType::Pick);
 }
 
+TEST(SetFormat, RankedWithThreeBans)
+{
+  // Brawl Minus's Ranked (mm's `bans`, 2026-12-25): five starters, eight stages in all, three bans, Dave's rule.
+  Format f = RankedFormat({0x01, 0x02, 0x21, 0x15, 0x61}, {0x13, 0x1C, 0x2A, 0x01, 0x02, 0x21, 0x15, 0x61});
+  f.bans = 3;
+  EXPECT_FALSE(CheckFormat(f));
+  SetState set;
+  set.wins = {1, 1};
+  set.last_winner = 1;
+  set.last_win_stage = {0x15, 0x1C};
+  Steps e = StepsOf(f, set, 3, {}, {});
+  ASSERT_EQ(e.steps.size(), 2u);
+  EXPECT_EQ(e.steps[0].player, 1);
+  EXPECT_EQ(e.steps[0].count, 3);
+  EXPECT_EQ(e.remaining.size(), 7u);  // not the stage the loser won on
+  // Two bans leave the winner on the step, the third gives the loser the pick out of four.
+  e = StepsOf(f, set, 3, {}, {0x13, 0x2A});
+  EXPECT_EQ(e.step_idx, 0);
+  EXPECT_EQ(e.left, 1);
+  e = StepsOf(f, set, 3, {}, {0x13, 0x2A, 0x01});
+  EXPECT_EQ(e.step_idx, 1);
+  EXPECT_EQ(e.remaining.size(), 4u);
+  e = StepsOf(f, set, 3, {0x61}, {0x13, 0x2A, 0x01});
+  EXPECT_EQ(e.stage, 0x61);
+}
+
 TEST(SetFormat, FirstStrikerFromTheBits)
 {
   Format f = RankedFormat(STARTERS, COUNTERPICKS);

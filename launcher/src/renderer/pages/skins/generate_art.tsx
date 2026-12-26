@@ -50,7 +50,7 @@ export const GenerateArt = ({ listed, art }: { listed: LibrarySkin[]; art: Pictu
           onClick={click}
           data-testid="skins-generate"
         >
-          {/* (It turns until the first is made: the game has to start.) */}
+          {/* (It turns until the first is made.) */}
           {making && <ProgressRing value={percent || undefined} size="100%" />}
           {making ? (
             <CloseIcon fontSize="small" />

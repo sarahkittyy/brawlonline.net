@@ -1528,6 +1528,9 @@ void Matchmaking::HandleMatchmaking()
   match.alternate_stages = GetBool(get_resp, "alternateStages");
   match.anyone_picks = GetBool(get_resp, "anyonePicks");
   match.mk_ics_strikes = GetBool(get_resp, "mkIcsStrikes");
+  match.no_max_aura = GetBool(get_resp, "noMaxAura");
+  if (const auto bans = GetInt(get_resp, "bans", 0, 3))
+    match.bans = static_cast<u8>(*bans);
   match.items = static_cast<u32>(GetInt(get_resp, "items", 0, 0xFFFFFFFF).value_or(0));
   // The match's rules (MatchRules.h). Rules that are there but unusable refuse the match: playing
   // under other rules than the server set up is worse than not playing.
