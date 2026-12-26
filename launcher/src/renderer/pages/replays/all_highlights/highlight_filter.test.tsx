@@ -46,11 +46,13 @@ vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_list", () => ({
     entries: HighlightEntry[];
     headerExtra: React.ReactNode;
     headerBelow: React.ReactNode;
+    topNote: React.ReactNode;
     emptyNote: string | null;
   }) => (
     <>
       {p.headerExtra}
       {p.headerBelow}
+      <div data-testid="top-note">{p.topNote}</div>
       <p data-testid="note">{p.emptyNote}</p>
       <ul>
         {p.entries.map((e) => (
@@ -165,6 +167,39 @@ describe("the Highlights tab's filter", () => {
     expect(rows(again)).toEqual(filtered);
     fireEvent.click(again.getByTestId("highlight-filter-reset"));
     await waitFor(() => expect(rows(again)).toEqual(["a highlight 100", "a clip 700"]));
+  });
+
+  it("asks for one search at a time, then for the last one picked (bug report #1066)", async () => {
+    const answers: ((found: { games: GameHighlights[]; capped: boolean }) => void)[] = [];
+    replayService.searchHighlightStrings.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const asked = () =>
+      replayService.searchHighlightStrings.mock.calls.map(([s]) => (s as HighlightStringSearch).criteria);
+    const answer = async (path: string) =>
+      act(async () => answers[answers.length - 1]({ games: [game(path, [100])], capped: false }));
+    const page = render(<AllHighlightsPage />);
+    const pick = (id: string) => fireEvent.click(page.getByTestId(`highlight-pick-${id}`));
+    pick("kos");
+    pick("fast");
+    pick("kos");
+    pick("no-missed");
+    pick("fast");
+    expect(asked()).toEqual([{ kill: true }]);
+    // The first one's answer is no longer the list's; the last one is asked for, those between are not.
+    await answer("first");
+    expect(rows(page)).not.toContain("first highlight 100");
+    expect(page.getByTestId("top-note").textContent).not.toBe("");
+    expect(asked()).toEqual([{ kill: true }, { maxMissed: 0 }]);
+    await answer("last");
+    expect(rows(page)).toContain("last highlight 100");
+    expect(page.getByTestId("top-note").textContent).toBe("");
+
+    // Turned off while one is asked for: nothing more is, and the list is the detector's.
+    pick("fast");
+    pick("fast");
+    pick("no-missed");
+    await answer("late");
+    expect(asked()).toHaveLength(3);
+    expect(rows(page)).toEqual(["a highlight 100", "a clip 700"]);
   });
 
   it("searches once a slider is let go, and says when nothing fits", async () => {

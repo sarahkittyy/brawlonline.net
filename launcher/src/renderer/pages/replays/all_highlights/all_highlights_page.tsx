@@ -393,21 +393,25 @@ export const AllHighlightsPage = React.memo(() => {
     <div className={styles.outer}>
       <div className={styles.split}>
         <div className={styles.content}>
-          {(waiting || finding) && (
-            <div className={styles.finding}>
-              <div className={styles.findingText}>
-                {looked && finding ? Messages.findingOf(looked.done, looked.total) : Messages.finding()}
-              </div>
-              <LinearProgress
-                variant={looked && finding ? "determinate" : "indeterminate"}
-                value={looked && looked.total ? (looked.done / looked.total) * 100 : 0}
-              />
-            </div>
-          )}
           <HighlightRows
             sourceId="highlights"
             entries={entries}
             resetKey={view}
+            // (Under the toolbar and the filters: above them it moved them as it came and went, and a quick second click
+            // on a pick was on the toolbar.)
+            topNote={
+              waiting || finding ? (
+                <div className={styles.finding}>
+                  <div className={styles.findingText}>
+                    {looked && finding ? Messages.findingOf(looked.done, looked.total) : Messages.finding()}
+                  </div>
+                  <LinearProgress
+                    variant={looked && finding ? "determinate" : "indeterminate"}
+                    value={looked && looked.total ? (looked.done / looked.total) * 100 : 0}
+                  />
+                </div>
+              ) : null
+            }
             emptyNote={emptyNote}
             showDates={true}
             byDate={sort === "newest" && view !== "manual"}

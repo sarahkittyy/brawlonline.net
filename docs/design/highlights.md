@@ -688,7 +688,10 @@ and every highlight, is kept with its numbers:
 A replay looked at for its highlights has its strings kept from the same reading. The older ones are read again the
 first time the filter's section is opened, so someone who never uses it pays nothing (0.13 s a replay in a debug build, and the pause
 of 50 ms after each); closing the launcher loses nothing. While that goes on the list is searched for again every 3 s,
-under the bar that counts the replays. A search is of the table alone and reads no replay. An answer has 20,000 strings at
+under the bar that counts the replays. A search is of the table alone and reads no replay. The page asks for one at a
+time, then for the newest one wanted, never for those between (bug report #1066: picks clicked quickly queued a search
+each, and the list and every other call to the database waited for all of them). The bar is under the section, not above
+the toolbar, so the picks stay under the mouse. An answer has 20,000 strings at
 most, the first in the list's order; the count then has a "+".
 
 Favorites also has the starred highlights only the filter finds, whether it is on or not (`starredHighlightStrings`).
