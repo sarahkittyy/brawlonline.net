@@ -5,6 +5,7 @@
 use crate::art::{picture_of, KINDS};
 use crate::art_service::{self, Art, ArtDeps, ArtService};
 use crate::build_online::{online_in, slots_in, turn_on};
+use crate::card_costumes::online_costumes;
 use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles};
 use crate::checked::Checked;
 use crate::card_overlay::{play_room, write_play_overlay, CardFile};
@@ -53,10 +54,24 @@ pub fn card_list(
     use_: ListUse,
     more: &dyn Fn(&BuildCard) -> PlayerFiles,
 ) -> Result<PathBuf, String> {
-    let pplus = |build: &BuildCard, out: &Path, more: &PlayerFiles| match use_ {
-        ListUse::Play { .. } => play_overlay(user_data, &build.card, online_dir, out, more),
-        ListUse::Replays { .. } | ListUse::Renders => replay_overlay(user_data, &build.card, online_dir, out, more),
-        _ => make_overlay(user_data, &build.card, out, more).map(|made| made.is_some()),
+    let pplus = |build: &BuildCard, out: &Path, more: &PlayerFiles| {
+        let mut more = more.clone();
+        if use_ != ListUse::Training {
+            // Costumes another tool put on the card, with the bones every other player's have.
+            match online_costumes(user_data, &build.card, disc_of_settings().as_ref()) {
+                Ok(files) if files.is_empty() => {}
+                Ok(files) => {
+                    LOG.info(format!("Play: {} costumes of the card's own put right for online play", files.len()));
+                    more.files.extend(files);
+                }
+                Err(e) => LOG.error(format!("Play: the card's costumes were not checked: {e}")),
+            }
+        }
+        match use_ {
+            ListUse::Play { .. } => play_overlay(user_data, &build.card, online_dir, out, &more),
+            ListUse::Replays { .. } | ListUse::Renders => replay_overlay(user_data, &build.card, online_dir, out, &more),
+            _ => make_overlay(user_data, &build.card, out, &more).map(|made| made.is_some()),
+        }
     };
     write_list(user_data, &open_library(user_data), builds, disc_of_settings().as_ref(), use_, &pplus, more)
 }
@@ -153,7 +168,9 @@ fn skins_overlay(
     let placed: Vec<_> = placements.into_iter().filter_map(|p| library.get(&p.sha256).cloned().map(|s| (p, with_fallback(&library, &vol, s)))).collect();
     let replaced: Vec<_> = replaced.into_iter().map(|(s, css)| (with_fallback(&library, &vol, s), css)).collect();
     let play = play_files::plan(PPLUS_ROOT, &placed, &replaced, &|sha| library.pac_path(sha), &|sha| pictures::host_path(&dir, sha), room);
-    files.extend(more.files.iter().cloned());
+    // (A skin in a costume's place goes before what the card's own costume there would be.)
+    let taken: std::collections::HashSet<String> = files.iter().map(|f| f.path.to_lowercase()).collect();
+    files.extend(more.files.iter().filter(|f| !taken.contains(&f.path.to_lowercase())).cloned());
     let hosted: Vec<_> = play.virtual_files.iter().chain(&more.hosted).cloned().collect();
     write_play_overlay(card, &files, &hosted, out)?;
     LOG.info(format!("Play: {} of {} skins show online", play.virtual_files.len(), play.own.len() + replaced.len()));

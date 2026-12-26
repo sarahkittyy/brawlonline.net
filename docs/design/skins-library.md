@@ -201,7 +201,7 @@ where it was):
 
 (`--downloads 8 --checks 6` on a PC with cores to spare.) Numbers: §11.3.
 
-### 4.3 Cards another tool changed (`stock.rs`)
+### 4.3 Cards another tool changed (`stock.rs`, `card_costumes.rs`)
 
 Players come from other skin tools. The P+ Modding Tool (github.com/LastZodiac/P-Modding-Tool) writes its
 skins on the Project+ card itself, in the place of Project+'s costumes, and allows bones up to 0.01 off.
@@ -217,6 +217,26 @@ player has.
   Project+'s, one of the same team colour first, that it is safe with (`pack::prepare_for_card`). Its own
   pictures, when the mod has none, are then that costume's too.
 - None left: offline only (`noCard`), and checked again each time until one is back.
+
+**Online** (`card_costumes.rs`, 2026-12-25). Until then nothing looked at such a costume itself, and it played online
+with its own bones. Shown for one player's Mario: all 4 of their desyncs come back checksum for checksum when that
+costume's bones are moved by 0.000001. 201 Project+ desyncs were played with the wrong player's costumes moved by 0.0001:
+18 more go wrong on the recorded frame but with other values (likely the same, not shown), and 166 do not change.
+
+- For Play, replays, videos and snapshots, every costume file on the Project+ card (numbered, `AltR`, `AltZ`) is
+  compared by sha256 with the release's. One that isn't Project+'s gets exactly the bones of the costume it replaces
+  (`align::fit`, §10.4) and goes in the overlay in the place of the card's: the player sees their skin as before.
+- One that can't be fitted (another model's bones) is not shown online: a costume of Project+'s with the right bones is
+  in its place, or none is left on the card and it plays as it is (the log says that it may desync).
+- The card itself never changes; offline and in Training Mode the skins play as they are.
+- `stock_skeletons.lzma` (140 KB, `tools/pplus_packs/stock_skeletons.py`) has the release's shas and the bones of each
+  costume, so a card on which every costume was replaced can be put right too. A file where Project+ has none is
+  compared with the disc's. Only on a card with the release's own `NETPLAY.GCT`.
+- What was made is kept in `<userData>/skins/card-costumes/<card>/` and used until the card changes. Reading a card's
+  854 costumes takes under a second; fitting one, a fraction of that.
+- main.log has a line for each such costume (`skins/card-costumes`).
+- Not covered: a tag's costume (`FitSheik$<tag>.pac`), which takes the place of whichever costume its player picks, so
+  there is no one skeleton for it; costumes of the other builds; Knuckles', R.O.B.'s and Sonic's `Etc` files.
 
 The tool's texture packs are folders of `Load/Textures/RSBE01`, which the Textures tab switches as one.
 Packs put there while it is off join the others when it goes on again (`texture_packs.rs` `merge`).

@@ -1977,6 +1977,10 @@ What is left is the test's own edge: the counter steps at the frames' rate, so w
 
 `FillFreeMatchMemory` zeroes the four records too (as at boot), where the build has P+'s code: the hook at `0x80585540` leads to code that loads `0x935F0000`. The log's line ends with how many bytes were left over. `test_replay.py` plays with the records full of junk. On that build, all 106 of these games play as the player whose records were clear, and of 120 clean REX games 118 still match. One of the two others desyncs on the build before as well. The other is the price of the fix: both players had the same leftovers, so their game never desynced, and its replay plays differently with the records clear.
 
+Project+ itself has it too: of 199 Project+ desyncs played with those records changed, 13 flip checksum for checksum, all with Lucas (his down special, status 0x115, in the seven looked at).
+
+**Open: a hit that depends on the match before.** Two REX replays (f98feb69, 31751750) and one Project+ replay (b862fd28) play as either player from run to run in one Dolphin, with nothing written. In f98feb69 an attack that overlaps with two hitboxes does 4% or 8%; the result depends only on how many matches that Dolphin played before (the 1st, 2nd and 8th one way, the 3rd to 7th the other, five Dolphins out of five). Not the cause: the collision pools (`0x80661660`, 500 + 800 nodes in the System heap, never put back in order), the collision nodes' ids (`0x80B84E70`), the attack ids (`0x80B87930`), `0x8059C428`, `0x8059C66C`. Rare: 1 of 199 Project+ desyncs played three times each.
+
 **Finding such a bug.** The desync's checksum can be solved for what the wrong machine had: it is a CRC of the frame, the three random states and the fighters' fields, so with the right machine's values from playback, each guess (one field, or a number of draws) is checked exactly.
 
 ## Open issues

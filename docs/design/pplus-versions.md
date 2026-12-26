@@ -113,6 +113,7 @@ dialog (for screenshots).
    stops supporting an old release, drop that one: its replays then say so instead of playing wrong.
 4. Run `tools/pplus_packs/stock_costumes.py <DIR>/releases/<release>.json`: the skin library's list of
    Project+'s own costumes (skins-library.md §4.3). A test of ppo-skins fails until it is the launcher's release.
+   Then `tools/pplus_packs/stock_skeletons.py <that json> <a stock card of the release>`, for their bones.
 
 ## Not done
 
