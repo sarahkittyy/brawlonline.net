@@ -13,6 +13,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -150,6 +151,13 @@ struct FreeMemoryFill
 // fighter resets only its own part. They are zeroed, as at boot. REX's Zero sets flag 993 of his 128
 // there and lands four times as fast while it is set, for as long as the game is open.
 FreeMemoryFill FillFreeMatchMemory(Memory::MemoryManager& memory);
+
+// gfTask ids (GameplaySession.cpp MoveTaskIdsOutOf): a task an earlier match left alive is given an
+// id from KEPT_TASK_ID_BASE up, and gfTask::updateId's own are 0x8000xxxx.
+constexpr u32 KEPT_TASK_ID_BASE = 0x7FFF0000;
+// The value for the task id counter when the host's (or the recording's) is `wanted` and the tasks
+// alive here have `live_ids`: `wanted`, or the first value above every id of the match in use here.
+u32 TaskIdCounterFrom(u32 wanted, std::span<const u32> live_ids);
 
 struct ModuleSection
 {

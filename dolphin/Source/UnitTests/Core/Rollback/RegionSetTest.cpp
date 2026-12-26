@@ -1,8 +1,8 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Gprb::SharedGranuleEdges (BrawlOnline/Rollback/GameplayRollback): the bytes beside a range that a
-// load of whole 64-byte granules would put back along with it.
+// BrawlOnline/Rollback/GameplayRollback: SharedGranuleEdges (the bytes beside a range that a load of
+// whole 64-byte granules would put back along with it) and TaskIdCounterFrom.
 
 #include <gtest/gtest.h>
 
@@ -42,4 +42,27 @@ TEST(RegionSet, EdgesLeaveOutTheRestOfTheSet)
 {
   const Gprb::Range a{0x90000000, 0x10, "a"}, b{0x90000028, 0x18, "b"};
   EXPECT_EQ(Edges({a, b}, {a, b}), (Pairs{{0x90000010, 0x18}, {0x90000010, 0x18}}));
+}
+
+// The game's task id counter at a match's start barrier. Bug report #1064: Halberd's last object, the
+// hitbox of its claw, had 0x1007C in the live game (the counter then 0x1007D) and 0x1007D in the
+// replay, played as the first match after the game's boot.
+TEST(TaskIdCounter, TheHostsWhenNoObjectHasItsIds)
+{
+  EXPECT_EQ(Gprb::TaskIdCounterFrom(0x1007D, std::vector<u32>{0x15, 0x10000, 0x1007C}), 0x1007Du);
+  EXPECT_EQ(Gprb::TaskIdCounterFrom(0x1007D, std::vector<u32>{}), 0x1007Du);
+}
+
+TEST(TaskIdCounter, AboveThisMatchsObjects)
+{
+  EXPECT_EQ(Gprb::TaskIdCounterFrom(0x1007D, std::vector<u32>{0x1007C, 0x1007D, 0x10012}), 0x1007Eu);
+  EXPECT_EQ(Gprb::TaskIdCounterFrom(0x1007D, std::vector<u32>{0x10080, 0x1007D}), 0x10081u);
+}
+
+// Tasks of earlier matches (0x7FFF0000 up) and the game's own renamed ones (0x80000000 up) are not
+// in the counter's way.
+TEST(TaskIdCounter, NotAboveTheKeptAndRenamedOnes)
+{
+  EXPECT_EQ(Gprb::TaskIdCounterFrom(0x1007D, std::vector<u32>{0x7FFF0000, 0x80000007, 0x1007C}),
+            0x1007Du);
 }

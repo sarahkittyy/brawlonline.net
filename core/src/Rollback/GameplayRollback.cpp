@@ -275,6 +275,17 @@ u32 ClearFighterVariables(Memory::MemoryManager& memory, const Guest& g)
 }
 }  // namespace
 
+u32 TaskIdCounterFrom(u32 wanted, std::span<const u32> live_ids)
+{
+  u32 next = wanted;
+  for (const u32 id : live_ids)
+  {
+    if (id >= next && id < KEPT_TASK_ID_BASE)
+      next = id + 1;
+  }
+  return next;
+}
+
 FreeMemoryFill FillFreeMatchMemory(Memory::MemoryManager& memory)
 {
   constexpr u8 FILL = 0xCC;

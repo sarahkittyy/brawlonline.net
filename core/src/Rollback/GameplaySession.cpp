@@ -1740,29 +1740,31 @@ int ApplyTaskOrder(Core::System& system, const std::vector<std::vector<std::stri
 // gfTask ids (bug #627). Every gfTask takes its id from OBJECT_SERIAL_COUNTER (gfTask::gfTask:
 // TaskIdCounter++, the id at +0x28), and gfTask::getTask(id) returns the first task with that id
 // in the scheduler's lists at +0x14 (17 lists, next at +8). Writing the counter back (to
-// SERIAL_COUNTER_START at every match start, to the host's value at the barrier, to the recorded
-// one in a replay) hands out ids again that a live task may still hold: a task made in an earlier
-// match that is never freed (stAreaManager is made in the first match and kept) keeps its id from
-// that match's range, and in a later match the object given the same id is found as that task.
+// SERIAL_COUNTER_START at every match start) hands out ids again that a live task may still hold:
+// a task made in an earlier match that is never freed (stAreaManager is made in the first match and
+// kept) keeps its id from that match's range, and in a later match the object given the same id is
+// found as that task.
 // When the object hits someone, the game's team check (sora_melee fn_27_10F4E0) casts what
 // getTask returned to StageObject&, the cast throws std::bad_cast, and nothing catches it: abort,
 // exit, PPCHalt, the game frozen for good on that one machine. So every live task whose id the
 // counter will hand out again moves to an id of its own, above anything the counter reaches
 // (KEPT_TASK_ID_BASE + n, the lowest n free) and below gfTask::updateId's ids (0x8000xxxx).
+//
+// Only for the tasks of earlier matches: an object that can hit someone keeps a copy of its id in
+// its attack, and a hit whose attacker the game cannot find by that copy does nothing. The tasks of
+// the match being loaded keep theirs at the barrier too (WriteSyncBlock, TaskIdCounterFrom).
 constexpr u32 TASK_ID_OFF = 0x28;
 constexpr u32 TASK_NEXT_OFF = 8;
 constexpr u32 SCHED_LISTS = 0x14;
 constexpr u32 SCHED_LIST_COUNT = 17;
 constexpr u32 SCHED_SUSPEND_LIST = 0x130;  // tasks not linked yet (same next link)
-constexpr u32 KEPT_TASK_ID_BASE = 0x7FFF0000;
 
-int MoveTaskIdsOutOf(Core::System& system, u32 counter, std::string_view when)
+std::vector<u32> LiveTasks(const Guest& g)
 {
-  const Guest g(system.GetMemory());
+  std::vector<u32> tasks;
   const auto sched = g.Ptr32(TASK_SCHEDULER_PTR);
   if (!sched)
-    return 0;
-  std::vector<u32> tasks;
+    return tasks;
   std::set<u32> seen;
   for (u32 i = 0; i <= SCHED_LIST_COUNT; ++i)
   {
@@ -1774,6 +1776,13 @@ int MoveTaskIdsOutOf(Core::System& system, u32 counter, std::string_view when)
       t = g.Ptr32(*t + TASK_NEXT_OFF);
     }
   }
+  return tasks;
+}
+
+int MoveTaskIdsOutOf(Core::System& system, u32 counter, std::string_view when)
+{
+  const Guest g(system.GetMemory());
+  const std::vector<u32> tasks = LiveTasks(g);
   std::set<u32> kept;
   std::vector<u32> move;
   for (u32 t : tasks)
@@ -1875,8 +1884,23 @@ void WriteSyncBlock(Core::System& system, const SyncBlock& b)
   WriteU32(system, Addr::MTRAND_DEFAULT_SEED, b.rng[0]);
   WriteU32(system, Addr::MTRAND_OTHER_SEED, b.rng[1]);
   WriteU32(system, Addr::LIBC_RAND_NEXT, b.rng[2]);
-  WriteU32(system, Addr::OBJECT_SERIAL_COUNTER, b.serial);
-  MoveTaskIdsOutOf(system, b.serial, "at the host's task id counter");
+  // The host's task id counter, unless objects of this match have ids from there up here: Brawl
+  // makes stAreaManager in the first match after the game's boot and keeps it, so the match's later
+  // objects have an id one higher in a first match than in every other one (a player who just
+  // started the game against one who did not, or a set's later game played back). Moving the last of
+  // them out of the way (MoveTaskIdsOutOf) made it an attacker nobody finds: Halberd's claw hit both
+  // players live and nobody in the replay (bug report #1064). The counter goes on above them.
+  std::vector<u32> ids;
+  for (const u32 t : LiveTasks(g))
+    ids.push_back(g.U32(t + TASK_ID_OFF).value_or(0));
+  const u32 counter = TaskIdCounterFrom(b.serial, ids);
+  if (counter != b.serial)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "gprb: the task id counter goes on from {:#x}, not from the host's "
+                            "{:#x}: this match's objects have the ids up to there",
+                 counter, b.serial);
+  }
+  WriteU32(system, Addr::OBJECT_SERIAL_COUNTER, counter);
   // The fighters enter after the barrier (game frames 2 and 92), at the start points of this
   // table: if the peers' loads shuffled it differently, P1 would start on the other side.
   if (const auto sp = StageStartPosAddr(g); sp && b.has_start_pos)
