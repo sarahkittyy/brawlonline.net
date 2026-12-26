@@ -83,6 +83,10 @@ describe("a pack in Downloaded", () => {
     lib = lib.filter((s) => !shas.includes(s.sha256));
     return answer();
   });
+  const setVoice = vi.fn(async (shas: string[], on: boolean) => {
+    lib = lib.map((s) => (shas.includes(s.sha256) ? { ...s, voiceOff: !on } : s));
+    return answer();
+  });
   const fresh = useSkinsView.getState();
 
   beforeEach(() => {
@@ -106,6 +110,7 @@ describe("a pack in Downloaded", () => {
         enableSkin,
         turnSkins,
         removeSkins,
+        setVoice,
       },
     };
     render(<SkinsPage />);
@@ -113,6 +118,34 @@ describe("a pack in Downloaded", () => {
   afterEach(cleanup);
 
   const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+
+  it("has a button for the voice they came with, a mod's of one skin too", async () => {
+    await screen.findByTestId("skin-pack");
+    expect(screen.queryByRole("button", { name: "Disable Voice" })).toBeNull();
+    cleanup();
+    lib = [...PACK, ASSASSIN].map((s) => ({ ...s, hasVoice: true }));
+    render(<SkinsPage />);
+
+    const pack = await screen.findByTestId("skin-pack");
+    fireEvent.click(within(pack).getByRole("button", { name: SUNSHINE }));
+    // One for the pack, none for each of its skins, and one for the skin by itself.
+    expect(screen.getAllByRole("button", { name: "Disable Voice" })).toHaveLength(2);
+    fireEvent.click(within(pack).getByRole("button", { name: "Disable Voice" }));
+    fireEvent.click(await within(pack).findByRole("button", { name: "Enable Voice" }));
+    await within(pack).findByRole("button", { name: "Disable Voice" });
+    const shas = PACK.map((s) => s.sha256);
+    expect(setVoice.mock.calls).toEqual([
+      [shas, false],
+      [shas, true],
+    ]);
+
+    const single = screen
+      .getAllByTestId("skin-item")
+      .find((el) => within(el).queryByRole("button", { name: "Disable Voice" }));
+    fireEvent.click(within(single!).getByRole("button", { name: "Disable Voice" }));
+    await within(single!).findByRole("button", { name: "Enable Voice" });
+    expect(setVoice).toHaveBeenLastCalledWith([ASSASSIN.sha256], false);
+  });
 
   it("turns all of them on at once, or one", async () => {
     const pack = await screen.findByTestId("skin-pack");

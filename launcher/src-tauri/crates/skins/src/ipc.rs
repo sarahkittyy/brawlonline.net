@@ -52,6 +52,9 @@ pub const SKINS_FALLBACK: &str = "skins_fallback";
 /// `{ shas, build, on }` → `{ skins, folder }`: these on or off in the build ("pplus" too). On: as many as it has
 /// room for, in their order; none takes another skin's place.
 pub const SKINS_TURN: &str = "skins_turn";
+/// `{ shas, on }` → `{ skins, folder }`: the voices these skins brought heard or muted (voices.rs). On: any other
+/// voice of the same fighter is muted.
+pub const SKINS_VOICE: &str = "skins_voice";
 /// `{ sha256 }` → `{ skins, folder }`
 pub const SKINS_LIBRARY_REMOVE: &str = "skins_libraryRemove";
 /// `{ shas }` → `{ skins, folder }`: these removed.

@@ -46,6 +46,8 @@ pub struct RwsdNoteEvent {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RwsdNote {
+    /// Where its info is in the file.
+    pub at: usize,
     pub wave_index: i32,
     pub original_key: u8,
     pub volume: u8,
@@ -55,6 +57,8 @@ pub struct RwsdNote {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RwsdEntry {
+    /// Where its WSD info is in the file.
+    pub at: usize,
     pub pitch: f32,
     /// `None` where the file ends right after the pitch (`undefined`).
     pub pan: Option<u8>,
@@ -142,6 +146,7 @@ pub fn parse_rwsd(buf: &[u8]) -> Result<Rwsd> {
             let wave_index = read_i32be(buf, n)?;
             let pitch = read_f32be(buf, n + 0x10)?;
             notes.push(RwsdNote {
+                at: n as usize,
                 wave_index,
                 original_key: buf[n as usize + 0x0c],
                 volume: buf[n as usize + 0x0d],
@@ -149,7 +154,7 @@ pub fn parse_rwsd(buf: &[u8]) -> Result<Rwsd> {
                 pitch,
             });
         }
-        entries.push(RwsdEntry { pitch: read_f32be(buf, wsd)?, pan: byte(buf, wsd + 4), tracks, notes });
+        entries.push(RwsdEntry { at: wsd as usize, pitch: read_f32be(buf, wsd)?, pan: byte(buf, wsd + 4), tracks, notes });
     }
 
     // WAVE: u32 count, then offsets relative to the WAVE block.

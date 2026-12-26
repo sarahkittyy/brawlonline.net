@@ -101,7 +101,7 @@ pub fn sawnd_file(sawnd: &Sawnd, group_index: usize, file_id: i32) -> Option<Brs
     Some(BrsarFileData { header: f.header.clone(), wave_data: f.wave_data.clone(), group_id: group_index })
 }
 
-/// Builds a .sawnd (for synthetic test fixtures) from each file's id, header and wave data.
+/// Builds a .sawnd from each file's id, header and wave data.
 pub fn build_sawnd(group_index: u32, files: &[(u32, &[u8], &[u8])]) -> Vec<u8> {
     let mut table = vec![0u8; 9 + files.len() * 12];
     table[0] = 2;

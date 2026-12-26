@@ -359,7 +359,7 @@ fn write_grown(card: &Path, by: u64, files: &[CardFile], virtual_files: &[Virtua
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, pattern, EmptyFat32};
 
@@ -382,7 +382,7 @@ mod tests {
     }
 
     /// Dolphin's reading of a version 2 or 3 overlay: literal ranges, zeros and host files (zeros when short).
-    fn apply_overlay_v2(card: &[u8], overlay: &[u8]) -> Vec<u8> {
+    pub(crate) fn apply_overlay_v2(card: &[u8], overlay: &[u8]) -> Vec<u8> {
         let v3 = &overlay[..8] == MAGIC_V3;
         assert!(v3 || &overlay[..8] == MAGIC_V2);
         let mut out = card.to_vec();
