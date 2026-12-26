@@ -375,7 +375,7 @@ impl ThumbnailService {
                 shots.push(Shot { sha256: sha, kind: p.kind, slot: p.slot, file_no: p.file_no });
                 data.push(SkinData { placement: p, pac, csp: None, stc: None, bp: None });
             }
-            let mut files = overlay_files(&vol, PPLUS_ROOT, &fighters, &data)?;
+            let mut files = overlay_files(&vol, PPLUS_ROOT, &fighters, &data, None)?;
             files.extend(stage_files(&vol, &thumbs.join("stage"))?);
             Ok((shots, files))
         })

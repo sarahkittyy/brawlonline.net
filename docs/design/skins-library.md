@@ -86,10 +86,16 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - **Room.** Each skin comes to the page with `room`, how many more like it fit (`Library::extra_room`): 32 to 35
   for most fighters on 3.2.1, 2 for Game & Watch, 0 for Wario in the classic suit, whose six numbers Project+ has
   taken. A skin that finds no room is turned off (`drop_unplaced`), so none is on that isn't in the game.
-- Files that follow a costume's number are copied from the base slot under the new number:
-  Kirby's hat of the fighter (when the card has numbered hats), and the partner's costume (Sheik
-  for Zelda and back, Zero Suit Samus, Wario-Man, Giga Bowser). The game waits for good on a file
-  it can't open.
+- Files that follow a costume's number are copied from the base slot under the new number: the
+  partner's costume (Sheik for Zelda and back, Zero Suit Samus, Wario-Man, Giga Bowser). The game
+  waits for good on a file it can't open.
+  - **Kirby's hats** (`kirby_hats`). When Kirby is in a match the game loads a hat for each other fighter, and those
+    of Donkey Kong, Falco, Mewtwo, Olimar, Jigglypuff and Snake go by Kirby's own costume (`FitKirbyDonkey<NN>.pac`);
+    the other fighters have one for every costume. So a Kirby skin gets those six under its number, the base
+    costume's: from the card, or from the disc, which has 00-05 of four of them (another costume's when the disc
+    can't be read). Until 2026-12-26 they were copied for a skin of the fighter copied instead, which needs none, and
+    a match with a Kirby skin and one of the six never finished loading (bug report #1077). A hat that comes with a
+    skin is not used. Online the skin plays under the stock costume's number, so its hats are there.
   - **The model beside the body** (`Fit<Name>Etc<NN>.pac`: Peach's parasol and Toad, Link's hookshot; also
     Ganondorf, Pit, Dedede, R.O.B. and Knuckles) is asked for by the costume's number or by the first of its ten,
     so it is copied for both (`beside_body`). Until 2026-12-23 it was not, and a skin of these fighters never

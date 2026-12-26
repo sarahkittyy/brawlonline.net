@@ -5,7 +5,8 @@
 //!
 //! Every skin found goes onto its fighter's first slot as base. Prints each placement and the
 //! bone check against the base slot's costume. `--blank-stage` adds Smashville drawing nothing (the
-//! thumbnails' stage, thumbnails.rs).
+//! thumbnails' stage, thumbnails.rs). `--disc <image or folder> [--dolphin-tool <exe>]`: the Brawl disc, as Play
+//! has it (without it a Kirby skin's hats are another costume's where the card leaves them to the disc).
 
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_skins::card_overlay::write_play_overlay;
@@ -14,6 +15,7 @@ use ppo_skins::extra_slots::{
     overlay_files, place, read_fighter, SkinData, SlotRequest, PPLUS_ROOT,
 };
 use ppo_skins::import::{find_skins, read_zip, ArchiveFile};
+use ppo_skins::pack::disc_reader;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Instant;
@@ -22,6 +24,12 @@ fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let blank = args.iter().any(|a| a == "--blank-stage");
     args.retain(|a| a != "--blank-stage");
+    let mut after = |flag: &str| {
+        let at = args.iter().position(|a| a == flag).filter(|at| at + 1 < args.len())?;
+        args.drain(at..at + 2).nth(1)
+    };
+    let (disc, tool) = (after("--disc"), after("--dolphin-tool"));
+    let disc = disc.map(|d| disc_reader(&d, tool.as_deref()));
     if args.len() < 2 || (args.len() < 3 && !blank) {
         return Err("usage: library_overlay <sd.raw> <out.overlay> <skin.zip|.pac>...".into());
     }
@@ -122,7 +130,7 @@ fn main() -> Result<(), String> {
             bp: f.bp,
         });
     }
-    let mut files = if skins.is_empty() { Vec::new() } else { overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)? };
+    let mut files = if skins.is_empty() { Vec::new() } else { overlay_files(&vol, PPLUS_ROOT, &fighters, &skins, disc.as_ref())? };
     if blank {
         files.extend(ppo_skins::thumbnails::blank_stage_files(&vol, PPLUS_ROOT)?);
     }

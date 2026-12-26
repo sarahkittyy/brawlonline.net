@@ -151,7 +151,7 @@ fn skins_overlay(
             let [csp, stc, bp] = library.pictures(&p.sha256);
             skins.push(SkinData { placement: p.clone(), pac, csp, stc, bp });
         }
-        files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins)?;
+        files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins, disc_of_settings().as_ref())?;
         LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
     }
     let replaced = replace_costumes(&library, &vol, &mut files)?;
