@@ -10,6 +10,10 @@ use crate::pack::DiscRead;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+/// What was found. Named anew when an import takes more from a mod than before, so that a mod looked at earlier is
+/// downloaded again: 2 since the voices (voices.rs).
+const RESULT: &str = "result-2.json";
+
 /// All of them together.
 pub const MAX_BYTES: u64 = 128 << 20;
 
@@ -26,7 +30,7 @@ pub fn dir_of(user_data: &Path, key: &str) -> PathBuf {
 /// What was found in the mod before, its skins checked again when the rules or the card changed.
 pub fn kept(user_data: &Path, key: &str, card: &Path, disc: Option<DiscRead>) -> Option<(Library, ImportResult)> {
     let dir = dir_of(user_data, key);
-    let file = dir.join("result.json");
+    let file = dir.join(RESULT);
     let mut result: ImportResult = serde_json::from_slice(&std::fs::read(&file).ok()?).ok()?;
     let mut lib = Library::open(&dir).with_disc(disc);
     if lib.recheck(Some(card)).is_err() || result.added.iter().any(|s| lib.get(&s.sha256).is_none()) {
@@ -61,7 +65,7 @@ pub fn look(
         result.added = lib.all().to_vec();
     }
     ppo_common::fs_stat::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("result.json"), serde_json::to_vec(&result).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(RESULT), serde_json::to_vec(&result).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     trim(user_data, MAX_BYTES, &dir);
     Ok((lib, result))
 }
@@ -73,7 +77,7 @@ fn trim(user_data: &Path, max: u64, keep: &Path) {
         .flatten()
         .flatten()
         .map(|e| {
-            let at = ppo_common::fs_stat::metadata(e.path().join("result.json")).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
+            let at = ppo_common::fs_stat::metadata(e.path().join(RESULT)).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
             (at, crate::texture_packs::measure(&e.path()).1, e.path())
         })
         .collect();
@@ -126,6 +130,11 @@ mod tests {
         assert_eq!(std::fs::read(library.pac_path(&one)).unwrap(), std::fs::read(from.pac_path(&one)).unwrap());
         assert_eq!(library.take(&from, None).unwrap().len(), 2);
         assert_eq!(Library::open(&dir).all().len(), 2);
+        // One looked at before voices were taken is looked at again.
+        let dir_5 = dir_of(&dir, "gamebanana:5");
+        std::fs::rename(dir_5.join(RESULT), dir_5.join("result.json")).unwrap();
+        assert!(kept(&dir, "gamebanana:5", &card, None).is_none());
+        std::fs::rename(dir_5.join("result.json"), dir_5.join(RESULT)).unwrap();
         // The oldest goes first.
         look(&dir, "gamebanana:6", vec![found("Red", 3)], &card, None, SkinSource::File, "Red", None, None).unwrap();
         trim(&dir, 0, &dir_of(&dir, "gamebanana:6"));
