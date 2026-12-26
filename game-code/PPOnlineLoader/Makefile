@@ -126,6 +126,12 @@ $(OFILES_SOURCES) : $(HFILES)
 # were compiled with. One compiled before -mlongcall (2026-10-10) kept a relative branch to
 # the DOL's sscanf out of the plugin (Syringe::Version in rel.cpp), which cannot reach MEM2;
 # a link-time -mattr does not change that (each function carries its own target features).
+ifeq ($(WII_NATIVE),1)
+CXXFLAGS += -DWII_NATIVE=1
+ifeq ($(WII_PREVIEW),1)
+CXXFLAGS += -DWII_PREVIEW=1
+endif
+endif
 FLAGS_STAMP := $(DEPSDIR)/flags.stamp
 FLAGS_NOW := $(strip $(CC) $(CXXFLAGS) $(LDFLAGS) $(LDFILES))
 ifneq ($(strip $(shell cat '$(FLAGS_STAMP)' 2>/dev/null)),$(FLAGS_NOW))

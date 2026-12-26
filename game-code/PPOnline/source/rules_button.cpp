@@ -85,7 +85,7 @@ extern "C" __attribute__((used)) float g_headerRects[2][4] = {{0, 0, 0, 0}, {0, 
 
 namespace {
 
-    bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     // Hand button numbers Brawl does not use: its table has 2-0x1A, the panels 0x1B-0x26.
     const int BUTTON_RULES = 0x30, BUTTON_SIT_OUT = 0x31, BUTTON_GAMES = 0x32;

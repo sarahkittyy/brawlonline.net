@@ -322,7 +322,7 @@ namespace StageLegal {
     static u8 listType() { return Build::secretStageLists() ? *(u8*)STAGELIST_TYPE : 0; }
     static bool s_secretStart = false;   // this frame's START opens a list (H1, for H2)
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     static u8* sssTask()   // the stage select's muSelectStageTask (scSelStage+0x3AC)
     {

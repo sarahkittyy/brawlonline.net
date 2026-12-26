@@ -65,7 +65,7 @@ namespace FinalSmash {
     typedef bool (*ChangeStatusRequestFn)(void* statusModule, int status, soModuleAccesser* modules);
     static ChangeStatusRequestFn s_origChangeStatusRequest = NULL;
 
-    static bool isRam(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isRam(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     // The entry whose fighter (any instance: Zelda/Sheik, the Trainer's Pokémon) this is, or NULL.
     // g_ftEntryManager's list (0x80624780 {entries, count}) has 9 entries in a 2-player Versus.

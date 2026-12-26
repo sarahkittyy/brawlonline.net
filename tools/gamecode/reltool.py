@@ -26,8 +26,10 @@ capstone is optional (pip install --target run/scratch/gc/pylib capstone; PYTHON
 from __future__ import annotations
 
 import argparse
+import re
 import struct
 import sys
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -66,9 +68,59 @@ def split_packed(b: bytes) -> tuple[bytes, bytes | None]:
     return b, None
 
 
-def pack(loader: bytes, plugin: bytes) -> bytes:
+BLOCK_TABLE = struct.pack(">2I", 0x42574C4B, 0x54424C31)   # PPOnline/source/wii/block.cpp `table`, 4 entries
+
+
+def block_asks(b: bytes) -> tuple[int, int]:
+    """What a code block takes in memory (image, .bss), as block.cpp place() counts it. Refuses one that
+    block.cpp could not link: it knows four relocations and no module but itself and the game's program."""
+    r = Rel(b)
+    for x in r.relocs:
+        if x.module not in (0, r.id) or x.type not in (1, 4, 6, 10) or (x.type == 10 and x.module == 0):
+            raise SystemExit(f"code block: relocation {x.type} to module {x.module} at sec{x.section}+{x.offset:#x}")
+    image = max(s.offset + s.size for s in r.sections if s.offset and s.size)
+    return image + 31 & ~31, r.bss_size + 31 & ~31
+
+
+def pack_blocks(loader: bytes, plugin: bytes, blocks: list[tuple[str, bytes]]) -> tuple[bytes, bytes]:
+    """Code blocks go after the loader (which passes over them); the plugin's table gets each one's tag, offset
+    in the file, size and CRC-32 (PPOnline/include/wii/block.h)."""
+    at = plugin.find(BLOCK_TABLE)
+    if not blocks:
+        return loader, plugin
+    if at < 0 or plugin.find(BLOCK_TABLE, at + 1) >= 0 or len(blocks) > 4:
+        raise SystemExit("no block table in the plugin, or more than one, or more than 4 blocks")
+    entries = b""
+    for tag, b in blocks:
+        if len(tag) != 4:
+            raise SystemExit("a block's tag has 4 letters")
+        image, bss = block_asks(b)
+        loader += b"\0" * (-len(loader) % 32)
+        b += b"\0" * (-len(b) % 32)
+        entries += tag.encode() + struct.pack(">3I", len(loader), len(b), zlib.crc32(b))
+        loader += b
+        print(f"block {tag}: {len(b)} bytes in the file, asks {image} + {bss} = {image + bss} bytes of its heap")
+    return loader, plugin[:at + 12] + entries + plugin[at + 12 + len(entries):]
+
+
+def rollback_version() -> int:
+    """rb_load.cpp refuses (reason 304) a module whose tag has another version than its own header."""
+    text = (Path(__file__).resolve().parents[2] / "game-code/PPOnline/include/wii/rb_api.h").read_text()
+    return int(re.search(r"enum : unsigned \{ Version=(\d+) \}", text)[1])
+
+
+def pack(loader: bytes, plugin: bytes, rollback: bytes | None = None) -> bytes:
+    """rollback: the Wii's module, between the two with its own tag right before the plugin
+    (PPOnline/source/wii/rb_load.cpp). The loader goes by the trailer and passes over it."""
+    if rollback:
+        head = loader + b"\0" * (-len(loader) % 32)
+        body = head + rollback + b"\0" * (16 - len(head + rollback) % 32 if len(head + rollback) % 32 <= 16 else 48 - len(head + rollback) % 32)
+        loader = body + struct.pack(">4I", 0x50505242, len(head), len(rollback), rollback_version())
     pad = (-len(loader)) % 32
     off = len(loader) + pad
+    at = plugin.find(BLOCK_TABLE)
+    if at >= 0:   # block.cpp reads the whole file and must know its size before it does
+        plugin = plugin[:at + 8] + struct.pack(">I", off + len(plugin) + 16) + plugin[at + 12:]
     return loader + b"\0" * pad + plugin + struct.pack(">4I", TRAILER, off, len(plugin), 1)
 
 
@@ -459,7 +511,9 @@ def cmd_check(a) -> None:
 
 
 def cmd_pack(a) -> None:
-    out = pack(Path(a.loader).read_bytes(), Path(a.plugin).read_bytes())
+    blocks = [(t, Path(f).read_bytes()) for t, f in (x.split("=", 1) for x in a.block)]
+    out = pack(*pack_blocks(Path(a.loader).read_bytes(), Path(a.plugin).read_bytes(), blocks),
+               rollback=Path(a.rollback).read_bytes() if a.rollback else None)
     Path(a.out).write_bytes(out)
     print(f"{a.out}: {len(out)} bytes (loader {Path(a.loader).stat().st_size}, plugin {Path(a.plugin).stat().st_size})")
 
@@ -491,6 +545,8 @@ def main() -> int:
     p.set_defaults(func=cmd_check)
     p = sub.add_parser("diff"); p.add_argument("a"); p.add_argument("b"); p.set_defaults(func=cmd_diff)
     p = sub.add_parser("pack"); p.add_argument("loader"); p.add_argument("plugin"); p.add_argument("out")
+    p.add_argument("rollback", nargs="?")
+    p.add_argument("--block", action="append", default=[], metavar="TAG=FILE.rel")
     p.set_defaults(func=cmd_pack)
     a = ap.parse_args()
     a.func(a)

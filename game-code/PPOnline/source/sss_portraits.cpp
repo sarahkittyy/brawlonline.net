@@ -68,7 +68,9 @@
 #include "ppom.h"
 #include "sss_cursors.h"
 #include "sss_strike_hint.h"
+#ifndef WII_NATIVE
 #include "rank_badge_art.h"
+#endif
 #include "sss_portraits.h"
 #include "skins.h"
 
@@ -111,7 +113,7 @@ extern "C" struct SssPortraitsDebug {
 
 namespace SssPortraits {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     // ---- The players ------------------------------------------------------------------------
     static PPOM::GameStep::PreviewPlayer s_pv[2];   // kept for this stage select
@@ -560,6 +562,10 @@ namespace SssPortraits {
         }
     }
 
+#ifdef WII_NATIVE   // (a Wii refuses Ranked: no badges, their memory for the match)
+    u8 hiddenNames() { return 0; }
+    static void deleteBadgeModel() {}
+#else
     // ---- The rank badges (card 2177) ---------------------------------------------------------
     // Drawn as room_bar.cpp draws the CSS's badge: from the draw callback (timing C, translucent
     // pass) of a model of our own over the cards, each badge in its card's units (the card base's
@@ -762,6 +768,7 @@ namespace SssPortraits {
         s_badgeObj = NULL;
     }
 
+#endif
     static const u32 SLICE = 0x10000;   // compressed bytes decompressed per frame
     static const u32 CSS_FRONT = 0x480000;   // of a CSS file too big to unpack whole (the portraits need the rest)
 
@@ -786,6 +793,7 @@ namespace SssPortraits {
             if (!st) return;
             memcpy(s_pv, st->pv, sizeof(s_pv));
             for (int k = 0; k < 2; k++) s_pvPort[k] = st->pvPortOf(k);
+#ifndef WII_NATIVE
             // Ranked's badges by side (this player's entry on the left) and the hidden names.
             g_sssPortraits.badge[0] = g_sssPortraits.badge[1] = 0;
             for (int k = 0; k < 2; k++) {
@@ -795,6 +803,7 @@ namespace SssPortraits {
             }
             s_hiddenNames = st->hiddenNames & 0x0F;
             g_sssPortraits.hiddenNames = s_hiddenNames;
+#endif
             s_havePreview = true;
             s_task = NULL;
             start();
@@ -903,8 +912,10 @@ namespace SssPortraits {
             // The badges over the plate's pencil: at its left end on P+'s card, its right end on
             // Brawl's own (Cobalt, Brawl Minus: layout.cardPlates' plate ends left of the pencil,
             // narrower than P+'s 6.0), whose left end has the controller's icon.
+#ifndef WII_NATIVE
             memcpy(g_sssPortraits.badgeAt, g_cardPlates[2] < 5.9f ? BRAWL_BADGE_AT : PPLUS_BADGE_AT,
                    sizeof(g_sssPortraits.badgeAt));
+#endif
             makeCard(task, 0);
             makeCard(task, 1);
             g_sssPortraits.state = 4;
@@ -912,7 +923,9 @@ namespace SssPortraits {
         case 4:
             place(0);
             place(1);
+#ifndef WII_NATIVE
             makeBadgeModel(s_task);   // (once a badge is set: tests set them here)
+#endif
             return;
         default:
             return;

@@ -20,6 +20,9 @@
 #include "online_menu.h"
 #include "training_room.h"
 #include "ppom.h"
+#ifdef WII_NATIVE
+#include "wii/menu.h"
+#endif
 #include "netmenu.h"
 #include "room_play.h"
 #include "special_box.h"
@@ -59,7 +62,9 @@ extern "C" {
     u8 g_cssTeamColours = 0;
     u8 g_cssTeamStep = 0;
     // SKINS panels (cssCostumeTaken): the CSS slots of the other panels that show a skin.
+#ifndef WII_NATIVE
     const u8* g_cssSkinPanels = PPOM::g_block.skins.panels;
+#endif
     // Tests (harness, through PPOnlineMain.map): Ranked's ping check popup (tickPingPopup).
     struct PingPopupDebug {
         u32 shown;      // frames it was up
@@ -266,7 +271,7 @@ namespace OnlineMenu {
     static const u32 SEL_CHAR_TEXT = 0x806828C4;
     static const u32 SEL_CHAR_TEXT_END = 0x806A07F0;
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     // gfPadSystem (g_gfPadSystem 0x805A0040, BrawlHeaders gf_pad_system.h): gfPadStatus arrays
     // of 8 pads at +0x244 (debug = "sys", what getSysPadStatus returns), +0x444 (game), +0x644
@@ -2363,6 +2368,9 @@ namespace OnlineMenu {
     extern "C" float g_rankLook[2] = {16.69f, 16.16f};
     static bool badgeWanted(const char* text)
     {
+#ifdef WII_NATIVE
+        return false;
+#endif
         return s.mode == PPOM::MODE_RANKED && s.rankBadge != 0 && text == s.rankText && !roomCss() &&
                !gamesButtonShown();
     }
@@ -2729,6 +2737,7 @@ namespace OnlineMenu {
             "bctr\n\t");
     }
 
+#ifndef WII_NATIVE   // (skins: a console has none)
     // incCharColorNo / decCharColorNo (sel_char+0x17968 / +0x17A7C) step over a costume that another
     // panel shows of the same character. Not when that panel shows a skin (SKINS panels, 1 + the slot): the
     // slot is this machine's own for it, and this player picks the same skin there (the later of the two
@@ -2763,6 +2772,7 @@ namespace OnlineMenu {
     __attribute__((naked)) void cssNextCostumeTaken() { CSS_COSTUME_TAKEN("0xA2DC"); }
     __attribute__((naked)) void cssPrevCostumeTaken() { CSS_COSTUME_TAKEN("0xA3EC"); }
 
+#endif
     // setCharPic(area, css, kind, costume, isTeam, team, teamSet), sel_char+0x14B68 (0x8069742C)
     // `stwu r1,-0x80(r1)`, its first instruction: online, isTeam (r7) 0, so the portrait is the
     // costume's (with isTeam it is findCharTeamColorNo's, the team's). Back at +0x14B6C.
@@ -2889,8 +2899,10 @@ namespace OnlineMenu {
         api->sySimpleHookRel(0x7CCC, reinterpret_cast<void*>(cssSwitchButtons), 10);
         api->sySimpleHookRel(0x88B4, reinterpret_cast<void*>(cssPanelClick), 10);
         api->sySimpleHookRel(0x14B68, reinterpret_cast<void*>(cssCharPic), 10);
+#ifndef WII_NATIVE
         api->sySimpleHookRel(0x17A14, reinterpret_cast<void*>(cssNextCostumeTaken), 10);
         api->sySimpleHookRel(0x17B24, reinterpret_cast<void*>(cssPrevCostumeTaken), 10);
+#endif
         api->sySimpleHookRel(0x6D24, reinterpret_cast<void*>(cssCoinTile), 10);
         api->sySimpleHookRel(0xA2E0, reinterpret_cast<void*>(cssCoinHome), 10);
         api->sySimpleHookRel(0xDDB0, reinterpret_cast<void*>(cssReadyBanner), 10);
@@ -5657,6 +5669,7 @@ namespace OnlineMenu {
         }
     }
 
+#ifndef WII_NATIVE
     // The hand that does not obey, written to the log (bug report #966, SAPH#72: "cursor can
     // sometimes lock making you unable to change characters", in a room, back from a game: the
     // token went up and came down on the same character 3.3 s later, the hand over no other one in
@@ -5740,6 +5753,8 @@ namespace OnlineMenu {
         if (handLasts(apart, s_handApart, 45, HAND_APART)) reportHand("apart", area, hand, coin, at);
     }
 
+#endif
+
     bool pingPopup(PingPopup* out)
     {
         if (!s.pingUp || !pingPopupStep() || !g_onlineCss) return false;
@@ -5789,6 +5804,15 @@ namespace OnlineMenu {
         // In a match: nothing that differs between the machines may change the game while the
         // match runs under rollback, so no mailbox here (OnlineMatch::tickMatch only reacts to
         // a disconnect, which Dolphin reports after the rollback session has ended).
+#ifdef WII_STAGING
+        // Playback seats never enter Nintendo WFC. Use the ordinary Versus
+        // selection data while the menu constructs the fighter panels.
+        if (s.playback && strcmp(scene, "scSelctCharacter") == 0) {
+            u32 gg = *(u32*)0x805A00E0;
+            u32 sel = isPtr(gg) ? *(u32*)(gg+0x10) : 0;
+            if (isPtr(sel)) *(u8*)(sel+4)=0;
+        }
+#endif
         if (strcmp(scene, "scMelee") == 0) {
             s.stepFloor = s.stepSeq;
             // The Code Menu's activation is OFF online (codeMenuOff), so it does not open; this
@@ -5900,7 +5924,9 @@ namespace OnlineMenu {
             s.startOnLanding = false;
             s_tagReplug = 0;
             s_padTiltKnown = false;
+#ifndef WII_NATIVE
             s_handStill = s_handBusy = s_handApart = s_handTold = 0;
+#endif
             PPOM::g_block.debug.scratch[1] = 0;
             return;
         }
@@ -5959,6 +5985,9 @@ namespace OnlineMenu {
             // Z would leave). Its match starts once SESSION has it, as a connected game's does.
             maskButtons(BTN_START | BTN_B | BTN_Z);
             const PPOM::Session& se = PPOM::g_block.session;
+#ifdef WII_STAGING
+            if (se.game == 2 && se.state == PPOM::SS_LOBBY) s.playbackPending = true;
+#endif
             if (s.playbackPending && se.state == PPOM::SS_MATCH_READY && se.game) {
                 s.playbackPending = false;
                 g_onlineMatchGame = se.game;
@@ -5973,7 +6002,15 @@ namespace OnlineMenu {
             }
             return;
         }
-        watchHand();
+#if defined(WII_STAGING) && defined(WII_TRAINING_TEST)
+        // Private controller script. Drive the normal coin and search handlers
+        // only on the idle or unlocked rematch grid for Direct and Unranked.
+        static unsigned gridTicks;
+        if ((s.mode == PPOM::MODE_UNRANKED || s.mode == PPOM::MODE_DIRECT) && (s.phase == PH_IDLE || (s.phase == PH_CONNECTED && sessionGame() && !lockedIn())) &&
+            !CodeEntry::active() && !TrainingRoom::active() && playerArea()) {
+            if (++gridTicks % 36 == 0) pressed |= BTN_START;
+        } else gridTicks = 0;
+#endif
         startWithCoinUp(pressed, b);
         // After a pair room whose search goes on (searching again): back to the waiting room, as
         // after the search's START.
@@ -6007,7 +6044,11 @@ namespace OnlineMenu {
         }
         // 2v2: the group ended on the plain CSS: search again (once SESSION has the party's code
         // back), or back to the party's CSS (built again, as for a launcher join).
-        if (s.mode == PPOM::MODE_TWOS && !twosParty() && s.phase == PH_IDLE && !CodeEntry::active()) {
+        // When somebody leaves in-game, prepareCss can already have
+        // rebuilt the party panels before the end notice is delivered.
+        // Requeue from either layout. A return-only notice still needs
+        // a reload solely when the party panels are absent.
+        if (s.mode == PPOM::MODE_TWOS && (!twosParty() || s.twosRequeue) && s.phase == PH_IDLE && !CodeEntry::active()) {
             const bool partyBack = !roomActive() || (PPOM::g_block.session.roomFlags & PPOM::RF_IN);
             if (s.twosRequeue && partyBack) {
                 startTwosSearch();

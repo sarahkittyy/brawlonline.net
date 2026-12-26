@@ -52,6 +52,7 @@
 // HP / 10 (the CSS reads a record's +0x24 / 10 into it, text+0x1C44). The HP box's model is made
 // here (hpBox): the area makes its box when it is made, before the room's stamina is known.
 #include <OS/OSCache.h>
+#include <OS/OSError.h>
 #include <gf/gf_heap_manager.h>
 #include <memory.h>
 #include <mu/mu_msg.h>
@@ -73,7 +74,7 @@ extern "C" {
 
 namespace RoomCss {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     typedef void (*StateSetFn)(u8* obj, int state);
     typedef void (*StateUpdateFn)(u8* obj);
@@ -278,7 +279,7 @@ namespace RoomCss {
         return isPtr(sel) ? (u8*)sel : NULL;
     }
 
-    void prepareRecords()
+    static void buildRecords(int end)
     {
         u8* sel = selCharData();
         if (!sel) return;
@@ -288,11 +289,14 @@ namespace RoomCss {
                 s_savedState[i] = rec[0x01];
                 s_savedCss[i] = sel[0x0A + 4 * i];
             }
+            if(i>=end) continue;
             rec[0x01] = 0;                     // human: the CSS builds a full panel
             sel[0x0A + 4 * i] = CSS_NONE;
         }
         s_recordsSaved = true;
     }
+
+    void prepareRecords() { buildRecords(4); }
 
     // A room's CSS about to be built again as another online CSS (the launcher's Direct invite on
     // a room's CSS): records 1-3 back to what the Wi-Fi CSS had, so it builds its own panels.
@@ -794,13 +798,21 @@ namespace RoomCss {
             // The character: a ready player's lock-in, or the coin a choosing one has placed (the
             // user's, 2026-10-18: seen before they ready).
             if ((v.kind == PV_READY || v.kind == PV_CHOOSING) && v.css != CSS_NONE) {
-                bool fresh = sh.kind == 0xFF || sh.css != v.css;
-                setChar(a, v.css);
-                *(u32*)(a + 0x1BC) = v.costume;
-                // The player's own costume in a team battle too (not the team's: OnlineMenu's
-                // cssCharPic makes every portrait on the online CSS the costume's).
-                SET_CHAR_PIC(a, v.css, 1, v.costume, 0, *(u32*)(a + 0x1C0), 0);
-                if (fresh) DECIDE(a);
+                // Panel metadata is invalidated on a slot or team change. The
+                // area still owns its portrait and may still be loading it.
+                const bool fresh = *(u32*)(a + 0x1B8) != (u32)v.css;
+                if (fresh || *(u32*)(a + 0x1BC) != (u32)v.costume) {
+                    // AsyncRSP treats another setChar for the pending character
+                    // as a cache hit. Only change character on a real transition.
+                    if (fresh) {
+                        g_cssPicHold = 1;
+                        setChar(a, v.css);
+                        g_cssPicHold = 0;
+                    }
+                    *(u32*)(a + 0x1BC) = v.costume;
+                    SET_CHAR_PIC(a, v.css, 1, v.costume, 0, *(u32*)(a + 0x1C0), 0);
+                    if (fresh) DECIDE(a);
+                }
             } else if (*(u32*)(a + 0x1B8) != (u32)CSS_NONE) {
                 setChar(a, CSS_NONE);
             }
@@ -1007,7 +1019,9 @@ namespace RoomCss {
         u32 own = *(u32*)(ar + 0x1B0);
         u32 colour = !s_teams && OnlineMenu::localColourKey() >= 0 ? own : (u32)areaSlot(a);
         *(u32*)(ar + 0x1B0) = colour;
-        g_cssPicHold = own != colour ? 1 : 0;
+        // SHOW_TEAM is colour-only. Even when the slot matches, reloading
+        // here can race the portrait just submitted by apply().
+        g_cssPicHold = 1;
         // Sitting out: showTeam draws a CPU's grey card (its kind for the call only).
         int kind = *(int*)(ar + AREA_PLAYER_KIND);
         if (s_grey[a]) *(int*)(ar + AREA_PLAYER_KIND) = KIND_CPU;

@@ -56,7 +56,7 @@ namespace BootMenu {
     // for.
     static void note(u32 bits) { PPOM::g_block.debug.scratch[14] |= bits; }
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     // gfSceneManager (0x805A0060) +0x10: the current sequence; its first word is its name.
     static const char* currentSequence()

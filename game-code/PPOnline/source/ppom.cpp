@@ -25,7 +25,11 @@ namespace PPOM {
             (u16)(__builtin_offsetof(Block, debug) - at), (u16)sizeof(Debug),
             (u16)(__builtin_offsetof(Block, build) - at), (u16)sizeof(Build),
             (u16)(__builtin_offsetof(Block, layout) - at), (u16)sizeof(Layout),
+#ifdef WII_PLAYER
+            0, 0,
+#else
             (u16)(__builtin_offsetof(Block, skins) - at), (u16)sizeof(Skins),
+#endif
         };
     }
     const u32 COMPAT_AT = __builtin_offsetof(Block, compat);

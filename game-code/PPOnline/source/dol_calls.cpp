@@ -49,3 +49,7 @@ DOL(strcpy)
 DOL(strlen)
 DOL(strncmp)
 DOL(strncpy)
+
+#ifdef WII_NATIVE
+#include "wii/dol.inc"
+#endif

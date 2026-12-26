@@ -38,6 +38,9 @@ extern "C" {
     int sprintf(char* buf, const char* fmt, ...);
 }
 
+#ifdef WII_PLAYER
+#include "wii/chat_api.h"
+#endif
 namespace MatchHud {
 
     // ms::CharWriter (BrawlHeaders ms/ms_char_writer.h), 0x70 bytes.
@@ -93,7 +96,7 @@ namespace MatchHud {
     // pointer, so the text kept its full width and was still 4/3 too wide.
     static float s_aspectX = 1.0f;   // the text's width factor: 0.75 in 16:9
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     static float aspectX()
     {
@@ -841,12 +844,23 @@ namespace MatchHud {
         OnlineMenu::pingPopupDrawn();
     }
 
+#ifdef WII_PLAYER
+    // For wii/chat_ui.cpp: this file's text writer, 2D space and flat quads.
+    u8* chatBegin() { begin2D(); s_aspectX = aspectX(); return s_cw; }
+    float chatAspect() { return s_aspectX; }
+    void chatFlat() { quadSetup(); }
+    void chatQuad(float x0, float y0, float x1, float y1, u32 rgba) { quad(x0, y0, x1, y1, rgba); }
+#endif
+
     // Inline hook at 0x8001792C (gfApplication frame loop, `addi r3, r30, 0x118`).
     static void onFrameDrawn()
     {
         OnlineMatch::onFrameDrawn();
         draw();
         drawPingPopup();
+#ifdef WII_PLAYER
+        wii::chat::draw();
+#endif
         drawFade();
         LocalAspect::frame();
     }

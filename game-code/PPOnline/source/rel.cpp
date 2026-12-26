@@ -15,12 +15,27 @@
 namespace RelStubs {
     const u32 LWZ_R0_8 = 0x80010008;    // lwz r0,0x8(r1)
     const u32 LWZ_R0_94 = 0x80010094;   // lwz r0,0x94(r1)
+#ifdef WII_NATIVE
+    // Each REL load can rewrite both the branch to the hook and the
+    // trampoline back into the newly located module. Remember all three
+    // kinds of hooks, up to the loader's thunk limit.
+    const int MAX = 128;
+    static void publishCode(u32 address, u32 size)
+    {
+        DCFlushRange((void*)address, size);
+        ICInvalidateRange((void*)address, size);
+    }
+#else
     const int MAX = 64;
+#endif
 
     struct Hook {
         u32 offset;
         int moduleId;
         u32 replacement;
+#ifdef WII_NATIVE
+        void* original;
+#endif
     };
     static Hook s_hooks[MAX];
     static int s_count = 0;
@@ -48,11 +63,17 @@ namespace RelStubs {
         const u32* t = (const u32*)thunk;
         if (t[0] != (0x3D800000 | (replacement >> 16)) || t[1] != (0x618C0000 | (replacement & 0xFFFF)))
             return;
-        if (bl[1] != LWZ_R0_8 || bl[3] != LWZ_R0_94) return;   // v3.2.0's order already
-        bl[1] = LWZ_R0_94;
-        bl[3] = LWZ_R0_8;
+        if (bl[1] == LWZ_R0_8 && bl[3] == LWZ_R0_94) {
+            bl[1] = LWZ_R0_94;
+            bl[3] = LWZ_R0_8;
+        }
+#ifdef WII_NATIVE
+        publishCode(stub, 13 * 4);
+        publishCode(target, 4);
+#else
         DCFlushRange(bl, 16);
         ICInvalidateRange(bl, 16);
+#endif
     }
 
     static void onModuleLoaded(gfModuleInfo* info)
@@ -60,11 +81,26 @@ namespace RelStubs {
         gfModuleHeader* header = info->m_module->header;
         const u32 text = header->getTextSectionAddr();
         for (int i = 0; i < s_count; i++) {
-            if (s_hooks[i].moduleId == (int)header->id) fix(text + s_hooks[i].offset, s_hooks[i].replacement);
+            const Hook& h = s_hooks[i];
+            if (h.moduleId != (int)header->id) continue;
+            const u32 target = text + h.offset;
+#ifdef WII_NATIVE
+            // The original is a two-word trampoline for replacements.
+            // Simple hooks have only the single branch in the hook record.
+            if (!h.replacement) {
+                const u32 branch = branchTarget(target, 0);
+                if (branch < 0x80000000 || branch >= 0x81800000) continue;
+                if (h.original) publishCode((u32)h.original, 8);
+                publishCode(branch, 4);
+                publishCode(target, 4);
+                continue;
+            }
+#endif
+            fix(target, h.replacement);
         }
     }
 
-    // The CoreApi the plugin's install sees: the loader's, with each module inline hook noted.
+    // The plugin uses the loader's CoreApi with a record of the module hooks.
     // Laid out as CoreApi (a class with the same virtual functions in the same order), as the
     // loader's ThunkApi is.
     // (Its functions are defined below the class, not in it: functions defined in a class are
@@ -102,6 +138,9 @@ namespace RelStubs {
     void Api::sySimpleHookRel(const u32 offset, const void* replacement, int moduleId)
     {
         s_api->sySimpleHookRel(offset, replacement, moduleId);
+#ifdef WII_NATIVE
+        if (s_count < MAX) s_hooks[s_count++] = {offset, moduleId, 0, nullptr};
+#endif
     }
     void Api::syReplaceFunc(const u32 address, const void* replacement, void** original)
     {
@@ -110,6 +149,9 @@ namespace RelStubs {
     void Api::syReplaceFuncRel(const u32 offset, const void* replacement, void** original, int moduleId)
     {
         s_api->syReplaceFuncRel(offset, replacement, original, moduleId);
+#ifdef WII_NATIVE
+        if (s_count < MAX) s_hooks[s_count++] = {offset, moduleId, 0, original ? *original : nullptr};
+#endif
     }
     void Api::moduleLoadEventSubscribe(SyringeCore::ModuleLoadCB cb)
     {

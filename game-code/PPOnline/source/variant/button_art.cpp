@@ -55,7 +55,7 @@ struct ButtonArtDebug {
 extern "C" __attribute__((used)) ButtonArtDebug g_buttonArt = {0, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, 0, {0, 0}};
 
 namespace ButtonArt {
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     typedef int (*DvdOpenFn)(const char* path, void* info);
     typedef int (*DvdReadAsyncFn)(void* info, void* dst, s32 size, s32 offset, void* callback, s32 prio);

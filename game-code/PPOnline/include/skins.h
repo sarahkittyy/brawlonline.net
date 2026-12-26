@@ -4,6 +4,17 @@
 
 // The player's own skins in online matches (docs/design/skins-library.md §8; PPOM SKINS in ppom.h).
 namespace Skins {
+#ifdef WII_PLAYER
+    // A console has none (the PC launcher makes them): the PC's answers with an empty map.
+    inline int lockCostume(u8, int slot) { return slot >= 0 && slot < 0x20 ? slot : 0; }
+    inline void takeOwn(bool) {}
+    inline bool portTagName(int, u16*) { return false; }
+    inline u8 panelCostume(int, u8 costume) { return costume; }
+    inline bool tagName(u16*) { return false; }
+    inline void setPictures(int, u8, const u16*) {}
+    inline int ownCssSlot() { return -1; }
+    inline void install(CoreApi*) {}
+#else
     // The costume the lock-in carries for this machine's CSS slot `slot` of `kind`: the stock
     // slot an extra slot stands in for, or that the others see for a costume a skin has the place of
     // (its skin noted for the next lock-in, takeOwn), else the slot itself (0 past the stock list, as before).
@@ -27,4 +38,5 @@ namespace Skins {
     // portrait and stock icons (skins.cpp).
     void setPictures(int port, u8 kind, const u16* name);
     void install(CoreApi* api);
+#endif
 }

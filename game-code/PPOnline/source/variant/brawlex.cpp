@@ -25,7 +25,7 @@ namespace Build {
         if ((u32)t < 0x80000000 || (u32)t >= 0x817FFFF8 || (t[0] >> 16) != 0x3CA0 || (t[1] >> 16) != 0x60A5)
             return NULL;   // lis r5 / ori r5,r5
         u32 a = (t[0] << 16) | (t[1] & 0xFFFF);
-        bool ram = (a >= 0x80000000 && a < 0x81800000) || (a >= 0x90000000 && a < 0x94000000);
+        bool ram = (a >= 0x80000000 && a < 0x81800000) || (a >= 0x90000000 && a < 0x93400000);
         return ram && *(const u32*)a == RSTC ? (const u8*)a : NULL;
     }
 

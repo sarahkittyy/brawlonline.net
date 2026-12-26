@@ -43,7 +43,7 @@ namespace FilterView {
     static bool s_shown = false;
     static u32 s_version = 0;
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     // ---- The stages -------------------------------------------------------------------------
     // Colour inputs (a, b, c, d of d + a * (1 - c) + b * c), and the registers a stage writes.

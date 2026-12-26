@@ -20,7 +20,7 @@
 #include "word_buttons.h"
 
 namespace WordButtons {
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x93400000); }
 
     // (as rules_button.cpp's)
     static const int HAND_BUTTON[WORDS] = {0x30 /* BUTTON_RULES */, 0x19, 0x31 /* BUTTON_SIT_OUT */, 0x1A};
