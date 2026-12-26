@@ -1,0 +1,88 @@
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.open {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted currentcolor;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.open:hover,
+.open:focus-visible {
+  color: var(--text-primary);
+}
+
+/* As a name's hover card (profile.module.css). */
+.tooltip,
+.popover {
+  max-width: 300px !important;
+  padding: 0 !important;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 10px !important;
+  background: #262626 !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 55%) !important;
+  color: var(--text-primary) !important;
+}
+
+.tooltip {
+  margin-top: 4px !important;
+}
+
+.popover {
+  margin-top: 4px;
+}
+
+/* (Some credit thirty people.) */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(360px, 50vh);
+  padding: 10px 14px 12px;
+  overflow-y: auto;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+.list h3 {
+  margin: 0 0 4px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--text-dim);
+}
+
+.person + .person {
+  margin-top: 6px;
+}
+
+.person a {
+  color: var(--accent-primary-bright);
+  text-decoration: none;
+}
+
+.person a:hover,
+.person a:focus-visible {
+  text-decoration: underline;
+}
+
+.person small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}

@@ -16,6 +16,8 @@ export const SkinsPageMessages = {
   offlineOnly: () => "Offline play only.",
   // Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets).
   openFolder: () => "Open folder",
+  // Reused: credits (settings).
+  credits: () => "Credits",
   clear: () => "Clear",
   search: () => "Search",
   all: () => "All",

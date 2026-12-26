@@ -237,7 +237,14 @@ export type AboutMod = {
   authorPage: string | null;
   /** What they wrote about it: HTML, as the site has it (only ever shown as text: description_blocks.ts). */
   description: string;
+  /** Everyone it credits, in its author's own groups ("Key Authors", "Original Authors"). */
+  credits: CreditGroup[];
 };
+
+export type CreditGroup = { name: string; people: CreditedPerson[] };
+
+/** `role`: what they did ("" when it doesn't say); `page`: theirs on the site, which many have none of. */
+export type CreditedPerson = { name: string; role: string; page: string | null };
 
 export type SkinsApi = {
   /** How many costumes `kind` has on the character select screen (0: none, or no card). */

@@ -105,7 +105,7 @@ export const ListingDetails = ({ item, have, busy, onBack, onInstall, onUninstal
         <WithCopyLink modId={item.id}>
           <ModName name={item.name} page={item.page} />
         </WithCopyLink>
-        <Author name={item.author} page={about?.authorPage} />
+        <Author name={item.author} page={about?.authorPage} credits={about?.credits} />
         <ListingStats item={item} />
       </div>
       <div className={styles.buttons}>

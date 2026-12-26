@@ -107,7 +107,7 @@ export const SkinDetails = ({
           <ModName name={mod} page={pageOf(skin)} />
         </WithCopyLink>
         {variant && <div className={styles.variant}>{variant}</div>}
-        {skin.author && <Author name={skin.author} page={about?.authorPage} />}
+        {skin.author && <Author name={skin.author} page={about?.authorPage} credits={about?.credits} />}
       </div>
       <div className={styles.portraits}>
         <SkinPictureRow pictures={pictures} large={true} edit={edit} />

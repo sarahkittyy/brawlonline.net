@@ -87,7 +87,7 @@ const OwnDetails = ({ skin }: { skin: StageSkin }) => {
         <WithCopyLink modId={modId}>
           <ModName name={skin.name} page={"page" in skin.source ? skin.source.page : null} />
         </WithCopyLink>
-        <Author name={skin.author ?? ""} page={about?.authorPage} />
+        <Author name={skin.author ?? ""} page={about?.authorPage} credits={about?.credits} />
       </div>
       <div className={pageStyles.buttons}>
         <Button
@@ -202,7 +202,7 @@ const ModDetails = ({ item }: { item: ListingItem }) => {
         <WithCopyLink modId={item.id}>
           <ModName name={item.name} page={item.page} />
         </WithCopyLink>
-        <Author name={item.author} page={about?.authorPage} />
+        <Author name={item.author} page={about?.authorPage} credits={about?.credits} />
         <ListingStats item={item} />
       </div>
       <div className={pageStyles.buttons}>
