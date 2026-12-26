@@ -58,6 +58,7 @@ namespace PPOM {
                   __builtin_offsetof(Skins, picsBase) == 0x220 && __builtin_offsetof(Skins, picsWant) == 0x224 &&
                   __builtin_offsetof(Skins, picsHave) == 0x234 &&
                   __builtin_offsetof(Header, skinsOff) == 0x20, "skins");
+    static_assert(sizeof(Special) == 0x40 && __builtin_offsetof(Special, noMaxAura) == 0x2A, "special");
     static_assert(sizeof(LockIn) == 0x0C, "lock-in");
     static_assert(sizeof(PortValues) == 0x3C, "port values");
     static_assert(sizeof(Local) == 0x1A4 && sizeof(CssPick) == 4 && __builtin_offsetof(Local, cssPicks) == 0x180 &&

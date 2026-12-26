@@ -865,7 +865,11 @@ namespace PPOM {
         // The rules' ledge grab limit (0 off; Dolphin's gameplay session reads it at a time-out).
         // Still v15: reserved before, 0 from a core without it.
         u8 ledgeGrabLimit;   // +0x29
-        u8 _reserved[0x16];
+        // 1: Lucario's 999% taunt is off in this match (Brawl Minus; final_smash.cpp). Still v15:
+        // reserved before, 0 from a core without it, from a server that leaves it on, and when a player
+        // of the match has an older build.
+        u8 noMaxAura;     // +0x2A
+        u8 _reserved[0x15];
     };                    // 0x40
 
     struct Session {

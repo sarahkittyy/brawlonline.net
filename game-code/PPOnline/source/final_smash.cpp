@@ -26,11 +26,27 @@
 // one build's moveset, and no other build gets a rule of the game changed for it. Every machine of
 // a match has the same entry, so the same rule; a Dolphin that has not heard from mm (offline, mm
 // down) leaves it off, as on P+.
+//
+// The same request also keeps Brawl Minus's Lucario from his "MAX aura" (Sarah's, 2026-12-25; the
+// mod's own ruleset bans it). FitLucario.pac's up taunt (subactions 0x1BC, 0x1BD) sets LA-Bit[147]
+// when its button is held or pressed again, and its first event is "change action to 0x115 (down
+// special) while LA-Bit[147] is set"; 0x115 with the bit plays subaction 4 in place of the
+// special: 30 hits of 34% on himself, to 999%. With SESSION's Special.noMaxAura a request for 0x115
+// with the bit set clears it, so that no later down special finds it, and is refused from the
+// taunt, which then plays to its end as any taunt. A down special without the bit is not touched.
+// Online matches only, and the flag is the match's own (in the replay too): mm sends it when every
+// player's build knows it, since a machine without this would play another match.
 #include <ft/fighter.h>
 #include <sy_core.h>
 
 #include "final_smash.h"
 #include "layout.h"
+#include "ppom.h"
+
+extern "C" {
+    extern u8 g_onlineCss;
+    extern u8 g_onlineMatchGame;
+}
 
 namespace FinalSmash {
     static const int STATUS_FINAL = 0x116;
@@ -38,6 +54,9 @@ namespace FinalSmash {
     // soWorkManageModule's isFlag, as Fighter (.text+0x12D1A8) calls it. BrawlHeaders' class puts
     // it elsewhere, so it is called through the slot.
     static const u32 WORK_IS_FLAG = 0x4C;
+    static const u32 WORK_OFF_FLAG = 0x54;
+    static const int STATUS_SPECIAL_LW = 0x115;
+    static const u32 FLAG_MAX_AURA = 0x12000000 | 147;   // Brawl Minus's Lucario: LA-Bit[147]
     static const u32 STAGE_OBJECT_MODULES = 0x60;   // StageObject's soModuleAccesser*
     static const u32 STATUS_KIND = 0x34;            // soStatusModuleImpl's current status (harness brawl.py)
     static const int STATUS_APPEAL = 0x10C;
@@ -71,6 +90,23 @@ namespace FinalSmash {
         return isFlag(work, FLAG_FINAL);
     }
 
+    // A request for 0x115 of a Lucario whose taunt has turned MAX aura on: turns it off. False: none.
+    static bool stopMaxAura(const soModuleAccesser* modules)
+    {
+        if (!g_onlineCss || !g_onlineMatchGame || PPOM::g_block.session.special.noMaxAura != 1) return false;
+        if (!isRam((u32)modules)) return false;
+        const ftEntry* entry = entryOf(modules->m_stageObject);
+        if (!entry || entry->m_instances[entry->m_activeInstanceIndex & 3].m_kind != Fighter_Lucario) return false;
+        soWorkManageModule* work = modules->getWorkManageModule();
+        if (!isRam((u32)work)) return false;
+        const u8* vtable = *reinterpret_cast<u8**>(work);
+        typedef bool (*IsFlagFn)(soWorkManageModule*, u32);
+        typedef void (*OffFlagFn)(soWorkManageModule*, u32);
+        if (!(*reinterpret_cast<const IsFlagFn*>(vtable + WORK_IS_FLAG))(work, FLAG_MAX_AURA)) return false;
+        (*reinterpret_cast<const OffFlagFn*>(vtable + WORK_OFF_FLAG))(work, FLAG_MAX_AURA);
+        return true;
+    }
+
     static bool hkChangeStatusRequest(void* statusModule, int status, soModuleAccesser* modules)
     {
         const int from = isRam((u32)statusModule) ? *reinterpret_cast<const int*>((const u8*)statusModule + STATUS_KIND) : -1;
@@ -83,6 +119,7 @@ namespace FinalSmash {
                     return false;
             }
         }
+        if (status == STATUS_SPECIAL_LW && stopMaxAura(modules) && from == STATUS_APPEAL) return false;
         return s_origChangeStatusRequest(statusModule, status, modules);
     }
 

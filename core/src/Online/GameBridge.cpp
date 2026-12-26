@@ -278,6 +278,9 @@ constexpr u32 SPX_BRAWL_RULES = 0x26;
 // The next: the rules' ledge grab limit (MatchRules::ledge_grab_limit; ppom.h
 // Special.ledgeGrabLimit; SESSION_LEDGE_GRAB_LIMIT).
 constexpr u32 SPX_LEDGE_GRAB_LIMIT = 0x29;
+// The next: Lucario's 999% taunt is off (MatchInfo::no_max_aura; ppom.h Special.noMaxAura).
+constexpr u32 SPX_NO_MAX_AURA = 0x2A;
+static_assert(0x2C0 + SPX_NO_MAX_AURA == SESSION_NO_MAX_AURA);
 static_assert(SPX_BRAWL_RULES + BRAWL_RULES_SIZE <= SPX_LEDGE_GRAB_LIMIT &&
               0x2C0 + SPX_LEDGE_GRAB_LIMIT == SESSION_LEDGE_GRAB_LIMIT);
 // v9: ppom.h PortExtra per in-game port (Gprb::Session::PortExtra's first PX_V9 bytes).
@@ -2551,6 +2554,7 @@ std::vector<u8> PlaybackSession(const std::vector<u8>& rec, u16 version)
     for (u32 k = 0; k < BRAWL_RULES_SIZE; ++k)
       out[S_SPECIAL + SPX_BRAWL_RULES + k] = rec[S_SPECIAL + SPX_BRAWL_RULES + k] == 1 ? 1 : 0;
     out[S_SPECIAL + SPX_LEDGE_GRAB_LIMIT] = rec[S_SPECIAL + SPX_LEDGE_GRAB_LIMIT];
+    out[S_SPECIAL + SPX_NO_MAX_AURA] = rec[S_SPECIAL + SPX_NO_MAX_AURA] == 1 ? 1 : 0;
     for (int i = 0; i < SESSION_PLAYERS; ++i)
     {
       if (!out[S_PLAYERS + i * SP_SIZE + SP_PRESENT])
@@ -3015,6 +3019,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   // SESSION's rules: the running session's (its ticket's), else on the room CSS the room's
   // (what the RULES screens show and the next game will play).
   std::optional<MatchRules> rules = in_room ? room.view->rules : std::nullopt;
+  bool no_max_aura = false;  // the running session's (MatchInfo::no_max_aura)
   // A 2v2 party's pair room (Client::TickPairRoom): started beside the party's 2v2 search, over
   // once its session ended by itself (a hold START, the partner gone, a desync), when the search
   // ends with it.
@@ -3055,6 +3060,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     if (ms.match && ms.handoff == "started")
     {
       rules = ms.match->rules;
+      no_max_aura = ms.match->no_max_aura;
       // In-game ports: a 1v1's decider (host) is P1, as in the gameplay session; with more
       // players, and in every room game (ports = slots, the room host deciding from any slot),
       // each sits on its server port (GameplayOnlineBackend). A room's 2-player game once took
@@ -3377,6 +3383,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     const auto brawl = BrawlRulesBytes(rules);
     std::copy(brawl.begin(), brawl.end(), session.begin() + S_SPECIAL + SPX_BRAWL_RULES);
     session[S_SPECIAL + SPX_LEDGE_GRAB_LIMIT] = rules ? rules->ledge_grab_limit : 0;
+    session[S_SPECIAL + SPX_NO_MAX_AURA] = no_max_aura ? 1 : 0;
     if (in_room && !party_session)
       PutRoomSpecial(session, room, lobby);
   }

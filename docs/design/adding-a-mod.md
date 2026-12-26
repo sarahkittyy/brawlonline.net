@@ -48,10 +48,13 @@ Legend: **[bug]** = a player or a test met it, with the commit or bug number tha
 - [ ] `stageSelect`: every stage id its stage select offers. **[bug]** An id means another stage on another
       build (P+'s Temple of Time is vanilla's Pirate Ship), so a list copied from P+ is wrong.
 - [ ] `starters`, `counterpicks`, and `rulesets` for `ranked`, `direct`, `unranked`, `twos`.
-- [ ] Legal list notes: at least five starters or there is no set; Ranked, 2v2 and room sets share a
-      list, Unranked, Direct and a room's random draws share the casual one.
+- [ ] Legal list notes: at least five starters or there is no set; Ranked and room sets share a
+      list, Unranked, Direct and a room's random draws share the casual one; 2v2 has either.
 - [ ] Stocks and minutes (vBrawl plays 3 stocks, Cobalt and Combo Mode 4).
 - [ ] `bannedCharacters`. See section 4.
+- [ ] The mod's own tournament ruleset: its lists, `bans` (Ranked; none: two), `ledgeGrabLimit`, and moves it bans
+      (Minus's `noMaxAura`). What each game works out itself goes to a match only when every player's release knows it
+      (`common::rules::all_know`), or the game desyncs.
 - [ ] Hazards: do its stages read P+'s hazard switch? If not, `layout.hazards: [1]` and rules with
       hazards on. **[bug]** REX, R+ and vBrawl showed a switch that did nothing (`c4cd2b1ff`).
 - [ ] No hazard switch, and a Ranked stage that transforms? **[bug]** Minus's Pokémon Stadium 2 (#1049):

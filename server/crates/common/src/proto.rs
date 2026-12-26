@@ -244,6 +244,14 @@ pub struct GetTicketResp {
     /// knows it). Absent: Final Destination is out there too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mk_ics_strikes: Option<bool>,
+    /// Ranked: the winner's bans before the loser picks (`ModeRules::bans`; Brawl Minus: 3), when every player's
+    /// build knows it. Absent: two.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bans: Option<u8>,
+    /// Lucario's 999% taunt is off in this match (mm's games table, `noMaxAura`: Brawl Minus), when every player's
+    /// build knows it. Absent: it plays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_max_aura: Option<bool>,
     /// 2v2 (ours, 2026-11-02): the team splits the session may play, each a team (0 red, 1 blue)
     /// per in-game port (index 0 = P1), the most even first by the players' 2v2 ratings. Game 1
     /// plays the first; every later game the most even one that is not the last game's (the

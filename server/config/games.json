@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "games": [
     {
       "id": "pplus",
@@ -392,29 +392,31 @@
       },
       "modes": ["ranked", "direct", "unranked", "teams", "twos"],
       "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 66, 67, 68, 69, 71, 72, 73, 75, 76, 79, 80, 81, 83, 86, 87, 97, 98, 99],
-      "starters": [1, 2, 20, 33, 45],
-      "counterpicks": [21, 42, 98, 28],
+      "noMaxAura": true,
+      "starters": [1, 2, 33, 21, 97],
+      "counterpicks": [19, 28, 42],
       "rulesets": {
         "ranked": {
-          "stages": [21, 42, 98, 28, 1, 2, 20, 33, 45],
-          "starters": [1, 2, 20, 33, 45],
+          "stages": [19, 28, 42, 1, 2, 33, 21, 97],
+          "starters": [1, 2, 33, 21, 97],
+          "bans": 3,
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true, "hazardStages": [20]}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true, "ledgeGrabLimit": 40}
         },
         "direct": {
-          "stages": [1, 2, 20, 33, 45, 21, 42, 98, 28, 97],
+          "stages": [1, 2, 8, 13, 19, 98, 21, 97, 33, 36, 42, 35, 45],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": true}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": true, "ledgeGrabLimit": 40}
         },
         "unranked": {
-          "stages": [1, 2, 20, 33, 45, 21, 42, 98, 28, 97],
+          "stages": [1, 2, 8, 13, 19, 98, 21, 97, 33, 36, 42, 35, 45],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true, "ledgeGrabLimit": 40}
         },
         "twos": {
-          "stages": [21, 42, 98, 28, 1, 2, 20, 33, 45],
+          "stages": [1, 2, 8, 13, 19, 98, 21, 97, 33, 36, 42, 35, 45],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true, "hazardStages": [20]}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true, "ledgeGrabLimit": 40}
         }
       }
     }

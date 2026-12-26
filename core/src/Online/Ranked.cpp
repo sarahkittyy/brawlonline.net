@@ -470,7 +470,7 @@ void OnSessionStart(const Match& match)
         local_port = p.is_local == match.is_host ? 0 : 1;
     }
     GameSetup::Begin(local_port, match.starters, match.stages, mk_clause, ics_clause,
-                     match.mk_ics_strikes);
+                     match.mk_ics_strikes, match.bans);
     // Ranked's in-game ports: the host 0, the joiner 1.
     // (Blind: the opponent's name is "????" in the steps' lines: "Opponent: ???? - Press START".)
     std::array<std::string, GameSetup::MAX_PORTS> names;

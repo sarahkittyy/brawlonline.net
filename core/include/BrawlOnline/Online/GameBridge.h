@@ -70,6 +70,9 @@ constexpr u32 SESSION_LEFT_WITH_STOCKS = 0x277;
 //   ppom.h Special.ledgeGrabLimit), written by Dolphin with the rules: the gameplay session reads
 //   it from the match's own state at a time-out, so a replay or a spectator decides the same.
 constexpr u32 SESSION_LEDGE_GRAB_LIMIT = 0x2E9;
+// - SESSION_NO_MAX_AURA: u8, 1 = Lucario's 999% taunt is off (MatchInfo::no_max_aura; ppom.h
+//   Special.noMaxAura), written by Dolphin with the rules and read by the game (final_smash.cpp).
+constexpr u32 SESSION_NO_MAX_AURA = 0x2EA;
 constexpr u32 SESSION_QUIT_BY = 0x21D;
 constexpr u32 SESSION_QUIT_RUNBACK = 0x21E;
 // A game played again after a desync (Gprb::Session::Restore; docs/game-code.md, desync

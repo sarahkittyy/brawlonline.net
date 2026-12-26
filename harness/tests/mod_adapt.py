@@ -122,6 +122,11 @@ def ranked_counterpicks() -> list[int]:
     return [k for k in stages if k not in ranked_starters()]
 
 
+def ranked_bans() -> int:
+    """The winner's bans in this build's Ranked (its entry's `bans`; none: two)."""
+    return int(_game().get("rulesets", {}).get("ranked", {}).get("bans", 2)) if active() else 2
+
+
 def _install_ruleset_game():
     """The tests publish rulesets for their rooms (POST /v1/rulesets). A ruleset says which build
     its stage ids are of and a room plays its own build's only (Ruleset.game): on a mod the tests'

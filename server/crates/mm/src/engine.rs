@@ -136,6 +136,7 @@ use common::proto::{
     Player, Rank, GET_TICKET_RESP,
 };
 use common::ratelimit::{RateLimiter, Window};
+use common::rules::{all_know, NO_MAX_AURA_RELEASE, RANKED_BANS_RELEASE};
 use common::rooms::{
     decode_room_search_code, HelloResp, MmStatus, QueueCounts, QueueMatch, QueueMatchPlayer, QueuePlayer,
     QueueSearcher, RoomError, RoomRequest,
@@ -1159,6 +1160,7 @@ fn room_game_defaults(games: &Games, rulesets: &Rulesets) -> HashMap<String, cra
                 mk_stage_clause: games.rules(g, Mode::Ranked, rulesets).rules.mk_stage_clause,
                 ics_fd_clause: games.rules(g, Mode::Ranked, rulesets).rules.ics_fd_clause,
                 ledge_grab_limit: games.rules(g, Mode::Ranked, rulesets).rules.ledge_grab_limit,
+                no_max_aura: g.no_max_aura,
             };
             (g.id.clone(), d)
         })
@@ -3688,6 +3690,9 @@ impl Engine {
         let releases = || entrants.iter().map(|(_, _, w)| parse_version(&w.client.app_version));
         let played = rules.rules.for_releases(releases());
         let mk_ics_strikes = played.mk_ics_strikes(releases()).then_some(true);
+        let bans = rules.bans.filter(|_| all_know(RANKED_BANS_RELEASE, releases()));
+        let no_max_aura =
+            (self.cfg.games.get(&game).no_max_aura && all_know(NO_MAX_AURA_RELEASE, releases())).then_some(true);
         // (held to what the build's stages can do with hazards: common::rooms::Layout::hazards)
         let hazard_kind = common::rooms::hazards_of(self.cfg.games.get(&game).layout.as_ref());
         let mut played_here = common::rooms::hazards_for(hazard_kind, &played);
@@ -3801,6 +3806,8 @@ impl Engine {
                 // (Sarah's board, 2026-10-29), not Slippi's game 1 random then the loser's pick.
                 anyone_picks: (mode == Mode::Direct).then_some(true),
                 mk_ics_strikes,
+                bans,
+                no_max_aura,
                 splits: splits.clone(),
                 ..Default::default()
             };
@@ -8279,12 +8286,86 @@ mod tests {
         }
     }
 
-    /// Bug report #1049: Brawl Minus's Ranked and 2v2 keep Pokémon Stadium 2 from transforming, only when every
-    /// player's game code does; its Direct transforms.
+    /// Brawl Minus (2026-12-25): Ranked's three bans and Lucario's 999% taunt off, in every mode and in rooms, only
+    /// when every player's build knows them: each game works both out itself.
+    #[test]
+    fn minus_bans_three_and_stops_max_aura_when_every_build_can() {
+        const MINUS: &str = "Minusery:79c664131758faa3c12f093162b6d4dd";
+        let (three, yes) = (json!(3), json!(true));
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        let cases = [
+            (0, "0.2.76", "0.2.76", MINUS, Some(&three), Some(&yes)),
+            (0, "0.2.76", "0.2.75", MINUS, None, None),
+            (0, "0.2.75", "0.2.76", MINUS, None, None),
+            (0, "0.1.0", "0.2.76", MINUS, Some(&three), Some(&yes)),
+            (1, "0.2.76", "0.2.76", MINUS, None, Some(&yes)),
+            (2, "0.2.76", "0.2.76", MINUS, None, Some(&yes)),
+            (2, "0.2.76", "0.2.75", MINUS, None, None),
+            (0, "0.2.76", "0.2.76", COBALT, None, None),
+        ];
+        for (n, (mode, one, two, game, bans, off)) in cases.into_iter().enumerate() {
+            let base = 10 * (n as ConnId + 1);
+            h.now += Duration::from_secs(3600);
+            for (c, u, other, version) in [(1, &u[0], &u[1], one), (2, &u[1], &u[0], two)] {
+                h.connect(base + c, 41000 + c as u16);
+                let code = if mode == 2 { other.connect_code.as_deref().unwrap() } else { "" };
+                let mut v = h.ticket_json(u, code, mode);
+                v["appVersion"] = json!(version);
+                v["netcode"] = json!(2);
+                v["game"] = json!(game);
+                let out = h.raw(base + c, v.to_string().as_bytes());
+                if c == 2 {
+                    for c in [1, 2] {
+                        let resp = sent(&out, base + c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                        assert_eq!((resp.get("bans"), resp.get("noMaxAura")), (bans, off), "{mode} {one} {two} {game}");
+                    }
+                }
+            }
+        }
+
+        // A room's game: the taunt whatever its ruleset; its bans are its ruleset's.
+        for (two, off) in [("0.2.76", Some(&yes)), ("0.2.75", None)] {
+            let mut h = Harness::new(default_rules());
+            let u = h.users(2);
+            for (c, u, version) in [(1, &u[0], "0.2.76"), (2, &u[1], two)] {
+                h.connect(c, c as u16);
+                let v = json!({
+                    "type": "hello",
+                    "user": {"uid": u.uid.to_string(), "playKey": h.secret.derive(u.uid, u.play_key_version)},
+                    "appVersion": version, "netcode": 2, "game": MINUS,
+                });
+                h.raw(c, v.to_string().as_bytes());
+            }
+            let out = h.room(1, json!({"type": "room-create"}));
+            let code = state_of(&out, 1)["code"].as_str().unwrap().to_string();
+            h.room(2, json!({"type": "room-join", "code": code}));
+            h.room(1, json!({"type": "room-ready", "ready": true}));
+            h.room(2, json!({"type": "room-ready", "ready": true}));
+            h.connect(11, 41011);
+            h.connect(12, 41012);
+            h.ticket_of(11, &u[0], &code, 3, MINUS);
+            let out = h.ticket_of(12, &u[1], &code, 3, MINUS);
+            for c in [11, 12] {
+                let resp = sent(&out, c).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
+                assert_eq!((resp.get("bans"), resp.get("noMaxAura")), (None, off), "room {two}");
+                assert_eq!(resp["rules"]["ledgeGrabLimit"], 40);
+            }
+        }
+    }
+
+    /// Bug report #1049: a Ranked and 2v2 list with a frozen Pokémon Stadium 2 (Brawl Minus's until 2026-12-25) keeps
+    /// it from transforming, only when every player's game code does; its Direct transforms.
     #[test]
     fn minus_ranked_and_2v2_freeze_stadium_2_when_every_build_can() {
         const MINUS: &str = "Minusery:79c664131758faa3c12f093162b6d4dd";
-        let mut h = Harness::new(default_rules());
+        let mut table: Value = serde_json::from_str(crate::games::DEFAULT_GAMES).unwrap();
+        let minus = table["games"].as_array_mut().unwrap().iter_mut().find(|g| g["id"] == "minus-5.1.5").unwrap();
+        for mode in ["ranked", "twos"] {
+            minus["rulesets"][mode]["rules"]["hazardStages"] = json!([0x14]);
+        }
+        let games = Games::parse(&table.to_string()).unwrap();
+        let mut h = Harness::new(EngineConfig { games: games.clone(), ..default_rules() });
         let u = h.users(2);
         let frozen = json!([0x14]);
         let cases = [
@@ -8317,7 +8398,7 @@ mod tests {
 
         // 2v2 the same: all four players' game code.
         for (last, want) in [("0.2.75", Some(&frozen)), ("0.2.74", None)] {
-            let mut h = Harness::new(EngineConfig::default());
+            let mut h = Harness::new(EngineConfig { games: games.clone(), ..Default::default() });
             let us = h.users(4);
             let mut out = Vec::new();
             for (c, (u, version)) in (1..).zip(us.iter().zip(["0.2.75", "0.2.75", "0.2.75", last])) {

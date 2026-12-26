@@ -57,6 +57,10 @@ pub struct ModeRules {
     /// counterpick list for the games after.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub starters: Vec<u16>,
+    /// Ranked: the winner's bans in games 2+, 0-3 (none: two, every client's own number). Sent to a match only
+    /// when every player's build knows it (`common::rules::RANKED_BANS_RELEASE`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bans: Option<u8>,
     /// Item bitfield sent as `items` (Slippi's field; 0 = items off).
     #[serde(default)]
     pub items: u32,
@@ -113,6 +117,14 @@ impl Rulesets {
                 rules.starters.is_empty() || rules.starters.len() == 5,
                 "{name}: Ranked strikes 1-2-1, so it needs 5 starters"
             );
+            if let Some(bans) = rules.bans {
+                // (the loser needs a stage after the bans and Dave's rule)
+                anyhow::ensure!(
+                    name == "ranked" && bans <= common::rules::MAX_BANS && rules.stages.len() >= bans as usize + 2,
+                    "{name}: {bans} bans over {} stages",
+                    rules.stages.len()
+                );
+            }
             rules.rules.validate().map_err(|e| anyhow::anyhow!("{name}: {e}"))?;
         }
         Ok(())
