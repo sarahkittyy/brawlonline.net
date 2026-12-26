@@ -19,6 +19,7 @@ import {
   sessionsOf,
   viewerOf,
   winsByPlayer,
+  withoutShortGames,
 } from "./match_sets";
 
 const ME = { uid: "me", code: "ME#1" };
@@ -378,5 +379,49 @@ describe("localGamesFilters", () => {
       { type: "player", connectCode: "A#1" },
     ]);
     expect(localGamesFilters(["m1"], ["A#1"], true).map((f) => f.type)).toEqual(["session", "player", "textSearch"]);
+  });
+});
+
+describe("withoutShortGames", () => {
+  const T = "2026-12-17T22:00:00Z";
+  const lasting = (g: FileResult, lastFrame: number | undefined): FileResult => ({
+    ...g,
+    game: { ...g.game, lastFrame },
+  });
+  /** 30 seconds, in a replay's frames (its first is -123). */
+  const HALF_MINUTE = 1800 - 123;
+  const quit = lasting(game("m1", 1, null, T), HALF_MINUTE - 1);
+  const setOf = (games: FileResult[], players?: Partial<MatchHistoryItem["players"][number]>[]) =>
+    mergeSets({
+      rows: players ? [{ ...server("m1", T), players: players as MatchHistoryItem["players"] }] : [],
+      games: players ? gamesByMatch(games) : new Map(),
+      endings: { m1: games.map((g) => ({ path: g.fullPath, ending: "quit" as const })) },
+      localOnly: players ? [] : games,
+      complete: true,
+    });
+  const shown = (sets: ReturnType<typeof setOf>, keep = (_: FileResult) => false) =>
+    withoutShortGames(sets, keep).map((s) => s.games.map((g) => g.game.gameNumber));
+
+  it("leaves out the games under 30 seconds nobody won, and a set of nothing else", () => {
+    const won = lasting(game("m1", 2, true, T), 600);
+    const longQuit = lasting(game("m1", 3, null, T), HALF_MINUTE);
+    const unknown = lasting(game("m1", 4, null, T), undefined);
+    const sets = setOf([quit, won, longQuit, unknown]);
+    expect(shown(sets)).toEqual([[2, 3, 4]]);
+    // The score's note counts the games shown.
+    expect(withoutShortGames(sets, () => false)[0].replays).toHaveLength(3);
+    expect(shown(setOf([quit]))).toEqual([]);
+    expect(shown(setOf([quit]), (g) => g === quit)).toEqual([[1]]);
+  });
+
+  it("keeps a server's set with a result, and one with no games here", () => {
+    const players = (mine: object) => [
+      { uid: "me", wins: 0, ...mine },
+      { uid: "bob", wins: 0 },
+    ];
+    expect(shown(setOf([quit], players({})))).toEqual([]);
+    expect(shown(setOf([quit], players({ wins: 1 })))).toEqual([[1]]);
+    expect(shown(setOf([quit], players({ ratingChange: 12 })))).toEqual([[1]]);
+    expect(shown(setOf([], players({})))).toEqual([[]]);
   });
 });
