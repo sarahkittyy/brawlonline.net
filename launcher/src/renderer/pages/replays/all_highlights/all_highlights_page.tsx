@@ -82,15 +82,16 @@ const hasPlayer = (game: ReplayHighlights, who: Who) => game.players.some(who);
 
 /**
  * A player the row shows is `who`: a highlight's attacker and victim (in teams, with their
- * teammates), an L+R+Z clip's player; not the others in the game (a free-for-all's third player).
- * (A manual clip's row shows every player: hasPlayer.)
+ * teammates), not the others in the game (a free-for-all's third player); anyone in the game of a
+ * hotkey clip or a manual clip, whose rows show every player (bug report #1065: a hotkey clip was
+ * found by the player who made it only, so never by their opponent).
  */
 const rowHasPlayer = (e: HighlightEntry, who: Who) => {
   const { row, game } = e;
-  if (row.kind === "manual") {
+  if (row.kind !== "highlight") {
     return hasPlayer(game, who);
   }
-  const ports = row.kind === "highlight" ? [row.attackerPort, row.victimPort] : [row.port];
+  const ports = [row.attackerPort, row.victimPort];
   return game.players.some((p) => ports.some((port) => sameSide(game, port, p.port)) && who(p));
 };
 

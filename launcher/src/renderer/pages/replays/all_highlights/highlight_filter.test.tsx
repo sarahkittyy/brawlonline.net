@@ -26,7 +26,18 @@ const { replayService, settings } = vi.hoisted(() => ({
 const services = vi.hoisted(() => ({ dolphinService: {} }));
 vi.mock("@/services", () => ({ useServices: () => ({ ...services, replayService }) }));
 vi.mock("@/lib/hooks/use_settings", () => ({ useSetting: (key: string) => [settings[key]] }));
-vi.mock("@/components/player_search/replay_player_search", () => ({ ReplayPlayerSearch: () => null }));
+vi.mock("@/components/player_search/replay_player_search", () => ({
+  ReplayPlayerSearch: (p: {
+    text: string;
+    onTextChange: (text: string) => void;
+    onChange: (tagged: unknown[]) => void;
+  }) => (
+    <>
+      <input data-testid="search" value={p.text} onChange={(e) => p.onTextChange(e.target.value)} />
+      <button data-testid="tag-bob" onClick={() => p.onChange([{ connectCode: "BOB#2" }])} />
+    </>
+  ),
+}));
 vi.mock("@/pages/match_history/list_view", () => ({ useShowInReplays: () => async () => undefined }));
 vi.mock("@/pages/skins/fighter", () => ({ FighterPicker: () => null, fighterName: () => "" }));
 vi.mock("@/pages/replays/replay_file_stats/highlights/highlight_list", () => ({
@@ -89,6 +100,36 @@ beforeEach(() => {
 
 const rows = (page: ReturnType<typeof render>) =>
   Array.from(page.container.querySelectorAll("li")).map((li) => li.textContent);
+
+describe("the Highlights tab's player search", () => {
+  // Ann (this machine's player) against Bob, with Cat in it too: a highlight of Ann's on Bob, and a hotkey clip.
+  beforeEach(() => {
+    const played = game("a", [100], 700);
+    played.highlights.players = ["Ann", "Bob", "Cat"].map((displayName, i) => ({
+      port: i + 1,
+      displayName,
+      connectCode: `${displayName.toUpperCase()}#${i + 1}`,
+    })) as ReplayHighlights["players"];
+    replayService.getAllHighlights.mockResolvedValue({ games: [played], pending: 0, total: 1 });
+  });
+
+  it("finds a hotkey clip by anyone in its game, a highlight by the two in it (bug report #1065)", async () => {
+    const page = render(<AllHighlightsPage />);
+    const both = ["a highlight 100", "a clip 700"];
+    await waitFor(() => expect(rows(page)).toEqual(both));
+    const search = (value: string) => {
+      fireEvent.change(page.getByTestId("search"), { target: { value } });
+      return rows(page);
+    };
+    expect(search("ann")).toEqual(both);
+    expect(search("bob")).toEqual(both);
+    expect(search("cat")).toEqual(["a clip 700"]);
+    expect(search("dan")).toEqual([]);
+    search("");
+    fireEvent.click(page.getByTestId("tag-bob"));
+    expect(rows(page)).toEqual(both);
+  });
+});
 
 describe("the Highlights tab's filter", () => {
   it("has the detector's highlights and reads no replay until it is used", async () => {
