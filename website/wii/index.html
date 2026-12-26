@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<!-- Not linked from the home page and kept out of search results until the Wii version is announced. -->
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080b">
+<title>Wii · Brawl Online</title>
+<link rel="canonical" href="https://brawlonline.net/wii/">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="preload" href="/assets/fonts/barlow-condensed-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/auth/auth.css">
+<link rel="stylesheet" href="/wii/wii.css">
+<script src="/wii/codes.js" defer></script>
+<script src="/wii/wii.js" defer></script>
+</head>
+<body class="app">
+<div class="backdrop" aria-hidden="true"></div>
+<main class="wii">
+  <a class="app-mark" href="/"><span class="name">Brawl <span class="w2">Online</span></span> <span class="what">Wii</span></a>
+  <div class="cards">
+
+    <!-- Our files only: Project+'s own SD card comes from its site. The feed says if there is a release yet. The two
+         differ in how the app's "Less input lag" starts. -->
+    <section class="card">
+      <h1 class="app-title">Brawl Online with less lag</h1>
+      <p>Online play, with less input lag on SD.</p>
+      <ol>
+        <li>Put <a href="https://projectplusgame.com/download" rel="noopener">Project+ 3.2.1 for Wii</a> on your SD card.</li>
+        <li>Unzip the download onto the SD card.</li>
+        <li>Open Brawl Online in the Homebrew Channel and log in.</li>
+      </ol>
+      <div class="actions">
+        <a class="btn online" href="/downloads/BrawlOnline-Wii.zip" download>Download</a>
+        <span class="note version"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="app-title">Brawl Online</h2>
+      <p>Online play, with Project+'s own input lag.</p>
+      <ol>
+        <li>Put <a href="https://projectplusgame.com/download" rel="noopener">Project+ 3.2.1 for Wii</a> on your SD card.</li>
+        <li>Unzip the download onto the SD card.</li>
+        <li>Open Brawl Online in the Homebrew Channel and log in.</li>
+      </ol>
+      <div class="actions">
+        <a class="btn online" href="/downloads/BrawlOnline-Wii-Stock-Lag.zip" download>Download</a>
+        <span class="note version"></span>
+      </div>
+    </section>
+
+    <!-- The codes alone. The visitor's own file is changed here in the browser: it is Project+'s, not ours to host. -->
+    <section class="card">
+      <h2 class="app-title">Project+ with less lag</h2>
+      <p>Offline only, with less input lag.</p>
+      <ol>
+        <li>Put <a href="https://projectplusgame.com/download" rel="noopener">Project+ 3.2.1 for Wii</a> on your SD card.</li>
+        <li>Choose <code>RSBE01.GCT</code> from the card's <code>Project+</code> folder.</li>
+        <li>Replace it with the file you get back. Keep the old one to undo it.</li>
+      </ol>
+      <div class="actions">
+        <button class="btn" id="choose" type="button">Choose file</button>
+        <input id="file" type="file" accept=".gct,.GCT" hidden>
+        <span class="note" id="patched" role="status"></span>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+    </section>
+
+    <!-- Nothing of ours in it, so it is Project+'s own download. -->
+    <section class="card">
+      <h2 class="app-title">Project+</h2>
+      <p>Offline only, as Project+ made it.</p>
+      <div class="actions">
+        <a class="btn" href="https://projectplusgame.com/download" rel="noopener">Project+ site</a>
+      </div>
+    </section>
+  </div>
+  <p class="note credit">Wii port by Hero88go and Seimy</p>
+</main>
+</body>
+</html>

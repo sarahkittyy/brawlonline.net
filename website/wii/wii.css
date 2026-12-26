@@ -1,0 +1,69 @@
+/* /wii/: the four SD cards for a real Wii, two by two, one above the other on a phone. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: url("/assets/bg-poster.jpg") center / cover;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+.wii {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 32px 16px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 400px));
+  gap: 18px;
+}
+
+.cards .card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 28px 24px;
+}
+
+.cards p,
+.cards ol {
+  margin: 0;
+}
+
+.cards ol {
+  padding-left: 1.3em;
+}
+
+.cards li + li {
+  margin-top: 6px;
+}
+
+.cards li a {
+  color: var(--pm-hi);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+  margin-top: auto;
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .cards {
+    grid-template-columns: minmax(0, 400px);
+  }
+}
