@@ -27,7 +27,7 @@ import { useRef, useState } from "react";
 
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
-import { changeMusic, oddsForOrder, playing, plays } from "./music_store";
+import { changeMusic, oddsForOrder, playing, plays, songInPlaylist } from "./music_store";
 import { Mix, PlayButton } from "./parts";
 import { addToQueue, playTracks } from "./player";
 import { StagePlaylists } from "./playlist_menu";
@@ -82,6 +82,12 @@ export const StageView = ({ state, art, place, onBack, onSong }: Props) => {
   const { rows, one } = together(state, lists);
   const on = rows.filter(({ row }) => plays(row));
   const off = rows.filter(({ row }) => !plays(row));
+  const first = place.layouts[0].list;
+  const copy = {
+    name: layout === ALL || layout === first ? place.name : `${place.name} (${layoutName(layout, first)})`,
+    // (With One track too, all that are on: the others are still the stage's.)
+    songs: [...new Set(rows.filter(({ row }) => plays(row) || row.key === one).map(({ row }) => songInPlaylist(row)))],
+  };
   const changed = lists.some((l) => state.lists[l].changed);
 
   const [draft, setDraft] = useState<{ key: string; odds: number } | null>(null);
@@ -277,52 +283,55 @@ export const StageView = ({ state, art, place, onBack, onSong }: Props) => {
         )}
       </div>
       <div className={styles.actions}>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<PlayArrowIcon />}
-          onClick={() =>
-            playTracks(
-              tracksOf(
-                state.build,
-                rows.filter((s) => s.chance > 0).map((s) => s.row),
-              ),
-            )
-          }
-        >
-          {Messages.play()}
-        </Button>
-        <Button
-          size="small"
-          variant={one !== null ? "contained" : "outlined"}
-          aria-pressed={one !== null}
-          startIcon={<LooksOneOutlinedIcon />}
-          onClick={() => void changeMusic({ op: "one", lists, key: one === null ? rows[0]?.row.key ?? null : null })}
-        >
-          {Messages.oneTrack()}
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<BalanceIcon />}
-          onClick={() => void changeMusic({ op: "balance", lists })}
-        >
-          {Messages.balance()}
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<RestartAltIcon />}
-          disabled={!changed}
-          onClick={() => void changeMusic({ op: "reset", lists })}
-        >
-          {Messages.reset()}
-        </Button>
-        <span className={styles.grow} />
-        {state.custom && <StagePlaylists state={state} lists={lists} />}
-        <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
-          {Messages.add()}
-        </Button>
+        <div>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PlayArrowIcon />}
+            onClick={() =>
+              playTracks(
+                tracksOf(
+                  state.build,
+                  rows.filter((s) => s.chance > 0).map((s) => s.row),
+                ),
+              )
+            }
+          >
+            {Messages.play()}
+          </Button>
+          <Button
+            size="small"
+            variant={one !== null ? "contained" : "outlined"}
+            aria-pressed={one !== null}
+            startIcon={<LooksOneOutlinedIcon />}
+            onClick={() => void changeMusic({ op: "one", lists, key: one === null ? rows[0]?.row.key ?? null : null })}
+          >
+            {Messages.oneTrack()}
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<BalanceIcon />}
+            onClick={() => void changeMusic({ op: "balance", lists })}
+          >
+            {Messages.balance()}
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<RestartAltIcon />}
+            disabled={!changed}
+            onClick={() => void changeMusic({ op: "reset", lists })}
+          >
+            {Messages.reset()}
+          </Button>
+        </div>
+        <div>
+          {state.custom && <StagePlaylists state={state} lists={lists} copy={copy} />}
+          <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+            {Messages.add()}
+          </Button>
+        </div>
       </div>
       <div className={styles.bigMix}>
         <Mix

@@ -178,6 +178,9 @@ of its songs: a song that joins or leaves it does so on every stage that has it.
   playlist's page. They take no room on the card, and play on with the custom songs off.
 - **On stages**: from the playlist's page, from the bar over the ticked stages, and with **Playlists** on a stage's page
   (for the layout shown, or all).
+- **Copy to playlist**, in that menu on a stage's page, makes a playlist of the songs that are on for the layout shown (or
+  all), with the stage's name ("Battlefield", "Battlefield (Melee)", "Battlefield 2" when there is one), and opens it. The
+  stage itself stays as it is.
 - **Its songs play instead of the stage's**: every other song there, the build's and the player's, moves to Off, and One
   track ends. One of those can be switched on beside the playlist, and Add puts one more beside it. Two playlists on a
   stage play together. Taken off, the list is as it was before it: the switches and added songs from then are kept
@@ -201,7 +204,7 @@ played before it is installed. Archives are read by `ppo-mod-pack` (zip, rar,
 ### 2.8 Words
 
 Approved: One track, Balance, Loop, Last stock. New since: Music, "Only you hear it.", Undo, Just here, Everywhere, "Changes play from
-the next game start.", Playlists, New playlist, "Playlist 1", Waiting room, and the errors in `crates/music`. The rest are the launcher's own. Song
+the next game start.", Playlists, New playlist, "Playlist 1", Copy to playlist, Waiting room, and the errors in `crates/music`. The rest are the launcher's own. Song
 names are data.
 
 ## 3. Importing music
