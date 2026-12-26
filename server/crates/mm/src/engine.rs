@@ -6876,8 +6876,9 @@ mod tests {
         h.room(1, json!({"type": "room-back"}));
         let out = h.room(2, json!({"type": "room-back"}));
         assert_eq!(state_of(&out, 2)["status"], "waiting");
-        // The host's game closes: bob is the host, and the room stays.
-        let mut out = h.input(Input::Disconnected { conn: 1 });
+        // The host's game closes (it leaves the room first): bob is the host, and the room stays.
+        let mut out = h.room(1, json!({"type": "room-leave"}));
+        out.extend(h.input(Input::Disconnected { conn: 1 }));
         out.extend(h.room(2, json!({"type": "room-public", "public": false})));
         let s = state_of(&out, 2);
         assert_eq!((s["host"].as_u64(), s["public"].as_bool()), (Some(2), Some(false)));

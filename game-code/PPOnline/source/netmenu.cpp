@@ -690,12 +690,22 @@ namespace NetMenu {
     // Wi-Fi CSS after the boot was built on the null task: white, with no panels or background
     // (prod, 2026-10-10: every packaged build, where P+'s BootToCSS is the boot; the harness
     // boots through the title and the connect window). Later CSSes in the same run were whole.
+    //
+    // It goes to the bottom of the Network heap, as the menus' copies do (labels.cpp). After an
+    // offline match Brawl's HOME Menu archive (0xED2A0 bytes with its buffer) is at the top until
+    // the next fighters load, and the task went right under it and stayed there: 971,424 bytes in
+    // one block, too few for FitSheik00.pac (975,092). Zelda's change to Sheik then copied it to
+    // address 0 and the game froze (bug report #1084).
+    static const u32 WIFI_TASK_SIZE = 0x1058;
+
     void ensureWifiTask()
     {
         if (!(PPOM::g_block.debug.cfg & PPOM::CFG_WIFI_HOOKS)) return;
         if (*(void**)0x805A02A4 == 0) {
             typedef void* (*CreateFn)();
+            void* cover = Labels::coverTop(WIFI_TASK_SIZE);
             reinterpret_cast<CreateFn>(0x800C7410)();   // muWifiInterfaceTask::create
+            if (cover) free(cover);
         }
     }
 

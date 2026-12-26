@@ -9,6 +9,8 @@ its own copy, in whichever CSS slot (or costume's place) it has it.
 - test_room: the skin's portrait on the other player's panel, before and after they ready.
 - test_ranked_stage_select: its portrait on both players' cards.
 - test_twos: on the panels before the game and in it, on the two machines that have it and not on the others.
+- test_room_teams: TEAMS in the teams' costumes and in rainbow letters (bug report #1081): the skin and its pictures on its
+  player, the stock ones on the player's partner, in two games.
 - test_room_watcher: a member who sits out sees both players in it.
 
 The launcher's part is done by hand (Skin, set_up): a costume of the card's as the skin's file, and
@@ -17,6 +19,7 @@ Online/skins.json. Screenshots under run/artifacts/game-bridge/skins-shared/<tes
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -25,6 +28,7 @@ from typing import Any, Callable
 import pytest
 
 from ppharness import brawl as B
+from ppharness import flows as F
 from ppharness.backend import OnlineBackend
 from ppharness.instance import DolphinInstance
 
@@ -33,7 +37,7 @@ from test_online import _wait  # noqa: E402
 from test_online_game import ARTIFACTS, ROOT, Game, _boot, _both, _peer_shown, backend  # noqa: E402,F401
 from test_room_watch import watch_backend  # noqa: E402,F401
 from test_skin_online import FOX_KIND, SKIN_SOURCE, pick_slot  # noqa: E402
-from test_waiting_room import TAG_COSTUME_TAG, _search  # noqa: E402
+from test_waiting_room import TAG_COSTUME_PATH, TAG_COSTUME_TAG, _search  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "harness" / "tools"))
 import online_set  # noqa: E402
@@ -280,6 +284,98 @@ def test_twos(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], g
         g.shot("g1-match-skins")
         assert [i for i, m in enumerate(marked(g)) if m] == (sorted(ports[:2]) if k < 2 else []), (g.name, marked(g), ports)
     _play(gs, 1)
+
+
+@pytest.mark.parametrize("kind", ["colors", "rainbow"])
+def test_room_teams(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, kind: str) -> None:
+    """Bug report #1081 (doubles, TEAMS in the teams' costumes): "it'll show the ui for it. And for some reason it'll show
+    it for me and my partner [...] But it was just a default skin". A (red, in the skin) and C (red) against B (blue),
+    who has the skin on too: A and B see A in it with its pictures, everyone else in their own."""
+    from test_rooms_game import (PANEL_X, create_room, css_area, hand_to, pick, room_view, to_join_room, type_room_code,
+                                 until_view)
+    from test_skin_online import _pictures_bytes, own_skin_setup, skin_pics
+    test = f"skins-shared/teams-{kind}"
+    slot, base = 6, 2                    # both of the red team's colour
+    with open(patch_sd.TEMPLATE_SD, "rb") as f:
+        pac = fat32.Fat32(f).read_file("/Project+/pf/fighter/fox/FitFox08.pac")
+    with_ids = own_skin_setup(pac, FOX_KIND, "fox", "Fox", slot, base, _pictures_bytes())
+
+    def on(user_dir: Path) -> None:
+        with_ids(user_dir)
+        p = Path(user_dir) / "Online" / "skins.json"
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        doc["own"][0]["ids"] = SKIN
+        p.write_text(json.dumps(doc), encoding="utf-8")
+
+    n = kind[0]
+    a, b, c = gs = [_boot(dolphin, f"st{n}-{x}", backend, backend.create_user(f"st{n}{x}", f"ST{n}{x}".upper()), gpu_backend,
+                          test, "gameplay", before_launch=s) for x, s in zip("abc", [on, on, None])]
+    online_set.both(*[g.to_main_menu for g in gs])
+    online_set.both(*[g.to_online_page for g in gs])
+    short_rules(*gs)
+    code = create_room(a)
+    pick(a)
+    hand_to(a, PANEL_X[2], -10.0)
+    a.steps("tap A 8", "wait 30")
+    until_view(a, lambda v: v["slots"][2]["bits"] & ppom.SLOT_OPEN, "slot 3 open")
+    hand_to(a, -23.0, 10.5)              # back on Fox
+    for _ in range(1 if kind == "colors" else 2):
+        a.steps("tap R 8", "wait 30")
+    both = ppom.RF_TEAMS | ppom.RF_TEAM_COLORS
+    until_view(a, lambda v: v["flags"] & both == (both if kind == "colors" else ppom.RF_TEAMS), "TEAMS")
+    online_set.both(lambda: to_join_room(b), lambda: to_join_room(c))
+    pick(b, right=1)
+    pick(c, right=4)
+    for g in (b, c):
+        type_room_code(g, code)
+        until_view(g, lambda v: v["flags"] & ppom.RF_IN, "in the room")
+    until_view(a, lambda v: all(s["bits"] & ppom.SLOT_TAKEN for s in v["slots"][:3]), "three players")
+    hand_to(c, PANEL_X[2], -10.0)
+    c.steps("tap A 8", "wait 20")
+    until_view(a, lambda v: [s["team"] for s in v["slots"][:3]] == [0, 1, 0], "red, blue, red")
+
+    def costume() -> int:
+        return a.c.read_u32(css_area(a) + 0x1BC)
+
+    for _ in range(12):                  # (in the teams' costumes X goes through the red ones)
+        if costume() == slot:
+            break
+        a.steps("tap X 8", "wait 20")
+    assert costume() == slot, costume()
+
+    first = room_view(a)["game"]
+    for game in (first, first + 1):
+        for g in gs:
+            g.steps("tap START 8", "wait 10")
+        if game > first:                 # (the loser's pick: START is a random stage)
+            _wait(lambda: b.scene() == "scSelStage", 60, "B on the stage select")
+            b.steps("wait 60", "tap START 8")
+        running(gs)
+        for g in gs:
+            g.shot(f"g{game}-match")
+        for g in (a, b):
+            pics = skin_pics(g)
+            print(kind, game, g.name, "marked", marked(g), "ports", skins_of(g)["ports"], pics)
+            assert marked(g) == [True, False, False, False], (g.name, marked(g))
+            assert pics["state"] == [2, 0, 0, 0] and pics["portraits"] == game - first + 1, (g.name, pics)
+            # The fighter's file, not only its pictures: the last one P+'s tag loader made is the marker's.
+            path = g.c.read_mem(TAG_COSTUME_PATH, 0x80).split(b"\0")[0].decode("latin-1")
+            assert path.endswith(f"/fox/FitFox${ppom.own_skin_hex(slot)}.pac"), (g.name, path)
+        assert marked(c) == [False] * 4 and skin_pics(c)["portraits"] == 0, (marked(c), skin_pics(c))
+        with contextlib.suppress(Exception):    # (B walks off; the game may end first)
+            F.fight([F.Seat(b.c, 1, 0, "blue")], 60 * 60, mode="selfdestruct", seed=f"teams{game}",
+                    stop=lambda: online_set.gstatus(b.c)["phase"] != "running")
+        _wait(lambda: all(online_set.gstatus(g.c)["phase"] != "running" for g in gs), 240, "the game to end")
+        limit = min(online_set.gstatus(g.c)["current_frame"] for g in gs) - online_set.CONFIRM_MARGIN
+        rows = [{r[0]: r[1] for r in g.c.call("gprb_checksums", since=0)["rows"] if r[0] <= limit} for g in gs]
+        common = set(rows[0]) & set(rows[1]) & set(rows[2])
+        bad = [f for f in sorted(common) if not rows[0][f] == rows[1][f] == rows[2][f]]
+        assert common and not bad, (len(common), bad[:5])
+        if game == first:
+            _wait(lambda: all(g.scene() == CSS for g in gs), 180, "all back on the room's CSS")
+            until_view(a, lambda v: v["status"] == 0 and v["game"] == first + 1, "the room waiting", timeout=60)
+            for g in gs:
+                g.steps("wait 60")
 
 
 def test_room_watcher(dolphin: Callable[..., DolphinInstance], gpu_backend: str,

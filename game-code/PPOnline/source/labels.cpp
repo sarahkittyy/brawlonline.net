@@ -885,12 +885,16 @@ namespace Labels {
     static void* s_copies[48];
     static int s_numCopies = 0;
 
-    static void* allocLow(u32 size)
+    void* coverTop(u32 size)
     {
         gfMemoryPool* pool = (gfMemoryPool*)gfHeapManager::getHeap(Heaps::Network);
         u32 room = pool ? pool->getMaxFreeBlockSize() : 0;
-        void* spacer = NULL;
-        if (room > size + 0x200) spacer = gfHeapManager::alloc(Heaps::Network, (room - size - 0x100) & ~31u);
+        return room > size + 0x200 ? gfHeapManager::alloc(Heaps::Network, (room - size - 0x100) & ~31u) : NULL;
+    }
+
+    static void* allocLow(u32 size)
+    {
+        void* spacer = coverTop(size);
         void* m = gfHeapManager::alloc(Heaps::Network, size);
         if (spacer) free(spacer);
         return m ? m : gfHeapManager::alloc(Heaps::Network, size);

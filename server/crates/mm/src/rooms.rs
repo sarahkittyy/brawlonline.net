@@ -79,6 +79,8 @@ pub struct RoomsConfig {
     /// Rooms put back after a restart ([`RoomBook::restore`]) keep each member's slot this long for
     /// their game to join again.
     pub restore_grace: Duration,
+    /// The same for a member whose online connection dropped ([`RoomBook::hold`]).
+    pub drop_grace: Duration,
 }
 
 /// A mod's default ruleset's name: "<game> default" as P+'s "P+ default" ("Default" when that is
@@ -131,6 +133,7 @@ impl Default for RoomsConfig {
             casual: Vec::new(),
             games: HashMap::new(),
             restore_grace: Duration::from_secs(60),
+            drop_grace: Duration::from_secs(60),
         }
     }
 }
@@ -221,6 +224,14 @@ struct Member {
     /// room's next game does not wait for them ([`Room::playing`]).
     #[serde(skip)]
     watching: Option<Instant>,
+    /// Their online connection dropped and their slot is kept for them ([`RoomBook::hold`]): the
+    /// room's games start without them until they are back.
+    #[serde(skip)]
+    dropped: bool,
+    /// Their connection dropped during the room's game, so their `room-back` may be lost: the game
+    /// is over once the others are back ([`RoomBook::maybe_game_over`]).
+    #[serde(default)]
+    cut: bool,
     /// A 2v2 party: the member's 2v2 ticket (its connection) while it searches.
     #[serde(skip)]
     search: Option<ConnId>,
@@ -385,9 +396,11 @@ impl Room {
     }
     /// The slots of the members who play the next game.
     /// A member watching the room's game (a few seconds behind its players) is not waited for (the
-    /// user's, 2026-10-19: a game never blocks on them): the next game starts without them.
+    /// user's, 2026-10-19: a game never blocks on them): the next game starts without them. The same
+    /// for one whose connection dropped.
     fn playing(&self) -> Vec<usize> {
-        self.members().filter(|(_, m)| !self.sits_out(m) && m.watching.is_none()).map(|(i, _)| i).collect()
+        let plays = |m: &Member| !self.sits_out(m) && m.watching.is_none() && !m.dropped;
+        self.members().filter(|(_, m)| plays(m)).map(|(i, _)| i).collect()
     }
     /// From the players (the open slots while fewer than two play: what the room is for).
     fn mode(&self) -> RoomMode {
@@ -412,7 +425,7 @@ impl Room {
         if self.mode() != RoomMode::Teams {
             return false;
         }
-        let mut teams = self.members().filter(|(_, m)| !self.sits_out(m)).map(|(_, m)| m.team);
+        let mut teams = self.members().filter(|(_, m)| !self.sits_out(m) && !m.dropped).map(|(_, m)| m.team);
         let Some(first) = teams.next() else { return false };
         teams.all(|t| t == first)
     }
@@ -796,7 +809,16 @@ impl Room {
                 if players == 1 {
                     msg::ROOM_WAITING.to_string()
                 } else if playing.len() < 2 {
-                    msg::NEED_TWO_PLAYERS.into()
+                    let dropped: Vec<&str> = self
+                        .members()
+                        .filter(|(_, m)| m.dropped && !self.sits_out(m))
+                        .map(|(_, m)| m.info.display_name.as_str())
+                        .collect();
+                    if dropped.is_empty() {
+                        msg::NEED_TWO_PLAYERS.into()
+                    } else {
+                        msg::waiting_on(&dropped)
+                    }
                 } else if self.one_colour() {
                     msg::PICK_TEAMS.into()
                 } else {
@@ -956,9 +978,9 @@ pub struct RoomBook {
     create_limiter: RateLimiter<Uuid>,
     join_limiter: RateLimiter<Uuid>,
     request_limiter: RateLimiter<ConnId>,
-    /// Members of rooms put back after a restart whose game has not joined again yet: the stand-in
-    /// connection in their slot (no real connection has it) → the room's code and until when the
-    /// slot is kept ([`Self::restore`]).
+    /// Members whose slot is kept until their game joins again, after a restart ([`Self::restore`])
+    /// or after their connection dropped ([`Self::hold`]): the stand-in connection in their slot (no
+    /// real connection has it) → the room's code and until when the slot is kept.
     away: HashMap<ConnId, (String, Instant)>,
     /// The next stand-in connection: they count down from `ConnId::MAX` (real ones count up from 1).
     next_away: ConnId,
@@ -1148,7 +1170,12 @@ impl RoomBook {
     /// then older.
     pub fn public_rooms(&self, limit: usize) -> Vec<PublicRoom> {
         let mut list: Vec<(&Room, PublicRoom)> =
-            self.rooms.values().filter(|r| r.public).map(|r| (r, r.public_entry(&self.cfg.games))).collect();
+            // (Not one whose every player's connection dropped: nobody is there to play.)
+            self.rooms
+                .values()
+                .filter(|r| r.public && r.members().any(|(_, m)| !m.dropped))
+                .map(|r| (r, r.public_entry(&self.cfg.games)))
+                .collect();
         list.sort_by(|(ra, a), (rb, b)| {
             b.joinable
                 .cmp(&a.joinable)
@@ -1398,6 +1425,7 @@ impl RoomBook {
             .ok_or(msg::NO_ROOMS_LEFT)?;
         // (A 2v2 party has no game to watch.)
         let watch = !twos && self.wants_watch(conn);
+        self.give_up_holds(now, who.uid, out);
         if let Some(old) = self.member_of.get(&conn).cloned() {
             self.leave(now, &old, conn, None, true, out);
         }
@@ -1420,6 +1448,8 @@ impl RoomBook {
             sitting_out: false,
             watch,
             watching: None,
+            dropped: false,
+            cut: false,
             search: None,
             pair: None,
         });
@@ -1511,7 +1541,8 @@ impl RoomBook {
             self.broadcast(&code, out);
             return Ok(());
         }
-        // Back after mm restarted: their own slot, as it was (`restore`).
+        // Back after mm restarted or their connection dropped: their own slot, as it was
+        // (`restore`, `hold`).
         let back = room
             .members()
             .find(|(_, m)| m.info.uid == who.uid && self.away.contains_key(&m.conn))
@@ -1521,13 +1552,16 @@ impl RoomBook {
                 self.leave(now, &old, conn, None, true, out);
             }
             self.away.remove(&stand_in);
+            let before = self.pickers_now(&code);
             let Some(room) = self.rooms.get_mut(&code) else { return Err(msg::ROOM_NOT_FOUND) };
             let Some(m) = room.slots[slot].as_mut() else { return Err(msg::ROOM_NOT_FOUND) };
             m.conn = conn;
             m.info = who.clone();
-            tracing::info!(%code, player = %who.connect_code, slot = slot + 1, "back in the room after the restart");
+            let why = if std::mem::take(&mut m.dropped) { "the connection dropped" } else { "the restart" };
+            tracing::info!(%code, player = %who.connect_code, slot = slot + 1, "back in the room after {why}");
             self.changed.push((code.clone(), room.serial));
             self.member_of.insert(conn, code.clone());
+            self.settle_pickers(&code, before);
             self.broadcast(&code, out);
             return Ok(());
         }
@@ -1553,6 +1587,7 @@ impl RoomBook {
                 .ok_or(msg::ROOM_FULL)?,
         };
         let watch = !room.twos && self.wants_watch(conn);
+        self.give_up_holds(now, who.uid, out);
         if let Some(old) = self.member_of.get(&conn).cloned() {
             let alone_in_party = self.rooms.get(&old).is_some_and(|r| r.twos && r.player_count() == 1);
             self.leave(now, &old, conn, None, true, out);
@@ -1585,6 +1620,8 @@ impl RoomBook {
             sitting_out: false,
             watch,
             watching: None,
+            dropped: false,
+            cut: false,
             search: None,
             pair: None,
         });
@@ -1617,6 +1654,7 @@ impl RoomBook {
         out: &mut Vec<Output>,
     ) {
         self.member_of.remove(&conn);
+        self.away.remove(&conn);
         let before = self.pickers_now(code);
         if notify {
             send(
@@ -2195,6 +2233,7 @@ impl RoomBook {
                         }
                     }
                     m.in_game = false;
+                    m.cut = false;
                 }
                 // The games each slot won (bug report #196): every player's game saw the same
                 // games end, but one that left the session early saw fewer, so the lowest count.
@@ -2514,10 +2553,18 @@ impl RoomBook {
     }
 
     /// Back to waiting once nobody is still in the game. A game without a set that lasted
-    /// [`COUNT_GAME_AFTER`] counts as played with the room's published ruleset.
+    /// [`COUNT_GAME_AFTER`] counts as played with the room's published ruleset. A player whose
+    /// connection dropped during the game is not waited for once another player is back from it
+    /// (`Member::cut`).
     fn maybe_game_over(&mut self, now: Instant, code: &str, out: &mut Vec<Output>) {
         let Some(room) = self.rooms.get_mut(code) else { return };
-        if matches!(room.phase, Phase::InGame { .. }) && room.members().all(|(_, m)| !m.in_game) {
+        let one_back = room.members().any(|(_, m)| !m.in_game && !m.cut && room.played_game(m));
+        let over = room.members().all(|(_, m)| !m.in_game || (m.cut && one_back));
+        if matches!(room.phase, Phase::InGame { .. }) && over {
+            for m in room.slots.iter_mut().flatten() {
+                m.in_game = false;
+                m.cut = false;
+            }
             tracing::info!(%code, "room game over");
             if let (Phase::InGame { since, set: false, .. }, Some(ruleset)) = (&room.phase, &room.ruleset_code) {
                 if now.saturating_duration_since(*since) >= COUNT_GAME_AFTER {
@@ -2812,6 +2859,7 @@ impl RoomBook {
         for (i, slot) in room.slots.iter_mut().enumerate() {
             if let Some(m) = slot.as_mut().filter(|_| member_slots.contains(&i)) {
                 m.in_game = true;
+                m.cut = false;
                 m.ready = false;
             }
         }
@@ -2857,10 +2905,64 @@ impl RoomBook {
         }
     }
 
+    /// A member's online connection dropped (a game that leaves the room, or closes, says so with
+    /// `room-leave` first): their slot is kept for [`RoomsConfig::drop_grace`], since their game
+    /// connects and joins the room again by itself. Until then a short outage took them out at
+    /// once, and closed the room when they were alone in it (bug report #1102: a player whose
+    /// route to mm lost half the packets, while their games against others ran fine). `false`: not
+    /// kept, they leave (a 2v2 party; a set that is on, which waits for its players by itself).
+    fn hold(&mut self, now: Instant, code: &str, conn: ConnId, out: &mut Vec<Output>) -> bool {
+        let before = self.pickers_now(code);
+        let Some(room) = self.rooms.get_mut(code).filter(|r| !r.twos && !r.set_on()) else { return false };
+        let Some(slot) = room.slot_of(conn) else { return false };
+        let Some(m) = room.slots[slot].as_mut() else { return false };
+        let stand_in = self.next_away;
+        self.next_away -= 1;
+        m.conn = stand_in;
+        m.ready = false;
+        m.dropped = true;
+        m.cut |= m.in_game;
+        m.watching = None;
+        if std::mem::take(&mut m.watch) {
+            self.watch_stops.push(conn);
+        }
+        tracing::info!(%code, player = %m.info.connect_code, slot = slot + 1, "connection dropped: slot kept");
+        let starting = matches!(&room.phase, Phase::Starting { players, .. } if players.contains(&slot));
+        self.changed.push((code.to_string(), room.serial));
+        self.member_of.remove(&conn);
+        self.away.insert(stand_in, (code.to_string(), now + self.cfg.drop_grace));
+        if starting {
+            self.cancel_start(code, msg::PLAYER_LEFT, out);
+        }
+        self.maybe_game_over(now, code, out);
+        self.settle_pickers(code, before);
+        self.broadcast(code, out);
+        self.maybe_start(now, code, out);
+        true
+    }
+
+    /// A player whose connection dropped goes to another room: no slot is kept for them any more.
+    fn give_up_holds(&mut self, now: Instant, uid: Uuid, out: &mut Vec<Output>) {
+        let held: Vec<(ConnId, String)> = self
+            .away
+            .iter()
+            .filter(|(c, (code, _))| {
+                let room = self.rooms.get(code);
+                room.is_some_and(|r| r.members().any(|(_, m)| m.conn == **c && m.dropped && m.info.uid == uid))
+            })
+            .map(|(c, (code, _))| (*c, code.clone()))
+            .collect();
+        for (conn, code) in held {
+            self.leave(now, &code, conn, None, false, out);
+        }
+    }
+
     /// An online connection or a ticket connection went away.
     pub fn conn_gone(&mut self, now: Instant, conn: ConnId, out: &mut Vec<Output>) {
         if let Some(code) = self.member_of.get(&conn).cloned() {
-            self.leave(now, &code, conn, None, false, out);
+            if !self.hold(now, &code, conn, out) {
+                self.leave(now, &code, conn, None, false, out);
+            }
         }
         if let Some(code) = self.ticket_of.remove(&conn) {
             if let Some(Room { phase: Phase::Starting { tickets, .. }, .. }) = self.rooms.get_mut(&code) {
@@ -2872,13 +2974,13 @@ impl RoomBook {
     }
 
     /// Starts that waited too long fail; games that never reported their end are over; members
-    /// of a room put back after a restart who did not come back leave.
+    /// who did not come back after a restart or a dropped connection leave.
     pub fn tick(&mut self, now: Instant, out: &mut Vec<Output>) {
         let gone: Vec<(ConnId, String)> =
             self.away.iter().filter(|(_, (_, until))| now >= *until).map(|(c, (code, _))| (*c, code.clone())).collect();
         for (conn, code) in gone {
             self.away.remove(&conn);
-            tracing::info!(%code, "a member did not come back after the restart");
+            tracing::info!(%code, "a member did not come back in time");
             self.leave(now, &code, conn, None, false, out);
         }
         let mut late = Vec::new();
@@ -2934,6 +3036,7 @@ impl RoomBook {
                 tracing::info!(%code, "room game ran too long; back to waiting");
                 for m in room.slots.iter_mut().flatten() {
                     m.in_game = false;
+                    m.cut = false;
                 }
                 room.phase = Phase::Waiting;
                 room.deal_after_game();
@@ -3139,10 +3242,13 @@ mod tests {
         // The new host can change slots; the code stays.
         let out = t.req(2, RoomRequest::Slot { slot: 1, open: false });
         assert_eq!(last_state(&out, 3)["code"], code.as_str());
-        // A disconnect leaves silently.
+        // A disconnect tells the one who dropped nothing; the host's slot is kept for a while.
         let mut out = vec![];
         t.book.conn_gone(t.now, 2, &mut out);
         assert!(msgs(&out, 2).is_empty());
+        assert_eq!(last_state(&out, 3)["host"], 2);
+        let mut out = vec![];
+        t.book.tick(t.now + RoomsConfig::default().drop_grace, &mut out);
         assert_eq!(last_state(&out, 3)["host"], 3);
         t.req(3, RoomRequest::Leave);
         assert_eq!(t.book.room_count(), 0);
@@ -4141,6 +4247,108 @@ mod tests {
         assert_eq!(b.room_count(), 0);
     }
 
+    /// A player's connection to mm drops for a moment (bug report #1102: their route to mm lost
+    /// half the packets, their games against others ran fine): the slot and its wins stay theirs,
+    /// nobody else gets the slot, and a room they were alone in is still there.
+    #[test]
+    fn a_dropped_connection_keeps_the_slot_for_a_while() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        join(&mut t, 2, &code);
+        t.book.rooms.get_mut(&code).unwrap().slots[1].as_mut().unwrap().wins = 2;
+        ready_all(&mut t, &[2]);
+        let mut out = vec![];
+        t.book.conn_gone(t.now, 2, &mut out);
+        let s = last_state(&out, 1);
+        assert_eq!(s["slots"][1]["player"]["ready"], false);
+        assert_eq!(s["statusText"], msg::waiting_on(&["player2"]));
+        // They are not in the chat, and a stranger does not get the slot.
+        let serial = t.book.rooms[&code].serial;
+        assert_eq!(t.book.players(&code, serial), vec![(1, info(1).uid)]);
+        assert_eq!(msgs(&join(&mut t, 9, &code), 9)[0]["error"], msg::ROOM_FULL);
+        let (now, grace) = (t.now, RoomsConfig::default().drop_grace);
+        let s = last_state(&rejoin(&mut t.book, now, 12, 2, &code), 12);
+        assert_eq!((s["you"].as_u64(), s["slots"][1]["player"]["wins"].as_u64()), (Some(2), Some(2)), "{s}");
+        t.book.tick(now + grace, &mut vec![]);
+        assert_eq!(t.book.rooms[&code].player_count(), 2, "back: the slot is theirs for good");
+        // Both drop: the room is not listed, and is still there for whoever comes back.
+        t.book.conn_gone(now, 1, &mut vec![]);
+        assert_eq!(t.book.public_rooms(10).len(), 1);
+        t.book.conn_gone(now, 12, &mut vec![]);
+        assert!(t.book.public_rooms(10).is_empty());
+        assert_eq!(last_state(&rejoin(&mut t.book, now, 21, 1, &code), 21)["host"], 1);
+        // The other one goes to another room instead: their slot here is free at once.
+        let mut out = vec![];
+        let create = RoomRequest::Create { public: true, ruleset: None, remembered: false };
+        t.book.request(now, 22, &info(2), create, &mut out);
+        assert!(last_state(&out, 21)["slots"][1]["player"].is_null());
+        // Alone and gone for good: the room closes once the time is over.
+        t.book.conn_gone(now, 21, &mut vec![]);
+        t.book.tick(now + grace - Duration::from_secs(1), &mut vec![]);
+        assert!(t.book.rooms.contains_key(&code));
+        t.book.tick(now + grace, &mut vec![]);
+        assert!(!t.book.rooms.contains_key(&code));
+    }
+
+    /// The others play on without a player whose connection dropped, and a dropped player's
+    /// `room-back` that never arrived does not keep the room in the game.
+    #[test]
+    fn a_dropped_player_holds_up_nobody() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        t.req(1, RoomRequest::Slot { slot: 3, open: true });
+        join(&mut t, 2, &code);
+        join(&mut t, 3, &code);
+        ready_all(&mut t, &[1, 2]);
+        let mut out = vec![];
+        t.book.conn_gone(t.now, 3, &mut out);
+        assert!(msgs(&out, 1).iter().any(|m| m["type"] == "room-start"), "1 and 2 were ready");
+        // A player of the start itself drops: called off, as when they leave.
+        let mut out = vec![];
+        t.book.conn_gone(t.now, 2, &mut out);
+        assert!(msgs(&out, 1).iter().any(|m| m["error"] == msg::PLAYER_LEFT));
+        let now = t.now;
+        rejoin(&mut t.book, now, 12, 2, &code);
+        rejoin(&mut t.book, now, 13, 3, &code);
+        let mut out = vec![];
+        for (conn, n) in [(1, 1), (12, 2), (13, 3)] {
+            let ready = RoomRequest::Ready { ready: true, character: Some(n), costume: Some(0), skin: None, stocks: None, hp: None };
+            t.book.request(now, conn, &info(n), ready, &mut out);
+        }
+        for n in 1..=3u8 {
+            t.book.ticket(100 + n as ConnId, addr(n), None, String::new(), info(n).uid, &code).unwrap();
+        }
+        // 2 drops during the game and is back in it; 3 drops as it ends.
+        t.book.conn_gone(now, 12, &mut vec![]);
+        let s = last_state(&rejoin(&mut t.book, now, 22, 2, &code), 22);
+        assert_eq!((s["status"].as_str(), s["slots"][1]["player"]["inGame"].as_bool()), (Some("in-game"), Some(true)));
+        t.book.conn_gone(now, 13, &mut vec![]);
+        assert_eq!(t.book.public_rooms(10)[0].status, RoomStatus::InGame);
+        let mut out = vec![];
+        t.book.request(now, 1, &info(1), RoomRequest::Back { pickers: None, wins: None }, &mut out);
+        let s = last_state(&out, 1);
+        assert_eq!(s["status"], "waiting", "{s}");
+        assert!((0..3).all(|i| s["slots"][i]["player"]["inGame"] == false), "{s}");
+    }
+
+    /// A set waits for its players by itself, and a 2v2 party ends with a player: no slot is kept.
+    #[test]
+    fn a_dropped_player_of_a_set_leaves() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        join(&mut t, 2, &code);
+        let mut r =
+            Ruleset { name: "Weekly".into(), version: 3, best_of: 3, strikes: vec![1, 2, 1], ..Default::default() };
+        r.normalize();
+        t.book.apply_ruleset(&code, r, Some("BCDFGH".into()), &mut vec![]).unwrap();
+        play(&mut t, &code, 101);
+        let mut out = vec![];
+        t.book.conn_gone(t.now, 2, &mut out);
+        let s = last_state(&out, 1);
+        assert!(s["slots"][1]["player"].is_null(), "{s}");
+        assert_eq!(s["set"]["waitingFor"], "player2", "{s}");
+    }
+
     /// A room's set and rules come back with it; a start under way does not (its tickets went with
     /// the old mm): everyone readies again.
     #[test]
@@ -4899,8 +5107,8 @@ mod tests {
         assert_eq!(s["slots"][0]["player"]["ready"], false);
         assert_eq!(s["slots"][0]["player"]["inGame"], true);
         assert_eq!(t.book.public_rooms(10)[0].status, RoomStatus::InGame);
-        // Player 3 drops during the game: the slot is open and empty, a newcomer waits.
-        t.book.conn_gone(t.now, 3, &mut vec![]);
+        // Player 3 leaves during the game: the slot is open and empty, a newcomer waits.
+        t.req(3, RoomRequest::Leave);
         let out = join(&mut t, 4, &code);
         assert_eq!(last_state(&out, 4)["statusText"], msg::WAITING_FOR_GAME);
         assert!(t.book.public_rooms(10)[0].joinable || t.book.public_rooms(10)[0].players == 3);

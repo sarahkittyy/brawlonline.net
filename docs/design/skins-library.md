@@ -56,6 +56,8 @@ commit that made this branch client-side is one removal, so reverting it brings 
     and file words decide which is which, with vBrawl/Brawl versions last.
   - Matches pictures to costumes by name. When there is only one costume, the only picture of
     each kind goes with it.
+  - Some packs count their pictures from 1 instead of using the costumes' numbers (costumes 00, 01, 03
+    with pictures 1 to 3). Where there are as many as costumes, they go to the costumes in order.
   - Limits: 64 MB for a picked file or a download, 32 MB unpacked for one entry, 2048² for a
     picture.
   - .rar and .7z are read too (§10.2).
@@ -620,6 +622,12 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
   the match the plugin lends the player's own port a record named with a reserved marker: `U+E001,
   U+E000|S` for CSS slot S (`FitFox$E001E014.pac`). The launcher puts that file on Play's card
   (`online/play_files.rs`), within the free space of the card as made larger (§7.1) less 8 MB.
+- **In the teams' costumes** (a room's TEAMS, P+'s plain team battle) P+'s Tag Based Costumes do nothing while their
+  Code Menu line is at its default, as it is online, so until 2026-12-26 a skin there had its pictures and the stock
+  costume (bug report #1081). The line can't be set, as Dolphin compares it between the machines. In a match with a skin
+  the plugin gives `gmSelCharData+0x33` (the team battle kind the loader looks at) the value 0 while the game asks for a
+  fighter's files (`online_match.cpp hkFighterFiles`), and lends no tag records but the skins'. A skin whose stock slot
+  the team colour replaces with another costume shows neither its pictures nor itself, the player's own too.
 - **The waiting room** is this machine's alone, so its fighter keeps the extra slot itself (`training_room.cpp
   fillPlayer`), not the lock-in's stock one.
 - **From game 2 on** the game loads the last match's P2 into slot 1 as the CSS is left, in the stock costume. The match
@@ -641,9 +649,11 @@ costume every machine has, and a skin shown online has the stock skeleton (§10.
     of it is in a match's saved state. `picsBase` is 0 when that memory is not free.
   - Brawl's HUD sets both pictures through MuObject `0x800B7224(obj, material, name, ResFile*)`: the
     portrait `InfFace.<n>`, P+'s stock icons (`0x80570D38`) `InfStc.<n>`. The plugin hooks it. The
-    portrait's ResFile is part of the port's IfPlayer part (`+0x294`; the port at `+0x24`, the five
-    stock icon objects at `+0x8C..+0x9C`, the portrait's at `+0xB8`), which gives the port. Stock
-    pictures for a role the file lacks.
+    portrait's ResFile is part of the port's IfPlayer (`+0x294`; the five stock icon objects at
+    `+0x8C..+0x9C`, the portrait's at `+0xB8`), and that IfPlayer's place in `g_IfMngr`'s list (`+0x4C`)
+    gives the port. Stock pictures for a role the file lacks. Until 2026-12-26 the port was read at the
+    IfPlayer's `+0x24`, which is the team in a team battle: a red player's skin had its pictures on
+    every red player (bug report #1081).
   - The portrait is known by that ResFile and object, not by the name: the name is the one in the file, and
     Project+ 3.2.1's files have others than `InfFace.<n>` for costumes of 20 fighters (Roy's `Roy_Standard_1_BP`, all of
     Pikachu's). Until 2026-12-24 the plugin went by the name, so a skin that stands for one of those costumes had the stock

@@ -215,11 +215,16 @@ fn picture_kind(path: &str) -> Option<PictureKind> {
     })
 }
 
+/// A name of the game's own textures (`InfStc.061`).
+fn is_game_name(name: &[String]) -> bool {
+    name.first().is_some_and(|t| matches!(t.as_str(), "menselchrfaceb" | "infstc" | "infface"))
+}
+
 /// The costume number a picture's name gives: its number word (`Fox_06_CSP` -> 6), or for the
 /// game's texture names (`InfStc.061`) the slot that number stands for (CharNo*10 + slot + 1, or
 /// the CharNo*50 + slot + 1 of P+'s longer lists).
 fn picture_number(name: &[String], fighter: &Fighter) -> Option<u32> {
-    let game = name.first().is_some_and(|t| matches!(t.as_str(), "menselchrfaceb" | "infstc" | "infface"));
+    let game = is_game_name(name);
     // ("00s_STC": the stock icon of 00.)
     let number = |t: &str| t.len() <= 4 && t.chars().all(|c| c.is_ascii_digit());
     let n: u32 = name.iter().map(|t| t.strip_suffix('s').unwrap_or(t)).find(|t| number(t))?.parse().ok()?;
@@ -251,6 +256,23 @@ fn picture_matches(name: &[String], fighter: &Fighter, variant: &str) -> bool {
     // with Gold (the caller takes the longest variant that matches: Metal64 over Metal).
     let joined: String = name.iter().take_while(|t| !is_kind_word(t)).map(String::as_str).collect();
     joined.starts_with(&want) || joined.ends_with(&want) || name.contains(&want)
+}
+
+/// The costumes by number, when a pack counts its pictures of one kind from 1 instead of naming them by costume:
+/// costumes 00, 01, 03 and 04 with pictures 1 to 4 (the default's is 1). Only when there are exactly as many as
+/// costumes, all of one fighter; otherwise a picture's number is its costume's.
+fn counted_from_one(found: &[Found], names: &[Vec<String>]) -> Option<Vec<usize>> {
+    let fighter = found.first()?.fighter;
+    let mut costumes: Vec<(u32, usize)> = found
+        .iter()
+        .enumerate()
+        .map(|(i, f)| Some((f.variant.trim().parse().ok().filter(|_| std::ptr::eq(f.fighter, fighter))?, i)))
+        .collect::<Option<_>>()?;
+    costumes.sort_unstable();
+    let numbers: std::collections::BTreeSet<u32> = names.iter().filter_map(|n| picture_number(n, fighter)).collect();
+    let from_one = |n: &mut dyn Iterator<Item = u32>| n.eq(1..=found.len() as u32);
+    let counted = from_one(&mut numbers.iter().copied()) && !from_one(&mut costumes.iter().map(|c| c.0));
+    (counted && !names.iter().any(|n| is_game_name(n))).then(|| costumes.into_iter().map(|c| c.1).collect())
 }
 
 /// Whether a picture's name has part of the variant's (`0Xcat_CSP` for `0X [CatShine]`, `0Xstars_STC`
@@ -388,14 +410,23 @@ pub fn find_skins(files: Vec<ArchiveFile>) -> Vec<Found> {
         });
     }
     let single = found.len() == 1;
+    let name_of = |file: &ArchiveFile| tokens(base_name(&file.path).trim_end_matches(".png"));
+    let counted = [PictureKind::Csp, PictureKind::Stock, PictureKind::Portrait].map(|kind| {
+        let names: Vec<_> = pictures.iter().filter(|p| p.0 == kind).map(|p| name_of(&p.1)).collect();
+        (kind, counted_from_one(&found, &names))
+    });
     for (kind, file) in pictures {
-        let name = tokens(base_name(&file.path).trim_end_matches(".png"));
-        let pick = found
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| picture_matches(&name, f.fighter, &f.variant))
-            .max_by_key(|(_, f)| f.variant.len())
-            .map(|(i, _)| i)
+        let name = name_of(&file);
+        let by_name = || {
+            let matching = found.iter().enumerate().filter(|(_, f)| picture_matches(&name, f.fighter, &f.variant));
+            matching.max_by_key(|(_, f)| f.variant.len()).map(|(i, _)| i)
+        };
+        let order = counted.iter().find(|c| c.0 == kind).and_then(|c| c.1.as_ref());
+        let pick = match order {
+            Some(order) => picture_number(&name, found[0].fighter).map(|n| order[n as usize - 1]),
+            None => by_name(),
+        };
+        let pick = pick
             .or(if single { Some(0) } else { None })
             .or_else(|| {
                 let mut hinted = found.iter().enumerate().filter(|(_, f)| picture_hints(&name, f.fighter, &f.variant));
@@ -547,6 +578,25 @@ mod tests {
         assert_eq!(picture_kind("Cosmetics/BP/Metal.png"), Some(PictureKind::Portrait));
         assert_eq!(picture_kind("CSPs, BPs, and Stocks/Fox.png"), None);
         assert_eq!(picture_kind("Textures/FitFoxBody.png"), None);
+    }
+
+    /// Which picture (by its width) each costume of `costumes` gets of `pictures`, in the order given.
+    fn widths(costumes: &[&str], pictures: &[(&str, u32)]) -> Vec<Option<u32>> {
+        let mut files: Vec<_> = costumes.iter().map(|c| file(&format!("FitKoopa{c}.pac"), vec![1])).collect();
+        files.extend(pictures.iter().map(|(name, w)| file(&format!("CSPs/{name}.png"), png(*w, 160))));
+        find_skins(files).iter().map(|f| f.csp.as_ref().map(|i| i.width)).collect()
+    }
+
+    #[test]
+    fn pictures_counted_from_one_go_to_the_costumes_in_order() {
+        // Bug report #1085, GameBanana mod 619355: the default had none, and 01 the default's.
+        let koopa = [("Koopa_1_CSP", 1), ("Koopa_2_CSP", 2), ("Koopa_3_CSP", 3), ("Koopa_4_CSP", 4), ("Koopa_5_CSP", 5)];
+        assert_eq!(widths(&["00", "01", "03", "04", "05"], &koopa), [Some(1), Some(2), Some(3), Some(4), Some(5)]);
+        assert_eq!(widths(&["03", "00", "05", "01", "04"], &koopa), [Some(3), Some(1), Some(5), Some(2), Some(4)]);
+        // By their costumes' numbers: all there, a picture 0, or the default's left out.
+        assert_eq!(widths(&["01", "02"], &[("a_01_CSP", 1), ("a_02_CSP", 2)]), [Some(1), Some(2)]);
+        assert_eq!(widths(&["00", "01", "02"], &[("a_00_CSP", 9), ("a_01_CSP", 1), ("a_03_CSP", 3)]), [Some(9), Some(1), None]);
+        assert_eq!(widths(&["00", "01", "02"], &[("a_01_CSP", 1), ("a_02_CSP", 2)]), [None, Some(1), Some(2)]);
     }
 
     #[test]
