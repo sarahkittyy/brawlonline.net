@@ -76,7 +76,10 @@ fn scratch(index: usize) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("iso")).unwrap();
     fs::write(dir.join("iso").join("Brawl.iso"), "disc").unwrap();
-    dir
+    // Without a link on its way (the build's folder may be behind one): a save's error names the real path,
+    // which Windows gives in its `\\?\` form.
+    let real = dir.canonicalize().unwrap();
+    real.to_str().and_then(|p| p.strip_prefix(r"\\?\")).map(PathBuf::from).unwrap_or(real)
 }
 
 fn set_read_only(file: &Path, on: bool) {
