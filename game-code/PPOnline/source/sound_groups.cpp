@@ -22,6 +22,19 @@
 // another, which is how the disc's are laid out (all but two of P+ v3.2.1's stage banks, and those
 // two have no .sawnd; a bank laid out otherwise is not kept). Only P+'s stage banks (0x4C-0xAF, the range it looks for <bank>_<stage>.sawnd in:
 // stages, minigames and items) are kept: the others load the same <bank>.sawnd every time.
+//
+// REX's extra banks (0x144 and up; SFXExpand.asm "SoundBank Expansion System" v3.2) had no sound at
+// all after a fighter was loaded again with its bank still queued (bug report #1105; most likely #590 too). Those
+// banks have no group in the archive, so REX keeps a copy of one per bank in a dictionary: made when
+// the bank's group info is read (0x801C7918, in ReadGroupInfo) unless there is one already, erased
+// when the bank's memory is freed. The game asks for a bank (reading its group info) on the main
+// thread and queues the load behind the frees, so a fighter taken out and loaded again while another
+// bank was loading was asked for while its old copy was still there, and then the queued free erased
+// it. LoadGroup's .sawnd hook (0x801C81B8) looks the copy up one call before LoadGroup reads the
+// group info itself: it found a group of 0 files, took the .sawnd's header for 9 bytes, and the
+// patch loop read a file id from the wrong place and wrote two lengths over the start of the
+// archive's INFO section. After that no sound or song could start until the game was closed.
+// So a bank's group info is read once more before LoadGroup, which makes the copy again.
 #include "sound_groups.h"
 
 namespace SoundGroups {
@@ -96,6 +109,11 @@ namespace SoundGroups {
         gw[7] = data;              // +0x1C data length
     }
 
+    static const u32 FIRST_EXTRA_BANK = 0x144;   // the disc's archive has groups below it
+    // nw4r::snd::detail::SoundArchiveFile::ReadGroupInfo(u32, SoundArchive::GroupInfo*) const
+    typedef bool (*ReadGroupInfoFn)(void* file, u32 bank, u32* out);
+    static const ReadGroupInfoFn readGroupInfo = (ReadGroupInfoFn)0x801C78A0;
+
     typedef void* (*LoadGroupFn)(void* loader, u32 bank, void* allocatable, void** waveBuffer, u32 blockSize);
     static LoadGroupFn s_origLoadGroup;
 
@@ -108,6 +126,11 @@ namespace SoundGroups {
             while (i < s_used && s_pool[i] >> 16 != bank) i += 1 + 3 * (s_pool[i] & 0xFFFF);
             if (i < s_used) restore(info, g, &s_pool[i]);
             else words = capture(info, g, bank, before);
+        }
+        if (bank >= FIRST_EXTRA_BANK) {
+            const u32 arc = word((u32)loader + 0x18);
+            u32 out[16];   // the GroupInfo, unused
+            if (arc >= 0x80000000) readGroupInfo((void*)word(arc + 4), bank, out);
         }
         void* result = s_origLoadGroup(loader, bank, allocatable, waveBuffer, blockSize);
         if (words && s_used + words <= POOL_WORDS) {
