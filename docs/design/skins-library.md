@@ -265,6 +265,10 @@ The page then opens where it went: Characters > Downloaded for a skin, Textures 
 when nothing came of it. Downloaded then lists every fighter's skins, without a search, and scrolls to the first
 that came (`reveal` in `skins_store.ts`); after an install from the list it does so when Downloaded is opened. An archive of more than 64 MB is read for its textures alone.
 
+A file or folder that gives nothing for 20 s (a network drive that is gone, a cloud folder that stopped) is not
+imported, and the page says so (bug report #1076: Import turned without an end). `main.log` names it, and also any
+import that takes 20 s after its file was read.
+
 ## 5. Pictures (`thumbnails.rs`, `thumbnail_service.rs`)
 
 The library shows each skin as the game draws it, using the same reasoning as the live preview

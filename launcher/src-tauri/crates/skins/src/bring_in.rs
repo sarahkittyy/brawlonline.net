@@ -17,13 +17,18 @@ use ppo_ipc::{IpcError, Registry};
 use ppo_mod_pack::archive::{format_of, Format, Limits};
 use serde::Deserialize;
 use serde_json::json;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 const LOG: Scope = Scope::new("skins");
 /// The largest archive read for costumes. (Texture packs are larger, and are read from the file.)
 const MAX_IMPORT: u64 = 64 * 1024 * 1024;
 const TOO_LARGE: &str = "The file is too large.";
+/// How long a file or folder may give nothing before it is not imported: a hard disk that slept is up by then.
+const QUIET: Duration = Duration::from_secs(20);
+const NO_ANSWER: &str = "This file can't be read. Copy it to another folder and try again.";
 
 /// The player's songs, ppo-music's (that crate is built on this one). What is brought in is added to them.
 pub trait Songs: Send + Sync {
@@ -168,6 +173,56 @@ fn costumes_of(path: &Path) -> Result<Vec<ArchiveFile>, String> {
         return Err(TOO_LARGE.into());
     }
     files_of(&name, std::fs::read(path).map_err(|e| e.to_string())?)
+}
+
+/// Reads `path` once, so that one in a place that doesn't answer (a network drive that is gone, a cloud folder that
+/// stopped) is an error and not an import without an end. What else is wrong with it, the import says.
+async fn answers(path: &Path) -> Result<(), IpcError> {
+    let at = path.to_owned();
+    let read = move |more: &dyn Fn()| {
+        if ppo_common::fs_stat::is_dir(&at) {
+            let _ = std::fs::read_dir(&at).map(|mut d| d.next());
+            return;
+        }
+        let Ok(file) = std::fs::File::open(&at) else { return };
+        let (mut file, mut part) = (file.take(MAX_IMPORT), vec![0; 1 << 20]);
+        while file.read(&mut part).is_ok_and(|n| n > 0) {
+            more();
+        }
+    };
+    if goes_on(QUIET, read).await {
+        return Ok(());
+    }
+    LOG.warn(format!("{} gave nothing for {} s", path.display(), QUIET.as_secs()));
+    Err(ipc_error(NO_ANSWER.into()))
+}
+
+/// Whether `work` ends, never `quiet` long without a call of what it is given. It is on a thread of its own, which is
+/// left behind when it doesn't: nothing can stop it, and the threads that the other calls need must not run out.
+async fn goes_on(quiet: Duration, work: impl FnOnce(&dyn Fn()) + Send + 'static) -> bool {
+    let (tell, mut told) = tokio::sync::mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        work(&|| {
+            let _ = tell.send(());
+        });
+    });
+    loop {
+        match tokio::time::timeout(quiet, told.recv()).await {
+            Ok(Some(())) => {}
+            Ok(None) => return true,
+            Err(_) => return false,
+        }
+    }
+}
+
+/// `import` of `from`, named in the log once it has taken long: the file is read by then, so it is something here.
+async fn named_when_slow<T>(from: &Path, import: impl std::future::Future<Output = T>) -> T {
+    let mut import = std::pin::pin!(import);
+    if let Ok(done) = tokio::time::timeout(QUIET, &mut import).await {
+        return done;
+    }
+    LOG.warn(format!("The import of {} has taken {} s", from.display(), QUIET.as_secs()));
+    import.await
 }
 
 /// `paths` as they are imported: loose textures are one pack, everything else is its own.
@@ -359,7 +414,12 @@ pub fn setup(registry: &mut Registry, dolphin: Arc<dyn SkinsDolphin>, shelf: She
             let mut out = Brought::default();
             let mut failed = None;
             for from in grouped(paths.into_iter().map(PathBuf::from).collect()) {
-                match i.bring(from, &build, tab).await {
+                let at = from[0].clone();
+                let brought = match answers(&at).await {
+                    Ok(()) => named_when_slow(&at, i.bring(from, &build, tab)).await,
+                    Err(e) => Err(e),
+                };
+                match brought {
                     Ok(one) => {
                         out.result.added.extend(one.result.added);
                         out.result.refused.extend(one.result.refused);
@@ -463,6 +523,24 @@ mod tests {
         fn link(&self, _: &str) -> BoxFuture<'static, Result<BroughtSongs, String>> {
             Box::pin(async { Ok(BroughtSongs::default()) })
         }
+    }
+
+    #[tokio::test]
+    async fn a_place_that_does_not_answer_is_given_up_on() {
+        let quiet = Duration::from_millis(500);
+        // Slow, but it goes on.
+        let slow = |more: &dyn Fn()| {
+            for _ in 0..15 {
+                std::thread::sleep(Duration::from_millis(50));
+                more();
+            }
+        };
+        assert!(goes_on(quiet, slow).await);
+        let (hold, held) = std::sync::mpsc::channel::<()>();
+        assert!(!goes_on(quiet, move |_| assert!(held.recv().is_err())).await);
+        drop(hold);
+        // A file that isn't there does answer.
+        assert!(answers(Path::new("no such folder/FitMario00.pac")).await.is_ok());
     }
 
     #[tokio::test]
