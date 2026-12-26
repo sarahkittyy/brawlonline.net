@@ -486,7 +486,7 @@ started with a list, `[Core] WiiSDCardList`:
   | Brawl Minus | 2,048 MB | 774 MB |
   | P+TMM training pack | 2,000 MB | 46 MB |
 
-  So Play's overlays show the game a card up to 1 GB larger (`card_overlay.rs GROW_BYTES`, `write_play_overlay`;
+  So Play's overlays show the game a card up to 2 GB larger (`card_overlay.rs GROW_BYTES`, `write_play_overlay`;
   overlay version 3, skins.md §3.3). The image keeps its size. A FAT32 card has two equal file tables, one after
   the other: they become one table of twice the size, so the data starts where it did and no file moves. A card
   whose table has entries to spare (Raturdays) keeps both. vBrawl's grows by about 670 MB, all its table has

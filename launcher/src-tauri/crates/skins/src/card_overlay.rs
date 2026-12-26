@@ -36,8 +36,10 @@ pub(crate) const ZEROS: u32 = u32::MAX - 1;
 /// Dolphin's limit of an overlay's bytes.
 pub const MAX_OVERLAY_BYTES: u64 = 256 * 1024 * 1024;
 /// How much larger Play's overlays make a card. The builds' cards come nearly full (vBrawl's and Raturdays'
-/// have 7 MB free); the skins a build may have on ([`crate::library::MAX_SKINS_ON`]) take at most about 200 MB.
-pub const GROW_BYTES: u64 = 1024 * 1024 * 1024;
+/// have 7 MB free); the skins a build may have on ([`crate::library::MAX_SKINS_ON`]) take at most about 200 MB, and the
+/// rest is for the player's songs (players filled the 800 MB that 1 GB left them, bug report #1100). Project+'s file
+/// table, twice as large, has entries for just this much.
+pub const GROW_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
 /// A card image read from disk, whose writes stay in memory (by sector).
 pub struct OverlayIo {

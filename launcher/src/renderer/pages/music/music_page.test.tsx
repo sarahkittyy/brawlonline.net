@@ -557,7 +557,7 @@ describe("the Music tab", () => {
 
   it("says why a change was refused", async () => {
     (window as any).launcher.music.change = async () => {
-      throw new Error("At least one song has to play.");
+      throw new Error("Error invoking remote method 'music_change': Error: At least one song has to play.");
     };
     await openBattlefield();
     fireEvent.click(within(screen.getByTestId("music-row-d:26fa")).getByRole("checkbox"));
