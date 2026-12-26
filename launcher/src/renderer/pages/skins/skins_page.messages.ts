@@ -91,4 +91,13 @@ export const SkinsPageMessages = {
   copied: () => "Copied!",
   // Reused: what turning on one more than a game can have answers (library.rs TOO_MANY_ON).
   skinsAreOn: (count: number) => `${count} skins are on.`,
+  // New (card 2586): a card for a real Wii.
+  wiiCard: () => "Wii SD card",
+  wiiAbout: () => "Project+ for a real Wii, with the skins, stages and music you have on.",
+  wiiOnline: () => "Brawl Online",
+  wiiLessLag: () => "Less input lag",
+  wiiSoon: () => "Coming soon",
+  wiiChoose: () => "Choose folder",
+  wiiMade: (skins: number) => (skins > 0 ? `The SD card is ready, with ${skins} skins.` : "The SD card is ready."),
+  wiiLeftOut: (names: string[]) => `No costume left to replace: ${names.join(", ")}`,
 };

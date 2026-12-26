@@ -1,0 +1,43 @@
+//! Makes a card for a Wii as the launcher does, of the real release:
+//!
+//!     cargo run -p ppo-wii-card --example wii_card -- <Project+ sd.raw> <folder> <online|offline> <lag|less-lag> [user_data]
+//!     cargo run -p ppo-wii-card --example wii_card -- list     the release's `files` (card.rs `official`)
+
+use ppo_dolphin_install::fetch::{NodeFetch, WithLocalFiles};
+use ppo_dolphin_install::remote_zip::{open_remote_zip, OpenRemoteZip};
+use ppo_skins::card_list::PlayerFiles;
+use ppo_wii_card::card::{list_hash, make, official, Kind, Make};
+use std::path::Path;
+
+#[tokio::main]
+async fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let release = official();
+    if args == ["list"] {
+        let zip = open_remote_zip(&release.url, OpenRemoteZip::default()).await.unwrap();
+        return println!("{}", list_hash(&zip.entries));
+    }
+    let online = args[2] == "online";
+    let mut player = PlayerFiles::default();
+    if let Some(user_data) = args.get(4) {
+        let skins = ppo_skins::library_setup::console_files(user_data.as_ref(), args[0].as_ref(), online).unwrap();
+        println!("{} skins, {} files; left out: {:?}", skins.on, skins.files.len(), skins.left_out);
+        player.files = skins.files;
+    }
+    let website = std::env::var("PPO_WEBSITE").unwrap_or("https://brawlonline.net".into());
+    let started = std::time::Instant::now();
+    let made = make(Make {
+        release: &release,
+        website: &website,
+        fetch: &WithLocalFiles(&NodeFetch),
+        card: Path::new(&args[0]),
+        player,
+        kind: Kind { online, less_lag: args[3] == "less-lag" },
+        user: None,
+        to: Path::new(&args[1]),
+        signal: None,
+        progress: &|_| {},
+    })
+    .await;
+    println!("{made:?} in {:.1} s", started.elapsed().as_secs_f64());
+}

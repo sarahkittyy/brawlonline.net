@@ -1,0 +1,180 @@
+use super::*;
+use ppo_brawl_assets::fat32_writer::Fat32Volume;
+use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
+use ppo_dolphin_install::fetch::{AbortController, NodeFetch, WithLocalFiles};
+use ppo_skins::card_list::PlayerFiles;
+use ppo_skins::card_overlay::{CardFile, VirtualFile};
+use serde_json::json;
+
+/// A zip of stored files.
+fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let (mut out, mut dir) = (Vec::new(), Vec::new());
+    for (name, data) in files {
+        let (offset, size, crc) = (out.len() as u32, data.len() as u32, crc32fast::hash(data));
+        let tail = [&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0][..], &crc.to_le_bytes(), &size.to_le_bytes(), &size.to_le_bytes(), &(name.len() as u16).to_le_bytes(), &[0, 0]].concat();
+        out.extend([b"PK\x03\x04", &tail[..], name.as_bytes(), data].concat());
+        dir.extend([b"PK\x01\x02\x14\x00", &tail[..], &[0; 10], &offset.to_le_bytes(), name.as_bytes()].concat());
+    }
+    let (n, at) = ((files.len() as u16).to_le_bytes(), (out.len() as u32).to_le_bytes());
+    [&out[..], &dir, b"PK\x05\x06\0\0\0\0", &n, &n, &(dir.len() as u32).to_le_bytes(), &at, &[0, 0]].concat()
+}
+
+/// A GCT with room for the codes, `n` in it.
+fn gct(n: u8) -> Vec<u8> {
+    [&[0x00, 0xd0, 0xc0, 0xde, 0x00, 0xd0, 0xc0, 0xde][..], &[0x04, 0, 0, n, 0, 0, 0, 0], &[0xf0, 0, 0, 0, 0, 0, 0, 0]].concat()
+}
+
+struct Set {
+    dir: PathBuf,
+    release: Release,
+    site: String,
+}
+
+fn url(file: &Path) -> String {
+    format!("file:///{}", file.to_string_lossy().replace('\\', "/").trim_start_matches('/'))
+}
+
+/// A release of six files, and a PC card with two of them, one changed.
+async fn set_up(name: &str) -> Set {
+    let dir = std::env::temp_dir().join(format!("wii-card-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("downloads")).unwrap();
+    let codes = gct(1);
+    let files: [(&str, &[u8]); 6] = [
+        ("P (Wii)/Project+/", b""),
+        ("P (Wii)/Project+/RSBE01.GCT", &codes),
+        ("P (Wii)/Project+/pf/fighter/mario/FitMario00.pac", b"mario"),
+        ("P (Wii)/Project+/pf/sound/strm/Song.brstm", b"a song"),
+        ("P (Wii)/Project+/pf/menu/Changed.pac", b"stock!"),
+        ("P (Wii)/apps/project+/boot.dol", b"loader"),
+    ];
+    std::fs::write(dir.join("release.zip"), zip_of(&files)).unwrap();
+    for (stock, lag) in [("", b"ON 1"), ("-Stock-Lag", b"OFF1")] {
+        let zip = zip_of(&[(PLUGIN, b"plugin"), ("apps/brawl-wii-check/lag.bin", lag)]);
+        std::fs::write(dir.join(format!("downloads/BrawlOnline-Wii{stock}.zip")), zip).unwrap();
+    }
+    let card = dir.join("sd.raw");
+    make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+    let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+    for (path, data) in [("/Project+/pf/fighter/mario/FitMario00.pac", &b"mario"[..]), ("/Project+/pf/sound/strm/Song.brstm", b"a song"), ("/Project+/pf/menu/Changed.pac", b"mine!!"), ("/Project+/NETPLAY.GCT", b"pc")] {
+        vol.write_file(path, data).unwrap();
+    }
+    vol.close().unwrap();
+    let release = url(&dir.join("release.zip"));
+    let list = open_remote_zip(&release, OpenRemoteZip { fetch: Some(&WithLocalFiles(&NodeFetch)), signal: None }).await.unwrap();
+    Set { release: Release { url: release, files: list_hash(&list.entries) }, site: url(&dir), dir }
+}
+
+impl Set {
+    async fn make(&self, kind: Kind, player: PlayerFiles, user: Option<Value>, signal: Option<&AbortSignal>) -> InstallResult<Made> {
+        make(Make {
+            release: &self.release,
+            website: &self.site,
+            fetch: &WithLocalFiles(&NodeFetch),
+            card: &self.dir.join("sd.raw"),
+            player,
+            kind,
+            user,
+            to: &self.dir.join("to"),
+            signal,
+            progress: &|_| {},
+        })
+        .await
+    }
+
+    fn read(&self, path: &str) -> Vec<u8> {
+        std::fs::read(self.dir.join("to").join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+    }
+
+    fn has(&self, path: &str) -> bool {
+        self.dir.join("to").join(path).exists()
+    }
+}
+
+impl Drop for Set {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+const PLAIN: Kind = Kind { online: false, less_lag: false };
+
+#[tokio::test]
+async fn the_release_comes_from_the_pc_card_and_the_rest_is_downloaded() {
+    let set = set_up("plain").await;
+    let made = set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
+    // The codes, the loader and the file the player's card has otherwise.
+    assert_eq!(made, Made { written: 5, downloaded: 3, signed_in: false });
+    assert_eq!((set.read(CODES), set.read("Project+/pf/menu/Changed.pac"), set.read("apps/project+/boot.dol")), (gct(1), b"stock!".to_vec(), b"loader".to_vec()));
+    assert!(!set.has("Project+/NETPLAY.GCT") && !set.has(PLUGIN));
+    // Again: nothing to do.
+    assert_eq!(set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap(), Made::default());
+}
+
+#[tokio::test]
+async fn the_four_kinds_follow_each_other_on_one_card() {
+    let set = set_up("kinds").await;
+    let user = json!({ "uid": "u", "playKey": "k", "connectCode": "WEND#1", "displayName": "Wendy" });
+    let lag = "apps/brawl-wii-check/lag.bin";
+    let made = set.make(Kind { online: true, less_lag: true }, PlayerFiles::default(), Some(user.clone()), None).await.unwrap();
+    assert!(made.signed_in);
+    // (The app adds the codes itself, so the file stays Project+'s.)
+    assert_eq!((set.read(PLUGIN), set.read(lag), set.read(CODES)), (b"plugin".to_vec(), b"ON 1".to_vec(), gct(1)));
+    assert_eq!(set.read(PROFILE).len(), profile::SIZE);
+
+    set.make(Kind { online: true, less_lag: false }, PlayerFiles::default(), None, None).await.unwrap();
+    assert_eq!(set.read(lag), b"OFF1");
+    // (Who was signed in stays so.)
+    assert!(set.has(PROFILE));
+
+    set.make(Kind { online: false, less_lag: true }, PlayerFiles::default(), Some(user), None).await.unwrap();
+    assert!(!set.has(PLUGIN));
+    assert_eq!(set.read(CODES), lag_codes::add_to(&gct(1)).unwrap());
+
+    set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
+    assert_eq!(set.read(CODES), gct(1));
+}
+
+#[tokio::test]
+async fn the_players_files_go_over_the_releases_and_off_again() {
+    let set = set_up("player").await;
+    let song = set.dir.join("mine.brstm");
+    std::fs::write(&song, b"my song").unwrap();
+    // (Its case is the PC card's: the file stays one.)
+    let player = PlayerFiles {
+        files: vec![CardFile { path: "/Project+/pf/Fighter/Mario/fitmario00.pac".into(), data: b"skin".to_vec() }],
+        hosted: vec![VirtualFile { path: "/Project+/pf/sound/strm/Mine.brstm".into(), host: song, size: 7 }],
+    };
+    set.make(PLAIN, player, None, None).await.unwrap();
+    assert_eq!((set.read("Project+/pf/fighter/mario/FitMario00.pac"), set.read("Project+/pf/sound/strm/Mine.brstm")), (b"skin".to_vec(), b"my song".to_vec()));
+    let names: Vec<_> = std::fs::read_dir(set.dir.join("to/Project+/pf")).unwrap().map(|f| f.unwrap().file_name()).collect();
+    assert_eq!(names.iter().filter(|n| n.eq_ignore_ascii_case("fighter")).collect::<Vec<_>>(), ["fighter"]);
+    set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
+    assert_eq!(set.read("Project+/pf/fighter/mario/FitMario00.pac"), b"mario");
+}
+
+#[tokio::test]
+async fn another_release_or_a_stop_makes_nothing() {
+    let mut set = set_up("other").await;
+    let abort = AbortController::new();
+    abort.abort();
+    assert!(set.make(PLAIN, PlayerFiles::default(), None, Some(&abort.signal())).await.is_err());
+    set.release.files = "0".repeat(64);
+    let err = set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap_err();
+    assert!(err.message.contains("has changed"), "{}", err.message);
+    assert!(!set.has(CODES));
+}
+
+#[test]
+fn a_card_goes_in_a_folder_of_its_own_or_on_the_drive() {
+    let dir = std::env::temp_dir().join(format!("wii-card-root-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sd/Project+")).unwrap();
+    assert_eq!(root_in(&dir), dir.join(FOLDER));
+    assert_eq!(root_in(&dir.join(FOLDER)), dir.join(FOLDER));
+    assert_eq!(root_in(&dir.join("sd")), dir.join("sd"));
+    #[cfg(windows)]
+    assert_eq!(root_in(Path::new("F:\\")), Path::new("F:\\"));
+    #[cfg(not(windows))]
+    assert_eq!(root_in(Path::new("/")), Path::new("/"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

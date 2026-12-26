@@ -1,0 +1,24 @@
+[package]
+name = "ppo-wii-card"
+description = "A Project+ SD card for a real Wii (docs/wii.md): the official release's files, most of them from the card on this PC, with the player's skins, stages and music, and Brawl Online or less input lag if wanted"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# FatImage: Project+'s card on this PC.
+ppo-brawl-assets = { path = "../brawl_assets" }
+# remote_zip: the files that card lacks, out of the release on GitHub.
+ppo-dolphin-install = { path = "../dolphin_install" }
+# CardFile, VirtualFile: the player's skins, stages and music.
+ppo-skins = { path = "../skins" }
+crc32fast = "1"
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tokio.workspace = true

@@ -1,0 +1,303 @@
+//! The card's files. Those of Project+'s official Wii release come from the player's own Project+ card (all but a few
+//! are the same there) and the rest out of the release on GitHub, by its list of names, sizes and CRCs. Over them go
+//! the player's own files, then the lag codes or Brawl Online's files.
+//!
+//! What is there already and right is not written again, so a card is brought up to date in place. Files the release
+//! doesn't have (saves, a sign-in) are left alone.
+
+use crate::{lag_codes, profile};
+use ppo_brawl_assets::fat32::FatImage;
+use ppo_core::Scope;
+use ppo_dolphin_install::disk_space::ensure_free_space;
+use ppo_dolphin_install::fetch::{throw_if_aborted, AbortSignal, Fetch};
+use ppo_dolphin_install::remote_zip::{extract_remote_entries, open_remote_zip, ExtractItem, ExtractRemoteEntries, OpenRemoteZip, RemoteZip, ZipEntry};
+use ppo_dolphin_install::{InstallError, InstallResult};
+use ppo_skins::card_list::PlayerFiles;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+const LOG: Scope = Scope::new("wii-card");
+
+/// Project+'s release for the Wii, pinned as the one the launcher installs is (pplus_release).
+pub struct Release {
+    pub url: String,
+    /// [`list_hash`] of the files in it.
+    pub files: String,
+}
+
+pub fn official() -> Release {
+    Release {
+        url: "https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/v3.2.1/Project+.v3.2.1.Wii.zip".into(),
+        files: "e3796cc9274fd3f2a18e19494789dc4f5049e8f17c10948286f690764f745ec2".into(),
+    }
+}
+
+/// The sha256 of a zip's names, sizes and CRCs: what is in it is what it was.
+pub fn list_hash(entries: &[ZipEntry]) -> String {
+    let mut lines: Vec<String> = entries.iter().filter(|e| !e.name.ends_with('/')).map(|e| format!("{}\t{}\t{:08x}\n", e.name, e.size, e.crc32)).collect();
+    lines.sort();
+    Sha256::digest(lines.concat()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Which of the four cards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kind {
+    /// With Brawl Online.
+    pub online: bool,
+    pub less_lag: bool,
+}
+
+const PLUGIN: &str = "Project+/pf/plugins/PPOnline.rel";
+const PROFILE: &str = "Project+/pf/plugins/bo-player.bin";
+const CODES: &str = "Project+/RSBE01.GCT";
+
+/// The zip on the website with Brawl Online's files for a Wii (tools/wii/release.py): `less_lag` is how the app's switch starts.
+fn ours(website: &str, less_lag: bool) -> String {
+    let stock = if less_lag { "" } else { "-Stock-Lag" };
+    format!("{}/downloads/BrawlOnline-Wii{stock}.zip", website.trim_end_matches('/'))
+}
+
+pub struct Make<'a> {
+    pub release: &'a Release,
+    /// The website's address, for [`ours`].
+    pub website: &'a str,
+    pub fetch: &'a dyn Fetch,
+    /// Project+'s card on this PC, if it is there.
+    pub card: &'a Path,
+    pub player: PlayerFiles,
+    pub kind: Kind,
+    /// user.json: the card is signed in as this account.
+    pub user: Option<Value>,
+    /// The card's root.
+    pub to: &'a Path,
+    pub signal: Option<&'a AbortSignal>,
+    /// How much is done, 0 to 1.
+    pub progress: &'a (dyn Fn(f64) + Send + Sync),
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Made {
+    /// Files written; the others were right.
+    pub written: usize,
+    /// Files of the release that were downloaded.
+    pub downloaded: usize,
+    pub signed_in: bool,
+}
+
+fn io(path: &Path) -> impl Fn(std::io::Error) -> InstallError + '_ {
+    move |e| InstallError::new(format!("{}: {e}", path.display()))
+}
+
+/// The files of `zip`, by path on the card. `root`: they are all in one folder, which is left out.
+fn entries_of(zip: &RemoteZip, root: bool) -> InstallResult<Vec<(String, ZipEntry)>> {
+    let mut out = Vec::new();
+    for e in zip.entries.iter().filter(|e| !e.name.ends_with('/')) {
+        let path = if root { e.name.split_once('/').map_or("", |(_, p)| p) } else { &e.name };
+        let safe = !path.is_empty() && path.split('/').all(|p| !p.is_empty() && p != "." && p != "..") && !path.contains(['\\', ':']);
+        if !safe {
+            return Err(InstallError::new(format!("{}: unexpected file {}", zip.url, e.name)));
+        }
+        out.push((path.to_owned(), e.clone()));
+    }
+    Ok(out)
+}
+
+/// The file at `path` of the card `to`, in this system's own spelling throughout.
+fn on(to: &Path, path: &str) -> PathBuf {
+    path.split('/').fold(to.to_owned(), |at, part| at.join(part))
+}
+
+fn is(file: &Path, size: u64, crc: u32) -> bool {
+    let same_size = ppo_common::fs_stat::metadata(file).is_ok_and(|m| m.is_file() && m.len() == size);
+    same_size && std::fs::read(file).is_ok_and(|data| crc32fast::hash(&data) == crc)
+}
+
+fn write(file: &Path, data: &[u8]) -> InstallResult<()> {
+    if let Some(dir) = file.parent() {
+        ppo_common::fs_stat::create_dir_all(dir).map_err(io(dir))?;
+    }
+    // (Under another name first: a card pulled out half way has no half file under the right one.)
+    let part = file.with_file_name(format!("{}.part", file.file_name().unwrap_or_default().to_string_lossy()));
+    std::fs::write(&part, data).and_then(|()| std::fs::rename(&part, file)).map_err(io(file))
+}
+
+/// The player's files by lowercase path, in the card's own spelling of folders and names: a PC may tell cases apart.
+fn players(player: PlayerFiles, release: &[(String, ZipEntry)]) -> BTreeMap<String, (String, Source)> {
+    let mut known: BTreeMap<String, &str> = BTreeMap::new();
+    for (path, _) in release {
+        for (at, _) in path.match_indices('/').chain([(path.len(), "")]) {
+            known.insert(path[..at].to_lowercase(), &path[..at]);
+        }
+    }
+    let spelled = |path: &str| {
+        let path = path.trim_start_matches('/');
+        let ends = path.match_indices('/').map(|(i, _)| i).chain([path.len()]).rev();
+        for at in ends {
+            if let Some(have) = known.get(&path[..at].to_lowercase()) {
+                return format!("{have}{}", &path[at..]);
+            }
+        }
+        path.to_owned()
+    };
+    let files = player.files.into_iter().map(|f| (f.path, Source::Data(f.data)));
+    let hosted = player.hosted.into_iter().map(|f| (f.path, Source::Host(f.host)));
+    let mut out = BTreeMap::new();
+    for (path, source) in hosted.chain(files) {
+        let path = spelled(&path);
+        out.insert(path.to_lowercase(), (path, source));
+    }
+    out
+}
+
+enum Source {
+    Data(Vec<u8>),
+    Host(PathBuf),
+}
+
+/// Makes the card. Every file of the release ends up right, or this fails.
+pub async fn make(m: Make<'_>) -> InstallResult<Made> {
+    let zip = open_remote_zip(&m.release.url, OpenRemoteZip { fetch: Some(m.fetch), signal: m.signal }).await?;
+    if list_hash(&zip.entries) != m.release.files {
+        return Err(InstallError::new("Project+'s download for the Wii has changed. A launcher update is needed."));
+    }
+    let release = entries_of(&zip, true)?;
+    let ours = match m.kind.online {
+        true => {
+            let zip = open_remote_zip(&ours(m.website, m.kind.less_lag), OpenRemoteZip { fetch: Some(m.fetch), signal: m.signal }).await?;
+            let files = entries_of(&zip, false)?;
+            Some((zip, files))
+        }
+        false => None,
+    };
+    let own = players(m.player, &release);
+    let needed: u64 = {
+        let here = |path: &str| ppo_common::fs_stat::metadata(on(m.to, path)).map_or(0, |m| m.len());
+        let size = |s: &Source| match s {
+            Source::Data(d) => d.len() as u64,
+            Source::Host(h) => ppo_common::fs_stat::metadata(h).map_or(0, |m| m.len()),
+        };
+        let files = release.iter().filter(|(p, _)| !own.contains_key(&p.to_lowercase())).map(|(p, e)| (p, e.size));
+        files.chain(own.values().map(|(p, s)| (p, size(s)))).map(|(p, n)| n.saturating_sub(here(p))).sum()
+    };
+    ppo_common::fs_stat::create_dir_all(m.to).map_err(io(m.to))?;
+    ensure_free_space(&m.to.to_string_lossy(), needed as f64, "The Wii SD card", None).await?;
+
+    let total = release.iter().map(|(_, e)| e.size).sum::<u64>().max(1) as f64;
+    let mut done = 0u64;
+    let mut made = Made::default();
+    let mut missing: Vec<ExtractItem> = Vec::new();
+    // (The player's card is read by one thread at a time; each file off the async threads.)
+    let card = m.card.to_owned();
+    let mut image = blocking(move || Ok(FatImage::open(&card).ok())).await?;
+    for (path, entry) in release {
+        throw_if_aborted(m.signal)?;
+        let file = on(m.to, &path);
+        done += entry.size;
+        if own.contains_key(&path.to_lowercase()) {
+            continue;
+        }
+        let (size, crc) = (entry.size, entry.crc32);
+        let (back, got) = blocking(move || {
+            if is(&file, size, crc) {
+                return Ok((image, Got::Right));
+            }
+            let from = format!("/{path}");
+            let data = image.as_mut().and_then(|i| i.read_file(&from).ok());
+            match data.filter(|d| d.len() as u64 == size && crc32fast::hash(d) == crc) {
+                Some(data) => write(&file, &data).map(|()| (image, Got::Written)),
+                None => Ok((image, Got::Missing(file.to_string_lossy().into_owned()))),
+            }
+        })
+        .await?;
+        image = back;
+        match got {
+            Got::Right => {}
+            Got::Written => made.written += 1,
+            Got::Missing(file) => {
+                done -= entry.size;
+                missing.push(ExtractItem { entry, file });
+            }
+        }
+        (m.progress)(done as f64 / total);
+    }
+    drop(image);
+    LOG.info(format!("{} files written, {} to download", made.written, missing.len()));
+
+    made.downloaded = missing.len();
+    made.written += missing.len();
+    let left: u64 = missing.iter().map(|i| i.entry.size).sum();
+    let mut tell = |now: u64, of: u64| (m.progress)((done as f64 + left as f64 * now as f64 / of.max(1) as f64) / total);
+    extract_remote_entries(&zip, &missing, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: Some(&mut tell) }).await?;
+
+    let to = m.to.to_owned();
+    made.written += blocking(move || {
+        let mut written = 0;
+        for (path, source) in own.into_values() {
+            let data = match source {
+                Source::Data(data) => data,
+                Source::Host(host) => std::fs::read(&host).map_err(io(&host))?,
+            };
+            let file = on(&to, &path);
+            if !is(&file, data.len() as u64, crc32fast::hash(&data)) {
+                write(&file, &data)?;
+                written += 1;
+            }
+        }
+        Ok(written)
+    })
+    .await?;
+    throw_if_aborted(m.signal)?;
+
+    match ours {
+        Some((zip, files)) => {
+            let items: Vec<ExtractItem> = files.into_iter().map(|(p, entry)| ExtractItem { entry, file: on(m.to, &p).to_string_lossy().into_owned() }).collect();
+            extract_remote_entries(&zip, &items, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: None }).await?;
+            let game = profile::game_key(m.to).map_err(InstallError::new)?;
+            if let Some(account) = m.user.as_ref().and_then(|u| profile::encode(u, &game)) {
+                write(&on(m.to, PROFILE), &account)?;
+                made.signed_in = true;
+            }
+        }
+        None => {
+            // (Project+ loads whatever is in this folder: a card that had Brawl Online would keep it.)
+            match std::fs::remove_file(on(m.to, PLUGIN)) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(&on(m.to, PLUGIN))(e)),
+                _ => {}
+            }
+            if m.kind.less_lag {
+                let file = on(m.to, CODES);
+                let mut stock = Vec::new();
+                std::fs::File::open(&file).and_then(|mut f| f.read_to_end(&mut stock)).map_err(io(&file))?;
+                write(&file, &lag_codes::add_to(&stock).map_err(InstallError::new)?)?;
+            }
+        }
+    }
+    (m.progress)(1.0);
+    Ok(made)
+}
+
+enum Got {
+    Right,
+    Written,
+    Missing(String),
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> InstallResult<T> + Send + 'static) -> InstallResult<T> {
+    tokio::task::spawn_blocking(work).await.map_err(|e| InstallError::new(e.to_string()))?
+}
+
+/// Where the card goes in the folder the player picked: a drive's root or a card's as it is, else a folder of its own.
+pub fn root_in(picked: &Path) -> PathBuf {
+    if picked.parent().is_none() || ppo_common::fs_stat::exists(picked.join("Project+")) || picked.file_name().is_some_and(|n| n == FOLDER) {
+        return picked.to_owned();
+    }
+    picked.join(FOLDER)
+}
+
+const FOLDER: &str = "Project+ Wii SD";
+
+#[cfg(test)]
+mod tests;

@@ -184,3 +184,33 @@ impl BuildCards for SkinCards {
         .boxed()
     }
 }
+
+/// The Skins page's cards for a real Wii (docs/wii.md): Project+'s, with the player's skins, stages and music.
+pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>, stages: Arc<Stages>, website: String) -> ppo_wii_card::setup::WiiCardSetup {
+    let card = PathBuf::from(dolphin.plain_sd_card_image());
+    let build = Build { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: card.clone(), folder: "Project+".into() };
+    let user = dolphin.clone();
+    ppo_wii_card::setup::WiiCardSetup {
+        player: Arc::new(move |online| {
+            if !ppo_common::fs_stat::is_file(&build.card) {
+                return Ok(Default::default());
+            }
+            let skins = ppo_skins::library_setup::console_files(&user_data, &build.card, online)?;
+            let (mut files, mut hosted) = music.card_files(&build)?;
+            let build = BuildCard { id: build.id.clone(), name: build.name.clone(), card: build.card.clone(), folder: build.folder.clone() };
+            hosted.extend(stages.card_files(&build, if online { For::Online } else { For::Offline })?);
+            files.extend(skins.files);
+            Ok(ppo_wii_card::setup::Player { files: PlayerFiles { files, hosted }, skins: skins.on, left_out: skins.left_out })
+        }),
+        card: Arc::new(move || card.clone()),
+        user: Arc::new(move || {
+            let installation = user.get_installation(ppo_dolphin_base::types::DolphinLaunchType::Netplay);
+            async move {
+                let file = installation.find_play_key().await.ok()?;
+                serde_json::from_slice(&tokio::fs::read(file).await.ok()?).ok()
+            }
+            .boxed()
+        }),
+        website,
+    }
+}

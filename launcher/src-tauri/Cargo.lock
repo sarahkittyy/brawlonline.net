@@ -523,6 +523,7 @@ dependencies = [
  "ppo-social",
  "ppo-spectate",
  "ppo-stages",
+ "ppo-wii-card",
  "rfd",
  "serde",
  "serde_json",
@@ -4309,6 +4310,24 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "skin_check",
+ "tokio",
+]
+
+[[package]]
+name = "ppo-wii-card"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "futures",
+ "ppo-brawl-assets",
+ "ppo-common",
+ "ppo-core",
+ "ppo-dolphin-install",
+ "ppo-ipc",
+ "ppo-skins",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
  "tokio",
 ]
 

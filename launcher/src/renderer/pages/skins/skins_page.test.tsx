@@ -107,6 +107,7 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     skins,
     common: { showOpenDialog },
     utils: { getFilePath: (f: File) => `C:/skins/${f.name}` },
+    wiiCard: { onProgress: () => () => undefined },
   };
   return { skins, showOpenDialog };
 });

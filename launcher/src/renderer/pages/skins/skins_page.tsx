@@ -37,6 +37,7 @@ import { TexturePacks } from "./texture_packs";
 import { useAutoArt } from "./use_auto_art";
 import { useOpenMod } from "./use_open_mod";
 import { useThumbnails } from "./use_thumbnails";
+import { WiiCardButton } from "./wii_card_button";
 
 const TABS: { id: SkinsTab; label: () => string; icon: React.ReactNode }[] = [
   { id: "characters", label: Messages.characters, icon: <CheckroomIcon /> },
@@ -361,6 +362,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             onInstall={(url) => window.launcher.skins.importLink(url, buildFor, from).then(broughtIn).catch(failed)}
           />
           <ImportButton busy={importing} onFiles={importFiles} onFolder={() => void importFolder().catch(failed)} />
+          <WiiCardButton />
           {launch}
         </div>
       </div>
