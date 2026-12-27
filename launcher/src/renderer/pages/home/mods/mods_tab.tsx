@@ -75,6 +75,9 @@ export type OtherGamesLocationState = {
 /** How long a list stays shown while polls fail (as Home > Overview). */
 const STALE_AFTER_MS = 15_000;
 
+/** Last known ModsState kept across tab switches so Games renders fully populated on frame 1. */
+let cachedModsState: ModsState | null = null;
+
 // The app's message, without the "Error invoking remote method '…': Error: " of a failed call.
 const errorText = (err: unknown) => withoutIpcPrefix(err instanceof Error ? err.message : String(err));
 
@@ -109,8 +112,8 @@ export const ModsTab = React.memo(function ModsTab() {
   const handOff = useHandOff();
   const { showError, showSuccess } = useToasts();
   const isoPath = useSettings((store) => store.settings.isoPath);
-  const [state, setState] = useState<ModsState | null>(null);
-  const [hashProgress, setHashProgress] = useState<Record<string, number | null>>({});
+  const [state, setState] = useState<ModsState | null>(cachedModsState);
+  const [hashProgress, setHashProgress] = useState<Record<string, number | null>>(cachedModsState?.hashing ?? {});
   const [startingBuildId, setStartingBuildId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The add dialog: closed, a game (a disc), a mod (found in a folder, on the Brawl disc), or a
@@ -220,6 +223,7 @@ export const ModsTab = React.memo(function ModsTab() {
     // The hashes running come with the state (a check started before this tab opened shows), and
     // their progress between states as events.
     void modsService.getState().then((s) => {
+      cachedModsState = s;
       if (alive) {
         setState(s);
         setHashProgress(s.hashing);
@@ -227,6 +231,7 @@ export const ModsTab = React.memo(function ModsTab() {
     });
     const stop = modsService.onEvent((event) => {
       if (event.type === "state") {
+        cachedModsState = event.state;
         setState(event.state);
         setHashProgress(event.state.hashing);
       } else if (event.type === "duplicate") {
@@ -245,9 +250,14 @@ export const ModsTab = React.memo(function ModsTab() {
   }, [modsService, showError]);
 
   // Brawl Online's own P+ comes and goes with the Brawl disc and P+'s install: asked again when
-  // either changes (its state comes as an event).
+  // either changes after mount (initial mount already calls getState() above).
   const netplayStatus = useDolphinStore((store) => store.netplayStatus);
+  const lastDeps = useRef({ isoPath, netplayStatus });
   useEffect(() => {
+    if (lastDeps.current.isoPath === isoPath && lastDeps.current.netplayStatus === netplayStatus) {
+      return;
+    }
+    lastDeps.current = { isoPath, netplayStatus };
     void modsService.getState().catch(() => undefined);
   }, [modsService, isoPath, netplayStatus]);
 

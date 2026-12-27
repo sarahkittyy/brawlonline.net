@@ -41,13 +41,28 @@ SHORT_NAMES = {
     "eac": "East African Community",
 }
 
+PRIDE_FLAGS = [
+    ("pride", "Pride (Rainbow)"),
+    ("pride-progress", "Pride (Progress)"),
+    ("pride-trans", "Pride (Transgender)"),
+    ("pride-bi", "Pride (Bisexual)"),
+    ("pride-lesbian", "Pride (Lesbian)"),
+    ("pride-gay", "Pride (Gay Men)"),
+    ("pride-nb", "Pride (Non-binary)"),
+    ("pride-pan", "Pride (Pansexual)"),
+    ("pride-ace", "Pride (Asexual)"),
+    ("pride-aro", "Pride (Aromantic)"),
+    ("pride-genderfluid", "Pride (Genderfluid)"),
+    ("pride-intersex", "Pride (Intersex)"),
+    ("pride-queer", "Pride (Genderqueer)"),
+]
+
 
 def main() -> None:
     raw = json.loads(SOURCE.read_text(encoding="utf-8"))
-    countries = sorted(
-        ({"code": c["code"], "name": SHORT_NAMES.get(c["code"], c["name"])} for c in raw if c["code"] != "xx"),
-        key=lambda c: c["name"],
-    )
+    entries = [{"code": c["code"], "name": SHORT_NAMES.get(c["code"], c["name"])} for c in raw if c["code"] != "xx"]
+    entries.extend({"code": code, "name": name} for code, name in PRIDE_FLAGS)
+    countries = sorted(entries, key=lambda c: c["name"])
     out = ROOT / "launcher" / "src" / "common" / "countries.json"
     out.write_text(json.dumps(countries, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     lines = [

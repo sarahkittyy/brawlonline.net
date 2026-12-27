@@ -171,16 +171,17 @@
   animation: ppoRise var(--dur-enter) var(--ease-enter) backwards;
 }
 
-:root[data-controller-mode] main {
+:root[data-controller-mode] main,
+main:has(> .ppoPageEnter[data-slide]) {
   overflow-x: clip;
 }
 
 .ppoPageEnter[data-slide="next"] {
-  animation: ppoSlideNext var(--dur-small) var(--ease-enter) backwards;
+  animation: ppoSlideNext var(--dur-enter) var(--ease-enter) backwards;
 }
 
 .ppoPageEnter[data-slide="prev"] {
-  animation: ppoSlidePrev var(--dur-small) var(--ease-enter) backwards;
+  animation: ppoSlidePrev var(--dur-enter) var(--ease-enter) backwards;
 }
 
 .ppoPageEnter[data-slide] [data-stagger] > * {

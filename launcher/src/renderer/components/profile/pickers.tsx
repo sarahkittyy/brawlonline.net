@@ -66,9 +66,12 @@ export const MainsPicker = ({ initial, onDone }: { initial: string[]; onDone: (m
   );
 };
 
+const isPrideFlag = (code: string) => code === "pride" || code.startsWith("pride-");
+const PRIDE_QUERIES = new Set(["gay", "pride", "lgbt", "lgbtq", "lgbtq+", "queer"]);
+
 /**
- * Picks a country: a search box over a grid of every flag (its name on hover and in the search), the dashed "no
- * country" first. A click picks one and closes.
+ * Picks a country or pride flag: a search box over a grid of every flag (its name on hover and in the search),
+ * with the dashed "no country" first and Pride flags in their own section below. A click picks one and closes.
  */
 export const CountryPicker = ({
   current,
@@ -78,10 +81,31 @@ export const CountryPicker = ({
   onPick: (code: string | null) => void;
 }) => {
   const [query, setQuery] = useState("");
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? COUNTRIES.filter((c) => c.name.toLowerCase().includes(q) || c.code === q) : COUNTRIES;
-  }, [query]);
+  const q = query.trim().toLowerCase();
+  const { countries, pride } = useMemo(() => {
+    const matchPrideAll = PRIDE_QUERIES.has(q);
+    const matches = (c: { code: string; name: string }) =>
+      !q || c.name.toLowerCase().includes(q) || c.code.includes(q) || (matchPrideAll && isPrideFlag(c.code));
+    const filtered = COUNTRIES.filter(matches);
+    return {
+      countries: filtered.filter((c) => !isPrideFlag(c.code)),
+      pride: filtered.filter((c) => isPrideFlag(c.code)),
+    };
+  }, [q]);
+  const total = countries.length + pride.length;
+  const renderFlag = (c: { code: string; name: string }) => (
+    <button
+      key={c.code}
+      type="button"
+      className={clsx(styles.choice, current === c.code && styles.selected)}
+      title={c.name}
+      aria-label={c.name}
+      onClick={() => onPick(c.code)}
+      data-testid={`pick-country-${c.code}`}
+    >
+      <Flag code={c.code} height={21} />
+    </button>
+  );
   return (
     <div className={styles.picker} data-testid="country-picker">
       <input
@@ -93,37 +117,35 @@ export const CountryPicker = ({
         spellCheck={false}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && shown.length === 1) {
-            onPick(shown[0].code);
+          if (e.key === "Enter" && total === 1) {
+            onPick((countries[0] ?? pride[0]).code);
           }
         }}
       />
-      <div className={styles.flagGrid}>
-        <button
-          type="button"
-          className={clsx(styles.choice, current == null && styles.selected)}
-          title={Messages.noCountry()}
-          aria-label={Messages.noCountry()}
-          onClick={() => onPick(null)}
-          data-testid="pick-no-country"
-        >
-          <NoFlag height={21} />
-        </button>
-        {shown.map((c) => (
-          <button
-            key={c.code}
-            type="button"
-            className={clsx(styles.choice, current === c.code && styles.selected)}
-            title={c.name}
-            aria-label={c.name}
-            onClick={() => onPick(c.code)}
-            data-testid={`pick-country-${c.code}`}
-          >
-            <Flag code={c.code} height={21} />
-          </button>
-        ))}
+      <div className={styles.flagSections}>
+        {(!q || countries.length > 0) && (
+          <div className={styles.flagGrid}>
+            <button
+              type="button"
+              className={clsx(styles.choice, current == null && styles.selected)}
+              title={Messages.noCountry()}
+              aria-label={Messages.noCountry()}
+              onClick={() => onPick(null)}
+              data-testid="pick-no-country"
+            >
+              <NoFlag height={21} />
+            </button>
+            {countries.map(renderFlag)}
+          </div>
+        )}
+        {pride.length > 0 && (
+          <div className={styles.flagSection} data-testid="pride-flags-section">
+            <div className={styles.flagSectionLabel}>Pride</div>
+            <div className={styles.flagGrid}>{pride.map(renderFlag)}</div>
+          </div>
+        )}
       </div>
-      {shown.length === 0 && <div className={styles.hint}>{Messages.noCountryMatch(query.trim())}</div>}
+      {total === 0 && <div className={styles.hint}>{Messages.noCountryMatch(query.trim())}</div>}
     </div>
   );
 };

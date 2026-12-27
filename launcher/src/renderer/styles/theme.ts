@@ -135,6 +135,13 @@ const addOverrides = (theme: Theme, palette: ThemePalette, frames: ThemeFrames) 
         defaultProps: {
           arrow: true,
           disableFocusListener: true,
+          TransitionProps: {
+            timeout: { enter: 160, exit: 130 },
+            easing: {
+              enter: "cubic-bezier(0.22, 0.61, 0.36, 1)",
+              exit: "cubic-bezier(0.3, 0, 0.8, 0.15)",
+            },
+          },
         },
         styleOverrides: {
           arrow: {

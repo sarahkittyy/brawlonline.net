@@ -136,9 +136,15 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
   const hideShortGames = useListView((store) => store.hideShortGames);
   const uid = user?.uid;
   const mode = uid || LOCAL_MODES.includes(picked) ? picked : "all";
+  // Yield one frame so the tab slide starts smoothly before the heavy replay list mounts.
+  const [listReady, setListReady] = useState(false);
+  React.useEffect(() => {
+    const raf = requestAnimationFrame(() => setListReady(true));
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-stagger="">
       <div className={styles.head}>
         <h1 className={styles.title}>{CreateAppMessages.replays()}</h1>
         <ReplayCount />
@@ -176,7 +182,7 @@ export const MatchHistoryPage = React.memo(function MatchHistoryPage() {
           />
         )}
       </div>
-      {mode === "favorites" ? (
+      {!listReady ? null : mode === "favorites" ? (
         <FavoriteSets me={me} myUid={uid} players={uid ? players : undefined} character={character} />
       ) : mode === "spectated" ? (
         <SpectatedSets me={me} myUid={uid} players={uid ? players : undefined} character={character} />

@@ -62,6 +62,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
     page === "skins";
   const pages = React.useMemo(() => menuItems.filter((item) => !item.hidden), [menuItems]);
   const prevControllerMode = React.useRef(controllerMode);
+  const lastSwipeAtRef = React.useRef(0);
   const [modeSwitch, setModeSwitch] = React.useState<"toController" | "toDesktop" | undefined>(undefined);
   React.useLayoutEffect(() => {
     if (prevControllerMode.current === controllerMode) {
@@ -84,7 +85,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
       document.documentElement.removeAttribute("data-controller-mode");
     };
   }, [controllerMode]);
-  useTrackpadTabSwipe(controllerMode);
+  useTrackpadTabSwipe(lastSwipeAtRef);
   useEscapeToSettings(openSettings);
   // docs/design/launcher-redesign.md §2: the sidebar, the page, the players rail. In controller mode the sidebar is a
   // bar under the page (docs/design/controller-mode.md).
@@ -130,7 +131,11 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
             display: "flex",
           }}
         >
-          <PageEnter tabOrder={pages.map((item) => item.subpath)} controllerMode={controllerMode}>
+          <PageEnter
+            tabOrder={pages.map((item) => item.subpath)}
+            controllerMode={controllerMode}
+            lastSwipeAtRef={lastSwipeAtRef}
+          >
             <Routes>
               {menuItems.map((item) => {
                 const element = item.private ? (
@@ -178,15 +183,18 @@ const PageEnter = ({
   children,
   tabOrder,
   controllerMode,
+  lastSwipeAtRef,
 }: {
   children: React.ReactNode;
   tabOrder: readonly string[];
   controllerMode: boolean;
+  lastSwipeAtRef: React.MutableRefObject<number>;
 }) => {
   const page = useLocation().pathname.split("/")[2] ?? "";
   const idx = tabOrder.indexOf(page);
   const prevIdxRef = React.useRef<number>(idx);
   const dirRef = React.useRef<"next" | "prev" | undefined>(undefined);
+  const slideModeRef = React.useRef(false);
   const boxRef = React.useRef<HTMLDivElement>(null);
 
   if (idx !== prevIdxRef.current) {
@@ -203,10 +211,11 @@ const PageEnter = ({
     } else {
       dirRef.current = undefined;
     }
+    slideModeRef.current = controllerMode || performance.now() - lastSwipeAtRef.current < 500;
     prevIdxRef.current = idx;
   }
 
-  const slide = controllerMode ? dirRef.current : undefined;
+  const slide = slideModeRef.current ? dirRef.current : undefined;
   React.useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el || !slide || animationsOff()) {
@@ -221,7 +230,7 @@ const PageEnter = ({
       }
     };
     el.addEventListener("animationend", onEnd);
-    const timer = window.setTimeout(done, 280);
+    const timer = window.setTimeout(done, 400);
     return () => {
       el.removeEventListener("animationend", onEnd);
       window.clearTimeout(timer);
@@ -255,12 +264,9 @@ const canScrollHorizontally = (target: EventTarget | null): boolean => {
   return false;
 };
 
-/** Two-finger horizontal trackpad swipes switch main tabs in controller mode (triggering the directional slide). */
-const useTrackpadTabSwipe = (enabled: boolean) => {
+/** Two-finger horizontal trackpad swipes switch main tabs in both regular and controller mode. */
+const useTrackpadTabSwipe = (lastSwipeAtRef: React.MutableRefObject<number>) => {
   React.useEffect(() => {
-    if (!enabled) {
-      return;
-    }
     let accumX = 0;
     let lastAt = 0;
     let lockedUntil = 0;
@@ -309,11 +315,12 @@ const useTrackpadTabSwipe = (enabled: boolean) => {
       }
       const current = tabs.findIndex((tab) => tab.getAttribute("aria-current") === "page");
       const base = current >= 0 ? current : 0;
+      lastSwipeAtRef.current = now;
       tabs[(base + step + tabs.length) % tabs.length]?.click();
     };
     window.addEventListener("wheel", onWheel, { passive: true });
     return () => window.removeEventListener("wheel", onWheel);
-  }, [enabled]);
+  }, [lastSwipeAtRef]);
 };
 
 const OPEN_OVERLAY_SELECTOR =
