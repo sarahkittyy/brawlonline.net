@@ -21,65 +21,79 @@
 <body class="app">
 <div class="backdrop" aria-hidden="true"></div>
 <main class="wii">
-  <a class="app-mark" href="/"><span class="name">Brawl <span class="w2">Online</span></span> <span class="what">Wii</span></a>
-  <div class="cards">
+  <h1 class="logo">
+    <a href="/"><span class="plate name">Brawl Online</span><span class="plate what">Wii</span></a>
+  </h1>
 
-    <!-- Our files only: Project+'s own SD card comes from its site. The feed says if there is a release yet. The two
-         differ in how the app's "Less input lag" starts. -->
-    <section class="card">
-      <h1 class="app-title">Brawl Online with less lag</h1>
-      <p>Online play, with less input lag on SD.</p>
-      <ol>
-        <li>Put <a href="https://projectplusgame.com/download" rel="noopener">Project+ 3.2.1 for Wii</a> on your SD card.</li>
-        <li>Unzip the download onto the SD card.</li>
-        <li>Open Brawl Online in the Homebrew Channel and log in.</li>
-      </ol>
-      <div class="actions">
-        <a class="btn online" href="/downloads/BrawlOnline-Wii.zip" download>Download</a>
-        <span class="note version"></span>
+  <!-- One card for a Wii, with two switches: Brawl Online on it or not, less input lag or not. Which of the four it is
+       picks the parts marked .if-* (wii.css, by :has(), so the switches work without the script too). -->
+  <section class="card picker">
+    <!-- The SD card as it will be. The switches say the same in words. -->
+    <div class="art" aria-hidden="true">
+      <div class="sd">
+        <div class="sd-body">
+          <div class="pins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="label">
+            <span class="title">Project+</span>
+            <span class="sticker sticker-online">Brawl Online</span>
+            <span class="sticker sticker-lag">Less input lag</span>
+          </div>
+        </div>
       </div>
-    </section>
+    </div>
 
-    <section class="card">
-      <h2 class="app-title">Brawl Online</h2>
-      <p>Online play, with Project+'s own input lag.</p>
-      <ol>
-        <li>Put <a href="https://projectplusgame.com/download" rel="noopener">Project+ 3.2.1 for Wii</a> on your SD card.</li>
-        <li>Unzip the download onto the SD card.</li>
-        <li>Open Brawl Online in the Homebrew Channel and log in.</li>
-      </ol>
-      <div class="actions">
-        <a class="btn online" href="/downloads/BrawlOnline-Wii-Stock-Lag.zip" download>Download</a>
-        <span class="note version"></span>
+    <div class="choose">
+      <div class="switches">
+        <label class="switch">
+          <span class="text">
+            <span class="on-card">Brawl Online</span>
+            <span class="note if-online">Online play</span>
+            <span class="note if-offline">Offline only</span>
+          </span>
+          <input type="checkbox" role="switch" id="online" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="text">
+            <span class="on-card">Less input lag</span>
+            <span class="note if-less">Project+ on SD only</span>
+            <span class="note if-stock">Project+'s own input lag</span>
+          </span>
+          <input type="checkbox" role="switch" id="less" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
       </div>
-    </section>
 
-    <!-- The codes alone. The visitor's own file is changed here in the browser: it is Project+'s, not ours to host. -->
-    <section class="card">
-      <h2 class="app-title">Project+ with less lag</h2>
-      <p>Offline only, with less input lag.</p>
-      <ol>
-        <li>Put <a href="https://projectplusgame.com/download" rel="noopener">Project+ 3.2.1 for Wii</a> on your SD card.</li>
-        <li>Choose <code>RSBE01.GCT</code> from the card's <code>Project+</code> folder.</li>
-        <li>Replace it with the file you get back. Keep the old one to undo it.</li>
-      </ol>
-      <div class="actions">
-        <button class="btn" id="choose" type="button">Choose file</button>
+      <div class="get">
+        <!-- Our files only: Project+'s own SD card comes from its site. The feed says if there is a release yet. The two
+             differ in how the app's "Less input lag" starts. -->
+        <!-- Font Awesome Free 7.3.1 "download" (solid), CC BY 4.0, https://fontawesome.com -->
+        <a class="btn feed if-online if-less" href="/downloads/BrawlOnline-Wii.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</a>
+        <a class="btn feed if-online if-stock" href="/downloads/BrawlOnline-Wii-Stock-Lag.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</a>
+        <p class="note if-online" id="version" role="status"></p>
+
+        <!-- The codes alone. The visitor's own file is changed here in the browser: it is Project+'s, not ours to host. -->
+        <button class="btn if-offline if-less" id="choose" type="button">Choose file</button>
         <input id="file" type="file" accept=".gct,.GCT" hidden>
-        <span class="note" id="patched" role="status"></span>
-      </div>
-      <p class="error" id="error" role="alert" hidden></p>
-    </section>
+        <div class="if-offline if-less">
+          <p class="note" id="patched" role="status"></p>
+          <p class="error" id="error" role="alert" hidden></p>
+        </div>
 
-    <!-- Nothing of ours in it, so it is Project+'s own download. -->
-    <section class="card">
-      <h2 class="app-title">Project+</h2>
-      <p>Offline only, as Project+ made it.</p>
-      <div class="actions">
-        <a class="btn" href="https://projectplusgame.com/download" rel="noopener">Project+ site</a>
+        <!-- Nothing of ours in it, so it is Project+'s own download. -->
+        <a class="btn if-offline if-stock" href="https://projectplusgame.com/download" rel="noopener">Project+ site</a>
       </div>
-    </section>
-  </div>
+    </div>
+
+    <ol class="steps">
+      <li><span>Put <a href="https://projectplusgame.com/download" rel="noopener">Project+ 3.2.1 for Wii</a> on your SD card.</span></li>
+      <li class="if-online"><span>Unzip the download onto the SD card.</span></li>
+      <li class="if-online"><span>Open Brawl Online in the Homebrew Channel and log in.</span></li>
+      <li class="if-offline if-less"><span>Choose <code>RSBE01.GCT</code> from the card's <code>Project+</code> folder.</span></li>
+      <li class="if-offline if-less"><span>Replace it with the file you get back. Keep the old one to undo it.</span></li>
+    </ol>
+  </section>
+
   <p class="note credit">Wii port by Hero88go and Seimy</p>
 </main>
 </body>

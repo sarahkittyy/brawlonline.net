@@ -40,15 +40,15 @@
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
     .then((text) => {
       const version = /^version: ([\d.]+)$/m.exec(text);
-      if (version) for (const e of document.querySelectorAll(".version")) e.textContent = `v${version[1]}`;
+      if (version) $("version").textContent = `v${version[1]}`;
     })
     .catch(() => {
       // No release for the Wii yet.
-      for (const e of document.querySelectorAll(".btn.online")) {
+      for (const e of document.querySelectorAll(".btn.feed")) {
         e.removeAttribute("href");
         e.setAttribute("aria-disabled", "true");
       }
-      for (const e of document.querySelectorAll(".version")) e.textContent = "Coming soon";
+      $("version").textContent = "Coming soon";
     });
 
   $("choose").addEventListener("click", () => $("file").click());

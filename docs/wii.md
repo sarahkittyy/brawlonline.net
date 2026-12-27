@@ -11,7 +11,7 @@ taken in from `d6d8672` and kept up to date with the plugin here.
 | Less input lag, alone and for online play | `tools/wii/low_lag_card.py`, `tools/wii/lag_codes.py` |
 | Builds, signs and lays out what a Wii downloads | `tools/wii/release.py`, `.github/workflows/wii.yml` |
 | The launcher's card, with a player's own skins | `launcher/src-tauri/crates/wii_card`, `launcher/src/wii_card` |
-| The page with the four downloads | `website/wii` (brawlonline.net/wii) |
+| The page: two switches, four downloads | `website/wii` (brawlonline.net/wii) |
 | A console and a PC in a real match, in Dolphin | `harness/tests/test_wii_online.py` |
 
 The desktop plugin is the same file, byte for byte, as without the port: everything of the Wii's is behind

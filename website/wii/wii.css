@@ -1,10 +1,13 @@
-/* /wii/: the four SD cards for a real Wii, two by two, one above the other on a phone. */
+/* /wii/: one SD card for a real Wii and the two switches that say what is on it. The palette, buttons and card are
+   auth/auth.css's; the logo's plates are the home page's (style.css ".plate"). */
 
 .backdrop {
   position: fixed;
   inset: 0;
-  background: url("/assets/bg-poster.jpg") center / cover;
-  opacity: 0.12;
+  background:
+    radial-gradient(ellipse at 50% 40%, transparent 20%, rgba(0, 0, 0, 0.6) 100%),
+    linear-gradient(rgba(8, 8, 11, 0.8), rgba(8, 8, 11, 0.8)),
+    url("/assets/bg-poster.jpg") center / cover;
   pointer-events: none;
 }
 
@@ -16,54 +19,433 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: clamp(20px, 4vh, 36px);
   padding: 32px 16px;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 400px));
-  gap: 18px;
+/* What only one position of a switch shows. */
+.picker:has(#online:checked) .if-offline,
+.picker:has(#online:not(:checked)) .if-online,
+.picker:has(#less:checked) .if-stock,
+.picker:has(#less:not(:checked)) .if-less {
+  display: none;
 }
 
-.cards .card {
+/* ---- Logo: the home page's green plate, and a dark one for "Wii" ---- */
+.logo {
+  margin: 0;
+  font-size: clamp(2rem, 9.5vw, 3.6rem);
+  line-height: 1;
+}
+
+.logo a {
+  display: flex;
+  color: #fff;
+  text-decoration: none;
+  border-radius: 0.2em;
+}
+
+.logo a:focus-visible {
+  outline: 2px solid var(--pm-hi);
+  outline-offset: 10px;
+}
+
+.plate {
+  position: relative;
+  isolation: isolate;
+  padding: 0.16em 0.42em 0.2em 0.38em;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-synthesis: none;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.1em var(--pm-rim);
+  paint-order: stroke fill;
+  text-shadow: 0 0.05em 0 var(--pm-rim), 0 0.06em 0.18em rgba(0, 0, 0, 0.45);
+}
+
+.plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--pm-skew));
+  border: 0.1em solid var(--pm-rim);
+  border-radius: 0.3em 0.14em 0.3em 0.14em;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0) 47%) padding-box,
+    linear-gradient(180deg, var(--pm-hi) 0%, var(--pm-mid) 52%, var(--pm-lo) 100%) padding-box,
+    var(--pm-rim);
+  box-shadow:
+    inset 0 0 0 0.04em var(--pm-edge),
+    inset 0 0.09em 0.08em rgba(255, 255, 255, 0.28),
+    inset 0 -0.14em 0.16em rgba(0, 20, 6, 0.45),
+    0 0 0 0.03em rgba(150, 235, 130, 0.28),
+    0 0.2em 0.8em rgba(0, 0, 0, 0.6);
+}
+
+.plate.what {
+  margin-left: -0.06em;
+  color: var(--pm-edge);
+}
+
+.plate.what::before {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 46%, rgba(255, 255, 255, 0) 47%) padding-box,
+    linear-gradient(180deg, #2a3a2e 0%, #14201a 60%, #0c1410 100%) padding-box,
+    var(--pm-rim);
+  box-shadow:
+    inset 0 0 0 0.04em rgba(185, 245, 154, 0.45),
+    0 0 0 0.03em rgba(150, 235, 130, 0.2),
+    0 0.2em 0.8em rgba(0, 0, 0, 0.6);
+}
+
+/* ---- The panel: the SD card, the switches and the button beside it, the steps below ---- */
+.picker {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  width: min(820px, 100%);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 168px 165px, rgba(116, 222, 85, 0.17), transparent 230px),
+    rgba(17, 17, 22, 0.92);
+}
+
+.art {
+  display: grid;
+  place-items: center;
+  padding: 34px 0 34px 28px;
+}
+
+.choose {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 26px 28px 24px;
+  justify-content: center;
+  gap: 28px;
+  padding: 34px 36px 30px;
 }
 
-.cards p,
-.cards ol {
-  margin: 0;
+/* ---- The SD card. Sizes in em, so it scales with its font-size ---- */
+.sd {
+  font-size: 10px;
+  width: 20em;
+  height: 26em;
+  transform: rotate(-5deg);
+  filter: drop-shadow(0 1.8em 1.8em rgba(0, 0, 0, 0.6));
 }
 
-.cards ol {
-  padding-left: 1.3em;
+/* The cut corner clips the shadow too, so that one is on .sd. */
+.sd-body {
+  position: relative;
+  height: 100%;
+  padding: 1.1em;
+  border-radius: 1.2em;
+  clip-path: polygon(0 0, 78% 0, 100% 17%, 100% 100%, 0 100%, 0 36%, 3.5% 34.5%, 3.5% 27.5%, 0 26%);
+  background: linear-gradient(150deg, #4b5160 0%, #2a2e38 38%, #1b1e25 100%);
+  box-shadow: inset 0 0.15em 0 rgba(255, 255, 255, 0.28), inset 0 -0.3em 0.4em rgba(0, 0, 0, 0.45);
 }
 
-.cards li + li {
-  margin-top: 6px;
+.pins {
+  display: flex;
+  gap: 0.6em;
+  height: 3.8em;
+  padding: 0 5em 0 0.9em;
 }
 
-.cards li a {
-  color: var(--pm-hi);
+.pins i {
+  flex: 1;
+  border-radius: 0.3em;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.18));
+  box-shadow: 0 0.1em 0 rgba(255, 255, 255, 0.1);
 }
 
-.actions {
+.label {
+  position: absolute;
+  inset: 6.2em 1.3em 1.4em;
+  overflow: hidden;
+  border-radius: 0.7em;
+  background:
+    linear-gradient(180deg, rgba(6, 10, 30, 0.1) 30%, rgba(6, 10, 30, 0.72) 100%),
+    url("/assets/bg-poster.jpg") 50% 51% / auto 160%;
+  box-shadow: 0 0 0 0.12em rgba(255, 255, 255, 0.22);
+}
+
+.label span {
+  position: absolute;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-synthesis: none;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+  -webkit-text-stroke: 0.14em #0a1030;
+  paint-order: stroke fill;
+}
+
+.label .title {
+  top: 0.3em;
+  left: 0.35em;
+  font-size: 3.6em;
+}
+
+/* A strip across the label for each switch that is on; it slides off when turned off. */
+.label .sticker {
+  isolation: isolate;
+  left: -0.6em;
+  padding: 0.3em 1em 0.34em 1.2em;
+  font-size: 1.9em;
+  -webkit-text-stroke-color: var(--pm-rim);
+  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s;
+}
+
+.label .sticker::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--pm-skew));
+  border-radius: 0.2em;
+  background: linear-gradient(180deg, var(--pm-hi), var(--pm-mid) 55%, var(--pm-lo));
+  box-shadow: inset 0 0 0 0.07em var(--pm-edge), 0 0 0 0.12em var(--pm-rim);
+}
+
+.sticker-online {
+  bottom: 2.5em;
+}
+
+.sticker-lag {
+  bottom: 0.65em;
+}
+
+.picker:has(#online:not(:checked)) .sticker-online,
+.picker:has(#less:not(:checked)) .sticker-lag {
+  transform: translateX(-110%);
+  opacity: 0;
+}
+
+/* ---- The switches ---- */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.switch:first-child {
+  padding-top: 0;
+}
+
+.switch + .switch {
+  border-top: 1px solid var(--line);
+}
+
+.switch .text {
+  display: grid;
+  gap: 4px;
+}
+
+.on-card {
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-synthesis: none;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.switch .note {
+  font-size: 14px;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.track {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 32px;
+  margin-right: 4px;
+  transform: skewX(var(--pm-skew));
+  border: 2px solid var(--pm-rim);
+  border-radius: 9px 5px;
+  background: #24252c;
+  box-shadow: inset 0 0 0 1px rgba(241, 241, 244, 0.22), inset 0 3px 6px rgba(0, 0, 0, 0.5);
+  transition: background 0.18s, box-shadow 0.18s;
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 23px;
+  height: 20px;
+  border-radius: 5px 3px;
+  background: linear-gradient(180deg, #a6a7b0, #74757f);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  transition: transform 0.18s, background 0.18s;
+}
+
+.switch input:checked ~ .track {
+  background: linear-gradient(180deg, var(--pm-lo), var(--pm-mid));
+  box-shadow: inset 0 0 0 1px var(--pm-edge), 0 0 14px rgba(116, 222, 85, 0.25);
+}
+
+.switch input:checked ~ .track::before {
+  transform: translateX(27px);
+  background: linear-gradient(180deg, #fff, #d5ecca);
+}
+
+.switch:hover .track {
+  filter: brightness(1.15);
+}
+
+.switch input:focus-visible ~ .track {
+  outline: 2px solid var(--fg);
+  outline-offset: 4px;
+}
+
+/* ---- The button, and a line beside it: the version, or how the visitor's file went ---- */
+.get {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 18px;
-  margin-top: auto;
+  gap: 12px 20px;
+  min-height: 54px;
 }
 
-a.btn {
+.get .btn {
+  gap: 0.5em;
+  height: 2.45em;
+  font-size: 22px;
   text-decoration: none;
 }
 
+.get .btn svg {
+  width: auto;
+  height: 0.95em;
+  filter: drop-shadow(0 0 1px var(--pm-rim)) drop-shadow(0 2px 0 var(--pm-rim));
+}
+
+.get .note {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn[aria-disabled="true"] {
+  cursor: default;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.btn[aria-disabled="true"]::before,
+.btn[aria-disabled="true"]:hover::before {
+  filter: grayscale(0.85) brightness(0.6);
+}
+
+/* ---- The steps ---- */
+.steps {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 28px;
+  min-height: 121px;
+  margin: 0;
+  padding: 24px 36px 26px;
+  border-top: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.22);
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: flex;
+  gap: 14px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  flex: none;
+  height: 1em;
+  min-width: 0.55em;
+  font: italic 900 34px/1 "Barlow Condensed", system-ui, sans-serif;
+  font-synthesis: none;
+  color: var(--pm-hi);
+}
+
+.steps li > span {
+  text-wrap: balance;
+  padding-top: 4px;
+}
+
+.steps a {
+  color: var(--pm-hi);
+  text-underline-offset: 3px;
+}
+
+.steps code {
+  font-size: 0.93em;
+  color: var(--pm-edge);
+}
+
 @media (max-width: 760px) {
-  .cards {
-    grid-template-columns: minmax(0, 400px);
+  .picker {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 440px;
+    background:
+      radial-gradient(circle at 50% 130px, rgba(116, 222, 85, 0.17), transparent 200px),
+      rgba(17, 17, 22, 0.92);
+  }
+
+  .art {
+    padding: 26px 0 4px;
+  }
+
+  .sd {
+    font-size: 7.6px;
+  }
+
+  .choose {
+    gap: 18px;
+    padding: 22px 24px 24px;
+  }
+
+  .get {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding: 20px 24px 24px;
+  }
+}
+
+@media (max-width: 360px) {
+  .on-card {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .label .sticker,
+  .track,
+  .track::before {
+    transition: none;
   }
 }
