@@ -1,3 +1,4 @@
+import { withoutIpcPrefix } from "@common/disk_space";
 import type { MusicPlayRequest } from "@music/types";
 import log from "electron-log";
 import { create } from "zustand";
@@ -315,7 +316,8 @@ const play = async (track: Track, ownLoop: Loop | null = null): Promise<void> =>
       await play(first);
       return;
     }
-    usePlayer.setState({ id: null, now: null, state: "stopped", error: e instanceof Error ? e.message : String(e) });
+    const error = withoutIpcPrefix(e instanceof Error ? e.message : String(e));
+    usePlayer.setState({ id: null, now: null, state: "stopped", error });
   }
 };
 

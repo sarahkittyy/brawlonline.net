@@ -44,7 +44,7 @@ const MUSIC_ADDED: &str = "music_added";
 const SKINS_ROOM: u64 = 256 * 1024 * 1024;
 
 /// The bytes of songs of the player's that fit on `card` as Play makes it, larger than it is: some
-/// 5 hours on Project+'s.
+/// 13 hours on Project+'s.
 fn music_room(card: &Path) -> Result<u64, String> {
     let room = ppo_skins::card_overlay::play_room(card)?;
     // (Half of it on a card that can't be made that much larger.)
