@@ -76,6 +76,21 @@ describe("moving around the page", () => {
     expect(press("right", "down", "left", "up")).toEqual(["invite2", "invite3", "room3", "room2"]);
   });
 
+  it("goes into the buttons drawn over a row that can't hold them, and on down from them", () => {
+    const row = (n: number, top: number) => `
+      <div>
+        <button id="row${n}" data-box="240 ${top} 800 50"></button>
+        <span><button id="star${n}" data-box="960 ${top + 10} 30 30"></button><button id="play${n}" data-box="1000 ${
+      top + 10
+    } 30 30"></button></span>
+      </div>`;
+    document.querySelector("main")!.innerHTML = row(1, 100) + row(2, 150);
+    document.getElementById("row1")!.focus();
+    expect(press("right", "right", "left", "left", "down")).toEqual(["star1", "play1", "star1", "row1", "row2"]);
+    document.getElementById("play1")!.focus();
+    expect(press("down", "up")).toEqual(["play2", "play1"]);
+  });
+
   it("goes from column to column sideways only", () => {
     document.getElementById("room1")!.focus();
     expect(press("right")).toEqual(["friend"]);
@@ -153,6 +168,32 @@ describe("the buttons", () => {
     document.getElementById("room1")!.focus();
     act("menu", noSettings);
     expect(opened).toHaveBeenCalledOnce();
+  });
+
+  it("the menu button opens a row's own menu, and the player menu on a name in it", () => {
+    document.body.innerHTML = `
+      <main><div id="game" role="button" tabindex="0" data-row-menu="" data-box="240 300 800 50">
+        <button id="who" data-box="250 310 50 20"><span data-player-menu="" id="name" data-box="250 310 50 20"></span></button>
+        <button id="star" data-box="900 310 30 30"></button>
+      </div></main>`;
+    const opened: string[] = [];
+    document.body.addEventListener("contextmenu", (e) => opened.push((e.target as Element).id));
+    for (const id of ["game", "star", "who"]) {
+      document.getElementById(id)!.focus();
+      act("menu", noSettings);
+    }
+    expect(opened).toEqual(["game", "game", "name"]);
+  });
+
+  it("A plays a row that a click only selects", () => {
+    const heard: string[] = [];
+    const ranked = document.getElementById("ranked")!;
+    ranked.setAttribute("data-double-click", "");
+    ranked.addEventListener("click", () => heard.push("click"));
+    ranked.addEventListener("dblclick", () => heard.push("dblclick"));
+    ranked.focus();
+    act("confirm", noSettings);
+    expect(heard).toEqual(["click", "dblclick"]);
   });
 
   it("Y goes to the players and back, the shoulder buttons turn the page, Start opens Settings", () => {

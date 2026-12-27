@@ -958,6 +958,7 @@ const OneGameSet = ({
         className={styles.setRow}
         // Only a click on the row itself: the menu and a player's hover card are portals, whose clicks React bubbles.
         {...rowButton((e) => e.currentTarget.contains(e.target as Node) && actions.select(0))}
+        {...rowMenu((at) => actions.openRowMenu(0, at))}
         data-part="game"
       >
         {set.item ? (
@@ -1218,7 +1219,8 @@ const renderLabelOf = (render: RenderJobInfo | undefined) =>
 
 /**
  * What a set's games do: open the stats page (its previous and next are the set's games), Play (the set as the
- * playback's << >>), Render (w/ Music / No Music) and the "..." menu (Reveal location, Delete).
+ * playback's << >>), Render (w/ Music / No Music) and the "..." menu (Reveal location, Delete), which a right click on
+ * the row opens too, with Play.
  */
 function useGameActions(games: FileResult[]) {
   const { replayService, dolphinService } = useServices();
@@ -1229,7 +1231,9 @@ function useGameActions(games: FileResult[]) {
   const renders = useMatchRenders();
   const queryClient = useQueryClient();
   const { showError, showSuccess } = useToasts();
-  const [menu, setMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<{ index: number; anchorEl?: HTMLElement } | null>(null);
+  // (Still the closed one's while it fades out.)
+  const [menuPlace, setMenuPlace] = useState<MenuPlace>();
   const [renderMenu, setRenderMenu] = useState<{ index: number; anchorEl: HTMLElement } | null>(null);
   const paths = games.map((g) => g.fullPath);
 
@@ -1251,7 +1255,20 @@ function useGameActions(games: FileResult[]) {
       setRenderMenu({ index, anchorEl });
     }
   };
-  const openMenu = (index: number, anchorEl: HTMLElement) => setMenu({ index, anchorEl });
+  const openMenu = (index: number, anchorEl: HTMLElement) => {
+    setMenu({ index, anchorEl });
+    setMenuPlace(undefined);
+  };
+  const openRowMenu = (index: number, at: MenuPlace) => {
+    setMenu({ index });
+    setMenuPlace(at);
+  };
+  const playFromMenu = () => {
+    if (menu) {
+      play(menu.index);
+    }
+    setMenu(null);
+  };
   const reveal = () => {
     if (menu) {
       window.launcher.shell.showItemInFolder(games[menu.index].fullPath);
@@ -1323,10 +1340,21 @@ function useGameActions(games: FileResult[]) {
     <>
       <IconMenu
         anchorEl={menu?.anchorEl}
+        anchorReference={menuPlace ? "anchorPosition" : "anchorEl"}
+        anchorPosition={menuPlace}
         open={menu != null}
         onClose={() => setMenu(null)}
         onClick={(e) => e.stopPropagation()}
         items={[
+          ...(menuPlace
+            ? [
+                {
+                  onClick: playFromMenu,
+                  icon: <PlayCircleOutlineIcon fontSize="small" />,
+                  label: ReplayFileMessages.launchReplay(),
+                },
+              ]
+            : []),
           { onClick: reveal, icon: <FolderIcon fontSize="small" />, label: FileListMessages.revealLocation() },
           { onClick: remove, icon: <DeleteIcon fontSize="small" />, label: FileListMessages.delete() },
         ]}
@@ -1340,7 +1368,7 @@ function useGameActions(games: FileResult[]) {
       />
     </>
   );
-  return { select, play, openMenu, openRender, cancelRender, renders, menus };
+  return { select, play, openMenu, openRowMenu, openRender, cancelRender, renders, menus };
 }
 
 /**
@@ -1363,6 +1391,7 @@ const SetGames = ({ games, me }: { games: FileResult[]; me: Me }) => {
           onPlay={() => actions.play(index)}
           onRender={(anchorEl) => actions.openRender(index, anchorEl)}
           onMenu={(anchorEl) => actions.openMenu(index, anchorEl)}
+          onRowMenu={(at) => actions.openRowMenu(index, at)}
         />
       ))}
       {actions.menus}
@@ -1382,6 +1411,22 @@ const rowButton = (onClick: (event: React.MouseEvent<HTMLElement>) => void) => (
   },
 });
 
+/** Where a right click was: its menu opens there. */
+type MenuPlace = { left: number; top: number };
+
+/** A game's row with a right-click menu, which controller mode's menu button opens too (lib/controller). */
+const rowMenu = (open: (at: MenuPlace) => void) => ({
+  "data-row-menu": "",
+  onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
+    // (A player's hover card and menu are portals, whose clicks React bubbles here.)
+    if (event.currentTarget.contains(event.target as Node)) {
+      event.preventDefault();
+      event.stopPropagation();
+      open({ left: event.clientX, top: event.clientY });
+    }
+  },
+});
+
 /** One game of an opened set. */
 const SetGame = ({
   file,
@@ -1392,6 +1437,7 @@ const SetGame = ({
   onPlay,
   onRender,
   onMenu,
+  onRowMenu,
 }: {
   file: FileResult;
   number: number;
@@ -1401,6 +1447,7 @@ const SetGame = ({
   onPlay: () => void;
   onRender: (anchorEl: HTMLElement) => void;
   onMenu: (anchorEl: HTMLElement) => void;
+  onRowMenu: (at: MenuPlace) => void;
 }) => {
   const game = file.game;
   const stageIconOf = useStageIcon(gameOfBuild(game.gameBuild) ?? undefined);
@@ -1420,6 +1467,7 @@ const SetGame = ({
       ref={ref}
       className={clsx(styles.game, playing && styles.gamePlaying, jumpedTo && styles.jumpedTo)}
       {...rowButton(onSelect)}
+      {...rowMenu(onRowMenu)}
       data-part="game"
     >
       <span className={styles.gameNumber}>G{number}</span>

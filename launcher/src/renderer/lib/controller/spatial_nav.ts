@@ -30,6 +30,31 @@ const DRAWN_AROUND = ".MuiSwitch-root, .MuiCheckbox-root, .MuiRadio-root, .MuiSl
 export const boxOf = (control: Element): Element =>
   control.matches("input, textarea, [role=combobox]") ? control.closest(DRAWN_AROUND) ?? control : control;
 
+/**
+ * Whether `el` is one of the buttons of `row`, itself a control: inside it, or drawn over it by something next to it (a
+ * `<button>` can hold no other: the highlights' rows, a text box's own buttons).
+ */
+const isOfRow = (row: Element, el: Element): boolean => {
+  if (row === el) {
+    return false;
+  }
+  if (row.contains(el)) {
+    return true;
+  }
+  const after = (row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  if (!after || !row.parentElement?.contains(el) || boxOf(row) === boxOf(el)) {
+    return false;
+  }
+  const [outer, inner] = [boxOf(row).getBoundingClientRect(), boxOf(el).getBoundingClientRect()];
+  return (
+    inner.width < outer.width &&
+    inner.left >= outer.left - 1 &&
+    inner.right <= outer.right + 1 &&
+    inner.top >= outer.top - 1 &&
+    inner.bottom <= outer.bottom + 1
+  );
+};
+
 const isShown = (control: HTMLElement): boolean => {
   const box = boxOf(control);
   const { width, height } = box.getBoundingClientRect();
@@ -120,18 +145,18 @@ const inView = (el: HTMLElement): boolean => {
 
 /**
  * The control a move from `from` goes to, in `scope` (the page, or the pop-up on top). Left and right go along the row,
- * also into the buttons inside a row that is itself a button, and past the column's end into the next column; up and
+ * also into the buttons in or over a row that is itself a button, and past the column's end into the next column; up and
  * down stay in the column.
  */
 export const nextControl = (from: HTMLElement, dir: PadDirection, scope: HTMLElement): HTMLElement | null => {
   const all = controlsIn(scope);
   const box = boxOf(from).getBoundingClientRect();
-  const row = all.find((el) => el !== from && el.contains(from));
+  const row = all.find((el) => isOfRow(el, from));
   const sideways = dir === "left" || dir === "right";
 
   if (sideways) {
     // The row's own buttons.
-    const inside = all.filter((el) => el !== from && (row ?? from).contains(el) && el !== row);
+    const inside = all.filter((el) => el !== from && isOfRow(row ?? from, el));
     if (row) {
       const next = nearest(box, inside, dir, true);
       if (next || dir === "left") {
@@ -145,7 +170,7 @@ export const nextControl = (from: HTMLElement, dir: PadDirection, scope: HTMLEle
   }
 
   const outside = all.filter(
-    (el) => el !== from && !from.contains(el) && !el.contains(from) && !(row?.contains(el) ?? false),
+    (el) => el !== from && el !== row && !isOfRow(from, el) && !isOfRow(el, from) && !(row && isOfRow(row, el)),
   );
   const area = areaOf(from, scope);
   const here = outside.filter((el) => areaOf(el, scope) === area);
@@ -155,7 +180,7 @@ export const nextControl = (from: HTMLElement, dir: PadDirection, scope: HTMLEle
   const start = row && sideways ? row.getBoundingClientRect() : box;
   if (sideways) {
     // (A row's inner button is part of its row: the row is what is next to this.)
-    const rows = (els: HTMLElement[]) => els.filter((el) => !els.some((other) => other !== el && other.contains(el)));
+    const rows = (els: HTMLElement[]) => els.filter((el) => !els.some((other) => isOfRow(other, el)));
     return (
       nearest(start, rows(here), dir, true) ??
       nearest(start, rows(elsewhere().filter((el) => !acrossBar(area, areaOf(el, scope)))), dir, false) ??
@@ -177,7 +202,7 @@ export const nextControl = (from: HTMLElement, dir: PadDirection, scope: HTMLEle
   }
   next ??= nearest(box, elsewhere(), dir, true);
   // From a row's button to the next row's, when that has one there too.
-  const same = row && next ? here.filter((el) => el !== next && next.contains(el)) : [];
+  const same = row && next ? here.filter((el) => isOfRow(next, el)) : [];
   return nearest(box, same, dir, true) ?? next;
 };
 

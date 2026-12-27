@@ -451,6 +451,7 @@ export const HighlightRows = ({
                   <button
                     type="button"
                     data-row={i}
+                    data-double-click=""
                     className={`${styles.row} ${showDates ? styles.withStage : ""}`}
                     onClick={(e) => clickRow(i, e)}
                     onDoubleClick={() => void play(i)}
