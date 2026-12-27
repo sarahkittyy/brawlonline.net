@@ -7,6 +7,7 @@
 namespace wii { namespace rb {
 using U=unsigned;
 Stats stats;
+Speed speed;
 volatile bool rerun;
 namespace {
 // Effective 0x8xxxxxxx and 0x9xxxxxxx through the page table; the same memory whole through two BATs
@@ -76,23 +77,130 @@ inline void setPte(U p,bool locked) {
     e[1]=pteLow(p,locked);
     asm volatile("dcbf 0,%0"::"r"(e):"memory");
 }
-// 4 KB, both ends 32-byte aligned. Whole destination lines are claimed, not read.
-void copyPage(U to,U from) {
+// 4 KB, both ends 32-byte aligned. Whole destination lines are claimed, not read, and the next source line is asked for
+// while this one is stored: a console reads its second memory at some 140 MB/s, which is nearly all that a copy costs.
+void copyLines(U to,U from,U lines,U ahead) {
     asm volatile(
-        "li 0,128\n\tmtctr 0\n\t"
+        "mtctr %2\n\t"
         "1: dcbz 0,%0\n\t"
-        "li 0,64\n\tdcbt 0,%1\n\t"
         "lwz 0,0(%1)\n\tlwz 5,4(%1)\n\tlwz 6,8(%1)\n\tlwz 7,12(%1)\n\t"
+        "dcbt %3,%1\n\t"
         "stw 0,0(%0)\n\tstw 5,4(%0)\n\tstw 6,8(%0)\n\tstw 7,12(%0)\n\t"
         "lwz 0,16(%1)\n\tlwz 5,20(%1)\n\tlwz 6,24(%1)\n\tlwz 7,28(%1)\n\t"
         "stw 0,16(%0)\n\tstw 5,20(%0)\n\tstw 6,24(%0)\n\tstw 7,28(%0)\n\t"
         "addi %1,%1,32\n\taddi %0,%0,32\n\tbdnz 1b"
-        :"+b"(to),"+b"(from)::"0","5","6","7","ctr","memory");
+        :"+b"(to),"+b"(from):"r"(lines),"b"(ahead):"0","5","6","7","ctr","memory");
 }
-// The same, and the result also to memory, which the GPU reads.
+// The last line asks for nothing: behind the page there may be an image, which only DMA writes (below).
+void copyPage(U to,U from) { copyLines(to,from,127,32); copyLines(to+Page-32,from+Page-32,1,0); }
+// A part of a page, and the result also to memory, which the GPU reads.
 void putBack(U to,U from,U bytes) {
     for(U i=0;i<bytes;i+=4) *(U*)(to+i)=*(const U*)(from+i);
     for(U a=to&~31u;a<to+bytes;a+=32) asm volatile("dcbst 0,%0"::"r"(a):"memory");
+}
+inline void storeLines(U a) { asm volatile("li 0,128\n\tmtctr 0\n\t1: dcbst 0,%0\n\taddi %0,%0,32\n\tbdnz 1b":"+b"(a)::"0","ctr","memory"); }
+inline void dropLines(U a) { asm volatile("li 0,128\n\tmtctr 0\n\t1: dcbi 0,%0\n\taddi %0,%0,32\n\tbdnz 1b":"+b"(a)::"0","ctr","memory"); }
+// ---- The same by DMA, through the locked cache --------------------------------------------------------------------
+// The processor's own copier reads the second memory three times as fast as its loads do, and leaves the game's data in
+// the caches. It knows nothing of them, though: what is in a cache and newer goes to memory first, and what a cache
+// holds of the destination is dropped. An image that a cache may hold has bit 0 set in s.frames; only the trap, a copy
+// by the processor and a partial page make one. The game uses the locked cache inside a frame only and keeps nothing in
+// it from one to the next (its main thread alone uses it); the last quarter is ours here, between two frames.
+enum : U { Lc=0xe0003000u, Cached=1 };
+bool byDma;                    // chosen on this machine (measure)
+inline U hid2() { U v; asm volatile("mfspr %0,920":"=r"(v)::"memory"); return v; }
+inline U dmaLeft() { return (hid2()>>24)&15; }
+inline void dma(U memory,U load) {
+    asm volatile("mtspr 922,%0\n\tmtspr 923,%1"::"r"(memory&0x1fffffe0u),"r"(Lc|(load?0x10u:0u)|2u):"memory");
+}
+// One page into the queue. Interrupts off, so that nothing comes between the four registers.
+inline void dmaPage(U to,U from) {
+    while(dmaLeft()>12) {}
+    dma(from,1); dma(to,0);
+}
+// Everything through. The engine may still have two lines on their way to the bus when it says so.
+inline void dmaWait() {
+    while(dmaLeft()) {}
+    const U t=now();
+    while(now()-t<32) {}
+}
+void readBats();
+inline U frameAt(U slot) { return s.frames[slot]&~U(Cached); }
+// The page (alias) kept in this slot's image.
+void savePage(U slot,U from) {
+    if(!byDma) { s.frames[slot]|=Cached; copyPage(frameAt(slot),from); return; }
+    storeLines(from);
+    if(s.frames[slot]&Cached) { dropLines(frameAt(slot)); s.frames[slot]&=~U(Cached); }
+    asm volatile("sync":::"memory");
+    const U level=irqOff();
+    dmaPage(frameAt(slot),from);
+    irqBack(level);
+}
+// And back, whole pages. Interrupts off: a handler must not find half a page, nor bring an old line into the cache.
+void restorePage(U to,U slot) {
+    if(!byDma) { copyPage(to,frameAt(slot)); storeLines(to); return; }
+    if(s.frames[slot]&Cached) { storeLines(frameAt(slot)); s.frames[slot]&=~U(Cached); }
+    dropLines(to);
+    asm volatile("sync":::"memory");
+    dmaPage(to,frameAt(slot));
+}
+// (Plain functions: this compiler gives two lambdas of one function the same name, and the linker keeps one.)
+inline U trialWord(U k,U i,U w) { return 0x5a000000u^(k<<20)^(i<<12)^w*0x10001u; }
+void trialFill(U slot,U k,U i) {
+    U* p=(U*)frameAt(slot); s.frames[slot]|=Cached;
+    for(U w=0;w<1024;++w) p[w]=trialWord(k,i,w);
+}
+bool trialSame(U slot,U k,U i) {
+    const U* p=(const U*)frameAt(slot); s.frames[slot]|=Cached;
+    for(U w=0;w<1024;++w) if(p[w]!=trialWord(k,i,w)) return false;
+    return true;
+}
+void trialCold(U slot) {
+    for(U a=frameAt(slot),n=0;n<Page;n+=32) asm volatile("dcbf 0,%0"::"r"(a+n):"memory");
+    s.frames[slot]&=~U(Cached);
+}
+// Once a session, before the first snapshot: both ways to copy on this machine, right and how fast. The sources are
+// newer in the cache than in memory and the destinations have old lines in it, as in a match; then once more from cold.
+void measure() {
+    static bool done;
+    enum : U { Trial=8 };
+    if(done || s.capacity<2*Trial) return;
+    done=true;
+    for(U k=0;k<2;++k) {
+        if(k && !(hid2()&0x10000000u)) { speed.wrong=1; break; }
+        byDma=k!=0;
+        U wrong=0,ticks[2];
+        for(U i=0;i<Trial;++i) { trialFill(i,k,i); trialFill(Trial+i,k+2,i); }
+        U level=irqOff();    // a line that isn't in the locked cache would be a machine check with them on
+        for(U i=0;i<Trial;++i) savePage(Trial+i,frameAt(i));
+        if(k) dmaWait();
+        irqBack(level);
+        for(U i=0;i<Trial;++i) { if(!trialSame(Trial+i,k,i)) wrong|=2; trialFill(i,k+4,i); }
+        level=irqOff();
+        for(U i=0;i<Trial;++i) restorePage(frameAt(i),Trial+i);
+        if(k) dmaWait();
+        irqBack(level);
+        for(U i=0;i<Trial;++i) if(!trialSame(i,k,i)) wrong|=4;
+        for(U way=0;way<2;++way) {
+            for(U i=0;i<2*Trial;++i) trialCold(i);
+            asm volatile("sync":::"memory");
+            level=irqOff();
+            const U t=now();
+            for(U i=0;i<Trial;++i) if(way) restorePage(frameAt(i),Trial+i); else savePage(Trial+i,frameAt(i));
+            if(k) dmaWait();
+            asm volatile("sync":::"memory");
+            ticks[way]=(now()-t)*10*4/243/Trial;  // tenths of a microsecond a page
+            irqBack(level);
+        }
+        for(U i=0;i<2*Trial;++i) if(!trialSame(i,k,i%Trial)) wrong|=8;
+        (k?speed.dma:speed.cpu)=ticks[0]<<16|(ticks[1]&0xffff);
+        if(k) speed.wrong=wrong;
+    }
+    byDma=!speed.wrong && (speed.dma>>16)+(speed.dma&0xffff)<(speed.cpu>>16)+(speed.cpu&0xffff);
+#ifdef WII_RB_COPY
+    byDma=WII_RB_COPY!=0;   // test builds: one of the two
+#endif
+    speed.byDma=byDma;
 }
 // ---- Packed images: four fighters (setPlayers(4)) ----------------------------------------------------------------
 // No fighter heap is idle with four, so the images have to be small. A page's first store in a snapshot's frame keeps
@@ -213,7 +321,7 @@ inline void unlock(U p) {
     if(s.opened<MaxOpen) s.open[s.opened++]=(unsigned short)p;
     if(s.recording) {
         U slot;
-        if(claim(p,slot)) copyPage(s.frames[slot],addressOf(p)-Alias);
+        if(claim(p,slot)) { s.frames[slot]|=Cached; copyPage(frameAt(slot),addressOf(p)-Alias); }
         // Written right after two snapshots in a row: copied with the next ones, without a trap.
         if(!s.packed && (unsigned char)(s.count-s.age[p])==1) s.flag[p]|=0x10;
         s.age[p]=(unsigned char)s.count;
@@ -223,6 +331,44 @@ inline void unlock(U p) {
 }
 } // namespace
 
+// The second level cache's features that the game's start leaves off: 64-byte fetches, a second castout buffer, a second
+// miss under way. Reading memory is most of what a frame costs, and all of what a snapshot does. As libogc's L2Enhance
+// has it, which much homebrew runs with: every cached line to memory, the cache emptied, then the bits. They stay on for
+// the session: the processor's manual allows them to be set at any time, not to be taken back.
+static U readSpeed(U a) {
+    enum : U { Bytes=0x20000 };
+    for(U i=0;i<Bytes;i+=32) asm volatile("dcbf 0,%0"::"r"(a+i):"memory");
+    asm volatile("sync":::"memory");
+    const U t=now();
+    for(U i=0;i<Bytes;i+=32) (void)*(volatile U*)(a+i);
+    const U ticks=now()-t;
+    return Bytes*61/(ticks|!ticks);   // MB/s
+}
+void l2Features() {
+    U hid4; asm volatile("mfspr %0,1011":"=r"(hid4));
+    if(!(hid4&0x80000000u) || (hid4&0x24200000u)) return;
+    const U level=irqOff();
+    speed.mem1=readSpeed(0x80400000u)<<16; speed.mem2=readSpeed(0x91000000u)<<16;
+    readBats();
+    for(U i=0;i<16;i+=2) {
+        const U up=s.bat[i],low=s.bat[i+1];
+        if(!(up&2) || (low&0x20) || ((up>>28)!=8 && (up>>28)!=9)) continue;
+        U a=up&0xfffe0000u,lines=(((up>>2)&0x7ff)+1)*4096;
+        asm volatile("mtctr %1\n\t1: dcbf 0,%0\n\taddi %0,%0,32\n\tbdnz 1b":"+b"(a):"r"(lines):"ctr","memory");
+    }
+    asm volatile(
+        "sync\n\tisync\n\t"
+        "mfspr 5,1017\n\tclrlwi 5,5,1\n\tmtspr 1017,5\n\tsync\n\t"    // off
+        "oris 5,5,0x20\n\tmtspr 1017,5\n\t"                               // emptied
+        "1: mfspr 6,1017\n\tandi. 6,6,1\n\tbne 1b\n\t"
+        "xoris 5,5,0x20\n\tmtspr 1017,5\n\t"
+        "2: mfspr 6,1017\n\tandi. 6,6,1\n\tbne 2b\n\t"
+        "sync\n\tmtspr 1011,%0\n\tisync\n\tsync\n\t"
+        "oris 5,5,0x8000\n\tmtspr 1017,5\n\tsync\n\tisync"               // and on
+        ::"r"(hid4|0x24200000u):"5","6","cr0","memory");
+    speed.mem1|=readSpeed(0x80400000u)&0xffff; speed.mem2|=readSpeed(0x91000000u)&0xffff;
+    irqBack(level);
+}
 // The protection fault, in C, called from trapEntry with translation on, interrupts off and its own
 // stack. Integer instructions only: the interrupted code may own the FPU. Everything touched here is
 // in pages that are never locked (start() checks that).
@@ -629,7 +775,7 @@ bool memory() {
     for(U i=0;i<Arenas;++i) if(s.arena[i]) {
         const U first=i==meta?a:U(s.arena[i]), last=U(s.arena[i])+s.arenaBytes[i];
         for(U p=(first+Page-1)&~(Page-1);p+Page<=last && n<MaxImages;p+=Page)
-            if(p<table2 || p>=table2+HtabBytes) s.frames[n++]=p-Alias;
+            if(p<table2 || p>=table2+HtabBytes) s.frames[n++]=(p-Alias)|1;   // 1: Cached, whatever the game had there
     }
     // Only fill a shortfall. Leave at least 512 KiB for items and
     // fighter techniques, 416 KiB for physics and 352 KiB for stage
@@ -647,7 +793,7 @@ bool memory() {
             if(!block) continue;
             s.arena[i]=block; s.arenaBytes[i]=size;
             const U lo=(U(block)+Page-1)&~(Page-1);
-            for(U p=lo;p+Page<=U(block)+size && n<480;p+=Page) s.frames[n++]=p-Alias;
+            for(U p=lo;p+Page<=U(block)+size && n<480;p+=Page) s.frames[n++]=(p-Alias)|1;
         }
     }
     if(n<2) { stats.error=9; return false; }
@@ -712,10 +858,10 @@ bool start() {
     }
     mark();
     if(plan==four) for(U i=0;i<s.capacity;++i)
-        if(!clear(s.frames[i]+Alias,Page)) { stats.error=3; stop(); return false; }
+        if(!clear(frameAt(i)+Alias,Page)) { stats.error=3; stop(); return false; }
     // What the trap itself touches must never trap.
     if(!clear(U(&s),sizeof(s)) || !clear(U(&stats),sizeof(stats)) || !clear(U(s.flag),Page) ||
-       !clear(s.frames[0]+Alias,Page) || !clear(s.frames[s.capacity-1]+Alias,Page)) { stats.error=3; stop(); return false; }
+       !clear(frameAt(0)+Alias,Page) || !clear(frameAt(s.capacity-1)+Alias,Page)) { stats.error=3; stop(); return false; }
     const volatile U* v=(const volatile U*)0x80000300u;
     if(v[0]!=0x7c9043a6u) { stats.error=4; stop(); return false; } // mtsprg 0,r4: the OS's own vector
     if(!same(0x801d7974,lcCode) || !same(0x80212050,ipcCode) || *(const volatile U*)fpuAt!=fpuWas ||
@@ -739,6 +885,7 @@ bool start() {
     patch(true);
     quietStores(true);
     irqBack(level);
+    measure();
     return true;
 }
 // Is the trap exact on this machine? Once a session, before the first match that uses it: seven kinds of
@@ -747,8 +894,9 @@ bool start() {
 // Other pages may trap in between (this stack's, a thread's context): only our own page counts.
 static U testOnce() {
     if(!s.on || s.newest!=s.oldest || s.capacity<2) return 1;
-    const U e=s.frames[s.capacity-1]+Alias,p=pageOf(e);
+    const U e=frameAt(s.capacity-1)+Alias,p=pageOf(e);
     if(s.flag[p]) return 2;
+    s.frames[s.capacity-1]|=Cached;   // written as a page of its own below
     U* const a=(U*)(e-Alias);
     const Stats before=stats;
     U bad=0,level=irqOff();
@@ -782,7 +930,7 @@ static U testOnce() {
         else if((kind==6 && out!=e+20) || (kind==7 && out!=0x701)) bad=4;
         for(U i=0;i<Page/4 && !bad;++i) {
             U want=base(i);
-            if(((const U*)s.frames[slot])[i]!=want) bad=5;
+            if(((const U*)frameAt(slot))[i]!=want) bad=5;
             if(kind==1 && i==16) want=0x701;
             else if(kind==2 && i>=1020) want=0x701+i-1020;
             else if(kind==3 && (i==8 || i==9)) want=base(i-6);
@@ -1001,15 +1149,17 @@ bool begin(unsigned frame) {
     dropTlb();
     settle();
     irqBack(level);
+    if(byDma) while(dmaLeft()) {} // the frame's own, long through
     for(U i=0;i<kept;++i) {
         U p=s.open[i],slot;
         level=irqOff();
         bool ok=claim(p,slot);
         irqBack(level);
         if(!ok) break;
-        copyPage(s.frames[slot],addressOf(p)-Alias);
+        savePage(slot,addressOf(p)-Alias);
         ++stats.hot;
     }
+    if(byDma) while(dmaLeft()) {}
     stats.beginTicks=now()-t;
     return !s.lost;
 }
@@ -1031,14 +1181,24 @@ bool restore(unsigned frame) {
     U level=irqOff();
     s.recording=false; // this file's own stores go by the alias and never trap
     irqBack(level);
+    U held=0,heldLevel=0;
     // The oldest image of a page is its state at the snapshot; later ones are passed over.
     for(U i=first;i!=s.head;++i) {
         U slot=i%s.capacity,p=s.image[slot];
         if(s.flag[p]&0x20) continue;
         level=irqOff(); s.flag[p]|=0x20; irqBack(level);
         ++pages;
-        U to=addressOf(p),from=s.frames[slot];
-        if(!(s.flag[p]&Partial)) { putBack(to-Alias,from,Page); continue; }
+        const U to=addressOf(p),from=frameAt(slot);
+        if(!(s.flag[p]&Partial)) {
+            // Two at a time: some 40 microseconds without interrupts.
+            if(!held) { held=1; heldLevel=irqOff(); } else ++held;
+            restorePage(to-Alias,slot);
+            if(held==2) { if(byDma) dmaWait(); held=0; irqBack(heldLevel); }
+            continue;
+        }
+        if(held) { if(byDma) dmaWait(); held=0; irqBack(heldLevel); }
+        // Read by the processor: not from a line that was cached before the DMA wrote the image.
+        if(!(s.frames[slot]&Cached)) { dropLines(from); s.frames[slot]|=Cached; }
         U lo=0,hi=s.ranges;
         while(lo<hi) { U mid=(lo+hi)/2; if(s.range[mid].hi<=to) lo=mid+1; else hi=mid; }
         for(;lo<s.ranges && s.range[lo].lo<to+Page;++lo) {
@@ -1046,6 +1206,7 @@ bool restore(unsigned frame) {
             putBack(a-Alias,from+(a-to),b-a);
         }
     }
+    if(held) { if(byDma) dmaWait(); irqBack(heldLevel); }
     asm volatile("sync":::"memory");
     for(U i=first;i!=s.head;++i) {
         U p=s.image[i%s.capacity];

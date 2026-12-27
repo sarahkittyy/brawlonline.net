@@ -20,7 +20,7 @@ const Api api={Api::Version,&stats,&rerun,&atRender,start,stop,begin,has,confirm
 #else
     nullptr,
 #endif
-    setPlayers,idle,lessLag
+    setPlayers,idle,lessLag,&speed
 };
 }
 } }
@@ -33,6 +33,7 @@ const wii::rb::Api* _prolog() {
         if(a>=0x90000000u && a<0x93800000u && n<=0x93800000u-a && a+n>end) end=a+n;
     }
     wii::rb::heapsEnd=end;
+    wii::rb::l2Features();
     return &wii::rb::api;
 }
 void _epilog() {}

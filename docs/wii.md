@@ -31,6 +31,11 @@ A PC runs the game several times faster than the screen and saves its whole stat
   players, one with four. Past that the game waits for the input.
 - **It isn't free.** A rollback deeper than the time left in a refresh shows the last picture once more. Input delay
   makes them rarer, below.
+- **Memory decides the cost.** The CPU reads the second memory (MEM2) at some 140 MB/s, and saving a frame copies
+  about 220 pages. So `l2Features` switches on what the game leaves off in the L2 cache (64-byte fetches, a second
+  castout buffer, a second miss under way), as libogc's `L2Enhance` does. That happens once, when the module is loaded
+  at the main menu, and it makes the whole game faster. Pages are copied by the CPU or by the locked cache's DMA:
+  `measure` checks and times both at the session's first match and takes the faster one that is right.
 - **It checks itself.** A self-test looks at every kind of store once a session. If one doesn't trap as it should, or
   memory is short, the match is played without rollback, waiting for both inputs. Every confirmed frame's checksum is
   compared with the other side's.
@@ -168,7 +173,7 @@ waits, with a normal ping before the match.
 ## How a match ran
 
 `bo-net.txt` (above) starts with a line for each of the last two matches, written from the menu after the match:
-`match` and sixteen values in hex.
+`match` and twenty-two values in hex (17 to 22 are the console's own speed, 0 without rollback).
 
 1. new frames
 2. milliseconds since the match opened (frames * 1000 / this = frames per second)
@@ -186,6 +191,14 @@ waits, with a normal ping before the match.
 14. microseconds to take one in, average (high half)
 15. passes of the network thread (high half), those that took in four packets or more (low half)
 16. the longest time between two passes, in milliseconds
+17. MB/s of reading the first memory: before the L2 cache's features came on (high half), after (low half)
+18. the same of the second memory
+19. tenths of a microsecond to copy a page by the CPU: saved (high half), put back (low half)
+20. the same by DMA
+21. why not by DMA (0: it is right, 1: no locked cache, else what came out wrong)
+22. 1 if pages are copied by DMA
+
+`plugins/bo-norb.bin` on the card leaves the rollback module out, and with it the L2 cache's features and the DMA.
 
 ## Ranked
 

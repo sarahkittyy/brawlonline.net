@@ -52,11 +52,12 @@ static void logMatch() {
     // The same for a console, on its card (docs/wii.md, "How a match ran").
     const auto& m=rb::match;
     auto us=[](unsigned a,unsigned b) { return (a*4/243)<<16|(b*4/243&0xffff); };
+    const unsigned* speed=(const unsigned*)(rb::api?rb::api->speed:nullptr);
     matchNote({m.frames,clockMs-drive.openedMs,m.waits,m.waitMs,m.rollbacks,m.guessed,us(m.cpu,m.again),us(m.snapshot,m.restore),
                (link1v1.submitted-link1v1.next)<<16|(room.rtt&0xffff),m.hitches<<16|(m.reason&0xffff),
                netCost.sends<<16|(netCost.got&0xffff),us(netCost.ticks/(netCost.sends|!netCost.sends),netCost.most),
                netCost.bytes,us(netCost.gotTicks/(netCost.got|!netCost.got),0),
-               netCost.passes<<16|(netCost.behind&0xffff),netCost.pass/60750});
+               netCost.passes<<16|(netCost.behind&0xffff),netCost.pass/60750},speed);
 #endif
     if(rb::api) rb::api->report(rb::match,drive.on);
     else ((void(*)(const char*,...))0x801d8600)("[BO-RB] off %u\n",rb::match.reason);
@@ -86,9 +87,8 @@ extern "C" void boRbMark();
 static void resetMatchStats() {
     unsigned force=rb::match.force,burn=rb::match.burn;
     auto& m=rb::match;
-    for(unsigned i=16;i<sizeof(m)/4;++i) if(i!=3) ((unsigned*)&m)[i]=0;
-    m.on=m.limit=m.frames=m.confirmed=m.reason=0;
-    m.rollbacks=m.replayed=m.deepest=m.guessed=m.waits=m.waits17=m.waits34=m.waitMs=0;
+    static_assert(__builtin_offsetof(rb::Match,force)==12,"all behind it");
+    for(unsigned i=3;i<sizeof(m)/4;++i) ((unsigned*)&m)[i]=0;
     m.force=force; m.burn=burn; m.firstDesync=~0u;
     for(auto& kb:m.least) kb=65535;
 }
@@ -174,7 +174,8 @@ static bool rollbackAgain(unsigned f,unsigned port) {
 static void rollbackChecks() {
     auto& d=drive; auto& stream=link1v1; auto& m=rb::match;
     // GekkoNet saves a frame after playing it: its checksum of frame f is the state before f+1.
-    const unsigned done=stream.next; // the state before frame `done` is final
+    // The state before frame `done` is final. Every fourth has a checksum (rollbackTop), the same ones on every console.
+    const unsigned done=stream.next&~3u;
     // Every eighth: a packet each, and a difference stays one.
     if(done && d.sim>=done && d.sums[done%64].frame==done && (d.sent==~0u || done-d.sent>=8)) {
         if(!stream.healthPending) {
@@ -183,11 +184,11 @@ static void rollbackChecks() {
         }
     }
 #ifdef WII_LOCAL
-    for(;d.audited<=done && d.audited<=d.sim && d.sums[d.audited%64].frame==d.audited;++d.audited) auditSum(d.audited,d.sums[d.audited%64].sum);
+    for(;d.audited<=done && d.audited<=d.sim && d.sums[d.audited%64].frame==d.audited;d.audited+=4) auditSum(d.audited,d.sums[d.audited%64].sum);
 #endif
     for(unsigned i=0;i<Link::Window;++i) {
         auto& h=stream.health[i];
-        if(!h.tag || h.frame+1>done || h.frame+1>d.sim) continue;
+        if(!h.tag || h.frame+1>stream.next || h.frame+1>d.sim) continue;
         const auto& mine=d.sums[(h.frame+1)%64];
         h.tag=0;
         if(mine.frame!=h.frame+1) continue;
@@ -259,7 +260,7 @@ static bool rollbackTop(unsigned game,unsigned port) {
         ++d.sim;
         if(game!=119+d.sim) { // boLoopTick: the frames played; the game's counter may only be behind
             rollbackFail(Fail::FrameCount,game); return true; }
-        d.sums[d.sim%64]={d.sim,rb::api->checksum(nullptr)};
+        if(!(d.sim&3)) d.sums[d.sim%64]={d.sim,rb::api->checksum(nullptr)}; // a third of a millisecond
         m.frames=d.cur; m.traps=(*rb::api->stats).traps;
     }
     if(d.sim<d.cur) { rollbackAgain(d.sim,port); return true; }

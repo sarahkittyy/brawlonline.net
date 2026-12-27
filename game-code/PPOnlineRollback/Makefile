@@ -36,6 +36,9 @@ CXXFLAGS	:= $(CCFLAGS) -DWII_ROLLBACK_MODULE=1
 ifeq ($(WII_RB_TEST),1)
 CXXFLAGS	+= -DWII_RB_TEST=1
 endif
+ifneq ($(WII_RB_COPY),)
+CXXFLAGS	+= -DWII_RB_COPY=$(WII_RB_COPY)
+endif
 LDFLAGS		:= -T $(TOPDIR)/test.ld --unresolved-symbols=ignore-all -e _prolog -r
 
 #---------------------------------------------------------------------------------

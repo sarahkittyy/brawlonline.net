@@ -20,6 +20,14 @@ struct Stats {
     unsigned packed,rawCap,checkpoints,records,lastBytes,mostBytes,packTicks;
 };
 extern Stats stats;
+// What this machine's memory does (rb_mem.cpp), once a session; for the card's notes (docs/wii.md).
+struct Speed {
+    unsigned mem1,mem2;       // MB/s of reading, before (high half) and after the L2 cache's features came on
+    unsigned cpu,dma;         // tenths of a microsecond a page: kept (high half), put back
+    unsigned wrong,byDma;     // why not by DMA: 1 no locked cache, else what came out wrong; which one is used
+};
+extern Speed speed;
+void l2Features();            // once, when the module is loaded
 extern volatile bool rerun;   // the pass now running plays a frame again
 bool setPlayers(unsigned n);  // before start(): 2 (the default), 3 or 4 fighters, which decides where the images live
 bool start();                 // at a loop top after the stage's loading. false: no rollback in this game
