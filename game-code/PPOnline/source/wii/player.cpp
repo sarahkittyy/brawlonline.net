@@ -1,6 +1,7 @@
 #ifndef WII_STAGING
 #include "wii/build_info.h"
 #include "wii/player.h"
+#include "wii/network.h"
 #include "wii/menu.h"
 #include "wii/rooms_api.h"
 #include "wii/chat_api.h"
@@ -72,7 +73,19 @@ bool saveProfile() {
 }
 }
 Transport* startPlayerUdp(char* endpoint);
+// With IOS's answer when the network did not start: all a player can tell us from a console.
+static const char* networkNotice() {
+    static char text[]="Check Wii internet (error -00000). Retrying.";
+    const int e=networkError();
+    if(!e) return "Check Wii internet. Retrying in 30 seconds.";
+    char* p=text+26;
+    unsigned n=e<0?-e:e;
+    *p++=e<0?'-':'+';
+    for(unsigned i=5;i--;n/=10) p[i]=char('0'+n%10);
+    return text;
+}
 void playerTick(unsigned ms) {
+    if(Online::inScene("muMenuMain")) startNetwork();        // signed in or not: the sign-in box needs it too
     if(!tried && Online::inScene("muMenuMain")) {
         tried=true;
 #ifdef WII_ROLLBACK
@@ -112,7 +125,7 @@ void playerTick(unsigned ms) {
         if(!stopUdp()) return;
         socket=nullptr;
         retryAt=ms+30000;
-        menu.loginNotice="Check Wii internet. Retrying in 30 seconds.";
+        menu.loginNotice=networkNotice();
     }
     if(!socket) {
         if(retryAt && int(ms-retryAt)<0) return;

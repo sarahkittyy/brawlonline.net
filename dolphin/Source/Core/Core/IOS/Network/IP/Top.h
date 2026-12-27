@@ -24,6 +24,16 @@ constexpr int UNSUPPORTED_WSAPOLL = 0;
 
 namespace IOS::HLE
 {
+// The harness's stand-in for a real Wii (HLE.cpp, PPR_PLAIN_WII): as on a console, there is no address and no socket until
+// the program has started the network (/dev/net/kd/request NWC24iStartupSocket, then /dev/net/ip/top 0x1F). Everywhere
+// else the network is always there, as Dolphin has it.
+namespace PlainWiiNetwork
+{
+extern bool s_link_started;
+extern bool s_sockets_started;
+bool IsOff();
+}  // namespace PlainWiiNetwork
+
 enum NET_IOCTL
 {
   IOCTL_SO_ACCEPT = 1,

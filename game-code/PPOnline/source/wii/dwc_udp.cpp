@@ -1,5 +1,8 @@
 #include "wii/udp.h"
 #include "wii/suggest.h"
+#ifdef WII_PLAYER
+#include "wii/network.h"
+#endif
 #include <revolution/types.h>
 #include <OS/OSThread.h>
 #include <OS/OSError.h>
@@ -125,6 +128,15 @@ void* worker(void* logOnly) {
         log.closePort();
         return nullptr;
     }
+#ifdef WII_PLAYER
+    if(localAddress) {                          // network.cpp starts it; the first search is often sooner
+        const int device=IOS_Open(path,IPC_OPEN_NONE);
+        if(device>=0) {
+            waitForAddress(device,[]{ return __atomic_load_n(&session.stop,__ATOMIC_ACQUIRE)!=0; });
+            IOS_Close(device);
+        }
+    }
+#endif
     if(localAddress && !resolvePlayer(session.server)) {
         session.set(Failed);
         return nullptr;

@@ -65,12 +65,12 @@ CXXFLAGS += -DWII_LOCAL=1
 endif
 ifeq ($(WII_NATIVE),1)
 include $(TOPDIR)/PPOnlineWii.mk
-dol_calls.o online.o online_menu.o online_match.o match_hud.o room_css.o rel.o room_bar.o sss_portraits.o netmenu.o: CXXFLAGS += -DWII_NATIVE=1
+wifi_null.o dol_calls.o online.o online_menu.o online_match.o match_hud.o room_css.o rel.o room_bar.o sss_portraits.o netmenu.o: CXXFLAGS += -DWII_NATIVE=1
 # Memory first on a console: the room bar was built without optimization (24 KB).
 room_bar.o: CXXFLAGS += -Oz -fno-builtin-memcmp -fno-builtin-bcmp
 # The rest that was still -O0 (2026-12-20): none of it is hot.
 button_art.o online_button.o final_smash.o stage_clock.o prediction.o inputs.o rollback.o play.o unpack.o bgm_start_delay.o costume_swapper.o: CXXFLAGS += -Oz -fno-builtin-memcmp -fno-builtin-bcmp
-menu.o live_log.o player.o diagnostics.o gcadapter.o rb_load.o rb_test.o: CXXFLAGS += -Oz
+menu.o live_log.o player.o diagnostics.o gcadapter.o rb_load.o rb_test.o wifi_null.o network.o: CXXFLAGS += -Oz
 ifeq ($(WII_PLAYER),1)
 ifneq ($(filter 1,$(WII_STAGING) $(WII_TRAINING_TEST) $(WII_HAND_TEST) $(WII_GC_AGE_TEST) $(WII_SPARSE_STRESS) $(WII_SPARSE_AUDIT) $(WII_CORRECTION_TEST) $(WII_PREDICT_TEST)),)
 $(error Player gameplay cannot include staging fixtures or scripted controls)

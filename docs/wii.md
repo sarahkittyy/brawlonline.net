@@ -76,6 +76,32 @@ again changes only the files that differ, so switching between the four takes a 
 settings of Project+'s launcher that are on the card stay (`KEPT` in `card.rs`), and so does everything that isn't
 Project+'s; its other files are put back to the release's.
 
+## The console's network in the game
+
+The app closes the network and reloads IOS before it starts the game, so the game begins without one. Brawl starts it
+only in its Wi-Fi login (`0x8014b364`: `SOInit`, `SOStartupEx`), which the online pages skip. Until 2026-12-27 nothing
+else did: some consoles had a network anyway, on others the app was Online and the game never reached the server.
+
+Now `network.cpp` starts it at the main menu, as `SOStartupEx` and libogc do: `/dev/net/kd/request` ioctl 6, then
+`/dev/net/ip/top` ioctl 0x1f, then it waits for an address. A console that has an address already is left alone. If it
+fails it tries again every 5 seconds, and the online pages say `Check Wii internet (error ...)` with IOS's answer. The
+threads that connect wait up to 10 seconds for the address (`waitForAddress`).
+
+Dolphin's network is always there, which hid this. The harness's stand-in (`PPR_PLAIN_WII`) now has no address and no
+sockets until a program has started them (`Top.cpp`, `PlainWiiNetwork`).
+
+## Brawl's Wi-Fi code without a login
+
+Nobody logs in to Nintendo's servers, so two objects of Brawl's Wi-Fi code are never made: the player data
+(`0x805a03a8`) and the connection (`0x805a0434`). The online menus still call that code. Dolphin answers a load through a
+null pointer with 0 and drops a store, so a PC doesn't notice, while a console stops with "Instruction at ... attempted
+to access invalid address ...". A name tag and a character on an online character select did that (`0x80145b88`).
+
+On a console `wifi_null.cpp` does as Dolphin does, for that code and addresses below `0x8000` only, from the OS's
+handler for data faults. Each place is logged once: `[BO-Wii] no Wi-Fi object at ...`. A crash anywhere else still shows
+the exception screen. The harness's stand-in stopped at the
+same instruction as a real console.
+
 ## Signing in
 
 A card made by the launcher is signed in already, and so is a zip from brawlonline.net/wii when the visitor logs in there

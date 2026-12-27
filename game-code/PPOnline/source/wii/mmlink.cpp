@@ -1,6 +1,7 @@
 #ifdef WII_PLAYER
 #include "wii/mmlink.h"
 #include "wii/enet_context.h"
+#include "wii/network.h"
 #include <enet/enet.h>
 #include <revolution/types.h>
 #include <OS/OSThread.h>
@@ -85,6 +86,7 @@ void closeSocket() {
 bool openSocket() {
     device=IOS_Open(path,IPC_OPEN_NONE);
     if(device<0) return false;
+    if(!waitForAddress(device,[]{ return __atomic_load_n(&command,__ATOMIC_ACQUIRE)==Shut; })) return false;
 #ifdef WII_LOCAL
     server=0x7f000001;
 #else

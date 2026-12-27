@@ -337,6 +337,77 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     assert rep["pc"]["phase"] == "running" or rep["pc"]["end_reason"], rep["pc"]
 
 
+def stopped(wii: WiiGame) -> str:
+    """The game's exception screen, as the console prints it; "" while it runs."""
+    text = wii.log()
+    i = max(text.find("Unhandled Exception"), text.find("attempted to access invalid address"))
+    return text[max(0, i - 400):i + 1500] if i >= 0 else ""
+
+
+def test_wii_unranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """A Wii in the Unranked queue: it searches, stops searching, searches again, is paired with a PC by the server, and
+    the set starts by itself. It has a name tag: picking a character with one stopped the console, as Brawl puts the
+    name into its own Wi-Fi player data, and that object only exists after a real login."""
+    test = "wii-unranked"
+    ua, ub = backend.create_user("Wilma", "WILM"), backend.create_user("Petra", "PETR")
+    wii = boot_wii(dolphin, "wii", ua, gpu_backend, test)
+    pc = T._boot(dolphin, "wii-pc", backend, ub, gpu_backend, test, "gameplay")
+
+    def until(cond: Callable[[], Any], seconds: float, what: str) -> Any:
+        def check() -> Any:
+            assert not stopped(wii), stopped(wii)
+            return cond()
+        try:
+            return _wait(check, seconds, what)
+        except BaseException:
+            print("the console:", stopped(wii) or "no exception")
+            wii.shot("05-stopped")
+            raise
+    try:
+        T._both(wii.to_main_menu, pc.to_main_menu)
+        T._both(wii.to_online_page, pc.to_online_page)
+        T._both(lambda: wii.to_css("unranked", tag=1), lambda: pc.to_css("unranked"))
+        assert not stopped(wii), stopped(wii)
+        assert wii.tag() >= 0, "no tag was picked"
+        wii.steps("tap START 8", "wait 180")
+        wii.shot("04-searching")
+        wii.steps("tap B 8", "wait 120")
+        wii.shot("04-search-ended")
+        time.sleep(2.2)                     # the server takes one ticket per account per 2 s
+        wii.steps("tap START 8", "wait 120")
+        wii.shot("04-searching-again")
+        n = pc.finds()
+        pc.press_until("START", lambda: pc.finds() > n, "FIND_OPPONENT")
+        T._peer_shown(pc, ua)
+        until(lambda: T.online_set.gstatus(pc.c)["phase"] == "running" and wii.match()["frames"] > 30, 60, "the match")
+    except BaseException:
+        print("the console:", stopped(wii) or "no exception")
+        raise
+    rep = play(pc, wii, 40)
+    wii.shot("05-match")
+    print(json.dumps(rep, indent=1))
+    assert not stopped(wii), stopped(wii)
+    assert rep["wii"]["frames"] > 600 and rep["wii"]["desyncs"] == 0, rep["wii"]
+    assert rep["pc"]["phase"] == "running" or rep["pc"]["end_reason"], rep["pc"]
+
+
+def test_wii_name_tag(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Direct's character select with a name tag: tag, character, another character, START."""
+    user = backend.create_user("Tagan", "TAGA")
+    wii = boot_wii(dolphin, "wii", user, gpu_backend, "wii-tag")
+    try:
+        wii.to_main_menu()
+        wii.to_online_page()
+        wii.to_css("direct", tag=1)
+        assert wii.tag() >= 0, "no tag was picked"
+        wii.steps("tap B 8", "wait 30", "stick right 12", "wait 5", "tap A 8", "wait 30", "tap START 8", "wait 120")
+        wii.shot("04-start")
+    except BaseException:
+        print("the console:", stopped(wii) or "no exception")
+        raise
+    assert not stopped(wii), stopped(wii)
+
+
 def shown_code(backend: OnlineBackend) -> str:
     """The digits a Wii shows now; "" none."""
     for left in range(7, -1, -1):
