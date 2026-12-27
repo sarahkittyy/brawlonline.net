@@ -69,7 +69,7 @@
   // ---- the account
   function showAccount(session) {
     const user = session && session.user;
-    $("who").textContent = user ? `${user.displayName} ${user.connectCode}`.trim() : "Optional";
+    $("who").textContent = user ? `${user.displayName} ${user.connectCode}`.trim() : "Optional - Skips signup on an actual Wii";
     $("log-in").hidden = !!user;
     $("log-out").hidden = !user;
     $("private").hidden = !user;
