@@ -56,6 +56,10 @@ struct Code {
     passing: &'static [i16],
     /// Of a layout with a file for each time of day, it takes a scene by the hour.
     by_hour: bool,
+    /// The models whose ground it turns off for good ([`Place::unused`]).
+    unused: &'static [&'static str],
+    /// What its screen's text hangs on ([`Place::screen`]).
+    screen: Option<i16>,
     /// What the file has to have: the game hangs without it.
     needs: &'static [(i16, i16)],
 }
@@ -63,19 +67,23 @@ struct Code {
 /// Smashville's plane, balloon, UFO, taxi and the taxi's lights.
 const PASSING: [i16; 5] = [6, 11, 12, 15, 16];
 
-const CODES: [Code; 8] = [
+/// The ground of the changes Pokémon Stadium 2 went through, which Project+'s own code for it doesn't have it do.
+const CHANGES: [&str; 5] = ["StgStadium00Denki", "StgStadium00Koori", "StgStadium00Tuchi", "StgStadium00Hikou", "gr2_StgStadium00"];
+
+const CODES: [Code; 9] = [
     // The wind is Whispy's.
-    Code { module: "st_dreamland64", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[(MISC, 20)] },
-    Code { module: "st_dxgreens", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[] },
-    Code { module: "st_ridley_stage", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[] },
-    Code { module: "st_bobomb", waits_for: Some(2), cast: None, passing: &[], by_hour: false, needs: &[] },
+    Code { module: "st_dreamland64", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, needs: &[(MISC, 20)] },
+    Code { module: "st_dxgreens", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, needs: &[] },
+    Code { module: "st_ridley_stage", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, needs: &[] },
+    Code { module: "st_bobomb", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, needs: &[] },
     // Its platforms, and what the water mirrors.
-    Code { module: "st_dxfountain", waits_for: None, cast: None, passing: &[], by_hour: false, needs: &[(MODEL, 81), (MODEL, 180)] },
+    Code { module: "st_dxfountain", waits_for: None, cast: None, passing: &[], by_hour: false, unused: &[], screen: None, needs: &[(MODEL, 81), (MODEL, 180)] },
     // Its villagers, and what goes by.
-    Code { module: "st_smashville", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, needs: &[] },
-    Code { module: "st_village", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, needs: &[] },
+    Code { module: "st_smashville", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, unused: &[], screen: None, needs: &[] },
+    Code { module: "st_village", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, unused: &[], screen: None, needs: &[] },
+    Code { module: "st_stadium_static", waits_for: None, cast: None, passing: &[], by_hour: false, unused: &CHANGES, screen: Some(3), needs: &[] },
     // Who runs by, and the way they take.
-    Code { module: "st_greenhill", waits_for: None, cast: Some((10, 13)), passing: &[], by_hour: false, needs: &[] },
+    Code { module: "st_greenhill", waits_for: None, cast: Some((10, 13)), passing: &[], by_hour: false, unused: &[], screen: None, needs: &[] },
 ];
 
 fn code(module: &str) -> Option<&'static Code> {
@@ -129,7 +137,20 @@ fn shown(module: &str) -> usize {
 
 fn place(module: &str, param: &[u8]) -> Place {
     let own = code(module);
-    Place { room: room(param), shown: shown(module), waits_for: own.and_then(|c| c.waits_for), cast: own.and_then(|c| c.cast), passing: own.map_or(&[], |c| c.passing), blind: BLIND.iter().any(|m| module.to_lowercase().starts_with(m)), by_hour: false }
+    let blind = BLIND.iter().any(|m| module.to_lowercase().starts_with(m));
+    Place {
+        room: room(param),
+        shown: shown(module),
+        waits_for: own.and_then(|c| c.waits_for),
+        cast: own.and_then(|c| c.cast),
+        passing: own.map_or(&[], |c| c.passing),
+        blind,
+        by_hour: false,
+        // (Those that go by the hour ran with one scene, but for the ones `read` finds.)
+        by_number: !blind && !own.is_some_and(|c| c.by_hour),
+        unused: own.map_or(&[], |c| c.unused),
+        screen: own.and_then(|c| c.screen),
+    }
 }
 
 /// Whether the code `module` can take `file` in the place of its own.

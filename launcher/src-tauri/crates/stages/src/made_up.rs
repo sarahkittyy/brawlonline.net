@@ -172,6 +172,26 @@ pub fn with_faces(name: &str, bone: &str, frames: u16, faces: &[&str]) -> Vec<u8
     bres(&[("3DModels(NW4R)", model), ("AnmChr(NW4R)", group(&[(name, chr0(bone, frames, 5.0))])), ("AnmTexPat(NW4R)", group(&faces))])
 }
 
+/// A model with an animation that swaps the textures and palettes `of` in.
+pub fn swapping(name: &str, of: [&[&str]; 2]) -> Vec<u8> {
+    let mut out = vec![0u8; 0x3C];
+    out[..4].copy_from_slice(b"PAT0");
+    out[8..12].copy_from_slice(&4u32.to_be_bytes());
+    for (n, names) in of.into_iter().enumerate() {
+        out[0x34 + n * 2..0x36 + n * 2].copy_from_slice(&(names.len() as u16).to_be_bytes());
+        let list = out.len();
+        out[0x14 + n * 4..0x18 + n * 4].copy_from_slice(&(list as u32).to_be_bytes());
+        out.resize(list + names.len() * 4, 0);
+        for (k, name) in names.iter().enumerate() {
+            let at = (out.len() - list) as u32;
+            out[list + k * 4..list + k * 4 + 4].copy_from_slice(&at.to_be_bytes());
+            out.extend(name.as_bytes());
+            out.resize((out.len() + 1).next_multiple_of(4), 0);
+        }
+    }
+    bres(&[("3DModels(NW4R)", group(&[(name, mdl0("TopN", (0.0, 0.0), true))])), ("AnmTexPat(NW4R)", group(&[(name, out)]))])
+}
+
 /// `file` (of [`model`] or [`moving`]) drawn with the texture `name`.
 pub fn textured(file: &[u8], name: &str) -> Vec<u8> {
     let at = file.windows(4).position(|w| w == b"MDL0").unwrap();

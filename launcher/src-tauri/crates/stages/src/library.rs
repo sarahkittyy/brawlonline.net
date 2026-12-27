@@ -246,14 +246,14 @@ impl Library {
         Ok(!self.skins.is_empty())
     }
 
-    /// The `i`th skin goes to the stage it was made for, when it fits there now and the only layout it fitted before was
-    /// another stage's: nobody picked that one. (Smashvilles were on Big Blue: bug report #1072.)
+    /// The `i`th skin goes to the layout that is its first one now, when it didn't fit there before and is still on the one
+    /// the launcher had put it on. (Smashvilles were on Big Blue, and Pokémon Stadiums on Poké Floats' R: bug reports
+    /// #1072 and #1110.)
     fn bring_home(&mut self, i: usize, before: &Checks, stock: &Stock) {
-        let (skin, [was]) = (&self.skins[i], &before.fits[..]) else { return };
-        let stage = |id: &str| stock.layout(id).map(|l| l.stage);
-        let own = stage_name(&skin.file).and_then(|n| named_layout(stock, &n)).map(|l| l.stage);
-        let to = self.layout_for(skin, stock).filter(|l| own.is_some() && stage(l) == own && stage(was) != own && !self.on.contains_key(l));
-        if let Some(to) = to.filter(|_| self.on.get(was) == Some(&skin.sha256)) {
+        let (skin, Some(was)) = (&self.skins[i], before.fits.first()) else { return };
+        let is_on: Vec<&String> = self.on.iter().filter(|(_, sha)| **sha == skin.sha256).map(|(layout, _)| layout).collect();
+        let to = self.layout_for(skin, stock).filter(|l| skin.checks.fits.first() == Some(l) && !before.fits.contains(l) && !self.on.contains_key(l));
+        if let Some(to) = to.filter(|_| is_on == [was]) {
             LOG.info(format!("{} is on {to} now, not on {was}", skin.name));
             let sha = skin.sha256.clone();
             self.on.remove(was);
@@ -524,7 +524,7 @@ mod tests {
     }
 
     #[test]
-    fn a_skin_that_had_only_another_stage_goes_home_when_it_fits_there() {
+    fn a_skin_the_launcher_had_put_elsewhere_goes_home_when_it_fits_there() {
         let dir = temp_dir("home");
         let stock = Stock::read(&card(&dir), ROOT).unwrap();
         let mut lib = Library::open(&dir.join("lib"), PPLUS);
@@ -540,8 +540,10 @@ mod tests {
             lib.on.iter().filter(|(_, s)| **s == sha).map(|(l, _)| l.clone()).collect::<Vec<_>>()
         };
         assert_eq!(then(&["Day"], "Day", false), ["Field"]);
-        // Not where there was a choice, nor where another skin is.
-        assert_eq!(then(&["Day", "Day_01_Night"], "Day", false), ["Day"]);
+        assert_eq!(then(&["Day", "Day_01_Night"], "Day", false), ["Field"]);
+        // Not from one the player picked, nor when they could have picked this one, nor where another skin is.
+        assert_eq!(then(&["Day", "Day_01_Night"], "Day_01_Night", false), ["Day_01_Night"]);
+        assert_eq!(then(&["Day", "Field"], "Day", false), ["Day"]);
         assert_eq!(then(&["Day"], "Day", true), ["Day"]);
         let _ = std::fs::remove_dir_all(&dir);
     }

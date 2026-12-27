@@ -13,6 +13,7 @@
 
 use ppo_brawl_assets::formats::gx::{gx_format, palette_format};
 use ppo_brawl_assets::js::{put_i32be, put_u16be, put_u32be, read_i32be, read_u16be, read_u32be};
+use std::collections::BTreeMap;
 
 /// A texture to add: its name and where its pixels come from.
 pub struct NewTexture {
@@ -214,6 +215,7 @@ fn write_group(out: &mut [u8], at: usize, entries: &[(Vec<u8>, usize, usize)]) {
 
 const TEXTURES: &[u8] = b"Textures(NW4R)";
 const PALETTES: &[u8] = b"Palettes(NW4R)";
+const MODELS: &[u8] = b"3DModels(NW4R)";
 
 /// `brres` with `adds` added to its textures (a name it already has is replaced).
 pub fn add_textures(brres: &[u8], adds: &[NewTexture]) -> Result<Vec<u8>, String> {
@@ -582,6 +584,136 @@ pub fn only(brres: &[u8], is_kept: impl Fn(&str) -> bool) -> Option<Vec<u8>> {
     Some(of_subs(&subs))
 }
 
+/// The textures and palettes of a BRRES that has nothing but models and those: where each file is, and what its name
+/// becomes. None when it has other files too, or has them mixed: only what lies behind the last model and before the names
+/// can be made shorter.
+fn own_textures(brres: &[u8]) -> Option<BTreeMap<usize, Vec<u8>>> {
+    if !brres.starts_with(b"bres") {
+        return None;
+    }
+    let (mut out, mut models, mut behind) = (BTreeMap::new(), 0, 0);
+    for (folder, at) in read_group(brres, usize::from(read_u16be(brres, 0x0C).ok()?) + 8).ok()? {
+        for (_, file) in read_group(brres, at).ok()? {
+            let end = file.checked_add(usize::try_from(rd32(brres, file + 4).ok()?).ok()?)?;
+            let bytes = brres.get(file..end).filter(|b| b.len() >= 0x40);
+            match folder.as_slice() {
+                MODELS => models = models.max(end),
+                PALETTES => _ = out.insert(file, bytes?.to_vec()),
+                TEXTURES => _ = out.insert(file, smallest(bytes?)?),
+                _ => return None,
+            }
+            behind = behind.max(end);
+        }
+    }
+    let first = *out.keys().next()?;
+    (models <= first && first % 0x20 == 0 && behind <= brres.len()).then_some(out)
+}
+
+/// A texture of the same name and format that is one block large.
+fn smallest(tex: &[u8]) -> Option<Vec<u8>> {
+    let data = 0x40;
+    if !tex.starts_with(b"TEX0") || rd32(tex, 0x10).ok()? != data as i32 {
+        return None;
+    }
+    let block = if rd32(tex, 0x20).ok()? == gx_format::RGBA8 as i32 { 0x40 } else { 0x20 };
+    let mut out = tex.get(..data + block)?.to_vec();
+    out[data..].fill(0);
+    put_i32be(&mut out, (data + block) as i32, 4);
+    put_u16be(&mut out, 4, 0x1C);
+    put_u16be(&mut out, 4, 0x1E);
+    put_i32be(&mut out, 1, 0x24);
+    // (How far its smaller sizes go, and where its maker had it.)
+    out[0x28..data].fill(0);
+    Some(out)
+}
+
+/// How many bytes [`small_textures`] saves of `brres`.
+pub fn textures_take(brres: &[u8]) -> usize {
+    small_textures(brres).map_or(0, |out| brres.len() - out.len())
+}
+
+/// `brres` with its textures as small as they can be, for models that aren't seen. None when that saves nothing, or
+/// something in it isn't known. Each stays by its name: Smashville's code looks for the villagers' eyes and mouths (`e.0`,
+/// `m.0`), and draws other random numbers without them.
+pub fn small_textures(brres: &[u8]) -> Option<Vec<u8>> {
+    let files = own_textures(brres)?;
+    let from = *files.keys().next()?;
+    let to = files.keys().map(|at| Some(at + usize::try_from(rd32(brres, at + 4).ok()?).ok()?)).max()?? / 0x20 * 0x20;
+    let mut small: Vec<u8> = Vec::new();
+    let mut now: BTreeMap<usize, usize> = BTreeMap::new();
+    for (at, file) in &files {
+        now.insert(*at, from + small.len());
+        small.extend(file);
+        small.resize(small.len().next_multiple_of(0x20), 0);
+    }
+    let cut = to.checked_sub(from + small.len()).filter(|cut| *cut > 0)?;
+    let word = |at: usize| rd32(brres, at).ok();
+    let offset = |base: usize, at: usize| base.checked_add_signed(word(at)? as isize);
+    // Every place that says where a name is, with where that is counted from.
+    let mut named: Vec<(usize, usize)> = Vec::new();
+    let list = |at: usize, named: &mut Vec<(usize, usize)>| -> Option<Vec<usize>> {
+        let items = read_group(brres, at).ok()?;
+        named.extend((1..=items.len()).map(|n| (at, at + 8 + n * 16 + 8)));
+        Some(items.into_iter().map(|(_, item)| item).collect())
+    };
+    let root = usize::from(read_u16be(brres, 0x0C).ok()?) + 8;
+    let folders = read_group(brres, root).ok()?;
+    let (_, models) = folders.iter().find(|(name, _)| name == MODELS)?;
+    for model in list(*models, &mut named)? {
+        // (Two more lists, for furs, since version 10.)
+        let furs = if word(model + 8)? >= 10 { 2 } else { 0 };
+        named.push((model, model + 0x3C + furs * 6));
+        for n in 0..11 + furs {
+            if word(model + 0x10 + n * 4)? == 0 {
+                continue;
+            }
+            for item in list(offset(model, model + 0x10 + n * 4)?, &mut named)? {
+                match n {
+                    // The lists of commands, and the shaders, have no names in them.
+                    0 => {}
+                    1 => named.push((item, item + 8)),
+                    _ if n < 6 + furs => named.push((item, item + 0x0C)),
+                    _ if n == 6 + furs => {
+                        named.push((item, item + 8));
+                        let count = usize::try_from(word(item + 0x2C)?).ok().filter(|n| *n <= 8)?;
+                        let first = if count > 0 { offset(item, item + 0x30)? } else { 0 };
+                        for used in (0..count).map(|n| first + n * 0x34) {
+                            named.extend((0..2).filter(|k| word(used + k * 4).is_some_and(|v| v != 0)).map(|k| (used, used + k * 4)));
+                        }
+                    }
+                    _ if n == 8 + furs => named.push((item, item + 0x38)),
+                    _ => {}
+                }
+            }
+        }
+    }
+    for folder in folders.iter().filter(|(name, _)| name != MODELS) {
+        for file in list(folder.1, &mut named)? {
+            named.push((file, file + 0x14));
+        }
+    }
+    named.extend((1..=folders.len()).map(|n| (root, root + 8 + n * 16 + 8)));
+    let mut out = [&brres[..from], &small, &brres[to..]].concat();
+    for (base, at) in named {
+        // (Each is a name, behind the textures: where it isn't, this isn't the file it is taken for.)
+        let name = offset(base, at)?;
+        name_at(brres, name).ok().filter(|n| name >= to && rd32(brres, name - 4).ok() == i32::try_from(n.len()).ok())?;
+        let moved = now.get(&base).copied().or((at + 4 <= from).then_some(base))?;
+        put_i32be(&mut out, (name - cut) as i32 - moved as i32, moved + (at - base));
+    }
+    for (_, group) in folders.iter().filter(|(name, _)| name != MODELS) {
+        for (n, (_, file)) in read_group(brres, *group).ok()?.iter().enumerate() {
+            put_i32be(&mut out, now[file] as i32 - *group as i32, group + 8 + (n + 1) * 16 + 12);
+        }
+    }
+    for at in now.values() {
+        put_i32be(&mut out, -(*at as i32), at + 0x0C);
+    }
+    let size = out.len() as u32;
+    put_u32be(&mut out, size, 8);
+    Some(out)
+}
+
 fn of_subs(subs: &[NewSub]) -> Vec<u8> {
     let with_tex = subs.iter().filter(|s| s.1.is_some()).count();
     let with_pal = subs.iter().filter(|s| s.2.is_some()).count();
@@ -820,6 +952,117 @@ mod tests {
         let tree = dict_tree(&refs);
         let got: Vec<(u16, u16, u16)> = tree.iter().map(|d| (d.id, d.left, d.right)).collect();
         assert_eq!(got, EXPECTED_FACE_TREE.to_vec());
+    }
+
+    /// A model with a bone, points, a material that is drawn with `Skin`, and an object; then the textures, then all names.
+    fn model_with_textures(textures: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        let mut out = vec![0u8; 0x18];
+        let mut names: Vec<(usize, usize, String)> = Vec::new();
+        out[..4].copy_from_slice(b"bres");
+        put_u16be(&mut out, 0x10, 0x0C);
+        put_u16be(&mut out, 2 + textures.len() as u16, 0x0E);
+        fn group(out: &mut Vec<u8>, names: &mut Vec<(usize, usize, String)>, items: &[&str]) -> usize {
+            let at = out.len();
+            out.resize(at + group_size(items.len()), 0);
+            put_i32be(out, items.len() as i32, at + 4);
+            names.extend(items.iter().enumerate().map(|(n, name)| (at, at + 8 + (n + 1) * 16 + 8, (*name).to_owned())));
+            at
+        }
+        let points_at = |out: &mut Vec<u8>, group: usize, n: usize| {
+            let here = (out.len() - group) as i32;
+            put_i32be(out, here, group + 8 + (n + 1) * 16 + 12);
+        };
+        let root = group(&mut out, &mut names, &["3DModels(NW4R)", "Textures(NW4R)"]);
+        points_at(&mut out, root, 0);
+        let models = group(&mut out, &mut names, &["StgMan"]);
+        points_at(&mut out, root, 1);
+        let folder = group(&mut out, &mut names, &textures.iter().map(|t| t.0).collect::<Vec<_>>());
+        out.resize(out.len().next_multiple_of(0x20), 0);
+        points_at(&mut out, models, 0);
+        let model = out.len();
+        out.resize(model + 0x60, 0);
+        out[model..model + 4].copy_from_slice(b"MDL0");
+        put_i32be(&mut out, 11, model + 8);
+        names.push((model, model + 0x48, "StgMan".into()));
+        for (list, item, size, name_at) in [(1, "TopN", 0xD0, 8), (2, "points", 0x40, 0x0C), (8, "skin", 0x100, 8), (10, "polygon0", 0x68, 0x38), (11, "Skin", 0x10, usize::MAX)] {
+            let here = (out.len() - model) as i32;
+            put_i32be(&mut out, here, model + 0x10 + list * 4);
+            let g = group(&mut out, &mut names, &[item]);
+            points_at(&mut out, g, 0);
+            let at = out.len();
+            out.resize(at + size, 0);
+            if name_at < size {
+                names.push((at, at + name_at, item.into()));
+            }
+            if list == 8 {
+                put_i32be(&mut out, 1, at + 0x2C);
+                put_i32be(&mut out, 0x40, at + 0x30);
+                names.push((at + 0x40, at + 0x40, "Skin".into()));
+            }
+        }
+        out.resize(out.len().next_multiple_of(0x20), 0);
+        let size = (out.len() - model) as i32;
+        put_i32be(&mut out, size, model + 4);
+        for (n, (name, tex)) in textures.iter().enumerate() {
+            points_at(&mut out, folder, n);
+            names.push((out.len(), out.len() + 0x14, (*name).to_owned()));
+            out.extend_from_slice(tex);
+            out.resize(out.len().next_multiple_of(0x20), 0);
+        }
+        for (base, at, name) in names {
+            out.extend((name.len() as u32).to_be_bytes());
+            let here = (out.len() - base) as i32;
+            put_i32be(&mut out, here, at);
+            out.extend(name.as_bytes());
+            out.push(0);
+            out.resize(out.len().next_multiple_of(4), 0);
+        }
+        let size = out.len() as i32;
+        put_i32be(&mut out, size, 8);
+        out
+    }
+
+    #[test]
+    fn a_model_that_is_not_seen_needs_only_small_textures() {
+        let tex = |fill: u8| build_tex0(gx_format::C8, 32, 32, &vec![fill; 32 * 32]);
+        let file = model_with_textures(&[("Skin", tex(1)), ("Eyes", tex(2))]);
+        let out = small_textures(&file).unwrap();
+        assert_eq!((textures_take(&file), rd32(&out, 8).unwrap() as usize), (file.len() - out.len(), out.len()));
+        assert_eq!(file.len() - out.len(), 2 * (32 * 32 - 0x20));
+        // All is as it was but for where the names are, and the code of a stage still finds each texture.
+        let root = |b: &[u8]| read_group(b, 0x18).unwrap();
+        assert_eq!(root(&out), root(&file));
+        let left = read_group(&out, root(&out)[1].1).unwrap();
+        assert_eq!(left.iter().map(|t| t.0.as_slice()).collect::<Vec<_>>(), [b"Skin", b"Eyes"]);
+        for (name, at) in &left {
+            assert_eq!((&out[*at..at + 4], rd32(&out, at + 4), rd32(&out, at + 0x20)), (&b"TEX0"[..], Ok(0x60), Ok(gx_format::C8 as i32)));
+            assert_eq!((rd32(&out, at + 0x0C), read_u16be(&out, *at as i64 + 0x1C).ok()), (Ok(-(*at as i32)), Some(4)));
+            assert_eq!(&name_at(&out, at + rd32(&out, at + 0x14).unwrap() as usize).unwrap(), name);
+        }
+        let model = read_group(&out, root(&out)[0].1).unwrap();
+        assert_eq!(model, read_group(&file, root(&file)[0].1).unwrap());
+        let at = model[0].1;
+        let named = |b: &[u8], base: usize, by: usize| name_at(b, base + rd32(b, base + by).unwrap() as usize).unwrap();
+        assert_eq!(named(&out, at, 0x48), b"StgMan");
+        for (list, by) in [(1, 8), (2, 0x0C), (8, 8), (10, 0x38)] {
+            let group = |b: &[u8]| read_group(b, at + rd32(b, at + 0x10 + list * 4).unwrap() as usize).unwrap();
+            assert_eq!(group(&out), group(&file));
+            let (name, item) = &group(&out)[0];
+            assert_eq!(&named(&out, *item, by), name);
+            if list == 8 {
+                assert_eq!(named(&out, item + 0x40, 0), b"Skin");
+            }
+        }
+        // Nothing to take out, or not in the order the game's own files have: left alone.
+        assert_eq!((small_textures(&out), small_textures(&shared_file()), textures_take(b"no")), (None, None, 0));
+        let mut other = file.clone();
+        let man = other.windows(6).rposition(|w| w == b"StgMan").unwrap();
+        put_i32be(&mut other, 9, man - 4);
+        assert_eq!(small_textures(&other), None);
+        // Cut short anywhere, it is refused or read, never a panic.
+        for n in (0..file.len()).step_by(7) {
+            let _ = small_textures(&file[..n]);
+        }
     }
 
     const EXPECTED_FACE_TREE: [(u16, u16, u16); 19] = [
