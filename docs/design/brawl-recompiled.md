@@ -2176,3 +2176,17 @@ The driver's own files were warm in all of them. After a driver update the drive
 - The `[controller]` lines are shared by every pad. On a pad where joystick button N has a name, a `button_N` line is skipped and that pad keeps its own binding.
 
 **Checked** on Windows with an SDL virtual joystick that has the Leonardo's button order and the names SDL's Linux code gives it, against the options menu's own prompt code: binding, reading, the saved line, a new start, and the PlayStation L2 case. The whole program builds with it. Not run on Linux or with the player's controller.
+
+## 95. A match's music waited for a busy drive (bug report #1116, 2026-12-27)
+
+**Report:** TST#67 (launcher 0.2.77, v0.7.40, Windows 11, Ryzen 9 7900X, RTX 5070): stutters playing offline. The game folder is on a second drive (F:), the disc on C:. Their log has matches that stop for 50 to 450 ms at a time, `slow frame 447.2 ms: game 446.42 (gx 0.00, disc 0.00 in 0 reads)`.
+
+**Cause (from the log, not reproduced here):** Project+'s songs are read from the SD card a piece at a time, on the thread the whole game runs on, so a drive that is slow to answer stops the game. The slow-frame line did not count card reads. Two things point to them: the matches whose song came from the disc, which is read into memory whole, had 0 and 1 stops, and those with a song from the card up to 16. The game also added to that drive's work itself. The Vulkan pipeline cache (§62, 200 MB for this player) was written whole for every few new pipelines, 1 to 5 times a match; in the match with 16 stops, two of those writes took 9 s instead of 1.6.
+
+**Fix (recomp `brawlonline/windows-build` 2f4ecfc):**
+
+- A song on the card is read ahead on a worker thread, up to 8 MB (`sd_read_ahead.h`), the launcher's custom songs too. The bytes are dropped: the system keeps them in memory, and the game's own read finds them there. Only reads at a pace count, so loading is unchanged. `[sd] read ahead:` in the log.
+- The Vulkan pipeline cache is written once 64 new pipelines are built. Fewer than that are built again at the next start, and saved then.
+- The slow-frame line has `card N in N reads`.
+
+**Checked:** `mkw_sd_read_ahead_tests`, and an offline Project+ match on Bowser's Castle, whose song was read ahead whole. Not checked: a slow drive, the reporter's PC. A song's first second and the files of a loading screen are still read on the game's thread.
