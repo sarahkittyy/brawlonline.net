@@ -112,6 +112,34 @@ sockets until a program has started them (`Top.cpp`, `PlainWiiNetwork`), and its
 when it is first asked about. The local builds don't look the server up by name; a release build does, so run one of
 those too after a change here (an account that doesn't exist is refused, and `bo-net.txt` shows how far it got).
 
+## The network thread
+
+A worker thread (`dwc_udp.cpp`, `Transport::step` in `udp.h`) hands our packets to IOS and takes in the opponent's, then
+sleeps 1 ms. Two players already exchange about 200 packets a second each way. Every call to IOS takes real time on a
+console and next to none in Dolphin, so two things matter that no test in plain Dolphin shows:
+
+- **It runs before the game's thread** (priority 12, the game has 16). Behind it, it only gets what the game leaves of a
+  frame, and that can be nothing.
+- **One pass takes up to four packets each way.** With one, packets queue up as soon as there are fewer passes than
+  packets. The inputs then come later and later: a high ping in the match only, deep rollbacks and many waits, and both
+  games run at half speed.
+
+## How a match ran
+
+`bo-net.txt` (above) starts with a line for each of the last two matches, written from the menu after the match:
+`match` and ten values in hex.
+
+1. new frames
+2. milliseconds since the match opened (frames * 1000 / this = frames per second)
+3. waits for the opponent's input
+4. milliseconds spent in those waits
+5. rollbacks
+6. guessed frames
+7. microseconds of a frame (high half), of a frame played again (low half)
+8. microseconds of a save (high half), of a restore (low half)
+9. our input delay in frames (high half), the ping in milliseconds (low half)
+10. hitches (high half), why there was no rollback (low half, 0 with rollback)
+
 ## Unplugging something from USB
 
 Project+'s loader starts Brawl with a request to IOS still out: tell me when a USB device comes or goes

@@ -11,6 +11,7 @@
 #include "wii/menu.h"
 #ifdef WII_PLAYER
 #include "wii/rooms_api.h"
+#include "wii/network.h"
 #endif
 #include "wii/rb_check.h"
 #ifdef WII_LOCAL

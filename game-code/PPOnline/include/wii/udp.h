@@ -122,8 +122,10 @@ struct Transport {
             in->size = (unsigned)n;
             rx.publish();
         } else if (n != 0) ++dropped;
-        // Three opponents send and get three times as much: as long as there is something, up to three more of each.
-        for (unsigned more = 0; otherCount && p == Playing && more < 3; ++more) if (!oneMore(io)) break;
+        // One opponent already sends and gets more than three packets a frame, three of them nine: as long as there is
+        // something, up to three more of each. One of each a pass was too few on a console, where every call to IOS takes
+        // its time: packets queued up, the inputs came later and later, and both games waited for each other.
+        for (unsigned more = 0; p == Playing && more < 3; ++more) if (!oneMore(io)) break;
         return true;
     }
     template<class Backend> bool oneMore(Backend& io) {

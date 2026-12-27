@@ -19,6 +19,7 @@ bool begun;
 int error;
 struct Note { const char* what; int value; unsigned at; } notes[32];
 unsigned noteCount;
+unsigned matches[2][MatchFigures],matchCount;    // the game's thread
 void pause(unsigned ms) { OSSleepTicks(60750ll*ms); }
 // In steps of 1.1 seconds (2^26 ticks).
 unsigned seconds() {
@@ -99,12 +100,18 @@ int netNoted(const char* what,int none) {
     for(unsigned i=__atomic_load_n(&noteCount,__ATOMIC_ACQUIRE);i--;) if(i<32 && notes[i].what && !strcmp(notes[i].what,what)) return notes[i].value;
     return none;
 }
+void matchNote(const unsigned (&figures)[MatchFigures]) { memcpy(matches[matchCount++&1],figures,sizeof figures); }
 unsigned netNotes(char* out,unsigned room) {
-    static unsigned written;
+    static unsigned written,writtenMatches;
     const unsigned count=__atomic_load_n(&noteCount,__ATOMIC_ACQUIRE);
-    if(count==written) return 0;
-    written=count;
+    if(count==written && matchCount==writtenMatches) return 0;
+    written=count; writtenMatches=matchCount;
     unsigned n=0;
+    for(unsigned m=matchCount<2?0:matchCount-2;m!=matchCount;++m) {
+        for(const char* c="match";*c;) out[n++]=*c++;
+        for(unsigned v:matches[m&1]) { out[n++]=' '; for(int shift=28;shift>=0;shift-=4) out[n++]=hex(v>>shift&15); }
+        out[n++]='\r'; out[n++]='\n';
+    }
     const unsigned from=notes[0].at;
     for(unsigned i=0;i<count && i<32 && n+32<room;++i) {
         const Note& e=notes[i];

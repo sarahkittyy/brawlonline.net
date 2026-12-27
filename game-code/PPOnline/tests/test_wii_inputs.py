@@ -169,9 +169,8 @@ int main() {
             return n;
         }
     } io;
-    for(int i=0;i<3;++i) {
-        assert(net.step(io) && net.hintReady==1 && io.writes==i+1);
-    }
+    // One pass sends up to four queued packets; the pad's own copy follows once the queue is empty.
+    assert(net.step(io) && net.hintReady==1 && io.writes==4);
     assert(net.step(io) && net.hintReady==0 && io.writes==5);
     assert(passes.send(net,124,pad,true) && net.step(io) && io.writes==6);
     wii::Link receiver{};

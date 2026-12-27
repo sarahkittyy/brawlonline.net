@@ -185,7 +185,9 @@ static Transport* startWorker(Endpoint server, unsigned short port) {
 #endif
     session.server = server;
     session.set(Opening);
-    if (!OSCreateThread(&thread, worker, nullptr, stack + sizeof(stack), sizeof(stack), 18, 0)) {
+    // Before the game's thread (16): it only hands packets to IOS and waits for the answers. Behind it, it had what the game
+    // left of a frame, and on a console that is little or nothing.
+    if (!OSCreateThread(&thread, worker, nullptr, stack + sizeof(stack), sizeof(stack), 12, 0)) {
         session.set(Failed);
         return nullptr;
     }

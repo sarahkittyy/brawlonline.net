@@ -6,7 +6,7 @@ static struct Drive {
     bool on,passing,prepared,guessing,log;
     unsigned cur,sim;            // the next new frame; the frame the pass under way plays
     unsigned begun,rendered;     // time base: the pass's start, its render's start
-    unsigned longest,passes,newAt,loadsAt,why,waitedFor;
+    unsigned longest,passes,newAt,loadsAt,why,waitedFor,openedMs;
     int ours,theirs; unsigned slipAt,syncAt; bool slip; // both advantages, averaged, in sixteenths of a frame  // the last new frame's start and the loads then; what limits the depth
     struct Sum { unsigned frame,sum; };
     enum { PluginBytes=64 };     // OnlineMatch::rolledBack needs about 30
@@ -48,6 +48,13 @@ static void watchHeaps(unsigned frame) {
 static void logMatch() {
     if(!drive.log) return;
     drive.log=false;
+#ifdef WII_PLAYER
+    // The same for a console, on its card (docs/wii.md, "How a match ran").
+    const auto& m=rb::match;
+    auto us=[](unsigned a,unsigned b) { return (a*4/243)<<16|(b*4/243&0xffff); };
+    matchNote({m.frames,clockMs-drive.openedMs,m.waits,m.waitMs,m.rollbacks,m.guessed,us(m.cpu,m.again),us(m.snapshot,m.restore),
+               (link1v1.submitted-link1v1.next)<<16|(room.rtt&0xffff),m.hitches<<16|(m.reason&0xffff)});
+#endif
     if(rb::api) rb::api->report(rb::match,drive.on);
     else ((void(*)(const char*,...))0x801d8600)("[BO-RB] off %u\n",rb::match.reason);
 }
@@ -88,6 +95,7 @@ static void rollbackOpen() {
     auto& m=rb::match;
     const unsigned force=m.force;
     drive.log=true;
+    drive.openedMs=clockMs;
     if(force==1) { m.reason=200; return; }
     if(!rb::api) { m.reason=rb::loadError?rb::loadError:300; return; }
     rb::api->waitForLoads();

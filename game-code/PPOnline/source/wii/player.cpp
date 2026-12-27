@@ -68,7 +68,7 @@ bool writeCard(const char* name,const void* data,unsigned size) {
     ((Mutex)0x801dec90)(files);
     return ok;
 }
-alignas(32) unsigned char cardData[928];
+alignas(32) unsigned char cardData[1120];
 bool saveProfile() {
     memcpy(cardData,&profile,sizeof profile);
     const bool ok=writeCard("pf/plugins/bo-player.bin",cardData,sizeof profile);
@@ -80,7 +80,7 @@ bool saveProfile() {
 // menu, when there is something new, and not for ever.
 void saveNetNotes(unsigned ms) {
     static unsigned last,writes;
-    if(writes>=12 || ms-last<4000) return;
+    if(writes>=24 || ms-last<4000) return;
     last=ms;
     const unsigned n=netNotes((char*)cardData,sizeof cardData);
     if(n) { ++writes; writeCard("pf/plugins/bo-net.txt",cardData,n); }
