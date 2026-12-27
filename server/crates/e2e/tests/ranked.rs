@@ -9,6 +9,7 @@ use common::ranked::{set_weight, updated, DEFAULT_RATING};
 use e2e::{creds, Stack, StackOptions, UserJson};
 use mm::engine::EngineConfig;
 use mm::ruleset::Rulesets;
+use mmclient::room::OnlineClient;
 use mmclient::{SearchOptions, SearchResult, Status};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -187,6 +188,67 @@ async fn a_ranked_set_from_queue_to_rating() {
         let want = if p.uid == a.uid { ra_ } else { rb_ };
         assert!(close(r.rating as f64, want) && r.update_count == 1, "{p:?}");
     }
+    stack.shutdown().await;
+}
+
+/// A real Wii's game has no HTTPS: it reports over its online connection, as the account that connection is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_wii_reports_its_set_through_mm() {
+    let stack = Stack::start(StackOptions { engine: engine(), ..Default::default() }).await.unwrap();
+    let u = players(&stack, &["anna", "boris", "carl"]).await;
+    let (a, b, c) = (&u[0], &u[1], &u[2]);
+    let (id, _, _) = ranked_match(&stack, a, b).await;
+    let console = |u: &UserJson| {
+        let (server, creds) = (stack.mm_addr, e2e::creds(u));
+        tokio::task::spawn_blocking(move || {
+            OnlineClient::connect_engine(server, &creds, "9.9.9", "wii", "wii-native", "1").unwrap().0
+        })
+    };
+    let ask = |mut wii: OnlineClient, n: u32, call: &str, body: Value| {
+        let message = json!({"type": "account-call", "id": n, "call": call, "body": body});
+        tokio::task::spawn_blocking(move || {
+            wii.send_json(&message);
+            let answered = |m: &Value| m["type"] == "account-call-resp" && m["id"] == n;
+            let answer = wii.wait_for(Duration::from_secs(10), answered).unwrap();
+            (wii, answer["code"].as_u64().unwrap(), answer["body"].clone())
+        })
+    };
+    let game = |n: u32| {
+        json!({"matchId": id, "gameIndex": n, "winner": a.uid, "stageId": 31, "durationFrames": 9000,
+            "players": [{"uid": a.uid, "characterId": 9, "stocksRemaining": 2, "damage": 40.5}]})
+    };
+
+    let wii = console(a).await.unwrap();
+    let (wii, code, rank) = ask(wii, 1, "rank", json!({})).await.unwrap();
+    assert_eq!((code, rank["ratingUpdateCount"].as_u64()), (200, Some(0)), "{rank}");
+    let (wii, code, body) = ask(wii, 2, "report-game", game(1)).await.unwrap();
+    assert_eq!((code, body["status"].as_str()), (200, Some("ASSIGNED")), "{body}");
+    // Sent again after an answer that was lost.
+    let (wii, code, _) = ask(wii, 3, "report-game", game(1)).await.unwrap();
+    assert_eq!(code, 200);
+    let (wii, code, _) = ask(wii, 4, "report-game", game(2)).await.unwrap();
+    assert_eq!(code, 200);
+    let engine: Vec<(Uuid, String)> = sqlx::query_as("SELECT reporter, engine FROM game_reports WHERE match_id = $1")
+        .bind(&id)
+        .fetch_all(&stack.pool)
+        .await
+        .unwrap();
+    assert_eq!(engine, vec![(Uuid::parse_str(&a.uid).unwrap(), "wii-native".to_string()); 2]);
+    // The opponent's PC reports the same over HTTPS.
+    for n in 1..=2 {
+        assert_eq!(report(&stack, b, &id, n, Some(a)).await.0, 200);
+    }
+    let (_, code, set) = ask(wii, 5, "result", json!({"matchId": id})).await.unwrap();
+    assert_eq!((code, set["status"].as_str()), (200, Some("COMPLETE")), "{set}");
+    assert!(close(set["rating"]["change"].as_f64().unwrap(), first_set_swing()), "{set}");
+
+    // Somebody who is not in the set reports nothing, whatever uid they name.
+    let mut forged = game(3);
+    forged["uid"] = json!(b.uid);
+    let (wii, code, _) = ask(console(c).await.unwrap(), 1, "report-game", forged).await.unwrap();
+    assert_eq!(code, 404);
+    let left = json!({"matchId": id, "kind": "left"});
+    assert_eq!(ask(wii, 2, "report-leave", left).await.unwrap().1, 404);
     stack.shutdown().await;
 }
 

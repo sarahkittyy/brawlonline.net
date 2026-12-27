@@ -5,7 +5,7 @@ Accounts, connect codes, and Direct and Unranked matchmaking for Brawl Online, t
 | Crate | What it is |
 |---|---|
 | `crates/accounts` | HTTP service (axum + sqlx): open sign-up with email verification, login, sessions, password reset, connect codes, play keys, the data for `user.json`, Slippi's users-rest endpoint. |
-| `crates/mm` | Matchmaking server: ENet over UDP 43113, speaking Slippi's `create-ticket` / `get-ticket-resp` JSON protocol. Direct, Unranked and Ranked (rating band); per-mode stage lists. Rooms and the online count (`docs/rooms-protocol.md`), with a loopback status listener for accounts. End-to-end encrypted chat relay for rooms and matches (`docs/chat-protocol.md`). |
+| `crates/mm` | Matchmaking server: ENet over UDP 43113, speaking Slippi's `create-ticket` / `get-ticket-resp` JSON protocol. Direct, Unranked and Ranked (rating band); per-mode stage lists. Rooms and the online count (`docs/rooms-protocol.md`), with a loopback status listener for accounts. Passes a real Wii's Ranked reports on to accounts (`MM_ACCOUNTS_URL`, `docs/rooms-protocol.md`, "Accounts calls"). End-to-end encrypted chat relay for rooms and matches (`docs/chat-protocol.md`). |
 | `crates/admin` | Admin CLI: users, password resets, bans, account deletion, chat reports. |
 | `crates/mmclient` | Ticket client library and CLI that behaves like Slippi's `SlippiMatchmaking.cpp`, plus a room client (`online`, `room`). For tests, ppharness and game-integration work. |
 | `crates/common` | Shared code: connect-code and display-name rules, the mm message types, play keys, rate limiter, migrations, the chat types, crypto and text cleaner (`chat.rs`). |

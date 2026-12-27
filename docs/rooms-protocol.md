@@ -72,6 +72,19 @@ A real Wii with no account gets one on a connection of its own (docs/wii.md, "Si
 
 Closing the connection ends its code.
 
+### Accounts calls
+
+A real Wii's game has no HTTPS. What the PC client sends the accounts service for Ranked, a Wii sends mm on its online
+connection, after `hello`; mm asks accounts over loopback (`MM_ACCOUNTS_URL`; `common::account_call`,
+`mm::account_calls`).
+
+| Message | Meaning |
+| --- | --- |
+| client → server `{"type": "account-call", "id": 7, "call": "report-game", "body": {…}}` | `id`: the client's own number. `call`: `report-game` (`POST /v1/ranked/report-game`), `report-leave` (`POST /v1/ranked/report-leave`), `result` (`GET /v1/ranked/result`; `body.matchId`), `rank` (the `rank` of `GET /user/{uid}`; no body). `body`: what that endpoint takes; mm fills in `uid`, `playKey`, `engine` and `engineVersion` from the connection's sign-in, whatever the client wrote there. |
+| server → client `{"type": "account-call-resp", "id": 7, "code": 200, "body": {…}}` | accounts' HTTP status and answer. `503`: accounts did not answer, send it again later. `429`: more than 90 calls a minute from the account. |
+
+An unreadable call gets `room-error {"op": "account-call"}`; the connection stays.
+
 ### Requests (client → server, after `hello`)
 
 | Message | Who | When | Effect |

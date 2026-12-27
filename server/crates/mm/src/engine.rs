@@ -223,6 +223,8 @@ pub struct EngineConfig {
     /// `update_feed_dir` only ([`Engine::set_android_release`]). None: its games are held to the
     /// Dolphin feeds.
     pub android_releases_url: Option<String>,
+    /// Where the accounts service answers mm (`MM_ACCOUNTS_URL`), for a console's `account-call`s.
+    pub accounts_url: String,
     pub rulesets: Rulesets,
     /// The builds of the game that may play, each with its modes and stage lists.
     pub games: Games,
@@ -305,6 +307,9 @@ pub struct EngineConfig {
     pub unconnectable_hold: Duration,
 }
 
+/// accounts' `ACCOUNTS_LISTEN` by default.
+pub const ACCOUNTS_URL: &str = "http://127.0.0.1:8080";
+
 impl Default for EngineConfig {
     fn default() -> Self {
         EngineConfig {
@@ -322,6 +327,7 @@ impl Default for EngineConfig {
             update_feed_dir: None,
             emissary_release_url: None,
             android_releases_url: None,
+            accounts_url: ACCOUNTS_URL.into(),
             rulesets: Rulesets::default(),
             games: Games::default(),
             published_games: true,
@@ -416,6 +422,8 @@ pub enum Input {
         conn: ConnId,
         step: crate::wii_signin::Step,
     },
+    /// What came of [`Output::AccountCall`].
+    AccountAnswer(crate::account_calls::Answer),
     /// EmissaryRecomp's latest release, read again (`emissary_release_url`; only when it changed):
     /// [`Engine::set_emissary_release`], and a new version is told to the running recomps older
     /// than it (`emissary-update`).
@@ -525,6 +533,8 @@ pub enum Output {
     WiiSignin {
         conn: ConnId,
     },
+    /// Ask accounts for a console ([`crate::account_calls::run`]); comes back as [`Input::AccountAnswer`].
+    AccountCall(Box<crate::account_calls::Job>),
     RecordMatch(MatchRecord),
     /// Look a ruleset up (a code, or the account's remembered one) for a room; comes back as
     /// [`Input::RulesetFetched`].
@@ -590,6 +600,9 @@ pub enum Output {
 /// `speed-check`s an account may send: 3 a minute, 60 an hour.
 const SPEED_CHECK_WINDOWS: [Window; 2] =
     [Window::new(3, Duration::from_secs(60)), Window::new(60, Duration::from_secs(3600))];
+
+/// `account-call`s an account may send: a Ranked set's end asks for its result every 2 s, beside its reports.
+const ACCOUNT_CALL_WINDOWS: [Window; 1] = [Window::new(90, Duration::from_secs(60))];
 
 #[derive(Debug, Clone)]
 struct Pending {
@@ -924,6 +937,7 @@ pub struct Engine {
     hello_limiter: RateLimiter<Uuid>,
     /// `speed-check`s per account (each search sends one): every one is a row.
     speed_check_limiter: RateLimiter<Uuid>,
+    account_call_limiter: RateLimiter<Uuid>,
     /// Wii sign-in codes asked for, per source address.
     wii_code_limiter: RateLimiter<IpAddr>,
     rooms: RoomBook,
@@ -1217,6 +1231,7 @@ impl Engine {
             ip_limiter,
             hello_limiter,
             speed_check_limiter: RateLimiter::new(&SPEED_CHECK_WINDOWS),
+            account_call_limiter: RateLimiter::new(&ACCOUNT_CALL_WINDOWS),
             wii_code_limiter: RateLimiter::new(&common::ratelimit::WII_CODE_IP_WINDOWS),
             mod_rooms: ModRoomBook::new(mod_rooms_cfg),
             rooms: RoomBook::new(rooms_cfg),
@@ -1690,6 +1705,7 @@ impl Engine {
             }
             Input::UserFetched { conn, seq, result } => self.on_user(now, wall, conn, seq, result, &mut out),
             Input::WiiSignin { conn, step } => self.on_wii_signin_step(wall, conn, step, &mut out),
+            Input::AccountAnswer(a) => self.on_account_answer(a, &mut out),
             Input::AccountsChanged(users) => {
                 for u in users {
                     self.on_account_changed(now, wall, u, &mut out);
@@ -2207,7 +2223,8 @@ impl Engine {
                 | ClientMessage::Mods(_)
                 | ClientMessage::Spectate(_)
                 | ClientMessage::SpeedCheck(_)
-                | ClientMessage::GameAlive { .. },
+                | ClientMessage::GameAlive { .. }
+                | ClientMessage::AccountCall(_),
             ) => {
                 // Rooms, chat, Brawl Mods rooms and spectating need an online connection: `hello`
                 // first.
@@ -2363,6 +2380,11 @@ impl Engine {
             }
             // A newer build's or a broken one: nothing to answer (the game expects no reply).
             Ok(ClientMessage::SpeedCheck(Err(why))) => tracing::warn!(conn, "bad speed check: {why}"),
+            Ok(ClientMessage::AccountCall(Ok(call))) => self.on_account_call(now, conn, &o, call, out),
+            Ok(ClientMessage::AccountCall(Err(why))) => {
+                tracing::warn!(conn, "bad account call: {why}");
+                room_error(out, common::account_call::ACCOUNT_CALL, msg::INVALID_REQUEST);
+            }
             Ok(ClientMessage::GameAlive { ranked }) => self.game_alive(now, wall, conn, ranked, out),
             Ok(ClientMessage::Spectate(Err((op, why)))) => {
                 tracing::warn!(conn, "bad spectate request: {why}");
@@ -2384,6 +2406,51 @@ impl Engine {
                 room_error(out, "invalid", msg::INVALID_REQUEST);
             }
         }
+    }
+
+    /// A console's call to accounts, made as the account this connection signed in as.
+    fn on_account_call(
+        &mut self,
+        now: Instant,
+        conn: ConnId,
+        o: &Online,
+        call: common::account_call::AccountCall,
+        out: &mut Vec<Output>,
+    ) {
+        use common::account_call::{Call, TOO_MANY};
+        let uid = o.user.uid;
+        if self.account_call_limiter.check(&uid, now).is_err() {
+            tracing::warn!(conn, %uid, "account call refused: too many");
+            let body = serde_json::Value::Null;
+            let refused = crate::account_calls::Answer { conn, id: call.id, code: TOO_MANY, body };
+            return self.on_account_answer(refused, out);
+        }
+        let body = match call.call {
+            Call::ReportGame | Call::ReportLeave => call.report_body(
+                uid,
+                &self.secret.derive(uid, o.user.play_key_version),
+                &o.client.engine,
+                &o.client.engine_version,
+            ),
+            Call::Result | Call::Rank => serde_json::Value::Null,
+        };
+        out.push(Output::AccountCall(Box::new(crate::account_calls::Job {
+            conn,
+            id: call.id,
+            call: call.call,
+            uid,
+            match_id: call.match_id().to_string(),
+            game: o.client.game.clone(),
+            body,
+        })));
+    }
+
+    fn on_account_answer(&mut self, a: crate::account_calls::Answer, out: &mut Vec<Output>) {
+        if !matches!(self.conns.get(&a.conn), Some(Conn { state: State::Online(_), .. })) {
+            return; // gone meanwhile: the console asks again on its next connection
+        }
+        let kind = common::account_call::ACCOUNT_CALL_RESP;
+        Self::send(out, a.conn, &serde_json::json!({"type": kind, "id": a.id, "code": a.code, "body": a.body}));
     }
 
     /// A `spectate-end` with this PC's speed over the game: recorded when its player plays in that
@@ -6589,6 +6656,46 @@ mod tests {
             "platform": platform,
         });
         h.raw(conn, v.to_string().as_bytes())
+    }
+
+    #[test]
+    fn a_consoles_account_calls_go_out_as_its_own_account() {
+        use crate::account_calls::Answer;
+        let mut h = Harness::new(EngineConfig::default());
+        let u = h.users(2);
+        let game = json!({"type": "account-call", "id": 3, "call": "report-game",
+            "body": {"matchId": "mode.x", "gameIndex": 1, "uid": u[1].uid, "playKey": "?"}});
+        // Not before the hello.
+        h.connect(1, 41000);
+        let out = h.room(1, game.clone());
+        assert!(disconnected(&out, 1) && !out.iter().any(|o| matches!(o, Output::AccountCall(_))));
+
+        h.connect(2, 41000);
+        h.hello(2, &u[0], "9.9.9");
+        let out = h.room(2, game.clone());
+        let [Output::AccountCall(job)] = &out[..] else { panic!("{out:?}") };
+        assert_eq!((job.conn, job.id, job.uid), (2, 3, u[0].uid));
+        assert_eq!(job.body["uid"], json!(u[0].uid));
+        let key = h.secret.derive(u[0].uid, u[0].play_key_version);
+        assert_eq!(job.body["playKey"], json!(key));
+        assert!(!format!("{out:?}").contains(&key));
+
+        let answer = |conn| Answer { conn, id: 3, code: 200, body: json!({"status": "ASSIGNED"}) };
+        let out = h.input(Input::AccountAnswer(answer(2)));
+        assert_eq!(
+            sent(&out, 2),
+            vec![json!({"type": "account-call-resp", "id": 3, "code": 200, "body": {"status": "ASSIGNED"}})]
+        );
+        assert!(h.input(Input::AccountAnswer(answer(9))).is_empty());
+        // One that can't be read, and more than a set's end sends.
+        let out = h.room(2, json!({"type": "account-call", "id": 4, "call": "delete"}));
+        assert_eq!(sent(&out, 2)[0]["type"], "room-error");
+        for _ in 1..90 {
+            assert_eq!(h.room(2, game.clone()).len(), 1);
+        }
+        assert_eq!(sent(&h.room(2, game.clone()), 2)[0]["code"], 429);
+        h.now += Duration::from_secs(61);
+        assert!(matches!(h.room(2, game)[..], [Output::AccountCall(_)]));
     }
 
     #[test]

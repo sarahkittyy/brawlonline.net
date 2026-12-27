@@ -195,6 +195,8 @@ pub fn start_with_ipv6(
     let (done_tx, done_rx) = std_mpsc::channel::<Fetched>();
     let (rulesets_tx, rulesets_rx) = std_mpsc::channel::<RulesetFetched>();
     let (wii_tx, wii_rx) = std_mpsc::channel::<(ConnId, crate::wii_signin::Step)>();
+    let (calls_tx, calls_rx) = std_mpsc::channel::<crate::account_calls::Answer>();
+    let accounts_url = engine_cfg.accounts_url.clone();
     let (lists_tx, lists_rx) = std_mpsc::channel::<RulesetListFetched>();
     let (accounts_tx, accounts_rx) = std_mpsc::channel::<Vec<db::MmUser>>();
     rt.spawn(watch_accounts(pool.clone(), accounts_tx));
@@ -254,12 +256,15 @@ pub fn start_with_ipv6(
         rulesets: rulesets_tx,
         ruleset_lists: lists_tx,
         wii_signins: wii_tx,
+        account_calls: calls_tx,
+        accounts: (crate::account_calls::client(), accounts_url),
         pool,
         rt,
     };
     let thread = std::thread::Builder::new().name("mm-enet".into()).spawn(move || {
         let inputs = LoopInputs {
             wii_signins: wii_rx,
+            account_calls: calls_rx,
             done: done_rx,
             rulesets: rulesets_rx,
             ruleset_lists: lists_rx,
@@ -830,6 +835,9 @@ struct Db {
     ruleset_lists: std_mpsc::Sender<RulesetListFetched>,
     /// Where Wiis' sign-ins come back.
     wii_signins: std_mpsc::Sender<(ConnId, crate::wii_signin::Step)>,
+    /// Where accounts' answers to consoles come back, and how it is asked.
+    account_calls: std_mpsc::Sender<crate::account_calls::Answer>,
+    accounts: (reqwest::Client, String),
     pool: PgPool,
     rt: tokio::runtime::Handle,
 }
@@ -890,6 +898,12 @@ impl Loop {
                 self.wii_signins.insert(conn, here);
                 let (pool, steps) = (self.db.pool.clone(), self.db.wii_signins.clone());
                 self.db.rt.spawn(crate::wii_signin::run(pool, conn, steps, gone));
+            }
+            Output::AccountCall(job) => {
+                let ((http, url), done) = (self.db.accounts.clone(), self.db.account_calls.clone());
+                self.db.rt.spawn(async move {
+                    let _ = done.send(crate::account_calls::run(http, url, *job).await);
+                });
             }
             Output::RecordMatch(m) => {
                 self.db.rt.spawn(record_match(self.db.pool.clone(), m));
@@ -1012,6 +1026,7 @@ impl Loop {
 /// What the database tasks send the loop.
 struct LoopInputs {
     wii_signins: std_mpsc::Receiver<(ConnId, crate::wii_signin::Step)>,
+    account_calls: std_mpsc::Receiver<crate::account_calls::Answer>,
     done: std_mpsc::Receiver<Fetched>,
     rulesets: std_mpsc::Receiver<RulesetFetched>,
     ruleset_lists: std_mpsc::Receiver<RulesetListFetched>,
@@ -1171,6 +1186,7 @@ fn event_loop(
 ) {
     let LoopInputs {
         wii_signins,
+        account_calls,
         done,
         rulesets,
         ruleset_lists,
@@ -1246,6 +1262,10 @@ fn event_loop(
         while let Ok((conn, step)) = wii_signins.try_recv() {
             busy = true;
             lp.feed(Input::WiiSignin { conn, step });
+        }
+        while let Ok(answer) = account_calls.try_recv() {
+            busy = true;
+            lp.feed(Input::AccountAnswer(answer));
         }
         while let Ok((f, result)) = rulesets.try_recv() {
             busy = true;

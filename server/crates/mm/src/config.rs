@@ -60,6 +60,11 @@ pub struct Config {
     #[arg(long, env = "MM_ANDROID_RELEASES_URL", default_value = crate::versions::ANDROID_RELEASES_URL)]
     pub android_releases_url: String,
 
+    /// The accounts service, on this machine: a real Wii's Ranked reports go to it through mm
+    /// (`common::account_call`; its game has no HTTPS).
+    #[arg(long, env = "MM_ACCOUNTS_URL", default_value = crate::engine::ACCOUNTS_URL)]
+    pub accounts_url: String,
+
     /// Rulesets JSON (stage lists per mode). Defaults to the built-in config/rulesets.json.
     #[arg(long, env = "MM_RULESETS_FILE")]
     pub rulesets_file: Option<String>,
@@ -227,6 +232,7 @@ impl Config {
                 .filter(|u| !u.is_empty() && !u.eq_ignore_ascii_case("off"))
                 .filter(|_| self.update_feed_dir.as_ref().is_some_and(|p| !p.as_os_str().is_empty()))
                 .map(str::to_string),
+            accounts_url: self.accounts_url.trim().to_string(),
             rulesets: Rulesets::load(self.rulesets_file.as_deref())?,
             games: Games::load(self.games_file.as_deref())?,
             published_games: self.games_file.as_deref().is_none_or(str::is_empty),
@@ -283,6 +289,7 @@ impl Config {
             update_feed_dir: None,
             emissary_release_url: String::new(),
             android_releases_url: String::new(),
+            accounts_url: crate::engine::ACCOUNTS_URL.into(),
             rulesets_file: None,
             games_file: None,
             regions_file: None,

@@ -160,17 +160,17 @@ impl Stack {
     pub async fn start(opts: StackOptions) -> anyhow::Result<Stack> {
         let (pool, db_name) = fresh_db().await?;
         let secret = common::playkey::PlayKeySecret::parse(TEST_SECRET)?;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let addr = listener.local_addr()?;
         let mm = mm::start(
             "127.0.0.1:0".parse()?,
             Some("127.0.0.1:0".parse()?),
             64,
-            opts.engine,
+            EngineConfig { accounts_url: format!("http://{addr}"), ..opts.engine },
             secret,
             pool.clone(),
             tokio::runtime::Handle::current(),
         )?;
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-        let addr = listener.local_addr()?;
         let mut cfg = accounts::Config::for_tests("unused");
         cfg.play_key_secret = TEST_SECRET.into();
         cfg.public_base_url = format!("http://{addr}");
