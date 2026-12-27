@@ -147,13 +147,8 @@ void* worker(void* logOnly) {
         return nullptr;
     }
 #ifdef WII_PLAYER
-    if(localAddress) {                          // network.cpp starts it; the first search is often sooner
-        const int device=IOS_Open(path,IPC_OPEN_NONE);
-        if(device>=0) {
-            waitForAddress(device,[]{ return __atomic_load_n(&session.stop,__ATOMIC_ACQUIRE)!=0; });
-            IOS_Close(device);
-        }
-    }
+    // network.cpp starts it; the first search is often sooner.
+    if(localAddress) waitForNetwork([]{ return __atomic_load_n(&session.stop,__ATOMIC_ACQUIRE)!=0; });
 #endif
     if(localAddress && !resolvePlayer(session.server)) {
         session.set(Failed);
@@ -161,9 +156,6 @@ void* worker(void* logOnly) {
     }
 #endif
     IosUdp io = {-1,-1};
-#ifdef WII_LOCAL
-    unsigned loops=0, last=0;
-#endif
 #ifdef WII_PLAYER
     unsigned began=ticks(),had=0;
 #endif
@@ -175,14 +167,6 @@ void* worker(void* logOnly) {
         if(passed>netCost.pass) netCost.pass=passed;
         if(netCost.got-had>=4) ++netCost.behind;
         had=netCost.got;
-#endif
-#ifdef WII_LOCAL
-        unsigned now; asm volatile("mftb %0":"=r"(now));
-        ++loops;
-        if(now-last>=60750000u) {
-            OSReport("[BO-Udp] %u rx %u/%u tx %u/%u dropped %u errors %u\n",loops,session.rx.head,session.rx.tail,session.tx.head,session.tx.tail,session.dropped,session.sendErrors);
-            last=now;
-        }
 #endif
 #ifndef WII_STAGING
         if(!session.tx.front() && !__atomic_load_n(&session.earlyReady,__ATOMIC_ACQUIRE))

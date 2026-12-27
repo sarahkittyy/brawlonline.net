@@ -88,9 +88,9 @@ void closeSocket() {
     if(device>=0) { IOS_Close(device); device=-1; }
 }
 bool openSocket() {
+    if(!waitForNetwork([]{ return __atomic_load_n(&command,__ATOMIC_ACQUIRE)==Shut; })) return false;
     device=IOS_Open(path,IPC_OPEN_NONE);
     if(device<0) { netNote("mm device",device); return false; }
-    if(!waitForAddress(device,[]{ return __atomic_load_n(&command,__ATOMIC_ACQUIRE)==Shut; })) return false;
 #ifdef WII_LOCAL
     server=0x7f000001;
 #else
@@ -120,6 +120,9 @@ void drop(Link64 next) {
 void connect() {
     set(Link64::Opening);
     if(!openSocket()) { drop(Link64::Unreachable); return; }
+    // The network and the name can have taken a minute: the server's 5 seconds (service) count from here.
+    clockTick();
+    context.clock=ms;
     context.port=43324;
     context.reset();
     ENetAddress local={ENET_HOST_ANY,43324},to={ENET_HOST_TO_NET_32(server),ServerPort};

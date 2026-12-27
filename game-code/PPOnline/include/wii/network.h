@@ -7,7 +7,10 @@
 namespace wii {
 // Once, at the main menu: a thread starts the network and tries again until this Wii has an address.
 void startNetwork();
-// Why there is none yet: 0 nothing went wrong so far, else IOS's answer (or 1: the router gave no address).
+// The start is over and this Wii has an address.
+bool networkUp();
+// Why there is none yet: 0 nothing went wrong so far, else IOS's answer (or 1: the router gave no address). A first -33
+// (IOS stopped waiting for the Wi-Fi) is not told: the next start gets there.
 int networkError();
 // What each step of the connection answered, for the card (player.cpp, bo-net.txt): nobody can look into a console. `what`
 // is a literal; the same answer again is not kept. From any thread.
@@ -25,7 +28,16 @@ inline unsigned addressOf(int device) {
     const unsigned ip=(unsigned)IOS_Ioctl(device,16,nullptr,0,nullptr,0);    // SOGetHostID
     return ip<0xe0000000u?ip:0;
 }
-// For the threads that connect: up to 10 seconds for an address. `quit` ends it.
+// For the threads that connect, before they open anything: as long as the start takes, on Wi-Fi a minute at times. A
+// thread that gives up before that only comes back later than the network. `quit` ends it.
+template<class Quit> bool waitForNetwork(Quit quit) {
+    while(!networkUp()) {
+        if(quit()) return false;
+        OSSleepTicks(6075000);                                                // 100 ms
+    }
+    return true;
+}
+// For the start itself: up to 10 seconds for an address. `quit` ends it.
 template<class Quit> bool waitForAddress(int device,Quit quit) {
     for(unsigned t=0;!addressOf(device);++t) {
         if(t==100 || quit()) return false;

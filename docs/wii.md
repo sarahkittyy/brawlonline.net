@@ -110,9 +110,16 @@ else did: some consoles had a network anyway, on others the app was Online and t
 Now `network.cpp` starts it at the main menu, as `SOStartupEx` and libogc do: it asks how the link is
 (`/dev/net/ncd/manage` ioctlv 7) for as long as that is "still coming up" (1), then `/dev/net/kd/request` ioctl 6, then
 `/dev/net/ip/top` ioctl 0x1f, then it waits for an address. A console that has an address already is left alone. If it
-fails it takes the start back (ioctls 0x20 and 7) and tries again every 5 seconds, and the online pages say
-`Check Wii internet (error ...)` with IOS's answer. The threads that connect wait up to 10 seconds for the address
-(`waitForAddress`). The first version didn't ask for the link, and a console on a USB Ethernet adapter stayed offline.
+fails it takes the start back (ioctls 0x20 and 7) and tries again after 5 seconds, and the online pages say
+`Check Wii internet (error ...)` with IOS's answer. The first version didn't ask for the link, and a console on a USB
+Ethernet adapter stayed offline.
+
+**Wi-Fi can take a minute.** The same console joined the same Wi-Fi in 2 seconds in most runs, in 25 in one, and in
+another ioctl 6 answered -33 after 27 seconds (IOS stopped waiting) and the next start worked after 24 more. So a first
+-33 is not told and the next start follows after 1 second. The threads that connect wait for as long as the start takes
+(`waitForNetwork`): with a limit of 10 seconds they failed, paused (the match's socket for 30 seconds) and came back
+long after the network did. Time limits for the server count from when the network is there. `PPR_PLAIN_WII_TIMEOUTS=n`
+makes the stand-in's first n starts end like that (`test_wii_wifi_slow_to_join`).
 
 Our sockets are made not to wait once, with `SOFcntl` (`so_nowait.h`), as Brawl makes its own. IOS 36 v1042, the one from
 2008 that a console can still have, refuses a send with the don't-wait flag (4) on it: -63 for every packet, with the

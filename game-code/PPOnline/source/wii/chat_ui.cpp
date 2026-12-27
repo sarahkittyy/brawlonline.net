@@ -495,10 +495,11 @@ void signTick(unsigned ms) {
     if(signStep==SignConnecting) {
         // The last connection may still be closing: open() says no until it has.
         // The time counts from here: the block may have been loaded for this very press, with no clock yet.
+        // Long enough for a Wi-Fi that is slow to join; a server that doesn't answer ends Opening by itself.
         if(!signAsked) { signAsked=signLink->open(); signSince=ms; }
         else if(link==Link64::Up) {
             if(Job* j=idleJob()) { j->kind=Kind::SignKey; submitJob(); signGo(SignKeying); }
-        } else if(link!=Link64::Opening || ms-signSince>12000) signFail("Can't reach the server.");
+        } else if(link!=Link64::Opening || ms-signSince>40000) signFail("Can't reach the server.");
         return;
     }
     if(signStep!=SignWaiting && signStep!=SignCode) return;

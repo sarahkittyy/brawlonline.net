@@ -168,8 +168,31 @@ namespace Online {
         ((AttachFn)0x800B8C90)(msg, window, scnMdl, node, size);
     }
 
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+    // The ONLINE page's line while it says what keeps this Wii offline. The game prints a line only when the cursor
+    // moves, so without noticeTick an error stayed there long after the Wii was online.
+    static struct { MuMsg* msg; u32 window, line; void* msbin; const char* text; } s_notice;
+    static const char* offlineNotice()
+    {
+        const auto& menu=wii::menu;
+        if(menu.net && menu.account && !menu.needsClose) return NULL;
+        return menu.loginNotice?menu.loginNotice:"Checking your Brawl Online account...";
+    }
+    static void noticeTick()
+    {
+        if(!s_notice.msg) return;
+        typedef void (*PrintIndexFn)(MuMsg*, u32, u32, void*);
+        if(!Online::inScene("muMenuMain")) s_notice.msg=NULL;
+        else if(offlineNotice()!=s_notice.text)
+            ((PrintIndexFn)0x800B91B8)(s_notice.msg,s_notice.window,s_notice.line,s_notice.msbin);
+    }
+#endif
+
     static bool hkPrintIndex(MuMsg* self, u32 window, u32 line, void* msbin)
     {
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+        if(self==s_notice.msg && window==s_notice.window) s_notice.msg=NULL;   // another line takes its place
+#endif
         PPOM::Debug& dbg = PPOM::g_block.debug;
         u32 lr = (u32)__builtin_return_address(0);
         logEntry(lr, (u32)self, window, (s16)line, (u32)(msbin ? msbin : self->m_msgData));
@@ -181,10 +204,12 @@ namespace Online {
             if (text && Online::inScene("muMenuMain")) {
                 bool friends=!strcmp(text,"Play a specific person.");
                 if(friends || !strcmp(text,"Compete against online opponents.")) {
-                    const auto& menu=wii::menu;
                     // Signed in: the PC client's own caption. Otherwise what keeps it offline.
-                    if(!menu.net || !menu.account || menu.needsClose)
-                        text=menu.loginNotice?menu.loginNotice:"Checking your Brawl Online account...";
+                    if(const char* why=offlineNotice()) {
+                        text=why;
+                        s_notice.msg=self; s_notice.window=window; s_notice.line=line;
+                        s_notice.msbin=msbin; s_notice.text=why;
+                    }
                 } else if(!strcmp(text,"Play ranked matches."))
                     text="Ranked is not on the Wii yet.";
             }
@@ -253,6 +278,7 @@ namespace Online {
         wii::playerTick(ms);
         wii::roomsCode::tick(ms);
         wii::gameTick(ms);
+        noticeTick();
 #ifdef WII_CHAT_DEMO
         if(Online::inScene("muMenuMain")) wii::chat::load();
         wii::chat::demo(ms);

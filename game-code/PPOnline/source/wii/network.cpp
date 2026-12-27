@@ -17,6 +17,7 @@ alignas(32) unsigned char stack[3072];
 alignas(32) OSThread thread;
 bool begun;
 int error;
+unsigned up;
 struct Note { const char* what; int value; unsigned at; } notes[32];
 unsigned noteCount;
 unsigned matches[2][MatchFigures],matchCount;    // the game's thread
@@ -72,10 +73,12 @@ int start(int device) {
 }
 void* work(void*) {
     netNote("IOS",*(volatile unsigned*)0x80003140);
-    for(;;) {
+    for(unsigned timeouts=0;;) {
         const int device=IOS_Open(top,IPC_OPEN_NONE);
         const int rc=device<0?device:start(device);
-        __atomic_store_n(&error,rc,__ATOMIC_RELEASE);
+        const bool late=rc==-33;                 // IOS stopped waiting for the Wi-Fi, after some 27 seconds
+        if(!late || timeouts++) __atomic_store_n(&error,rc,__ATOMIC_RELEASE);
+        if(!rc) __atomic_store_n(&up,1u,__ATOMIC_RELEASE);
         const unsigned address=device<0?0:addressOf(device);
         netNote("address",address);
         netNote("start",rc);
@@ -84,7 +87,7 @@ void* work(void*) {
         if(!rc) return nullptr;
         // From the start again, not on top of half a one.
         if(device>=0) { IOS_Ioctl(device,0x20,nullptr,0,nullptr,0); IOS_Close(device); kd(7); }
-        pause(5000);
+        pause(late?1000:5000);
     }
 }
 char hex(unsigned v) { return char(v<10?'0'+v:'a'+v-10); }
@@ -129,9 +132,10 @@ unsigned netNotes(char* out,unsigned room) {
 void startNetwork() {
     if(begun) return;
     begun=true;
-    if(!OSCreateThread(&thread,work,nullptr,stack+sizeof stack,sizeof stack,20,1)) { error=2; return; }
+    if(!OSCreateThread(&thread,work,nullptr,stack+sizeof stack,sizeof stack,20,1)) { error=2; up=1; return; }   // nothing to wait for
     OSResumeThread(&thread);
 }
+bool networkUp() { return __atomic_load_n(&up,__ATOMIC_ACQUIRE)!=0; }
 int networkError() { return __atomic_load_n(&error,__ATOMIC_ACQUIRE); }
 }
 #endif

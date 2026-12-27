@@ -29,7 +29,7 @@ const EnetCalls calls={enet_host_create,enet_host_destroy,enet_host_connect,enet
     enet_peer_send,enet_peer_timeout,enet_peer_disconnect};
 const Host host={Api::Version,&menu,&room,&PPOM::g_block,beginTicket,cancelTicket,gameTicket,ticketError,unreachablePorts,roomBytes,
     select,configure,leave,setEnetThread,&calls,&chat::api,
-    &matchPort,transportSend,transportReceive,validPick,piece,readStart,seeds,roomScratch,netNote};
+    &matchPort,transportSend,transportReceive,validPick,piece,readStart,seeds,roomScratch,netNote,networkUp};
 }
 void load() {
     static unsigned tries;

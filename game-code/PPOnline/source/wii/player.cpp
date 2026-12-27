@@ -87,32 +87,33 @@ void saveNetNotes(unsigned ms) {
 }
 }
 Transport* startPlayerUdp(char* endpoint);
+static char* put(char* to,const char* c) { while(*c) *to++=*c++; *to=0; return to; }
+static char* decimal(char* to,int v) {
+    unsigned u=v<0?-v:v,k=0;
+    if(v<0) *to++='-';
+    char digits[10];
+    do digits[k++]=char('0'+u%10); while(u/=10);
+    while(k) *to++=digits[--k];
+    return to;
+}
 // With IOS's answer when the network did not start: all a player can tell us from a console.
 static const char* networkNotice() {
-    static char text[]="Check Wii internet (error -00000). Retrying.";
+    static char text[64];
     const int e=networkError();
-    if(!e) return "Check Wii internet. Retrying in 30 seconds.";
-    char* p=text+26;
-    unsigned n=e<0?-e:e;
-    *p++=e<0?'-':'+';
-    for(unsigned i=5;i--;n/=10) p[i]=char('0'+n%10);
+    if(!e) return "Check Wii internet. Retrying.";
+    put(decimal(put(text,"Check Wii internet (error "),e),"). Retrying.");
     return text;
 }
 // "Can't reach the server." with how far it got: link/start/name, the same numbers as in bo-net.txt.
 static const char* unreachedNotice() {
     static char text[80];
-    unsigned n=0;
-    for(const char* c="Can't reach the server. (";*c;) text[n++]=*c++;
+    char* p=put(text,"Can't reach the server. (");
     const int v[]={netNoted("link",0),networkError(),netNoted("mm name",99)};
     for(unsigned i=0;i<3;++i) {
-        unsigned u=v[i]<0?-v[i]:v[i];
-        if(i) text[n++]='/';
-        if(v[i]<0) text[n++]='-';
-        char digits[10]; unsigned k=0;
-        do digits[k++]=char('0'+u%10); while(u/=10);
-        while(k) text[n++]=digits[--k];
+        if(i) *p++='/';
+        p=decimal(p,v[i]);
     }
-    text[n++]=')'; text[n]=0;
+    put(p,")");
     return text;
 }
 void playerTick(unsigned ms) {
@@ -155,7 +156,7 @@ void playerTick(unsigned ms) {
         menu.detach();
         if(!stopUdp()) return;
         socket=nullptr;
-        retryAt=ms+30000;
+        retryAt=ms+5000;
         menu.loginNotice=networkNotice();
     }
     if(!socket) {
@@ -164,6 +165,9 @@ void playerTick(unsigned ms) {
         socket=startPlayerUdp(lan);
         retryAt=socket ? 0 : ms+30000;
     }
+    // It waits for the network by itself (waitForNetwork) and goes on the moment that is there.
+    if(socket && socket->state()==Opening && !menu.inRoom)
+        menu.loginNotice=networkUp() || !networkError()?"Connecting to Brawl Online...":networkNotice();
     // Cleanup is requested by the game when a player backs out. Rebind
     // only after leaving the battle so its disconnect UI gets the error.
     if(socket && menu.needsClose && !menu.inRoom &&

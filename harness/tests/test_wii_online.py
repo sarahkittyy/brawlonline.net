@@ -206,14 +206,15 @@ def link() -> tuple[NetSim | None, dict[str, dict[str, Any]]]:
 
 
 def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUser, video: str, test: str,
-             low_lag: bool = True, signed_in: bool = True) -> WiiGame:
+             low_lag: bool = True, signed_in: bool = True, env: dict[str, str] | None = None) -> WiiGame:
     cfg = InstanceConfig(cpu_thread=False, video_backend=video, standard_controllers=(0,),
                          # Debugging turns the JIT's call/return shortcut off: a protection fault inside a function
                          # leaves its stack uneven, and Dolphin then crashed in the console's self-test.
                          config_args=["Dolphin.Interface.UsePanicHandlers=False",
                                       "Dolphin.Interface.DebugModeEnabled=True"],
                          dolphin_ini={"Online": {"UseDevServer": True, "MatchmakingPort": 1, "LoadFastForward": False}})
-    inst = dolphin(name, config=cfg, boot="offline", client_timeout=60.0, env={"PPR_PLAIN_WII": "1"})
+    inst = dolphin(name, config=cfg, boot="offline", client_timeout=60.0,
+                   env={"PPR_PLAIN_WII": "1", **(env or {})})
     d = inst.create()
     for ini in (d / "GameSettings").glob("*.ini"):      # a game's own settings win over config_args
         ini.write_text(re.sub(r"(?m)^MMU *=.*$", "MMU = True", ini.read_text()))
@@ -477,6 +478,42 @@ def test_wii_signs_in_inside_the_game(backend: OnlineBackend, dolphin: Callable[
     card = fat32.open_image(str(wii.inst.user_dir / "Wii" / "sd.raw"))
     assert card.read_file(PROFILE) == profile(user)
     assert not card.check()
+
+
+def test_wii_wifi_slow_to_join(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                               gpu_backend: str) -> None:
+    """IOS gives up on the Wi-Fi three times (-33, 27 seconds each), as a real console did. The first time nothing is
+    said, the second the reason is; the server is reached the moment the network is there, not a pause and a failed try
+    later."""
+    wii = boot_wii(dolphin, "wii", backend.create_user("Toad", "TOAD"), gpu_backend, "wii-slow-wifi",
+                   env={"PPR_PLAIN_WII_TIMEOUTS": "3"})
+    wii.to_main_menu()
+    wii.to_online_page()
+    told = b"Check Wii internet (error -33). Retrying."
+    wii.steps("wait 1200")                              # 20 of the first 27 seconds, and past the old limit of 10
+    assert not wii.find(told)
+    wii.steps("wait 1000")                              # into the second start
+    assert not wii.find(told), "the first time-out was told"
+    _wait(lambda: wii.steps("wait 20") or wii.find(told), 60, "the reason, after the second time-out", 0.1)
+    wii.steps("wait 10")
+    wii.shot("03-told")                                 # the page's line changed with nothing pressed
+    wii.steps("tap B", "wait 60")
+    wii.shot("04-main-menu")
+    wii.steps("wait 2400")                              # the fourth start works; its notes are written every 4 seconds
+    wii.shot("04-main-menu-online")                     # still the main menu's own line
+    wii.steps("tap A", "wait 90")
+    wii.shot("05-online")
+    wii.to_css("direct")
+    assert wii.scene() == "scSelctCharacter"
+    wii.inst.stop()
+    notes = fat32.open_image(str(wii.inst.user_dir / "Wii" / "sd.raw")).read_file("/Project+/pf/plugins/bo-net.txt")
+    lines = [ln.split() for ln in notes.decode().splitlines()]
+    print(notes.decode())
+    steps = [(ln[-2], int(ln[-1], 16), int(ln[0])) for ln in lines if ln[0].isdigit()]
+    there = next(t for what, v, t in steps if (what, v) == ("start", 0))
+    up = next(t for what, v, t in steps if (what, v) == ("mm", 2))
+    assert ("mm", 4) not in [s[:2] for s in steps], "gave the server up while the network was starting"
+    assert up - there <= 2, f"online {up - there} s after the network"
 
 
 def test_wii_boots_to_the_main_menu(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
