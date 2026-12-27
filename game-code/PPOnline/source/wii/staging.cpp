@@ -1730,9 +1730,10 @@ static const RbPort meshRbPort={&rb::api,meshLoad,meshUnload,OnlineMatch::rolled
 #endif
 };
 static bool meshSetSeen() { return matchEnd.set>=0; }
+static unsigned matchPlayed() { return drive.on?drive.sim+(drive.passing?1:0):playedTicks; }
 extern const MatchPort matchPort={meshMs,meshSleep,captureStart,writeStart,sampleHold,meshSample,holdPad,meshCountdown,meshPlay,meshSum,meshLead,
     meshSetSeen,&desktopFinished,boMeshCounts,PPOM::g_block.session.gone,&PPOM::g_block.local.quitLeft,&PPOM::g_block.local.desynced,
-    &PPOM::g_block.session.quitPorts,&PPOM::g_block.session.quitStays,&meshRbPort};
+    &PPOM::g_block.session.quitPorts,&PPOM::g_block.session.quitStays,&meshRbPort,matchPlayed};
 extern HintSink lobbyHints;
 void gameTick(unsigned ms) {
     lobbyHints=suggest::enabled()?hint:nullptr;

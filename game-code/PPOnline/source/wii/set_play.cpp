@@ -2,7 +2,7 @@
 #include "wii/json.h"
 namespace wii {
 namespace {
-enum : unsigned { Grace=3,CharSeconds=45,TimerWinner=100,TimerLoser=101,OverruledMs=2000 };
+enum : unsigned { Grace=3,Stalled=15,CharSeconds=45,TimerWinner=100,TimerLoser=101,TimerBoth=103,OverruledMs=2000 };
 void wipe(void* p,unsigned n) { for(unsigned i=0;i<n;++i) ((volatile Byte*)p)[i]=0; }
 bool sameActions(const Actions& a,const Actions& b) {
     if(a.count!=b.count) return false;
@@ -126,12 +126,18 @@ bool SetPlay::locked(unsigned side,const SetWorld& w) const {
     return true;
 }
 bool SetPlay::charsPending(const SetWorld& w) const {
+    if(locked(0,w) && locked(1,w)) return false;
+    if(together && firstGame-1+w.game==1) return true;
     // After a game with a winner: the winner's character first, then the loser's.
-    return !format.everyGame && firstGame-1+w.game>1 && state.lastWinner<=1 && !(locked(0,w) && locked(1,w));
+    return !format.everyGame && firstGame-1+w.game>1 && state.lastWinner<=1;
 }
 unsigned SetPlay::elapsed(const SetWorld& w,unsigned step) {
     if(timerGame!=w.game || timerStep!=step) { timerGame=w.game; timerStep=Byte(step); timerStart=w.ms; }
     return (w.ms-timerStart)/1000;
+}
+unsigned SetPlay::shownSeconds(unsigned seconds,unsigned gone,bool own) {
+    if(!own && gone>seconds+Grace+Stalled) stalled=true;
+    return gone>=seconds?0:seconds-gone;
 }
 void SetPlay::view(const SetWorld& w,SetView& v) {
     v=SetView{};
@@ -139,11 +145,23 @@ void SetPlay::view(const SetWorld& w,SetView& v) {
     if(!on || w.playing) return;
     enter(w.game);
     v.active=true;
-    const auto left=[&](unsigned seconds,unsigned gone) { v.seconds=Byte(gone>=seconds?0:seconds-gone); };
+    const auto left=[&](unsigned seconds,unsigned gone) { v.seconds=Byte(shownSeconds(seconds,gone,v.myTurn)); };
     const auto line=[&](const char* a,const char* b="",const char* c="",const char* d="") {
         Line(v.text,sizeof v.text).add(a).add(b).add(c).add(d).add(" (").num(v.seconds).add(")");
     };
     if(state.over(format)) { v.type=StepDone; v.mayLock=false; copyText(v.text,sizeof v.text,"Set complete"); return; }
+    if(charsPending(w) && firstGame-1+w.game==1) {
+        // Ranked's game 1: the opponent's name, never their character; both choose at once.
+        const bool turn=!locked(local,w);
+        const unsigned gone=elapsed(w,TimerBoth);
+        v.type=StepChar; v.myTurn=v.mayLock=turn;
+        left(CharSeconds,gone);
+        v.timeUp=turn && gone>=CharSeconds+Grace;
+        char who[140];
+        sideNames(1-local,who);
+        line(*who?"Opponent: ":"Opponent found",who,turn?" - Press START":" - Waiting");
+        return;
+    }
     if(charsPending(w)) {
         const unsigned winner=state.lastWinner;
         const bool first=locked(winner,w),turn=(winner==local)!=first;

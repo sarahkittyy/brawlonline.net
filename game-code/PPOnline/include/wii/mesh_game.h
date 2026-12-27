@@ -24,6 +24,7 @@ struct MatchPort {
     unsigned char *gone,*quitLeft,*desynced;  // SESSION's four flags; LOCAL's two
     const unsigned char *quitPorts,*quitStays;
     const struct RbPort* rb;                  // null: waiting mode only
+    unsigned (*played)();                     // frames of the match under way, from its frame 120 on
 };
 struct MeshGame {
     enum : unsigned { BarrierMs=60000,StuckMs=12000,QuitAfter=19 };     // QuitAfter: END_AFTER_GAME_SET

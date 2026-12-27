@@ -175,17 +175,10 @@ void Menu::tick(PPOM::Mailbox& mb,unsigned ms,PPOM::Local* local) {
     if(mb.reqWrite-mb.reqRead>unsigned(PPOM::REQ_SLOTS)) {
 #ifdef WII_LOCAL
         OSReport("[BO-Local] mailbox lost %u requests\n",mb.reqWrite-mb.reqRead-PPOM::REQ_SLOTS);
-        for(unsigned i=mb.reqWrite-PPOM::REQ_SLOTS;i!=mb.reqWrite;++i) {
-            const PPOM::Request& q=mb.req[i%PPOM::REQ_SLOTS];
-            OSReport("[BO-Local]   waiting %u: cmd %02x op %u arg %u, answers %u seen %u\n",q.seq,q.cmd,q.payload[0],q.payload[1],mb.respCount,mb.respSeen);
-        }
 #endif
         mb.reqRead=mb.reqWrite-PPOM::REQ_SLOTS;
     }
     while(mb.reqRead!=mb.reqWrite && mb.req[mb.reqRead%PPOM::REQ_SLOTS].seq!=mb.reqRead+1) {
-#ifdef WII_LOCAL
-        OSReport("[BO-Local] mailbox slot seq %u, read %u, write %u\n",mb.req[mb.reqRead%PPOM::REQ_SLOTS].seq,mb.reqRead,mb.reqWrite);
-#endif
         ++mb.reqRead;
     }
     if(mb.reqRead==mb.reqWrite) return;
@@ -231,7 +224,7 @@ void Menu::tick(PPOM::Mailbox& mb,unsigned ms,PPOM::Local* local) {
             unsigned char encoded[32];
             unsigned count=0;
             if(q.mode!=PPOM::MODE_DIRECT && q.mode!=PPOM::MODE_UNRANKED)
-                error=q.mode==PPOM::MODE_RANKED?"Ranked is not on the Wii yet.":"2v2 is not on the Wii yet.";
+                error="Rooms could not be loaded.";        // Ranked and 2v2 are in their block (rooms_load.cpp)
             else if(opening) error="Network starting. Try again.";
             else if(!net && needsClose) error="Network unavailable.";
             else if(!account || !net) error=loginNotice ? loginNotice : "Wii sign-in required.";

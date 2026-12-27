@@ -1,7 +1,7 @@
 #pragma once
 #include "wii/rooms.h"
 #include "wii/menu.h"
-#include "wii/set_steps.h"
+#include "wii/ranked_play.h"
 #include "ppom.h"
 // Room games, Ranked and 2v2 on the console: what the PC client's GameBridge.cpp, OnlineClient.cpp
 // and the lobby half of GameplaySession.cpp do between the game, the rooms and a match.
@@ -29,6 +29,16 @@ struct Twos64 {
     SearchAgain again;                        // taken by a 2v2 search within RequeueMs of againAt
     Byte leftSeen;                            // ports seen gone
     Byte endKind; char endText[200];          // the group's end, until GET_MATCH_STATE has said it
+};
+// A Ranked search and its set (Ranked.cpp, GameBridge.cpp). The set itself is SetPlay's, as a room's.
+struct Ranked64 {
+    enum : Byte { EndNone=0,EndSearch,EndIdle,EndError };
+    enum : unsigned { RequeueMs=30000 };
+    bool wanted,over,inSet;                   // a search to start once the socket is free; the session is over; the set is not decided and nobody has left it
+    bool shown,pastEarly,cancelled;           // the other player's name or the stage select was seen; the set's first seconds are over; by a desync
+    unsigned wantedAt,ticketAt,againAt,pongs;
+    SearchAgain again;                        // taken by a search within RequeueMs of againAt
+    Byte endKind; const char* endText;        // until GET_MATCH_STATE has said it
 };
 struct NetGame : RoomsHost {
     // Once per frame, around the match code's own tick (online.cpp).
@@ -65,7 +75,20 @@ struct NetGame : RoomsHost {
     SetPlay set;                              // the session plays a best-of set
     const Identity* id;
     Twos64 twos;
+    Ranked64 ranked;
+    Reports reports;
 private:
+    // net_ranked.cpp
+    bool rankedCommand(const PPOM::Request& q,PPOM::Response& r,unsigned ms);
+    void rankedTick(unsigned ms);
+    void rankedBegin(unsigned ms);
+    void rankedFailed(unsigned ms);
+    void rankedOver(const char* kind,Byte endKind,const char* text,int early=-1,const char* cause=nullptr);
+    void rankedLeft(unsigned ms);
+    void rankedResult(Byte game);
+    bool rankedPing(SetView& v,unsigned ms);
+    PingCheck ping;
+    Quality quality;
     bool twosCommand(const PPOM::Request& q,PPOM::Response& r,unsigned ms);
     void twosTick(unsigned ms);
     void twosEnd(Byte kind,const char* text,Byte avoid,unsigned ms);

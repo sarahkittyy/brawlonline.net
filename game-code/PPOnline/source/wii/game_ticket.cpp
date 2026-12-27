@@ -209,6 +209,7 @@ TicketAnswer readGameTicket(const char* bytes,unsigned n,SearchMode mode,const c
     }
     t.fromStages=o.at("pickFromStages").flag();
     t.alternates=o.at("alternateStages").flag();
+    t.bans=Byte(o.at("bans").integer(0,3,0xff));
     t.anyonePicks=o.at("anyonePicks").flag();
     if(const char* why=readRules(o,t.rules)) return bad(why);
     const Json set=o.at("set");

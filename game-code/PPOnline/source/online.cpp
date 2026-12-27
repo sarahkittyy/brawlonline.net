@@ -203,15 +203,14 @@ namespace Online {
 #if defined(WII_NATIVE) && defined(WII_PLAYER)
             if (text && Online::inScene("muMenuMain")) {
                 bool friends=!strcmp(text,"Play a specific person.");
-                if(friends || !strcmp(text,"Compete against online opponents.")) {
+                if(friends || !strcmp(text,"Compete against online opponents.") || !strcmp(text,"Play ranked matches.")) {
                     // Signed in: the PC client's own caption. Otherwise what keeps it offline.
                     if(const char* why=offlineNotice()) {
                         text=why;
                         s_notice.msg=self; s_notice.window=window; s_notice.line=line;
                         s_notice.msbin=msbin; s_notice.text=why;
                     }
-                } else if(!strcmp(text,"Play ranked matches."))
-                    text="Ranked is not on the Wii yet.";
+                }
             }
 #endif
             if (text) {

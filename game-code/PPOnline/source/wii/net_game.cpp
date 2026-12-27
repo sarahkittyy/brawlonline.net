@@ -88,6 +88,7 @@ void NetGame::endGame() {
 bool NetGame::searching() { return (kind==NetTwos && !failed) || connected; }
 bool NetGame::rankedSet() { return kind==NetRanked && connected; }
 void NetGame::message(const Json& root,unsigned ms) {
+    if(root.at("type").is("account-call-resp")) { reports.answered(root,ms); return; }
     // A 2v2 match is off: another player's connect failed (Rooms.cpp TwosOff, GameplaySession.cpp TwosMatchOff).
     if(root.at("type").is("twos-off")) {
         char match[128];
@@ -143,6 +144,7 @@ void NetGame::tick(unsigned ms) {
     rooms.screen(PPOM::g_block.local.screen,ms);
     rooms.tick(ms,true);
     twosTick(ms);
+    rankedTick(ms);
     if(kind==NetRoom && !begun && !failed && menu.net && menu.account && menu.ticket==Off && !menu.needsClose && !menu.opening) {
         Byte code[8];
         const unsigned n=roomBytes(start.code,code,sizeof code);
@@ -226,10 +228,12 @@ void NetGame::setTick(unsigned ms) {
     if(mesh.on && set.teams()) set.publish(w.game,mesh.s.team_);      // goes out with the next state, every 50 ms
     GsMessage mine;
     set.publish(w.game,mine);
-    bool changed=mine.game!=room.steps.game || mine.asl!=room.steps.asl || mine.aslHigh!=room.steps.aslHigh ||
+    if(kind==NetRanked && ping.on && ping.own>=0) { mine.ping=(unsigned short)(ping.own+1); mine.pingAnswer=ping.answer; }
+    bool changed=mine.game!=room.steps.game || mine.ping!=room.steps.ping || mine.pingAnswer!=room.steps.pingAnswer || mine.asl!=room.steps.asl || mine.aslHigh!=room.steps.aslHigh ||
         mine.actions.count!=room.steps.actions.count;
     for(unsigned i=0;!changed && i<mine.actions.count;++i) changed=mine.actions.stage[i]!=room.steps.actions.stage[i];
     if(changed) { room.steps=mine; room.sent-=50; }
+    if(kind!=NetRoom) return;
     w.playing=armed==room.index+1 && room.barrier.local.atS;
     StepReport64 report;
     if(set.takeReport(w,report)) {
@@ -257,7 +261,9 @@ void NetGame::stepAnswer(PPOM::Response& r,unsigned ms) {
     SetWorld w;
     static SetView v;                         // off the game thread's stack
     setWorld(w,ms);
-    set.view(w,v);
+    if(!rankedPing(v,ms)) set.view(w,v);
+    if(v.active && (v.toSss || v.type==StepChar)) ranked.shown=true;        // from here a leave counts
+    g.pingMs=v.pingMs; g.pingMine=v.pingMine; g.pingPeer=v.pingPeer;
     g.active=v.active; g.type=v.type; g.myTurn=v.myTurn; g.count=v.count; g.toSss=v.toSss; g.mayLock=v.mayLock;
     g.seconds=v.seconds; g.timeUp=v.timeUp;
     if(!v.active) return;
@@ -323,7 +329,9 @@ bool NetGame::matchTick(unsigned ms) {
         copyText(poolKey,sizeof poolKey,start.code);
         poolStages=ticket.stages;
         if(!poolStages.count) for(Byte s:DefaultStages) poolStages.add(s);
+        if(kind==NetRanked) rankedBegin(ms);
         set.begin(ticket,start.host-1u);
+        set.together=kind==NetRanked;
         if(set.on) localLog("set: best of %u from game %u\n",set.format.bestOf,set.setGame(1));
         localLog("connected: P%u of %u, host %u\n",ticket.localPort+1,ticket.count,unsigned(ticket.host));
     }
@@ -394,7 +402,10 @@ void NetGame::gameOver(bool quit,unsigned frames,bool timedOut) {
     e.frames=frames;
     e.quitter=0xff;
     readResult(e,timedOut);
-    if(quit && s.quitBy>=1 && s.quitBy<=4) {
+    if(quit && kind==NetRanked && (s.quitBy==1 || s.quitBy==2)) {      // a quit in Ranked loses that game
+        e.quit=true; e.quitter=Byte(s.quitBy-1);
+        e.winner=Byte(2-s.quitBy); e.pickers=Byte(1u<<e.quitter);
+    } else if(quit && s.quitBy>=1 && s.quitBy<=4) {
         e.quit=true; e.quitter=Byte(s.quitBy-1); e.runback=s.quitRunback!=0;
         e.winner=0xff;
         localLog("quit by P%u runback %u\n",s.quitBy,unsigned(e.runback));
@@ -413,7 +424,8 @@ void NetGame::gameOver(bool quit,unsigned frames,bool timedOut) {
     if(set.on) {
         const Byte game=set.setGame(Byte(room.index+1));
         const int side=set.result(e.winner,e.stage);
-        if(side>=0) reportSetGame(game,Byte(side),e.stage);
+        if(kind==NetRanked) rankedResult(game);
+        else if(side>=0) reportSetGame(game,Byte(side),e.stage);
     }
     localLog("game %u over: winner %x pickers %x stocks %d %d\n",room.index+1,e.winner,e.pickers,e.stocks[0],e.stocks[1]);
     if(kind==NetTwos) twosOver();
@@ -530,6 +542,7 @@ void NetGame::publish(unsigned ms) {
     PPOM::Local& local=block.local;
     // A failure Menu::tick just saw, before the socket is taken down for it.
     if(kind==NetTwos) twosFailed(ms);
+    else if(kind==NetRanked) rankedFailed(ms);
     else if(kind!=NetNone && begun && !connected && !failed && menu.needsClose) fail(ticketError());
     const PPOM::LockIn& l=local.lockIn;
     if(l.seq) {
@@ -565,7 +578,7 @@ void NetGame::publish(unsigned ms) {
 // ---- the game's requests
 bool NetGame::command(const PPOM::Request& q,PPOM::Response& r,unsigned ms) {
     if(!id) return false;
-    if(twosCommand(q,r,ms)) return true;
+    if(twosCommand(q,r,ms) || rankedCommand(q,r,ms)) return true;
     if(q.cmd==PPOM::CMD_GET_ONLINE_STATUS) {
         PPOM::OnlineStatus& s=*(PPOM::OnlineStatus*)r.payload;
         s.state=1;
@@ -589,7 +602,7 @@ bool NetGame::command(const PPOM::Request& q,PPOM::Response& r,unsigned ms) {
         const Byte* p=(const Byte*)q.payload;
         SetWorld w;
         setWorld(w,ms);
-        const bool ok=set.on && set.act(p[0],p[1]|unsigned(p[2])<<8,w);
+        const bool ok=set.on && (p[0]>=PingCheck::ActPlay?kind==NetRanked && ping.act(p[0]):set.act(p[0],p[1]|unsigned(p[2])<<8,w));
         localLog("step: stage %u %s\n",p[0],ok?"taken":"refused");
         r.status=ok?0:0xff;
         return true;

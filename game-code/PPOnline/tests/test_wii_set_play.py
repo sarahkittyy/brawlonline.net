@@ -61,6 +61,8 @@ EXPORT int playSet(unsigned s,int quits) {
 // One view for the texts: the set's game, the last winner (side), who locked in, the seconds gone.
 static SetPlay one; static unsigned base;
 EXPORT void begin(unsigned me,unsigned bestOf,unsigned bans,int mk) { one.begin(ticket(me,0,2,bestOf,bans,false,mk!=0,false)); base=1000; }
+EXPORT void beginRanked() { begin(0,3,2,0); one.together=true; }
+EXPORT int isStalled() { return one.stalled; }
 EXPORT int won(unsigned port,unsigned stage) { return one.result(Byte(port),stage); }
 EXPORT const char* text(unsigned game,int lock0,int kind0,int lock2,unsigned seconds,int peerCount,int* bits) {
     SetWorld w={}; w.ms=base+seconds*1000; w.game=Byte(game); for(SetLock& l:w.lock) l={false,0,0xff,0xff};
@@ -93,6 +95,14 @@ assert t(2,1,0x18,0,0,0)[0]=="Your turn: Ann picked Meta Knight (45)"; assert b.
 assert t(2,1,0x29,0,0,0)[0]=="Your turn: Ann picked Random (45)"
 assert t(2,1,7,0,47,0)[0].endswith("(0)") and not b.value&16; t(2,1,7,0,48,0); assert b.value&16      # 45 s and 3 s of grace
 assert t(2,1,7,1,48,0)[0]=="Opponent is banning (30)"; assert t(2,1,7,1,48,2)[0]=="Pick a stage (30)"
+# Ranked's game 1: both choose at once, the opponent by name only
+L.beginRanked(); assert t(1,0,0,0,0,0)[0]=="Opponent: Bob - Press START (45)" and b.value&0xff==0b01011 and b.value>>8&255==3
+assert t(1,0,0,1,5,0)[0]=="Opponent: Bob - Press START (40)" and not b.value&16; t(1,0,0,1,48,0); assert b.value&16
+assert t(1,1,7,0,50,0)[0]=="Opponent: Bob - Waiting (0)" and not b.value&8 and not L.isStalled()
+t(1,1,7,0,64,0); assert L.isStalled()
+L.beginRanked(); assert t(1,1,7,1,9,0)[0] in("Strike 1 stage (30)","Opponent is striking (30)")
+L.won(0,1); assert t(2,0,0,0,9,0)[0]=="Press START to lock in (45)"          # later games as in any set
+L.beginRanked(); t(1,1,7,1,0,0); L.won(0xfe,1); assert t(2,0,0,0,0,0)[0] in("Strike 1 stage (30)","Opponent is striking (30)")   # after a draw the characters stay
 L.begin(0,3,1,0); L.won(0,1); L.won(0,2); assert t(3,0,0,0,0,0)==("Set complete",1|4<<8)
 assert [L.character(k) for k in(0,0x10,0x12,0x18,0x2b,0x2c,0x32,0x35,255)]==[b"Mario",b"Ice Climbers",b"a character",b"Meta Knight",b"Sonic",b"a character",b"Roy",b"Knuckles",b"a character"]
 print("PASS the PC client's texts, turns and timers; state",L.size(),"bytes")

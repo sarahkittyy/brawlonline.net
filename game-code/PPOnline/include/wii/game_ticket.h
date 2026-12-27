@@ -42,6 +42,7 @@ struct GameTicket {
     char id[128],error[201];                  // error: shown to the player, no game
     bool host,fromStages,alternates,anyonePicks;
     Byte mode,count,localPort;                // localPort: in-game, 0-3
+    Byte bans;                                // Ranked: the winner's, if the game says another number (Brawl Minus); 0xff: not said
     unsigned localToken;
     TicketPlayer player[4];                   // by in-game port
     MatchRules rules;

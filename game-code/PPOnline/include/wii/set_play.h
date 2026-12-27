@@ -5,7 +5,8 @@
 // and, in a room of four, of two. No game address and no network here.
 namespace wii {
 struct SetLock { bool ready; Byte game,kind,css; };                 // kind 0xff: nothing locked in yet
-struct GsMessage { Byte game,asl,aslHigh; Actions actions; };       // "x":{"gs":...}; game 0: nothing said
+// "x":{"gs":...,"pg":...}; game 0: nothing said. ping: Ranked's ping check, the sender's round trip in ms + 1, 0 not said.
+struct GsMessage { Byte game,asl,aslHigh; Actions actions; unsigned short ping; Byte pingAnswer; };
 // The same of one player of a side of two ("p", "h", "n"): their presses; the host's also the lists that count.
 struct TeamSteps { Byte game,asl,aslHigh; bool fromHost; Presses presses; SharedSteps host; };
 struct SetWorld {
@@ -18,7 +19,8 @@ struct SetWorld {
 };
 struct SetView {
     bool active,myTurn,toSss,mayLock,timeUp;
-    Byte type,count,seconds;
+    Byte type,count,seconds,pingMine,pingPeer;
+    unsigned short pingMs;                    // Ranked's ping check (ranked_play.h), 0: no popup
     StageList selectable,page;
     char text[201];
 };
@@ -40,6 +42,8 @@ struct SetPlay {
 
     Format format;
     SetState state;
+    bool together;                            // Ranked: game 1's characters are chosen by both at once
+    bool stalled;                             // the other player's step ran out long ago (OpponentStalled)
 private:
     void enter(Byte game);
     void lists(const SetWorld& w,Actions (&out)[2]) const;
@@ -52,6 +56,7 @@ private:
     bool locked(unsigned side,const SetWorld& w) const;
     bool charsPending(const SetWorld& w) const;
     unsigned elapsed(const SetWorld& w,unsigned step);
+    unsigned shownSeconds(unsigned seconds,unsigned gone,bool mine);
     int firstGame;
     Byte ports[2],local,actGame;
     Byte members[2][2],count,port,hostPort,hostGame,answered;       // count: players of a side; port: ours

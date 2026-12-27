@@ -2,7 +2,7 @@
 #include "wii/frame_audit.h"
 #include "wii/rb_check.h"
 // Read by the test bench through the symbols (pair64o/auditlib.py).
-enum { AuditRows=240 };                       // 4 s at 60 fps. The bench collects every 2 s and fails on any gap.
+enum { AuditRows=200 };                       // 3.3 s at 60 fps. The bench collects every 2 s and fails on any gap.
 extern "C" { wii::AuditRow boAudit[AuditRows]; unsigned boAuditCount,boAuditMatch; }
 namespace wii {
 void auditSum(unsigned frame,unsigned checksum) {

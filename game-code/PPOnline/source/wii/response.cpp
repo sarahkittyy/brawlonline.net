@@ -346,8 +346,10 @@ bool readPick(Cursor& c,Pick& out,unsigned number,bool& pastLock) {
     // During the rematch grid the desktop can still advertise the previous
     // lock. Never apply it to this game. Keep only independently fresh CSS
     // data from a packet whose outer match index was already validated.
-    if(out.ready && number>1 && out.game==number-1 && out.valid(number-1)) {
-        pastLock=true; out.ready=false;
+    // Before a Ranked set's game 1 that is the search's own lock, for game 0.
+    const bool search=number==1 && !out.game;
+    if(out.ready && out.game+1==number && (search || out.valid(number-1))) {
+        pastLock=!search; out.ready=false;
         out.kind=out.css=255;
         out.costume=0; out.stage=65535; out.asl=0;
         for(auto& value:out.controls) value=0;
@@ -497,7 +499,8 @@ bool readStart(const char* data,unsigned size,StartData& s,unsigned wanted) {
     return c.p==c.end && s.flags==15;
 }
 namespace {
-// A set's stage steps: {"gs":{"g":game,"a":[stages],"l":alternate,"lh":its high byte}}. Whole or nothing.
+// A set's stage steps: {"gs":{"g":game,"a":[stages],"l":alternate,"lh":its high byte}}, and Ranked's ping check beside them:
+// "pg":{"r":round trip,"a":answer}. Whole or nothing.
 bool readSteps(Cursor& c,GsMessage& out) {
     out=GsMessage{};
     if(!c.take('{')) return false;
@@ -507,9 +510,21 @@ bool readSteps(Cursor& c,GsMessage& out) {
         Text k;
         if(!c.string(k) || !c.take(':')) return false;
         c.ws();
+        unsigned fields=0,n=0;
+        if(k.eq("pg")) {
+            if(!once(seen,2) || !c.take('{')) return false;
+            do {
+                if(!c.string(k) || !c.take(':')) return false;
+                c.ws();
+                if(k.eq("r")) { if(!once(fields,1) || !c.number(n,9999)) return false; out.ping=(unsigned short)(n+1); }
+                else if(k.eq("a")) { if(!once(fields,2) || !c.number(n,2)) return false; out.pingAnswer=(unsigned char)n; }
+                else if(!c.skip()) return false;
+            } while(c.take(','));
+            if(!c.take('}')) return false;
+            continue;
+        }
         if(!k.eq("gs")) { if(!c.skip()) return false; continue; }
         if(!once(seen,1) || !c.take('{')) return false;
-        unsigned fields=0,n=0;
         do {
             if(!c.string(k) || !c.take(':')) return false;
             c.ws();
@@ -599,6 +614,12 @@ Control parseRoom(const char* data,unsigned size,const Match& m,Pick& result,Off
             Cursor trial=c;
             if(readSteps(trial,extra.steps)) c=trial;
             else { extra.steps=GsMessage{}; if(!c.skip()) return Ignore; }
+        } else if(k.eq("abort")) {
+            Text what;
+            if(!c.string(what)) return Ignore;
+            extra.quality=what.eq("quality");
+        } else if(k.eq("m")) {
+            if(!once(flags,8388608) || !c.number(index,255)) return Ignore;
         } else if(k.eq("sg")) {
             unsigned version;
             if(!once(flags,16384) || !c.number(version,0xffffffffu)) return Ignore;
@@ -650,8 +671,10 @@ Control parseRoom(const char* data,unsigned size,const Match& m,Pick& result,Off
     } while(c.take(','));
     if(!c.take('}')) return Ignore;
     c.ws();
-    if(c.p!=c.end || (flags&7)!=7) return Ignore;
-    if(type.eq("leave")) return LeaveMessage;
+    if(c.p!=c.end) return Ignore;
+    if(type.eq("desync")) return (flags&8388611)==8388611 && index==expected?DesyncMessage:Ignore;
+    if((flags&7)!=7) return Ignore;
+    if(type.eq("leave")) { if(offer) offer->quality=extra.quality; return LeaveMessage; }
     if(!type.eq("st") || (flags&127)!=127) return Ignore;
     if(bool(flags&65536)!=extra.haveInit) return Ignore;
     // Filter before publishing stage pointers to the game. Older Wii

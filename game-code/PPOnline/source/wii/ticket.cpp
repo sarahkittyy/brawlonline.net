@@ -101,7 +101,7 @@ TicketState beginTicket(Transport& net,unsigned now,const Identity& user,Request
     matchEnet.clock=since=now;
     mode=wanted;
     failure[0]=0;
-    if(net.state()!=Searching || mode>Twos || mode==Ranked) return finish(IoError);   // not played on a Wii yet
+    if(net.state()!=Searching || mode>Twos) return finish(IoError);
     signingIn=mode==Hello;
     bigTicket=mode==RoomGame || mode==Ranked || mode==Twos;
     reached=0; big=nullptr;

@@ -362,6 +362,7 @@ class OnlineBackend:
         if self.ipv6:
             env["MM_LISTEN6"] = f"[::1]:{self.mm_port}"
         env["MM_STATUS_LISTEN"] = f"127.0.0.1:{self.mm_status_port}"
+        env["MM_ACCOUNTS_URL"] = self.accounts_url          # a Wii's Ranked reports go through mm
         if self.min_app_version:
             env["MM_MIN_APP_VERSION"] = self.min_app_version
         if self.ticket_ttl_secs is not None:

@@ -36,7 +36,7 @@ PY="${PYTHON:-$(command -v python || command -v python3)}"   # Debian/Ubuntu onl
 over=0
 # The rank badges the Ranked CSS draws (bug #884): not in git, so made here from the launcher's
 # copies, which fetch_badges.sh fetches (transparent placeholders without its token; in CI a missing
-# token fails it). A Wii refuses Ranked and has no 87 KB for them: empty 4x4 ones there.
+# token fails it). A Wii has no 87 KB for them: empty 4x4 ones there.
 if [ "${WII_NATIVE:-0}" = 1 ]; then
   "$PY" ../tools/gamecode/rank_badge_art.py --size 4
 else

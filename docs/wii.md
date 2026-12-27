@@ -1,7 +1,7 @@
 # Brawl Online on a real Wii
 
-Project+ 3.2.1 on a console, against launcher players and other consoles: Direct, Unranked, rooms, chat, rollback and
-less input lag. The port is by Hero88go and Seimy (GPL-3.0-or-later, https://github.com/seiiimy/brawl-online-wii);
+Project+ 3.2.1 on a console, against launcher players and other consoles: Direct, Unranked, Ranked, rooms, chat, rollback
+and less input lag. The port is by Hero88go and Seimy (GPL-3.0-or-later, https://github.com/seiiimy/brawl-online-wii);
 taken in from `d6d8672` and kept up to date with the plugin here.
 
 | Part | Where |
@@ -12,7 +12,7 @@ taken in from `d6d8672` and kept up to date with the plugin here.
 | Builds, signs and lays out what a Wii downloads | `tools/wii/release.py`, `.github/workflows/wii.yml` |
 | The launcher's card, with a player's own skins | `launcher/src-tauri/crates/wii_card`, `launcher/src/wii_card` |
 | The page with the downloads | `website/wii` (brawlonline.net/wii) |
-| A console and a PC in a real match, in Dolphin | `harness/tests/test_wii_online.py` |
+| A console and a PC in a real match, in Dolphin | `harness/tests/test_wii_online.py`, `test_wii_ranked.py` |
 
 The desktop plugin is the same file, byte for byte, as without the port: everything of the Wii's is behind
 `WII_NATIVE`.
@@ -186,6 +186,21 @@ waits, with a normal ping before the match.
 14. microseconds to take one in, average (high half)
 15. passes of the network thread (high half), those that took in four packets or more (low half)
 16. the longest time between two passes, in milliseconds
+
+## Ranked
+
+The rules are the server's and the PC client's; the console plays them with `ranked_play.cpp` (what is decided, no
+hardware) and `net_ranked.cpp` (what that does to a match), in the rooms block.
+
+- The set: characters (game 1 both at once, neither sees the other's), strikes and bans, the pick, as in a room's set
+  (`set_play.cpp`).
+- Reports: a console has no HTTPS, so each finished game, a player who left and the set's result go through mm
+  (`docs/rooms-protocol.md`, "Accounts calls"). They wait in a queue and are sent again until they are answered. The
+  server must know `account-call` before consoles with Ranked are released.
+- The ping check and the match quality check are the PC's, with its limits. Of a console that can't keep up, the time
+  lost counts as its own, so the set can go against it.
+- A desync: the PC can play a game again from its inputs, a console can't. The first one cancels the set for both.
+- The character select shows the rating as a number, without the rank's picture.
 
 ## Unplugging something from USB
 

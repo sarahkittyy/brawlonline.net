@@ -156,7 +156,7 @@ CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 # Chat is a code block of its own (../PPOnlineChat); only its loader is the plugin's.
 CHAT_BLOCK	:= chat_core.cpp chat_crypto.cpp chat_jobs.cpp chat_text.cpp chat_quick.cpp chat_thread.cpp chat_ui.cpp chat_demo.cpp json.cpp
 # Rooms too (../PPOnlineRooms, wii/rooms_api.h), with the session of 3 and 4 players (mesh*.cpp).
-ROOMS_BLOCK	:= rooms.cpp net_game.cpp set_play.cpp set_steps.cpp rules.cpp game_ticket.cpp mmlink.cpp mesh.cpp mesh_room.cpp mesh_game.cpp
+ROOMS_BLOCK	:= rooms.cpp net_game.cpp net_ranked.cpp ranked_play.cpp set_play.cpp set_steps.cpp rules.cpp game_ticket.cpp mmlink.cpp mesh.cpp mesh_room.cpp mesh_game.cpp
 # The PC launcher's skins need its files and Dolphin's memory; its added songs are vBrawl's.
 # skins.h and own_songs.h have a console's answers.
 PC_ONLY		:=	$(if $(filter 1,$(WII_NATIVE)),skins.cpp own_songs.cpp)

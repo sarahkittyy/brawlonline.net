@@ -70,6 +70,20 @@ API int inspectSteps(char* buf,unsigned n,unsigned char* out) {
     for(unsigned i=0;i<64;++i) out[4+i]=g.actions.stage[i];
     return g.actions.count;
 }
+// Ranked's ping check beside them: the round trip + 1 and the answer. And how a match ended: quality 1, any other leave 0.
+API int inspectPing(char* buf,unsigned n) {
+    Match m={}; m.remotePort=2; m.host=true;
+    Pick parsed={};
+    static Offer extra; extra=Offer{};
+    return parseRoom(buf,n,m,parsed,&extra,0)!=StateMessage?-1:extra.steps.ping|extra.steps.pingAnswer<<16|extra.steps.game<<24;
+}
+API int inspectEnd(char* buf,unsigned n,unsigned index) {
+    Match m={}; m.remotePort=2; m.host=true;
+    Pick parsed={};
+    static Offer extra; extra=Offer{};
+    const Control c=parseRoom(buf,n,m,parsed,&extra,index);
+    return c==LeaveMessage?extra.quality:c==DesyncMessage?2:-1;
+}
 API int freshHand(char* buf,unsigned n,unsigned index) {
     Match m={};
     m.remotePort=1; m.host=false;
@@ -299,7 +313,7 @@ API int menuStart(unsigned local,unsigned remote,const char* uid,const char* key
     if(!menu.attach(net,profile,lan)) return -2;
     command(100,PPOM::CMD_GET_ONLINE_STATUS);
     if(mb.resp.payload[0]!=1) return -3;
-    command(100,PPOM::CMD_FIND_OPPONENT,PPOM::MODE_RANKED);
+    command(100,PPOM::CMD_FIND_OPPONENT,PPOM::MODE_RANKED);      // the rooms' block plays it: refused without
     if(mb.resp.payload[0]!=PPOM::MM_ERROR || net.tx.front() || menu.ticket!=Off) return -4;
     command(100,PPOM::CMD_FIND_OPPONENT,unranked?PPOM::MODE_UNRANKED:PPOM::MODE_DIRECT);
     return mb.resp.cmd==PPOM::CMD_GET_MATCH_STATE && mb.resp.payload[0]==PPOM::MM_MATCHMAKING;
@@ -617,11 +631,23 @@ def check_room():
         assert not check(dict(moving,match=index-1),index)
         assert not check(dict(current,init_match=index-1),index)
     print("PASS rematch indices 1..254 reject stale matches, locks and init blocks")
+    # A PC found in Ranked still says ready for its search, game 0: there, and not ready for game 1.
+    assert check(dict(message,lock=dict(pick,game=1)))==1 and check(dict(message,lock=dict(pick,game=0)))==5
     assert check(dict(message,sp=0))==1
     assert check(dict(message,sp=1))==3
     for value in ("1",True,-1,4294967296):
         assert not check(dict(message,sp=value))
     assert check(dict(t="leave",slot=1,v=1))==2
+    def end(message,index=0): raw=data(message); return client.inspectEnd(raw,len(raw),index)
+    leave=dict(t="leave",slot=1,v=1)
+    assert end(leave)==0 and end(dict(leave,why="match quality low",abort="quality"))==1 and end(dict(leave,abort="other"))==0
+    assert end(dict(leave,slot=0,abort="quality"))==-1 and end(dict(leave,abort=1))==-1
+    desync=dict(t="desync",v=1,m=3,f=900)
+    assert end(desync,3)==2 and end(desync,2)==-1 and end(dict(t="desync",v=1,f=9),0)==-1 and end(dict(desync,m=256),0)==-1
+    def pinged(x): raw=data(dict(message,x=x)); return client.inspectPing(raw,len(raw))
+    gs=dict(g=1,a=[])
+    assert pinged(dict(gs=gs))==1<<24 and pinged(dict(gs=gs,pg=dict(r=0,a=0)))==1<<24|1 and pinged(dict(pg=dict(r=9999,a=2),gs=gs))==1<<24|2<<16|10000
+    for bad in (dict(r=10000,a=0),dict(r=-1,a=0),dict(r=5,a=3),dict(r="5"),[5,1]): assert pinged(dict(gs=gs,pg=bad))==0
     for change in (dict(slot=0),dict(host=True),dict(match=1),dict(game="XXXX"),dict(v=2)):
         assert not check(dict(message,**change))
     for change in (dict(kind=44),dict(stage=38),dict(costume=192),dict(pv="ff"),

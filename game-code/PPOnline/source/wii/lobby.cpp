@@ -144,7 +144,12 @@ bool announce(Lobby& l,unsigned now) {
         if(g.aslHigh) { o.str(R"(,"lh":)"); o.num(g.aslHigh); }
         o.str(R"(,"a":[)");
         for(unsigned i=0;i<g.actions.count && i<sizeof g.actions.stage;++i) { if(i) o.put(','); o.num(g.actions.stage[i]); }
-        o.str("]}}");
+        o.str("]}");
+        if(g.ping) {
+            o.str(R"(,"pg":{"r":)"); o.num(g.ping-1u);
+            o.str(R"(,"a":)"); o.num(g.pingAnswer); o.put('}');
+        }
+        o.put('}');
     }
     const Signals& sig=l.barrier.local;
     o.str(R"(,"game":"RSBE01","match":)"); o.num(l.index); o.str(R"(,"at_s":)"); o.flag(sig.atS);
@@ -252,6 +257,7 @@ bool Lobby::start(Transport& udp,unsigned now) {
     agreed=Offer{};
     haveInit=peerSmallPieces=false;
     steps=peerSteps=GsMessage{};
+    peerQuality=peerDesync=false;
     barrier=Barrier{};
 #if defined(WII_STAGING) || defined(WII_PLAYER)
     haveStart=false;
@@ -376,6 +382,7 @@ RoomState Lobby::step(unsigned now) {
                     probe.pending=false;
                     unsigned sample=now-probe.when;
                     if(timing.pong(sample,now)) {
+                        lastRtt=sample;
                         rtt=timing.measured?unsigned(timing.controlMs):sample;
                         ++pongs;
                     }
@@ -426,7 +433,8 @@ RoomState Lobby::step(unsigned now) {
                     }
                     else remote=previous;
                 }
-                if(msg==LeaveMessage) state=Left;
+                if(msg==LeaveMessage) { peerQuality=incoming.quality; state=Left; }
+                if(msg==DesyncMessage) peerDesync=true;
             }
         }
         net->release();

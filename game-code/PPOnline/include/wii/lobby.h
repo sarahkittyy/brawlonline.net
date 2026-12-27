@@ -47,7 +47,7 @@ struct Pace {
     void failed() { sum=0; }      // nothing went out: due again at once
 };
 enum RoomState { Waiting, Present, BothLocked, Left, Silent };
-enum Control { Ignore, StateMessage, LeaveMessage, HandMessage };
+enum Control { Ignore, StateMessage, LeaveMessage, HandMessage, DesyncMessage };
 Control parseRoom(const char*,unsigned,const Match&,Pick&,Offer* = nullptr,unsigned index=0);
 struct Lobby {
     Transport* net;
@@ -63,6 +63,8 @@ struct Lobby {
     unsigned char init[32];
     Signals peerStatus;
     GsMessage steps,peerSteps;                // a set's stage steps, ours and theirs (net_game.cpp)
+    unsigned lastRtt;                         // the last pong's, not averaged
+    bool peerQuality,peerDesync;              // they ended the match for its quality; their game differs from ours
 #if defined(WII_STAGING) || defined(WII_PLAYER)
     StartData startData;
     bool haveStart;
