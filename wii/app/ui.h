@@ -186,7 +186,7 @@ static void draw(const char* action,bool done=false) {
     char version[40];
 #if defined(BO_PREVIEW)
     snprintf(version,sizeof version,"Wii Preview 2");
-#elif defined(START_TEST) && defined(MANUAL_START)
+#elif defined(START_TEST)
     snprintf(version,sizeof version,"v%u LAB",Build);
 #else
     snprintf(version,sizeof version,"v%u",Build);

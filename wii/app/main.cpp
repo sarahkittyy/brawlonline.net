@@ -240,7 +240,6 @@ static const char *discPresence() {
     return (out[0]&2)?"in":"-";
 }
 #include "play_check.h"
-#include "auto_play.h"
 #include "start.h"
 static playcheck::Result play;
 static bool offerSd=false,offerUsb=false;
@@ -432,15 +431,6 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
     if(play.issue) ui::guardHint=play.issue;
     else if(!ui::guardHint && ui::verified && matches(guard::app,guard::fixed)) ui::guardHint="Restore original launcher in Game info.";
     const bool canReport=sd && !ui::restart;
-    autoplay::Countdown launch;
-    auto readyToLaunch=[&]() {
-        return canReport && ui::nav.enabled[ui::Play] && ui::nav.focus==ui::Play &&
-               !ui::nav.advanced && !ui::choosing && !ui::details &&
-               !attemptedWrite && !playFinished && !play.issue && !confirmPlay;
-    };
-#ifndef MANUAL_START
-    bool initialDraw=first;
-#endif
     bool focusSignIn=true;
     auto finish=[&](){
 #ifdef BO_PREVIEW
@@ -483,16 +473,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
         if(focusSignIn && ui::nav.visible && ui::nav.enabled[ui::SignIn] && !ui::nav.advanced) ui::nav.focus=ui::SignIn;
         focusSignIn=false;
         if(ui::nav.visible && !ui::nav.selectable(ui::nav.focus)) ui::nav.move(1);
-#ifndef MANUAL_START
-        if(initialDraw && readyToLaunch()
-#ifndef START_TEST
-           && ui::linked[0]
-#endif
-        ) launch.frames=120;
-        initialDraw=false;
-#endif
-        ui::draw(launch.frames?"Starting Brawl Online... B to stay here.":
-            ui::restart?"Exit and open Brawl Online for Wii again.":
+        ui::draw(ui::restart?"Exit and open Brawl Online for Wii again.":
             playFinished?"Reopen Brawl Online for Wii before Play.":
             play.issue && ui::allowDetails?"Check Project+ before Play. Open Game info.":
             ui::verified && sdHint && !offerSd?sdHint:
@@ -531,13 +512,6 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
         ui::refreshBadge();
         WPAD_ScanPads(); PAD_ScanPads();
         unsigned w=WPAD_ButtonsDown(0),p=PAD_ButtonsDown(0);
-        // Only the Play row consumes the countdown. Any input, including
-        // holding B while media checks run, takes priority.
-        bool automatic=false;
-        if(launch.frames) {
-            automatic=launch.tick(readyToLaunch(),w || p || WPAD_ButtonsHeld(0) || PAD_ButtonsHeld(0));
-            if(!automatic && !launch.frames) finish();
-        }
         if((w&WPAD_BUTTON_HOME) || (p&PAD_BUTTON_START)) break;
         if(playFinished) { VIDEO_WaitVSync(); continue; }
         // A simultaneous cancel must never confirm a write or change a setting.
@@ -589,7 +563,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
            !ui::details && canReport) {
             bool up=(w&WPAD_BUTTON_UP)||(p&PAD_BUTTON_UP);
             bool down=(w&WPAD_BUTTON_DOWN)||(p&PAD_BUTTON_DOWN);
-            bool accept=automatic || (w&WPAD_BUTTON_A)||(p&PAD_BUTTON_A);
+            bool accept=(w&WPAD_BUTTON_A)||(p&PAD_BUTTON_A);
             const int home=ui::nav.advanced?ui::nav.focus:ui::nav.home();
             if(cancel || up || down) {
                 if(cancel) ui::nav.back();
