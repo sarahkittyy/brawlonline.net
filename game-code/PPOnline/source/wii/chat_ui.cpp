@@ -385,7 +385,14 @@ bool startLauncher(unsigned choice) {
     IOS_Close(fd);
     return false;
 }
-void centred(const char* s,float y,float size,unsigned rgba) { const unsigned n=length(s); print(s,n,320-width(s,n,size)*0.5f,y,size,rgba); }
+// The panel, wide enough for its longest line; a longer one is drawn smaller, never over the edge.
+constexpr float SignX0=84,SignX1=556,SignPad=16;
+float fitted(const char* s,unsigned n,float size,float room) { const float w=width(s,n,size); return w>room?size*room/w:size; }
+void centred(const char* s,float y,float size,unsigned rgba) {
+    const unsigned n=length(s);
+    size=fitted(s,n,size,SignX1-SignX0-2*SignPad);
+    print(s,n,320-width(s,n,size)*0.5f,y,size,rgba);
+}
 }
 void signin() { signStep=SignChoosing; signRow=0; signFrames=0; for(unsigned& h:signHeld) h=~0u; signStick=0; }
 bool signinOpen() { return signStep!=SignClosed; }
@@ -425,11 +432,11 @@ bool signinDraw() {
     cw=MatchHud::chatBegin(); ax=MatchHud::chatAspect(); ox=320; alpha=1;
     flat();
     MatchHud::chatQuad(-8,-8,648,488,0x000000a0);
-    const float x0=146,x1=494,y0=112,y1=368;
+    const float x0=SignX0,x1=SignX1,y0=112,y1=368;
     quad(x0-3,y0-3,x1+3,y1+3,0xe6e6e6ff);
     quad(x0,y0,x1,y1,0x1a1d22f8);
     quad(x0,y0,x1,y0+40,0x16584eff);          // the launcher's colour
-    centred("Sign in to Brawl Online",y0+8,19,White);
+    centred("Sign in to Brawl Online",y0+3,19,White);
     if(signStep==SignChoosing) {
         centred("Online play needs your Brawl Online account.",y0+50,12,Grey);
         static const char* const title[2]={"On this Wii","From a PC"};
@@ -439,9 +446,11 @@ bool signinDraw() {
             const float y=y0+74+float(i)*48;
             const bool on=signRow==i;
             flat();
-            quad(x0+16,y,x1-16,y+42,on?0x2aa38cff:0x2c2f38ff);
-            print(title[i],length(title[i]),x0+28,y+3,15,White);
-            print(hint[i],length(hint[i]),x0+28,y+23,11,on?0xeef7f5ff:Grey);
+            quad(x0+SignPad,y,x1-SignPad,y+42,on?0x2aa38cff:0x2c2f38ff);
+            const float tx=x0+SignPad+12,room=x1-SignPad-12-tx;
+            const unsigned tn=length(title[i]),hn=length(hint[i]);
+            print(title[i],tn,tx,y,fitted(title[i],tn,15,room),White);
+            print(hint[i],hn,tx,y+20,fitted(hint[i],hn,11,room),on?0xeef7f5ff:Grey);
         }
         centred("A  Select        B  Back",y1-24,12,Grey);
     } else if(signStep==SignPc) {
