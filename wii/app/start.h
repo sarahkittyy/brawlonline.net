@@ -347,6 +347,9 @@ static void boot(const char *self=nullptr) {
     DCFlushRange(booter,sizeof appBooter);
     ICInvalidateRange(booter,sizeof appBooter);
     mark("03   Loader ready / closing network");
+#ifndef START_HOST_TEST
+    online::end();
+#endif
     net_deinit();
     mark("04   Releasing SD and USB");
     chdir("/");

@@ -98,6 +98,13 @@ The game's own sign-in screen (`chat_ui.cpp`) has the same choices and starts th
 
 The app needs these addresses on the server: accounts and the website go out before a Wii release that uses them.
 
+## The connection badge
+
+Every screen of the app has Online (green), Connecting (amber) or Offline (red) at the top right. It says whether the Wii
+reaches brawlonline.net: a thread (`wii/app/connection.h`) opens a connection there every 5 seconds and closes it, with
+nothing sent, so the badge changes by itself within about 15 seconds. Offline can also mean that the site is down. All
+network starts and lookups in the app go through `online::ready` and `online::lookup`: libogc can't take two at once.
+
 ## Updates
 
 The app looks at `https://brawlonline.net/updates/launcher/latest-wii.yml` when it starts:

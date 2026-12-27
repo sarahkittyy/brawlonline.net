@@ -18,6 +18,10 @@ static Yuv color(int r,int g,int b) {
             static_cast<unsigned char>(128+((112*r-94*g-18*b+128)>>8))};
 }
 static Yuv palette[61][256];
+// The connection badge's own light: amber while connecting, red offline. Online it is Mint, as it is.
+static Yuv lamp[2][64];
+static int badgeState=online::Connecting;
+enum : int { BadgeX=440, BadgeY=20, BadgeW=160, BadgeH=32 };
 static void initPalette() {
     static bool ready=false;
     if(ready) return;
@@ -36,10 +40,22 @@ static void initPalette() {
             palette[band][i]=color(rgb[0],rgb[1],rgb[2]);
         }
     }
+    const int lights[2][2][3]={{{120,78,10},{255,190,70}},{{130,24,28},{255,96,92}}};
+    for(int s=0;s<2;++s) for(int i=0;i<64;++i) {
+        int rgb[3];
+        for(int c=0;c<3;++c) {
+            const int from=lights[s][0][c],to=lights[s][1][c];
+            rgb[c]=i<24?from+(to-from)*i/24:to+(250-to)*(i-24)/39;
+        }
+        lamp[s][i]=color(rgb[0],rgb[1],rgb[2]);
+    }
     ready=true;
 }
 static Yuv sample(int x,int y) {
-    Yuv pixel=palette[y>=420?60:y/7][gray[y][x]];
+    const int shade=gray[y][x];
+    if(shade>=Mint && badgeState!=online::Online && x>=BadgeX && x<BadgeX+BadgeW && y>=BadgeY && y<BadgeY+BadgeH)
+        return lamp[badgeState==online::Offline][shade-Mint];
+    Yuv pixel=palette[y>=420?60:y/7][shade];
     if(x>=40 && x<88 && y>=28 && y<76) {
         const auto* p=boUi+((y-28)*192+(x-40)*2)*4;
         auto logo=color(p[0],p[1],p[2]);
@@ -131,6 +147,39 @@ static void row(int y,const char *title,const char *hint,bool focus,bool compact
     }
     if(focus) line(578,y+(h-21)/2,">",252,false,596);
 }
+// YUYV 4:2:2 shares U and V across two adjacent pixels. Use both
+// colors for the pair so high-contrast glyphs do not get colored edges.
+static void present(int top=0,int bottom=480) {
+    if(!target || stride<=0 || height<=0 || (stride&1)) return;
+    const int first=top*height/480,last=(bottom*height+479)/480;
+    for(int y=first;y<last;y++) {
+        int sy=y*480/height;
+        for(int x=0;x<stride;x+=2) {
+            auto a=sample(x*640/stride,sy),b=sample((x+1)*640/stride,sy);
+            unsigned u=(a.u+b.u+1)/2,v=(a.v+b.v+1)/2;
+            target[(y*stride+x)/2]=(unsigned(a.y)<<24)|(u<<16)|(unsigned(b.y)<<8)|v;
+        }
+    }
+    DCFlushRange(target+first*stride/2,(last-first)*stride*2);
+}
+// Top right on every screen: whether this Wii is connected, as connection.h last found it.
+static void badge() {
+    badgeState=online::state;
+    const char* text=badgeState==online::Online?"Online":badgeState==online::Offline?"Offline":"Connecting";
+    box(BadgeX,BadgeY,BadgeW,BadgeH,Page);
+    const int w=widthOf(text,false)+48,x=BadgeX+BadgeW-w;
+    rounded(x,BadgeY,w,BadgeH,Mint+20);
+    rounded(x+2,BadgeY+2,w-4,BadgeH-4,Mint);
+    const int dot[]={4,2,1,1,0,0,0,0,1,1,2,4};
+    for(int j=0;j<12;++j) box(x+14+dot[j],BadgeY+10+j,12-2*dot[j],1,Mint+24);
+    line(x+34,BadgeY+3,text,252,false,BadgeX+BadgeW);
+}
+// For the loops that wait for a button: the badge alone, when the connection came or went.
+static void refreshBadge() {
+    if(badgeState==online::state) return;
+    badge();
+    present(BadgeY,BadgeY+BadgeH);
+}
 static void draw(const char* action,bool done=false) {
     initPalette();
     memset(gray,Page,sizeof gray);
@@ -145,7 +194,8 @@ static void draw(const char* action,bool done=false) {
     line(102,20,"Brawl Online",252,true,425);
     line(103,52,"Project+   /   Wii",197,false,410);
     int vx=600-widthOf(version,false);
-    line(vx<428?428:vx,36,version,238,false,600);
+    line(vx<428?428:vx,54,version,197,false,600);
+    badge();
     box(40,88,560,2,Mint+16);
     const char *footer="Please wait. Keep storage connected.";
     if(percent>=0) {
@@ -260,18 +310,7 @@ static void draw(const char* action,bool done=false) {
     box(0,434,640,46,Paper);
     box(0,434,640,1,Mint+5);
     centre(441,footer,227);
-    // YUYV 4:2:2 shares U and V across two adjacent pixels. Use both
-    // colors for the pair so high-contrast glyphs do not get colored edges.
-    if(!target || stride<=0 || height<=0 || (stride&1)) return;
-    for(int y=0;y<height;y++) {
-        int sy=y*480/height;
-        for(int x=0;x<stride;x+=2) {
-            auto a=sample(x*640/stride,sy),b=sample((x+1)*640/stride,sy);
-            unsigned u=(a.u+b.u+1)/2,v=(a.v+b.v+1)/2;
-            target[(y*stride+x)/2]=(unsigned(a.y)<<24)|(u<<16)|(unsigned(b.y)<<8)|v;
-        }
-    }
-    DCFlushRange(target,stride*height*2);
+    present();
 }
 // Limit redraws on slower consoles. Count bytes received, including the envelope.
 static void progress(unsigned received,unsigned total,unsigned &last,const char *item="Brawl Online for Wii") {

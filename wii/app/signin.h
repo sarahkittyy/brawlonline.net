@@ -134,15 +134,12 @@ static bool complete(const char* b,unsigned n) {
 static int call(const char* method,const char* where,const char* token,const char* body) {
     wipe(answer,sizeof answer); answerLength=0;
     failStage=1;
-    char ip[16]={};
-    if(if_config(ip,nullptr,nullptr,true,3)<0) return 0;
+    if(!online::ready()) return 0;
     failStage=2;
     sockaddr_in dst{};
     dst.sin_len=sizeof dst; dst.sin_family=AF_INET;
     dst.sin_port=htons(443);
-    auto* h=net_gethostbyname(apiHost);
-    if(!h || h->h_length!=4 || !h->h_addr_list || !h->h_addr_list[0]) return 0;
-    memcpy(&dst.sin_addr.s_addr,h->h_addr_list[0],4);
+    if(!online::lookup(apiHost,&dst.sin_addr.s_addr)) return 0;
     int fd=net_socket(AF_INET,SOCK_STREAM,0);
     if(fd<0) return 0;
     struct End { int fd; ~End(){net_close(fd);} } end{fd};
@@ -543,6 +540,7 @@ static bool confirmSignOut() {
     bool out=false;
     for(bool redraw=true;;) {
         if(redraw) { ui::pageFn=page; ui::controls=asking?"A   Sign out       B   Cancel":"A   Continue"; ui::draw("",true); ui::pageFn=nullptr; ui::controls=nullptr; redraw=false; }
+        ui::refreshBadge();
         VIDEO_WaitVSync();
         WPAD_ScanPads(); PAD_ScanPads();
         const unsigned w=WPAD_ButtonsDown(0),p=PAD_ButtonsDown(0);
@@ -570,6 +568,7 @@ static bool run(Screen first=Choose) {
     Screen seen=screen;
     for(;;) {
         if(redraw) { show(footerFor()); redraw=false; }
+        ui::refreshBadge();
         VIDEO_WaitVSync();
         WPAD_ScanPads(); PAD_ScanPads();
         // Sample releases even during a screen transition. Holding a key

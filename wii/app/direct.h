@@ -35,14 +35,11 @@ static int stage=0;
 // GET folder/name: at most `max` bytes to `out`. `item`: the progress bar's label.
 static bool get(const char* name,Byte* out,unsigned max,unsigned& size,const char* item) {
     stage=1;
-    char ip[16]={};
-    if(if_config(ip,nullptr,nullptr,true,3)<0) return false;
+    if(!online::ready()) return false;
     stage=2;
-    auto* h=net_gethostbyname(host);
-    if(!h || h->h_length!=4 || !h->h_addr_list || !h->h_addr_list[0]) return false;
     sockaddr_in dst{};
     dst.sin_len=sizeof dst; dst.sin_family=AF_INET; dst.sin_port=htons(443);
-    memcpy(&dst.sin_addr.s_addr,h->h_addr_list[0],4);
+    if(!online::lookup(host,&dst.sin_addr.s_addr)) return false;
     int fd=net_socket(AF_INET,SOCK_STREAM,0);
     if(fd<0) return false;
     struct End { int fd; ~End(){net_close(fd);} } end{fd};

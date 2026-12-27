@@ -23,6 +23,7 @@ using wire::Byte;
 static constexpr unsigned Build=CHECK_BUILD;
 static const char* root="sd:/apps/brawl-wii-check";
 alignas(32) static Byte reply[wire::Max+52];
+#include "connection.h"
 #include "ui.h"
 #include "opening.h"
 #include "wii/player.h"
@@ -183,7 +184,7 @@ static bool cloudCheck(const bench::Metrics& m) {
     const unsigned floor=Build>1 && !folderCurrent()?Build-1:Build;
     if(!direct::pull(false,floor)) {
         linkError(false);
-        ui::note(true,"Offline. Installed files kept.");
+        ui::note(true,"Update check failed. Installed files kept.");
         return false;
     }
     ui::note(false,"Checking Brawl Online for Wii and plugin...");
@@ -515,6 +516,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
     bool browsing=false;
     const char *priorHint=nullptr;
     for(;;) {
+        ui::refreshBadge();
         WPAD_ScanPads(); PAD_ScanPads();
         unsigned w=WPAD_ButtonsDown(0),p=PAD_ButtonsDown(0);
         // Only the Play row consumes the countdown. Any input, including
@@ -816,8 +818,10 @@ int main(int argc,char **argv) {
     delete fixture;
     snprintf(ui::diag,sizeof ui::diag,"%u/120 restored    %u errors    %u us peak restore",
         m.count,m.failures,unsigned(ticks_to_microsecs(m.loadPeak)));
+    online::begin(direct::host);   // after the timing test: nothing else runs during it
     bool first=true;
     while(checkScreen(sd,m,first)) first=false;
+    online::end();
     bo_gca_stop();
     // Release both volumes scanned by fatInitDefault before returning to Homebrew.
     if(mounted) {
