@@ -4,6 +4,7 @@
 // No Wii socket support while using NetPlay or TAS
 #include "Core/IOS/Network/Socket.h"
 
+#include <cstdlib>
 #include <algorithm>
 #include <numeric>
 
@@ -603,6 +604,14 @@ void WiiSocket::Update(bool read, bool write, bool except)
           {
             data = patch->c_str();
             BufferInSize = static_cast<u32>(patch->size());
+          }
+
+          // The harness's stand-in for a real Wii (PPR_PLAIN_WII): IOS 36 v1042 has no such flag here.
+          static const bool plain_wii = std::getenv("PPR_PLAIN_WII") != nullptr;
+          if (plain_wii && (flags & SO_MSG_NONBLOCK) != 0)
+          {
+            ReturnValue = -SO_EOPNOTSUPP;
+            break;
           }
 
           // Act as non blocking when SO_MSG_NONBLOCK is specified

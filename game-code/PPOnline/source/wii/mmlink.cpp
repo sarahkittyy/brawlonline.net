@@ -2,13 +2,14 @@
 #include "wii/mmlink.h"
 #include "wii/enet_context.h"
 #include "wii/network.h"
+#include "wii/so_nowait.h"
 #include <enet/enet.h>
 #include <revolution/types.h>
 #include <OS/OSThread.h>
 #include <IPC/ipcclt.h>
 namespace wii {
 namespace {
-enum { Bind=2,CloseSocket=3,Recv=12,Send=13,Socket=15,Resolve=17,Nonblocking=4 };
+enum { Bind=2,CloseSocket=3,Recv=12,Send=13,Socket=15,Resolve=17 };
 enum : unsigned { None, Open, Shut };
 constexpr unsigned ServerPort=
 #ifdef WII_LOCAL
@@ -23,7 +24,7 @@ alignas(32) char host[32]="mm.brawlonline.net";
 alignas(32) unsigned dns[0x460/4];
 #endif
 alignas(32) IPCIOVector vec[4];
-alignas(32) unsigned arg[8];
+alignas(32) unsigned arg[16];
 alignas(32) unsigned addr[8];
 alignas(32) unsigned char datagram[1504];
 alignas(32) unsigned char stack[8192];
@@ -39,6 +40,7 @@ unsigned command,status;                      // game -> thread, thread -> game
 unsigned beats,beatFlags;                     // game -> thread
 bool running;
 int device=-1,fd=-1;
+unsigned receiveFlags;
 unsigned server;
 ENetHost* enet;
 ENetPeer* peer;
@@ -60,18 +62,19 @@ int sendTo(unsigned ip,unsigned short port,const void* buffers,unsigned count) {
         if(v[i].dataLength>1472-n) return -1;
         for(unsigned k=0;k<v[i].dataLength;++k) datagram[n++]=((const unsigned char*)v[i].data)[k];
     }
-    arg[0]=fd; arg[1]=Nonblocking; arg[2]=1; arg[3]=0x08020000|port; arg[4]=ip;
-    vec[0]={datagram,n}; vec[1]={arg,20};
+    arg[0]=fd; arg[1]=0; arg[2]=1; arg[3]=0x08020000|port; arg[4]=ip;
+    vec[0]={datagram,n}; vec[1]={arg,SendArguments};
     // A full or unroutable moment is a lost datagram: ENet sends it again.
     const int rc=IOS_Ioctlv(device,Send,2,0,vec);
-    if(rc<0) netNote("mm send",rc);
+    netNote("mm send",rc<0?rc:0);
     return int(n);
 }
 int receiveFrom(unsigned& ip,unsigned short& port,void* data,unsigned capacity) {
-    arg[0]=fd; arg[1]=Nonblocking;
+    arg[0]=fd; arg[1]=receiveFlags;
     addr[0]=0x08020000; addr[1]=0;
     vec[0]={arg,8}; vec[1]={datagram,1473}; vec[2]={addr,8};
     const int n=IOS_Ioctlv(device,Recv,1,2,vec);
+    if(n!=-6) netNote("mm receive",n<0?n:0);     // -6: nothing there
     if(n<=0 || n>1472 || unsigned(n)>capacity) return 0;
     ip=addr[1]; port=(unsigned short)addr[0];
     // Only the server may speak here. Anyone else's datagram is dropped, not an error.
@@ -102,6 +105,8 @@ bool openSocket() {
     fd=IOS_Ioctl(device,Socket,arg,12,nullptr,0);
     netNote("mm socket",fd);
     if(fd<0) return false;
+    receiveFlags=neverWait(device,fd,arg);
+    netNote("mm flags",receiveFlags);
     // Not the match's port (43323). IOS gives no port back for 0, and ENet only compares it.
     arg[0]=fd; arg[1]=1; arg[2]=0x08020000|43324; arg[3]=0;
     return IOS_Ioctl(device,Bind,arg,16,nullptr,0)==0;

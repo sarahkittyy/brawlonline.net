@@ -96,6 +96,12 @@ fails it takes the start back (ioctls 0x20 and 7) and tries again every 5 second
 `Check Wii internet (error ...)` with IOS's answer. The threads that connect wait up to 10 seconds for the address
 (`waitForAddress`). The first version didn't ask for the link, and a console on a USB Ethernet adapter stayed offline.
 
+Our sockets are made not to wait once, with `SOFcntl` (`so_nowait.h`), as Brawl makes its own. IOS 36 v1042, the one from
+2008 that a console can still have, refuses a send with the don't-wait flag (4) on it: -63 for every packet, with the
+address, the lookup and the socket all fine. Newer ones take the flag, and so does Dolphin; the stand-in refuses it
+(`Socket.cpp`). A send's arguments are 40 bytes, as in Brawl. In `bo-net.txt`: `mm flags` 4 means the console wouldn't
+set the socket, `mm send` / `mm receive` are IOS's errors (0 is none).
+
 Nobody can look into a console, so each step's answer is kept (`netNote`) and written to the card from the menu:
 `Project+/pf/plugins/bo-net.txt`, one line per step (about seconds, step, value in hex). `link`: 1 coming up, 2 none,
 3 wired, 4 Wi-Fi down, 5 Wi-Fi. `mm`: Link64 in `mmlink.h`. "Can't reach the server." ends in `(link/start/name lookup)`,
