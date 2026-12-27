@@ -175,6 +175,20 @@ the app keeps it.
 
 mm, accounts and the website go out before a Wii release that uses them.
 
+## Chat
+
+The PC client's chat window is not on the Wii: a TV picture has no room for it (`chat_ui.cpp`).
+
+- What is said shows by itself for 5 seconds, longer for a longer line, and is gone. On the character select it is at the
+  bottom right, over the slots of players 3 and 4; in a match at the top left, beside the timer. The time only runs while
+  the line can be seen, so what is said while a stage loads shows once it has.
+- The D-pad opens quick chat in the same bottom right corner (`docs/design/quick-chat.md`). A small D-pad there says that
+  it can be used.
+- X with quick chat open: the keyboard, with the last lines above its keys. R there: ignore or report a player.
+- Lines of an ignored player are left out.
+
+Pictures without a server: a build with `WII_CHAT_DEMO=1` has a made-up player "bob" on the offline character select.
+
 ## The connection badge
 
 Every screen of the app has Online (green), Connecting (amber) or Offline (red) at the top right. It says whether the Wii

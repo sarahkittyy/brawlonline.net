@@ -12,7 +12,7 @@ namespace {
 const Host* host;
 const Api table={Api::Version,start,kept,chatKey,receive,next,sent,lost,leaveMatch,matchUp,tick,send,notice,setIgnored,report,
     active,usable,members,member,isMe,isIgnored,ignoredCount,ignoredList,setIgnoredList,takeIgnoredChanged,
-    where,pads,draw,disable,fold,typing,quick::setMessages,
+    where,pads,draw,disable,typing,quick::setMessages,
 #ifdef WII_CHAT_DEMO
     demo,
 #else

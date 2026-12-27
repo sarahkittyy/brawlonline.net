@@ -13,7 +13,7 @@ struct Host {                                 // what the block uses of the plug
     bool (*inScene)(const char*);
 };
 struct Api {
-    enum : unsigned { Version=4,Extra=38912 };   // Extra: chat's buffers and its worker's stack (chat_thread.cpp)
+    enum : unsigned { Version=5,Extra=38912 };   // Extra: chat's buffers and its worker's stack (chat_thread.cpp)
     unsigned version;
     void (*start)(const char*,const char*); bool (*kept)();
     const char* (*chatKey)(); bool (*receive)(const Json&,unsigned); const char* (*next)(unsigned&); void (*sent)(); void (*lost)();
@@ -22,7 +22,7 @@ struct Api {
     bool (*report)(unsigned,const char*,unsigned);
     bool (*active)(); bool (*usable)(); unsigned (*members)(); const Member& (*member)(unsigned); bool (*isMe)(unsigned); bool (*isIgnored)(unsigned);
     unsigned (*ignoredCount)(); const byte (*(*ignoredList)())[16]; void (*setIgnoredList)(const byte (*)[16],unsigned); bool (*takeIgnoredChanged)();
-    void (*where)(bool,bool); void (*pads)(unsigned,bool); void (*draw)(); void (*disable)(bool); void (*fold)(bool); bool (*typing)();
+    void (*where)(bool,bool); void (*pads)(unsigned,bool); void (*draw)(); void (*disable)(bool); bool (*typing)();
     bool (*setMessages)(const char*,unsigned);
     void (*demo)(unsigned);                   // null but in test builds
     // The sign-in screen for a Wii with no account (signin in chat_ui.cpp), opened from the ONLINE page (netmenu.cpp).
@@ -66,7 +66,6 @@ inline void where(bool css,bool match) { if(api) api->where(css,match); }
 inline void pads(unsigned ms,bool busy) { if(api) api->pads(ms,busy); }   // busy: the D-pad belongs to a menu or another screen
 inline void draw() { if(api) api->draw(); }
 inline void disable(bool off) { if(api) api->disable(off); }
-inline void fold(bool on) { if(api) api->fold(on); }
 inline bool typing() { return api && api->typing(); }
 inline void demo(unsigned ms) { if(api && api->demo) api->demo(ms); }
 #endif
