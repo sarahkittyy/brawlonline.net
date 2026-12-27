@@ -859,10 +859,12 @@ namespace OnlineMatch {
     // is this player's own whatever their port, a room's CSS marks 1-3 players
     // (RoomCss::prepareRecords), and the coins stay 0, Mario's id, so the strip showed Mario for
     // the others. So each port is the player who plays there, as far as this machine knows before
-    // the match: a room's slots (their lock-ins), Ranked's players (GameStep pv), else the last
-    // game's (SESSION); RANDOM's icon for a player on RANDOM (nobody sees the character before
-    // the match), none for a port nobody plays from. The CSS's are saved first and come back with
-    // it (backToCss); the match's setup writes the records again.
+    // the match: Ranked's players (GameStep pv), the next game's once it is set up (SESSION), else
+    // the lock-ins (SESSION's room fields: a room's slots, 2v2's players, Direct's; its players are
+    // empty between games, so Direct's strip had none, bug report #1111); RANDOM's icon for
+    // a player on RANDOM (nobody sees the character before the match), none for a port nobody plays
+    // from. The CSS's are saved first and come back with it (backToCss); the match's setup writes
+    // the records again.
     static void sssRecords(u8* sel)
     {
         saveSel(sel);
@@ -887,6 +889,9 @@ namespace OnlineMatch {
             } else if (i < se.numPlayers && pl.present) {
                 kind = pl.charKind;
                 costume = pl.costume;
+            } else if ((pl.roomSlot & PPOM::SLOT_READY) && pl.roomChar != 0xFF) {
+                kind = pl.roomChar;
+                costume = pl.roomCostume;
             }
             const int css = kind >= 0 && OnlineMenu::selectableCharKind(kind) ? Build::cssOfKind(kind) : -1;
             u8* p = sel + SEL_PLAYERS + i * PLAYER_SIZE;

@@ -2019,6 +2019,23 @@ void PutTwosLobby(std::vector<u8>& session, const Gprb::Session::Lobby& lobby)
   session[S_ROOM_FLAGS] = RF_TWOS;
 }
 
+// A session outside a room (Direct): each player locked in for the next game, for the player strip
+// on the stage select (the plugin's sssRecords). SESSION's own players are empty until the game is
+// set up, and in Direct the stage is picked before that (bug report #1111: the strip had no icons).
+void PutLockedPlayers(std::vector<u8>& session, const Gprb::Session::Lobby& lobby)
+{
+  for (int i = 0; i < SESSION_PLAYERS; ++i)
+  {
+    const auto lock = Gprb::Session::GetPlayerLock(i);
+    if (!lock || !lock->ready || lock->game != lobby.game || !Gprb::PeerData::ValidCharKind(lock->char_kind))
+      continue;
+    const u32 p = S_PLAYERS + i * SP_SIZE;
+    session[p + SP_ROOM_SLOT] = SLOT_READY;
+    session[p + SP_ROOM_CHAR] = lock->char_kind;
+    session[p + SP_ROOM_COSTUME] = RandomShown(*lock);
+  }
+}
+
 // v9, the room CSS (docs/design/special-rules.md): the MATCH SETUP page's values (the room's
 // ruleset's bans, DSR, strike pattern and alternate stages) and each ready member's picked HP
 // (a stamina match), as SP_ROOM_STOCKS shows their stock count.
@@ -3305,6 +3322,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   // only. RF_TWOS without RF_IN: no room of the game's takes it for its own.
   if (v5 && lobby.active && lobby.twos)
     PutTwosLobby(session, lobby);
+  else if (v5 && lobby.active && !in_room && !lobby.setup_ready)
+    PutLockedPlayers(session, lobby);
   if (loc.version >= 6 && in_room && !party_session)
   {
     // What the room plays and its set (RoomPlay), for the room CSS.
