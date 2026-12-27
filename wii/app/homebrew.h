@@ -50,12 +50,15 @@ static bool sync(unsigned build) {
     }
     static char text[4096];
     const char *name="<name>Brawl Online for Wii</name>";
+    // The Homebrew Channel's list shows the short one, the app's own page there the long one.
+    const char *about="<short_description>Rollback for P+!</short_description>";
+    const char *more="<long_description>Rollback for P+!</long_description>";
     if(missing("meta.xml")) {
         snprintf(text,sizeof text,
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<app version=\"1\">%s"
             "<coder>Brawl Online by sarahkittyy / Wii port by Hero88go and Seimy</coder>"
-            "<version>%u</version><short_description>Play and update Brawl Online</short_description><ahb_access/></app>\n",
-            name,build);
+            "<version>%u</version>%s%s<ahb_access/></app>\n",
+            name,build,about,more);
     } else {
         FILE* f=fopen("meta.xml","rb");
         if(!f) return false;
@@ -75,8 +78,20 @@ static bool sync(unsigned build) {
         };
         swap(text,"<name>Brawl Online Wii Check</name>",name);
         swap(text,"<name>Brawl Online Wii</name>",name);
-        swap(text,"<short_description>Project+ checks and updates</short_description>",
-             "<short_description>Play and update Brawl Online</short_description>");
+        swap(text,"<short_description>Project+ checks and updates</short_description>",about);
+        swap(text,"<short_description>Play and update Brawl Online</short_description>",about);
+        // It named the game files' version, which an update of the game left behind.
+        if(char* at=strstr(text,"<long_description>Project+ online. Game files from ")) {
+            static char old[256];
+            const char* close="</long_description>";
+            char* end=strstr(at,close);
+            size_t n=end ? end-at+strlen(close) : 0;
+            if(n && n<sizeof old) {
+                memcpy(old,at,n);
+                old[n]=0;
+                swap(text,old,more);
+            }
+        }
         // v27: Homebrew Channel must start the app with hardware access (AHBPROT off), as it
         // does the Project+ launcher (its meta.xml has <ahb_access/>). Project+'s loader.dol
         // (USB Loader GX) needs it to reload into the cIOS that streams Brawl from USB; without

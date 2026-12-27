@@ -181,11 +181,11 @@ def check_game(data: bytes) -> None:
 
 
 # ---- the card
-def meta(app: int, version: str) -> str:
+def meta(app: int) -> str:
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<app version="1"><name>Brawl Online for Wii</name>'
             '<coder>Brawl Online by sarahkittyy / Wii port by Hero88go and Seimy</coder>'
-            f'<version>{app}</version><short_description>Play and update Brawl Online</short_description>'
-            f'<long_description>Project+ online. Game files from Brawl Online {version}.</long_description>'
+            f'<version>{app}</version><short_description>Rollback for P+!</short_description>'
+            '<long_description>Rollback for P+!</long_description>'
             '<ahb_access/></app>\n')
 
 
@@ -195,11 +195,11 @@ def icon() -> bytes:
     return bytes(int(h, 16) for h in re.findall(r"\\x([0-9A-Fa-f]{2})", text))
 
 
-def card_files(app: int, app_data: bytes, game: int, game_package: bytes, version: str, less_lag: bool) -> dict[str, bytes]:
+def card_files(app: int, app_data: bytes, game: int, game_package: bytes, less_lag: bool) -> dict[str, bytes]:
     """The files of ours on a card, by path. `less_lag`: how the app's switch starts."""
     return {
         f"{FOLDER}/boot.dol": app_data,
-        f"{FOLDER}/meta.xml": meta(app, version).encode(),
+        f"{FOLDER}/meta.xml": meta(app).encode(),
         f"{FOLDER}/icon.png": icon(),
         f"{FOLDER}/installed.bin": struct.pack(">I", app),
         f"{FOLDER}/game.bwg": envelope(game_package),
@@ -269,7 +269,7 @@ def release(version: str, source: str, out: Path, app_of, game_of) -> Feed | Non
     (out / NAMES[APP].format(new.app)).write_bytes(packages[APP])
     (out / NAMES[GAME].format(new.game)).write_bytes(packages[GAME])
     for name, less_lag in ZIPS.items():
-        write_zip(out / name, card_files(new.app, packages[APP][72:], new.game, packages[GAME], new.version, less_lag))
+        write_zip(out / name, card_files(new.app, packages[APP][72:], new.game, packages[GAME], less_lag))
     (out / "latest-wii.yml").write_text(new.text(), newline="\n")
     return new
 

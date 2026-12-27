@@ -29,7 +29,7 @@ def signed_in(tmp_path, data: bytes, user: dict) -> bytes:
 
 
 def test_the_zip_has_the_account_and_every_other_file_as_before(tmp_path):
-    files = R.card_files(1, b"app" * 100, 1, bytes(72) + b"game" * 100, "0.2.80", True)
+    files = R.card_files(1, b"app" * 100, 1, bytes(72) + b"game" * 100, True)
     R.write_zip(tmp_path / "card.zip", files)
     with zipfile.ZipFile(io.BytesIO(signed_in(tmp_path, (tmp_path / "card.zip").read_bytes(), USER))) as z:
         assert z.testzip() is None
