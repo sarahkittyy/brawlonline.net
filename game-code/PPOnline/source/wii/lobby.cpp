@@ -115,7 +115,7 @@ bool flushPieces(Lobby& l) {
     l.pendingPiece=l.pendingStride=0;
     return true;
 }
-bool announce(Lobby& l) {
+bool announce(Lobby& l,unsigned now) {
     if(!o.bind()) return false;
     if(l.pendingStride) return flushPieces(l);
     o.n=0;
@@ -200,8 +200,13 @@ bool announce(Lobby& l) {
     o.str("\"}}");
     // Older desktop builds cannot reassemble 548-byte pieces.
     const unsigned stride=l.peerSmallPieces?541:1193;
-    if(o.n<=stride+7) return o.send(*l.net);
     if(o.n>=Out::capacity) return false;
+    if(!l.pace.due(o.data,o.n,now)) return true;
+    if(o.n<=stride+7) {
+        const bool out=o.send(*l.net);
+        if(!out) l.pace.failed();
+        return out;
+    }
     ++l.sequence;
     l.pendingStride=stride;
     return flushPieces(l);
@@ -431,7 +436,9 @@ RoomState Lobby::step(unsigned now) {
         if(link1v1.stopped || link1v1.conflict) return state=Silent;
         link1v1.pump(*net,now);
     }
-    if(now-sent>=50 && announce(*this)) sent=now;
+    // Once the fight runs nothing in it changes, and it is the biggest packet there is.
+    const bool fighting=inputsActive && link1v1.next>120;
+    if(now-sent>=(fighting && !pendingStride?250u:50u) && announce(*this,now)) sent=now;
     if(now-pingAt>=200) {
         Probe& probe=probes[cursor++%8];
         unsigned char* ping=probe.bytes;

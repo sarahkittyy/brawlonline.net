@@ -133,19 +133,30 @@ those too after a change here (an account that doesn't exist is refused, and `bo
 ## The network thread
 
 A worker thread (`dwc_udp.cpp`, `Transport::step` in `udp.h`) hands our packets to IOS and takes in the opponent's, then
-sleeps 1 ms. Two players already exchange about 200 packets a second each way. Every call to IOS takes real time on a
-console and next to none in Dolphin, so two things matter that no test in plain Dolphin shows:
+sleeps 1 ms. Every call to IOS takes real time on a console and next to none in Dolphin. Measured on a Wii over Wi-Fi, in
+the menu, with small packets: about 2 ms to send one (17 at worst), 0.3 to 0.8 ms to take one in, 0.25 ms to hear that
+there is none. What a big packet costs there has not been measured. So:
 
+- **Few and small packets in a match** (`link.cpp`). A new input is sent once, with the unanswered ones before it, and
+  again only after 40 ms without an answer. Inputs are packed as GekkoLib does it (what changed since the frame before,
+  as runs). Answers go out every 30 ms at most, a checksum every eighth frame, the lobby's state four times a second once
+  the fight runs. Unpacked and every 8 ms, the inputs were 300 to 1,000 kbit/s, and more the later the answers came: a
+  delay that feeds itself.
+- **The setup before a match is paced by its size** (`Pace` in `lobby.h`, for 1v1 and rooms). The message has every
+  task's name in it, 3 to 4 KB. Twenty a second were 600 kbit/s while the match loads, and the ping measured then
+  decides the input delay. What is new goes out twice at once, then the same again at 64 kbit/s or every 300 ms.
 - **It runs before the game's thread** (priority 12, the game has 16). Behind it, it only gets what the game leaves of a
   frame, and that can be nothing.
 - **One pass takes up to four packets each way.** With one, packets queue up as soon as there are fewer passes than
-  packets. The inputs then come later and later: a high ping in the match only, deep rollbacks and many waits, and both
-  games run at half speed.
+  packets.
+
+A delay that builds up in our own network code looks like this: a high ping in the match only, deep rollbacks and many
+waits, with a normal ping before the match.
 
 ## How a match ran
 
 `bo-net.txt` (above) starts with a line for each of the last two matches, written from the menu after the match:
-`match` and ten values in hex.
+`match` and sixteen values in hex.
 
 1. new frames
 2. milliseconds since the match opened (frames * 1000 / this = frames per second)
@@ -157,6 +168,12 @@ console and next to none in Dolphin, so two things matter that no test in plain 
 8. microseconds of a save (high half), of a restore (low half)
 9. our input delay in frames (high half), the ping in milliseconds (low half)
 10. hitches (high half), why there was no rollback (low half, 0 with rollback)
+11. packets sent (high half), received (low half)
+12. microseconds to send one: average (high half), longest (low half)
+13. bytes sent
+14. microseconds to take one in, average (high half)
+15. passes of the network thread (high half), those that took in four packets or more (low half)
+16. the longest time between two passes, in milliseconds
 
 ## Unplugging something from USB
 

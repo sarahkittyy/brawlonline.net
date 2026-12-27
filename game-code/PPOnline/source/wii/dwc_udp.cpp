@@ -9,6 +9,9 @@
 #include <OS/OSError.h>
 #include <IPC/ipcclt.h>
 namespace wii {
+#ifdef WII_PLAYER
+NetCost netCost;
+#endif
 #ifndef WII_STAGING
 bool takeLive(unsigned&,void*);
 #endif
@@ -22,6 +25,7 @@ alignas(32) IPCIOVector vec[4];
 alignas(32) unsigned arg[16];
 alignas(32) unsigned addr[8];
 alignas(32) unsigned char payload[1504];
+unsigned ticks() { unsigned t; asm volatile("mftb %0":"=r"(t)); return t; }
 struct IosUdp {
     int device,fd;
     unsigned receiveFlags;
@@ -43,15 +47,26 @@ struct IosUdp {
         arg[0]=fd; arg[1]=0; arg[2]=1;
         arg[3]=0x08020000|to.port; arg[4]=to.ip;
         vec[0]={payload,n}; vec[1]={arg,SendArguments};
-        return IOS_Ioctlv(device,Send,2,0,vec);
+        const unsigned at=ticks();
+        const int rc=IOS_Ioctlv(device,Send,2,0,vec);
+#ifdef WII_PLAYER
+        const unsigned took=ticks()-at;
+        ++netCost.sends; netCost.ticks+=took; netCost.bytes+=n;
+        if(took>netCost.most) netCost.most=took;
+#endif
+        return rc;
     }
     int read(Endpoint& from,void* bytes,unsigned n) {
         if(n>sizeof(payload)) return -1;
         arg[0]=fd; arg[1]=receiveFlags;
         addr[0]=0x08020000; addr[1]=0;
         vec[0]={arg,8}; vec[1]={payload,n}; vec[2]={addr,8};
+        const unsigned at=ticks();
         int got=IOS_Ioctlv(device,Recv,1,2,vec);
         if(got==-6) return 0;
+#ifdef WII_PLAYER
+        ++netCost.got; netCost.gotTicks+=ticks()-at;
+#endif
         if(got<=0 || unsigned(got)>n || ((addr[0]>>16)&255)!=2) return -1;
         from={addr[1],(unsigned short)addr[0]};
         for(int i=0;i<got;++i) ((unsigned char*)bytes)[i]=payload[i];
@@ -149,7 +164,18 @@ void* worker(void* logOnly) {
 #ifdef WII_LOCAL
     unsigned loops=0, last=0;
 #endif
+#ifdef WII_PLAYER
+    unsigned began=ticks(),had=0;
+#endif
     while (suggest::pump(), session.step(io)) {
+#ifdef WII_PLAYER
+        const unsigned passed=ticks()-began;
+        began+=passed;
+        ++netCost.passes;
+        if(passed>netCost.pass) netCost.pass=passed;
+        if(netCost.got-had>=4) ++netCost.behind;
+        had=netCost.got;
+#endif
 #ifdef WII_LOCAL
         unsigned now; asm volatile("mftb %0":"=r"(now));
         ++loops;

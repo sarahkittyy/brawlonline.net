@@ -53,7 +53,10 @@ static void logMatch() {
     const auto& m=rb::match;
     auto us=[](unsigned a,unsigned b) { return (a*4/243)<<16|(b*4/243&0xffff); };
     matchNote({m.frames,clockMs-drive.openedMs,m.waits,m.waitMs,m.rollbacks,m.guessed,us(m.cpu,m.again),us(m.snapshot,m.restore),
-               (link1v1.submitted-link1v1.next)<<16|(room.rtt&0xffff),m.hitches<<16|(m.reason&0xffff)});
+               (link1v1.submitted-link1v1.next)<<16|(room.rtt&0xffff),m.hitches<<16|(m.reason&0xffff),
+               netCost.sends<<16|(netCost.got&0xffff),us(netCost.ticks/(netCost.sends|!netCost.sends),netCost.most),
+               netCost.bytes,us(netCost.gotTicks/(netCost.got|!netCost.got),0),
+               netCost.passes<<16|(netCost.behind&0xffff),netCost.pass/60750});
 #endif
     if(rb::api) rb::api->report(rb::match,drive.on);
     else ((void(*)(const char*,...))0x801d8600)("[BO-RB] off %u\n",rb::match.reason);
@@ -96,6 +99,9 @@ static void rollbackOpen() {
     const unsigned force=m.force;
     drive.log=true;
     drive.openedMs=clockMs;
+#ifdef WII_PLAYER
+    netCost=NetCost{};
+#endif
     if(force==1) { m.reason=200; return; }
     if(!rb::api) { m.reason=rb::loadError?rb::loadError:300; return; }
     rb::api->waitForLoads();
@@ -169,7 +175,8 @@ static void rollbackChecks() {
     auto& d=drive; auto& stream=link1v1; auto& m=rb::match;
     // GekkoNet saves a frame after playing it: its checksum of frame f is the state before f+1.
     const unsigned done=stream.next; // the state before frame `done` is final
-    if(done && d.sim>=done && d.sums[done%64].frame==done && d.sent!=done) {
+    // Every eighth: a packet each, and a difference stays one.
+    if(done && d.sim>=done && d.sums[done%64].frame==done && (d.sent==~0u || done-d.sent>=8)) {
         if(!stream.healthPending) {
             stream.healthFrame=done-1; stream.healthSum=d.sums[done%64].sum; stream.healthPending=true;
             d.sent=done;

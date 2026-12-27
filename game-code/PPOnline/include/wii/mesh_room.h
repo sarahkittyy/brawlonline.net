@@ -76,7 +76,8 @@ struct MeshRoom {
 private:
     void drop(unsigned port,unsigned now);
     void take(unsigned port,const char* text,unsigned n,unsigned now);
-    bool announce();
+    bool announce(unsigned now);
+    Pace pace;
     bool flush();
     void resetGame();
     void gatherHolds();

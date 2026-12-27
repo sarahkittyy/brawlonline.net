@@ -23,7 +23,7 @@ bool Link::begin(unsigned id,unsigned now) {
     stopped=conflict=sendSync=ackPending=false;
     to={0,0};
     advantage=theirAdvantage=0; healthPending=false; healthSeen=0; healthFrame=~0u;
-    lastSync=now-200; lastInput=now-16;
+    lastSync=now-200; lastInput=now-Retry; lastAck=now-AckEvery; sentTo=0;
     for(unsigned i=0;i<Window;++i) own[i].tag=other[i].tag=health[i].tag=0; // a game's checksums are not the next one's
     return true;
 }
@@ -158,11 +158,11 @@ void Link::pump(Transport& net,unsigned now) {
         if(net.send(small,7,to)) { sendSync=false; lastSync=now; }
     }
     if(!ready()) return;
-    if(ackPending) {
+    if(ackPending && now-lastAck>=AckEvery) {
         header(small,3,peer,1);
         put32(small+5,received-1);
         small[9]=Byte(advantage);
-        if(net.send(small,10,to)) ackPending=false;
+        if(net.send(small,10,to)) { ackPending=false; lastAck=now; }
     }
     if(healthPending) {
         header(small,6,peer,3);
@@ -171,20 +171,39 @@ void Link::pump(Transport& net,unsigned now) {
         put32(more+5,healthFrame); put32(more+9,healthSum);
         if(net.send(more,13,to)) healthPending=false;
     }
-    if(acked==submitted || now-lastInput<8) return;
+    // Each new input once, with all the unanswered ones before it; the same again only when nothing came back for a
+    // while. As the PC does (GekkoLib, SendInputsToPeer).
+    if(acked==submitted || (sentTo==submitted && now-lastInput<Retry)) return;
     Packet* q=net.tx.reserve();
     if(!q || net.state()!=Playing) return;
     Byte* p=q->bytes;
     unsigned count=submitted-acked;
     if(count>16) count=16;
     header(p,1,peer,0);
-    put32(p+5,acked); put16(p+9,count); put16(p+11,count*64);
-    p[13]=0; put32(p+14,count*64);
-    for(unsigned i=0;i<count;++i)
-        for(unsigned j=0;j<64;++j) p[18+i*64+j]=own[(acked+i)%Window].pad.data[j];
-    q->size=18+count*64;
+    const unsigned raw=count*sizeof(Pad);
+    // What changed since the frame before, as runs (accept() above is the other way): some 20 bytes a frame, not 64.
+    unsigned bytes=0,i=0;
+    const auto at=[&](unsigned n) {
+        const Byte* pad=own[(acked+n/64)%Window].pad.data;
+        return Byte(n<64?pad[n]:pad[n%64]^own[(acked+n/64-1)%Window].pad.data[n%64]);
+    };
+    while(i<raw && bytes+2<raw) {
+        const Byte value=at(i);
+        unsigned run=1;
+        while(run<255 && i+run<raw && at(i+run)==value) ++run;
+        p[18+bytes]=Byte(run); p[19+bytes]=value;
+        bytes+=2; i+=run;
+    }
+    const bool packed=i==raw;
+    if(!packed) {
+        bytes=raw;
+        for(i=0;i<raw;++i) p[18+i]=own[(acked+i/64)%Window].pad.data[i%64];
+    }
+    put32(p+5,acked); put16(p+9,count); put16(p+11,bytes);
+    p[13]=packed; put32(p+14,bytes);
+    q->size=18+bytes;
     q->source=to;
     net.tx.publish();
-    lastInput=now;
+    lastInput=now; sentTo=submitted;
 }
 }

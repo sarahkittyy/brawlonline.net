@@ -18,6 +18,21 @@ struct Pick {
     unsigned char controls[60];
     bool valid(unsigned gameNumber=1) const;
 };
+// The state message goes out over and over, and before a match it is up to 16 KB (every task's name). Twenty of those a
+// second clog the line and with it the ping the input delay comes from. So: what is new twice in a row, then the same
+// again at 64 kbit/s at most, or after 300 ms.
+struct Pace {
+    unsigned sum,at,copies;
+    bool due(const char* text,unsigned n,unsigned now) {
+        unsigned hash=2166136261u;
+        for(unsigned i=0;i<n;++i) hash=(hash^(unsigned char)text[i])*16777619u;
+        if(hash!=sum) { sum=hash; copies=0; }
+        else if(copies>=2 && now-at<(n<2400?n/8:300)) return false;
+        ++copies; at=now;
+        return true;
+    }
+    void failed() { sum=0; }      // nothing went out: due again at once
+};
 enum RoomState { Waiting, Present, BothLocked, Left, Silent };
 enum Control { Ignore, StateMessage, LeaveMessage, HandMessage };
 Control parseRoom(const char*,unsigned,const Match&,Pick&,Offer* = nullptr,unsigned index=0);
@@ -43,6 +58,7 @@ struct Lobby {
     Barrier barrier;
     unsigned seeds[3],sequence;
     unsigned pendingPiece,pendingStride;
+    Pace pace;
     unsigned index;
     bool nextGame(unsigned now);
     bool configure(unsigned seed,unsigned stage,unsigned asl);

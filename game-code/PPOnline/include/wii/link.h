@@ -25,7 +25,9 @@ struct Link {
     Cell own[Window];
 #endif
     Cell other[Window];
-    unsigned magic,peer,syncs,lastSync,lastInput,next,submitted,acked,received;
+    // Milliseconds. Every packet costs a console about 2 ms (docs/wii.md), so none is sent that says nothing new.
+    enum : unsigned { Retry=40, AckEvery=30 };
+    unsigned magic,peer,syncs,lastSync,lastInput,lastAck,sentTo,next,submitted,acked,received;
     // Single pad-thread producer, game-thread consumer. Exclusive bound
     // on the early frames actually queued for the current handshake.
     unsigned earlyLimit,earlyAcks;

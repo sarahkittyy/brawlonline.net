@@ -318,7 +318,7 @@ void MeshRoom::step(unsigned now) {
     // Nothing in it changes once the match runs: the copies that were lost go for a moment, then only a sign of life
     // (GameplaySession.cpp, STATE_REPEATS and STATE_KEEPALIVE). The inputs need the line.
     const unsigned every=started && now-startedAt>=300?500:50;
-    if((sendPort>=0 && flush()) || (sendPort<0 && now-sent>=every && announce())) sent=now;
+    if((sendPort>=0 && flush()) || (sendPort<0 && now-sent>=every && announce(now))) sent=now;
 }
 bool MeshRoom::flush() {
     const char* text=meshScratch(Capacity);
@@ -355,7 +355,7 @@ void MeshRoom::gatherHolds() {
     start->holdsUntil=after?140:0;
     start->haveHolds=true;
 }
-bool MeshRoom::announce() {
+bool MeshRoom::announce(unsigned now) {
     char* text=meshScratch(Capacity);
     if(!text) return false;
     text[0]='C';
@@ -453,7 +453,9 @@ bool MeshRoom::announce() {
     quote(o,mine.controls,60);
     o.close('}').close('}');
     if(!o.ok()) return false;
-    length=o.n+1; ++sequence;
+    length=o.n+1;
+    if(!pace.due(meshScratch(Capacity),length,now)) return true;
+    ++sequence;
     sendPort=0; sendPiece=0;
     return flush();
 }

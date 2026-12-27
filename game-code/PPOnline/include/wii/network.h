@@ -15,7 +15,10 @@ void netNote(const char* what,int value);
 int netNoted(const char* what,int none);              // the last one
 unsigned netNotes(char* out,unsigned room);           // all as text, 0 when nothing is new. The game's thread
 // A match's figures (rb_match.inc, logMatch), in the same file: the last two matches, a line each.
-enum { MatchFigures=10 };
+// What the match's own packets cost (dwc_udp.cpp), from its start.
+struct NetCost { unsigned sends,ticks,most,bytes,got,gotTicks,passes,behind,pass; };   // behind: passes with more to take than they take
+extern NetCost netCost;
+enum { MatchFigures=16 };
 void matchNote(const unsigned (&figures)[MatchFigures]);
 // This Wii's address on `device` (/dev/net/ip/top), 0 while there is none.
 inline unsigned addressOf(int device) {
