@@ -243,9 +243,9 @@ publish_website() { # dir
 # ---- launcher builds -------------------------------------------------------------------------
 
 # electron-builder's feed files: latest.yml (Windows), latest-linux.yml (x86_64),
-# latest-linux-arm64.yml, latest-mac.yml. A run publishes the feeds in DIR and leaves the others
+# latest-linux-arm64.yml, latest-mac.yml, latest-mac-x64.yml (Intel Macs). A run publishes the feeds in DIR and leaves the others
 # as they are (the macOS and arm64 Linux builds are published on their own runs).
-FEED_RE='^latest(-linux|-linux-arm64|-mac)?\.yml$'
+FEED_RE='^latest(-linux|-linux-arm64|-mac|-mac-x64)?\.yml$'
 ART_RE='^Brawl-Online(-Setup)?-[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(-(x86_64|x64|arm64|universal))?(-(win|linux|mac))?\.(exe|AppImage|dmg|zip)(\.blockmap)?$'
 
 yml_field() { # file key: first "key: value" at top level
@@ -319,6 +319,7 @@ publish_client() { # dir
   link_stable "$upd" "$dl" latest-linux.yml '*.AppImage' BrawlOnline.AppImage
   link_stable "$upd" "$dl" latest-linux-arm64.yml '*-arm64.AppImage' BrawlOnline-arm64.AppImage
   link_stable "$upd" "$dl" latest-mac.yml '*.dmg' BrawlOnline.dmg
+  link_stable "$upd" "$dl" latest-mac-x64.yml '*-x64.dmg' BrawlOnline-x64.dmg
   prune_client "$upd"
   cdn_sync # the stable names now link the new version; old versions leave the bucket
   echo "published $count files from $src"
