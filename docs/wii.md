@@ -235,6 +235,13 @@ The PC client's chat window is not on the Wii: a TV picture has no room for it (
 
 Pictures without a server: a build with `WII_CHAT_DEMO=1` has a made-up player "bob" on the offline character select.
 
+## The room's tags
+
+A room's ruleset, stage choice and host lines are on a dark panel at the left of the character select
+(`room_bar.cpp`). On the PC the panel is under the characters. On the Wii it is over them, under the hand: at 4:3 the
+grid nearly reaches the screen's edge, so the panel was behind Mario and Pikachu with its words on top of them. Those
+two are now dark behind the panel at 4:3. At 16:9 the panel ends about where the grid starts.
+
 ## The connection badge
 
 Every screen of the app has Online (green), Connecting (amber) or Offline (red) at the top right. It says whether the Wii

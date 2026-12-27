@@ -19,7 +19,8 @@
 // word of the button under the hand is drawn by a second model of ours at priority 100, over the
 // hand and its tag, and the tags' soft panel by a third at priority 21, under the grid's portraits
 // (drawn in the translucent pass too), so it fades out behind them; the tags' words are drawn
-// with the bar, and end before the grid (Look::gridLeft). The quads neither test nor write depth.
+// with the bar, and end before the grid (Look::gridLeft). On a Wii the panel is drawn with the bar
+// too, over the portraits: at 4:3 the words reach them. The quads neither test nor write depth.
 #include <OS/OSCache.h>
 #include <string.h>
 
@@ -1240,8 +1241,10 @@ namespace RoomBar {
                 if (!s.obj && !s.failed) {
                     s.obj = make(task, PRIORITY);
                     if (s.obj) s.tip = make(task, TIP_PRIORITY);   // (none: the word drawn with the bar)
+#ifndef WII_NATIVE
                     // (none, or REX's tags beside its READY banner: drawn with the bar)
                     if (s.obj && LOOKS[lookOf(task)].splitTop == 0.0f) s.tags = make(task, TAGS_PRIORITY);
+#endif   // (a Wii: with the bar, over the grid)
                 }
                 s.on = s.obj != NULL;
             }
