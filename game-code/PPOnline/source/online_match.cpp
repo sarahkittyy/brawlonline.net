@@ -138,6 +138,14 @@ namespace OnlineMatch {
     // Unranked's quit without a pause (clientPause): marked on the operator, the match ended
     // once the session is over (tickMatch); frames since, for an end without one.
     static const u16 QUIT_MAX_FRAMES = 600;   // a quit's end without the session's (an older Dolphin)
+    // Whether the match's session still runs. On the PC, LOCAL says so. A Wii's LOCAL stays "in the match" as long as the
+    // match is on the screen, which a quit waits to leave: both waited until QUIT_MAX_FRAMES.
+#ifdef WII_PLAYER
+    } namespace wii { bool matchOver(); } namespace OnlineMatch {
+    static bool sessionRuns() { return PPOM::g_block.local.state == PPOM::LS_IN_MATCH && !wii::matchOver(); }
+#else
+    static bool sessionRuns() { return PPOM::g_block.local.state == PPOM::LS_IN_MATCH; }
+#endif
     static u8 s_clientQuit = 0;
     static u16 s_clientQuitFrames = 0;
     static u8 s_hintPorts = 0;        // Unranked: the ports whose START shows the quit hint
@@ -1623,8 +1631,9 @@ namespace OnlineMatch {
 #if defined(WII_STAGING) || defined(WII_PLAYER)
         if(g_onlineCss && g_onlineMatchGame) {
 #ifdef WII_PLAYER
-            // A quit that ends a room's match for everyone ends it here too. A game set: wii::matchEnd, at the loop top.
-            if(wii::roomsCode::owns() && PPOM::g_block.session.quitBy!=0) {
+            // A quit that ends the match for everyone (1v1, a room's set) ends it here, as the PC does; else this side
+            // waited for inputs that no longer come. A game set: wii::matchEnd, at the loop top.
+            if(PPOM::g_block.session.quitBy!=0) {
                 if(!s_resultReported) {
                     s_resultReported=true;
                     wii::stagingResult(*(u32*)GAME_FRAME,PPOM::g_block.session.stageKind,0,0,0,0);
@@ -1679,7 +1688,7 @@ namespace OnlineMatch {
         // screen's quit does (no "GAME!", no contest), then the CSS or the runback (afterMatch).
         if (g_onlineCss && g_onlineMatchGame && s_clientQuit) {
             u8* oi = operatorInfo();
-            bool over = PPOM::g_block.local.state != PPOM::LS_IN_MATCH;
+            bool over = !sessionRuns();
             if (oi && !(oi[0x11B] & 0x40) && (over || ++s_clientQuitFrames >= QUIT_MAX_FRAMES)) {
                 oi[0x11B] |= 0x70;
                 dbg.scratch[10] |= 0x80000;
@@ -1891,7 +1900,7 @@ namespace OnlineMatch {
             return 0;   // stay paused
         }
         ++s_quitFrames;
-        if (PPOM::g_block.local.state == PPOM::LS_IN_MATCH) {
+        if (sessionRuns()) {
             PPOM::Session& se = PPOM::g_block.session;
             if (!se.quitRunback && s_quitFrames <= RUNBACK_LATE_FRAMES && pauserRunback(op)) {
                 se.quitRunback = s_matchQuitRunback = 1;   // L+R+Y a little after the quit

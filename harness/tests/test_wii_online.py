@@ -414,6 +414,57 @@ def test_wii_unranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
     assert rep["pc"]["phase"] == "running" or rep["pc"]["end_reason"], rep["pc"]
 
 
+@pytest.mark.parametrize("who", ["wii", "pc"])
+def test_wii_quit_in_unranked(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str,
+                              who: str) -> None:
+    """L+R+A+START in an Unranked match, on either side: both games end at once, both players are on the character
+    select, still together, without an error, and the next game starts from there. The Wii once played on alone until
+    the opponent's inputs had been missing for 4 seconds, and then said "Connection ended."."""
+    test = f"wii-quit-{who}"
+    ua, ub = backend.create_user("Wilma", "WILM"), backend.create_user("Petra", "PETR")
+    wii = boot_wii(dolphin, "wii", ua, gpu_backend, test)
+    sim, ini = link()
+    pc = T._boot(dolphin, "wii-pc", backend, ub, gpu_backend, test, "gameplay", dolphin_ini=ini)
+    G = T.online_set.gstatus
+    try:
+        T._both(wii.to_main_menu, pc.to_main_menu)
+        T._both(wii.to_online_page, pc.to_online_page)
+        T._both(lambda: wii.to_css("unranked"), lambda: pc.to_css("unranked"))
+        wii.steps("tap START 8", "wait 60")
+        n = pc.finds()
+        pc.press_until("START", lambda: pc.finds() > n, "FIND_OPPONENT")
+        _wait(lambda: G(pc.c)["phase"] == "running" and wii.match()["frames"] > 200, 90, "the match")
+        first = G(pc.c)["session_id"] if "session_id" in G(pc.c) else None
+        (wii if who == "wii" else pc).steps("hold L+R+A+START 20")
+        t0 = time.monotonic()
+        _wait(lambda: wii.scene() == "scSelctCharacter", 20, "the Wii's character select", 0.1)
+        took = time.monotonic() - t0
+        _wait(lambda: pc.scene() == "scSelctCharacter", 20, "the PC's character select", 0.1)
+        wii.steps("wait 90")
+        wii.shot("06-after-the-quit")
+        pc.shot("06-after-the-quit")
+        said = [line.split("N[OSREPORT]: ")[-1] for line in wii.log().splitlines() if "[BO-" in line][-25:]
+        print("the Wii was back after", round(took, 1), "s; it said:", *said, sep="\n  ")
+        assert G(pc.c)["end_reason"] == "quit", G(pc.c)
+        assert not any("simulation aborted" in line for line in said), said
+        assert took < 8, took
+        # The same two again, without a new search.
+        frames = wii.match()["frames"]
+        T._both(lambda: wii.steps("wait 30", "tap A 8", "wait 40", "tap START 8"),
+                lambda: pc.steps("wait 30", "tap A 8", "wait 40", "tap START 8"))
+        _wait(lambda: G(pc.c)["phase"] == "running" and 30 < wii.match()["frames"] < max(frames, 200), 90, "the next match")
+        print("next match", wii.match(), first)
+        assert not stopped(wii), stopped(wii)
+    except BaseException:
+        print("the console:", stopped(wii) or "no exception", wii.log()[-3000:])
+        wii.shot("06-failed")
+        pc.shot("06-failed")
+        raise
+    finally:
+        if sim:
+            sim.stop()
+
+
 def test_wii_name_tag(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
     """Direct's character select with a name tag: tag, character, another character, START."""
     user = backend.create_user("Tagan", "TAGA")

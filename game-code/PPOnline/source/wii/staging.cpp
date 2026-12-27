@@ -324,6 +324,9 @@ static inline void rollbackClose() {}
 #endif
 static unsigned pendingEnd;
 static bool desktopFinished,simulationFailed;
+#ifdef WII_PLAYER
+bool matchOver() { return desktopFinished; }   // the result is in: online_match.cpp ends a match that was quit
+#endif
 static unsigned char* heapCopy;
 static void releaseAudit() {
     if(heapCopy) free(heapCopy);
