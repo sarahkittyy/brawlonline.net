@@ -1,4 +1,4 @@
-//! The endpoints of "Wii SD card" on the Skins page (launcher/src/wii_card/ipc.ts).
+//! The endpoints of the Wii page (launcher/src/wii_card/ipc.ts).
 
 use crate::card::{self, Kind, Make};
 use futures::future::BoxFuture;
@@ -16,7 +16,7 @@ const LOG: Scope = Scope::new("wii-card");
 /// `{}` → `{ version: string | null, code: string | null }`: Brawl Online's release for the Wii (null: none yet, or no
 /// answer), and the account a card would be signed in as.
 pub const WII_CARD_ABOUT: &str = "wiiCard_about";
-/// `{ online, lessLag, folder }` → `{ folder, skins, leftOut: string[], signedIn }`
+/// `{ online, lessLag, custom, folder }` → `{ folder, skins, leftOut: string[], signedIn }`
 pub const WII_CARD_MAKE: &str = "wiiCard_make";
 /// `{}` → `{ success: true }`: the one being made stops.
 pub const WII_CARD_CANCEL: &str = "wiiCard_cancel";
@@ -47,6 +47,8 @@ pub struct WiiCardSetup {
 struct MakePayload {
     online: bool,
     less_lag: bool,
+    /// With the player's skins, stages and music.
+    custom: bool,
     folder: String,
 }
 
@@ -72,7 +74,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
     });
 
     let m = making.clone();
-    registry.handle(WII_CARD_MAKE, move |MakePayload { online, less_lag, folder }| {
+    registry.handle(WII_CARD_MAKE, move |MakePayload { online, less_lag, custom, folder }| {
         let (d, m, events) = (deps.clone(), m.clone(), events.clone());
         async move {
             let abort = AbortController::new();
@@ -96,7 +98,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                 let to = card::root_in(folder.as_ref());
                 let p = d.player.clone();
                 let Player { files, skins, left_out } =
-                    tokio::task::spawn_blocking(move || p(online)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+                    tokio::task::spawn_blocking(move || if custom { p(online) } else { Ok(Player::default()) }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
                 let made = card::make(Make {
                     release: &card::official(),
                     website: &d.website,
@@ -113,7 +115,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
                 .await
                 .map_err(|e| e.message)?;
                 LOG.warn(format!(
-                    "Wii SD card (online {online}, less lag {less_lag}): {} files written, {} downloaded; {skins} skins; left out: {left_out:?}",
+                    "Wii SD card (online {online}, less lag {less_lag}, customization {custom}): {} files written, {} downloaded; {skins} skins; left out: {left_out:?}",
                     made.written, made.downloaded
                 ));
                 Ok(json!({ "folder": to, "skins": skins, "leftOut": left_out, "signedIn": made.signed_in }))

@@ -237,7 +237,6 @@ const stub: Partial<SkinsApi> = {
   skins: stub,
   music: fixtureApi(fixtureState()),
   stages: stagesApi(fixtureLibrary()),
-  wiiCard: { about: async () => ({ version: "0.2.80", code: "WEND#1" }), onProgress: () => () => undefined },
   shell: { openExternal: async () => undefined },
   utils: { getFilePath: () => "" },
 };

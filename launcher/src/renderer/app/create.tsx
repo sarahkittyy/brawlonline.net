@@ -4,6 +4,7 @@ import HistoryIcon from "@mui/icons-material/History";
 import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import LiveTvIcon from "@mui/icons-material/LiveTv";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
+import SdCardOutlinedIcon from "@mui/icons-material/SdCardOutlined";
 import SportsEsportsOutlinedIcon from "@mui/icons-material/SportsEsportsOutlined";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -32,6 +33,7 @@ import { useHighlightNavigation } from "@/pages/replays/replay_file_stats/highli
 import { RulesetsPage } from "@/pages/rulesets/rulesets_page";
 import { createSettingsPage } from "@/pages/settings/create";
 import { SkinsPage } from "@/pages/skins/skins_page";
+import { WiiPage } from "@/pages/wii/wii_page";
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
 
@@ -100,6 +102,13 @@ export function createApp({ services }: { services: Services }): {
       Component: SkinsRoute,
       Icon: CheckroomOutlinedIcon,
       Badge: BetaBadge,
+    },
+    {
+      // docs/wii.md: an SD card for a real Wii.
+      subpath: "wii",
+      title: () => Messages.wii(),
+      Component: WiiPage,
+      Icon: SdCardOutlinedIcon,
     },
   ];
 

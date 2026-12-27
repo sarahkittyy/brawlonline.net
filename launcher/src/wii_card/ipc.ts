@@ -9,7 +9,7 @@ export const ipc_wiiCardAbout = makeEndpoint.main("wiiCard_about", <EmptyPayload
 
 export const ipc_wiiCardMake = makeEndpoint.main(
   "wiiCard_make",
-  <{ online: boolean; lessLag: boolean; folder: string }>_,
+  <{ online: boolean; lessLag: boolean; custom: boolean; folder: string }>_,
   <WiiCardMade>_,
 );
 

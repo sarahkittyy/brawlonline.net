@@ -1,0 +1,145 @@
+.page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 20px 28px;
+  box-sizing: border-box;
+  overflow: hidden auto;
+  container-type: inline-size;
+}
+
+.title {
+  margin: 0 0 14px;
+  font-size: 28px;
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  gap: 44px;
+  max-width: 760px;
+  padding: 28px 32px 28px 40px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background-color: var(--raised);
+}
+
+.choices {
+  flex: 1;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.name {
+  font-size: 16px;
+}
+
+label.name {
+  cursor: pointer;
+}
+
+.note {
+  min-height: 20px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.counts {
+  display: flex;
+  gap: 14px;
+}
+
+.counts button {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.counts button:hover {
+  color: var(--text-primary);
+}
+
+.counts button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+}
+
+.counts svg {
+  font-size: 16px;
+}
+
+/* As tall with the button as with the progress, so nothing moves when a card is started. */
+.action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 22px;
+}
+
+.progress {
+  flex: 1;
+}
+
+.percent {
+  min-width: 36px;
+  font-size: 13px;
+  text-align: right;
+  color: var(--text-secondary);
+}
+
+.result {
+  max-width: 760px;
+  margin-top: 14px;
+  box-sizing: border-box;
+}
+
+.result button {
+  white-space: nowrap;
+}
+
+.folder {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  opacity: 0.7;
+}
+
+.credit {
+  max-width: 760px;
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+@container (max-width: 620px) {
+  .panel {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 24px;
+  }
+
+  .panel > :first-child {
+    align-self: center;
+    font-size: 6.5px;
+  }
+}

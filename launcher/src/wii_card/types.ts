@@ -18,8 +18,8 @@ export type WiiCardMade = {
 
 export type WiiCardApi = {
   about(): Promise<WiiCardAbout>;
-  /** Makes the card in `folder`: on it, if that is an SD card, else in a folder of its own there. */
-  make(options: { online: boolean; lessLag: boolean; folder: string }): Promise<WiiCardMade>;
+  /** (`custom`: with the player's skins, stages and music.) Makes the card in `folder`: on it, if that is an SD card, else in a folder of its own there. */
+  make(options: { online: boolean; lessLag: boolean; custom: boolean; folder: string }): Promise<WiiCardMade>;
   cancel(): Promise<void>;
   /** How much of the card is done, 0 to 1. */
   onProgress(handle: (progress: number) => void): () => void;

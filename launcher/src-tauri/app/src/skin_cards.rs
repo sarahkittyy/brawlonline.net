@@ -185,7 +185,7 @@ impl BuildCards for SkinCards {
     }
 }
 
-/// The Skins page's cards for a real Wii (docs/wii.md): Project+'s, with the player's skins, stages and music.
+/// The Wii page's cards for a real Wii (docs/wii.md): Project+'s, with the player's skins, stages and music.
 pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>, stages: Arc<Stages>, website: String) -> ppo_wii_card::setup::WiiCardSetup {
     let card = PathBuf::from(dolphin.plain_sd_card_image());
     let build = Build { id: ppo_skins::library::PPLUS.into(), name: "Project+".into(), card: card.clone(), folder: "Project+".into() };
