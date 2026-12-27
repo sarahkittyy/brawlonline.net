@@ -212,7 +212,8 @@ impl UpdateWatchDeps for WatchDeps {
 /// watch every 2 s) run on the Tokio runtime it is called on, as long as the app.
 pub fn setup(registry: &mut Registry, events: Events, deps: EmissarySetup) -> EmissaryHandle {
     // A Linux processor without AVX2 can't run the release (bug report #489): said once here, then the add-on says so.
-    let missing_cpu = host_missing_cpu_features_here();
+    // (Under Rosetta the recomp is the arm64 one: the x64 processor Rosetta shows doesn't matter.)
+    let missing_cpu = if deps.under_arm64_translation { Vec::new() } else { host_missing_cpu_features_here() };
     let handle = EmissaryHandle(Arc::new(Shared { deps, events, missing_cpu, store: Mutex::new(None), disc_valid: AtomicBool::new(false) }));
     {
         let h = handle.clone();

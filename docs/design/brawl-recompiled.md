@@ -94,7 +94,7 @@ State is computed in the launcher (like Project Punch's, `project_punch.rs`) and
 
 | State | Card shows | Events → next state |
 |---|---|---|
-| `Unavailable` | "Not available on this computer" (an Intel Mac; CPU without SSE4.2) | none (terminal) |
+| `Unavailable` | "Not available on this computer" (CPU without SSE4.2) | none (terminal) |
 | `NeedsDisc` | "Needs your Brawl disc" + **Choose disc image** | valid ISO set → `NotInstalled` (no program) or `PreparingFiles` (program installed, files missing/other disc) |
 | `NotInstalled` | **Download** (`101 MB download, 7.1 GB on disk`) | Download → `Downloading`; ISO cleared/invalid → `NeedsDisc` |
 | `Downloading` | `43 / 101 MB`, Cancel | verified → `PreparingFiles` (or `Ready` if the game files are current); Cancel → previous state, partial file deleted; error → previous state + `error` |
