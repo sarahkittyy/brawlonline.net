@@ -21,6 +21,7 @@ use crate::stock::{origin, Origin, CODESET};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use serde::Serialize;
 use skin_check::Costume;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The costumes of a fighter that Brawl's disc has at most (`FitMario06.pac`).
@@ -127,12 +128,13 @@ impl BuildCostumes {
         StockCostume::of(&arc, skin_check::check_unpacked(&arc).ok()?).ok()
     }
 
-    /// The costumes with exactly the skeleton of `pac` (a library skin) as it is: what other machines may play in its
-    /// place in the same match.
-    pub fn same_skeleton(&self, pac: &[u8]) -> BTreeSet<u32> {
-        let Some(skin) = unpack(pac).ok().and_then(|arc| skin_check::check_unpacked(&arc).ok()) else { return BTreeSet::new() };
-        let same = |no: &u32| self.stock(*no).is_some_and(|stock| skin_check::same_skeletons(&skin, &stock).is_ok());
-        self.files.keys().copied().filter(same).collect()
+    /// `pac` (a library skin) as it plays in a match where the other machines play costume `no` in its place: fitted to
+    /// that costume, packed, or `pac` itself where it has the very skeleton. None: it can't be.
+    pub fn online_for<'a>(&self, pac: &'a [u8], no: u32) -> Option<Cow<'a, [u8]>> {
+        let (arc, skin) = self.held(pac)?;
+        let (aligned, online) = self.fitted(&arc, skin.as_ref(), no, self.most_memory());
+        let file = aligned.map_or(Cow::Borrowed(pac), |a| Cow::Owned(packed_costume(&a)));
+        (online && file.len() <= skin_check::MAX_STORED).then_some(file)
     }
 
     /// `skin` (an unpacked costume and its checks) in the place of costume `no`: what the file holds,

@@ -158,7 +158,13 @@ impl LibrarySkin {
     /// [`ID_CHARS`] hex digits one after the other: the file the game loads first, then the file it was made
     /// from, then where it was downloaded. The same mod has at least one of them on both machines.
     pub fn ids(&self) -> String {
-        let mut out = self.sha256[..ID_CHARS].to_string();
+        self.ids_with(&self.sha256)
+    }
+
+    /// [`Self::ids`] where the game loads another file than the library's (one fitted to another costume), whose
+    /// SHA-256 is `loaded`: a player with the library's file must not take it for the same, as its skeleton isn't.
+    pub fn ids_with(&self, loaded: &str) -> String {
+        let mut out = loaded[..ID_CHARS].to_string();
         if let Some(sha) = self.file_sha256.as_ref().filter(|s| valid_sha(s)) {
             out.push_str(&sha[..ID_CHARS]);
         }

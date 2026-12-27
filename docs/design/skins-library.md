@@ -717,10 +717,17 @@ The player can choose which of Project+'s costumes the others see for a skin (`L
 skin is an extra costume or takes the place of one. So two skins that stand for one costume, or that replace two
 costumes, can each look different to everyone else.
 
-- **Which costumes.** Only one with exactly the skin's skeleton, as the others' machines play the match with it
-  (`same_skeleton`; `others` in `skins_replace_slots`, the rest are greyed out). A skin that plays offline only may have
+- **Which costumes.** The ones whose place the skin may take online (§7.2.1): the others' machines play the match with
+  that costume's skeleton, so the skin must have it or be fitted to it (§10.4; `others` in `skins_replace_slots`, the rest
+  are greyed out). Until 2026-12-27 only the ones with the very skeleton of the library's file, so a Ganondorf skin could
+  replace his costumes in Melee's clothes and not be seen as them. A skin that plays offline only may have
   any: it is never on its player's port online. Checked when it is chosen (`may_stand_for`) and again at each Play
-  (`with_fallback`): one that no longer fits is left out for that start, with a line in main.log.
+  (`online_skin`): one that no longer fits is left out for that start, with a line in main.log.
+- **The fitted file.** The skin's marker file is fitted to the costume the others see (`replace.rs online_for`), or in a
+  costume's place without a choice, to that costume. Where that changes the file, the overlay holds it, as the library
+  has only its own. Its ids (§8.1) then begin with its own hash, not the library file's: until 2026-12-27 a skin in the
+  place of a costume it was fitted to was told as the library's file, and a player with that file showed it with another
+  skeleton than the skin's owner played with.
 - **An extra costume.** Its `baseSlot` in `skins.json` is the chosen one. Nothing in the game had to change for it.
 - **In the place of a costume.** The picked slot is then one of Project+'s own, so `skins.json`'s `replaced` has a
   `baseSlot`, and `Online/Skins` puts each replaced costume in the plugin's map as it does an extra slot. The map's entry has
