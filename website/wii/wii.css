@@ -31,7 +31,7 @@
   display: none;
 }
 
-/* ---- Logo: the home page's green plate, and a dark one for "Wii" ---- */
+/* ---- Logo: the home page's green plate, and a dark one hung under its right corner for "for Wii" ---- */
 .logo {
   margin: 0;
   font-size: clamp(2rem, 9.5vw, 3.6rem);
@@ -40,6 +40,8 @@
 
 .logo a {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   color: #fff;
   text-decoration: none;
   border-radius: 0.2em;
@@ -87,7 +89,9 @@
 }
 
 .plate.what {
-  margin-left: -0.06em;
+  z-index: 1;
+  margin: -0.2em -0.55em 0 0;
+  font-size: 0.62em;
   color: var(--pm-edge);
 }
 
@@ -161,71 +165,59 @@
   box-shadow: 0 0.1em 0 rgba(255, 255, 255, 0.1);
 }
 
+/* The label: the logo on the menu buttons' green, under the Smash Ball of the app's icon. */
 .label {
   position: absolute;
   inset: 6.2em 1.3em 1.4em;
   overflow: hidden;
   border-radius: 0.7em;
   background:
-    linear-gradient(180deg, rgba(6, 10, 30, 0.1) 30%, rgba(6, 10, 30, 0.72) 100%),
-    url("/assets/bg-poster.jpg") 50% 51% / auto 160%;
-  box-shadow: 0 0 0 0.12em rgba(255, 255, 255, 0.22);
+    linear-gradient(116deg, transparent 58%, rgba(255, 255, 255, 0.13) 58.3%, rgba(255, 255, 255, 0.03) 82%, transparent 82.3%),
+    radial-gradient(circle at 50% 36%, rgba(214, 255, 190, 0.55), transparent 58%),
+    linear-gradient(180deg, var(--pm-hi) 0%, var(--pm-mid) 52%, var(--pm-lo) 100%);
+  box-shadow: inset 0 0 0 0.12em var(--pm-edge), 0 0 0 0.14em var(--pm-rim);
 }
 
-.label span {
+.label img {
   position: absolute;
+  top: 0.75em;
+  left: 50%;
+  width: 9.7em;
+  height: auto;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.22em var(--pm-rim), 0 0.5em 1.2em rgba(0, 20, 6, 0.6);
+}
+
+.wordmark {
+  position: absolute;
+  right: 0;
+  bottom: 0.24em;
+  left: 0;
   font-family: "Barlow Condensed", system-ui, sans-serif;
   font-style: italic;
   font-weight: 900;
   font-synthesis: none;
-  line-height: 1;
-  letter-spacing: 0.02em;
+  font-size: 4.9em;
+  line-height: 0.82;
+  letter-spacing: 0.015em;
   text-transform: uppercase;
   white-space: nowrap;
   color: #fff;
-  -webkit-text-stroke: 0.14em #0a1030;
+  -webkit-text-stroke: 0.13em var(--pm-rim);
   paint-order: stroke fill;
+  text-shadow: 0 0.05em 0 var(--pm-rim);
 }
 
-.label .title {
-  top: 0.3em;
-  left: 0.35em;
-  font-size: 3.6em;
+/* As the home page's: "Brawl" to the left, "Online" to the right of it, a line down. */
+.wordmark span {
+  display: block;
+  padding-left: 0.24em;
 }
 
-/* A strip across the label for each switch that is on; it slides off when turned off. */
-.label .sticker {
-  isolation: isolate;
-  left: -0.6em;
-  padding: 0.3em 1em 0.34em 1.2em;
-  font-size: 1.9em;
-  -webkit-text-stroke-color: var(--pm-rim);
-  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s;
-}
-
-.label .sticker::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  transform: skewX(var(--pm-skew));
-  border-radius: 0.2em;
-  background: linear-gradient(180deg, var(--pm-hi), var(--pm-mid) 55%, var(--pm-lo));
-  box-shadow: inset 0 0 0 0.07em var(--pm-edge), 0 0 0 0.12em var(--pm-rim);
-}
-
-.sticker-online {
-  bottom: 2.5em;
-}
-
-.sticker-lag {
-  bottom: 0.65em;
-}
-
-.picker:has(#online:not(:checked)) .sticker-online,
-.picker:has(#less:not(:checked)) .sticker-lag {
-  transform: translateX(-110%);
-  opacity: 0;
+.wordmark span + span {
+  padding: 0 0.26em 0 0;
+  text-align: right;
 }
 
 /* ---- The switches ---- */
@@ -446,7 +438,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .label .sticker,
   .track,
   .track::before {
     transition: none;
