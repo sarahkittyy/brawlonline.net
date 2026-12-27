@@ -947,7 +947,7 @@ namespace NetMenu {
                 *(u16*)(page + 0x42) <= 1) {
                 *input &= ~0x10u;
 #if defined(WII_NATIVE) && defined(WII_PLAYER)
-                // A Wii with no account: the sign-in screen (phone, this Wii or PC), as the launcher's.
+                // A Wii with no account: the sign-in screen (chat_ui.cpp).
                 if (!wii::menu.signedOut || !wii::chat::signin())
 #endif
                 {

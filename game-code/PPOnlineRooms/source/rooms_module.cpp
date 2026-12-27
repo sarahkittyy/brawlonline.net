@@ -5,6 +5,7 @@
 #include "wii/rooms_enet.h"
 #include "wii/enet_context.h"
 #include "wii/chat_api.h"
+#include "wii/mmlink.h"
 namespace wii { namespace roomsCode { const Host* host; }
 namespace chat { const Api* api; }            // the plugin's, as it is this frame
 using roomsCode::host;
@@ -80,9 +81,10 @@ bool meshAgain() { const MeshRb& r=*mesh.rbs; return r.on && r.passing && *(*hos
 bool meshNeutral() { return mesh.neutral(); }
 bool meshMayEnd() { return mesh.mayEnd(); }
 bool meshNext(unsigned ms) { return mesh.next(ms); }
+const mmlink::Calls link={mmlink::open,mmlink::close,mmlink::state,mmlink::send,mmlink::receive,mmlink::release};
 const Api table={Api::Version,begin,tick,publish,command,owns,goesOn,matchTick,gameOver,NetGame::timeoutDecided,online,error,inRoom,readTicket,unreached,errorText,
     &mesh.on,meshBegin,meshStep,meshLeave,meshBarrier,meshGo,meshFrame,meshNeutral,meshMayEnd,meshNext,
-    &meshRb.on,meshTop,meshPlayed,meshSim,meshRbClose,meshAgain};
+    &meshRb.on,meshTop,meshPlayed,meshSim,meshRbClose,meshAgain,&link};
 } } }
 static const wii::roomsCode::EnetCalls& net() { return *(const wii::roomsCode::EnetCalls*)wii::roomsCode::host->enet; }
 extern "C" {

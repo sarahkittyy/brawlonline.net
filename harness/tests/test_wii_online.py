@@ -34,7 +34,7 @@ import pytest
 from ppharness import brawl as B
 from ppharness import flows as F
 from ppharness import paths
-from ppharness.backend import OnlineBackend, OnlineUser
+from ppharness.backend import BackendError, OnlineBackend, OnlineUser
 from ppharness.client import HarnessError
 from ppharness.instance import DolphinInstance, InstanceConfig, find_free_port
 from ppharness.netsim import NetSim
@@ -60,6 +60,9 @@ MATCH_FIELDS = ("size force on limit frames confirmed rollbacks replayed deepest
                 "longestMs checks desyncs firstDesync mine theirs cpu again snapshot restore traps pages loads reason "
                 "ahead").split()
 BURN = 8 + 4 * 37 + 2 * 0x48 + 8          # Match::burn
+
+
+PROFILE = "/Project+/pf/plugins/bo-player.bin"
 
 
 def online_codes(low_lag: bool) -> bytes:
@@ -181,7 +184,7 @@ def link() -> tuple[NetSim | None, dict[str, dict[str, Any]]]:
 
 
 def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUser, video: str, test: str,
-             low_lag: bool = True) -> WiiGame:
+             low_lag: bool = True, signed_in: bool = True) -> WiiGame:
     cfg = InstanceConfig(cpu_thread=False, video_backend=video, standard_controllers=(0,),
                          # Debugging turns the JIT's call/return shortcut off: a protection fault inside a function
                          # leaves its stack uneven, and Dolphin then crashed in the console's self-test.
@@ -201,7 +204,8 @@ def boot_wii(dolphin: Callable[..., DolphinInstance], name: str, user: OnlineUse
         assert plugin.count(WII_LAN) == 1, "the plugin is no local build (WII_LOCAL=1)"
         plugin = plugin.replace(WII_LAN, WII_ALIAS)
     card.write_file("/Project+/pf/plugins/PPOnline.rel", plugin)
-    card.write_file("/Project+/pf/plugins/bo-player.bin", profile(user))
+    if signed_in:
+        card.write_file(PROFILE, profile(user))
     if WAITING:
         card.write_file("/Project+/pf/plugins/bo-norb.bin", b"\0")
     card.flush()
@@ -331,3 +335,52 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     assert m["reason"] == 0, m
     assert m["frames"] > 600 and m["checks"] > 100 and m["desyncs"] == 0, m
     assert rep["pc"]["phase"] == "running" or rep["pc"]["end_reason"], rep["pc"]
+
+
+def shown_code(backend: OnlineBackend) -> str:
+    """The digits a Wii shows now; "" none."""
+    for left in range(7, -1, -1):
+        try:
+            rows = backend.query("SELECT code FROM wii_signins WHERE uid IS NULL AND expires_at > now()")
+            return rows[0][0] if rows else ""
+        except BackendError:                    # Windows now and then drops a new local connection
+            if not left:
+                raise
+            time.sleep(1)
+    return ""
+
+
+def test_wii_signs_in_inside_the_game(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                      gpu_backend: str) -> None:
+    """A Wii with no account: A on an online mode shows a code (the box's QR code is the same link), the player approves
+    it on the website, the modes open without a restart, and the card has the profile the app would have written."""
+    user = backend.create_user("Knuckles", "KNUX")
+    wii = boot_wii(dolphin, "wii", user, gpu_backend, "wii-sign-in", signed_in=False)
+
+    def code() -> str:
+        return shown_code(backend)
+    wii.to_main_menu()
+    wii.to_online_page()
+    assert not code()
+    wii.steps("tap A")
+    first = _wait(code, 15, "the code", 1)
+    wii.steps("wait 30")
+    wii.shot("03-code")
+    # B closes it and ends its code, and the page behind it stays; A opens it again on another one.
+    wii.steps("tap B 12", "wait 20")
+    wii.shot("03-closed")
+    _wait(lambda: not code(), 10, "the end of the closed box's code", 1)
+    wii.steps("tap A")
+    second = _wait(code, 15, "the second code", 1)
+    assert second != first
+    backend._http("POST", "/v1/auth/wii/approve", {"code": second}, token=user.session_token)
+    wii.steps("wait 240")
+    wii.shot("04-signed-in")
+    wii.steps("tap A", "wait 30")
+    wii.to_css("direct")
+    assert wii.scene() == "scSelctCharacter"
+    assert "profile saved" in wii.log()
+    wii.inst.stop()
+    card = fat32.open_image(str(wii.inst.user_dir / "Wii" / "sd.raw"))
+    assert card.read_file(PROFILE) == profile(user)
+    assert not card.check()

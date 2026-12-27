@@ -2,6 +2,7 @@
 #ifdef WII_PLAYER
 #include "wii/chat_api.h"
 #include "wii/block.h"
+#include "wii/rooms_api.h"
 #include "online.h"
 #include <OS/OSError.h>
 namespace MatchHud { unsigned char* chatBegin(); float chatAspect(); void chatFlat(); void chatQuad(float,float,float,float,unsigned long); }
@@ -24,7 +25,7 @@ bool load() {
     block::close(file);
     loadError=loaded.error;
 #ifdef WII_LOCAL
-    OSReport("[Block] chat: error %d, %d bytes at %08x\n",loadError,loaded.bytes,loaded.base);
+    OSReport("[Block] chat: error %d, %d bytes at %08x, %d left\n",loadError,loaded.bytes,loaded.base,block::freeIn(block::SoundHeap.heap));
 #endif
 #ifdef WII_CHAT_DEMO
     OSReport("[Block] chat: error %d, %d bytes at %08x\n",loadError,loaded.bytes,loaded.base);
@@ -32,6 +33,6 @@ bool load() {
     return api!=nullptr;
 }
 bool start(const char* uid,const char* secret) { if(!load()) return false; api->start(uid,secret); return true; }
-bool signin() { if(!load() || !api->signin) return false; api->signin(); return true; }
+bool signin() { if(!load() || !roomsCode::api) return false; api->signin(roomsCode::api->link); return true; }
 } }
 #endif

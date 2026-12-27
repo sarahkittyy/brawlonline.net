@@ -6,6 +6,7 @@
 namespace wii {
 struct EnetContext;
 namespace chat { struct Api; }
+namespace mmlink { struct Calls; }
 namespace roomsCode {
 struct Host {
     unsigned version;
@@ -25,7 +26,7 @@ struct Host {
     char* (*scratch)(unsigned);
 };
 struct Api {
-    enum : unsigned { Version=4 };
+    enum : unsigned { Version=5 };
     unsigned version;
     void (*begin)(const Identity&); void (*tick)(unsigned); void (*publish)(unsigned);
     bool (*command)(const PPOM::Request&,PPOM::Response&,unsigned);
@@ -40,6 +41,7 @@ struct Api {
     bool (*meshNeutral)(); bool (*meshMayEnd)(); bool (*meshNext)(unsigned);
     // Rollback of 3 fighters (MeshRb): while *meshRb.
     const bool* meshRb; bool (*meshTop)(unsigned); unsigned (*meshPlayed)(); unsigned (*meshSim)(); void (*meshRbClose)(); bool (*meshAgain)();
+    const mmlink::Calls* link;                // for the sign-in screen, before begin
 };
 extern const Api* api;                        // null: no block
 extern bool refused;                          // it will not come any more (no room, damaged, another version)

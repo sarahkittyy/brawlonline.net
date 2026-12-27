@@ -4,7 +4,7 @@
 #include "online.h"
 namespace wii { namespace chat {
 void workspace(byte* buffers);                // chat_thread.cpp
-void signin(); bool signinOpen();             // chat_ui.cpp
+void signin(const mmlink::Calls*); bool signinOpen(); bool signinTake(PlayerProfile&); void signinSaved(bool);   // chat_ui.cpp
 #ifdef WII_CHAT_DEMO
 void demo(unsigned ms);
 #endif
@@ -18,7 +18,7 @@ const Api table={Api::Version,start,kept,chatKey,receive,next,sent,lost,leaveMat
 #else
     nullptr,
 #endif
-    signin,signinOpen
+    signin,signinOpen,signinTake,signinSaved
 };
 }
 } }

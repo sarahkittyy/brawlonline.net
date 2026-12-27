@@ -82,21 +82,31 @@ A card made by the launcher is signed in already, and so is a zip from brawlonli
 (optional). The page fetches the plain zip and the account and puts `bo-player.bin` into the zip in the browser
 (`website/wii/account.js`), so no zip with a play key is ever on a server.
 
-Else the app signs in once, over HTTPS (BearSSL, certificates pinned to public roots in `roots.c`), in one of two ways,
-and keeps the play key in `Project+/pf/plugins/bo-player.bin` on the card. Whoever has the card can play as that account
-until its play key changes, as with a PC's `user.json`.
+Else a player signs in once, in the app or in the game, and the play key is kept in
+`Project+/pf/plugins/bo-player.bin` on the card. Whoever has the card can play as that account until its play key
+changes, as with a PC's `user.json`.
+
+The app does it over HTTPS (BearSSL, certificates pinned to public roots in `roots.c`), in one of two ways:
 
 - **On this Wii**: the email and password of a Brawl Online account. The password is not kept.
 - **With a code**: the TV shows a QR code and 6 digits for brawlonline.net/wii/signin (`website/wii/signin/`), where the
   player logs in and presses Sign in. The Wii (`signin.h`, `code`) gets the digits and a secret of its own from
   `POST /v1/auth/wii/start`, and asks `POST /v1/auth/wii/poll` with the secret every 3 seconds until the page's
   `POST /v1/auth/wii/approve` names an account (`accounts::wii_signin`). Nothing is typed on the Wii, and the digits
-  alone bring no profile. A code lasts 10 minutes, then the next one shows by itself, for half an hour. The codes are in
-  accounts' memory: after a restart the Wii gets a new one.
+  alone bring no profile. A code lasts 10 minutes, then the next one shows by itself, for half an hour. The codes are
+  rows of `wii_signins` (`common::wii_signin`).
 
-The game's own sign-in screen (`chat_ui.cpp`) has the same choices and starts the app on the one picked.
+**In the game**, A on an online mode opens a box with the same QR code and digits (`chat_ui.cpp`, `signin`), and the
+modes open as soon as the player pressed Sign in on the website. The game has no HTTPS, so the code and the account come
+over the connection it plays with (`wii-signin`, docs/rooms-protocol.md): the Wii sends an X25519 key made for this
+sign-in, and mm seals the account to it (XChaCha20-Poly1305, chat's functions), so the play key isn't readable on the
+way.
 
-The app needs these addresses on the server: accounts and the website go out before a Wii release that uses them.
+The game writes `bo-player.bin` itself (`player.cpp`, `saveProfile`), so the next start is signed in too. From USB it
+can't: the USB reader drops the game's writes. The box then says that the sign-in lasts until a restart; signing in with
+the app keeps it.
+
+mm, accounts and the website go out before a Wii release that uses them.
 
 ## The connection badge
 

@@ -88,8 +88,6 @@ pub struct AppState {
     pub discord: Arc<discord_link::DiscordHub>,
     /// The launchers' searches of several games (`/v1/me/search`, docs/design/every-game.md).
     pub search: Arc<search::SearchBook>,
-    /// The Wiis waiting for their sign-in code to be entered (`/v1/auth/wii/`).
-    pub wii: Arc<wii_signin::WiiBook>,
 }
 
 impl AppState {
@@ -113,7 +111,6 @@ impl AppState {
             twitch: Arc::new(twitch::TwitchHub::default()),
             discord: Arc::new(discord_link::DiscordHub::default()),
             search: Arc::new(search::SearchBook::default()),
-            wii: Arc::new(wii_signin::WiiBook::default()),
             cfg: Arc::new(cfg),
         })
     }

@@ -109,6 +109,28 @@ impl OnlineClient {
         (engine, engine_version): (&str, &str),
         game: &str,
     ) -> anyhow::Result<(Self, Value)> {
+        let mut client = Self::dial(server)?;
+        let hello = Hello {
+            kind: HELLO.into(),
+            user: HelloUser { uid: creds.uid.clone(), play_key: creds.play_key.clone() },
+            app_version: app_version.into(),
+            platform: platform.into(),
+            engine: engine.into(),
+            engine_version: engine_version.into(),
+            netcode: Some(common::client_engine::NETCODE),
+            chat_key: chat_key.into(),
+            game_alive,
+            pair_room: false,
+            game: if game.is_empty() { crate::default_game() } else { game.into() },
+        };
+        client.send_json(&serde_json::to_value(&hello)?);
+        let resp = client.wait_for(Duration::from_secs(5), |m| m["type"] == "hello-resp")?;
+        Ok((client, resp))
+    }
+
+    /// A connection that has said nothing yet: a Wii's sign-in screen (`common::wii_signin`), or what [`Self::connect`]
+    /// says `hello` on.
+    pub fn dial(server: SocketAddr) -> anyhow::Result<Self> {
         let sock = EnetSocket::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)))?;
         let local_port = sock.local_addr()?.port();
         let mut host =
@@ -126,23 +148,7 @@ impl OnlineClient {
             }
         }
         anyhow::ensure!(connected, "could not connect to mm at {server}");
-        let mut client = OnlineClient { host, mm, local_port, connected: true };
-        let hello = Hello {
-            kind: HELLO.into(),
-            user: HelloUser { uid: creds.uid.clone(), play_key: creds.play_key.clone() },
-            app_version: app_version.into(),
-            platform: platform.into(),
-            engine: engine.into(),
-            engine_version: engine_version.into(),
-            netcode: Some(common::client_engine::NETCODE),
-            chat_key: chat_key.into(),
-            game_alive,
-            pair_room: false,
-            game: if game.is_empty() { crate::default_game() } else { game.into() },
-        };
-        client.send_json(&serde_json::to_value(&hello)?);
-        let resp = client.wait_for(Duration::from_secs(5), |m| m["type"] == "hello-resp")?;
-        Ok((client, resp))
+        Ok(OnlineClient { host, mm, local_port, connected: true })
     }
 
     pub fn is_connected(&self) -> bool {

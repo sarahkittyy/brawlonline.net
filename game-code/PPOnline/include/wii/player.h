@@ -19,15 +19,19 @@ struct PlayerProfile {
         for(;i<size;++i) if(s[i]) return false;
         return true;
     }
-    bool valid() const {
-        if(magic[0]!='B'||magic[1]!='W'||magic[2]!='A'||magic[3]!='1') return false;
+    unsigned crc32() const {
         const auto* bytes=(const unsigned char*)this;
         unsigned crc=~0u;
         for(unsigned i=0;i<sizeof(*this)-4;++i) {
             crc^=bytes[i];
             for(unsigned j=0;j<8;++j) crc=(crc>>1)^((crc&1)?0xedb88320u:0);
         }
-        crc=~crc;
+        return ~crc;
+    }
+    void sign() { const unsigned crc=crc32(); for(unsigned i=0;i<4;++i) checksum[i]=(unsigned char)(crc>>(24-8*i)); }
+    bool valid() const {
+        if(magic[0]!='B'||magic[1]!='W'||magic[2]!='A'||magic[3]!='1') return false;
+        const unsigned crc=crc32();
         for(unsigned i=0;i<4;++i) if(checksum[i]!=((crc>>(24-8*i))&255)) return false;
         if(!field(uid,sizeof uid)||!field(key,sizeof key)||!field(code,sizeof code)||
            !field(name,sizeof name,false)||!field(game,sizeof game)) return false;

@@ -44,5 +44,11 @@ const char* receive(unsigned& n);             // the next message of this connec
 void release();
 // Every game frame: the proof that the game runs. `alive`: this mm takes game-alive messages.
 void beat(bool alive,bool ranked);
+// The same for the chat block's sign-in screen (chat_ui.cpp), which has the connection to itself: a Wii with no account
+// says no hello.
+struct Calls {
+    bool (*open)(); void (*close)(); Link64 (*state)();
+    bool (*send)(const char*,unsigned); const char* (*receive)(unsigned&); void (*release)();
+};
 }
 }

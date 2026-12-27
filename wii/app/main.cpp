@@ -145,7 +145,6 @@ static bool apply(unsigned n,const Byte* key,unsigned floor=Build) {
     return true;
 }
 static bool usbAsSd=false;
-static unsigned bootRequest=0;   // the game asked for the sign-in screen (signin_boot.h)
 #include "sources.h"
 #include "usb_apps.h"
 #include "game.h"
@@ -156,7 +155,6 @@ static const char* menuIssue;
 #include "entropy.h"
 #include "direct.h"
 #include "signin.h"
-#include "signin_boot.h"
 #include <sys/statvfs.h>
 static const char *spaceIssue(unsigned bytes,unsigned files) {
     struct statvfs v{};
@@ -491,7 +489,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
         ui::nav.visible=false;
     };
     finish();
-    // Sign-in on this Wii (signin.h): from the home screen, Options > Account, or the game's request (signin_boot.h).
+    // Sign-in on this Wii (signin.h): from the home screen or Options > Account.
     auto signInNow=[&](signin::Screen how) {
         ui::nav.visible=false;
         if(signin::run(how)) {
@@ -501,10 +499,6 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
         }
         finish();
     };
-    // (Even before Project+ is verified: the screen then says what to check, as the player asked for it.)
-    if(first && bootRequest && canReport && !signin::linked && !ui::restart)
-        signInNow(bootRequest==signinboot::Phone?signin::Code:bootRequest==signinboot::OnWii?signin::Keyboard:signin::Choose);
-    bootRequest=0;
     bool confirmUsb=false;
     auto preview=chosen;
     auto showSources=[&](const char *hint) {
@@ -757,7 +751,6 @@ int main(int argc,char **argv) {
     // callbacks right after that install on v48 and v50 (__wpad_eventCB, Seimy's photos). Until then only a GameCube
     // controller can skip the opening.
     PAD_Init();
-    bootRequest=signinboot::take();   // before anything can use that memory
     opening::play(mode,fb);
     bool mounted=fatInitDefault();
     {
@@ -783,15 +776,6 @@ int main(int argc,char **argv) {
     }
     bool sd=mounted && chdir(root)==0;
     if(sd) {
-#if defined(START_TEST)
-        // Lab build: "signin.test" (p: the code, w: the keyboard, any) stands in for the game's request.
-        if(FILE* t=fopen("signin.test","rb")) {
-            int c=fgetc(t);
-            fclose(t);
-            remove("signin.test");
-            bootRequest=c=='p'?signinboot::Phone:c=='w'?signinboot::OnWii:signinboot::Choose;
-        }
-#endif
         // Older releases only replaced boot.dol. Repair their Homebrew listing
         // on first launch without waiting for another download.
         Byte installed[4];

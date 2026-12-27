@@ -43,6 +43,33 @@ bool readProfile() {
     if(!ok) profile.clear();
     return ok;
 }
+// The profile as the app writes it (wii/app/signin.h save), with the game's own file functions, so that the next start is
+// signed in too. False: nothing was kept, and this sign-in lasts until the game closes. A game on USB is never
+// written: its driver (usb_gct.h) reports writes as done and drops them, so only the SD driver's own table will do.
+bool saveProfile() {
+    const unsigned* driver=(const unsigned*)0x8041f3b8;
+    if(driver[5]!=0x803ee5d8 || driver[6]!=0x803ee610) return false;
+    alignas(32) static unsigned char data[448];
+    const char* const parts[2]={(const char*)0x80406920,"pf/plugins/bo-player.bin"};   // the file patch codes' folder: "/Project+/"
+    char path[64];
+    unsigned n=0;
+    for(const char* c:parts) while(*c && n+1<sizeof path) path[n++]=*c++;
+    path[n]=0;
+    typedef void (*Mutex)(void*);
+    void* const files=(void*)0x80494910;      // gfFileIO's
+    ((Mutex)0x801debb4)(files);
+    void* f=((void*(*)(const char*,const char*))0x803ebeb8)(path,"w");
+    bool ok=false;
+    if(f) {
+        memcpy(data,&profile,sizeof profile);
+        ok=((unsigned(*)(const void*,unsigned,unsigned,void*))0x803ebf98)(data,1,sizeof profile,f)==sizeof profile;
+        ok=!((int(*)(void*))0x803ebe8c)(f) && ok;
+        ((PlayerProfile*)data)->clear();
+    }
+    ((Mutex)0x801dec90)(files);
+    localLog("profile %s\n",ok?"saved":"not saved");
+    return ok;
+}
 }
 Transport* startPlayerUdp(char* endpoint);
 void playerTick(unsigned ms) {
@@ -59,6 +86,15 @@ void playerTick(unsigned ms) {
             menu.loginNotice="Not signed in. Press A to sign in.";
             return;
         }
+        player={profile.uid,profile.key,profile.code,profile.name,WII_VERSION,"0.1.0-wii",profile.game};
+    }
+    // Signed in on the game's own screen (chat_ui.cpp): goes on as if the profile had been there from the start.
+    if(!player.uid && menu.signedOut && chat::signinTake(profile)) {
+        chat::signinSaved(saveProfile());
+        stopUdp();                            // the log's thread (startOfflineLog): the socket needs its place
+        menu.signedOut=false;
+        menu.loginNotice=nullptr;
+        liveAuth=0;
         player={profile.uid,profile.key,profile.code,profile.name,WII_VERSION,"0.1.0-wii",profile.game};
     }
     if(!player.uid) return;

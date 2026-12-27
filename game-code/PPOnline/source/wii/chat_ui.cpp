@@ -3,10 +3,11 @@
 // a picture 480 lines high. Nothing here is part of the game's state.
 #ifdef WII_PLAYER
 #include "wii/chat_ui.h"
-#include "wii/signin_boot.h"
+#include "wii/chat_api.h"
+#include "wii/chat_jobs.h"
+#define WII_QR_VERSIONS 3                     // 29 x 29: the sign-in link
+#include "wii/qr.h"
 #include <memory.h>
-#include <IPC/ipcclt.h>
-#include <OS/OSCache.h>
 // match_hud.cpp: the text writer, the 640x480 space and flat quads.
 namespace MatchHud { unsigned char* chatBegin(); float chatAspect(); void chatFlat(); void chatQuad(float,float,float,float,unsigned long); }
 namespace Online { bool inScene(const char* name); }   // chat_module.cpp: the host's
@@ -348,84 +349,160 @@ void submit(unsigned ms) {
     inputN=0; input[0]=0;
 }
 }
-// ---- The sign-in screen (Api version 3): a Wii with no account pressed A on an online mode (netmenu.cpp
-// lockedOnlineButtons). The app's three ways (wii/app/signin.h): on this Wii or with a code start Brawl Online for
-// Wii on that sign-in screen, through the Wii Menu channel 00010001-BOWI with the request in MEM2 (wii/signin_boot.h);
-// from a PC is the launcher's Wii SD card. Up only on the main menu; everything of it is in this block.
+// ---- The sign-in screen: a Wii with no account pressed A on an online mode (netmenu.cpp lockedOnlineButtons). It shows a
+// QR code and 6 digits for brawlonline.net/wii/signin; once somebody logs in there, mm sends the account, sealed to a key
+// made here (server: mm::wii_signin). The game has no HTTPS, so this is the connection it plays with, before any hello.
+// Up only on the main menu.
 namespace {
-enum SignStep : unsigned char { SignClosed,SignChoosing,SignPc,SignStarting,SignNoChannel };
+enum SignStep : unsigned char { SignClosed,SignConnecting,SignKeying,SignWaiting,SignCode,SignOpening,SignTaken,SignDone,SignFailed };
 SignStep signStep;
-unsigned signRow,signFrames,signHeld[4];
-enum : unsigned { SignHere,SignCode,SignFromPc,SignRows };
-signed char signStick;
-// ES: the channel's ticket view, then the launch, which does not come back when it works.
-bool startLauncher(unsigned choice) {
-    alignas(32) static char es[32]="/dev/es";
-    alignas(32) static unsigned long long title;
-    alignas(32) static unsigned count;
-    alignas(32) static unsigned char views[4][0xd8];
-    alignas(32) static IPCIOVector vec[3];
-    const int fd=IOS_Open(es,IPC_OPEN_NONE);
-    if(fd<0) return false;
-    title=0x00010001424f5749ull;              // BOWI, console/channel_install.h
-    count=0;
-    vec[0]={&title,8}; vec[1]={&count,4};
-    bool ok=IOS_Ioctlv(fd,0x12,1,1,vec)>=0 && count>=1 && count<=4;   // ES_GetNumTicketViews
-    if(ok) { vec[0]={&title,8}; vec[1]={&count,4}; vec[2]={views,0xd8*count}; ok=IOS_Ioctlv(fd,0x13,2,1,vec)>=0; }   // ES_GetTicketViews
-    if(ok) {
-        // Through the cache, then flushed: the game's own mapping of MEM2 is the cached one.
-        unsigned* r=(unsigned*)(signinboot::Address-0x40000000);
-        const unsigned kept[4]={r[0],r[1],r[2],r[3]};
-        r[0]=signinboot::Magic; r[1]=choice; r[2]=signinboot::checkOf(choice); r[3]=0;
-        DCFlushRange(r,32);
-        vec[0]={&title,8}; vec[1]={views[0],0xd8};
-        IOS_Ioctlv(fd,0x08,2,0,vec);          // ES_LaunchTitle
-        for(int i=0;i<4;++i) r[i]=kept[i];    // it did not start: the game's memory as it was
-        DCFlushRange(r,32);
+const mmlink::Calls* signLink;
+unsigned signSince,signHeld[4];
+bool signAsked,signReady,signKept,signRetried,signLetGo;   // signAsked: this connection was asked for; signReady: a profile for signinTake;
+                                              // signLetGo: closed, and the button that did it is still held
+char signDigits[7],signError[96];
+byte signSecret[32],signOwn[32];
+PlayerProfile signProfile;
+Qr signQr;
+void signGo(SignStep s) { signStep=s; signSince=clock_; }
+void signFail(const char* why) { copyText(signError,sizeof signError,why); signLink->close(); signGo(SignFailed); }
+void signConnect() { signAsked=false; if(wake()) signGo(SignConnecting); else signFail("Low memory. Restart your Wii."); }
+void signClose() { signLink->close(); chatcrypto::wipe(signSecret,sizeof signSecret); signStep=SignClosed; signLetGo=true; }
+// The account's four lines as the app would have saved them. The game key only has to name Project+ (server games.rs): the
+// app's, over the card's files, is not to be had here.
+bool signRead(chatcrypto::Opened& o) {
+    signProfile.clear();
+    char* const field[]={signProfile.uid,signProfile.key,signProfile.code,signProfile.name};
+    const unsigned cap[]={sizeof signProfile.uid,sizeof signProfile.key,sizeof signProfile.code,sizeof signProfile.name};
+    unsigned at=0,k=0;
+    for(unsigned i=0;i<o.n;++i) {
+        if(o.text[i]=='\n') { if(++at==4) return false; k=0; }
+        else { if(k+1>=cap[at]) return false; field[at][k++]=o.text[i]; }
     }
-    IOS_Close(fd);
-    return false;
+    if(at!=3) return false;
+    for(unsigned i=0;i<4;++i) signProfile.magic[i]="BWA1"[i];
+    for(unsigned i=0;i<41;++i) signProfile.game[i]=i<9?"Project+:"[i]:'0';
+    signProfile.sign();
+    return signProfile.valid();
+}
+void signAnswer(const char* text,unsigned n) {
+    Json o;
+    if(!parseJson(text,n,o) || !o.object()) return;
+    if(o.at("type").is("wii-signin-code")) {
+        char why[96];
+        o.at("error").text(why,sizeof why);
+        if(why[0]) { signFail(why); return; }
+        char link[]="https://brawlonline.net/wii/signin/#000000";
+        bool digits=o.at("code").text(signDigits,sizeof signDigits)==6;
+        for(unsigned i=0;i<6;++i) { digits=digits && signDigits[i]>='0' && signDigits[i]<='9'; link[sizeof link-7+i]=signDigits[i]; }
+        if(!digits || !qrEncode(link,signQr)) { signFail("Brawl Online did not return a code."); return; }
+        signGo(SignCode);
+    } else if(o.at("type").is("wii-signin-account") && signStep==SignCode) {
+        Job* j=idleJob();
+        static char hex[2*chatcrypto::MaxBox+1];
+        char kx[65];
+        const unsigned h=o.at("box").text(hex,sizeof hex);
+        if(!j || o.at("kx").text(kx,sizeof kx)!=64 || !chatcrypto::fromHex(j->kx,kx,64) || !h || (h&1) || !chatcrypto::fromHex(j->box[0],hex,h)) {
+            signFail("Brawl Online did not return a profile."); return;
+        }
+        j->kind=Kind::SignOpen; j->boxN[0]=h/2;
+        for(unsigned i=0;i<32;++i) { j->secret[i]=signSecret[i]; j->own[i]=signOwn[i]; }
+        chatcrypto::wipe(signSecret,sizeof signSecret);
+        submitJob();
+        signGo(SignOpening);
+    }
+}
+// Every frame while it is up: the connection and the worker's answers.
+void signTick(unsigned ms) {
+    const Link64 link=signLink->state();
+    if(signStep==SignKeying || signStep==SignOpening) {
+        if(!jobDone()) return;
+        Job& j=*idleJob();
+        if(signStep==SignKeying) {
+            for(unsigned i=0;i<32;++i) { signSecret[i]=j.secret[i]; signOwn[i]=j.own[i]; }
+            chatcrypto::wipe(j.secret,32);
+            char kx[65],text[128];
+            chatcrypto::toHex(kx,signOwn,32);
+            JsonOut o(text,sizeof text);
+            o.open('{').key("type").text("wii-signin").key("kx").text(kx).close('}');
+            if(!o.ok() || !signLink->send(text,o.n)) signFail("Can't reach the server.");
+            else signGo(SignWaiting);
+        } else {
+            const bool ok=j.ok && signRead(j.plain);
+            chatcrypto::wipe(&j.plain,sizeof j.plain);
+            if(!ok) { signProfile.clear(); signFail("Brawl Online did not return a profile."); }
+            else { signLink->close(); signReady=true; signGo(SignTaken); }
+        }
+        return;
+    }
+    if(signStep==SignConnecting) {
+        // The last connection may still be closing: open() says no until it has.
+        // The time counts from here: the block may have been loaded for this very press, with no clock yet.
+        if(!signAsked) { signAsked=signLink->open(); signSince=ms; }
+        else if(link==Link64::Up) {
+            if(Job* j=idleJob()) { j->kind=Kind::SignKey; submitJob(); signGo(SignKeying); }
+        } else if(link!=Link64::Opening || ms-signSince>12000) signFail("Can't reach the server.");
+        return;
+    }
+    if(signStep!=SignWaiting && signStep!=SignCode) return;
+    unsigned n;
+    if(const char* m=signLink->receive(n)) { signAnswer(m,n); signLink->release(); return; }
+    if(link==Link64::Lost || link==Link64::Closed) {
+        // The server started again under a shown code: the next one by itself, once.
+        if(signStep==SignCode && !signRetried) { signRetried=true; signConnect(); }
+        else signFail("Lost the connection to the server.");
+    } else if(signStep==SignWaiting && ms-signSince>10000) signFail("Can't reach the server.");
 }
 // The panel, wide enough for its longest line; a longer one is drawn smaller, never over the edge.
-constexpr float SignX0=84,SignX1=556,SignPad=16;
+constexpr float SignX0=84,SignX1=556,SignY0=104,SignY1=376,SignPad=16;
 float fitted(const char* s,unsigned n,float size,float room) { const float w=width(s,n,size); return w>room?size*room/w:size; }
-void centred(const char* s,float y,float size,unsigned rgba) {
+void centred(const char* s,float y,float size,unsigned rgba,float x0=SignX0+SignPad,float x1=SignX1-SignPad) {
     const unsigned n=length(s);
-    size=fitted(s,n,size,SignX1-SignX0-2*SignPad);
-    print(s,n,320-width(s,n,size)*0.5f,y,size,rgba);
+    size=fitted(s,n,size,x1-x0);
+    print(s,n,(x0+x1-width(s,n,size))*0.5f,y,size,rgba);
 }
 }
-void signin() { signStep=SignChoosing; signRow=0; signFrames=0; for(unsigned& h:signHeld) h=~0u; signStick=0; }
+void signin(const mmlink::Calls* link) {
+    if(signStep!=SignClosed || signReady) return;
+    signLink=link; signRetried=false;
+    for(unsigned& h:signHeld) h=~0u;          // the A that opened it
+    signConnect();
+}
 bool signinOpen() { return signStep!=SignClosed; }
+bool signinTake(PlayerProfile& p) {
+    if(!signReady) return false;
+    p=signProfile; signReady=false;
+    return true;
+}
+void signinSaved(bool onCard) { signKept=onCard; if(signStep==SignTaken) signGo(SignDone); }
 // While it is up, no button or stick of any controller reaches the game (as online_menu.cpp freezePads).
-bool signinPads() {
-    if(signStep==SignClosed) return false;
-    if(!Online::inScene("muMenuMain")) { signStep=SignClosed; return false; }
+bool signinPads(unsigned ms) {
+    if(signStep==SignClosed && !signLetGo) return false;
+    if(!Online::inScene("muMenuMain")) { if(signStep!=SignClosed) signClose(); return signLetGo=false; }
     const unsigned system=*(unsigned*)0x805a0040;
     if(!ptr(system)) return true;
     unsigned pressed=0;
-    signed char stick=0;
     for(int port=0;port<4;++port) {
         const unsigned* f=(const unsigned*)(system+0x244+0x40*port);
         pressed|=f[0]&~signHeld[port];
         signHeld[port]=f[0];
-        const signed char y=*(const signed char*)(system+0x244+0x40*port+0x31);
-        if(y>=48) stick=1; else if(y<=-48) stick=-1;
+        stir(f[0]^f[1]<<3,*(const unsigned*)(system+0x244+0x40*port+0x30));
     }
     for(unsigned at=0x244;at<0x944;at+=0x40) { unsigned* g=(unsigned*)(system+at); for(int i=0;i<6;++i) g[i]=0; g[12]=0; }
-    const bool tilted=stick && stick!=signStick;
-    signStick=stick;
-    if(++signFrames<4) return true;           // (the A that opened it)
-    enum : unsigned { A=0x100,B=0x200,Start=0x1000,Up=8,Down=4 };
-    if(signStep==SignStarting) {
-        if(signFrames>=8 && !startLauncher(signRow==SignCode?signinboot::Phone:signinboot::OnWii)) signStep=SignNoChannel;
+    enum : unsigned { A=0x100,B=0x200,Start=0x1000 };
+    // Closed: the game would take the button for a new press, and B would leave the ONLINE page as well.
+    if(signStep==SignClosed) {
+        signLetGo=(signHeld[0]|signHeld[1]|signHeld[2]|signHeld[3])&(A|B|Start);
         return true;
     }
-    if(pressed&B) { signStep=signStep==SignChoosing?SignClosed:SignChoosing; return true; }
-    if(signStep!=SignChoosing) { if(pressed&(A|Start)) signStep=SignChoosing; return true; }
-    if((pressed&Up) || (tilted && stick>0)) signRow=(signRow+SignRows-1)%SignRows;
-    if((pressed&Down) || (tilted && stick<0)) signRow=(signRow+1)%SignRows;
-    if(pressed&(A|Start)) { if(signRow==SignFromPc) signStep=SignPc; else { signStep=SignStarting; signFrames=4; } }
+    // Not while the worker has a job: its answer would be taken for the next one's.
+    const bool busy=signStep==SignKeying || signStep==SignOpening || signStep==SignTaken;
+    if(!busy && (pressed&B)) { signClose(); return true; }
+    if(pressed&(A|Start)) {
+        if(signStep==SignDone) { signClose(); return true; }
+        if(signStep==SignFailed) { signRetried=false; signConnect(); return true; }
+    }
+    signTick(ms);
     return true;
 }
 bool signinDraw() {
@@ -433,40 +510,48 @@ bool signinDraw() {
     cw=MatchHud::chatBegin(); ax=MatchHud::chatAspect(); ox=320; alpha=1;
     flat();
     MatchHud::chatQuad(-8,-8,648,488,0x000000a0);
-    const float x0=SignX0,x1=SignX1,y0=112,y1=368;
+    const float x0=SignX0,x1=SignX1,y0=SignY0,y1=SignY1;
     quad(x0-3,y0-3,x1+3,y1+3,0xe6e6e6ff);
     quad(x0,y0,x1,y1,0x1a1d22f8);
     quad(x0,y0,x1,y0+40,0x16584eff);          // the launcher's colour
-    centred("Sign in to Brawl Online",y0+3,19,White);
-    if(signStep==SignChoosing) {
-        centred("Online play needs your Brawl Online account.",y0+50,12,Grey);
-        static const char* const title[SignRows]={"On this Wii","With a code","From a PC"};
-        static const char* const hint[SignRows]={"Wii Remote, controller or USB keyboard",
-                                          "Scan or enter it on your phone or PC",
-                                          "In the launcher: Skins, then Wii SD card"};
-        for(unsigned i=0;i<SignRows;++i) {
-            const float y=y0+74+float(i)*48;
-            const bool on=signRow==i;
-            flat();
-            quad(x0+SignPad,y,x1-SignPad,y+42,on?0x2aa38cff:0x2c2f38ff);
-            const float tx=x0+SignPad+12,room=x1-SignPad-12-tx;
-            const unsigned tn=length(title[i]),hn=length(hint[i]);
-            print(title[i],tn,tx,y,fitted(title[i],tn,15,room),White);
-            print(hint[i],hn,tx,y+20,fitted(hint[i],hn,11,room),on?0xeef7f5ff:Grey);
+    const char* keys="B  Back";
+    if(signStep==SignCode) {
+        // On white with the 4 blank modules around it that a phone needs.
+        constexpr float each=5;
+        const float side=each*float(signQr.size+8),qx=x0+SignPad,qy=y0+52;
+        quad(qx,qy,qx+side,qy+side,0xffffffff);
+        for(int y=0;y<signQr.size;++y) for(int x=0;x<signQr.size;) {
+            int to=x;
+            while(to<signQr.size && signQr.dark[y][to]) ++to;
+            if(to>x) quad(qx+each*float(x+4),qy+each*float(y+4),qx+each*float(to+4),qy+each*float(y+5),0x000000ff);
+            x=to+1;
         }
-        centred("A  Select        B  Back",y1-24,12,Grey);
-    } else if(signStep==SignPc) {
-        centred("Sign in to Brawl Online on PC first.",y0+92,14,White);
-        centred("In the launcher: Skins, then Wii SD card.",y0+122,13,Grey);
-        centred("B  Back",y1-24,12,Grey);
-    } else if(signStep==SignStarting) {
-        centred("Opening Brawl Online for Wii...",y0+104,15,White);
-        centred(signRow==SignCode?"Your code shows there.":"Its keyboard opens there.",y0+134,12,Grey);
+        const float tx=qx+side+SignPad,tx1=x1-SignPad;
+        char shown[8];
+        for(unsigned i=0;i<7;++i) shown[i]=i==3?' ':signDigits[i>3?i-1:i];
+        shown[7]=0;
+        centred("Scan this with your phone, or open",qy+8,13,Grey,tx,tx1);
+        centred("brawlonline.net/wii/signin",qy+32,16,White,tx,tx1);
+        centred("and enter:",qy+58,13,Grey,tx,tx1);
+        centred(shown,qy+82,46,White,tx,tx1);
+        centred("This Wii then signs in by itself.",qy+150,12,Grey,tx,tx1);
+    } else if(signStep==SignDone) {
+        centred("Signed in",y0+80,24,White);
+        char who[80];
+        Line(who,sizeof who).add(signProfile.name).add("   ").add(signProfile.code);
+        centred(who,y0+116,15,White);
+        centred(signKept?"This Wii now plays online with your account.":"Not saved on the card: sign in again after a restart.",y0+150,13,Grey);
+        keys="A  Continue";
+    } else if(signStep==SignFailed) {
+        centred(signError,y0+108,15,White);
+        keys="A  Try again        B  Back";
     } else {
-        centred("Open Brawl Online for Wii from the Wii Menu",y0+92,13,White);
-        centred("or the Homebrew Channel, then choose Sign in.",y0+116,13,White);
-        centred("B  Back",y1-24,12,Grey);
+        const bool in=signStep==SignOpening || signStep==SignTaken;
+        centred(in?"Signing in...":"Getting a code...",y0+108,15,White);
+        if(in) keys="";
     }
+    centred("Sign in to Brawl Online",y0+3,19,White);
+    centred(keys,y1-26,12,Grey);
     return true;
 }
 bool typing() { return keys_; }
@@ -475,7 +560,7 @@ void disable(bool o) { off=o; if(o) keys_=false; }
 void fold(bool on) { folded=on; }
 void pads(unsigned ms,bool busy) {
     clock_=ms;
-    if(signinPads()) return;
+    if(signinPads(ms)) return;
     const bool shownNow=!off && active();
     quick::onCss(onCss_ && !keys_ && !busy);
     quick::shown(shownNow,ms);

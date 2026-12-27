@@ -25,6 +25,13 @@ void* worker(void*) {
         if(__atomic_load_n(&state,__ATOMIC_ACQUIRE)==Ready) {
             const unsigned noise[4]={timeBase(),__atomic_load_n(&stirred[0],__ATOMIC_RELAXED),__atomic_load_n(&stirred[1],__ATOMIC_RELAXED),job.epoch};
             pool.add(noise,sizeof noise);
+            // No account yet, so no secret in the pool: a hundred wake-ups, each at a time that the interrupts, the
+            // caches and the game's own load decide to a few 16 ns.
+            if(job.kind==Kind::SignKey) for(unsigned i=0;i<100;++i) {
+                OSSleepTicks(Tick/2);
+                const unsigned t[2]={timeBase(),__atomic_load_n(&stirred[i&1],__ATOMIC_RELAXED)};
+                pool.add(t,sizeof t);
+            }
             run(job,pool);
             __atomic_store_n(&state,unsigned(Done),__ATOMIC_RELEASE);
         }
@@ -56,9 +63,20 @@ void stir(unsigned a,unsigned b) {
 }
 bool kept() { return fromFile; }
 void workspace(byte* buffers) { block=buffers; memory(buffers); }
+bool wake() {
+    if(running) return true;
+    if(!block || !OSCreateThread(&thread,worker,nullptr,block+MemoryBytes+StackBytes,StackBytes,Priority,0)) return false;
+    // The console's clock and what the game's start left in memory, before the worker has the pool.
+    const unsigned t=timeBase();
+    pool.add(&t,4); pool.add((const void*)0x80000000,0x3400); pool.add((const void*)0x805a0000,0x1000);
+    running=true;
+    OSResumeThread(&thread);
+    return true;
+}
 void start(const char* uid,const char* secret) {
-    if(!uid || !secret || !block) return;
-    if(!running) {
+    static bool seeded;
+    if(!uid || !secret || !block || (running && !idleJob())) return;
+    if(!seeded) {
         // The seed is secret and from a good source, the time is new at every start: what BLAKE2b makes of them
         // nobody can tell without the file.
         fromFile=readKey();
@@ -66,9 +84,8 @@ void start(const char* uid,const char* secret) {
         pool.add(&t,4); pool.add(secret,length(secret)); pool.add(uid,length(uid)); pool.add((const void*)0x80000000,0x40);
         if(fromFile) { pool.add(key.seed,32); pool.add(key.fresh,32); }
         else pool.take(key.seed,32);
-        if(!OSCreateThread(&thread,worker,nullptr,block+MemoryBytes+StackBytes,StackBytes,Priority,0)) return;
-        running=true;
-        OSResumeThread(&thread);
+        seeded=true;
+        if(!wake()) return;
     }
     begin(uid,key.seed);
 }

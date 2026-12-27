@@ -1,6 +1,8 @@
 #pragma once
 #include "wii/chat_ui.h"
 #include "wii/chat_store.h"
+#include "wii/mmlink.h"
+#include "wii/player.h"
 // The border between the plugin and its chat block (PPOnlineChat, loaded by wii/block.h). The plugin includes
 // this file and calls chat by the same names as before, in namespace wii::chat and wii::quick: each call goes to
 // the block, or does nothing and answers "no chat" while the block is not there.
@@ -11,7 +13,7 @@ struct Host {                                 // what the block uses of the plug
     bool (*inScene)(const char*);
 };
 struct Api {
-    enum : unsigned { Version=3,Extra=38912 };   // Extra: chat's buffers and its worker's stack (chat_thread.cpp)
+    enum : unsigned { Version=4,Extra=38912 };   // Extra: chat's buffers and its worker's stack (chat_thread.cpp)
     unsigned version;
     void (*start)(const char*,const char*); bool (*kept)();
     const char* (*chatKey)(); bool (*receive)(const Json&,unsigned); const char* (*next)(unsigned&); void (*sent)(); void (*lost)();
@@ -23,8 +25,9 @@ struct Api {
     void (*where)(bool,bool); void (*pads)(unsigned,bool); void (*draw)(); void (*disable)(bool); void (*fold)(bool); bool (*typing)();
     bool (*setMessages)(const char*,unsigned);
     void (*demo)(unsigned);                   // null but in test builds
-    // 3: the sign-in screen for a Wii with no account (signin in chat_ui.cpp), opened from the ONLINE page (netmenu.cpp).
-    void (*signin)(); bool (*signinOpen)();
+    // The sign-in screen for a Wii with no account (signin in chat_ui.cpp), opened from the ONLINE page (netmenu.cpp).
+    // signinTake: once, when somebody signed in; the plugin keeps the profile and says whether the card has it now.
+    void (*signin)(const mmlink::Calls*); bool (*signinOpen)(); bool (*signinTake)(PlayerProfile&); void (*signinSaved)(bool);
 };
 #ifndef WII_CHAT_MODULE
 extern const Api* api;                        // null: no chat
@@ -34,6 +37,8 @@ bool load();
 extern unsigned loadError;                    // block.h Error
 bool start(const char* uid,const char* secret);   // load(), then the block's start (chat_store.h). Until it is true, then once per account
 bool signin();                                // load(), then the sign-in screen. False: no block (the caller buzzes as before)
+inline bool signinTake(PlayerProfile& p) { return api && api->signinTake(p); }
+inline void signinSaved(bool onCard) { if(api) api->signinSaved(onCard); }
 inline bool kept() { return api && api->kept(); }
 inline const char* chatKey() { return api?api->chatKey():nullptr; }
 inline bool receive(const Json& root,unsigned ms) { return api && api->receive(root,ms); }

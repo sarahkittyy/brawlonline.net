@@ -30,6 +30,17 @@ void run(Job& j,Random& random) {
         }
         wipe(j.pair,sizeof j.pair);
         break;
+    case Kind::SignKey:
+        random.take(j.secret,32);
+        groupPublic(j.own,j.secret);
+        break;
+    case Kind::SignOpen: {
+        static const char group[]="wii-signin",nobody[]="00000000-0000-0000-0000-000000000000";
+        byte key[32];
+        j.ok=pairKey(key,j.secret,j.own,j.kx,group) && open(j.plain,key,group,nobody,nobody,j.box[0],j.boxN[0])==Open::Ok;
+        wipe(key,sizeof key); wipe(j.secret,32);
+        break;
+    }
     case Kind::None: break;
     }
 }
