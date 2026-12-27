@@ -76,6 +76,13 @@ again changes only the files that differ, so switching between the four takes a 
 settings of Project+'s launcher that are on the card stay (`KEPT` in `card.rs`), and so does everything that isn't
 Project+'s; its other files are put back to the release's.
 
+## The first screen
+
+The game starts on the main menu (VERSUS, SOLO, PLAY ONLINE, ...). Project+'s own boot goes to the Versus character
+select, the PC's to the ONLINE page, which the launcher's Play is for. A Wii takes the PC's way past the title
+(`boot_menu.cpp`) and leaves out its last step. The network, the sign-in and chat begin on any page of the main menu, so
+they are under way before PLAY ONLINE is picked.
+
 ## The console's network in the game
 
 The app closes the network and reloads IOS before it starts the game, so the game begins without one. Brawl starts it

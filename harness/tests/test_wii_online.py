@@ -125,6 +125,28 @@ class WiiGame(T.Game):
     def session(self) -> dict[str, Any]:
         return ppom.read_session(self.c, self.block())
 
+    def to_main_menu(self) -> None:
+        """A console boots to the main menu's top page with VERSUS highlighted, not to the ONLINE page (boot_menu.cpp)."""
+        self.c.wait_state("running", timeout=120)
+        self.steps("until muMenuMain 7200", "wait 60")
+        self.shot("00-boot-main-menu")
+        assert self.debug_scratch()[T.SCR_BOOT] & 0xFF0009 == 1, hex(self.debug_scratch()[T.SCR_BOOT])
+
+    def to_online_page(self) -> None:
+        self.steps("tap DDOWN 4", "wait 40")
+        self.shot("01-main-play-online")
+        self.steps("tap A", "wait 90")
+        self.shot("02-online-page")
+
+    def to_versus(self) -> None:
+        """From the main menu: VERSUS, its first button, the offline character select; and back."""
+        self.steps("tap A", "wait 60")
+        self.shot("01-versus-page")
+        self.steps("tap A", "until scSelctCharacter 900", "wait 90")
+        self.shot("02-versus-css")
+        self.steps("hold B 60", "until muMenuMain 900", "wait 60", "tap B", "wait 60")
+        self.shot("03-main-menu-again")
+
     def open_keypad(self) -> None:
         try:
             super().open_keypad()
@@ -455,3 +477,19 @@ def test_wii_signs_in_inside_the_game(backend: OnlineBackend, dolphin: Callable[
     card = fat32.open_image(str(wii.inst.user_dir / "Wii" / "sd.raw"))
     assert card.read_file(PROFILE) == profile(user)
     assert not card.check()
+
+
+def test_wii_boots_to_the_main_menu(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                    gpu_backend: str) -> None:
+    """The first screen has VERSUS, SOLO and PLAY ONLINE; Versus works from it, and so does Direct afterwards."""
+    wii = boot_wii(dolphin, "wii", backend.create_user("Boo", "BOOT"), gpu_backend, "wii-boot")
+    try:
+        wii.to_main_menu()
+        wii.to_versus()
+        wii.to_online_page()
+        wii.to_css("direct")
+    except BaseException:
+        print("the console:", stopped(wii) or "no exception")
+        raise
+    assert wii.scene() == "scSelctCharacter"
+    assert not stopped(wii), stopped(wii)
