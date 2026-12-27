@@ -541,7 +541,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
             } else if(left!=right) {
                 auto &v=ui::sourceRow?preview.pack:preview.image;
                 v=sources::turn(v,right,ui::sourceRow!=0);
-                showSources("A saves both choices. B cancels.");
+                showSources("A to save, B to cancel.");
             } else if((w&WPAD_BUTTON_A)||(p&PAD_BUTTON_A)) {
                 if(!sources::save(preview)) showSources("Save failed. B to cancel.");
                 else {
