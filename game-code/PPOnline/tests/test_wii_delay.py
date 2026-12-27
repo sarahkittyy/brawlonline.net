@@ -26,12 +26,14 @@ int main() {
             assert(n>=d.frames(-2) && n<=9);                    // never less than the PC's Smooth
             assert(n==9 || n+fits>=way);                        // what is left over can be played again in time
             if(fits) assert(n<=d.frames(-2,fits-1));
+            if(!fits) assert(n==9 || n>=way+1);                 // too slow to play any again: a frame to spare
             for(int s:{-3,-1,0,1,5,9}) assert(d.frames(s,fits)==d.frames(s)); // a player's own choice stays
             assert(d.lead(-2,true,fits)+1==n && d.lead(-2,false,fits)==n);
         }
+        assert(d.frames(-2,D::Unmeasured)>=d.frames(-2,1) && d.frames(-2,D::Unmeasured)<=d.frames(-2,0));
     }
     for(int ping:{20,40,60,80,100,120,150}) { D d{}; d.controlMs=ping; d.measured=true;
-        std::printf("ping %3d: PC %u, Wii %u %u %u\n",ping,d.frames(-2),d.frames(-2,0),d.frames(-2,1),d.frames(-2,2)); }
+        std::printf("ping %3d: PC %u, Wii %u, measured %u %u %u\n",ping,d.frames(-2),d.frames(-2,D::Unmeasured),d.frames(-2,0),d.frames(-2,1),d.frames(-2,2)); }
 }
 """)
     exe = cpp.with_suffix(".exe")

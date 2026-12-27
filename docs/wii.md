@@ -39,15 +39,18 @@ A PC runs the game several times faster than the screen and saves its whole stat
 
 A player's own delay only smooths their own screen, so a Wii may use more than the PC it plays and costs that player
 nothing. Smooth (the default) on a console is the PC's Smooth, or more when the console can't play enough frames again
-within a refresh (`include/wii/delay.h`). `fits` is how many it can, from the last match (0 before the first):
+within a refresh (`include/wii/delay.h`). `fits` is how many it can, measured in the session's last match:
 
-| Ping | PC | Wii, fits 0 / 1 / 2 |
-| --- | --- | --- |
-| 20 ms | 1 | 1 / 1 / 1 |
-| 40-60 ms | 2 | 2 / 2 / 2 |
-| 80-100 ms | 3 | 3 / 3 / 3 |
-| 120 ms | 3 | 4 / 3 / 3 |
-| 150 ms | 4 | 5 / 4 / 4 |
+| Ping | PC | Wii, first match | Wii, fits 0 / 1 / 2 |
+| --- | --- | --- | --- |
+| 20 ms | 1 | 1 | 2 / 1 / 1 |
+| 40-60 ms | 2 | 2 | 3 / 2 / 2 |
+| 80-100 ms | 3 | 3 | 4 / 3 / 3 |
+| 120 ms | 3 | 4 | 5 / 3 / 3 |
+| 150 ms | 4 | 5 | 6 / 4 / 4 |
+
+A console that can't play even one frame again in time (fits 0) gets a frame to spare. Without it, each correction made
+the next frames late, which brought more corrections, and a match could stay in that.
 
 From pad read to picture, in Dolphin with its video output emulated: Project+ alone 62.4 ms (48.6 to 65.3, it drifts),
 with the lag codes 32.6 ms, always the same. Online at delay 1 about 49 ms, at delay 2 about 66 ms.
@@ -117,7 +120,7 @@ by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, musi
 - `game-code/PPOnline/tests/test_*.py`: the port's own, against the PC client's sources and GekkoNet. Those that load
   a DLL run on Windows with `toolchains/`, those with g++ in Linux or WSL.
 - `harness/tests/test_wii_online.py`: needs a Dolphin started with `PPR_PLAIN_WII=1` for the console's side: our own
-  hooks into Brawl off, and page protection on (`HLE.cpp`, `MMU.cpp`). `PPHARNESS_WII_WAITING=1` plays a console
+  hooks into Brawl off, and page protection on (`HLE.cpp`, `MMU.cpp`, `Jit_LoadStore.cpp`). `PPHARNESS_WII_WAITING=1` plays a console
   without rollback, `PPHARNESS_WII_BURN_MS` a slower one, `PPHARNESS_WII_LINK=bad_wifi` over a bad connection (netsim).
 - `python tools/wii/lag_codes.py`: the codes in the app, the tool and the website are the same.
 

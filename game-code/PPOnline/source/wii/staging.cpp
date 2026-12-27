@@ -691,7 +691,7 @@ extern "C" void boRestorePads() {
     ++restored;
     restoreSlots();
 }
-static unsigned replayFits; // InputDelay::affords, as this session's last match measured it; 0 before the first
+static unsigned replayFits=InputDelay::Unmeasured; // InputDelay::affords, as this session's last match measured it
 #ifdef WII_ROLLBACK
 #include "rb_match.inc"
 static bool rollbackHoldsResult(unsigned frame,unsigned stage,int a,int b,unsigned da,unsigned db) {
@@ -1706,7 +1706,7 @@ static bool meshPlay(Link::Pad* four) {
 }
 extern "C" { unsigned boMeshCounts[3]; }          // frames compared, mismatched, the first such (the bench reads them)
 static unsigned meshSum() { return rb::checksum(); }
-static unsigned meshLead(const InputDelay& d) { return d.frames(delaySetting,replayFits?1:0); } // 3-4 players: one frame ahead at most (depth())
+static unsigned meshLead(const InputDelay& d) { return d.frames(delaySetting,replayFits && replayFits<InputDelay::Unmeasured?1:replayFits); } // 3-4 players: one frame ahead at most (depth())
 static bool meshLoad(unsigned n) {
     resetMatchStats();
     drive.result.pending=false;
