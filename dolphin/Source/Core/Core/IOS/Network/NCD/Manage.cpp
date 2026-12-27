@@ -10,6 +10,7 @@
 #include "Common/Network.h"
 
 #include "Core/HW/Memmap.h"
+#include "Core/IOS/Network/IP/Top.h"
 #include "Core/IOS/Network/MACUtils.h"
 #include "Core/System.h"
 
@@ -110,8 +111,9 @@ std::optional<IPCReply> NetNCDManageDevice::IOCtlV(const IOCtlVRequest& request)
 
   case IOCTLV_NCD_GETLINKSTATUS:
     INFO_LOG_FMT(IOS_NET, "NET_NCD_MANAGE: IOCTLV_NCD_GETLINKSTATUS");
-    // Always connected
-    memory.Write_U32(Net::ConnectionSettings::LINK_WIRED, request.io_vectors.at(0).address + 4);
+    // Always connected (1: still coming up, only in the harness's stand-in for a real Wii)
+    memory.Write_U32(PlainWiiNetwork::IsLinkUp(true) ? Net::ConnectionSettings::LINK_WIRED : 1,
+                     request.io_vectors.at(0).address + 4);
     break;
 
   case IOCTLV_NCD_GETWIRELESSMACADDRESS:

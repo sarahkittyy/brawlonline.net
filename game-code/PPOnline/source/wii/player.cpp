@@ -10,6 +10,7 @@
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_memory_pool.h>
 #include <memory.h>
+#include <string.h>
 #ifdef WII_LOCAL   // the private test server on this PC (tools64/mko64l.py); never in a release
 #include <OS/OSError.h>
 #define localLog(...) OSReport("[BO-Local] " __VA_ARGS__)
@@ -47,11 +48,10 @@ bool readProfile() {
 // The profile as the app writes it (wii/app/signin.h save), with the game's own file functions, so that the next start is
 // signed in too. False: nothing was kept, and this sign-in lasts until the game closes. A game on USB is never
 // written: its driver (usb_gct.h) reports writes as done and drops them, so only the SD driver's own table will do.
-bool saveProfile() {
+bool writeCard(const char* name,const void* data,unsigned size) {
     const unsigned* driver=(const unsigned*)0x8041f3b8;
     if(driver[5]!=0x803ee5d8 || driver[6]!=0x803ee610) return false;
-    alignas(32) static unsigned char data[448];
-    const char* const parts[2]={(const char*)0x80406920,"pf/plugins/bo-player.bin"};   // the file patch codes' folder: "/Project+/"
+    const char* const parts[2]={(const char*)0x80406920,name};   // the file patch codes' folder: "/Project+/"
     char path[64];
     unsigned n=0;
     for(const char* c:parts) while(*c && n+1<sizeof path) path[n++]=*c++;
@@ -62,14 +62,28 @@ bool saveProfile() {
     void* f=((void*(*)(const char*,const char*))0x803ebeb8)(path,"w");
     bool ok=false;
     if(f) {
-        memcpy(data,&profile,sizeof profile);
-        ok=((unsigned(*)(const void*,unsigned,unsigned,void*))0x803ebf98)(data,1,sizeof profile,f)==sizeof profile;
+        ok=((unsigned(*)(const void*,unsigned,unsigned,void*))0x803ebf98)(data,1,size,f)==size;
         ok=!((int(*)(void*))0x803ebe8c)(f) && ok;
-        ((PlayerProfile*)data)->clear();
     }
     ((Mutex)0x801dec90)(files);
+    return ok;
+}
+alignas(32) unsigned char cardData[928];
+bool saveProfile() {
+    memcpy(cardData,&profile,sizeof profile);
+    const bool ok=writeCard("pf/plugins/bo-player.bin",cardData,sizeof profile);
+    ((PlayerProfile*)cardData)->clear();
     localLog("profile %s\n",ok?"saved":"not saved");
     return ok;
+}
+// What the network's steps answered, for whoever helps a player whose game doesn't reach the server. Only from the
+// menu, when there is something new, and not for ever.
+void saveNetNotes(unsigned ms) {
+    static unsigned last,writes;
+    if(writes>=12 || ms-last<4000) return;
+    last=ms;
+    const unsigned n=netNotes((char*)cardData,sizeof cardData);
+    if(n) { ++writes; writeCard("pf/plugins/bo-net.txt",cardData,n); }
 }
 }
 Transport* startPlayerUdp(char* endpoint);
@@ -84,8 +98,25 @@ static const char* networkNotice() {
     for(unsigned i=5;i--;n/=10) p[i]=char('0'+n%10);
     return text;
 }
+// "Can't reach the server." with how far it got: link/start/name, the same numbers as in bo-net.txt.
+static const char* unreachedNotice() {
+    static char text[80];
+    unsigned n=0;
+    for(const char* c="Can't reach the server. (";*c;) text[n++]=*c++;
+    const int v[]={netNoted("link",0),networkError(),netNoted("mm name",99)};
+    for(unsigned i=0;i<3;++i) {
+        unsigned u=v[i]<0?-v[i]:v[i];
+        if(i) text[n++]='/';
+        if(v[i]<0) text[n++]='-';
+        char digits[10]; unsigned k=0;
+        do digits[k++]=char('0'+u%10); while(u/=10);
+        while(k) text[n++]=digits[--k];
+    }
+    text[n++]=')'; text[n]=0;
+    return text;
+}
 void playerTick(unsigned ms) {
-    if(Online::inScene("muMenuMain")) startNetwork();        // signed in or not: the sign-in box needs it too
+    if(Online::inScene("muMenuMain")) { startNetwork(); saveNetNotes(ms); }   // signed in or not: the sign-in box needs it too
     if(!tried && Online::inScene("muMenuMain")) {
         tried=true;
 #ifdef WII_ROLLBACK
@@ -148,7 +179,7 @@ void playerTick(unsigned ms) {
     // which stays open beside it; each ticket is checked again by mm.
     const char* why=roomsCode::api?roomsCode::api->error():"";
     if(roomsCode::online()) liveAuth=17;
-    else if(*why) menu.loginNotice=why;
+    else if(*why) menu.loginNotice=!strncmp(why,"Can't reach",11)?unreachedNotice():why;
     else if(!roomsCode::refused) return;
     if(menu.connect(*socket,player,lan,ms)) {
         if(roomsCode::online() || roomsCode::refused) { menu.loginNotice=nullptr; localLog("accepted\n"); }

@@ -10,6 +10,7 @@ namespace wii { namespace roomsCode { const Host* host; }
 namespace chat { const Api* api; }            // the plugin's, as it is this frame
 using roomsCode::host;
 // What the sources call of the plugin.
+void netNote(const char* what,int value) { roomsCode::host->note(what,value); }
 TicketState beginTicket(Transport& n,unsigned now,const Identity& u,Request m,const char* lan,const unsigned char* c,unsigned k,const SearchAgain* a) { return host->beginTicket(n,now,u,m,lan,c,k,a); }
 void cancelTicket() { host->cancelTicket(); }
 const GameTicket* gameTicket() { return host->gameTicket(); }

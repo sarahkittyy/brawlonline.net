@@ -24,9 +24,10 @@ struct Host {
     bool (*validPick)(const Pick&,unsigned); unsigned (*piece)(Lobby::Assembly&,const unsigned char*,unsigned);
     bool (*readStart)(const char*,unsigned,StartData&,unsigned); void (*seeds)(unsigned,unsigned,unsigned*);
     char* (*scratch)(unsigned);
+    void (*note)(const char*,int);            // netNote, network.h
 };
 struct Api {
-    enum : unsigned { Version=5 };
+    enum : unsigned { Version=6 };
     unsigned version;
     void (*begin)(const Identity&); void (*tick)(unsigned); void (*publish)(unsigned);
     bool (*command)(const PPOM::Request&,PPOM::Response&,unsigned);

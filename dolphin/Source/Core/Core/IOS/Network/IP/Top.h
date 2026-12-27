@@ -26,12 +26,14 @@ namespace IOS::HLE
 {
 // The harness's stand-in for a real Wii (HLE.cpp, PPR_PLAIN_WII): as on a console, there is no address and no socket until
 // the program has started the network (/dev/net/kd/request NWC24iStartupSocket, then /dev/net/ip/top 0x1F). Everywhere
-// else the network is always there, as Dolphin has it.
+// else the network is always there, as Dolphin has it. The link takes a few seconds to come up from when the program first
+// asks how it is (/dev/net/ncd/manage), and a start without it gives no address.
 namespace PlainWiiNetwork
 {
 extern bool s_link_started;
 extern bool s_sockets_started;
 bool IsOff();
+bool IsLinkUp(bool asked);
 }  // namespace PlainWiiNetwork
 
 enum NET_IOCTL

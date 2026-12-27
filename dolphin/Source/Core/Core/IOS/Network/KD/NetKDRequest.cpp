@@ -1073,7 +1073,7 @@ std::optional<IPCReply> NetKDRequestDevice::IOCtl(const IOCtlRequest& request)
     break;
 
   case IOCTL_NWC24_STARTUP_SOCKET:  // NWC24iStartupSocket
-    PlainWiiNetwork::s_link_started = true;
+    PlainWiiNetwork::s_link_started = PlainWiiNetwork::IsLinkUp(false);
     WriteReturnValue(memory, 0, request.buffer_out);
     memory.Write_U32(0, request.buffer_out + 4);
     return_value = 0;

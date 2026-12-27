@@ -45,7 +45,7 @@ ENetPeer* peer;
 ENetPacket* held;                             // a message the inbox had no room for yet
 unsigned ms,lastTick,rest,since,sentBeats,nextAlive,wasRanked;
 
-void set(Link64 s) { __atomic_store_n(&status,unsigned(s),__ATOMIC_RELEASE); }
+void set(Link64 s) { netNote("mm",int(s)); __atomic_store_n(&status,unsigned(s),__ATOMIC_RELEASE); }
 void clockTick() {
     unsigned t;
     asm volatile("mftb %0":"=r"(t));
@@ -63,7 +63,8 @@ int sendTo(unsigned ip,unsigned short port,const void* buffers,unsigned count) {
     arg[0]=fd; arg[1]=Nonblocking; arg[2]=1; arg[3]=0x08020000|port; arg[4]=ip;
     vec[0]={datagram,n}; vec[1]={arg,20};
     // A full or unroutable moment is a lost datagram: ENet sends it again.
-    IOS_Ioctlv(device,Send,2,0,vec);
+    const int rc=IOS_Ioctlv(device,Send,2,0,vec);
+    if(rc<0) netNote("mm send",rc);
     return int(n);
 }
 int receiveFrom(unsigned& ip,unsigned short& port,void* data,unsigned capacity) {
@@ -85,17 +86,21 @@ void closeSocket() {
 }
 bool openSocket() {
     device=IOS_Open(path,IPC_OPEN_NONE);
-    if(device<0) return false;
+    if(device<0) { netNote("mm device",device); return false; }
     if(!waitForAddress(device,[]{ return __atomic_load_n(&command,__ATOMIC_ACQUIRE)==Shut; })) return false;
 #ifdef WII_LOCAL
     server=0x7f000001;
 #else
-    if(IOS_Ioctl(device,Resolve,host,sizeof(host),dns,sizeof(dns)) || !dns[0x340/4]) return false;
+    const int rc=IOS_Ioctl(device,Resolve,host,sizeof(host),dns,sizeof(dns));
+    netNote("mm name",rc);
+    if(rc || !dns[0x340/4]) return false;
     server=dns[0x110/4];
+    netNote("mm server",server);
     if(!server || server>=0xe0000000u || server>>24==127) return false;
 #endif
     arg[0]=2; arg[1]=2; arg[2]=0;
     fd=IOS_Ioctl(device,Socket,arg,12,nullptr,0);
+    netNote("mm socket",fd);
     if(fd<0) return false;
     // Not the match's port (43323). IOS gives no port back for 0, and ENet only compares it.
     arg[0]=fd; arg[1]=1; arg[2]=0x08020000|43324; arg[3]=0;

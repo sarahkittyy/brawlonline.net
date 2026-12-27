@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
@@ -70,6 +72,18 @@ bool IsOff()
 {
   static const bool plain_wii = std::getenv("PPR_PLAIN_WII") != nullptr;
   return plain_wii && !s_sockets_started;
+}
+
+bool IsLinkUp(bool asked)
+{
+  static const bool plain_wii = std::getenv("PPR_PLAIN_WII") != nullptr;
+  static std::atomic<s64> s_up_at{0};
+  const s64 now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                      std::chrono::steady_clock::now().time_since_epoch())
+                      .count();
+  if (asked && s_up_at == 0)
+    s_up_at = now + 3000;
+  return !plain_wii || (s_up_at != 0 && now >= s_up_at);
 }
 }  // namespace PlainWiiNetwork
 

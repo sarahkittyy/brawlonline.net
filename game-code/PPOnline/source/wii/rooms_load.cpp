@@ -1,6 +1,7 @@
 // The plugin's side of rooms: loads the block (PPOnlineRooms), lends it what it needs, answers without it.
 #ifdef WII_PLAYER
 #include "wii/rooms_api.h"
+#include "wii/network.h"
 #include "wii/rooms_enet.h"
 #include "wii/enet_context.h"
 #include "wii/block.h"
@@ -28,7 +29,7 @@ const EnetCalls calls={enet_host_create,enet_host_destroy,enet_host_connect,enet
     enet_peer_send,enet_peer_timeout,enet_peer_disconnect};
 const Host host={Api::Version,&menu,&room,&PPOM::g_block,beginTicket,cancelTicket,gameTicket,ticketError,unreachablePorts,roomBytes,
     select,configure,leave,setEnetThread,&calls,&chat::api,
-    &matchPort,transportSend,transportReceive,validPick,piece,readStart,seeds,roomScratch};
+    &matchPort,transportSend,transportReceive,validPick,piece,readStart,seeds,roomScratch,netNote};
 }
 void load() {
     static unsigned tries;

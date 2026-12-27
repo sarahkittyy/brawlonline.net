@@ -89,13 +89,22 @@ The app closes the network and reloads IOS before it starts the game, so the gam
 only in its Wi-Fi login (`0x8014b364`: `SOInit`, `SOStartupEx`), which the online pages skip. Until 2026-12-27 nothing
 else did: some consoles had a network anyway, on others the app was Online and the game never reached the server.
 
-Now `network.cpp` starts it at the main menu, as `SOStartupEx` and libogc do: `/dev/net/kd/request` ioctl 6, then
+Now `network.cpp` starts it at the main menu, as `SOStartupEx` and libogc do: it asks how the link is
+(`/dev/net/ncd/manage` ioctlv 7) for as long as that is "still coming up" (1), then `/dev/net/kd/request` ioctl 6, then
 `/dev/net/ip/top` ioctl 0x1f, then it waits for an address. A console that has an address already is left alone. If it
-fails it tries again every 5 seconds, and the online pages say `Check Wii internet (error ...)` with IOS's answer. The
-threads that connect wait up to 10 seconds for the address (`waitForAddress`).
+fails it takes the start back (ioctls 0x20 and 7) and tries again every 5 seconds, and the online pages say
+`Check Wii internet (error ...)` with IOS's answer. The threads that connect wait up to 10 seconds for the address
+(`waitForAddress`). The first version didn't ask for the link, and a console on a USB Ethernet adapter stayed offline.
+
+Nobody can look into a console, so each step's answer is kept (`netNote`) and written to the card from the menu:
+`Project+/pf/plugins/bo-net.txt`, one line per step (about seconds, step, value in hex). `link`: 1 coming up, 2 none,
+3 wired, 4 Wi-Fi down, 5 Wi-Fi. `mm`: Link64 in `mmlink.h`. "Can't reach the server." ends in `(link/start/name lookup)`,
+the lookup 99 when it never got that far.
 
 Dolphin's network is always there, which hid this. The harness's stand-in (`PPR_PLAIN_WII`) now has no address and no
-sockets until a program has started them (`Top.cpp`, `PlainWiiNetwork`).
+sockets until a program has started them (`Top.cpp`, `PlainWiiNetwork`), and its link takes 3 seconds to come up from
+when it is first asked about. The local builds don't look the server up by name; a release build does, so run one of
+those too after a change here (an account that doesn't exist is refused, and `bo-net.txt` shows how far it got).
 
 ## Unplugging something from USB
 

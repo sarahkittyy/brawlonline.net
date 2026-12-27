@@ -9,6 +9,11 @@ namespace wii {
 void startNetwork();
 // Why there is none yet: 0 nothing went wrong so far, else IOS's answer (or 1: the router gave no address).
 int networkError();
+// What each step of the connection answered, for the card (player.cpp, bo-net.txt): nobody can look into a console. `what`
+// is a literal; the same answer again is not kept. From any thread.
+void netNote(const char* what,int value);
+int netNoted(const char* what,int none);              // the last one
+unsigned netNotes(char* out,unsigned room);           // all as text, 0 when nothing is new. The game's thread
 // This Wii's address on `device` (/dev/net/ip/top), 0 while there is none.
 inline unsigned addressOf(int device) {
     const unsigned ip=(unsigned)IOS_Ioctl(device,16,nullptr,0,nullptr,0);    // SOGetHostID
