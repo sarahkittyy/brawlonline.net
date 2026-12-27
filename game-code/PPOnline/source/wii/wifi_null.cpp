@@ -49,8 +49,10 @@ bool step(Context* c,U dar) {
 }
 void fault(unsigned short error,Context* c,U dsisr,U dar) {
     const U at=c->srr0;
-    // 0x40000000: no translation for the address (not the rollback's page protection, which never comes here).
-    if((dsisr&0x40000000) && dar<NullEnd)
+    // Why it faulted differs: the harness's Dolphin says "no translation" (0x40000000), a console started through
+    // Project+'s loader "direct-store segment" (0x04000000), as the loader sets T in all segment registers. So only a
+    // protected page (the rollback's, 0x08000000) and a data breakpoint (0x00400000) are none of ours.
+    if(!(dsisr&0x08400000) && dar<NullEnd)
         for(const auto& r:code) if(at>=r[0] && at<r[1] && step(c,dar)) {
             for(U i=0;i<seenCount;++i) if(seen[i]==at) return;
             if(seenCount<16) { seen[seenCount++]=at; OSReport("[BO-Wii] no Wi-Fi object at %08x, address %x, from %08x\n",at,dar,c->lr); }

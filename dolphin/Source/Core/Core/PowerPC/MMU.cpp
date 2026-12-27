@@ -1276,7 +1276,12 @@ void MMU::GenerateDSIException(u32 effective_address, bool write)
     return;
   }
 
-  const u32 dsisr_page = std::exchange(s_protection_fault, false) ? 1U << 27 : 1U << 30;
+  // A direct-store segment has its own bit on the console; players' Dolphins keep what they had.
+  static const bool plain_wii = std::getenv("PPR_PLAIN_WII") != nullptr;
+  const bool direct_store = plain_wii && UReg_SR{m_ppc_state.sr[effective_address >> 28]}.T != 0;
+  const u32 dsisr_page = std::exchange(s_protection_fault, false) ? 1U << 27 :
+                         direct_store                             ? 1U << 26 :
+                                                                    1U << 30;
   constexpr u32 dsisr_store = 1U << 25;
 
   if (write)

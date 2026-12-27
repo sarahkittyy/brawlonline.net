@@ -121,8 +121,12 @@ to access invalid address ...". A name tag and a character on an online characte
 
 On a console `wifi_null.cpp` does as Dolphin does, for that code and addresses below `0x8000` only, from the OS's
 handler for data faults. Each place is logged once: `[BO-Wii] no Wi-Fi object at ...`. A crash anywhere else still shows
-the exception screen. The harness's stand-in stopped at the
-same instruction as a real console.
+the exception screen. The harness's stand-in stopped at the same instruction as a real console.
+
+The first version of this did nothing on a real console: it only took faults reported as "no translation" (DSISR
+`0x40000000`), as Dolphin reports them. Project+'s loader leaves T set in all segment registers, and then a console reports
+"direct-store segment" (`0x04000000`). The stand-in now starts and reports that way too (`HLE.cpp`, `MMU.cpp`). The one
+function that is known to be reached (`0x80145b88`) also has a null check of its own (`netmenu.cpp`), without a fault.
 
 ## Signing in
 

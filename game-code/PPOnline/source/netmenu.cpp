@@ -71,6 +71,18 @@ namespace NetMenu {
             "bctr\n\t");
     }
 
+    // "The player data changed", after a name tag was picked for an online character select.
+    __attribute__((naked)) void markWifiPlayer()
+    {
+        asm volatile(
+            "cmpwi 3,0\n\t"
+            "beqlr\n\t"
+            "lbz 0,0x3e(3)\n\t"
+            "ori 0,0,0x20\n\t"
+            "stb 0,0x3e(3)\n\t"
+            "blr\n\t");
+    }
+
     __attribute__((naked)) void wifiFlag()
     {
         asm volatile(
@@ -1009,6 +1021,7 @@ namespace NetMenu {
 #ifdef WII_NATIVE
         wii::installWifiNull();     // the rest of that code
         api->sySimpleHook(0x801491E8, reinterpret_cast<void*>(storeWifiResult));
+        api->sySimpleHook(0x80145B88, reinterpret_cast<void*>(markWifiPlayer));
         api->sySimpleHook(0x80145BB8, reinterpret_cast<void*>(readWifiStatus));
         api->sySimpleHook(0x800CCEBC, reinterpret_cast<void*>(wifiFlag));
         api->sySimpleHook(0x8014BF68, reinterpret_cast<void*>(updateWifiRecord));
