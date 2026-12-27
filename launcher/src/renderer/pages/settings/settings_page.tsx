@@ -4,6 +4,7 @@
 // "/settings/<path>" opens it scrolled to that path's part (paths.ts); with no path it opens where it was left.
 import ClearRoundedIcon from "@mui/icons-material/ClearRounded";
 import CloseIcon from "@mui/icons-material/Close";
+import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
@@ -11,6 +12,7 @@ import { clsx } from "clsx";
 import React from "react";
 import { useLocation } from "react-router-dom";
 
+import { useTrackpadTabSwipe } from "@/app/app";
 import { clampWidth, ResizeEdge, SIDEBAR_SIZES, SIDEBAR_WIDTH_KEY } from "@/app/shell/resize_edge";
 import { WindowDragStrip } from "@/app/shell/window_drag_strip";
 import { BuildInfo } from "@/components/build_info/build_info";
@@ -239,6 +241,7 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
   }, [found, follow, releaseHold]);
 
   useMousetrap("escape", close);
+  useTrackpadTabSwipe();
   useMousetrap("mod+f", (event) => {
     event.preventDefault();
     searchInput.current?.focus();
@@ -251,9 +254,15 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
   const entry = (item: SettingsEntry) => {
     if (isSettingsAction(item)) {
       return (
-        <button key={item.name()} type="button" className={styles.entry} onClick={item.onClick}>
+        <button
+          key={item.name()}
+          type="button"
+          className={clsx(styles.entry, styles.entryAction)}
+          onClick={item.onClick}
+        >
           {item.icon}
           <span className={styles.entryName}>{item.name()}</span>
+          <OpenInNewRoundedIcon className={styles.entryActionIcon} aria-hidden={true} />
         </button>
       );
     }
@@ -281,7 +290,8 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
       </button>
     );
   };
-  const isAside = (item: SettingsEntry) => isSettingsAction(item) || item.aside === true;
+  const isAside = (item: SettingsEntry) => !isSettingsAction(item) && item.aside === true;
+  const actions = entries.filter(isSettingsAction);
 
   return (
     <div className={clsx(styles.window, isMac && styles.mac, "ppoPageEnter")}>
@@ -326,10 +336,11 @@ export const SettingsPage = React.memo(function SettingsPage({ entries }: { entr
             </button>
           )}
         </label>
-        {entries.filter((item) => !isAside(item)).map(entry)}
+        {entries.filter((item) => !isSettingsAction(item) && !isAside(item)).map(entry)}
         <div className={styles.fill} />
         <div className={styles.line} />
         {entries.filter(isAside).map(entry)}
+        {actions.length > 0 && <div className={styles.actionGroup}>{actions.map(entry)}</div>}
         <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
       </nav>
       <ResizeEdge

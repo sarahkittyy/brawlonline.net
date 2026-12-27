@@ -192,40 +192,6 @@
   flex: none;
 }
 
-.columnsSlider {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 12px 0 10px;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--text-secondary);
-}
-
-.columnsIcon {
-  flex: none;
-  opacity: 0.8;
-}
-
-.columnsTrack {
-  width: 84px !important;
-  padding: 0 !important;
-}
-
-.columnsValue {
-  flex: none;
-  min-width: 1ch;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 .picker {
   all: unset;
   box-sizing: border-box;
@@ -599,6 +565,7 @@
   padding: 4px 16px 20px 4px;
   overflow: hidden auto;
   scrollbar-gutter: stable;
+  animation: ppoFade var(--dur-small) var(--ease-enter);
 }
 
 .cell {
@@ -642,22 +609,87 @@
 }
 
 .skeletons {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  align-content: start;
   gap: 14px;
+  margin: -4px -24px 0 -4px;
+  padding: 4px 16px 20px 4px;
   overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 .skeleton {
-  aspect-ratio: 200 / 208;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-soft);
   border-radius: 10px;
   background: var(--card);
-  animation: skeleton 1.1s ease-in-out infinite alternate;
+  overflow: hidden;
 }
 
-@keyframes skeleton {
+.skeletonCover {
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(
+    110deg,
+    color-mix(in oklab, var(--card) 92%, black) 30%,
+    color-mix(in oklab, var(--tile-hover) 88%, white 6%) 50%,
+    color-mix(in oklab, var(--card) 92%, black) 70%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 96px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.skeletonLine,
+.skeletonLineShort {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    110deg,
+    color-mix(in oklab, var(--raised) 80%, transparent) 30%,
+    color-mix(in oklab, var(--raised-hover) 95%, white 4%) 50%,
+    color-mix(in oklab, var(--raised) 80%, transparent) 70%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonLine {
+  width: 78%;
+}
+
+.skeletonLineShort {
+  width: 46%;
+  height: 10px;
+}
+
+@keyframes skeletonShimmer {
   from {
-    opacity: 0.45;
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .virtual,
+  .skeletonCover,
+  .skeletonLine,
+  .skeletonLineShort {
+    animation: none;
   }
 }
 

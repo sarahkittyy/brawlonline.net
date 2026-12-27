@@ -336,7 +336,8 @@
   align-items: center;
 }
 
-.folded .tools button {
+.folded .tools button,
+.folded .tools a {
   padding: 5px;
 }
 
@@ -387,17 +388,15 @@
 }
 
 /* Six across the narrowest sidebar (191 px inside its padding). */
+.tools button,
 .tools a {
-  padding: 5px;
-}
-
-.tools button {
   padding: 5px;
   opacity: 0.6;
   color: var(--off-white);
 }
 
-.tools button:hover {
+.tools button:hover,
+.tools a:hover {
   opacity: 1;
 }
 

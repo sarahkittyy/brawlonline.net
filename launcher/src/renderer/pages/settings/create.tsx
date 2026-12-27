@@ -129,12 +129,6 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       ],
     },
     {
-      // The newest patch notes' popup (lib/changelog/latest_changelog.tsx), not a part of the page.
-      name: () => Messages.changelog(),
-      icon: <ArticleOutlinedIcon />,
-      onClick: showChangelog,
-    },
-    {
       id: SETTINGS_SECTION.help,
       name: () => Messages.help(),
       icon: <HelpOutlineRoundedIcon />,
@@ -156,6 +150,13 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       icon: <FavoriteBorderRoundedIcon />,
       aside: true,
       bands: [{ full: <CreditsPage /> }],
+    },
+    {
+      // The newest patch notes' popup (lib/changelog/latest_changelog.tsx): not a scrolling section, so it sits at the
+      // bottom as a distinct button.
+      name: () => Messages.changelog(),
+      icon: <ArticleOutlinedIcon />,
+      onClick: showChangelog,
     },
   ];
 

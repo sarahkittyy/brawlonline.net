@@ -242,7 +242,7 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
               </IconButton>
             </Tooltip>
           )}
-          {ready && friendsTab && (
+          {ready && (
             <Tooltip
               title={adding ? Messages.closeAddFriend() : Messages.addFriendByCode()}
               placement="top"
@@ -295,7 +295,7 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
         }}
       />
     </div>
-  ) : friendsTab && adding ? (
+  ) : adding ? (
     <AddFriendBox onClose={() => setAdding(false)} />
   ) : undefined;
 

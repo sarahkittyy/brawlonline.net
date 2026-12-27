@@ -42,11 +42,26 @@ export const PlayProjectPlusWithView = ({
   const usable = emissaryUsable(emissary);
   const unavailable = emissary?.status === "unavailable" || emissary?.status === "needsNewerCpu";
   const status =
-    emissary && !usable ? (
+    emissary && !usable && emissary.status !== "ready" ? (
       <span style={{ fontSize: 12, opacity: 0.7 }} data-testid="emissary-choice-status">
-        {emissary.installed && !emissary.installed.playsOnline && emissary.status === "ready"
-          ? AddonsSettingsMessages.noOnline()
-          : AddonsSettingsMessages.statusText(emissary.status)}{" "}
+        {AddonsSettingsMessages.statusText(emissary.status)}{" "}
+        {!unavailable && (
+          <Link
+            component="button"
+            underline="hover"
+            style={{ verticalAlign: "baseline", fontSize: "inherit" }}
+            onClick={(e: React.MouseEvent) => {
+              e.preventDefault();
+              onSetUp();
+            }}
+          >
+            {Messages.emissarySetUp()}
+          </Link>
+        )}
+      </span>
+    ) : emissary && emissary.installed && !emissary.installed.playsOnline && emissary.status === "ready" ? (
+      <span style={{ fontSize: 12, opacity: 0.7 }} data-testid="emissary-choice-status">
+        {AddonsSettingsMessages.noOnline()}{" "}
         {!unavailable && (
           <Link
             component="button"

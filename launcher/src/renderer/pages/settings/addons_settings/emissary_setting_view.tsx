@@ -130,12 +130,9 @@ export const EmissarySettingView = ({
         {state?.error && !job && <SettingNote error={true}>{state.error}</SettingNote>}
       </SettingBlock>
 
-      {/* "Play Project+ with" Dolphin | EmissaryRecomp and auto-update, over the buttons (Sarah's board, card 797).
-          The choice only once it is installed: before that a player came to turn it on, and a bare
-          "Dolphin | Emissary" next to Download read as a choice to make first (a player: "which one do i
-          select to enable it? What does it mean to have "dolphin" selected when downloading emissary?").
-          Its first download turns it on (addons_settings.tsx). */}
-      {supported && installed && (
+      {/* Always show the Dolphin | Emissary segmented choice (disabled until installed) so the card never pops in
+          or shifts from a switch to a left/right menu as state loads. */}
+      {supported && (
         <SettingRow
           testId="emissary-play-with"
           label={GameSettingsMessages.playProjectPlusWith()}
@@ -144,7 +141,7 @@ export const EmissarySettingView = ({
           <SettingSegmented
             aria-label={GameSettingsMessages.playProjectPlusWith()}
             value={playWithEmissary ? "emissary" : "dolphin"}
-            disabled={playWithDisabledReason != null}
+            disabled={playWithDisabledReason != null || !installed}
             onChange={(next) => onPlayWithEmissary(next === "emissary")}
             options={[
               { value: "dolphin", label: Messages.playWithEmissaryOff() },

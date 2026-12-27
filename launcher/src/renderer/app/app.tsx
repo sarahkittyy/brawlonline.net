@@ -264,8 +264,8 @@ const canScrollHorizontally = (target: EventTarget | null): boolean => {
   return false;
 };
 
-/** Two-finger horizontal trackpad swipes switch main tabs in both regular and controller mode. */
-const useTrackpadTabSwipe = (lastSwipeAtRef: React.MutableRefObject<number>) => {
+/** Two-finger horizontal trackpad swipes switch main tabs (both modes) and Settings sections. */
+export const useTrackpadTabSwipe = (lastSwipeAtRef?: React.MutableRefObject<number>) => {
   React.useEffect(() => {
     let accumX = 0;
     let lastAt = 0;
@@ -277,7 +277,9 @@ const useTrackpadTabSwipe = (lastSwipeAtRef: React.MutableRefObject<number>) => 
         accumX = 0;
         return;
       }
-      if (!window.location.hash.startsWith("#/main")) {
+      const inMain = window.location.hash.startsWith("#/main");
+      const inSettings = window.location.hash.startsWith("#/settings");
+      if (!inMain && !inSettings) {
         return;
       }
       if (target instanceof Element) {
@@ -309,13 +311,19 @@ const useTrackpadTabSwipe = (lastSwipeAtRef: React.MutableRefObject<number>) => 
       const step = accumX > 0 ? 1 : -1;
       accumX = 0;
       lockedUntil = now + SWIPE_COOLDOWN_MS;
-      const tabs = Array.from(document.querySelectorAll<HTMLElement>("[data-testid=sidebar] [data-testid^=nav-]"));
+      const selector = inSettings
+        ? "[data-testid^=settings-index-]:not(:disabled)"
+        : "[data-testid=sidebar] [data-testid^=nav-]";
+      const activeAttr = inSettings ? "true" : "page";
+      const tabs = Array.from(document.querySelectorAll<HTMLElement>(selector));
       if (tabs.length === 0) {
         return;
       }
-      const current = tabs.findIndex((tab) => tab.getAttribute("aria-current") === "page");
+      const current = tabs.findIndex((tab) => tab.getAttribute("aria-current") === activeAttr);
       const base = current >= 0 ? current : 0;
-      lastSwipeAtRef.current = now;
+      if (lastSwipeAtRef) {
+        lastSwipeAtRef.current = now;
+      }
       tabs[(base + step + tabs.length) % tabs.length]?.click();
     };
     window.addEventListener("wheel", onWheel, { passive: true });

@@ -849,17 +849,6 @@ void Display(float scale)
   // The renders asked for here, while the launcher has them (also with the bar hidden).
   Toasts(view, accent, scale);
 
-  // Spectating: also while catching up, buffering, or with something to say (the banner, Auto
-  // play's countdown).
-  const bool wanted = info.paused || info.seeking || s_dragging || s_mark_held >= 0 || s_clip_mode ||
-                      info.catching_up || info.buffering || !info.banner.empty() || next.shown ||
-                      now - s_mouse_moved < SHOW_AFTER_MOUSE;
-  if (!wanted)
-  {
-    pop();
-    return;
-  }
-
   const float W = io.DisplaySize.x;
   const float H = io.DisplaySize.y;
   const float margin = 28.0f * scale;
@@ -872,41 +861,57 @@ void Display(float scale)
   const s64 bar_end = live && s_clip_mode ? std::clamp(s_clip_bar_end, info.first, end) : end;
   const s64 span = std::max<s64>(bar_end - info.first, 1);
   const s64 shown = std::clamp(info.shown, info.first, end);
+  const bool collapsed = Config::Get(Config::ONLINE_SEEK_BAR_COLLAPSED);
 
-  // Folded: a thin line of how far it has played along the bottom, and a chevron up to open it,
-  // shown when the overlay would be. Nothing else of it (clip mode ends with the fold).
-  if (Config::Get(Config::ONLINE_SEEK_BAR_COLLAPSED))
+  // Spectating: also while catching up, buffering, or with something to say (the banner, Auto
+  // play's countdown). The chevron at the right edge stays visible even when the toolbar hides.
+  const bool wanted = info.paused || info.seeking || s_dragging || s_mark_held >= 0 || s_clip_mode ||
+                      info.catching_up || info.buffering || !info.banner.empty() || next.shown ||
+                      now - s_mouse_moved < SHOW_AFTER_MOUSE;
+
+  // Folded, or auto-hidden while playing: keep the chevron anchored on the right edge so the
+  // toolbar can always be opened/restored. (Clip mode ends with an explicit fold.)
+  if (collapsed || !wanted)
   {
-    ImDrawList* bg = ImGui::GetBackgroundDrawList();
     const float line = 3.0f * scale;
-    const float done = std::clamp(static_cast<float>(shown - info.first) / static_cast<float>(span), 0.0f, 1.0f);
-    bg->AddRectFilled(ImVec2(0, H - line), ImVec2(W, H), IM_COL32(255, 255, 255, 46));
-    bg->AddRectFilled(ImVec2(0, H - line), ImVec2(W * done, H), accent);
+    if (collapsed && wanted)
+    {
+      ImDrawList* bg = ImGui::GetBackgroundDrawList();
+      const float done = std::clamp(static_cast<float>(shown - info.first) / static_cast<float>(span), 0.0f, 1.0f);
+      bg->AddRectFilled(ImVec2(0, H - line), ImVec2(W, H), IM_COL32(255, 255, 255, 46));
+      bg->AddRectFilled(ImVec2(0, H - line), ImVec2(W * done, H), accent);
+    }
     const ImVec2 bs(30.0f * scale, 24.0f * scale);
-    const ImVec2 p0(12.0f * scale, H - line - 8.0f * scale - bs.y);
+    const ImVec2 p0(W - 22.0f * scale - bs.x, H - line - 8.0f * scale - bs.y);
     ImGui::SetNextWindowPos(p0, ImGuiCond_Always);
     ImGui::SetNextWindowSize(bs, ImGuiCond_Always);
     if (BeginBare("##ReplayOverlayFolded"))
     {
-      ImGui::GetWindowDrawList()->AddRectFilled(p0, ImVec2(p0.x + bs.x, p0.y + bs.y), IM_COL32(15, 15, 15, 180),
-                                                6.0f * scale);
       ImGui::SetCursorScreenPos(p0);
       if (ImGui::InvisibleButton("##replayunfold", bs))
       {
-        Config::SetBaseOrCurrent(Config::ONLINE_SEEK_BAR_COLLAPSED, false);
-        Config::Save();
+        if (collapsed)
+        {
+          Config::SetBaseOrCurrent(Config::ONLINE_SEEK_BAR_COLLAPSED, false);
+          Config::Save();
+        }
+        s_mouse_moved = now;
       }
       const bool over = ImGui::IsItemHovered();
+      const ImU32 bg_col = IM_COL32(15, 15, 15, wanted || over ? 180 : 120);
+      const ImU32 icon_col = wanted || over ? TEXT : WithAlpha(TEXT, 190);
+      ImGui::GetWindowDrawList()->AddRectFilled(p0, ImVec2(p0.x + bs.x, p0.y + bs.y), bg_col, 6.0f * scale);
       if (over)
       {
         ImGui::GetWindowDrawList()->AddRectFilled(p0, ImVec2(p0.x + bs.x, p0.y + bs.y), HOVER_BG, 6.0f * scale);
         ImGui::SetTooltip("%s", "Show the seek bar");
       }
-      IconChevron(ImGui::GetWindowDrawList(), ImVec2(p0.x + bs.x * 0.5f, p0.y + bs.y * 0.5f), 16.0f * scale, TEXT,
+      IconChevron(ImGui::GetWindowDrawList(), ImVec2(p0.x + bs.x * 0.5f, p0.y + bs.y * 0.5f), 16.0f * scale, icon_col,
                   true);
     }
     ImGui::End();
-    Pill(info, next, p0.y - 10.0f * scale, scale);
+    if (collapsed && wanted)
+      Pill(info, next, p0.y - 10.0f * scale, scale);
     pop();
     return;
   }

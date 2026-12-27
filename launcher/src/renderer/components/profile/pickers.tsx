@@ -68,6 +68,9 @@ export const MainsPicker = ({ initial, onDone }: { initial: string[]; onDone: (m
 
 const isPrideFlag = (code: string) => code === "pride" || code.startsWith("pride-");
 const PRIDE_QUERIES = new Set(["gay", "pride", "lgbt", "lgbtq", "lgbtq+", "queer"]);
+const ALL_PRIDE_FLAGS = COUNTRIES.filter((c) => isPrideFlag(c.code));
+const flagMatches = (c: { code: string; name: string }, term: string) =>
+  c.name.toLowerCase().includes(term) || c.code.includes(term);
 
 /**
  * Picks a country or pride flag: a search box over a grid of every flag (its name on hover and in the search),
@@ -83,9 +86,10 @@ export const CountryPicker = ({
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const { countries, pride } = useMemo(() => {
-    const matchPrideAll = PRIDE_QUERIES.has(q);
+    const matchPrideAll =
+      Boolean(q) && (PRIDE_QUERIES.has(q) || (q.length >= 2 && ALL_PRIDE_FLAGS.some((c) => flagMatches(c, q))));
     const matches = (c: { code: string; name: string }) =>
-      !q || c.name.toLowerCase().includes(q) || c.code.includes(q) || (matchPrideAll && isPrideFlag(c.code));
+      !q || flagMatches(c, q) || (matchPrideAll && isPrideFlag(c.code));
     const filtered = COUNTRIES.filter(matches);
     return {
       countries: filtered.filter((c) => !isPrideFlag(c.code)),

@@ -54,27 +54,34 @@ pub(crate) fn code_folders() -> CodeFolders {
     Arc::new(|folder: &str| ppo_dolphin_mods::plus_family::code_folders(folder))
 }
 
-/// Custom Emissary splash wordmark applied before launching EmissaryRecomp so updates keep it.
-const CUSTOM_EMISSARY_WORDMARK: &[u8] = include_bytes!("../../assets/emissary_wordmark.png");
+/// Custom Emissary splash & icon assets applied before launching EmissaryRecomp so updates keep them.
+const CUSTOM_EMISSARY_ASSETS: &[(&str, &[u8])] = &[
+    ("emissary_wordmark.png", include_bytes!("../../assets/emissary_wordmark.png")),
+    ("emissary_mask.png", include_bytes!("../../assets/emissary_mask.png")),
+    ("emissary.png", include_bytes!("../../assets/emissary.png")),
+];
 
 fn apply_custom_wordmark(exe: &str) {
-    let target = node_path::join(&[&node_path::dirname(exe), "Sys", "Resources", "emissary_wordmark.png"]);
-    let path = std::path::Path::new(&target);
-    if !path.is_file() {
-        return;
-    }
-    if std::fs::read(path).ok().is_some_and(|cur| cur.as_slice() == CUSTOM_EMISSARY_WORDMARK) {
-        return;
-    }
-    // Overwrite in place so NTFS hard links between versions/<tag> and program/ stay linked.
+    let dir = node_path::join(&[&node_path::dirname(exe), "Sys", "Resources"]);
     use std::io::Write;
-    match std::fs::OpenOptions::new().write(true).truncate(true).open(path) {
-        Ok(mut file) => {
-            if let Err(err) = file.write_all(CUSTOM_EMISSARY_WORDMARK) {
-                LOG.warn(format!("EmissaryRecomp: custom wordmark write failed: {err}"));
-            }
+    for (name, bytes) in CUSTOM_EMISSARY_ASSETS {
+        let target = node_path::join(&[&dir, name]);
+        let path = std::path::Path::new(&target);
+        if !path.is_file() {
+            continue;
         }
-        Err(err) => LOG.warn(format!("EmissaryRecomp: custom wordmark open failed: {err}")),
+        if std::fs::read(path).ok().is_some_and(|cur| cur.as_slice() == *bytes) {
+            continue;
+        }
+        // Overwrite in place so NTFS hard links between versions/<tag> and program/ stay linked.
+        match std::fs::OpenOptions::new().write(true).truncate(true).open(path) {
+            Ok(mut file) => {
+                if let Err(err) = file.write_all(bytes) {
+                    LOG.warn(format!("EmissaryRecomp: custom {name} write failed: {err}"));
+                }
+            }
+            Err(err) => LOG.warn(format!("EmissaryRecomp: custom {name} open failed: {err}")),
+        }
     }
 }
 

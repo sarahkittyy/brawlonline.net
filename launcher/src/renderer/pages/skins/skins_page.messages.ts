@@ -91,5 +91,4 @@ export const SkinsPageMessages = {
   copied: () => "Copied!",
   // Reused: what turning on one more than a game can have answers (library.rs TOO_MANY_ON).
   skinsAreOn: (count: number) => `${count} skins are on.`,
-  columns: () => "Panels per row",
 };

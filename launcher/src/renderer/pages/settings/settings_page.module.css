@@ -172,6 +172,49 @@
   background: var(--line-soft);
 }
 
+.actionGroup {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Action entry (e.g. Changelog): opens a dialog rather than scrolling to a section. */
+.entryAction {
+  height: 36px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background-color: var(--raised);
+  color: var(--text-primary);
+  font-size: 14px;
+  transition:
+    background-color var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard),
+    color var(--dur-hover) var(--ease-standard);
+}
+
+.entryAction:hover {
+  background-color: var(--raised-hover);
+  border-color: var(--line);
+}
+
+.entryAction svg:first-child {
+  font-size: 18px;
+  color: var(--accent-primary-bright);
+}
+
+.entryActionIcon {
+  margin-left: auto;
+  font-size: 15px !important;
+  color: var(--text-dim);
+  transition: color var(--dur-hover) var(--ease-standard);
+}
+
+.entryAction:hover .entryActionIcon {
+  color: var(--text-secondary);
+}
+
 .build {
   flex: none;
   padding: 6px 10px 4px !important;

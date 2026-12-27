@@ -1,3 +1,4 @@
+import Fade from "@mui/material/Fade";
 import type { Theme } from "@mui/material/styles";
 import { createTheme } from "@mui/material/styles";
 
@@ -135,8 +136,9 @@ const addOverrides = (theme: Theme, palette: ThemePalette, frames: ThemeFrames) 
         defaultProps: {
           arrow: true,
           disableFocusListener: true,
+          TransitionComponent: Fade,
           TransitionProps: {
-            timeout: { enter: 160, exit: 130 },
+            timeout: { enter: 150, exit: 80 },
             easing: {
               enter: "cubic-bezier(0.22, 0.61, 0.36, 1)",
               exit: "cubic-bezier(0.3, 0, 0.8, 0.15)",
