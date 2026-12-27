@@ -6,8 +6,9 @@ extern "C" const unsigned char boUi[];
 namespace ui {
 static unsigned int* target;
 static int stride,height;
-// Four 64-step ramps keep the indexed frame at 300 KiB. Each ramp blends
-// a surface color toward white.
+// Four 64-step ramps keep the indexed frame at 300 KiB. Each ramp blends a
+// surface color toward white: brawlonline.net's near-black, and its green (Mint)
+// for what is selected. signin.h's QR code needs Paper dark and Paper+63 white.
 enum Surface { Paper=0, Page=64, Panel=128, Mint=192 };
 static unsigned char gray[480][640];
 struct Yuv { unsigned char y,u,v; };
@@ -21,16 +22,16 @@ static void initPalette() {
     static bool ready=false;
     if(ready) return;
     for(int band=0;band<=60;++band) {
-        int bases[][3]={{6,36+band,33+band},{6,46+band,42+band},
-                         {9,37+band/2,72+band},{4,130+band/2,123+band/2}};
-        if(band==60) {
-            bases[0][0]=61; bases[0][1]=62; bases[0][2]=82;
-        }
+        // Only the page changes from top to bottom: a button is the same color anywhere.
+        const int bases[][3]={{6,6,8},{12+band/12,12+band/7,16+band/12},{37,38,46},{27,122,42}};
+        const int edge[]={150,232,128};   // Mint+24, the light green of outlines
         for(int i=0;i<256;++i) {
             int rgb[3];
             for(int c=0;c<3;++c) {
-                int start=bases[i/64][c];
-                rgb[c]=start+(250-start)*(i%64)/63;
+                const int start=bases[i/64][c],step=i%64;
+                if(i<Mint) rgb[c]=start+(250-start)*step/63;
+                else if(step<24) rgb[c]=start+(edge[c]-start)*step/24;
+                else rgb[c]=edge[c]+(250-edge[c])*(step-24)/39;
             }
             palette[band][i]=color(rgb[0],rgb[1],rgb[2]);
         }
