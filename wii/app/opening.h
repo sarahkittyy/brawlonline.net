@@ -12,6 +12,13 @@ static unsigned tex(unsigned offset,int w,int x,int y) {
 static unsigned rgb(unsigned c,bool sky) {
     return ((c>>(sky?11:10)&31)<<19)|((c>>5&(sky?63:31))<<(sky?10:11))|((c&31)<<3);
 }
+// The sky was drawn teal and blue: its light in the menu's green, the dark parts darker, the stars still white.
+static unsigned green(unsigned c) {
+    const int r=c>>16,g=(c>>8)&255,b=c&255;
+    const int white=r<g?(r<b?r:b):(g<b?g:b),v=(r+g+b)/3-white,light=v*v/120;
+    const int base=white*3/4;
+    return unsigned(base+light/8)<<16|unsigned(base+light*9/8)<<8|unsigned(base+light/4);
+}
 static void pane(unsigned* row,int y,int width,int height,int center,int offset,int w,int h) {
     int v=y-center+height/2;
     if(v<0 || v>=height) return;
@@ -41,7 +48,7 @@ static void render(unsigned *fb,int height,float t) {
         int u=(256<<16)-320*dx+(y-240)*dy;
         int v=(256<<16)+320*dy+(y-240)*dx;
         for(int x=0;x<640;x++,u+=dx,v-=dy)
-            row[x]=rgb(tex(0,512,u>>16,v>>16),true);
+            row[x]=green(rgb(tex(0,512,u>>16,v>>16),true));
         pane(row,y,orb,orb,160,524288,196,196);
         pane(row,y,title,title*160/656,304,601120,656,160);
         for(int x=0;x<640;x+=2) {
