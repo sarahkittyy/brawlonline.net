@@ -52,6 +52,20 @@ static bool leaveControllers(unsigned char *dol,size_t length) {
     dol[offset+sizeof name-2]='-';
     return true;
 }
+// The same for every other USB device (/dev/usb/ven): the loader asks IOS to tell it when one comes or goes, and leaves
+// that request out too. Unplugging a USB Ethernet adapter in the game answered it: IOS wrote its list into the game's
+// memory, and Brawl's IPC handler jumped to whatever the request's callback had become. A start with nothing on USB
+// needs no USB devices, so there the loader doesn't ask. A start from USB does: wii/ipc_guard.cpp in the game covers it.
+static bool needsUsb(const Plan& p) {
+    return strncasecmp(p.codes,"-codespath=sd:",14) || (!p.imageSD && strcmp(p.game,"-sdmode=1"));
+}
+static bool leaveUsbDevices(unsigned char *dol,size_t length) {
+    constexpr unsigned offset=0x80c87d04u-0x80b00000u+0x100u;
+    static const unsigned char ask[]={0x38,0x80,0x00,0x01,0x4b,0xff,0x97,0x9d},nop[]={0x60,0x00,0x00,0x00};
+    if(length<offset+4 || memcmp(dol+offset-4,ask,sizeof ask)) return false;   // li r4,1; bl IOS_IoctlAsync
+    memcpy(dol+offset,nop,sizeof nop);
+    return true;
+}
 static bool reloadOk(int before,int result,int after) {
     return before>0 && before<=255 && result>=0 && after==before;
 }
@@ -323,6 +337,7 @@ static void boot(const char *self=nullptr) {
         return;
     }
     if(!self) leaveControllers(execute,size_t(size));   // (another loader: no adapter in the game, nothing else)
+    if(!self && !needsUsb(plan)) leaveUsbDevices(execute,size_t(size));
     DCFlushRange(execute,size);
     struct __argv *a=(struct __argv*)args;
     memset(a,0,sizeof *a);

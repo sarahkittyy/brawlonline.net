@@ -97,6 +97,21 @@ threads that connect wait up to 10 seconds for the address (`waitForAddress`).
 Dolphin's network is always there, which hid this. The harness's stand-in (`PPR_PLAIN_WII`) now has no address and no
 sockets until a program has started them (`Top.cpp`, `PlainWiiNetwork`).
 
+## Unplugging something from USB
+
+Project+'s loader starts Brawl with a request to IOS still out: tell me when a USB device comes or goes
+(`/dev/usb/ven`, asked at `0x80c87d04` in the loader). Unplugging a USB Ethernet adapter answers it. IOS writes its list
+of devices to the loader's old buffer, and Brawl's IPC handler (`0x80211b24`) jumps to the callback in the old request,
+an address in the loader's code, where the game has its own data by then: the exception screen. So:
+
+- The app takes that request out of the loader before it runs it (`start.h`, `leaveUsbDevices`), when neither Brawl nor
+  Project+ is on USB. `leaveControllers` does the same for `/dev/usb/hid`.
+- With something on USB the loader needs the request to find the drive. There the game's handler leaves alone every answer
+  to a request that Brawl didn't make (`ipc_guard.cpp`), and logs it: `[BO-Wii] answer to a request of another program`.
+  IOS still writes its list (up to 384 bytes) into the old buffer.
+
+Project+ started from its own launcher has neither.
+
 ## Brawl's Wi-Fi code without a login
 
 Nobody logs in to Nintendo's servers, so two objects of Brawl's Wi-Fi code are never made: the player data

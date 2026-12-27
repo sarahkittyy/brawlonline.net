@@ -35,7 +35,7 @@ class CoreApi;
 #ifdef WII_CHAT_DEMO
 namespace wii { void heapWatch(const char* scene); }
 #endif
-namespace wii { void gameTick(unsigned); void installUnpack(CoreApi*); }
+namespace wii { void gameTick(unsigned); void installUnpack(CoreApi*); void installIpcGuard(CoreApi*); }
 #endif
 #endif
 #endif
@@ -523,6 +523,7 @@ namespace Online {
 #endif
 #if defined(WII_NATIVE) && defined(WII_PLAYER)
         wii::installUnpack(api);
+        wii::installIpcGuard(api);
 #ifdef WII_LOCAL
         if(*(volatile u32*)0x801d8a44==0x9421ffd0)
             api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::captureException),(void**)&wii::originalException);
