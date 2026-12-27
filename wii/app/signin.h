@@ -1,6 +1,7 @@
 #pragma once
 // The Wii signs in over HTTPS using the same endpoints the
-// PC launcher does (POST /v1/auth/login, GET /v1/me/user-json, POST /v1/auth/logout), and stores the profile where
+// PC launcher does (POST /v1/auth/login, GET /v1/me/user-json, POST /v1/auth/logout), or with a code the player enters
+// on brawlonline.net/wii/signin (POST /v1/auth/wii/start and /poll), and stores the profile where
 // and how the launcher stores it (Project+/pf/plugins/bo-player.bin, wii_card's profile.rs). The password and the
 // session token live only in this file's buffers, go only to Brawl Online, and are wiped as soon as they are used:
 // never on the card, the TV, channel.txt, a report or a log.
@@ -212,6 +213,15 @@ static void networkText(char* out,unsigned n) {
 // ---- the sign-in itself. True: bo-player.bin holds the account. `message` says what happened, for the TV.
 static char message[128];
 static void (*progress)(const char*)=nullptr;
+// A fetched profile onto the card. False: `message` says why.
+static bool keep(const UserJson& user,const char* game) {
+    if(progress) progress("Saving your account on this Wii...");
+    if(const char* issue=save(user,game)) { snprintf(message,sizeof message,"%s",issue); return false; }
+    snprintf(message,sizeof message,"Signed in as %s   %s",user.displayName,user.connectCode);
+    snprintf(who,sizeof who,"%s   %s",user.displayName,user.connectCode);
+    linked=true;
+    return true;
+}
 static bool signIn(char* email,char* password) {
     message[0]=0;
     char game[42];
@@ -250,22 +260,93 @@ static bool signIn(char* email,char* password) {
     }
     wipe(token,sizeof token);
     wipe(answer,sizeof answer);
-    if(ok) {
-        if(progress) progress("Saving your account on this Wii...");
-        if(const char* issue=save(user,game)) { snprintf(message,sizeof message,"%s",issue); ok=false; }
-        else {
-            snprintf(message,sizeof message,"Signed in as %s   %s",user.displayName,user.connectCode);
-            snprintf(who,sizeof who,"%s   %s",user.displayName,user.connectCode);
-            linked=true;
-        }
-    }
+    if(ok) ok=keep(user,game);
     wipe(&user,sizeof user);
     return ok;
 }
 
+// ---- with a code (accounts' wii_signin.rs): the server gives this Wii 6 digits for the TV and a secret of its own; once
+// the player entered the digits on the website, logged in there, the secret brings their profile. A thread does the
+// asking, so the screen still takes buttons; nothing else uses call() while it runs.
+namespace code {
+enum State : int { Getting, Shown, Got, Failed };
+static volatile int state=Getting;
+static volatile bool stop=false;
+static char digits[7],failure[128];
+static UserJson user;
+static char game[42];
+static Qr qr;
+static bool qrOk=false;
+static lwp_t thread=LWP_THREAD_NULL;
+static void rest(unsigned ms) { for(unsigned t=0;t<ms && !stop;t+=50) usleep(50*1000); }
+static void fail() { state=Failed; }
+static void* work(void*) {
+    static char secret[80],body[110];
+    // A code lasts 10 minutes, then the next one shows by itself; after half an hour nobody is there any more.
+    for(unsigned round=0;round<3 && !stop;++round) {
+        state=Getting;
+        int s=call("POST","/v1/auth/wii/start",nullptr,"{}");
+        const bool got=s==200 && jsonString(answer,answerLength,"code",digits,sizeof digits) && strlen(digits)==6 &&
+                       jsonString(answer,answerLength,"secret",secret,sizeof secret) && secret[0];
+        if(!got) {
+            if(!s) networkText(failure,sizeof failure);
+            else if(s==200) snprintf(failure,sizeof failure,"Brawl Online did not return a code. Try again.");
+            else errorText(s,answer,answerLength,failure,sizeof failure);
+            wipe(answer,sizeof answer); wipe(secret,sizeof secret);
+            fail();
+            return nullptr;
+        }
+        wipe(answer,sizeof answer);
+        char link[64];
+        snprintf(link,sizeof link,"https://%s/wii/signin/#%s",apiHost,digits);
+        qrOk=qrEncode(link,qr);
+        state=Shown;
+        for(unsigned misses=0;;) {
+            rest(3000);
+            if(stop) break;
+            snprintf(body,sizeof body,"{\"secret\":\"%s\"}",secret);
+            s=call("POST","/v1/auth/wii/poll",nullptr,body);
+            wipe(body,sizeof body);
+            const char* issue=nullptr;
+            if(s==200 && !(issue=readUser(answer,answerLength,user))) { wipe(answer,sizeof answer); wipe(secret,sizeof secret); state=Got; return nullptr; }
+            if(s==202) { misses=0; continue; }
+            if(s==404) break;                         // it ran out, or the server started again
+            // Wi-Fi drops and a busy server pass; anything else is an answer.
+            if((!s || s==429 || s>=500) && ++misses<6) continue;
+            if(!s) networkText(failure,sizeof failure);
+            else if(issue) snprintf(failure,sizeof failure,"%s",issue);
+            else errorText(s,answer,answerLength,failure,sizeof failure);
+            wipe(answer,sizeof answer); wipe(secret,sizeof secret);
+            fail();
+            return nullptr;
+        }
+        wipe(answer,sizeof answer); wipe(secret,sizeof secret);
+    }
+    snprintf(failure,sizeof failure,"This code ran out.");
+    fail();
+    return nullptr;
+}
+static void begin() {
+    failure[0]=0; stop=false; state=Getting; qrOk=false;
+    const char* issue=drive?gameKeyFor(drive,game):"Check Project+ on the USB or SD first.";
+    if(issue) snprintf(failure,sizeof failure,"%s",issue);
+    // Below the menu's own thread (64): it draws first.
+    else if(LWP_CreateThread(&thread,work,nullptr,nullptr,64*1024,40)>=0) return;
+    else { thread=LWP_THREAD_NULL; snprintf(failure,sizeof failure,"Low memory. Restart your Wii."); }
+    fail();
+}
+// Waits for a request under way: a second or two, the connection's own limits at worst.
+static void end() {
+    stop=true;
+    if(thread!=LWP_THREAD_NULL) { LWP_JoinThread(thread,nullptr); thread=LWP_THREAD_NULL; }
+    wipe(&user,sizeof user);
+}
+}
+
 // No LAN form. No account field may travel over HTTP.
 static char typedEmail[200],typedPassword[200];
-enum Screen { Choose, Keyboard, Pc, Done };
+enum Screen { Choose, Keyboard, Code, Pc, Done };
+enum : int { RowHere, RowCode, RowPc, RowCount };
 static Screen screen=Choose;
 static int row=0;
 static const char* status="";
@@ -285,8 +366,9 @@ static int actionX(int i) { int x=40+(560-(56+56+96+70+128+78+52+6*4))/2; for(in
 
 static void drawChoose() {
     ui::centre(102,"Sign in to Brawl Online",250,true);
-    ui::row(148,"On this Wii","Type with your Wii Remote, controller or USB keyboard",row==0);
-    ui::row(206,"From a PC","In the launcher: Skins, then Wii SD card",row==1);
+    ui::row(148,"On this Wii","Type with your Wii Remote, controller or USB keyboard",row==RowHere);
+    ui::row(206,"With a code","Scan or enter it on your phone or PC",row==RowCode);
+    ui::row(264,"From a PC","In the launcher: Skins, then Wii SD card",row==RowPc);
     if(screen==Pc) {
         ui::centre(336,"Sign in to Brawl Online on PC first.",248);
         ui::centre(364,"In the launcher: Skins, then Wii SD card.",228);
@@ -325,6 +407,48 @@ static void drawKeyboard() {
     }
     if(*status) ui::centre(410,status,statusBad?214:246);
 }
+// The code's digits: the big letters three times as large, smoothed.
+static int bigWidth(const char* s) { return 3*ui::widthOf(s,true); }
+static void bigLine(int x,int y,const char* s,int fg) {
+    for(;*s;++s) {
+        const auto* g=ui::font(*s,true)+1;
+        const int w=g[-1]*3;
+        for(int j=0;j<90;++j) for(int i=0;i<w;++i) {
+            const int u=i>0?i-1:0,v=j>0?j-1:0;                 // thirds, from the middle of a source pixel
+            const int c=u/3,r=v/3,fx=u%3,fy=v%3,c2=c<24?c+1:c,r2=r<29?r+1:r;
+            const int top=g[r*25+c]*(3-fx)+g[r*25+c2]*fx,low=g[r2*25+c]*(3-fx)+g[r2*25+c2]*fx;
+            const int alpha=(top*(3-fy)+low*fy)/9;
+            if(!alpha || y+j>=480 || x+i>=640) continue;
+            auto& p=ui::gray[y+j][x+i];
+            p=p+((p&192)+fg/4-p)*alpha/255;
+        }
+        x+=w;
+    }
+}
+static void drawCode() {
+    ui::centre(98,"Sign in with a code",250,true);
+    if(code::state==code::Failed) {
+        ui::centre(210,code::failure,240);
+        ui::centre(260,"Press A to try again.",246);
+        return;
+    }
+    if(code::state!=code::Shown) { ui::centre(230,"Getting a code...",246); return; }
+    // The QR code on white with the 4 blank modules around it that a phone needs.
+    if(code::qrOk) {
+        const int modules=code::qr.size+8,each=246/modules,side=modules*each,x0=52,y0=144;
+        ui::box(x0,y0,side,side,ui::Paper+63);
+        for(int y=0;y<code::qr.size;++y) for(int x=0;x<code::qr.size;++x)
+            if(code::qr.dark[y][x]) ui::box(x0+(x+4)*each,y0+(y+4)*each,each,each,ui::Paper);
+    }
+    auto right=[](int y,const char* s,int fg,bool big=false) { ui::line(450-ui::widthOf(s,big)/2,y,s,fg,big,606); };
+    right(150,"Scan this with your phone, or open",228);
+    right(182,"brawlonline.net/wii/signin",252);
+    right(214,"and enter:",228);
+    char shown[8];
+    snprintf(shown,sizeof shown,"%.3s %.3s",code::digits,code::digits+3);
+    bigLine(450-bigWidth(shown)/2,244,shown,252);
+    right(348,"This Wii then signs in by itself.",205);
+}
 static void drawDone() {
     ui::centre(150,"Signed in",252,true);
     ui::centre(210,who,240,true);
@@ -333,6 +457,7 @@ static void drawDone() {
 }
 static void drawPage() {
     if(screen==Keyboard) drawKeyboard();
+    else if(screen==Code) drawCode();
     else if(screen==Done) drawDone();
     else drawChoose();
 }
@@ -350,6 +475,7 @@ static void showProgress(const char* text) {
 static const char* footerFor() {
     return screen==Keyboard?"A Type   B Delete   +/START Sign in   HOME Back":
            screen==Done?"A   Continue":
+           screen==Code?(code::state==code::Failed?"A   Try again       B   Back":"B   Back"):
            "Up / Down   Move       A   Select       B   Back";
 }
 static void moveKey(int dx,int dy) {
@@ -437,6 +563,7 @@ static bool run(Screen first=Choose) {
     screen=first; row=0; status=""; statusBad=false;
     bool redraw=true,ok=false;
     if(first==Keyboard) enterKeyboard();
+    int codeState=-1;                  // what the code's screen shows; -1: nothing asked yet
     // A press that opened a screen is not also a press on it: inputs wait a moment after every change of screen.
     unsigned quiet=12;
     unsigned lastW=WPAD_ButtonsHeld(0),lastP=PAD_ButtonsHeld(0);
@@ -451,6 +578,21 @@ static bool run(Screen first=Choose) {
         const unsigned w=wh&~lastW,p=ph&~lastP;
         lastW=wh; lastP=ph;
         if(screen!=seen) { seen=screen; quiet=12; }
+        if(screen==Code) {
+            if(codeState<0) { code::begin(); codeState=code::state; redraw=true; continue; }
+            const int s=code::state;
+            if(s!=codeState) { codeState=s; redraw=true; }
+            if(s==code::Got) {
+                progress=showProgress;
+                const bool kept=keep(code::user,code::game);
+                progress=nullptr;
+                code::end(); codeState=-1;
+                if(kept) { screen=Done; status=""; }
+                else { snprintf(code::failure,sizeof code::failure,"%s",message); code::fail(); codeState=code::Failed; }
+                redraw=true;
+                continue;
+            }
+        }
         if(quiet) { --quiet; continue; }
         const bool back=(w&(WPAD_BUTTON_B|WPAD_BUTTON_HOME)) || (p&PAD_BUTTON_B);
         const bool accept=(w&WPAD_BUTTON_A) || (p&PAD_BUTTON_A);
@@ -463,11 +605,20 @@ static bool run(Screen first=Choose) {
         if(screen==Choose || screen==Pc) {
             if(screen==Pc && back) { screen=Choose; redraw=true; continue; }
             if(back || (p&PAD_BUTTON_START)) break;
-            if(up!=down) { row^=1; screen=Choose; redraw=true; }
+            if(up!=down) { row=(row+(down?1:RowCount-1))%RowCount; screen=Choose; redraw=true; }
             else if(accept) {
-                if(row==0) enterKeyboard();
+                if(row==RowHere) enterKeyboard();
+                else if(row==RowCode) screen=Code;
                 else screen=Pc;
                 redraw=true;
+            }
+            continue;
+        }
+        if(screen==Code) {
+            if(back || (accept && codeState==code::Failed)) {
+                showProgress("");              // the page itself, while the last request ends
+                code::end(); codeState=-1; redraw=true;
+                if(back) screen=Choose;
             }
             continue;
         }

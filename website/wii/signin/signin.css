@@ -1,0 +1,10 @@
+/* /wii/signin/: the login page's card (/login/login.css) with one large code field. */
+
+.input.code {
+  padding: 10px 11px 8px;
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

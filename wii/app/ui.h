@@ -202,12 +202,12 @@ static void draw(const char* action,bool done=false) {
         // Not signed in: Sign in first (signin.h), above Sources and Options.
         const bool signRow=nav.enabled[SignIn];
         int y=signRow?229:241;
-        if(signRow) { row(y,"Sign in","On this Wii or from a PC",nav.focus==SignIn,true); y+=48; }
+        if(signRow) { row(y,"Sign in","On this Wii, a phone or a PC",nav.focus==SignIn,true); y+=48; }
         if(nav.enabled[Sources]) { row(y,"Sources",savedMethod,nav.focus==Sources,true); y+=signRow?48:52; }
         row(y,"Options","Game info, updates and more",nav.focus==More,true);
         const int note=signRow?382:370;
         if(ready && !linked[0] && !report[0] && signRow) {
-            centre(note,"Use this Wii or the launcher on a PC.",228);
+            centre(note,"Use this Wii, your phone or a PC.",228);
         } else if(ready && !linked[0] && !report[0]) {
             centre(353,"Sign in to Brawl Online on PC first.",248);
             centre(381,"In the launcher: Skins, then Wii SD card.",228);

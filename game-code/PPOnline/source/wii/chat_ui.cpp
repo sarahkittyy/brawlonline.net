@@ -349,13 +349,14 @@ void submit(unsigned ms) {
 }
 }
 // ---- The sign-in screen (Api version 3): a Wii with no account pressed A on an online mode (netmenu.cpp
-// lockedOnlineButtons). The launcher's three ways (console/signin.h): with a phone or on this Wii start Brawl Online for
+// lockedOnlineButtons). The app's three ways (wii/app/signin.h): on this Wii or with a code start Brawl Online for
 // Wii on that sign-in screen, through the Wii Menu channel 00010001-BOWI with the request in MEM2 (wii/signin_boot.h);
 // from a PC is the launcher's Wii SD card. Up only on the main menu; everything of it is in this block.
 namespace {
 enum SignStep : unsigned char { SignClosed,SignChoosing,SignPc,SignStarting,SignNoChannel };
 SignStep signStep;
 unsigned signRow,signFrames,signHeld[4];
+enum : unsigned { SignHere,SignCode,SignFromPc,SignRows };
 signed char signStick;
 // ES: the channel's ticket view, then the launch, which does not come back when it works.
 bool startLauncher(unsigned choice) {
@@ -417,14 +418,14 @@ bool signinPads() {
     if(++signFrames<4) return true;           // (the A that opened it)
     enum : unsigned { A=0x100,B=0x200,Start=0x1000,Up=8,Down=4 };
     if(signStep==SignStarting) {
-        if(signFrames>=8 && !startLauncher(signinboot::OnWii)) signStep=SignNoChannel;
+        if(signFrames>=8 && !startLauncher(signRow==SignCode?signinboot::Phone:signinboot::OnWii)) signStep=SignNoChannel;
         return true;
     }
     if(pressed&B) { signStep=signStep==SignChoosing?SignClosed:SignChoosing; return true; }
     if(signStep!=SignChoosing) { if(pressed&(A|Start)) signStep=SignChoosing; return true; }
-    if((pressed&Up) || (tilted && stick>0)) signRow^=1;
-    if((pressed&Down) || (tilted && stick<0)) signRow^=1;
-    if(pressed&(A|Start)) { if(signRow==1) signStep=SignPc; else { signStep=SignStarting; signFrames=4; } }
+    if((pressed&Up) || (tilted && stick>0)) signRow=(signRow+SignRows-1)%SignRows;
+    if((pressed&Down) || (tilted && stick<0)) signRow=(signRow+1)%SignRows;
+    if(pressed&(A|Start)) { if(signRow==SignFromPc) signStep=SignPc; else { signStep=SignStarting; signFrames=4; } }
     return true;
 }
 bool signinDraw() {
@@ -439,10 +440,11 @@ bool signinDraw() {
     centred("Sign in to Brawl Online",y0+3,19,White);
     if(signStep==SignChoosing) {
         centred("Online play needs your Brawl Online account.",y0+50,12,Grey);
-        static const char* const title[2]={"On this Wii","From a PC"};
-        static const char* const hint[2]={"Wii Remote, controller or USB keyboard",
+        static const char* const title[SignRows]={"On this Wii","With a code","From a PC"};
+        static const char* const hint[SignRows]={"Wii Remote, controller or USB keyboard",
+                                          "Scan or enter it on your phone or PC",
                                           "In the launcher: Skins, then Wii SD card"};
-        for(unsigned i=0;i<2;++i) {
+        for(unsigned i=0;i<SignRows;++i) {
             const float y=y0+74+float(i)*48;
             const bool on=signRow==i;
             flat();
@@ -459,7 +461,7 @@ bool signinDraw() {
         centred("B  Back",y1-24,12,Grey);
     } else if(signStep==SignStarting) {
         centred("Opening Brawl Online for Wii...",y0+104,15,White);
-        centred("Its keyboard opens there.",y0+134,12,Grey);
+        centred(signRow==SignCode?"Your code shows there.":"Its keyboard opens there.",y0+134,12,Grey);
     } else {
         centred("Open Brawl Online for Wii from the Wii Menu",y0+92,13,White);
         centred("or the Homebrew Channel, then choose Sign in.",y0+116,13,White);

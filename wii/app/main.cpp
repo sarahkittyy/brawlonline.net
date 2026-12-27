@@ -502,7 +502,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
     };
     // (Even before Project+ is verified: the screen then says what to check, as the player asked for it.)
     if(first && bootRequest && canReport && !signin::linked && !ui::restart)
-        signInNow((bootRequest==signinboot::Phone || bootRequest==signinboot::OnWii)?signin::Keyboard:signin::Choose);
+        signInNow(bootRequest==signinboot::Phone?signin::Code:bootRequest==signinboot::OnWii?signin::Keyboard:signin::Choose);
     bootRequest=0;
     bool confirmUsb=false;
     auto preview=chosen;
@@ -782,7 +782,7 @@ int main(int argc,char **argv) {
     bool sd=mounted && chdir(root)==0;
     if(sd) {
 #if defined(START_TEST)
-        // Lab build: "signin.test" (phone, wii or any) stands in for the game's request.
+        // Lab build: "signin.test" (p: the code, w: the keyboard, any) stands in for the game's request.
         if(FILE* t=fopen("signin.test","rb")) {
             int c=fgetc(t);
             fclose(t);

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080b">
+<title>Sign in on your Wii · Brawl Online</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="preload" href="/assets/fonts/barlow-condensed-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/auth/auth.css">
+<link rel="stylesheet" href="/login/login.css">
+<link rel="stylesheet" href="/wii/signin/signin.css">
+<script src="/auth/auth.js" defer></script>
+<script src="/wii/signin/signin.js" defer></script>
+<!-- The Wii app's QR code opens this page with the code after the # (docs/wii.md, "Signing in"). -->
+</head>
+<body class="app">
+<div class="backdrop" aria-hidden="true"></div>
+<main class="login">
+  <a class="app-mark" href="/"><span class="name">Brawl <span class="w2">Online</span></span></a>
+
+  <!-- Shown once the player is logged in; without a session the page goes to /login/ and comes back. -->
+  <form class="card login-card" id="form" novalidate hidden>
+    <h1 class="app-title">Sign in on your Wii</h1>
+    <div id="account"></div>
+    <label class="field"><span>The code on your TV</span>
+      <input class="input code" id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" required>
+    </label>
+    <p class="note">Only use a code from your own Wii. The Wii that shows it will play as you.</p>
+    <p class="error" id="error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn" id="submit" type="submit">Sign in</button>
+    </div>
+  </form>
+
+  <section class="card login-card" id="done" hidden>
+    <h1 class="app-title">Signed in</h1>
+    <p class="note" id="done-who" role="status"></p>
+  </section>
+  <noscript><p class="note">This page needs JavaScript.</p></noscript>
+</main>
+</body>
+</html>

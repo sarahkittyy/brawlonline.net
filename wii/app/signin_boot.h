@@ -1,5 +1,5 @@
 #pragma once
-// The game's request for the sign-in screen. A player who is not signed in and picks "With your phone" or "On this
+// The game's request for the sign-in screen. A player who is not signed in and picks "With a code" (Phone) or "On this
 // Wii" in the game (game-code PPOnlineChat, signin_game.cpp) is sent here: the game writes this record and starts
 // the Brawl Online channel (00010001-BOWI), whose forwarder starts this app. Memory is not cleared by a title launch;
 // the record sits in MEM2 where neither the forwarder (program 0x92000000, booter 0x93000000, arguments 0x93200000)

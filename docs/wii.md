@@ -68,8 +68,8 @@ the stock one.
 The two zips differ only in `lag.bin`, how the app's Less input lag switch starts, so both get the same updates and
 either can be unzipped over the other.
 
-**From the launcher** (Skins page, Wii SD card) any of the four is made in a folder or on a card, with the player's
-skins, stages and music and signed in already. Project+'s files come from the PC card, which has all of the Wii
+**From the launcher** (the Wii page) any of the four is made in a folder or on a card, signed in already, with the player's
+skins, stages and music unless Include customization is off. Project+'s files come from the PC card, which has all of the Wii
 release's but 14: those (2.6 MB) are read out of Project+'s own zip on GitHub. A Wii has no extra costume slots, so a
 skin takes the place of the costume it is made for; one too large for that place is left out and named. Making the card
 again changes only the files that differ, so switching between the four takes a second or two.
@@ -80,9 +80,21 @@ A card made by the launcher is signed in already, and so is a zip from brawlonli
 (optional). The page fetches the plain zip and the account and puts `bo-player.bin` into the zip in the browser
 (`website/wii/account.js`), so no zip with a play key is ever on a server.
 
-Else the app asks for the email and password of a Brawl Online account, once, over HTTPS (BearSSL, certificates pinned to
-public roots in `roots.c`), and keeps the play key in `Project+/pf/plugins/bo-player.bin` on the card. The password is
-not kept. Whoever has the card can play as that account until its play key changes, as with a PC's `user.json`.
+Else the app signs in once, over HTTPS (BearSSL, certificates pinned to public roots in `roots.c`), in one of two ways,
+and keeps the play key in `Project+/pf/plugins/bo-player.bin` on the card. Whoever has the card can play as that account
+until its play key changes, as with a PC's `user.json`.
+
+- **On this Wii**: the email and password of a Brawl Online account. The password is not kept.
+- **With a code**: the TV shows a QR code and 6 digits for brawlonline.net/wii/signin (`website/wii/signin/`), where the
+  player logs in and presses Sign in. The Wii (`signin.h`, `code`) gets the digits and a secret of its own from
+  `POST /v1/auth/wii/start`, and asks `POST /v1/auth/wii/poll` with the secret every 3 seconds until the page's
+  `POST /v1/auth/wii/approve` names an account (`accounts::wii_signin`). Nothing is typed on the Wii, and the digits
+  alone bring no profile. A code lasts 10 minutes, then the next one shows by itself, for half an hour. The codes are in
+  accounts' memory: after a restart the Wii gets a new one.
+
+The game's own sign-in screen (`chat_ui.cpp`) has the same choices and starts the app on the one picked.
+
+The app needs these addresses on the server: accounts and the website go out before a Wii release that uses them.
 
 ## Updates
 

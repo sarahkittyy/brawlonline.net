@@ -39,6 +39,7 @@ pub mod store;
 pub mod twitch;
 pub mod twos;
 pub mod unranked;
+pub mod wii_signin;
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -51,7 +52,7 @@ use common::ratelimit::{
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
     ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
-    SIGNUP_IP_WINDOWS, TAG_CHECK_WINDOWS, FRIEND_REQUEST_WINDOWS, COIN_PAY_WINDOWS,
+    SIGNUP_IP_WINDOWS, TAG_CHECK_WINDOWS, FRIEND_REQUEST_WINDOWS, COIN_PAY_WINDOWS, WII_CODE_IP_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -87,6 +88,8 @@ pub struct AppState {
     pub discord: Arc<discord_link::DiscordHub>,
     /// The launchers' searches of several games (`/v1/me/search`, docs/design/every-game.md).
     pub search: Arc<search::SearchBook>,
+    /// The Wiis waiting for their sign-in code to be entered (`/v1/auth/wii/`).
+    pub wii: Arc<wii_signin::WiiBook>,
 }
 
 impl AppState {
@@ -110,6 +113,7 @@ impl AppState {
             twitch: Arc::new(twitch::TwitchHub::default()),
             discord: Arc::new(discord_link::DiscordHub::default()),
             search: Arc::new(search::SearchBook::default()),
+            wii: Arc::new(wii_signin::WiiBook::default()),
             cfg: Arc::new(cfg),
         })
     }
@@ -121,6 +125,8 @@ pub struct Limits {
     pub auth: RateLimiter<String>,
     /// Accounts created per client IP (IPv6 per /64): [`SIGNUP_IP_WINDOWS`].
     pub signup_ip: RateLimiter<IpAddr>,
+    /// Wii sign-in codes per client IP (IPv6 per /64): [`WII_CODE_IP_WINDOWS`].
+    pub wii_code_ip: RateLimiter<IpAddr>,
     /// Emails to one recipient: [`MAIL_RECIPIENT_WINDOWS`], keyed `verify:<uid>` or `reset:<email>`.
     pub mail_to: RateLimiter<String>,
     /// Verification emails (sign-ups and resends) from all clients together.
@@ -178,6 +184,7 @@ impl Limits {
         Limits {
             auth: RateLimiter::new(&AUTH_WINDOWS),
             signup_ip: RateLimiter::new(&SIGNUP_IP_WINDOWS),
+            wii_code_ip: RateLimiter::new(&WII_CODE_IP_WINDOWS),
             mail_to: RateLimiter::new(&MAIL_RECIPIENT_WINDOWS),
             verify_mail: RateLimiter::new(&[Window::new(verify, DAY)]),
             reset_mail: RateLimiter::new(&[Window::new(reset, DAY)]),
@@ -250,6 +257,9 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/auth/password-reset/confirm", post(api::password_reset_confirm))
         .route("/v1/auth/change-password", post(api::change_password))
         .route("/v1/auth/change-email", post(api::change_email))
+        .route("/v1/auth/wii/start", post(wii_signin::start))
+        .route("/v1/auth/wii/approve", post(wii_signin::approve))
+        .route("/v1/auth/wii/poll", post(wii_signin::poll))
         .route("/v1/me", get(api::get_me))
         .route("/v1/me/netplay", post(api::init_netplay))
         .route("/v1/me/rename", post(api::rename))
@@ -281,6 +291,8 @@ pub fn router(state: AppState) -> Router {
         .route("/login/", get(profile::site_file))
         .route("/login/{file}", get(profile::site_file))
         .route("/auth/{file}", get(profile::site_file))
+        .route("/wii/signin/", get(profile::site_file))
+        .route("/wii/signin/{file}", get(profile::site_file))
         .route("/v1/ranked/report-game", post(ranked::report_game))
         .route("/v1/ranked/report-leave", post(ranked::report_leave))
         .route("/v1/ranked/result", get(ranked::result))
