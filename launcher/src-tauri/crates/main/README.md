@@ -78,7 +78,8 @@ The check:
 - Nothing is asked unless the app is packaged or `forceDevUpdateConfig` is set. A check while one
   runs gets the running one.
 - The feed is `launcherUpdates` with a `/` added at its end if missing. The file is `latest.yml`
-  (Windows), `latest-mac.yml` (macOS), `latest-linux.yml` (Linux x64) or `latest-linux-<arch>.yml`.
+  (Windows), `latest-mac.yml` (macOS), `latest-mac-x64.yml` (Intel Macs), `latest-linux.yml` (Linux x64) or
+  `latest-linux-<arch>.yml`.
   The URL is `new URL(file, base)`; the base's query is kept, else `noCache=<Date.now() in base 32>`
   is added. The header `x-user-staging-id` carries `<userData>/.updaterId` (made at the first check: a
   UUID v5 of 4096 random bytes).
@@ -171,7 +172,7 @@ feed's path; `installUpdate` answers `{ success: true }` as soon as the installe
 - `<resources>/elevate.exe`.
 - The Windows installer takes `--updated` (silent when updated), `/S`, `--force-run`, reads
   `BRAWL_ONLINE_UPDATE_DIR`, and closes a running launcher itself.
-- The feed: `latest.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`, `latest-mac.yml`, each with
+- The feed: `latest.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`, `latest-mac.yml`, `latest-mac-x64.yml`, each with
   `version`, `files` (`url` relative or absolute, `sha512` base64, `size`, optional
   `isAdminRightsRequired`), the old `path`/`sha512` form, `releaseDate`, optional
   `minimumSystemVersion` and `stagingPercentage`. Files: `Brawl-Online-Setup-<version>.exe`,
