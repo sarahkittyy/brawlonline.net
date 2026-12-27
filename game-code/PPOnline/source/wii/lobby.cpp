@@ -93,31 +93,33 @@ bool startFields(Out& o,const StartData& s) {
 // Shared on the single game thread only.
 static Out o;
 // A host setup can exceed the whole TX ring when the peer asks for
-// 548-byte packets. Keep the serialized message and sequence stable across
+// 548-byte packets. Keep the serialized message and its number stable across
 // ticks. Restarting at piece zero on a full ring starves the last pieces.
-bool flushPieces(Lobby& l) {
+bool flushPieces(Lobby& l,unsigned now) {
     const unsigned stride=l.pendingStride;
     // Strip C. F headers contain the little-endian message ID, index and count.
-    unsigned id=l.sequence;
+    const unsigned id=l.pace.id;
     unsigned char part[1200]={'F'};
     for(unsigned j=0;j<4;++j) part[1+j]=(unsigned char)(id>>(8*j));
     part[6]=(o.n-2)/stride+1;
-    for(unsigned index=l.pendingPiece;index<part[6];++index) {
+    for(unsigned k=l.pendingPiece;k<part[6];++k) {
+        const unsigned index=l.pace.piece(k,part[6]);
         part[5]=(unsigned char)index;
         unsigned len=o.n-1-index*stride;
         if(len>stride) len=stride;
         for(unsigned j=0;j<len;++j) part[7+j]=o.data[1+index*stride+j];
-        if(!l.net->send(part,len+7)) {
-            l.pendingPiece=index;
+        if(!l.pace.room(now) || !l.net->send(part,len+7)) {
+            l.pendingPiece=k;
             return false;
         }
+        l.pace.went();
     }
     l.pendingPiece=l.pendingStride=0;
     return true;
 }
 bool announce(Lobby& l,unsigned now) {
     if(!o.bind()) return false;
-    if(l.pendingStride) return flushPieces(l);
+    if(l.pendingStride) return flushPieces(l,now);
     o.n=0;
     o.str(R"(C{"t":"st","v":1,"sp":1,"slot":)"); o.num(l.match.localPort-1);
     o.str(R"(,"host":)"); o.flag(l.match.host);
@@ -207,9 +209,8 @@ bool announce(Lobby& l,unsigned now) {
         if(!out) l.pace.failed();
         return out;
     }
-    ++l.sequence;
     l.pendingStride=stride;
-    return flushPieces(l);
+    return flushPieces(l,now);
 }
 }
 
@@ -246,7 +247,7 @@ bool Lobby::start(Transport& udp,unsigned now) {
     inputs=InputLink{};
     inputs.hint=lobbyHints;
     match=*m;
-    index=sequence=0;
+    index=0;
     pendingPiece=pendingStride=0;
     agreed=Offer{};
     haveInit=peerSmallPieces=false;

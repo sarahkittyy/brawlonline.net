@@ -78,10 +78,10 @@ private:
     void take(unsigned port,const char* text,unsigned n,unsigned now);
     bool announce(unsigned now);
     Pace pace;
-    bool flush();
+    bool flush(unsigned now);
     void resetGame();
     void gatherHolds();
-    unsigned sent,pingAt,appliedAt,goAt,startedAt,begunAt,length,sequence;
+    unsigned sent,pingAt,appliedAt,goAt,startedAt,begunAt,length;
     int sendPort; unsigned sendPiece;
     struct Probe { unsigned when,waiting; Byte bytes[9]; } probes[8];
     unsigned cursor;

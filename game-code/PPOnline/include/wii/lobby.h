@@ -20,17 +20,30 @@ struct Pick {
 };
 // The state message goes out over and over, and before a match it is up to 16 KB (every task's name). Twenty of those a
 // second clog the line and with it the ping the input delay comes from. So: what is new twice in a row, then the same
-// again at 64 kbit/s at most, or after 300 ms.
+// again at 64 kbit/s at most, or after 150 ms.
+// A large one goes in pieces, and a console's Wi-Fi loses some of a burst: a copy that had to arrive whole often never
+// did within the seconds the start of a match takes. As on the PC (GameplaySession.cpp, SendState): a copy of the same
+// text keeps its number and starts one piece further on, so the other side puts it together from several copies.
 struct Pace {
-    unsigned sum,at,copies;
+    unsigned sum,at,copies,id,first,pieceAt,sentNow;
     bool due(const char* text,unsigned n,unsigned now) {
         unsigned hash=2166136261u;
         for(unsigned i=0;i<n;++i) hash=(hash^(unsigned char)text[i])*16777619u;
-        if(hash!=sum) { sum=hash; copies=0; }
-        else if(copies>=2 && now-at<(n<2400?n/8:300)) return false;
+        const bool fresh=hash!=sum || !id;
+        if(fresh) { sum=hash; copies=0; }
+        else if(copies>=2 && now-at<(n<2400?n/8:150)) return false;
+        if(fresh) { ++id; first=0; } else ++first;
         ++copies; at=now;
         return true;
     }
+    // Which piece goes as the n-th of this copy.
+    unsigned piece(unsigned n,unsigned count) const { return (first+n)%count; }
+    // Two pieces every 5 ms, not all in one burst.
+    bool room(unsigned now) {
+        if(now-pieceAt>=5) { pieceAt=now; sentNow=0; }
+        return sentNow<2;
+    }
+    void went() { ++sentNow; }
     void failed() { sum=0; }      // nothing went out: due again at once
 };
 enum RoomState { Waiting, Present, BothLocked, Left, Silent };
@@ -56,7 +69,7 @@ struct Lobby {
     unsigned startPackets;
 #endif
     Barrier barrier;
-    unsigned seeds[3],sequence;
+    unsigned seeds[3];
     unsigned pendingPiece,pendingStride;
     Pace pace;
     unsigned index;

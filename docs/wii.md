@@ -144,7 +144,12 @@ there is none. What a big packet costs there has not been measured. So:
   delay that feeds itself.
 - **The setup before a match is paced by its size** (`Pace` in `lobby.h`, for 1v1 and rooms). The message has every
   task's name in it, 3 to 4 KB. Twenty a second were 600 kbit/s while the match loads, and the ping measured then
-  decides the input delay. What is new goes out twice at once, then the same again at 64 kbit/s or every 300 ms.
+  decides the input delay. What is new goes out twice at once, then the same again at 64 kbit/s or every 150 ms.
+- **It goes in pieces that add up over several copies.** It takes up to nine, and a console's Wi-Fi loses some of a
+  burst. A copy of the same text keeps its number and starts one piece further on, as on the PC, and two pieces go every
+  5 ms. When each copy had its own number, one had to arrive whole. The start then waited 4 seconds, gave up, and Brawl
+  played the seconds it had lost at full speed: a countdown that races, then "Connection ended".
+- **The start waits up to 20 seconds** (`StartMs` in `staging.cpp`), or 7.2 when nothing at all comes from the opponent.
 - **It runs before the game's thread** (priority 12, the game has 16). Behind it, it only gets what the game leaves of a
   frame, and that can be nothing.
 - **One pass takes up to four packets each way.** With one, packets queue up as soon as there are fewer passes than

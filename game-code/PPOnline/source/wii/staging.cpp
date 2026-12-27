@@ -882,6 +882,9 @@ static bool writeStart() {
     OSReport("[BO-Wii] applied host sync tasks=%u reordered=%u\n",tasks.seen,tasks.changed);
     return true;
 }
+// How long a start waits for the opponent, who may still be loading or on a bad line (the PC: 60 seconds). One nothing
+// at all is heard from is given up sooner (Lobby::step, 7.2 seconds).
+enum : unsigned { StartMs=20000 };
 void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned persistent) {
     if(!mm || !rules) return;
     const unsigned char* pads=(const unsigned char*)0x805b7480;
@@ -942,7 +945,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
                 do {
                     asm volatile("mftb %0":"=r"(now));
                     unsigned elapsed=(now-start)/60750;
-                    if(elapsed>3500 || room.step(clockMs+elapsed)!=BothLocked) break;
+                    if(elapsed>StartMs || room.step(clockMs+elapsed)!=BothLocked) break;
                     if(room.haveStart) break;
                     OSSleepTicks(60750);
                 } while(true);
@@ -956,7 +959,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
                     while(true) {
                         asm volatile("mftb %0":"=r"(now));
                         unsigned elapsed=(now-start)/60750;
-                        if(elapsed>4000 || room.step(clockMs+elapsed)!=BothLocked) break;
+                        if(elapsed>StartMs || room.step(clockMs+elapsed)!=BothLocked) break;
                         barrier.observe(room.peerStatus,host,clockMs+elapsed,room.rtt,false);
                         if(barrier.countdown || barrier.mismatch) break;
                         OSSleepTicks(60750);
@@ -1038,7 +1041,7 @@ static bool desktopStart() {
     do {
         asm volatile("mftb %0":"=r"(now));
         unsigned elapsed=(now-start)/60750;
-        if(elapsed>6000 || room.step(clockMs+elapsed)!=BothLocked) break;
+        if(elapsed>StartMs || room.step(clockMs+elapsed)!=BothLocked) break;
         if(b.observe(room.peerStatus,room.match.host,clockMs+elapsed,room.rtt,link1v1.ready())) {
             // The first pad poll is still in this callback. Its clock must
             // include the time already spent at the start barrier.

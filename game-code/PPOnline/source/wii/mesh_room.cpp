@@ -171,7 +171,7 @@ void MeshRoom::begin(Transport& udp,const GameTicket& t,unsigned hostPort,unsign
     copyText(name,sizeof name,t.player[local].name);
     begunAt=now; players=unheard=0; aborted=false;
     unsigned used=0;
-    index=sequence=0; seeded=false; seed=0; team=NoTeam; steps=GsMessage{}; team_=TeamSteps{};
+    index=0; seeded=false; seed=0; team=NoTeam; steps=GsMessage{}; team_=TeamSteps{};
     for(unsigned i=0;i<4;++i) {
         One& o=one[i];
         o.parts=&pieces[i==local?0:used++];
@@ -318,9 +318,9 @@ void MeshRoom::step(unsigned now) {
     // Nothing in it changes once the match runs: the copies that were lost go for a moment, then only a sign of life
     // (GameplaySession.cpp, STATE_REPEATS and STATE_KEEPALIVE). The inputs need the line.
     const unsigned every=started && now-startedAt>=300?500:50;
-    if((sendPort>=0 && flush()) || (sendPort<0 && now-sent>=every && announce(now))) sent=now;
+    if((sendPort>=0 && flush(now)) || (sendPort<0 && now-sent>=every && announce(now))) sent=now;
 }
-bool MeshRoom::flush() {
+bool MeshRoom::flush(unsigned now) {
     const char* text=meshScratch(Capacity);
     if(!text) { sendPort=-1; return false; }
     for(;sendPort<4;++sendPort,sendPiece=0) {
@@ -330,13 +330,16 @@ bool MeshRoom::flush() {
         if(length<=stride+7) { if(!net->send(text,length,o.at)) return false; continue; }
         // The leading C is not part of the pieces.
         const unsigned count=(length-2)/stride+1;
-        Byte part[1200]={'F',Byte(sequence),Byte(sequence>>8),Byte(sequence>>16),Byte(sequence>>24),0,Byte(count)};
+        const unsigned id=pace.id;
+        Byte part[1200]={'F',Byte(id),Byte(id>>8),Byte(id>>16),Byte(id>>24),0,Byte(count)};
         for(;sendPiece<count;++sendPiece) {
-            part[5]=Byte(sendPiece);
-            unsigned n=length-1-sendPiece*stride;
+            const unsigned piece=pace.piece(sendPiece,count);
+            part[5]=Byte(piece);
+            unsigned n=length-1-piece*stride;
             if(n>stride) n=stride;
-            for(unsigned i=0;i<n;++i) part[7+i]=Byte(text[1+sendPiece*stride+i]);
-            if(!net->send(part,n+7,o.at)) return false;           // the ring is full: from this piece on next time
+            for(unsigned i=0;i<n;++i) part[7+i]=Byte(text[1+piece*stride+i]);
+            if(!pace.room(now) || !net->send(part,n+7,o.at)) return false;   // enough for now, or the ring is full: from this piece on next time
+            pace.went();
         }
     }
     sendPort=-1; sendPiece=0;
@@ -455,9 +458,8 @@ bool MeshRoom::announce(unsigned now) {
     if(!o.ok()) return false;
     length=o.n+1;
     if(!pace.due(meshScratch(Capacity),length,now)) return true;
-    ++sequence;
     sendPort=0; sendPiece=0;
-    return flush();
+    return flush(now);
 }
 bool MeshRoom::configure(unsigned stage,unsigned asl,bool teams,bool colors,unsigned random,const Byte* split) {
     if(!deciding() || configured || !allLocked()) return false;
