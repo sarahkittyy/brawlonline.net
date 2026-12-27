@@ -11,6 +11,8 @@
 # publishes; if builds still wait, publish-mac starts this workflow again (workflow_dispatch), for
 # up to 24 hours after their client run. The schedule is only a fallback: GitHub runs this
 # "every 10 minutes" cron every 3-10 hours (Macs stayed on 0.1.133 after 0.1.135 on 2026-11-09).
+# The Intel build (the macos-x64 job; launcher-mac-x64, mac-notary-x64, latest-mac-x64.yml) goes the
+# same way, on its own: neither architecture waits for the other.
 # There is no time limit (the artifacts are kept 90 days). An accepted build is published with
 # pp-release only if it is newer than the latest-mac.yml on the site; older builds, accepted late,
 # are dropped instead, so several client runs waiting for Apple at once can never put an older
