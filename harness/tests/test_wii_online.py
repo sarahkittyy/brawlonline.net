@@ -63,7 +63,7 @@ BURN = 8 + 4 * 37 + 2 * 0x48 + 8          # Match::burn
 
 
 def online_codes(low_lag: bool) -> bytes:
-    """What the Wii launcher adds to Project+'s list (console/online_codes.h), without the terminator."""
+    """What the Wii launcher adds to Project+'s list (wii/app/online_codes.h), without the terminator."""
     codes = bytes.fromhex("046f5eb048000010")                   # no prize notices on the way to the menus
     if low_lag:
         import lag_codes
@@ -151,7 +151,10 @@ class WiiGame(T.Game):
         self._match = self._match or self.find(MATCH)
         assert self._match, "no rollback counters in the plugin"
         raw = self.c.read_mem(self._match, 8 + 4 * len(MATCH_FIELDS))
-        return dict(zip(MATCH_FIELDS, struct.unpack_from(f">{len(MATCH_FIELDS) - 1}Ii", raw, 8)))
+        m = dict(zip(MATCH_FIELDS, struct.unpack_from(f">{len(MATCH_FIELDS) - 1}Ii", raw, 8)))
+        m["depth"] = list(struct.unpack(">8I", self.c.read_mem(self._match + 8 + 4 * len(MATCH_FIELDS), 32)))
+        m["slips"] = self.c.read_u32(self._match + BURN + 4 + 16 * 16 + 4)
+        return m
 
     def log(self) -> str:
         p = self.inst.user_dir / "Logs" / "dolphin.log"
@@ -217,6 +220,17 @@ def backend() -> Iterator[OnlineBackend]:
         be.stop()
 
 
+def stands(wii: Any, pc: Any) -> None:
+    """Where the Wii's program is, when its picture can't say it any more."""
+    print("Wii:", wii.match(), "\nPC:", T.online_set.gstatus(pc.c))
+    for _ in range(12):
+        s = wii.c.call("cpu_state")
+        print({k: hex(v) if isinstance(v, int) else [hex(x) for x in v] for k, v in s.items()
+               if k in ("pc", "lr", "srr0", "srr1", "msr", "exceptions", "current_thread", "gpr")})
+        time.sleep(0.05)
+    print("frame buffers:", wii.c.read_mem(0x805B5030, 0x78).hex(), "\nthen:", wii.match()["frames"])
+
+
 def play(pc: T.Game, wii: WiiGame, seconds: float, burn_ms: float = 0) -> dict[str, Any]:
     """Both fight for `seconds` of a match that has begun; what each measured of it."""
     G = T.online_set.gstatus
@@ -237,13 +251,21 @@ def play(pc: T.Game, wii: WiiGame, seconds: float, burn_ms: float = 0) -> dict[s
     for t in th:
         t.start()
     t0 = time.monotonic()
-    pictures, fps = [], 0.0
+    pictures, samples, fps = [], [], 0.0
     while time.monotonic() - t0 < seconds and G(pc.c)["phase"] == "running":
         t1, f1 = time.monotonic(), wii.match()["frames"]
         time.sleep(4)
         if G(pc.c)["phase"] == "running":
-            fps = max(fps, (wii.match()["frames"] - f1) / (time.monotonic() - t1))
-        wii.shot("05-moving")
+            w, g = wii.match(), G(pc.c)
+            fps = max(fps, (w["frames"] - f1) / (time.monotonic() - t1))
+            samples.append([w[k] for k in ("frames", "confirmed", "ahead", "limit", "rollbacks", "waits", "slips")] +
+                           [g["current_frame"], g["rollbacks"]])
+        try:
+            wii.shot("05-moving")
+        except HarnessError:                # no picture for 15 s: the console stands still
+            stands(wii, pc)
+            stop.set()
+            raise
         pictures.append(zlib.crc32((wii.out / "05-moving.png").read_bytes()))
     m, g = wii.match(), G(pc.c)
     states = [B.read_match_state(side.c.read_mem) for side in (wii, pc)]
@@ -253,7 +275,8 @@ def play(pc: T.Game, wii: WiiGame, seconds: float, burn_ms: float = 0) -> dict[s
     return {"wii": m, "pc": {k: g.get(k) for k in ("phase", "error", "current_frame", "rollbacks", "max_rollback_frames",
                                                    "desync", "end_reason", "checksums_compared")},
             "wii_fps": round(fps, 2), "elapsed": [st.frames_elapsed for st in states],
-            "started": [st.started for st in states], "pictures": [len(set(pictures)), len(pictures)]}
+            "started": [st.started for st in states], "pictures": [len(set(pictures)), len(pictures)],
+            "samples": samples}
 
 
 @pytest.mark.parametrize("low_lag", [True, False], ids=["low-lag", "stock"])
@@ -280,12 +303,7 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
         _wait(lambda: T.online_set.gstatus(pc.c)["phase"] == "running" and
               (T.online_set.gstatus(pc.c)["current_frame"] > 300 if WAITING else wii.match()["frames"] > 30), 40, "the match")
     except BaseException:
-        print("Wii:", wii.match(), "\nPC:", T.online_set.gstatus(pc.c))
-        for _ in range(12):                 # where its program stands, when the picture can't say it any more
-            s = wii.c.call("cpu_state")
-            print({k: hex(v) if isinstance(v, int) else [hex(x) for x in v] for k, v in s.items()
-                   if k in ("pc", "lr", "srr0", "srr1", "msr", "exceptions", "current_thread", "gpr")})
-            time.sleep(0.05)
+        stands(wii, pc)
         wii.shot("05-no-match")
         raise
     rep = play(pc, wii, float(os.environ.get("PPHARNESS_WII_SECONDS", "60")),
@@ -295,7 +313,7 @@ def test_wii_direct(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     if sim:
         rep["link"] = sim.format_stats()
         sim.stop()
-    rep["said"] = [line for line in wii.log().splitlines() if "[BO-" in line][-30:]
+    rep["said"] = [line.split("N[OSREPORT]: ")[-1] for line in wii.log().splitlines() if "[BO-Wii]" in line][-20:]
     (wii.out / "report.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1))
     m, (at, pc_at) = rep["wii"], rep["elapsed"]
