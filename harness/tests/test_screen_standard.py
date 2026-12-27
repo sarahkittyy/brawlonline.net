@@ -10,12 +10,15 @@ picture stretched across a 16:9 box ("4:3 stretched"), Auto shows it as it is (4
 ``test_standard_is_kept_and_drawn_at_4_3``: one game with the plugin. On the main menu the screen
 byte is switched to Standard as Options > Screen does: LOCAL holds Force 4:3's shape, Dolphin.ini
 keeps the choice, and the screenshot box follows Graphics > Aspect Ratio (69:40 stretched, Auto
-4:3). Dolphin is closed and started again: at the main menu the byte is Standard again and the
-picture still 4:3. In a local Versus match the scene is drawn for 4:3 from the 16:9 cameras, as
-Brawl's own 4:3 looks (board card 2484): the scene at 0.835 of its 16:9 size, the HUD at its full size.
-As the main menu closes the
-byte goes back to the camera's 16:9, which the rest of the game reads with it. Back to Wide on the menu: LOCAL is back to 69:40 and Dolphin.ini says so. Screenshots:
+4:3). Dolphin is closed and started again: at the main menu the byte is Standard again, the camera is
+4:3 with it (bug report #1108: it stayed the boot's 16:9) and the picture still 4:3. A local Versus match
+is then Brawl's own 4:3: its camera and the byte are 4:3 and the game draws it itself. (A match online
+is drawn for 4:3 from 16:9 cameras: test_screen_ko_local_aspect.py[standard].) Back to Wide on the menu:
+the camera is 16:9, LOCAL is back to 69:40 and Dolphin.ini says so. Screenshots:
 run/artifacts/screen-standard/.
+
+``test_a_choice_wins_over_the_save``: Wide kept in Dolphin.ini (Config > Wii > Aspect Ratio 16:9), the
+save at Standard: Wide.
 """
 
 from __future__ import annotations
@@ -147,9 +150,10 @@ def test_standard_is_kept_and_drawn_at_4_3(dolphin: Callable[..., DolphinInstanc
     c.wait_state("running", timeout=120)
     _to_main_menu(c)
     B.step(c, 30)
-    seen["restarted"] = {"screen": _screen(c), "local": _local_aspect(c), "kept": _kept(inst)}
+    seen["restarted"] = {"screen": _screen(c), "camera": _camera_aspect(c), "local": _local_aspect(c),
+                         "kept": _kept(inst)}
 
-    # A local match: drawn for 4:3 from the match's 16:9 cameras, shown in P+'s 69:40 box.
+    # A local match: Brawl's own 4:3, shown in P+'s 69:40 box.
     B.tap(c, 0, ["DUP"], hold=4, release=40)
     B.boot_to_css(c, 0)
     G.history_a(c, ["mario", "fox"], "final_destination", [])
@@ -178,20 +182,20 @@ def test_standard_is_kept_and_drawn_at_4_3(dolphin: Callable[..., DolphinInstanc
     assert abs(seen["standard"]["shot_auto"] - standard) < 0.02, seen
     # After a restart: Standard again on the main menu.
     assert seen["restarted"]["screen"] & 0x80 == 0, seen
+    assert abs(seen["restarted"]["camera"] - 4 / 3) < 0.001, seen
     assert abs(seen["restarted"]["local"] - standard) < 0.005, seen
-    # In the match: the scene drawn for 4:3, the cameras 16:9.
+    # In the match: 4:3 cameras, and the byte with them (the game reads the two together).
     m = seen["match"]
-    # The byte left at the camera's 16:9 as the main menu closed (the game reads it with the camera).
-    assert m["screen"] & 0xC0 == 0xC0, seen
+    assert m["screen"] & 0x80 == 0, seen
     assert abs(m["local"] - standard) < 0.005, seen
     assert m["drawn"]["samples"] > 50, seen
     for edge in ("min", "max"):
         assert abs(m["drawn"][edge] - standard) < 0.005, seen
-    assert abs(m["cameras"][0] - 16 / 9) < 0.001, seen
-    # Drawn as Brawl's own 4:3 looks: the match camera's 30 degrees at 0.835 of their size, the HUD
-    # camera's 20 at their full size with the panels at the bottom.
+    assert abs(m["cameras"][0] - 4 / 3) < 0.001, seen
+    # Drawn by the game itself: the match camera's 30 degrees and the HUD camera's 20 at their full
+    # size, with the panels at the bottom.
     assert m["told"] == 1, seen
-    scene, hud = 0.835 / math.tan(math.radians(15)), 1 / math.tan(math.radians(10))
+    scene, hud = 1 / math.tan(math.radians(15)), 1 / math.tan(math.radians(10))
     assert m["sizes"] and all(min(abs(s - scene), abs(s - hud)) < 0.01 for s in m["sizes"]), (scene, hud, seen)
     assert len(m["sizes"]) == 2 and m["panels"] > 200, (scene, hud, seen)
     assert abs(m["shot_pm_wide"] - PM_WIDE) < 0.01 and abs(m["shot_auto"] - standard) < 0.02, seen
@@ -212,6 +216,7 @@ def test_standard_is_kept_and_drawn_at_4_3(dolphin: Callable[..., DolphinInstanc
     assert _screen(c) & 0xC0 == 0x80, hex(_screen(c))
     assert _kept(inst) == "False" and abs(_local_aspect(c) - PM_WIDE) < 0.005, (_kept(inst), _local_aspect(c))
     assert _told_standard(c) == 0
+    assert abs(_camera_aspect(c) - 16 / 9) < 0.001
 
 
 # Brawl's save keeps Options > Screen (gmGlobalRecord, from file offset 8 of autosv0.bin and its copy
@@ -267,3 +272,38 @@ def test_standard_from_the_save_is_kept(dolphin: Callable[..., DolphinInstance],
 
     _pick(c, False)
     assert _kept(inst) == "False" and abs(_local_aspect(c) - PM_WIDE) < 0.005, (_kept(inst), _local_aspect(c))
+
+
+def _keep(d: Path, standard: bool) -> None:
+    """The choice as Dolphin's Config > Wii > Aspect Ratio (or the menu, an earlier time) left it."""
+    ini = d / "Config" / "Dolphin.ini"
+    text = ini.read_text(errors="replace") if ini.exists() else ""
+    line = f"[Online]\nScreenStandard = {standard}"
+    ini.write_text(text.replace("[Online]", line, 1) if "[Online]" in text else f"{text}\n{line}\n")
+
+
+@pytest.mark.dolphin
+@pytest.mark.gpu
+@pytest.mark.slow
+def test_a_choice_wins_over_the_save(dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #1108: 16:9 picked in Config > Wii > Aspect Ratio with a save at Standard. The save's
+    Standard is only taken from a player who never chose (test_standard_from_the_save_is_kept)."""
+    import patch_sd
+
+    if not PLUGIN.exists():
+        pytest.skip(f"{PLUGIN} not built (game-code/build.sh)")
+    inst = dolphin("screen-wide-kept", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend,
+                                                             standard_controllers=(0, 1)), client_timeout=60.0)
+    d = inst.create()
+    patch_sd.patch_image(d / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    _save_standard(d)
+    _keep(d, False)
+    inst.launch()
+    c = inst.connect()
+    c.wait_state("running", timeout=120)
+    _to_main_menu(c)
+    B.step(c, 30)
+    seen = {"screen": _screen(c), "camera": _camera_aspect(c), "local": _local_aspect(c), "kept": _kept(inst)}
+    print(json.dumps(seen), flush=True)
+    assert seen["screen"] & 0x80 and abs(seen["camera"] - 16 / 9) < 0.001, seen
+    assert seen["kept"] == "False" and abs(seen["local"] - PM_WIDE) < 0.005, seen

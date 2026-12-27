@@ -21,6 +21,7 @@
 #include "Common/FatFsUtil.h"
 #include "Common/FileUtil.h"
 
+#include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/SYSCONFSettings.h"
 #include "Core/ConfigManager.h"
@@ -120,8 +121,11 @@ void WiiPane::CreateMisc()
   m_save_replays_checkbox = new ConfigBool(tr("Save Netplay Replays"), Config::SYSCONF_SAVE_REPLAYS);
 
   m_aspect_ratio_choice_label = new QLabel(tr("Aspect Ratio:"));
-  m_aspect_ratio_choice = new ConfigChoiceMap<bool>({{tr("4:3"), false}, {tr("16:9"), true}},
-                                                    Config::SYSCONF_WIDESCREEN);
+  // Brawl Online: this player's Options > Screen (4:3 = Standard), which GameBridge gives the game.
+  // The Wii's own setting (SYSCONF_WIDESCREEN) is 16:9 in every game the launcher starts, because it
+  // frames the matches' cameras: a choice of it here was gone at the next start (bug report #1108).
+  m_aspect_ratio_choice = new ConfigChoiceMap<bool>({{tr("4:3"), true}, {tr("16:9"), false}},
+                                                    Config::ONLINE_SCREEN_STANDARD);
 
   m_system_language_choice_label = new QLabel(tr("System Language:"));
   m_system_language_choice = new ConfigChoiceU32(

@@ -238,6 +238,29 @@ namespace LocalAspect {
     // picture's width of the screen's, 0.974 in P+): their product is the shape the cameras draw for.
     static const u32 CAMERA_MANAGER = 0x8059FFC0, MANAGER_ASPECT = 0x738;
 
+    // The cameras' aspect setter (fn_8001A108: 0 16:9, else 4:3), what Options > Screen runs as the
+    // player changes it, and that setting (gmGlobalRecord, GameGlobal+0x24, +0x838: bit 0x80 Wide).
+    typedef void (*SetCameraAspectFn)(void* mgr, int standard);
+    static const SetCameraAspectFn SET_CAMERA_ASPECT = (SetCameraAspectFn)0x8001A108;
+    static const u32 GAME_GLOBAL = 0x805A00E0, GG_RECORD = 0x24, RECORD_SCREEN = 0x838;
+    static const u8 SCREEN_WIDE = 0x80;
+
+    // On the main menu the cameras are the shape Options > Screen says. The game keeps the two
+    // together itself; Dolphin writes only the setting (GameBridge's WatchScreenSetting: the player's
+    // kept choice, as the menu comes up). Left at the boot's 16:9, the menus, the character select
+    // and offline matches of a player on Standard were the 16:9 ones pressed into a 4:3 picture
+    // after every start of the game (bug report #1108).
+    static void cameraAsSetting()
+    {
+        if (!Online::inScene("muMenuMain")) return;
+        u8* manager = *(u8**)CAMERA_MANAGER;
+        const u8* gg = *(const u8**)GAME_GLOBAL;
+        const u8* record = gg ? *(const u8**)(gg + GG_RECORD) : NULL;
+        if (!manager || !record) return;
+        const bool wide = (record[RECORD_SCREEN] & SCREEN_WIDE) != 0;
+        if ((*(const float*)(manager + MANAGER_ASPECT) > 1.5f) != wide) SET_CAMERA_ASPECT(manager, !wide);
+    }
+
     // The screen's width over the width the cameras draw for: 1 = draw as the game does.
     static float screenOverGame()
     {
@@ -366,6 +389,7 @@ namespace LocalAspect {
 
     void frame()
     {
+        cameraAsSetting();
         s_ratio = screenOverGame();
         const bool match = Online::inScene("scMelee");
         const bool standard = match && s_ratio < 1.0f && PPOM::g_block.local.standard != 0;
