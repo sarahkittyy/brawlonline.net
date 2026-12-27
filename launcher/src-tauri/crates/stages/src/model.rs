@@ -100,7 +100,7 @@ pub struct Models {
     pub built: usize,
     /// Something of it is drawn (stages have empty models where another version shows something).
     pub draws: bool,
-    /// The names of the textures and palettes it is drawn with, when that is known (some animations change them).
+    /// The names of the textures and palettes it is drawn with, those its animations change them for too, when that is known.
     pub textures: Option<BTreeSet<String>>,
 }
 
@@ -149,6 +149,24 @@ fn draws(b: &[u8], model: usize) -> Option<bool> {
     Some(count(b, model, 10)? > 0)
 }
 
+
+/// The textures and palettes that the PAT0 at `file` draws a model with.
+fn swapped_in(b: &[u8], file: usize) -> Option<Vec<String>> {
+    // (Version 4 has a place for user data before its name.)
+    let counts = file + if i32_at(b, file + 8)? >= 4 { 0x34 } else { 0x30 };
+    let mut out = Vec::new();
+    for (list, count) in [(0x14, counts), (0x18, counts + 2)] {
+        let count = usize::from(u16_at(b, count)?);
+        if count == 0 {
+            continue;
+        }
+        let list = shifted(file, i32_at(b, file + list)?)?;
+        for n in 0..count {
+            out.push(text(b, shifted(list, i32_at(b, list + n * 4)?)?)?);
+        }
+    }
+    Some(out)
+}
 
 /// What a list of a model's Definitions (the first of its groups) is called, by the first of its commands.
 fn list_name(b: &[u8], list: usize) -> Option<&'static str> {
@@ -388,7 +406,10 @@ impl Models {
                     }
                     FACES => {
                         out.faces += 1;
-                        out.textures = None;
+                        out.textures = out.textures.zip(swapped_in(b, file)).map(|(mut all, own)| {
+                            all.extend(own);
+                            all
+                        });
                     }
                     FLOWS => flows = true,
                     MOVES => {

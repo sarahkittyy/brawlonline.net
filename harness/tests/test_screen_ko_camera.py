@@ -10,8 +10,7 @@ camera stayed 4:3 in every match whatever the pinned setting said, and a screen 
 camera, desynced. The plugin's match setup now runs that setter for 16:9 on every machine.
 
 Two games connect in Direct (the gameplay backend). The second first does on its main menu what
-Options > Screen > Standard does (the setter with 1, written here as the setter writes it, without
-the VIConfigure that only changes the picture). Once the match runs, every KO off the top is made a
+Options > Screen > Standard does (the setting; the plugin runs the setter with 1 for it). Once the match runs, every KO off the top is made a
 screen KO on both (0x8087C314, the branch that picks a star KO, a nop), and the host up smashes the
 idle joiner (Final Destination, damage ratio 2.0). Both cameras must be the same 16:9 and the
 confirmed checksums equal through the KOs to game set. With the plugin from before
@@ -43,7 +42,6 @@ pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu]
 
 CAMERA_MANAGER_PTR = 0x8059FFC0   # gfCameraManager (made at boot)
 RENDER_APP_PTR = 0x805A0098       # the application's render mode, which the setter's VI half reads
-VI_MODES = 0x80423488             # per video mode: {u16 width, f32 scale} for 4:3, then for 16:9
 APP_WIDE = 0x20                   # render mode +0x4C: 16:9
 SCREEN_RECORD = 0x24              # GameGlobal+0x24: gmGlobalRecord; menu data +0x810, screen byte +0x28
 SCREEN_BYTE = 0x810 + 0x28
@@ -86,28 +84,15 @@ def camera(c: Any) -> Dict[str, Any]:
 
 
 def options_screen_standard(g: Any) -> None:
-    """Options > Screen > Standard: sora_menu_main runs gfCameraManager's aspect setter with 1
-    (fn_8001A108 with 0x800384CC's render-mode half), and the record keeps the choice."""
+    """Options > Screen > Standard: the setting, from which the plugin makes the camera 4:3 on the
+    main menu (LocalAspect's cameraAsSetting, bug report #1108) with the aspect setter the menu runs.
+    (Writing the camera's fields here one by one, the setting last, raced with that.)"""
     c = g.c
-    mgr, app = _u32(c, CAMERA_MANAGER_PTR), _u32(c, RENDER_APP_PTR)
-    flags = c.read_mem(app + 0x4C, 1)[0]
-    assert flags & APP_WIDE, "booted 4:3: the launcher's 16:9 Wii was expected"
-    row = c.read_mem(VI_MODES + _u32(c, app + 0x50) * 16, 8)   # the 4:3 entry
-    width = int.from_bytes(row[0:2], "big")
-    scale = struct.unpack(">f", row[4:8])[0]
-    c.write_mem(app + 0x4C, bytes([flags & ~APP_WIDE]))
-    c.write_mem(app + 0x44, row[4:8])
-    c.write_mem(app + 0x0E, row[0:2])
-    c.write_mem(app + 0x0A, ((0x2D0 - width) // 2).to_bytes(2, "big"))
-    aspect = _f32(4 / 3)
-    c.write_mem(mgr + 0x738, struct.pack(">f", aspect))
-    c.write_mem(mgr + 0x73C, row[4:8])
-    for i in range(CAMERAS):
-        c.write_mem(mgr + CAMERA_ASPECT + i * CAMERA_SIZE, struct.pack(">f", aspect * scale))
+    assert camera(c)["wide"], "booted 4:3: the launcher's 16:9 Wii was expected"
     rec = _u32(c, _u32(c, B.GAME_GLOBAL_PTR) + SCREEN_RECORD) + SCREEN_BYTE
-    c.write_mem(rec, bytes([c.read_mem(rec, 1)[0] & ~0xC0]))
-    got = camera(c)
-    assert got["aspect"] == round(aspect, 6) and not got["wide"], got
+    c.write_mem(rec, bytes([c.read_mem(rec, 1)[0] & ~0x80]))
+    online_set.wait(lambda: camera(c)["aspect"] == round(_f32(4 / 3), 6), 20, "the 4:3 camera on the menu")
+    assert not camera(c)["wide"], camera(c)
 
 
 @pytest.mark.slow

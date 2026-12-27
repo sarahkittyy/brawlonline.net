@@ -90,6 +90,8 @@ another name today, and a Smashville skin fits every Smashville.
 | A model at an index the stage's code never shows | It moves to one that is free (101 the last), or the skin doesn't fit |
 | Animations the stage's code waits for go round, where the stock ones end | They end too |
 | An empty model for a stock one, on a stage whose code never looks | The skin's stays (below) |
+| Fewer scenes (lights, fog) than the stage's code asks for by number | The stock scenes stay (below) |
+| Its own model where the stock stage's screen writes its text | It moves to one that is free, and the stock one stays, unseen |
 | The stage's ARC isn't packed (the game has little room to load the file before it unpacks it) | It is packed |
 
 **Platforms on another model.** Older versions of a layout had the platform on the stage's main model, with one animation.
@@ -141,6 +143,20 @@ stock ones by name gets the stock ones (`Place::by_hour`). The code's layouts of
 Onett's R) ran at all three hours with one scene, and keep the skin's. Try such a thing at several hours (Dolphin's
 `Core.EnableCustomRTC` and `CustomRTCValue`).
 
+**The seasons** (bug report #1110). Yoshi's Island has eight scenes in one file, one for each season and one for each change
+between two. It starts in a season drawn by lot, and asks for its scene by number (`updateSeason` of the decompilation's
+`st_crayon.cpp`). A WarioWare skin with one scene in that file closed the game at the start three times of four, and hung it
+as the season changed otherwise: the stage's checks played 3,000 frames, and that came at 3,662. Other codes count their
+scenes too (Halberd, Distant Planet, Shadow Moses, Pirate Ship), so on every code but the blind ones and Smashville's a skin
+with fewer scenes in any of the stock stage's files gets the stock ones (`Place::by_number`). Play a stage as long as it
+takes to go round: 5,000 frames on Yoshi's Island.
+
+**Pokémon Stadium 2's changes** (bug report #1110). Project+'s stage still has the ground of ice, wind, rock and electricity,
+29.6 units from anything a skin of it has. Its code (`st_stadium_static`) turns that ground off as the stage is made
+(`setEnableCollisionStatus` on models 5, 7, 8, 9, 200 and 201) and never does anything more. So a skin needs none of it
+(`Place::unused`). It went to Poké Floats' or Bell Tower's R layout before, which are without it. The stock models stay, as
+the code finds the ground by them.
+
 **Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
 skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
 marked as having points of its own (the object's flag 2) still goes along when an animation moves its bone, as Subspace's
@@ -160,6 +176,13 @@ too much for it: a Green Hill Zone of 156 models never loads. What a skin takes 
 24 KB): 980 bytes a model, 250 a material, 230 more where the file's textures are swapped by an animation, 820 more where
 they are moved by one, and 30 a bone where bones are (`Models::built`). The stage's own code takes from 10 to 150 KB, and
 more on a few (`layouts.rs` `OWN_OTHER`, measured on every layout).
+
+Stock models that nothing is seen of are only there for the stage's code. Their own textures are made one block large
+(`brres_edit::small_textures`): Smashville's villagers have 1.4 MB of them, which kept most larger skins off Smashville. They
+have to stay by name. Smashville's code looks for the villagers' eyes and mouths (`e.0`, `m.0`), and draws other random
+numbers without them. That showed at 2:00 and not by day. The textures that a platform's animations swap in are read from them
+(`swapped_in`), so of Yoshi's Island's 5 MB only the clouds'
+1 MB come along. The 2 MB that Pokémon Stadium 2 wants for itself are real: a skin of 5.7 MB never got into the match there.
 
 **The misnamed lists.** A model names the lists of commands it is drawn by: `NodeTree`, `NodeMix`, `DrawOpa`, `DrawXlu`.
 Some tool wrote `DrawOpa` on the `NodeMix` too, and the game hangs while it loads the stage (Metal Cavern, GameBanana
@@ -232,8 +255,8 @@ off, as online play has them (`gmGlobalModeMelee+0x29` bit 0x20), and compare pi
 - A newly installed stage is on at once, on the first layout of its stage that shows none of the player's. One whose name
   says no stage goes to a plain layout before one behind a button. Of files for the times of day (`STGVILLAGE_01.pac`), the
   first has all of Smashville and each other one its time.
-- When the checks change, a skin that is on the only layout it fitted, another stage's, moves to its own stage if it fits
-  there now and nothing is on it (`bring_home`). Where the player had a choice nothing moves.
+- When the checks change, a skin that is still on the layout the launcher had picked for it moves to the one it would pick now,
+  if the skin didn't fit there before and nothing is on it (`bring_home`). What the player picked stays.
 - Play puts the online ones on the card, a game alone all of them (`For`). Snapshots of a game's start have the online
   ones, like Play.
 - The files replace the card's own (`allocate_file` in the overlay), so stages need no room on the card.

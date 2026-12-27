@@ -674,6 +674,8 @@ namespace PPOM {
                           // eliminated (1 = first out; ports out on the same frame share it),
                           // 0 = still in. Dolphin reads it at the game's end for the placings.
         // Rooms (Dolphin, while in a room and no match runs): the room's view of this slot.
+        // Direct, until the next game is set up: only SLOT_READY, roomChar and roomCostume of the
+        // players locked in for it (the stage select's player strip, OnlineMatch::sssRecords).
         u8 roomSlot;      // RoomSlotBits
         u8 roomTeam;      // the player's colour (TEAM_*), TEAM_NONE empty
         u8 roomChar;      // gmCharacterKind of the player's lock-in while SLOT_READY, else 0xFF
