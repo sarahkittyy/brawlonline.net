@@ -72,7 +72,9 @@ either can be unzipped over the other.
 skins, stages and music unless Include customization is off. Project+'s files come from the PC card, which has all of the Wii
 release's but 14: those (2.6 MB) are read out of Project+'s own zip on GitHub. A Wii has no extra costume slots, so a
 skin takes the place of the costume it is made for; one too large for that place is left out and named. Making the card
-again changes only the files that differ, so switching between the four takes a second or two.
+again changes only the files that differ, so switching between the four takes a second or two. Subspace saves and the
+settings of Project+'s launcher that are on the card stay (`KEPT` in `card.rs`), and so does everything that isn't
+Project+'s; its other files are put back to the release's.
 
 ## Signing in
 

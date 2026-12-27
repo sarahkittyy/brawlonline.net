@@ -2,8 +2,8 @@
 //! are the same there) and the rest out of the release on GitHub, by its list of names, sizes and CRCs. Over them go
 //! the player's own files, then the lag codes or Brawl Online's files.
 //!
-//! What is there already and right is not written again, so a card is brought up to date in place. Files the release
-//! doesn't have (saves, a sign-in) are left alone.
+//! What is there already and right is not written again, so a card is brought up to date in place. Saves and settings
+//! that are there stay as they are ([`KEPT`]), and files the release doesn't have (a sign-in, other apps) are left alone.
 
 use crate::{lag_codes, profile};
 use ppo_brawl_assets::fat32::FatImage;
@@ -53,6 +53,10 @@ pub struct Kind {
 const PLUGIN: &str = "Project+/pf/plugins/PPOnline.rel";
 const PROFILE: &str = "Project+/pf/plugins/bo-player.bin";
 const CODES: &str = "Project+/RSBE01.GCT";
+
+/// Folders of the release whose files are a start for the player's own: the Subspace saves (blank ones in the release)
+/// and the settings of Project+'s launcher. One that is on the card is kept.
+const KEPT: [&str; 2] = ["Project+/saves/", "Project+/launcher/"];
 
 /// The zip on the website with Brawl Online's files for a Wii (tools/wii/release.py): `less_lag` is how the app's switch starts.
 fn ours(website: &str, less_lag: bool) -> String {
@@ -157,7 +161,12 @@ enum Source {
     Host(PathBuf),
 }
 
-/// Makes the card. Every file of the release ends up right, or this fails.
+/// The player's own save or settings file is at `path` of the card `to`. (Not an empty one: that is a write cut short.)
+fn kept(to: &Path, path: &str) -> bool {
+    KEPT.iter().any(|k| path.starts_with(k)) && ppo_common::fs_stat::metadata(on(to, path)).is_ok_and(|m| m.is_file() && m.len() > 0)
+}
+
+/// Makes the card. Every file of the release ends up right, but for the [`KEPT`] ones, or this fails.
 pub async fn make(m: Make<'_>) -> InstallResult<Made> {
     let zip = open_remote_zip(&m.release.url, OpenRemoteZip { fetch: Some(m.fetch), signal: m.signal }).await?;
     if list_hash(&zip.entries) != m.release.files {
@@ -196,7 +205,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         throw_if_aborted(m.signal)?;
         let file = on(m.to, &path);
         done += entry.size;
-        if own.contains_key(&path.to_lowercase()) {
+        if own.contains_key(&path.to_lowercase()) || kept(m.to, &path) {
             continue;
         }
         let (size, crc) = (entry.size, entry.crc32);

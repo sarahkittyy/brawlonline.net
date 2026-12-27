@@ -34,18 +34,20 @@ fn url(file: &Path) -> String {
     format!("file:///{}", file.to_string_lossy().replace('\\', "/").trim_start_matches('/'))
 }
 
-/// A release of six files, and a PC card with two of them, one changed.
+/// A release of eight files, and a PC card with two of them, one changed.
 async fn set_up(name: &str) -> Set {
     let dir = std::env::temp_dir().join(format!("wii-card-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("downloads")).unwrap();
     let codes = gct(1);
-    let files: [(&str, &[u8]); 6] = [
+    let files: [(&str, &[u8]); 8] = [
         ("P (Wii)/Project+/", b""),
         ("P (Wii)/Project+/RSBE01.GCT", &codes),
         ("P (Wii)/Project+/pf/fighter/mario/FitMario00.pac", b"mario"),
         ("P (Wii)/Project+/pf/sound/strm/Song.brstm", b"a song"),
         ("P (Wii)/Project+/pf/menu/Changed.pac", b"stock!"),
+        ("P (Wii)/Project+/saves/adventure/AdvEx00.sav", b"blank"),
+        ("P (Wii)/Project+/launcher/loader.cfg", b"default"),
         ("P (Wii)/apps/project+/boot.dol", b"loader"),
     ];
     std::fs::write(dir.join("release.zip"), zip_of(&files)).unwrap();
@@ -97,14 +99,17 @@ impl Drop for Set {
     }
 }
 
+const SAVE: &str = "Project+/saves/adventure/AdvEx00.sav";
+const SETTINGS: &str = "Project+/launcher/loader.cfg";
 const PLAIN: Kind = Kind { online: false, less_lag: false };
 
 #[tokio::test]
 async fn the_release_comes_from_the_pc_card_and_the_rest_is_downloaded() {
     let set = set_up("plain").await;
     let made = set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
-    // The codes, the loader and the file the player's card has otherwise.
-    assert_eq!(made, Made { written: 5, downloaded: 3, signed_in: false });
+    // The codes, the loader, the save, the settings and the file the player's card has otherwise.
+    assert_eq!(made, Made { written: 7, downloaded: 5, signed_in: false });
+    assert_eq!((set.read(SAVE), set.read(SETTINGS)), (b"blank".to_vec(), b"default".to_vec()));
     assert_eq!((set.read(CODES), set.read("Project+/pf/menu/Changed.pac"), set.read("apps/project+/boot.dol")), (gct(1), b"stock!".to_vec(), b"loader".to_vec()));
     assert!(!set.has("Project+/NETPLAY.GCT") && !set.has(PLUGIN));
     // Again: nothing to do.
@@ -151,6 +156,26 @@ async fn the_players_files_go_over_the_releases_and_off_again() {
     assert_eq!(names.iter().filter(|n| n.eq_ignore_ascii_case("fighter")).collect::<Vec<_>>(), ["fighter"]);
     set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
     assert_eq!(set.read("Project+/pf/fighter/mario/FitMario00.pac"), b"mario");
+}
+
+#[tokio::test]
+async fn saves_settings_and_other_files_on_the_card_stay() {
+    let set = set_up("kept").await;
+    let theirs = [(SAVE, "played"), (SETTINGS, "mine"), ("Project+/saves/adventure/Mine.sav", "more"), ("apps/other/boot.dol", "an app")];
+    for (path, data) in theirs {
+        write(&set.dir.join("to").join(path), data.as_bytes()).unwrap();
+    }
+    for online in [true, false] {
+        set.make(Kind { online, less_lag: true }, PlayerFiles::default(), None, None).await.unwrap();
+        for (path, data) in theirs {
+            assert_eq!(set.read(path), data.as_bytes(), "{path}");
+        }
+        assert_eq!(set.read("Project+/pf/menu/Changed.pac"), b"stock!");
+    }
+    // An empty one is what a card pulled out half way leaves.
+    std::fs::write(set.dir.join("to").join(SAVE), b"").unwrap();
+    set.make(PLAIN, PlayerFiles::default(), None, None).await.unwrap();
+    assert_eq!((set.read(SAVE), set.read(SETTINGS)), (b"blank".to_vec(), b"mine".to_vec()));
 }
 
 #[tokio::test]
