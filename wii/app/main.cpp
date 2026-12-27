@@ -11,7 +11,6 @@
 #include "gc_pads.h"
 #include "media.h"
 #include "load_method.h"
-#include "bench.h"
 #include "wire.h"
 
 using wire::Byte;
@@ -23,6 +22,8 @@ using wire::Byte;
 static constexpr unsigned Build=CHECK_BUILD;
 static const char* root="sd:/apps/brawl-wii-check";
 alignas(32) static Byte reply[wire::Max+52];
+static bool writeExact(const char* path,const Byte* data,unsigned n);
+#include "trace.h"
 #include "connection.h"
 #include "ui.h"
 #include "opening.h"
@@ -154,6 +155,7 @@ static bool usbAsSd=false;
 static const char* menuIssue;
 #include "entropy.h"
 #include "direct.h"
+#include "updates.h"
 #include "signin.h"
 #include <sys/statvfs.h>
 static const char *spaceIssue(unsigned bytes,unsigned files) {
@@ -194,11 +196,21 @@ static void linkError(bool plugin) {
     if(code==1) snprintf(ui::pc,sizeof ui::pc,"%s 1 (%d). %s",what,online::why,hint);   // libogc's reason
     else snprintf(ui::pc,sizeof ui::pc,"%s %d. %s",what,code,hint);
 }
-static bool cloudCheck(const bench::Metrics& m) {
-    if(m.failures) return false;
-    // Normally ask for anything newer than this build. If the folder holds another build (see
-    // folderCurrent), ask from one below so the current signed release is sent and reinstalled.
-    const unsigned floor=Build>1 && !folderCurrent()?Build-1:Build;
+// Normally ask for anything newer than this build. If the folder holds another build (see
+// folderCurrent), ask from one below so the current signed release is sent and reinstalled.
+static unsigned appFloor() {
+    if(Build<2) return Build;
+    known::Entry e;
+    if(!known::key("boot.dol",Build,e)) return folderCurrent()?Build:Build-1;
+    if(!known::find(e)) {
+        memset(e.value,0,sizeof e.value);
+        e.value[0]=folderCurrent();
+        known::keep(e);
+    }
+    return e.value[0]?Build:Build-1;
+}
+static bool cloudCheck() {
+    const unsigned floor=appFloor();
     if(!pullUpdate(false,floor,"Checking signed Wii updates...")) {
         linkError(false);
         ui::note(true,Skippable::pressed?"Installed files kept.":"Update check failed. Installed files kept.");
@@ -252,11 +264,12 @@ static media::Scan usbInfo;
 static sources::Pair chosen;
 static media::Scan sdInfo;
 static bool activeVerified,usingActive;
+static unsigned haveApp=Build,haveGame=~0u;      // what the update check has to beat; ~0: no plugin of ours to replace
 static char modeLine[64];
 static const char *checkSelection(bool usb) {
     const char *mount=start::mountFor(usb,usbAsSd,cardMoved);
     if(!mount || !start::plan.loader[0]) return start::plan.issue;
-    if(!matches(start::plan.loader,usb?start::usbLoaderSha:sdlaunch::loaderHash))
+    if(!same(start::plan.loader,usb?start::usbLoaderSha:sdlaunch::loaderHash))
         return usb?"USB needs the USB Project+ loader.":"SD needs the SD Project+ loader.";
     if(usingActive) {
         if(activeVerified) return nullptr;
@@ -275,9 +288,9 @@ static const char *checkSelection(bool usb) {
     };
     if(exists(file("/Project+/NETPLAY.GCT")) || exists(file("/Project+/pf/plugins/bo-test.bin")))
         return "Conflicting Project+ files on selected drive.";
-    if(usb ? !knownUsbGct(start::plan.gct) : !matches(start::plan.gct,sdCode)) return "Wrong GCT for selected Project+ drive.";
+    if(usb ? !knownUsbGct(start::plan.gct) : !same(start::plan.gct,sdCode)) return "Wrong GCT for selected Project+ drive.";
     for(unsigned i=0;i<coreMenuCount;i++)
-        if(!matches(file(menuAssets[i].path+3),menuAssets[i].digest)) return "Check menus on selected Project+ drive.";
+        if(!same(file(menuAssets[i].path+3),menuAssets[i].digest)) return "Check menus on selected Project+ drive.";
     snprintf(proof,sizeof proof,"%s:/apps/brawl-wii-check/game.bwg",mount);
     unsigned version=receipt(proof,file(live+3));
     if(!version) return "Verify the plugin on the Project+ drive.";
@@ -359,10 +372,11 @@ static void findMedia() {
     if(start::plan.issue) snprintf(ui::startInfo,sizeof ui::startInfo,"%s",start::plan.issue);
     else snprintf(ui::startInfo,sizeof ui::startInfo,"Brawl on %s   /   P+ on %s",sources::name(game),usb?"USB":"SD");
 }
-// A manual retry reuses the timing result. Do not resend launch telemetry,
-// rewrite last.txt or repeat the paired PC fallback on button presses.
-static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
+// Everything the home screen shows: the files on the card, the drives, the account. `first`: the start, behind the
+// opening and without the server; updates.h asks that once the home screen is there. Else the update check is part of it.
+static void inspect(bool sd,bool first) {
     updateIssue=nullptr;
+    haveGame=~0u;
     ui::nav={};
     ui::boot="Game files";
     ui::loader="";
@@ -389,9 +403,9 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
         else if(first && restoreUsbGct()) ui::note(true,"Project+ codes restored.");
 #endif
         menuIssue=checkMenus();
-        if(m.failures) ui::note(false,"Timing test failed. Restart Wii.");
+        trace::mark("menu files");
 #ifndef START_TEST
-        if(!m.failures) cloudCheck(m);
+        if(!first) cloudCheck();
 #endif
 #if defined(START_TEST) && !defined(BO_PREVIEW)
         // Lab build: "relaunch.test" on the card stands in for a finished self-update.
@@ -412,8 +426,8 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
     // Recheck the signed receipt against the live SD file after all transfers.
     if(sd && !ui::restart && menuIssue) {
         snprintf(ui::game,sizeof ui::game,"%s file missing or changed. Kept.",menuIssue);
-    } else if(sd && !ui::restart && !m.failures && compatible()) {
-        unsigned installed=gameVersion();
+    } else if(sd && !ui::restart && compatible()) {
+        unsigned installed=haveGame=gameVersion();
         if(installed && installed!=~0u) {
             ui::verified=true;
             snprintf(ui::game,sizeof ui::game,"Plugin %u verified on %s.",installed,usbAsSd?"USB":"SD");
@@ -421,15 +435,34 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
             ui::note(true,"Plugin missing. Check internet and retry.");
         } else ui::note(true,"Plugin unverified. Files kept.");
     }
+    trace::mark("Project+ and plugin");
     activeVerified=ui::verified;
     usingActive=true;
     ui::choosing=false;
-    if(sd && !ui::restart && !m.failures) findMedia();
+    if(sd && !ui::restart) findMedia();
+    if(sd) {
+        haveApp=appFloor();
+        known::save();
+    }
+    trace::mark("drives and account");
+}
+// After updates.h read the feed: whether something in it is newer. Else says so in Game info.
+static bool newer() {
+    if(!updates::ok) { linkError(false); return false; }
+    if(direct::newest[0]>haveApp || (haveGame!=~0u && direct::newest[1]>haveGame)) return true;
+    if(haveGame && haveGame!=~0u && direct::newest[1]==haveGame)
+        snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u + Game %u current.",Build,haveGame);
+    else snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u: no newer app.",Build);
+    return false;
+}
+// The home screen and all that is behind it. True: look at everything again, with the server.
+static bool checkScreen(bool sd,bool first) {
+    if(!first) inspect(sd,false);
     bool confirmPlay=false,playFinished=false;
     bool attemptedWrite=false;
     bool launcherMissing=ui::sources[0] && !bundled() && guard::absent(guard::app);
     if(play.issue) ui::guardHint=play.issue;
-    else if(!ui::guardHint && ui::verified && matches(guard::app,guard::fixed)) ui::guardHint="Restore original launcher in Game info.";
+    else if(!ui::guardHint && ui::verified && same(guard::app,guard::fixed)) ui::guardHint="Restore original launcher in Game info.";
     const bool canReport=sd && !ui::restart;
     bool focusSignIn=true;
     auto finish=[&](){
@@ -441,7 +474,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
         ui::context=nullptr;
         ui::controls="HOME / START   Exit";
         ui::allowDetails=ui::sources[0] && !attemptedWrite;
-        ui::refresh=sd && !m.failures && !ui::restart && !attemptedWrite;
+        ui::refresh=sd && !ui::restart && !attemptedWrite;
         bool canStart=ui::verified && !start::plan.issue && !updateIssue && !attemptedWrite &&
                       !(usbAsSd && play.issue);
 #ifdef START_TEST
@@ -483,19 +516,62 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
             ui::allowDetails && start::plan.issue?start::plan.issue:
             ui::verified?"Press A on Play to start.":
             !sd?"Check USB or SD and reopen Brawl Online for Wii.":
-            m.failures?"Restart Wii and run the check again.":
             "Check the messages above before Play.",true);
         ui::nav.visible=false;
     };
     finish();
+    if(first) {
+        trace::mark("home screen");
+#ifndef START_TEST
+        // Once a run: what could not be installed is not tried again by itself.
+        if(canReport) { snprintf(ui::pc,sizeof ui::pc,"Checking signed Wii updates..."); updates::begin(); }
+#endif
+        if(sd && !updates::running()) trace::save();
+    }
+    // The feed was read, or could not be. True: there is something to install.
+    auto checked=[&]() {
+        updates::join();
+        Skippable::pressed=false;
+        if(online::linkAt) trace::mark("link up",online::linkAt);
+        if(online::upAt) trace::mark("network up",online::upAt);
+        if(online::foundAt) trace::mark("server found",online::foundAt);
+        trace::mark(updates::ok?"update check":"update check failed");
+        trace::save();
+        direct::fresh=newer();
+        return direct::fresh;
+    };
+    // Before Play: an old plugin may not get a match, so a check that is nearly there gets a moment.
+    auto settle=[&]() {
+        if(!updates::running()) return false;
+        bool skip=false;
+        {
+            Skippable skippable;
+            if(!updates::over && online::state!=online::Offline) ui::draw("Checking signed Wii updates...");
+            for(const u64 from=gettime();!updates::over && !skip;) {
+                skip=Skippable::ask() || online::state==online::Offline || ticks_to_millisecs(gettime()-from)>5000;
+                VIDEO_WaitVSync();
+            }
+        }
+        if(!updates::over) {
+            if(updates::cancel()) {
+                snprintf(ui::pc,sizeof ui::pc,"Update check skipped.");
+                trace::mark("update check skipped");
+                trace::save();
+                return false;
+            }
+        }
+        return checked();
+    };
     // Sign-in on this Wii (signin.h): from the home screen or Options > Account.
     auto signInNow=[&](signin::Screen how) {
         ui::nav.visible=false;
+        const bool interrupted=updates::cancel();
         if(signin::run(how)) {
             readAccount(signin::drive);
             ui::nav.advanced=false;
             ui::nav.focus=ui::nav.home();
         }
+        if(interrupted) updates::begin();
         finish();
     };
     bool confirmUsb=false;
@@ -514,6 +590,12 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
         unsigned w=WPAD_ButtonsDown(0),p=PAD_ButtonsDown(0);
         if((w&WPAD_BUTTON_HOME) || (p&PAD_BUTTON_START)) break;
         if(playFinished) { VIDEO_WaitVSync(); continue; }
+        const bool home=canReport && !attemptedWrite && !ui::choosing && !ui::details && !confirmUsb && !confirmPlay &&
+            !ui::nav.advanced;
+        if(home && updates::running() && updates::over) {
+            if(checked()) return true;
+            finish();
+        }
         // A simultaneous cancel must never confirm a write or change a setting.
         bool cancel=(w&WPAD_BUTTON_B) || (p&PAD_BUTTON_B);
         if(cancel) {w=WPAD_BUTTON_B;p=0;}
@@ -605,6 +687,7 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
                     continue;
                 }
                 if(ui::nav.focus==ui::Play) {
+                    if(settle()) return true;
                     ui::nav.visible=false;
                     ui::context=ui::controls=nullptr;
                     ui::report[0]=0;
@@ -712,7 +795,11 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
             continue;
         }
         if(ui::refresh &&
-           ((w&WPAD_BUTTON_MINUS) || (p&PAD_TRIGGER_L))) return true;
+           ((w&WPAD_BUTTON_MINUS) || (p&PAD_TRIGGER_L))) {
+            updates::cancel();
+            known::forget();   // asked for by hand: read every file
+            return true;
+        }
         if(!play.issue && offerSd && ui::verified && ((w&WPAD_BUTTON_A)||(p&PAD_BUTTON_A))) {
             offerSd=false;
             attemptedWrite=true;
@@ -724,50 +811,47 @@ static bool checkScreen(bool sd,const bench::Metrics& m,bool first) {
     }
     return false;
 }
-int main(int argc,char **argv) {
-    VIDEO_Init();
-    GXRModeObj* mode=VIDEO_GetPreferredMode(nullptr);
-    void* fb=SYS_AllocateFramebuffer(mode);
-    if(!fb) return 1;
-    ui::target=static_cast<unsigned int*>(fb);
-    ui::stride=mode->fbWidth;
-    ui::height=mode->xfbHeight;
-    if(mode->fbWidth==640 && mode->xfbHeight && mode->xfbHeight<=576) {
-        opening::render(ui::target,mode->xfbHeight,0);
-        DCFlushRange(fb,640*mode->xfbHeight*2);
-    } else ui::draw("Starting Brawl Online for Wii...");
-    VIDEO_Configure(mode); VIDEO_SetNextFramebuffer(MEM_K0_TO_K1(fb)); VIDEO_SetBlack(false);
-    VIDEO_Flush(); VIDEO_WaitVSync();
-    if(mode->viTVMode&VI_NON_INTERLACE) VIDEO_WaitVSync();
-    // The Wii Remote's Bluetooth stack starts after the Wii Menu channel is added (below): a real Wii crashed in its
-    // callbacks right after that install on v48 and v50 (__wpad_eventCB, Seimy's photos). Until then only a GameCube
-    // controller can skip the opening.
-    PAD_Init();
-    opening::play(mode,fb);
-    bool mounted=fatInitDefault();
-    {
-        // Use the drive that holds the Wii Check folder. A readable SD without
-        // the folder (an empty card left in for saves) must not hide the USB copy.
-        struct statvfs v;
-        struct stat st;
-        bool onSd=mounted && stat(root,&st)==0 && S_ISDIR(st.st_mode) && start::isFile("sd:/apps/brawl-wii-check/boot.dol");
-        bool onUsb=mounted && stat("usb:/apps/brawl-wii-check",&st)==0 && S_ISDIR(st.st_mode);
-        bool noSd=mounted && statvfs("sd:/",&v)!=0 && statvfs("usb:/",&v)==0;
-        const bool usbLaunch=onUsb && argc>0 && argv && bootchoice::usbOrigin(argv[0])
-            && start::isFile("usb:/apps/brawl-wii-check/boot.dol");
-        if(usbLaunch || (!onSd && (onUsb || noSd))) {
-            fatUnmount("usb:");
-            if(!noSd) { fatUnmount("sd:"); cardMoved=fatMountSimple("card",&__io_wiisd); }
-            usbAsSd=fatMountSimple("sd",&__io_usbstorage);
-            if(!usbAsSd) {
-                if(cardMoved) { fatUnmount("card:"); cardMoved=false; }
-                if(!noSd) fatMountSimple("sd",&__io_wiisd);
-                fatMountSimple("usb",&__io_usbstorage);
-            }
+// The start's work, in a thread behind the opening: the drives, the controllers, then every check of the first screen.
+struct Startup {
+    int argc=0;
+    char **argv=nullptr;
+    bool mounted=false,sd=false;
+    volatile bool over=false;
+    void drives();
+    void run();
+    static void *entry(void *self) { ((Startup*)self)->run(); return nullptr; }
+};
+void Startup::drives() {
+    mounted=fatInitDefault();
+    trace::mark("drives mounted");
+    // Use the drive that holds the Wii Check folder. A readable SD without
+    // the folder (an empty card left in for saves) must not hide the USB copy.
+    struct statvfs v;
+    struct stat st;
+    bool onSd=mounted && stat(root,&st)==0 && S_ISDIR(st.st_mode) && start::isFile("sd:/apps/brawl-wii-check/boot.dol");
+    bool onUsb=mounted && stat("usb:/apps/brawl-wii-check",&st)==0 && S_ISDIR(st.st_mode);
+    bool noSd=mounted && statvfs("sd:/",&v)!=0 && statvfs("usb:/",&v)==0;
+    const bool usbLaunch=onUsb && argc>0 && argv && bootchoice::usbOrigin(argv[0])
+        && start::isFile("usb:/apps/brawl-wii-check/boot.dol");
+    if(usbLaunch || (!onSd && (onUsb || noSd))) {
+        fatUnmount("usb:");
+        if(!noSd) { fatUnmount("sd:"); cardMoved=fatMountSimple("card",&__io_wiisd); }
+        usbAsSd=fatMountSimple("sd",&__io_usbstorage);
+        if(!usbAsSd) {
+            if(cardMoved) { fatUnmount("card:"); cardMoved=false; }
+            if(!noSd) fatMountSimple("sd",&__io_wiisd);
+            fatMountSimple("usb",&__io_usbstorage);
         }
     }
-    bool sd=mounted && chdir(root)==0;
+    sd=mounted && chdir(root)==0;
+}
+void Startup::run() {
+    drives();
+    WPAD_Init();
+    bo_gca_start();   // GameCube controllers on a Wii U adapter (after the drives and the Wii Remote: libogc has USB up)
+    trace::mark("controllers");
     if(sd) {
+        known::load();
         // Older releases only replaced boot.dol. Repair their Homebrew listing
         // on first launch without waiting for another download.
         Byte installed[4];
@@ -784,23 +868,53 @@ int main(int argc,char **argv) {
         Byte lag[4];
         ui::lessLag=!readExact("lag.bin",lag,4) || memcmp(lag,"OFF1",4);
         entropy::start();
+        trace::mark("settings");
     }
-    WPAD_Init();
-    bo_gca_start();   // GameCube controllers on a Wii U adapter (after the drives and the Wii Remote: libogc has USB up)
-    auto* fixture=new bench::Fixture;
-    if(!fixture) { ui::draw("Low memory. Restart your Wii.",true); return 1; }
-    ui::draw("Testing rollback timing...");
-    auto m=fixture->run([](){ return uint32_t(gettime()); });
-    delete fixture;
-    snprintf(ui::diag,sizeof ui::diag,"%u/120 restored    %u errors    %u us peak restore",
-        m.count,m.failures,unsigned(ticks_to_microsecs(m.loadPeak)));
-    online::begin(direct::host);   // after the timing test: nothing else runs during it
+    inspect(sd,true);
+    over=true;
+}
+int main(int argc,char **argv) {
+    trace::began=gettime();
+    // First of all: on Wi-Fi a console takes seconds to get an address, and nothing here waits for it.
+    online::begin(direct::host);
+    VIDEO_Init();
+    GXRModeObj* mode=VIDEO_GetPreferredMode(nullptr);
+    void* fb=SYS_AllocateFramebuffer(mode);
+    if(!fb) return 1;
+    ui::target=static_cast<unsigned int*>(fb);
+    ui::stride=mode->fbWidth;
+    ui::height=mode->xfbHeight;
+    if(mode->fbWidth==640 && mode->xfbHeight && mode->xfbHeight<=576) {
+        opening::render(ui::target,mode->xfbHeight,0);
+        DCFlushRange(fb,640*mode->xfbHeight*2);
+    } else ui::draw("Starting Brawl Online for Wii...");
+    VIDEO_Configure(mode); VIDEO_SetNextFramebuffer(MEM_K0_TO_K1(fb)); VIDEO_SetBlack(false);
+    VIDEO_Flush(); VIDEO_WaitVSync();
+    if(mode->viTVMode&VI_NON_INTERLACE) VIDEO_WaitVSync();
+    PAD_Init();
+    static Startup startup;
+    startup.argc=argc; startup.argv=argv;
+    lwp_t worker=LWP_THREAD_NULL;
+    ui::muted=true;
+    if(LWP_CreateThread(&worker,Startup::entry,&startup,nullptr,128*1024,60)>=0) {
+        // Drawing the opening takes all the time it can get, so it only gets what the work and the network leave.
+        LWP_SetThreadPriority(LWP_GetSelf(),30);
+        opening::play(mode,fb,[]{ return bool(startup.over); });
+        LWP_SetThreadPriority(LWP_GetSelf(),64);
+        ui::muted=false;
+        LWP_JoinThread(worker,nullptr);
+    } else {
+        ui::muted=false;
+        startup.run();
+    }
+    const bool sd=startup.sd;
     bool first=true;
-    while(checkScreen(sd,m,first)) first=false;
+    while(checkScreen(sd,first)) first=false;
+    updates::cancel();
     online::end();
     bo_gca_stop();
     // Release both volumes scanned by fatInitDefault before returning to Homebrew.
-    if(mounted) {
+    if(startup.mounted) {
         chdir("sd:/");
         fatUnmount("usb:");
         fatUnmount("sd:");

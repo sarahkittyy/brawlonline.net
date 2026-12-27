@@ -88,6 +88,7 @@ static unsigned number(const char* text,const char* key) {
     return 0;
 }
 static unsigned newest[2];                     // app, game plugin
+static bool fresh=false;                       // updates.h has just read them
 static bool feed() {
     static char text[2049];
     unsigned n=0;
@@ -102,7 +103,8 @@ static bool feed() {
 // The newest app or game plugin to `reply` when it is newer than `v`, else an empty envelope. The feed is not
 // signed: a wrong number in it can only lead to a package that wire::signedBuild refuses.
 static bool pull(bool game,unsigned v) {
-    if(!game && !feed()) return false;
+    if(!game && !fresh && !feed()) return false;
+    fresh=false;
     const unsigned offered=newest[game];
     unsigned n=0;
     if(offered>v) {

@@ -65,7 +65,7 @@ static Yuv sample(int x,int y) {
     }
     return pixel;
 }
-static char sources[96],diag[96],pc[100],game[100],startInfo[100];
+static char sources[96],pc[100],game[100],startInfo[100];
 static bool restart=false,refresh=false,usbAutoMiss=false;
 static bool verified=false,homebrewWarning=false;
 static bool lessLag=true,details=false,allowDetails=false;
@@ -180,7 +180,7 @@ static void refreshBadge() {
     badge();
     present(BadgeY,BadgeY+BadgeH);
 }
-static void draw(const char* action,bool done=false) {
+static void show(const char* action,bool done=false) {
     initPalette();
     memset(gray,Page,sizeof gray);
     char version[40];
@@ -311,6 +311,10 @@ static void draw(const char* action,bool done=false) {
     box(0,434,640,1,Mint+5);
     centre(441,footer,227);
     present();
+}
+static volatile bool muted=false;                // the opening has the screen (main.cpp)
+static void draw(const char* action,bool done=false) {
+    if(!muted) show(action,done);
 }
 // Limit redraws on slower consoles. Count bytes received, including the envelope.
 static void progress(unsigned received,unsigned total,unsigned &last,const char *item="Brawl Online for Wii") {

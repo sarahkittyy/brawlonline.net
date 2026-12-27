@@ -15,14 +15,39 @@ static volatile unsigned failures=0;             // starts and lookups that came
 static volatile int why=0;                       // libogc's answer to the last start
 // Set while the player may skip what is waiting: true ends every wait below.
 static bool (*skip)()=nullptr;
-static bool skipped() { return skip && skip(); }
+static volatile bool abandon=false;              // the same, for the update check behind the menu (updates.h)
+static bool skipped() { return abandon || (skip && skip()); }
+static volatile unsigned linkAt=0,upAt=0,foundAt=0;   // when each was there (trace.h)
 static void rest(unsigned ms) { for(unsigned t=0;t<ms && !stop;t+=50) usleep(50*1000); }
 
 static volatile bool finished=false;
 static s32 startDone(s32 rc,void*) { why=rc; finished=true; return 0; }
-// One start of the network. Not net_init: it sleeps for good when the start ends before it is asleep.
+// How the link of the Wii's settings is: 1 still coming up, 2 none, 3 wired, 4 Wi-Fi down, 5 Wi-Fi. Below 0: IOS's answer.
+static int link() {
+    alignas(32) static char manage[]="/dev/net/ncd/manage";
+    alignas(32) static int answer[8];
+    alignas(32) static ioctlv out[4];
+    const int fd=IOS_Open(manage,0);
+    if(fd<0) return fd;
+    answer[0]=answer[1]=0;
+    out[0].data=answer; out[0].len=sizeof answer;
+    const int rc=IOS_Ioctlv(fd,7,0,1,out);
+    IOS_Close(fd);
+    return rc<0?rc:answer[0]?answer[0]:answer[1];
+}
+// One start of the network. libogc asks for the link too but goes on while it is still coming up, waits ten seconds for
+// an address that can't come, and has to start over: so not before the link is there (as wii/network.cpp in the game).
+// Not net_init: it sleeps for good when the start ends before it is asleep.
 static bool started() {
     if(!net_get_status()) return true;
+    for(unsigned t=0;t<20000;t+=100) {
+        const int now=link();
+        if(now!=1 && now!=-6) break;             // -6: IOS has only just started, the device isn't there yet
+        if(stop) return false;
+        if(t>=12000) state=Offline;
+        usleep(100*1000);
+    }
+    if(!linkAt) linkAt=trace::now();
     finished=false;
     const int rc=net_init_async(startDone,nullptr);
     if(rc) { why=rc; return false; }
@@ -59,7 +84,9 @@ template<class F> static int connect(uint32_t address,unsigned ms,F giveUp) {
 static void* work(void* host) {
     for(unsigned misses=0;!stop;) {
         up=started() && net_gethostip();
+        if(up && !upAt) upAt=trace::now();
         if(up && !server && !stop) server=lookup((const char*)host);
+        if(server && !foundAt) foundAt=trace::now();
         if(stop) break;
         bool ok=false;
         if(!up || !server) { ++failures; misses=2; }
@@ -71,7 +98,7 @@ static void* work(void* host) {
         if(stop) break;
         if(ok) { misses=0; state=Online; }
         else if(misses>=2) { state=Offline; server=0; }   // one lost packet is not a lost connection
-        rest(!ok && misses==1?1000:5000);
+        rest(ok || failures>10 || (server && misses>1)?5000:1000);
     }
     over=true;
     return nullptr;
@@ -95,12 +122,12 @@ static bool end() {
 }
 
 // ---- for what talks to the server (direct.h, signin.h)
-// The server's address, or 0 after two failures or 15 seconds.
+// The server's address, or 0 after four failures or 15 seconds.
 static uint32_t address() {
     const unsigned before=failures;
     for(unsigned t=0;t<15000 && !skipped();t+=20) {
         if(const uint32_t found=server) return found;
-        if(thread==LWP_THREAD_NULL || failures-before>=2) break;
+        if(thread==LWP_THREAD_NULL || failures-before>=4) break;
         usleep(20*1000);
     }
     return 0;

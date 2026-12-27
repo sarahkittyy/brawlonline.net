@@ -57,7 +57,8 @@ static void render(unsigned *fb,int height,float t) {
         }
     }
 }
-static void play(GXRModeObj *mode,void *fb) {
+// While the start's work goes on behind it: a second at least, 3.2 at most. Any button on a GameCube controller ends it.
+template<class F> static void play(GXRModeObj *mode,void *fb,F done) {
     if(mode->fbWidth!=640 || !mode->xfbHeight || mode->xfbHeight>576) return;
     unsigned *back=(unsigned*)memalign(32,640*mode->xfbHeight*2);
     if(!back) return;
@@ -65,9 +66,9 @@ static void play(GXRModeObj *mode,void *fb) {
     u64 start=gettime();
     for(;;) {
         unsigned ms=ticks_to_millisecs(gettime()-start);
-        if(ms>=3200) break;
-        PAD_ScanPads(); WPAD_ScanPads();
-        if(PAD_ButtonsDown(0)||WPAD_ButtonsDown(0)) break;
+        if(ms>=3200 || (ms>=1000 && done())) break;
+        PAD_ScanPads();
+        if(PAD_ButtonsDown(0)) break;
         render(back,mode->xfbHeight,ms*.001f);
         DCFlushRange(back,640*mode->xfbHeight*2);
         VIDEO_SetNextFramebuffer(MEM_K0_TO_K1(back));
@@ -75,7 +76,7 @@ static void play(GXRModeObj *mode,void *fb) {
         VIDEO_WaitVSync();
         auto temp=front; front=back; back=temp;
     }
-    ui::draw("Starting Brawl Online for Wii...");
+    ui::show("Starting Brawl Online for Wii...");
     VIDEO_SetNextFramebuffer(MEM_K0_TO_K1(fb));
     VIDEO_Flush(); VIDEO_WaitVSync(); VIDEO_WaitVSync();
     free(front==fb?back:front);

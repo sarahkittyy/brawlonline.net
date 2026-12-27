@@ -14,24 +14,24 @@ struct Result {
 };
 static Result inspect() {
     Result r;
-    bool original=matches(guard::app,guard::original);
-    bool guarded=!original && matches(guard::app,guard::fixed);
+    bool original=same(guard::app,guard::original);
+    bool guarded=!original && same(guard::app,guard::fixed);
     if(original) r.boot="boot.dol: original 3.2.1";
     else if(guarded) r.boot="boot.dol: Update protected";
     else r.issue=r.boot=guard::absent(guard::app)?"boot.dol missing":"boot.dol changed or unreadable";
-    r.loaderOk=matches(sdlaunch::source,sdlaunch::loaderHash);
+    r.loaderOk=same(sdlaunch::source,sdlaunch::loaderHash);
     if(r.loaderOk) r.loader="loader.dol matches 3.2.1";
     else {
         bool missing=guard::absent(sdlaunch::source);
         r.loader=missing?"loader.dol missing":"loader.dol changed or unreadable";
         if(!r.issue) {
             r.issue=r.loader;
-            if(missing && matches(spare,sdlaunch::loaderHash) &&
-               (guard::absent(staging) || matches(staging,sdlaunch::loaderHash)))
+            if(missing && same(spare,sdlaunch::loaderHash) &&
+               (guard::absent(staging) || same(staging,sdlaunch::loaderHash)))
                 r.action=RestoreLoader;
         }
     }
-    if(guarded && r.loaderOk && matches(guard::backup,guard::original) &&
+    if(guarded && r.loaderOk && same(guard::backup,guard::original) &&
        guard::absent(archived)) r.action=RestoreOriginal;
     return r;
 }

@@ -15,7 +15,7 @@ mkdir -p "$obj"
 cd "$here"
 wii=(-mcpu=750 -meabi -mhard-float -mrvl -DGEKKO -DHW_RVL -O2 -ffunction-sections -fdata-sections)
 flags=(-I. -I"$BEARSSL/inc" '-DMBEDTLS_CONFIG_FILE="check_config.h"' -Wall "${wii[@]}"
-    -I"$DEVKITPRO/libogc/include" -I"$tls/include" -I"$repo/game-code/PPOnline/include" -DWII_SPARSE_AUDIT=1)
+    -I"$DEVKITPRO/libogc/include" -I"$tls/include" -I"$repo/game-code/PPOnline/include")
 # The same bytes from every folder: release.py compares builds.
 flags+=(-ffile-prefix-map="$repo=.")
 if [ ! -f "$obj/libbearssl.a" ]; then

@@ -76,6 +76,24 @@ again changes only the files that differ, so switching between the four takes a 
 settings of Project+'s launcher that are on the card stay (`KEPT` in `card.rs`), and so does everything that isn't
 Project+'s; its other files are put back to the release's.
 
+## The app's start
+
+Home shows as soon as the card has been looked at; nothing there waits for the server. In Dolphin with an SD slot as slow
+as we think a console's is (0.7 ms a command, 10 MB/s): 3.6 s the first time, 1.4 s after that, where it was 25 s.
+
+- **The work runs behind the opening** (`main.cpp`, `Startup`), in a thread that goes before the drawing. The opening
+  lasts as long as the work does, 1 to 3.2 seconds. Only that thread uses the card until it is done.
+- **Files are read again only when they changed** (`known.h`). `checked.bin` in the app's folder has the answers (hashes, the
+  plugin's signature) by the file's size and time of change. Options > Updates forgets them and reads everything.
+- **The network starts first of all, and only once its link is up** (`connection.h`, `link`). libogc's `net_init` asks for the
+  link but goes on while it is still coming up (1), waits 10 seconds for an address that can't come and fails; with our
+  own pause that was 15 seconds of Connecting, most of the old start.
+- **The update check runs behind home** (`updates.h`) and only reads the feed. Something newer is then installed in
+  front, with the usual screens. Play waits for a check under way, at most 5 seconds, not when offline, and B skips it.
+
+`apps/brawl-wii-check/start.txt` on the card says how long each step of the last start took, in milliseconds. Read it when
+a start is slow: a console's SD slot and network can't be measured in Dolphin.
+
 ## The first screen
 
 The game starts on the main menu (VERSUS, SOLO, PLAY ONLINE, ...). Project+'s own boot goes to the Versus character
@@ -226,11 +244,11 @@ nothing sent, so the badge changes by itself within about 15 seconds. Offline ca
 Only that thread starts the network and looks up the server's address. libogc's own waits have no useful end: without an
 address from the router, one start takes 10 seconds and `if_config` makes 32 of them, and a socket's time limit
 (`SO_RCVTIMEO`) can't be relied on. So everything else asks `online::address` (at most 15 seconds) and uses connections that never block
-(`online::open`, `online::patient`). B skips the update check at the start.
+(`online::open`, `online::patient`).
 
 ## Updates
 
-The app looks at `https://brawlonline.net/updates/launcher/latest-wii.yml` when it starts:
+The app looks at `https://brawlonline.net/updates/launcher/latest-wii.yml` once, behind the home screen:
 
 ```
 version: 0.2.80     the launcher release the plugin is from

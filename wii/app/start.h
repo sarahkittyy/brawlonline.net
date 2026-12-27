@@ -198,7 +198,7 @@ static void resolve(bool usbAsSd,bool cardMoved,bool imageOk,bool disc,Method me
             snprintf(loader,sizeof loader,"%s:/apps/%s/loader.dol",mount,app);
             if(!isFile(loader)) continue;
         }
-        if(usb && !own && usbAsSd && !matches(loader,usbLoaderSha)) {
+        if(usb && !own && usbAsSd && !same(loader,usbLoaderSha)) {
             plan.issue="Use the USB Project+ loader.dol, not stock SD.";
             return;
         }
@@ -363,6 +363,7 @@ static void boot(const char *self=nullptr) {
     ICInvalidateRange(booter,sizeof appBooter);
     mark("03   Loader ready / closing network");
 #ifndef START_HOST_TEST
+    updates::cancel();
     if(online::end())
 #endif
     net_deinit();

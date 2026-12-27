@@ -23,6 +23,6 @@ static constexpr unsigned coreMenuCount=4;
 static constexpr unsigned totalMenuCount=sizeof(menuAssets)/sizeof(menuAssets[0]);
 static const char* checkMenus() {
     for(unsigned i=0;i<coreMenuCount;++i)
-        if(!matches(menuAssets[i].path,menuAssets[i].digest)) return menuAssets[i].label;
+        if(!same(menuAssets[i].path,menuAssets[i].digest)) return menuAssets[i].label;
     return nullptr;
 }

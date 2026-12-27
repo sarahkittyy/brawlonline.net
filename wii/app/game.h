@@ -4,10 +4,11 @@ static const char *pending="game.new";
 static const char *active="game.bwg";
 static const char *backup="prior.bwg";
 static bool exists(const char* path) { return access(path,F_OK)==0; }
-static bool matches(const char* file,const Byte* expected) {
+static bool digestOf(const char* file,Byte* digest) {
     FILE* f=fopen(file,"rb");
     if(!f) return false;
-    Byte digest[32],chunk[4096];
+    alignas(32) static Byte chunk[32768];        // (one thread at a time looks at files)
+    setvbuf(f,nullptr,_IONBF,0);
     mbedtls_sha256_context ctx;
     mbedtls_sha256_init(&ctx);
     bool ok=!mbedtls_sha256_starts_ret(&ctx,0);
@@ -19,7 +20,22 @@ static bool matches(const char* file,const Byte* expected) {
     ok=ok && feof(f) && !ferror(f) && !mbedtls_sha256_finish_ret(&ctx,digest);
     mbedtls_sha256_free(&ctx);
     fclose(f);
-    return ok && !memcmp(digest,expected,32);
+    return ok;
+}
+static bool matches(const char* file,const Byte* expected) {
+    Byte digest[32];
+    return digestOf(file,digest) && !memcmp(digest,expected,32);
+}
+#include "known.h"
+// The same for a file that was not just written: from known.h when the file is as it was.
+static bool same(const char* file,const Byte* expected) {
+    known::Entry e;
+    if(!known::key(file,0,e)) return false;
+    if(!known::find(e)) {
+        if(!digestOf(file,e.value)) return false;
+        known::keep(e);
+    }
+    return !memcmp(e.value,expected,32);
 }
 #include "launcher_pins.h"
 #include "usb_gct.h"
@@ -28,7 +44,7 @@ static bool integratedLoader(bool usb) {
     static const Byte loader321[]={0x2e,0x03,0xaf,0xac,0x0c,0x83,0x28,0x96,0x60,0xf6,0xd3,0xc2,0x5b,0xa3,0x2b,0x1f,
         0xc0,0xc1,0xc8,0x3a,0xad,0xaf,0x37,0x8e,0x3b,0x88,0xa1,0x82,0xd7,0x4e,0x9e,0xdd};
     static const Byte usbLoader[]={0x3f,0x14,0xeb,0x50,0x7e,0x0b,0x23,0x65,0x47,0xa4,0xd2,0x61,0xce,0x63,0x3c,0x7d,0x61,0xac,0x35,0x8b,0xec,0x48,0x6c,0x5b,0x4c,0x20,0x3d,0x37,0x16,0xfa,0x3c,0xc4};
-    return matches("sd:/apps/brawl-wii-check/loader.dol",usb?usbLoader:loader321);
+    return same("sd:/apps/brawl-wii-check/loader.dol",usb?usbLoader:loader321);
 }
 // v31: replace the USB-only package's RSBE01.GCT (USB driver that accepted failed d2x sector reads)
 // with the fixed one, only when the file is exactly the old package GCT. Writes a temp copy, checks
@@ -50,11 +66,11 @@ static const Byte v41Gct[]={0x5f,0x2d,0xdc,0xb7,0x74,0x44,0x5a,0x79,0x99,0x54,0x
 static bool knownUsbGct(const char *gct) {
     static const Byte oldGct[]={0x3e,0x66,0xdc,0xbd,0x86,0x68,0xf0,0x18,0x39,0x07,0x3d,0x32,0x89,0x0c,0x21,0xbb,
         0x81,0xf2,0x9b,0x90,0x84,0x07,0x7b,0xb1,0x86,0x29,0xca,0xd4,0xf9,0xa5,0x20,0x34};
-    return matches(gct,usbGctSha) || matches(gct,oldGct) || matches(gct,v31Gct) || matches(gct,v36Gct) || matches(gct,v37Gct) || matches(gct,v38Gct) || matches(gct,v39Gct) || matches(gct,v40Gct) || matches(gct,v41Gct);
+    return same(gct,usbGctSha) || same(gct,oldGct) || same(gct,v31Gct) || same(gct,v36Gct) || same(gct,v37Gct) || same(gct,v38Gct) || same(gct,v39Gct) || same(gct,v40Gct) || same(gct,v41Gct);
 }
 static bool upgradeUsbGct() {
     const char *gct="sd:/Project+/RSBE01.GCT",*tmp="sd:/Project+/RSBE01.tmp",*old="sd:/Project+/RSBE01.v30";
-    if(!usbAsSd || matches(gct,usbGctSha) || !knownUsbGct(gct)) return false;
+    if(!usbAsSd || same(gct,usbGctSha) || !knownUsbGct(gct)) return false;
     remove(tmp);
     // Same Project+ codes, new driver tail: copy the prefix from the installed file.
     static Byte fixed[usbGctPrefix+sizeof usbGctTail];
@@ -80,7 +96,7 @@ static bool restoreUsbGct() {
     struct stat st;
     if(!usbAsSd || !exists("sd:/apps/brawl-wii-check/loader.dol") ||
        stat("sd:/Project+",&st)!=0 || !S_ISDIR(st.st_mode)) return false;
-    if(matches(gct,usbGctSha)) return false;
+    if(same(gct,usbGctSha)) return false;
     static Byte fixed[usbGctPrefix+sizeof usbGctTail];
     memcpy(fixed,usbGctCodes,usbGctPrefix);
     memcpy(fixed+usbGctPrefix,usbGctTail,sizeof usbGctTail);
@@ -100,11 +116,29 @@ static bool compatible() {
     // A bundled loader wins at launch, so never validate it via an unrelated boot.dol.
     if(exists("sd:/apps/brawl-wii-check/loader.dol"))
         return (usbAsSd?knownUsbGct("sd:/Project+/RSBE01.GCT"):
-                matches("sd:/Project+/RSBE01.GCT",code)) && integratedLoader(usbAsSd);
-    return usbAsSd ? (matches("sd:/apps/project+/boot.dol",usbBoot) &&
-                      (matches("sd:/Project+/RSBE01.GCT",usbCode) || matches("sd:/Project+/RSBE01.GCT",usbGctSha))) :
-                     ((matches("sd:/apps/project+/boot.dol",boot) || matches("sd:/apps/project+/boot.dol",guard::fixed)) &&
-                      matches("sd:/Project+/RSBE01.GCT",code));
+                same("sd:/Project+/RSBE01.GCT",code)) && integratedLoader(usbAsSd);
+    return usbAsSd ? (same("sd:/apps/project+/boot.dol",usbBoot) &&
+                      (same("sd:/Project+/RSBE01.GCT",usbCode) || same("sd:/Project+/RSBE01.GCT",usbGctSha))) :
+                     ((same("sd:/apps/project+/boot.dol",boot) || same("sd:/apps/project+/boot.dol",guard::fixed)) &&
+                      same("sd:/Project+/RSBE01.GCT",code));
+}
+// Whether a file is exactly these bytes.
+static bool holds(const char* path,const Byte* bytes,unsigned n) {
+    FILE* f=fopen(path,"rb");
+    if(!f) return false;
+    alignas(32) static Byte chunk[32768];
+    setvbuf(f,nullptr,_IONBF,0);
+    unsigned at=0;
+    bool ok=true;
+    while(ok) {
+        const unsigned got=fread(chunk,1,sizeof chunk,f);
+        if(!got) break;
+        ok=got<=n-at && !memcmp(chunk,bytes+at,got);
+        at+=got;
+    }
+    ok=ok && at==n && !ferror(f);
+    fclose(f);
+    return ok;
 }
 // Only a signed receipt whose payload matches the installed REL proves ownership.
 static unsigned receipt(const char* name,const char* compare) {
@@ -116,8 +150,7 @@ static unsigned receipt(const char* name,const char* compare) {
     fclose(f);
     if(!ok || size<52 || memcmp(reply,"BWR1",4) ||
        !wire::signedBuild(reply,size-52,0,true)) return 0;
-    if(compare && (!readExact(compare,reply+84,size-116) ||
-       !wire::signedBuild(reply,size-52,0,true))) return 0;
+    if(compare && !holds(compare,reply+84,size-116)) return 0;
     return wire::load(reply+4);
 }
 static bool finishGame() {
@@ -151,8 +184,17 @@ static unsigned gameVersion() {
         }
     }
     if(gameMissing(live)) return gameMissing(active)?0:~0u;
-    unsigned v=receipt(active,live);
-    return v?v:~0u;
+    // The answer is about both files.
+    known::Entry e,signature;
+    const bool files=known::key(live,1,e) && known::key(active,1,signature);
+    if(files) {
+        e.time=known::mix(e.time,&signature,offsetof(known::Entry,value));
+        if(known::find(e)) return wire::load(e.value);
+    }
+    const unsigned v=receipt(active,live);
+    if(!v) return ~0u;
+    if(files) { memset(e.value,0,sizeof e.value); wire::store(e.value,v); known::keep(e); }
+    return v;
 }
 static bool installGame(unsigned n,unsigned current) {
     if(!wire::signedBuild(reply,n,current,true) ||
