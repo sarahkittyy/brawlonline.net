@@ -346,11 +346,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.get .btn:disabled,
 .btn[aria-disabled="true"] {
   cursor: default;
+  opacity: 1;
   color: rgba(255, 255, 255, 0.62);
 }
 
+.get .btn:disabled::before,
 .btn[aria-disabled="true"]::before,
 .btn[aria-disabled="true"]:hover::before {
   filter: grayscale(0.85) brightness(0.6);
