@@ -17,6 +17,7 @@ pub mod code_keys;
 pub mod code_rules;
 pub mod codes;
 pub mod controllers;
+pub mod costume_files;
 pub mod disc_info;
 pub mod fighter_relocs;
 pub mod folder_import;

@@ -665,6 +665,18 @@ a Ranked game froze before GO on both machines once Zero's player held Z on the 
 the fighter's first Etc file under the missing name. Nothing for a fighter with one `Fit<Name>Etc.pac` for every
 costume, or without the alt costume. Of Cobalt X 1.35.2's fighters only Zero needs it.
 
+**A listed costume without its file** (`dolphin_mods/src/costume_files.rs`, bug report #1113). BrawlEx lists each
+CSS slot's costumes in `BrawlEx/CSSSlotConfig/CSSSlot<id>.dat` (pairs of team colour and file number from +0x20, to
+colour 0x0C), and a match whose `Fit<Name><number>.pac` is neither on the card nor on the disc never finishes loading,
+on every machine. Cobalt X 1.35.2 has one on its roster: Lucario's 24th, the white one (`FitLucario40.pac`).
+`costume_file_fix` gives the copy the character's nearest costume of the same team colour (else the nearest) under the
+missing name; the costume keeps its number, so the setup the machines compare is the same as on a copy without the fix.
+A CSS id under 0x3F plays the kind at +0x10 of its
+config; from 0x3F on it is the kind itself, unless +0x0C is not 0. Only the ids on `CSSRoster.dat`. The match takes a
+costume from the first slot that plays the kind, not from the one picked: Bayonetta (0x6B) and Mythra (0x6D) list files
+the card has not, but load by slots 0x39 and 0x3B, whose files are there. REX, Raturdays and Combo Mode need nothing
+(REX has no `CSSRoster.dat`; checked by hand).
+
 **Break the Targets without a list per fighter** (`dolphin_mods/src/target_stages.rs`, bug reports #672, #937 and
 #938). `StageFiles.asm` reads a stage's list from `stageslot/<kind>.asl`, but for Break the Targets (kind 0x38) from
 `stageslot/tBreak/<Fighter>.asl`, and never checks the read. vBrawl runs that code and has only `38.asl`: the last
