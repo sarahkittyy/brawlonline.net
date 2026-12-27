@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI's entry to the launcher's macOS package (the macos job of .github/workflows/client.yml):
 # builds the page, its bridge and the program, then makes the signed app, the DMG, the updater zip
-# and latest-mac.yml (package.mjs; README.md says what each step does). <out dir> gets what is
+# and latest-mac.yml (Intel: latest-mac-x64.yml) (package.mjs; README.md says what each step does). <out dir> gets what is
 # published and nothing else: the DMG, the zip, their blockmaps
 # and latest-mac.yml (the app bundle and the page's build stay in launcher/release/build/tauri-mac).
 #
@@ -24,6 +24,6 @@ rm -rf "$work"
 export MACOSX_DEPLOYMENT_TARGET=11.0
 node src-tauri/packaging/mac/package.mjs --build --out "$work" --arch "$arch"
 mkdir -p "$out"
-mv "$work"/latest-mac.yml "$work"/*.dmg "$work"/*.zip "$out/"
+mv "$work"/latest-mac*.yml "$work"/*.dmg "$work"/*.zip "$out/"
 mv "$work"/*.blockmap "$out/" 2>/dev/null || true
 ls -l "$out"

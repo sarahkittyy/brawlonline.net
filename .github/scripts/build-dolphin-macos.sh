@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds our Dolphin on macOS (Apple silicon: the Namespace runner in CI, or a Mac) and stages it
-# for the launcher package (extraResources "dolphin").
+# Builds our Dolphin on macOS (Apple silicon: the Namespace runner in CI, or a Mac; x86_64 for Intel
+# Macs: GitHub's Intel runner) and stages it for the launcher package (extraResources "dolphin").
 #
 #   .github/scripts/build-dolphin-macos.sh <version> <out dir> [arm64|x86_64]
 #
@@ -75,6 +75,9 @@ configure=(
   -DENABLE_LLVM=OFF -DENABLE_TESTS=OFF -DENABLE_NOGUI=OFF
   -DDISTRIBUTOR=brawlonline.net
 )
+# On an Intel Mac Homebrew is in /usr/local, where CMake always looks: it would link Homebrew's FFmpeg
+# (frame dumps; no macOS release has it).
+[ "$arch" != x86_64 ] || configure+=(-DENCODE_FRAMEDUMPS=OFF)
 # A build tree configured for another source folder or with other options starts over: CMake
 # keeps a library's earlier choice in its cache. The cache volume once handed a job a tree from
 # before USE_SYSTEM_LIBS=OFF (7d1a5980), whose LibLZMA was Homebrew's: Dolphin's CMake refuses

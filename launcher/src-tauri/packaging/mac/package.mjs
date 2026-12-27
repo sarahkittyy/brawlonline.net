@@ -15,7 +15,7 @@
 //   --build               first build the page, its bridge and the program (production, packaged)
 //   --app-only            stop after the signed (and, with an identity, notarized) app bundle
 //   --out <dir>           default release/build/tauri-mac (git-ignored)
-//   --arch <arm64|x64>    default arm64 (CI ships Apple silicon only)
+//   --arch <arm64|x64>    default arm64; x64 (Intel Macs) names its feed file latest-mac-x64.yml
 //   --exe <file>          the program; default <CARGO_TARGET_DIR or src-tauri/target>/[<triple>/]release/brawl-online
 //   --dist <dir>          the page's build (renderer/, tauri/bridge.js); default <out>/dist with --build,
 //                         else release/app/dist
@@ -578,6 +578,11 @@ async function makeDistributables() {
   });
   for (const artifact of artifacts) {
     log(`made ${artifact}`);
+  }
+  if (arch === "x64") {
+    // electron-builder names the feed file the same for every architecture; an Intel launcher reads
+    // its own (update_engine/rules.rs, channel_name).
+    fs.renameSync(path.join(out, "latest-mac.yml"), path.join(out, "latest-mac-x64.yml"));
   }
   const dmgs = fs.readdirSync(out).filter((name) => name.endsWith(".dmg"));
   if (identity !== "-") {
