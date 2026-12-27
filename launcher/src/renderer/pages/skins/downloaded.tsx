@@ -248,6 +248,7 @@ export const Downloaded = ({
               </button>
             </Tooltip>
           </div>
+        </div>
       </div>
       {listed.length === 0 ? (
         <div className={styles.empty} data-testid="skins-none">
