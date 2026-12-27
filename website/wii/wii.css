@@ -311,6 +311,42 @@
   outline-offset: 4px;
 }
 
+/* The account's row: as a switch's, with a button. */
+.account {
+  cursor: default;
+}
+
+.account .pill {
+  flex: none;
+}
+
+.account .note {
+  overflow-wrap: anywhere;
+}
+
+/* ---- The login ---- */
+#login {
+  width: min(400px, calc(100% - 32px));
+  padding: 26px 28px 24px;
+  color: var(--fg);
+}
+
+#login::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+#login form {
+  display: grid;
+  gap: 16px;
+}
+
+#login .actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 4px;
+}
+
 /* ---- The button, and a line beside it: the version, or how the visitor's file went ---- */
 .get {
   display: flex;
@@ -336,6 +372,10 @@
 .get .note {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+
+.get .whole {
+  width: 100%;
 }
 
 .get .btn:disabled,

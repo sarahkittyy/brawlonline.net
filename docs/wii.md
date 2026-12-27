@@ -76,7 +76,11 @@ again changes only the files that differ, so switching between the four takes a 
 
 ## Signing in
 
-The app asks for the email and password of a Brawl Online account, once, over HTTPS (BearSSL, certificates pinned to
+A card made by the launcher is signed in already, and so is a zip from brawlonline.net/wii when the visitor logs in there
+(optional). The page fetches the plain zip and the account and puts `bo-player.bin` into the zip in the browser
+(`website/wii/account.js`), so no zip with a play key is ever on a server.
+
+Else the app asks for the email and password of a Brawl Online account, once, over HTTPS (BearSSL, certificates pinned to
 public roots in `roots.c`), and keeps the play key in `Project+/pf/plugins/bo-player.bin` on the card. The password is
 not kept. Whoever has the card can play as that account until its play key changes, as with a PC's `user.json`.
 
