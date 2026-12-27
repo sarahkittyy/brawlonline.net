@@ -21,7 +21,7 @@ from ppharness.instance import DolphinInstance
 
 from test_online import _make_backend, _wait
 import test_online_game as T
-from test_online_ranked import SSS, _log, _ranked, _search_ranked, _view
+from test_online_ranked import SSS, _log, _paused, _ranked, _search_ranked, _view
 from test_wii_online import MM_PORT, WiiGame, boot_wii, stopped
 
 pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu, pytest.mark.slow]
@@ -271,3 +271,22 @@ def test_wii_ranked_desync(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     print(*[x[:400] for x in backend.log_text("accounts").splitlines() if p.match_id in x], sep="\n")
     assert r["status"] == "TERMINATED" and r["rating"] is None, r
     assert p.result(p.up)["rating"] is None
+
+
+def test_wii_ranked_no_pause(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Ranked has no pause and no quit, on either side: START held, then L+R+A+START, and the game goes on."""
+    p = Pair(backend, dolphin, gpu_backend, "wii-ranked-no-pause", ("Wouter", "Pip"))
+    p.search()
+    p.to_match(1)
+    for who in (p.wii, p.pc):
+        who.steps("wait 60", "hold START 120")
+        assert not _paused(p.wii) and not _paused(p.pc), who.inst.name
+        who.steps("hold L+R+A+START 90", "wait 60")
+        at = p.wii.match()["frames"]
+        time.sleep(2)
+        m, g = p.wii.match(), G(p.pc.c)
+        print(who.inst.name, at, m["frames"], g["phase"], g["current_frame"])
+        assert not _paused(p.wii) and not _paused(p.pc), who.inst.name
+        assert m["on"] == 1 and m["frames"] > at + 60 and m["desyncs"] == 0 and g["phase"] == "running", (at, m, g)
+    p.wii.shot("06-still-running")
+    p.play(1, True)
