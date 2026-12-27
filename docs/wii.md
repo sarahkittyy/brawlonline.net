@@ -112,8 +112,12 @@ mm, accounts and the website go out before a Wii release that uses them.
 
 Every screen of the app has Online (green), Connecting (amber) or Offline (red) at the top right. It says whether the Wii
 reaches brawlonline.net: a thread (`wii/app/connection.h`) opens a connection there every 5 seconds and closes it, with
-nothing sent, so the badge changes by itself within about 15 seconds. Offline can also mean that the site is down. All
-network starts and lookups in the app go through `online::ready` and `online::lookup`: libogc can't take two at once.
+nothing sent, so the badge changes by itself within about 15 seconds. Offline can also mean that the site is down.
+
+Only that thread starts the network and looks up the server's address. libogc's own waits have no useful end: without an
+address from the router, one start takes 10 seconds and `if_config` makes 32 of them, and a socket's time limit
+(`SO_RCVTIMEO`) can't be relied on. So everything else asks `online::address` (at most 15 seconds) and uses connections that never block
+(`online::open`, `online::patient`). B skips the update check at the start.
 
 ## Updates
 

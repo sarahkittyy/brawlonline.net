@@ -82,7 +82,7 @@ static unsigned receivedBytes,totalBytes;
 static char report[96],linked[72];
 static const char* savedMethod="Load Method: Unknown";
 static const char* guardHint=nullptr;
-static const char *controls=nullptr,*context=nullptr;
+static const char *controls=nullptr,*context=nullptr,*waiting=nullptr;
 static void (*pageFn)()=nullptr;
 static unsigned char custom[190][751];
 static bool themed=false;
@@ -197,7 +197,7 @@ static void draw(const char* action,bool done=false) {
     line(vx<428?428:vx,54,version,197,false,600);
     badge();
     box(40,88,560,2,Mint+16);
-    const char *footer="Please wait. Keep storage connected.";
+    const char *footer=waiting?waiting:"Please wait. Keep storage connected.";
     if(percent>=0) {
         bool complete=percent==100;
         centre(113,download?download:"Menu files",245,true);

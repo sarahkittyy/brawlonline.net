@@ -18,37 +18,23 @@ static br_ssl_client_context client;
 static br_x509_minimal_context cert;
 static br_sslio_context stream;
 alignas(32) static Byte buffer[BR_SSL_BUFSIZE_BIDI];
-static uint64_t start;
+// 24 s without data, not in all (slow Wi-Fi).
 static int receive(void* ctx,unsigned char* p,size_t n) {
-    if(ticks_to_millisecs(gettime()-start)>24000) return -1;
-    int k=net_read(*(int*)ctx,p,n);
-    if(k>0) start=gettime();   // 24 s without data, not in all (slow Wi-Fi)
-    return k>0?k:-1;
+    return online::patient(24000,[=]{ return net_read(*(int*)ctx,p,n); });
 }
 static int send(void* ctx,const unsigned char* p,size_t n) {
-    if(ticks_to_millisecs(gettime()-start)>24000) return -1;
-    int k=net_write(*(int*)ctx,p,n);
-    if(k>0) start=gettime();
-    return k>0?k:-1;
+    return online::patient(24000,[=]{ return net_write(*(int*)ctx,p,n); });
 }
 static int stage=0;
 // GET folder/name: at most `max` bytes to `out`. `item`: the progress bar's label.
 static bool get(const char* name,Byte* out,unsigned max,unsigned& size,const char* item) {
     stage=1;
-    if(!online::ready()) return false;
-    stage=2;
-    sockaddr_in dst{};
-    dst.sin_len=sizeof dst; dst.sin_family=AF_INET; dst.sin_port=htons(443);
-    if(!online::lookup(host,&dst.sin_addr.s_addr)) return false;
-    int fd=net_socket(AF_INET,SOCK_STREAM,0);
+    const uint32_t to=online::address();
+    if(!to) { if(online::up) stage=2; return false; }
+    stage=3;
+    int fd=online::open(to);
     if(fd<0) return false;
     struct End { int fd; ~End(){net_close(fd);} } end{fd};
-    timeval timeout={6,0};
-    net_setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);
-    net_setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout);
-    stage=3;
-    start=gettime();
-    if(net_connect(fd,(sockaddr*)&dst,sizeof dst)) return false;
     br_ssl_client_init_full(&client,&cert,wii_roots,wii_root_count);
     time_t now=time(nullptr);
     if(now<=0) return false;

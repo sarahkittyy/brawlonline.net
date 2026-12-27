@@ -348,7 +348,7 @@ static void boot(const char *self=nullptr) {
     ICInvalidateRange(booter,sizeof appBooter);
     mark("03   Loader ready / closing network");
 #ifndef START_HOST_TEST
-    online::end();
+    if(online::end())
 #endif
     net_deinit();
     mark("04   Releasing SD and USB");

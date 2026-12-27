@@ -134,21 +134,12 @@ static bool complete(const char* b,unsigned n) {
 static int call(const char* method,const char* where,const char* token,const char* body) {
     wipe(answer,sizeof answer); answerLength=0;
     failStage=1;
-    if(!online::ready()) return 0;
-    failStage=2;
-    sockaddr_in dst{};
-    dst.sin_len=sizeof dst; dst.sin_family=AF_INET;
-    dst.sin_port=htons(443);
-    if(!online::lookup(apiHost,&dst.sin_addr.s_addr)) return 0;
-    int fd=net_socket(AF_INET,SOCK_STREAM,0);
+    const uint32_t to=online::address();
+    if(!to) { if(online::up) failStage=2; return 0; }
+    failStage=3;
+    int fd=online::open(to);
     if(fd<0) return 0;
     struct End { int fd; ~End(){net_close(fd);} } end{fd};
-    timeval timeout={8,0};
-    net_setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);
-    net_setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout);
-    failStage=3;
-    direct::start=gettime();
-    if(net_connect(fd,(sockaddr*)&dst,sizeof dst)) return 0;
     static char head[700];
     // Failed writes and TLS errors also leave record data in the shared buffers.
     struct EraseRecords {

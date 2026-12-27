@@ -167,22 +167,41 @@ static const char *spaceIssue(unsigned bytes,unsigned files) {
 }
 static bool syncPart(int fd) { return fsync(fd)==0; }
 #include "guard.h"
+// Around the update check's waits for the network: B ends them, and the rest of the check with them.
+struct Skippable {
+    static inline bool pressed=false;
+    static bool ask() {
+        ui::refreshBadge();
+        WPAD_ScanPads(); PAD_ScanPads();
+        if((WPAD_ButtonsDown(0)&(WPAD_BUTTON_B|WPAD_CLASSIC_BUTTON_B)) || (PAD_ButtonsDown(0)&PAD_BUTTON_B)) pressed=true;
+        return pressed;
+    }
+    Skippable() { pressed=false; online::skip=ask; ui::waiting="B   Skip"; }
+    ~Skippable() { online::skip=nullptr; ui::waiting=nullptr; }
+};
+static bool pullUpdate(bool game,unsigned v,const char* action) {
+    Skippable skippable;
+    ui::draw(action);
+    return direct::pull(game,v);
+}
 static void linkError(bool plugin) {
+    if(Skippable::pressed) { snprintf(ui::pc,sizeof ui::pc,"Update check skipped."); return; }
     int code=direct::stage;
     const char *hint=code==1?"Check Wii network":code==2?"Check DNS or network":
         code==3?"Check Wi-Fi and clock":code==4 || (code>=100 && code<200)?"Check time and TLS":
         code==7?"Retry download":"Server error. Retry";
-    snprintf(ui::pc,sizeof ui::pc,"%s %d. %s",plugin?"Plugin offline":"Link unavailable",code,hint);
+    const char* what=plugin?"Plugin offline":"Link unavailable";
+    if(code==1) snprintf(ui::pc,sizeof ui::pc,"%s 1 (%d). %s",what,online::why,hint);   // libogc's reason
+    else snprintf(ui::pc,sizeof ui::pc,"%s %d. %s",what,code,hint);
 }
 static bool cloudCheck(const bench::Metrics& m) {
     if(m.failures) return false;
-    ui::draw("Checking signed Wii updates...");
     // Normally ask for anything newer than this build. If the folder holds another build (see
     // folderCurrent), ask from one below so the current signed release is sent and reinstalled.
     const unsigned floor=Build>1 && !folderCurrent()?Build-1:Build;
-    if(!direct::pull(false,floor)) {
+    if(!pullUpdate(false,floor,"Checking signed Wii updates...")) {
         linkError(false);
-        ui::note(true,"Update check failed. Installed files kept.");
+        ui::note(true,Skippable::pressed?"Installed files kept.":"Update check failed. Installed files kept.");
         return false;
     }
     ui::note(false,"Checking Brawl Online for Wii and plugin...");
@@ -198,8 +217,7 @@ static bool cloudCheck(const bench::Metrics& m) {
     if(menuIssue) return true;
     unsigned v=gameVersion();
     if(v==~0u) {ui::note(true,"Custom plugin found. Files kept."); return true;}
-    ui::draw("Checking signed game updates...");
-    if(!direct::pull(true,v)) {
+    if(!pullUpdate(true,v,"Checking signed game updates...")) {
         linkError(true); return false;
     }
     n=wire::load(reply+16);
