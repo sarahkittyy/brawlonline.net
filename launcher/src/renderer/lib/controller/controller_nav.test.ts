@@ -91,6 +91,28 @@ describe("moving around the page", () => {
     expect(press("down", "up")).toEqual(["play2", "play1"]);
   });
 
+  it("passes over no band, though nothing in it is right above or below", () => {
+    document.querySelector("main")!.innerHTML = `
+      <button id="launch" data-box="800 20 200 40"></button>
+      <div data-controller-band="" data-box="240 80 800 30">
+        <button id="chip1" data-box="240 80 80 30"></button><button id="chip2" data-box="330 80 80 30"></button>
+      </div>
+      <section data-controller-band="start" data-box="240 130 800 120">
+        <button id="unranked" data-box="250 140 120 30"></button><button id="switch" data-box="420 144 24 24"></button>
+        <button id="ranked" data-box="250 180 120 30"></button>
+      </section>
+      <button id="create" data-box="800 280 150 30"></button>`;
+    document.getElementById("launch")!.focus();
+    expect(press("down", "down", "down", "down")).toEqual(["chip2", "unranked", "ranked", "create"]);
+    expect(press("up", "up", "up", "up")).toEqual(["ranked", "unranked", "chip1", "launch"]);
+    document.getElementById("switch")!.focus();
+    expect(press("down")).toEqual(["ranked"]);
+    // Its buttons are off (a search is starting): on to what is after it.
+    document.querySelectorAll("section button").forEach((el) => el.setAttribute("disabled", ""));
+    document.getElementById("chip2")!.focus();
+    expect(press("down", "up")).toEqual(["create", "chip2"]);
+  });
+
   it("goes from column to column sideways only", () => {
     document.getElementById("room1")!.focus();
     expect(press("right")).toEqual(["friend"]);

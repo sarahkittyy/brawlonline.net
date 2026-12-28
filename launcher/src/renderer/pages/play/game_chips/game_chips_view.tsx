@@ -400,7 +400,7 @@ export const GameChipsView = ({
 
   return (
     <div className={styles.bar} ref={barRef}>
-      <div className={styles.row} ref={rowRef} data-testid="game-chips">
+      <div className={styles.row} ref={rowRef} data-testid="game-chips" data-controller-band="">
         {shown.filter((c) => !overflow.includes(c.item.key)).map((c) => chip(c, false))}
         {more(null)}
       </div>

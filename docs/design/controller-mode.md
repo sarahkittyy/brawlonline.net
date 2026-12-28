@@ -38,6 +38,9 @@ They need no code for controllers, as long as:
 - A page opened from a row starts at its main button, with `useControllerStart` (a replay's stats page: Launch replay).
 - A row with a right-click menu of its own carries `data-row-menu`; one that a click only selects and a double click
   plays carries `data-double-click`.
+- A row across the page whose buttons are all at one side carries `data-controller-band` (Home's games and its Play
+  buttons): up and down go to the nearest control in their direction, and would pass over it from the other side. With
+  `"start"` it is entered at its first button instead of the nearest one.
 - Buttons over a row that is a `<button>` come right after it, in the same parent: the moves then go into them.
 - A name with a player menu carries `data-player-menu` (`UserName` does).
 

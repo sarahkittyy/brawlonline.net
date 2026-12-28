@@ -136,6 +136,41 @@ const nearest = (from: Box, controls: HTMLElement[], dir: PadDirection, onlyOver
   return best?.el ?? null;
 };
 
+/**
+ * A row across the page that a move up or down never passes over, also where none of its controls is right above or
+ * below (Home's Play buttons, at the left under a button at the right). "start": it is entered at its first control,
+ * not at the nearest one (a small switch beside the button that the row is for).
+ */
+const BAND = "[data-controller-band]";
+
+/** Where a move from `box`, outside of the bands, enters the first one on its way to `next`; null when none is. */
+const enterBand = (box: Box, dir: "up" | "down", controls: HTMLElement[], area: Element, next: HTMLElement | null) => {
+  const down = dir === "down";
+  /** How far on in the move's direction an element starts. */
+  const ahead = ({ top, bottom }: Box) => (down ? top - box.bottom : box.top - bottom);
+  const end = next ? ahead(boxOf(next).getBoundingClientRect()) : Infinity;
+  const bands = Array.from(area.querySelectorAll<HTMLElement>(BAND))
+    .map((el) => ({ el, at: ahead(el.getBoundingClientRect()), inside: controls.filter((c) => el.contains(c)) }))
+    .filter(({ el, at, inside }) => inside.length > 0 && at >= -4 && (at <= end || el.contains(next)))
+    .sort((a, b) => a.at - b.at);
+  if (bands.length === 0) {
+    return null;
+  }
+  const [{ el, inside }] = bands;
+  // Its line at the side the move comes from.
+  const boxes = inside.map((control) => ({ control, at: boxOf(control).getBoundingClientRect() }));
+  const edge = boxes.reduce((a, b) => (ahead(b.at) < ahead(a.at) ? b : a)).at;
+  const line = boxes.filter(({ at }) => apart(edge.top, edge.bottom, at.top, at.bottom) === 0);
+  return el.getAttribute("data-controller-band") === "start"
+    ? line.reduce((a, b) => (b.at.left < a.at.left ? b : a)).control
+    : nearest(
+        box,
+        line.map(({ control }) => control),
+        dir,
+        false,
+      );
+};
+
 /** On the screen now, and not under something else or scrolled out of its list. */
 const inView = (el: HTMLElement): boolean => {
   const { left, right, top, bottom } = boxOf(el).getBoundingClientRect();
@@ -146,7 +181,7 @@ const inView = (el: HTMLElement): boolean => {
 /**
  * The control a move from `from` goes to, in `scope` (the page, or the pop-up on top). Left and right go along the row,
  * also into the buttons in or over a row that is itself a button, and past the column's end into the next column; up and
- * down stay in the column.
+ * down stay in the column, and pass over no BAND.
  */
 export const nextControl = (from: HTMLElement, dir: PadDirection, scope: HTMLElement): HTMLElement | null => {
   const all = controlsIn(scope);
@@ -187,7 +222,19 @@ export const nextControl = (from: HTMLElement, dir: PadDirection, scope: HTMLEle
       nearest(start, rows(here), dir, false)
     );
   }
-  let next = nearest(box, here, dir, false);
+  const band = from.closest(BAND);
+  let next = band
+    ? nearest(
+        box,
+        here.filter((el) => band.contains(el)),
+        dir,
+        false,
+      )
+    : null;
+  if (!next) {
+    next = nearest(box, here, dir, false);
+    next = enterBand(box, dir, here, area, next) ?? next;
+  }
   if (!next && bar && dir === "down" && area.matches("main")) {
     // Past the page's end: the bar, at the page that is open.
     next = bar.querySelector<HTMLElement>("[aria-current=page]") ?? firstControl(bar);
