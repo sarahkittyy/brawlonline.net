@@ -318,7 +318,13 @@ const PlayerNames = ({ room }: { room: PublicRoom }) => {
             </span>
           )}
           <UserName
-            user={{ uid: room.uids?.[i], displayName: n, country: room.countries?.[i], badges: room.badges?.[i] }}
+            user={{
+              uid: room.uids?.[i],
+              displayName: n,
+              country: room.countries?.[i],
+              badges: room.badges?.[i],
+              wii: room.wii?.[i],
+            }}
             showCode={false}
             showFlag={true}
             badgePlace="rooms"

@@ -61,6 +61,9 @@ pub struct SocialPlayer {
     pub display_name: String,
     /// `ABCD#123`
     pub connect_code: String,
+    /// They play this match on a real Wii (the queue box's opponents).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub wii: bool,
     /// Their flag code, when they show it beside their name (docs/design/profiles.md).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
@@ -85,6 +88,7 @@ impl SocialPlayer {
             uid: uid.into(),
             display_name: display_name.into(),
             connect_code: connect_code.into(),
+            wii: false,
             country: None,
             main: None,
             main_icon: None,

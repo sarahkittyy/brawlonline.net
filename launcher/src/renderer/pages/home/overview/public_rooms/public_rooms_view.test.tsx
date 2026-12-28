@@ -71,6 +71,16 @@ describe("PublicRoomsView", () => {
     expect(flags).not.toContain("United States");
   });
 
+  it("marks who plays on a real Wii", () => {
+    const { container } = view({
+      kind: "ready",
+      online: 1,
+      rooms: [{ ...rooms[1], wii: [false, true, false] }, rooms[0]],
+    });
+    const marks = Array.from(container.querySelectorAll('[data-testid="wii-mark"]'));
+    expect(marks.map((m) => m.parentElement!.textContent)).toEqual(["cy"]);
+  });
+
   it("shows a room's name, or its host's room in grey, and crowns the host", () => {
     const named = [{ ...rooms[1], name: "chill ffa", names: ["cy", "bob", "dee"] }, rooms[0]];
     const { container } = view({ kind: "ready", online: 1, rooms: named });

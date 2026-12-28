@@ -676,6 +676,11 @@ impl ClientBuild {
         }
     }
 
+    /// A real Wii (`docs/wii.md`): the other players' launchers show it beside the name.
+    fn wii(&self) -> bool {
+        self.platform == crate::versions::WII
+    }
+
     /// `dolphin`, `emissary 0.7.0`: for log lines.
     fn engine_label(&self) -> String {
         common::client_engine::label(&self.engine, &self.engine_version)
@@ -1584,6 +1589,7 @@ impl Engine {
                         uid: uid.to_string(),
                         display_name: o.user.display_name.clone(),
                         connect_code: o.code.clone(),
+                        wii: o.client.wii(),
                     });
                 }
                 State::Waiting(w) if w.user.uid == uid => {
@@ -1591,6 +1597,7 @@ impl Engine {
                         uid: uid.to_string(),
                         display_name: w.user.display_name.clone(),
                         connect_code: w.code.clone(),
+                        wii: w.client.wii(),
                     })
                 }
                 _ => {}
@@ -1634,6 +1641,14 @@ impl Engine {
     /// has two or more players (their games are on the match's CSS or in its games), with the
     /// set's game and wins from its stream when there is one.
     fn queue_matches(&self) -> Vec<QueueMatch> {
+        let wiis: HashSet<Uuid> = self
+            .conns
+            .values()
+            .filter_map(|c| match &c.state {
+                State::Online(o) if o.client.wii() => Some(o.user.uid),
+                _ => None,
+            })
+            .collect();
         let mut v: Vec<QueueMatch> = self
             .chat
             .match_groups()
@@ -1649,6 +1664,7 @@ impl Engine {
                             uid: c.uid.to_string(),
                             display_name: c.display_name.clone(),
                             connect_code: c.connect_code.clone(),
+                            wii: wiis.contains(&c.uid),
                         },
                         wins: p.wins.get(&c.uid).copied().unwrap_or(0),
                         team: p.teams.get(&c.uid).copied(),
@@ -2309,6 +2325,7 @@ impl Engine {
                     netcode: o.client.netcode,
                     release: parse_version(&o.client.app_version),
                     game: o.client.game.clone(),
+                    wii: o.client.wii(),
                 };
                 // Going to a room ends the match chat (the room's own group comes with the room).
                 if matches!(req, RoomRequest::Create { .. } | RoomRequest::Join { .. }) {
@@ -2331,6 +2348,7 @@ impl Engine {
                     netcode: o.client.netcode,
                     release: parse_version(&o.client.app_version),
                     game: o.client.game.clone(),
+                    wii: o.client.wii(),
                 };
                 // One room at a time: a mod room leaves the P+ room.
                 if matches!(req, common::mods::ModsRequest::Create { .. } | common::mods::ModsRequest::Join { .. })
@@ -8101,6 +8119,14 @@ mod tests {
         assert_eq!(uids, want);
         assert!(m.players.iter().all(|p| p.wins == 0 && p.team.is_none() && p.pair == 0));
         assert!(m.players.iter().any(|p| p.player.display_name == a.display_name && p.player.connect_code == "AA#1"));
+        // b plays on a real Wii: a's launcher shows it.
+        assert!(m.players.iter().all(|p| !p.player.wii));
+        if let State::Online(o) = &mut h.e.conns.get_mut(&2).unwrap().state {
+            o.client.platform = crate::versions::WII.into();
+        }
+        let on_wii = |p: &&QueueMatchPlayer| p.player.wii;
+        let s = h.e.status(Utc::now());
+        assert_eq!(s.matched[0].players.iter().filter(on_wii).map(|p| &p.player.uid).collect::<Vec<_>>(), [&b.uid.to_string()]);
         // b's game leaves the CSS: the match is over for the queue box.
         h.raw(2, json!({"type": "chat-leave", "group": h.e.chat.group_of(b.uid).unwrap()}).to_string().as_bytes());
         assert!(h.e.status(Utc::now()).matched.is_empty());

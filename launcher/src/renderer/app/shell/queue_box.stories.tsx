@@ -44,6 +44,7 @@ const playing: QueueState = {
   game: 2,
   wins: [1, 0],
 };
+const onWii: QueueState = { ...playing, opponents: [{ ...player("Zigs", "ZIGS#12"), wii: true }] };
 const match = (phase: BrawlbackMatch["phase"], opponents = ["Zigs"]): BrawlbackMatch => ({
   id: "m1",
   opponents,
@@ -107,6 +108,9 @@ export const SearchingSeveralGames = () => (
   </Pair>
 );
 export const Playing = () => <Pair>{(folded) => <QueueBoxView queue={playing} folded={folded} />}</Pair>;
+
+/** The opponent plays on a real Wii (docs/wii.md). */
+export const PlayingAgainstAWii = () => <Pair>{(folded) => <QueueBoxView queue={onWii} folded={folded} />}</Pair>;
 
 /** A match Brawlback made: our game is closing, then Brawlback's Dolphin starts. */
 export const BrawlbackMatchClosing = () => (

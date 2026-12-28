@@ -230,6 +230,7 @@ pub fn parse_player(v: &Value) -> Option<SocialPlayer> {
         uid: uid.to_owned(),
         display_name,
         connect_code: code.to_owned(),
+        wii: get(v, "wii").and_then(Value::as_bool) == Some(true),
         country: country.map(str::to_owned),
         main: main.map(str::to_owned),
         main_icon: main_icon.map(str::to_owned),

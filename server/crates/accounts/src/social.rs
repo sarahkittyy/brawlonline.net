@@ -185,6 +185,9 @@ pub struct QueuePlayer {
     pub uid: String,
     pub display_name: String,
     pub connect_code: String,
+    /// They play on a real Wii.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub wii: bool,
     /// Their flag and primary main as their launcher's listing has them (none while it is offline).
     #[serde(flatten)]
     pub tag: crate::profile::NameTag,
@@ -196,6 +199,7 @@ impl From<&common::rooms::QueuePlayer> for QueuePlayer {
             uid: p.uid.clone(),
             display_name: p.display_name.clone(),
             connect_code: p.connect_code.clone(),
+            wii: p.wii,
             tag: Default::default(),
         }
     }
@@ -1850,6 +1854,7 @@ mod tests {
             uid: m.uid.clone(),
             display_name: m.display_name.clone(),
             connect_code: m.connect_code.clone(),
+            wii: false,
         }
     }
 

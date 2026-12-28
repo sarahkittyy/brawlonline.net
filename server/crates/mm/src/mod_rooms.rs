@@ -731,6 +731,7 @@ mod tests {
             netcode: common::client_engine::NETCODE,
             release: common::rules::VBRAWL_CLAUSES_RELEASE,
             game: String::new(),
+            wii: false,
         }
     }
 

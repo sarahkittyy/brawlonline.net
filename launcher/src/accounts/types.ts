@@ -429,6 +429,8 @@ export type PublicRoom = {
   mainIconLabels?: (string | null)[];
   /** Every player's badges for the room list, by slot (as `names`); absent when nobody in the room has one. */
   badges?: NameBadge[][];
+  /** Who plays on a real Wii, by slot (as `names`); absent when nobody does. */
+  wii?: boolean[];
   /** The build of the game it plays, mm's id (`cobalt-1.34`); absent or empty: Project+ (docs/design/pplus-mods.md). */
   game?: string | null;
   /** That build's name ("Cobalt 1.34"). */

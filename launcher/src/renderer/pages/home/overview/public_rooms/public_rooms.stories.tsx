@@ -67,6 +67,7 @@ const mockRooms: PublicRoom[] = [
     names: ["Lucas", "Toon Link Main", "ギガクッパ"],
     uids: ["u-lucas", "u-tl", "u-giga"],
     countries: ["se", "br", "jp"],
+    wii: [false, true, false],
     badges: [[TROPHY_BADGE], [], [STAR_BADGE]],
     joinable: true,
   },

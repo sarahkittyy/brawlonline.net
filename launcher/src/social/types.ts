@@ -42,6 +42,8 @@ export type SocialPlayer = {
   displayName: string;
   /** `ABCD#123` */
   connectCode: string;
+  /** They play this match on a real Wii (the queue box's opponents). */
+  wii?: boolean;
   /** Their flag code, when they show it beside their name (docs/design/profiles.md). */
   country?: string;
   /** Their primary main's character key, when they show it. */

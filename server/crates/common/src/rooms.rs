@@ -1154,6 +1154,9 @@ pub struct PublicRoom {
     /// `names`). Only accounts fills it in, as `countries`, and only when someone has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub badges: Vec<Vec<crate::badges::NameBadge>>,
+    /// Who plays on a real Wii, by slot (as `names`); absent when nobody does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wii: Vec<bool>,
     /// An open slot is empty, so the room can be joined (also during a game).
     pub joinable: bool,
     /// What the room plays (its ruleset's code, name and set), for the room list.
@@ -1292,6 +1295,9 @@ pub struct QueuePlayer {
     pub uid: String,
     pub display_name: String,
     pub connect_code: String,
+    /// They play on a real Wii (`hello` and tickets say `platform: wii`): their opponent's launcher shows it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wii: bool,
 }
 
 /// One player searching, for [`MmStatus::searching`].
