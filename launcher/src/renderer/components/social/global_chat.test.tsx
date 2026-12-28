@@ -542,6 +542,51 @@ describe("GlobalChat", () => {
       expect(shown()).toBe(true);
     });
 
+    it("holds the view on the player's own line under what is left of a swipe up, however uneven (board card 2673)", () => {
+      const view = scrolledUp();
+      const turn = (deltaY: number, ms = 16) => {
+        act(() => void vi.advanceTimersByTime(ms));
+        fireEvent.wheel(view, { deltaY });
+        // As the browser: a view held still isn't moved by the wheel.
+        if (view.style.overflowY !== "hidden") {
+          view.scrollTop += deltaY;
+          fireEvent.scroll(view);
+        }
+      };
+      [-30, -29, -28, -27, -26, -25].forEach((d) => turn(d));
+      const input = screen.getByTestId("global-chat-input");
+      fireEvent.change(input, { target: { value: "mine" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      act(() => setChat([...few, line(1, ME, "mine", true)]));
+      const bottom = view.scrollTop;
+      expect(bottom).toBe(31 * 40);
+      [-20, -4, -26, -3, -13, -2, -10, -1, -6].forEach((d) => {
+        turn(d, 25);
+        expect(view.scrollTop).toBe(bottom);
+      });
+      expect(shown()).toBe(false);
+      // The glide is over: the wheel moves the view again.
+      act(() => void vi.advanceTimersByTime(200));
+      expect(view.style.overflowY).toBe("");
+      [-60, -120, -180].forEach((d) => turn(d));
+      expect(view.scrollTop).toBe(bottom - 360);
+      expect(shown()).toBe(true);
+    });
+
+    it("lets go of the view at a new swipe up during what is left of the last one", () => {
+      const view = scrolledUp();
+      act(() => void vi.advanceTimersByTime(500));
+      fireEvent.wheel(view, { deltaY: -20 });
+      fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+      expect(view.style.overflowY).toBe("hidden");
+      act(() => void vi.advanceTimersByTime(50));
+      fireEvent.wheel(view, { deltaY: -5 });
+      expect(view.style.overflowY).toBe("hidden");
+      act(() => void vi.advanceTimersByTime(50));
+      fireEvent.wheel(view, { deltaY: -90 });
+      expect(view.style.overflowY).toBe("");
+    });
+
     it.each([
       ["the scrollbar", (view: HTMLElement) => fireEvent.pointerDown(view)],
       ["a key", () => fireEvent.keyDown(document.body, { key: "PageUp" })],
