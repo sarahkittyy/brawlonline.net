@@ -115,10 +115,8 @@ namespace OnlineMenu {
         u8 quitNoticePort;                  // whose quit it is
         bool quitHold;                      // Ranked / a room's set: on the CSS after a quit until
                                             // every player pressed START (quitHolding)
-        u32 lastButtons;
         u32 startGuard;         // frames START presses are dropped after the keypad (see codeEntered)
         bool cssSeen;           // the online CSS was up last frame (holdBGuard)
-        bool bGuard;            // B still held from before this CSS: taken out until released
         bool sssStartHeld;      // START is down since before the stage select opened (sssStartGuard)
         bool startOnLanding;    // START pressed while the coin flew to its place (startWithCoinUp)
         bool startDropHeld;     // the START that put the coin down is still held
@@ -217,7 +215,6 @@ namespace OnlineMenu {
         u8 pingChoice;
         s8 pingStick;
         u32 pingButtons;    // the controllers' buttons last frame (the popup's own presses)
-        bool pingRelease;
         char pingNotice[PPOM::ERROR_LEN];
         u32 pingNoticeFrames;
         bool pingRequeue;
@@ -333,14 +330,52 @@ namespace OnlineMenu {
         return (u16)(out & ((PPOM::ASL_HIGH << 8) | 0x7F) & ~0x100u);   // (A: 0x100)
     }
 
+    // Buttons held from before: each controller's own, each until that controller lets it go. Never
+    // "until no controller holds anything": a second controller plugged in with a trigger or button
+    // that reads as held kept START dead on the online CSS until the adapter was unplugged (bug
+    // report #1134).
+    struct HeldBefore {
+        u32 pads[PADS];
+
+        void arm(u32 mask)
+        {
+            for (int p = 0; p < PADS; p++) pads[p] = mask;
+        }
+        void tick()
+        {
+            u8* ps = padSystem();
+            if (!ps) return;
+            for (int p = 0; p < PADS; p++) {
+                const volatile u32* f = (const volatile u32*)(ps + 0x244 + 0x40 * p);
+                pads[p] &= f[0] | f[2] | f[3];
+            }
+        }
+    };
+    static HeldBefore s_heldPress;   // no press of these counts for the plugin (heldPresses)
+    static HeldBefore s_heldB;       // taken out of the pads (holdBGuard)
+    static HeldBefore s_heldPing;    // A and B still down as the ping popup closed: taken out too
+
+    // This frame's presses of every controller, without what each holds from before.
+    static u32 heldPresses()
+    {
+        s_heldPress.tick();
+        u8* ps = padSystem();
+        if (!ps) return 0;
+        u32 b = 0;
+        for (int p = 0; p < PADS; p++) {
+            b |= *(volatile u32*)(ps + 0x244 + 0x40 * p + 0xC) & ~s_heldPress.pads[p];
+        }
+        return b;
+    }
+
     // The lowest pad whose pressed field (0xC) has `mask` this frame (GameCube ports first, then
-    // the Wii Remotes), -1 none.
+    // the Wii Remotes), -1 none. A press heldPresses leaves out is none here either.
     static int pressedPort(u32 mask)
     {
         u8* ps = padSystem();
         if (!ps) return -1;
         for (int p = 0; p < PADS; p++) {
-            if (*(volatile u32*)(ps + 0x244 + 0x40 * p + 0xC) & mask) return p;
+            if (*(volatile u32*)(ps + 0x244 + 0x40 * p + 0xC) & mask & ~s_heldPress.pads[p]) return p;
         }
         return -1;
     }
@@ -360,23 +395,44 @@ namespace OnlineMenu {
     }
     static void maskStart() { maskButtons(BTN_START); }
 
+    // Takes what `held` still has out of the pad statuses of the controller that holds it, and out
+    // of the merged pads (+0x844 on).
+    static void maskHeld(HeldBefore& held)
+    {
+        u8* ps = padSystem();
+        if (!ps) return;
+        held.tick();
+        u32 all = 0;
+        for (int p = 0; p < PADS; p++) {
+            const u32 mask = held.pads[p];
+            if (!mask) continue;
+            all |= mask;
+            for (u32 off = 0x244; off < 0x844; off += 0x200) {
+                u32* f = (u32*)(ps + off + 0x40 * p);
+                for (int i = 0; i < 6; i++) f[i] &= ~mask;
+            }
+        }
+        if (!all) return;
+        for (u32 off = 0x844; off < 0x944; off += 0x40) {
+            u32* f = (u32*)(ps + off);
+            for (int i = 0; i < 6; i++) f[i] &= ~all;
+        }
+    }
+
     // Holding B on the CSS is Brawl's own way out (the hand's counter, see cssBPressed): back to
     // the ONLINE page, which leaves a set or a room. A B still held from the scene before must not
     // count: a ranked stage select takes B out (it never leaves before the steps are done), and
     // a player who held it there while the opponent picked was on the CSS with B held when the
     // stage select left by itself, and the counter took them out of the set (harness, 2026-10-12).
-    // So a B down when the online CSS comes up is taken out of every pad until it is released;
-    // a new hold leaves as before. The current field (+0x0) is the fresh read, before any mask.
+    // So a B down when the online CSS comes up is taken out of its controller's pads until it is
+    // released; a new hold leaves as before.
     static void holdBGuard()
     {
-        const bool down = (padButtons(0x0) & BTN_B) != 0;
         if (!s.cssSeen) {
             s.cssSeen = true;
-            s.bGuard = down;
-        } else if (!down) {
-            s.bGuard = false;
+            s_heldB.arm(BTN_B);
         }
-        if (s.bGuard) maskButtons(BTN_B);
+        maskHeld(s_heldB);
     }
 
     // The same for START on the online stage select, where it is a random stage: the CSS takes it
@@ -2873,8 +2929,12 @@ namespace OnlineMenu {
     bool randomFilterBlocked()
     {
         if (!g_onlineCss || s.mode < 0) return false;
-        return g_onlineCssLock != 0 || s.playback || s.pingUp || s.lastButtons == 0xFFFFFFFF ||
-               CodeEntry::active() || RoomRules::isOpen();
+        return g_onlineCssLock != 0 || s.playback || s.pingUp || CodeEntry::active() || RoomRules::isOpen();
+    }
+
+    bool padHeldFromBefore(int pad)
+    {
+        return g_onlineCss && s.mode >= 0 && pad >= 0 && pad < PADS && s_heldPress.pads[pad] != 0;
     }
 
     void install(CoreApi* api)
@@ -2916,7 +2976,7 @@ namespace OnlineMenu {
         s.codePreset = false;
         s.startPad = 0;
         s.startAlt = 0;
-        s.lastButtons = 0xFFFFFFFF;   // ignore buttons held from the menu
+        s_heldPress.arm(0xFFFFFFFF);   // ignore buttons held from the menu
         s.searchSeq = 0;
         s.pollPending = false;
         s.status[0] = 0;
@@ -3114,7 +3174,7 @@ namespace OnlineMenu {
             // bad one comes back as the room's error ("Ruleset not found.").
             postRoom(PPOM::ROOM_RULESET, 0, 0, code);
             s.roomError = false;
-            s.lastButtons = 0xFFFFFFFF;   // as a room code's START, below
+            s_heldPress.arm(0xFFFFFFFF);   // as a room code's START, below
             s.startGuard = START_GUARD_FRAMES;
             return;
         }
@@ -3123,12 +3183,12 @@ namespace OnlineMenu {
             postRoom(PPOM::ROOM_JOIN, 0, 0, code);
             s.roomError = false;
             s.roomText[0] = 0;
-            // The keypad's START is still down: no press counts until every button is up (or it
+            // The keypad's START is still down: it is no press until it is let go (or it
             // opens the keypad again before Dolphin's answer is in). The pad system can also
             // report the keypad's START press again a few frames after the keypad closed, with
             // START already up (seen in harness/tests/test_rooms_game.py: the joiner locked in
             // on arriving), so START presses are dropped for a short while as well.
-            s.lastButtons = 0xFFFFFFFF;
+            s_heldPress.arm(0xFFFFFFFF);
             s.startGuard = START_GUARD_FRAMES;
             return;
         }
@@ -5551,12 +5611,9 @@ namespace OnlineMenu {
         if (!pingPopupStep()) {
             if (s.pingUp) {
                 s.pingUp = false;
-                s.pingRelease = true;
+                s_heldPing.arm(BTN_A | BTN_B);
             }
-            if (s.pingRelease) {
-                if (padButtons(0x0) & (BTN_A | BTN_B)) maskButtons(BTN_A | BTN_B);
-                else s.pingRelease = false;
-            }
+            maskHeld(s_heldPing);
             return false;
         }
         const u32 buttons = padButtons(0x0);
@@ -5915,12 +5972,7 @@ namespace OnlineMenu {
             s.tagChosen = true;
         }
         u32 b = padButtons(0x8);
-        u32 pressed = padButtons(0xC);
-        if (s.lastButtons == 0xFFFFFFFF) {
-            // ignore buttons still held from the menu until they are released
-            pressed = 0;
-            if (!b) s.lastButtons = 0;
-        }
+        u32 pressed = heldPresses();   // (without the buttons still held from the menu)
         if (s.startGuard) {
             s.startGuard--;
             pressed &= ~BTN_START;
@@ -6090,7 +6142,7 @@ namespace OnlineMenu {
         s.quitHold = s.mode == PPOM::MODE_RANKED ||
                      (roomCss() && play.valid && play.setOn && !(play.setFlags & PPOM::SET_FINISHED));
         // The quit's own START may still be held when the CSS comes: no ready until it is let go.
-        if (s.quitHold) s.lastButtons = 0xFFFFFFFF;
+        if (s.quitHold) s_heldPress.arm(0xFFFFFFFF);
         s.quitNoticePort = (u8)port;
     }
 
