@@ -6,7 +6,7 @@
 //! Made once with the `Host` (host.rs `Host::services`); the app handle is given when Tauri has
 //! made the app (`set_app`). install_modules.rs hands these to the crates' `setup` calls.
 
-use crate::host::art::AppArtHost;
+use crate::host::art::{AppArtHost, OwnFiles};
 use crate::host::hand_over::AppHandOverWindows;
 use crate::host::message_box::MessageBox;
 use crate::host::process::{self, Env};
@@ -171,7 +171,11 @@ impl HostServices {
         self.art
             .get_or_init(|| {
                 let agent = crate::window::user_agent(&self.app_info.name, &self.app_info.version);
-                Arc::new(AppArtHost::new(&agent, &self.app_info.locale))
+                let host = self.host.get().cloned().unwrap_or_default();
+                let own_files: OwnFiles = Arc::new(move |url| {
+                    crate::protocols::serve(&*host.upgrade()?, url.as_str(), url.scheme(), url.host_str(), url.path())
+                });
+                Arc::new(AppArtHost::new(&agent, &self.app_info.locale, own_files))
             })
             .clone()
     }

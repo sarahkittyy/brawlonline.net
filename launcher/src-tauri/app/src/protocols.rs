@@ -169,6 +169,11 @@ fn serve_file(file: Option<PathBuf>, document: bool) -> Served {
     Served { status: 200, reason: "OK", headers, body }
 }
 
+/// app://launcher/<file>: the page's file in `renderer_dir`.
+pub fn serve_page_file(renderer_dir: &Path, request_host: Option<&str>, request_path: &str) -> Served {
+    serve_file(resolve_scheme_path(renderer_dir, request_host, request_path, APP_HOST), true)
+}
+
 /// The answer to a request for `scheme://host/path` (`url`: the whole address as the web view
 /// gives it), for the two schemes the page loads files from; None for any other scheme, and for a
 /// request that fails as a network error. (Blocking: a local file read.)
@@ -189,10 +194,7 @@ pub fn serve(host: &Host, url: &str, scheme: &str, request_host: Option<&str>, r
     }
     match scheme {
         // app://launcher/<file>: dist/renderer.
-        APP_SCHEME => Some(serve_file(
-            resolve_scheme_path(&host.env.renderer_dir, request_host, request_path, APP_HOST),
-            true,
-        )),
+        APP_SCHEME => Some(serve_page_file(&host.env.renderer_dir, request_host, request_path)),
         // game-asset://cache/<rel>: the extracted asset cache.
         GAME_ASSET_SCHEME => {
             let mut served = serve_file(

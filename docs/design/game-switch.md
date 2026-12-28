@@ -430,7 +430,9 @@ hits, with a few ms of shake.
 - **The game's picture and colour:** Home's search of several games sends each game's chip picture and colour
   (`prepareSearchGames(ids, looks)`; play_buttons.tsx, `gameArtUrl`). The launcher keeps the picture as a PNG at most
   960x480 in `<User>/Online/search-games-art/<id>-<hash>.png` (search_game_art.rs; the app decodes, scales and writes it) and names
-  it in search-games.json's entry with the colour (`art`, `color`). The engine finds them by the card's name
+  it in search-games.json's entry with the colour (`art`, `color`). Project+'s logo is a file of the launcher's
+  page (`app://launcher/...`), read as the page gets it (the app's host/art.rs); the Rust launcher asked a server for
+  it until bug report #1118, so a switch to Project+ showed its name alone. The engine finds them by the card's name
   (SearchGames::FindByName) and loads the PNG through the UI hook `make_image` (Dolphin: Common::LoadPNG; the recomp:
   aurora_load_png_rgba, one texture per file for the process).
 - **The chime** is the new game's own: its plugin plays SE 0x13 (SND_SE_SYSTEM_FIXED_L, the big confirm of START on
