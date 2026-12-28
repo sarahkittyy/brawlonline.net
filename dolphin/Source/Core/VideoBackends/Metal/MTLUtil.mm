@@ -316,6 +316,9 @@ void Metal::Util::PopulateBackendInfoFeatures(const VideoConfig& config, Backend
 #if TARGET_OS_OSX
   if (vendor == DriverDetails::VENDOR_INTEL)
     backend_info->bSupportsFramebufferFetch |= DetectIntelGPUFBFetch(device);
+  // With one compiler thread and an empty shader cache, a match on Iris Plus began without its stage
+  // and fighters for 5 to 10 seconds; with four, both were there when the countdown ended.
+  backend_info->bPrefersMoreCompilerThreads = vendor == DriverDetails::VENDOR_INTEL;
 #endif
 
   if (DriverDetails::HasBug(DriverDetails::BUG_BROKEN_DYNAMIC_SAMPLER_INDEXING))

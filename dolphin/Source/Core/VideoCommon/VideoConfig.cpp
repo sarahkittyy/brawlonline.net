@@ -278,7 +278,12 @@ u32 VideoConfig::GetShaderCompilerThreads() const
   if (!g_backend_info.bSupportsBackgroundCompiling)
     return 0;
 
-  if (iShaderCompilerThreads >= 0)
+  // Only the default changes with the driver: a count the player set is kept.
+  const bool more_by_default =
+      g_backend_info.bPrefersMoreCompilerThreads &&
+      !Config::GetAsString(Config::GFX_SHADER_COMPILER_THREADS.GetLocation());
+
+  if (iShaderCompilerThreads >= 0 && !more_by_default)
     return static_cast<u32>(iShaderCompilerThreads);
   else
     return GetNumAutoShaderCompilerThreads();

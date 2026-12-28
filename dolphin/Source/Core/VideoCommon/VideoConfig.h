@@ -170,6 +170,8 @@ struct BackendInfo
   bool bSupportsBPTCTextures = false;
   bool bSupportsFramebufferFetch = false;  // Used as an alternative to dual-source blend on GLES
   bool bSupportsBackgroundCompiling = false;
+  // Compiling is so slow that one thread leaves draws out for seconds (Intel graphics on macOS).
+  bool bPrefersMoreCompilerThreads = false;
   bool bSupportsLargePoints = false;
   bool bSupportsPartialDepthCopies = false;
   bool bSupportsDepthReadback = false;

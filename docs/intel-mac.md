@@ -106,11 +106,26 @@ A 4-core i5-1038NG7 with Iris Plus graphics, macOS 26.6, Xcode 26.4, everything 
     with the bundle id as their designated requirement.
 
 EmissaryRecomp needs its commit "Low graphics preset on a first start with an Intel Mac's own graphics": before it, a
-first start took High, and a match ran at 38 frames per second. The first match on a new install also shows missing
-pictures for a moment while the shaders are built.
+first start took High, and a match ran at 38 frames per second.
 
-One Emissary match in the tests stayed on the stage select's fade with the game still running. It was seen on this Mac
-before the Intel work too; the cause is not known.
+Both games leave a draw out while its shader is compiled, on every platform. Metal on Intel graphics compiles slowly, so
+a new install shows it longest:
+
+- EmissaryRecomp (0.6 s for a pipeline, 6 at a time): the first character select has no icons for about a second. From
+  the second start nothing is missing.
+- Dolphin compiled one shader at a time: the first match had no stage or fighters for 5 to 10 seconds. On Intel graphics
+  the default is now by the processor's threads (4 of them on this Mac), and both are there when the countdown ends. A
+  number set in `GFX.ini` (`ShaderCompilerThreads`) is kept, and every other GPU keeps one. A dual-core Mac (4 threads)
+  still gets one.
+
+Metal stays Dolphin's default: with its shaders cached the worst frames of two 46-second stretches were 53 and 34 ms, and
+223 and 123 ms with OpenGL. Both held 60 frames per second. Fullscreen did too.
+
+Emissary matches that stayed on the stage select's fade came from a test hook, `BRAWL_QUICK_MATCH`, which replaces the
+stage once the match has begun: with Lylat Cruise selected it froze 7 of 7 times, and 0 of 5 without the hook. With other
+stages it never froze, with or without the hook.
+
+Minimum macOS in the built files (`otool -l`): 11.0 in Dolphin, its tool and its Qt; 12.0 in EmissaryRecomp and libpng.
 
 Not tried: the workflows, Developer ID signing and notarization, an online match, a Mac without AVX2 (the message has
 unit tests), an Intel Mac with AMD graphics, Rosetta, macOS older than 26.
