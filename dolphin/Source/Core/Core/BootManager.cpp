@@ -150,6 +150,20 @@ bool BootCore(Core::System& system, std::unique_ptr<BootParameters> boot,
     Config::SetCurrent(Config::MAIN_BLUETOOTH_PASSTHROUGH_ENABLED, false);
   }
 
+  // Advanced > "Enable Emulated Memory Size Override": Brawl sizes its heaps by the memory the
+  // console reports, and with more than a Wii's its menu heap cannot be made: a black screen at
+  // every start (bug report #1122, 64 MB of MEM1). Every Brawl build gets a Wii's memory. The
+  // player's file keeps its setting, and other games still follow it.
+  if (Config::Get(Config::MAIN_RAM_OVERRIDE_ENABLE) &&
+      Machine::IsBrawlGameId(StartUp.GetGameID()))
+  {
+    WARN_LOG_FMT(BOOT, "The memory size override is on in the settings ({} MB MEM1, {} MB MEM2): "
+                       "using a Wii's memory instead (Brawl does not start with another size)",
+                 Config::Get(Config::MAIN_MEM1_SIZE) / 0x100000,
+                 Config::Get(Config::MAIN_MEM2_SIZE) / 0x100000);
+    Config::SetCurrent(Config::MAIN_RAM_OVERRIDE_ENABLE, false);
+  }
+
   // Override out-of-region languages/countries to prevent games from crashing or behaving oddly
   if (!Config::Get(Config::MAIN_OVERRIDE_REGION_SETTINGS))
   {
