@@ -3,6 +3,7 @@
 #include "wii/setup.h"
 #include "wii/inputs.h"
 #include "wii/delay.h"
+#include "wii/delay_tuner.h"
 
 namespace wii {
 // Ordinary 1v1 only. Numbered games share one connection.

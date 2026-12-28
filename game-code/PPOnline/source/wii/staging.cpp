@@ -696,6 +696,13 @@ extern "C" void boRestorePads() {
     restoreSlots();
 }
 static unsigned replayFits=InputDelay::Unmeasured; // InputDelay::affords, as this session's last match measured it
+// What Fox and Marth left time for says nothing about two Ice Climbers: a measurement counts for the same fighters.
+static void fitsFor(unsigned fighters) {
+    static unsigned measured;
+    if(fighters!=measured && replayFits && replayFits<InputDelay::Unmeasured) replayFits=InputDelay::Unmeasured;
+    measured=fighters;
+}
+static DelayTuner tuner,*tuning=&tuner;             // a 1v1's; a room game has its own (mesh_game.h). tuning: this match's
 #ifdef WII_ROLLBACK
 #include "rb_match.inc"
 static bool rollbackHoldsResult(unsigned frame,unsigned stage,int a,int b,unsigned da,unsigned db) {
@@ -1257,6 +1264,8 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
         // Stock-to-stock fixtures keep their original two-frame delay.
         profile=desktop?room.timing.frames(delaySetting,replayFits):(classic?3:2);
         lead=desktop?room.timing.lead(delaySetting,classic,replayFits):2;
+        tuning=&tuner;
+        tuner.begin(profile,room.timing.frames(delaySetting),desktop && !waitingMode && delaySetting==-2);
         OSReport("[BO-Wii] delay setting=%d ping=%u frames=%u lead=%u early=%u\n",
                  delaySetting,unsigned(room.timing.controlMs),profile,lead,unsigned(classic));
     }
@@ -1348,7 +1357,12 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
             failed=true; OSReport("[BO-Wii] prediction mismatch\n"); return;
         }
     }
-    if(!resuming && classic && submission>=119) early.arm(submission+1,due-fieldTicks/2,profile);
+    // The delay changes between two frames (delay_tuner.h). One more: the next pass sends this pad for two frames; one
+    // less: for none. A Wii controller's pad must not be on its way for the next frame already (EarlyPass).
+    if(!resuming && profile!=tuner.now && !(classic && early.carry)) {
+        SAY("[BO-Wii] delay frames=%u at %u\n",tuner.now,tick);
+        lead+=tuner.now-profile; profile=tuner.now;
+    } else if(!resuming && classic && submission>=119) early.arm(submission+1,due-fieldTicks/2,profile);
     unsigned start;
     asm volatile("mftb %0":"=r"(start));
     if(ackMs) start=due;
@@ -1713,12 +1727,24 @@ static bool meshPlay(Link::Pad* four) {
 }
 extern "C" { unsigned boMeshCounts[3]; }          // frames compared, mismatched, the first such (the bench reads them)
 static unsigned meshSum() { return rb::checksum(); }
-static unsigned meshLead(const InputDelay& d) { return d.frames(delaySetting,replayFits && replayFits<InputDelay::Unmeasured?1:replayFits); } // 3-4 players: one frame ahead at most (depth())
+static unsigned meshLead(const InputDelay& d,DelayTuner& t) { // 3-4 players: one frame ahead at most (mesh_game.cpp, depth)
+    fitsFor(~0u);
+    const unsigned n=d.frames(delaySetting,replayFits && replayFits<InputDelay::Unmeasured?1:replayFits);
+    tuning=&t;
+    t.begin(n,d.frames(delaySetting),delaySetting==-2);
+    return n;
+}
 static bool meshLoad(unsigned n) {
     resetMatchStats();
     drive.result.pending=false;
     if(rb::match.force==1) { rb::match.reason=200; return false; }
-    if(rb::load(n)) return true;
+    if(rb::load(n)) {
+        drive.log=true; drive.openedMs=clockMs; // its line on the card, as a 1v1's
+#ifdef WII_PLAYER
+        netCost=NetCost{};
+#endif
+        return true;
+    }
     rb::match.reason=rb::loadError;
     return false;
 }

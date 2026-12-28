@@ -17,7 +17,7 @@ struct MatchPort {
     void (*countdown)(Link::Pad* four);       // the countdown's pads; the game paces itself from here on
     bool (*play)(Link::Pad* four);            // the next frame's pads. False: not the pad system it should be
     unsigned (*checksum)();                   // of the state now, as the PC client's
-    unsigned (*lead)(const InputDelay&);      // frames from an input to its use
+    unsigned (*lead)(const InputDelay&,DelayTuner&);   // frames from an input to its use, and how they may change
     bool (*setSeen)();                        // the game set has been seen
     bool* finished;                           // the match is over for this console
     unsigned* counts;                         // frames compared, mismatched, the first such
@@ -42,6 +42,7 @@ struct MeshGame {
     int frame(unsigned f);                    // frame f from 120 on. 1 played, 2 an earlier frame is played again (rollback), -1 the session is lost
     bool rollback;                            // this match guesses (3 fighters, the module loaded)
     struct MeshRb* rbs;                       // its rollback state: meshRb, or a test's own
+    DelayTuner tuner;                         // with rollback `lead` follows it
     bool neutral();                           // after the end: one more empty input for those who are behind
     bool mayEnd() const;                      // a session lost now still has its result: the game set was everyone's
     bool next(unsigned ms);
@@ -79,9 +80,12 @@ struct MeshRb {
     Link::Pad (*real)[4]; unsigned char realGone[8];     // the confirmed ones
     struct Sum { unsigned frame,sum; } *sums;
     unsigned char (*plugin)[64];
+    unsigned entered,before; int inHand;       // the frame that began last: how many of everyone's inputs were there beyond it
+    unsigned checked;                                        // every how many frames a checksum: 1 with an audit, else 8
     unsigned begun,rendered,cpu,again,snap,newAt,audited;     // rendered: the new frame's render began (time base)
     bool open(MeshGame& g,unsigned players);   // at the first frame
     void close(MeshGame& g);
+    void began(MeshGame& g,unsigned f);        // once for each new frame, before anything of it
     int frame(MeshGame& g,unsigned f);         // 1 the new frame runs, 2 an earlier one, -1 lost
     bool top(MeshGame& g,unsigned game);       // true: a frame is being played again
     unsigned played() const { return sim+(passing?1:0); }

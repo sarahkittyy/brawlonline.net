@@ -37,8 +37,12 @@ A PC runs the game several times faster than the screen and saves its whole stat
   at the main menu, and it makes the whole game faster. Pages are copied by the CPU or by the locked cache's DMA:
   `measure` checks and times both at the session's first match and takes the faster one that is right.
 - **It checks itself.** A self-test looks at every kind of store once a session. If one doesn't trap as it should, or
-  memory is short, the match is played without rollback, waiting for both inputs. Every confirmed frame's checksum is
-  compared with the other side's.
+  memory is short, the match is played without rollback, waiting for both inputs. The checksum of every eighth
+  confirmed frame is compared with the other side's.
+- **The echo is ours.** The sound interrupt runs the game's reverb and delay five or six times a frame, new or played
+  again, and AX's own code took about 1 ms of every frame. `rb_reverb.cpp` does the same arithmetic two samples at a
+  time, reading ahead, and leaves out the third channel while it is silent. Every sample and every word it leaves in
+  memory is the one the game's code gives, so that code can go on at any call.
 
 ## Input delay
 
@@ -55,7 +59,20 @@ within a refresh (`include/wii/delay.h`). `fits` is how many it can, measured in
 | 150 ms | 4 | 5 | 6 / 4 / 4 |
 
 A console that can't play even one frame again in time (fits 0) gets a frame to spare. Without it, each correction made
-the next frames late, which brought more corrections, and a match could stay in that.
+the next frames late, which brought more corrections, and a match could stay in that. `fits` counts for the same
+fighters only: what Fox and Marth left time for says nothing about two Ice Climbers.
+
+**During the match the delay follows what happens** (`include/wii/delay_tuner.h`, Smooth and with rollback only).
+Pictures that come late because of an input three times within 15 seconds take one frame more, two more at most and
+never past six. Twenty seconds in which two inputs or more were always in hand give one back, down to the PC's Smooth.
+A raise after that makes the next quiet spell twice as long. The first two seconds don't count, nor the four after a
+change, and one hole in the connection counts once. In a simulation of four line-ups on six connections this mattered
+more than the fighters and the stage do: an uneven connection makes pictures late, whatever a frame costs.
+
+**The other side runs one frame ahead** when this console can't play a frame again within a refresh (`fits` 0, or not
+measured yet): each side tells the other how far ahead it is, and the Wii adds a frame's worth. More of the PC's inputs
+are here in time, and the PC corrects one frame more, which costs it next to nothing. To that player it is as 33 ms more
+ping, the number they see stays as it is. Two consoles that both ask for it cancel out.
 
 From pad read to picture, in Dolphin with its video output emulated: Project+ alone 62.4 ms (48.6 to 65.3, it drifts),
 with the lag codes 32.6 ms, always the same. Online at delay 1 about 49 ms, at delay 2 about 66 ms.
@@ -173,7 +190,7 @@ waits, with a normal ping before the match.
 ## How a match ran
 
 `bo-net.txt` (above) starts with a line for each of the last two matches, written from the menu after the match:
-`match` and twenty-two values in hex (17 to 22 are the console's own speed, 0 without rollback).
+`match` and twenty-four values in hex (19 to 24 are the console's own speed, 0 without rollback).
 
 1. new frames
 2. milliseconds since the match opened (frames * 1000 / this = frames per second)
@@ -191,12 +208,14 @@ waits, with a normal ping before the match.
 14. microseconds to take one in, average (high half)
 15. passes of the network thread (high half), those that took in four packets or more (low half)
 16. the longest time between two passes, in milliseconds
-17. MB/s of reading the first memory: before the L2 cache's features came on (high half), after (low half)
-18. the same of the second memory
-19. tenths of a microsecond to copy a page by the CPU: saved (high half), put back (low half)
-20. the same by DMA
-21. why not by DMA (0: it is right, 1: no locked cache, else what came out wrong)
-22. 1 if pages are copied by DMA
+17. the input delay during the match, a byte each: at the start, at the end, times it went up, times it went down
+18. pictures that came late because of an input
+19. MB/s of reading the first memory: before the L2 cache's features came on (high half), after (low half)
+20. the same of the second memory
+21. tenths of a microsecond to copy a page by the CPU: saved (high half), put back (low half)
+22. the same by DMA
+23. why not by DMA (0: it is right, 1: no locked cache, else what came out wrong)
+24. 1 if pages are copied by DMA
 
 `plugins/bo-norb.bin` on the card leaves the rollback module out, and with it the L2 cache's features and the DMA.
 

@@ -154,7 +154,7 @@ int MeshGame::frame(unsigned f) {
     if(!f) {
         // A previous game's mismatch cannot decide this rematch.
         port->counts[0]=port->counts[1]=port->counts[2]=0;
-        lead=port->lead(s.delay());
+        lead=port->lead(s.delay(),tuner);
         quitAt=-1; anyGone=false;
         meshRb.lead=lead;
         if(rollback && !meshRb.open(*this,0)) rollback=false;
@@ -276,7 +276,7 @@ bool again(MeshGame& g,MeshRb& d,unsigned x) {
 // Confirmed frames' checksums to everyone, and everyone's compared with ours (staging.cpp checkFrame, per peer).
 bool checks(MeshGame& g,MeshRb& d) {
     unsigned* c=g.port->counts; bool same=true;
-    const unsigned done=d.confirmed;
+    const unsigned done=d.confirmed&~(d.checked-1);
     if(g.port->rb->audit) for(;d.audited<=done && d.audited<=d.sim && d.sums[d.audited%64].frame==d.audited;++d.audited) g.port->rb->audit(d.audited,d.sums[d.audited%64].sum);
     for(Mesh::Peer& o:g.s.inputs.peer) {
         if(!o.present || o.left) continue;
@@ -354,8 +354,9 @@ bool MeshRb::open(MeshGame& g,unsigned players) {
     for(Prediction& p:h.guesses) p.reset();
     sums=h.checksums;
     for(Sum& s:h.checksums) s.frame=~0u;
-    cur=sim=confirmed=audited=0; passing=false; cpu=again=snap=0; newAt=tb();
+    cur=sim=confirmed=audited=entered=0; before=r->match->rollbacks+r->match->waits; passing=false; cpu=again=snap=0; newAt=tb();
     r->match->on=1; r->match->reason=0;
+    checked=r->audit?1:8; // as rb_match.inc: a quarter of a millisecond each
     (void)players;
     return on=true;
 }
@@ -395,7 +396,7 @@ bool MeshRb::top(MeshGame& g,unsigned game) {
 #endif
             close(g); return false;
         }
-        sums[sim%64]={sim,a.checksum(nullptr)};
+        if(!(sim&(checked-1))) sums[sim%64]={sim,a.checksum(nullptr)};
         rb::Match& m=*g.port->rb->match; const rb::Stats& st=*a.stats;
         m.frames=cur;
         m.packed=st.packed; m.rawCap=st.rawCap; m.ringPages=st.packed?st.images:0; m.checkpoints=st.checkpoints; m.records=st.records;
@@ -405,10 +406,16 @@ bool MeshRb::top(MeshGame& g,unsigned game) {
     if(sim<cur) { if(!::wii::again(g,*this,sim)) { close(g); return false; } return true; }
     return false;
 }
+// What is there of everyone's inputs as the frame begins, and the delay from here on (delay_tuner.h).
+void MeshRb::began(MeshGame& g,unsigned f) {
+    entered=f+1; inHand=99; lead=g.tuner.now;
+    for(const Mesh::Peer& o:g.s.inputs.peer) if(o.present && !o.left) { const int n=int(o.link->received)-1-int(f); if(n<inHand) inHand=n; }
+}
 int MeshRb::frame(MeshGame& g,unsigned f) {
     const rb::Api& a=A(g); rb::Match& m=*g.port->rb->match; Mesh& in=g.s.inputs;
     const unsigned since=g.port->ms();
     cur=f;
+    if(entered!=f+1) began(g,f);
     if(!f) sums[0]={0,a.checksum(nullptr)};
 #if defined(WII_LOCAL) && !defined(WII_HOST_TEST)
     if(!(f%60)) ((void(*)(const char*,...))0x801d8600)("[BO-MeshRb] tick %u confirmed %u rollbacks %u traps %u room %u\n",f,confirmed,m.rollbacks,a.stats->traps,a.room());
@@ -441,7 +448,8 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
         }
         m.confirmed=confirmed;
         for(Mesh::Peer& o:in.peer) if(o.present && !o.left) {
-            const int told=int(f)-int(o.link->received)+1+int(in.sent())-1-int(f);
+            // They run a frame ahead of a console, that can't play one again in time (rb_match.inc rollbackOpen).
+            const int told=int(f)-int(o.link->received)+1+int(in.sent())-1-int(f)+DelayTuner::Shift;
             o.link->advantage=(signed char)(told>100?100:told<-100?-100:told);
         }
         if(wrong!=~0u) {
@@ -501,6 +509,8 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             g.port->sleep(); continue;
         }
         if(!known) ++m.guessed;
+        g.tuner.step(f,m.rollbacks+m.waits!=before && t-newAt>=Field*3/2,inHand);
+        before=m.rollbacks+m.waits;
         cur=f+1; newAt=t;
         return play(g,*this,f,false,!known)?1:-1;
     }

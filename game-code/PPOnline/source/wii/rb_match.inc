@@ -7,7 +7,7 @@ static struct Drive {
     unsigned cur,sim;            // the next new frame; the frame the pass under way plays
     unsigned begun,rendered;     // time base: the pass's start, its render's start
     unsigned longest,passes,newAt,loadsAt,why,waitedFor,openedMs;
-    int ours,theirs; unsigned slipAt,syncAt; bool slip; // both advantages, averaged, in sixteenths of a frame  // the last new frame's start and the loads then; what limits the depth
+    int ours,theirs; unsigned slipAt,syncAt; bool slip,slipped,shift; int inHand; unsigned before; // both advantages, averaged, in sixteenths of a frame  // the last new frame's start and the loads then; what limits the depth
     struct Sum { unsigned frame,sum; };
     enum { PluginBytes=64 };     // OnlineMatch::rolledBack needs about 30
     struct Tables { Link::Pad used[8][2]; Sum sums[64]; unsigned char plugin[8][PluginBytes]; };
@@ -54,19 +54,21 @@ static void logMatch() {
     auto us=[](unsigned a,unsigned b) { return (a*4/243)<<16|(b*4/243&0xffff); };
     const unsigned* speed=(const unsigned*)(rb::api?rb::api->speed:nullptr);
     matchNote({m.frames,clockMs-drive.openedMs,m.waits,m.waitMs,m.rollbacks,m.guessed,us(m.cpu,m.again),us(m.snapshot,m.restore),
-               (link1v1.submitted-link1v1.next)<<16|(room.rtt&0xffff),m.hitches<<16|(m.reason&0xffff),
+               tuning->now<<16|(room.rtt&0xffff),m.hitches<<16|(m.reason&0xffff),
                netCost.sends<<16|(netCost.got&0xffff),us(netCost.ticks/(netCost.sends|!netCost.sends),netCost.most),
                netCost.bytes,us(netCost.gotTicks/(netCost.got|!netCost.got),0),
-               netCost.passes<<16|(netCost.behind&0xffff),netCost.pass/60750},speed);
+               netCost.passes<<16|(netCost.behind&0xffff),netCost.pass/60750,
+               tuning->start<<24|(tuning->now&255)<<16|(tuning->ups&255)<<8|(tuning->downs&255),tuning->lates},speed);
 #endif
+    SAY("[BO-Wii] late pictures=%u delay %u to %u, up %u down %u, shift %u\n",tuning->lates,tuning->start,tuning->now,tuning->ups,tuning->downs,unsigned(drive.shift));
     if(rb::api) rb::api->report(rb::match,drive.on);
     else ((void(*)(const char*,...))0x801d8600)("[BO-RB] off %u\n",rb::match.reason);
 }
 // Every way out of a match comes here. Safe at any time on the main thread.
 void rollbackClose() {
     if(rb::match.cpu) replayFits=InputDelay::affords(fieldTicks,rb::match.cpu,rb::match.again,rb::match.snapshot,rb::match.restore);
-    if(roomsCode::meshRbOn()) roomsCode::api->meshRbClose();
     logMatch();
+    if(roomsCode::meshRbOn()) roomsCode::api->meshRbClose();
     if(!drive.on) { rb::unload(); return; }
     *rb::api->rerun=false;
     drive.on=false;
@@ -98,6 +100,12 @@ static void rollbackOpen() {
     auto& m=rb::match;
     const unsigned force=m.force;
     drive.log=true;
+    const auto& who=room.agreed.setup.player;
+    fitsFor(who[0].kind*256+who[1].kind);
+    // A PC plays a frame again in no time and this console can't in the time a refresh leaves: they run one frame ahead
+    // of us, so that more of their inputs are here in time and one more of ours isn't there. To them it is as 33 ms more
+    // of ping. Two consoles that both ask for it cancel out.
+    drive.shift=!replayFits || replayFits==InputDelay::Unmeasured;
     drive.openedMs=clockMs;
 #ifdef WII_PLAYER
     netCost=NetCost{};
@@ -174,9 +182,9 @@ static bool rollbackAgain(unsigned f,unsigned port) {
 static void rollbackChecks() {
     auto& d=drive; auto& stream=link1v1; auto& m=rb::match;
     // GekkoNet saves a frame after playing it: its checksum of frame f is the state before f+1.
-    // The state before frame `done` is final. Every fourth has a checksum (rollbackTop), the same ones on every console.
-    const unsigned done=stream.next&~3u;
-    // Every eighth: a packet each, and a difference stays one.
+    // The state before frame `done` is final. Every eighth has a checksum (rollbackTop), the same ones on every console.
+    const unsigned done=stream.next&~7u;
+    // No more of them: each costs a packet and a quarter of a millisecond, and a difference stays one.
     if(done && d.sim>=done && d.sums[done%64].frame==done && (d.sent==~0u || done-d.sent>=8)) {
         if(!stream.healthPending) {
             stream.healthFrame=done-1; stream.healthSum=d.sums[done%64].sum; stream.healthPending=true;
@@ -184,7 +192,7 @@ static void rollbackChecks() {
         }
     }
 #ifdef WII_LOCAL
-    for(;d.audited<=done && d.audited<=d.sim && d.sums[d.audited%64].frame==d.audited;d.audited+=4) auditSum(d.audited,d.sums[d.audited%64].sum);
+    for(;d.audited<=done && d.audited<=d.sim && d.sums[d.audited%64].frame==d.audited;d.audited+=8) auditSum(d.audited,d.sums[d.audited%64].sum);
 #endif
     for(unsigned i=0;i<Link::Window;++i) {
         auto& h=stream.health[i];
@@ -260,7 +268,7 @@ static bool rollbackTop(unsigned game,unsigned port) {
         ++d.sim;
         if(game!=119+d.sim) { // boLoopTick: the frames played; the game's counter may only be behind
             rollbackFail(Fail::FrameCount,game); return true; }
-        if(!(d.sim&3)) d.sums[d.sim%64]={d.sim,rb::api->checksum(nullptr)}; // a third of a millisecond
+        if(!(d.sim&7)) d.sums[d.sim%64]={d.sim,rb::api->checksum(nullptr)}; // rollbackChecks
         m.frames=d.cur; m.traps=(*rb::api->stats).traps;
     }
     if(d.sim<d.cur) { rollbackAgain(d.sim,port); return true; }
@@ -275,7 +283,8 @@ static void timeSync(unsigned f) {
     d.ours+=(int(link1v1.advantage)*16-d.ours)>>4;
     d.theirs+=(int(link1v1.theirAdvantage)*16-d.theirs)>>4;
     const int ahead=(d.ours-d.theirs)/2;
-    if(f>=60 && ahead>=20 && f-d.slipAt>=(ahead>=48?6u:ahead>=32?12u:24u)) { d.slip=true; d.slipAt=f; ++rb::match.slips; }
+    // With the shift (rollbackOpen) level is one frame behind them. They get there slowly, so ours isn't given away for it.
+    if(f>=60 && ahead>=(d.shift?28:20) && f-d.slipAt>=(ahead>=48?6u:ahead>=32?12u:24u)) { d.slip=true; d.slipAt=f; ++rb::match.slips; }
 }
 static void noteHitch(unsigned f,bool waited) {
     auto& d=drive; auto& m=rb::match;
@@ -292,7 +301,7 @@ static void noteHitch(unsigned f,bool waited) {
 // The new frame `f`, its local input already on its way. True: it runs. False: an earlier one does.
 static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
     auto& d=drive; auto& stream=link1v1; auto& m=rb::match;
-    if(d.syncAt!=f) { d.syncAt=f; timeSync(f); } // once for each new frame, also when it comes back after a correction
+    if(d.syncAt!=f) { d.syncAt=f; d.inHand=int(stream.received)-1-int(f); timeSync(f); } // once for each new frame, also when it comes back after a correction
     d.cur=f;
     if(!f) d.sums[0]={0,rb::api->checksum(nullptr)};
     bool counted=false;
@@ -315,7 +324,7 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         int ahead=int(f)-int(stream.received)+1;
         // GekkoNet counts the sender's input delay in (game_session.cpp, SendInputAck). Without it the PC
         // took us for that much later than we are, slowed down, and left nearly all corrections to us.
-        const int told=ahead+int(stream.submitted)-1-int(f);
+        const int told=ahead+int(stream.submitted)-1-int(f)+(d.shift?DelayTuner::Shift:0);
         stream.advantage=(signed char)(told>100?100:told<-100?-100:told);
         m.ahead+=(ahead*16-m.ahead)>>4;
         if(wrong!=~0u) {
@@ -346,7 +355,7 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         }
         if(d.slip) {
             if(t-d.newAt<fieldTicks*7/4) { OSSleepTicks(30375); continue; }
-            d.slip=false;
+            d.slip=false; d.slipped=true;
         }
         bool known=stream.next==f && f<stream.received;
         if(known) {
@@ -384,6 +393,9 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         rollbackInput(d.used[f&7][0],0,f);
         rollbackInput(d.used[f&7][1],1,f);
         d.cur=f+1;
+        // A refresh without a new picture because of their input, not one given away: the delay learns from it.
+        tuner.step(f,!d.slipped && (counted || m.rollbacks!=d.before) && ticks()-d.newAt>=fieldTicks*3/2,d.inHand);
+        d.slipped=false; d.before=m.rollbacks;
         noteHitch(f,counted);
         return rollbackPlay(f,false);
     }

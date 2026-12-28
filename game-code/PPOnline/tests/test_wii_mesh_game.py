@@ -54,7 +54,7 @@ static bool play(Link::Pad* four) {                                   // the gam
     return true;
 }
 static unsigned checksum() { return me().state; }
-static unsigned lead(const InputDelay& d) { return d.frames(-2); }
+static unsigned lead(const InputDelay& d,DelayTuner& t) { t.begin(d.frames(-2),d.frames(-2),true); return d.frames(-2); }
 static bool setSeen() { return me().set>=0; }
 static MatchPort ports[4];
 struct Toy { unsigned state,alive,frames; int set; unsigned char gone[4],quitPorts,quitStays; };
