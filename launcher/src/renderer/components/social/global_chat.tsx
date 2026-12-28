@@ -21,6 +21,7 @@ import onlineStyles from "@/pages/home/overview/online_players/online_players.mo
 
 import { deleteWordBefore } from "./chat_dock";
 import styles from "./global_chat.module.css";
+import { LostLineWatch } from "./lost_line_watch";
 import type { PlayerMenuTarget } from "./player_menu";
 import { PlayerMenu } from "./player_menu";
 import { SocialMessages as Messages } from "./social.messages";
@@ -283,6 +284,18 @@ const ChatBody = () => {
   const start = drawnStart(allLines, from);
   const lines = useMemo(() => (start === 0 ? allLines : allLines.slice(start)), [allLines, start]);
 
+  const [watch] = useState(
+    () =>
+      new LostLineWatch(
+        () => viewRef.current,
+        () => stuck.current,
+      ),
+  );
+  useEffect(() => {
+    watch.opened();
+    return () => watch.closed();
+  }, [watch]);
+
   // In view: everything up to the newest line is seen.
   useEffect(() => {
     if (newest > 0) {
@@ -332,6 +345,7 @@ const ChatBody = () => {
         el.scrollTop += added;
       }
     }
+    watch.drew(lines);
     const first = el.firstElementChild as HTMLElement | null;
     firstLine.current = { key: lines[0]?.key, el: first, top: first?.offsetTop ?? 0 };
     lastScroll.current = el.scrollTop;
@@ -339,7 +353,7 @@ const ChatBody = () => {
     if (nearTop(el)) {
       loadOlder(stuck.current && el.scrollHeight > el.clientHeight);
     }
-  }, [lines, loadOlder]);
+  }, [lines, loadOlder, watch]);
 
   const onScrollEnd = () => {
     scrollEnd.current = undefined;
@@ -420,6 +434,7 @@ const ChatBody = () => {
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const down = e.deltaY > 0;
+    watch.note(`wheel ${Math.round(e.deltaY)}`);
     if (down) {
       wheelUp.current.px = 0;
       letScroll();
@@ -473,6 +488,7 @@ const ChatBody = () => {
       setFrom({ key: lines[0].key, at: lines[0].at });
     }
     lastScroll.current = el.scrollTop;
+    watch.scrolled();
     if (nearTop(el)) {
       loadOlder(there);
     }
