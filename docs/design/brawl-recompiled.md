@@ -2202,3 +2202,17 @@ The permissions message is most likely Dolphin's Controllers window, which they 
 **Fix (recomp `brawlonline/windows-build` 1b0caa3, `AuroraSDL3Patches.cmake`):** a controller that is not the adapter's takes a free port instead of an adapter controller's. A port picked in the options still counts.
 
 **Checked:** SDL built with and without the patch, with virtual controllers asking for the ports the two drivers ask for. Without it the adapter's controller lands on port 2, as in the report; with it, on its socket's port. Without an adapter nothing changes. Not checked: a real adapter, and a full build of the game.
+
+## 97. The B0XX layout and a keyboard set up in Dolphin (bug report #1136, 2026-12-28)
+
+**Report:** ANGE#858 (launcher 0.2.77, v0.7.40, Windows 10): the B0XX keyboard setting doesn't work properly and conflicts with a keyboard already set up in Dolphin. Dolphin.ini has a standard controller on `DInput/0/Keyboard Mouse` on ports 1 and 3 and the adapter on port 4; Config.toml has `[gc_keyboard] layout = "b0xx"`.
+
+**Cause:** on a port Dolphin's settings play, Options > Controls left out the recomp's own keys, the B0XX layout with them (§15). A keyboard player's own port is such a port, so B0XX could only be turned on for another one. The reporter's last log gains `P4=keyboard/script` during the run. Dolphin's keys still played port 1, so one key press moved both players.
+
+**Fix (recomp `brawlonline/windows-build` 06cdc17):**
+
+- A port whose device in Dolphin is the keyboard has the "Keyboard layout" row too: STOCK is its keys in Dolphin, B0XX plays the port with the B0XX keys, whose rows follow. It is saved per port (`[gc_keyboard] b0xx_port_1` to `_4`), apart from `layout`, so nobody's controls change by themselves. It counts only while Dolphin has the keyboard on that port. No new words in the menu.
+- While the B0XX keys play any port, Dolphin's keyboard and mouse bindings rest on the others (`ciface::Core::SetKeyboardMouseBlocked`, the chat box's switch). Controllers play on. The log says `Dolphin's controls: keyboard and mouse rest, the B0XX keys play`.
+- STOCK keys on an adapter port still play beside Dolphin's: two players can share a keyboard that way.
+
+**Checked** on Windows with the reporter's ports, through the program's own pad read (`PAD_HLE_SampleLocalPads`) and menu rows, with a real key press: before, one key gave B on port 1 and A on port 4; now only the B0XX port. Also the look between reads, the chat box, the setting read back, and the port moved to a controller in Dolphin. The whole program links, and the rows were looked at in Brawl's menu. Not checked: a match, macOS and Linux.
