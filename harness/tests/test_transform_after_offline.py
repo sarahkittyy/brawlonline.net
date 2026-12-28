@@ -8,6 +8,10 @@ be decompressed, so its copy went to address 0 (memcpy, PC 0x80004354) and the g
 "#fighter change begin". Any other costume over that size froze the load the same way. The task
 is now at the bottom of the heap.
 
+On EmissaryRecomp the same thing ends the game instead (bug report #1138, Sheik picked on the character
+select): "PPCHalt called, exiting process" right after FitSheik00.pac's read, exit code 1. Dolphin by
+default; EmissaryRecomp with PPHARNESS_RECOMP (PPHARNESS_RECOMP_NAMES=game-a for the player who changes).
+
 A plays an offline match, quits it from the pause screen and goes online; then a Direct game in which
 A's Zelda does down-B. With the plugin before the fix A never logs "#fighter change end".
 """
@@ -24,6 +28,7 @@ from ppharness import brawl as B
 from ppharness.backend import OnlineBackend
 from ppharness.client import PadInput
 from ppharness.instance import DolphinInstance
+from ppharness.recomp import game_output
 
 from test_online_game import _connected_direct, _wait, backend  # noqa: F401 (fixture)
 import online_set  # noqa: E402
@@ -35,7 +40,7 @@ BIGGEST_COSTUME = 1_096_224   # FitSamus27.pac's block (test_online_big_costumes
 
 
 def _log(g: Any) -> str:
-    return (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
+    return game_output(g.inst)
 
 
 def largest_free(c: Any) -> int:
