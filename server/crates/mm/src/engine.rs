@@ -842,6 +842,7 @@ impl Online {
             display_name: self.user.display_name.clone(),
             connect_code: self.code.clone(),
             id_key: self.chat_key?,
+            wii: self.client.wii(),
         })
     }
 }

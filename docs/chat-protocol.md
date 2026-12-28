@@ -41,7 +41,7 @@ Sent to every member after every change (a member joins or leaves, a member publ
  ]}
 ```
 
-`kind` is `room` or `match`. Members are in joining order, at most 4, the receiver included. `kx` and `kxSig` are null until that member has sent `chat-key` for this group.
+`kind` is `room` or `match`. Members are in joining order, at most 4, the receiver included. `kx` and `kxSig` are null until that member has sent `chat-key` for this group. `"wii": true` is on a member who plays on a real Wii (docs/wii.md) and left out for everyone else: the chat window draws a small Wii before that name.
 
 ### `chat-key` (client → server)
 

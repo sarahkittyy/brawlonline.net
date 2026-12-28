@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <deque>
+#include <initializer_list>
 #include <iterator>
 #include <mutex>
 #include <optional>
@@ -900,6 +901,61 @@ void LockIcon(float scale)
                         ImGui::GetColorU32(ImGuiCol_MenuBarBg));
 }
 
+// A member who plays on a real Wii (docs/wii.md): the console in its stand seen from the side with
+// a Wii Remote in front, in the member's colour before their name. The launcher's picture of it is
+// launcher/src/renderer/components/wii_icon.tsx, whose numbers these are: 15 x 17.5 units, lines
+// 1.2 wide. Centred on the names' capital letters, its lines on whole pixels. At the smallest text
+// as large as the menu bar lets it be: under a pixel a unit the remote is a blot.
+void WiiIcon(ImU32 color)
+{
+  const float line_h = ImGui::GetTextLineHeight();
+  const float text_y = ImGui::GetStyle().FramePadding.y;
+  const float unit =
+      std::max(1.15f * line_h, std::min(17.5f, line_h + 2.0f * text_y - 1.0f)) / 17.5f;
+  const float thick = std::max(1.0f, 0.5f * std::floor(2.4f * unit));
+  const float w = std::round(15.0f * unit);
+  const ImVec2 item = ImGui::GetCursorScreenPos();
+  ImGui::InvisibleButton("##wii", ImVec2(w, line_h + text_y));
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::BeginTooltip();
+    ImGui::TextUnformatted("Wii");
+    ImGui::EndTooltip();
+  }
+  const ImFontGlyph* const cap = ImGui::GetFontBaked()->FindGlyph('H');
+  const float middle = item.y + text_y + 0.5f * (cap->Y0 + cap->Y1);
+  // The drawing's lines go from x 1.5 to 14.5 and from y 1.5 to 16.5: its middle is (8, 9).
+  // The middle of a line an odd number of pixels wide is in the middle of a pixel.
+  const bool odd = std::fmod(std::floor(thick), 2.0f) == 1.0f;
+  const auto snap = [odd](float v) { return odd ? std::ceil(v) - 0.5f : std::round(v); };
+  const float left = std::round(item.x);
+  const auto at = [&](float x, float y) {
+    return ImVec2(snap(left + (x - 0.5f) * unit), snap(middle + (y - 9.0f) * unit));
+  };
+  const ImU32 col = ImGui::GetColorU32(color);
+  ImDrawList* draw = ImGui::GetWindowDrawList();
+  const auto path = [&](std::initializer_list<ImVec2> points, ImDrawFlags flags) {
+    draw->AddPolyline(points.begin(), static_cast<int>(points.size()), col, flags, thick);
+  };
+  // The front with its disc slot, the side's edges and the stand.
+  path({at(3.6f, 1.9f), at(7.4f, 1.5f), at(6.5f, 11.5f), at(2.5f, 11.5f)}, ImDrawFlags_Closed);
+  path({at(5.4f, 4.0f), at(5.0f, 8.8f)}, ImDrawFlags_None);
+  path({at(7.4f, 1.5f), at(12.0f, 5.0f), at(12.0f, 6.5f)}, ImDrawFlags_None);
+  path({at(1.5f, 11.5f), at(6.5f, 11.5f), at(6.5f, 16.5f), at(1.5f, 16.5f)}, ImDrawFlags_Closed);
+  path({at(6.5f, 11.5f), at(9.5f, 11.5f)}, ImDrawFlags_None);
+  path({at(6.5f, 16.5f), at(9.5f, 16.0f)}, ImDrawFlags_None);
+  // The Wii Remote, its A button and a small one below.
+  const ImVec2 r0 = at(9.5f, 6.5f);
+  const ImVec2 r1 = at(14.5f, 16.5f);
+  draw->PathRect(r0, r1, unit);  // AddRect would move it half a pixel in
+  draw->PathStroke(col, ImDrawFlags_Closed, thick);
+  const float cx = 0.5f * (r0.x + r1.x);
+  draw->AddCircleFilled({cx, std::round(r0.y + 0.3f * (r1.y - r0.y))}, 0.85f * unit, col);
+  draw->AddCircleFilled({cx, std::round(r0.y + 0.7f * (r1.y - r0.y))}, 0.85f * unit, col);
+  if (s_recording)
+    s_frame.wii_icons.push_back({item.x, item.y, item.x + w, item.y + line_h + text_y});
+}
+
 // Quick chat's D-pad (Online/QuickChat.h), drawn from shapes, `h` high, its top-left at `p`.
 void DrawDPadGlyph(ImDrawList* draw, ImVec2 p, float h, ImU32 col, ImU32 hole)
 {
@@ -1168,6 +1224,11 @@ void DrawMenuBarPlayers(float scale)
       continue;
     anyone = true;
     ImGui::PushID(m.uid.c_str());
+    if (m.wii)
+    {
+      WiiIcon(ColorOf(m.color));
+      ImGui::SameLine(0.0f, 5.0f * scale);
+    }
     // On the menu bar's text line (Options' label sits FramePadding.y below the item's top).
     NameButton(m.name, ColorOf(m.color), m.uid, true, ImGui::GetStyle().FramePadding.y);
     if (m.hidden || !m.has_key)

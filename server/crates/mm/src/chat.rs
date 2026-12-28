@@ -82,6 +82,8 @@ pub struct Candidate {
     pub display_name: String,
     pub connect_code: String,
     pub id_key: [u8; 32],
+    /// Plays on a real Wii.
+    pub wii: bool,
 }
 
 /// A report for the database (`Output::ChatReport`), checked for shape; the signatures are checked
@@ -475,6 +477,7 @@ impl ChatBook {
                 id_key: hex::encode(m.who.id_key),
                 kx: m.kx.map(|(k, _)| hex::encode(k)),
                 kx_sig: m.kx.map(|(_, s)| hex::encode(s)),
+                wii: m.who.wii,
             })
             .collect();
         for m in &g.members {
@@ -623,6 +626,7 @@ mod tests {
             display_name: format!("player{n}"),
             connect_code: format!("P#{n}"),
             id_key: [n; 32],
+            wii: false,
         }
     }
 
@@ -794,6 +798,17 @@ mod tests {
         assert_eq!(msgs(&out, 1)[0]["from"], cand(2).uid.to_string());
         book.set_muted(cand(1).uid, false);
         assert_eq!(msgs(&say(&mut book, now, 1, id, &[2]), 2).len(), 1);
+    }
+
+    /// The others see who plays on a real Wii; nobody else's member has the field.
+    #[test]
+    fn a_wii_player_is_marked() {
+        let mut book = ChatBook::new(ChatConfig::default());
+        let mut out = vec![];
+        book.sync_room("room-KFQB-1", &[cand(1), Candidate { wii: true, ..cand(2) }], &mut out);
+        let g = last_group(&out, 1);
+        assert!(g["members"][0].get("wii").is_none());
+        assert_eq!(g["members"][1]["wii"], true);
     }
 
     #[test]

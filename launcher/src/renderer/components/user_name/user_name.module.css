@@ -80,3 +80,10 @@
 .flag {
   margin-right: -1px;
 }
+
+/* In the middle of the name's capital letters, which the menu font draws a little below the middle of its line. */
+.wii {
+  position: relative;
+  top: 1px;
+  margin-right: -3px;
+}

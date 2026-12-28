@@ -248,6 +248,30 @@ TEST_F(OnlineChatUITest, ClickingANameOpensItsMenu)
 
 // Report... asks first, in the same menu, and its Report button sends Bob's messages to mm (the
 // menu item closed the menu, so the question never came and nothing was ever reported).
+// A member on a real Wii has the small Wii right before their name in the menu bar.
+TEST_F(OnlineChatUITest, AWiiPlayerHasTheirIconBeforeTheName)
+{
+  JoinWithBob();
+  for (int i = 0; i < 5; ++i)
+    Frame();
+  EXPECT_TRUE(Frame().wii_icons.empty());
+
+  auto bob = Member(BOB, "bob", CC::ToHex(m_bob_id.PublicKey()), {}, {});
+  bob["wii"] = picojson::value(true);
+  ASSERT_TRUE(Chat::OnServerMessage(
+      Group({picojson::value(Member(ME, "me", m_my_id, {}, {})), picojson::value(bob)})));
+  Frame();
+  const UI::TestFrame f = Frame();
+  ASSERT_EQ(f.wii_icons.size(), 1u);
+  ASSERT_FALSE(f.names.empty());
+  const std::array<float, 4>& icon = f.wii_icons[0];
+  const UI::TestFrame::Name& name = f.names[0];
+  EXPECT_EQ(name.uid, BOB);
+  EXPECT_EQ(name.x0 - icon[2], 5.0f);
+  EXPECT_EQ(icon[1], name.y0);
+  EXPECT_EQ(icon[3], name.y1);
+}
+
 TEST_F(OnlineChatUITest, ReportAsksThenSendsTheReport)
 {
   JoinWithBob();

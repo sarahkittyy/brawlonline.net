@@ -229,7 +229,7 @@ const PlayingBox = ({ queue, folded }: { queue: Extract<QueueState, { state: "pl
   const opponents = queue.opponents.map((p, i) => (
     <React.Fragment key={p.uid}>
       {i > 0 && ` ${SpectateMessages.and()} `}
-      {p.wii && <WiiMark size={15} className={styles.wii} />}
+      {p.wii && <WiiMark className={styles.wii} />}
       {p.displayName}
     </React.Fragment>
   ));
@@ -237,7 +237,7 @@ const PlayingBox = ({ queue, folded }: { queue: Extract<QueueState, { state: "pl
   const text = (
     <div className={styles.text}>
       <div className={styles.mode}>{queueModeName(queue.mode)}</div>
-      <div className={clsx(styles.sub, styles.ellipsis)}>
+      <div className={clsx(styles.sub, styles.ellipsis, styles.opponents)}>
         {SpectateMessages.vs()} {opponents}
       </div>
       <div className={styles.sub}>{SpectateMessages.gameScore(queue.game, score)}</div>

@@ -138,7 +138,7 @@ export const UserName = ({
         <Flag code={user.country} height={12} title={countryName(user.country)} className={styles.flag} />
       )}
       {badgePlace && <NameBadges badges={user.badges} place={badgePlace} />}
-      {user.wii && <WiiMark size={15} />}
+      {user.wii && <WiiMark className={styles.wii} />}
       <span className={styles.text}>
         {name}
         {showCode && user.connectCode && <span className={clsx(styles.code, classes?.code)}>{user.connectCode}</span>}
