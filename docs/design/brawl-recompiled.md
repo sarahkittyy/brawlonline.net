@@ -2190,3 +2190,15 @@ The driver's own files were warm in all of them. After a driver update the drive
 - The slow-frame line has `card N in N reads`.
 
 **Checked:** `mkw_sd_read_ahead_tests`, and an offline Project+ match on Bowser's Castle, whose song was read ahead whole. Not checked: a slow drive, the reporter's PC. A song's first second and the files of a loading screen are still read on the game's thread.
+
+## 96. A GameCube controller did nothing with an XInput pad connected (bug report #1130, 2026-12-28)
+
+**Report:** LUNA#152 (launcher 0.2.77, v0.7.40, Windows 11): Emissary doesn't pick up the controller's inputs, "insufficient permissions or something". Their controller is in socket 1 of a GameCube adapter, and an XInput pad is there too. Dolphin.ini has the adapter on ports 1 and 3 and a standard controller (`XInput/0/Gamepad`) on port 2.
+
+**Cause:** all three logs have `[pad] controllers: P1=XInput Controller #1 P2=Nintendo GameCube Controller`. SDL's adapter driver gives a controller its socket's port, but SDL's XInput driver then asks for the port of its own pad number (XInput pad 0: port 1), and SDL moves whoever has it to a free one. So the GameCube controller became port 2, where the recomp reads Dolphin's standard controller instead, and port 1 was the XInput pad.
+
+The permissions message is most likely Dolphin's Controllers window, which they opened over the game in two of the three runs: it says so about the adapter while the game has it open. It is not the cause.
+
+**Fix (recomp `brawlonline/windows-build` 1b0caa3, `AuroraSDL3Patches.cmake`):** a controller that is not the adapter's takes a free port instead of an adapter controller's. A port picked in the options still counts.
+
+**Checked:** SDL built with and without the patch, with virtual controllers asking for the ports the two drivers ask for. Without it the adapter's controller lands on port 2, as in the report; with it, on its socket's port. Without an adapter nothing changes. Not checked: a real adapter, and a full build of the game.
