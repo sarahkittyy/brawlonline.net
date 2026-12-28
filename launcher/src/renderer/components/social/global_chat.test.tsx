@@ -219,6 +219,8 @@ describe("GlobalChat", () => {
     Object.defineProperty(view, "clientHeight", { configurable: true, value: 200 });
     social.loadOlderGlobal.mockClear();
     wheelUpTo(view, 1000);
+    // The browser keeps the rows in place only then (its scroll anchoring took the view a row up at the bottom).
+    expect(screen.getByTestId("global-chat-lines").dataset.following).toBe("false");
     expect(screen.getByTestId("global-chat-to-bottom").textContent).toBe("Back to bottom");
     expect(social.loadOlderGlobal).not.toHaveBeenCalled();
     // Within 800 px of the top: they are read well before the view gets there (bug reports #600, #611).
@@ -233,6 +235,7 @@ describe("GlobalChat", () => {
     act(() => setChat([line(5, BOB, "five"), line(6, BOB, "six"), line(7, BOB, "seven")], true));
     expect(view.scrollTop).toBe(20);
     fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
+    expect(screen.getByTestId("global-chat-lines").dataset.following).toBe("true");
     expect(screen.queryByTestId("global-chat-to-bottom")).toBeNull();
     expect(view.scrollTop).toBe(3000);
   });

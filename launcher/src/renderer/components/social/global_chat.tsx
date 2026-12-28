@@ -565,6 +565,7 @@ const ChatBody = () => {
           }}
           onFocus={() => playerScrolls()}
           onScroll={onScroll}
+          data-following={atBottom}
           data-testid="global-chat-lines"
         >
           {lines.map((line) => (

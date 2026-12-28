@@ -108,6 +108,14 @@
   user-select: text;
 }
 
+/* While the view follows the bottom, the browser doesn't also keep its rows in place (scroll anchoring). Each new line
+   takes the top one out of those drawn; when the online list was laid out in the same go (it is a size container), WebKit
+   on macOS 27 only made up for that at the next layout: the view went up by a row, and the newest line was gone from it
+   until the scroll was put back 300 ms later (board card 2673). Scrolled up, older lines going in above need it. */
+.lines[data-following="true"] {
+  overflow-anchor: none;
+}
+
 /* The lines sit at the bottom while there are few: this takes the room above them. Not `margin-top: auto` on the
    first line, which stopped Chromium's scroll anchoring from keeping the view in place as older lines went in above it
    (bug report #611). The negative margin takes back the gap after it. */
