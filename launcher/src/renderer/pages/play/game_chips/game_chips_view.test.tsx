@@ -223,6 +223,28 @@ describe("GameChipsView", () => {
     expect(onDownload).toHaveBeenCalledWith(rex);
   });
 
+  // Bug report #1142: a ticked game whose download was cancelled could not be unticked, its click only asked.
+  it("unticks a ticked chip of a game not here, and asks on it when it is the only one ticked", () => {
+    const onDownload = vi.fn();
+    const downloads = { "catalog:rex": { kind: "needed" as const, bytes: null } };
+    const { getByTestId, props, rerender } = view({
+      ticked: ["game:pplus", "catalog:rex"],
+      downloads,
+      onDownload,
+    });
+    const chip = () => getByTestId("game-chip-catalog:rex");
+    fireEvent.click(chip());
+    expect(props.onTick).toHaveBeenCalledWith("catalog:rex");
+    expect(chip().lastElementChild?.getAttribute("aria-hidden")).toBe("true");
+
+    rerender(<GameChipsView {...props} ticked={["catalog:rex"]} />);
+    fireEvent.click(chip());
+    expect(chip().lastElementChild?.getAttribute("aria-hidden")).toBe("false");
+    fireEvent.click(chip());
+    expect(onDownload).toHaveBeenCalledWith(rex);
+    expect(props.onTick).toHaveBeenCalledTimes(1);
+  });
+
   it("downloads a game from its button in Customize, which is not a click on its row", () => {
     const onDownload = vi.fn();
     const onToggleLine = vi.fn();

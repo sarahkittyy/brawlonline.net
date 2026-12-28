@@ -115,7 +115,8 @@ const DownloadMark = ({ dl, held }: { dl: ChipDownload; held?: boolean }) =>
  * nothing to count, it is Customize's icon alone.
  *
  * A game not on this computer is grey with the download mark: its first click asks "Download?", the second
- * downloads it (and ticks its chip); while it downloads its chip fills from the left.
+ * downloads it (and ticks its chip); while it downloads its chip fills from the left. Ticked beside others, its click
+ * unticks it.
  * A chip held and moved is dragged to another place on the line (useChipDrag); ticking one does not move it.
  */
 export const GameChipsView = ({
@@ -287,7 +288,8 @@ export const GameChipsView = ({
                 if (drag.consumeClick()) {
                   return;
                 }
-                if (dl?.kind === "needed") {
+                // A ticked one is unticked, as any other; the only one ticked can't be, so it asks.
+                if (dl?.kind === "needed" && !(on && ticked.length > 1)) {
                   askOrDownload(item);
                 } else {
                   onTick(item.key);

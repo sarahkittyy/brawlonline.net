@@ -19,25 +19,32 @@ vi.mock("@/lib/hooks/use_online_game", () => ({
   useOnlineGame: () => ({ game: { id: onlineId }, ranked: undefined, setGame }),
 }));
 
-const setTicked = vi.fn();
+/** The store's ticks, as a download's end reads them. */
+let storeTicked: string[] = [];
+const setTicked = vi.fn((keys: string[]) => {
+  storeTicked = keys;
+});
 vi.mock("@/lib/home_games/use_game_chips", () => {
   const store = { order: [], setOrder: () => {}, on: [], off: [], setOnLine: () => {}, resetLine: () => {} };
+  const useGameChips = (pick: (s: Record<string, unknown>) => unknown) =>
+    pick({ ...store, setTicked, seen: [], setSeen: () => {} });
   return {
-    useGameChips: (pick: (s: Record<string, unknown>) => unknown) =>
-      pick({ ...store, setTicked, seen: [], setSeen: () => {} }),
+    useGameChips: Object.assign(useGameChips, { getState: () => ({ ticked: storeTicked }) }),
     inSavedOrder: (chips: unknown[]) => chips,
     lineChips: (chips: unknown[]) => ({ line: chips, rest: [] }),
     orderAfterMove: (all: string[]) => all,
     chipOrderKey: (item: { key: string }) => item.key,
-    tickedAfter: (_keys: string[], ticked: string[]) => ticked,
+    tickedAfter: (_keys: string[], ticked: string[], key: string) => [...ticked, key],
   };
 });
 
 const navigate = vi.fn();
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 
+/** Ends the download started last: whole, or not (cancelled or failed). */
+let endDownload: ((whole: boolean) => void) | null = null;
 vi.mock("@/lib/games/use_games", () => ({
-  installGame: vi.fn(),
+  installGame: () => new Promise<boolean>((resolve) => (endDownload = resolve)),
   refreshGames: vi.fn(),
   removeGame: vi.fn(),
   useGames: (pick: (s: { state: null }) => unknown) => pick({ state: null }),
@@ -48,7 +55,13 @@ vi.mock("@/lib/social/use_room_list", () => ({ useRoomList: () => ({ uid: undefi
 
 // The menu's Play offline, as its click calls it.
 let menuPlayOffline: ((item: GameItem) => void) | null = null;
-vi.mock("./game_chips_view", () => ({ GameChipsView: () => null }));
+let chipDownload: ((item: GameItem) => void) | null = null;
+vi.mock("./game_chips_view", () => ({
+  GameChipsView: (p: { onDownload: (item: GameItem) => void }) => {
+    chipDownload = p.onDownload;
+    return null;
+  },
+}));
 vi.mock("./game_chip_menu", () => ({
   GameChipMenu: (p: { onPlayOffline: (item: GameItem) => void }) => {
     menuPlayOffline = p.onPlayOffline;
@@ -79,6 +92,39 @@ beforeEach(() => {
   vi.clearAllMocks();
   onlineId = PPLUS_ONLINE_GAME;
   menuPlayOffline = null;
+  chipDownload = null;
+  endDownload = null;
+  storeTicked = [];
+});
+
+// Bug report #1142: a cancelled download left its game ticked, in the queues.
+describe("GameChips download", () => {
+  it("unticks the chip it ticked when it is cancelled, and leaves the other ticks as they are by then", async () => {
+    render(<GameChips home={home([pplus, rex])} />);
+    chipDownload!(rex);
+    expect(storeTicked).toEqual(["pplus", "catalog:rex"]);
+    storeTicked = ["pplus", "catalog:rex", "catalog:cobalt-x"];
+    endDownload!(false);
+    await flush();
+    expect(storeTicked).toEqual(["pplus", "catalog:cobalt-x"]);
+  });
+
+  it("keeps the chip ticked once the game is here", async () => {
+    render(<GameChips home={home([pplus, rex])} />);
+    chipDownload!(rex);
+    endDownload!(true);
+    await flush();
+    expect(storeTicked).toEqual(["pplus", "catalog:rex"]);
+  });
+
+  it("leaves a chip that was ticked before the download ticked", async () => {
+    render(<GameChips home={home([rex, pplus])} />);
+    storeTicked = ["catalog:rex"];
+    chipDownload!(rex);
+    endDownload!(false);
+    await flush();
+    expect(setTicked).not.toHaveBeenCalled();
+  });
 });
 
 describe("GameChips Play offline", () => {

@@ -3,7 +3,8 @@
  * scripts cannot change or reach behind: every function is wrapped; what goes in and comes out of it
  * is copied; the API object is frozen all the way down; an error a function throws (or its promise
  * rejects with) reaches the page as a plain `Error` with the same message and nothing else (no
- * class, no extra fields).
+ * class, no extra fields), but for a rejection's `cancelled`: the player's own Cancel, which the page
+ * does not show as an error.
  */
 
 /** Lists and objects nested deeper than this are not copied (a list inside itself ends here). */
@@ -80,11 +81,14 @@ function toPage(value: unknown, seen: Map<object, unknown>, api = false, depth =
   return api ? Object.freeze(copy) : copy;
 }
 
-/** An error in a value or a rejection: the message alone, and a stack that is only its first line. */
+/** An error in a value or a rejection: the message (and `cancelled`), and a stack that is only its first line. */
 function bridgeError(err: unknown): unknown {
   if (err instanceof Error) {
     const copy = new Error(err.message);
     copy.stack = `Error: ${err.message}`;
+    if ((err as { cancelled?: unknown }).cancelled === true) {
+      (copy as Error & { cancelled?: boolean }).cancelled = true;
+    }
     return copy;
   }
   return toPage(err, new Map());
