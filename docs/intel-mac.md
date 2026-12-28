@@ -21,7 +21,6 @@ What it takes to ship the launcher, its Dolphin and EmissaryRecomp to Intel Macs
 Signing and notarization do not depend on the architecture: the same Developer ID, entitlements, hardened runtime and
 App Store Connect key. Minimum macOS stays 11.0 for the launcher and Dolphin, 12.0 for EmissaryRecomp.
 
-`launcher/src/dolphin/emissary/emissary.ts` (only in the fork, for Android) keeps its arm64 check: it never runs on a Mac.
 
 ## Design
 
@@ -64,7 +63,7 @@ autumn 2027.
 | Runner | For | Against |
 | --- | --- | --- |
 | `macos-26-intel` (the default here) | free, native, clean, no one's machine, runs what it builds | slow without a warm ccache; 14 GB of disk; ends in 2027 |
-| A self-hosted Intel Mac (the fork's has the labels `self-hosted, macOS, X64, ios-local`) | keeps its build tree; can play a match | must be on; signing secrets and, for EmissaryRecomp, the game's code reach it; it already runs the iOS jobs, and its disk is nearly full |
+| A self-hosted Intel Mac | keeps its build tree; can play a match | must be on; signing secrets and, for EmissaryRecomp, the game's code reach it |
 | Cross-build on the Apple silicon Mac | fast; works after 2027 | Namespace bills it; holds the Mac's queue; cannot run the result without Rosetta |
 
 `CLIENT_MAC_X64_RUNNER` (JSON labels) overrides the default and `DISABLE_MACOS_X64` = `true` skips the job, as
@@ -89,8 +88,6 @@ EmissaryRecomp sends `mac` from an Intel Mac until its `brawl_online.lock` names
   `tools/ios/brawl-online-core-ios.patch` patches the core: check that it still applies when the lock moves.
 - `asset_pattern` and the update feed are shared code, but iOS never downloads the engine and Android is `android`.
 - The mobile workflows do not use `client.yml`, `client-mac-publish.yml` or the names above.
-- The fork has `client`, `client-mac-publish`, `mac-ping`, `server` and `website` disabled: the desktop pipeline runs
-  upstream only.
 
 ## Tried on an Intel Mac (2026-12-27)
 
