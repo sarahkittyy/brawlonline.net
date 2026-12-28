@@ -60,6 +60,10 @@ pub struct Config {
     #[arg(long, env = "MM_ANDROID_RELEASES_URL", default_value = crate::versions::ANDROID_RELEASES_URL)]
     pub android_releases_url: String,
 
+    /// The PlayStation 3 port's releases, as `MM_ANDROID_RELEASES_URL`.
+    #[arg(long, env = "MM_PS3_RELEASES_URL", default_value = crate::versions::PS3_RELEASES_URL)]
+    pub ps3_releases_url: String,
+
     /// Rulesets JSON (stage lists per mode). Defaults to the built-in config/rulesets.json.
     #[arg(long, env = "MM_RULESETS_FILE")]
     pub rulesets_file: Option<String>,
@@ -223,10 +227,16 @@ impl Config {
                 .filter(|u| !u.is_empty() && !u.eq_ignore_ascii_case("off"))
                 .filter(|_| self.update_feed_dir.as_ref().is_some_and(|p| !p.as_os_str().is_empty()))
                 .map(str::to_string),
-            android_releases_url: Some(self.android_releases_url.trim())
-                .filter(|u| !u.is_empty() && !u.eq_ignore_ascii_case("off"))
-                .filter(|_| self.update_feed_dir.as_ref().is_some_and(|p| !p.as_os_str().is_empty()))
-                .map(str::to_string),
+            app_releases_urls: [
+                (crate::versions::ANDROID, &self.android_releases_url),
+                (crate::versions::PS3, &self.ps3_releases_url),
+            ]
+            .into_iter()
+            .map(|(platform, url)| (platform, url.trim()))
+            .filter(|(_, u)| !u.is_empty() && !u.eq_ignore_ascii_case("off"))
+            .filter(|_| self.update_feed_dir.as_ref().is_some_and(|p| !p.as_os_str().is_empty()))
+            .map(|(platform, url)| (platform, url.to_string()))
+            .collect(),
             rulesets: Rulesets::load(self.rulesets_file.as_deref())?,
             games: Games::load(self.games_file.as_deref())?,
             published_games: self.games_file.as_deref().is_none_or(str::is_empty),
@@ -283,6 +293,7 @@ impl Config {
             update_feed_dir: None,
             emissary_release_url: String::new(),
             android_releases_url: String::new(),
+            ps3_releases_url: String::new(),
             rulesets_file: None,
             games_file: None,
             regions_file: None,

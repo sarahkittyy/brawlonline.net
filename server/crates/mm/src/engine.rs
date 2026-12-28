@@ -119,7 +119,7 @@
 //! (UWU#684 and RASH#34: 12 failed matches in 6 minutes). Prod 2026-11-10..17: 165 matches of a
 //! pair within 30 min of its third failed connect in a row, 162 of them failed again.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -219,10 +219,10 @@ pub struct EngineConfig {
     /// `update_feed_dir` only: the recomp feed of the platforms without a `latest-emissary*.yml`
     /// ([`Engine::set_emissary_release`]). None: recomps are held to the Dolphin feeds.
     pub emissary_release_url: Option<String>,
-    /// The Android app's releases on GitHub (`versions::ANDROID_RELEASES_URL`), read with
-    /// `update_feed_dir` only ([`Engine::set_android_release`]). None: its games are held to the
-    /// Dolphin feeds.
-    pub android_releases_url: Option<String>,
+    /// The releases on GitHub of `versions::APPS` (the Android app, the PlayStation 3 port), by
+    /// platform, read with `update_feed_dir` only ([`Engine::set_app_release`]). An app not here:
+    /// its games are held to the Dolphin feeds.
+    pub app_releases_urls: BTreeMap<&'static str, String>,
     pub rulesets: Rulesets,
     /// The builds of the game that may play, each with its modes and stage lists.
     pub games: Games,
@@ -321,7 +321,7 @@ impl Default for EngineConfig {
             latest_version: None,
             update_feed_dir: None,
             emissary_release_url: None,
-            android_releases_url: None,
+            app_releases_urls: BTreeMap::new(),
             rulesets: Rulesets::default(),
             games: Games::default(),
             published_games: true,
@@ -415,8 +415,8 @@ pub enum Input {
     /// [`Engine::set_emissary_release`], and a new version is told to the running recomps older
     /// than it (`emissary-update`).
     EmissaryRelease(crate::versions::EmissaryRelease),
-    /// The Brawl Online release of the Android app's newest release (`android_releases_url`).
-    AndroidRelease(String),
+    /// The Brawl Online release of an app's newest release, by its platform (`app_releases_urls`).
+    AppRelease(&'static str, String),
     /// accounts: a launcher invite to the P+ room `code` was accepted by `uid`, who may now join it
     /// while it is invite only ([`RoomBook::allow_invited`], `docs/design/rooms.md` §1.5).
     RoomInviteAccepted {
@@ -928,8 +928,8 @@ pub struct Engine {
     emissary_release: Option<Vec<(&'static str, String)>>,
     /// That release's own version (`v0.7.2`), for `emissary-update` and the recomp's refusals.
     emissary_tag: Option<String>,
-    /// The Android app's newest release (`android_releases_url`). None until it is first read.
-    android_release: Option<String>,
+    /// The apps' newest releases (`app_releases_urls`), by platform, once first read.
+    app_releases: BTreeMap<&'static str, String>,
     geoip_read: Option<Instant>,
 }
 
@@ -1214,7 +1214,7 @@ impl Engine {
             feed_read: None,
             emissary_release: None,
             emissary_tag: None,
-            android_release: None,
+            app_releases: BTreeMap::new(),
             geoip_read: None,
         }
     }
@@ -1294,10 +1294,10 @@ impl Engine {
         self.merge_feed();
     }
 
-    /// The Brawl Online release of the Android app's newest release (`android_releases_url`): the
-    /// oldest its games may be, whatever the launcher's newest build is.
-    pub fn set_android_release(&mut self, version: String) {
-        self.android_release = Some(version);
+    /// The Brawl Online release of the newest release of the app of `platform`
+    /// (`app_releases_urls`): the oldest its games may be, whatever the launcher's newest build is.
+    pub fn set_app_release(&mut self, platform: &'static str, version: String) {
+        self.app_releases.insert(platform, version);
         self.merge_feed();
     }
 
@@ -1350,8 +1350,11 @@ impl Engine {
 
     /// What a game too old to play is told: [`msg::update_to`], or for a recomp
     /// [`msg::update_emissary_to`] with its latest release's version (not in the Android app,
-    /// which has releases of its own).
+    /// which has releases of its own), or on a PlayStation 3 [`msg::update_ps3_to`].
     fn update_message(&self, client: &ClientBuild, latest: &str) -> String {
+        if client.platform == crate::versions::PS3 {
+            return msg::update_ps3_to(latest);
+        }
         if client.engine == common::client_engine::EMISSARY {
             let tag = self.emissary_tag.as_deref().filter(|_| client.platform != crate::versions::ANDROID);
             msg::update_emissary_to(tag)
@@ -1365,8 +1368,8 @@ impl Engine {
         if let Some(pairs) = &self.emissary_release {
             feed = feed.with_emissary_release(pairs);
         }
-        if let Some(v) = &self.android_release {
-            feed = feed.with_android_release(v);
+        for (platform, v) in &self.app_releases {
+            feed = feed.with_app_release(platform, v);
         }
         if feed != self.feed {
             tracing::info!(%feed, "newest client builds");
@@ -1398,9 +1401,9 @@ impl Engine {
         let have = parse_version(&client.app_version);
         // Until the recomp's release is first read (mm just started), a recomp is not held to the
         // Dolphin feed, which a launcher release moves past every recomp build. The same for the
-        // Android app's games and its release.
-        let release_unread = if client.platform == crate::versions::ANDROID && self.cfg.android_releases_url.is_some() {
-            self.feed.android().is_none()
+        // games of an app with releases of its own.
+        let release_unread = if self.cfg.app_releases_urls.contains_key(client.platform.as_str()) {
+            self.feed.app(&client.platform).is_none()
         } else {
             client.engine == common::client_engine::EMISSARY
                 && self.cfg.emissary_release_url.is_some()
@@ -1731,7 +1734,7 @@ impl Engine {
             }
             Input::MatchesRestored(rows) => self.on_matches_restored(now, rows, &mut out),
             Input::EmissaryRelease(release) => self.on_emissary_release(release, &mut out),
-            Input::AndroidRelease(version) => self.set_android_release(version),
+            Input::AppRelease(platform, version) => self.set_app_release(platform, version),
             Input::RoomInviteAccepted { code, uid } => {
                 self.rooms.allow_invited(&code, uid);
             }
@@ -6619,7 +6622,10 @@ mod tests {
     fn the_android_app_plays_on_until_its_own_release() {
         let mut h = Harness::new(EngineConfig {
             emissary_release_url: Some("https://example.invalid/releases/latest".into()),
-            android_releases_url: Some("https://example.invalid/releases".into()),
+            app_releases_urls: BTreeMap::from([
+                ("android", "https://example.invalid/releases".into()),
+                ("ps3", "https://example.invalid/ps3/releases".into()),
+            ]),
             ..Default::default()
         });
         h.e.set_feed_versions(FeedVersions::from_pairs(&[("win", "3.6.0"), ("mac", "3.6.0")]));
@@ -6645,15 +6651,21 @@ mod tests {
         assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), None);
         assert_eq!(refusal(&mut h, "dolphin", "android", "3.5.0"), None);
         // The app's newest release is 3.5.0, a launcher release behind.
-        h.input(Input::AndroidRelease("3.5.0".into()));
+        h.input(Input::AppRelease("android", "3.5.0".into()));
         assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), None);
         assert_eq!(refusal(&mut h, "dolphin", "android", "3.5.0"), None);
         assert_eq!(refusal(&mut h, "dolphin", "android", "3.4.0"), Some(msg::update_to("3.5.0")));
         assert_eq!(refusal(&mut h, "dolphin", "win", "3.5.0"), Some(msg::update_to("3.6.0")));
         // The app catches up: its older version is refused, without the desktop recomp's version.
-        h.input(Input::AndroidRelease("3.6.0".into()));
+        h.input(Input::AppRelease("android", "3.6.0".into()));
         assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), Some(msg::update_emissary_to(None)));
         assert_eq!(refusal(&mut h, "emissary", "android", "3.6.0"), None);
+        // The PlayStation 3 port has its own: not read yet, then read.
+        assert_eq!(refusal(&mut h, "dolphin", "ps3", "3.4.0"), None);
+        h.input(Input::AppRelease("ps3", "3.4.0".into()));
+        assert_eq!(refusal(&mut h, "dolphin", "ps3", "3.4.0"), None);
+        assert_eq!(refusal(&mut h, "emissary", "ps3", "3.3.0"), Some(msg::update_ps3_to("3.4.0")));
+        assert_eq!(refusal(&mut h, "emissary", "android", "3.5.0"), Some(msg::update_emissary_to(None)));
     }
 
     /// A running recomp older than the latest release is told so (`emissary-update`) as it comes
