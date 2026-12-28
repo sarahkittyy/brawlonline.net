@@ -282,6 +282,30 @@ async fn checks_again_an_accepted_plain_image_smaller_than_the_disc() {
     }
 }
 
+/// Bug report #1120: a dump of only Brawl's first layer lacks only movies, but version 4 refused it.
+#[tokio::test]
+async fn checks_again_a_refused_plain_image_smaller_than_the_disc() {
+    let dir = Scratch::new("ppo-iso-");
+    let iso = dir.write("brawl.iso", &container(b"RSBE01\x00\x02"));
+    let wbfs = dir.write("brawl.wbfs", &container(b"WBFS"));
+    let cache = dir.path("cache.json");
+    let entry = |p: &str, valid: &str, format: &str| {
+        let (size, mtime) = stat_json(p);
+        json!({ "v": 4, "size": size, "mtimeMs": mtime, "valid": valid, "detail": format!("{size} bytes, {format}, game ID RSBE01") })
+    };
+    let write = |entries: &[(&String, Value)]| {
+        let old: serde_json::Map<String, Value> = entries.iter().map(|(p, e)| ((*p).clone(), e.clone())).collect();
+        std::fs::write(&cache, serde_json::to_string(&old).unwrap()).unwrap();
+    };
+    write(&[(&iso, entry(&iso, "INVALID", "plain image")), (&wbfs, entry(&wbfs, "INVALID", "WBFS"))]);
+    let rechecked = verify_iso_cached(&iso, &cache, None, Some(game_data(base_data()))).await.unwrap();
+    assert!(!rechecked.cached);
+    assert_eq!(rechecked.valid, IsoValidity::Valid);
+    assert!(verify_iso_cached(&wbfs, &cache, None, Some(game_data(base_data()))).await.unwrap().cached);
+    write(&[(&iso, entry(&iso, "VALID", "plain image"))]);
+    assert!(verify_iso_cached(&iso, &cache, None, Some(game_data(base_data()))).await.unwrap().cached);
+}
+
 // Hashing an 8.5 GB image takes a while: opt in with PPO_TEST_REAL_ISO=<path to a Brawl ISO>.
 #[tokio::test]
 async fn accepts_a_real_brawl_image() {

@@ -1295,6 +1295,36 @@ void VolumeVerifier::Process()
   m_progress += byte_increment;
 }
 
+// Brawl's disc ends with 3 GB of Subspace Emissary cutscenes, ending movies and padding, and its
+// last other file ends at 4.28 GB. A dump of only the first layer (4.7 GB) lacks nothing else, so the
+// game plays from it, except those movies.
+static bool IsPlayableWithout(const std::string& game_id, const std::string& path)
+{
+  return game_id == "RSBE01" && (path.starts_with("movie/") || path == "dummy2.dat");
+}
+
+// Where the last file that the game can't be played without ends, as an offset on the disc.
+static u64 GetNeededEnd(const Volume& volume, const Partition& partition)
+{
+  const std::string game_id = volume.GetGameID(partition);
+  const FileSystem* fs = volume.GetFileSystem(partition);
+  if (!fs || !IsPlayableWithout(game_id, "movie/"))
+    return GetBiggestReferencedOffset(volume, std::array{partition});
+
+  u64 end = 0;
+  const auto visit = [&](const auto& self, const FileInfo& directory) -> void {
+    for (const FileInfo& file : directory)
+    {
+      if (file.IsDirectory())
+        self(self, file);
+      else if (!IsPlayableWithout(game_id, file.GetPath()))
+        end = std::max(end, file.GetOffset() + file.GetSize());
+    }
+  };
+  visit(visit, fs->GetRoot());
+  return volume.PartitionOffsetToRawOffset(end, partition);
+}
+
 std::optional<VolumeVerifier::BlockErrors>
 VolumeVerifier::GetBlockErrors(const Partition& partition) const
 {
@@ -1307,11 +1337,11 @@ VolumeVerifier::GetBlockErrors(const Partition& partition) const
   // Process stops at the end of the image, so the groups past it (or cut by it) were never read: an
   // image cut short (a download that stopped) had no errors at all. The scrubber's table ends with
   // the image too and calls everything past it free, so there a block counts as used up to the end
-  // of the partition's last file. (An NFS image's size is only a lower bound.)
+  // of the last file the game needs. (An NFS image's size is only a lower bound.)
   if (m_data_size_type != DataSizeType::LowerBound && m_group_index < m_groups.size())
   {
     const u64 image_end = m_volume.GetDataSize();
-    const u64 used_end = GetBiggestReferencedOffset(m_volume, std::array{partition});
+    const u64 used_end = GetNeededEnd(m_volume, partition);
     for (size_t i = m_group_index; i < m_groups.size(); ++i)
     {
       const GroupToVerify& group = m_groups[i];
@@ -1321,8 +1351,9 @@ VolumeVerifier::GetBlockErrors(const Partition& partition) const
       for (size_t block = group.block_index_start; block < group.block_index_end;
            ++block, block_offset += VolumeWii::BLOCK_TOTAL_SIZE)
       {
-        const bool is_used = block_offset < image_end ? !m_scrubber.CanBlockBeScrubbed(block_offset) :
-                                                        block_offset < used_end;
+        const bool is_used =
+            block_offset < used_end &&
+            (block_offset >= image_end || !m_scrubber.CanBlockBeScrubbed(block_offset));
         ++(is_used ? errors.used : errors.unused);
       }
     }
