@@ -42,7 +42,16 @@ pub const PROGRAM_NAME: &str = "brawl-online-launcher";
 /// an RTX 3050 Ti (X11, Ubuntu 24.04, 2.52.3, Debian's bug), where the second alone left the window
 /// blank. The AppImage's copy is Ubuntu 24.04's 2.52, so before this every NVIDIA player on Ubuntu
 /// or Mint, or with the copy, had the window painted on the CPU (bug report #1117, GTX 1660 SUPER
-/// and a Xeon X5675: slower than the launcher used to be). With
+/// and a Xeon X5675: slower than the launcher used to be). From 2.54 NVIDIA gets
+/// `WEBKIT_DISABLE_DMABUF_ATLAS=1` too. Since 2.53.1 WebKit gathers the pictures of a repaint that
+/// has four or more of them (8 to 512 px a side) in one texture, an atlas, made from a linear GBM
+/// buffer of the display's GPU. With the shared-memory renderer the page is painted on EGL's first
+/// surfaceless display, NVIDIA's as a rule (on a laptop whose other GPU draws the desktop too), and
+/// WebKit does not check that the buffer could be used as a texture there. The likely cause of
+/// character icons, skin pictures and framed buttons drawn as black boxes until pointed at (bug
+/// report #1089, Radeon and RTX 3050 laptop, Fedora 45, WebKitGTK 2.54.3; read in WebKit's source,
+/// not reproduced here). With the variable the atlas is an ordinary GL texture; the page is still
+/// painted on the GPU. With
 /// Settings > Advanced > Hardware Acceleration off, NVIDIA gets `WEBKIT_DISABLE_DMABUF_RENDERER=1`
 /// at any version: with the shared-memory renderer and the web view's "never" policy the window
 /// stayed grey for good while the page's process ran (bug report #920, Bazzite, KDE on Wayland,
@@ -276,7 +285,7 @@ fn nvidia_renderer_switches(version: (u32, u32), hardware_acceleration: bool) ->
         // Never the second without the first: GPU buffers on NVIDIA are the blank window.
         &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER"]
     } else {
-        &["WEBKIT_DMABUF_RENDERER_FORCE_SHM"]
+        &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_DISABLE_DMABUF_ATLAS"]
     }
 }
 
@@ -396,7 +405,11 @@ mod tests {
             ["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER"]
         );
         for version in [(2, 54), (2, 56), (3, 0)] {
-            assert_eq!(nvidia_renderer_switches(version, true), ["WEBKIT_DMABUF_RENDERER_FORCE_SHM"]);
+            // The second: pictures drawn as black boxes (#1089).
+            assert_eq!(
+                nvidia_renderer_switches(version, true),
+                ["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_DISABLE_DMABUF_ATLAS"]
+            );
         }
     }
 
