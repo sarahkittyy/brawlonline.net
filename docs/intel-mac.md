@@ -91,3 +91,16 @@ EmissaryRecomp sends `mac` from an Intel Mac until its `brawl_online.lock` names
 - The mobile workflows do not use `client.yml`, `client-mac-publish.yml` or the names above.
 - The fork has `client`, `client-mac-publish`, `mac-ping`, `server` and `website` disabled: the desktop pipeline runs
   upstream only.
+
+## Tried on an Intel Mac (2026-12-27)
+
+A 4-core i5-1038NG7, macOS 26.6, Xcode 26.4, everything signed ad hoc:
+
+- `build-dolphin-macos.sh … x86_64`: 32 minutes without ccache, other builds running beside it. The bundle passed the
+  script's checks; Dolphin stayed up when started.
+- `package.mjs --arch x64`: DMG and zip of about 80 MB each, and `latest-mac-x64.yml`. The packaged launcher started and
+  asked the site for that feed (404: none is published yet).
+- EmissaryRecomp's `release-macos.sh`: 40 minutes from nothing. The download is 77 MB; its program played Battlefield.
+
+Not tried: the workflows, Developer ID signing and notarization, an update from one Intel version to the next, the
+launcher installing its Dolphin or EmissaryRecomp, an online match, a Mac without AVX2, Rosetta, macOS older than 26.
