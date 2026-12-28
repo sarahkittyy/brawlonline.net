@@ -74,7 +74,7 @@ export type EmissaryJob = {
  * `installed`, `gameFiles`, `job`, `staged`, `running`; the renderer only shows it.
  */
 export type EmissaryStatus =
-  | "unavailable" // no release for this platform (an Intel Mac)
+  | "unavailable" // no release for this platform
   | "needsNewerCpu" // the release can't run on this processor (Linux without AVX2: emissary's host_cpu.rs)
   | "needsDisc" // no valid Brawl disc in Settings > Game
   | "notInstalled"

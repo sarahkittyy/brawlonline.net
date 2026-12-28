@@ -47,7 +47,7 @@ Development defaults (all overridable, see `.env.example`):
 
 ## Packaging
 
-`src-tauri/packaging/<platform>/` makes the installers: an NSIS installer on Windows, a signed and notarized DMG and zip on macOS (arm64), and an AppImage on Linux (x64 and arm64). electron-builder (`electron-builder.json`) packs the app's folder into them, so installed launchers find their updates in the same feed format (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`). CI (`.github/workflows/client.yml`) builds and publishes them on every push to main; a run started by hand on another branch is a dry run that publishes nothing.
+`src-tauri/packaging/<platform>/` makes the installers: an NSIS installer on Windows, a signed and notarized DMG and zip on macOS (arm64 and x64), and an AppImage on Linux (x64 and arm64). electron-builder (`electron-builder.json`) packs the app's folder into them, so installed launchers find their updates in the same feed format (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`). CI (`.github/workflows/client.yml`) builds and publishes them on every push to main; a run started by hand on another branch is a dry run that publishes nothing.
 
 ```sh
 npm run package:win:folder     # Windows: the unpacked app in release/build/tauri/win-unpacked

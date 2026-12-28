@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import mac_publish as mp
 
@@ -85,6 +86,55 @@ class WaitTest(unittest.TestCase):
         young.created, old.created = "2026-11-10T20:00:00Z", "2026-11-09T20:00:00Z"
         self.assertEqual(mp.keep_waiting([young, old, unknown], 24, now), [young])
         self.assertEqual(mp.keep_waiting([young], 0, now), [])
+
+
+class TargetsTest(unittest.TestCase):
+    """The Apple silicon and the Intel builds of a run, each published to its own feed."""
+
+    def run_main(self, builds, published, fails=()):
+        done, dropped, again = [], [], []
+
+        def publish(x, work, dry):
+            if x.target in fails:
+                raise subprocess.CalledProcessError(1, "pp-release")
+            done.append((x.target.feed, x.version))
+
+        with (mock.patch.object(mp, "pending_builds", return_value=(builds, "token")),
+              mock.patch.object(mp, "published_mac_version", side_effect=lambda t: published.get(t)),
+              mock.patch.object(mp, "submission_log_url", return_value="url"),
+              mock.patch.object(mp, "publish", side_effect=publish),
+              mock.patch.object(mp, "delete_run_artifacts", side_effect=lambda x, dry: dropped.append(x)),
+              mock.patch.object(mp, "dispatch_again", side_effect=lambda: again.append(1)),
+              mock.patch("sys.argv", ["mac_publish.py", "--again-hours", "24"])):
+            code = mp.main()
+        return code, done, dropped, len(again)
+
+    def x64(self, version, status):
+        x = b(version, status)
+        x.target = mp.X64
+        x.created = mp.time.strftime("%Y-%m-%dT%H:%M:%SZ", mp.time.gmtime())
+        return x
+
+    def test_each_is_published_to_its_own_feed(self):
+        code, done, dropped, _ = self.run_main([b("0.2.80", "Accepted"), self.x64("0.2.80", "Accepted")],
+                                               {mp.ARM64: "0.2.79"})
+        self.assertEqual((code, done), (0, [("latest-mac.yml", "0.2.80"), ("latest-mac-x64.yml", "0.2.80")]))
+        self.assertEqual(len(dropped), 2)
+
+    def test_apple_silicon_never_waits_for_intel(self):
+        code, done, _, again = self.run_main([b("0.2.80", "Accepted"), self.x64("0.2.80", "In Progress")],
+                                             {mp.ARM64: "0.2.79", mp.X64: "0.2.79"})
+        self.assertEqual((code, done, again), (0, [("latest-mac.yml", "0.2.80")], 1))
+
+    def test_a_newer_apple_silicon_build_does_not_drop_an_intel_one(self):
+        _, done, dropped, _ = self.run_main([self.x64("0.2.79", "Accepted")], {mp.ARM64: "0.2.80", mp.X64: "0.2.78"})
+        self.assertEqual(done, [("latest-mac-x64.yml", "0.2.79")])
+
+    def test_one_failing_leaves_the_other_and_its_own_artifacts(self):
+        for bad, feed in ((mp.ARM64, "latest-mac-x64.yml"), (mp.X64, "latest-mac.yml")):
+            code, done, dropped, _ = self.run_main([b("0.2.80", "Accepted"), self.x64("0.2.80", "Accepted")], {}, (bad,))
+            self.assertEqual((code, done), (1, [(feed, "0.2.80")]))
+            self.assertNotIn(bad, [x.target for x in dropped])
 
 
 class TokenTest(unittest.TestCase):

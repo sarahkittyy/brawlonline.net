@@ -447,7 +447,10 @@ impl AutoUpdater {
     /// The channel file's URL for this check (`Date.now()` in its `noCache`).
     pub fn channel_url(&self) -> Result<(String, Url), CodedError> {
         let base = rules::new_base_url(&self.config().feed_url).map_err(CodedError::type_error)?;
-        let file = format!("{}.yml", rules::channel_name(&self.0.env.platform, &self.0.env.arch));
+        let env = &self.0.env;
+        // An x64 launcher under Rosetta moves to the Apple silicon build.
+        let arch = if env.platform == "darwin" && env.arch == "x64" && mac::under_rosetta() { "arm64" } else { &env.arch };
+        let file = format!("{}.yml", rules::channel_name(&env.platform, arch));
         let url = rules::new_url_from_base(&file, &base, true, (self.0.env.now)()).map_err(CodedError::type_error)?;
         Ok((file, url))
     }

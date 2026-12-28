@@ -1,6 +1,6 @@
 //! The newest client build of each platform, read from the launcher's update feed: the folder
-//! `pp-release client` publishes electron-builder's `latest.yml` (Windows), `latest-mac.yml` and
-//! `latest-linux.yml` (x86_64) and `latest-linux-arm64.yml` to (`/var/www/brawlonline/updates/launcher`
+//! `pp-release client` publishes electron-builder's `latest.yml` (Windows), `latest-mac.yml`,
+//! `latest-mac-x64.yml` (Intel Macs), `latest-linux.yml` (x86_64) and `latest-linux-arm64.yml` to (`/var/www/brawlonline/updates/launcher`
 //! in production). A game older than its platform's newest build may not play online
 //! (`MM_UPDATE_FEED_DIR`): each platform goes live on its own (the macOS build waits for Apple, the
 //! arm64 Linux build is published when it is done), so each is held to its own feed.
@@ -30,9 +30,10 @@ use std::path::Path;
 use crate::engine::parse_version;
 
 /// The platforms a build reports (`platform` in `hello` and tickets) and their feed files.
-pub const FEEDS: [(&str, &str); 4] = [
+pub const FEEDS: [(&str, &str); 5] = [
     ("win", "latest.yml"),
     ("mac", "latest-mac.yml"),
+    ("mac-x64", "latest-mac-x64.yml"),
     ("linux", "latest-linux.yml"),
     ("linux-arm64", "latest-linux-arm64.yml"),
 ];
@@ -40,9 +41,10 @@ pub const FEEDS: [(&str, &str); 4] = [
 /// EmissaryRecomp's feeds, per platform (as [`FEEDS`]'s): `version:` is the Brawl Online release
 /// of the core in the newest published recomp build (not the recomp's own version). None is
 /// published yet; until a platform's is, its recomp is held to that platform's Dolphin feed.
-pub const EMISSARY_FEEDS: [(&str, &str); 4] = [
+pub const EMISSARY_FEEDS: [(&str, &str); 5] = [
     ("win", "latest-emissary.yml"),
     ("mac", "latest-emissary-mac.yml"),
+    ("mac-x64", "latest-emissary-mac-x64.yml"),
     ("linux", "latest-emissary-linux.yml"),
     ("linux-arm64", "latest-emissary-linux-arm64.yml"),
 ];
@@ -84,8 +86,12 @@ pub fn android_manifest_url(releases: &serde_json::Value) -> Option<String> {
 
 /// A recomp release's downloads per platform, as the launcher picks them (`assetPattern`). None
 /// for `linux-arm64`: its launcher would take the x86_64 download, which its core cannot be.
-const EMISSARY_ASSETS: [(&str, &str); 3] =
-    [("win", "-Windows.zip"), ("linux", "-Linux.tar.gz"), ("mac", "-macOS.tar.gz")];
+const EMISSARY_ASSETS: [(&str, &str); 4] = [
+    ("win", "-Windows.zip"),
+    ("linux", "-Linux.tar.gz"),
+    ("mac", "-macOS.tar.gz"),
+    ("mac-x64", "-macOS-x64.tar.gz"),
+];
 
 /// From GitHub's description of a release (`/releases/latest`): its `manifest.json`'s download
 /// address, and the platforms it has a download for. None without a manifest (EmissaryRecomp
@@ -338,6 +344,21 @@ mod tests {
         assert!(!only.is_empty());
         assert_eq!(only.required("dolphin", "", "0.2.6"), None);
         assert_eq!(only.to_string(), "emissary-win 0.2.7");
+    }
+
+    #[test]
+    fn intel_macs_are_held_to_their_own_feed_and_recomp_download() {
+        // The Intel build is published on its own: the Apple silicon one never makes it out of date.
+        let v = FeedVersions::from_pairs(&[("win", "0.2.80"), ("mac", "0.2.80"), ("mac-x64", "0.2.79")]);
+        assert_eq!(v.required("dolphin", "mac-x64", "0.2.79"), Some("0.2.79"));
+        assert_eq!(v.required("dolphin", "mac", "0.2.79"), Some("0.2.80"));
+        let release = |names: &[&str]| {
+            let mut assets = vec![serde_json::json!({ "name": "manifest.json", "browser_download_url": "https://github.com/m.json" })];
+            assets.extend(names.iter().map(|n| serde_json::json!({ "name": n })));
+            emissary_release_platforms(&serde_json::json!({ "assets": assets })).unwrap().1
+        };
+        assert_eq!(release(&["EmissaryRecomp-v0.7.41-macOS.tar.gz"]), ["mac"]);
+        assert_eq!(release(&["EmissaryRecomp-v0.7.41-macOS-x64.tar.gz"]), ["mac-x64"]);
     }
 
     #[test]

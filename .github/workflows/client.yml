@@ -11,7 +11,7 @@
 # run, windows_from_run, publishes from another ref), and on main the input dry_run makes one:
 #   gh workflow run client.yml --ref <branch> -f dry_run=true
 # The plugin job decides (output publish); in a dry run publish, publish-linux-arm64 and
-# start-mac-publish are skipped (none of sarahvps2's jobs runs), the artifacts are named
+# start-mac(-x64)-publish are skipped (none of sarahvps2's jobs runs), the artifacts are named
 # <name>-dry-run and kept 7 days (client-mac-publish.yml and the publish job look for the plain
 # names only, so nothing of a dry run can be published later), each job's concurrency group is
 # <group>-dry-run (a dry run never replaces a waiting job of a release), and the big caches (ccache,
@@ -53,6 +53,11 @@
 #     which waits for arm64 Linux), and that publishes it once Apple accepts it, however long that
 #     takes, and never an older version over a newer one. Linux and Windows never wait for it,
 #     and a failed or skipped macOS build never holds them back.
+#
+#   - Intel Macs: GitHub-hosted macos-26-intel (macos-x64 job, the macos job's steps for x86_64; free
+#     on this public repository), ccache in the Actions cache. Its own feed (latest-mac-x64.yml) and
+#     artifacts (launcher-mac-x64, mac-notary-x64), published by client-mac-publish.yml on its own:
+#     Apple silicon never waits for it. docs/intel-mac.md.
 #
 # Concurrency is per job (group client-<job>, never cancelled while running): a newer push's
 # Linux and Windows builds start as soon as the previous ones finish, even while that run's macOS
@@ -963,7 +968,7 @@ jobs:
   macos:
     # Apple silicon (the mac-runner job picks Sarah's Mac or Namespace's
     # namespace-profile-brawlonline-mac): a native build (Xcode's clang, Qt from aqtinstall,
-    # macdeployqt, codesign). Apple silicon only for now. Qt, the build tree and ccache stay in
+    # macdeployqt, codesign). Intel Macs: macos-x64 below, which has the same steps. Qt, the build tree and ccache stay in
     # $CI_CACHE: the Namespace profile's cache volume, or the Mac's runner folder (its .env sets
     # CI_CACHE). DISABLE_MACOS="true" turns it off. A failed or skipped macOS build never holds
     # back the Linux and Windows release.
@@ -989,7 +994,13 @@ jobs:
       DRY: ${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       NODE_OPTIONS: --max-old-space-size=4096
       USE_HARD_LINKS: "false"
-    steps:
+      # What the steps, shared with macos-x64, build: package.sh's and build-dolphin-macos.sh's
+      # architecture, the feed file, and what the artifacts' names end in.
+      ARCH: arm64
+      DOLPHIN_ARCH: arm64
+      FEED: latest-mac.yml
+      SUFFIX: ""
+    steps: &mac-steps
       - uses: actions/checkout@v6
         with:
           path: client
@@ -1043,6 +1054,8 @@ jobs:
           fi
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
+          # Only an Intel build on an Apple silicon runner needs it.
+          [ "$ARCH" != x64 ] || rustup target add x86_64-apple-darwin
           rustc -V
           echo "CARGO_TARGET_DIR=${CI_CACHE:-$HOME/ci-cache}/tauri-target" >> "$GITHUB_ENV"
       - name: Signing keychain
@@ -1082,8 +1095,21 @@ jobs:
             echo "APPLE_API_KEY_ID=$API_KEY_ID"
             echo "APPLE_API_ISSUER=$API_ISSUER"
           } >>"$GITHUB_ENV"
+      # A GitHub-hosted runner (Intel) starts empty; the other Macs keep ccache in $CI_CACHE.
+      - uses: actions/cache/restore@v5
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ~/ci-cache/ccache
+          key: mac-${{ env.ARCH }}-ccache-${{ github.run_id }}
+          restore-keys: mac-${{ env.ARCH }}-ccache-
       - name: Dolphin
-        run: client/.github/scripts/build-dolphin-macos.sh "$VERSION" "$GITHUB_WORKSPACE/client/launcher/release/dolphin" arm64
+        run: client/.github/scripts/build-dolphin-macos.sh "$VERSION" "$GITHUB_WORKSPACE/client/launcher/release/dolphin" "$DOLPHIN_ARCH"
+      # Saved right after the build, also when a later step fails (not by a dry run).
+      - uses: actions/cache/save@v5
+        if: ${{ runner.environment == 'github-hosted' && !cancelled() && !env.DRY }}
+        with:
+          path: ~/ci-cache/ccache
+          key: mac-${{ env.ARCH }}-ccache-${{ github.run_id }}
       - name: Package (Tauri app, DMG, zip) and submit the DMG to Apple
         env:
           # Don't wait for Apple: client-mac-publish.yml publishes the build once it is accepted
@@ -1091,17 +1117,17 @@ jobs:
           MAC_NOTARY_SUBMIT: ${{ runner.temp }}/notary/notary.json
         run: |
           # The page, its bridge and the program, the signed app, the DMG, the updater zip and
-          # latest-mac.yml (packaging/mac/package.sh, README.md there).
-          bash client/launcher/src-tauri/packaging/mac/package.sh "$RUNNER_TEMP/out-mac" arm64
+          # the feed file (packaging/mac/package.sh, README.md there).
+          bash client/launcher/src-tauri/packaging/mac/package.sh "$RUNNER_TEMP/out-mac" "$ARCH"
       - name: Check the package
         working-directory: ${{ runner.temp }}/out-mac
         run: |
           ls -l
-          dmg="Brawl-Online-$VERSION-arm64.dmg"
+          dmg="Brawl-Online-$VERSION-$ARCH.dmg"
           zips=(*.zip)
-          [ -f "$dmg" ] && [ -f latest-mac.yml ] && [ -f "${zips[0]}" ] ||
-            { echo "::error::expected $dmg, the update zip and latest-mac.yml"; exit 1; }
-          grep -qx "version: $VERSION" latest-mac.yml || { echo "::error::latest-mac.yml does not name $VERSION"; exit 1; }
+          [ -f "$dmg" ] && [ -f "$FEED" ] && [ -f "${zips[0]}" ] ||
+            { echo "::error::expected $dmg, the update zip and $FEED"; exit 1; }
+          grep -qx "version: $VERSION" "$FEED" || { echo "::error::$FEED does not name $VERSION"; exit 1; }
           notary="$(node -p 'const n = require(process.argv[1]); `${n.version} ${n.file}`' "$RUNNER_TEMP/notary/notary.json")"
           [ "$notary" = "$VERSION $dmg" ] ||
             { echo "::error::notary.json is not this DMG's submission: $(cat "$RUNNER_TEMP/notary/notary.json")"; exit 1; }
@@ -1111,10 +1137,17 @@ jobs:
           codesign --verify --deep --strict "$x/Brawl Online.app"
           grep -q '^Authority=Developer ID Application:' <<<"$(codesign -dvv "$x/Brawl Online.app" 2>&1)" ||
             { echo "::error::the app is not Developer ID signed"; exit 1; }
+          # Both programs are this architecture's (Dolphin's Qt frameworks hold both).
+          for f in "$x/Brawl Online.app/Contents/MacOS/"* "$x/Brawl Online.app/Contents/Resources/dolphin/Dolphin.app/Contents/MacOS/"*; do
+            case "$(file -b "$f")" in
+              Mach-O*"$DOLPHIN_ARCH"*) ;;
+              Mach-O*) echo "::error::${f#"$x/"} is not $DOLPHIN_ARCH: $(file -b "$f")"; exit 1 ;;
+            esac
+          done
           "$GITHUB_WORKSPACE/client/.github/scripts/check-package.sh" "$x" "Brawl Online.app/Contents/Info.plist"
           rm -rf "$x"
           # Only what is published (package.sh leaves nothing else here today; kept as a guard).
-          find . -mindepth 1 -maxdepth 1 ! -name latest-mac.yml ! -name '*.dmg' ! -name '*.zip' ! -name '*.blockmap' -exec rm -rf {} +
+          find . -mindepth 1 -maxdepth 1 ! -name "$FEED" ! -name '*.dmg' ! -name '*.zip' ! -name '*.blockmap' -exec rm -rf {} +
           ls -l
       - name: Remove the signing keychain
         if: always()
@@ -1125,14 +1158,14 @@ jobs:
       # published or dropped). launcher-mac is exactly what pp-release publishes.
       - uses: actions/upload-artifact@v7
         with:
-          name: launcher-mac${{ env.DRY }}
+          name: launcher-mac${{ env.SUFFIX }}${{ env.DRY }}
           path: ${{ runner.temp }}/out-mac/
           retention-days: ${{ env.DRY && 7 || 90 }}
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
-          name: mac-notary${{ env.DRY }}
+          name: mac-notary${{ env.SUFFIX }}${{ env.DRY }}
           path: ${{ runner.temp }}/notary/notary.json
           retention-days: ${{ env.DRY && 7 || 90 }}
           if-no-files-found: error
@@ -1143,6 +1176,31 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/out-mac" "$RUNNER_TEMP/check-mac" client/launcher/release/build client/launcher/release/dolphin
 
+  macos-x64:
+    # The launcher for Intel Macs (docs/intel-mac.md): the macos job's steps for x86_64, on GitHub's
+    # Intel runner (free on this public repository; the optional repository variable
+    # CLIENT_MAC_X64_RUNNER, a JSON list of labels, overrides it; an Apple silicon runner
+    # cross-compiles). Its own pipeline, as arm64 Linux has: Intel launchers read their own feed
+    # (latest-mac-x64.yml), and it never holds back another platform. DISABLE_MACOS_X64="true" turns
+    # it off, and so does DISABLE_MACOS (client-mac-publish.yml, which publishes both, is off then).
+    if: ${{ vars.DISABLE_MACOS != 'true' && vars.DISABLE_MACOS_X64 != 'true' && !inputs.windows_from_run }}
+    needs: plugin
+    concurrency:
+      group: client-macos-x64${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
+      cancel-in-progress: false
+    runs-on: ${{ fromJSON(vars.CLIENT_MAC_X64_RUNNER || '["macos-26-intel"]') }}
+    timeout-minutes: 240
+    env:
+      VERSION: ${{ needs.plugin.outputs.version }}
+      DRY: ${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
+      NODE_OPTIONS: --max-old-space-size=4096
+      USE_HARD_LINKS: "false"
+      ARCH: x64
+      DOLPHIN_ARCH: x86_64
+      FEED: latest-mac-x64.yml
+      SUFFIX: -x64
+    steps: *mac-steps
+
   start-mac-publish:
     # Starts client-mac-publish.yml as soon as the macOS build is uploaded. Its workflow_run
     # trigger fires only when this whole run has finished, and linux-arm64 takes longer than the
@@ -1150,6 +1208,20 @@ jobs:
     # start workflow_dispatch runs. A GitHub-hosted runner: the Mac runner keeps read-only rights.
     # Not in a dry run.
     needs: [plugin, macos]
+    if: ${{ needs.plugin.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start client-mac-publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run client-mac-publish.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+
+  start-mac-x64-publish:
+    # The same for the Intel build, which takes longer.
+    needs: [plugin, macos-x64]
     if: ${{ needs.plugin.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

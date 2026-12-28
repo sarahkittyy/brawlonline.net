@@ -105,16 +105,18 @@ fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 }
 
 /// The release archive for `platform` (Node's name), as a test of its name; `None`: none. `arch` is
-/// the machine's (an x64 launcher on Apple silicon runs under Rosetta): the macOS build is for Apple
-/// silicon only, so an Intel Mac has none.
+/// the machine's (an x64 launcher on Apple silicon runs under Rosetta): Intel Macs have a download
+/// of their own, whose name doesn't end in -macOS.tar.gz (the Apple silicon one's).
 pub fn asset_pattern(platform: &str, arch: &str) -> Option<&'static Regex> {
     static WIN: OnceLock<Regex> = OnceLock::new();
     static LINUX: OnceLock<Regex> = OnceLock::new();
     static MAC: OnceLock<Regex> = OnceLock::new();
+    static MAC_X64: OnceLock<Regex> = OnceLock::new();
     match platform {
         "win32" => Some(re(&WIN, r"(?i)-Windows\.zip$")),
         "linux" => Some(re(&LINUX, r"(?i)-Linux\.tar\.gz$")),
         "darwin" if arch == "arm64" => Some(re(&MAC, r"(?i)-macOS\.tar\.gz$")),
+        "darwin" if arch == "x64" => Some(re(&MAC_X64, r"(?i)-macOS-x64\.tar\.gz$")),
         _ => None,
     }
 }

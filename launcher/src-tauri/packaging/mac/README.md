@@ -7,7 +7,9 @@
 ## What it makes
 
 `<out>/mac-arm64/Brawl Online.app`, then in `<out>`: `Brawl-Online-<v>-arm64.dmg`,
-`Brawl-Online-<v>-arm64-mac.zip`, their `.blockmap`s and `latest-mac.yml`.
+`Brawl-Online-<v>-arm64-mac.zip`, their `.blockmap`s and `latest-mac.yml`. For Intel Macs
+(`--arch x64`): `<out>/mac/Brawl Online.app`, the same names with `x64`, and `latest-mac-x64.yml`,
+the feed an Intel launcher reads.
 
 The app bundle:
 
@@ -45,7 +47,7 @@ and stapled, then the DMG notarized; with `MAC_NOTARY_SUBMIT=<file>` the DMG is 
 
 ## Building
 
-On a Mac (arm64 for the arm64 package) with Xcode's command line tools (`codesign`, `ditto`,
+On a Mac (arm64 for the arm64 package; the x64 one builds on either) with Xcode's command line tools (`codesign`, `ditto`,
 `xcrun notarytool`), Rust from rustup, Node and `npm ci` in `launcher/`, the rank badges
 (`tools/rank-badges/fetch_badges.sh`) and the plugin (`npm run stage:plugin`) as for every launcher
 build, and the Dolphin bundle in `launcher/release/dolphin` (build-dolphin-macos.sh, signed with the

@@ -192,10 +192,16 @@ mod parse_release {
     }
 
     #[test]
-    fn takes_the_macos_archive_on_apple_silicon_only() {
+    fn takes_the_macos_archive_of_this_macs_architecture() {
         let zip = b"zip";
+        let mut r = github_release("v0.7.41", zip, true, false, None);
+        // The Intel download first: neither name may match the other's pattern.
+        r["assets"].as_array_mut().unwrap().insert(0, json!({ "name": "BrawlRecompiled-v0.7.41-macOS-x64.tar.gz", "size": 12, "browser_download_url": format!("{DL}v0.7.41/x.tar.gz") }));
+        assert_eq!(parse_release(&r, "darwin", "arm64").unwrap().asset_name, "BrawlRecompiled-v0.7.41-macOS.tar.gz");
+        assert_eq!(parse_release(&r, "darwin", "x64").unwrap().asset_name, "BrawlRecompiled-v0.7.41-macOS-x64.tar.gz");
+        // A release from before the Intel download.
         assert_eq!(parse_release(&github_release("v0.6.0", zip, true, false, None), "darwin", "arm64").unwrap().asset_name, "BrawlRecompiled-v0.6.0-macOS.tar.gz");
-        assert!(err_of(parse_release(&github_release("v0.6.0", zip, true, false, None), "darwin", "x64")).contains("no release for this computer"));
+        assert!(err_of(parse_release(&github_release("v0.6.0", zip, true, false, None), "darwin", "x64")).contains("no download for this computer"));
     }
 
     #[test]
@@ -1448,9 +1454,9 @@ mod emissary_recomp {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn is_unavailable_on_an_intel_mac() {
+    async fn is_unavailable_on_a_platform_without_releases() {
         let e = env();
-        let em = EmissaryRecomp::new(base_options(&e, "darwin"));
+        let em = EmissaryRecomp::new(base_options(&e, "freebsd"));
         let s = em.state(true).await;
         assert_eq!(s.status, EmissaryStatus::Unavailable);
         assert!(!s.supported);
@@ -1470,6 +1476,20 @@ mod emissary_recomp {
         assert_eq!(fallback_of(em.prepare_for_play(None, false).await.unwrap()), EmissaryFallback::Status { status: EmissaryStatus::NeedsNewerCpu });
         assert_eq!(em.prepare_for_playback(false).await.unwrap(), why("this computer's processor lacks FMA, AVX, AVX2"));
         assert!(err_of(em.install().await).contains("processor (it lacks FMA, AVX, AVX2)"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn needs_a_newer_processor_on_an_intel_mac_without_avx2() {
+        let e = env();
+        let mut o = base_options(&e, "darwin");
+        o.arch = Some("x64".into());
+        o.missing_cpu = vec!["FMA".into(), "AVX2".into()];
+        let em = EmissaryRecomp::new(o);
+        let s = em.state(true).await;
+        assert_eq!(s.status, EmissaryStatus::NeedsNewerCpu);
+        assert!(!s.supported);
+        assert_eq!(fallback_of(em.prepare_for_play(None, false).await.unwrap()), EmissaryFallback::Status { status: EmissaryStatus::NeedsNewerCpu });
+        assert!(err_of(em.install().await).contains("processor (it lacks FMA, AVX2)"));
     }
 }
 

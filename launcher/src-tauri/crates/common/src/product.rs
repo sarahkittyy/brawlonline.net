@@ -95,11 +95,15 @@ pub const MAC_SELF_UPDATE: bool = true;
 /// The website's macOS download, offered for updates while MAC_SELF_UPDATE is false.
 pub const MAC_DOWNLOAD_URL: &str = "https://brawlonline.net/downloads/BrawlOnline.dmg";
 
+/// The same for Intel Macs.
+pub const MAC_X64_DOWNLOAD_URL: &str = "https://brawlonline.net/downloads/BrawlOnline-x64.dmg";
+
 /// The website's download of the newest launcher for a platform and CPU (process.platform,
 /// process.arch), which the release workflow keeps current (client.yml's DOWNLOADS): the update
-/// bar's "Download manually". Linux has an x86_64 and an arm64 AppImage.
+/// bar's "Download manually". Linux and macOS have an x86_64 and an arm64 build.
 pub fn launcher_download_url(platform: &str, arch: &str) -> String {
     match platform {
+        "darwin" if arch == "x64" => MAC_X64_DOWNLOAD_URL.to_owned(),
         "darwin" => MAC_DOWNLOAD_URL.to_owned(),
         "linux" => {
             if arch == "arm64" {
@@ -187,7 +191,8 @@ mod tests {
             assert!(downloads.contains(&name), "{name} in {downloads:?}");
         }
         assert_ne!(launcher_download_url("linux", "arm64"), launcher_download_url("linux", "x64"));
-        assert_eq!(launcher_download_url("darwin", "x64"), "https://brawlonline.net/downloads/BrawlOnline.dmg");
+        assert_eq!(launcher_download_url("darwin", "arm64"), "https://brawlonline.net/downloads/BrawlOnline.dmg");
+        assert_eq!(launcher_download_url("darwin", "x64"), "https://brawlonline.net/downloads/BrawlOnline-x64.dmg");
     }
 
     #[test]

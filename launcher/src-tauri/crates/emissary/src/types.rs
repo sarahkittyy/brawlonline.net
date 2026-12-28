@@ -116,7 +116,7 @@ pub struct EmissaryJob {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum EmissaryStatus {
-    /// no release for this platform (an Intel Mac)
+    /// no release for this platform
     Unavailable,
     /// the release can't run on this processor (Linux without AVX2: host_cpu.rs)
     NeedsNewerCpu,

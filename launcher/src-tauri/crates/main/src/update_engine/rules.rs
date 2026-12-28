@@ -88,6 +88,8 @@ pub fn channel_name(platform: &str, arch: &str) -> String {
                 format!("-linux-{arch}")
             }
         }
+        // Intel Macs have a build and a feed of their own (docs/intel-mac.md).
+        "darwin" if arch == "x64" => "-mac-x64".to_string(),
         "darwin" => "-mac".to_string(),
         _ => String::new(),
     };

@@ -76,15 +76,18 @@ export const MAC_SELF_UPDATE = true;
 /** The website's macOS download, offered for updates while MAC_SELF_UPDATE is false. */
 export const MAC_DOWNLOAD_URL = `https://${BASE_DOMAIN}/downloads/BrawlOnline.dmg`;
 
+/** The same for Intel Macs. */
+export const MAC_X64_DOWNLOAD_URL = `https://${BASE_DOMAIN}/downloads/BrawlOnline-x64.dmg`;
+
 /**
  * The website's download of the newest launcher for a platform and CPU (process.platform,
  * process.arch), which the release workflow keeps current (client.yml's DOWNLOADS): the update
- * bar's "Download manually". Linux has an x86_64 and an arm64 AppImage.
+ * bar's "Download manually". Linux and macOS have an x86_64 and an arm64 build.
  */
 export function launcherDownloadUrl(platform: string, arch: string = "x64"): string {
   switch (platform) {
     case "darwin":
-      return MAC_DOWNLOAD_URL;
+      return arch === "arm64" ? MAC_DOWNLOAD_URL : MAC_X64_DOWNLOAD_URL;
     case "linux":
       return arch === "arm64"
         ? `https://${BASE_DOMAIN}/downloads/BrawlOnline-arm64.AppImage`

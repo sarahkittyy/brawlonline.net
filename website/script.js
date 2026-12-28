@@ -6,10 +6,17 @@
 const DOWNLOADS = {
   windows: "/downloads/BrawlOnline-Setup.exe",
   macos: "/downloads/BrawlOnline.dmg",
+  "macos-x64": "/downloads/BrawlOnline-x64.dmg",
   linux: "/downloads/BrawlOnline.AppImage",
   "linux-arm64": "/downloads/BrawlOnline-arm64.AppImage",
 };
-const OS_NAMES = { windows: "Windows", macos: "macOS", linux: "Linux", "linux-arm64": "Linux (ARM64)" };
+const OS_NAMES = {
+  windows: "Windows",
+  macos: "macOS",
+  "macos-x64": "macOS (Intel)",
+  linux: "Linux",
+  "linux-arm64": "Linux (ARM64)",
+};
 // The launcher's update feed (electron-builder's latest*.yml). The button links the installer it names, so the
 // version and size under the button are always those of the file it downloads. `stable` keeps the
 // /downloads/ link (the same file, hard-linked by pp-release): an AppImage is run from where it is
@@ -19,16 +26,18 @@ const FEED_DIR = "/updates/launcher/";
 const FEEDS = {
   windows: { feed: "latest.yml", file: /\.exe$/ },
   macos: { feed: "latest-mac.yml", file: /\.dmg$/, note: "Apple Silicon" },
+  "macos-x64": { feed: "latest-mac-x64.yml", file: /\.dmg$/, note: "Intel" },
   linux: { feed: "latest-linux.yml", file: /\.AppImage$/, stable: true },
   "linux-arm64": { feed: "latest-linux-arm64.yml", file: /\.AppImage$/, stable: true },
 };
 // ----------------------------------------------------------------------------
 
 /**
- * "windows" | "macos" | "linux" | "linux-arm64" | "mobile" | "unknown".
+ * "windows" | "macos" | "macos-x64" | "linux" | "linux-arm64" | "mobile" | "unknown".
  * Pure, so it can be tested with any inputs: detectOS({ ua, platform, touchPoints, uaData, arch }).
  * arch is Chromium's userAgentData architecture ("arm", "x86"), which it gives only when asked
- * (getHighEntropyValues): its user agent and navigator.platform say x86_64 on every Linux.
+ * (getHighEntropyValues): its user agent and navigator.platform say x86_64 on every Linux and Intel
+ * on every Mac. Safari and Firefox never tell an Intel Mac: it gets "macos", and the list has its link.
  * Firefox names the CPU in both ("Linux aarch64").
  */
 function detectOS(env) {
@@ -42,7 +51,8 @@ function detectOS(env) {
   if (/^win/.test(p) || /Windows NT/.test(ua)) return "windows";
   if (/mac/.test(p) || /Mac OS X|Macintosh/.test(ua)) {
     // iPadOS asks for the desktop site with a Mac user agent; only a touch screen tells it apart.
-    return env.touchPoints > 1 ? "mobile" : "macos";
+    if (env.touchPoints > 1) return "mobile";
+    return env.arch === "x86" ? "macos-x64" : "macos";
   }
   if (/linux/.test(p) || /Linux/.test(ua)) {
     // Includes the Steam Deck (x86_64).
@@ -59,12 +69,12 @@ async function currentOS() {
     touchPoints: navigator.maxTouchPoints || 0,
     uaData: navigator.userAgentData || null,
   };
-  // On Linux, Chromium tells an arm64 machine apart only when asked.
-  if (detectOS(env) === "linux" && env.uaData && env.uaData.getHighEntropyValues) {
+  // Chromium tells an arm64 Linux machine or an Intel Mac apart only when asked.
+  if (["linux", "macos"].includes(detectOS(env)) && env.uaData && env.uaData.getHighEntropyValues) {
     try {
       env.arch = (await env.uaData.getHighEntropyValues(["architecture"])).architecture;
     } catch (e) {
-      // Not given: x86_64.
+      // Not given: x86_64 Linux, Apple silicon Mac.
     }
   }
   return detectOS(env);

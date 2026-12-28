@@ -4,7 +4,8 @@
 //! writes "This build needs a processor that supports AVX2..." to its stderr, which the launcher
 //! doesn't keep, and exits 1 before it opens a window or a log (the recomp's host_cpu_baseline.cpp).
 //! Windows releases also have an engine for x86-64-v2 processors (engine_usa_v2.dll, missingEngine)
-//! and show that message in a box of their own, so only Linux is checked here, from the kernel's
+//! and show that message in a box of their own, so they aren't checked here. The Intel Mac release
+//! needs x86-64-v3 as Linux's does, and is asked of the processor itself. Linux is checked from the kernel's
 //! /proc/cpuinfo flags: the same CPUID bits as the recomp's host_isa_features.h, under the
 //! kernel's names. The kernel drops "avx" when it doesn't enable AVX state, which is the recomp's
 //! XCR0 check; OSXSAVE is never listed, so it isn't asked.
@@ -46,9 +47,35 @@ pub fn missing_cpu_features(cpuinfo: &str) -> Vec<String> {
     V3_FEATURES.iter().filter(|(_, flag)| !flags.contains(flag)).map(|(name, _)| name.to_string()).collect()
 }
 
-/// This computer's missing features (missingCpuFeatures): checked on x64 Linux only, else none.
+/// The features of [`V3_FEATURES`] this Intel Mac's processor lacks.
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+fn mac_missing_cpu_features() -> Vec<String> {
+    let has = [
+        ("SSE3", is_x86_feature_detected!("sse3")),
+        ("SSSE3", is_x86_feature_detected!("ssse3")),
+        ("CMPXCHG16B", is_x86_feature_detected!("cmpxchg16b")),
+        ("SSE4.1", is_x86_feature_detected!("sse4.1")),
+        ("SSE4.2", is_x86_feature_detected!("sse4.2")),
+        ("POPCNT", is_x86_feature_detected!("popcnt")),
+        ("FMA", is_x86_feature_detected!("fma")),
+        ("MOVBE", is_x86_feature_detected!("movbe")),
+        ("AVX", is_x86_feature_detected!("avx")),
+        ("F16C", is_x86_feature_detected!("f16c")),
+        ("BMI1", is_x86_feature_detected!("bmi1")),
+        ("AVX2", is_x86_feature_detected!("avx2")),
+        ("BMI2", is_x86_feature_detected!("bmi2")),
+        ("LZCNT", is_x86_feature_detected!("lzcnt")),
+    ];
+    has.iter().filter(|(_, has)| !has).map(|(name, _)| name.to_string()).collect()
+}
+
+/// This computer's missing features (missingCpuFeatures): checked on x64 Linux and Intel Macs only, else none.
 /// `platform` and `arch` are Node's names (`process.platform`, `process.arch`).
 pub fn host_missing_cpu_features(platform: &str, arch: &str) -> Vec<String> {
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    if platform == "darwin" && arch == "x64" {
+        return mac_missing_cpu_features();
+    }
     if platform != "linux" || arch != "x64" {
         return Vec::new();
     }
@@ -97,8 +124,20 @@ flags\t\t: fpu
     }
 
     #[test]
-    fn is_only_checked_on_x64_linux() {
+    fn is_only_checked_on_x64_linux_and_intel_macs() {
         assert!(host_missing_cpu_features("win32", "x64").is_empty());
         assert!(host_missing_cpu_features("darwin", "arm64").is_empty());
+    }
+
+    /// macOS's own answer for each feature it has a name for.
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    #[test]
+    fn an_intel_macs_answer_is_macoss_own() {
+        let missing = host_missing_cpu_features("darwin", "x64");
+        for (name, key) in [("AVX", "avx1_0"), ("AVX2", "avx2_0"), ("FMA", "fma"), ("BMI1", "bmi1"), ("BMI2", "bmi2"), ("F16C", "f16c")] {
+            let out = std::process::Command::new("/usr/sbin/sysctl").args(["-n", &format!("hw.optional.{key}")]).output().unwrap();
+            let has = String::from_utf8_lossy(&out.stdout).trim() == "1";
+            assert_eq!(missing.iter().any(|m| m == name), !has, "{name}");
+        }
     }
 }

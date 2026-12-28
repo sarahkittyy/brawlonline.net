@@ -3,7 +3,8 @@
 an older version over a newer one.
 
 The client workflow's macos job builds and signs the launcher, submits its DMG to Apple without
-waiting (package-launcher-macos.sh, MAC_NOTARY_SUBMIT) and uploads two artifacts:
+waiting (package-launcher-macos.sh, MAC_NOTARY_SUBMIT) and uploads two artifacts (macos-x64, the Intel
+build, the same two named *-x64, with its own feed latest-mac-x64.yml; TARGETS):
 
     launcher-mac   the DMG, the update zip, latest-mac.yml, blockmaps (what pp-release publishes)
     mac-notary     notary.json: {"id": <Apple submission ID>, "version": "0.1.N", "file": <DMG>}
@@ -19,6 +20,7 @@ looks at every pending mac-notary artifact and asks Apple about its submission:
     - Not newer than what is published (or older than what this run publishes): dropped, so an old
       build that Apple answers late can never replace a newer one.
 
+Each architecture is decided on its own, so neither waits for the other or is held back by its failure.
 Dropped builds have both artifacts deleted. Runs are serialized (the workflow's concurrency group),
 so the version check and the publish can't interleave with another run.
 
@@ -58,10 +60,22 @@ from pathlib import Path
 GITHUB_API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 SITE = os.environ.get("SITE_URL", "https://brawlonline.net")
 NOTARY_API = "https://appstoreconnect.apple.com/notary/v2"
-MARKER = "mac-notary"
-PAYLOAD = "launcher-mac"
 PP_RELEASE = ["sudo", "-n", "/usr/local/sbin/pp-release", "client"]
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+
+
+@dataclass(frozen=True)
+class Target:
+    """One architecture's macOS build: its artifacts and its feed."""
+    name: str
+    marker: str
+    payload: str
+    feed: str
+
+
+ARM64 = Target("macOS", "mac-notary", "launcher-mac", "latest-mac.yml")
+X64 = Target("macOS (Intel)", "mac-notary-x64", "launcher-mac-x64", "latest-mac-x64.yml")
+TARGETS = (ARM64, X64)
 
 
 def log(msg: str) -> None:
@@ -84,6 +98,7 @@ class Build:
     run_id: int
     marker_id: int
     created: str | None = None   # the mac-notary artifact's created_at (ISO 8601)
+    target: Target = ARM64
 
 
 @dataclass
@@ -95,7 +110,7 @@ class Plan:
 
 
 def plan(builds: list[Build], published: str | None) -> Plan:
-    """What to do with the pending builds, given the version latest-mac.yml names (None: none)."""
+    """What to do with one target's pending builds, given the version its feed names (None: none)."""
     pub = version_key(published)
     drop: list[tuple[Build, str]] = []
     rejected: list[Build] = []
@@ -181,7 +196,7 @@ def download(artifact: dict) -> bytes:
 
 
 def delete_run_artifacts(b: Build, dry: bool) -> None:
-    for name in (MARKER, PAYLOAD):
+    for name in (b.target.marker, b.target.payload):
         a = run_artifact(b.run_id, name)
         if a is None:
             continue
@@ -251,8 +266,8 @@ def submission_log_url(sub: str, token: str) -> str:
 # --------------------------------------------------------------------------- the site
 
 
-def published_mac_version() -> str | None:
-    url = f"{SITE}/updates/launcher/latest-mac.yml?nocache={int(time.time())}"
+def published_mac_version(target: Target) -> str | None:
+    url = f"{SITE}/updates/launcher/{target.feed}?nocache={int(time.time())}"
     # The site refuses Python's default user agent (403).
     req = urllib.request.Request(url, headers={"User-Agent": "brawlonline-ci/mac-publish"})
     try:
@@ -269,41 +284,42 @@ def published_mac_version() -> str | None:
 # --------------------------------------------------------------------------- main
 
 
-def read_marker(a: dict) -> dict | None:
+def read_marker(a: dict, target: Target) -> dict | None:
     try:
         with zipfile.ZipFile(io.BytesIO(download(a))) as z:
             return json.loads(z.read("notary.json"))
     except (KeyError, ValueError, zipfile.BadZipFile, urllib.error.URLError) as e:
-        log(f"  {MARKER} {a['id']} (run {a['workflow_run']['id']}): unreadable ({e})")
+        log(f"  {target.marker} {a['id']} (run {a['workflow_run']['id']}): unreadable ({e})")
         return None
 
 
 def publish(b: Build, work: Path, dry: bool) -> None:
-    payload = run_artifact(b.run_id, PAYLOAD)
+    feed_name = b.target.feed
+    payload = run_artifact(b.run_id, b.target.payload)
     if payload is None:
-        raise RuntimeError(f"run {b.run_id} has no {PAYLOAD} artifact")
-    dest = work / f"client-mac-{b.version}"
+        raise RuntimeError(f"run {b.run_id} has no {b.target.payload} artifact")
+    dest = work / f"{b.target.payload}-{b.version}"
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
     with zipfile.ZipFile(io.BytesIO(download(payload))) as z:
         z.extractall(dest)
-    feed = (dest / "latest-mac.yml").read_text(errors="replace")
+    feed = (dest / feed_name).read_text(errors="replace")
     named = re.search(r"^version:\s*['\"]?([^'\"\s]+)", feed, re.M)
     if not named or named.group(1) != b.version:
-        raise RuntimeError(f"latest-mac.yml in run {b.run_id} names {named and named.group(1)}, not {b.version}")
+        raise RuntimeError(f"{feed_name} in run {b.run_id} names {named and named.group(1)}, not {b.version}")
     log(f"  files: {', '.join(sorted(p.name for p in dest.iterdir()))}")
     if dry:
         log(f"  (dry run) would run: {' '.join(PP_RELEASE)} {dest}")
         return
     subprocess.run([*PP_RELEASE, str(dest)], check=True)
     for attempt in range(10):
-        got = published_mac_version()
+        got = published_mac_version(b.target)
         if got == b.version:
-            log(f"  latest-mac.yml names {got}")
+            log(f"  {feed_name} names {got}")
             break
         time.sleep(3)
     else:
-        raise RuntimeError(f"after publishing, latest-mac.yml names {got}, not {b.version}")
+        raise RuntimeError(f"after publishing, {feed_name} names {got}, not {b.version}")
     shutil.rmtree(dest, ignore_errors=True)
 
 
@@ -312,20 +328,21 @@ ANSWERED = ("Accepted", "Rejected", "Invalid")
 
 def pending_builds(quiet: bool = False) -> tuple[list[Build], str | None]:
     """Every pending build with Apple's status now, and the notary token used (None: no builds)."""
-    markers = list_artifacts(MARKER)
+    markers = [(target, a) for target in TARGETS for a in list_artifacts(target.marker)]
     if not markers:
         return [], None
     token = notary_token()
     builds: list[Build] = []
-    for a in markers:
-        info = read_marker(a)
+    for target, a in markers:
+        info = read_marker(a, target)
         if not info:
             continue
         status = submission_status(info["id"], token)
         builds.append(Build(version=str(info.get("version")), submission=info["id"], status=status,
-                            run_id=a["workflow_run"]["id"], marker_id=a["id"], created=a.get("created_at")))
+                            run_id=a["workflow_run"]["id"], marker_id=a["id"], created=a.get("created_at"),
+                            target=target))
         if not quiet:
-            log(f"{info.get('version')}: run {a['workflow_run']['id']}, submission {info['id']}: {status}")
+            log(f"{target.name} {info.get('version')}: run {a['workflow_run']['id']}, submission {info['id']}: {status}")
     return builds, token
 
 
@@ -338,7 +355,7 @@ def wait_for_apple(minutes: float) -> int:
     """Asks Apple every minute until it has answered a pending build (or none are left), at most
     `minutes`. Changes nothing and always succeeds: the publish job runs after it either way."""
     deadline = time.monotonic() + minutes * 60
-    seen: dict[str, str | None] = {}
+    seen: dict[str, str | None] = {}   # by submission
     while True:
         try:
             builds, _ = pending_builds(quiet=True)  # a fresh token each time: they last 15 minutes
@@ -346,9 +363,9 @@ def wait_for_apple(minutes: float) -> int:
             log(f"could not look at the pending builds ({e}); publishing what there is")
             return 0
         for x in builds:
-            if seen.get(x.version, "") != x.status:
-                log(f"{x.version}: run {x.run_id}, submission {x.submission}: {x.status}")
-                seen[x.version] = x.status
+            if seen.get(x.submission, "") != x.status:
+                log(f"{x.target.name} {x.version}: run {x.run_id}, submission {x.submission}: {x.status}")
+                seen[x.submission] = x.status
         if something_to_do(builds):
             log("Apple has answered" if builds else "no macOS builds waiting for Apple")
             return 0
@@ -387,6 +404,37 @@ def dispatch_again() -> None:
         pass
 
 
+def settle(target: Target, builds: list[Build], token: str, work: Path, dry: bool) -> tuple[bool, list[Build]]:
+    """Publishes and drops one target's builds: whether all went well, and the builds still waiting."""
+    try:
+        published = published_mac_version(target)
+    except urllib.error.URLError as e:
+        log(f"::error::could not read the published {target.feed}: {e}")
+        return False, []
+    log(f"published {target.feed}: {published}")
+    p = plan(builds, published)
+    ok = True
+    for b in p.rejected:
+        log(f"::error::{target.name} {b.version} (run {b.run_id}) was {b.status} by Apple: "
+            f"{submission_log_url(b.submission, token)}")
+        ok = False
+    if p.publish:
+        log(f"publishing {target.name} {p.publish.version} (run {p.publish.run_id})")
+        try:
+            publish(p.publish, work, dry)
+            delete_run_artifacts(p.publish, dry)
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as e:
+            log(f"::error::publishing {target.name} {p.publish.version} failed: {e}")
+            # Nothing is dropped: the next run tries again.
+            return False, []
+    for b, why in p.drop:
+        log(f"dropping {target.name} {b.version} (run {b.run_id}): {why}")
+        delete_run_artifacts(b, dry)
+    for b in p.wait:
+        log(f"waiting for Apple: {target.name} {b.version} (run {b.run_id}, {b.status or 'status unknown'})")
+    return ok, p.wait
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--work", default=tempfile.gettempdir(), help="where to unpack a build to publish")
@@ -406,32 +454,17 @@ def main() -> int:
         log("no macOS builds waiting for Apple")
         return 0
 
-    published = published_mac_version()
-    log(f"published latest-mac.yml: {published}")
-    p = plan(builds, published)
-
     failed = False
-    for b in p.rejected:
-        log(f"::error::macOS {b.version} (run {b.run_id}) was {b.status} by Apple: "
-            f"{submission_log_url(b.submission, token)}")
-        failed = True
-    if p.publish:
-        log(f"publishing macOS {p.publish.version} (run {p.publish.run_id})")
-        try:
-            publish(p.publish, work, args.dry_run)
-            delete_run_artifacts(p.publish, args.dry_run)
-        except (RuntimeError, subprocess.CalledProcessError, urllib.error.URLError) as e:
-            log(f"::error::publishing macOS {p.publish.version} failed: {e}")
-            # Nothing is dropped: the next run tries again.
-            return 1
-    for b, why in p.drop:
-        log(f"dropping macOS {b.version} (run {b.run_id}): {why}")
-        delete_run_artifacts(b, args.dry_run)
-    for b in p.wait:
-        log(f"waiting for Apple: macOS {b.version} (run {b.run_id}, {b.status or 'status unknown'})")
-    again = keep_waiting(p.wait, args.again_hours)
+    wait: list[Build] = []
+    for target in TARGETS:
+        own = [b for b in builds if b.target is target]
+        if own:
+            ok, waiting = settle(target, own, token, work, args.dry_run)
+            failed |= not ok
+            wait += waiting
+    again = keep_waiting(wait, args.again_hours)
     if again:
-        names = ", ".join(x.version for x in again)
+        names = ", ".join(f"{x.target.name} {x.version}" for x in again)
         if args.dry_run:
             log(f"(dry run) would start this workflow again to keep waiting for {names}")
         else:

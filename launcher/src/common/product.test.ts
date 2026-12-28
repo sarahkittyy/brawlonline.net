@@ -54,7 +54,8 @@ describe("product identity", () => {
       expect(downloads).toContain(url.slice("https://brawlonline.net/downloads/".length));
     }
     expect(launcherDownloadUrl("linux", "arm64")).not.toBe(launcherDownloadUrl("linux", "x64"));
-    expect(launcherDownloadUrl("darwin")).toBe("https://brawlonline.net/downloads/BrawlOnline.dmg");
+    expect(launcherDownloadUrl("darwin", "arm64")).toBe("https://brawlonline.net/downloads/BrawlOnline.dmg");
+    expect(launcherDownloadUrl("darwin", "x64")).toBe("https://brawlonline.net/downloads/BrawlOnline-x64.dmg");
   });
 
   it("defaults every host to the brawlonline.net domain", () => {

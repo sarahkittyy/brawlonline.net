@@ -57,6 +57,11 @@ pub fn is_arm64_mac(arch: &str, info: &dyn Fn(&str), warn: &dyn Fn(&str), debug:
     is_arm64_mac || arch == "arm64" || is_rosetta
 }
 
+/// This x64 launcher runs on an Apple silicon Mac (`sysctl.proc_translated`; an Intel Mac has no such name).
+pub fn under_rosetta() -> bool {
+    exec_output("sysctl", &["-n", "sysctl.proc_translated"]).is_ok_and(|text| text.trim() == "1")
+}
+
 /// `execFileSync(cmd, args, { encoding: "utf8" })`: its output, or the failure's text.
 fn exec_output(cmd: &str, args: &[&str]) -> Result<String, String> {
     match Command::new(cmd).args(args).output() {
