@@ -69,6 +69,41 @@ def drawn_aspects(c, samples: int = 300) -> List[float]:
     return [m11 / m00 for m00, m11 in drawn_projections(c, samples)]
 
 
+def follow_models(c) -> Dict[str, int]:
+    """The HUD models that follow a fighter (name tag, off-screen bubble, its arrow) and how many of
+    them have the plugin's draw callback, which places them for Options > Screen > Standard
+    (local_aspect.cpp markFollow). They are the models with IfPlayer's callback, their own or behind
+    MuObject's (``behind``: vBrawl's; bug report #1141)."""
+    pages: Dict[int, bytes] = {}
+
+    def u32(a: int) -> int:
+        page = a & ~0xFFFF
+        if page not in pages:
+            pages[page] = c.read_mem(page, 0x10000)
+        return int.from_bytes(pages[page][a - page:a - page + 4], "big")
+
+    def ptr(a: int) -> bool:
+        return 0x80000000 <= a < 0x81800000 or 0x90000000 <= a < 0x94000000
+
+    out = {"models": 0, "marked": 0, "behind": 0}
+    mngr = u32(0x805A02D0)   # g_IfMngr: the four IfPlayers at +0x4C, their MuObjects at +0x28..+0xEC
+    for player in filter(ptr, (u32(mngr + 0x4C + 4 * i) for i in range(4) if ptr(mngr))):
+        for obj in filter(ptr, (u32(player + at) for at in range(0x28, 0xF0, 4))):
+            scn = u32(obj + 0xC)
+            callback = u32(scn + 0xD4) if ptr(scn) and u32(scn) == 0x804663C8 else 0
+            if not ptr(callback):
+                continue
+            behind = u32(callback) == 0x80455D18   # MuObject's, which calls the one at +0x4 first
+            follow = u32(callback + 4) if behind else callback
+            if not ptr(follow) or u32(follow) != 0x8045A3A8:
+                continue
+            bits = u32(scn + 0xD8)   # u8 timings, a byte, u16 kinds of work
+            out["models"] += 1
+            out["behind"] += behind
+            out["marked"] += (bits >> 24) & 5 == 5 and bits & 0x30 == 0x30
+    return out
+
+
 def sound_opts(args) -> Dict[str, bool]:
     return {"suppress_resim_sounds": args.resim_sounds == "suppress",
             "dedupe_resim_sounds": args.resim_sounds == "dedupe"}
@@ -852,7 +887,8 @@ def run_session_n(preset: str, cpu: str, args: argparse.Namespace, run: int) -> 
                         states.append({"local": round(local, 4), "samples": len(seen),
                                        "m11": sorted({round(m11, 3) for _, m11 in projections}),
                                        "drawn_min": round(min(seen), 4) if seen else None,
-                                       "drawn_max": round(max(seen), 4) if seen else None})
+                                       "drawn_max": round(max(seen), 4) if seen else None,
+                                       "follow": follow_models(c)})
                     rep["aspect_state"] = states
                 aspect_thread = threading.Thread(target=read_aspects, daemon=True)
                 aspect_thread.start()

@@ -19,7 +19,8 @@ Destination at damage ratio 2.0, every KO off the top made a screen KO (``0x8087
 that picks a star KO, a nop on both), one machine drawing for 21:9 and the other for 4:3
 (``--aspects``, written into LOCAL as Dolphin does). The match runs through its screen KOs with
 every confirmed checksum equal. About 4 minutes. ``standard``: the 4:3 machine is on Options > Screen
-> Standard, whose match is drawn as Brawl's own 4:3 looks (board card 2484).
+> Standard, whose match is drawn as Brawl's own 4:3 looks (board card 2484), its name tags and
+off-screen bubbles placed for it. On vBrawl: PPHARNESS_TEMPLATE=<a vBrawl template>.
 """
 
 from __future__ import annotations
@@ -184,6 +185,10 @@ def test_screen_kos_between_a_21_9_and_a_4_3_screen(tmp_path: Path, standard: bo
     # Standard's HUD at its full size (m11 of its 20 degree camera, cot 10), else in the 16:9 band.
     hud = 5.671 if standard else 5.671 * shapes[1] / GAME_ASPECT
     assert any(abs(m - hud) < 0.01 for m in run["aspect_state"][1]["m11"]), run["aspect_state"]
+    # On Standard the name tags and the off-screen bubbles are placed for it, on every build (bug report
+    # #1141: vBrawl's bubbles at the sides were left at the 16:9 picture's edge, off the 4:3 one).
+    follow = run["aspect_state"][1]["follow"]
+    assert follow["models"] > 0 and follow["marked"] == (follow["models"] if standard else 0), run["aspect_state"]
     rows = json.loads(next(traces.glob("*.json")).read_text())["p1"]
     kos = _top_kos([r for r in rows if not r[10]])
     assert kos, "no KO off the top: the test proves nothing"
