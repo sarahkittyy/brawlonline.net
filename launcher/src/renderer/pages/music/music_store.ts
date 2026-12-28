@@ -131,6 +131,7 @@ export const undoMusic = () => {
 export const withSongs = async <T>(run: () => Promise<T>): Promise<T | null> => {
   try {
     const got = await run();
+    changed++;
     useMusic.setState({ pending: true, error: null });
     await loadMusic();
     return got;

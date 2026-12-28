@@ -165,6 +165,10 @@ stages it plays on. Clicking stages puts the song on them, and **All** on every 
 
 **Loop** plays the last seconds and then the start of the loop, so the seam can be heard.
 
+The loop's markers are taken by their boxes; everywhere else a click on the song plays from there. Each change of the loop
+writes the song's file again (about 2 s), so one is saved at a time and then only the newest, and the markers stay where
+they were put meanwhile (bug reports #1088, #1090).
+
 ### 2.6 Playlists
 
 A playlist is a list of songs, the player's own and built-in ones, for every game. A stage keeps the playlist, not a copy

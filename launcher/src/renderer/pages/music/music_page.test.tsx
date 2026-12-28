@@ -539,6 +539,71 @@ describe("the Music tab", () => {
     await waitFor(() => expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ loop: null })));
   });
 
+  describe("its loop's markers", () => {
+    const open = async () => {
+      const state = { ...fixtureState(), songs: [structuredClone(HIP_SHOP)] };
+      const answers: (() => void)[] = [];
+      const editSong = vi.fn(async (_id: string, e: { loop?: [number, number] | null }) => {
+        await new Promise<void>((resolve) => answers.push(resolve));
+        state.songs[0].loop = e.loop!;
+      });
+      Object.assign((window as any).launcher.music, { editSong, state: async () => structuredClone(state) });
+      render(<MusicPage />);
+      await songsCame([HIP_SHOP], false);
+      const page = within(await screen.findByTestId("music-song-page"));
+      const [start, end] = page.getAllByRole("slider", { name: "Loop" });
+      // One pixel a second.
+      start.parentElement!.getBoundingClientRect = () => ({ left: 0, width: HIP_SHOP.seconds } as DOMRect);
+      for (const m of [start, end]) {
+        m.setPointerCapture = () => undefined;
+      }
+      return { editSong, answers, start, end, at: (m: HTMLElement) => Number(m.getAttribute("aria-valuenow")) };
+    };
+    // (jsdom has no PointerEvent with a place.)
+    const pointer = (m: HTMLElement, type: string, clientX: number) =>
+      fireEvent(m, new MouseEvent(type, { bubbles: true, clientX, buttons: 1 }));
+
+    it("move by as much as the mouse does, wherever they were taken", async () => {
+      const { editSong, start, at } = await open();
+      const [was] = HIP_SHOP.loop!;
+      pointer(start, "pointerdown", was + 10);
+      pointer(start, "pointerup", was + 10);
+      expect(editSong).not.toHaveBeenCalled();
+      pointer(start, "pointerdown", was + 10);
+      pointer(start, "pointermove", was + 13);
+      expect(at(start)).toBeCloseTo(was + 3);
+      pointer(start, "pointerup", was + 13);
+      expect(at(start)).toBeCloseTo(was + 3);
+      expect(editSong).toHaveBeenCalledTimes(1);
+    });
+
+    it("stay where they are put when an older change is answered, and only the newest is saved after it", async () => {
+      const { editSong, answers, start, end, at } = await open();
+      const [first, last] = HIP_SHOP.loop!;
+      for (let i = 0; i < 10; i++) {
+        fireEvent.keyDown(start, { key: "ArrowRight" });
+      }
+      expect(at(start)).toBeCloseTo(first + 1);
+      expect(editSong).toHaveBeenCalledTimes(1);
+      // The first is answered while the other marker is held.
+      pointer(end, "pointerdown", last);
+      pointer(end, "pointermove", last - 20);
+      answers[0]();
+      await waitFor(() => expect(editSong).toHaveBeenCalledTimes(2));
+      expect(at(start)).toBeCloseTo(first + 1);
+      expect(at(end)).toBeCloseTo(last - 20);
+      answers[1]();
+      await waitFor(() => expect(useMusic.getState().state!.songs[0].loop![0]).toBeCloseTo(first + 1));
+      expect(at(end)).toBeCloseTo(last - 20);
+      pointer(end, "pointerup", last - 20);
+      await waitFor(() => expect(editSong).toHaveBeenCalledTimes(3));
+      answers[2]();
+      await waitFor(() => expect(useMusic.getState().state!.songs[0].loop![1]).toBeCloseTo(last - 20));
+      expect(at(start)).toBeCloseTo(first + 1);
+      expect(at(end)).toBeCloseTo(last - 20);
+    });
+  });
+
   it("has its volume in percent on its own page", async () => {
     const editSong = vi.fn(async () => undefined);
     Object.assign((window as any).launcher.music, { editSong });
