@@ -91,13 +91,26 @@ EmissaryRecomp sends `mac` from an Intel Mac until its `brawl_online.lock` names
 
 ## Tried on an Intel Mac (2026-12-27)
 
-A 4-core i5-1038NG7, macOS 26.6, Xcode 26.4, everything signed ad hoc:
+A 4-core i5-1038NG7 with Iris Plus graphics, macOS 26.6, Xcode 26.4, everything signed ad hoc:
 
-- `build-dolphin-macos.sh … x86_64`: 32 minutes without ccache, other builds running beside it. The bundle passed the
-  script's checks; Dolphin stayed up when started.
-- `package.mjs --arch x64`: DMG and zip of about 80 MB each, and `latest-mac-x64.yml`. The packaged launcher started and
-  asked the site for that feed (404: none is published yet).
-- EmissaryRecomp's `release-macos.sh`: 40 minutes from nothing. The download is 77 MB; its program played Battlefield.
+- `build-dolphin-macos.sh … x86_64`: 25 to 32 minutes without ccache. The bundle passed the script's checks.
+- `package.mjs --arch x64`: DMG and zip of about 80 MB each, and `latest-mac-x64.yml`.
+- EmissaryRecomp's `release-macos.sh`: 24 to 40 minutes from nothing. The download is 77 MB.
+- The packaged launcher, in test mode with a profile of its own and no account:
+  - It installed its bundled Dolphin and started Project+ v3.2.1 in it. A Versus match against a CPU held 59.9 frames per
+    second.
+  - It installed EmissaryRecomp from a local folder (`PPO_EMISSARY_RELEASES`) and started Project+ in it. A match on
+    Battlefield ran at 58.7 frames per second.
+  - It updated itself from 0.2.90 to 0.2.91 from a local server (`PPO_UPDATES_URL`), started again and installed the new
+    version's Dolphin. An ad hoc signature never accepts another build as its update, so both test builds were signed
+    with the bundle id as their designated requirement.
 
-Not tried: the workflows, Developer ID signing and notarization, an update from one Intel version to the next, the
-launcher installing its Dolphin or EmissaryRecomp, an online match, a Mac without AVX2, Rosetta, macOS older than 26.
+EmissaryRecomp needs its commit "Low graphics preset on a first start with an Intel Mac's own graphics": before it, a
+first start took High, and a match ran at 38 frames per second. The first match on a new install also shows missing
+pictures for a moment while the shaders are built.
+
+One Emissary match in the tests stayed on the stage select's fade with the game still running. It was seen on this Mac
+before the Intel work too; the cause is not known.
+
+Not tried: the workflows, Developer ID signing and notarization, an online match, a Mac without AVX2 (the message has
+unit tests), an Intel Mac with AMD graphics, Rosetta, macOS older than 26.
