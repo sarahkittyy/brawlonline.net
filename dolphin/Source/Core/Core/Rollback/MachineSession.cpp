@@ -205,9 +205,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // answer the game's page (WiimoteAnswers), 8 since Sonic Riders Tournament Edition's skinning loop
 // runs in C++ (HLE_RidersSkin), 9 since the field boundary comes before the retrace interrupt in
 // Melee with Input Lag Reduction (ReadsPadsAtRetrace), 10 since a room's Gecko codes wait while the
-// game enters or leaves an exception handler (PatchEngine's IsInExceptionEntry). Players of
+// game enters or leaves an exception handler (PatchEngine's IsInExceptionEntry), 11 since the
+// session's SD card takes the game's writes and throws them away (SDIOSlot0Device). Players of
 // different versions refuse each other's joins.
-constexpr int PROTOCOL_VERSION = 10;
+constexpr int PROTOCOL_VERSION = 11;
 // A session clock (Options::rtc), seconds since 1970: from 2000-01-01, the console's epoch, to
 // 2100-01-01.
 constexpr u64 RTC_MIN = 946684800;

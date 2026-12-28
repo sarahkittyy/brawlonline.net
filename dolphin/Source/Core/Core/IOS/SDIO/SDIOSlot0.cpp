@@ -355,7 +355,24 @@ s32 SDIOSlot0Device::ExecuteCommand(const Request& request, u32 buffer_in, u32 b
     INFO_LOG_FMT(IOS_SD, "{}Write {} Block(s) from {:#010x} bsize {} to offset {:#010x}!",
                  req.isDMA ? "DMA " : "", req.blocks, req.addr, req.bsize, req.arg);
 
-    if (!Config::Get(Config::MAIN_ALLOW_SD_WRITES))
+    if (Machine::IsArmed() && !Config::Get(Config::MAIN_ALLOW_SD_WRITES))
+    {
+      // A whole-machine session takes the write and throws it away, the same on every machine (a
+      // player who joins later has nothing to catch up on). Refused, it broke reads: the SD code of
+      // P+ and its mods marks a folder's access date whenever it opens a file, and a sector it
+      // could not write back made the next opens fail, although the card has the files. Brawl's own
+      // file loaded instead of the mod's, or nothing: REX crashed when All-Star's next opponent
+      // came in, and its rest area was missing (bug reports #1128 and #1129).
+      const u32 size = req.bsize * req.blocks;
+      const u64 address = GetAddressFromRequest(req.arg);
+      if (!memory.GetPointerForRange(req.addr, size) || !m_card || address >= m_card->GetSize() ||
+          size > m_card->GetSize() - address)
+      {
+        ERROR_LOG_FMT(IOS_SD, "Write of {} bytes at {:#x} failed", size, address);
+        ret = RET_FAIL;
+      }
+    }
+    else if (!Config::Get(Config::MAIN_ALLOW_SD_WRITES))
     {
       ERROR_LOG_FMT(IOS_SD, "Write attempted while locked.");
       ret = RET_LOCKED;
@@ -533,11 +550,11 @@ IPCReply SDIOSlot0Device::GetStatus(const IOCtlRequest& request)
   // Evaluate whether a card is currently inserted (config value).
   // Make sure we don't modify m_status so we don't lose track of whether the card is SDHC.
   const bool sd_card_inserted = Config::Get(Config::MAIN_WII_SD_CARD);
-  // A whole-machine session refuses SD writes (its settings), but the card says it is not
+  // A whole-machine session keeps no SD writes (its settings), but the card says it is not
   // write-protected: games read a protected card's files as if it failed now and then. Legacy TE's
   // file loading gave up on files the card has (its character select's portraits, its results
   // stage, its music), so the game fell back to Brawl's own files or crashed (board card, 2026-12-09).
-  // A write the game tries is still refused (WRITE_MULTIPLE_BLOCK).
+  // A write the game tries is thrown away (WRITE_MULTIPLE_BLOCK).
   const bool sd_card_locked = !Config::Get(Config::MAIN_ALLOW_SD_WRITES) && !Machine::IsArmed();
   const u32 status = sd_card_inserted ?
                          (m_status | CARD_INSERTED | (sd_card_locked ? CARD_LOCKED : 0)) :
