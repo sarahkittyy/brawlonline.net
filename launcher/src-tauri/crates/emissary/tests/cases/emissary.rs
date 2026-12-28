@@ -1477,6 +1477,20 @@ mod emissary_recomp {
         assert_eq!(em.prepare_for_playback(false).await.unwrap(), why("this computer's processor lacks FMA, AVX, AVX2"));
         assert!(err_of(em.install().await).contains("processor (it lacks FMA, AVX, AVX2)"));
     }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn needs_a_newer_processor_on_an_intel_mac_without_avx2() {
+        let e = env();
+        let mut o = base_options(&e, "darwin");
+        o.arch = Some("x64".into());
+        o.missing_cpu = vec!["FMA".into(), "AVX2".into()];
+        let em = EmissaryRecomp::new(o);
+        let s = em.state(true).await;
+        assert_eq!(s.status, EmissaryStatus::NeedsNewerCpu);
+        assert!(!s.supported);
+        assert_eq!(fallback_of(em.prepare_for_play(None, false).await.unwrap()), EmissaryFallback::Status { status: EmissaryStatus::NeedsNewerCpu });
+        assert!(err_of(em.install().await).contains("processor (it lacks FMA, AVX2)"));
+    }
 }
 
 mod the_program_in_a_release {

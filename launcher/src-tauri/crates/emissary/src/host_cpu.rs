@@ -128,4 +128,16 @@ flags\t\t: fpu
         assert!(host_missing_cpu_features("win32", "x64").is_empty());
         assert!(host_missing_cpu_features("darwin", "arm64").is_empty());
     }
+
+    /// macOS's own answer for each feature it has a name for.
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    #[test]
+    fn an_intel_macs_answer_is_macoss_own() {
+        let missing = host_missing_cpu_features("darwin", "x64");
+        for (name, key) in [("AVX", "avx1_0"), ("AVX2", "avx2_0"), ("FMA", "fma"), ("BMI1", "bmi1"), ("BMI2", "bmi2"), ("F16C", "f16c")] {
+            let out = std::process::Command::new("/usr/sbin/sysctl").args(["-n", &format!("hw.optional.{key}")]).output().unwrap();
+            let has = String::from_utf8_lossy(&out.stdout).trim() == "1";
+            assert_eq!(missing.iter().any(|m| m == name), !has, "{name}");
+        }
+    }
 }
