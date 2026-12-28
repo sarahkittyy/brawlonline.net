@@ -396,6 +396,8 @@ Dolphin side:
 3. Fast-forward to T with `SetRollbackResimulating(true)`: unthrottled (`CoreTiming.cpp:399-403`), no audio (`AudioCommon.cpp:208-211`), no presentation (`VideoInterface.cpp:877`). Slippi overclocks to 4× instead (`ISH/Core/Slippi/SlippiPlayback.cpp:307-321`).
 4. Compare frame T's checksum with the file, then resume or stay paused.
 
+**The song (bug report #1124, 2026-12-27).** The music is the sound system's, in no keyframe, so it plays on through a seek. The game stops it as the match ends (`sndSystem::stopBGM` 17 frames before the replay's last frame: the song id at `+0x6E4` becomes -1), and nothing in the state a seek puts back starts it again, so a seek back from the end left the rest of the replay without music. Each keyframe now keeps the id of the song that played then, and a seek to it calls `sndSystem::playBGM` (`0x80073DB0`) at the next loop top when no song plays any more. The song starts from its beginning. One that still plays is left alone.
+
 **Rewind ring:** during the last 8 frames of every fast-forward, and on every paused frame step, a whole-machine save goes into RollbackManager's 8-slot ring (`RollbackManager.h:32`). Up to 7 steps back are then instant; the next step refills the ring through a keyframe.
 
 ### 6.5 Replays from older builds

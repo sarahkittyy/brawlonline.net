@@ -104,9 +104,16 @@ def _shown(v: Game, frame: int, what: str, timeout: float = 120) -> dict[str, An
         _status(v)), timeout, what)
 
 
+def _song(v: Game) -> int:
+    """The id of the song sndSystem plays, 0 for none (its handle empty, or stopBGM called)."""
+    snd = v.c.read_u32(0x805A01D0)
+    handle, song = struct.unpack(">Ii", v.c.read_mem(snd + 0x6E0, 8))
+    return song if handle and song != -1 else 0
+
+
 def _seek_around(v: Game, path: Path) -> dict[str, Any]:
     """Plays `path` holding at its end, and on the way: pause, steps forward and back, jumps of
-    5 s back and 10 s forward, a seek to the start, then on to the end. Every frame run again
+    5 s back and 10 s forward, a seek to the start, on to the end, and back from it. Every frame run again
     after a keyframe was put back is checked against the file's checksum like the others."""
     def ctl(action: str, arg: float | None = None) -> None:
         v.c.call("replay_control", action=action, **({"arg": arg} if arg is not None else {}))
@@ -124,6 +131,8 @@ def _seek_around(v: Game, path: Path) -> dict[str, Any]:
     ctl("pause")
     st = _wait(lambda: (lambda s: s if s["paused"] and not s["seeking"] else None)(_status(v)), 30, "the pause")
     f = st["shown"]
+    song = _song(v)
+    assert song, "the match has no song"
     time.sleep(1)
     assert _status(v)["shown"] == f, "paused, the frame must not move"
     # Paused, the picture stays (the engine shows the last frame again: EmissaryRecomp from the
@@ -149,6 +158,14 @@ def _seek_around(v: Game, path: Path) -> dict[str, Any]:
     ctl("play")
     st = _wait(lambda: (lambda s: s if s["at_end"] else None)(_status(v)), 600, "the end, held")
     v.shot(f"{path.stem[:30]}-end")
+    # The game stopped its song as the match ended (~17 frames before the last): back from there the
+    # replay has it again (bug report #1124).
+    assert not _song(v), "the song plays on at the end"
+    ctl("jump", -5)
+    _shown(v, st["last_frame"] - 300, "a jump back from the end")
+    ctl("play")
+    _wait(lambda: _song(v) == song, 3, "the song to play again after a jump back from the end")
+    _wait(lambda: (lambda s: s if s["at_end"] else None)(_status(v)), 60, "the end, held again")
     ctl("back")
     _shown(v, st["last_frame"] - 1, "a step back from the end")
     ctl("play")
