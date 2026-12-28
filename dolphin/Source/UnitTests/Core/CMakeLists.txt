@@ -140,6 +140,8 @@ add_dolphin_test(PortBlockTest Online/PortBlockTest.cpp)
 add_dolphin_test(ServerAddressTest Online/ServerAddressTest.cpp)
 # "Manual Port Forward": whether the port is open from the outside (BrawlOnline/Online/PortCheck).
 add_dolphin_test(PortCheckTest Online/PortCheckTest.cpp)
+# The adapter chosen in the launcher (BrawlOnline/Online/ChosenAdapter).
+add_dolphin_test(ChosenAdapterTest Online/ChosenAdapterTest.cpp)
 # Sets: the stage steps of a set's format (Core/Online/SetFormat).
 add_dolphin_test(SetFormatTest Online/SetFormatTest.cpp)
 # Chat: the text cleaner, the crypto, and the chat state against hostile messages (Core/Online/Chat*),

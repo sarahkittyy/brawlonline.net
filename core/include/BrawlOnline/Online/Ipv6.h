@@ -23,6 +23,7 @@
 
 #include <enet/enet.h>
 
+#include "BrawlOnline/Online/ChosenAdapter.h"
 #include "Common/CommonTypes.h"
 
 namespace Online::Ipv6
@@ -40,7 +41,10 @@ std::optional<ENetAddress> Server(std::chrono::milliseconds wait);
 // This machine's IPv6 address toward `server` (the one the system sends from; nothing is sent),
 // if other players on the internet can reach it: a global unicast address (2000::/3, not 6to4,
 // Teredo or documentation). ::1 counts only toward a server on ::1 (the tests). The port is 0.
-std::optional<ENetAddress> LocalAddressToward(const ENetAddress& server, std::string* why);
+// With `adapter` (Online/ChosenAdapter.h), that adapter's.
+std::optional<ENetAddress>
+LocalAddressToward(const ENetAddress& server, std::string* why,
+                   const std::optional<ChosenAdapter::Adapter>& adapter = std::nullopt);
 
 // "[2001:db8::1]:41000" -> the handle and port. nullopt for anything else (IPv4 included).
 std::optional<ENetAddress> ParseEndpoint(const std::string& text);
@@ -66,7 +70,8 @@ public:
   // Binds `local` (an address from LocalAddressToward, with the port) and sends the probe a few
   // times. False (and closed) if the socket cannot be made or bound; `why` says why.
   bool Open(const ENetAddress& local, const ENetAddress& server, const std::string& token,
-            std::string* why);
+            std::string* why,
+            const std::optional<ChosenAdapter::Adapter>& adapter = std::nullopt);
   // Sends the probe again (a lost datagram is not retried by anything else).
   void Send();
   // A reply that came (non-blocking): where mm saw the probe from.

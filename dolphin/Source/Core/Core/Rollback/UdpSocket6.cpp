@@ -74,7 +74,8 @@ UdpSocket6::UdpSocket6() : sf::Socket(sf::Socket::Type::Udp)
 {
 }
 
-bool UdpSocket6::Bind(const std::string& ip6, u16 port)
+bool UdpSocket6::Bind(const std::string& ip6, u16 port,
+                      const std::optional<Common::NetworkAdapter::Adapter>& adapter)
 {
 #ifdef ENET_BRAWL_IPV6
   if (m_port != 0)
@@ -107,6 +108,8 @@ bool UdpSocket6::Bind(const std::string& ip6, u16 port)
 #endif
     return false;
   }
+  if (adapter)
+    Common::NetworkAdapter::SendFrom(static_cast<Common::NetworkAdapter::NativeSocket>(fd), *adapter, true);
   // sf::Socket owns it from here (and closes it).
   create(static_cast<sf::SocketHandle>(fd));
   m_qos.emplace(static_cast<Online::MatchQoS::NativeSocket>(fd), true);
@@ -116,6 +119,7 @@ bool UdpSocket6::Bind(const std::string& ip6, u16 port)
 #else
   (void)ip6;
   (void)port;
+  (void)adapter;
   return false;
 #endif
 }

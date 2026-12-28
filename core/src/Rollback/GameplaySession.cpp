@@ -10645,6 +10645,14 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   socket4->setBlocking(false);
   if (socket4->bind(options.local_port) != sf::Socket::Status::Done)
     return fmt::format("cannot bind UDP port {}", options.local_port);
+  if (options.adapter &&
+      !Common::NetworkAdapter::SendFrom(
+          static_cast<Common::NetworkAdapter::NativeSocket>(socket4->getNativeHandle()),
+          *options.adapter))
+  {
+    WARN_LOG_FMT(BRAWLBACK, "gprb: the system refused to send from {} ({})",
+                 options.adapter->address, options.adapter->name);
+  }
   s.qos4.emplace(static_cast<Online::MatchQoS::NativeSocket>(socket4->getNativeHandle()), false);
   s.socket = std::move(socket4);
   s.socket6.reset();
@@ -10653,7 +10661,7 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   if (any6)
   {
     auto six = std::make_unique<UdpSocket6>();
-    if (six->Bind(options.local_ip6, options.local_port))
+    if (six->Bind(options.local_ip6, options.local_port, options.adapter))
     {
       s.socket6 = std::move(six);
       INFO_LOG_FMT(BRAWLBACK, "gprb: IPv6 on [{}]:{} beside IPv4", options.local_ip6,

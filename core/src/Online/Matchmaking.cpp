@@ -28,6 +28,7 @@
 #include "Common/Thread.h"
 #include "Common/Timer.h"
 #include "Common/UPnP.h"
+#include "BrawlOnline/Online/ChosenAdapter.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Engine.h"
 #include "BrawlOnline/Online/ConnectOrder.h"
@@ -816,6 +817,9 @@ void Matchmaking::StartMatchmaking()
   // the server refuses those modes for now anyway.
 
   const UserInfo user_info = m_user->GetUserInfo();
+  // The network chosen in the launcher, if it leads to the server by itself: everything below goes
+  // out of its adapter.
+  m_adapter = ChosenAdapter::Current([this] { return m_is_mm_terminated.load(); });
   // The player's own forwarded port, if it is open (Slippi's "Force Netplay Port" uses it
   // unchecked, and cannot search at all while another program has it). Not for a pair room, whose
   // party's search has it.
@@ -841,7 +845,10 @@ void Matchmaking::StartMatchmaking()
     retry_count++;
   }
   if (m_client)
+  {
     LimitHost(m_client);
+    ChosenAdapter::Use(m_client->socket, m_adapter);
+  }
 
   if (m_client == nullptr)
   {
@@ -923,6 +930,8 @@ void Matchmaking::StartMatchmaking()
                       "{} packets sent, {} received",
                       mm_host, IpToString(addr.host), mm_port, m_host_port.load(),
                       m_client->totalSentPackets, m_client->totalReceivedPackets);
+        if (m_adapter)
+          ChosenAdapter::Forget();
         m_state = State::ErrorEncountered;
         SetError(ErrorSource::Client, TEXT_NO_SERVER);
         return;
@@ -947,8 +956,14 @@ void Matchmaking::StartMatchmaking()
   m_chosen_network = Config::GetChosenNetwork();
   if (Config::Get(Config::ONLINE_FORCE_LAN_IP))
   {
-    bool home_lan = false;
-    if (m_chosen_network.mask != 0)
+    // Everything goes out of the chosen adapter: it is the home LAN of the case below.
+    bool home_lan = m_adapter.has_value();
+    if (home_lan)
+    {
+      m_chosen_network.network = 0;
+      m_chosen_network.mask = 0;
+    }
+    else if (m_chosen_network.mask != 0)
     {
       // The adapter toward the internet (the home LAN) chosen: as Automatic (bug report #133).
       const enet_uint32 internet = GetLocalAddress(&addr);
@@ -1149,7 +1164,7 @@ void Matchmaking::StartIpv6()
     return;
   }
   std::string why;
-  std::optional<ENetAddress> local = Ipv6::LocalAddressToward(*server, &why);
+  std::optional<ENetAddress> local = Ipv6::LocalAddressToward(*server, &why, m_adapter);
   if (!local)
   {
     INFO_LOG_FMT(NETPLAY, "[Matchmaking] IPv6: not used ({}); IPv4 only", why);
@@ -1157,7 +1172,7 @@ void Matchmaking::StartIpv6()
   }
   local->port = m_host_port;
   const std::string token = Ipv6::NewToken();
-  if (!m_probe6->Open(*local, *server, token, &why))
+  if (!m_probe6->Open(*local, *server, token, &why, m_adapter))
   {
     INFO_LOG_FMT(NETPLAY, "[Matchmaking] IPv6: not used ({}); IPv4 only", why);
     return;
@@ -1290,6 +1305,7 @@ void Matchmaking::HandleMatchmaking()
   match.match_id = GetStr(get_resp, "matchId");
   match.mode = static_cast<int>(m_search_settings.mode);
   match.local_port = m_host_port;
+  match.adapter = m_adapter;
   INFO_LOG_FMT(NETPLAY, "[Matchmaking] Match ID: {}", match.match_id);
 
   std::vector<std::string> remote_ips;
@@ -1684,7 +1700,10 @@ void Matchmaking::HandleConnecting()
   local_addr.port = m_host_port;
   P2PLink::HostPtr client{enet_host_create(&local_addr, 10, MM_CHANNELS, 0, 0)};
   if (client)
+  {
     LimitHost(client.get());
+    ChosenAdapter::Use(client->socket, m_adapter);
+  }
   if (!client)
   {
     // Slippi: PanicAlert("Couldn't Create Client").
@@ -1912,6 +1931,7 @@ void Matchmaking::HandleConnecting()
     if (client6)
     {
       LimitHost(client6.get());
+      ChosenAdapter::Use(client6->socket, m_adapter, true);
       s_test_blocked6.clear();
       s_heard6.clear();
       client6->intercept = OnP2PReceive6;

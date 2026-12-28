@@ -561,9 +561,14 @@ async fn the_manual_port_is_open_when_the_servers_packet_arrives() {
         (env(port_check_server(true, true).await), env(port_check_server(true, false).await), env(port_check_server(false, false).await));
     let (a, b, c) = (free(), free(), free());
     // (Together: the last two wait their time out.)
-    let results = tokio::join!(check_manual_port(&open, a), check_manual_port(&closed, b), check_manual_port(&old, c));
+    let results = tokio::join!(check_manual_port(&open, a, ""), check_manual_port(&closed, b, ""), check_manual_port(&old, c, ""));
     assert_eq!(results, (Open, Closed, Unknown));
 
+    // "Network for online games": asked from that adapter; from the system's when it is not connected.
+    let (a, b) = (free(), free());
+    let results = tokio::join!(check_manual_port(&open, a, "127.0.0.1/8"), check_manual_port(&open, b, "203.0.113.77/24"));
+    assert_eq!(results, (Open, Open));
+
     let taken = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
-    assert_eq!(check_manual_port(&open, taken.local_addr().unwrap().port()).await, InUse);
+    assert_eq!(check_manual_port(&open, taken.local_addr().unwrap().port(), "").await, InUse);
 }

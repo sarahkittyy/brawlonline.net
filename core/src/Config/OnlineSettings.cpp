@@ -156,6 +156,14 @@ ChosenNetwork GetChosenNetwork()
   return n;
 }
 
+std::string GetChosenAdapterAddress()
+{
+  if (!Get(ONLINE_FORCE_LAN_IP))
+    return {};
+  const auto parts = SplitString(Get(ONLINE_LAN_IP), '/');
+  return parts.size() == 2 && ParseIpv4(parts[0]) ? parts[0] : std::string();
+}
+
 ChosenNetwork GetChosenNetwork(const std::string& internet_address)
 {
   ChosenNetwork n = GetChosenNetwork();

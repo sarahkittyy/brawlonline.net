@@ -575,6 +575,8 @@ struct State
   // The network chosen in the launcher whose members are reached at their LAN address, from the
   // room's first state (SetRoom): none when it is the home LAN (Config::GetChosenNetwork).
   Config::ChosenNetwork room_network;
+  // The adapter the session sends from (UseChosenAdapter).
+  std::optional<Online::ChosenAdapter::Adapter> chosen_adapter;
   // The endpoint probe to mm (ProbeEndpoint), on the session's socket.
   struct Probe
   {
@@ -3636,6 +3638,7 @@ bool TakeManualPort()
     return false;
   host->intercept = s.host->intercept;
   host->mtu = s.host->mtu;
+  Online::ChosenAdapter::Use(host->socket, s.chosen_adapter);
   s.qos4.reset();
   enet_host_destroy(s.host);
   s.host = host;
@@ -3678,9 +3681,43 @@ void MapRoomPort()
 #endif
 }
 
+// Net thread, before anything is sent from the session's sockets: a room session goes out of the
+// adapter chosen in the launcher, if that leads to the server by itself (Online/ChosenAdapter.h).
+// That is then the home LAN, whose numbers other homes use too: no member is reached on it unless
+// they share our internet address.
+void StartIpv6Host();
+void UseChosenAdapter()
+{
+  {
+    std::lock_guard lk(s.net_mutex);
+    if (!s.opts.room || !s.host)
+      return;
+  }
+  const auto adapter = Online::ChosenAdapter::Current([] { return !s.net_run.load(); });
+  if (!adapter)
+    return;
+  std::lock_guard lk(s.net_mutex);
+  if (!s.host)
+    return;
+  s.chosen_adapter = adapter;
+  s.room_network = {};
+  Online::ChosenAdapter::Use(s.host->socket, adapter);
+  AddLog(fmt::format("on the network chosen in the launcher: {} ({})", adapter->address,
+                     adapter->name));
+  // Its IPv6 address is another adapter's.
+  if (s.host6)
+  {
+    s.qos6.reset();
+    enet_host_destroy(s.host6);
+    s.host6 = nullptr;
+  }
+  StartIpv6Host();
+}
+
 void NetThread()
 {
   Common::SetCurrentThreadName("Machine session");
+  UseChosenAdapter();
   if (!TakeManualPort())
     MapRoomPort();
   while (s.net_run.load())
@@ -4151,7 +4188,7 @@ void StartIpv6Host()
     return;
   }
   std::string why;
-  std::optional<ENetAddress> local = Online::Ipv6::LocalAddressToward(*server, &why);
+  std::optional<ENetAddress> local = Online::Ipv6::LocalAddressToward(*server, &why, s.chosen_adapter);
   if (!local)
   {
     AddLog(fmt::format("IPv6: not used ({}); IPv4 only", why));
@@ -4166,6 +4203,7 @@ void StartIpv6Host()
     AddLog(fmt::format("IPv6: cannot bind {}; IPv4 only", Common::ENet::EndpointText(*local)));
     return;
   }
+  Online::ChosenAdapter::Use(s.host6->socket, s.chosen_adapter, true);
   s.host6->intercept = InterceptAcks;
   s.qos6.emplace(static_cast<Online::MatchQoS::NativeSocket>(s.host6->socket), true);
   s.host6->mtu = LinkMtu();
@@ -4190,6 +4228,7 @@ bool StartNetwork()
   s.host->intercept = InterceptAcks;
   s.qos4.emplace(static_cast<Online::MatchQoS::NativeSocket>(s.host->socket), false);
   s.host->mtu = LinkMtu();
+  s.chosen_adapter.reset();
   StartIpv6Host();
   s.qos_bulk_until = {};
   s.streaming.emplace();
@@ -10535,7 +10574,9 @@ void SetRoom(int local_slot, const std::vector<RoomMember>& members)
     enet_address_set_host_ip(&internet, "1.1.1.1");
     internet.port = 53;
     s.room_network = Config::GetChosenNetwork(LanHost(internet));
-    if (s.room_network.mask == 0 && Config::GetChosenNetwork().mask != 0)
+    if (s.chosen_adapter)
+      s.room_network = {};
+    else if (s.room_network.mask == 0 && Config::GetChosenNetwork().mask != 0)
     {
       AddLog(fmt::format("the network chosen in the launcher ({}) is the one toward the internet: "
                          "players are reached as with Automatic",

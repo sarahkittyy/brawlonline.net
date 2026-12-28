@@ -70,6 +70,9 @@ impl SettingsForMain for FakeSettings {
     fn interface_zoom(&self) -> Option<f64> {
         None
     }
+    fn netplay_network(&self) -> String {
+        String::new()
+    }
     fn iso_path_set(&self) -> bool {
         true
     }

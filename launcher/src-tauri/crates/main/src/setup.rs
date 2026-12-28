@@ -82,6 +82,8 @@ pub trait SettingsForMain: Send + Sync {
     fn interface_zoom(&self) -> Option<f64>;
     /// Whether `settings.isoPath` is set.
     fn iso_path_set(&self) -> bool;
+    /// "Network for online games": `a.b.c.d/prefix`, "" for Automatic.
+    fn netplay_network(&self) -> String;
     /// `String(settings.launchGameOnPlay)`.
     fn launch_game_on_play(&self) -> String;
     /// `updateSetting("pendingUpdateVersion", version)`.
@@ -440,17 +442,18 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
 
     // "Manual Port Forward": whether the port is open from the outside.
     // One at a time: a second one at once would find the port in use by the first.
-    let (network, one_at_a_time) = (deps.network.clone(), Arc::new(tokio::sync::Mutex::new(())));
+    let (network, settings, one_at_a_time) = (deps.network.clone(), deps.settings.clone(), Arc::new(tokio::sync::Mutex::new(())));
     registry.handle_wire(CHECK_MANUAL_PORT, move |raw: Value| {
         #[derive(Serialize)]
         struct Checked {
             status: ManualPortStatus,
         }
-        let (network, one_at_a_time) = (network.clone(), one_at_a_time.clone());
+        let (network, settings, one_at_a_time) = (network.clone(), settings.clone(), one_at_a_time.clone());
         async move {
             let _turn = one_at_a_time.lock().await;
             let port = ppo_common::manual_port::normalize_manual_port(&raw).port;
-            js_payload::hashed(&js_payload::of(&raw), Checked { status: check_manual_port(&network, port).await })
+            let status = check_manual_port(&network, port, &settings.netplay_network()).await;
+            js_payload::hashed(&js_payload::of(&raw), Checked { status })
         }
     });
 

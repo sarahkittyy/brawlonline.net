@@ -36,6 +36,7 @@
 
 #include "Common/CommonTypes.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
+#include "Common/NetworkAdapter.h"
 #include "BrawlOnline/Online/OnlineSession.h"
 
 namespace Online
@@ -195,6 +196,8 @@ private:
   // The network chosen in the launcher (Config::GetChosenNetwork): Direct and room players whose
   // LAN address is on it are reached there (matchmaking thread only).
   Config::ChosenNetwork m_chosen_network;
+  // The adapter this search and its match go out of (Online/ChosenAdapter.h).
+  std::optional<Common::NetworkAdapter::Adapter> m_adapter;
   u64 m_ticket_sent_ms = 0;  // when the last create-ticket was sent (matchmaking thread only)
   // When HandleMatchmaking sent its router openers (0: none); the P2P connect's first packets
   // wait OPEN_LEAD_MS after it (matchmaking thread only).

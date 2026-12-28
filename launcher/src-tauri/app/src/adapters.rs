@@ -70,6 +70,10 @@ impl SettingsForMain for SettingsForMainOf {
         }
     }
 
+    fn netplay_network(&self) -> String {
+        self.0.get_netplay_network()
+    }
+
     /// `settings.isoPath ? "yes" : "no"`
     fn iso_path_set(&self) -> bool {
         truthy(&self.stored("isoPath"))
