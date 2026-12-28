@@ -158,6 +158,42 @@ def test_both_blocked_fails_as_before(backend6: OnlineBackend,
         i.client.mm_cancel()
 
 
+def test_a_changed_port_gets_its_whole_block_opened(
+        backend4: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
+    """A peer whose NAT changes its port (PPR_TEST_PORT_BLOCK) gets our router opened for the 1024
+    ports around it once the connect has not worked for 700 ms (PortBlock.h, bug report #1095),
+    and the connect goes on to its timeout as before. A connect that works sends none of them."""
+    ua, ub = backend4.create_user("oda", "ODA"), backend4.create_user("pim", "PIM")
+    a = _launch(dolphin, "block-a", backend4, ua,
+                env={"PPR_TEST_PORT_BLOCK": "1", "PPR_TEST_P2P_BLOCK": ub.connect_code})
+    b = _launch(dolphin, "block-b", backend4, ub, env={"PPR_TEST_P2P_BLOCK": ua.connect_code})
+    a.client.mm_search_direct(ub.connect_code, session="none")
+    time.sleep(2.2)
+    b.client.mm_search_direct(ua.connect_code, session="none")
+    a.wait_for_log(r"NAT changes its port: opened our router for ports \d+-\d+", timeout=40)
+    a.wait_for_log(r"Connection attempt failed, looking for someone else", timeout=20)
+    assert "NAT changes its port" not in _log(b)
+    m = re.search(r"127\.0\.0\.1:(\d+)'s NAT changes its port: opened our router for ports "
+                  r"(\d+)-(\d+)", _log(a))
+    assert m, _log(a)
+    port, first, last = map(int, m.groups())
+    assert first <= port <= last and last - first == 1023 and first % 1024 == 0
+    for i in (a, b):
+        i.client.mm_cancel()
+
+
+def test_a_changed_port_that_connects_opens_nothing(
+        backend4: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
+    ua, ub = backend4.create_user("sal", "SAL"), backend4.create_user("tyr", "TYR")
+    env = {"PPR_TEST_PORT_BLOCK": "1"}
+    a = _launch(dolphin, "block-ok-a", backend4, ua, env=env)
+    b = _launch(dolphin, "block-ok-b", backend4, ub, env=env)
+    _search(a, b, ua, ub)
+    for i in (a, b):
+        assert "NAT changes its port" not in _log(i)
+        i.client.mm_cancel()
+
+
 @pytest.mark.parametrize("failures", [1, 2, 3])
 def test_one_side_waits_after_a_failed_connect(backend4: OnlineBackend,
                                                dolphin: Callable[..., DolphinInstance],

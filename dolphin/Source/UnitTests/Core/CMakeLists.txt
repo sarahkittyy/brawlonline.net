@@ -133,6 +133,9 @@ add_dolphin_test(GameBuildTest Online/GameBuildTest.cpp)
 add_dolphin_test(SpecialAssetsTest Online/SpecialAssetsTest.cpp)
 # Who sends first when a P2P connect is tried again (BrawlOnline/Online/ConnectOrder).
 add_dolphin_test(ConnectOrderTest Online/ConnectOrderTest.cpp)
+
+# Opening our router for a peer's block of ports (BrawlOnline/Online/PortBlock).
+add_dolphin_test(PortBlockTest Online/PortBlockTest.cpp)
 # The matchmaking server's address while DNS fails (BrawlOnline/Online/ServerAddress).
 add_dolphin_test(ServerAddressTest Online/ServerAddressTest.cpp)
 # "Manual Port Forward": whether the port is open from the outside (BrawlOnline/Online/PortCheck).
