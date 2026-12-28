@@ -198,9 +198,15 @@ pub async fn get(url: &str, max: u64) -> Result<Fetched, String> {
     get_within(url, max, STALL, None).await
 }
 
-/// [`get`], telling `on_bytes` how it goes.
-pub async fn get_telling(url: &str, max: u64, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
-    get_within(url, max, STALL, on_bytes).await
+/// [`get`] of a mod's file, telling `on_bytes` how it goes. A host that answers with a page has no such file (any more):
+/// GameBanana sends one who asks for a file its author replaced on to the mod's page, Dropbox and Google Drive say so.
+pub async fn get_file(url: &str, max: u64, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
+    let got = get_within(url, max, STALL, on_bytes).await?;
+    if is_page(&got.bytes) {
+        LOG.warn(format!("{url}: a page in place of the file"));
+        return Err(GONE.into());
+    }
+    Ok(got)
 }
 
 async fn get_within(url: &str, max: u64, stall: Duration, on_bytes: Option<&OnBytes>) -> Result<Fetched, String> {
@@ -253,12 +259,7 @@ pub async fn fetch_link(url: &str) -> Result<Fetched, String> {
         }
         Resolve::Browser => return Err("This link only opens in a browser.".into()),
     };
-    let got = get(&file, MAX_DOWNLOAD).await?;
-    // (Dropbox and Google Drive answer 200 with a page that says so.)
-    if is_page(&got.bytes) {
-        return Err(GONE.into());
-    }
-    Ok(got)
+    get_file(&file, MAX_DOWNLOAD, None).await
 }
 
 /// `bytes` are a web page, not a file.
@@ -316,7 +317,8 @@ mod tests {
     #[tokio::test]
     async fn a_page_in_place_of_the_file_is_no_file() {
         let page = b"\n<!DOCTYPE html><html>Gone</html>".to_vec();
-        let link = format!("{}/a.zip", host_of(vec![page, b"PK file".to_vec()]).await);
+        let link = format!("{}/a.zip", host_of(vec![page.clone(), page, b"PK file".to_vec()]).await);
+        assert_eq!(get_file(&link, 1000, None).await.err().as_deref(), Some(GONE));
         assert_eq!(fetch_link(&link).await.err().as_deref(), Some(GONE));
         assert_eq!(fetch_link(&link).await.unwrap().bytes, b"PK file");
     }

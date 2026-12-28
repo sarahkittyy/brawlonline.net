@@ -4,7 +4,7 @@
 
 use crate::fighters::FIGHTERS;
 use futures::future::BoxFuture;
-use ppo_mod_pack::sources::{get_telling, Fetched, OnBytes};
+use ppo_mod_pack::sources::{get_file, Fetched, OnBytes};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -354,6 +354,13 @@ async fn index_page(query: &ListingQuery, sort: ListingSort, page: u32) -> Resul
     Ok(page)
 }
 
+/// The address of `properties` of a mod, as they are this minute: GameBanana keeps an answer for ten, and would go on
+/// naming a file its author has replaced, which can't be downloaded any more (bug report #1125).
+fn mod_url(id: &str, properties: &str) -> String {
+    let minute = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() / 60);
+    format!("{API}/Mod/{id}?_csvProperties={properties}&_={minute}")
+}
+
 /// How many pages are asked for at once.
 const PAGES_AT_ONCE: u32 = 4;
 
@@ -414,7 +421,7 @@ impl SkinListing for Gamebanana {
     fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>> {
         let id = id.to_owned();
         Box::pin(async move {
-            let body = get(&format!("{API}/Mod/{id}?_csvProperties=_aFiles"), 1024 * 1024).await?;
+            let body = get(&mod_url(&id, "_aFiles"), 1024 * 1024).await?;
             let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
             Ok(parse_gamebanana_files(&json))
         })
@@ -426,7 +433,7 @@ impl SkinListing for Gamebanana {
             if !url.starts_with("https://gamebanana.com/dl/") {
                 return Err("Not a GameBanana file".into());
             }
-            get_telling(&url, max, on_bytes.as_ref()).await
+            get_file(&url, max, on_bytes.as_ref()).await
         })
     }
 
@@ -447,7 +454,7 @@ pub fn readable_name(name: &str) -> bool {
 
 /// GameBanana's mod: its name, submitter and files (`Mod/<id>`).
 pub async fn gamebanana_mod(id: u64) -> Result<(String, String, Vec<ListingFile>), String> {
-    let body = get(&format!("{API}/Mod/{id}?_csvProperties=_sName,_aSubmitter,_aFiles"), 1024 * 1024).await?;
+    let body = get(&mod_url(&id.to_string(), "_sName,_aSubmitter,_aFiles"), 1024 * 1024).await?;
     let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
     let author = json.pointer("/_aSubmitter/_sName").and_then(Value::as_str).unwrap_or_default().to_owned();
     Ok((str_of(&json, "_sName"), author, parse_gamebanana_files(&json)))
@@ -695,6 +702,18 @@ mod tests {
         assert_eq!((mario.name.as_str(), mario.kind), ("Metal Mario", Some(0)));
         assert!(mario.downloads > 0 && !mario.shots.is_empty());
         assert!(none.is_err());
+    }
+
+    /// Against GameBanana itself: `cargo test -p ppo-skins the_site_has_files -- --ignored`.
+    #[tokio::test]
+    #[ignore = "asks gamebanana.com"]
+    async fn the_site_has_files_and_a_page_for_a_replaced_one() {
+        let (files, of_mod) = futures::join!(Gamebanana.files("764932"), gamebanana_mod(764932));
+        let files = files.unwrap();
+        assert!(files[0].readable && of_mod.unwrap().2 == files);
+        // Its first version, which its author replaced.
+        let old = ListingFile { id: 1958533, url: "https://gamebanana.com/dl/1958533".into(), ..files[0].clone() };
+        assert_eq!(Gamebanana.download(&old, MAX_DOWNLOAD, None).await.err().as_deref(), Some("The file is gone from its host."));
     }
 
     #[test]
