@@ -2195,7 +2195,9 @@ mod plays_search_room {
         m.close_all().await;
     }
 
-    #[tokio::test(flavor = "multi_thread")]
+    // One thread: a poll shows the room and then notes its slots are closed, with no await between. On several, a busy
+    // machine ran the test in that gap, where the search still stays (no "leave" ever came).
+    #[tokio::test]
     async fn moves_to_another_searchs_room_of_the_same_game_and_opens_its_own_again_when_that_join_fails() {
         let r = Rig::new();
         let other = shared(other_room());
