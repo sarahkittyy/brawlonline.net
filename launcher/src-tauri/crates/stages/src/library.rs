@@ -118,6 +118,10 @@ pub fn stages_dir(user_data: &Path) -> PathBuf {
 /// What tells several stages of one mod apart: their folders below the one all are in, and their file's name where
 /// that isn't enough.
 fn apart(paths: &[&str]) -> Vec<String> {
+    // (Of none, all are in one folder without an end: bug report #1139.)
+    if paths.len() < 2 {
+        return vec![String::new(); paths.len()];
+    }
     let mut parts: Vec<Vec<&str>> = paths.iter().map(|p| p.split('/').collect()).collect();
     while parts.iter().all(|p| p.len() > 1 && p[0] == parts[0][0]) {
         for p in &mut parts {
@@ -137,9 +141,6 @@ fn apart(paths: &[&str]) -> Vec<String> {
             format!("{f} / {file}")
         }
     };
-    if paths.len() < 2 {
-        return vec![String::new(); paths.len()];
-    }
     folders.iter().zip(&parts).map(with_file).collect()
 }
 
@@ -521,6 +522,18 @@ mod tests {
         lib.tidy();
         assert_eq!(std::fs::read_dir(dir.join("lib/made")).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn files_that_are_no_stages_add_nothing() {
+        let dir = temp_dir("nothing");
+        let stock = Stock::read(&card(&dir), ROOT).unwrap();
+        let mut lib = Library::open(&dir.join("lib"), PPLUS);
+        let costume = ArchiveFile { path: "Cursed Lucario.pac".into(), data: b"not a stage".to_vec() };
+        for files in [vec![], vec![costume]] {
+            let got = lib.add(&stock, files, &mod_of("Lucario"), &|_, _| {}).unwrap();
+            assert!(got.added.is_empty() && got.refused.is_empty());
+        }
     }
 
     #[test]
