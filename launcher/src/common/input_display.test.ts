@@ -5,8 +5,10 @@ import {
   INPUT_DISPLAY_LAYOUTS,
   INPUT_DISPLAY_MAX_WIDTH,
   INPUT_DISPLAY_MIN_WIDTH,
+  inputDisplayCentre,
   inputDisplayInReplays,
   normalizeInputDisplay,
+  snapInputDisplay,
 } from "./input_display";
 
 describe("normalizeInputDisplay", () => {
@@ -29,6 +31,25 @@ describe("normalizeInputDisplay", () => {
       y: 20,
       width: 250,
     });
+  });
+});
+
+describe("snapInputDisplay", () => {
+  const within = { x: 15, y: 25 };
+  const box = (x: number, y: number) => ({ enabled: true, x, y, width: 200 });
+
+  it("puts a box near the middle exactly there, each direction on its own", () => {
+    // 200 wide is 178 high: the middle is 400, 411.
+    expect(inputDisplayCentre(200)).toEqual({ x: 400, y: 411 });
+    expect(snapInputDisplay(box(415, 822), within)).toEqual(box(400, 822));
+    expect(snapInputDisplay(box(385, 822), within)).toEqual(box(400, 822));
+    expect(snapInputDisplay(box(20, 436), within)).toEqual(box(20, 411));
+    expect(snapInputDisplay(box(410, 400), within)).toEqual(box(400, 411));
+  });
+
+  it("leaves a box further away where it is", () => {
+    expect(snapInputDisplay(box(416, 437), within)).toEqual(box(416, 437));
+    expect(snapInputDisplay(box(384, 385), within)).toEqual(box(384, 385));
   });
 });
 
