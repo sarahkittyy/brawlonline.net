@@ -19,7 +19,7 @@
 
 use crate::brres_edit::{add_textures, encode_indexed, new_brres, NewTexture, TextureSource};
 use crate::card_overlay::CardFile;
-use crate::costume_slots::{costume_file_path, masq_path, MAX_SLOTS};
+use crate::costume_slots::{costume_file_path, masq_path, max_slots, MAX_SLOTS};
 use crate::fighters::{by_kind, candidate_numbers, Fighter, FIGHTERS, GAME_WATCH};
 use crate::library::MAX_SKINS_ON;
 use crate::pack::DiscRead;
@@ -165,7 +165,7 @@ pub struct Placement {
 pub enum PlaceError {
     /// The fighter is not on this card (or its list did not read).
     NoFighter,
-    /// The fighter's 50 slots, its free file numbers, or the game's [`MAX_SKINS_ON`] are used up.
+    /// The fighter's slots ([`max_slots`]), its free file numbers, or the game's [`MAX_SKINS_ON`] are used up.
     Full,
 }
 
@@ -266,7 +266,7 @@ pub fn place(
             .into_iter()
             .find(|n| !used.contains(n) && !folders_of(r.kind).any(|f| given.get(f).is_some_and(|g| g.contains(n))));
         match file_no {
-            Some(file_no) if *count < MAX_SLOTS && placed < MAX_SKINS_ON => {
+            Some(file_no) if *count < max_slots(r.kind) && placed < MAX_SKINS_ON => {
                 placed += 1;
                 for folder in folders_of(r.kind) {
                     given.entry(folder).or_default().insert(file_no);
@@ -679,6 +679,16 @@ mod tests {
         assert_eq!(out[0].1.as_ref().unwrap().slot, 48);
         assert_eq!(out[1].1.as_ref().unwrap().slot, 49);
         assert_eq!(out[2].1, Err(PlaceError::Full));
+    }
+
+    #[test]
+    fn knuckles_list_ends_before_the_data_after_it() {
+        let list: Vec<(u8, u8)> = (0..18).map(|i| (0, i)).collect();
+        let fighters = BTreeMap::from([(0x35, fighter(0x35, &list, &[]))]);
+        let requests: Vec<SlotRequest> = (0..9).map(|i| req(&i.to_string(), 0x35, 0)).collect();
+        let out = place(&fighters, &requests);
+        assert_eq!(out[6].1.as_ref().unwrap().slot, 24);
+        assert!(out[7..].iter().all(|o| o.1 == Err(PlaceError::Full)));
     }
 
     #[test]

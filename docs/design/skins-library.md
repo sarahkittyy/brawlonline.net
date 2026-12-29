@@ -71,6 +71,10 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - Each enabled skin of a fighter appends one pair in `addedAt` order. The pair's colour is the
   base slot's, so the slot is `card list length + index`. Mario on 3.2.1 has 18 slots, which
   leaves 32 free.
+- **Knuckles has 25 slots, so 7 extra ones** (`costume_slots.rs max_slots`). His list is the last in the game's
+  memory (`0x80547000` + 42 * 102), and data of Project+'s codes lies from its byte 52 on. Until 2026-12-29 an 8th
+  skin's pair and the list's end were lost there: the character select went on past his skins into slots with no
+  costume (bug report #1152).
 - A game has at most 64 skins on (`library.rs MAX_SKINS_ON`), Project+ and the other builds each. The map of
   extra slots in the plugin and the core has 64 entries (§8), and an extra slot missing from it would go to the
   opponent as it is. `set_enabled` and `set_replace` refuse one more; `place` stops there too.

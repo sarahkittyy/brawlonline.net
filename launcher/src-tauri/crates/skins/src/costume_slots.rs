@@ -56,6 +56,14 @@ const MASQ_END: u8 = 0x0c;
 /// Masquerade's most costumes a fighter (Masquerade.asm: 50).
 pub const MAX_SLOTS: usize = 50;
 const GAME_WATCH: u8 = 0x14;
+const KNUCKLES: u8 = 0x35;
+
+/// The most costumes the fighter's list may have. Knuckles' is the last in the game's memory (`0x805480BC`), and data
+/// of Project+'s codes lies from its byte 52 on (`0x805480F0`): with a pair there the list has no end any more, and
+/// the character select goes on into costumes that don't exist (bug report #1152).
+pub fn max_slots(kind: u32) -> usize {
+    if kind == u32::from(KNUCKLES) { 25 } else { MAX_SLOTS }
+}
 
 fn fighter(kind: u32) -> Option<&'static (u8, u8, &'static str, &'static str)> {
     FIGHTERS.iter().find(|f| u32::from(f.0) == kind)
