@@ -78,30 +78,32 @@ fit, nothing changes.
   Published to the staging store 2026-12-13: featured Project+, Brawl, REX, Cobalt X, Combo Mode, R+; more none.
 - **The line** (`lineChips`) is the featured chips, plus the ones the player put on it, less the ones they took off
   (`HOME_GAMES_ON` / `HOME_GAMES_OFF`, against the catalog's default, so a change of the catalog still reaches a
-  player who never touched that game), plus every ticked chip whatever was chosen. In the player's dragged order
+  player who never touched that game), plus every ticked chip they did not take off. In the player's dragged order
   (`HOME_GAMES_ORDER`), else the catalog's.
 - **One line, never wrapped** (`game_chips_view.tsx`). The chips are measured at full size, hidden, with each look of
-  "+N more"; what does not fit goes into "+N more", unticked chips first, from the end (a ticked chip is never
-  hidden). At the default window (1264 px, both side columns open) five named chips fit beside "+1 more", so R+, last,
+  "+N more"; what does not fit goes into "+N more", unticked chips first, from the end, then ticked ones. At the default window (1264 px, both side columns open) five named chips fit beside "+1 more", so R+, last,
   is in it; at 1400 px all six fit.
 - **"+N more"** is at the line's end: the hidden games' pictures stacked (three at most) and "+{0} more" (the codes
   list's words). N counts the chips that did not fit and the games off the line. With nothing hidden it is
-  Customize's icon alone (tooltip "Customize"). A dot on it while a game in it is new: not yet shown in Customize on
+  Customize's icon alone (tooltip "Customize"). It is tinted with the accent while a game in it is ticked (those
+  pictures first), and filled as a ticked chip while every one is. A dot on it while a game in it is new: not yet shown in Customize on
   this computer (`HOME_GAMES_SEEN`; a computer that never opened it starts with the chips it has, so only games the
   catalog adds later are new).
-- **Customize** (`customize_panel.tsx`, a popover under "+N more"): title "Customize"; a search past 10 games; the
-  line's games with ticked boxes, in its order, dragged into another (the whole row; `useChipDrag` with axis "y");
-  a line; the other games by who plays them now. A click or Space on a row puts it on the line or takes it off;
-  taking a ticked chip off unticks it, and the one ticked chip's box is locked (Home always has one ticked). A game
-  not here has a download button (it downloads at once and ticks its chip, so it is on the line; the row's click is still
-  its box), then its percent or the wait's hourglass; a new one "New" (the Leaderboard's word). The foot: Reset to default (clears
+- **Customize** (`customize_panel.tsx`, a popover under "+N more"): title "Customize"; a search past 10 games; "All";
+  the line's games, in its order, dragged into another (the whole row; `useChipDrag` with axis "y");
+  a line; the other games by who plays them now. A row's box is its chip's tick (since 2026-12-29, board card 2724:
+  the box put the game on the line, so a game with no room there could not be ticked, nor every game at once): a click
+  or Space ticks or unticks the game, and the one ticked game's box is locked (Home always has one ticked). "All" ticks
+  every game whose files are here (it never downloads one), or, when they all are ticked, leaves the first alone. The
+  eye at a row's end (tooltip "Hide" / "Show") puts the game on the line or takes it off, its tick kept. A game not
+  here has a download button (it downloads at once and ticks its chip; the row's click asks "Download?" first), then its percent or the wait's hourglass; a new one "New" (the Leaderboard's word). The foot: Reset to default (clears
   on/off and the order) and Games (the Games page).
-  While it is open it stays where it opened and its rows keep their places: a box ticked or cleared changes only
-  the box (the line behind it changes at once), and the next opening puts each row in its group. Dragging moves the
-  line's ticked rows among themselves; a row cleared since opening keeps its place.
+  While it is open it stays where it opened and its rows keep their places: a box or an eye clicked changes only
+  itself (the line behind it changes at once), and the next opening puts each row in its group. Dragging moves the
+  line's rows among themselves; a row taken off the line since opening keeps its place.
 - **Gone:** the "+" and the fold arrow (`HOME_GAMES_FOLDED`, pictures only on one line, 2026-12-08), which only
   existed because the row wrapped.
-- **Words:** all existing ("Customize", "Search", "Reset to default", "Games", "+{0} more", "New"); none new.
+- **Words:** all existing ("Customize", "Search", "Reset to default", "Games", "+{0} more", "New", "All", "Hide", "Show", "Download?"); none new.
 
 ## 2. One plugin for every build
 

@@ -192,6 +192,39 @@
   font-size: 16px;
 }
 
+/* Its row was clicked: "Download?" before its icon. */
+.download.asked {
+  width: auto;
+  gap: 4px;
+  padding: 0 6px !important;
+  font-size: 12px !important;
+  color: var(--text-primary) !important;
+}
+
+/* On Home's line or not. */
+.eye {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: -4px !important;
+  border-radius: 6px !important;
+  color: var(--text-secondary) !important;
+}
+
+.eyeOff {
+  color: var(--text-very-dim) !important;
+}
+
+.eye:hover,
+.eye:focus-visible {
+  background-color: rgb(255 255 255 / 12%) !important;
+  color: var(--text-primary) !important;
+}
+
+.eye svg {
+  font-size: 16px;
+}
+
 .waiting {
   font-size: 14px !important;
   color: var(--text-secondary);

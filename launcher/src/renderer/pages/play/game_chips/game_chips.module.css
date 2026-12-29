@@ -282,6 +282,18 @@
   font-size: 18px !important;
 }
 
+/* A ticked game in it (every one ticked: filled, as a ticked chip). */
+.someOn,
+.chip.someOn:hover {
+  border-color: var(--accent-primary);
+  background-color: color-mix(in srgb, var(--accent-primary) 35%, var(--raised));
+  color: var(--text-primary);
+}
+
+.stack .stackOn {
+  opacity: 1;
+}
+
 /* A game in it not shown in Customize before. */
 .dot {
   position: absolute;

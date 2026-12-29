@@ -13,6 +13,7 @@ import {
   orderAfterMove,
   ROOM_GAME_KEY,
   tickedAfter,
+  tickedAfterAll,
   tickedChips,
   useGameChips,
 } from "./use_game_chips";
@@ -148,8 +149,22 @@ describe("Home's line", () => {
       ["game:pplus", "catalog:combo-mode", "catalog:rex-raturdays-te"],
       ["catalog:rex"],
     ]);
-    // A ticked chip is on the line whatever was chosen.
-    expect(split(["catalog:rex"], [], ["catalog:rex", "pplus"])[0]).toEqual(["catalog:rex", "catalog:combo-mode"]);
+    // A ticked chip is on the line unless it was taken off it: then it is in "+N more", ticked.
+    expect(split(["catalog:rex-raturdays-te"], [], ["pplus"])[0]).toEqual([
+      "catalog:rex",
+      "catalog:combo-mode",
+      "catalog:rex-raturdays-te",
+    ]);
+    expect(split(["catalog:rex"], [], ["catalog:rex"])[1]).toEqual(["catalog:rex", "catalog:rex-raturdays-te"]);
+  });
+
+  it("ticks every game that is here with All, and goes back to one when they all are", () => {
+    const chips = ["a", "b", "c", "d"];
+    // d is not here: left as it is, unticked or ticked.
+    expect(tickedAfterAll(chips, ["b"], ["a", "b", "c"])).toEqual(["a", "b", "c"]);
+    expect(tickedAfterAll(chips, ["d"], ["a", "b", "c"])).toEqual(["a", "b", "c", "d"]);
+    expect(tickedAfterAll(chips, ["a", "b", "c"], ["a", "b", "c"])).toEqual(["a"]);
+    expect(tickedAfterAll(chips, ["d"], [])).toEqual(["d"]);
   });
 
   it("keeps the other chips' places when some are moved among themselves", () => {
