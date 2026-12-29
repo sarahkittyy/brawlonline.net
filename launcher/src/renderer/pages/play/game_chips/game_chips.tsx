@@ -20,6 +20,7 @@ import { featuredByDefault } from "@/lib/home_games/use_library";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useRoomList } from "@/lib/social/use_room_list";
+import { DOJO_PATH } from "@/pages/dojo/paths";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { needsDownload } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
@@ -45,6 +46,7 @@ const HOME_CATALOG_REFRESH_MS = 5 * 60_000;
  * ticked); a game not on this computer asks "Download?" first, and its download ticks its chip, until it is cancelled
  * or fails.
  * A right click: Play offline, and Delete locally (Remove for a game the player added), as the Games page's sidebar.
+ * Project+'s chip has a second part, its frame data: the P+ Dojo page.
  * The player drags the chips into the order they like (kept on this computer); ticking one does not move it.
  */
 export const GameChips = React.memo(function GameChips({ home }: { home: HomeGames }) {
@@ -161,6 +163,7 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
         onCustomize={() => setSeen([...new Set([...(seen ?? []), ...allOrder])])}
         onResetLine={resetLine}
         onOpenGames={() => navigate(OTHER_GAMES_PATH)}
+        onOpenDojo={() => navigate(DOJO_PATH)}
       />
       <GameChipMenu
         at={menu}

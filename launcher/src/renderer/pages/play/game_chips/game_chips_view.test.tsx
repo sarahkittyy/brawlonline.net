@@ -38,6 +38,26 @@ const view = (over: Partial<Parameters<typeof GameChipsView>[0]> = {}) => {
 afterEach(cleanup);
 
 describe("GameChipsView", () => {
+  it("splits Project+'s chip: its frame data opens the Dojo and ticks nothing, and the pill is one chip to the line", () => {
+    const onOpenDojo = vi.fn();
+    const { getByTestId, props } = view({ onOpenDojo });
+    const row = getByTestId("game-chips");
+    const dojo = getByTestId("game-chip-dojo");
+    expect(dojo.getAttribute("aria-label")).toBe("P+ Dojo");
+    fireEvent.click(dojo);
+    expect(onOpenDojo).toHaveBeenCalledTimes(1);
+    expect(props.onTick).not.toHaveBeenCalled();
+    fireEvent.click(getByTestId("game-chip-game:pplus"));
+    expect(props.onTick).toHaveBeenCalledWith("game:pplus");
+    const pill = dojo.parentElement as HTMLElement;
+    expect(pill.dataset.chip).toBe("game:pplus");
+    expect(pill.contains(getByTestId("game-chip-game:pplus"))).toBe(true);
+    expect(Array.from(row.querySelectorAll<HTMLElement>("[data-chip]")).map((el) => el.dataset.chip)).toEqual([
+      "game:pplus",
+      "catalog:rex",
+    ]);
+  });
+
   it("shows the line's chips with who plays each, the ticked ones pressed in their game's colour", () => {
     const { getByTestId, props } = view({ ticked: ["catalog:rex"] });
     const chip = getByTestId("game-chip-catalog:rex");

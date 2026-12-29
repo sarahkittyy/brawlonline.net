@@ -6,6 +6,8 @@ import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { DojoMessages } from "@/pages/dojo/dojo_page.messages";
+import { FrameDataIcon } from "@/pages/dojo/frame_data_icon";
 import { CodesMessages } from "@/pages/home/mods/codes.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
@@ -65,6 +67,8 @@ export type GameChipsViewProps = {
   onResetLine?: () => void;
   /** Customize's Games: every other game, on the Games page. */
   onOpenGames: () => void;
+  /** Project+'s frame data (the Dojo page), the second part of its chip; absent: its chip has one part. */
+  onOpenDojo?: () => void;
 };
 
 /**
@@ -120,6 +124,8 @@ const DownloadMark = ({ dl, held }: { dl: ChipDownload; held?: boolean }) =>
  * A game not on this computer is grey with the download mark: its first click asks "Download?", the second
  * downloads it (and ticks its chip); while it downloads its chip fills from the left. Ticked beside others, its click
  * unticks it.
+ * Project+'s chip is split (`onOpenDojo`): the chip, a thin line, and its frame data's button. The two are one pill,
+ * which has the chip's colour and is dragged and measured whole.
  * A chip held and moved is dragged to another place on the line (useChipDrag); ticking one does not move it.
  */
 export const GameChipsView = ({
@@ -138,6 +144,7 @@ export const GameChipsView = ({
   onCustomize,
   onResetLine,
   onOpenGames,
+  onOpenDojo,
 }: GameChipsViewProps) => {
   /** The chip whose "Download?" shows. */
   const [armed, setArmed] = useState<string | null>(null);
@@ -268,6 +275,9 @@ export const GameChipsView = ({
     const look = dl ? downloadStyle(on, fill, dl) : on ? { backgroundColor: fill, borderColor: fill } : undefined;
     const moved = !measure && shift?.keys.includes(item.key);
     const style = moved ? { ...look, transform: `translateX(${shift?.by}px)` } : look;
+    const split = item.pplus && !dl && onOpenDojo !== undefined;
+    /** What the line knows the chip by (its drag, its slides, its width): on the whole pill. */
+    const marks = { "data-chip": measure ? undefined : item.key, "data-measure": measure ? item.key : undefined };
     const button = (
       <button
         key={item.key}
@@ -278,9 +288,10 @@ export const GameChipsView = ({
           dl?.kind === "needed" && styles.absent,
           dl?.kind === "queued" && styles.waiting,
           asking && styles.asking,
-          !measure && drag.dragging === item.key && styles.dragging,
+          !measure && !split && drag.dragging === item.key && styles.dragging,
+          split && styles.splitMain,
         )}
-        style={style}
+        style={split ? undefined : style}
         tabIndex={measure ? -1 : undefined}
         aria-pressed={measure ? undefined : on}
         onPointerDown={measure ? undefined : (e) => drag.onPointerDown(e, item.key)}
@@ -310,8 +321,7 @@ export const GameChipsView = ({
               }
         }
         data-testid={measure ? undefined : `game-chip-${item.key}`}
-        data-chip={measure ? undefined : item.key}
-        data-measure={measure ? item.key : undefined}
+        {...(split ? undefined : marks)}
       >
         <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
         <span className={styles.label}>{label}</span>
@@ -340,7 +350,32 @@ export const GameChipsView = ({
         )}
       </button>
     );
-    return button;
+    if (!split) {
+      return button;
+    }
+    return (
+      <span
+        key={item.key}
+        className={clsx(styles.split, on && styles.on, !measure && drag.dragging === item.key && styles.dragging)}
+        style={style}
+        {...marks}
+      >
+        {button}
+        <span className={styles.splitLine} />
+        <Tooltip title={DojoMessages.title()} placement="top" disableInteractive={true}>
+          <button
+            type="button"
+            className={styles.splitPart}
+            tabIndex={measure ? -1 : undefined}
+            aria-label={DojoMessages.title()}
+            onClick={measure ? undefined : onOpenDojo}
+            data-testid={measure ? undefined : "game-chip-dojo"}
+          >
+            <FrameDataIcon className={styles.splitIcon} />
+          </button>
+        </Tooltip>
+      </span>
+    );
   };
 
   const isTicked = (c: ChipGame) => ticked.includes(c.item.key);

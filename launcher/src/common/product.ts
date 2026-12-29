@@ -29,6 +29,12 @@ export const GAME_NAME = "Project+";
 
 export const BASE_DOMAIN = "brawlonline.net";
 
+/**
+ * P+ Dojo, Project+'s frame data, hitboxes and stages: a player's own site (not ours), shown on the launcher's Dojo
+ * page as it is.
+ */
+export const PPLUS_DOJO_URL = "https://pplus-dojo.pages.dev/";
+
 /** The community Discord server, linked from the header and the website. */
 export const DISCORD_INVITE_URL = "https://discord.gg/BsR9xq5bgM";
 

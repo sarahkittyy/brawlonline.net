@@ -89,6 +89,13 @@ fit, nothing changes.
   pictures first), and filled as a ticked chip while every one is. A dot on it while a game in it is new: not yet shown in Customize on
   this computer (`HOME_GAMES_SEEN`; a computer that never opened it starts with the chips it has, so only games the
   catalog adds later are new).
+- **Project+'s chip has two parts** (2026-12-29): the chip, a thin line, and a frame meter icon that opens the P+
+  Dojo page (`pages/dojo`, `/main/dojo`, no sidebar entry): pplus-dojo.pages.dev, a player's own frame data site, in
+  a frame. The pill is one chip to the line (dragged and measured whole). The frame is sandboxed to scripts, forms, its
+  own storage and links; links open in the player's browser, http(s) and mail addresses only (`Host::open_link`). It
+  has none of the launcher's bridge: Tauri refuses its calls by address, and `ppo-sync` answers only addresses with a
+  key that the launcher's own page is given (`protocols.rs` `sync_key`). The site may forbid being framed at any time
+  (`frame-ancestors`); then the page is empty and "Open in your browser" still works.
 - **Customize** (`customize_panel.tsx`, a popover under "+N more"): title "Customize"; a search past 10 games; "All";
   the line's games, in its order, dragged into another (the whole row; `useChipDrag` with axis "y");
   a line; the other games by who plays them now. A row's box is its chip's tick (since 2026-12-29, board card 2724:

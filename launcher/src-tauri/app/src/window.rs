@@ -107,7 +107,8 @@ fn initialization_script(app: &AppHandle, host: &Host) -> Result<String> {
         "platform": platform,
         "cwd": std::env::current_dir().unwrap_or_default(),
         "driveCwds": drive_cwds,
-        "syncUrl": scheme_url("ppo-sync", "localhost"),
+        // With the key only this page is given (protocols.rs `sync`).
+        "syncUrl": format!("{}{}/", scheme_url("ppo-sync", "localhost"), crate::protocols::sync_key()),
         // For the one call the bridge writes out itself (a dropped File handed to the web view:
         // src/tauri/bridge). The bridge keeps it to itself.
         "invokeKey": app.invoke_key(),
@@ -249,7 +250,7 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
         .initialization_script(&initialization_script(app, host)?)
         // A link that would open a window opens in the player's browser.
         .on_new_window(move |url, _features| {
-            for_links.open_external(url.as_str());
+            for_links.open_link(url.as_str());
             NewWindowResponse::Deny
         })
         .on_page_load(move |_, payload| {

@@ -158,7 +158,7 @@ fn build(
         // `partition: "temp:<hostname>"`: cookies and the rest are a site's own, and are not kept.
         .incognito(true)
         .on_new_window(move |url, _features| {
-            for_links.open_external(url.as_str());
+            for_links.open_link(url.as_str());
             NewWindowResponse::Deny
         })
         .on_document_title_changed(|window, title| {
