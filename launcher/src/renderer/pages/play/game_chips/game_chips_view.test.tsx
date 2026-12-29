@@ -43,7 +43,7 @@ describe("GameChipsView", () => {
     const { getByTestId, props } = view({ onOpenDojo });
     const row = getByTestId("game-chips");
     const dojo = getByTestId("game-chip-dojo");
-    expect(dojo.getAttribute("aria-label")).toBe("P+ Dojo");
+    expect(dojo.getAttribute("aria-label")).toBe("Frame data");
     fireEvent.click(dojo);
     expect(onOpenDojo).toHaveBeenCalledTimes(1);
     expect(props.onTick).not.toHaveBeenCalled();

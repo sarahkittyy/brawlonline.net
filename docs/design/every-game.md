@@ -89,7 +89,7 @@ fit, nothing changes.
   pictures first), and filled as a ticked chip while every one is. A dot on it while a game in it is new: not yet shown in Customize on
   this computer (`HOME_GAMES_SEEN`; a computer that never opened it starts with the chips it has, so only games the
   catalog adds later are new).
-- **Project+'s chip has two parts** (2026-12-29): the chip, a thin line, and a frame meter icon that opens the P+
+- **Project+'s chip has two parts** (2026-12-29): the chip, a thin line, and a frame meter icon (tooltip "Frame data") that opens the P+
   Dojo page (`pages/dojo`, `/main/dojo`, no sidebar entry): pplus-dojo.pages.dev, a player's own frame data site, in
   a frame. The pill is one chip to the line (dragged and measured whole). The frame is sandboxed to scripts, forms, its
   own storage and links; links open in the player's browser, http(s) and mail addresses only (`Host::open_link`). It

@@ -362,12 +362,12 @@ export const GameChipsView = ({
       >
         {button}
         <span className={styles.splitLine} />
-        <Tooltip title={DojoMessages.title()} placement="top" disableInteractive={true}>
+        <Tooltip title={DojoMessages.frameData()} placement="top" disableInteractive={true}>
           <button
             type="button"
             className={styles.splitPart}
             tabIndex={measure ? -1 : undefined}
-            aria-label={DojoMessages.title()}
+            aria-label={DojoMessages.frameData()}
             onClick={measure ? undefined : onOpenDojo}
             data-testid={measure ? undefined : "game-chip-dojo"}
           >
