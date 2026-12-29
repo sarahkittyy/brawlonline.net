@@ -152,6 +152,11 @@ there, with no second download. A mod's file never changes under its id, so it i
 machine, and its skins are checked again when the rules or the card change (§4). All of them together keep
 to 128 MB; the ones opened longest ago go first.
 
+The wait is GameBanana's: a file nobody fetched lately comes at 50-200 KB/s with up to 12 s before its first byte,
+while the checks of a pack of 18 costumes take about a second. A download that sends nothing for 15 s is asked for
+again from the byte it stopped at, four times in all (`sources.rs` `get_file`); until 2026-12-29 it was given up after
+30 s, with an install of the same mod waiting behind it (bug report #1152).
+
 A mod's page, installed or not, also asks GameBanana for what its author wrote and for the author's page
 (`skins_aboutMod`), each time it opens. The description is HTML by a stranger: `description_blocks.ts` takes
 only its text and lists out of it, so no picture, link or script of it reaches the page. It goes under the
