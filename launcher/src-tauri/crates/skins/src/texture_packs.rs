@@ -20,7 +20,7 @@ pub const PACK_FILE: &str = "brawlonline-pack.json";
 pub const SHARED: &str = "RSBE01";
 /// The largest texture (an 8K one with its mips is 85 MB).
 const MAX_TEXTURE: u64 = 256 << 20;
-/// A RAR or 7z is read in memory (a zip isn't).
+/// A RAR or 7z is read in memory, and a zip of archives (another zip isn't).
 const MEMORY: ppo_mod_pack::archive::Limits =
     ppo_mod_pack::archive::Limits { max_archive: 512 << 20, max_entry: MAX_TEXTURE, max_total: 1 << 30, max_entries: 100_000 };
 
@@ -266,8 +266,14 @@ fn zip_directory(file: &mut std::fs::File) -> Result<Vec<ZipEntry>, String> {
     parse_central_directory(&dir, count).map_err(|e| e.message)
 }
 
-fn from_zip(file: &mut std::fs::File, room: &dyn Fn(u64) -> Result<(), String>, w: &mut Writer) -> Result<(), String> {
-    let entries: Vec<ZipEntry> = zip_directory(file)?.into_iter().filter(|e| is_texture(&e.name) && readable_method(e.method)).collect();
+/// The textures of a zip; false when it has none itself, but archives that may.
+fn from_zip(file: &mut std::fs::File, room: &dyn Fn(u64) -> Result<(), String>, w: &mut Writer) -> Result<bool, String> {
+    let all = zip_directory(file)?;
+    let archives = all.iter().any(|e| ppo_mod_pack::archive::is_archive_name(&e.name));
+    let entries: Vec<ZipEntry> = all.into_iter().filter(|e| is_texture(&e.name) && readable_method(e.method)).collect();
+    if entries.is_empty() && archives {
+        return Ok(false);
+    }
     room(entries.iter().map(|e| e.size).sum())?;
     for e in entries {
         let mut head = [0u8; 30];
@@ -280,7 +286,7 @@ fn from_zip(file: &mut std::fs::File, room: &dyn Fn(u64) -> Result<(), String>, 
             _ => w.put(&e.name, &mut flate2::read::DeflateDecoder::new(packed), e.size)?,
         }
     }
-    Ok(())
+    Ok(true)
 }
 
 /// A pack's name as a folder name; ` 2`, ` 3` when there is one.
@@ -323,9 +329,8 @@ pub fn import(user: &str, build: &str, from: &[PathBuf], name: Option<&str>, roo
             let mut file = std::fs::File::open(from).map_err(|e| format!("{}: {e}", from.display()))?;
             let mut head = [0u8; 8];
             let _ = file.read(&mut head).map_err(|e| e.to_string())?;
-            if ppo_mod_pack::archive::format_of(&head) == ppo_mod_pack::archive::Format::Zip {
-                from_zip(&mut file, room, &mut w)?;
-            } else {
+            let zip = ppo_mod_pack::archive::format_of(&head) == ppo_mod_pack::archive::Format::Zip;
+            if !zip || !from_zip(&mut file, room, &mut w)? {
                 if file.metadata().map_err(|e| e.to_string())?.len() > MEMORY.max_archive {
                     return Err("The file is too large.".into());
                 }
@@ -446,6 +451,19 @@ mod tests {
         assert_eq!(import(&user, "pplus", std::slice::from_ref(&file), None, FIT).unwrap(), "My pack 2");
         remove(&user, "RSBE01-pplus", "My pack").unwrap();
         assert_eq!(list(&user, true).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_zip_in_a_zip_is_a_pack_too() {
+        let dir = temp_dir("texture-pack-zip-in-zip");
+        let user = dir.join("User").to_string_lossy().into_owned();
+        let pack = zip(&[("hud/tex1_8x8_aa_14.dds", b"one")]);
+        put(dir.join("download.zip"), &zip(&[("Pack.zip", &pack)]));
+        put(dir.join("nothing.zip"), &zip(&[("Pack.zip", &zip(&[("readme.txt", b"no")]))]));
+        assert_eq!(import(&user, "pplus", &[dir.join("download.zip")], None, FIT).unwrap(), "download");
+        assert_eq!(list(&user, true)[0].files, 1);
+        assert_eq!(import(&user, "pplus", &[dir.join("nothing.zip")], None, FIT).unwrap_err(), NO_TEXTURES);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
