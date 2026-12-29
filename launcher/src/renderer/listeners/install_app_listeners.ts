@@ -8,7 +8,7 @@ import { watchSlowFrames } from "@/lib/slow_frames";
 import { holdOnlineList } from "@/lib/social/use_social";
 import type { AuthService } from "@/services/auth/types";
 
-import { clearUserData, refreshUserData, useAccount } from "../lib/hooks/use_account";
+import { clearUserData, refreshUserData, retryUserData, useAccount } from "../lib/hooks/use_account";
 import { useAppStore } from "../lib/hooks/use_app_store";
 import type { Services } from "../services/types";
 import { installDolphinListeners } from "./install_dolphin_listeners";
@@ -57,6 +57,8 @@ export function installAppListeners(services: Services) {
   // Track online/offline status
   window.addEventListener("online", () => {
     useAppStore.getState().setIsOnline(true);
+    // The internet is back: no waiting for the next retry.
+    void retryUserData(backendService);
   });
   window.addEventListener("offline", () => {
     useAppStore.getState().setIsOnline(false);
