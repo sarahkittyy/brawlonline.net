@@ -59,6 +59,19 @@ The same checks as a ticket, in the same order: the build (below), the uid and p
 - `hello` is limited to 10 per minute per account and shares the per-address ticket limit (30 per 10 s).
 - A `create-ticket` on an online connection is answered `create-ticket-resp {error: "Invalid matchmaking request"}`; the connection stays. A room request before `hello` gets `{"type": "error", "error": "Log in again in the launcher."}` and a disconnect.
 
+### Signing a Wii in (instead of `hello`)
+
+A real Wii with no account gets one on a connection of its own (docs/wii.md, "Signing in"; `mm::wii_signin`):
+
+| Message | Meaning |
+| --- | --- |
+| client → server `{"type": "wii-signin", "kx": "<64 hex>"}` | The first message of the connection, and its only one. `kx`: an X25519 public key made for this sign-in. |
+| server → client `{"type": "wii-signin-code", "code": "012345"}` | The digits to show, for `brawlonline.net/wii/signin/#012345`. Again with new digits when they ran out (10 minutes), three codes in all. |
+| server → client `{"type": "wii-signin-code", "error": "The code ran out."}` | It is over (also `Too many codes. Wait a moment.`, `This account is banned.`); mm closes the connection. |
+| server → client `{"type": "wii-signin-account", "kx": "<64 hex>", "box": "<hex>"}` | Somebody logged in entered the digits; mm closes the connection. `box` is a chat box (docs/chat-protocol.md section 4) for the pair key of the two `kx`, group `wii-signin`, both uids nil, sequence number 1 and an empty signature. Its text is four lines: uid, play key, connect code, display name. |
+
+Closing the connection ends its code.
+
 ### Requests (client → server, after `hello`)
 
 | Message | Who | When | Effect |

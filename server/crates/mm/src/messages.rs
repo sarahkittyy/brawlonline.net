@@ -62,6 +62,11 @@ pub const NO_REQUEST: &str = "No search received. Try again.";
 /// (2026-10-29, with Ranked's ping cap lowered to 150 ms).
 pub const NO_OPPONENT: &str = "No opponent in range\nTry making a room";
 
+/// A Wii's sign-in screen (`crate::wii_signin`) that stayed open for half an hour.
+pub const CODE_RAN_OUT: &str = "The code ran out.";
+/// A Wii that asked for too many codes.
+pub const TOO_MANY_CODES: &str = "Too many codes. Wait a moment.";
+
 /// Rooms (`docs/rooms-protocol.md`): a code that is no live room, or not a room code at all.
 pub const ROOM_NOT_FOUND: &str = "Room not found.";
 /// Rooms: every open slot is taken.

@@ -30,6 +30,7 @@ pub mod rooms;
 pub mod ruleset;
 pub mod server;
 pub mod versions;
+pub mod wii_signin;
 
 pub use config::Config;
 pub use server::{start, start_with_ipv6, MmHandle};

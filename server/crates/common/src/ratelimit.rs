@@ -31,6 +31,12 @@ pub const DAY: Duration = Duration::from_secs(24 * 3600);
 /// (per IP), password changes (per account).
 pub const AUTH_WINDOWS: [Window; 2] = [Window::new(5, MINUTE), Window::new(20, HOUR)];
 
+/// Codes for signing a Wii in (`POST /v1/auth/wii/start` for the app, `wii-signin` at mm for the game, counted apart)
+/// per client IP (IPv6 per /64): 10 per minute and 60 per hour.
+/// A Wii asks for one when its player opens the screen and every 10 minutes it stays open; a venue's Wiis share an
+/// address.
+pub const WII_CODE_IP_WINDOWS: [Window; 2] = [Window::new(10, MINUTE), Window::new(60, HOUR)];
+
 /// Accounts created per client IP (an IPv6 /64 counts as one): 3 per hour and
 /// 10 per day. Each new account sends one verification email.
 pub const SIGNUP_IP_WINDOWS: [Window; 2] = [Window::new(3, HOUR), Window::new(10, DAY)];

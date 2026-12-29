@@ -195,6 +195,7 @@ pub fn start_with_ipv6(
     let (job_tx, job_rx) = tk_mpsc::channel::<FetchJob>(FETCH_QUEUE);
     let (done_tx, done_rx) = std_mpsc::channel::<Fetched>();
     let (rulesets_tx, rulesets_rx) = std_mpsc::channel::<RulesetFetched>();
+    let (wii_tx, wii_rx) = std_mpsc::channel::<(ConnId, crate::wii_signin::Step)>();
     let (lists_tx, lists_rx) = std_mpsc::channel::<RulesetListFetched>();
     let (accounts_tx, accounts_rx) = std_mpsc::channel::<Vec<db::MmUser>>();
     rt.spawn(watch_accounts(pool.clone(), accounts_tx));
@@ -250,9 +251,18 @@ pub fn start_with_ipv6(
     let stop = Arc::new(AtomicBool::new(false));
     let keep_rooms = Arc::new(AtomicBool::new(false));
     let (stop2, keep_rooms2) = (stop.clone(), keep_rooms.clone());
-    let db = Db { fetches: job_tx, fetched: done_tx, rulesets: rulesets_tx, ruleset_lists: lists_tx, pool, rt };
+    let db = Db {
+        fetches: job_tx,
+        fetched: done_tx,
+        rulesets: rulesets_tx,
+        ruleset_lists: lists_tx,
+        wii_signins: wii_tx,
+        pool,
+        rt,
+    };
     let thread = std::thread::Builder::new().name("mm-enet".into()).spawn(move || {
         let inputs = LoopInputs {
+            wii_signins: wii_rx,
             done: done_rx,
             rulesets: rulesets_rx,
             ruleset_lists: lists_rx,
@@ -821,6 +831,8 @@ struct Db {
     rulesets: std_mpsc::Sender<RulesetFetched>,
     /// Where ruleset lists come back.
     ruleset_lists: std_mpsc::Sender<RulesetListFetched>,
+    /// Where Wiis' sign-ins come back.
+    wii_signins: std_mpsc::Sender<(ConnId, crate::wii_signin::Step)>,
     pool: PgPool,
     rt: tokio::runtime::Handle,
 }
@@ -834,6 +846,8 @@ struct Loop {
     next_conn: ConnId,
     /// Server-initiated disconnects waiting for DISCONNECT_GRACE.
     pending_disconnects: Vec<(ConnId, Instant)>,
+    /// The Wiis on their sign-in screen: dropping one ends its task and its code.
+    wii_signins: HashMap<ConnId, tokio::sync::oneshot::Sender<()>>,
 }
 
 impl Loop {
@@ -873,6 +887,12 @@ impl Loop {
             }
             Output::FetchUser { conn, seq, uid } => {
                 queue_fetch(&self.db.fetches, &self.db.fetched, FetchJob { conn, seq, uid });
+            }
+            Output::WiiSignin { conn } => {
+                let (here, gone) = tokio::sync::oneshot::channel();
+                self.wii_signins.insert(conn, here);
+                let (pool, steps) = (self.db.pool.clone(), self.db.wii_signins.clone());
+                self.db.rt.spawn(crate::wii_signin::run(pool, conn, steps, gone));
             }
             Output::RecordMatch(m) => {
                 self.db.rt.spawn(record_match(self.db.pool.clone(), m));
@@ -972,6 +992,7 @@ impl Loop {
             EventNoRef::Disconnect { peer, .. } => {
                 if let Some(conn) = self.peer_conn.remove(&peer) {
                     self.conn_peer.remove(&conn);
+                    self.wii_signins.remove(&conn);
                     tracing::debug!(conn, "peer disconnected");
                     self.feed(Input::Disconnected { conn });
                 }
@@ -993,6 +1014,7 @@ impl Loop {
 #[allow(clippy::too_many_arguments)]
 /// What the database tasks send the loop.
 struct LoopInputs {
+    wii_signins: std_mpsc::Receiver<(ConnId, crate::wii_signin::Step)>,
     done: std_mpsc::Receiver<Fetched>,
     rulesets: std_mpsc::Receiver<RulesetFetched>,
     ruleset_lists: std_mpsc::Receiver<RulesetListFetched>,
@@ -1153,6 +1175,7 @@ fn event_loop(
     status: SharedStatus,
 ) {
     let LoopInputs {
+        wii_signins,
         done,
         rulesets,
         ruleset_lists,
@@ -1186,6 +1209,7 @@ fn event_loop(
         conn_peer: HashMap::new(),
         next_conn: 1,
         pending_disconnects: Vec::new(),
+        wii_signins: HashMap::new(),
     };
     let mut last_tick = Instant::now();
     let mut last_rtt = Instant::now();
@@ -1223,6 +1247,10 @@ fn event_loop(
         while let Ok((conn, seq, result)) = done.try_recv() {
             busy = true;
             lp.feed(Input::UserFetched { conn, seq, result });
+        }
+        while let Ok((conn, step)) = wii_signins.try_recv() {
+            busy = true;
+            lp.feed(Input::WiiSignin { conn, step });
         }
         while let Ok((f, result)) = rulesets.try_recv() {
             busy = true;

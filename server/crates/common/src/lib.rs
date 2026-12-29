@@ -28,6 +28,7 @@ pub mod spectate;
 pub mod speed;
 pub mod twos;
 pub mod unranked;
+pub mod wii_signin;
 
 /// The product name shown to users: email subjects and bodies, the web pages, the default sender
 /// name. Hostnames are configuration (`PUBLIC_BASE_URL`, `MAIL_FROM`, the Caddyfile).

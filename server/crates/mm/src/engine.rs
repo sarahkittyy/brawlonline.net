@@ -413,6 +413,11 @@ pub enum Input {
         seq: u64,
         result: FetchResult,
     },
+    /// What came of [`Output::WiiSignin`].
+    WiiSignin {
+        conn: ConnId,
+        step: crate::wii_signin::Step,
+    },
     /// EmissaryRecomp's latest release, read again (`emissary_release_url`; only when it changed):
     /// [`Engine::set_emissary_release`], and a new version is told to the running recomps older
     /// than it (`emissary-update`).
@@ -516,6 +521,11 @@ pub enum Output {
         conn: ConnId,
         seq: u64,
         uid: Uuid,
+    },
+    /// Get this connection's Wii a sign-in code and wait for its approval ([`crate::wii_signin::run`]); comes back as
+    /// [`Input::WiiSignin`]s, until the connection is gone.
+    WiiSignin {
+        conn: ConnId,
     },
     RecordMatch(MatchRecord),
     /// Look a ruleset up (a code, or the account's remembered one) for a room; comes back as
@@ -826,6 +836,8 @@ enum State {
     Validating(Pending),
     Waiting(Waiting),
     Online(Online),
+    /// A real Wii with no account that shows a sign-in code (`crate::wii_signin`): the key its account is sealed to.
+    WiiSignin([u8; 32]),
     Done,
 }
 
@@ -917,6 +929,8 @@ pub struct Engine {
     hello_limiter: RateLimiter<Uuid>,
     /// `speed-check`s per account (each search sends one): every one is a row.
     speed_check_limiter: RateLimiter<Uuid>,
+    /// Wii sign-in codes asked for, per source address.
+    wii_code_limiter: RateLimiter<IpAddr>,
     rooms: RoomBook,
     mod_rooms: ModRoomBook,
     chat: ChatBook,
@@ -1208,6 +1222,7 @@ impl Engine {
             ip_limiter,
             hello_limiter,
             speed_check_limiter: RateLimiter::new(&SPEED_CHECK_WINDOWS),
+            wii_code_limiter: RateLimiter::new(&common::ratelimit::WII_CODE_IP_WINDOWS),
             mod_rooms: ModRoomBook::new(mod_rooms_cfg),
             rooms: RoomBook::new(rooms_cfg),
             chat,
@@ -1682,6 +1697,7 @@ impl Engine {
                 }
             }
             Input::UserFetched { conn, seq, result } => self.on_user(now, wall, conn, seq, result, &mut out),
+            Input::WiiSignin { conn, step } => self.on_wii_signin_step(wall, conn, step, &mut out),
             Input::AccountsChanged(users) => {
                 for u in users {
                     self.on_account_changed(now, wall, u, &mut out);
@@ -1977,6 +1993,56 @@ impl Engine {
         self.finish(out, conn);
     }
 
+    /// A real Wii with no account opened its sign-in screen (`docs/wii.md`, "Signing in").
+    fn on_wii_signin(&mut self, now: Instant, conn: ConnId, w: &common::wii_signin::WiiSignin, out: &mut Vec<Output>) {
+        let Some(c) = self.conns.get_mut(&conn) else { return };
+        let Some(key) = common::chat::decode_hex_exact::<32>(&w.kx) else {
+            return self.wii_signin_failed(conn, msg::INVALID_REQUEST, out);
+        };
+        if self.wii_code_limiter.check(&ip_key(c.addr.ip()), now).is_err() {
+            return self.wii_signin_failed(conn, msg::TOO_MANY_CODES, out);
+        }
+        c.state = State::WiiSignin(key);
+        out.push(Output::WiiSignin { conn });
+    }
+
+    fn on_wii_signin_step(
+        &mut self,
+        wall: DateTime<Utc>,
+        conn: ConnId,
+        step: crate::wii_signin::Step,
+        out: &mut Vec<Output>,
+    ) {
+        use crate::wii_signin::Step;
+        use common::wii_signin::{seal_account, WII_SIGNIN_ACCOUNT, WII_SIGNIN_CODE};
+        let Some(Conn { state: State::WiiSignin(key), .. }) = self.conns.get(&conn) else { return };
+        let user = match step {
+            Step::Code(code) => {
+                return Self::send(out, conn, &serde_json::json!({"type": WII_SIGNIN_CODE, "code": code}));
+            }
+            Step::Failed(why) => return self.wii_signin_failed(conn, why, out),
+            Step::Approved(user) if user.is_banned(wall) => return self.wii_signin_failed(conn, msg::BANNED, out),
+            Step::Approved(user) => user,
+        };
+        let Some(code) = user.connect_code.as_deref() else {
+            return self.wii_signin_failed(conn, msg::NO_CONNECT_CODE, out);
+        };
+        let play_key = self.secret.derive(user.uid, user.play_key_version);
+        let account = [&user.uid.to_string(), &play_key, code, &user.display_name];
+        let Some((kx, sealed)) = seal_account(key, account) else {
+            return self.wii_signin_failed(conn, msg::INVALID_REQUEST, out);
+        };
+        tracing::info!(conn, uid = %user.uid, "signed in on a Wii with a code, in the game");
+        Self::send(out, conn, &serde_json::json!({"type": WII_SIGNIN_ACCOUNT, "kx": kx, "box": sealed}));
+        self.finish(out, conn);
+    }
+
+    fn wii_signin_failed(&mut self, conn: ConnId, why: &str, out: &mut Vec<Output>) {
+        tracing::info!(conn, "Wii sign-in ended: {why}");
+        Self::send(out, conn, &serde_json::json!({"type": common::wii_signin::WII_SIGNIN_CODE, "error": why}));
+        self.finish(out, conn);
+    }
+
     /// Ends an accepted ticket: `get-ticket-resp {error}`.
     fn fail_ticket(&mut self, out: &mut Vec<Output>, conn: ConnId, msg: impl Into<String>, latest: Option<String>) {
         let msg = msg.into();
@@ -2119,6 +2185,8 @@ impl Engine {
             // One account lookup in flight per connection: the game never sends a second
             // ticket before the answer to its first.
             State::Validating(_) => return self.refuse(out, conn, msg::INVALID_REQUEST),
+            // A sign-in screen has nothing more to say.
+            State::WiiSignin(_) => return self.refuse(out, conn, msg::INVALID_REQUEST),
             State::Online(o) => Some(o.clone()),
             State::Idle | State::Waiting(_) => None,
         };
@@ -2152,6 +2220,12 @@ impl Engine {
                 // Rooms, chat, Brawl Mods rooms and spectating need an online connection: `hello`
                 // first.
                 return self.fail_online(out, conn, msg::NOT_LOGGED_IN);
+            }
+            Ok(ClientMessage::WiiSignin(w)) => {
+                if matches!(self.conns.get(&conn), Some(Conn { state: State::Waiting(_), .. })) {
+                    return self.refuse(out, conn, msg::INVALID_REQUEST);
+                }
+                return self.on_wii_signin(now, conn, &w, out);
             }
             Ok(ClientMessage::ModsEndpoint(probe)) => {
                 // A Brawl Mods member's session, from its P2P socket: where its peers reach it.
@@ -2268,6 +2342,7 @@ impl Engine {
                 );
             }
             Ok(ClientMessage::ModsEndpoint(_)) => room_error(out, common::mods::MODS_ENDPOINT, msg::INVALID_REQUEST),
+            Ok(ClientMessage::WiiSignin(_)) => room_error(out, common::wii_signin::WII_SIGNIN, msg::INVALID_REQUEST),
             Ok(ClientMessage::Chat(req)) => self.on_chat(now, conn, &o, req, out),
             Ok(ClientMessage::Spectate(Ok(req))) => {
                 if let common::spectate::SpectateRequest::End(e) = &req {
@@ -4173,6 +4248,60 @@ mod tests {
 
     fn disconnected(out: &[Output], conn: ConnId) -> bool {
         out.contains(&Output::Disconnect { conn })
+    }
+
+    #[test]
+    fn a_wii_with_no_account_is_signed_in_with_a_code() {
+        use crate::wii_signin::Step;
+        let mut h = Harness::new(EngineConfig::default());
+        let a = user("AAAA#1", "alice");
+        let own = common::chat::random_secret();
+        let ask = json!({"type": "wii-signin", "kx": hex::encode(common::chat::kx_public(&own))}).to_string();
+        h.connect(1, 1);
+        assert_eq!(h.raw(1, ask.as_bytes()), vec![Output::WiiSignin { conn: 1 }]);
+        let out = h.input(Input::WiiSignin { conn: 1, step: Step::Code("012345".into()) });
+        assert_eq!(sent(&out, 1), vec![json!({"type": "wii-signin-code", "code": "012345"})]);
+        // The screen may stay open far past the time a silent connection gets.
+        assert!(h.advance(Duration::from_secs(1200)).is_empty());
+        let out = h.input(Input::WiiSignin { conn: 1, step: Step::Approved(Box::new(a.clone())) });
+        let answer = &sent(&out, 1)[0];
+        assert_eq!(answer["type"], "wii-signin-account");
+        let (kx, sealed) = (answer["kx"].as_str().unwrap(), answer["box"].as_str().unwrap());
+        let key = h.secret.derive(a.uid, a.play_key_version);
+        assert!(!answer.to_string().contains(&key));
+        let opened = common::wii_signin::open_account(&own, kx, sealed).unwrap();
+        assert_eq!(opened, [a.uid.to_string(), key, "AAAA#1".into(), "alice".into()]);
+        assert!(disconnected(&out, 1));
+
+        // Banned meanwhile, a code that ran out, no key at all, and an answer for a connection that is gone.
+        let mut banned = a.clone();
+        banned.banned_until = Some(Utc::now() + chrono::Duration::days(3650));
+        for (conn, step, why) in [
+            (2, Step::Approved(Box::new(banned)), msg::BANNED),
+            (3, Step::Failed(msg::CODE_RAN_OUT), msg::CODE_RAN_OUT),
+        ] {
+            h.connect(conn, 1);
+            h.raw(conn, ask.as_bytes());
+            let out = h.input(Input::WiiSignin { conn, step });
+            assert_eq!(sent(&out, conn), vec![json!({"type": "wii-signin-code", "error": why})]);
+            assert!(disconnected(&out, conn));
+        }
+        h.connect(4, 1);
+        let out = h.raw(4, br#"{"type": "wii-signin", "kx": "12"}"#);
+        assert_eq!(sent(&out, 4)[0]["error"], msg::INVALID_REQUEST);
+        assert!(h.input(Input::WiiSignin { conn: 9, step: Step::Code("1".into()) }).is_empty());
+
+        // Ten codes a minute from one address.
+        for i in 0..11u32 {
+            h.connect_from(20 + i as ConnId, "198.51.100.7:5000");
+            let out = h.raw(20 + i as ConnId, ask.as_bytes());
+            if i < 10 {
+                assert_eq!(out.len(), 1);
+                h.input(Input::Disconnected { conn: 20 + i as ConnId });
+            } else {
+                assert_eq!(sent(&out, 30)[0]["error"], msg::TOO_MANY_CODES);
+            }
+        }
     }
 
     #[test]
