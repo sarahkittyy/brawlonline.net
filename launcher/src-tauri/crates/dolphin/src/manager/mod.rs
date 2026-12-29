@@ -40,6 +40,7 @@ mod netplay;
 mod other_games;
 mod paths;
 mod playback;
+mod playback_graphics;
 mod pplus_files;
 mod progress;
 mod releases;

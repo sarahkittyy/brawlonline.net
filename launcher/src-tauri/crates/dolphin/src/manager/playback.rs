@@ -1,6 +1,7 @@
 //! The playback Dolphin: replays, highlights, spectated games and renders.
 
 use super::closing::from_dolphin;
+use super::playback_graphics::play_picture_args;
 use super::{error_text, CardListUse, map_delete, map_get, map_set, DolphinManager, Inner, ManagerResult, MessageBoxOptions, PlaybackEngine, LOG};
 use crate::instance::{random_command_id, start_now, PlaybackDolphinInstance, SpawnOptions};
 use futures::future::BoxFuture;
@@ -613,6 +614,14 @@ impl DolphinManager {
             textures,
         })
         .map_err(from_dolphin)?;
+        // Replays, highlights and spectating look as Play does, but for what Replay Dolphin sets itself. Not a video,
+        // which has the Video Resolution of Settings > Clips, nor a Multiview cell, one of four games at once (below).
+        if render.is_none() && !id.starts_with("multiview-") {
+            let gfx = |user_folder: &str| node_path::join(&[user_folder, "Config", "GFX.ini"]);
+            let read = |file: String| async move { tokio::fs::read(&file).await.map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default() };
+            let (play, own) = (read(gfx(netplay_installation.user_folder())).await, read(gfx(playback_installation.user_folder())).await);
+            params.extend(play_picture_args(&play, &own));
+        }
         // A Multiview cell renders at its window's size (Auto, which follows a zoom), not at the player's
         // internal resolution: four games at it, each shown in a quarter of the window, loaded the PC (§2.7).
         if id.starts_with("multiview-") {
