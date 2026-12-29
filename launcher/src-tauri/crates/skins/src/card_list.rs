@@ -21,7 +21,7 @@ use std::time::UNIX_EPOCH;
 const LOG: Scope = Scope::new("skins/cards");
 
 /// The folder on the card of the build whose costumes are Brawl's own.
-const VANILLA: &str = "vBrawl";
+pub(crate) const VANILLA: &str = "vBrawl";
 
 /// A Brawl build on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]

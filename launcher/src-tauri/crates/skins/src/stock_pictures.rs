@@ -28,7 +28,7 @@ struct Kept {
 }
 
 /// The texture `name` of a file, or `first` when it has none of that name (a slot past the fighter's own).
-fn texture(file: &Brres, name: Option<&str>, first: Option<&str>) -> Option<Vec<u8>> {
+pub(crate) fn texture(file: &Brres, name: Option<&str>, first: Option<&str>) -> Option<Vec<u8>> {
     let find = |name: Option<&str>| file.files.iter().find(|f| f.tag == "TEX0" && name.is_none_or(|n| f.name == n));
     let tex = find(name).or_else(|| first.and_then(|f| find(Some(f))))?;
     let info = parse_tex0(&tex.data, &tex.name).ok()?;

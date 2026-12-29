@@ -6,7 +6,8 @@ use crate::art::{picture_of, KINDS};
 use crate::art_service::{self, Art, ArtDeps, ArtService};
 use crate::build_online::{online_in, slots_in, turn_on};
 use crate::card_costumes::online_costumes;
-use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles};
+use crate::build_pictures::costumes_shown;
+use crate::card_list::{write_list, BuildCard, ListUse, PlayerFiles, VANILLA};
 use crate::checked::Checked;
 use crate::card_overlay::{play_room, write_play_overlay, CardFile};
 use crate::costume_slots::costume_file_no;
@@ -409,6 +410,23 @@ fn replace_slots(library: &Library, build: &BuildCard, sha256: &str) -> Result<(
     let vol = open_card(&build.card)?;
     let costumes = build_costumes(&vol, build, fighter, disc_of_settings().as_ref())?;
     Ok((costumes.slots(&pac), named_number(skin.origin.as_deref(), fighter)))
+}
+
+/// The costumes of `build` that the skin `sha256` may replace, for the page: in the order of its character select, with
+/// their places there and portraits. Those not on it (or of a build whose order isn't known) are last, by their numbers.
+fn build_slots(library: &Library, build: &BuildCard, sha256: &str) -> Result<Value, String> {
+    let slots = replace_slots(library, build, sha256)?.0;
+    let kind = library.get(sha256).ok_or("No such skin")?.kind;
+    let root = format!("/{}", build.folder);
+    let shown = costumes_shown(&open_card(&build.card)?, &root, build.folder == VANILLA, disc_of_settings().as_ref(), kind);
+    let mut slots: Vec<(Vec<u32>, ReplaceSlot)> = slots
+        .into_iter()
+        .map(|s| ((0u32..).zip(&shown).filter(|(_, c)| c.file == s.no).map(|(css, _)| css).collect(), s))
+        .collect();
+    slots.sort_by_key(|(css, s)| (css.first().copied().unwrap_or(u32::MAX), s.no));
+    let portrait = |css: &u32| shown[*css as usize].portrait.as_deref().map(png_url);
+    let one = |(css, s): &(Vec<u32>, ReplaceSlot)| json!({ "no": s.no, "online": s.online, "css": css, "portraits": css.iter().filter_map(portrait).collect::<Vec<_>>() });
+    Ok(slots.iter().map(one).collect())
 }
 
 /// The costumes of Project+ that the skin `sha256` may replace, in the order of the character select screen, each
@@ -972,7 +990,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
                 return Ok(json!({ "slots": slots }));
             }
             let build = build?;
-            let slots = with_library(&l, &u, move |lib| replace_slots(lib, &build, &sha256)).await?.0;
+            let slots = with_library(&l, &u, move |lib| build_slots(lib, &build, &sha256)).await?;
             Ok(json!({ "slots": slots }))
         }
     });

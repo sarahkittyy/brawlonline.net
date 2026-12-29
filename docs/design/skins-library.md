@@ -515,8 +515,13 @@ started with a list, `[Core] WiiSDCardList`:
 
 Adding costumes to another build needs that build's own costume lists (BrawlEx's `CSSSlotConfig` and
 `CosmeticConfig`, nothing at all in vBrawl), so there a skin **takes the place of a costume**: the
-player picks the game and the costume's number, and the overlay has the skin under that costume's
+player picks the game and the costume, and the overlay has the skin under that costume's
 file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
+
+- **The menu of costumes** has them as the character select does: in its order, by portrait, numbered by their place
+  there from 00 (`build_pictures.rs costumes_shown`, bug report #1143; until 2026-12-29 it showed the files' numbers).
+  A file's number is seldom its place: Ganondorf's files go 00, 04, 03, 02, 01, 05, so the red costume, fifth, is
+  `FitGanon01.pac`. `skins.json` keeps the file's number (`replaces`). A file no place loads is last, as `45.pac`.
 
 - The file is written in the form that build's own file has (packed or plain ARC).
 - A skin may be as large as that fighter's largest costume in that build.

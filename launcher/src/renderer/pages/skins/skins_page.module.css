@@ -1161,7 +1161,7 @@
   order: 3;
   display: grid;
   justify-items: end;
-  width: 46px;
+  width: 70px;
 }
 
 .row .itemPlace ~ * {
@@ -1690,6 +1690,28 @@
 .slot [role="combobox"] {
   padding-top: 0;
   padding-bottom: 0;
+}
+
+.slotCostume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slotCostume img {
+  width: 32px;
+  height: 40px;
+  object-fit: contain;
+}
+
+/* (Small enough for the row it is in.) */
+.slot .slotCostume {
+  gap: 5px;
+}
+
+.slot .slotCostume img {
+  width: 24px;
+  height: 30px;
 }
 
 .slotOffline {
