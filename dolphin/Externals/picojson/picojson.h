@@ -900,7 +900,9 @@ template <typename Context, typename Iter> inline bool _parse(Context &ctx, inpu
       }
 #endif
       f = strtod(num_str.c_str(), &endp);
-      if (endp == num_str.c_str() + num_str.size()) {
+      // Brawl Online: a number too large for a double (1e999) is a parse error. value(double) aborts
+      // the process for infinity, so text from anywhere else could end it.
+      if (endp == num_str.c_str() + num_str.size() && std::isfinite(f)) {
         ctx.set_number(f);
         return true;
       }

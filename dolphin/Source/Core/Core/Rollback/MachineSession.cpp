@@ -96,6 +96,7 @@
 #include "Core/Rollback/FrameProfile.h"
 #include "BrawlOnline/Rollback/GameplayRollback.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
+#include "BrawlOnline/Rollback/PeerData.h"
 #include "Core/Rollback/InputSuggest.h"
 #include "Core/Rollback/MachineSDCard.h"
 #include "Core/Rollback/PresentStats.h"
@@ -1932,15 +1933,22 @@ void KeepLink(PeerLink& p, ENetPeer* peer, const picojson::object& msg, bool six
                          fmt::format(", heard from port {}", peer->address.port)));
 }
 
-void HandleControl(ENetPeer* peer, const u8* data, size_t size)
+// A control message off the network. Anyone who reaches this port can send one, before any hello, so
+// it goes through PeerData::ParseControl: picojson alone aborts the process for a number like 1e999
+// and recurses once per bracket.
+std::optional<picojson::object> ParseControl(const u8* data, size_t size)
 {
   if (size > MAX_CONTROL_SIZE)
+    return std::nullopt;
+  return Gprb::PeerData::ParseControl({reinterpret_cast<const char*>(data), size});
+}
+
+void HandleControl(ENetPeer* peer, const u8* data, size_t size)
+{
+  const std::optional<picojson::object> parsed = ParseControl(data, size);
+  if (!parsed)
     return;
-  picojson::value v;
-  const std::string err = picojson::parse(v, std::string(reinterpret_cast<const char*>(data), size));
-  if (!err.empty() || !v.is<picojson::object>())
-    return;
-  const auto& msg = v.get<picojson::object>();
+  const picojson::object& msg = *parsed;
   const auto type_it = msg.find("type");
   if (type_it == msg.end() || !type_it->second.is<std::string>())
     return;
@@ -2720,14 +2728,10 @@ void SendProbe(ENetPeer* peer)
 
 void OnProbeAnswer(ENetPeer* peer, const u8* data, size_t size)
 {
-  picojson::value v;
-  if (size > MAX_CONTROL_SIZE ||
-      !picojson::parse(v, std::string(reinterpret_cast<const char*>(data), size)).empty() ||
-      !v.is<picojson::object>())
-  {
+  const std::optional<picojson::object> parsed = ParseControl(data, size);
+  if (!parsed)
     return;
-  }
-  const auto& o = v.get<picojson::object>();
+  const picojson::object& o = *parsed;
   const auto t = o.find("type");
   if (t == o.end() || !t->second.is<std::string>() ||
       t->second.get<std::string>() != "mods-endpoint-resp")
@@ -3999,14 +4003,10 @@ void NetThread()
             // An incoming connection learns its slot from the hello.
             if (ev.peer->data == nullptr)
             {
-              picojson::value v;
-              const std::string text(reinterpret_cast<const char*>(ev.packet->data),
-                                     std::min<size_t>(ev.packet->dataLength, MAX_CONTROL_SIZE));
-              if (picojson::parse(v, text).empty() && v.is<picojson::object>())
+              if (const auto o = ParseControl(ev.packet->data, ev.packet->dataLength))
               {
-                const auto& o = v.get<picojson::object>();
-                const auto it = o.find("slot");
-                if (it != o.end() && it->second.is<double>())
+                const auto it = o->find("slot");
+                if (it != o->end() && it->second.is<double>())
                 {
                   const double sl = it->second.get<double>();
                   if (sl >= 0 && sl < MAX_PLAYERS)

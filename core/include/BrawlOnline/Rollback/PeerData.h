@@ -170,8 +170,8 @@ private:
 bool JsonDepthOk(std::string_view text, int max_depth = MAX_JSON_DEPTH);
 
 // True when `text` is safe to hand to picojson: at most `max_depth` deep (above), and no number
-// outside a string that overflows a double. Dolphin's picojson calls std::abort() for a number it
-// parses to infinity ("1e999"), so a single such message would end the process.
+// outside a string that overflows a double. picojson aborts the process for a value of infinity; our
+// copy of it (Externals/picojson) also refuses "1e999" as it parses, but not the depth.
 bool JsonSafeToParse(std::string_view text, int max_depth = MAX_JSON_DEPTH);
 
 // Parses `text` (a control message) with the size and depth limits. nullopt if it is too large,
