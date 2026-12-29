@@ -147,6 +147,7 @@ pub fn file_in_page(page: &str) -> Option<String> {
 
 /// What a fetch got.
 pub struct Fetched {
+    pub status: u16,
     pub bytes: Vec<u8>,
     /// The file's name: the answer's `content-disposition`, else the last part of the final address.
     pub name: String,
@@ -206,6 +207,10 @@ pub async fn get_file(url: &str, max: u64, on_bytes: Option<&OnBytes>) -> Result
         LOG.warn(format!("{url}: a page in place of the file"));
         return Err(GONE.into());
     }
+    if got.bytes.is_empty() {
+        LOG.warn(format!("{url}: {} with nothing in it", got.status));
+        return Err(format!("{} stopped answering", host_and_path(url).map(|(h, _)| h).unwrap_or_default()));
+    }
     Ok(got)
 }
 
@@ -246,7 +251,32 @@ async fn get_within(url: &str, max: u64, stall: Duration, on_bytes: Option<&OnBy
             }
         }
     }
-    Ok(Fetched { bytes, name })
+    Ok(Fetched { status: answer.status, bytes, name })
+}
+
+/// The waits before [`get_json`] asks again.
+const AGAIN: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
+
+/// [`get`] of an API's answer. One that is no JSON is asked for again: GameBanana has answered requests that succeeded
+/// with nothing in them for half a minute (bug report #1147).
+pub async fn get_json(url: &str, max: u64) -> Result<serde_json::Value, String> {
+    get_json_within(url, max, &AGAIN).await
+}
+
+async fn get_json_within(url: &str, max: u64, again: &[Duration]) -> Result<serde_json::Value, String> {
+    let host = host_and_path(url).map(|(h, _)| h).unwrap_or_default();
+    let mut waits = again.iter();
+    loop {
+        let got = get(url, max).await?;
+        let err = match serde_json::from_slice(&got.bytes) {
+            Ok(json) => return Ok(json),
+            Err(err) => err,
+        };
+        let start: String = String::from_utf8_lossy(&got.bytes[..got.bytes.len().min(80)]).escape_debug().collect();
+        LOG.warn(format!("{host}: {} with {} bytes that are no JSON ({err}): {start}", got.status, got.bytes.len()));
+        let Some(wait) = waits.next() else { return Err(format!("{host} stopped answering")) };
+        tokio::time::sleep(*wait).await;
+    }
 }
 
 /// Fetches the file a download link stands for (a MediaFire page read for its file first).
@@ -321,6 +351,21 @@ mod tests {
         assert_eq!(get_file(&link, 1000, None).await.err().as_deref(), Some(GONE));
         assert_eq!(fetch_link(&link).await.err().as_deref(), Some(GONE));
         assert_eq!(fetch_link(&link).await.unwrap().bytes, b"PK file");
+    }
+
+    #[tokio::test]
+    async fn an_empty_answer_is_no_file() {
+        let link = format!("{}/a.zip", host_of(vec![vec![]]).await);
+        assert!(get_file(&link, 1000, None).await.err().is_some_and(|e| e.ends_with("stopped answering")));
+    }
+
+    #[tokio::test]
+    async fn an_answer_with_nothing_in_it_is_asked_for_again() {
+        let again = [Duration::from_millis(1); 2];
+        let url = format!("{}/Mod/1", host_of(vec![vec![], b"<html>".to_vec(), b"{\"_idRow\":1}".to_vec()]).await);
+        assert_eq!(get_json_within(&url, 1000, &again).await, Ok(serde_json::json!({ "_idRow": 1 })));
+        let url = format!("{}/Mod/1", host_of(vec![vec![]; 3]).await);
+        assert!(get_json_within(&url, 1000, &again).await.is_err_and(|e| e.ends_with("stopped answering")));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 use crate::fighters::FIGHTERS;
 use futures::future::BoxFuture;
-use ppo_mod_pack::sources::{get_file, Fetched, OnBytes};
+use ppo_mod_pack::sources::{get_file, get_json, Fetched, OnBytes};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -343,8 +343,7 @@ fn index_url(query: &ListingQuery, sort: ListingSort, page: u32) -> Result<Strin
 }
 
 async fn index_page(query: &ListingQuery, sort: ListingSort, page: u32) -> Result<ListingPage, String> {
-    let body = get(&index_url(query, sort, page)?, 4 * 1024 * 1024).await?;
-    let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    let json = get_json(&index_url(query, sort, page)?, 4 * 1024 * 1024).await?;
     let mut page = parse_gamebanana_index(&json);
     match query.section {
         Some(_) => page.items.retain(|i| !NO_STAGES.contains(&i.category)),
@@ -401,8 +400,8 @@ fn parse_downloads(json: &Value) -> HashMap<u64, u64> {
 pub async fn gamebanana_downloads(ids: &[u64]) -> Result<HashMap<u64, u64>, String> {
     let asked = ids.chunks(PER_PAGE as usize).map(|ids| async move {
         let ids: Vec<String> = ids.iter().map(u64::to_string).collect();
-        let body = get(&format!("{API}/Mod/Multi?_csvRowIds={}&_csvProperties=_idRow,_nDownloadCount", ids.join(",")), 1024 * 1024).await?;
-        serde_json::from_slice(&body).map(|json| parse_downloads(&json)).map_err(|e| e.to_string())
+        let json = get_json(&format!("{API}/Mod/Multi?_csvRowIds={}&_csvProperties=_idRow,_nDownloadCount", ids.join(",")), 1024 * 1024).await?;
+        Ok::<_, String>(parse_downloads(&json))
     });
     Ok(futures::future::try_join_all(asked).await?.into_iter().flatten().collect())
 }
@@ -421,8 +420,7 @@ impl SkinListing for Gamebanana {
     fn files(&self, id: &str) -> BoxFuture<'_, Result<Vec<ListingFile>, String>> {
         let id = id.to_owned();
         Box::pin(async move {
-            let body = get(&mod_url(&id, "_aFiles"), 1024 * 1024).await?;
-            let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+            let json = get_json(&mod_url(&id, "_aFiles"), 1024 * 1024).await?;
             Ok(parse_gamebanana_files(&json))
         })
     }
@@ -454,8 +452,7 @@ pub fn readable_name(name: &str) -> bool {
 
 /// GameBanana's mod: its name, submitter and files (`Mod/<id>`).
 pub async fn gamebanana_mod(id: u64) -> Result<(String, String, Vec<ListingFile>), String> {
-    let body = get(&mod_url(&id.to_string(), "_sName,_aSubmitter,_aFiles"), 1024 * 1024).await?;
-    let json: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    let json = get_json(&mod_url(&id.to_string(), "_sName,_aSubmitter,_aFiles"), 1024 * 1024).await?;
     let author = json.pointer("/_aSubmitter/_sName").and_then(Value::as_str).unwrap_or_default().to_owned();
     Ok((str_of(&json, "_sName"), author, parse_gamebanana_files(&json)))
 }
@@ -520,8 +517,8 @@ fn parse_about(json: &Value) -> AboutMod {
 
 /// What GameBanana says of its mod `id`.
 pub async fn gamebanana_about(id: u64) -> Result<AboutMod, String> {
-    let body = get(&format!("{API}/Mod/{id}?_csvProperties=_aSubmitter,_sText,_aCredits"), 1024 * 1024).await?;
-    Ok(parse_about(&serde_json::from_slice(&body).map_err(|e| e.to_string())?))
+    let json = get_json(&format!("{API}/Mod/{id}?_csvProperties=_aSubmitter,_sText,_aCredits"), 1024 * 1024).await?;
+    Ok(parse_about(&json))
 }
 
 /// GameBanana's Super Smash Bros. Brawl.
@@ -542,8 +539,7 @@ fn parse_profile(mut json: Value) -> Option<ListingItem> {
 
 /// GameBanana's mod `id` as the list has it.
 pub async fn gamebanana_item(id: u64) -> Result<ListingItem, String> {
-    let body = get(&format!("{API}/Mod/{id}/ProfilePage"), 4 * 1024 * 1024).await?;
-    let json = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    let json = get_json(&format!("{API}/Mod/{id}/ProfilePage"), 4 * 1024 * 1024).await?;
     parse_profile(json).ok_or_else(|| "The file is gone from its host.".into())
 }
 
