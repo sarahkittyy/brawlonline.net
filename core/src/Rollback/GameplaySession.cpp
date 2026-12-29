@@ -1017,6 +1017,7 @@ struct State
     std::vector<u8> session;
     std::array<u16, MAX_LOBBY_PLAYERS> holds{};  // the countdown's buttons (SETP "holds")
     std::array<std::string, MAX_LOBBY_PLAYERS> skins{};  // the players' skins (the setup's "sk")
+    u32 song = 0;                // the song of the player who recorded it (SETP "song"), 0 unknown
     // The countdown's live buttons per port from game frame cd_from on (SETP "cd"; none: off).
     u32 cd_from = 0;
     std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> cd;
@@ -11188,6 +11189,7 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
   pb.skins = {};
   if (const auto* x = get("match_setup"); x && x->is<picojson::object>())
     pb.skins = SetupSkins(x->get<picojson::object>());
+  pb.song = static_cast<u32>(PeerData::JsonUInt(get("song"), 0xFFFFFFFF).value_or(0));
   if (const auto* x = get("sync_task_order"); x && x->is<bool>())
     pb.sync_task_order = x->get<bool>();
   if (pb.preview)
@@ -11637,6 +11639,7 @@ PlaybackView GetPlaybackView()
   v.live = s.pb.live;
   v.buffering = s.pb.buffering;
   v.skins = s.pb.skins;
+  v.song = s.pb.song;
   return v;
 }
 
@@ -12367,6 +12370,17 @@ void BeginReplay(Core::System& system)
       session.assign(p, p + size);
   }
   o["session"] = picojson::value(Hex(session));
+  // The song this player heard (ppom.h songPicked): each player's is their own. Sound alone, so a
+  // Dolphin from before leaves it out.
+  if (const u32 at = Online::GameBridge::SongPickedAddress())
+  {
+    if (const u8* p = g.Ptr(at, 4))
+    {
+      const u32 song = u32(p[0]) << 24 | u32(p[1]) << 16 | u32(p[2]) << 8 | p[3];
+      if (song != 0)
+        o["song"] = picojson::value(static_cast<double>(song));
+    }
+  }
 
   Replay::BeginInfo info;
   info.meta = s.net_opts.replay_meta;

@@ -313,7 +313,7 @@ Who gets it:
 | Play (Unranked, Ranked, Direct, P+ rooms, a game switched to in a search) | yes, on this player's machine only |
 | A game by itself, Project+ too | yes |
 | Rooms of Other Games | no: the whole machine is run on the host's card, so everybody needs the same bytes. The card is read as it is |
-| Replays, spectating, video renders | no |
+| Replays, spectating, video renders | yes: the song the game had, when this player's list has it (`replays.md` §6.4; bug report #1127), else one of the list's. Not an older Project+ release's replays |
 
 My Music's changes to a list the launcher has not changed are saved on the card and show in the tab. In a list the
 launcher has changed, they last until the game is closed.

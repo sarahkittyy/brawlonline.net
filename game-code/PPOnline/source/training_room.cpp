@@ -779,6 +779,20 @@ namespace TrainingRoom {
     // Raturdays and Combo Mode leave P+'s out, and their songs from 0xFE00 up do play.
     typedef int (*BgmEnabledFn)(u32 id);
 
+    // What a song is known by in any list, for replays (bug report #1127, 2026-12-29; PPOM SKINS
+    // songPicked): each player's list is their own, and the ids of the card's songs (0xF000 up) go by
+    // their place in it, so those go by their file's name (+8 of the entry, an offset into the names,
+    // whose own is at +10 of the list).
+    static u32 songKey(const u8* tl, const u8* e)
+    {
+        const u32 id = *(const u32*)e;
+        const u16 at = *(const u16*)(e + 8);
+        if (id < 0xF000 || at == 0xFFFF) return id;
+        u32 h = 0x811C9DC5;   // FNV-1a
+        for (const u8* p = tl + *(const u16*)(tl + 10) + at; *p && p < tl + 0x1000; p++) h = (h ^ *p) * 0x01000193;
+        return h | 0x80000000;
+    }
+
     static int hkPickBgm(void* rate, int a, int b, int c)
     {
         u8* tl = (u8*)TLST;
@@ -789,15 +803,29 @@ namespace TrainingRoom {
         const bool room = (s_state != ST_NONE && s_end == END_NONE) || OnlineMatch::pairRoom();
         const u8* const odds = room ? roomOdds(tl, n) : NULL;
         for (u32 i = 0; room && !odds && i < n && !forced; i++) forced = *(u32*)(tl + 0xC + 16 * i) == ROOM_BGM && tl[0xC + 16 * i + 7] != 0;
+        // A replay has the song its game had, when this machine's list has it (at any odds, 0 too).
+        const u32 wanted = room ? 0 : PPOM::g_block.skins.songWanted;
+        u32 replayed = n;
+        for (u32 i = 0; wanted && i < n && replayed == n; i++) {
+            const u8* e = tl + 0xC + 16 * i;
+            if (songKey(tl, e) == wanted && ((BgmEnabledFn)0x8004F978)(*(const u32*)e)) replayed = i;
+        }
         for (u32 i = 0; i < n; i++) {
             u8* e = tl + 0xC + 16 * i;
             const u32 song = *(u32*)e;
             s_tlstFrequency[i] = e[7];
+            if (replayed < n) e[7] = i == replayed ? 1 : 0;
             if (odds) e[7] = odds[i];
             if ((forced && song != ROOM_BGM) || !((BgmEnabledFn)0x8004F978)(song)) e[7] = 0;
         }
         const int id = s_origPickBgm(rate, a, b, c);
-        for (u32 i = 0; i < n; i++) tl[0xC + 16 * i + 7] = s_tlstFrequency[i];
+        u32 picked = 0;
+        for (u32 i = 0; i < n; i++) {
+            u8* e = tl + 0xC + 16 * i;
+            e[7] = s_tlstFrequency[i];
+            if (!picked && *(u32*)e == (u32)id) picked = songKey(tl, e);
+        }
+        PPOM::g_block.skins.songPicked = picked;
         if (forced && id == (int)ROOM_BGM) PPOM::g_block.debug.scratch[5] |= 0x80000;   // tests: the room's song
         return id;
     }

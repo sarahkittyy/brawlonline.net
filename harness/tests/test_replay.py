@@ -352,6 +352,7 @@ def _recorded_direct_game(backend: OnlineBackend, dolphin: Callable[..., Dolphin
 
 def _comm_viewer(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str,
                  fa: R.Replay, out: Path, gcpad_ini: dict[str, dict[str, Any]] | None = None,
+                 core_ini: dict[str, Any] | None = None, before_launch: Callable[[Path], Any] | None = None,
                  ) -> tuple[Game, DolphinInstance, Callable[[], dict[str, Any]]]:
     """The launcher's playback Dolphin: started with `-i <comm.json>` (written before it starts,
     as PlaybackDolphinInstance does), no account, nothing driving it. Returns it, its instance
@@ -362,11 +363,14 @@ def _comm_viewer(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]
     comm.write_text(json.dumps({"mode": "normal", "replay": str(fa.path), "commandId": "c1"}))
     cfg = InstanceConfig(cpu_thread=True, video_backend=gpu_backend, extra_args=("-i", str(comm)),
                          dolphin_ini={"Online": {"UseDevServer": True, "MatchmakingPort": backend.mm_port,
-                                                 "DevAccountsUrl": backend.accounts_url}},
+                                                 "DevAccountsUrl": backend.accounts_url},
+                                      "Core": core_ini or {}},
                          gcpad_ini=gcpad_ini or {})
     inst = dolphin("viewer", config=cfg, client_timeout=60.0)
     d = inst.create()
     patch_sd.patch_image(d / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    if before_launch:
+        before_launch(d)
     inst.launch()
     inst.connect()
     v = Game(inst, types.SimpleNamespace(display_name="viewer"), out / "viewer")  # no account

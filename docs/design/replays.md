@@ -400,6 +400,13 @@ Dolphin side:
 
 **The song (bug report #1124, 2026-12-27).** The music is the sound system's, in no keyframe, so it plays on through a seek. The game stops it as the match ends (`sndSystem::stopBGM` 17 frames before the replay's last frame: the song id at `+0x6E4` becomes -1), and nothing in the state a seek puts back starts it again, so a seek back from the end left the rest of the replay without music. Each keyframe now keeps the id of the song that played then, and a seek to it calls `sndSystem::playBGM` (`0x80073DB0`) at the next loop top when no song plays any more. The song starts from its beginning. One that still plays is left alone.
 
+**Which song (bug report #1127, 2026-12-29).** Until then a replay drew any song of the build's own list for the stage. Now:
+- The plugin writes the song it drew into PPOM SKINS `songPicked` (`training_room.cpp` `hkPickBgm`): a song of the disc by its id, one of the card's by its file name hashed (its id only says where it stood in that player's list). The recorder puts it in `SETP` as `song`.
+- Playback writes that number to `songWanted`, and the draw takes that song if the list has it. The draw makes the same random calls either way.
+- The playback Dolphin's card has the player's own lists and songs, as Play's does (`docs/design/music.md` §5.1), and also the songs that are off, at odds 0, so a song switched off since the game still plays in its replay.
+- A file without `song` (a game from before this), and a song this machine hasn't got (another player's own, one deleted or taken off the stage), play a song drawn from the viewer's list.
+- Test: `harness/tests/test_music.py::test_a_replay_plays_the_games_song`.
+
 **Rewind ring:** during the last 8 frames of every fast-forward, and on every paused frame step, a whole-machine save goes into RollbackManager's 8-slot ring (`RollbackManager.h:32`). Up to 7 steps back are then instant; the next step refills the ring through a keyframe.
 
 ### 6.5 Replays from older builds

@@ -253,14 +253,19 @@ impl Music {
         self.state(&build, left)
     }
 
-    /// What the changes of build `id` put on its card, for a game's start.
-    pub fn card_files(&self, build: &Build) -> Result<(Vec<CardFile>, Vec<VirtualFile>), String> {
+    /// What the changes of build `id` put on its card, for a game's start; `replays`: a replay's, with the songs that are
+    /// off as well, when those fit.
+    pub fn card_files(&self, build: &Build, replays: bool) -> Result<(Vec<CardFile>, Vec<VirtualFile>), String> {
         let music = GameMusic::open(&self.deps.user_data, &build.id);
         if music == GameMusic::default() {
             return Ok(Default::default());
         }
         let card = self.card(build)?;
-        let out = music.card_files(&card, &self.library());
+        let songs = self.library();
+        let mut out = music.card_files(&card, &songs, replays);
+        if replays && bytes_of(&out.1) > music_room(&build.card)? {
+            out = music.card_files(&card, &songs, false);
+        }
         if !out.0.is_empty() {
             LOG.info(format!("{}: {} lists, {} songs of the player's", build.name, out.0.len() / card.folders.len().max(1), out.1.len()));
         }
@@ -552,7 +557,11 @@ impl Music {
 
 /// The bytes of the player's songs that `music` puts on its card.
 fn taken(music: &GameMusic, card: &CardMusic, songs: &Library) -> u64 {
-    music.card_files(card, songs).1.iter().map(|f| u64::from(f.size)).sum()
+    bytes_of(&music.card_files(card, songs, false).1)
+}
+
+fn bytes_of(files: &[VirtualFile]) -> u64 {
+    files.iter().map(|f| u64::from(f.size)).sum()
 }
 
 fn has_room(build: &Build, was: u64, now: u64) -> Result<(), String> {
@@ -756,12 +765,12 @@ mod tests {
             disc: Arc::new(|_| None),
         });
         let before = music.stamp();
-        assert!(music.card_files(&build).unwrap().0.is_empty());
+        assert!(music.card_files(&build, false).unwrap().0.is_empty());
         let op = Op::On { lists: vec!["Story".into()], key: "f:Story".into(), on: false };
         let state = music.change("pplus", Some(op)).unwrap();
         assert_eq!(state["lists"]["Story"]["rows"][1]["on"], false);
         assert_eq!((&state["lists"]["Story"]["changed"], &state["undos"], &state["stages"][0]["id"]), (&json!(true), &json!(1), &json!(1)));
-        assert_eq!(music.card_files(&build).unwrap().0.len(), 2);
+        assert_eq!(music.card_files(&build, false).unwrap().0.len(), 2);
         assert_ne!(music.stamp(), before);
         let state = music.change("pplus", None).unwrap();
         assert_eq!((&state["lists"]["Story"]["changed"], &state["undos"]), (&json!(false), &json!(0)));

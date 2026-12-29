@@ -176,6 +176,9 @@ constexpr u32 H_SKINS_OFF = 0x20, H_SKINS_SIZE = 0x22;
 constexpr u32 SK_PANELS = 0x04, SK_PORTS = 0x08, SK_LOOKS = 0x0C, SK_OWN_SLOT = 0x15;
 // The extra slot of the lock-in whose skin may not show online (ppom.h offlineSlot; 0 in a plugin from before).
 constexpr u32 SK_OFFLINE_SLOT = 0x14;
+// A replay's song (ppom.h songWanted, songPicked; reserved before 2026-12-29, a plugin from before
+// ignores the one and leaves the other 0).
+constexpr u32 SK_SONG_WANTED = 0x10, SK_SONG_PICKED = 0x18;
 constexpr u32 SK_SEQ = 0x00, SK_COUNT = 0x16, SK_MAP = 0x20, SK_ENTRY = 8, SK_MAP_SIZE = 64;
 constexpr u32 SKINS_SIZE = SK_MAP + SK_ENTRY * SK_MAP_SIZE;  // 0x220
 // SKINS' pictures (a plugin with them has the larger section): picsBase (the plugin's: where its
@@ -2718,6 +2721,13 @@ PortSkins PlaybackSkins(const Gprb::Session::PlaybackView& pv, const std::vector
   return out;
 }
 
+// The song the next match has to play (a replay's, a watched game's: PlaybackView::song), 0 for none.
+void PutSongWanted(const Core::CPUThreadGuard& guard, const Located& loc, u32 song)
+{
+  if (loc.skins != 0 && R32(guard, loc.skins + SK_SONG_WANTED) != song)
+    W32(guard, song, loc.skins + SK_SONG_WANTED);
+}
+
 void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
                   const Gprb::Session::PlaybackView& pv)
 {
@@ -2772,6 +2782,7 @@ void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
   }
   const std::vector<u8> session = PlaybackSession(pv.session, loc.version);
   PutPortSkins(guard, loc, {}, PlaybackSkins(pv, session));
+  PutSongWanted(guard, loc, pv.song);
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
 }
 
@@ -2828,6 +2839,7 @@ bool SyncRoomWatch(const Core::CPUThreadGuard& guard, const Located& loc,
     session[S_ROOM_FLAGS] &= ~RF_WATCH;
   }
   PutPortSkins(guard, loc, {}, pv.starting ? PlaybackSkins(pv, session) : PortSkins{});
+  PutSongWanted(guard, loc, pv.starting ? pv.song : 0);
   WriteBlock(guard, loc.session, session, &s_session_written, &s_session_seq);
   return true;
 }
@@ -2929,6 +2941,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     if (SyncRoomWatch(guard, loc, pv))
       return;
   }
+  PutSongWanted(guard, loc, 0);
   // Rooms (v5): the game's screen in, the room out (LOCAL and SESSION's spare bytes).
   const bool v5 = loc.version >= 5;
   const Rooms::Snapshot room = Rooms::GetSnapshot();
@@ -3820,6 +3833,12 @@ u32 SessionSize()
 {
   std::lock_guard lk(s_mutex);
   return s_located ? SessionSize(s_located->version) : 0;
+}
+
+u32 SongPickedAddress()
+{
+  std::lock_guard lk(s_mutex);
+  return s_located && s_located->skins ? s_located->skins + SK_SONG_PICKED : 0;
 }
 
 void SetHandOff(bool hand_off)
