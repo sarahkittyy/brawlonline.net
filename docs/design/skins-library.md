@@ -414,7 +414,7 @@ Downloaded, with how many skins there are, and Install.
     (`switchOf`; bug report #1012).
 - **Textures** (`texture_packs.tsx`, skins.md §4): the HD textures and the player's own packs, each with a
   switch, its size and Remove.
-- **A page of its own** (`detail_frame.tsx`) opens over the list, which keeps its place; the arrow or Escape goes
+- **A page of its own** (`detail_frame.tsx`) opens over the list, which keeps its place; the arrow, Escape or the mouse's back button (`use_back_closes.ts`) goes
   back. On the left are the pictures and the live preview (`viewer.tsx`, a Dolphin started by Preview only).
   - A mod's (`listing_details.tsx`, §4.1): Install works at once; each costume has its verdict, and can be
     previewed or installed alone.
