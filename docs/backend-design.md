@@ -128,7 +128,7 @@ Findings from the Dolphin sweep (Ishiiruka @ `60f7b63`; mainline line numbers ar
   - mm connect: 20 × 500 ms ≈ 10 s (`:358-373`);
   - `create-ticket-resp`: 5000 ms (`:440-446`);
   - ISO-hash wait: about 5.5 s (`:289-300`).
-- **The P2P connect window is 8 s total** (`SlippiNetplay.cpp:778-779, 922-937`). After it, 1v1 requeues with a **new ticket** (back to INITIALIZING, `SlippiMatchmaking.cpp:891-898`). The mm server should therefore avoid re-pairing the same two players immediately after a failed connect.
+- **The P2P connect window is 8 s total** (`SlippiNetplay.cpp:778-779, 922-937`). After it, 1v1 requeues with a **new ticket** (back to INITIALIZING, `SlippiMatchmaking.cpp:891-898`). The mm server should therefore avoid re-pairing the same two players immediately after a failed connect. Built: anyone else goes first, and after three failed connects in a row Unranked and Ranked keep the two apart for 30 min. A failure counts for those 30 min however long the two searched in between (2026-12-29, bug report #1148: it counted for 60 s, less than the 100 s two players 642 points apart wait for the Ranked rating band, so they were paired again without end).
 - **`search.connectCode` is a JSON array of byte values, not a string** (`std::vector<u8>`, `:422-424`). `players[].chatMessages` must have exactly 16 entries or the client uses defaults (`:548-560`). `items` is a u32 bitfield (`:645`).
 - **Brawlback Gen 1's client** (`refs/brawlback-dolphin` `Source/Core/Core/Brawlback/Netplay/Matchmaking.cpp:493-511`):
   - sends only `uid` and `playKey` in `user`;

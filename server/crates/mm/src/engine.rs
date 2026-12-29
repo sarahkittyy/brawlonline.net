@@ -117,7 +117,9 @@
 //! that used to last only until the window had passed (60 s after the last match), so two players
 //! whose networks cannot reach each other were paired three times a minute, minute after minute
 //! (UWU#684 and RASH#34: 12 failed matches in 6 minutes). Prod 2026-11-10..17: 165 matches of a
-//! pair within 30 min of its third failed connect in a row, 162 of them failed again.
+//! pair within 30 min of its third failed connect in a row, 162 of them failed again. In these two
+//! queues a failed connect counts for as long, not only within `requeue_window`: a pair the rating
+//! band lets meet after 100 s only never got to three (bug report #1148).
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
@@ -865,7 +867,10 @@ struct LastOpponent {
 #[derive(Debug, Clone, Copy)]
 struct PairHistory {
     last_match: Instant,
+    /// Failed connects in a row before that match.
     failures: u32,
+    /// That match's connect failed too (Unranked and Ranked: [`Engine::forget_failed_opponent`]).
+    failed: bool,
 }
 
 pub struct Engine {
@@ -3044,7 +3049,10 @@ impl Engine {
         self.unconnectable.retain(|_, at| now.saturating_duration_since(*at) < hold);
         self.twos_matches.retain(|_, (_, at)| now.saturating_duration_since(*at) < TWOS_MATCH_MEMORY);
         let window = self.cfg.requeue_window;
-        self.history.retain(|_, h| now.saturating_duration_since(h.last_match) < window);
+        let hold = self.cfg.unconnectable_hold;
+        self.history.retain(|_, h| {
+            now.saturating_duration_since(h.last_match) < if h.failed { window.max(hold) } else { window }
+        });
         let memory = self.cfg.rematch_memory;
         self.last_opponent.retain(|_, l| now.saturating_duration_since(l.at) < memory);
         self.rooms.tick(now, out);
@@ -3102,12 +3110,12 @@ impl Engine {
                 if now < not_before {
                     return; // on_tick retries
                 }
-                self.history.insert(key, PairHistory { last_match: now, failures });
+                self.history.insert(key, PairHistory { last_match: now, failures, failed: false });
             } else {
-                self.history.insert(key, PairHistory { last_match: now, failures: 0 });
+                self.history.insert(key, PairHistory { last_match: now, failures: 0, failed: false });
             }
         } else {
-            self.history.insert(key, PairHistory { last_match: now, failures: 0 });
+            self.history.insert(key, PairHistory { last_match: now, failures: 0, failed: false });
         }
         self.make_match(now, wall, &[conn, other], None, out);
     }
@@ -3123,7 +3131,7 @@ impl Engine {
     /// Pairs the tickets of a queue (Unranked or Ranked) until no pair is possible.
     fn pair_queue(&mut self, mode: Mode, now: Instant, wall: DateTime<Utc>, out: &mut Vec<Output>) {
         self.end_impossible_holds(mode, now);
-        while let Some((a, b, failures, game, boost)) = self.next_queue_pair(mode, now) {
+        while let Some((a, b, game, boost)) = self.next_queue_pair(mode, now) {
             let (ua, ub, both_in) = match (self.conns.get(&a), self.conns.get(&b)) {
                 (Some(Conn { state: State::Waiting(x), .. }), Some(Conn { state: State::Waiting(y), .. })) => {
                     if let Some(b) = boost {
@@ -3147,7 +3155,8 @@ impl Engine {
                 }
                 continue;
             }
-            self.history.insert(pair_key(ua, ub), PairHistory { last_match: now, failures });
+            let failures = self.failures_in_a_row(now, ua, ub);
+            self.history.insert(pair_key(ua, ub), PairHistory { last_match: now, failures, failed: false });
             let before = self.queue(mode).len();
             self.make_match(now, wall, &[a, b], None, out);
             if self.queue(mode).len() == before {
@@ -3366,7 +3375,10 @@ impl Engine {
             return;
         }
         let key = pair_key(uid, last.opponent);
-        let failures = self.history.get(&key).filter(|h| h.last_match == last.at).map(|h| h.failures + 1);
+        let failures = self.history.get_mut(&key).filter(|h| h.last_match == last.at).map(|h| {
+            h.failed = true;
+            h.failures + 1
+        });
         if failures.is_some_and(|n| n >= self.cfg.max_connect_failures) && !self.unconnectable.contains_key(&key) {
             tracing::info!(%uid, other = %last.opponent, tries = failures, "queue pair kept apart: could not connect");
             self.unconnectable.insert(key, now);
@@ -3497,6 +3509,18 @@ impl Engine {
             && searched.saturating_duration_since(h.last_match) < FAILED_REQUEUE
     }
 
+    /// How many connects between `a` and `b` have failed in a row (Unranked and Ranked), however long
+    /// the two waited in between: a failure counts for `unconnectable_hold`. Bug report #1148: it
+    /// counted for `requeue_window` (60 s), and two players 642 rating points apart meet only after
+    /// 100 s of searching (`rating_band`), so every failure was their first and they were paired
+    /// again and again (8 failed matches in 26 minutes).
+    fn failures_in_a_row(&self, now: Instant, a: Uuid, b: Uuid) -> u32 {
+        self.history
+            .get(&pair_key(a, b))
+            .filter(|h| h.failed && now.saturating_duration_since(h.last_match) < self.cfg.unconnectable_hold)
+            .map_or(0, |h| h.failures + 1)
+    }
+
     /// How many matches in a row `a` and `b` have just had with each other: 0 unless they were
     /// each other's last opponent (within `rematch_memory`), or the last before an `unplayed` one.
     fn in_a_row(&self, now: Instant, a: Uuid, b: Uuid) -> u32 {
@@ -3539,8 +3563,8 @@ impl Engine {
     /// `rematch_hold` (`rematch_repeat_hold` after two or more matches in a row). A pair matched within `requeue_window` whose new search came within
     /// `FAILED_REQUEUE` of it failed its P2P connect (Slippi requeues with a new ticket): anyone
     /// else in the queue goes first; the same two again only after the backoff, and not for
-    /// `unconnectable_hold` after `max_connect_failures`. Returns (older, newer, failures so far).
-    fn next_queue_pair(&self, mode: Mode, now: Instant) -> Option<(ConnId, ConnId, u32, String, Option<Boost>)> {
+    /// `unconnectable_hold` after `max_connect_failures`. Returns (older, newer, game, boost).
+    fn next_queue_pair(&self, mode: Mode, now: Instant) -> Option<(ConnId, ConnId, String, Option<Boost>)> {
         let ranked = mode == Mode::Ranked;
         let queue: Vec<(ConnId, &Waiting)> = self
             .queue(mode)
@@ -3566,7 +3590,7 @@ impl Engine {
                     && wb.game == wa.game
                     && self.hold_check(mode, now, wa, wb, r.until) == HoldCheck::Pair
             }) {
-                return Some((*a, *b, 0, wa.game.clone(), None));
+                return Some((*a, *b, wa.game.clone(), None));
             }
         }
         for (i, (a, wa)) in queue.iter().enumerate() {
@@ -3576,7 +3600,7 @@ impl Engine {
             }
             // (ticket, how good the pair is: lower is better); the first of equals wins.
             let mut fresh: Option<(ConnId, PairScore, String, Option<Boost>)> = None;
-            let mut retry: Option<(ConnId, u32, PairScore, String, Option<Boost>)> = None;
+            let mut retry: Option<(ConnId, PairScore, String, Option<Boost>)> = None;
             for (b, wb) in &queue[i + 1..] {
                 if wa.user.uid == wb.user.uid {
                     continue;
@@ -3646,16 +3670,13 @@ impl Engine {
                 let not_before = h.last_match + P2P_CONNECT_WINDOW + self.cfg.repair_backoff * failures;
                 if failures < self.cfg.max_connect_failures
                     && now >= not_before
-                    && retry.as_ref().is_none_or(|(_, _, d, _, _)| diff < *d)
+                    && retry.as_ref().is_none_or(|(_, d, _, _)| diff < *d)
                 {
-                    retry = Some((*b, failures, diff, game, boost));
+                    retry = Some((*b, diff, game, boost));
                 }
             }
-            if let Some((b, _, game, boost)) = fresh {
-                return Some((*a, b, 0, game, boost));
-            }
-            if let Some((b, failures, _, game, boost)) = retry {
-                return Some((*a, b, failures, game, boost));
+            if let Some((b, _, game, boost)) = fresh.or(retry) {
+                return Some((*a, b, game, boost));
             }
         }
         None
@@ -5074,6 +5095,59 @@ mod tests {
         let m = matches(&h.advance(Duration::ZERO));
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
+    }
+
+    /// Bug report #1148: DDK#449 and ANGE#185, 642 rating points apart, met only after 100 s of
+    /// searching each time; by then their last failed connect was forgotten and never added up.
+    #[test]
+    fn ranked_failures_add_up_however_long_the_pair_waits_in_between() {
+        let mut h = Harness::new(EngineConfig::default());
+        let mut u = h.users(2);
+        (u[0].rating, u[1].rating) = (2176.0, 1534.0);
+        for x in &u {
+            h.add(x);
+        }
+        let mut conn = 0;
+        let mut requeue = |h: &mut Harness| -> Vec<Output> {
+            conn += 2;
+            h.connect(conn - 1, 1);
+            h.connect(conn, 2);
+            let mut out = h.ranked(conn - 1, &u[0]);
+            out.extend(h.ranked(conn, &u[1]));
+            out
+        };
+        // Three matches, each 100 s into the search, each connect failed.
+        for _ in 0..3 {
+            assert!(matches(&requeue(&mut h)).is_empty());
+            assert!(matches(&h.advance(Duration::from_secs(99))).is_empty());
+            assert_eq!(matches(&h.advance(Duration::from_secs(1))).len(), 1);
+            h.now += Duration::from_secs(9);
+        }
+        // Kept apart now.
+        assert!(matches(&requeue(&mut h)).is_empty());
+        for _ in 0..5 {
+            assert!(matches(&h.advance(Duration::from_secs(100))).is_empty());
+        }
+        assert_eq!(h.e.waiting_count(), 2);
+    }
+
+    /// A connect that worked ends the run of failed ones.
+    #[test]
+    fn a_match_that_connected_ends_the_run_of_failed_connects() {
+        let mut h = Harness::new(EngineConfig { rematch_hold: Duration::ZERO, ..Default::default() });
+        let u = h.users(2);
+        let mut conn = 0;
+        // Two failed, one that lasted five minutes, two failed: never three in a row.
+        for lasted in [9, 9, 300, 9, 9] {
+            conn += 2;
+            h.connect(conn - 1, 1);
+            h.connect(conn, 2);
+            let mut out = h.ranked(conn - 1, &u[0]);
+            out.extend(h.ranked(conn, &u[1]));
+            out.extend(h.advance(Duration::from_secs(20)));
+            assert_eq!(matches(&out).len(), 1);
+            h.now += Duration::from_secs(lasted);
+        }
     }
 
     #[test]
