@@ -111,6 +111,7 @@ set(BO_COMMON_SOURCES
   Random.cpp
   SocketContext.cpp
   Network.cpp
+  NetworkAdapter.cpp
   StringUtil.cpp
   Thread.cpp
   TimeUtil.cpp

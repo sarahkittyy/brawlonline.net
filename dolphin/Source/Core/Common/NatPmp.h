@@ -15,7 +15,8 @@
 namespace Common::NatPmp
 {
 // This machine's default IPv4 gateway (the router), as in_addr::s_addr (network byte order).
-std::optional<u32> DefaultGateway();
+// With an adapter's `index` (Common/NetworkAdapter.h), the router behind that adapter.
+std::optional<u32> DefaultGateway(u32 index = 0);
 
 std::string AddressToString(u32 addr);
 

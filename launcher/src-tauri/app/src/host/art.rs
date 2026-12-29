@@ -25,13 +25,17 @@
 //! one). The PNG's bytes, and so the file's name, are this encoder's and zlib's, not Skia's, and a
 //! gAMA PNG gets an sRGB chunk where Skia writes an ICC profile: the game draws the same banner.
 //!
-//! The download is `ppo-http`'s `net` session with the launcher's user agent and locale.
+//! The download is `ppo-http`'s `net` session with the launcher's user agent and locale. A picture
+//! of the launcher's own (Project+'s logo is a file of the page, app://launcher/...) is no server's:
+//! it is read as the page gets it (protocols.rs).
 
+use crate::protocols::{Served, APP_SCHEME, GAME_ASSET_SCHEME};
 use futures::future::BoxFuture;
 use ppo_dolphin_base::error::{DolphinError, DolphinResult};
 use ppo_dolphin_base::search_game_art::{ArtImage, ArtResponse, SearchGameArtHost};
 use ppo_http::chromium_net::{Api, NetCall, NetSession};
 use ppo_http::{Signal, Trust};
+use std::sync::Arc;
 
 /// A decoded picture: RGBA, colours premultiplied by alpha (Skia's N32 premul).
 #[derive(Clone, Debug, PartialEq)]
@@ -289,15 +293,21 @@ impl ArtImage for HostImage {
     }
 }
 
-/// The app's `SearchGameArtHost`: a `net` session's fetch, and the pictures above.
+/// What an address of one of the page's own two schemes is answered with (`protocols::serve`); None
+/// when it can't be. (Blocking: a local file read.)
+pub type OwnFiles = Arc<dyn Fn(&tauri::Url) -> Option<Served> + Send + Sync>;
+
+/// The app's `SearchGameArtHost`: a `net` session's fetch, the launcher's own files, and the
+/// pictures above.
 pub struct AppArtHost {
     session: NetSession,
+    own_files: OwnFiles,
 }
 
 impl AppArtHost {
     /// `user_agent`: the launcher's (window.rs `user_agent`); `locale`: the launcher's.
-    pub fn new(user_agent: &str, locale: &str) -> Self {
-        Self { session: NetSession::new(user_agent, locale, Trust::System { extra: Vec::new() }) }
+    pub fn new(user_agent: &str, locale: &str, own_files: OwnFiles) -> Self {
+        Self { session: NetSession::new(user_agent, locale, Trust::System { extra: Vec::new() }), own_files }
     }
 }
 
@@ -305,6 +315,12 @@ impl SearchGameArtHost for AppArtHost {
     fn fetch(&self, url: &str, timeout_ms: u64) -> BoxFuture<'_, DolphinResult<ArtResponse>> {
         let url = url.to_string();
         Box::pin(async move {
+            if let Some(own) = tauri::Url::parse(&url).ok().filter(|u| matches!(u.scheme(), APP_SCHEME | GAME_ASSET_SCHEME)) {
+                let own_files = self.own_files.clone();
+                let served = tauri::async_runtime::spawn_blocking(move || own_files(&own)).await.ok().flatten();
+                let served = served.ok_or_else(|| DolphinError::new("Failed to fetch"))?;
+                return Ok(ArtResponse { ok: (200..300).contains(&served.status), status: served.status, body: served.body });
+            }
             let signal = Signal::timeout(timeout_ms);
             let call = NetCall { signal: Some(signal), ..Default::default() };
             let mut redirects = Vec::new();
@@ -396,6 +412,31 @@ mod tests {
         }
         eprintln!("worst channel difference per picture: {}", report.join(", "));
         assert!(failures.is_empty(), "{failures:#?}");
+    }
+
+    /// Project+'s logo is a file of the page: it is kept as the other games' pictures are, not asked
+    /// of a server named "launcher" (bug report #1118).
+    #[tokio::test]
+    async fn a_picture_of_the_page_s_own_is_read_as_the_page_gets_it() {
+        use ppo_dolphin_base::search_game_art::keep_search_game_art;
+        let logo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/renderer/pages/home/mods/images/pplus.png");
+        let page = std::env::temp_dir().join(format!("ppo-page-art-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&page);
+        std::fs::create_dir_all(page.join("kept")).unwrap();
+        std::fs::copy(&logo, page.join("p plus.png")).unwrap();
+        let renderer_dir = page.clone();
+        let own_files: OwnFiles =
+            Arc::new(move |url| Some(crate::protocols::serve_page_file(&renderer_dir, url.host_str(), url.path())));
+        let host = AppArtHost::new("test", "en-US", own_files);
+        let kept = page.join("kept").to_string_lossy().into_owned();
+
+        let file = keep_search_game_art(&host, "app://launcher/p%20plus.png", &kept, "pplus").await.unwrap().unwrap();
+        let (width, height, ..) = rgba_of_png(&std::fs::read(&file).unwrap());
+        assert_eq!((width, height), (256, 141));
+
+        let missing = keep_search_game_art(&host, "app://launcher/none.png", &kept, "pplus").await.unwrap_err();
+        assert_eq!(missing.message, "HTTP 404");
+        std::fs::remove_dir_all(&page).unwrap();
     }
 
     #[test]

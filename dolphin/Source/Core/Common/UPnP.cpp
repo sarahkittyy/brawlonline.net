@@ -200,6 +200,9 @@ struct OnlineState
 {
   std::mutex mutex;  // guards everything below
   std::condition_variable discovered;
+  // SetAdapter's, and how often it changed: a search started for another one is ignored.
+  std::optional<Common::NetworkAdapter::Adapter> adapter;
+  int generation = 0;
   bool started = false;
   bool done = false;
   bool have_igd = false;
@@ -243,9 +246,9 @@ bool IsPrivateIPv4(const char* addr)
          (a == 100 && b >= 64 && b <= 127);
 }
 
-void ProbeNatPmp()
+void ProbeNatPmp(std::optional<Common::NetworkAdapter::Adapter> adapter, int generation)
 {
-  const std::optional<u32> gateway = Common::NatPmp::DefaultGateway();
+  const std::optional<u32> gateway = Common::NatPmp::DefaultGateway(adapter ? adapter->index : 0);
   if (!gateway)
   {
     NOTICE_LOG_FMT(NETPLAY, "NAT-PMP: no default gateway found");
@@ -277,19 +280,23 @@ void ProbeNatPmp()
   }
   OnlineState& state = GetOnlineState();
   std::lock_guard lk(state.mutex);
+  if (state.generation != generation)
+    return;
   state.natpmp_gateway = *gateway;
   state.natpmp_external = external;
   state.discovered.notify_all();
 }
 
-void DiscoverOnlineIGD()
+void DiscoverOnlineIGD(std::optional<Common::NetworkAdapter::Adapter> adapter, int generation)
 {
+  // The search is a multicast: it leaves from one adapter, the system's choice or this one.
+  const char* const from = adapter ? adapter->address.c_str() : nullptr;
   int error = 0;
   std::unique_ptr<UPNPDev, decltype(&freeUPNPDevlist)> devlist(nullptr, freeUPNPDevlist);
 #if MINIUPNPC_API_VERSION >= 14
-  devlist.reset(upnpDiscover(2000, nullptr, nullptr, 0, 0, 2, &error));
+  devlist.reset(upnpDiscover(2000, from, nullptr, 0, 0, 2, &error));
 #else
-  devlist.reset(upnpDiscover(2000, nullptr, nullptr, 0, 0, &error));
+  devlist.reset(upnpDiscover(2000, from, nullptr, 0, 0, &error));
 #endif
 
   UPNPUrls urls{};
@@ -349,10 +356,16 @@ void DiscoverOnlineIGD()
 
   OnlineState& state = GetOnlineState();
   std::lock_guard lk(state.mutex);
+  if (state.generation != generation)
+  {
+    if (result != 0)
+      FreeUPNPUrls(&urls);
+    return;
+  }
   state.have_igd = result != 0;
   state.urls = urls;
   state.data = data;
-  state.lan_addr = lan_addr.data();
+  state.lan_addr = adapter ? adapter->address : std::string(lan_addr.data());
   state.external = result != 0 ? external.data() : "";
   state.done = true;
   state.discovered.notify_all();
@@ -363,8 +376,8 @@ void StartDiscoveryLocked(OnlineState& state)
   if (state.started)
     return;
   state.started = true;
-  std::thread(&DiscoverOnlineIGD).detach();
-  std::thread(&ProbeNatPmp).detach();
+  std::thread(&DiscoverOnlineIGD, state.adapter, state.generation).detach();
+  std::thread(&ProbeNatPmp, state.adapter, state.generation).detach();
 }
 
 void UnmapLocked(OnlineState& state, int slot)
@@ -428,6 +441,33 @@ void Common::UPnP::StartDiscovery()
   OnlineState& state = GetOnlineState();
   std::lock_guard lk(state.mutex);
   StartDiscoveryLocked(state);
+}
+
+void Common::UPnP::SetAdapter(const std::optional<NetworkAdapter::Adapter>& adapter)
+{
+  OnlineState& state = GetOnlineState();
+  std::lock_guard lk(state.mutex);
+  if (state.adapter == adapter)
+    return;
+  for (int slot = 0; slot < MAP_SLOTS; ++slot)
+    UnmapLocked(state, slot);
+  if (state.have_igd)
+    FreeUPNPUrls(&state.urls);
+  state.have_igd = false;
+  state.urls = {};
+  state.data = {};
+  state.lan_addr.clear();
+  state.external.clear();
+  state.natpmp_gateway = 0;
+  state.natpmp_external.clear();
+  state.done = false;
+  state.adapter = adapter;
+  ++state.generation;
+  if (state.started)
+  {
+    state.started = false;
+    StartDiscoveryLocked(state);
+  }
 }
 
 bool Common::UPnP::MapUdpPort(u16 port, std::chrono::milliseconds wait, int slot)

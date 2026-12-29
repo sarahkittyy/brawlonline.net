@@ -14,6 +14,7 @@
 
 #include <enet/enet.h>
 
+#include "BrawlOnline/Online/ChosenAdapter.h"
 #include "Common/CommonTypes.h"
 
 namespace Online::PortCheck
@@ -31,7 +32,9 @@ std::optional<u16> ManualPort();
 
 // Listens on `port` (sending nothing from it) while `server` is asked from another port. Takes a
 // round trip if the port is open, about a second if it is not. `cancelled` ends it early.
-Result Check(u16 port, const ENetAddress& server, const std::function<bool()>& cancelled);
+// `adapter`: asked from it, for the port on it (Online/ChosenAdapter.h).
+Result Check(u16 port, const ENetAddress& server, const std::function<bool()>& cancelled,
+             const std::optional<ChosenAdapter::Adapter>& adapter = std::nullopt);
 
 // The setting's port if it is on and the check got through to it, else nullopt; says so in the
 // log, and on the screen if the port is in use.

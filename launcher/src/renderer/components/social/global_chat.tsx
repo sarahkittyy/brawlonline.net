@@ -21,6 +21,7 @@ import onlineStyles from "@/pages/home/overview/online_players/online_players.mo
 
 import { deleteWordBefore } from "./chat_dock";
 import styles from "./global_chat.module.css";
+import { LostLineWatch } from "./lost_line_watch";
 import type { PlayerMenuTarget } from "./player_menu";
 import { PlayerMenu } from "./player_menu";
 import { SocialMessages as Messages } from "./social.messages";
@@ -78,9 +79,13 @@ const WHEEL_UP_PX = 12;
 /**
  * A trackpad's swipe glides on after the fingers left it, still turning the wheel up, less and less. What is left of it
  * after a click on "Back to bottom" isn't the player scrolling up again: it undid the click (board card 2498). Turns
- * this close together, none much more than the least before it, are still that glide, for this long at most.
+ * this close together, no GLIDE_SPAN_MS of them much more than the least before it, are still that glide, for GLIDE_MS
+ * at most (not turn by turn: the page gets them in uneven lumps, 2 px, then 10, then 3). The view
+ * is held still under it: it slid up off the line the player had just sent, which was back only when the glide was over
+ * (board card 2673).
  */
 const GLIDE_GAP_MS = 150;
+const GLIDE_SPAN_MS = 100;
 const GLIDE_MS = 2500;
 /** Keys that scroll a list up. */
 const UP_KEYS = new Set(["PageUp", "Home", "ArrowUp", " "]);
@@ -264,8 +269,12 @@ const ChatBody = () => {
   const playerUntil = useRef(0);
   /** How far the wheel has turned up, and when it last did. */
   const wheelUp = useRef({ px: 0, at: 0 });
-  /** What is left of a swipe up from before the view was sent to the bottom: its least turn, and when it is over. */
+  /** The wheel's turns up in the last GLIDE_SPAN_MS. */
+  const turnsUp = useRef<{ px: number; at: number }[]>([]);
+  /** What is left of a swipe up from before the view was sent to the bottom: its least span, and when it is over. */
   const glide = useRef({ least: 0, until: 0 });
+  /** The end of holding the view still under that swipe (holdStill). */
+  const heldUntil = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const newest = useNewestGlobalId();
 
   const allLines = useSteadyLines(chat?.lines, ignored);
@@ -274,6 +283,18 @@ const ChatBody = () => {
   const [from, setFrom] = useState<DrawnFrom | null>(null);
   const start = drawnStart(allLines, from);
   const lines = useMemo(() => (start === 0 ? allLines : allLines.slice(start)), [allLines, start]);
+
+  const [watch] = useState(
+    () =>
+      new LostLineWatch(
+        () => viewRef.current,
+        () => stuck.current,
+      ),
+  );
+  useEffect(() => {
+    watch.opened();
+    return () => watch.closed();
+  }, [watch]);
 
   // In view: everything up to the newest line is seen.
   useEffect(() => {
@@ -324,6 +345,7 @@ const ChatBody = () => {
         el.scrollTop += added;
       }
     }
+    watch.drew(lines);
     const first = el.firstElementChild as HTMLElement | null;
     firstLine.current = { key: lines[0]?.key, el: first, top: first?.offsetTop ?? 0 };
     lastScroll.current = el.scrollTop;
@@ -331,7 +353,7 @@ const ChatBody = () => {
     if (nearTop(el)) {
       loadOlder(stuck.current && el.scrollHeight > el.clientHeight);
     }
-  }, [lines, loadOlder]);
+  }, [lines, loadOlder, watch]);
 
   const onScrollEnd = () => {
     scrollEnd.current = undefined;
@@ -384,22 +406,53 @@ const ChatBody = () => {
     };
   }, [playerScrolls]);
 
+  const letScroll = useCallback(() => {
+    if (heldUntil.current === undefined) {
+      return;
+    }
+    clearTimeout(heldUntil.current);
+    heldUntil.current = undefined;
+    const el = viewRef.current;
+    if (el) {
+      el.style.overflowY = "";
+      if (stuck.current) {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  }, []);
+  useEffect(() => () => clearTimeout(heldUntil.current), []);
+
+  /** No wheel moves the view until the swipe's turns stop coming; the page still does (new lines, a smooth scroll). */
+  const holdStill = () => {
+    clearTimeout(heldUntil.current);
+    heldUntil.current = setTimeout(letScroll, GLIDE_GAP_MS);
+    if (viewRef.current) {
+      viewRef.current.style.overflowY = "hidden";
+    }
+  };
+
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const down = e.deltaY > 0;
+    watch.note(`wheel ${Math.round(e.deltaY)}`);
     if (down) {
       wheelUp.current.px = 0;
+      letScroll();
     } else if (e.deltaY < 0) {
       const now = performance.now();
       const since = now - wheelUp.current.at;
       const left = glide.current;
       const turn = -e.deltaY;
-      if (now < left.until && since < GLIDE_GAP_MS && turn <= 2 * left.least + 2) {
-        // (Twice: two turns can come as one while the page is busy.)
-        left.least = Math.min(left.least, turn);
+      turnsUp.current = [...turnsUp.current.filter((t) => now - t.at < GLIDE_SPAN_MS), { px: turn, at: now }];
+      const span = turnsUp.current.reduce((px, t) => px + t.px, 0);
+      if (now < left.until && since < GLIDE_GAP_MS && span <= 2 * left.least + WHEEL_UP_PX) {
+        left.least = Math.min(left.least, span);
         wheelUp.current.at = now;
+        holdStill();
+        return;
       } else {
         left.until = 0;
+        letScroll();
         wheelUp.current = { px: (since < PLAYER_SCROLLS_MS ? wheelUp.current.px : 0) + turn, at: now };
         if (wheelUp.current.px >= WHEEL_UP_PX) {
           playerScrolls();
@@ -435,6 +488,7 @@ const ChatBody = () => {
       setFrom({ key: lines[0].key, at: lines[0].at });
     }
     lastScroll.current = el.scrollTop;
+    watch.scrolled();
     if (nearTop(el)) {
       loadOlder(there);
     }
@@ -448,6 +502,9 @@ const ChatBody = () => {
     glide.current = { least: Infinity, until: performance.now() + GLIDE_MS };
     // Nor does it wait for a wheel's scroll still going.
     wheelTo.current = null;
+    if (performance.now() - wheelUp.current.at < GLIDE_GAP_MS) {
+      holdStill();
+    }
   };
 
   const toBottom = () => {
@@ -502,9 +559,13 @@ const ChatBody = () => {
           className={styles.lines}
           ref={viewRef}
           onWheel={onWheel}
-          onPointerDown={() => playerScrolls(Infinity)}
+          onPointerDown={() => {
+            letScroll();
+            playerScrolls(Infinity);
+          }}
           onFocus={() => playerScrolls()}
           onScroll={onScroll}
+          data-following={atBottom}
           data-testid="global-chat-lines"
         >
           {lines.map((line) => (

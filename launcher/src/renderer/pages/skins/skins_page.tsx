@@ -35,6 +35,7 @@ import { useSkinsView } from "./skins_store";
 import { byEntry, sourceKey } from "./source_key";
 import { TexturePacks } from "./texture_packs";
 import { useAutoArt } from "./use_auto_art";
+import { useBackCloses } from "./use_back_closes";
 import { useOpenMod } from "./use_open_mod";
 import { useThumbnails } from "./use_thumbnails";
 
@@ -162,6 +163,14 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const music = tab === "music";
   const from = music || tab === "stages" ? tab : "skins";
   const stageOpen = useStages((s) => s.detail !== null) && tab === "stages";
+
+  const closeDetail = () => {
+    setPlacing(null);
+    setDetail(null);
+    useStages.setState({ detail: null });
+  };
+  // (While a link's mod is on its way, what was open is about to be replaced.)
+  useBackCloses(opening ? detail !== null : Boolean(open || listing || stageOpen), closeDetail);
 
   /** Files, a folder or a link brought in: shown where it is now. */
   const broughtIn = async (result: Imported) => {
@@ -340,8 +349,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
               aria-selected={id === tab}
               className={styles.tab}
               onClick={() => {
-                setDetail(null);
-                useStages.setState({ detail: null });
+                closeDetail();
                 show({ tab: id, openMod: null });
               }}
               data-testid={`skins-tab-${id}`}

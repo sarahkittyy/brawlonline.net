@@ -224,14 +224,16 @@ pub async fn verify_iso(
 /// without Brawl's Masterpieces partitions (USB Loader GX, bug report #110): a rejection from
 /// before is checked again, an accepted v2 image stays accepted. 4 since the DolphinTool that sees
 /// an image cut short (bug report #975): an accepted plain image smaller than the disc is checked
-/// again, every other v3 result stays, so no one with a whole image waits for a second check.
-const CACHE_VERSION: f64 = 4.0;
+/// again, every other v3 result stays, so no one with a whole image waits for a second check. 5 since
+/// the DolphinTool that accepts a dump of only Brawl's first layer, which lacks only movies (bug report
+/// #1120): a plain image smaller than the disc that v4 refused is checked again.
+const CACHE_VERSION: f64 = 5.0;
 
 /// The size of a dual-layer Wii disc, which Brawl is: a whole plain image (`DL_DVD_SIZE` in DiscIO).
 const WHOLE_DISC_BYTES: f64 = 8_511_160_320.0;
 
-/// Whether an accepted entry from before v4 may be of an image cut short: a plain image smaller than
-/// the disc (a compressed one says its disc's size, and its missing data failed the check).
+/// Whether an entry may be of an image cut short: a plain image smaller than the disc (a compressed
+/// one says its disc's size, and its missing data failed the check).
 fn may_be_cut_short(entry: &Map<String, Value>) -> bool {
     let plain = entry.get("detail").and_then(Value::as_str).is_some_and(|detail| detail.contains(" bytes, plain image, "));
     plain && entry.get("size").and_then(Value::as_f64).is_some_and(|size| size < WHOLE_DISC_BYTES)
@@ -252,7 +254,8 @@ fn is_current(entry: &Map<String, Value>) -> bool {
     let v = entry.get("v").and_then(Value::as_f64);
     let accepted = entry.get("valid").and_then(Value::as_str) == Some("VALID");
     v == Some(CACHE_VERSION)
-        || (v == Some(3.0) && !(accepted && may_be_cut_short(entry)))
+        || (v == Some(4.0) && (accepted || !may_be_cut_short(entry)))
+        || (v == Some(3.0) && !may_be_cut_short(entry))
         || (v == Some(2.0) && accepted && !may_be_cut_short(entry))
 }
 

@@ -793,15 +793,33 @@ span.grip {
   padding: 0;
   border: none;
   border-left: 2px solid var(--mine);
-  background: linear-gradient(var(--mine), var(--mine)) 0 0 / 14px 20px no-repeat;
+  background: none;
   cursor: ew-resize;
   touch-action: none;
+
+  /* Only its box takes the mouse: under it a click is the song's. */
+  pointer-events: none;
+}
+
+.marker::before {
+  position: absolute;
+  top: 0;
+  left: -2px;
+  width: 16px;
+  height: 20px;
+  background: var(--mine);
+  content: "";
+  pointer-events: auto;
 }
 
 .markerEnd {
   margin-left: -15px;
   border-right: 2px solid var(--mine);
   border-left: none;
+}
+
+.markerEnd::before {
+  left: 0;
 }
 
 .pickStages {

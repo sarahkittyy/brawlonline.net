@@ -1133,6 +1133,45 @@ def test_per_port_random_filter(backend: OnlineBackend, dolphin: Callable[..., D
     assert draw(0, "ranked-filter") == fox
 
 
+def test_start_works_while_another_controller_holds_a_button(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """A second controller with a trigger or button that always reads as held (bug report #1134) does
+    not keep the player's START from working on the online CSS. A START the player holds
+    from before the CSS is still no press until it is let go."""
+    u = backend.create_user("heldpad", "HELD")
+    g = _boot(dolphin, "heldpad", backend, u, gpu_backend, "held-pad", "record",
+              standard_controllers=(0, 2))
+    g.to_main_menu()
+    g.to_online_page()
+    g.c.pad_set(2, buttons=["L"], l=255)
+    g.to_css("unranked")
+    picked = B.css_pick_character(g.c, 0, B.CSS_ID["mario"])
+    assert picked.placed and picked.character == B.CSS_ID["mario"]
+    g.steps("wait 10")
+    n = g.finds()
+    B.tap(g.c, 0, ["START"])
+    _wait(lambda: g.finds() > n, 10, "FIND_OPPONENT with the other controller's button held")
+    _cancel_search(g, "held pad")
+    B.tap(g.c, 0, ["B"], hold=110, release=15)
+    B.wait_scene(g.c, [B.Scene.MAIN_MENU], 800)
+    B.step(g.c, 90)
+
+    # The player's own START, down as the CSS comes up: nothing until it is let go.
+    n = g.finds()
+    B.tap(g.c, 0, ["A"])
+    g.c.pad_set(0, buttons=["START"])
+    B.wait_scene(g.c, [B.Scene.CSS], 800)
+    B.step(g.c, 150)
+    g.shot("start-held")
+    area = B.read_css_area(g.c.read_mem, 0)
+    assert area and area.placed, (g.scene(), area)   # (the last pick comes back)
+    assert g.finds() == n
+    g.c.pad_set(0)
+    B.step(g.c, 20)
+    B.tap(g.c, 0, ["START"])
+    _wait(lambda: g.finds() > n, 10, "FIND_OPPONENT once START was let go")
+
+
 def test_random_filter_off_the_grid(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                     gpu_backend: str) -> None:
     """P+'s Melee Random (the coin put down where no tile is: a random character at once) draws from

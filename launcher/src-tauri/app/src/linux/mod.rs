@@ -32,11 +32,26 @@ pub const PROGRAM_NAME: &str = "brawl-online-launcher";
 /// all: the whole window painted on the CPU at every change, as with Settings > Advanced > Hardware
 /// Acceleration off, so on NVIDIA that setting changed nothing (bug report #862, RTX 3060 Ti,
 /// WebKitGTK 2.54.5: as laggy on as off; in WSLg the Play page repainted at 26 frames a second with
-/// the variable against 55 without, and scrolled at 41 against 60). From 2.54 NVIDIA gets
+/// the variable against 55 without, and scrolled at 41 against 60). From 2.52 NVIDIA gets
 /// `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` instead: the DMA-BUF renderer kept, with its frames handed
 /// over in shared memory rather than in GPU buffers, which is what WebKit's own NVIDIA patch does
-/// in 2.54 (Debian's, Gentoo's and openSUSE's packages carry it; Arch's does not). Before 2.54
-/// that patch turned the renderer off on NVIDIA, as this did and still does there. With
+/// in 2.54 (Debian's, Gentoo's and openSUSE's packages carry it; Arch's does not). In 2.52 that
+/// patch turned the renderer off on NVIDIA before it read the variable, until Ubuntu's
+/// 2.52.6-0ubuntu0.24.04.2 (Launchpad bug 2168736, Debian bug 1142771), so 2.52 gets
+/// `WEBKIT_FORCE_DMABUF_RENDERER=1` too, which skips the patch's check: the two together rendered on
+/// an RTX 3050 Ti (X11, Ubuntu 24.04, 2.52.3, Debian's bug), where the second alone left the window
+/// blank. The AppImage's copy is Ubuntu 24.04's 2.52, so before this every NVIDIA player on Ubuntu
+/// or Mint, or with the copy, had the window painted on the CPU (bug report #1117, GTX 1660 SUPER
+/// and a Xeon X5675: slower than the launcher used to be). From 2.54 NVIDIA gets
+/// `WEBKIT_DISABLE_DMABUF_ATLAS=1` too. Since 2.53.1 WebKit gathers the pictures of a repaint that
+/// has four or more of them (8 to 512 px a side) in one texture, an atlas, made from a linear GBM
+/// buffer of the display's GPU. With the shared-memory renderer the page is painted on EGL's first
+/// surfaceless display, NVIDIA's as a rule (on a laptop whose other GPU draws the desktop too), and
+/// WebKit does not check that the buffer could be used as a texture there. The likely cause of
+/// character icons, skin pictures and framed buttons drawn as black boxes until pointed at (bug
+/// report #1089, Radeon and RTX 3050 laptop, Fedora 45, WebKitGTK 2.54.3; read in WebKit's source,
+/// not reproduced here). With the variable the atlas is an ordinary GL texture; the page is still
+/// painted on the GPU. With
 /// Settings > Advanced > Hardware Acceleration off, NVIDIA gets `WEBKIT_DISABLE_DMABUF_RENDERER=1`
 /// at any version: with the shared-memory renderer and the web view's "never" policy the window
 /// stayed grey for good while the page's process ran (bug report #920, Bazzite, KDE on Wayland,
@@ -75,8 +90,9 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>, hardware_acc
         Some("cpu") => set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1"),
         _ => {
             if nvidia_driver() {
-                let (name, value) = nvidia_renderer_switch(webkit_major_minor(), hardware_acceleration);
-                set_if_unset(name, value);
+                for name in nvidia_renderer_switches(webkit_major_minor(), hardware_acceleration) {
+                    set_if_unset(name, "1");
+                }
             }
             if !usable_render_node() || std::env::var_os("LIBGL_ALWAYS_SOFTWARE").is_some_and(|v| v != "0") {
                 set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
@@ -260,13 +276,16 @@ fn webkit_major_minor() -> (u32, u32) {
     unsafe { (webkit2gtk::ffi::webkit_get_major_version(), webkit2gtk::ffi::webkit_get_minor_version()) }
 }
 
-/// The renderer's switch under NVIDIA's own driver, for a WebKitGTK version and Settings >
-/// Advanced > Hardware Acceleration (`prepare`'s comment).
-fn nvidia_renderer_switch((major, minor): (u32, u32), hardware_acceleration: bool) -> (&'static str, &'static str) {
-    if hardware_acceleration && (major, minor) >= (2, 54) {
-        ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+/// The renderer's switches (each set to 1) under NVIDIA's own driver, for a WebKitGTK version and
+/// Settings > Advanced > Hardware Acceleration (`prepare`'s comment).
+fn nvidia_renderer_switches(version: (u32, u32), hardware_acceleration: bool) -> &'static [&'static str] {
+    if !hardware_acceleration || version < (2, 52) {
+        &["WEBKIT_DISABLE_DMABUF_RENDERER"]
+    } else if version < (2, 54) {
+        // Never the second without the first: GPU buffers on NVIDIA are the blank window.
+        &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER"]
     } else {
-        ("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+        &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_DISABLE_DMABUF_ATLAS"]
     }
 }
 
@@ -376,18 +395,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nvidia_keeps_compositing_from_webkit_2_54() {
-        assert_eq!(nvidia_renderer_switch((2, 42), true), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
-        assert_eq!(nvidia_renderer_switch((2, 52), true), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
-        assert_eq!(nvidia_renderer_switch((2, 54), true), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
-        assert_eq!(nvidia_renderer_switch((2, 56), true), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
-        assert_eq!(nvidia_renderer_switch((3, 0), true), ("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"));
+    fn nvidia_keeps_compositing_from_webkit_2_52() {
+        for version in [(2, 42), (2, 50)] {
+            assert_eq!(nvidia_renderer_switches(version, true), ["WEBKIT_DISABLE_DMABUF_RENDERER"]);
+        }
+        // The distributions' NVIDIA patch turns the renderer off in 2.52 unless told not to (#1117).
+        assert_eq!(
+            nvidia_renderer_switches((2, 52), true),
+            ["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER"]
+        );
+        for version in [(2, 54), (2, 56), (3, 0)] {
+            // The second: pictures drawn as black boxes (#1089).
+            assert_eq!(
+                nvidia_renderer_switches(version, true),
+                ["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_DISABLE_DMABUF_ATLAS"]
+            );
+        }
     }
 
     #[test]
     fn nvidia_with_hardware_acceleration_off_turns_the_renderer_off() {
         for version in [(2, 42), (2, 52), (2, 54), (3, 0)] {
-            assert_eq!(nvidia_renderer_switch(version, false), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"));
+            assert_eq!(nvidia_renderer_switches(version, false), ["WEBKIT_DISABLE_DMABUF_RENDERER"]);
         }
     }
 

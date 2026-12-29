@@ -41,7 +41,8 @@ const HOME_CATALOG_REFRESH_MS = 5 * 60_000;
  * Home's game chips (docs/design/every-game.md §1.1): the catalog's `home` games for everyone, the featured ones on
  * the line by default, "+N more" at its end for the rest and the ones that do not fit, which opens Customize (put a
  * game on the line or off it, drag the order, Reset to default, Games). A click ticks or unticks a chip (one stays
- * ticked); a game not on this computer asks "Download?" first, and its download ticks its chip.
+ * ticked); a game not on this computer asks "Download?" first, and its download ticks its chip, until it is cancelled
+ * or fails.
  * A right click: Play offline, and Delete locally (Remove for a game the player added), as the Games page's sidebar.
  * The player drags the chips into the order they like (kept on this computer); ticking one does not move it.
  */
@@ -135,10 +136,17 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
       return;
     }
     // Ticked beside the others: its download shows on its chip.
-    if (!home.ticked.includes(item.key)) {
+    const ticks = !home.ticked.includes(item.key);
+    if (ticks) {
       setTicked(tickedAfter(keys, home.ticked, item.key));
     }
-    void installGame(id);
+    void installGame(id).then((whole) => {
+      // Cancelled or failed: no longer ticked, as before the download (the ticks as they are now: it takes minutes).
+      const now = useGameChips.getState().ticked;
+      if (!whole && ticks && now.includes(item.key)) {
+        setTicked(now.filter((k) => k !== item.key));
+      }
+    });
   };
   return (
     <>

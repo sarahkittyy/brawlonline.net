@@ -287,6 +287,61 @@ async fn global_chat_lets_the_streams_copy_of_the_players_own_line_take_the_pend
     fx.finish().await;
 }
 
+/// The server's answer to a line and the stream's copy of it come in either order, among other players' lines: once
+/// shown, the player's line is in every list the page gets, once, and the page gets the last one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn global_chat_keeps_the_players_own_line_in_every_list_whichever_copy_comes_first() {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    let fx = Fixture::new().await;
+    welcome(&fx, vec![], None).await;
+    let told: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let seen = told.clone();
+    let _ = fx.client.on_state(move |s| {
+        let lines = s.global_chat.as_ref().map(|g| g.lines.clone()).unwrap_or_default();
+        seen.lock().unwrap().push(lines.iter().map(|l| l.text.clone()).collect());
+    });
+    let ids = Arc::new(AtomicI64::new(1));
+    let server = fx.server.clone();
+    fx.server.route("POST /v1/social/chat", move |body| {
+        let text = body["text"].as_str().unwrap().to_owned();
+        let n: u64 = text.rsplit(' ').next().unwrap().parse().unwrap();
+        let id = ids.fetch_add(2, Ordering::Relaxed);
+        let line = chat_line(id, ME, "me", &text);
+        let (server, copy) = (server.clone(), json!({ "type": "chat", "line": line }));
+        let other = json!({ "type": "chat", "line": chat_line(id + 1, BOB, "bob", &format!("other {n}")) });
+        let wait = std::time::Duration::from_millis(n % 4 * 3);
+        if n % 2 == 0 {
+            server.send_now(&copy);
+            server.send_now(&other);
+            std::thread::sleep(wait);
+        } else {
+            std::thread::spawn(move || {
+                server.send_now(&other);
+                std::thread::sleep(wait);
+                server.send_now(&copy);
+            });
+        }
+        json!({ "line": line })
+    });
+    const SENDS: usize = 120;
+    for batch in 0..SENDS / 4 {
+        let texts: Vec<String> = (0..4).map(|i| format!("mine {}", batch * 4 + i)).collect();
+        futures::future::join_all(texts.iter().map(|t| fx.client.send_global(t))).await;
+    }
+    fx.until(|s| s.global_chat.as_ref().is_some_and(|g| g.lines.len() == 2 * SENDS && g.lines.iter().all(|l| l.id > 0))).await;
+    until(|| told.lock().unwrap().last() == Some(&texts(&fx))).await;
+    let told = told.lock().unwrap();
+    for n in 0..SENDS {
+        let mine = format!("mine {n}");
+        let first = told.iter().position(|lines| lines.contains(&mine)).unwrap();
+        for (i, lines) in told.iter().enumerate().skip(first) {
+            assert_eq!(lines.iter().filter(|l| **l == mine).count(), 1, "{mine} in list {i}, first in {first}");
+        }
+    }
+    drop(told);
+    fx.finish().await;
+}
+
 #[tokio::test]
 async fn global_chat_drops_a_line_the_filter_flags_without_a_word_and_one_the_server_refuses_with_its_reason() {
     let fx = Fixture::new().await;

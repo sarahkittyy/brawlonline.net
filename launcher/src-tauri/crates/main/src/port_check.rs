@@ -54,8 +54,21 @@ async fn came(socket: &UdpSocket, want: &[u8]) {
     }
 }
 
-/// Listens on `port`, sending nothing from it, while the server is asked from another one.
-pub async fn check_manual_port(env: &NetworkEnv, port: u16) -> ManualPortStatus {
+/// `check_manual_port_from` the address of "Network for online games" (`a.b.c.d/prefix`, "" for Automatic), as the game
+/// sends from that adapter if it leads to the server; else (a friends' network such as ZeroTier's, or an adapter that
+/// is not connected) as the system routes it.
+pub async fn check_manual_port(env: &NetworkEnv, port: u16, chosen_network: &str) -> ManualPortStatus {
+    if let Some(address) = chosen_network.split_once('/').and_then(|(address, _)| address.parse().ok()) {
+        let status = check_manual_port_from(env, port, address).await;
+        if status != ManualPortStatus::Unknown {
+            return status;
+        }
+    }
+    check_manual_port_from(env, port, Ipv4Addr::UNSPECIFIED).await
+}
+
+/// Listens on `port`, sending nothing from it, while the server is asked from another one, bound to `from`.
+async fn check_manual_port_from(env: &NetworkEnv, port: u16, from: Ipv4Addr) -> ManualPortStatus {
     use ManualPortStatus::*;
     let forwarded = match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)).await {
         Ok(socket) => socket,
@@ -65,7 +78,7 @@ pub async fn check_manual_port(env: &NetworkEnv, port: u16) -> ManualPortStatus 
     };
     let (host, server_port) = env.matchmaking.clone();
     let Ok(address) = (env.lookup)(host).await else { return Unknown };
-    let Ok(asks) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await else { return Unknown };
+    let Ok(asks) = UdpSocket::bind((from, 0)).await else { return Unknown };
 
     let mut random = [0u8; 16];
     getrandom::fill(&mut random).expect("the system's random numbers");

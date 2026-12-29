@@ -18,6 +18,7 @@ use ppo_dolphin_install::sd_card::{assert_not_protected, install_plugin_on_sd_ca
 use ppo_dolphin_install::sd_card_in_place::{card_online_files, prepare_card_in_place, read_in_place_state, CardOnlineFiles, InPlaceOptions, InPlacePrune, InPlaceResult};
 use ppo_dolphin_install::InstallError;
 use ppo_dolphin_mods::alt_etc::alt_etc_fix;
+use ppo_dolphin_mods::costume_files::costume_file_fix;
 use ppo_dolphin_mods::fighter_relocs::{fighter_reloc_fix, is_fighter_file};
 use ppo_dolphin_mods::netplay_menu::{netplay_menu_fix, netplay_menu_fix_with, CardFile};
 use ppo_dolphin_mods::netplay_stages::netplay_stage_switch_fix;
@@ -57,6 +58,7 @@ fn sd_files(files: Vec<CardFile>) -> Vec<SdFile> {
 /// And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
 /// And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
 /// And an alt costume whose Etc file the card lacks (Cobalt X's Zero AltZ): the fighter's first Etc as a stand-in.
+/// And a costume of the character select whose file the card lacks (Cobalt X's white Lucario): another one of the character.
 /// And Break the Targets on a card without a stage list per fighter (vBrawl): its one list for each.
 /// And a mod whose codes load no plugins (Brawl Minus): Syringe's codes and its core.
 fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> BoxFuture<'static, ManagerResult<Vec<SdFile>>> + Clone + Send + 'static {
@@ -70,6 +72,7 @@ fn online_files_maker(image: &str, card: &PlusFamilyCard) -> impl FnOnce() -> Bo
             files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(alt_etc_fix(&image, &folder, Some(log.clone())).await));
+            files.extend(sd_files(costume_file_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(target_stage_fix(&image, &folder, Some(log.clone())).await));
             files.extend(sd_files(syringe_fix(&image, &folder, Some(log)).await));
             Ok(files)

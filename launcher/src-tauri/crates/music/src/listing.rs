@@ -1,7 +1,7 @@
 //! Songs to install: GameBanana's Sound section of Super Smash Bros. Brawl (public API, no key). It has voices
 //! and effects too; their root category tells them from music. About 200 songs, so the page gets them all at once.
 
-use ppo_mod_pack::sources::{fetch_link, get, parse_source, SourceRef};
+use ppo_mod_pack::sources::{fetch_link, get, get_json, parse_source, SourceRef};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -58,7 +58,7 @@ pub fn is_preview(url: &str) -> bool {
 }
 
 async fn json(url: &str) -> Result<Value, String> {
-    serde_json::from_slice(&get(url, 4 * 1024 * 1024).await?.bytes).map_err(|e| e.to_string())
+    get_json(url, 4 * 1024 * 1024).await
 }
 
 /// Every song, the newest first.

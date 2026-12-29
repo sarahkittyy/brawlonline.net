@@ -121,6 +121,8 @@ add_library(common
   NatPmp.h
   Network.cpp
   Network.h
+  NetworkAdapter.cpp
+  NetworkAdapter.h
   OneShotEvent.h
   PcapFile.cpp
   PcapFile.h
@@ -352,7 +354,7 @@ if(USE_UPNP)
 endif()
 
 if(WIN32)
-  # NatPmp.cpp's GetBestRoute.
+  # NatPmp.cpp's GetBestRoute2, NetworkAdapter.cpp's GetAdaptersAddresses.
   target_link_libraries(common PRIVATE iphlpapi)
 endif()
 

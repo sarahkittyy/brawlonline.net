@@ -6,6 +6,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import React from "react";
 
+import { useControllerStart } from "@/lib/controller/use_controller_start";
 import { DolphinStatus, useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 
 import styles from "../game_profile_header.module.css";
@@ -22,16 +23,20 @@ type Props = {
 
 const LaunchReplayButton = React.memo(({ onClick }: { onClick: () => void }) => {
   const playbackStatus = useDolphinStore((store) => store.playbackStatus);
-  const title = playbackStatus === DolphinStatus.READY ? "" : Messages.dolphinIsUpdating();
+  const ready = playbackStatus === DolphinStatus.READY;
+  const title = ready ? "" : Messages.dolphinIsUpdating();
+  // (A replay opened with a controller: the next press plays it.)
+  const ref = useControllerStart<HTMLButtonElement>(ready);
   return (
     <Tooltip title={title}>
       <span>
         <Button
+          ref={ref}
           variant="contained"
           onClick={onClick}
           color="primary"
           startIcon={<PlayArrowIcon />}
-          disabled={playbackStatus !== DolphinStatus.READY}
+          disabled={!ready}
         >
           {Messages.launchReplay()}
         </Button>

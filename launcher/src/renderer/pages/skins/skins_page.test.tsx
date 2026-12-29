@@ -381,6 +381,16 @@ describe("SkinsPage", () => {
     expect(skins.removeSkin).toHaveBeenCalledWith(METAL.sha256);
   });
 
+  it("is back on the list of skins from a skin's page with the window's Back", async () => {
+    library();
+    await waitFor(() => expect(items()).toHaveLength(2));
+    fireEvent.click(within(items()[0]).getByRole("button", { name: "Metal Mario" }));
+    await screen.findByTestId("skin-details");
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByTestId("skin-details")).toBeNull());
+    expect(items()).toHaveLength(2);
+  });
+
   it("shows tiles or a list", async () => {
     library();
     await waitFor(() => expect(items()).toHaveLength(2));

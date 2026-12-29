@@ -182,6 +182,9 @@ ChosenNetwork GetChosenNetwork();
 // (10.0.0.0/24, 192.168.1.0/24), and another home's LAN address on it would be dialled here, where
 // nobody answers (bug report #133). The address is still the one to report.
 ChosenNetwork GetChosenNetwork(const std::string& internet_address);
+// The address of the adapter chosen in the launcher ("" for Automatic and for a hand-set Force LAN
+// IP, which has no prefix), whatever its network: Online/ChosenAdapter.h sends from it.
+std::string GetChosenAdapterAddress();
 // "a.b.c.d" -> the address as a number (a in the top byte), nullopt for anything else.
 std::optional<u32> ParseIpv4(const std::string& text);
 }  // namespace Config

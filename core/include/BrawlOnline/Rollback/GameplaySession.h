@@ -36,6 +36,7 @@
 #include <picojson.h>
 
 #include "Common/CommonTypes.h"
+#include "Common/NetworkAdapter.h"
 #include "BrawlOnline/Rollback/PeerData.h"
 #include "BrawlOnline/Rollback/ReplayRecorder.h"
 
@@ -222,6 +223,8 @@ struct ConnectOptions
   // and whether its packets start on IPv6 (matchmaking's IPv4 connect to it failed). The session
   // moves a player's packets to IPv6 when IPv4 goes quiet both ways and back once IPv4 works.
   std::string local_ip6;
+  // The adapter the session sends from (Online/ChosenAdapter.h); nullopt: as the system routes.
+  std::optional<Common::NetworkAdapter::Adapter> adapter;
   std::string remote_host6;
   u16 remote_port6 = 0;
   bool remote_via6 = false;

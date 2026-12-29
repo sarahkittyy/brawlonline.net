@@ -221,6 +221,17 @@ describe("MatchRow", () => {
     expect(parts(one.container).tiles).toBe("1m 02s");
   });
 
+  it("opens a game's menu with a right click on its row: Launch replay, Reveal location, Delete", () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    );
+    const labels = () => Array.from(document.querySelectorAll("[role=menuitem]")).map((el) => el.textContent);
+    const set = { ...setOf(rankedSet), games: [gameFile(1)] };
+    const { container } = render(<MatchRow set={set} me={ME} myUid="me" />, { wrapper });
+    fireEvent.contextMenu(container.querySelector("[data-row-menu]")!);
+    expect(labels()).toEqual(["Launch replay", "Reveal location", "Delete"]);
+  });
+
   it("shows four stage tiles and +N, and the narrow +N past three (a 700-900 px page hides the fourth tile)", () => {
     const set = { ...setOf(rankedSet), games: Array.from({ length: 6 }, (_, i) => gameFile(i + 1)) };
     const { container } = render(

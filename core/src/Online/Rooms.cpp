@@ -29,6 +29,7 @@
 #include "BrawlOnline/Engine.h"
 #include "Core/Core.h"
 #include "BrawlOnline/Online/Chat.h"
+#include "BrawlOnline/Online/ChosenAdapter.h"
 #include "BrawlOnline/Online/GameAlive.h"
 #include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/GameSetup.h"
@@ -1732,8 +1733,11 @@ void Thread()
           host->maximumPacketSize = 64 * 1024;
           host->maximumWaitingData = 256 * 1024;
         }
-        // Outside the lock: it can take seconds while the player's DNS is broken.
+        // Outside the lock: it can take seconds while the player's DNS is broken, and the first
+        // check of the adapter chosen in the launcher (Online/ChosenAdapter.h).
         const bool resolved = host && ServerAddress::Resolve(mm_host, &addr);
+        if (resolved)
+          ChosenAdapter::Use(host->socket, ChosenAdapter::Current([] { return !s_run.load(); }));
         std::lock_guard lk(s_mutex);
         if (!resolved)
         {
@@ -1905,6 +1909,7 @@ void Thread()
       {
         close(false);
         OnDropped(now, TEXT_NO_SERVER, false);
+        ChosenAdapter::Forget();
       }
       if (host && s.conn == Conn::Online)
       {

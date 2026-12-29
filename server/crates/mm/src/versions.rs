@@ -24,6 +24,9 @@
 //! until there is a version for them to update to. A build that can't play the others is kept
 //! apart by `netcode`, as any other. [`ANDROID_FEED`] in the feed folder comes first.
 //!
+//! The PlayStation 3 port (`platform: ps3`) is held to its own newest release the same way
+//! ([`PS3_RELEASES_URL`], `manifest-ps3.json`, [`PS3_FEED`]). [`APPS`] lists both.
+//!
 //! A real Wii (`platform: wii`) is held to [`WII_FEED`] alone. Its files are built from the same
 //! commits, but most launcher releases change nothing in them, and then there is nothing for a
 //! console to download: the Wii's release tool names a new version there only with new files.
@@ -73,18 +76,55 @@ pub const WII: &str = "wii";
 /// written when new ones are published (`tools/wii/release.py`).
 pub const WII_FEED: &str = "latest-wii.yml";
 
-/// From GitHub's list of releases: the `manifest-android.json` address of the Android release
-/// published last (`android-v*`) that a phone can install: not a draft or a prerelease, with an APK.
-pub fn android_manifest_url(releases: &serde_json::Value) -> Option<String> {
+/// The platform the PlayStation 3 port's games report.
+pub const PS3: &str = "ps3";
+
+/// The PlayStation 3 port's feed file, as [`ANDROID_FEED`].
+pub const PS3_FEED: &str = "latest-ps3.yml";
+
+/// The PlayStation 3 port's releases as GitHub's API lists them.
+pub const PS3_RELEASES_URL: &str = "https://api.github.com/repos/jpolo1224/btest/releases?per_page=100";
+
+/// A build others publish, held to its own newest release on GitHub instead of the launcher's feed.
+#[derive(Debug, PartialEq, Eq)]
+pub struct App {
+    /// What its games report as `platform`.
+    pub platform: &'static str,
+    /// Its file in the feed folder, which comes before its GitHub release.
+    pub feed: &'static str,
+    /// The release's file whose `brawlOnline` is the release of the core it was built from.
+    pub manifest: &'static str,
+    /// Only releases whose tag starts so are this app's.
+    tag_prefix: &'static str,
+    /// A release counts only with a download whose name ends so (any other file when empty).
+    download: &'static str,
+}
+
+pub const ANDROID_APP: App = App {
+    platform: ANDROID,
+    feed: ANDROID_FEED,
+    manifest: "manifest-android.json",
+    tag_prefix: "android-v",
+    download: ".apk",
+};
+
+pub const PS3_APP: App =
+    App { platform: PS3, feed: PS3_FEED, manifest: "manifest-ps3.json", tag_prefix: "", download: "" };
+
+pub const APPS: [&App; 2] = [&ANDROID_APP, &PS3_APP];
+
+/// From GitHub's list of releases: the manifest's address of `app`'s release published last that a
+/// player can install: not a draft or a prerelease, with a download.
+pub fn app_manifest_url(app: &App, releases: &serde_json::Value) -> Option<String> {
     let text = |v: &serde_json::Value, key: &str| Some(v.get(key)?.as_str()?.to_string());
     let flag = |v: &serde_json::Value, key: &str| v.get(key).and_then(|f| f.as_bool()).unwrap_or(false);
     (releases.as_array()?.iter())
         .filter(|r| !flag(r, "draft") && !flag(r, "prerelease"))
-        .filter(|r| text(r, "tag_name").is_some_and(|t| t.starts_with("android-v")))
+        .filter(|r| text(r, "tag_name").is_some_and(|t| t.starts_with(app.tag_prefix)))
         .filter_map(|r| {
             let assets = r.get("assets")?.as_array()?;
-            assets.iter().find(|a| text(a, "name").is_some_and(|n| n.ends_with(".apk")))?;
-            let manifest = assets.iter().find(|a| text(a, "name").as_deref() == Some("manifest-android.json"))?;
+            assets.iter().find(|a| text(a, "name").is_some_and(|n| n != app.manifest && n.ends_with(app.download)))?;
+            let manifest = assets.iter().find(|a| text(a, "name").as_deref() == Some(app.manifest))?;
             let url = text(manifest, "browser_download_url").filter(|u| u.starts_with("https://"))?;
             // "2026-12-21T17:10:41Z": sorts as text.
             Some((text(r, "published_at")?, url))
@@ -152,8 +192,8 @@ pub struct FeedVersions {
     by_platform: BTreeMap<&'static str, String>,
     /// [`EMISSARY_FEEDS`]' versions.
     emissary: BTreeMap<&'static str, String>,
-    /// The Android app's: [`ANDROID_FEED`], or its newest release.
-    android: Option<String>,
+    /// [`APPS`]' versions, by platform: the app's feed file, or its newest release.
+    apps: BTreeMap<&'static str, String>,
     /// The Wii's: [`WII_FEED`].
     wii: Option<String>,
 }
@@ -174,7 +214,7 @@ impl FeedVersions {
         FeedVersions {
             by_platform: read_feeds(dir, &FEEDS),
             emissary: read_feeds(dir, &EMISSARY_FEEDS),
-            android: read_feeds(dir, &[(ANDROID, ANDROID_FEED)]).remove(ANDROID),
+            apps: read_feeds(dir, &APPS.map(|a| (a.platform, a.feed))),
             wii: read_feeds(dir, &[(WII, WII_FEED)]).remove(WII),
         }
     }
@@ -208,18 +248,20 @@ impl FeedVersions {
         self
     }
 
-    /// With the Android app's newest release, unless [`ANDROID_FEED`] named a version.
-    pub fn with_android_release(mut self, version: &str) -> Self {
-        self.android.get_or_insert_with(|| version.to_string());
+    /// With the newest release of the app of `platform` ([`APPS`]), unless its feed file named a
+    /// version.
+    pub fn with_app_release(mut self, platform: &'static str, version: &str) -> Self {
+        self.apps.entry(platform).or_insert_with(|| version.to_string());
         self
     }
 
-    pub fn android(&self) -> Option<&str> {
-        self.android.as_deref()
+    /// The version the games of the app of `platform` must have, once it is known.
+    pub fn app(&self, platform: &str) -> Option<&str> {
+        self.apps.get(platform).map(String::as_str)
     }
 
     pub fn is_empty(&self) -> bool {
-        self.by_platform.is_empty() && self.emissary.is_empty() && self.android.is_none() && self.wii.is_none()
+        self.by_platform.is_empty() && self.emissary.is_empty() && self.apps.is_empty() && self.wii.is_none()
     }
 
     /// The version a build of `version` for `platform` must have: its own feed's. A build that
@@ -231,10 +273,10 @@ impl FeedVersions {
     ///
     /// `engine` ([`common::client_engine::name`]): an `emissary` build is held to its platform's
     /// recomp feed when there is one; otherwise, and for any other engine, as our Dolphin. The
-    /// Android app's games, of either engine, are held to the app's version once it is known, and
+    /// games of [`APPS`], whatever their engine, are held to the app's version once it is known, and
     /// a Wii to [`WII_FEED`]'s.
     pub fn required(&self, engine: &str, platform: &str, version: &str) -> Option<&str> {
-        if let Some(v) = self.android().filter(|_| platform == ANDROID) {
+        if let Some(v) = self.app(platform) {
             return Some(v);
         }
         if let Some(v) = self.wii.as_deref().filter(|_| platform == WII) {
@@ -264,7 +306,7 @@ impl std::fmt::Display for FeedVersions {
         }
         let parts: Vec<String> = (self.by_platform.iter().map(|(p, v)| format!("{p} {v}")))
             .chain(self.emissary.iter().map(|(p, v)| format!("emissary-{p} {v}")))
-            .chain(self.android.iter().map(|v| format!("{ANDROID} {v}")))
+            .chain(self.apps.iter().map(|(p, v)| format!("{p} {v}")))
             .chain(self.wii.iter().map(|v| format!("{WII} {v}")))
             .collect();
         f.write_str(&parts.join(", "))
@@ -429,7 +471,7 @@ mod tests {
     #[test]
     fn the_android_app_is_held_to_its_own_release() {
         let desktop = || FeedVersions::from_pairs(&[("win", "0.2.65"), ("mac", "0.2.65"), ("linux", "0.2.65")]);
-        let v = desktop().with_android_release("0.2.64");
+        let v = desktop().with_app_release(ANDROID, "0.2.64");
         for engine in ["emissary", "dolphin"] {
             assert_eq!(v.required(engine, "android", "0.2.64"), Some("0.2.64"), "{engine}");
             assert_eq!(v.required(engine, "android", "0.2.63"), Some("0.2.64"), "{engine}");
@@ -445,9 +487,51 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mm-feed-android-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(ANDROID_FEED), "version: 0.2.65\n").unwrap();
-        let v = FeedVersions::read(&dir).with_android_release("0.2.64");
+        let v = FeedVersions::read(&dir).with_app_release(ANDROID, "0.2.64");
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(v.required("emissary", "android", "0.2.64"), Some("0.2.65"));
+    }
+
+    #[test]
+    fn the_ps3_port_is_held_to_its_own_release() {
+        let desktop = || FeedVersions::from_pairs(&[("win", "0.2.80"), ("mac", "0.2.79"), ("linux", "0.2.80")]);
+        let v = desktop().with_app_release(ANDROID, "0.2.78").with_app_release(PS3, "0.2.77");
+        for engine in ["emissary", "dolphin", "unknown"] {
+            assert_eq!(v.required(engine, "ps3", "0.2.77"), Some("0.2.77"), "{engine}");
+            assert_eq!(v.required(engine, "ps3", "0.2.76"), Some("0.2.77"), "{engine}");
+            assert_eq!(v.required(engine, "android", "0.2.77"), Some("0.2.78"), "{engine}: each its own");
+        }
+        assert_eq!(v.required("dolphin", "win", "0.2.77"), Some("0.2.80"));
+
+        // The file in the feed folder comes first.
+        let dir = std::env::temp_dir().join(format!("mm-feed-ps3-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(PS3_FEED), "version: 0.2.78\n").unwrap();
+        let v = FeedVersions::read(&dir).with_app_release(PS3, "0.2.77");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(v.required("dolphin", "ps3", "0.2.77"), Some("0.2.78"));
+    }
+
+    #[test]
+    fn the_newest_ps3_release_with_a_download() {
+        let release = |tag: &str, published: &str, prerelease: bool, assets: &[&str]| {
+            let assets: Vec<_> = (assets.iter())
+                .map(|n| serde_json::json!({"name": n, "browser_download_url": format!("https://x/{tag}/{n}")}))
+                .collect();
+            serde_json::json!({"tag_name": tag, "draft": false, "prerelease": prerelease, "published_at": published, "assets": assets})
+        };
+        // Any tag, any kind of download; not a prerelease, nor a release without a download or
+        // without the manifest.
+        let list = serde_json::json!([
+            release("v1.0", "2026-12-29T10:00:00Z", false, &["port.pkg", "manifest-ps3.json"]),
+            release("1.1", "2026-12-30T10:00:00Z", false, &["port.zip", "manifest-ps3.json"]),
+            release("1.2-beta", "2026-12-31T10:00:00Z", true, &["port.pkg", "manifest-ps3.json"]),
+            release("1.3", "2026-12-31T11:00:00Z", false, &["manifest-ps3.json"]),
+            release("1.4", "2026-12-31T12:00:00Z", false, &["port.pkg"]),
+        ]);
+        assert_eq!(app_manifest_url(&PS3_APP, &list).as_deref(), Some("https://x/1.1/manifest-ps3.json"));
+        assert_eq!(app_manifest_url(&ANDROID_APP, &list), None);
+        assert_eq!(app_manifest_url(&PS3_APP, &serde_json::json!([])), None);
     }
 
     #[test]
@@ -468,9 +552,12 @@ mod tests {
             release("android-v0.2.65-1", "2026-12-22T02:00:00Z", false, &["manifest-android.json"]),
             release("android-v0.2.64-3", "2026-12-21T12:00:00Z", false, &full),
         ]);
-        assert_eq!(android_manifest_url(&list).as_deref(), Some("https://x/android-v0.2.64-10/manifest-android.json"));
-        assert_eq!(android_manifest_url(&serde_json::json!([])), None);
-        assert_eq!(android_manifest_url(&serde_json::json!({"message": "rate limit"})), None);
+        assert_eq!(
+            app_manifest_url(&ANDROID_APP, &list).as_deref(),
+            Some("https://x/android-v0.2.64-10/manifest-android.json")
+        );
+        assert_eq!(app_manifest_url(&ANDROID_APP, &serde_json::json!([])), None);
+        assert_eq!(app_manifest_url(&ANDROID_APP, &serde_json::json!({"message": "rate limit"})), None);
     }
 
     #[test]

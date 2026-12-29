@@ -306,6 +306,11 @@ pub fn update_emissary_to(tag: Option<&str>) -> String {
     }
 }
 
+/// [`update_to`] for the PlayStation 3 port, which has no Dolphin to close.
+pub fn update_ps3_to(latest: &str) -> String {
+    format!("Update to {latest}")
+}
+
 /// A Direct ticket whose opponent did not search within its time.
 pub fn did_not_connect(code: &str) -> String {
     format!("{code} didn't connect in time.")
@@ -358,6 +363,7 @@ mod tests {
             not_available("Teams"),
             not_available("Party"),
             update_to("10.10.10"),
+            update_ps3_to("10.10.10"),
             did_not_connect("WWWW#999"),
             cannot_connect("WWWW#999"),
             netcode_differs("WWWW#999", true),

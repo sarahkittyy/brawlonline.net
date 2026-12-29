@@ -117,9 +117,14 @@ sees and are not translated.
 
 WebKitGTK draws through DMA-BUF buffers since 2.42, which leaves the window blank or crashes on
 NVIDIA's own driver; with that driver loaded the program sets `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`
-from WebKitGTK 2.54 (frames handed over in shared memory, compositing kept: what WebKit's own NVIDIA
-patch does in 2.54) and `WEBKIT_DISABLE_DMABUF_RENDERER=1` before it (`linux::prepare`). Since 2.44
-the latter means no compositing at all, the window painted on the CPU as with Hardware Acceleration
+from WebKitGTK 2.52 (frames handed over in shared memory, compositing kept: what WebKit's own NVIDIA
+patch does in 2.54, and in Ubuntu's 2.52.6 since 2026-09-28), on 2.52 with
+`WEBKIT_FORCE_DMABUF_RENDERER=1` (that patch turned the renderer off there before; bug report #1117),
+and `WEBKIT_DISABLE_DMABUF_RENDERER=1` before 2.52 (`linux::prepare`). From 2.54 it also sets
+`WEBKIT_DISABLE_DMABUF_ATLAS=1`: WebKit's atlas of a repaint's pictures is then an ordinary GL texture
+rather than a shared GPU buffer, the likely cause of pictures drawn as black boxes (bug report #1089;
+not reproduced here). Since 2.44
+`WEBKIT_DISABLE_DMABUF_RENDERER=1` means no compositing at all, the window painted on the CPU as with Hardware Acceleration
 off (bug report #862). With Hardware Acceleration off (read from the Settings file before GTK
 starts) NVIDIA gets `WEBKIT_DISABLE_DMABUF_RENDERER=1` at any version: on 2.54 the shared-memory
 renderer with the web view's "never" policy left the window grey (bug report #920). Without a GPU it may use (no DRM render node it can open: a VM, WSL, a

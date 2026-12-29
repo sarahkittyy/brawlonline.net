@@ -17,9 +17,9 @@ list. Names under it do not open their hover card, which would cover the rows be
 | --- | --- |
 | Stick, D-pad | Moves to the nearest control in that direction, down from the page's last one to the bar; changes a slider |
 | Right stick / C-stick | Scrolls the list the ring is in, else the page's largest; the next move goes on from what is on the screen |
-| A | Clicks it; takes hold of the theme's colour wheel, whose marker the stick then moves, and lets go of it |
+| A | Clicks it (a highlight: plays it, as a double click does); takes hold of the theme's colour wheel, whose marker the stick then moves, and lets go of it |
 | B | Lets go of the colour wheel; else Escape: closes the pop-up on top, else goes back, else to the bar |
-| X | Right click: the row's player menu |
+| X | Right click: the row's own menu (a replay's: Launch replay, Reveal location, Delete), else its player menu |
 | Y | To the players' column and back |
 | LB, RB / L, R | The page before, the page after |
 | Start | Settings and back |
@@ -35,6 +35,13 @@ They need no code for controllers, as long as:
 - What shows only under the mouse shows with the focus too (`:focus-within`), and is hidden with `opacity`,
   `visibility` or `display`, not by its colour.
 - A pop-up is one of MUI's (Dialog, Menu, Select, Popover), so the moves stay inside of it and Escape closes it.
+- A page opened from a row starts at its main button, with `useControllerStart` (a replay's stats page: Launch replay).
+- A row with a right-click menu of its own carries `data-row-menu`; one that a click only selects and a double click
+  plays carries `data-double-click`.
+- A row across the page whose buttons are all at one side carries `data-controller-band` (Home's games and its Play
+  buttons): up and down go to the nearest control in their direction, and would pass over it from the other side. With
+  `"start"` it is entered at its first button instead of the nearest one.
+- Buttons over a row that is a `<button>` come right after it, in the same parent: the moves then go into them.
 - A name with a player menu carries `data-player-menu` (`UserName` does).
 
 `tools/staging/controller_walk.py --port <port>` checks it on the real pages with a simulated controller: it names each

@@ -19,6 +19,7 @@
 #include "Common/SocketContext.h"
 #else
 #include <arpa/inet.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -192,14 +193,21 @@ std::string AddressToString(u32 addr)
          std::to_string(b[3]);
 }
 
-std::optional<u32> DefaultGateway()
+std::optional<u32> DefaultGateway(u32 index)
 {
 #if defined(_WIN32)
   // The route toward a public address (the one the internet traffic takes).
-  MIB_IPFORWARDROW row{};
-  if (GetBestRoute(htonl(0x08080808), 0, &row) != NO_ERROR || row.dwForwardNextHop == 0)
+  SOCKADDR_INET to{};
+  to.Ipv4.sin_family = AF_INET;
+  to.Ipv4.sin_addr.s_addr = htonl(0x08080808);
+  MIB_IPFORWARD_ROW2 row{};
+  SOCKADDR_INET source{};
+  if (GetBestRoute2(nullptr, index, nullptr, &to, 0, &row, &source) != NO_ERROR ||
+      row.NextHop.Ipv4.sin_addr.s_addr == 0)
+  {
     return std::nullopt;
-  return static_cast<u32>(row.dwForwardNextHop);
+  }
+  return static_cast<u32>(row.NextHop.Ipv4.sin_addr.s_addr);
 #elif defined(__APPLE__)
   int mib[] = {CTL_NET, PF_ROUTE, 0, AF_INET, NET_RT_FLAGS, RTF_GATEWAY};
   size_t size = 0;
@@ -233,8 +241,11 @@ std::optional<u32> DefaultGateway()
       }
       at += padded(len);
     }
-    if (dst && gw && dst->sin_addr.s_addr == 0 && gw->sin_addr.s_addr != 0)
+    if (dst && gw && dst->sin_addr.s_addr == 0 && gw->sin_addr.s_addr != 0 &&
+        (index == 0 || hdr.rtm_index == index))
+    {
       return static_cast<u32>(gw->sin_addr.s_addr);
+    }
     off += hdr.rtm_msglen;
   }
   return std::nullopt;
@@ -263,7 +274,8 @@ std::optional<u32> DefaultGateway()
     }
     constexpr unsigned long ROUTE_UP = 0x1, ROUTE_GATEWAY = 0x2;  // RTF_UP, RTF_GATEWAY
     constexpr unsigned long WANTED = ROUTE_UP | ROUTE_GATEWAY;
-    if (dest != 0 || mask != 0 || gateway == 0 || (flags & WANTED) != WANTED)
+    if (dest != 0 || mask != 0 || gateway == 0 || (flags & WANTED) != WANTED ||
+        (index != 0 && if_nametoindex(iface) != index))
     {
       continue;
     }

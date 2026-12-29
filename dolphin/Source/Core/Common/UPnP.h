@@ -6,9 +6,11 @@
 #ifdef USE_UPNP
 
 #include <chrono>
+#include <optional>
 #include <string>
 
 #include "Common/CommonTypes.h"
+#include "Common/NetworkAdapter.h"
 
 namespace Common::UPnP
 {
@@ -20,6 +22,10 @@ void StopPortmapping();
 // over NAT-PMP up to 1.75 s, so both start in the background (once per process; later calls do
 // nothing).
 void StartDiscovery();
+// The adapter whose router is asked (Online/ChosenAdapter.h); nullopt, as it starts: the one the
+// system sends the internet's traffic from. Another one than before starts the search for the
+// router again, and drops the mappings the other router made.
+void SetAdapter(const std::optional<NetworkAdapter::Adapter>& adapter);
 // Asks the router to forward UDP `port` on its internet side to `port` on this machine, over UPnP
 // or else NAT-PMP (Common/NatPmp.h), waiting up to `wait` for the discovery. Replaces the mapping
 // this made before in the same `slot`: 0 the search's, 1 a 2v2 party's pair room's, which

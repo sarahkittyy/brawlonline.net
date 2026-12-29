@@ -101,7 +101,8 @@ std::optional<u16> ManualPort()
   return static_cast<u16>(port);
 }
 
-Result Check(u16 port, const ENetAddress& server, const std::function<bool()>& cancelled)
+Result Check(u16 port, const ENetAddress& server, const std::function<bool()>& cancelled,
+             const std::optional<ChosenAdapter::Adapter>& adapter)
 {
   const auto sleep = [] { std::this_thread::sleep_for(std::chrono::milliseconds(5)); };
   const u64 bind_start = Common::Timer::NowMs();
@@ -117,6 +118,7 @@ Result Check(u16 port, const ENetAddress& server, const std::function<bool()>& c
   Socket asks;
   if (!asks.Bind(0))
     return Result::Unknown;
+  ChosenAdapter::Use(asks.s, adapter);
 
   const std::string token = Ipv6::NewToken();
   std::string request(MAGIC);
@@ -163,7 +165,7 @@ std::optional<u16> OpenManualPort(const std::function<bool()>& cancelled)
   if (!ServerAddress::Resolve(Config::GetMatchmakingHost(), &server))
     return std::nullopt;  // the search says that the server can't be reached
   server.port = static_cast<enet_uint16>(Config::GetMatchmakingPort());
-  switch (Check(*port, server, cancelled))
+  switch (Check(*port, server, cancelled, ChosenAdapter::Current(cancelled)))
   {
   case Result::Open:
     INFO_LOG_FMT(NETPLAY, "Manual port {}: open from the outside, used", *port);

@@ -6,14 +6,15 @@
 //! too, under a slot number no CSS slot has ([`REPLACED_SLOTS`]).
 //!
 //! They are virtual files of the card overlay (version 2): their bytes come from the library's file
-//! when the game reads them. A skin's pictures file ([`super::pictures`]) is not on the card:
+//! when the game reads them. One fitted to another costume (§8.2) is not in the library, so the overlay holds it. A skin's pictures file ([`super::pictures`]) is not on the card:
 //! `Online/skins.json` names it, and Dolphin copies it into the game's memory.
 
-use crate::card_overlay::VirtualFile;
+use crate::card_overlay::{CardFile, VirtualFile};
 use crate::extra_slots::Placement;
 use crate::fighters::by_kind;
-use crate::library::LibrarySkin;
+use crate::library::{sha256_hex, LibrarySkin};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Room left free on the card whatever the skins, for the game's own writes in a Play session (they
@@ -68,12 +69,34 @@ pub struct ReplacedSlot {
     pub pictures: Option<PathBuf>,
 }
 
+/// A skin as it plays online: its library entry, and its file where that is not the library's, fitted to the costume
+/// the other machines play in its place (docs/design/skins-library.md §8.2).
+#[derive(Debug, Clone)]
+pub struct OnlineSkin {
+    pub skin: LibrarySkin,
+    pub fitted: Option<Vec<u8>>,
+}
+
+impl OnlineSkin {
+    fn size(&self) -> u64 {
+        self.fitted.as_ref().map_or(self.skin.size, |f| f.len() as u64)
+    }
+
+    fn ids(&self) -> String {
+        self.fitted.as_ref().map_or_else(|| self.skin.ids(), |f| self.skin.ids_with(&sha256_hex(f)))
+    }
+}
+
 /// Play's skin files and the slots the game is told about.
 #[derive(Debug, Default)]
 pub struct PlayFiles {
     pub virtual_files: Vec<VirtualFile>,
+    /// The fitted ones.
+    pub files: Vec<CardFile>,
     pub own: Vec<OwnSlot>,
     pub replaced: Vec<ReplacedSlot>,
+    /// The library's skin (its SHA-256) in each of their slots, by fighter and slot.
+    pub skins: BTreeMap<(u32, u32), String>,
 }
 
 /// The card files for `placed` (the library's skins in extra CSS slots this start, with their library
@@ -83,35 +106,42 @@ pub struct PlayFiles {
 /// left. A skin's `fallback` is what the others see of it, in both. `costume`, `pictures`: a skin's files by its SHA-256.
 pub fn plan(
     root: &str,
-    placed: &[(Placement, LibrarySkin)],
-    replaced: &[(LibrarySkin, Vec<u32>)],
+    placed: &[(Placement, OnlineSkin)],
+    replaced: &[(OnlineSkin, Vec<u32>)],
     costume: &dyn Fn(&str) -> PathBuf,
     pictures: &dyn Fn(&str) -> PathBuf,
     room: u64,
 ) -> PlayFiles {
     let mut out = PlayFiles::default();
-    let mut files = Vec::new();
+    let (mut hosted, mut files) = (Vec::new(), Vec::new());
     let mut used = 0u64;
-    let mut on_card = |kind: u32, slot: u32, skin: &LibrarySkin| {
-        let path = tag_path(root, kind, &own_marker(slot)).filter(|_| skin.checks.online());
-        let size = u32::try_from(skin.size).ok().filter(|_| used + skin.size <= room);
+    let mut on_card = |kind: u32, slot: u32, of: &OnlineSkin| {
+        let path = tag_path(root, kind, &own_marker(slot)).filter(|_| of.skin.checks.online());
+        let size = u32::try_from(of.size()).ok().filter(|_| used + of.size() <= room);
         let (Some(path), Some(size)) = (path, size) else { return false };
-        used += skin.size;
-        files.push(VirtualFile { path, host: costume(&skin.sha256), size });
+        used += of.size();
+        match &of.fitted {
+            Some(data) => files.push(CardFile { path, data: data.clone() }),
+            None => hosted.push(VirtualFile { path, host: costume(&of.skin.sha256), size }),
+        }
         true
     };
     let pictures = |skin: &LibrarySkin| Some(pictures(&skin.sha256)).filter(|f: &PathBuf| ppo_common::fs_stat::exists(Path::new(f)));
-    for (p, skin) in placed {
-        let online = on_card(p.kind, p.slot, skin);
-        out.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: skin.fallback.unwrap_or(p.base_slot), online, ids: skin.ids(), pictures: pictures(skin) });
+    for (p, of) in placed {
+        let online = on_card(p.kind, p.slot, of);
+        let skin = &of.skin;
+        out.skins.insert((p.kind, p.slot), skin.sha256.clone());
+        out.own.push(OwnSlot { kind: p.kind, slot: p.slot, base_slot: skin.fallback.unwrap_or(p.base_slot), online, ids: of.ids(), pictures: pictures(skin) });
     }
-    for ((skin, costumes), slot) in replaced.iter().zip(REPLACED_SLOTS..) {
-        if on_card(skin.kind, slot, skin) {
+    for ((of, costumes), slot) in replaced.iter().zip(REPLACED_SLOTS..) {
+        let skin = &of.skin;
+        if on_card(skin.kind, slot, of) {
+            out.skins.insert((skin.kind, slot), skin.sha256.clone());
             let base_slot = skin.fallback.filter(|f| !costumes.contains(f));
-            out.replaced.push(ReplacedSlot { kind: skin.kind, slot, costumes: costumes.clone(), base_slot, ids: skin.ids(), pictures: pictures(skin) });
+            out.replaced.push(ReplacedSlot { kind: skin.kind, slot, costumes: costumes.clone(), base_slot, ids: of.ids(), pictures: pictures(skin) });
         }
     }
-    out.virtual_files = files;
+    (out.virtual_files, out.files) = (hosted, files);
     out
 }
 
@@ -127,13 +157,14 @@ mod tests {
         assert_eq!(tag_path("/Project+", 0, &own_marker(19)).unwrap(), "/Project+/pf/fighter/mario/FitMario$E001E013.pac");
     }
 
-    fn library_skin(sha256: &str, verdict: &str) -> LibrarySkin {
-        serde_json::from_value(serde_json::json!({
+    fn library_skin(sha256: &str, verdict: &str) -> OnlineSkin {
+        let skin = serde_json::from_value(serde_json::json!({
             "sha256": sha256, "size": 1000, "build": "pplus", "fighter": 0, "kind": 0, "baseSlot": 2,
             "slot": 20, "fileNo": 50, "enabled": true, "name": "x", "source": { "kind": "file" }, "addedAt": 1,
             "checks": { "bones": "same", "unpacked": 2000, "fits": true, "verdict": verdict }
         }))
-        .unwrap()
+        .unwrap();
+        OnlineSkin { skin, fitted: None }
     }
 
     #[test]
@@ -168,12 +199,22 @@ mod tests {
         assert_eq!(p.replaced, [ReplacedSlot { kind: 0, slot: 0x80, costumes: vec![4, 5], base_slot: None, ids: ids(&shas[2]), pictures: None }]);
         assert!(plan("/Project+", &placed[..1], &replaced, &costume, &pictures, 1999).replaced.is_empty());
         // What the player wants the others to see; one of the costumes it is in the place of needs no word.
-        let seen_as = |f| LibrarySkin { fallback: Some(f), ..library_skin(&shas[2], "safe") };
+        let seen_as = |f| {
+            let mut of = library_skin(&shas[2], "safe");
+            of.skin.fallback = Some(f);
+            of
+        };
         let base = |f| {
             let p = plan("/Project+", &[(placement(&shas[2], 20), seen_as(f))], &[(seen_as(f), vec![4, 5])], &costume, &pictures, 2000);
             (p.own[0].base_slot, p.replaced[0].base_slot)
         };
         assert_eq!((base(7), base(4)), ((7, Some(7)), (4, None)));
+        // One fitted to that costume is in the overlay itself, by its own size, and known by its own hash.
+        let fitted = |size: usize| [(placement(&shas[2], 20), OnlineSkin { fitted: Some(vec![7; size]), ..seen_as(7) })];
+        let p = plan("/Project+", &fitted(2000), &[], &costume, &pictures, 2000);
+        assert!(p.virtual_files.is_empty() && p.files[0].path.ends_with("FitMario$E001E014.pac") && p.files[0].data == [7; 2000]);
+        assert_eq!((p.own[0].online, p.own[0].ids.as_str()), (true, &sha256_hex(&[7; 2000])[..12]));
+        assert!(!plan("/Project+", &fitted(2001), &[], &costume, &pictures, 2000).own[0].online);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

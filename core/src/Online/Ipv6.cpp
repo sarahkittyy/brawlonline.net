@@ -206,7 +206,8 @@ std::optional<ENetAddress> Server(std::chrono::milliseconds wait)
   return s_discovery.address;
 }
 
-std::optional<ENetAddress> LocalAddressToward(const ENetAddress& server, std::string* why)
+std::optional<ENetAddress> LocalAddressToward(const ENetAddress& server, std::string* why,
+                                              const std::optional<ChosenAdapter::Adapter>& adapter)
 {
 #ifdef ENET_BRAWL_IPV6
   u8 server_bytes[16]{};
@@ -220,6 +221,12 @@ std::optional<ENetAddress> LocalAddressToward(const ENetAddress& server, std::st
   if (s == ENET_SOCKET_NULL)
   {
     *why = "no IPv6 on this machine";
+    return std::nullopt;
+  }
+  if (adapter && !Common::NetworkAdapter::SendFrom(s, *adapter, true))
+  {
+    enet_socket_destroy(s);
+    *why = fmt::format("no IPv6 on the chosen network's adapter, {}", adapter->name);
     return std::nullopt;
   }
   ENetAddress local{};
@@ -242,6 +249,7 @@ std::optional<ENetAddress> LocalAddressToward(const ENetAddress& server, std::st
   return local;
 #else
   (void)server;
+  (void)adapter;
   *why = "this build has no IPv6";
   return std::nullopt;
 #endif
@@ -321,7 +329,7 @@ Probe::~Probe()
 }
 
 bool Probe::Open(const ENetAddress& local, const ENetAddress& server, const std::string& token,
-                 std::string* why)
+                 std::string* why, const std::optional<ChosenAdapter::Adapter>& adapter)
 {
   Close();
 #ifdef ENET_BRAWL_IPV6
@@ -338,6 +346,7 @@ bool Probe::Open(const ENetAddress& local, const ENetAddress& server, const std:
     return false;
   }
   enet_socket_set_option(m_socket, ENET_SOCKOPT_NONBLOCK, 1);
+  ChosenAdapter::Use(m_socket, adapter, true);
   m_local = local;
   m_server = server;
   m_token = token;

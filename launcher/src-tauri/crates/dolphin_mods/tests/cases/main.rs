@@ -9,6 +9,7 @@ mod card_codes;
 mod code_keys;
 mod codes;
 mod controllers;
+mod costume_files;
 mod disc_info;
 mod fighter_relocs;
 mod folder_import;

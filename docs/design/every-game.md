@@ -334,7 +334,8 @@ changed under her. What the chips do now:
 - **A game not on this computer** (a catalog game not installed, gone, or an older release) is grey with a download
   mark, in the chip row and in the "+" panel (there with its download size). Its first click shows "Download?" (her
   wording) in its place; the second downloads it, stars it and ticks it. In the panel the star stays a click of its
-  own, so a game can be starred without downloading it.
+  own, so a game can be starred without downloading it. A download that is cancelled or fails unticks the chip it
+  ticked, and a click on a ticked chip whose game is not here unticks it while another is ticked (bug report #1142).
 - **While it downloads**, its chip fills from the left in its colour (ticked: the colour over a 40% tint; unticked: a
   tint over the chip's grey) with the percent; one waiting for another game's download pulses with an hourglass. Main
   runs one download at a time and now says which wait (`GamesState.queued`).

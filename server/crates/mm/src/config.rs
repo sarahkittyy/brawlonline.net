@@ -60,6 +60,10 @@ pub struct Config {
     #[arg(long, env = "MM_ANDROID_RELEASES_URL", default_value = crate::versions::ANDROID_RELEASES_URL)]
     pub android_releases_url: String,
 
+    /// The PlayStation 3 port's releases, as `MM_ANDROID_RELEASES_URL`.
+    #[arg(long, env = "MM_PS3_RELEASES_URL", default_value = crate::versions::PS3_RELEASES_URL)]
+    pub ps3_releases_url: String,
+
     /// The accounts service, on this machine: a real Wii's Ranked reports go to it through mm
     /// (`common::account_call`; its game has no HTTPS).
     #[arg(long, env = "MM_ACCOUNTS_URL", default_value = crate::engine::ACCOUNTS_URL)]
@@ -228,10 +232,16 @@ impl Config {
                 .filter(|u| !u.is_empty() && !u.eq_ignore_ascii_case("off"))
                 .filter(|_| self.update_feed_dir.as_ref().is_some_and(|p| !p.as_os_str().is_empty()))
                 .map(str::to_string),
-            android_releases_url: Some(self.android_releases_url.trim())
-                .filter(|u| !u.is_empty() && !u.eq_ignore_ascii_case("off"))
-                .filter(|_| self.update_feed_dir.as_ref().is_some_and(|p| !p.as_os_str().is_empty()))
-                .map(str::to_string),
+            app_releases_urls: [
+                (crate::versions::ANDROID, &self.android_releases_url),
+                (crate::versions::PS3, &self.ps3_releases_url),
+            ]
+            .into_iter()
+            .map(|(platform, url)| (platform, url.trim()))
+            .filter(|(_, u)| !u.is_empty() && !u.eq_ignore_ascii_case("off"))
+            .filter(|_| self.update_feed_dir.as_ref().is_some_and(|p| !p.as_os_str().is_empty()))
+            .map(|(platform, url)| (platform, url.to_string()))
+            .collect(),
             accounts_url: self.accounts_url.trim().to_string(),
             rulesets: Rulesets::load(self.rulesets_file.as_deref())?,
             games: Games::load(self.games_file.as_deref())?,
@@ -290,6 +300,7 @@ impl Config {
             emissary_release_url: String::new(),
             android_releases_url: String::new(),
             accounts_url: crate::engine::ACCOUNTS_URL.into(),
+            ps3_releases_url: String::new(),
             rulesets_file: None,
             games_file: None,
             regions_file: None,

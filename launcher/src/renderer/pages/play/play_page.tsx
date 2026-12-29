@@ -81,7 +81,7 @@ export const PlayPage = React.memo(function PlayPage() {
       </div>
       {known && <GameChips home={home} />}
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}
-      <section className={styles.panel}>
+      <section className={styles.panel} data-controller-band="start">
         {lobbyGames ? (
           <div className={styles.lobbyGames}>
             {lobbyGames.map((g) => (

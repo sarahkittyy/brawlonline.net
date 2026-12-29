@@ -20,6 +20,7 @@ add_library(brawl_online_core STATIC
   include/BrawlOnline/Online/OnlineClient.h
   include/BrawlOnline/Online/OnlineSession.h
   include/BrawlOnline/Online/PortCheck.h
+  include/BrawlOnline/Online/ChosenAdapter.h
   include/BrawlOnline/Online/QuickChat.h
   include/BrawlOnline/Online/Ranked.h
   include/BrawlOnline/Online/RecentCodes.h
@@ -27,6 +28,7 @@ add_library(brawl_online_core STATIC
   include/BrawlOnline/Online/RoomWatch.h
   include/BrawlOnline/Online/Rooms.h
   include/BrawlOnline/Online/ConnectOrder.h
+  include/BrawlOnline/Online/PortBlock.h
   include/BrawlOnline/Online/SetFormat.h
   include/BrawlOnline/Online/Spectate.h
   include/BrawlOnline/Online/SearchGames.h
@@ -59,6 +61,7 @@ add_library(brawl_online_core STATIC
   src/Online/OnlineClient.cpp
   src/Online/OnlineSession.cpp
   src/Online/PortCheck.cpp
+  src/Online/ChosenAdapter.cpp
   src/Online/QuickChat.cpp
   src/Online/Ranked.cpp
   src/Online/RecentCodes.cpp

@@ -17,6 +17,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -28,6 +29,7 @@
 #include "Common/Logging/Log.h"
 #include "Common/ScopeGuard.h"
 #include "Common/StringUtil.h"
+#include "Common/Thread.h"
 #include "Common/UPnP.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/Config/GraphicsSettings.h"
@@ -37,6 +39,7 @@
 #include "Core/System.h"
 #include "Core/NetPlayClient.h"
 #include "BrawlOnline/Online/Chat.h"
+#include "BrawlOnline/Online/ChosenAdapter.h"
 #include "BrawlOnline/Online/GameSetup.h"
 #include "BrawlOnline/Online/InputView.h"
 #include "BrawlOnline/Online/QuickChat.h"
@@ -3749,9 +3752,22 @@ void Reset()
   Rooms::OnBoot();
 #ifdef USE_UPNP
   // The router's UPnP service, for the searches' port mapping (Matchmaking::StartMatchmaking).
-  if (Config::Get(Config::ONLINE_UPNP))
+  if (Config::Get(Config::ONLINE_UPNP) && Config::GetChosenAdapterAddress().empty())
     Common::UPnP::StartDiscovery();
 #endif
+  // An adapter chosen in the launcher: whether it leads to the server (up to 3 s) decides which
+  // router that is.
+  if (!Config::GetChosenAdapterAddress().empty())
+  {
+    std::thread([] {
+      Common::SetCurrentThreadName("Chosen adapter");
+      ChosenAdapter::Current();
+#ifdef USE_UPNP
+      if (Config::Get(Config::ONLINE_UPNP))
+        Common::UPnP::StartDiscovery();
+#endif
+    }).detach();
+  }
   // The matchmaking server's IPv6 address (Online/Ipv6.h), looked up off the searches' path.
   Ipv6::StartDiscovery();
   {

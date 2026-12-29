@@ -2176,3 +2176,43 @@ The driver's own files were warm in all of them. After a driver update the drive
 - The `[controller]` lines are shared by every pad. On a pad where joystick button N has a name, a `button_N` line is skipped and that pad keeps its own binding.
 
 **Checked** on Windows with an SDL virtual joystick that has the Leonardo's button order and the names SDL's Linux code gives it, against the options menu's own prompt code: binding, reading, the saved line, a new start, and the PlayStation L2 case. The whole program builds with it. Not run on Linux or with the player's controller.
+
+## 95. A match's music waited for a busy drive (bug report #1116, 2026-12-27)
+
+**Report:** TST#67 (launcher 0.2.77, v0.7.40, Windows 11, Ryzen 9 7900X, RTX 5070): stutters playing offline. The game folder is on a second drive (F:), the disc on C:. Their log has matches that stop for 50 to 450 ms at a time, `slow frame 447.2 ms: game 446.42 (gx 0.00, disc 0.00 in 0 reads)`.
+
+**Cause (from the log, not reproduced here):** Project+'s songs are read from the SD card a piece at a time, on the thread the whole game runs on, so a drive that is slow to answer stops the game. The slow-frame line did not count card reads. Two things point to them: the matches whose song came from the disc, which is read into memory whole, had 0 and 1 stops, and those with a song from the card up to 16. The game also added to that drive's work itself. The Vulkan pipeline cache (§62, 200 MB for this player) was written whole for every few new pipelines, 1 to 5 times a match; in the match with 16 stops, two of those writes took 9 s instead of 1.6.
+
+**Fix (recomp `brawlonline/windows-build` 2f4ecfc):**
+
+- A song on the card is read ahead on a worker thread, up to 8 MB (`sd_read_ahead.h`), the launcher's custom songs too. The bytes are dropped: the system keeps them in memory, and the game's own read finds them there. Only reads at a pace count, so loading is unchanged. `[sd] read ahead:` in the log.
+- The Vulkan pipeline cache is written once 64 new pipelines are built. Fewer than that are built again at the next start, and saved then.
+- The slow-frame line has `card N in N reads`.
+
+**Checked:** `mkw_sd_read_ahead_tests`, and an offline Project+ match on Bowser's Castle, whose song was read ahead whole. Not checked: a slow drive, the reporter's PC. A song's first second and the files of a loading screen are still read on the game's thread.
+
+## 96. A GameCube controller did nothing with an XInput pad connected (bug report #1130, 2026-12-28)
+
+**Report:** LUNA#152 (launcher 0.2.77, v0.7.40, Windows 11): Emissary doesn't pick up the controller's inputs, "insufficient permissions or something". Their controller is in socket 1 of a GameCube adapter, and an XInput pad is there too. Dolphin.ini has the adapter on ports 1 and 3 and a standard controller (`XInput/0/Gamepad`) on port 2.
+
+**Cause:** all three logs have `[pad] controllers: P1=XInput Controller #1 P2=Nintendo GameCube Controller`. SDL's adapter driver gives a controller its socket's port, but SDL's XInput driver then asks for the port of its own pad number (XInput pad 0: port 1), and SDL moves whoever has it to a free one. So the GameCube controller became port 2, where the recomp reads Dolphin's standard controller instead, and port 1 was the XInput pad.
+
+The permissions message is most likely Dolphin's Controllers window, which they opened over the game in two of the three runs: it says so about the adapter while the game has it open. It is not the cause.
+
+**Fix (recomp `brawlonline/windows-build` 1b0caa3, `AuroraSDL3Patches.cmake`):** a controller that is not the adapter's takes a free port instead of an adapter controller's. A port picked in the options still counts.
+
+**Checked:** SDL built with and without the patch, with virtual controllers asking for the ports the two drivers ask for. Without it the adapter's controller lands on port 2, as in the report; with it, on its socket's port. Without an adapter nothing changes. Not checked: a real adapter, and a full build of the game.
+
+## 97. The B0XX layout and a keyboard set up in Dolphin (bug report #1136, 2026-12-28)
+
+**Report:** ANGE#858 (launcher 0.2.77, v0.7.40, Windows 10): the B0XX keyboard setting doesn't work properly and conflicts with a keyboard already set up in Dolphin. Dolphin.ini has a standard controller on `DInput/0/Keyboard Mouse` on ports 1 and 3 and the adapter on port 4; Config.toml has `[gc_keyboard] layout = "b0xx"`.
+
+**Cause:** on a port Dolphin's settings play, Options > Controls left out the recomp's own keys, the B0XX layout with them (§15). A keyboard player's own port is such a port, so B0XX could only be turned on for another one. The reporter's last log gains `P4=keyboard/script` during the run. Dolphin's keys still played port 1, so one key press moved both players.
+
+**Fix (recomp `brawlonline/windows-build` 06cdc17):**
+
+- A port whose device in Dolphin is the keyboard has the "Keyboard layout" row too: STOCK is its keys in Dolphin, B0XX plays the port with the B0XX keys, whose rows follow. It is saved per port (`[gc_keyboard] b0xx_port_1` to `_4`), apart from `layout`, so nobody's controls change by themselves. It counts only while Dolphin has the keyboard on that port. No new words in the menu.
+- While the B0XX keys play any port, Dolphin's keyboard and mouse bindings rest on the others (`ciface::Core::SetKeyboardMouseBlocked`, the chat box's switch). Controllers play on. The log says `Dolphin's controls: keyboard and mouse rest, the B0XX keys play`.
+- STOCK keys on an adapter port still play beside Dolphin's: two players can share a keyboard that way.
+
+**Checked** on Windows with the reporter's ports, through the program's own pad read (`PAD_HLE_SampleLocalPads`) and menu rows, with a real key press: before, one key gave B on port 1 and A on port 4; now only the B0XX port. Also the look between reads, the chat box, the setting read back, and the port moved to a controller in Dolphin. The whole program links, and the rows were looked at in Brawl's menu. Not checked: a match, macOS and Linux.

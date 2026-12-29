@@ -19,6 +19,7 @@
 #include <SFML/Network/Socket.hpp>
 
 #include "Common/CommonTypes.h"
+#include "Common/NetworkAdapter.h"
 #include "Core/Online/MatchQoS.h"
 
 namespace Gprb
@@ -38,7 +39,9 @@ public:
   UdpSocket6();
   // Binds `ip6` (an IPv6 address in text) and `port`, IPv6 only, non-blocking. False if this
   // machine cannot (the session then plays on over IPv4).
-  bool Bind(const std::string& ip6, u16 port);
+  // `adapter`: it sends from it (Online/ChosenAdapter.h).
+  bool Bind(const std::string& ip6, u16 port,
+            const std::optional<Common::NetworkAdapter::Adapter>& adapter = std::nullopt);
   // As sf::UdpSocket's; `to` must be a handle (anything else: Error, nothing sent).
   sf::Socket::Status Send(const void* data, std::size_t size, const sf::IpAddress& to, u16 port);
   sf::Socket::Status Receive(void* data, std::size_t size, std::size_t& received,

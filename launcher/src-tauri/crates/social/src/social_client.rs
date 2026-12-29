@@ -515,10 +515,18 @@ fn tell(shared: &Shared) {
         }
         outbox.telling = true;
     }
-    let _telling = Telling(shared);
+    let telling = Telling(shared);
     loop {
-        let Some(next) = shared.outbox.lock().unwrap().queue.pop_front() else {
-            return;
+        let next = {
+            let mut outbox = shared.outbox.lock().unwrap();
+            let Some(next) = outbox.queue.pop_front() else {
+                // Under the same lock as the look at the queue: what another thread put in between the two was left
+                // there until the next change.
+                outbox.telling = false;
+                std::mem::forget(telling);
+                return;
+            };
+            next
         };
         match next {
             Told::State(state) => {

@@ -901,6 +901,10 @@ struct State
   u32 tune_undone = 0xFFFFFFFF;  // the tune whose stop (or pause for another tune) it undid
   u32 tune_restarting = 0;     // the table handle a guest call starts a tune on (SettleTunes)
   u64 tune_restores = 0, tune_restarts = 0;
+  // A replay's keyframes: the song that played when each was taken (CurrentSong), and the one a
+  // seek has to start again (RunSoundStops).
+  std::map<s64, u32> song_at_key;
+  u32 song_to_start = 0xFFFFFFFF;
   u32 snd_reattach = 0;        // the sound the current detail_SetupSound re-attaches
   u64 snd_reattach_gen = 0;
   u32 snd_player = 0;          // SoundArchivePlayer (from detail_SetupSound)
@@ -1182,6 +1186,7 @@ bool HandleCountdownInput(int slot, const picojson::object& o);
 void CountdownInputReset();
 // Sound bookkeeping (defined with OnSoundAlloc below).
 bool RunSoundStops(const Core::CPUThreadGuard& guard);
+u32 CurrentSong(const Core::CPUThreadGuard& guard);
 bool DedupeSounds();
 std::optional<State::TuneState> ReadTunes(Core::System& system, s64 frame);
 void RestoreTunes(Core::System& system, const State::TuneState& then);
@@ -5309,6 +5314,8 @@ void ResetRunStats()
   for (auto& t : s.tunes)
     t.frame = -1;
   s.tunes_at_key.clear();
+  s.song_at_key.clear();
+  s.song_to_start = 0xFFFFFFFF;
   s.tune_restored = false;
   s.tune_undone = 0xFFFFFFFF;
   s.tune_restarting = 0;
@@ -9044,6 +9051,7 @@ void PreparePlaybackKeyframes(Core::System& system)
 {
   s.pb_keys->Clear();
   s.snd_at_key.clear();
+  s.song_at_key.clear();
   RegionSetSpec spec;
   if (auto err = LoadRegionSet(s.net_opts.region_set, &spec))
   {
@@ -9592,6 +9600,11 @@ void PlaybackSeek(Core::System& system)
       StopOtherTunes(system, at->second);
       RestoreTunes(system, at->second);
     }
+    // The song plays on through a seek, but once the match is over the game has stopped it, and
+    // nothing in the state put back starts it again: back from the end, the rest of the replay had
+    // no music (bug report #1124). Started again at the next loop top, from its beginning.
+    const auto song = s.song_at_key.find(*key);
+    s.song_to_start = song != s.song_at_key.end() ? song->second : 0xFFFFFFFF;
     s.snd_frame = *key - 1;
     s.queued_save = {};
     INFO_LOG_FMT(BRAWLBACK, "replay: seek to frame {}: keyframe {}, {} frames to run", target, *key,
@@ -9760,6 +9773,7 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
     {
       s.pb_keys->Capture(system, f);
       s.snd_at_key[f] = AllocatedSounds(Core::CPUThreadGuard(system));
+      s.song_at_key[f] = CurrentSong(Core::CPUThreadGuard(system));
       if (const auto tunes = ReadTunes(system, f))
         s.tunes_at_key[f] = *tunes;
     }
@@ -10645,6 +10659,14 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   socket4->setBlocking(false);
   if (socket4->bind(options.local_port) != sf::Socket::Status::Done)
     return fmt::format("cannot bind UDP port {}", options.local_port);
+  if (options.adapter &&
+      !Common::NetworkAdapter::SendFrom(
+          static_cast<Common::NetworkAdapter::NativeSocket>(socket4->getNativeHandle()),
+          *options.adapter))
+  {
+    WARN_LOG_FMT(BRAWLBACK, "gprb: the system refused to send from {} ({})",
+                 options.adapter->address, options.adapter->name);
+  }
   s.qos4.emplace(static_cast<Online::MatchQoS::NativeSocket>(socket4->getNativeHandle()), false);
   s.socket = std::move(socket4);
   s.socket6.reset();
@@ -10653,7 +10675,7 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   if (any6)
   {
     auto six = std::make_unique<UdpSocket6>();
-    if (six->Bind(options.local_ip6, options.local_port))
+    if (six->Bind(options.local_ip6, options.local_port, options.adapter))
     {
       s.socket6 = std::move(six);
       INFO_LOG_FMT(BRAWLBACK, "gprb: IPv6 on [{}]:{} beside IPv4", options.local_ip6,
@@ -12979,7 +13001,8 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
 
   // Sounds of mispredicted runs are stopped here, between passes (guest calls that return here).
   if (s.gcall_active ||
-      (s.phase == Phase::Running && (!s.snd_to_stop.empty() || s.tune_restored)))
+      (s.phase == Phase::Running && (!s.snd_to_stop.empty() || s.tune_restored ||
+                                     s.song_to_start != 0xFFFFFFFF)))
   {
     if (RunSoundStops(guard))
       return true;
@@ -14243,6 +14266,8 @@ constexpr std::array<u32, 9> TUNE_GLOBALS{0x704, 0xBAC, 0xBB0, 0xBB4, 0xBB8,
                                             0xBBC, 0xBC0, 0xBC4, 0xBC8};
 constexpr size_t TUNE_CURRENT = 2;  // of TUNE_GLOBALS
 constexpr u32 SND_SONG_HANDLE = 0x6E0;
+constexpr u32 SND_SONG_ID = 0x6E4;        // -1: none (stopBGM sets it as the song's fade starts)
+constexpr u32 SND_PLAY_BGM = 0x80073DB0;  // sndSystem::playBGM(id, fade in, stop the one before)
 constexpr std::array<u32, 4> SND_SONG_VOLUMES{0x700, 0x704, 0x708, 0x714};
 constexpr std::array<u32, 2> SND_SE_VOLUMES{0x70C, 0x718};
 constexpr u32 SND_MUSIC_ON = 0x6EF;       // u8; 0: sndSystem leaves the song's volume alone
@@ -14252,6 +14277,13 @@ constexpr u32 SND_FADING_OUT = 0x69;      // BasicSound, u8: Stop with a fade wa
 constexpr u32 SND_VOLUME = 0x7C;          // BasicSound: from, to (f32), frames, frames done (s32)
 constexpr u32 SONG_FADE_FRAMES = 45;      // sndSystem's own when a tune ends
 constexpr u32 NO_TUNE = 0xFFFFFFFF;
+
+// The id of the song sndSystem plays, NO_TUNE for none.
+u32 CurrentSong(const Core::CPUThreadGuard& guard)
+{
+  const u32 snd = ReadGuest(guard, Addr::SND_SYSTEM_PTR);
+  return snd ? ReadGuest(guard, snd + SND_SONG_ID) : NO_TUNE;
+}
 
 bool IsTune(const std::array<u32, 7>& e)
 {
@@ -14475,6 +14507,18 @@ bool RunSoundStops(const Core::CPUThreadGuard& guard)
     BrawlOnline::GetEngine().CallFromLoopTop(stop, {e.sound, SND_STOP_FADE_FRAMES});
     s.gcall_active = true;
     ++s.sound_stopped;
+    return true;
+  }
+  // A replay seek back from after the match's end: its song again. (One that still plays is left
+  // alone, also another than then: the stage or P+'s last-stock switch started it.)
+  if (const u32 song = std::exchange(s.song_to_start, NO_TUNE);
+      song != NO_TUNE && CurrentSong(guard) == NO_TUNE)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "replay: the song {:#x} starts again after a seek", song);
+    SaveGuestRegs(&s.gcall_saved);
+    BrawlOnline::GetEngine().CallFromLoopTop(
+        SND_PLAY_BGM, {ReadGuest(guard, Addr::SND_SYSTEM_PTR), song, 0, 1});
+    s.gcall_active = true;
     return true;
   }
   // The newest frame has run (again): no re-run is left that starts or stops a tune.

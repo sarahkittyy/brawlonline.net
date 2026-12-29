@@ -46,8 +46,7 @@ export async function connectBrawlback(mode: "sign-in" | "sign-up" = "sign-in"):
   try {
     useBrawlback.setState({ state: await window.launcher.brawlback.connect(mode) });
   } catch (err) {
-    // Cancel is no error. The bridge from main keeps an error's message and nothing else, so the
-    // message tells it (the brawlback crate's auth.rs SignInCancelled).
+    // Cancel is no error: told by `cancelled`, or by the message (the brawlback crate's auth.rs SignInCancelled).
     const cancelled =
       (err as { cancelled?: boolean }).cancelled === true || (err instanceof Error && /\bCancelled$/.test(err.message));
     if (!cancelled) {
