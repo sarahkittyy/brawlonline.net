@@ -193,9 +193,10 @@ end, and nothing would be left running.
 
 `app/src/linux/` (the shared files only call into it): the web view's settings (no context menu but
 in development, permissions granted, downloads asked for with a save dialog, no pinch zoom, the
-interface zoom keys, dropped files' paths), the renderer's switches and the windows' class
-(`linux::prepare`), GTK's message boxes and file dialogs (the desktop portal's chooser where one
-runs), notifications and "show in folder" over D-Bus, files dragged out, the hand-over window, and
+interface zoom keys, files dropped on the page, which WebKitGTK gives no page from 2.52 on:
+`follow_drops` and src/tauri/bridge/file_drops.ts), the renderer's switches and the windows' class
+(`linux::prepare`), GTK's message boxes and file dialogs (the desktop portal's chooser where the
+portal has one, GTK's own elsewhere), notifications and "show in folder" over D-Bus, files dragged out, the hand-over window, and
 system.txt's values. Each module's docs say what it does and why.
 
 ## Tested (2026-12-15)
@@ -242,8 +243,8 @@ Not tried: a Steam Deck, a real GPU (NVIDIA or Mesa), a Wayland desktop, KDE.
 ## Open gaps
 
 - Not seen in a run: the context menu, the zoom keys, a download (no input in WSLg from the test
-  machine), files dragged out and dropped (need a mouse), the hand-over window (needs a game), the
-  message boxes and file dialogs, notifications (the only caller is the "update downloaded"
+  machine), files dragged out (need a mouse), the hand-over window (needs a game), the
+  message boxes and the save dialog, notifications (the only caller is the "update downloaded"
   notification, and in the update runs the install came first), the scheme's registration at start
   (skipped in test mode).
 - KWallet is not supported: on KDE the stored session is kept as `plain:` tokens.

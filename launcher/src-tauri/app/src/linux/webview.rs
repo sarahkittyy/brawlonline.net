@@ -55,7 +55,7 @@ pub fn attach(window: &WebviewWindow, host: Arc<Host>, kind: Kind) -> anyhow::Re
             no_pinch_zoom(&webview);
             if kind == Kind::Page {
                 follow_keys(&webview);
-                follow_drops(&webview);
+                follow_drops(&webview, host.clone());
                 follow_picks(&webview);
                 watch_process(&webview, window_for_watch.clone());
                 super::drag::follow_presses(&webview);
@@ -243,12 +243,29 @@ fn follow_keys(webview: &webkit2gtk::WebView) {
 }
 
 /// What a drop on the page brings: its file:// list, kept so that the bridge's question about a
-/// dropped File (`getPathForFile`) can be answered (`file_posted`). WebKitGTK hands the page the
-/// files themselves; the page has no way to see where they came from.
-fn follow_drops(webview: &webkit2gtk::WebView) {
-    webview.connect_drag_data_received(|_, _, _, _, data, _, _| {
-        crate::dropped_files::came_in(data.uris().iter().filter_map(|uri| gio::File::for_uri(uri).path()));
+/// dropped File (`getPathForFile`) can be answered (`file_posted`); the page has no way to see where a
+/// File came from. From 2.52 on WebKitGTK does not even hand it the files (bug report #1153), so the page is told of
+/// them too (`ppo:draggedFiles`: src/tauri/bridge/file_drops.ts). WebKit asks for the list as a drag comes over
+/// the window, so both are there before the drop.
+fn follow_drops(webview: &webkit2gtk::WebView, host: Arc<Host>) {
+    webview.connect_drag_data_received(move |_, _, _, _, data, _, _| {
+        // WebKit asks for each kind of data the drag has.
+        if data.target().name() != "text/uri-list" {
+            return;
+        }
+        let paths: Vec<_> = data.uris().iter().filter_map(|uri| gio::File::for_uri(uri).path()).collect();
+        let files: Vec<serde_json::Value> = paths.iter().filter_map(|path| dragged_file(path)).collect();
+        crate::dropped_files::came_in(paths);
+        host.deliver("ppo:draggedFiles", &[files.into()]);
     });
+}
+
+/// A file or folder dragged over the page, as the page's File shows it (`dropped_files::path_of` finds it
+/// again by its name and size); none for what cannot be read.
+fn dragged_file(path: &std::path::Path) -> Option<serde_json::Value> {
+    let metadata = ppo_common::fs_stat::metadata(path).ok()?;
+    let modified = metadata.modified().ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |since| since.as_millis() as u64);
+    Some(serde_json::json!({ "name": path.file_name()?.to_string_lossy(), "size": metadata.len(), "lastModified": modified }))
 }
 
 /// The page's own file dialog (`<input type="file">`), shown here as WebKit's handler shows it, so that the paths of
