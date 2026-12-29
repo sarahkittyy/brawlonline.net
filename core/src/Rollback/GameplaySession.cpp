@@ -10395,10 +10395,16 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
   // runs one frame an update, so there it is the next frame being unseen too: a catch-up to live,
   // a seek or a highlight's fast-forward drew every frame it ran, so EmissaryRecomp ran it at its
   // GX thread's pace (a 4.5-min replay's seek to its end: 2.7x -> 10x at 2.25x resolution, 4x
-  // MSAA and outlines; 9.9x -> 14x at its default settings).
-  const bool next_unseen = s.mode == Mode::Playback ?
-                               PlaybackFrameUnseen(static_cast<s64>(s.ops.adv_frame[i]) + 1) :
-                               i + 2 < s.ops.adv_count;
+  // MSAA and outlines; 9.9x -> 14x at its default settings). The two after that must be unseen
+  // as well: the first picture on screen in a seen frame is from two frames before it, or three
+  // when the frame starts right on a field. With only the last unseen frame drawn, every clip of a
+  // rendered video began with a black picture (bug report #1155).
+  const s64 pass_frame = static_cast<s64>(s.ops.adv_frame[i]);
+  const bool next_unseen =
+      s.mode == Mode::Playback ?
+          PlaybackFrameUnseen(pass_frame + 1) && PlaybackFrameUnseen(pass_frame + 2) &&
+              PlaybackFrameUnseen(pass_frame + 3) :
+          i + 2 < s.ops.adv_count;
   if (s.resim_pass && next_unseen && ResimHide::Enabled())
     ResimHide::Hide(system);
   {

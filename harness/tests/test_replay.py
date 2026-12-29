@@ -864,7 +864,9 @@ def test_launcher_comm_file_renders_highlights(backend: OnlineBackend,
     clip after another to one MP4 (Rollback/ClipRecorder.h). The status counts the clips written
     and ends once the file is complete. A second request for the same replay goes on in the running
     match into a new file. With ffprobe on PATH, the file is H.264 1280x720 at 59.94 with AAC at
-    48 kHz, as long as its clips; frames as many as the clips have."""
+    48 kHz, as long as its clips; frames as many as the clips have; its picture and its sound both
+    start at 0, and no clip begins with a black picture (bug report #1155: the fast-forward's last
+    frames were not drawn)."""
     fa, out = _recorded_direct_game(backend, dolphin, gpu_backend, "render", ("rhea", "sven"))
     last = fa.last_frame
     assert last > 1200, last
@@ -904,7 +906,7 @@ def test_launcher_comm_file_renders_highlights(backend: OnlineBackend,
         return
     probe = json.loads(subprocess.run(
         [ffprobe, "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,"
-         "sample_rate,nb_frames,duration", "-of", "json", str(files[0])],
+         "sample_rate,nb_frames,duration,start_time", "-of", "json", str(files[0])],
         check=True, capture_output=True, text=True).stdout)
     streams = {st["codec_type"]: st for st in probe["streams"]}
     video, audio = streams["video"], streams["audio"]
@@ -914,6 +916,15 @@ def test_launcher_comm_file_renders_highlights(backend: OnlineBackend,
     assert abs(float(video["duration"]) - seconds) < 0.25, (video, seconds)
     assert abs(float(audio["duration"]) - float(video["duration"])) < 0.1, (audio, video)
     assert abs(int(video["nb_frames"]) - frames[0]) <= 2, (video, frames)
+    assert abs(float(video["start_time"])) < 0.002 and abs(float(audio["start_time"])) < 0.002, (video, audio)
+    if ffmpeg := shutil.which("ffmpeg"):
+        gray = subprocess.run([ffmpeg, "-v", "error", "-i", str(files[0]), "-map", "0:v", "-fps_mode", "passthrough",
+                               "-vf", "scale=16:9,format=gray", "-f", "rawvideo", "-"],
+                              check=True, capture_output=True).stdout
+        light = [sum(gray[n:n + 144]) / 144 for n in range(0, len(gray), 144)]
+        cut = clips[0][1] - clips[0][0] + 1  # the second clip's first picture
+        for n in (0, cut):
+            assert light[n] > light[n + 2] / 2, (n, light[n:n + 4])
     print(f"rendered {frames} frames, {video['duration']} s")
 
 
