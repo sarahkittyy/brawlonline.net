@@ -141,14 +141,20 @@ def test_tags_over_the_fighters(backend: OnlineBackend, dolphin: Callable[..., D
         g.c.mm_cancel()
 
 
+@pytest.mark.parametrize("port", ["standard", "adapter"])
 def test_tag_kept_through_an_unplug(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
-                                    gpu_backend: str) -> None:
+                                    gpu_backend: str, port: str) -> None:
     """Bug report #452 ("it de-selected my tag when the game started and just put me as P1"):
     P+'s "Reset Tag when Unplugged" sets the panel's tag to none every frame its controller is
     away while the plate goes on showing it, and EmissaryRecomp hands P1 to another controller a
     few seconds into its first CSS. Launcher Play from a closed game with last-tag.json: the
     Direct CSS has the tag; P1's controller unplugged and plugged in again, the panel still has it
-    and the search's lock-in carries it (the plugin before: none, "tag no")."""
+    and the search's lock-in carries it (the plugin before: none, "tag no").
+
+    "adapter" (bug report #1151): a GameCube adapter's port whose controller is away goes on
+    answering, with the error bit set, and the game's PADRead gives -3 (transfer error) for it, not
+    -1 (no controller), and the port stays enabled. No test opens the real adapter, so PADRead
+    takes a pad that does not answer for one with a bad answer here."""
     import uuid
     from datetime import datetime, timezone
     from test_rooms_game import launcher_answer, until_view
@@ -174,12 +180,17 @@ def test_tag_kept_through_an_unplug(backend: OnlineBackend, dolphin: Callable[..
     until_view(g, lambda v: v["screen"] == ppom.SCREENS["online-css"], "on the online CSS", timeout=60)
     g.steps("wait 60")
     assert g.tag() == 0, g.tag()
+    if port == "adapter":
+        assert g.c.read_u32(0x802160CC) == 0x7EA3AB78   # the no response path's mr r3, r21
+        g.c.write_mem(0x802160CC, bytes.fromhex("480000E0"))   # b 0x802161AC: a bad answer's path
     g.c.pad_clear(0)   # the harness's pad reads as unplugged until set
     g.steps("wait 30")
+    pads = g.c.read_u32(0x805A0040)   # gfPadSystem: P1's sys pad's error
+    assert g.c.read_u8(pads + 0x244 + 0x38) == (0xFD if port == "adapter" else 0xFF)
     assert g.tag() == -1, g.tag()   # P+'s code, while it is away
     g.c.pad_set(0)
     g.steps("wait 60")
-    g.shot("01-plugged-in-again")
+    g.shot(f"01-plugged-in-again-{port}")
     assert g.tag() == 0, g.tag()
     pick(g)
     n = g.finds()
