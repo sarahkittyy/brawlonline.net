@@ -181,7 +181,7 @@ async fn admins_rename_any_room() {
     let (sarah, _) = stack.create_player("sarah@example.test", "sarah", "sara").await;
     make_admin(&stack, "sarah@example.test").await;
     let mut a = online(&stack, &alice);
-    a.send(&RoomRequest::Create { public: true, ruleset: None, remembered: false });
+    a.send(&RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false });
     let code =
         a.wait_for(WAIT, |m| m["type"] == "room-state").expect("room-state")["code"].as_str().unwrap().to_string();
     rooms_until(&stack, &sa, |r| r["yourRoom"]["code"] == code.as_str()).await;

@@ -823,10 +823,14 @@ def test_launcher_create_request(backend: OnlineBackend, dolphin: Callable[..., 
 
         # mm allows 5 creates a minute per account: three more from the game, then the launcher's
         # sixth is refused: `failed` with mm's text, and the room it left is gone.
-        for _ in range(3):
+        # Those three are the launcher's friends only, invite only and private rooms (rooms.md §1.6).
+        listed = ppom.RF_PUBLIC | ppom.RF_FRIENDS
+        for body, flags in (({"friends": True}, ppom.RF_FRIENDS), ({"invite": True}, listed), ({}, 0)):
             before = a.view()["code"]
-            a.room("create", 1)
-            a.until_view(lambda v: v["flags"] & ppom.RF_IN and v["code"] != before, "another room")
+            rid = _write_request(a, {"kind": "create", "public": False, **body})
+            assert _answer(a, rid) == {"id": rid, "result": "accepted"}
+            v = a.until_view(lambda v: v["flags"] & ppom.RF_IN and v["code"] != before, "another room")
+            assert v["flags"] & listed == flags, (body, v)
         rid = _write_request(a, {"kind": "create"})
         final(rid, "failed")
         lr = a.game_status()["lastRequest"]

@@ -916,6 +916,16 @@ TEST(RoomMessages, RulesetCodesAndRequests)
   r.flag = true;
   r.remembered = true;
   EXPECT_EQ(RequestJson(r), R"({"public":true,"remembered":true,"type":"room-create"})");
+  // The launcher's Create room menu (rooms.md 1.6): a room that is not public says which kind.
+  r.friends = true;
+  EXPECT_EQ(RequestJson(r), R"({"public":true,"remembered":true,"type":"room-create"})");
+  r.flag = r.remembered = false;
+  EXPECT_EQ(RequestJson(r), R"({"friends":true,"public":false,"type":"room-create"})");
+  r.invite = true;
+  EXPECT_EQ(RequestJson(r), R"({"invite":true,"public":false,"type":"room-create"})");
+  r.friends = r.invite = false;
+  EXPECT_EQ(RequestJson(r), R"({"public":false,"type":"room-create"})");
+  r.flag = true;
   r.ruleset = "bcdfgh";
   EXPECT_EQ(RequestJson(r), R"({"public":true,"ruleset":"BCDFGH","type":"room-create"})");
   r.ruleset = "KFQB";

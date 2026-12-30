@@ -1,3 +1,5 @@
+import type { RoomVisibility } from "@dolphin/hand_off_target";
+import { ROOM_VISIBILITIES } from "@dolphin/hand_off_target";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
@@ -28,6 +30,7 @@ import { JoinCodeBox } from "./join_code_box";
 import { PublicRoomsMessages as Messages } from "./public_rooms.messages";
 import styles from "./public_rooms.module.css";
 import { roomCustomRuleset } from "./room_ruleset";
+import { VisibilityIcon, visibilityLabel, VisibilityMenu } from "./visibility_menu";
 
 /** What the block shows. */
 export type PublicRoomsState =
@@ -56,8 +59,13 @@ export type PublicRoomsViewProps = {
   joiningByCode?: boolean;
   onRetry: () => void;
   onLogIn: () => void;
-  /** Home's "Create room": the game creates a room as WITH FRIENDS > Create Room does. */
-  onCreate?: () => void;
+  /** Home's "Create room": the game creates a room of this kind, as WITH FRIENDS > Create Room does. */
+  onCreate?: (visibility: RoomVisibility) => void;
+  /** The kind Create room itself opens, and the ones its menu offers (visibility_menu.tsx). */
+  visibility?: RoomVisibility;
+  visibilities?: readonly RoomVisibility[];
+  /** A box of that menu: the kind Create room opens from now on. */
+  onVisibility?: (visibility: RoomVisibility) => void;
   /** A create is being handed to the game. */
   creating?: boolean;
   /** The picture of the game Create room opens, in place of its + (Home's game chips). */
@@ -103,6 +111,9 @@ export const PublicRoomsView = ({
   onRetry,
   onLogIn,
   onCreate,
+  visibility = "public",
+  visibilities = ROOM_VISIBILITIES,
+  onVisibility,
   creating = false,
   createArt,
   createPick,
@@ -117,6 +128,16 @@ export const PublicRoomsView = ({
   roomArt,
 }: PublicRoomsViewProps) => {
   const [pickAnchor, setPickAnchor] = useState<HTMLElement | null>(null);
+  const [kindAnchor, setKindAnchor] = useState<HTMLElement | null>(null);
+  const createBusy = creating || joiningCode != null;
+  const kindMenu = {
+    label: visibilityLabel(visibility),
+    content: <VisibilityIcon visibility={visibility} />,
+    onMenu: setKindAnchor,
+    open: kindAnchor !== null,
+    disabled: createBusy,
+    testId: "create-room-kind",
+  };
   const listRef = useListMotion<HTMLUListElement>();
   return (
     <section className={styles.block}>
@@ -147,34 +168,46 @@ export const PublicRoomsView = ({
                         menuSide="start"
                         menuContent={creating ? <CircularProgress color="inherit" size={14} /> : createArt}
                         label={Messages.createRoom()}
-                        onClick={onCreate}
-                        disabled={creating || joiningCode != null}
-                        menuDisabled={creating || joiningCode != null}
+                        onClick={() => onCreate(visibility)}
+                        disabled={createBusy}
+                        menuDisabled={createBusy}
                         menuLabel={ShellMessages.otherGames()}
                         onMenu={setPickAnchor}
                         menuOpen={pickAnchor !== null}
+                        endMenu={kindMenu}
                         className={clsx(styles.createButton, highlightCreate && !creating && styles.createHighlight)}
                         testId="create-room"
                         menuTestId="create-room-pick"
                       />
                     ) : (
-                      <Button
+                      <SplitButton
                         variant="outlined"
-                        color="inherit"
-                        disableElevation={true}
-                        disabled={creating || joiningCode != null}
                         startIcon={
                           creating ? <CircularProgress color="inherit" size={14} /> : createArt ?? <AddRoundedIcon />
                         }
-                        onClick={onCreate}
+                        label={Messages.createRoom()}
+                        onClick={() => onCreate(visibility)}
+                        disabled={createBusy}
+                        menuContent={kindMenu.content}
+                        menuLabel={kindMenu.label}
+                        onMenu={kindMenu.onMenu}
+                        menuDisabled={kindMenu.disabled}
+                        menuOpen={kindMenu.open}
+                        menuTestId={kindMenu.testId}
                         className={clsx(styles.createButton, highlightCreate && !creating && styles.createHighlight)}
-                        data-testid="create-room"
-                      >
-                        {Messages.createRoom()}
-                      </Button>
+                        testId="create-room"
+                      />
                     )}
                   </span>
                 </Tooltip>
+                <VisibilityMenu
+                  anchor={kindAnchor}
+                  kinds={visibilities}
+                  ticked={visibility}
+                  onOpenRoom={onCreate}
+                  onTick={(v) => onVisibility?.(v)}
+                  onClose={() => setKindAnchor(null)}
+                />
                 {createPick && (
                   <GamePickMenu
                     anchor={pickAnchor}

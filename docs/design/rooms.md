@@ -103,6 +103,18 @@ A fourth kind of room besides public, friends only and private: no code lets any
 
 How it works: mm keeps a room's `invite` flag beside `public` / `friends` (`room-public {public, friends, invite}`, `docs/rooms-protocol.md`) and its `allowed` players (everyone who joined it, plus accepted invites; kept for the room's life, saved with the room across an mm restart). When an invitee accepts an invite to a P+ room, accounts posts `POST /room-invite {code, uid}` to mm's status listener before it answers the invitee's launcher, so the join that follows finds them allowed (mm takes queued invites before each packet it reads). The game gets invite only as `RF_PUBLIC | RF_FRIENDS` in SESSION's room flags (no flag bit was left) and sends `ROOM_PUBLIC` 3 for it. Tests: mm `rooms::tests::invite_only_rooms_take_invited_players_only`, e2e `social::presence_dms_and_invites`, Dolphin `RoomMessages.InviteOnlyRooms`, harness `test_rooms_ui.py::test_the_room_button_goes_public_friends_invite_private`.
 
+### 1.6 Create room's menu (Sarah's board, 2026-12-30)
+
+Home's Create room has a part at its right end: the icon of the kind of room it makes (the icons of the game's button, §1.5) and an arrow, which opens a menu of the four kinds: Public, Friends Only, Invite only, Private.
+
+| # | Topic | Decision |
+|---|---|---|
+| 48 | A row | **Opens a room of that kind at once.** Create room's own kind stays what it was. |
+| 49 | Its box | **Only the box changes what Create room makes**: that kind is ticked (one at a time) and kept on this computer; the menu stays open. It is the box of Customize's games (`tick_box.tsx`). Clearing the ticked one goes back to Public (**default**). |
+| 50 | Machine games | Their lobbies are public or private only, so the menu has those two; a default of Friends Only or Invite only is Private there, never Public (**default**). |
+
+How it works: `join-room.json`'s create carries `public: false` with `friends: true` or `invite: true` (`docs/rooms-protocol.md` §5), Dolphin passes them on in `room-create`, and mm makes the room of that kind from its first state, so it is never listed to everyone in between. A game or mm from before 2026-12-30 reads `public: false` alone and makes a private room, whose kind the host can change on the room's button.
+
 ## 2. Defaults (not asked)
 
 | Topic | Default |

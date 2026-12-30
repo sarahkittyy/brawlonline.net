@@ -1,0 +1,32 @@
+.row {
+  display: flex;
+  align-items: center;
+}
+
+/* The box's own part of the row: a click on it is not the row's. */
+.tick {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0 6px 0 -8px !important;
+  border-radius: 6px !important;
+}
+
+.tick:hover,
+.tick:focus-visible {
+  background-color: rgb(255 255 255 / 12%) !important;
+}
+
+.icon {
+  display: inline-flex;
+  margin-right: 10px;
+}
+
+.icon svg {
+  font-size: 20px;
+}
+
+.label {
+  font-size: 14px;
+  white-space: nowrap;
+}

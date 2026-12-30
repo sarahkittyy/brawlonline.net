@@ -4,6 +4,12 @@
  * ranked / Play 2v2), and the room codes' check. Its own file without Node imports, so the renderer can use it.
  */
 export const CREATE_ROOM = "create";
+/**
+ * Who can join a room Create room makes (docs/design/rooms.md §1.5, §1.6): everyone, the friends of its players (by its
+ * code too), only who a launcher invite brings, or anyone with its code. In the order of the game's own button.
+ */
+export const ROOM_VISIBILITIES = ["public", "friends", "invite", "private"] as const;
+export type RoomVisibility = (typeof ROOM_VISIBILITIES)[number];
 export const QUEUE_UNRANKED = "unranked";
 export const QUEUE_RANKED = "ranked";
 /** The 2v2 queue (docs/design/2v2.md): the game opens its 2V2 character select (the player's party). */

@@ -330,8 +330,8 @@ struct Request
   Op op = Op::Poll;
   bool flag = false;   // Create: public; Slot: open; Teams: on; Public: public; Ready: ready;
                        // SitOut: sits out
-  bool friends = false;  // Public (without `flag`): friends only (docs/design/friends.md)
-  bool invite = false;   // Public (without `flag`): invite only (docs/design/rooms.md §1.5)
+  bool friends = false;  // Create, Public (without `flag`): friends only (docs/design/friends.md)
+  bool invite = false;   // Create, Public (without `flag`): invite only (docs/design/rooms.md §1.5)
   bool twos = false;   // Create: a 2v2 party (room-create {kind: "twos"}), not a room
   int slot = 0;        // Slot, SitOut: 1-4
   u8 team = 0;         // Team

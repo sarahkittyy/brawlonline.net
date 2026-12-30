@@ -73,6 +73,8 @@ export type OtherGamesLocationState = {
   add?: "game" | "folder";
   /** With `game`: open a room of it (Home's Create room) or play it offline (Home's Launch). */
   play?: "create" | "offline";
+  /** With `play: "create"`: a private room (Create room's menu); else public. */
+  isPrivate?: boolean;
 } | null;
 
 /** How long a list stays shown while polls fail (as Home > Overview). */
@@ -523,6 +525,7 @@ export const ModsTab = React.memo(function ModsTab() {
   const playAsked = useRef<string | null>(null);
   const playWanted = (location.state as OtherGamesLocationState)?.play;
   const playKey = (location.state as OtherGamesLocationState)?.game;
+  const playPrivate = (location.state as OtherGamesLocationState)?.isPrivate === true;
   useEffect(() => {
     if (!playWanted || !playKey || playAsked.current === location.key) {
       return;
@@ -536,7 +539,7 @@ export const ModsTab = React.memo(function ModsTab() {
     if (playWanted === "offline") {
       void playOffline(item);
     } else {
-      void createRoom(item, true);
+      void createRoom(item, !playPrivate);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, listItems]);

@@ -1,6 +1,7 @@
 import type { ChatKeyPress } from "@common/chat_key";
 import { chatKeyExpression, DEFAULT_CHAT_KEY } from "@common/chat_key";
 import { delay } from "@common/delay";
+import type { RoomVisibility } from "@dolphin/hand_off_target";
 import type { RoomHandOffResult } from "@dolphin/room_handoff";
 import type {
   DolphinDownloadProgressEvent,
@@ -196,7 +197,7 @@ class MockDolphinClient implements DolphinService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
-  async joinRoomInGame(_code: string, _ruleset?: string, _isPrivate?: boolean): Promise<RoomHandOffResult> {
+  async joinRoomInGame(_code: string, _ruleset?: string, _visibility?: RoomVisibility): Promise<RoomHandOffResult> {
     return { outcome: "not-running" };
   }
 
@@ -226,7 +227,7 @@ class MockDolphinClient implements DolphinService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
-  async prepareRoomLaunch(_code: string, _ruleset?: string, _isPrivate?: boolean): Promise<{ id: string }> {
+  async prepareRoomLaunch(_code: string, _ruleset?: string, _visibility?: RoomVisibility): Promise<{ id: string }> {
     return { id: "mock-request" };
   }
 

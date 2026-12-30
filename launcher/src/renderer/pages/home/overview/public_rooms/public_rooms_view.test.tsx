@@ -1,3 +1,5 @@
+import type { RoomVisibility } from "@dolphin/hand_off_target";
+import { ROOM_VISIBILITIES } from "@dolphin/hand_off_target";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +8,7 @@ import type { PublicRoom } from "@/services/backend/types";
 import { PublicRoomsMessages as Messages } from "./public_rooms.messages";
 import type { PublicRoomsState } from "./public_rooms_view";
 import { PublicRoomsView } from "./public_rooms_view";
+import { LOBBY_VISIBILITIES, visibilityAmong } from "./room_visibility";
 
 const rooms: PublicRoom[] = [
   {
@@ -382,6 +385,57 @@ describe("PublicRoomsView", () => {
     expect(onCreate).not.toHaveBeenCalled();
     fireEvent.click(getByTestId("create-room"));
     expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("a row of Create room's menu opens that kind of room now; only its box changes what Create room opens", () => {
+    const onCreate = vi.fn();
+    const onVisibility = vi.fn();
+    const at = (visibility: RoomVisibility) => (
+      <PublicRoomsView
+        state={{ kind: "ready", online: 1, rooms: [] }}
+        onJoin={vi.fn()}
+        onRetry={vi.fn()}
+        onLogIn={vi.fn()}
+        onCreate={onCreate}
+        visibility={visibility}
+        onVisibility={onVisibility}
+      />
+    );
+    const { getByTestId, queryByTestId, rerender } = render(at("public"));
+    const ticked = () =>
+      ROOM_VISIBILITIES.filter((v) => getByTestId(`create-room-tick-${v}`).getAttribute("aria-checked") === "true");
+    fireEvent.click(getByTestId("create-room"));
+    expect(onCreate).toHaveBeenLastCalledWith("public");
+    // A row: a room of that kind, and no other default.
+    fireEvent.click(getByTestId("create-room-kind"));
+    expect(ticked()).toEqual(["public"]);
+    fireEvent.click(getByTestId("create-room-friends"));
+    expect(onCreate).toHaveBeenLastCalledWith("friends");
+    expect(onVisibility).not.toHaveBeenCalled();
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    // Its box: the default, no room, and the menu stays.
+    fireEvent.click(getByTestId("create-room-kind"));
+    fireEvent.click(getByTestId("create-room-tick-invite"));
+    expect(onVisibility).toHaveBeenLastCalledWith("invite");
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    rerender(at("invite"));
+    expect(ticked()).toEqual(["invite"]);
+    expect(queryByTestId("visibility-icon-invite")).toBeTruthy();
+    // Cleared, it is public again; Space on a row is its box.
+    fireEvent.click(getByTestId("create-room-tick-invite"));
+    expect(onVisibility).toHaveBeenLastCalledWith("public");
+    fireEvent.keyDown(getByTestId("create-room-private"), { key: " " });
+    expect(onVisibility).toHaveBeenLastCalledWith("private");
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    fireEvent.click(getByTestId("create-room"));
+    expect(onCreate).toHaveBeenLastCalledWith("invite");
+  });
+
+  it("a default the picked game's rooms can't be is private there, never public", () => {
+    expect(visibilityAmong("friends", ROOM_VISIBILITIES)).toBe("friends");
+    expect(visibilityAmong("friends", LOBBY_VISIBILITIES)).toBe("private");
+    expect(visibilityAmong("public", LOBBY_VISIBILITIES)).toBe("public");
+    expect(visibilityAmong("something else", ROOM_VISIBILITIES)).toBe("public");
   });
 
   it("lists the other games' rooms below a separator, with none when the ticked games have no rooms", () => {

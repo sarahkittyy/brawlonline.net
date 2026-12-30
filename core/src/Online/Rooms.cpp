@@ -177,6 +177,8 @@ struct Launch
   s64 created_ms = 0;     // its createdAt
   bool answered = false;  // "accepted" already (held during the game's boot)
   bool game_switch = false;  // QueueSelf's (a game switch's own Play)
+  bool friends = false;   // Create, not public: friends only ("friends": true)
+  bool invite = false;    // Create, not public: invite only ("invite": true), over `friends`
 };
 
 struct State
@@ -836,6 +838,8 @@ void PollJoinRequest()
   std::optional<std::string> target;
   std::string ruleset;
   bool is_public = true;
+  bool friends = false;
+  bool invite = false;
   bool paired = false;
   if (launch_kind == LaunchKind::Create)
   {
@@ -843,6 +847,11 @@ void PollJoinRequest()
     // The website's CREATE PRIVATE ROOM (brawlonline://room/create?private=1): "public": false.
     if (const picojson::value* pub = get("public"); pub && pub->is<bool>())
       is_public = pub->get<bool>();
+    // The launcher's Create room menu (docs/design/rooms.md §1.6): friends only or invite only.
+    if (const picojson::value* f = get("friends"); f && f->is<bool>() && !is_public)
+      friends = f->get<bool>();
+    if (const picojson::value* i = get("invite"); i && i->is<bool>() && !is_public)
+      invite = i->get<bool>();
     // The launcher's ruleset box (docs/rooms-game-interface.md): the room plays it.
     if (const picojson::value* rs = get("ruleset"); rs && !rs->is<picojson::null>())
     {
@@ -909,6 +918,8 @@ void PollJoinRequest()
   }
   s.launch = Launch{CleanText(id->get<std::string>(), 100), launch_kind, *target, ruleset, is_public,
                     paired, 0xFF, *at};
+  s.launch->friends = friends && !invite;
+  s.launch->invite = invite;
   const char* what = launch_kind == LaunchKind::Direct ? "play Direct with " :
                      launch_kind == LaunchKind::Create ? "create a room" :
                      launch_kind == LaunchKind::Queue  ? "go to the CSS of " :
@@ -1145,13 +1156,15 @@ void DecideLaunch(const DolphinBusy& busy, bool logged_in, const std::string& ow
   if (l.kind == LaunchKind::Create)
   {
     // As WITH FRIENDS > Create Room (public, the in-game default, unless the request says
-    // private): out of any room first, then room-create; the game goes to the new room's CSS
-    // (LOCAL.roomCreate) and does not send a create of its own. mm's refusal ("Too many rooms.
-    // Wait a moment.", "No rooms free. Try later.") answers the request `failed` (Handle,
-    // RoomError).
+    // friends only, invite only or private): out of any room first, then room-create; the game
+    // goes to the new room's CSS (LOCAL.roomCreate) and does not send a create of its own. mm's
+    // refusal ("Too many rooms. Wait a moment.", "No rooms free. Try later.") answers the request
+    // `failed` (Handle, RoomError).
     Request r;
     r.op = Op::Create;
     r.flag = l.is_public;
+    r.friends = l.friends;
+    r.invite = l.invite;
     r.ruleset = l.ruleset;
     s.error.clear();
     s.rejoin.clear();

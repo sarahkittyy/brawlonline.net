@@ -1,0 +1,22 @@
+/* The box of a row that is ticked: Customize's games, Create room's menu. */
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+  border: 1.5px solid var(--text-very-dim);
+}
+
+.boxOn {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: #fff;
+}
+
+.boxOn svg {
+  font-size: 14px;
+}

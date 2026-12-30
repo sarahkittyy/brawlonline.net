@@ -295,7 +295,7 @@ async fn every_channel_answers_as_recorded() {
 
     r.invoke("joinRoomInGame", json!({ "code": "not a code" })).await;
     r.invoke("joinRoomInGame", json!({ "code": "AB#1" })).await;
-    r.invoke("prepareRoomLaunch", json!({ "code": "AB#1", "ruleset": "BCDFGH", "isPrivate": true })).await;
+    r.invoke("prepareRoomLaunch", json!({ "code": "AB#1", "ruleset": "BCDFGH", "visibility": "private" })).await;
     let request_file = join(&[&r.manager.netplay_online_dir(), "join-room.json"]);
     let id = match std::fs::read_to_string(&request_file) {
         Ok(text) => serde_json::from_str::<Value>(&text).unwrap()["id"].clone(),

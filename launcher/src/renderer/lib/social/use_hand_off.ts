@@ -1,3 +1,4 @@
+import type { RoomVisibility } from "@dolphin/hand_off_target";
 import { CREATE_ROOM, isQueueTarget, QUEUE_RANKED, QUEUE_TWOS, queueOf } from "@dolphin/hand_off_target";
 import log from "electron-log";
 import { useCallback, useRef } from "react";
@@ -14,7 +15,7 @@ import { useServices } from "@/services";
  * to a new room of its own (`CREATE_ROOM`) or to the Unranked, Ranked or 2v2 character select (`QUEUE_UNRANKED`,
  * `QUEUE_RANKED`, `QUEUE_TWOS`; `QUEUE_UNRANKED_PAIRED` / `QUEUE_RANKED_PAIRED` after a launcher search), the way clicking a public room does (docs/rooms-protocol.md §5): a running game gets the code,
  * else the launcher leaves it for the game and starts it like Play. A create can carry a ruleset code
- * (docs/rulesets-protocol.md §4) and make the room private. Resolves to whether the game took it (or is starting with it).
+ * (docs/rulesets-protocol.md §4) and who can join the room (`visibility`; default: everyone). Resolves to whether the game took it (or is starting with it).
  * When starting it opens EmissaryRecomp's popup to set it up first, the popup's Play does this hand-off again
  * (`resume`, by default this same call), so the room, invite or queue isn't lost to a plain Play.
  */
@@ -26,7 +27,7 @@ export const useHandOff = () => {
   const handOffRef = useRef<HandOff>(async () => false);
 
   const handOff = useCallback(
-    async (code: string, ruleset?: string, isPrivate?: boolean, resume?: EmissaryResume): Promise<boolean> => {
+    async (code: string, ruleset?: string, visibility?: RoomVisibility, resume?: EmissaryResume): Promise<boolean> => {
       const kind =
         code === CREATE_ROOM ? "create" : isQueueTarget(code) ? "queue" : code.includes("#") ? "direct" : "room";
       const target = isQueueTarget(code) ? queueOf(code).queue : undefined;
@@ -55,7 +56,7 @@ export const useHandOff = () => {
       return await watchStart(`Sending the game to ${kind === "queue" ? queue : kind}`, async () => {
         try {
           startStep("the running game's answer (joinRoomInGame)");
-          const result = await dolphinService.joinRoomInGame(code, ruleset, isPrivate);
+          const result = await dolphinService.joinRoomInGame(code, ruleset, visibility);
           switch (result.outcome) {
             case "accepted":
               showInfo(text.accepted[kind]);
@@ -74,8 +75,8 @@ export const useHandOff = () => {
               break;
             case "not-running": {
               startStep("the request for the game's start (prepareRoomLaunch)");
-              const { id } = await dolphinService.prepareRoomLaunch(code, ruleset, isPrivate);
-              const again = resume ?? (() => handOffRef.current(code, ruleset, isPrivate));
+              const { id } = await dolphinService.prepareRoomLaunch(code, ruleset, visibility);
+              const again = resume ?? (() => handOffRef.current(code, ruleset, visibility));
               if (await play({ bootGame: true, resume: again })) {
                 showInfo(text.starting[kind]);
                 return true;
@@ -97,4 +98,9 @@ export const useHandOff = () => {
   return handOff;
 };
 
-type HandOff = (code: string, ruleset?: string, isPrivate?: boolean, resume?: EmissaryResume) => Promise<boolean>;
+type HandOff = (
+  code: string,
+  ruleset?: string,
+  visibility?: RoomVisibility,
+  resume?: EmissaryResume,
+) => Promise<boolean>;

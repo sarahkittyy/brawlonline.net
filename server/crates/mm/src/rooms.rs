@@ -282,6 +282,14 @@ enum Phase {
     },
 }
 
+/// Who a room is listed to and joinable by, as its create asks (`RoomRequest::Create`): none of them is a private room.
+#[derive(Debug, Clone, Copy, Default)]
+struct Listing {
+    public: bool,
+    friends: bool,
+    invite: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Room {
     code: String,
@@ -1357,8 +1365,10 @@ impl RoomBook {
             return room_error(out, conn, op, msg::TOO_MANY_REQUESTS);
         }
         let result = match req {
-            RoomRequest::Create { public, ruleset, remembered } => {
-                self.create(now, conn, who, public, false, out).map(|()| {
+            RoomRequest::Create { public, friends, invite, ruleset, remembered } => {
+                let invite = invite && !public;
+                let friends = friends && !public && !invite;
+                self.create(now, conn, who, Listing { public, friends, invite }, false, out).map(|()| {
                     // The room is there at once with its build's default; the ruleset follows its
                     // lookup (one of the room's build: apply_ruleset).
                     if ruleset.is_some() || remembered {
@@ -1376,7 +1386,7 @@ impl RoomBook {
                     }
                 })
             }
-            RoomRequest::CreateTwos => self.create(now, conn, who, false, true, out),
+            RoomRequest::CreateTwos => self.create(now, conn, who, Listing::default(), true, out),
             RoomRequest::Ruleset { code } => self.ruleset_request(conn, who, code, out),
             RoomRequest::RulesetList => {
                 // Only rulesets the room's build can play (as `apply_ruleset` takes them): its own
@@ -1407,7 +1417,7 @@ impl RoomBook {
         now: Instant,
         conn: ConnId,
         who: &MemberInfo,
-        public: bool,
+        listing: Listing,
         twos: bool,
         out: &mut Vec<Output>,
     ) -> Result<(), &'static str> {
@@ -1456,16 +1466,17 @@ impl RoomBook {
         if twos {
             tracing::info!(%code, player = %who.connect_code, "2v2 party created");
         } else {
-            tracing::info!(%code, host = %who.connect_code, public, "room created");
+            let Listing { public, friends, invite } = listing;
+            tracing::info!(%code, host = %who.connect_code, public, friends, invite, "room created");
         }
         self.rooms.insert(
             code.clone(),
             Room {
                 code: code.clone(),
                 name: who.room_name.clone(),
-                public,
-                friends: false,
-                invite: false,
+                public: listing.public,
+                friends: listing.friends,
+                invite: listing.invite,
                 allowed: HashSet::from([who.uid]),
                 teams: false,
                 team_colors: false,
@@ -3097,7 +3108,7 @@ mod tests {
     }
 
     fn create(t: &mut T, conn: ConnId) -> String {
-        let out = t.req(conn, RoomRequest::Create { public: true, ruleset: None, remembered: false });
+        let out = t.req(conn, RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false });
         last_state(&out, conn)["code"].as_str().unwrap().to_string()
     }
 
@@ -3137,7 +3148,7 @@ mod tests {
     #[test]
     fn create_gives_a_fresh_room() {
         let mut t = T::new();
-        let out = t.req(1, RoomRequest::Create { public: true, ruleset: None, remembered: false });
+        let out = t.req(1, RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false });
         let s = last_state(&out, 1);
         let code = s["code"].as_str().unwrap();
         assert!(rooms::parse_room_code(code).is_some());
@@ -3309,6 +3320,25 @@ mod tests {
         assert!(t.book.friend_rooms(100).is_empty());
         t.req(1, RoomRequest::Public { public: false, friends: false, invite: false });
         assert!(t.book.public_rooms(100).is_empty() && t.book.friend_rooms(100).is_empty());
+    }
+
+    /// The launcher's Create room menu (rooms.md §1.6): the room is friends only or invite only from its first state,
+    /// never listed to everyone in between.
+    #[test]
+    fn rooms_are_created_friends_only_or_invite_only() {
+        let ask = |friends, invite| RoomRequest::Create { public: false, friends, invite, ruleset: None, remembered: false };
+        let mut t = T::new();
+        let s = last_state(&t.req(1, ask(true, false)), 1);
+        assert_eq!((s["public"].as_bool(), s["friends"].as_bool()), (Some(false), Some(true)));
+        assert!(t.book.public_rooms(100).is_empty());
+        assert_eq!(t.book.friend_rooms(100).len(), 1);
+        let s = last_state(&t.req(2, ask(false, true)), 2);
+        assert_eq!((s["public"].as_bool(), s["invite"].as_bool()), (Some(false), Some(true)));
+        let code = s["code"].as_str().unwrap().to_string();
+        assert_eq!(t.book.friend_rooms(100).len(), 1, "only the first");
+        assert_eq!(msgs(&join(&mut t, 3, &code), 3)[0]["error"], msg::ROOM_INVITE_ONLY);
+        assert!(t.book.allow_invited(&code, info(3).uid));
+        assert_eq!(last_state(&join(&mut t, 3, &code), 3)["invite"], true);
     }
 
     /// Invite only (rooms.md §1.5): never listed, and its code lets in only who was in it or
@@ -3631,7 +3661,7 @@ mod tests {
         };
         // The game's own Create Room asks for the remembered ruleset: looked up for the room's build.
         let mut out = vec![];
-        let create = RoomRequest::Create { public: true, ruleset: None, remembered: true };
+        let create = RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: true };
         t.book.request(t.now, 1, &cobalt, create, &mut out);
         let f = fetch(&out).expect("the remembered ruleset's lookup");
         assert_eq!((f.code.as_deref(), f.game.as_str(), f.remember), (None, "cobalt-1.34", false));
@@ -3691,7 +3721,7 @@ mod tests {
             },
         );
         let mut t = T { book: RoomBook::new(cfg), now: Instant::now() };
-        let create = RoomRequest::Create { public: true, ruleset: None, remembered: false };
+        let create = RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false };
         let mut out = vec![];
         t.book.request(t.now, 1, &info(1), create.clone(), &mut out);
         let p = last_state(&out, 1)["code"].as_str().unwrap().to_string();
@@ -3750,7 +3780,7 @@ mod tests {
         let mut t = T { book: RoomBook::new(cfg), now: Instant::now() };
         let vb = MemberInfo { game: "vbrawl-v4".into(), ..info(1) };
         let mut out = vec![];
-        t.book.request(t.now, 1, &vb, RoomRequest::Create { public: true, ruleset: None, remembered: false }, &mut out);
+        t.book.request(t.now, 1, &vb, RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false }, &mut out);
         let s = last_state(&out, 1);
         assert_eq!((s["ruleset"]["name"].as_str(), s["ruleset"]["code"].as_str()), (Some("vBrawl V4 default"), None));
         let code = s["code"].as_str().unwrap().to_string();
@@ -3869,13 +3899,13 @@ mod tests {
         assert!(fetch(&out).remember);
         // A create with the launcher's code looks it up for the new room; the game's own create
         // asks for the remembered one.
-        let out = t.req(5, RoomRequest::Create { public: true, ruleset: Some("BCDFGH".into()), remembered: false });
+        let out = t.req(5, RoomRequest::Create { public: true, friends: false, invite: false, ruleset: Some("BCDFGH".into()), remembered: false });
         let f = fetch(&out);
         assert_eq!((f.code.as_deref(), f.remember, f.op), (Some("BCDFGH"), false, rooms::ROOM_CREATE));
-        let out = t.req(6, RoomRequest::Create { public: true, ruleset: None, remembered: true });
+        let out = t.req(6, RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: true });
         assert_eq!(fetch(&out).code, None);
         assert!(!t
-            .req(7, RoomRequest::Create { public: true, ruleset: None, remembered: false })
+            .req(7, RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false })
             .iter()
             .any(|o| matches!(o, Output::FetchRuleset(_))));
     }
@@ -4279,7 +4309,7 @@ mod tests {
         assert_eq!(last_state(&rejoin(&mut t.book, now, 21, 1, &code), 21)["host"], 1);
         // The other one goes to another room instead: their slot here is free at once.
         let mut out = vec![];
-        let create = RoomRequest::Create { public: true, ruleset: None, remembered: false };
+        let create = RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false };
         t.book.request(now, 22, &info(2), create, &mut out);
         assert!(last_state(&out, 21)["slots"][1]["player"].is_null());
         // Alone and gone for good: the room closes once the time is over.
@@ -5536,7 +5566,7 @@ mod tests {
             create(&mut t, 1);
         }
         assert_eq!(
-            msgs(&t.req(1, RoomRequest::Create { public: true, ruleset: None, remembered: false }), 1)[0]["error"],
+            msgs(&t.req(1, RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false }), 1)[0]["error"],
             msg::ROOMS_TOO_OFTEN
         );
         for _ in 0..10 {
