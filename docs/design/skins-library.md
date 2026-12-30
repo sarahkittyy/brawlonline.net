@@ -187,6 +187,10 @@ deleted before the next mod.
 - The launcher asks for the list at most once an hour and keeps the last one in
   `<userData>/skins/checked.json`. Without either it goes by the list it was built with (`BUILT_IN`), which is
   what staging has, where nothing serves the website.
+- **Hidden mods.** The ids in `HIDDEN` (`check_mods/src/skins.rs`; for stages, `hidden` in `stages.rs`) are kept off the
+  page: a push that adds one has the server publish its entry without a date or file, and the launcher leaves such a mod
+  out of the list. A launcher from before 2026-12-30 only takes it for unverified: there it is gone while Verified
+  is on, unless nothing a search finds is verified. A link to the mod opens it all the same.
 - Opening and installing a mod runs the checks as before (§4.1): the list decides only what is shown.
 
 **On the server** (`server/deploy/sarahvps2/pp-check-mods.service`, its timer, `pp-check-mods-publish`): about 09:20

@@ -1114,6 +1114,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
             };
             let query = ListingQuery { fighter, search: search.unwrap_or_default(), sort, featured, since, section: None };
             let mut page = Gamebanana.list(&query, page).await.map_err(IpcError::new)?;
+            checked.drop_hidden(&mut page.items).await;
             page.checked = checked.mark(&mut page.items, &Gamebanana).await;
             Ok(json!({ "page": page }))
         }
