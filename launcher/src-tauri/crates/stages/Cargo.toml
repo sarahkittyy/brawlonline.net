@@ -19,6 +19,8 @@ ppo-music = { path = "../music" }
 # Archives of stages (zip, RAR, 7z) and links.
 ppo-mod-pack = { path = "../mod_pack" }
 skin_check = { path = "../skin_check" }
+# A stage drawn for its picture on the stage select.
+costume_render = { path = "../costume_render" }
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -20,9 +20,11 @@ mod mesh;
 mod model;
 mod picture;
 mod pose;
+mod scene;
 mod shade;
 mod shadow;
 mod simd;
+mod stage;
 mod tables;
 #[cfg(test)]
 mod tests;
@@ -38,6 +40,7 @@ use picture::{add_outline, bounds, crop, cut_out, fit_body, fit_crop, fit_icon, 
 use pose::Pose;
 use shade::View;
 use simd::max;
+pub use stage::{draw_stage, Ground};
 
 /// The pictures' sizes: twice the game's.
 pub const CSP: (u32, u32) = (256, 320);

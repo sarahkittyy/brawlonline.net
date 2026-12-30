@@ -64,6 +64,16 @@ pub struct Material<'a> {
     pub alpha_test: i32,
     pub blend: bool,
     pub additive: bool,
+    /// How the console mixes it with what is behind, and whether that hides it.
+    pub blend_mode: i32,
+    pub tests_depth: bool,
+    /// The alpha of its light; `None`: that painted on the points.
+    pub light_alpha: Option<f32>,
+    /// Its colour under light from all around; `None`: that painted on the points.
+    pub ambient: Option<[f32; 3]>,
+    /// Its lights and its fog, by their number in the stage's scene.
+    pub light_set: Option<usize>,
+    pub fog: Option<usize>,
     /// See-through materials are drawn in order, and only some block what comes after.
     pub draw_order: i32,
     pub hides_later: bool,
@@ -156,6 +166,12 @@ impl<'a> Material<'a> {
             alpha_test: 0x3F0000,
             blend: false,
             additive: false,
+            blend_mode: 0,
+            tests_depth: true,
+            light_alpha: (b.i32(channel + 16) & 1 == 0).then(|| b.u8(channel + 7) as f32 / 255.0),
+            ambient: (source >> 6 & 1 == 0).then(|| [0, 1, 2].map(|i| b.u8(channel + 8 + i) as f32 / 255.0)),
+            light_set: usize::try_from(b.u8(at + 0x1D) as i8).ok(),
+            fog: usize::try_from(b.u8(at + 0x1E) as i8).ok(),
             draw_order: 0,
             hides_later: true,
             simple: false,
@@ -249,10 +265,14 @@ impl<'a> Material<'a> {
                     let (id, value) = (b.u8(at + 1), b.i32(at + 1) & 0xFFFFFF);
                     match id {
                         0xF3 => self.alpha_test = value,
-                        0x40 => self.hides_later = value >> 4 & 1 == 1,
+                        0x40 => {
+                            self.hides_later = value >> 4 & 1 == 1;
+                            self.tests_depth = value & 1 == 1;
+                        }
                         0x41 => {
                             self.blend = value & 1 == 1;
                             self.additive = value >> 5 & 7 == 1;
+                            self.blend_mode = value;
                         }
                         0xE0..=0xE7 => self.read_register(id, value),
                         _ => {}
@@ -298,7 +318,5 @@ impl<'a> Material<'a> {
                 }
             })
             .collect();
-        // (The game fills these in while playing.)
-        self.constants[..8].fill(0.0);
     }
 }

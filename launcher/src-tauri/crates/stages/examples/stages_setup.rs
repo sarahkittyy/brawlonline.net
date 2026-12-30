@@ -5,7 +5,8 @@
 //!
 //! The card is Project+'s, or `<id>=<folder on it>=<card>` for another build's ("vbrawl=vBrawl=D:/sd.raw").
 //!
-//! Prints JSON: the list's file, the stages with their checks, and the files that go on the card.
+//! Prints JSON: the list's file, the stages with their checks, the files that go on the card, and the stage select's
+//! textures with pictures of the stages.
 
 use ppo_skins::card_list::{BuildCard, ListUse, PlayerFiles};
 use ppo_stages::library::For;
@@ -24,7 +25,7 @@ fn main() -> Result<(), String> {
         _ => BuildCard { id: "pplus".into(), name: "Project+".into(), card: card.into(), folder: "Project+".into() },
     };
     let of = build.clone();
-    let stages = Stages::new(StagesSetup { user_data: user_data.clone(), builds: Arc::new(move || vec![of.clone()]), website: String::new() });
+    let stages = Stages::new(StagesSetup { user_data: user_data.clone(), assets: user_data.join("assets"), builds: Arc::new(move || vec![of.clone()]), website: String::new() });
     let mut added = Vec::new();
     for f in files {
         added.extend(ppo_skins::bring_in::Stages::import(&PageStages(stages.clone()), &build.id, f.as_ref())?);
@@ -32,9 +33,11 @@ fn main() -> Result<(), String> {
     let (use_, for_) = if use_ == "play" { (ListUse::Play { running: false }, For::Online) } else { (ListUse::Offline, For::Offline) };
     let hosted = stages.card_files(&build, for_)?;
     let paths: Vec<String> = hosted.iter().map(|f| f.path.clone()).collect();
+    let stage_select = stages.stage_select(&build, for_)?;
     let builds = [build];
-    let more = |_: &BuildCard| PlayerFiles { files: Vec::new(), hosted: hosted.clone() };
+    let more = |_: &BuildCard| PlayerFiles { files: Vec::new(), hosted: hosted.clone(), stage_select: stage_select.clone() };
     let list = ppo_skins::library_setup::card_list(&user_data, &PathBuf::from(online_dir), &builds, use_, &more)?;
-    println!("{}", serde_json::json!({ "list": list, "stages": added, "files": paths }));
+    let pictures: Vec<&String> = stage_select.iter().map(|t| &t.0).collect();
+    println!("{}", serde_json::json!({ "list": list, "stages": added, "files": paths, "pictures": pictures }));
     Ok(())
 }

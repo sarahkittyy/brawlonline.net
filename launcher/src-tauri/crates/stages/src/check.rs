@@ -1,5 +1,6 @@
 //! The checks of a stage skin (docs/design/stages.md §3): which stages it can be on, and whether online too.
 
+use crate::art::{is_picture, MAX_INCLUDED};
 use crate::fit::{compare, fitted, Finding, Match, Read, MAX_STAGE};
 use crate::layouts::{runs, Layout, Stock};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
@@ -94,9 +95,13 @@ pub fn stage_name(path: &str) -> Option<String> {
     Some(name.strip_prefix("STG").unwrap_or(name).to_owned())
 }
 
-/// The files of an archive a stage skin can be in: `want` of ppo-mod-pack. (Many call theirs by what it shows,
-/// "GRIMA.pac": which are stages is seen by what is in them.)
-pub fn wanted(path: &str, _size: u64) -> bool {
+/// The files of an archive a stage skin can be in, and pictures small enough for the stage select's: `want` of
+/// ppo-mod-pack. (Many call theirs by what it shows, "GRIMA.pac": which are stages is seen by what is in them.)
+pub fn wanted(path: &str, size: u64) -> bool {
+    (is_picture(path) && size <= MAX_INCLUDED) || is_stage_file(path)
+}
+
+fn is_stage_file(path: &str) -> bool {
     path.len() > 4 && path.is_char_boundary(path.len() - 4) && path[path.len() - 4..].eq_ignore_ascii_case(".pac")
 }
 
@@ -223,7 +228,7 @@ pub fn dressed(root: &str, vol: &Fat32Volume, layout: &Layout, bytes: &[u8]) -> 
         .collect()
 }
 
-/// The stage files of a downloaded file (an archive, or one bare).
+/// The stage files of a downloaded file (an archive, or one bare), and its pictures.
 pub fn stages_in(name: &str, bytes: &[u8]) -> Result<Vec<ArchiveFile>, String> {
     let limits = ppo_mod_pack::archive::Limits { max_total: MAX_UNPACKED, ..Default::default() };
     let read = ppo_mod_pack::archive::read(bytes, name, &wanted, limits)?;

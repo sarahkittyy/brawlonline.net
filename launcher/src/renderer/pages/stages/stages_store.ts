@@ -1,6 +1,6 @@
 import type { MusicArt } from "@music/types";
 import type { ListingItem, ListingSort } from "@skins/types";
-import type { StageLibrary, StageSkin } from "@stages/types";
+import type { StageArtFrom, StageArts, StageLibrary, StageSkin } from "@stages/types";
 import { create } from "zustand";
 
 import type { ListingView } from "../skins/listing_browser";
@@ -19,6 +19,8 @@ type State = {
   library: StageLibrary | null;
   /** The stage select's pictures. */
   art: MusicArt | null;
+  /** What it shows for the player's stages. */
+  icons: StageArts | null;
   /** The stage that is open (its number), and the layout. */
   stage: number | null;
   layout: string | null;
@@ -38,6 +40,7 @@ export const useStages = create<State>(() => ({
   view: "stages",
   library: null,
   art: null,
+  icons: null,
   stage: null,
   layout: null,
   search: "",
@@ -56,10 +59,32 @@ const failed = (e: Error) => setStagesError(errorText(e));
 /** The game picked on the page, which all of this is for. */
 const picked = () => useSkinsView.getState().build;
 
+const toldIcons = (icons: StageArts) => icons.build === picked() && set({ icons });
+
+/** The stage select's pictures; `layout`: one of the game's own that is drawn too. */
+export const loadIcons = async (layout?: string) =>
+  window.launcher.stages.art(picked(), layout).then(toldIcons, failed);
+
+const changeIcons = async (icons: Promise<StageArts>) =>
+  icons.then((now) => {
+    toldIcons(now);
+    set({ changed: true });
+  }, failed);
+
+export const chooseIcon = async (of: string, from: StageArtFrom) =>
+  changeIcons(window.launcher.stages.chooseArt(picked(), of, from));
+
+export const uploadIcon = async (of: string, file: File) =>
+  changeIcons(window.launcher.stages.uploadArt(picked(), of, window.launcher.utils.getFilePath(file)));
+
 /** The library as told; what each layout shows may have changed. (Not one of a game picked before.) */
 const told = (library: StageLibrary) => {
   if (library.build !== picked()) {
     return;
+  }
+  const { icons } = useStages.getState();
+  if (icons?.build !== library.build || library.skins.some((s) => !icons.of[s.sha256])) {
+    void loadIcons();
   }
   set((was) => ({
     library,
@@ -71,7 +96,7 @@ const told = (library: StageLibrary) => {
 
 export const loadStages = async (build: string) => {
   if (useStages.getState().library?.build !== build) {
-    set({ library: null, art: null, error: null });
+    set({ library: null, art: null, icons: null, error: null });
   }
   void window.launcher.music.art(build).then(
     (art) => build === picked() && set({ art }),

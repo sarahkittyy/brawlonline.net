@@ -289,15 +289,40 @@ show, Project+'s own first), **Downloaded**, and **Install**. The game is picked
   mature and search, over GameBanana's Brawl stage categories (`listing.rs` `STAGES`; result screens, Subspace and the
   Wi-Fi waiting room are left out).
 - A mod's page shows each stage in it: where it goes, whether it plays online, and a live preview before it is installed.
+- **Stage select icon**: a small icon in the corner of each stage's card, and on its page, opens the choice of §6.
 - **Live preview**: the skins' preview match, started on that stage. The layout's `.param` stands in for the one its slot
   picks without buttons, so no buttons are needed. Another build's stage is shown in Project+'s match too, with its code.
 - The page's one import takes stage files too, from any tab. On the Stages tab they come first.
 
-## 6. Tests
+## 6. The stage select's pictures (`art.rs`)
+
+Each stage of the player's, and each of the game's own layouts, has a choice of picture: the game's own, the one its mod
+came with, one drawn of the stage, or one the player uploads. One choice is for both of the stage select's pictures, the
+square icon and the wide banner. A stage of the player's starts with the mod's, else the drawn one; a layout of the
+game's starts as it is. The choices are in `library.json`, the pictures in `stages/art/`.
+
+- **From the mod**: small PNGs in it with the size of an icon (128x112, 64x56) or a banner (312x112, 176x176), the
+  nearest in folders and name to the stage. In a mod of several stages only one that is clearly that stage's. Mods
+  installed before this kept their `.pac` alone, so theirs are there after a new install.
+- **Drawn**: `costume_render::draw_stage`, from the stage's file with its own lights and fog (SCN0), seen from where the
+  fight is. Where the backdrop ends inside the picture, it is drawn from further away through a narrower field, which
+  leaves the ground as large. Drawn once, then kept (`DRAWN` goes up when it changes). A few stages can't be drawn
+  (Castle Siege's), and have no such choice.
+- **On the card**: Play paints the textures `MenSelmapIcon.NN` and `MenSelmapPrevbase.NN` in the build's
+  `sc_selmap.pac`, in the overlay with the stages (`card_list.rs` `paint_stage_select`), on top of the skins' stock icons.
+  The textures keep their sizes, so the file is as large in memory as before.
+- **Frames**: what nearly all of a build's icons share (the frame, a banner's dark lines) stays. It is found in the
+  build's own file; the launcher ships none of the game's pictures.
+- **Layouts behind a button**: on Project+ the banner has a strip for each of L, R and Z, and a skin there changes its
+  strip alone, with the button's picture left on it. The icon is always the plain layout's. Banners laid out in another
+  way (some of Cobalt's) are left as they are, and so are other times of day, which have no picture.
+
+## 7. Tests
 
 - `crates/stages`: small stages made in the tests (`made_up.rs`), one test a rule and a repair, and a card with three
   layouts for the library. Broken files: every seventh byte cut or flipped.
 - `examples/check_files.rs`: the checks and the made files for a list of real ones.
+- `examples/stage_pictures.rs`: the pictures (§6) drawn of a list of real ones, or of all of a card's.
 - `pages/stages/stages_page.test.tsx`; stories in `skins_page.stories.tsx`.
 - `harness/tests/test_stages.py`: two copies of the game. One plays a set online with a Smashville skin on, against one
   without: every frame's state is the same on both, and only the owner's screen shows the skin. The other loads a stage

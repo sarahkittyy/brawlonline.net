@@ -47,7 +47,7 @@ fn main() -> Result<(), String> {
     let builds = [BuildCard { id: id.clone(), name: id.clone(), card: build.card.clone(), folder: folder.clone() }];
     let more = |_: &BuildCard| {
         let (files, hosted) = music.card_files(&build, use_ == (ListUse::Replays { running: false })).unwrap_or_default();
-        PlayerFiles { files, hosted }
+        PlayerFiles { files, hosted, ..Default::default() }
     };
     let list = ppo_skins::library_setup::card_list(&user_data, &PathBuf::from(online_dir), &builds, use_, &more)?;
     let about: Vec<_> = songs.iter().map(|s| serde_json::json!([s["id"], s["seconds"], s["loop"]])).collect();

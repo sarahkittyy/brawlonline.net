@@ -114,6 +114,7 @@ impl BuildCards for SkinCards {
                         LOG.error(format!("{}: the music was left out: {e}", b.name));
                         Default::default()
                     });
+                    let mut stage_select = Vec::new();
                     if for_ != ListUse::Textures {
                         // (Online only those that play as the stock stage does.)
                         let of = if matches!(for_, ListUse::Offline | ListUse::Training) { For::Offline } else { For::Online };
@@ -121,8 +122,12 @@ impl BuildCards for SkinCards {
                             LOG.error(format!("{}: the stages were left out: {e}", b.name));
                             Vec::new()
                         }));
+                        stage_select = stages.stage_select(b, of).unwrap_or_else(|e| {
+                            LOG.error(format!("{}: the stage select's pictures were left out: {e}", b.name));
+                            Vec::new()
+                        });
                     }
-                    PlayerFiles { files, hosted }
+                    PlayerFiles { files, hosted, stage_select }
                 };
                 ppo_skins::library_setup::card_list(&user_data, &online_dir, &builds, for_, &more).map(|f| f.to_string_lossy().into_owned())
             })

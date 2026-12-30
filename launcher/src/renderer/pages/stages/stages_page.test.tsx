@@ -19,13 +19,14 @@ const setUp = (listing?: ListingItem[]) => {
   stages = fixtureApi(library, listing);
   (window as any).launcher = {
     stages,
-    music: { art: async () => ({ folder: "music/stages/pplus", names: [] }) },
+    music: { art: async () => ({ folder: "music/stages/pplus", names: ["1", "1_icon", "1_L"] }) },
     skins: {
       listingDownloads: async () => ({}),
       aboutMod: async () => ({ authorPage: null, description: "", credits: [] }),
       onListingProgress: () => () => undefined,
     },
     shell: { openExternal: vi.fn() },
+    utils: { getFilePath: (file: File) => `C:/pictures/${file.name}` },
   };
 };
 
@@ -41,7 +42,7 @@ const open = async (view: "stages" | "downloaded" | "install") => {
   render(
     <>
       <StagesPage builds={[{ id: "vbrawl", name: "Brawl" }]} />
-      <StageDetails />
+      <StageDetails builds={[]} />
     </>,
   );
   await waitFor(() => expect(useStages.getState().library).not.toBeNull());
@@ -193,5 +194,48 @@ describe("the stages to install", () => {
     expect(within(looked[1]).getByTestId("stage-offline-only")).toBeTruthy();
     expect(within(looked[2]).getByTestId("stage-unusable")).toBeTruthy();
     expect(within(looked[2]).queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+});
+
+describe("the stage select's icons", () => {
+  const iconOf = (el: HTMLElement) => within(el).getByTestId("stage-icon");
+
+  it("are the shown stage's, and the player picks another of its pictures", async () => {
+    await open("stages");
+    const card = (await screen.findByTestId("stage-1")).parentElement!;
+    await waitFor(() => expect(iconOf(card).dataset.from).toBe("included"));
+    // (Final Destination's card has no picture in this game.)
+    expect(screen.getAllByTestId("stage-icon")).toHaveLength(1);
+    fireEvent.click(iconOf(card));
+    const tiles = () => screen.getAllByRole("radio").map((r) => [r.getAttribute("aria-label"), (r as any).ariaChecked]);
+    expect(tiles().map((t) => t[0])).toEqual(["Project+", NIGHT.name, "Auto generate"]);
+    fireEvent.click(screen.getByTestId("stage-icon-game"));
+    await waitFor(() => expect(iconOf(card).dataset.from).toBe("game"));
+    expect(useStages.getState().changed).toBe(true);
+    // It is not the stage's page that opens.
+    expect(useStages.getState().stage).toBeNull();
+  });
+
+  it("can be the player's own picture", async () => {
+    await open("downloaded");
+    const card = (await screen.findAllByTestId("own-stage")).find((c) => c.textContent!.includes(MELEE.name))!;
+    await waitFor(() => expect(iconOf(card).dataset.from).toBe("auto"));
+    const file = new File(["x"], "mine.png");
+    fireEvent.change(within(card).getByTestId("stage-icon-input"), { target: { files: [file] } });
+    await waitFor(() => expect(iconOf(card).dataset.from).toBe("own"));
+    fireEvent.click(iconOf(card));
+    expect(screen.getByTestId("stage-icon-own").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("of the game's own stages are drawn when they are looked at", async () => {
+    library.on = {};
+    await open("stages");
+    fireEvent.click(await screen.findByTestId("stage-1"));
+    const row = screen.getAllByTestId("stage-icon")[0];
+    expect(row.dataset.from).toBe("game");
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByTestId("stage-icon-auto"));
+    await waitFor(() => expect(row.dataset.from).toBe("auto"));
+    expect(useStages.getState().icons!.of).toHaveProperty("Battlefield");
   });
 });

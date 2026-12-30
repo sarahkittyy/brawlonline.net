@@ -352,7 +352,7 @@ impl Music {
     /// The stage pictures of a build, made once for each version of its card.
     fn art(&self, build: &Build) -> Result<Value, String> {
         let meta = ppo_common::fs_stat::metadata(&build.card).map_err(|e| e.to_string())?;
-        let version = format!("1 {} {}", meta.len(), self.card(build)?.sound);
+        let version = format!("2 {} {}", meta.len(), self.card(build)?.sound);
         let dir = self.deps.assets.join("music").join("stages").join(&build.id);
         let known = std::fs::read(dir.join("pictures.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
         let names = match known.filter(|k| k["version"] == version.as_str()) {

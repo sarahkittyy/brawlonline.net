@@ -250,6 +250,21 @@ impl Read {
         self.file.unpacked
     }
 
+    /// The files with what is drawn of it (not the model files `hidden`), and those of its textures.
+    pub fn looks(&self, hidden: Option<(i16, i16)>) -> Vec<Arc<[u8]>> {
+        let is_hidden = |index: i16| hidden.is_some_and(|(first, last)| (first..=last).contains(&index));
+        let drawn = self.outline.seen.iter().filter(|s| !is_hidden(s.index)).map(|s| &self.file.stage.entries[s.entry]);
+        let textures = self.file.stage.entries.iter().filter(|e| e.kind == TEXTURE);
+        // (The first of the scenes: a stage with several goes from one to another.)
+        let scene = self.file.stage.entries.iter().find(|e| e.kind == SCENE);
+        drawn.chain(textures).chain(scene).filter_map(|e| self.file.stage.resolve(e)?.unpacked()).collect()
+    }
+
+    /// The lines of its ground, at rest.
+    pub fn ground(&self) -> impl Iterator<Item = ((f32, f32), (f32, f32))> + '_ {
+        self.outline.lines.iter().filter(|l| l.floor).map(|l| (l.from, l.to))
+    }
+
     /// The bytes of the model file `index`.
     fn model(&self, index: i16) -> Option<Arc<[u8]>> {
         self.file.stage.find((MODEL, index))?.unpacked()

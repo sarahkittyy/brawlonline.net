@@ -18,6 +18,10 @@
   height: 95px;
 }
 
+.stage > span:last-child {
+  box-sizing: border-box;
+}
+
 .stage:hover,
 .stage:focus-visible {
   outline: 2px solid var(--accent);
@@ -155,6 +159,112 @@
 .none {
   display: flex;
   height: 100%;
+}
+
+/* What the stage select shows for a stage */
+.stageCard {
+  position: relative;
+  min-width: 0;
+}
+
+.stageCard > .stage {
+  width: 100%;
+}
+
+.icon {
+  flex: none;
+  width: 42px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid #20222c;
+  border-radius: 5px;
+  outline: 1px solid rgb(255 255 255 / 35%);
+  background: #20222c center / cover;
+  cursor: pointer;
+}
+
+.icon:hover,
+.icon:focus-visible,
+.icon[aria-expanded="true"] {
+  outline: 2px solid var(--accent, #6475dc);
+}
+
+.corner {
+  position: absolute;
+  z-index: 2;
+  top: 7px;
+  right: 7px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 50%);
+}
+
+.icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 480px;
+  padding: 12px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 104px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 5%);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tile:hover,
+.tile:focus-visible {
+  background: rgb(255 255 255 / 12%);
+}
+
+.tile[aria-checked="true"] {
+  border-color: var(--accent, #6475dc);
+}
+
+.tile u,
+.tile s {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 30%) center / cover;
+  text-decoration: none;
+}
+
+.tile u {
+  height: 79px;
+}
+
+.tile s {
+  height: 19px;
+}
+
+.tile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile > svg {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--accent, #6475dc);
+  font-size: 18px;
+}
+
+.upload u {
+  height: 102px;
 }
 
 /* A stage's page */
