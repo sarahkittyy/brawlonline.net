@@ -15,7 +15,7 @@ once=; dry=
 for a in "$@"; do case $a in --once) once=1;; --dry-run) dry=1; once=1;; *) echo "unknown: $a"; exit 2;; esac; done
 app=apps/brawl-wii-check
 rel=Project+/pf/plugins/PPOnline.rel
-ours=("$rel" "$app/boot.dol" "$app/game.bwg" "$app/game.ver" "$app/meta.xml" "$app/icon.png" "$app/LICENSE.txt")
+ours=("$rel" "$app/boot.dol" "$app/game.bwg" "$app/game.ver" "$app/installed.bin" "$app/meta.xml" "$app/icon.png" "$app/LICENSE.txt")
 cards=${BO_CARDS:-/Volumes}
 
 say() { printf '%s  %s\n' "$(date +%H:%M:%S)" "$*"; }
