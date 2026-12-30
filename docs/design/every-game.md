@@ -30,7 +30,8 @@ Windows, Linux and macOS.
   unticking a chip never moves it (276d2e264 put the ticked ones first, removed). The **ticked** chips are the
   filter: Home's searches, the rooms list's order (below), the Leaderboard (one at a time), Match history, Spectate.
   A chip's person count (and the Launch menu's, below) is its game's players in Unranked, Ranked and 2v2, searching
-  and in a match (`chipPlayers`: mm's `byGame`, the numbers its Play rows show), and the players of its public
+  and in a match (`chipPlayers`: mm's `byGame`, the numbers its Play rows show; a search of several games is in each
+  one's, bug report #1177: it was only in the game it ran), and the players of its public
   rooms (mm's rooms of its build); whole-machine lobbies do not count (board card, 2026-12-09: it had counted the
   lobbies alone, so a game with players in its Play rows showed none on its chip). Project+'s chip has no count
   (board card, 2026-12-10).
