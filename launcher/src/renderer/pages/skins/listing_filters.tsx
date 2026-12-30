@@ -74,9 +74,9 @@ const SWITCHES: { id: "featured" | "hideInstalled" | "hideMature"; label: () => 
   { id: "hideMature", label: Messages.hideMature },
 ];
 
-/** How many of them are on. */
-export const activeFilters = (filters: ListingFilters) =>
-  (filters.age === "any" ? 0 : 1) + SWITCHES.filter(({ id }) => filters[id]).length;
+/** How many of them are on, without Hide mature: it is on at first, and Clear leaves it. */
+export const activeFilters = ({ age, featured, hideInstalled }: ListingFilters) =>
+  [age !== "any", featured, hideInstalled].filter(Boolean).length;
 
 type FiltersProps = { value: ListingFilters; onChange: (next: Partial<ListingFilters>) => void };
 

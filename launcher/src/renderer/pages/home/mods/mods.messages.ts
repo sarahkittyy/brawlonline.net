@@ -65,6 +65,12 @@ export const ModsMessages = {
   downloadGameTitle: (name: string) => `Download ${name}?`,
   yes: () => "Yes",
   no: () => "No",
+  // Create room for a game the main page has rooms of too (Sarah's words, 2026-12-29).
+  mainPageTitle: () => "This game can be played from the Play page",
+  mainPageBody: () =>
+    "Creating a room here will use whole-machine rollback, enabling things like co-op Subspace Emissary. If you don't need that and just want to play versus, the Play page's rooms are faster and have less input lag.",
+  mainPageContinue: () => "Create a room here anyway?",
+  dontShowAgain: () => "Don't show this again",
   orderPlayers: () => "Player count",
   orderName: () => "A-Z",
   orderRecent: () => "Most recent",

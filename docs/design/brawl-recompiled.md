@@ -2216,3 +2216,13 @@ The permissions message is most likely Dolphin's Controllers window, which they 
 - STOCK keys on an adapter port still play beside Dolphin's: two players can share a keyboard that way.
 
 **Checked** on Windows with the reporter's ports, through the program's own pad read (`PAD_HLE_SampleLocalPads`) and menu rows, with a real key press: before, one key gave B on port 1 and A on port 4; now only the B0XX port. Also the look between reads, the chat box, the setting read back, and the port moved to a controller in Dolphin. The whole program links, and the rows were looked at in Brawl's menu. Not checked: a match, macOS and Linux.
+
+## 98. Binding L or R changed the options menu's tab (a post on X, 2026-12-29)
+
+**Report:** a player on X: while remapping their controls, "every time i'd press a button like L or R it would change tabs". They also say it "completely remapped how my controller works"; no build, controller or log.
+
+**Cause:** Options > Controls binds a button as it goes down. While a row waited for one, the menu did not read the controllers, so on the next frame the button bound looked newly pressed. L and R changed the tab, START closed the menu, B went back to the tabs and the D-pad moved to another row. The binding itself was saved.
+
+**Fix (recomp `brawlonline/windows-build` 119118f):** the menu reads the controllers while a row waits, and hears nothing until the button is let go (a second at most, for a trigger that never rests). Home (guide), or Back and START, do not close the menu while a row waits.
+
+**Checked** with the real menu and prompt code and virtual controllers, an Xbox pad and a GameCube controller: 12 of 17 bindings moved or closed the menu before, none now, and L and R still change the tab otherwise. The whole program links. Not checked: a real controller, keyboard bindings, macOS and Linux. The "completely remapped" part is not explained.

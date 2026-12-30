@@ -1,7 +1,7 @@
 //! The launcher's dialogs on Linux, on GTK's thread: the message box (a GtkMessageDialog with the
-//! buttons' own labels, as Chromium's message_box_gtk.cc makes it) and the file dialogs (a
-//! GtkFileChooserNative, which uses the desktop portal's chooser where there is one, since
-//! `linux::prepare` sets GTK_USE_PORTAL, and GTK's own dialog elsewhere).
+//! buttons' own labels, as Chromium's message_box_gtk.cc makes it) and the file dialogs (the
+//! desktop portal's chooser where the portal has one, through a GtkFileChooserNative, since
+//! `linux::prepare` sets GTK_USE_PORTAL; GTK's own dialog elsewhere, [`show_chooser`]).
 
 use crate::host::message_box::MessageBox;
 use gtk::prelude::*;
@@ -84,22 +84,25 @@ pub async fn open_dialog(request: OpenRequest) -> Vec<String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     glib::MainContext::default().invoke(move || {
         let action = if request.directory { gtk::FileChooserAction::SelectFolder } else { gtk::FileChooserAction::Open };
-        let parent = main_gtk_window();
-        let dialog = gtk::FileChooserNative::new(request.title.as_deref(), parent.as_ref(), action, request.button_label.as_deref(), None);
-        dialog.set_select_multiple(request.multiple);
-        dialog.set_show_hidden(request.show_hidden);
-        add_filters(&dialog, &request.filters);
-        if let Some(default_path) = request.default_path.as_deref().filter(|p| !p.is_empty()) {
-            let path = Path::new(default_path);
-            if path.is_dir() {
-                let _ = dialog.set_current_folder(path);
-            } else if path.exists() {
-                let _ = dialog.set_filename(path);
-            } else if let Some(folder) = path.parent().filter(|p| p.is_dir()) {
-                let _ = dialog.set_current_folder(folder);
+        let (title, button_label) = (request.title.clone(), request.button_label.clone());
+        let set_up = move |chooser: &gtk::FileChooser| {
+            chooser.set_select_multiple(request.multiple);
+            chooser.set_show_hidden(request.show_hidden);
+            add_filters(chooser, &request.filters);
+            if let Some(default_path) = request.default_path.as_deref().filter(|p| !p.is_empty()) {
+                let path = Path::new(default_path);
+                if path.is_dir() {
+                    let _ = chooser.set_current_folder(path);
+                } else if path.exists() {
+                    let _ = chooser.set_filename(path);
+                } else if let Some(folder) = path.parent().filter(|p| p.is_dir()) {
+                    let _ = chooser.set_current_folder(folder);
+                }
             }
-        }
-        run_native(dialog, tx, |dialog| dialog.filenames().into_iter().map(|p| p.to_string_lossy().into_owned()).collect());
+        };
+        glib::MainContext::default().spawn_local(async move {
+            show_chooser(title.as_deref(), action, button_label.as_deref(), set_up, tx).await;
+        });
     });
     rx.await.unwrap_or_default()
 }
@@ -110,15 +113,16 @@ pub async fn pick_files(multiple: bool, filter: Option<gtk::FileFilter>, before:
     let (tx, rx) = tokio::sync::oneshot::channel();
     // (WebKit's own title for it, in the system's language.)
     let title = glib::dgettext(Some("WebKitGTK-4.1"), if multiple { "Select Files" } else { "Select File" });
-    let dialog = gtk::FileChooserNative::new(Some(&title), main_gtk_window().as_ref(), gtk::FileChooserAction::Open, None, None);
-    dialog.set_select_multiple(multiple);
-    if let Some(filter) = filter {
-        dialog.set_filter(&filter);
-    }
-    if let Some(before) = before {
-        let _ = dialog.set_filename(before);
-    }
-    run_native(dialog, tx, |dialog| dialog.filenames().into_iter().map(|p| p.to_string_lossy().into_owned()).collect());
+    let set_up = move |chooser: &gtk::FileChooser| {
+        chooser.set_select_multiple(multiple);
+        if let Some(filter) = filter {
+            chooser.set_filter(&filter);
+        }
+        if let Some(before) = before {
+            let _ = chooser.set_filename(before);
+        }
+    };
+    show_chooser(Some(&title), gtk::FileChooserAction::Open, None, set_up, tx).await;
     rx.await.unwrap_or_default()
 }
 
@@ -128,23 +132,25 @@ pub async fn save_dialog(options: &ppo_main::setup::SaveDialogOptions, title: Op
     let (tx, rx) = tokio::sync::oneshot::channel();
     let (default_path, filters, title) = (options.default_path.clone(), options.filters.clone(), title.map(str::to_string));
     glib::MainContext::default().invoke(move || {
-        let parent = main_gtk_window();
-        let dialog = gtk::FileChooserNative::new(title.as_deref(), parent.as_ref(), gtk::FileChooserAction::Save, None, None);
-        dialog.set_do_overwrite_confirmation(true);
-        add_filters(&dialog, &filters);
-        let path = Path::new(&default_path);
-        if let Some(folder) = path.parent().filter(|p| p.is_absolute() && p.is_dir()) {
-            let _ = dialog.set_current_folder(folder);
-        }
-        if let Some(name) = path.file_name() {
-            dialog.set_current_name(&name.to_string_lossy());
-        }
-        run_native(dialog, tx, |dialog| dialog.filename().map(|p| p.to_string_lossy().into_owned()).into_iter().collect());
+        let set_up = move |chooser: &gtk::FileChooser| {
+            chooser.set_do_overwrite_confirmation(true);
+            add_filters(chooser, &filters);
+            let path = Path::new(&default_path);
+            if let Some(folder) = path.parent().filter(|p| p.is_absolute() && p.is_dir()) {
+                let _ = chooser.set_current_folder(folder);
+            }
+            if let Some(name) = path.file_name() {
+                chooser.set_current_name(&name.to_string_lossy());
+            }
+        };
+        glib::MainContext::default().spawn_local(async move {
+            show_chooser(title.as_deref(), gtk::FileChooserAction::Save, None, set_up, tx).await;
+        });
     });
     rx.await.ok().and_then(|paths: Vec<String>| paths.into_iter().next())
 }
 
-fn add_filters(dialog: &gtk::FileChooserNative, filters: &[(String, Vec<String>)]) {
+fn add_filters(chooser: &gtk::FileChooser, filters: &[(String, Vec<String>)]) {
     for (name, extensions) in filters {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(name));
@@ -157,23 +163,75 @@ fn add_filters(dialog: &gtk::FileChooserNative, filters: &[(String, Vec<String>)
                 filter.add_pattern(&format!("*.{pattern}"));
             }
         }
-        dialog.add_filter(filter);
+        chooser.add_filter(filter);
     }
 }
 
-fn run_native(dialog: gtk::FileChooserNative, tx: tokio::sync::oneshot::Sender<Vec<String>>, chosen: impl Fn(&gtk::FileChooserNative) -> Vec<String> + 'static) {
-    // The native dialog is not owned by GTK while it shows: its handler keeps it until its answer.
-    let keep = std::cell::RefCell::new(Some(dialog.clone()));
+/// How long the portal may take to say whether it has a file chooser (the first question of a
+/// session starts it).
+const PORTAL_TIMEOUT_MS: i32 = 3000;
+
+/// Whether the desktop portal has a file chooser; why not when it has none. No portal may run, and
+/// one that runs offers choosers only with a backend that has them for this desktop
+/// (xdg-desktop-portal-gtk, -kde, -gnome), which can be missing or fail to start.
+async fn portal_file_chooser() -> Result<(), glib::Error> {
+    let bus = gio::bus_get_future(gio::BusType::Session).await?;
+    bus.call_future(
+        Some("org.freedesktop.portal.Desktop"),
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.DBus.Properties",
+        "Get",
+        Some(&("org.freedesktop.portal.FileChooser", "version").to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        PORTAL_TIMEOUT_MS,
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Shows a file dialog, set up by `set_up`, and sends the paths chosen in it (none when cancelled)
+/// once it is answered. On GTK's thread.
+///
+/// The portal is asked first whether it has a file chooser: GtkFileChooserNative (3.24) does not ask
+/// before opening or saving a file, and when the portal refuses the call it shows no dialog and never
+/// answers, so Select did nothing at all (bug report #1153, Gentoo, XFCE on X11).
+async fn show_chooser(title: Option<&str>, action: gtk::FileChooserAction, button_label: Option<&str>, set_up: impl FnOnce(&gtk::FileChooser), tx: tokio::sync::oneshot::Sender<Vec<String>>) {
+    let paths_of = |chooser: &gtk::FileChooser| -> Vec<String> { chooser.filenames().into_iter().map(|p| p.to_string_lossy().into_owned()).collect() };
+    let parent = main_gtk_window();
     let tx = std::cell::Cell::new(Some(tx));
-    dialog.connect_response(move |dialog, response| {
-        let paths = if response == gtk::ResponseType::Accept { chosen(dialog) } else { Vec::new() };
+    let answer = move |paths: Vec<String>| {
         if let Some(tx) = tx.take() {
             let _ = tx.send(paths);
         }
-        dialog.destroy();
-        keep.borrow_mut().take();
+    };
+    let Err(err) = portal_file_chooser().await else {
+        let dialog = gtk::FileChooserNative::new(title, parent.as_ref(), action, button_label, None);
+        set_up(dialog.upcast_ref());
+        // The native dialog is not owned by GTK while it shows: its handler keeps it until its answer.
+        let keep = std::cell::RefCell::new(Some(dialog.clone()));
+        dialog.connect_response(move |dialog, response| {
+            answer(if response == gtk::ResponseType::Accept { paths_of(dialog.upcast_ref()) } else { Vec::new() });
+            dialog.destroy();
+            keep.borrow_mut().take();
+        });
+        dialog.show();
+        return;
+    };
+    log::info!("The desktop portal has no file chooser ({err}): GTK's own dialog is shown");
+    let dialog = gtk::FileChooserDialog::new(title, parent.as_ref(), action);
+    // The buttons GtkFileChooserNative gives the dialog when it shows this one itself.
+    dialog.add_button("_Cancel", gtk::ResponseType::Cancel);
+    dialog.add_button(button_label.unwrap_or(if action == gtk::FileChooserAction::Save { "_Save" } else { "_Open" }), gtk::ResponseType::Accept);
+    dialog.set_default_response(gtk::ResponseType::Accept);
+    set_up(dialog.upcast_ref());
+    dialog.connect_response(move |dialog, response| {
+        answer(if response == gtk::ResponseType::Accept { paths_of(dialog.upcast_ref()) } else { Vec::new() });
+        // SAFETY: the dialog is this function's own, and nothing uses it after its answer.
+        unsafe { dialog.destroy() };
     });
-    dialog.show();
+    dialog.show_all();
+    dialog.present();
 }
 
 #[cfg(test)]

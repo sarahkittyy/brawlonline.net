@@ -10,7 +10,8 @@
 // A file holds one or more segments, one after another (a clip; a combo movie's clips). The
 // session marks a segment's start and end in emulated time (ticks): the frames presented and the
 // samples the game's DSP produced in between are kept, timed by those ticks, so audio and video
-// stay together whatever skips or repeats around them. Frames are read back by the frame dumper
+// stay together whatever skips or repeats around them. The file starts with its first picture, a
+// field after the first segment's start (the sound before it is left out). Frames are read back by the frame dumper
 // (VideoCommon/FrameDumper.cpp) at the size FitSize gives and padded to the video's size; samples come from
 // the mixer (AudioCommon/Mixer.cpp) and are resampled from the DSP's rate to 48 kHz. Encoding runs
 // on its own thread with a short queue, which holds the emulation back instead of dropping frames.

@@ -273,14 +273,20 @@ struct Segment
   bool have_prev = false;
   std::vector<s16> pending;
   u64 audio_frames = 0;
+  // Audio frames from before the file's first picture, still to be left out (counted in
+  // audio_frames once they are).
+  u64 audio_skip = 0;
   // Frames that came and were left out: before or after it, or not later than the last.
   u64 early = 0, late = 0, repeated = 0;
 };
 Segment s_seg;
 std::atomic<bool> s_segment_open{false};
 std::atomic<FrameOverlay> s_overlay{nullptr};
-// Where the file's timeline is (100 ns units): the segments before the open one.
+// Where the file's timeline is (100 ns units): the segments before the open one, less what the
+// file's start leaves out (StartFile).
 s64 s_offset = 0;
+// The file's first picture has come: until then its audio waits.
+bool s_file_started = false;
 
 s64 TicksToUnits(u64 ticks, u32 tps)
 {
@@ -291,6 +297,14 @@ s64 TicksToUnits(u64 ticks, u32 tps)
 // Hands the pending audio over (under s_mutex); `all` also a last piece shorter than a chunk.
 void FlushAudio(bool all)
 {
+  if (!s_file_started && !all)
+    return;
+  if (const u64 skip = std::min<u64>(s_seg.audio_skip, s_seg.pending.size() / 2); skip > 0)
+  {
+    s_seg.pending.erase(s_seg.pending.begin(), s_seg.pending.begin() + static_cast<size_t>(skip) * 2);
+    s_seg.audio_skip -= skip;
+    s_seg.audio_frames += skip;
+  }
   while (s_writer && (s_seg.pending.size() >= AUDIO_CHUNK * 2 || (all && !s_seg.pending.empty())))
   {
     const size_t n = std::min(s_seg.pending.size(), AUDIO_CHUNK * 2);
@@ -301,6 +315,18 @@ void FlushAudio(bool all)
     s_seg.audio_frames += n / 2;
     s_writer->Push(std::move(job));
   }
+}
+
+// The file starts with its first picture (under s_mutex), `units` after its first segment's start:
+// a segment starts as its first frame begins to run, and that frame is shown a field later. With
+// the sound from the start, every video began with a field of no picture, which players and
+// editors show as a black frame (bug report #1155). The sound before the picture is left out, so
+// the two stay together.
+void StartFile(s64 units)
+{
+  s_file_started = true;
+  s_seg.audio_skip = static_cast<u64>(units) * AUDIO_RATE / UNITS;
+  s_offset -= static_cast<s64>(s_seg.audio_skip) * UNITS / AUDIO_RATE;
 }
 }  // namespace
 
@@ -323,6 +349,7 @@ std::optional<std::string> Open(const std::string& path, int height)
   std::lock_guard lk(s_mutex);
   s_writer = std::move(writer);
   s_offset = 0;
+  s_file_started = false;
   s_seg = {};
   s_segment_open = false;
   s_open = true;
@@ -406,6 +433,7 @@ bool EndSegment()
   INFO_LOG_FMT(BRAWLBACK, "clip: segment of {:.3f} s, {} frames (left out: {} before, {} after, {} repeated)",
                static_cast<double>(length) / UNITS, s_seg.frames, s_seg.early, s_seg.late, s_seg.repeated);
   s_offset += length;
+  s_file_started = true;
   s_seg = {};
   s_segment_open = false;
   return true;
@@ -449,7 +477,16 @@ void AddVideoFrame(const u8* rgba, int width, int height, int stride, u64 ticks)
     }
     s_seg.last_video_ticks = ticks;
     ++s_seg.frames;
-    pts = s_offset + TicksToUnits(ticks - s_seg.start, s_seg.ticks_per_second);
+    const s64 at = TicksToUnits(ticks - s_seg.start, s_seg.ticks_per_second);
+    if (!s_file_started)
+    {
+      StartFile(at);
+      pts = 0;  // (Less than an audio sample off.)
+    }
+    else
+    {
+      pts = s_offset + at;
+    }
   }
   // Centred on black, RGBA -> BGRA.
   Job job{Job::Kind::Video};

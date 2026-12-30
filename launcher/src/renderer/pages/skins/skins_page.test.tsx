@@ -1082,7 +1082,7 @@ describe("SkinsPage", () => {
       expect((screen.getByTestId("skins-verified") as HTMLButtonElement).disabled).toBe(true);
     });
 
-    it("hides what is installed, except what was installed from the list, and mature mods", async () => {
+    it("hides mature mods at first, and what is installed, except what was installed from the list", async () => {
       const own = (modId: number) =>
         skin({
           sha256: String(modId).repeat(64),
@@ -1092,21 +1092,27 @@ describe("SkinsPage", () => {
       skins.library.mockImplementation(async () => ({ skins: [own(1)], folder: "C:/x" }));
       pages([mod(1, "verified"), { ...mod(2, "verified"), mature: true }], [mod(3, "verified"), mod(4, "offline")]);
       open();
-      await waitFor(() => expect(names()).toEqual(["Mod 1", "Mod 2", "Mod 3"]));
+      await waitFor(() => expect(names()).toEqual(["Mod 1", "Mod 3"]));
+      expect(screen.queryByTestId("skins-filters-count")).toBeNull();
       fireEvent.click(screen.getByTestId("skins-filters"));
+      const hideMature = screen.getByRole<HTMLInputElement>("checkbox", { name: "Hide mature" });
+      expect(hideMature.checked).toBe(true);
+      fireEvent.click(hideMature);
+      expect(names()).toEqual(["Mod 1", "Mod 2", "Mod 3"]);
+      fireEvent.click(hideMature);
       fireEvent.click(screen.getByRole("checkbox", { name: "Hide installed" }));
-      expect(names()).toEqual(["Mod 2", "Mod 3"]);
-      fireEvent.click(screen.getByRole("checkbox", { name: "Hide mature" }));
       expect(names()).toEqual(["Mod 3"]);
-      expect(screen.getByTestId("skins-filters-count").textContent).toBe("2");
+      expect(screen.getByTestId("skins-filters-count").textContent).toBe("1");
       // Installed from here: it stays, with its switch.
       skins.library.mockImplementation(async () => ({ skins: [own(1), own(3)], folder: "C:/x" }));
       skins.installListing.mockImplementation(async () => ({ added: [own(3)], refused: [] }));
       fireEvent.click(within(screen.getByTestId("listing-item")).getByText("Install"));
       await within(screen.getByTestId("listing-item")).findByText("Installed");
       expect(names()).toEqual(["Mod 3"]);
+      // Clear leaves the mature ones hidden.
       fireEvent.click(screen.getByTestId("skins-filters-clear"));
-      expect(names()).toEqual(["Mod 1", "Mod 2", "Mod 3"]);
+      expect(names()).toEqual(["Mod 1", "Mod 3"]);
+      expect(hideMature.checked).toBe(true);
       expect(screen.queryByTestId("skins-filters-count")).toBeNull();
     });
 

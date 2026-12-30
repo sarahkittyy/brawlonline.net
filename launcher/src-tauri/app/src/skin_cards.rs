@@ -108,13 +108,12 @@ impl BuildCards for SkinCards {
                 builds.retain(|b| only.as_ref().is_none_or(|id| b.id == *id));
                 let more = |b: &BuildCard| {
                     let build = Build { id: b.id.clone(), name: b.name.clone(), card: b.card.clone(), folder: b.folder.clone() };
-                    // (Music that can't be read leaves the game's own, and a replay plays with that.)
-                    let (files, mut hosted) = if replay { Default::default() } else {
-                        music.card_files(&build).unwrap_or_else(|e| {
-                            LOG.error(format!("{}: the music was left out: {e}", b.name));
-                            Default::default()
-                        })
-                    };
+                    // (Music that can't be read leaves the game's own. Replays have the player's too: they play the
+                    // song the game had, which may be one of those.)
+                    let (files, mut hosted) = music.card_files(&build, replay).unwrap_or_else(|e| {
+                        LOG.error(format!("{}: the music was left out: {e}", b.name));
+                        Default::default()
+                    });
                     if for_ != ListUse::Textures {
                         // (Online only those that play as the stock stage does.)
                         let of = if matches!(for_, ListUse::Offline | ListUse::Training) { For::Offline } else { For::Online };

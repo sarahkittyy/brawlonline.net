@@ -1,6 +1,8 @@
 import type { PublicModRoom, PublicRoom } from "@accounts/types";
 import { onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import type { Ruleset } from "@common/rulesets";
+import type { RoomVisibility } from "@dolphin/hand_off_target";
+import { ROOM_VISIBILITIES } from "@dolphin/hand_off_target";
 import log from "electron-log";
 import React, { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -30,6 +32,7 @@ import type { PublicRoomsState } from "./public_rooms_view";
 import { PublicRoomsView } from "./public_rooms_view";
 import { orderRooms } from "./room_order";
 import { roomCustomRuleset } from "./room_ruleset";
+import { LOBBY_VISIBILITIES, useDefaultVisibility, visibilityAmong } from "./room_visibility";
 import { useJoinRoom } from "./use_join_room";
 
 /** How long a list stays shown while polls fail. */
@@ -69,7 +72,7 @@ export const PublicRooms = React.memo(function PublicRooms({
 }: {
   home?: HomeGames;
   /** Create room with only machine games ticked: a lobby of the first, on the Games page. */
-  onCreateLobby?: (game: HomeGame) => void;
+  onCreateLobby?: (game: HomeGame, isPublic: boolean) => void;
 } = {}) {
   const navigate = useNavigate();
   const { backendService } = useServices();
@@ -171,15 +174,18 @@ export const PublicRooms = React.memo(function PublicRooms({
           onPick: setRoomPick,
         }
       : undefined;
+  // The kind of room Create room opens: the box ticked in its menu. A lobby has two kinds only.
+  const [defaultVisibility, setDefaultVisibility] = useDefaultVisibility();
+  const visibilities = !home || createIn ? ROOM_VISIBILITIES : LOBBY_VISIBILITIES;
   // The room starts with the ruleset in the box (docs/rulesets-protocol.md §4): the remembered one only when it is
   // the room's game's (mm refuses another game's), else the game's default.
-  const create = () => {
+  const create = (visibility: RoomVisibility) => {
     setHasCreatedRoom(true);
     void (async () => {
       if (createGame.id !== clientGame.id) {
         await setGame(createGame.id);
       }
-      await createRoom(rulesetForGame(ruleset, createGame.id)?.code);
+      await createRoom(rulesetForGame(ruleset, createGame.id)?.code, visibility);
     })();
   };
 
@@ -296,12 +302,15 @@ export const PublicRooms = React.memo(function PublicRooms({
           !home || createIn
             ? create
             : createItem && onCreateLobby
-            ? () => {
+            ? (visibility) => {
                 setHasCreatedRoom(true);
-                onCreateLobby(createItem);
+                onCreateLobby(createItem, visibility === "public");
               }
             : undefined
         }
+        visibility={visibilityAmong(defaultVisibility, visibilities)}
+        visibilities={visibilities}
+        onVisibility={setDefaultVisibility}
         creating={creating}
         createArt={home ? createArt : undefined}
         createPick={createPick}

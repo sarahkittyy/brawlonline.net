@@ -164,7 +164,7 @@ async fn a_connected_player_is_live_while_playing() {
 
     // In a room: listed, with the player's name and the picture's size filled in.
     let mut game = OnlineClient::connect(stack.mm_addr, &creds(&user), "0.1.0").expect("connect").0;
-    game.send(&RoomRequest::Create { public: true, ruleset: None, remembered: false });
+    game.send(&RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false });
     game.wait_for(WAIT, |m| m["type"] == "room-state").expect("room");
     let body = streams_until(&stack, &session, &mut game, |b| !b["streams"].as_array().unwrap().is_empty()).await;
     let s = &body["streams"][0];

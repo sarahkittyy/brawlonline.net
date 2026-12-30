@@ -227,8 +227,10 @@ hardware) and `net_ranked.cpp` (what that does to a match), in the rooms block.
 - The set: characters (game 1 both at once, neither sees the other's), strikes and bans, the pick, as in a room's set
   (`set_play.cpp`).
 - Reports: a console has no HTTPS, so each finished game, a player who left and the set's result go through mm
-  (`docs/rooms-protocol.md`, "Accounts calls"). They wait in a queue and are sent again until they are answered. The
-  server must know `account-call` before consoles with Ranked are released.
+  (`docs/rooms-protocol.md`, "Accounts calls"). They wait in a queue and are sent again until they are answered. A
+  console searches only once the server has answered one of these calls (it asks for the rank first); after 8 seconds
+  without an answer it says "Ranked is not on the Wii yet." So a server that doesn't know `account-call` never pairs a
+  console in Ranked, and Ranked opens by itself when mm has it.
 - The ping check and the match quality check are the PC's, with its limits. Of a console that can't keep up, the time
   lost counts as its own, so the set can go against it.
 - A desync: the PC can play a game again from its inputs, a console can't. The first one cancels the set for both.

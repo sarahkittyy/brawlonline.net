@@ -77,7 +77,7 @@ describe("useHandOff", () => {
     const retry = vi.fn(async () => true);
     const { result } = renderHook(() => useHandOff());
 
-    await result.current("create", "R1", true, retry);
+    await result.current("create", "R1", "private", retry);
     expect(play.mock.calls[0][0]?.resume).toBe(retry);
   });
 });

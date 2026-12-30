@@ -1524,13 +1524,18 @@ namespace OnlineMenu {
     }
 
     // P+'s "Reset Tag when Unplugged" (standardtoaster, HOOK @ $80695264) sets the panel's tag
-    // (+0x1C8) to -1 every frame its controller is unplugged, and the plate goes on printing the
-    // tag. Plugged in again, the panel showed the tag and the match had none: a recomp's P1 goes
-    // to another controller a few seconds into its first CSS (its GameCube controller after a
-    // pad found first), and that player's set started without the tag on the plate (bug report
-    // #452). Online the tag stays: while the local panel's controller is away the tag noted is
-    // kept, and once it is back (a few frames, until P+'s code has stopped) the panel gets it
-    // again unless the player picked another. True while it does: not the player's choice.
+    // (+0x1C8) to the pad's error, -1, every frame its controller is unplugged, and the plate goes
+    // on printing the tag. Plugged in again, the panel showed the tag and the match had none: a
+    // recomp's P1 goes to another controller a few seconds into its first CSS (its GameCube
+    // controller after a pad found first), and that player's set started without the tag on the
+    // plate (bug report #452). Online the tag stays: while the local panel's controller is away the
+    // tag noted is kept, and once it is back (a few frames, until P+'s code has stopped) the panel
+    // gets it again unless the player picked another. True while it does: not the player's choice.
+    // Away is any error of the pad's (gfPadStatus+0x38), as P+'s hook has it, not only -1 (no
+    // controller): a GameCube adapter's port whose controller is pulled out goes on answering with
+    // the error bit set (GCAdapter.cpp PAD_ERR_STATUS), which PADRead gives as -3 (transfer) for as
+    // long as it is away. The panel's tag (-3) was then noted as none, the player's choice (bug
+    // report #1151).
     static const int TAG_REPLUG_FRAMES = 10;
     static int s_tagReplug = 0;
     static bool keepTagThroughUnplug()
@@ -1539,7 +1544,7 @@ namespace OnlineMenu {
         const int pad = panelPad(area);
         u8* ps = padSystem();
         if (pad < 0 || !ps) return false;
-        if (*(volatile s8*)(ps + 0x244 + 0x40 * pad + 0x38) == -1) {
+        if (*(volatile s8*)(ps + 0x244 + 0x40 * pad + 0x38) != 0) {
             s_tagReplug = TAG_REPLUG_FRAMES;
             return true;
         }

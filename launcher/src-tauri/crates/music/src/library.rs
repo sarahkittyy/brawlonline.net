@@ -14,6 +14,9 @@ const LOG: Scope = Scope::new("music/library");
 /// The file kinds taken, alone or in an archive.
 pub const SONG_ENDINGS: [&str; 7] = [".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".brstm"];
 const OUTLINE: usize = 240;
+/// The parts a second of the outline a zoomed song is drawn from, and the most of them.
+const FINE: f64 = 200.0;
+const MAX_FINE: f64 = 400_000.0;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -363,6 +366,13 @@ impl Library {
         Ok(audio::to_pcm(&got.sound, gain))
     }
 
+    /// The whole song's outline in parts of 5 ms, for the page to zoom in on.
+    pub fn fine_outline(&self, id: &str) -> Result<Vec<u8>, String> {
+        let song = self.get(id).ok_or("This song is gone.")?;
+        let bytes = std::fs::read(self.original(id)).map_err(|e| e.to_string())?;
+        Ok(audio::outline(&whole(&bytes, "")?.sound, (song.seconds * FINE).clamp(1.0, MAX_FINE) as usize))
+    }
+
     pub fn edit(&mut self, id: &str, edit: Edit) -> Result<(), String> {
         let mut song = self.get(id).cloned().ok_or("This song is gone.")?;
         if let Some(name) = edit.name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()) {
@@ -458,6 +468,7 @@ pub(crate) mod tests {
         let song = add_song(&mut lib, "Tones", 2.0);
         assert_eq!((song.name.as_str(), song.on), ("Tones", true));
         assert!((song.seconds - 2.0).abs() < 0.01 && song.outline.len() == OUTLINE);
+        assert!(lib.fine_outline(&song.id).unwrap().len().abs_diff(400) <= 1 && lib.fine_outline("none").is_err());
         assert_eq!(song.looped, Some([0.0, song.seconds]));
         // The same file again is the same song.
         assert_eq!(add_song(&mut lib, "Other", 2.0), song);

@@ -10,11 +10,13 @@ import { useOnlineGameStore } from "./use_online_game";
 import { useOnlineGameSetting } from "./use_settings";
 
 /**
- * Mounted once (App): the switched-to game's store follows Settings `onlineGame`, and the game's files come down as
- * soon as it is picked (docs/design/pplus-mods.md §8), as Project+'s do at start-up. For a mod: the netplay set-up
- * again (main then takes only the share of P+'s files a mod needs), then the mod from Other Games' catalog, unless
- * one of the player's games already is a supported release of it. Back on Project+: the set-up again, which gets
- * P+'s card if only a mod's share is here. Each switch tries once; Play tries again (use_play.ts).
+ * Mounted once (App): the switched-to game's store follows Settings `onlineGame`, and the game's files are readied as
+ * it is picked and at start-up (docs/design/pplus-mods.md §8). For a mod: the netplay set-up again (main then takes
+ * only the share of P+'s files a mod needs), then the mod's new release from Other Games' catalog if an older one is
+ * here. A mod that is not on this computer is not downloaded from here: the player may have deleted it or cancelled
+ * its download, and it came back at every start of the launcher (bug report #1171). Its chip, the Games page and Play
+ * (use_play.ts) download it, each on a click. Back on Project+: the set-up again, which gets P+'s card if only a mod's
+ * share is here. Each switch tries once; Play tries again.
  */
 export const OnlineGameSync = () => {
   const [id] = useOnlineGameSetting();
@@ -26,7 +28,7 @@ export const OnlineGameSync = () => {
   }, [id]);
 
   // The game the id is: after a new games table (games_table.ts) a retired release's id is its mod's new release,
-  // whose files come down as a switch's do.
+  // which updates the card here as a switch does.
   useOnlineGameStore((s) => s.tables);
   const gameId = onlineGame(id).id;
 
@@ -53,7 +55,7 @@ export const OnlineGameSync = () => {
         await refreshGames(false);
       }
       const entry = useGames.getState().state?.games.find((e) => e.game.id === game.catalogId);
-      if (cancelled || !entry || entry.status === "installed") {
+      if (cancelled || entry?.status !== "update") {
         return;
       }
       await installGame(game.catalogId);

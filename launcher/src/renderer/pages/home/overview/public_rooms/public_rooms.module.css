@@ -477,6 +477,27 @@
   margin-right: -3px;
 }
 
+/* A narrow page: the title has its own line, and the ruleset's code box gives way, so Create room (a game before it, who
+   can join after it) never lies over the box beside it. */
+@container (width < 680px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+
+  .heading {
+    flex: 1 0 100%;
+  }
+
+  .bar .toolbar {
+    flex: 1 1 auto;
+  }
+
+  .bar .rulesetCode {
+    flex: 0 1 auto;
+    min-width: 72px;
+  }
+}
+
 /* The room code box with Join inside it (one control, so the bar stays on one line). */
 .bar .joinCode {
   display: inline-flex;
@@ -509,6 +530,32 @@
 .bar .joinCode button:not(:disabled) {
   color: var(--accent-primary-bright);
   cursor: pointer;
+}
+
+/* A Steam Deck's page: the room code box has a line of its own too. */
+@container (width < 500px) {
+  .bar .toolbar {
+    flex-wrap: wrap;
+  }
+
+  .bar .joinCode {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+  }
+
+  .bar .joinCode > div {
+    flex: 1 1 112px;
+  }
+
+  .bar .createActions {
+    flex: 1 1 auto;
+    margin-left: 0;
+  }
+
+  .bar .rulesetBox,
+  .bar .rulesetCode {
+    flex: 1 1 auto;
+  }
 }
 
 /* Not a room code (four letters with a vowel or Y, or Join pressed on it): the box and its letters red. */

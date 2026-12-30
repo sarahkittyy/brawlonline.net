@@ -108,6 +108,93 @@
     color 0.12s ease-in-out;
 }
 
+/* A chip of two parts (Project+'s: the chip, a thin line, its frame data): one pill, which has the chip's look. */
+.split {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 32px;
+  border-radius: 16px;
+  border: 1.5px solid transparent;
+  background-color: var(--raised);
+  color: var(--text-dim);
+  overflow: hidden;
+  user-select: none;
+  transition:
+    background-color 0.12s ease-in-out,
+    color 0.12s ease-in-out;
+}
+
+.split.on {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary);
+  color: #fff;
+}
+
+.split.dragging {
+  position: relative;
+  z-index: 3;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+}
+
+.split.dragging * {
+  cursor: grabbing;
+}
+
+/* Each part lights up alone. (The pill's border is outside them: 29px, and the picture where a chip's is.) */
+.chip.splitMain,
+.chip.splitMain:hover,
+.splitPart {
+  height: 29px;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  color: inherit;
+  filter: none;
+}
+
+.chip.splitMain {
+  padding: 0 9px 0 4px;
+}
+
+.splitPart {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 29px;
+  padding-right: 3px;
+  cursor: pointer;
+  transition: background-color 0.12s ease-in-out;
+}
+
+.chip.splitMain:hover,
+.splitPart:hover {
+  background-color: rgb(255 255 255 / 12%);
+}
+
+.chip.splitMain:focus-visible,
+.splitPart:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+
+.splitLine {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background-color: currentcolor;
+  opacity: 0.35;
+}
+
+.splitPart .splitIcon {
+  font-size: 19px;
+}
+
 /* Its picture alone (folded). */
 .iconOnly {
   width: 32px;
@@ -282,6 +369,18 @@
   font-size: 18px !important;
 }
 
+/* A ticked game in it (every one ticked: filled, as a ticked chip). */
+.someOn,
+.chip.someOn:hover {
+  border-color: var(--accent-primary);
+  background-color: color-mix(in srgb, var(--accent-primary) 35%, var(--raised));
+  color: var(--text-primary);
+}
+
+.stack .stackOn {
+  opacity: 1;
+}
+
 /* A game in it not shown in Customize before. */
 .dot {
   position: absolute;
@@ -295,7 +394,7 @@
 }
 
 /* Pressed: the chip gives a little (docs/design/depth-and-motion.md). */
-.chip:active:not(.dragging) {
+.chip:active:not(.dragging, .splitMain) {
   transform: scale(0.96);
   transition-duration: var(--dur-press);
 }

@@ -45,6 +45,8 @@ export const ipc_musicAddedEvent = makeEndpoint.renderer("music_added", <{ id: s
 
 export const ipc_musicSong = makeEndpoint.main("music_song", <{ id: string; edit: MusicSongEdit }>_, <SuccessPayload>_);
 
+export const ipc_musicOutline = makeEndpoint.main("music_outline", <{ id: string }>_, <{ outline: number[] }>_);
+
 export const ipc_musicLastStock = makeEndpoint.main(
   "music_lastStock",
   <{ id: string; path: string | null }>_,

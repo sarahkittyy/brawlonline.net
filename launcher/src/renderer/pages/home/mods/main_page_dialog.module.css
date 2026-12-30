@@ -1,0 +1,39 @@
+.picture {
+  position: relative;
+  width: fit-content;
+  margin: 4px auto 20px;
+  pointer-events: none;
+}
+
+.button {
+  overflow: hidden;
+  border-color: var(--line) !important;
+}
+
+/* The menu part looks hovered: the cursor is on it. */
+.button > :first-child {
+  background-color: rgb(255 255 255 / 12%);
+}
+
+/* Its tip on the menu part's arrow. */
+.cursor {
+  position: absolute;
+  top: 55%;
+  left: 44px;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%));
+}
+
+.text {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.text:last-child {
+  margin-bottom: 0;
+}
+
+/* Left of the answers. */
+.hide {
+  margin-right: auto !important;
+  margin-left: 0 !important;
+}

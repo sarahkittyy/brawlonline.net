@@ -11,7 +11,7 @@ pub const SPECTATE_STOP: &str = "spectate_stop";
 pub const SPECTATE_GET_STATE: &str = "spectate_getState";
 /// `{ on }` → `{ success: true }`
 pub const SPECTATE_SET_AUTO_PLAY: &str = "spectate_setAutoPlay";
-/// `{ games: string[] }` → `{ success: true }`
+/// `{ games: string[], modes: LiveMode[] }` → `{ success: true }`
 pub const SPECTATE_SET_AUTO_PLAY_GAMES: &str = "spectate_setAutoPlayGames";
 /// To the page: `{ state: SpectateState }`
 pub const SPECTATE_STATE_CHANGED_EVENT: &str = "spectate_stateChanged";

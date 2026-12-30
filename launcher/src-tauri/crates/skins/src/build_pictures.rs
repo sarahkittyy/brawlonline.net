@@ -21,10 +21,11 @@ use crate::costume_slots::costume_file_no;
 use crate::extra_slots::Image;
 use crate::fighters::by_kind;
 use crate::pack::DiscRead;
+use crate::stock_pictures::texture;
 use crate::texture_skins::repaint;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_brawl_assets::formats::arc::{is_arc, with_changed_entries};
-use ppo_brawl_assets::formats::brres::is_brres;
+use ppo_brawl_assets::formats::brres::{is_brres, parse_brres};
 use ppo_brawl_assets::formats::lz77::{compress_lz77, decompress, detect_compression};
 use ppo_core::Scope;
 use std::collections::BTreeMap;
@@ -91,6 +92,55 @@ fn brawlex_slots(vol: &Fat32Volume, root: &str) -> Option<BTreeMap<u32, Vec<u8>>
     Some(out)
 }
 
+/// How a build names its pictures, and the costume files of its fighters' CSS slots.
+struct Lists {
+    numbers: Numbers,
+    ex: BTreeMap<u32, Vec<u8>>,
+}
+
+impl Lists {
+    /// None: a build whose lists aren't known.
+    fn read(vol: &Fat32Volume, root: &str, vanilla: bool) -> Option<Lists> {
+        match brawlex_slots(vol, root) {
+            Some(ex) => Some(Lists { numbers: Numbers { each: 50, digits: 4 }, ex }),
+            None if vanilla => Some(Lists { numbers: Numbers { each: 10, digits: 3 }, ex: BTreeMap::new() }),
+            None => None,
+        }
+    }
+
+    /// The number in the name of the file each CSS slot of the fighter `kind` loads.
+    fn files(&self, kind: u32) -> Option<Vec<u32>> {
+        let of_brawl = || BRAWL.iter().find(|b| b.0 == kind).map(|b| b.1);
+        let list = self.ex.get(&kind).map(Vec::as_slice).or_else(of_brawl)?;
+        Some(list.iter().map(|&n| costume_file_no(kind, u32::from(n))).collect())
+    }
+}
+
+/// The card's path under `pf/`, and the disc's, of a fighter's portraits.
+fn portraits_path(char_no: u32) -> String {
+    format!("menu/common/char_bust_tex/MenSelchrFaceB{char_no:02}0.brres")
+}
+
+/// A costume of a fighter on a build's character select.
+pub struct BuildCostume {
+    /// The number in its file's name: seldom its place on the character select.
+    pub file: u32,
+    /// Its portrait there, as PNG.
+    pub portrait: Option<Vec<u8>>,
+}
+
+/// The costumes of the fighter `kind` on the character select of the build whose folder on the card is `root`, in its
+/// order. Empty: not known.
+pub fn costumes_shown(vol: &Fat32Volume, root: &str, vanilla: bool, disc: Option<&DiscRead>, kind: u32) -> Vec<BuildCostume> {
+    let (Some(f), Some(files)) = (by_kind(kind), Lists::read(vol, root, vanilla).and_then(|l| l.files(kind))) else { return Vec::new() };
+    let char_no = u32::from(f.char_no);
+    let path = portraits_path(char_no);
+    let read = vol.read_file(&format!("{root}/pf/{path}")).ok().or_else(|| disc?(&path));
+    let portraits = read.and_then(|b| parse_brres(&b).ok());
+    let portrait = |slot: u32| texture(portraits.as_ref()?, Some(&format!("MenSelchrFaceB.{:03}", char_no * 10 + slot + 1)), None);
+    (0u32..).zip(files).map(|(slot, file)| BuildCostume { file, portrait: portrait(slot) }).collect()
+}
+
 /// The build's files with pictures painted into them.
 struct Painted<'a> {
     vol: &'a Fat32Volume,
@@ -124,7 +174,7 @@ fn paint(file: &mut Vec<u8>, name: &str, img: &Image, (w, h): (u32, u32)) -> boo
     if repaint(file, Some(name), img) {
         return true;
     }
-    let has = ppo_brawl_assets::formats::brres::parse_brres(file).is_ok_and(|b| b.files.iter().any(|f| f.tag == "TEX0" && f.name == name));
+    let has = parse_brres(file).is_ok_and(|b| b.files.iter().any(|f| f.tag == "TEX0" && f.name == name));
     let added = has.then(|| add_textures(file, &[NewTexture { name: name.to_owned(), source: img.pixels(w, h) }]).ok()).flatten();
     added.map(|data| *file = data).is_some()
 }
@@ -147,24 +197,19 @@ fn paint_all(data: &[u8], wanted: &BTreeMap<String, &Image>) -> Option<Vec<u8>> 
 /// The files that give the costumes of `looks` the skins' pictures, in the build whose folder on the card is `root`
 /// ("/vBrawl"); `vanilla`: its costumes are Brawl's own.
 pub fn picture_files(vol: &Fat32Volume, root: &str, vanilla: bool, disc: Option<&DiscRead>, looks: &[BuildLook]) -> Vec<CardFile> {
-    let (numbers, ex) = match brawlex_slots(vol, root) {
-        Some(ex) => (Numbers { each: 50, digits: 4 }, ex),
-        None if vanilla => (Numbers { each: 10, digits: 3 }, BTreeMap::new()),
-        None => return Vec::new(),
-    };
-    let of_brawl = |kind: u32| BRAWL.iter().find(|b| b.0 == kind).map(|b| b.1.to_vec());
-    let slots = |kind: u32| ex.get(&kind).cloned().or_else(|| of_brawl(kind));
+    let Some(lists) = Lists::read(vol, root, vanilla) else { return Vec::new() };
+    let numbers = lists.numbers;
     let mut painted = Painted { vol, disc, root: root.to_owned(), files: BTreeMap::new() };
     let mut in_pack: BTreeMap<String, &Image> = BTreeMap::new();
     for look in looks {
-        let (Some(f), Some(files)) = (by_kind(look.kind), slots(look.kind)) else { continue };
+        let (Some(f), Some(files)) = (by_kind(look.kind), lists.files(look.kind)) else { continue };
         let char_no = u32::from(f.char_no);
         let [csp, stc, bp] = &look.pictures;
-        for slot in (0u32..).zip(&files).filter(|(_, n)| costume_file_no(look.kind, u32::from(**n)) == look.no).map(|(slot, _)| slot) {
+        for slot in (0u32..).zip(&files).filter(|(_, n)| **n == look.no).map(|(slot, _)| slot) {
             let (n, digits) = (char_no * numbers.each + slot + 1, numbers.digits);
             if let Some(img) = csp {
                 let name = format!("MenSelchrFaceB.{:03}", char_no * 10 + slot + 1);
-                let path = format!("menu/common/char_bust_tex/MenSelchrFaceB{char_no:02}0.brres");
+                let path = portraits_path(char_no);
                 painted.change(&path, &path, |file| paint(file, &name, img, (128, 160)));
                 in_pack.insert(name, img);
             }
@@ -194,7 +239,7 @@ mod tests {
     use crate::brres_edit::{new_brres, TextureSource};
     use crate::online::testing::temp_dir;
     use ppo_brawl_assets::formats::arc::{build_arc, parse_arc, ArcBuildFile};
-    use ppo_brawl_assets::formats::brres::{decode_tex0, list_brres_textures, parse_brres};
+    use ppo_brawl_assets::formats::brres::{decode_tex0, list_brres_textures};
     use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
 
     const RED: [u8; 4] = [255, 0, 0, 255];
@@ -271,6 +316,14 @@ mod tests {
         let inner = parse_arc(&entries[0].data).unwrap().entries;
         assert_eq!((inner[0].data[0], inner[1].data.as_slice()), (0x10, b"not a picture".as_slice()));
         same_but_two(&decompress(&inner[0].data).unwrap(), "MenSelchrFaceB", &csps);
+
+        // The player picks by what the character select shows: his second costume, whatever its file's number.
+        let shown = costumes_shown(&vol, "/vBrawl", true, Some(&disc), 0);
+        assert_eq!(shown.iter().map(|c| c.file).collect::<Vec<_>>(), [0, 6, 3, 4, 5, 2]);
+        assert_eq!(shown.iter().map(|c| c.portrait.is_some()).collect::<Vec<_>>(), [true, true, false, false, false, false]);
+        let ganon = costumes_shown(&vol, "/vBrawl", true, None, 0x16);
+        assert_eq!((ganon[1].file, ganon[4].file, ganon[4].portrait.is_none()), (4, 1, true));
+        assert!(costumes_shown(&vol, "/vBrawl", false, Some(&disc), 0).is_empty());
 
         // A costume no slot loads, a skin without pictures, and another build without BrawlEx's lists: nothing.
         assert!(picture_files(&vol, "/vBrawl", true, Some(&disc), &[look(0, 1)]).is_empty());

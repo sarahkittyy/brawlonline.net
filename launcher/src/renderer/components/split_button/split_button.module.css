@@ -54,6 +54,11 @@
   padding: 0 4px !important;
 }
 
+/* An icon before its arrow. */
+.menuEndContent {
+  padding: 0 4px 0 10px !important;
+}
+
 .menuStart {
   padding: 0 2px 0 12px !important;
 }

@@ -10,6 +10,7 @@ use crate::model::{mended, names_hold, scenes, Models};
 use crate::pac::{Archive, Entry, StageFile, MODEL, SCENE, TEXTURE};
 use ppo_skins::brres_edit;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The room for a stage's ARC in the game's heap (`StageResoruce`) when the layout asks for none beside it. (Past it
@@ -38,11 +39,15 @@ pub struct Place {
     pub unused: &'static [&'static str],
     /// The model file its big screen's text hangs on. Without that one's bones it is written across the middle of the stage.
     pub screen: Option<i16>,
+    /// The model files, first to last, that it hides: a skin's goes there only when no other is free ([`Match::unseen`]).
+    pub hides: Option<(i16, i16)>,
+    /// The model file of the Pokémon Trainer, which it draws all of: [`TRAINER`], or Pokémon Stadium 2's own [`STADIUMS_TRAINER`].
+    pub trainer: i16,
 }
 
 impl From<usize> for Place {
     fn from(room: usize) -> Place {
-        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None, passing: &[], by_hour: false, by_number: false, unused: &[], screen: None }
+        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None, passing: &[], by_hour: false, by_number: false, unused: &[], screen: None, hides: None, trainer: TRAINER }
     }
 }
 
@@ -50,7 +55,9 @@ impl From<usize> for Place {
 const POSITIONS: i16 = 100;
 /// But for this one: where the Pokémon Trainer stands, and all of it is drawn. Many stages have more of their looks there.
 /// (A few have more positions.)
-const TRAINER: i16 = 101;
+pub const TRAINER: i16 = 101;
+/// Where he stands on Pokémon Stadium 2, whose changes have their positions in 101 to 104.
+pub const STADIUMS_TRAINER: i16 = 110;
 /// How far a skin's collisions may be from the stock ones (a tenth of a fighter's height).
 pub const NEAR: f32 = 2.0;
 
@@ -91,6 +98,8 @@ struct Part {
     scenes: Vec<String>,
     /// The textures that can be taken out of it, with the size of each.
     textures: Option<Vec<(String, usize)>>,
+    /// Those that can be made smaller, each with its size as it is, halved once, twice.
+    halves: Vec<(String, Vec<usize>)>,
 }
 
 /// What a stage is compared by.
@@ -113,9 +122,11 @@ pub struct Read {
 }
 
 /// `real`: the entry `e` stands for, or itself.
-fn is_seen(e: &Entry, real: &Entry) -> bool {
-    let places = || real.unpacked().and_then(|b| Models::read(&b)).is_none_or(|m| m.are_positions());
-    e.kind == MODEL && (e.index < POSITIONS || (e.index == TRAINER && !places()))
+pub(crate) fn is_seen(e: &Entry, real: &Entry) -> bool {
+    let models = || real.unpacked().and_then(|b| Models::read(&b));
+    // (Other stages have positions at 110, or what is left of something.)
+    let is_his = || models().is_some_and(|m| m.is_trainer());
+    e.kind == MODEL && (e.index < POSITIONS || (e.index == TRAINER && models().is_some_and(|m| !m.are_positions())) || (e.index == STADIUMS_TRAINER && is_his()))
 }
 
 impl Outline {
@@ -125,7 +136,8 @@ impl Outline {
         let textures = |e: &Entry| Some(e).filter(|e| e.kind == TEXTURE).and_then(|e| brres_edit::sizes(&stage.resolve(e)?.unpacked()?));
         let scenes_of = |e: &Entry| Some(e).filter(|e| e.kind == SCENE).and_then(|e| Some(scenes(&stage.resolve(e)?.unpacked()?))).unwrap_or_default();
         let blank = |e: &Entry| size(e) - if e.kind == MODEL { brres_edit::textures_take(&e.data) } else { 0 };
-        let part = |e: &Entry| Part { kind: e.kind, index: e.index, size: size(e), blank: blank(e), built: 0, is_seen: stage.resolve(e).is_some_and(|real| is_seen(e, real)), scenes: scenes_of(e), textures: textures(e) };
+        let halves = |e: &Entry| Some(e).filter(|e| e.kind == TEXTURE && e.data.starts_with(b"bres")).map_or_else(Vec::new, |e| brres_edit::halves(&e.data));
+        let part = |e: &Entry| Part { halves: halves(e), kind: e.kind, index: e.index, size: size(e), blank: blank(e), built: 0, is_seen: stage.resolve(e).is_some_and(|real| is_seen(e, real)), scenes: scenes_of(e), textures: textures(e) };
         let mut parts: Vec<Part> = stage.entries.iter().map(part).collect();
         let are_seen = || stage.entries.iter().enumerate().zip(&parts).filter(|(_, p)| p.is_seen).map(|(e, _)| e);
         let one = |(entry, e): (usize, &Entry)| Some(Seen { index: e.index, entry, models: Models::read(&stage.resolve(e)?.unpacked()?)? });
@@ -266,7 +278,14 @@ pub struct Match {
     folded: Vec<(i16, Vec<String>)>,
     /// The stock stage's scenes stay ([`Place::by_hour`], [`Place::by_number`]).
     own_scenes: bool,
+    /// Something of the skin's is where the stage's code hides it ([`Place::hides`]).
+    pub unseen: bool,
+    /// The skin's textures that are halved, and how often, so that there is room for it: by its entries.
+    smaller: Smaller,
 }
+
+/// Of some of a skin's entries, by their place in its ARC: how often each texture is halved.
+type Smaller = BTreeMap<usize, BTreeMap<String, usize>>;
 
 impl Match {
     pub fn fits(&self) -> bool {
@@ -343,12 +362,15 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
     let is_cast = |i: i16| place.cast.is_some_and(|(first, last)| (first..=last).contains(&i));
     let passes = |i: i16| place.passing.contains(&i);
     let other = |s: &&Seen| stock.at(s.index).is_none_or(|t| (is_cast(s.index) && t.models.cast != s.models.cast) || !s.models.times_as(&t.models));
-    let out: Vec<i16> = skin.seen.iter().filter(|s| (is_cast(s.index) || passes(s.index)) && s.models.draws).filter(other).map(|s| s.index).collect();
+    let mut out: Vec<i16> = skin.seen.iter().filter(|s| (is_cast(s.index) || passes(s.index)) && s.models.draws).filter(other).map(|s| s.index).collect();
+    // (The trainer of a Pokémon Stadium 2 skin, on another stage.)
+    out.extend(skin.at(STADIUMS_TRAINER).filter(|_| place.trainer != STADIUMS_TRAINER).map(|s| s.index));
+    let hides = |i: i16| place.hides.is_some_and(|(first, last)| (first..=last).contains(&i));
     let mut free: Vec<i16> = stock.seen.iter().filter(|s| !is_cast(s.index) && !passes(s.index) && place.screen != Some(s.index) && s.models.draws && !stock.moves(s.index) && skin.at(s.index).is_none_or(|own| !own.models.draws)).map(|s| s.index).collect();
     // (The trainer's place last, as most stages have nothing to see there.)
-    let trainer = |s: &Seen| s.index == TRAINER && !s.models.draws && skin.at(TRAINER).is_none_or(|own| !own.models.draws);
+    let trainer = |s: &Seen| s.index == place.trainer && !s.models.draws && skin.at(place.trainer).is_none_or(|own| !own.models.draws);
     free.extend(stock.seen.iter().filter(|s| trainer(s)).map(|s| s.index));
-    free.sort_unstable_by(|a, b| b.cmp(a));
+    free.sort_unstable_by_key(|&i| (!hides(i), std::cmp::Reverse(i)));
     let hidden: Vec<i16> = skin.seen.iter().filter(|s| s.models.draws && !out.contains(&s.index) && (stock.at(s.index).is_none() || aside.contains(&s.index)) && !moved.iter().any(|(from, _)| *from == s.index)).map(|s| s.index).collect();
     for from in hidden {
         match free.pop() {
@@ -359,16 +381,47 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
             }
         }
     }
+    let unseen = moved.iter().any(|(_, to)| hides(*to));
     let scenes_of = |o: &Outline| o.parts.iter().filter(|p| p.kind == SCENE).map(|p| p.scenes.clone()).collect::<Vec<_>>();
     // (The game takes the first file of an index.)
     let scenes_in = |o: &Outline, i: i16| o.parts.iter().find(|p| p.kind == SCENE && p.index == i).map_or(0, |p| p.scenes.len());
     let too_few = || stock.parts.iter().filter(|p| p.kind == SCENE).any(|p| scenes_in(skin, p.index) < scenes_in(stock, p.index));
     let own_scenes = (place.by_hour && scenes_of(skin) != scenes_of(stock)) || (place.by_number && too_few());
-    let mut out = Match { distance, findings, moved, aside, slim: place.blind, waits_for: place.waits_for, out, shown, folded, own_scenes };
-    if out.fits() && (size(skin, stock, &out) > place.room || built(skin, stock, &out) > place.shown) {
+    let mut out = Match { distance, findings, moved, aside, slim: place.blind, waits_for: place.waits_for, out, shown, folded, own_scenes, unseen, smaller: Smaller::new() };
+    if out.fits() && built(skin, stock, &out) > place.shown {
         out.findings.push(Finding::TooLarge);
+    } else if out.fits() && size(skin, stock, &out) > place.room {
+        match smaller(skin, stock, &out, place.room) {
+            Some(halved) => out.smaller = halved,
+            None => out.findings.push(Finding::TooLarge),
+        }
     }
     out
+}
+
+/// The textures of the skin's to halve so that it is within `room`: always the largest that is left. None when that isn't
+/// enough. One that the stock stage has too stays as it is, as the stage's code may draw on it.
+fn smaller(skin: &Outline, stock: &Outline, by: &Match, room: usize) -> Option<Smaller> {
+    let is_stock = |name: &str| stock.parts.iter().filter_map(|p| p.textures.as_ref()).flatten().any(|(n, _)| n == name);
+    let mut left: Vec<(usize, &str, &[usize])> = Vec::new();
+    for (n, p) in skin.parts.iter().enumerate().filter(|(_, p)| of_skin(p, skin, stock, by) != Taken::No) {
+        left.extend(p.halves.iter().filter(|(name, _)| !is_stock(name)).map(|(name, sizes)| (n, name.as_str(), sizes.as_slice())));
+    }
+    let mut trial = Match { smaller: Smaller::new(), ..by.clone() };
+    while size(skin, stock, &trial) > room {
+        let (at, _) = left.iter().enumerate().filter(|(_, (.., sizes))| sizes.len() > 1).max_by_key(|(_, (.., sizes))| sizes[0])?;
+        let (n, name, sizes) = &mut left[at];
+        *sizes = &sizes[1..];
+        *trial.smaller.entry(*n).or_default().entry((*name).to_owned()).or_default() += 1;
+    }
+    Some(trial.smaller)
+}
+
+/// The size of the skin's entry `p` with the textures `times` halved, at most.
+fn halved(p: &Part, times: &BTreeMap<String, usize>) -> usize {
+    let saved = |(name, sizes): &(String, Vec<usize>)| times.get(name).map_or(0, |n| sizes[0] - sizes[*n]);
+    let whole: usize = p.textures.iter().flatten().map(|(_, size)| size).sum();
+    (0x20 + brres_edit::AROUND + whole - p.halves.iter().map(saved).sum::<usize>()).next_multiple_of(0x20)
 }
 
 /// What of a stage's file stands at a place of its ARC, in the stock stage with the skin's looks.
@@ -457,7 +510,8 @@ fn parts<'a>(skin: &'a Outline, stock: &'a Outline, by: &'a Match) -> impl Itera
         _ => p.size,
     };
     let theirs = stock.parts.iter().map(move |p| (p, of_stock(p, skin, stock, by))).filter(|(_, taken)| *taken != Taken::No).map(move |(p, taken)| (p, size(p, taken)));
-    theirs.chain(skin.parts.iter().filter(|p| of_skin(p, skin, stock, by) != Taken::No).map(|p| (p, p.size)))
+    let own = move |(n, p): (usize, &'a Part)| (p, by.smaller.get(&n).map_or(p.size, |times| halved(p, times)));
+    theirs.chain(skin.parts.iter().enumerate().filter(|(_, p)| of_skin(p, skin, stock, by) != Taken::No).map(own))
 }
 
 /// How much of the game's heap for a stage's file it needs.
@@ -499,6 +553,9 @@ pub fn fitted(skin: &Read, stock: &Read, by: &Match) -> (Vec<u8>, usize) {
     for (n, (e, p)) in own.entries.iter().zip(&skin.parts).enumerate() {
         let (Taken::At(index), Some(real)) = (of_skin(p, skin, stock, by), own.resolve(e)) else { continue };
         let mut data = real.data.clone();
+        if let Some(small) = by.smaller.get(&n).and_then(|times| brres_edit::with_halved(&data, times)) {
+            data = small.into();
+        }
         if let Some(s) = skin.seen.iter().find(|s| s.entry == n) {
             let bound: Vec<_> = stock.bound().filter(|(_, t)| t.index == index).collect();
             let timed = stock.at(index).filter(|_| by.waits_for == Some(index));
@@ -624,6 +681,41 @@ mod tests {
         let mut none = still("Mine");
         none.remove(3);
         assert!(!drawn(&data(&made(none, stock.clone()), MODEL, 2)));
+    }
+
+    /// A file of textures (name, side): one byte a pixel.
+    fn pictures(of: &[(&str, u16)]) -> Vec<u8> {
+        let tex = |side: u16| ppo_brawl_assets::formats::brres::build_tex0(1, side, side, &vec![9; usize::from(side).pow(2)]);
+        ppo_brawl_assets::formats::brres::build_brres(&of.iter().map(|(name, side)| (*name, tex(*side))).collect::<Vec<_>>(), &[])
+    }
+
+    #[test]
+    fn a_skin_there_is_no_room_for_gets_smaller_textures() {
+        let with = |looks: &str, of: &[(&str, u16)]| {
+            let mut s = simple(60.0, 20.0, 2, looks);
+            s[5].data = pictures(of).into();
+            s
+        };
+        let stock = read(with("Stock", &[("Screen", 256)]));
+        let skin = read(with("Mine", &[("Grass", 128), ("Screen", 256), ("Sky", 256)]));
+        let whole = size(&skin.outline, &stock.outline, &compare(&skin.outline, &stock.outline, MAX_STAGE.into()));
+        let sides = |room: usize| {
+            let m = compare(&skin.outline, &stock.outline, room.into());
+            if !m.fits() {
+                return Err(m.findings);
+            }
+            let (file, size) = fitted(&skin, &stock, &m);
+            assert!(size <= room, "{size} in {room}");
+            let textures = data(&StageFile::read(&file).unwrap().stage, TEXTURE, 0);
+            // (One byte a pixel, behind a head of 0x40.)
+            Ok(brres_edit::halves(&textures).iter().map(|(name, sizes)| (name.clone(), (sizes[0] - 0x40).isqrt())).collect::<Vec<_>>())
+        };
+        let are = |of: &[(&str, usize)]| Ok(of.iter().map(|(n, side)| (n.to_string(), *side)).collect::<Vec<_>>());
+        assert_eq!(sides(whole), are(&[("Grass", 128), ("Screen", 256), ("Sky", 256)]));
+        // The largest first, and never one the stock stage has too: its code may draw on it.
+        assert_eq!(sides(whole - 1000), are(&[("Grass", 128), ("Screen", 256), ("Sky", 128)]));
+        assert_eq!(sides(whole - 65_000), are(&[("Grass", 64), ("Screen", 256), ("Sky", 64)]));
+        assert_eq!(sides(whole - 80_000), Err(vec![Finding::TooLarge]));
     }
 
     #[test]
@@ -880,6 +972,23 @@ mod tests {
     }
 
     #[test]
+    fn a_model_goes_where_the_stage_hides_it_only_when_nothing_else_is_free() {
+        let drawn = |i: i16| entry(MODEL, i, model(&format!("StgSign{i}"), "TopN", (0.0, 0.0), true));
+        let (mut skin, mut stock) = (simple(60.0, 20.0, 2, "Mine"), simple(60.0, 20.0, 2, "Stock"));
+        skin.push(drawn(7));
+        stock.extend([drawn(20), drawn(30)]);
+        let on = |skin: &[Entry], hides| {
+            let m = compare(&read(skin.to_vec()).outline, &read(stock.clone()).outline, Place { hides, ..MAX_STAGE.into() });
+            assert_eq!(m.findings, []);
+            (m.moved, m.unseen)
+        };
+        assert_eq!(on(&skin, None), (vec![(7, 20)], false));
+        assert_eq!(on(&skin, Some((20, 24))), (vec![(7, 30)], false));
+        skin.push(drawn(8));
+        assert_eq!(on(&skin, Some((20, 24))), (vec![(7, 30), (8, 20)], true));
+    }
+
+    #[test]
     fn what_a_screens_text_hangs_on_stays() {
         let with = |looks: &str, more: Vec<Entry>| read(simple(60.0, 20.0, 2, looks).into_iter().chain(more).collect());
         let own = model("StgCrowd", "Seats", (0.0, 0.0), true);
@@ -1016,6 +1125,35 @@ mod tests {
         // A skin without any leaves the stock one there, not seen.
         assert_eq!(data(&made(simple(60.0, 20.0, 2, "Mine"), with("Stock", trainer())), MODEL, TRAINER), trainer().data);
         assert!(!drawn(&data(&made(simple(60.0, 20.0, 2, "Mine"), with("Stock", looks("StgStock"))), MODEL, TRAINER)));
+    }
+
+    #[test]
+    fn on_stadium_2_the_trainers_place_is_another() {
+        // (A skin's sky was put where that stage shows nothing: bug report #1168.)
+        let his = |looks: bool| entry(MODEL, STADIUMS_TRAINER, model("PokeTrainer00", "PokeTrainer00", (0.0, 0.0), looks));
+        let sign = || entry(MODEL, 20, model("StgSign", "TopN", (0.0, 0.0), true));
+        let places = |i: i16| entry(MODEL, i, model("stagePosition_Denki", "Player1", (0.0, 0.0), false));
+        let sky = || entry(MODEL, TRAINER, model("StgSky", "TopN", (0.0, 0.0), true));
+        let with = |looks: &str, more: Vec<Entry>| read([simple(60.0, 20.0, 2, looks), more].concat());
+        let stock = with("Stock", vec![places(TRAINER), his(false), sign()]);
+        let stadium = Place { hides: Some((20, 24)), trainer: STADIUMS_TRAINER, ..MAX_STAGE.into() };
+        let on = |skin: &Read, stock: &Read, place: Place| {
+            let m = compare(&skin.outline, &stock.outline, place);
+            assert_eq!(m.findings, []);
+            (StageFile::read(&fitted(skin, stock, &m).0).unwrap().stage, m.unseen)
+        };
+        let (out, unseen) = on(&with("Mine", vec![sky()]), &stock, stadium);
+        assert_eq!((data(&out, MODEL, STADIUMS_TRAINER), unseen), (sky().data, false));
+        assert_eq!(data(&out, MODEL, TRAINER), places(TRAINER).data);
+        // A trainer of the skin's own is seen there, and what else it has goes elsewhere.
+        let (out, unseen) = on(&with("Mine", vec![sky(), his(true)]), &stock, stadium);
+        assert_eq!((data(&out, MODEL, STADIUMS_TRAINER), data(&out, MODEL, 20), unseen), (his(true).data, sky().data, true));
+        // On other stages he stays out, and what they have at that number is theirs.
+        for theirs in [places(STADIUMS_TRAINER), his(false)] {
+            let other = with("Stock", vec![entry(MODEL, TRAINER, model("PokeTrainer00", "PokeTrainer00", (0.0, 0.0), false)), theirs.clone()]);
+            let (out, _) = on(&with("Mine", vec![sky(), his(true)]), &other, MAX_STAGE.into());
+            assert_eq!((data(&out, MODEL, TRAINER), data(&out, MODEL, STADIUMS_TRAINER)), (sky().data, theirs.data));
+        }
     }
 
     #[test]

@@ -1,0 +1,44 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 14px 20px 8px 14px;
+}
+
+.title {
+  margin: 0 auto 0 0;
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The site paints its whole frame; nothing white shows before it has. */
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  opacity: 0;
+}
+
+.loaded {
+  opacity: 1;
+}

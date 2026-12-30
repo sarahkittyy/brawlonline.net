@@ -213,6 +213,11 @@ The ballpark: CPU, RAM and disk allow **thousands** of concurrent games, far bey
   brings them back; one stays ticked, and when every ticked game's games have ended the list shows all. Not
   remembered, as the search; the featured game stays as it is. On a narrow page (under 640 px) the search and sort wrap
   as one onto a line of their own, the search taking its width.
+- **Modes** (bug report #1169, 2026-12-30): a filter button left of the search opens Ranked, Unranked, Direct, Room and
+  2v2 with a tick box and their number of live games each, and Reset under them. None ticked (the default) shows every
+  mode. It is filled while any is ticked, is remembered on the computer as the games are, and Auto play picks only from
+  it; the featured game stays as it is. One small button, because the bar has no room for more on one line at a middle
+  width.
 - **Stock icons of a mod's game:** P+'s icon when P+ has the character (game-stage-tables.md, Characters), else the
   game's picture in a circle (as the hover card's game) in its place.
 - **A stage without a picture:** stage pictures come off the player's own copy of the game (P+'s game assets, a mod's

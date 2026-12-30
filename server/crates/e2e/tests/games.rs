@@ -291,7 +291,7 @@ async fn a_room_takes_only_its_own_build() {
     assert_eq!(hello, json!({"type": "hello-resp", "gameAlive": true}));
     let (mut c, _) = OnlineClient::connect_as_game(stack.mm_addr, &creds(&u[2].1), "0.1.0", COBALT).unwrap();
 
-    a.send(&RoomRequest::Create { public: true, ruleset: None, remembered: false });
+    a.send(&RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false });
     let code = room_state(&mut a)["code"].as_str().unwrap().to_string();
     // P+ can't join a Cobalt room; Cobalt can.
     b.send(&RoomRequest::Join { code: code.clone() });
@@ -352,7 +352,7 @@ async fn a_room_takes_only_its_own_build() {
     // remembered one.
     a.close();
     let (mut a, _) = OnlineClient::connect(stack.mm_addr, &creds(&u[0].1), "0.1.0").unwrap();
-    a.send(&RoomRequest::Create { public: false, ruleset: None, remembered: true });
+    a.send(&RoomRequest::Create { public: false, friends: false, invite: false, ruleset: None, remembered: true });
     let s = room_state(&mut a);
     assert!(s["ruleset"]["code"].is_null(), "{s}");
     assert!(a.wait_for(Duration::from_millis(1500), |m| m["type"] == "room-state" && !m["ruleset"]["code"].is_null())
@@ -366,7 +366,7 @@ async fn a_room_takes_only_its_own_build() {
     assert_eq!(err["error"], msg::RULESET_OTHER_GAME);
     a.close();
     let (mut a, _) = OnlineClient::connect_as_game(stack.mm_addr, &creds(&u[0].1), "0.1.0", COBALT).unwrap();
-    a.send(&RoomRequest::Create { public: false, ruleset: None, remembered: true });
+    a.send(&RoomRequest::Create { public: false, friends: false, invite: false, ruleset: None, remembered: true });
     let s = a.wait_for(WAIT, |m| m["type"] == "room-state" && m["ruleset"]["code"] == own.as_str()).expect("remembered");
     assert_eq!(s["ruleset"]["name"], "Cobalt Weekly");
 

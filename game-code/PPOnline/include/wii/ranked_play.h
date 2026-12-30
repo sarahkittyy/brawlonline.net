@@ -53,6 +53,7 @@ struct Reports {
     void answered(const Json& root,unsigned now);
     bool pending() const { return count || asked[0]; }
     Rating rank; bool wanted;                 // wanted: the game asked for the rank
+    bool heard;                               // the server has answered a call: it knows them
 private:
     enum Out : Byte { Nothing,Report,Result,Rank };
     void again(unsigned now,bool failed);

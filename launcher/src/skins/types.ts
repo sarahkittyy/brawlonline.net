@@ -115,7 +115,7 @@ export type BrawlBuild = { id: string; name: string; without?: number[] };
 export type ReplaceSlot = {
   no: number;
   online: boolean;
-  /** Project+'s: the costumes on the character select screen that load the file, and their portraits (data: URLs). */
+  /** The costumes on the character select screen that load the file (from 0), and their portraits (data: URLs). */
   css?: number[];
   portraits?: string[];
   /** Project+'s: the other players may see the skin as this costume. */

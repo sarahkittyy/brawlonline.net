@@ -13,10 +13,11 @@ import {
   orderAfterMove,
   ROOM_GAME_KEY,
   tickedAfter,
+  tickedAfterAll,
   tickedChips,
   useGameChips,
 } from "./use_game_chips";
-import { chipItems, featuredByDefault, HOME_DEFAULT, PPLUS_CHIP } from "./use_library";
+import { chipItems, featuredByDefault, HOME_DEFAULT, onMainPage, PPLUS_CHIP } from "./use_library";
 
 const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
   key,
@@ -99,6 +100,30 @@ describe("game chips", () => {
   });
 });
 
+describe("the main page's games (the Games page asks before a room of one)", () => {
+  const kart = catalog("mario-kart-wii");
+  const own = item("build:my-rex", { build: { id: "my-rex", plusFamily: "rex-0.5" } as GameItem["build"] });
+  const brawl = item("build:brawl", { build: { id: "brawl", builtIn: true } as GameItem["build"] });
+  const pplus = item("game:pplus", { pplus: true });
+  const items = [pplus, catalog("rex"), catalog("vbrawl"), kart, own, brawl];
+
+  it("are its plugin games, the player's own copy of one too", () => {
+    expect(items.filter((i) => onMainPage(i, items)).map((i) => i.key)).toEqual([
+      "game:pplus",
+      "catalog:rex",
+      "catalog:vbrawl",
+      "build:my-rex",
+    ]);
+  });
+
+  it("are not a machine game with a chip, nor a plugin game without one", () => {
+    const home = { featured: ["pplus", "mario-kart-wii"], more: ["vbrawl"] };
+    expect(onMainPage(kart, items, home)).toBe(false);
+    expect(onMainPage(catalog("rex"), items, home)).toBe(false);
+    expect(onMainPage(catalog("vbrawl"), items, home)).toBe(true);
+  });
+});
+
 describe("Home's line", () => {
   const items = [
     catalog("rex-raturdays-te"),
@@ -148,8 +173,22 @@ describe("Home's line", () => {
       ["game:pplus", "catalog:combo-mode", "catalog:rex-raturdays-te"],
       ["catalog:rex"],
     ]);
-    // A ticked chip is on the line whatever was chosen.
-    expect(split(["catalog:rex"], [], ["catalog:rex", "pplus"])[0]).toEqual(["catalog:rex", "catalog:combo-mode"]);
+    // A ticked chip is on the line unless it was taken off it: then it is in "+N more", ticked.
+    expect(split(["catalog:rex-raturdays-te"], [], ["pplus"])[0]).toEqual([
+      "catalog:rex",
+      "catalog:combo-mode",
+      "catalog:rex-raturdays-te",
+    ]);
+    expect(split(["catalog:rex"], [], ["catalog:rex"])[1]).toEqual(["catalog:rex", "catalog:rex-raturdays-te"]);
+  });
+
+  it("ticks every game that is here with All, and goes back to one when they all are", () => {
+    const chips = ["a", "b", "c", "d"];
+    // d is not here: left as it is, unticked or ticked.
+    expect(tickedAfterAll(chips, ["b"], ["a", "b", "c"])).toEqual(["a", "b", "c"]);
+    expect(tickedAfterAll(chips, ["d"], ["a", "b", "c"])).toEqual(["a", "b", "c", "d"]);
+    expect(tickedAfterAll(chips, ["a", "b", "c"], ["a", "b", "c"])).toEqual(["a"]);
+    expect(tickedAfterAll(chips, ["d"], [])).toEqual(["d"]);
   });
 
   it("keeps the other chips' places when some are moved among themselves", () => {

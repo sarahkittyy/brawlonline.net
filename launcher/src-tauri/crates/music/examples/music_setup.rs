@@ -3,7 +3,7 @@
 //!
 //!     cargo run -p ppo-music --example music_setup -- <user_data> <online_dir> <use> <id> <folder> <card> <step>...
 //!
-//! `<use>`: play, offline or textures. A step: `import:<file>`, or a change as the page sends it (JSON) where "$1" is
+//! `<use>`: play, offline, replays or textures. A step: `import:<file>`, or a change as the page sends it (JSON) where "$1" is
 //! the first imported song's id. Prints JSON: the list's file, the songs' ids, and `[seconds, loop]` of each.
 
 use ppo_music::setup::{Build, Music, MusicSetup};
@@ -41,11 +41,12 @@ fn main() -> Result<(), String> {
     let use_ = match use_.as_str() {
         "play" => ListUse::Play { running: false },
         "offline" => ListUse::Offline,
+        "replays" => ListUse::Replays { running: false },
         _ => ListUse::Textures,
     };
     let builds = [BuildCard { id: id.clone(), name: id.clone(), card: build.card.clone(), folder: folder.clone() }];
     let more = |_: &BuildCard| {
-        let (files, hosted) = music.card_files(&build).unwrap_or_default();
+        let (files, hosted) = music.card_files(&build, use_ == (ListUse::Replays { running: false })).unwrap_or_default();
         PlayerFiles { files, hosted }
     };
     let list = ppo_skins::library_setup::card_list(&user_data, &PathBuf::from(online_dir), &builds, use_, &more)?;

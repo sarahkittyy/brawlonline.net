@@ -20,6 +20,9 @@ import { usePageRequestListeners } from "@/lib/hooks/use_page_request_listeners"
 import { usePageNavigationShortcuts } from "@/lib/hooks/use_shortcuts";
 import { useLauncherQuietWake } from "@/lib/launcher_quiet";
 import { PlayLinks, useBrawlLinks } from "@/lib/rulesets/use_brawl_links";
+import { DojoPage } from "@/pages/dojo/dojo_page";
+import { DojoMessages } from "@/pages/dojo/dojo_page.messages";
+import { FrameDataIcon } from "@/pages/dojo/frame_data_icon";
 import { ModsTab } from "@/pages/home/mods/mods_tab";
 import { Spectate } from "@/pages/home/spectate/spectate";
 import { LeaderboardPage } from "@/pages/leaderboard/leaderboard_page";
@@ -109,6 +112,14 @@ export function createApp({ services }: { services: Services }): {
       title: () => Messages.wii(),
       Component: WiiPage,
       Icon: SdCardOutlinedIcon,
+    },
+    {
+      // Opened by the Project+ chip's frame data part on Play (game_chips_view.tsx).
+      subpath: "dojo",
+      title: () => DojoMessages.title(),
+      Component: DojoPage,
+      Icon: FrameDataIcon,
+      hidden: true,
     },
   ];
 

@@ -860,11 +860,13 @@ from P+'s Netplay Launcher) and the Brawl save template, read out of the pinned 
 Range requests (about 17 MB of its 1.85 GB; `dolphin_install/src/pplus_boot_files.rs`, each file checked
 against a SHA-256 pinned there, since the zip's own can't be checked without all of it). Then the
 mod comes from Other Games' catalog (mm's table names its entry, `catalogId`: `cobalt-x`, `rex`),
-as soon as it is picked (or the launcher starts in it), unless one of the player's games already is
-a supported release of it (`mods_hasOnlineGame`); the sidebar shows "Downloading Cobalt 1.34".
-Play while it comes down waits for it. Switching back to Project+ gets P+'s card, and anything of
-Project+'s own (its Play, its replays) still gets the whole release. A catalog entry is not updated
-by the switch: mm's table names the release that plays, so a newer one is published there first.
+on a click of the player's: its chip on Home, the Games page, or Play, which waits for it, unless one
+of the player's games already is a supported release of it (`mods_hasOnlineGame`); the sidebar shows
+"Downloading Cobalt 1.34". The switch itself, and a start of the launcher in the mod, only update a
+mod that is here in an older release. Until 2026-12-30 they downloaded one that was not here too, so
+a mod the player had deleted came back at every start (bug report #1171). Switching back to Project+
+gets P+'s card, and anything of Project+'s own (its Play, its replays) still gets the whole release.
+mm's table names the release that plays, so a newer one is published there first.
 
 **Not yet.** The room list, the online count and the queue counts are every game's together (mm
 counts a connection's game but the lists do not say it), and the Ranked card's rating line and the

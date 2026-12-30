@@ -769,10 +769,20 @@ span.grip {
 }
 
 .bigWave {
-  position: relative;
   height: 112px;
   border-radius: 10px;
   background: var(--card);
+  overflow: auto hidden;
+}
+
+/* The whole song, wider than its frame when it is zoomed in on. */
+.wholeWave {
+  position: relative;
+  height: 100%;
+}
+
+.wholeWave .wave {
+  position: absolute;
 }
 
 .head,

@@ -27,7 +27,10 @@ const CAPTURE_PULLED: i32 = 0x3d;
 const CAPTURE_THROWN: i32 = 0x42;
 const DAMAGE_FLY: i32 = 0x45;
 const DAMAGE_SONG: i32 = 0x5d; // asleep
+const BIND: i32 = 0x5f; // paralyzed
 const DEAD: i32 = 0xbd;
+const BURY: i32 = 0xc7;
+const ICE: i32 = 0xca; // frozen
 const SPECIAL_N: i32 = 0x112;
 const SPECIAL_HI: i32 = 0x114;
 const SPECIAL_LW: i32 = 0x115;
@@ -357,13 +360,48 @@ fn counts_a_rise_with_no_hit_record_as_the_move_still_hitting_a_throw_or_a_hit_t
     damage_only(&mut t, 1, 120, 9.0);
     // A hit on a sleeping fighter wrote none: it sends P2 from asleep into hitstun.
     state_with(&mut t, 0, 200, 220, ATTACK_AIR, MOTION_ATTACK_AIR_F);
-    state(&mut t, 1, 190, 210, DAMAGE_SONG);
+    state(&mut t, 1, 198, 210, DAMAGE_SONG);
     state(&mut t, 1, 210, 250, DAMAGE_FLY);
     damage_only(&mut t, 1, 210, 13.0);
     let s = compute_stats(&t, true);
     let moves: Vec<Vec<(&str, i64)>> =
         s.conversions.iter().map(|c| c.moves.iter().map(|m| (move_name(m.move_id), m.hit_count)).collect()).collect();
     assert_eq!(moves, vec![vec![("Up B", 2)], vec![("Forward Throw", 1)], vec![("Forward Air", 1)]]);
+}
+
+#[test]
+fn counts_a_freezing_hit_and_its_ko_bug_1167() {
+    // P1's Neutral B freezes P2, who flies off the side frozen (never in a damage status), while P1
+    // begins a forward air; P2, off-screen, takes the bubble's 1% before the blast zone.
+    let mut t = timeline(400);
+    press(&mut t, 0, 20, B, (0, 0));
+    state(&mut t, 0, 20, 50, SPECIAL_N);
+    state_with(&mut t, 0, 60, 90, ATTACK_AIR, MOTION_ATTACK_AIR_F);
+    hit(&mut t, 1, 30, 14.0);
+    state(&mut t, 1, 30, 120, ICE);
+    damage_only(&mut t, 1, 80, 1.0);
+    state(&mut t, 1, 120, 130, DEAD);
+    t.x[1][120..130].fill(260.0);
+    t.stocks[1][121..].fill(3);
+    t.damage[1][121..].fill(0.0);
+    let s = compute_stats(&t, true);
+    assert_eq!(s.conversions.len(), 1);
+    let c = &s.conversions[0];
+    assert_eq!((c.did_kill, c.start_frame, c.end_frame), (true, 30, Some(121)));
+    assert_eq!(landed(&t), vec![("Neutral B", 1)]);
+    assert_eq!(s.overall[0].kill_count, 1);
+}
+
+#[test]
+fn counts_a_hit_that_puts_to_sleep_paralyzes_or_buries() {
+    for status in [DAMAGE_SONG, BIND, BURY] {
+        let mut t = timeline(200);
+        press(&mut t, 0, 20, B, (0, 0));
+        state(&mut t, 0, 20, 50, SPECIAL_N);
+        hit(&mut t, 1, 30, 5.0);
+        state(&mut t, 1, 30, 90, status);
+        assert_eq!(landed(&t), vec![("Neutral B", 1)], "status {status:#x}");
+    }
 }
 
 #[test]

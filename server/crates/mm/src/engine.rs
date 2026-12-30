@@ -88,7 +88,8 @@
 //! else and was paired with the first again 30 s later). A match one of whose players searched again
 //! within `UNPLAYED_SET` (60 s) of it was quit at the start: it holds those two back but does not end
 //! a run with the opponent before (prod 2026-12-17: a third player's 12 s quit let the same two meet
-//! twice more after a minute each). Two Ranked players
+//! twice more after a minute each). A restart (every deploy) keeps the last opponents: they are
+//! read back with the recent matches ([`Input::MatchesRestored`]). Two Ranked players
 //! whose set ended in its ping check (bug report #226: the real round trip was one the game's
 //! match quality aborts a game for, and either chose not to play it) are not paired again for
 //! `ranked_avoid` (3 h): each game's next search names the other (`search.avoid`, `after`), which
@@ -1830,7 +1831,9 @@ impl Engine {
     }
 
     /// The recent matches an earlier mm made (it restarted): back in the live book, with the names
-    /// of the players whose game is online again already.
+    /// of the players whose game is online again already, and the Unranked and Ranked ones back as
+    /// their players' last opponents ([`Self::remember_opponents`]; board card, prod 2026-12-29: a
+    /// deploy during a Ranked set forgot it, and its two players were paired again at once).
     fn on_matches_restored(&mut self, now: Instant, rows: Vec<common::db::RecentMatch>, out: &mut Vec<Output>) {
         let online: HashMap<Uuid, (String, String)> = self
             .conns
@@ -1843,6 +1846,13 @@ impl Engine {
         let n = rows.len();
         for r in rows {
             let Some(mode) = u8::try_from(r.mode).ok().and_then(Mode::from_u8) else { continue };
+            let age = Duration::from_millis(r.age_ms.max(0) as u64);
+            // (one this mm made itself before the rows came is remembered already)
+            if matches!(mode, Mode::Unranked | Mode::Ranked) && r.room_code.is_none() && !self.live.knows(&r.match_id) {
+                if let ([a, b], Some(at)) = (r.players.as_slice(), now.checked_sub(age)) {
+                    self.restore_opponents(now, at, *a, *b);
+                }
+            }
             let names = online.iter().filter(|(u, _)| r.players.contains(u)).map(|(u, n)| (*u, n.clone())).collect();
             let restored = RestoredMatch {
                 match_id: r.match_id,
@@ -1850,12 +1860,40 @@ impl Engine {
                 players: r.players,
                 host: r.is_host,
                 room: r.room_code,
-                age: Duration::from_millis(r.age_ms.max(0) as u64),
+                age,
                 game: r.game,
             };
             self.live.restore_match(now, restored, names, out);
         }
         tracing::info!(matches = n, "matches read back from the database");
+    }
+
+    /// `a` and `b`'s Unranked or Ranked match of `at`, made by an earlier mm: remembered as if this
+    /// one had made it. The searches between the matches are not in the database, so a player's
+    /// next match stands for the search before it: one within `FAILED_REQUEUE` means the two did
+    /// not connect, as in [`Self::forget_failed_opponent`].
+    fn restore_opponents(&mut self, now: Instant, at: Instant, a: Uuid, b: Uuid) {
+        if now.saturating_duration_since(at) >= self.cfg.rematch_memory {
+            return;
+        }
+        // This mm has paired one of them since.
+        if [a, b].iter().any(|x| self.last_opponent.get(x).is_some_and(|l| l.at > at)) {
+            return;
+        }
+        self.forget_failed_opponent(at, a);
+        self.forget_failed_opponent(at, b);
+        let failures = self.failures_in_a_row(at, a, b);
+        self.history.insert(pair_key(a, b), PairHistory { last_match: at, failures, failed: false });
+        self.remember_opponents(at, a, b);
+    }
+
+    /// `a` and `b` were paired in Unranked or Ranked at `at`: each is the other's last opponent.
+    fn remember_opponents(&mut self, at: Instant, a: Uuid, b: Uuid) {
+        let in_a_row = self.in_a_row(at, a, b) + 1;
+        for (x, y) in [(a, b), (b, a)] {
+            let before = self.last_opponent.get(&x).map(|l| (l.opponent, l.at, l.in_a_row));
+            self.last_opponent.insert(x, LastOpponent { opponent: y, at, in_a_row, before, unplayed: false });
+        }
     }
 
     /// `uid`'s online connection (`o`) closed: if it was their last, their recent Ranked sets
@@ -3329,11 +3367,7 @@ impl Engine {
                     self.reserved.remove(&x);
                 }
             }
-            let in_a_row = self.in_a_row(now, ua, ub) + 1;
-            for (x, y) in [(ua, ub), (ub, ua)] {
-                let before = self.last_opponent.get(&x).map(|l| (l.opponent, l.at, l.in_a_row));
-                self.last_opponent.insert(x, LastOpponent { opponent: y, at: now, in_a_row, before, unplayed: false });
-            }
+            self.remember_opponents(now, ua, ub);
         }
     }
 
@@ -5995,6 +6029,86 @@ mod tests {
         let m = matches(&h.advance(Duration::from_secs(1)));
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
+    }
+
+    /// Prod 2026-12-29: a deploy restarted mm during a Ranked set, and its two players, who searched
+    /// again within 10 s of each other after it, were paired again at once. The matches read back
+    /// when mm starts are its players' last opponents: 60 s after one, 5 min after two in a row.
+    #[test]
+    fn the_rematch_hold_outlives_a_restart() {
+        let row = |id: &str, mode: Mode, p: [&MmUser; 2], age: u64| common::db::RecentMatch {
+            match_id: id.into(),
+            mode: mode.as_u8() as i16,
+            players: vec![p[0].uid, p[1].uid],
+            is_host: p[0].uid,
+            room_code: None,
+            age_ms: age as i64 * 1000,
+            game: String::new(),
+        };
+        // The rows of an earlier mm, then u0 and u1 search: how long until they are paired.
+        let waits = |rows: &dyn Fn(&[MmUser]) -> Vec<common::db::RecentMatch>| -> u64 {
+            let mut h = Harness::new(EngineConfig::default());
+            h.now += Duration::from_secs(3600);
+            h.advance(Duration::ZERO);
+            let u = h.rated(&[1500.0, 1510.0, 1490.0]);
+            h.input(Input::MatchesRestored(rows(&u)));
+            h.connect(1, 41000);
+            h.connect(2, 41000);
+            h.ranked(1, &u[0]);
+            let mut out = h.ranked(2, &u[1]);
+            for s in 0..=300 {
+                if let [m] = &matches(&out)[..] {
+                    assert_eq!(pair_of(m), pair_key(u[0].uid, u[1].uid));
+                    return s;
+                }
+                out = h.advance(Duration::from_secs(1));
+            }
+            panic!("never paired");
+        };
+        let (r, un) = (Mode::Ranked, Mode::Unranked);
+        assert_eq!(waits(&|_| vec![]), 0);
+        assert_eq!(waits(&|u| vec![row("a", r, [&u[0], &u[1]], 540)]), 60);
+        assert_eq!(waits(&|u| vec![row("a", un, [&u[1], &u[0]], 1100), row("b", r, [&u[0], &u[1]], 540)]), 300);
+        // Someone else since, too long ago, or a Direct match: nothing to hold them back for.
+        assert_eq!(waits(&|u| vec![row("a", r, [&u[0], &u[1]], 1100), row("b", r, [&u[0], &u[2]], 540)]), 0);
+        assert_eq!(waits(&|u| vec![row("a", r, [&u[0], &u[1]], 1800)]), 0);
+        assert_eq!(waits(&|u| vec![row("a", Mode::Direct, [&u[0], &u[1]], 540)]), 0);
+        // u0 did not connect to u2 and was paired with u1 8 s later: their second in a row.
+        let failed = |u: &[MmUser]| {
+            let (a, b, c) = (&u[0], &u[1], &u[2]);
+            vec![row("a", r, [a, b], 1100), row("b", r, [a, c], 548), row("c", r, [a, b], 540)]
+        };
+        assert_eq!(waits(&failed), 300);
+    }
+
+    /// The rows come up to a minute after mm started: a match it made meanwhile is the newer one,
+    /// and its own row does not count it twice.
+    #[test]
+    fn restored_matches_do_not_replace_newer_ones() {
+        let mut h = Harness::new(EngineConfig::default());
+        h.now += Duration::from_secs(3600);
+        h.advance(Duration::ZERO);
+        let u = h.rated(&[1500.0, 1510.0, 1490.0]);
+        h.connect(1, 41000);
+        h.connect(2, 41000);
+        h.ranked(1, &u[0]);
+        let made = matches(&h.ranked(2, &u[1]));
+        let id = made[0].match_id.clone();
+        h.now += Duration::from_secs(30);
+        h.advance(Duration::ZERO);
+        let row = |id: &str, a: &MmUser, b: &MmUser, age_ms: i64| common::db::RecentMatch {
+            match_id: id.into(),
+            mode: Mode::Ranked.as_u8() as i16,
+            players: vec![a.uid, b.uid],
+            is_host: a.uid,
+            room_code: None,
+            age_ms,
+            game: String::new(),
+        };
+        h.input(Input::MatchesRestored(vec![row("old", &u[0], &u[2], 600_000), row(&id, &u[0], &u[1], 29_990)]));
+        let now = h.now;
+        assert_eq!(h.e.in_a_row(now, u[0].uid, u[1].uid), 1);
+        assert_eq!(h.e.in_a_row(now, u[0].uid, u[2].uid), 0);
     }
 
     /// `MM_REMATCH_HOLD_SECS=0` (the test harness) turns the 5 min hold off as well.

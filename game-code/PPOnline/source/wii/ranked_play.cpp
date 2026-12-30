@@ -191,6 +191,7 @@ void Reports::again(unsigned now,bool failed) {
 void Reports::answered(const Json& root,unsigned now) {
     long long n,code;
     if(out==Nothing || !root.at("id").number(0,0xffffffffLL,n) || unsigned(n)!=id || !root.at("code").number(0,999,code)) return;
+    heard=true;
     const Json body=root.at("body");
     const bool ok=code>=200 && code<300,retry=!code || code==429 || code>=500;
     double v;

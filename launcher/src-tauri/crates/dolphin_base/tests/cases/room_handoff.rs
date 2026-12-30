@@ -5,7 +5,7 @@ use ppo_dolphin_base::hand_off_target::{QUEUE_RANKED_PAIRED, QUEUE_UNRANKED_PAIR
 use ppo_dolphin_base::js::{date_now, date_parse, to_iso_string};
 use ppo_dolphin_base::room_handoff::{
     clear_room_request, hand_off_room, is_connect_code, is_room_code, is_ruleset_code, read_game_status, request_path,
-    status_path, write_room_request, GameStatus, HandOffOptions, RoomHandOffResult, CREATE_ROOM, QUEUE_RANKED,
+    status_path, write_room_request, GameStatus, HandOffOptions, RoomHandOffResult, RoomVisibility, CREATE_ROOM, QUEUE_RANKED,
     QUEUE_UNRANKED, STATUS_FRESH_MS,
 };
 use serde_json::{json, Value};
@@ -122,7 +122,7 @@ async fn writes_a_private_create_request() {
     let tmp = TempDir::new("room-handoff-");
     let dir = tmp.str();
     let at = at("2026-10-24T12:00:00Z");
-    let mut req = write_room_request(&dir, CREATE_ROOM, at, Some("KFQBTR"), Some(true)).await.unwrap();
+    let mut req = write_room_request(&dir, CREATE_ROOM, at, Some("KFQBTR"), Some(RoomVisibility::Private)).await.unwrap();
     assert_eq!(
         read_request(&dir),
         Some(json!({
@@ -134,7 +134,7 @@ async fn writes_a_private_create_request() {
             "createdAt": "2026-10-24T12:00:00.000Z",
         }))
     );
-    req = write_room_request(&dir, CREATE_ROOM, at, None, Some(true)).await.unwrap();
+    req = write_room_request(&dir, CREATE_ROOM, at, None, Some(RoomVisibility::Private)).await.unwrap();
     assert_eq!(
         read_request(&dir),
         Some(json!({
@@ -146,9 +146,16 @@ async fn writes_a_private_create_request() {
         }))
     );
     // A public create says nothing (the game's default); only a create can be private.
-    write_room_request(&dir, CREATE_ROOM, at, Some("KFQBTR"), Some(false)).await.unwrap();
+    write_room_request(&dir, CREATE_ROOM, at, Some("KFQBTR"), Some(RoomVisibility::Public)).await.unwrap();
     assert!(read_request(&dir).unwrap().get("public").is_none());
-    assert!(write_room_request(&dir, "KFQB", at, None, Some(true)).await.is_err());
+    assert!(write_room_request(&dir, "KFQB", at, None, Some(RoomVisibility::Private)).await.is_err());
+    // Friends only and invite only say so beside `public: false`, which is all an older game reads.
+    for (visibility, key, other) in [(RoomVisibility::Friends, "friends", "invite"), (RoomVisibility::Invite, "invite", "friends")] {
+        write_room_request(&dir, CREATE_ROOM, at, None, Some(visibility)).await.unwrap();
+        let req = read_request(&dir).unwrap();
+        assert_eq!((&req["public"], &req[key], req.get(other)), (&json!(false), &json!(true), None), "{key}");
+        assert!(write_room_request(&dir, "KFQB", at, None, Some(visibility)).await.is_err());
+    }
 }
 
 #[tokio::test]
@@ -213,7 +220,7 @@ async fn hands_a_private_create_to_a_running_game() {
     let tmp = TempDir::new("room-handoff-");
     let dir = tmp.str();
     write_status(&dir, json!({}));
-    let opts = HandOffOptions { watch_after_accept_ms: Some(50), is_private: Some(true), ..fast() };
+    let opts = HandOffOptions { watch_after_accept_ms: Some(50), visibility: Some(RoomVisibility::Private), ..fast() };
     let game = async {
         let req = wait_for_request(&dir).await;
         assert_eq!(req["kind"], "create");

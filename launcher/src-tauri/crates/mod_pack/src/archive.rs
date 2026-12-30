@@ -15,11 +15,11 @@ use std::io::{Cursor, Read};
 /// What one read may take.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
-    /// The archive itself.
+    /// The archive itself, and those in it together.
     pub max_archive: u64,
     /// One entry unpacked.
     pub max_entry: u64,
-    /// Everything unpacked from one archive together.
+    /// Everything unpacked from one archive together, but the archives in it.
     pub max_total: u64,
     /// Entries listed.
     pub max_entries: usize,
@@ -80,7 +80,8 @@ pub fn format_of(bytes: &[u8]) -> Format {
     }
 }
 
-fn is_archive_name(path: &str) -> bool {
+/// Whether `path` is named as an archive that can be read.
+pub fn is_archive_name(path: &str) -> bool {
     let low = path.to_lowercase();
     low.ends_with(".zip") || low.ends_with(".rar") || low.ends_with(".7z")
 }
@@ -93,7 +94,7 @@ pub fn read(bytes: &[u8], name: &str, want: &dyn Fn(&str, u64) -> bool, limits: 
         return Err("The file is too large.".into());
     }
     let mut out = Archive::default();
-    let mut total = 0u64;
+    let mut total = Total::default();
     read_level(bytes, name, want, limits, &mut out, &mut total, Level::Outer)?;
     Ok(out)
 }
@@ -115,7 +116,7 @@ fn read_level(
     want: &dyn Fn(&str, u64) -> bool,
     limits: Limits,
     out: &mut Archive,
-    total: &mut u64,
+    total: &mut Total,
     level: Level,
 ) -> Result<(), String> {
     let format = format_of(bytes);
@@ -159,15 +160,28 @@ fn read_level(
     Ok(())
 }
 
-/// Counts `size` against the limits before an entry is unpacked.
-fn budget(size: u64, limits: Limits, total: &mut u64) -> Result<(), String> {
-    if size > limits.max_entry {
+/// What was unpacked so far.
+#[derive(Default)]
+struct Total {
+    files: u64,
+    /// The archives in it: each is as large as the many files it holds, and none of those itself.
+    archives: u64,
+}
+
+/// Counts the entry `path` against the limits before it is unpacked.
+fn budget(path: &str, size: u64, limits: Limits, total: &mut Total) -> Result<(), String> {
+    let (one, all, so_far) = if is_archive_name(path) {
+        (limits.max_archive, limits.max_archive, &mut total.archives)
+    } else {
+        (limits.max_entry, limits.max_total, &mut total.files)
+    };
+    if size > one {
         return Err("too large".into());
     }
-    if *total + size > limits.max_total {
+    if *so_far + size > all {
         return Err("the archive unpacks to too much".into());
     }
-    *total += size;
+    *so_far += size;
     Ok(())
 }
 
@@ -282,7 +296,7 @@ fn read_zip(
     zip: &[u8],
     want: &dyn Fn(&str, u64) -> bool,
     limits: Limits,
-    total: &mut u64,
+    total: &mut Total,
     skipped: &mut Vec<Skipped>,
 ) -> Result<Vec<Entry>, String> {
     let mut out = Vec::new();
@@ -294,7 +308,7 @@ fn read_zip(
             skipped.push(Skipped { path: e.name, size: e.size, error: None });
             continue;
         }
-        match budget(e.size, limits, total).and_then(|()| zip_entry(zip, &e)) {
+        match budget(&e.name, e.size, limits, total).and_then(|()| zip_entry(zip, &e)) {
             Ok(data) => out.push(Entry { path: e.name, data }),
             Err(error) => skipped.push(Skipped { path: e.name, size: e.size, error: Some(error) }),
         }
@@ -306,12 +320,13 @@ fn read_rar(
     bytes: &[u8],
     want: &dyn Fn(&str, u64) -> bool,
     limits: Limits,
-    total: &mut u64,
+    total: &mut Total,
     skipped: &mut Vec<Skipped>,
 ) -> Result<Vec<Entry>, String> {
     let mut rar_limits = rar_reader::Limits::default();
-    rar_limits.max_entry_size = limits.max_entry;
-    rar_limits.max_total_size = limits.max_total;
+    // (`budget` tells the archives in it from its files.)
+    rar_limits.max_entry_size = limits.max_entry.max(limits.max_archive);
+    rar_limits.max_total_size = limits.max_total.saturating_add(limits.max_archive);
     rar_limits.max_entries = u32::try_from(limits.max_entries).unwrap_or(u32::MAX);
     let mut archive = rar_reader::Archive::with_limits(Cursor::new(bytes), rar_limits).map_err(|e| format!("The archive can't be read: {e}"))?;
     let mut out = Vec::new();
@@ -329,7 +344,7 @@ fn read_rar(
             skipped.push(Skipped { path, size, error: None });
             continue;
         }
-        let read = budget(size, limits, total).and_then(|()| archive.extract_to_vec(index).map_err(|e| e.to_string()));
+        let read = budget(&path, size, limits, total).and_then(|()| archive.extract_to_vec(index).map_err(|e| e.to_string()));
         match read {
             Ok(data) => out.push(Entry { path, data }),
             Err(error) => skipped.push(Skipped { path, size, error: Some(error) }),
@@ -342,7 +357,7 @@ fn read_7z(
     bytes: &[u8],
     want: &dyn Fn(&str, u64) -> bool,
     limits: Limits,
-    total: &mut u64,
+    total: &mut Total,
     skipped: &mut Vec<Skipped>,
 ) -> Result<Vec<Entry>, String> {
     use sevenz_rust2::{ArchiveReader, Password};
@@ -365,7 +380,7 @@ fn read_7z(
                 // (Solid blocks: the reader drains what is left unread.)
                 return Ok(true);
             }
-            if let Err(error) = budget(size, limits, total) {
+            if let Err(error) = budget(&path, size, limits, total) {
                 over = true;
                 skipped.push(Skipped { path, size, error: Some(error) });
                 return Ok(true);
@@ -485,6 +500,17 @@ mod tests {
         assert_eq!(a.skipped[0].error.as_deref(), Some("too large"));
         let a = read(&zip, "x.zip", &pacs, Limits { max_total: 4000, ..Limits::default() }).unwrap();
         assert_eq!(a.entries.len(), 1);
+    }
+
+    #[test]
+    fn an_archive_inside_is_not_held_to_the_size_of_a_file() {
+        let limits = Limits { max_archive: 20_000, max_entry: 4096, max_total: 9000, ..Limits::default() };
+        let pack = zip_of(&[("FitMarioX.pac", &[7u8; 4000], false), ("FitMarioY.pac", &[1u8; 4000], false)]);
+        let a = read(&zip_of(&[("Pack.zip", &pack, false)]), "download.zip", &pacs, limits).unwrap();
+        assert_eq!((a.entries.len(), a.skipped.len()), (2, 0));
+        // Those inside together are held to what one archive is.
+        let a = read(&zip_of(&[("1.zip", &pack, true), ("2.zip", &pack, true), ("3.zip", &pack, true)]), "x.zip", &pacs, limits).unwrap();
+        assert!(a.skipped.iter().any(|s| s.path == "3.zip" && s.error.is_some()));
     }
 
     #[test]

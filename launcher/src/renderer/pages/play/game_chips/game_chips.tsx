@@ -12,6 +12,7 @@ import {
   lineChips,
   orderAfterMove,
   tickedAfter,
+  tickedAfterAll,
   useGameChips,
 } from "@/lib/home_games/use_game_chips";
 import type { HomeGames } from "@/lib/home_games/use_home_games";
@@ -19,6 +20,7 @@ import { featuredByDefault } from "@/lib/home_games/use_library";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useRoomList } from "@/lib/social/use_room_list";
+import { DOJO_PATH } from "@/pages/dojo/paths";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { needsDownload } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
@@ -39,11 +41,12 @@ const HOME_CATALOG_REFRESH_MS = 5 * 60_000;
 
 /**
  * Home's game chips (docs/design/every-game.md §1.1): the catalog's `home` games for everyone, the featured ones on
- * the line by default, "+N more" at its end for the rest and the ones that do not fit, which opens Customize (put a
- * game on the line or off it, drag the order, Reset to default, Games). A click ticks or unticks a chip (one stays
+ * the line by default, "+N more" at its end for the rest and the ones that do not fit, which opens Customize (tick any
+ * game or all of them, show it on the line or not, drag the order, Reset to default, Games). A click ticks or unticks a chip (one stays
  * ticked); a game not on this computer asks "Download?" first, and its download ticks its chip, until it is cancelled
  * or fails.
  * A right click: Play offline, and Delete locally (Remove for a game the player added), as the Games page's sidebar.
+ * Project+'s chip has a second part, its frame data: the P+ Dojo page.
  * The player drags the chips into the order they like (kept on this computer); ticking one does not move it.
  */
 export const GameChips = React.memo(function GameChips({ home }: { home: HomeGames }) {
@@ -94,14 +97,8 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
     setOrder(orderAfterMove(allOrder, ordered));
   };
   const toggleLine = (item: GameItem) => {
+    // Off the line a ticked game stays ticked, in "+N more".
     const onLine = line.some((c) => c.item.key === item.key);
-    if (onLine && home.ticked.includes(item.key)) {
-      // Taken off the line, it is no longer ticked (the one ticked chip can't be: Customize locks its box).
-      if (home.ticked.length === 1) {
-        return;
-      }
-      setTicked(home.ticked.filter((k) => k !== item.key));
-    }
     setOnLine(chipOrderKey(item), !onLine, featuredByDefault(homeList, item));
   };
   const [menu, setMenu] = useState<ChipMenuAt | null>(null);
@@ -158,6 +155,7 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
         downloads={downloads}
         newKeys={newKeys}
         onTick={(key) => setTicked(tickedAfter(keys, home.ticked, key))}
+        onTickAll={(ready) => setTicked(tickedAfterAll(keys, home.ticked, ready))}
         onReorder={moved}
         onDownload={download}
         onChipMenu={(item, x, y) => setMenu({ item, x, y })}
@@ -165,6 +163,7 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
         onCustomize={() => setSeen([...new Set([...(seen ?? []), ...allOrder])])}
         onResetLine={resetLine}
         onOpenGames={() => navigate(OTHER_GAMES_PATH)}
+        onOpenDojo={() => navigate(DOJO_PATH)}
       />
       <GameChipMenu
         at={menu}

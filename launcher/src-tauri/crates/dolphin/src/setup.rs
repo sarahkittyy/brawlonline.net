@@ -15,7 +15,7 @@ use ppo_core::{Platform, Scope};
 use ppo_dolphin_base::from_others::HighlightPlayItem;
 use ppo_dolphin_base::render_queue::{RenderJob, RenderJobPiece};
 use ppo_dolphin_base::room_handoff::{
-    clear_room_request, hand_off_room, is_hand_off_code, is_room_code, is_ruleset_code, write_room_request, HandOffOptions, RoomHandOffResult, CREATE_ROOM,
+    clear_room_request, hand_off_room, is_hand_off_code, is_room_code, is_ruleset_code, write_room_request, HandOffOptions, RoomHandOffResult, RoomVisibility, CREATE_ROOM,
 };
 use ppo_dolphin_base::types::{
     DolphinLaunchType, DolphinTypeValue, PlaybackOverlayFile, RenderRequest, RenderResult, ReplayPlayChoice, ReplayPlayResult, SearchGameLook,
@@ -200,10 +200,21 @@ fn ruleset_of(code: &str, ruleset: &JsValue) -> IpcResult<Option<String>> {
     }
 }
 
-/// `roomDetails(ruleset, isPrivate)` of the values as they came.
-fn room_details_of(ruleset: &JsValue, is_private: &JsValue) -> String {
+/// `visibility` of a create request (hand_off_target.ts, RoomVisibility): absent is public; anything unknown is an
+/// error, so a room meant for some players is never made public.
+fn visibility_of(visibility: &JsValue) -> IpcResult<RoomVisibility> {
+    match visibility {
+        JsValue::Undefined | JsValue::Null => Some(RoomVisibility::Public),
+        JsValue::String(text) => RoomVisibility::parse(text),
+        _ => None,
+    }
+    .ok_or_else(|| IpcError::new(format!("Not a kind of room: {}", jp::string_of(visibility))))
+}
+
+/// `roomDetails(ruleset, visibility)` of the values as they came.
+fn room_details_of(ruleset: &JsValue, visibility: RoomVisibility) -> String {
     let ruleset = jp::truthy(ruleset).then(|| jp::string_of(ruleset));
-    room_details(ruleset.as_deref(), Some(jp::truthy(is_private)))
+    room_details(ruleset.as_deref(), visibility)
 }
 
 /// lodash's `isEqual(stored, key)`: the play key file's JSON (null, booleans, numbers, texts, lists, objects) and the
@@ -229,10 +240,10 @@ fn is_equal(stored: &JsValue, key: &JsValue) -> bool {
     }
 }
 /// A create request's extras for the log: " (ruleset BCDFGH, private)".
-fn room_details(ruleset: Option<&str>, is_private: Option<bool>) -> String {
+fn room_details(ruleset: Option<&str>, visibility: RoomVisibility) -> String {
     let parts: Vec<String> = [
         ruleset.filter(|r| !r.is_empty()).map(|r| format!("ruleset {r}")).unwrap_or_default(),
-        if is_private == Some(true) { "private".to_owned() } else { String::new() },
+        if visibility == RoomVisibility::Public { String::new() } else { visibility.name().to_owned() },
     ]
     .into_iter()
     .filter(|p| !p.is_empty())
@@ -781,7 +792,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let m = m.clone();
         async move {
             let code_value = jp::destructure(&p, "code")?;
-            let (ruleset, is_private) = (jp::prop(&p, "ruleset"), jp::prop(&p, "isPrivate"));
+            let (ruleset, visibility) = (jp::prop(&p, "ruleset"), visibility_of(&jp::prop(&p, "visibility"))?);
             let Some(code) = hand_off_code(&code_value)? else {
                 return Err(IpcError::new(format!("Not a room or connect code: {}", jp::string_of(&code_value))));
             };
@@ -802,7 +813,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
             // A Brawl Mods build or Project Punch has no P+ online plugin: its Dolphin would answer the
             // request "accepted" (held as for a game still booting, as it never reports P+'s menus) and
             // never go to the room (bug report #281, a Cobalt game in Training).
-            let details = room_details_of(&ruleset, &is_private);
+            let details = room_details_of(&ruleset, visibility);
             if let Some(other_game) = m.hand_off_refused_by() {
                 LOG.info(format!("Room {code}{details} not handed off: the open Dolphin plays {other_game}"));
                 return Ok(RoomHandOffResult::OtherGame { game: other_game });
@@ -810,7 +821,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
             let online_dir = m.netplay_online_dir();
             // (handOffRoom writes the request as writeRoomRequest checks it.)
             let ruleset = ruleset_of(&code, &ruleset)?;
-            let options = HandOffOptions { ruleset, is_private: Some(jp::truthy(&is_private)), ..Default::default() };
+            let options = HandOffOptions { ruleset, visibility: Some(visibility), ..Default::default() };
             let result = hand_off_room(&online_dir, &code, options).await.map_err(dolphin_error)?;
             let outcome = serde_json::to_value(&result).ok().and_then(|v| v.get("outcome").and_then(Value::as_str).map(str::to_owned)).unwrap_or_default();
             LOG.info(format!("Room {code}{details} handed to the running game: {outcome}"));
@@ -823,7 +834,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let m = m.clone();
         async move {
             let code_value = jp::destructure(&p, "code")?;
-            let (ruleset_value, is_private) = (jp::prop(&p, "ruleset"), jp::prop(&p, "isPrivate"));
+            let (ruleset_value, visibility) = (jp::prop(&p, "ruleset"), visibility_of(&jp::prop(&p, "visibility"))?);
             m.hold_snapshot_makers();
             let online_dir = m.netplay_online_dir();
             ppo_common::fs_stat::create_dir_all_async(&online_dir).await.map_err(|err| ipc_error(InstallError::io(&err, "mkdir", &online_dir)))?;
@@ -832,12 +843,12 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
                 return Err(IpcError::new(format!("Not a room or connect code: {}", jp::string_of(&code_value))));
             };
             let ruleset = ruleset_of(&code, &ruleset_value)?;
-            if jp::truthy(&is_private) && code != CREATE_ROOM {
+            if visibility != RoomVisibility::Public && code != CREATE_ROOM {
                 return Err(IpcError::new(format!("Only a create request can be private: {code}")));
             }
             let now = ppo_common::js::date_now() as i64;
-            let req = write_room_request(&online_dir, &code, now, ruleset.as_deref(), Some(jp::truthy(&is_private))).await.map_err(dolphin_error)?;
-            let details = room_details_of(&ruleset_value, &is_private);
+            let req = write_room_request(&online_dir, &code, now, ruleset.as_deref(), Some(visibility)).await.map_err(dolphin_error)?;
+            let details = room_details_of(&ruleset_value, visibility);
             LOG.info(format!("Room {code}{details} requested for the game about to start ({})", req.id));
             Ok(json!({ "id": req.id }))
         }

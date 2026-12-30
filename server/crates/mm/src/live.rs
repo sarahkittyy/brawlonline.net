@@ -822,6 +822,11 @@ impl LiveBook {
         );
     }
 
+    /// Whether this mm knows the match `match_id` (made by it, or read back).
+    pub fn knows(&self, match_id: &str) -> bool {
+        self.matches.contains_key(match_id)
+    }
+
     /// `uid`'s game came online as `name` / `code`: the matches it plays in that didn't know its
     /// name yet (a match read back after a restart, made while it was offline) list it so.
     pub fn named(&mut self, uid: Uuid, name: &str, code: &str) {

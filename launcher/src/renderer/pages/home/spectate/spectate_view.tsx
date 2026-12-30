@@ -47,6 +47,7 @@ import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
 import { KeepRowsInView } from "./keep_rows_in_view";
+import { MODE_KINDS, ModeFilter, modeLabel } from "./mode_filter";
 import { SpectateMessages as Messages } from "./spectate.messages";
 import styles from "./spectate.module.css";
 
@@ -72,8 +73,10 @@ export type SpectateViewProps = {
   /** The games the games filter has picked as it opens (none, the default: every game). The Spectate page passes the
    * ones it last had, so the filter stays as the player left it. */
   initialPickedGames?: readonly string[];
-  /** The games the games filter picked, as it opens and each time it changes: Auto play picks only their games. */
-  onPickedGamesChange?: (games: readonly string[]) => void;
+  /** The modes the mode filter has picked as it opens, likewise. */
+  initialPickedModes?: readonly LiveMode[];
+  /** What the two filters picked, as they open and each time one changes: Auto play picks only from it. */
+  onPickedChange?: (games: readonly string[], modes: readonly LiveMode[]) => void;
   onWatch: (game: LiveGameEntry) => void;
   onRetry: () => void;
   onLogIn: () => void;
@@ -135,6 +138,10 @@ export function pickedAfter(picked: readonly string[], game: string): string[] {
   return picked.includes(game) ? picked.filter((id) => id !== game) : [...picked, game];
 }
 
+/** Whether a live game is one of the picked games' and modes' (none picked: every one's). */
+const isPicked = (game: LiveGameEntry, games: readonly string[], modes: readonly LiveMode[]): boolean =>
+  (games.length === 0 || games.includes(liveGameOf(game))) && (modes.length === 0 || modes.includes(game.mode));
+
 /**
  * The stored picked games, or none (every game) when what's stored isn't a list. A mod's release the games table has
  * since retired is the game's release now (Cobalt 1.35 picked, 1.35.2 live), and a game the table no longer has is
@@ -149,6 +156,11 @@ export function pickedGamesOf(stored: unknown): string[] {
       return listed === PPLUS_ONLINE_GAME ? id : listed;
     });
   return [...new Set(now)];
+}
+
+/** The stored picked modes, or none (every mode) when what's stored isn't a list of them. */
+export function pickedModesOf(stored: unknown): LiveMode[] {
+  return Array.isArray(stored) ? MODE_KINDS.filter((mode) => stored.includes(mode)) : [];
 }
 
 /**
@@ -249,21 +261,6 @@ function sidesOf(game: LiveGameEntry): LivePlayer[][] {
 const modeLine = (game: LiveGameEntry): string =>
   game.build ? `${buildName(game.build) ?? game.build} · ${modeLabel(game.mode)}` : modeLabel(game.mode);
 
-const modeLabel = (mode: LiveMode): string => {
-  switch (mode) {
-    case "ranked":
-      return Messages.modeRanked();
-    case "unranked":
-      return Messages.modeUnranked();
-    case "direct":
-      return Messages.modeDirect();
-    case "room":
-      return Messages.modeRoom();
-    case "twos":
-      return Messages.modeTwos();
-  }
-};
-
 /**
  * Home > Spectate (docs/design/spectating.md §6.1): every live game, newest first (or by Elo), with who plays, how long
  * the game has been going and how many watch it. A click watches it in the playback Dolphin (switching what it plays).
@@ -277,7 +274,8 @@ export const SpectateView = ({
   autoPlay,
   onAutoPlayChange,
   initialPickedGames,
-  onPickedGamesChange,
+  initialPickedModes,
+  onPickedChange,
   onWatch,
   onRetry,
   onLogIn,
@@ -301,12 +299,18 @@ export const SpectateView = ({
   // games lists only theirs. It opens with initialPickedGames: the Spectate page remembers the filter on this computer
   // as Play's game chips are (PR #95), where the search is still for this visit only.
   const [pickedGames, setPickedGames] = useState<readonly string[]>(() => initialPickedGames ?? []);
-  const filtering = pickedGames.length > 0;
+  // The modes the filter left of the search picked, the same way (bug report #1169).
+  const [pickedModes, setPickedModes] = useState<readonly LiveMode[]>(() => initialPickedModes ?? []);
+  const filtering = pickedGames.length > 0 || pickedModes.length > 0;
+  const resetFilters = () => {
+    setPickedGames([]);
+    setPickedModes([]);
+  };
   // Auto play picks from the same games: the picked ones, also once none of theirs is live (the list is then empty),
   // so it waits for a picked game's live game.
   useEffect(() => {
-    onPickedGamesChange?.(pickedGames);
-  }, [pickedGames, onPickedGamesChange]);
+    onPickedChange?.(pickedGames, pickedModes);
+  }, [pickedGames, pickedModes, onPickedChange]);
   const filterGames = useMemo(
     () => (state.kind === "ready" ? liveGamesOf(state.games, pickedGames) : []),
     [state, pickedGames],
@@ -325,10 +329,10 @@ export const SpectateView = ({
       return [];
     }
     const shown = searchLiveGames(state.games, search).filter(
-      (g) => (searching || g.id !== featuredId) && (pickedGames.length === 0 || pickedGames.includes(liveGameOf(g))),
+      (g) => (searching || g.id !== featuredId) && isPicked(g, pickedGames, pickedModes),
     );
     return sortLiveGames(shown, sort);
-  }, [state, search, searching, featuredId, pickedGames, sort]);
+  }, [state, search, searching, featuredId, pickedGames, pickedModes, sort]);
   const rows = useRowsShown(listed.length);
   const listRef = useRef<HTMLUListElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -351,7 +355,11 @@ export const SpectateView = ({
     <ClockProvider now={now}>
       <GameArtContext.Provider value={gameArt}>
         <StreamsContext.Provider value={streamOf}>
-          <KeepRowsInView listRef={listRef} barRef={barRef} listKey={`${sort}|${search}|${pickedGames.join(",")}`} />
+          <KeepRowsInView
+            listRef={listRef}
+            barRef={barRef}
+            listKey={`${sort}|${search}|${pickedGames.join(",")}|${pickedModes.join(",")}`}
+          />
           <div className={styles.block}>
             <div className={styles.head}>
               <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
@@ -515,6 +523,14 @@ export const SpectateView = ({
   function renderListControls() {
     return (
       <>
+        {state.kind === "ready" && (
+          <ModeFilter
+            // (Of the picked games' live games.)
+            games={state.games.filter((g) => isPicked(g, pickedGames, []))}
+            picked={pickedModes}
+            onChange={setPickedModes}
+          />
+        )}
         <InputBase
           className={styles.search}
           placeholder={Messages.search()}
@@ -588,16 +604,11 @@ export const SpectateView = ({
             </div>
           );
         }
-        if (
-          listed.length === 0 &&
-          !searching &&
-          featured &&
-          (!filtering || pickedGames.includes(liveGameOf(featured)))
-        ) {
+        if (listed.length === 0 && !searching && featured && isPicked(featured, pickedGames, pickedModes)) {
           return null;
         }
         if (listed.length === 0 && !searching) {
-          // The picked games have no live game now (the featured game above can be another game's).
+          // The picked games and modes have no live game now (the featured game above can be another game's).
           return (
             <div className={styles.centered}>
               <LiveTvOutlinedIcon style={{ fontSize: 48 }} />
@@ -609,7 +620,7 @@ export const SpectateView = ({
                 <Button
                   color="secondary"
                   startIcon={<RefreshIcon />}
-                  onClick={() => setPickedGames([])}
+                  onClick={resetFilters}
                   data-testid="live-games-empty-reset"
                 >
                   {Messages.resetFilter()}

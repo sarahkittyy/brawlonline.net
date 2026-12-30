@@ -3,6 +3,7 @@
 import type { ChatKeyPress } from "@common/chat_key";
 import type { HighlightListView, HighlightPlayItem } from "@replays/highlights/types";
 
+import type { RoomVisibility } from "./hand_off_target";
 import {
   ipc_cancelRender,
   ipc_cancelRoomLaunch,
@@ -177,12 +178,12 @@ const dolphinApi: DolphinService = {
     const { result } = await ipc_netplayFocused.renderer!.trigger({});
     return result.focused;
   },
-  async joinRoomInGame(code: string, ruleset?: string, isPrivate?: boolean) {
-    const { result } = await ipc_joinRoomInGame.renderer!.trigger({ code, ruleset, isPrivate });
+  async joinRoomInGame(code: string, ruleset?: string, visibility?: RoomVisibility) {
+    const { result } = await ipc_joinRoomInGame.renderer!.trigger({ code, ruleset, visibility });
     return result;
   },
-  async prepareRoomLaunch(code: string, ruleset?: string, isPrivate?: boolean) {
-    const { result } = await ipc_prepareRoomLaunch.renderer!.trigger({ code, ruleset, isPrivate });
+  async prepareRoomLaunch(code: string, ruleset?: string, visibility?: RoomVisibility) {
+    const { result } = await ipc_prepareRoomLaunch.renderer!.trigger({ code, ruleset, visibility });
     return result;
   },
   async cancelRoomLaunch(id: string) {

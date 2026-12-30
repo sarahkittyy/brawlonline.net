@@ -250,7 +250,12 @@ game presents (repeated ones too), at the XFB's aspect-corrected size fitted int
 recorder pads it to 1280x720; the DSP's samples (`Mixer::PushSamples`, big-endian R/L at the DMA
 rate, 32 kHz) are resampled to 48 kHz. Both are kept when their ticks are in the segment and timed
 by them, so audio and video stay together whatever the PC's speed; a segment's audio is padded or
-cut to its length, and the next segment starts where it ended. After a clip's pause ReplayPlayback
+cut to its length, and the next segment starts where it ended. The file starts with its first
+picture: a segment starts as its first frame begins to run and that frame is shown a field later, so
+the field of sound before it is left out (until 2026-12-29 it was kept, and a player had no picture
+to show for it). That first picture was drawn two frames before the clip (three when the clip starts
+right on a field), in its fast-forward, whose unseen frames draw no scene (ResimHide): the last
+three are drawn (bug report #1155: every clip began with a black picture). After a clip's pause ReplayPlayback
 waits until no frame has come for 500 ms (the dumper hands frames over a frame late) and ends the
 segment. Encoding runs on its own thread with a queue of 6 frames, which holds the emulation back
 instead of dropping frames. A render request turns Immediately Present XFB off for that Dolphin (on

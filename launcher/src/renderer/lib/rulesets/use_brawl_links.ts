@@ -90,7 +90,7 @@ export const useBrawlLinks = () => {
         showError(status === 404 && link.ruleset ? Messages.unknownRuleset(link.ruleset) : err);
         return;
       }
-      await create(code, link.isPrivate);
+      await create(code, link.isPrivate ? "private" : undefined);
     },
     [backendService, create, navigate, openLogin, queryClient, showError, showInfo, showWarning],
   );

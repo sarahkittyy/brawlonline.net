@@ -56,6 +56,31 @@ export function normalizeInputDisplay(s: Partial<InputDisplaySettings> | null | 
   return { enabled: bool(s?.enabled, d.enabled), x, y, width, ...replays };
 }
 
+/** Where a box this wide is in the picture's middle: `x` left to right, `y` up and down (per mille). */
+export function inputDisplayCentre(width: number, pictureAspect = 16 / 9) {
+  return {
+    x: Math.round((1000 - width) / 2),
+    y: Math.round((1000 - Math.round(width * INPUT_DISPLAY_ASPECT * pictureAspect)) / 2),
+  };
+}
+
+/**
+ * A box being moved, put exactly in the picture's middle in each direction it is `within` of it (per
+ * mille of the picture's width and height). A box that is nowhere near stays where it is.
+ */
+export function snapInputDisplay(
+  s: InputDisplaySettings,
+  within: { x: number; y: number },
+  pictureAspect = 16 / 9,
+): InputDisplaySettings {
+  const centre = inputDisplayCentre(s.width, pictureAspect);
+  return {
+    ...s,
+    x: Math.abs(s.x - centre.x) <= within.x ? centre.x : s.x,
+    y: Math.abs(s.y - centre.y) <= within.y ? centre.y : s.y,
+  };
+}
+
 /** The controllers the display draws (gfPadType). */
 export type InputDisplayController = "gc" | "classic" | "wiimote" | "nunchuk";
 

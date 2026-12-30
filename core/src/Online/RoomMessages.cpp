@@ -910,6 +910,10 @@ std::optional<std::string> RequestJson(const Request& r)
       break;
     }
     o["public"] = picojson::value(r.flag);
+    if (!r.flag && r.invite)
+      o["invite"] = picojson::value(true);
+    else if (!r.flag && r.friends)
+      o["friends"] = picojson::value(true);
     if (!r.ruleset.empty())
     {
       const auto code = NormalizeRulesetCode(r.ruleset);

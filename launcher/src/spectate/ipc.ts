@@ -1,7 +1,7 @@
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { LiveList, MultiviewState, SpectateState, WatchResult } from "./types";
+import type { LiveList, LiveMode, MultiviewState, SpectateState, WatchResult } from "./types";
 
 export const ipc_spectateList = makeEndpoint.main("spectate_list", <{ uid: string }>_, <{ list: LiveList }>_);
 
@@ -23,7 +23,7 @@ export const ipc_spectateSetAutoPlay = makeEndpoint.main("spectate_setAutoPlay",
 
 export const ipc_spectateSetAutoPlayGames = makeEndpoint.main(
   "spectate_setAutoPlayGames",
-  <{ games: string[] }>_,
+  <{ games: string[]; modes: LiveMode[] }>_,
   <SuccessPayload>_,
 );
 

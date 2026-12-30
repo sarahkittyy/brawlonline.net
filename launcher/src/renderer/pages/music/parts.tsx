@@ -11,7 +11,7 @@ import Slider from "@mui/material/Slider";
 import Tooltip from "@mui/material/Tooltip";
 import type { MusicRow, MusicSong } from "@music/types";
 import { clsx } from "clsx";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { MusicMessages as Messages } from "./music_page.messages";
 import styles from "./music_page.module.css";
@@ -82,22 +82,43 @@ export const Mix = ({ rows, one, tall }: { rows: MusicRow[]; one: string | null;
   </div>
 );
 
-/** The part of a song's outline (0-255 each) as bars, `count` of them. */
-export const Wave = ({ song, count, loop }: { song: MusicSong; count: number; loop?: [number, number] | null }) => {
-  const n = song.outline.length;
+type WaveProps = {
+  song: MusicSong;
+  /** The song's outline, 0-255 each, when there is a finer one than its own. */
+  outline?: number[] | null;
+  /** How many bars the whole song is. */
+  count: number;
+  /** The bars drawn, at their place in the whole song: from `first` up to `last`. */
+  first?: number;
+  last?: number;
+  loop?: [number, number] | null;
+};
+
+/** A song's outline as bars. */
+export const Wave = memo(({ song, outline, count, first = 0, last = count, loop }: WaveProps) => {
+  const loud = outline ?? song.outline;
+  const n = loud.length;
+  const drawn = last - first;
   return (
-    <svg className={styles.wave} viewBox={`0 0 ${count} 100`} preserveAspectRatio="none" aria-hidden="true">
+    <svg
+      className={styles.wave}
+      style={drawn < count ? { left: `${(100 * first) / count}%`, width: `${(100 * drawn) / count}%` } : undefined}
+      viewBox={`0 0 ${drawn} 100`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       {n > 0 &&
-        Array.from({ length: count }, (_, i) => {
-          const part = song.outline.slice(Math.floor((i * n) / count), Math.max(Math.ceil(((i + 1) * n) / count), 1));
+        Array.from({ length: drawn }, (_, k) => {
+          const i = first + k;
+          const part = loud.slice(Math.floor((i * n) / count), Math.max(Math.ceil(((i + 1) * n) / count), 1));
           const h = Math.max(3, (Math.max(...part) / 255) * 96);
           const at = ((i + 0.5) / count) * song.seconds;
           const out = loop ? at < loop[0] || at > loop[1] : false;
-          return <rect key={i} x={i + 0.15} width={0.7} y={50 - h / 2} height={h} opacity={out ? 0.35 : 1} />;
+          return <rect key={i} x={k + 0.15} width={0.7} y={50 - h / 2} height={h} opacity={out ? 0.35 : 1} />;
         })}
     </svg>
   );
-};
+});
 
 /** Where the playing song is, read as the picture is drawn. */
 export const usePosition = () => {

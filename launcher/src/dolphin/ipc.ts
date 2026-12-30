@@ -3,6 +3,7 @@ import type { HighlightListView, HighlightPlayItem } from "@replays/highlights/t
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
+import type { RoomVisibility } from "./hand_off_target";
 import type { RoomHandOffResult } from "./room_handoff";
 import type {
   DolphinEvent,
@@ -188,14 +189,14 @@ export const ipc_netplayFocused = makeEndpoint.main("netplayFocused", <EmptyPayl
 /** A room in the list was clicked while the game may be running (docs/rooms-protocol.md). */
 export const ipc_joinRoomInGame = makeEndpoint.main(
   "joinRoomInGame",
-  <{ code: string; ruleset?: string; isPrivate?: boolean }>_,
+  <{ code: string; ruleset?: string; visibility?: RoomVisibility }>_,
   <RoomHandOffResult>_,
 );
 
 /** Writes the room request a game that is about to start reads once it reaches the menus. */
 export const ipc_prepareRoomLaunch = makeEndpoint.main(
   "prepareRoomLaunch",
-  <{ code: string; ruleset?: string; isPrivate?: boolean }>_,
+  <{ code: string; ruleset?: string; visibility?: RoomVisibility }>_,
   <{ id: string }>_,
 );
 

@@ -50,12 +50,32 @@ export const useAccount = create(
 );
 
 let requestId = 0;
+
+/** Waits before asking the server again after a failed request, the last one repeated until it answers. */
+const RETRY_WAITS_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let failedRetries = 0;
+
+function stopRetrying() {
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+  failedRetries = 0;
+}
+
+function scheduleRetry(backendService: BackendService) {
+  clearTimeout(retryTimer);
+  const wait = RETRY_WAITS_MS[Math.min(failedRetries, RETRY_WAITS_MS.length - 1)];
+  failedRetries += 1;
+  retryTimer = setTimeout(() => void retryUserData(backendService), wait);
+}
+
 export async function refreshUserData(backendService: BackendService) {
   // We're already refreshing the key
   if (useAccount.getState().loading) {
     return;
   }
 
+  stopRetrying();
   const currentRequestId = ++requestId;
   useAccount.getState().setLoading(true);
   try {
@@ -69,10 +89,43 @@ export async function refreshUserData(backendService: BackendService) {
     useAccount.getState().setServerError(false);
   } catch (err) {
     log.warn("Error fetching play key: ", err);
+    if (requestId !== currentRequestId) {
+      // Logged out in the meantime.
+      return;
+    }
     useAccount.getState().setUserData(undefined);
     useAccount.getState().setServerError(true);
+    scheduleRetry(backendService);
   } finally {
     useAccount.getState().setLoading(false);
+  }
+}
+
+/**
+ * Asks for the user data again after a failed refreshUserData. A launcher started before the computer had internet
+ * said "Server error" until it was restarted (bug report #1158). Without `loading`: the card keeps its text and Play
+ * doesn't wait for it (settledAccount).
+ */
+export async function retryUserData(backendService: BackendService) {
+  if (useAccount.getState().loading || !useAccount.getState().serverError || !useAccount.getState().user) {
+    return;
+  }
+
+  clearTimeout(retryTimer);
+  const currentRequestId = ++requestId;
+  try {
+    const userData = await backendService.fetchUserData();
+    if (requestId !== currentRequestId) {
+      return;
+    }
+    stopRetrying();
+    useAccount.getState().setUserData(userData);
+    useAccount.getState().setServerError(false);
+    log.warn("The account server answers again");
+  } catch {
+    if (requestId === currentRequestId) {
+      scheduleRetry(backendService);
+    }
   }
 }
 
@@ -107,6 +160,7 @@ export async function settledAccount(): Promise<ReturnType<typeof useAccount.get
 export function clearUserData() {
   // Disregard any pending requests for user data.
   requestId += 1;
+  stopRetrying();
 
   useAccount.getState().setUserData(undefined);
 }

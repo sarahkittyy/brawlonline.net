@@ -136,7 +136,8 @@ export const useGameChips = create<GameChipsStore>((set, get) => ({
   setOnLine: (key, line, featured) => {
     const { on, off } = get();
     const nextOn = on.filter((k) => k !== key).concat(line && !featured ? [key] : []);
-    const nextOff = off.filter((k) => k !== key).concat(!line && featured ? [key] : []);
+    // Kept for a game that is not featured too: a ticked one is on the line unless it was taken off (lineChips).
+    const nextOff = off.filter((k) => k !== key).concat(line ? [] : [key]);
     write(LINE_ON_KEY, nextOn);
     write(LINE_OFF_KEY, nextOff);
     set({ on: nextOn, off: nextOff });
@@ -178,6 +179,22 @@ export function tickedAfter(chips: readonly string[], ticked: readonly string[],
 }
 
 /**
+ * The ticked set after Customize's All: every game that can be played now (`ready`) beside the ticked ones, or, when
+ * they all are ticked already, the first of them alone (one stays ticked).
+ */
+export function tickedAfterAll(
+  chips: readonly string[],
+  ticked: readonly string[],
+  ready: readonly string[],
+): string[] {
+  const now = tickedChips(chips, ticked);
+  if (ready.length > 0 && ready.every((k) => now.includes(k))) {
+    return chips.filter((k) => ready.includes(k)).slice(0, 1);
+  }
+  return chips.filter((k) => now.includes(k) || ready.includes(k));
+}
+
+/**
  * A chip's key in the saved order: Project+'s is "pplus" whichever item stands for it (PPLUS_CHIP before its files
  * are here, the library's own after), so its place stays when it downloads.
  */
@@ -200,8 +217,8 @@ export function inSavedOrder<T extends { item: { key: string; pplus?: boolean } 
 
 /**
  * Home's line (docs/design/every-game.md §1.1): the chips on it (the catalog's featured ones, and the ones the player
- * put on it in Customize, less the ones they took off) and every ticked chip, whichever it is; `rest` are the others,
- * counted in "+N more". Both in the row's order (inSavedOrder first).
+ * put on it in Customize) and the ticked ones, less the ones they took off; `rest` are the others, counted in "+N
+ * more", ticked or not. Both in the row's order (inSavedOrder first).
  */
 export function lineChips<T extends { item: { key: string; pplus?: boolean } }>(
   chips: readonly T[],
@@ -211,10 +228,10 @@ export function lineChips<T extends { item: { key: string; pplus?: boolean } }>(
 ): { line: T[]; rest: T[] } {
   const onLine = (c: T) => {
     const k = chipOrderKey(c.item);
-    if (ticked.includes(c.item.key) || choice.on.includes(k)) {
-      return true;
+    if (choice.off.includes(k)) {
+      return false;
     }
-    return !choice.off.includes(k) && featured(c.item);
+    return ticked.includes(c.item.key) || choice.on.includes(k) || featured(c.item);
   };
   return { line: chips.filter(onLine), rest: chips.filter((c) => !onLine(c)) };
 }

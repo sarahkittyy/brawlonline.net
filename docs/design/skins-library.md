@@ -71,6 +71,10 @@ Project+ has 44 Masquerade lists, `pf/info/costumeslots/<cosmetic:02>.masq`. Eac
 - Each enabled skin of a fighter appends one pair in `addedAt` order. The pair's colour is the
   base slot's, so the slot is `card list length + index`. Mario on 3.2.1 has 18 slots, which
   leaves 32 free.
+- **Knuckles has 25 slots, so 7 extra ones** (`costume_slots.rs max_slots`). His list is the last in the game's
+  memory (`0x80547000` + 42 * 102), and data of Project+'s codes lies from its byte 52 on. Until 2026-12-29 an 8th
+  skin's pair and the list's end were lost there: the character select went on past his skins into slots with no
+  costume (bug report #1152).
 - A game has at most 64 skins on (`library.rs MAX_SKINS_ON`), Project+ and the other builds each. The map of
   extra slots in the plugin and the core has 64 entries (§8), and an extra slot missing from it would go to the
   opponent as it is. `set_enabled` and `set_replace` refuse one more; `place` stops there too.
@@ -151,6 +155,11 @@ in it with the checks' verdict and its pictures, and installs all of them or the
 there, with no second download. A mod's file never changes under its id, so it is looked at once per
 machine, and its skins are checked again when the rules or the card change (§4). All of them together keep
 to 128 MB; the ones opened longest ago go first.
+
+The wait is GameBanana's: a file nobody fetched lately comes at 50-200 KB/s with up to 12 s before its first byte,
+while the checks of a pack of 18 costumes take about a second. A download that sends nothing for 15 s is asked for
+again from the byte it stopped at, four times in all (`sources.rs` `get_file`); until 2026-12-29 it was given up after
+30 s, with an install of the same mod waiting behind it (bug report #1152).
 
 A mod's page, installed or not, also asks GameBanana for what its author wrote and for the author's page
 (`skins_aboutMod`), each time it opens. The description is HTML by a stranger: `description_blocks.ts` takes
@@ -386,7 +395,8 @@ Downloaded, with how many skins there are, and Install.
       until one is older and sorts them itself (`list_since`; a year is five pages).
     - Featured: `_aFilters[Generic_WasFeatured]`.
     - Hide installed. A mod installed from the list meanwhile stays in it, with its switch.
-    - Hide mature: those GameBanana shows only behind a warning (`_sInitialVisibility`).
+    - Hide mature: those GameBanana shows only behind a warning (`_sInitialVisibility`). On at first, on the Stages
+      tab too. The button's number doesn't count it, and Clear leaves it as it is.
 
     GameBanana's tags are no filter: most mods have none (on 2026-12-23 about 1 in 10 said whether the model is
     custom).
@@ -515,8 +525,13 @@ started with a list, `[Core] WiiSDCardList`:
 
 Adding costumes to another build needs that build's own costume lists (BrawlEx's `CSSSlotConfig` and
 `CosmeticConfig`, nothing at all in vBrawl), so there a skin **takes the place of a costume**: the
-player picks the game and the costume's number, and the overlay has the skin under that costume's
+player picks the game and the costume, and the overlay has the skin under that costume's
 file name (`pf/fighter/<folder>/Fit<Name><NN>.pac`). Nothing else changes.
+
+- **The menu of costumes** has them as the character select does: in its order, by portrait, numbered by their place
+  there from 00 (`build_pictures.rs costumes_shown`, bug report #1143; until 2026-12-29 it showed the files' numbers).
+  A file's number is seldom its place: Ganondorf's files go 00, 04, 03, 02, 01, 05, so the red costume, fifth, is
+  `FitGanon01.pac`. `skins.json` keeps the file's number (`replaces`). A file no place loads is last, as `45.pac`.
 
 - The file is written in the form that build's own file has (packed or plain ARC).
 - A skin may be as large as that fighter's largest costume in that build.

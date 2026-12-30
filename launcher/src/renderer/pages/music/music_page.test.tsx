@@ -577,6 +577,31 @@ describe("the Music tab", () => {
       expect(editSong).toHaveBeenCalledTimes(1);
     });
 
+    it("are placed to the millisecond when the song is zoomed in on", async () => {
+      const { editSong, start, at } = await open();
+      const page = within(screen.getByTestId("music-song-page"));
+      const [first] = HIP_SHOP.loop!;
+      const width = () => parseFloat(start.parentElement!.style.width);
+      expect(page.getByText("0:11.5 – 2:01.8")).toBeTruthy();
+      expect(page.getByRole("button", { name: "Zoom out" }).hasAttribute("disabled")).toBe(true);
+      // One second of it is the most.
+      const closer = page.getByRole("button", { name: "Zoom in" });
+      for (let i = 0; i < 8; i++) {
+        fireEvent.click(closer);
+      }
+      expect(width()).toBeCloseTo(100 * HIP_SHOP.seconds);
+      expect(closer.hasAttribute("disabled")).toBe(true);
+      expect(page.getByText("0:11.500 – 2:01.800")).toBeTruthy();
+      fireEvent.keyDown(start, { key: "ArrowRight" });
+      expect(at(start)).toBeCloseTo(first + 0.001, 6);
+      expect(editSong.mock.lastCall![1].loop![0]).toBeCloseTo(first + 0.001, 6);
+      // The wheel alone scrolls the page.
+      fireEvent.wheel(start, { deltaY: 100 });
+      expect(width()).toBeCloseTo(100 * HIP_SHOP.seconds);
+      expect(fireEvent.wheel(start, { deltaY: 5000, ctrlKey: true })).toBe(false);
+      expect(width()).toBe(100);
+    });
+
     it("stay where they are put when an older change is answered, and only the newest is saved after it", async () => {
       const { editSong, answers, start, end, at } = await open();
       const [first, last] = HIP_SHOP.loop!;

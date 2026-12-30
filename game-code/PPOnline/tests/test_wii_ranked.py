@@ -31,6 +31,7 @@ EXPORT void search() { r.search(); }
 EXPORT const char* next(unsigned now,int online) { return r.next(out,sizeof out,now,online!=0)?out:nullptr; }
 EXPORT int answered(const char* s,int n,unsigned now) { Json j; if(!parseJson(s,n,j)) return 0; r.answered(j,now); return 1; }
 EXPORT void rank(double* rating,double* change,int* rest) { *rating=r.rank.rating; *change=r.rank.change; rest[0]=r.rank.state; rest[1]=r.rank.hasChange; rest[2]=r.rank.badge; rest[3]=r.rank.sets; }
+EXPORT int heard() { return r.heard; }
 EXPORT int size() { return sizeof(Reports); }
 ''',["source/wii/ranked_play.cpp","source/wii/json.cpp"])
 for f in("hold","ended","next"): getattr(L,f).restype=c.c_char_p
@@ -85,9 +86,10 @@ def nxt(now,online=1): s=L.next(now,online); return json.loads(s) if s else None
 def ans(m,code,body,now): s=json.dumps({"type":"account-call-resp","id":m["id"],"code":code,"body":body}).encode(); assert L.answered(s,len(s),now)
 def rank():
     a,d,i=c.c_double(),c.c_double(),(c.c_int*4)(); L.rank(c.byref(a),c.byref(d),i); return round(a.value,3),round(d.value,3),*i
-L.reset(); assert nxt(0,0) is None and rank()[2]==1
-m=nxt(10); assert (m["type"],m["call"])==("account-call","rank"); assert nxt(11) is None
-ans(m,200,{"ratingOrdinal":1523.5,"ratingUpdateCount":12,"tier":{"tier":"gold","division":2}},50); assert nxt(60) is None and rank()==(1523.5,0,2,0,8,12)
+L.reset(); m=nxt(10); assert not L.heard(); ans(m,503,None,50); assert L.heard()      # accounts is away, the server knows the calls
+L.reset(); assert nxt(0,0) is None and rank()[2]==1 and not L.heard()
+m=nxt(10); assert (m["type"],m["call"])==("account-call","rank"); assert nxt(11) is None and not L.heard()
+ans(m,200,{"ratingOrdinal":1523.5,"ratingUpdateCount":12,"tier":{"tier":"gold","division":2}},50); assert L.heard(); assert nxt(60) is None and rank()==(1523.5,0,2,0,8,12)
 assert L.game(b"m-1",1,0,45.27) and L.game(b"m-1",2,-1,0) and L.leave(b"m-1",b"match_quality",0,1,b"link"); L.result(b"m-1")
 m=nxt(100); assert m["call"]=="report-game" and m["body"]=={"matchId":"m-1","gameIndex":1,"winner":"aaaa","stageId":31,"durationFrames":9000,
     "players":[{"uid":"aaaa","characterId":7,"stocksRemaining":2,"damage":45.3},{"uid":"bbbb","characterId":24,"stocksRemaining":0,"damage":0.0}]},m

@@ -171,11 +171,13 @@ pub(crate) fn string_or_empty<'de, D: serde::Deserializer<'de>>(d: D) -> Result<
 /// A `room-*` request, client → server, on an online connection.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RoomRequest {
-    /// `room-create {public?, ruleset?, remembered?}`: public unless `public: false`. `ruleset`: a
+    /// `room-create {public?, friends?, invite?, ruleset?, remembered?}`: public unless `public:
+    /// false`, then friends only or invite only as in `room-public` (2026-12-30, the launcher's
+    /// Create room menu; missing: false, a private room). `ruleset`: a
     /// published ruleset's code to play (the launcher's box); without one, `remembered: true` (the
     /// game's own Create Room) plays the account's remembered ruleset (`docs/design/room-rules.md`
     /// decision 11), else P+'s default.
-    Create { public: bool, ruleset: Option<String>, remembered: bool },
+    Create { public: bool, friends: bool, invite: bool, ruleset: Option<String>, remembered: bool },
     /// `room-create {kind: "twos"}` (2026-11-02, `docs/design/2v2.md`): a 2v2 party, the player's
     /// own: two slots, private, never listed, no host settings. Its players search the 2v2 queue
     /// together (mode 5 tickets naming its code).
@@ -298,8 +300,14 @@ impl RoomRequest {
     pub fn to_json(&self) -> serde_json::Value {
         use serde_json::json;
         let mut v = match self {
-            RoomRequest::Create { public, ruleset, remembered } => {
+            RoomRequest::Create { public, friends, invite, ruleset, remembered } => {
                 let mut v = json!({ "public": public });
+                if *friends {
+                    v["friends"] = json!(true);
+                }
+                if *invite {
+                    v["invite"] = json!(true);
+                }
                 if let Some(code) = ruleset {
                     v["ruleset"] = json!(code);
                 }
@@ -396,6 +404,16 @@ impl RoomRequest {
         let flag = |key: &str| -> Result<bool, String> {
             v.get(key).and_then(|b| b.as_bool()).ok_or_else(|| format!("{kind}: `{key}` must be true or false"))
         };
+        // `friends` and `invite` of a room that is not public (missing: false), as (friends, invite). Public wins: a
+        // public room is listed to everyone anyway. Invite only wins over friends only.
+        let unlisted = |public: bool| -> Result<(bool, bool), String> {
+            let optional = |key: &str| match v.get(key) {
+                None | Some(serde_json::Value::Null) => Ok(false),
+                Some(_) => flag(key),
+            };
+            let (friends, invite) = (optional("friends")?, optional("invite")?);
+            Ok((friends && !public && !invite, invite && !public))
+        };
         let small = |key: &str, max: u64| -> Result<Option<u8>, String> {
             match v.get(key) {
                 None | Some(serde_json::Value::Null) => Ok(None),
@@ -412,24 +430,30 @@ impl RoomRequest {
                     _ => return Err(format!("{kind}: unknown `kind`")),
                 }
             }
-            ROOM_CREATE => RoomRequest::Create {
-                public: match v.get("public") {
+            ROOM_CREATE => {
+                let public = match v.get("public") {
                     None | Some(serde_json::Value::Null) => true,
                     Some(_) => flag("public")?,
-                },
-                ruleset: match v.get("ruleset") {
-                    None | Some(serde_json::Value::Null) => None,
-                    Some(c) => Some(
-                        c.as_str()
-                            .and_then(crate::rules::parse_ruleset_code)
-                            .ok_or_else(|| format!("{kind}: `ruleset` is not a ruleset code"))?,
-                    ),
-                },
-                remembered: match v.get("remembered") {
-                    None | Some(serde_json::Value::Null) => false,
-                    Some(_) => flag("remembered")?,
-                },
-            },
+                };
+                let (friends, invite) = unlisted(public)?;
+                RoomRequest::Create {
+                    public,
+                    friends,
+                    invite,
+                    ruleset: match v.get("ruleset") {
+                        None | Some(serde_json::Value::Null) => None,
+                        Some(c) => Some(
+                            c.as_str()
+                                .and_then(crate::rules::parse_ruleset_code)
+                                .ok_or_else(|| format!("{kind}: `ruleset` is not a ruleset code"))?,
+                        ),
+                    },
+                    remembered: match v.get("remembered") {
+                        None | Some(serde_json::Value::Null) => false,
+                        Some(_) => flag("remembered")?,
+                    },
+                }
+            }
             ROOM_JOIN => RoomRequest::Join {
                 code: v
                     .get("code")
@@ -458,18 +482,8 @@ impl RoomRequest {
             },
             ROOM_PUBLIC => {
                 let public = flag("public")?;
-                let friends = match v.get("friends") {
-                    None | Some(serde_json::Value::Null) => false,
-                    Some(_) => flag("friends")?,
-                };
-                let invite = match v.get("invite") {
-                    None | Some(serde_json::Value::Null) => false,
-                    Some(_) => flag("invite")?,
-                };
-                // Public wins: a public room is listed to everyone anyway. Invite only wins over
-                // friends only.
-                let invite = invite && !public;
-                RoomRequest::Public { public, friends: friends && !public && !invite, invite }
+                let (friends, invite) = unlisted(public)?;
+                RoomRequest::Public { public, friends, invite }
             }
             ROOM_READY => RoomRequest::Ready {
                 ready: flag("ready")?,
@@ -1514,9 +1528,23 @@ mod tests {
     #[test]
     fn requests_parse_and_round_trip() {
         let cases = [
-            RoomRequest::Create { public: true, ruleset: None, remembered: false },
-            RoomRequest::Create { public: false, ruleset: Some("BCDFGH".into()), remembered: false },
-            RoomRequest::Create { public: true, ruleset: None, remembered: true },
+            RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false },
+            RoomRequest::Create {
+                public: false,
+                friends: false,
+                invite: false,
+                ruleset: Some("BCDFGH".into()),
+                remembered: false,
+            },
+            RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: true },
+            RoomRequest::Create { public: false, friends: true, invite: false, ruleset: None, remembered: false },
+            RoomRequest::Create {
+                public: false,
+                friends: false,
+                invite: true,
+                ruleset: Some("BCDFGH".into()),
+                remembered: false,
+            },
             RoomRequest::Ruleset { code: Some("BCDFGH".into()) },
             RoomRequest::Ruleset { code: None },
             RoomRequest::Set { resume: true },
@@ -1584,8 +1612,19 @@ mod tests {
         }
         assert_eq!(
             RoomRequest::parse(ROOM_CREATE, &json!({})).unwrap(),
-            RoomRequest::Create { public: true, ruleset: None, remembered: false }
+            RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false }
         );
+        // Public wins over both, invite only over friends only, as in `room-public`.
+        for (sent, friends, invite) in [
+            (json!({"public": true, "friends": true, "invite": true}), false, false),
+            (json!({"friends": true}), false, false),
+            (json!({"public": false, "friends": true, "invite": true}), false, true),
+        ] {
+            let RoomRequest::Create { friends: f, invite: i, .. } = RoomRequest::parse(ROOM_CREATE, &sent).unwrap() else {
+                panic!()
+            };
+            assert_eq!((f, i), (friends, invite), "{sent}");
+        }
         // A game from before 2026-10-21: the rainbow team battle.
         assert_eq!(
             RoomRequest::parse(ROOM_TEAMS, &json!({"on": true})).unwrap(),
@@ -1596,6 +1635,8 @@ mod tests {
     #[test]
     fn bad_requests_are_errors() {
         let bad = [
+            (ROOM_CREATE, json!({"public": false, "friends": "yes"})),
+            (ROOM_CREATE, json!({"public": false, "invite": 1})),
             (ROOM_SLOT, json!({"slot": 0, "open": true})),
             (ROOM_SLOT, json!({"slot": 5, "open": true})),
             (ROOM_SLOT, json!({"slot": 2})),

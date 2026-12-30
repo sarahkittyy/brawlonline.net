@@ -30,6 +30,8 @@ A stage file is an ARC with two entries that count: the stage's own ARC (packed)
 Model 101 is where the Pokémon Trainer stands (`PokeTrainer00`), and everything in it is drawn. Many of Project+'s own
 stages have more of their looks there, and some skins have all of theirs there. On a few stages it holds more positions
 (its model is a `stagePosition...`), and stays the game's.
+Pokémon Stadium 2 has those of its changes in 101 to 104, and its trainer is model 110 (`Place::trainer`). On other stages
+110 is positions, or something the code never shows, so a skin's trainer there stays out.
 
 ### 1.1 Another build's stages, and proven code (`layouts.rs`, `proven.txt`)
 
@@ -92,6 +94,7 @@ another name today, and a Smashville skin fits every Smashville.
 | An empty model for a stock one, on a stage whose code never looks | The skin's stays (below) |
 | Fewer scenes (lights, fog) than the stage's code asks for by number | The stock scenes stay (below) |
 | Its own model where the stock stage's screen writes its text | It moves to one that is free, and the stock one stays, unseen |
+| More than there is room for | Its largest textures are halved until it fits (below) |
 | The stage's ARC isn't packed (the game has little room to load the file before it unpacks it) | It is packed |
 
 **Platforms on another model.** Older versions of a layout had the platform on the stage's main model, with one animation.
@@ -157,6 +160,15 @@ takes to go round: 5,000 frames on Yoshi's Island.
 (`Place::unused`). It went to Poké Floats' or Bell Tower's R layout before, which are without it. The stock models stay, as
 the code finds the ground by them.
 
+Nor does it ever show the signs of those changes (models 20 to 24). A skin's own models went there as if they were free, and Poké
+Amie Stadium had no sky (bug report #1161). Now they are the last that are taken (`Place::hides`), and a
+layout where all of the skin is seen comes before one where some isn't. Donut Plains has no other stage, and lacks a part of
+its background there.
+
+The skins with their sky in model 101 (Floats Stadium, Poké Amie, Club DTP, Black Mesa, Dr. Wily) still had none on Stadium 2
+itself (bug report #1168): 101 is positions there, and only the signs were left. Its trainer's place, 110, is drawn like
+101 is elsewhere, and is where the sky goes now.
+
 **Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
 skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
 marked as having points of its own (the object's flag 2) still goes along when an animation moves its bone, as Subspace's
@@ -183,6 +195,13 @@ have to stay by name. Smashville's code looks for the villagers' eyes and mouths
 numbers without them. That showed at 2:00 and not by day. The textures that a platform's animations swap in are read from them
 (`swapped_in`), so of Yoshi's Island's 5 MB only the clouds'
 1 MB come along. The 2 MB that Pokémon Stadium 2 wants for itself are real: a skin of 5.7 MB never got into the match there.
+
+**Smaller textures** (bug report #1161). That leaves 4.6 MB on Pokémon Stadium 2, and many skins made for it have 5 or 6: Evo Stadium,
+Pokemon Stadium 3 and KOF Stadium lie on its ground to the unit, and were refused as fitting nothing. Where the room is all that
+a skin lacks, its largest texture is halved, then the largest again, until it fits (`smaller` in `fit.rs`; the pixels are
+only made when the file is). A texture is halved twice at most and gets no side under 32, a palette's stays as it is, and so does
+one that the stock stage has by the same name, as the stage's code may draw on it (the big screen). When that isn't enough the skin
+is too large.
 
 **The misnamed lists.** A model names the lists of commands it is drawn by: `NodeTree`, `NodeMix`, `DrawOpa`, `DrawXlu`.
 Some tool wrote `DrawOpa` on the `NodeMix` too, and the game hangs while it loads the stage (Metal Cavern, GameBanana

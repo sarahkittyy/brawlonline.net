@@ -19,7 +19,7 @@ use ppo_dolphin_base::quit_if_idle::{close_if_idle, QuitIfIdleOptions, QUIT_IF_I
 use ppo_dolphin_base::repeat_play::{repeats_start, NetplayStart};
 use ppo_dolphin_base::room_handoff::{
     is_connect_code, is_hand_off_code, is_room_code, is_ruleset_code, read_game_status, request_path, status_path,
-    write_room_request,
+    write_room_request, RoomVisibility,
 };
 use ppo_dolphin_base::spawn_refused::{spawn_refused_error, SpawnFailure};
 use serde_json::{json, Value};
@@ -71,8 +71,10 @@ async fn golden_room_requests() {
     for case in cases {
         let _ = std::fs::remove_file(request_path(&dir));
         let code = case["code"].as_str().unwrap();
+        // (Recorded when a create was public or private.)
+        let visibility = case["isPrivate"].as_bool().map(|p| if p { RoomVisibility::Private } else { RoomVisibility::Public });
         let result =
-            write_room_request(&dir, code, case["at"].as_i64().unwrap(), case["ruleset"].as_str(), case["isPrivate"].as_bool()).await;
+            write_room_request(&dir, code, case["at"].as_i64().unwrap(), case["ruleset"].as_str(), visibility).await;
         match result {
             Ok(req) => {
                 assert_eq!(without_id(&read(&request_path(&dir)), &req.id), case["text"].as_str().unwrap_or("(an error)"), "{case}");

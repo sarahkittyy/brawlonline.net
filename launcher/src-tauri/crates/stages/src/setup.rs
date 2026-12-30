@@ -1,6 +1,7 @@
 //! The Stages tab's endpoints, and the files a game's start puts on its card ([`Stages::card_files`]).
 
 use crate::check::{self, dressed, instead, stages_in};
+use crate::fit::Finding;
 use crate::layouts::{self, Layout, Stock};
 use crate::library::{stages_dir, Added, For, From, Library, StageSkin};
 use ppo_core::Scope;
@@ -121,7 +122,8 @@ impl Stages {
         let had: Vec<String> = lib.all().iter().map(|s| s.sha256.clone()).collect();
         let Added { added, refused } = lib.add(&stock, files, from, &|_, _| {})?;
         if added.is_empty() && !refused.is_empty() {
-            return Err("This stage doesn't fit any stage of the game.".into());
+            let large = refused.iter().all(|s| s.checks.findings.contains(&Finding::TooLarge));
+            return Err(if large { "This stage is too large for the game." } else { "This stage doesn't fit any stage of the game." }.into());
         }
         let new: Vec<StageSkin> = added.iter().filter(|s| !had.contains(&s.sha256)).cloned().collect();
         Stages::turn_on(&mut lib, &stock, &new)?;

@@ -72,6 +72,10 @@ pub struct RoomRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub friends: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invite: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queue: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paired: Option<bool>,
@@ -226,6 +230,37 @@ pub fn is_hand_off_code(code: &str) -> bool {
     is_room_code(code) || is_connect_code(code) || code == CREATE_ROOM || is_queue_target(code)
 }
 
+/// Who can join a created room (docs/design/rooms.md §1.5, §1.6), as the page names them (hand_off_target.ts).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoomVisibility {
+    Public,
+    Friends,
+    Invite,
+    Private,
+}
+
+impl RoomVisibility {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "public" => Some(Self::Public),
+            "friends" => Some(Self::Friends),
+            "invite" => Some(Self::Invite),
+            "private" => Some(Self::Private),
+            _ => None,
+        }
+    }
+
+    /// For the log.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Public => "public",
+            Self::Friends => "friends only",
+            Self::Invite => "invite only",
+            Self::Private => "private",
+        }
+    }
+}
+
 /// Writes `join-room.json` atomically (a reader never sees half a file): a room request for a room
 /// code, a Direct request for a connect code, a create request (with the ruleset code, if any) for
 /// `CREATE_ROOM`, a queue request for `QUEUE_UNRANKED` / `QUEUE_RANKED`.
@@ -236,7 +271,7 @@ pub async fn write_room_request(
     code: &str,
     now: i64,
     ruleset: Option<&str>,
-    is_private: Option<bool>,
+    visibility: Option<RoomVisibility>,
 ) -> DolphinResult<RoomRequest> {
     if !is_hand_off_code(code) {
         return Err(DolphinError::new(format!("Not a room or connect code: {code}")));
@@ -246,8 +281,8 @@ pub async fn write_room_request(
             return Err(DolphinError::new(format!("Not a ruleset code for a create request: {ruleset}")));
         }
     }
-    let is_private = is_private == Some(true);
-    if is_private && code != CREATE_ROOM {
+    let visibility = visibility.unwrap_or(RoomVisibility::Public);
+    if visibility != RoomVisibility::Public && code != CREATE_ROOM {
         return Err(DolphinError::new(format!("Only a create request can be private: {code}")));
     }
     let id = uuid::Uuid::new_v4().to_string();
@@ -260,6 +295,8 @@ pub async fn write_room_request(
         connect_code: None,
         ruleset: None,
         public: None,
+        friends: None,
+        invite: None,
         queue: None,
         paired: None,
         created_at,
@@ -267,7 +304,10 @@ pub async fn write_room_request(
     if code == CREATE_ROOM {
         req.kind = Some("create".into());
         req.ruleset = ruleset.map(str::to_string);
-        req.public = is_private.then_some(false);
+        // A game from before friends only and invite only reads `public` alone: a private room, never a listed one.
+        req.public = (visibility != RoomVisibility::Public).then_some(false);
+        req.friends = (visibility == RoomVisibility::Friends).then_some(true);
+        req.invite = (visibility == RoomVisibility::Invite).then_some(true);
     } else if is_queue_target(code) {
         let target = queue_of(code);
         req.kind = Some("queue".into());
@@ -389,8 +429,8 @@ pub(crate) fn default_now() -> NowFn {
 pub struct HandOffOptions {
     /// A create request's ruleset code (absent: P+ default).
     pub ruleset: Option<String>,
-    /// A create request makes a private room.
-    pub is_private: Option<bool>,
+    /// Who can join a create request's room (absent: public).
+    pub visibility: Option<RoomVisibility>,
     pub ack_timeout_ms: Option<i64>,
     /// How long to keep watching after `accepted` (default: a create's FAILED_WATCH_MS, else 0).
     pub watch_after_accept_ms: Option<i64>,
@@ -419,7 +459,7 @@ pub async fn hand_off_room(online_dir: &str, code: &str, opts: HandOffOptions) -
             return Ok(RoomHandOffResult::Busy);
         }
     }
-    let req = write_room_request(online_dir, code, now(), opts.ruleset.as_deref(), opts.is_private).await?;
+    let req = write_room_request(online_dir, code, now(), opts.ruleset.as_deref(), opts.visibility).await?;
     let deadline = now() + opts.ack_timeout_ms.unwrap_or(ACK_TIMEOUT_MS);
     while now() < deadline {
         sleep(opts.poll_ms.unwrap_or(ACK_POLL_MS)).await;

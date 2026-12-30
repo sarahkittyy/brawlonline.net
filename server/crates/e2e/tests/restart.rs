@@ -112,7 +112,7 @@ async fn a_room_is_there_after_mm_restarts() {
         let (alice, bob, addr) = (alice.clone(), bob.clone(), stack.mm_addr);
         move || {
             let (mut a, mut b) = (online(addr, &alice), online(addr, &bob));
-            a.send(&RoomRequest::Create { public: true, ruleset: None, remembered: false });
+            a.send(&RoomRequest::Create { public: true, friends: false, invite: false, ruleset: None, remembered: false });
             let code = a.wait_for(WAIT, |m| m["type"] == "room-state").unwrap()["code"].as_str().unwrap().to_string();
             b.send(&RoomRequest::Join { code: code.clone() });
             b.wait_for(WAIT, |m| m["type"] == "room-state").unwrap();

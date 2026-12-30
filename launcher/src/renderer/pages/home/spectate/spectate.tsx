@@ -1,4 +1,4 @@
-import type { LiveGameEntry } from "@spectate/types";
+import type { LiveGameEntry, LiveMode } from "@spectate/types";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { TwitchConnectButton } from "@/components/twitch/twitch";
@@ -18,7 +18,7 @@ import { useServices } from "@/services";
 import { SpectateMessages as Messages } from "./spectate.messages";
 import styles from "./spectate.module.css";
 import type { LiveSort, SpectateListState } from "./spectate_view";
-import { pickedGamesOf, SpectateView } from "./spectate_view";
+import { pickedGamesOf, pickedModesOf, SpectateView } from "./spectate_view";
 
 /** How long a list stays shown while polls fail (as Public Rooms). */
 const STALE_AFTER_MS = 15_000;
@@ -30,6 +30,8 @@ const SORT_STORAGE_KEY = "SPECTATE_SORT";
 const TWITCH_COLLAPSED_STORAGE_KEY = "SPECTATE_TWITCH_COLLAPSED";
 /** The games filter's picked games, remembered on this computer as Play's game chips are (none: every game). */
 const PICKED_GAMES_STORAGE_KEY = "SPECTATE_PICKED_GAMES";
+/** The mode filter's picked modes, remembered the same way (none: every mode). */
+const PICKED_MODES_STORAGE_KEY = "SPECTATE_PICKED_MODES";
 
 /** Home > Spectate (docs/design/spectating.md §6.1): the live games, polled every 3 s while the tab is open. */
 export const Spectate = React.memo(function Spectate() {
@@ -44,8 +46,10 @@ export const Spectate = React.memo(function Spectate() {
   const [sort, setSort] = useLocalStorage<LiveSort>(SORT_STORAGE_KEY, "newest");
   const [twitchCollapsed, setTwitchCollapsed] = useLocalStorage(TWITCH_COLLAPSED_STORAGE_KEY, false);
   const [storedPickedGames, setStoredPickedGames] = useLocalStorage<string[]>(PICKED_GAMES_STORAGE_KEY, []);
-  // Read once, as the page opens: the filter keeps its own state after that and tells us each change.
+  const [storedPickedModes, setStoredPickedModes] = useLocalStorage<LiveMode[]>(PICKED_MODES_STORAGE_KEY, []);
+  // Read once, as the page opens: the filters keep their own state after that and tell us each change.
   const [initialPickedGames] = useState(() => pickedGamesOf(storedPickedGames));
+  const [initialPickedModes] = useState(() => pickedModesOf(storedPickedModes));
   const [startingId, setStartingId] = useState<string | undefined>();
   const freshIds = useFreshIds(query.data?.games);
   const streams = useTwitchStreams();
@@ -65,13 +69,15 @@ export const Spectate = React.memo(function Spectate() {
   useEffect(() => {
     void window.launcher.spectate.setAutoPlay(autoPlay);
   }, [autoPlay]);
-  // And the games the games filter picked, the only ones Auto play picks from; kept for the next time the tab opens.
-  const onPickedGamesChange = useCallback(
-    (games: readonly string[]) => {
-      void window.launcher.spectate.setAutoPlayGames(games);
+  // And the games and modes the filters picked, the only ones Auto play picks from; kept for the next time the tab
+  // opens.
+  const onPickedChange = useCallback(
+    (games: readonly string[], modes: readonly LiveMode[]) => {
+      void window.launcher.spectate.setAutoPlayGames(games, modes);
       setStoredPickedGames([...games]);
+      setStoredPickedModes([...modes]);
     },
-    [setStoredPickedGames],
+    [setStoredPickedGames, setStoredPickedModes],
   );
 
   const watch = async (game: LiveGameEntry) => {
@@ -125,7 +131,8 @@ export const Spectate = React.memo(function Spectate() {
           autoPlay={autoPlay}
           onAutoPlayChange={setAutoPlay}
           initialPickedGames={initialPickedGames}
-          onPickedGamesChange={onPickedGamesChange}
+          initialPickedModes={initialPickedModes}
+          onPickedChange={onPickedChange}
           onWatch={onWatch}
           onRetry={() => void query.refetch()}
           onLogIn={openLogin}

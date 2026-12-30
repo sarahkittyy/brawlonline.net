@@ -321,6 +321,12 @@ impl GameMusic {
 
     /// The list's songs with their keys as the game is to read it; None: as the card has it.
     fn entries(&self, card: &CardMusic, songs: &Library, list: &str) -> Option<Vec<(String, Entry)>> {
+        self.entries_for(card, songs, list, false)
+    }
+
+    /// [`GameMusic::entries`]; `replays`: with the songs that are off after them, at odds 0. A replay asks for the song its
+    /// game had (bug report #1127), which may be off since.
+    fn entries_for(&self, card: &CardMusic, songs: &Library, list: &str, replays: bool) -> Option<Vec<(String, Entry)>> {
         if !self.lists.contains_key(list) && !self.replaced_in(card, list) {
             return None;
         }
@@ -335,13 +341,14 @@ impl GameMusic {
             used.insert(id);
             id
         };
-        let mut out = Vec::new();
+        let (mut out, mut off) = (Vec::new(), Vec::new());
         for r in rows {
             let odds = match &one {
                 Some(k) => if *k == r.key { ODDS } else { 0 },
                 None => if r.plays() { r.odds.max(1) } else { 0 },
             };
-            if odds == 0 && (!keep || r.added) {
+            let left_out = odds == 0 && (!keep || r.added);
+            if left_out && !replays {
                 continue;
             }
             let own = of_key.get(&r.key).copied();
@@ -368,10 +375,14 @@ impl GameMusic {
                 e.hidden = 0;
             }
             e.odds = odds;
-            out.push((r.key, e));
+            if left_out { &mut off } else { &mut out }.push((r.key, e));
         }
         // Nothing left (every song of it the player's, and off): the build's own list.
-        Some(if out.iter().any(|(_, e)| e.odds != 0) { out } else { with_keys(shipped) })
+        if !out.iter().any(|(_, e)| e.odds != 0) {
+            return Some(with_keys(shipped));
+        }
+        out.append(&mut off);
+        Some(out)
     }
 
     /// The songs of the stage Training Room and those that play in the online waiting room, which the game reads from
@@ -387,8 +398,8 @@ impl GameMusic {
         Some((stage, room))
     }
 
-    /// The files that put these changes on the build's card.
-    pub fn card_files(&self, card: &CardMusic, songs: &Library) -> (Vec<CardFile>, Vec<VirtualFile>) {
+    /// The files that put these changes on the build's card; `replays`: with the songs that are off ([`GameMusic::entries_for`]).
+    pub fn card_files(&self, card: &CardMusic, songs: &Library, replays: bool) -> (Vec<CardFile>, Vec<VirtualFile>) {
         let (mut files, mut wanted) = (Vec::new(), BTreeSet::new());
         for list in card.lists.keys().filter(|l| *l != ROOM) {
             // (One is refused when it is made too long; an older launcher let them be longer.)
@@ -400,7 +411,7 @@ impl GameMusic {
                 let data = tlst::write_with_room(&entries, &odds);
                 (entries, data)
             } else {
-                let Some(entries) = self.entries(card, songs, list) else { continue };
+                let Some(entries) = self.entries_for(card, songs, list, replays) else { continue };
                 let fit = &entries[..fitting(card, list, &entries)];
                 let mut entries: Vec<Entry> = match fit.iter().any(|(_, e)| e.odds != 0) {
                     true => fit.iter().map(|(_, e)| e.clone()).collect(),
@@ -797,7 +808,11 @@ mod tests {
         }
         /// (title, odds) of what the game reads of `list`; none: the card's own.
         fn written(&self, list: &str) -> Option<Vec<(String, u8)>> {
-            let (files, _) = self.music.card_files(&self.card, &self.songs);
+            self.written_for(list, false)
+        }
+
+        fn written_for(&self, list: &str, replays: bool) -> Option<Vec<(String, u8)>> {
+            let (files, _) = self.music.card_files(&self.card, &self.songs, replays);
             let of = |f: &str| files.iter().find(|x| x.path == format!("/Project+/pf/sound/{f}/{list}.tlst")).map(|x| x.data.clone());
             assert_eq!(of("tracklist"), of("netplaylist"));
             let entries = tlst::parse(&of("tracklist")?).unwrap();
@@ -834,6 +849,9 @@ mod tests {
         // One track keeps the rest for later.
         r.op(Op::One { lists: vec![bf()], key: Some("f:DK/Fear Factory".into()) });
         assert_eq!(r.written("Battlefield"), s(&[("DK/Fear Factory", 40)]));
+        // A replay's card has them too: its game may have had one of them.
+        let all = r.written_for("Battlefield", true).unwrap();
+        assert!(all.len() == 3 && all[0] == ("DK/Fear Factory".into(), 40) && all[1..].iter().all(|e| e.1 == 0), "{all:?}");
         r.op(Op::One { lists: vec![bf()], key: None });
         r.op(Op::Balance { lists: vec![bf()] });
         assert_eq!(r.written("Battlefield"), s(&[("Menu 1", 40), ("DK/Fear Factory", 40)]));
@@ -846,7 +864,7 @@ mod tests {
 
     /// What the game and our plugin read of Training Room's file: (title, odds in a match, odds in the waiting room).
     fn room(r: &Rig) -> Vec<(String, u8, u8)> {
-        let (files, _) = r.music.card_files(&r.card, &r.songs);
+        let (files, _) = r.music.card_files(&r.card, &r.songs, false);
         assert!(files.iter().all(|f| !f.path.contains(ROOM)));
         let data = &files.iter().find(|f| f.path.ends_with("/tracklist/Training_Room.tlst")).unwrap().data;
         assert!(data.len() <= tlst::MAX_BYTES && usize::from(u16::from_be_bytes([data[8], data[9]])) == data.len());
@@ -871,7 +889,7 @@ mod tests {
         r.op(Op::Add { lists: l(&[ROOM]), key: custom_key(&a) });
         r.op(odds(ROOM.into(), &custom_key(&a), 90));
         assert_eq!(room(&r), t(&[("Launcher", 40, 0), ("Online Training Room", 40, 40), ("Coin Launcher", 40, 40), ("Mine", 0, 90)]));
-        assert_eq!(r.music.card_files(&r.card, &r.songs).1.len(), 1);
+        assert_eq!(r.music.card_files(&r.card, &r.songs, false).1.len(), 1);
         // The stage's own changes leave the room as it is; a song of both is there once.
         r.op(Op::Add { lists: l(&[ROOM_STAGE]), key: custom_key(&b) });
         r.op(Op::Add { lists: l(&[ROOM_STAGE]), key: custom_key(&a) });
@@ -914,7 +932,7 @@ mod tests {
         r.op(Op::One { lists: l(&["Battlefield", "Battlefield_Melee"]), key: Some(custom_key(&a)) });
         assert_eq!(r.written("Battlefield"), s(&[("Mine", 40)]));
         assert_eq!(r.written("Battlefield_Melee"), s(&[("Mine", 40)]));
-        let (_, hosted) = r.music.card_files(&r.card, &r.songs);
+        let (_, hosted) = r.music.card_files(&r.card, &r.songs, false);
         assert_eq!(hosted.iter().map(|h| h.path.clone()).collect::<Vec<_>>(), [format!("/Project+/pf/sound/strm/bo/{}.brstm", &a[..6])]);
         assert_eq!(u64::from(hosted[0].size), std::fs::metadata(&hosted[0].host).unwrap().len());
         r.op(Op::Reset { lists: l(&["Battlefield", "Battlefield_Melee"]) });
@@ -1100,7 +1118,7 @@ mod tests {
         let songs: Vec<String> = (0..140).map(|i| add_song(&mut r.songs, &format!("{i} {}", "x".repeat(30)), 0.11 + f64::from(i) * 0.001).id).collect();
         let added = songs.iter().map(|id| custom_key(id)).collect();
         r.music.lists.insert("Menu".into(), ListChange { added, ..Default::default() });
-        let (files, hosted) = r.music.card_files(&r.card, &r.songs);
+        let (files, hosted) = r.music.card_files(&r.card, &r.songs, false);
         let menu = files.iter().find(|f| f.path.ends_with("tracklist/Menu.tlst")).unwrap();
         assert!(menu.data.len() <= tlst::MAX_BYTES && menu.data.len() > tlst::MAX_BYTES - 100);
         // The page shows the last ones as not playing, and only the songs that play are on the card.
@@ -1158,7 +1176,7 @@ mod tests {
         assert_eq!(written.len(), 70);
         assert!(written.iter().enumerate().all(|(i, (title, odds))| *odds == ODDS && title.len() >= 18 && name(i).starts_with(title)), "{written:?}");
         assert_eq!(room(&r).iter().filter(|s| s.1 == ODDS && s.2 == ODDS).count(), 70);
-        let (files, hosted) = r.music.card_files(&r.card, &r.songs);
+        let (files, hosted) = r.music.card_files(&r.card, &r.songs, false);
         assert!(hosted.len() == 70 && files.iter().all(|f| f.data.len() <= tlst::MAX_BYTES));
         // The game finds each song's file.
         let list = files.iter().find(|f| f.path.ends_with("tracklist/Battlefield.tlst")).unwrap();

@@ -52,8 +52,8 @@ export const PlayPage = React.memo(function PlayPage() {
   const navigate = useNavigate();
   const known = home.chips.length > 0;
   /** Create room or Launch of a machine game: on the Games page, with its download. */
-  const playLobbyGame = (g: HomeGame, play: "create" | "offline") => {
-    const state: OtherGamesLocationState = { game: g.item.key, play };
+  const playLobbyGame = (g: HomeGame, play: "create" | "offline", isPublic = true) => {
+    const state: OtherGamesLocationState = { game: g.item.key, play, ...(isPublic ? {} : { isPrivate: true }) };
     navigate(OTHER_GAMES_PATH, { state });
   };
   // Only machine games ticked: rooms only (Sarah's board, 2026-12-07), a panel with Create room for each instead of
@@ -108,7 +108,10 @@ export const PlayPage = React.memo(function PlayPage() {
         )}
       </section>
       <HowToPlayDialog />
-      <PublicRooms home={known ? home : undefined} onCreateLobby={(g) => playLobbyGame(g, "create")} />
+      <PublicRooms
+        home={known ? home : undefined}
+        onCreateLobby={(g, isPublic) => playLobbyGame(g, "create", isPublic)}
+      />
     </div>
   );
 });

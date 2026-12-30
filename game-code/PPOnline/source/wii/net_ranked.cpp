@@ -98,8 +98,11 @@ void NetGame::rankedTick(unsigned ms) {
         return;
     }
     // (Matchmaking.cpp: a search started again at once waits for mm's interval instead of failing.)
+    // A server that doesn't know the reports leaves them unanswered: no set is searched for that nobody could be told of.
     if(ranked.wanted && !begun && !failed) {
-        if(menu.net && menu.account && menu.ticket==Off && !menu.needsClose && !menu.opening && (!ranked.ticketAt || ms-ranked.ticketAt>=2100)) {
+        if(!reports.heard && rooms.online()) {
+            if(ms-ranked.wantedAt>8000) fail("Ranked is not on the Wii yet.");
+        } else if(menu.net && menu.account && menu.ticket==Off && !menu.needsClose && !menu.opening && (!ranked.ticketAt || ms-ranked.ticketAt>=2100)) {
             begun=true; ranked.wanted=false; ranked.ticketAt=ms|1;
             menu.requestedMode=Ranked;
             const SearchAgain* again=ranked.again.requeue?&ranked.again:nullptr;
@@ -200,6 +203,7 @@ bool NetGame::rankedCommand(const PPOM::Request& q,PPOM::Response& r,unsigned ms
         kind=NetRanked;
         ranked.endKind=0; ranked.over=ranked.inSet=false;
         ranked.wanted=true; ranked.wantedAt=ms;
+        reports.wanted=true;
         ticket.id[0]=0;
         start=RoomStart64{};
         if(!ranked.againAt || ms-ranked.againAt>=Ranked64::RequeueMs) ranked.again=SearchAgain{};

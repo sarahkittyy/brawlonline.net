@@ -8,6 +8,7 @@ import type { GameItem } from "@/pages/home/mods/game_items";
 import { buildGameItems, catalogKey } from "@/pages/home/mods/game_items";
 import { useServices } from "@/services";
 
+import { onlineGameOf } from "./home_game";
 import { useGameChips } from "./use_game_chips";
 
 export type Library = {
@@ -111,6 +112,15 @@ export function chipItems(items: readonly GameItem[], home: CatalogHome = HOME_D
   const pplus = items.find((i) => i.pplus) ?? PPLUS_CHIP;
   const at = Math.max(0, ids.filter((id) => id === "pplus" || byKey.has(catalogKey(id))).indexOf("pplus"));
   return [...mods.slice(0, at), pplus, ...mods.slice(at)];
+}
+
+/**
+ * Whether the main page has rooms of P+'s kind for this game: the plugin game of one of its chips (the player's own
+ * REX too). Not a machine game with a chip: its rooms there are the Games page's.
+ */
+export function onMainPage(item: GameItem, items: readonly GameItem[], home: CatalogHome = HOME_DEFAULT): boolean {
+  const online = onlineGameOf(item);
+  return !!online && chipItems(items, home).some((chip) => onlineGameOf(chip)?.id === online.id);
 }
 
 /** Whether a chip is on the line by default (featured; Project+ unless `home` puts it in more). */

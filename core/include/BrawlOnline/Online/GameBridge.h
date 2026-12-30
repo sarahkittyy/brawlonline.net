@@ -91,6 +91,8 @@ constexpr u32 SESSION_MAX_SIZE = 0x640;
 // plugin's PPOM version's).
 u32 SessionAddress();
 u32 SessionSize();
+// Where the plugin says which song it drew last (ppom.h songPicked, a u32), 0 without one.
+u32 SongPickedAddress();
 
 // From the frame-end HLE hook (CPU thread), every game frame.
 void OnFrameEnd(const Core::CPUThreadGuard& guard);

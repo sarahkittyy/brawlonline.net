@@ -14,6 +14,9 @@ default; EmissaryRecomp with PPHARNESS_RECOMP (PPHARNESS_RECOMP_NAMES=game-a for
 
 A plays an offline match, quits it from the pause screen and goes online; then a Direct game in which
 A's Zelda does down-B. With the plugin before the fix A never logs "#fighter change end".
+
+The match's load froze the same way when the opponent picked Sheik (bug report #1150, a Ranked set's
+second game, Zelda in FitZelda25.pac against FitSheik00.pac): the second test here.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from ppharness.instance import DolphinInstance
 from ppharness.recomp import game_output
 
 from test_online_game import _connected_direct, _wait, backend  # noqa: F401 (fixture)
+from test_special_modes import costume_files, costume_on_css
 import online_set  # noqa: E402
 
 pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu, pytest.mark.slow]
@@ -104,5 +108,33 @@ def test_zelda_changes_after_an_offline_match(backend: OnlineBackend, dolphin: C
         assert st["phase"] == "running" and not st.get("desyncs_detected"), (g.name, st)
         assert "PC = 0x80004354" not in _log(g), g.name
         assert room[g.name] > BIGGEST_COSTUME, (g.name, room)
+    for g in (a, b):
+        g.c.mm_cancel()
+
+
+FIT_ZELDA = 25   # FitZelda25.pac, read one frame before the opponent's FitSheik00.pac (#1150's log)
+
+
+def _zelda_25(g: Any) -> None:
+    css = B.CSS_ID["zelda"]
+    costume_on_css(g, css, costume_files(g, css).index(FIT_ZELDA))
+    B.step(g.c, 10)
+
+
+def test_opponents_sheik_loads_after_an_offline_match(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                                      gpu_backend: str) -> None:
+    """Bug report #1150: A, online after an offline match, plays Zelda against a Sheik."""
+    a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "sheik-after-offline", ("ofzb", "ofsh"),
+                                   stocks=4, before_online=(offline_match, None),
+                                   on_css=(_zelda_25, _pick("sheik")))
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 120,
+                    "game 1 to run on both")
+    time.sleep(3)
+    for g in (a, b):
+        st = online_set.gstatus(g.c)
+        assert st["phase"] == "running" and not st.get("desyncs_detected"), (g.name, st)
+        log = _log(g)
+        assert "FitZelda25.pac" in log and "FitSheik00.pac" in log, g.name
+        assert largest_free(g.c) > BIGGEST_COSTUME, g.name
     for g in (a, b):
         g.c.mm_cancel()

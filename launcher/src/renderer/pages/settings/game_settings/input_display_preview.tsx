@@ -4,13 +4,18 @@ import {
   INPUT_DISPLAY_LAYOUTS,
   INPUT_DISPLAY_MAX_WIDTH,
   INPUT_DISPLAY_MIN_WIDTH,
+  inputDisplayCentre,
   normalizeInputDisplay,
+  snapInputDisplay,
 } from "@common/input_display";
 import { css } from "@emotion/react";
 import React from "react";
 
 // The game's picture: 16:9 (the launcher plays P+ in widescreen).
 const PICTURE_ASPECT = 16 / 9;
+
+/** How near the picture's middle a moved box is pulled into it, in pixels of the preview. */
+const SNAP_PX = 8;
 
 const OUTLINE = "rgba(255, 255, 255, 0.78)";
 const BODY = "rgba(255, 255, 255, 0.27)";
@@ -162,7 +167,9 @@ type Drag = {
 
 /**
  * The game's picture with the input display's box on it, for `controller`: drag the box to move it,
- * its corner to resize it (its shape stays). `onChange` once it is let go.
+ * its corner to resize it (its shape stays). A box moved near the picture's middle, left to right or
+ * up and down, snaps to it, with a line through the picture while it is there; not with Alt held.
+ * `onChange` once it is let go.
  */
 export const InputDisplayPreview = ({
   value,
@@ -177,6 +184,7 @@ export const InputDisplayPreview = ({
 }) => {
   const picture = React.useRef<HTMLDivElement>(null);
   const [shown, setShown] = React.useState(value);
+  const [moving, setMoving] = React.useState(false);
   const drag = React.useRef<Drag | null>(null);
   React.useEffect(() => {
     if (!drag.current) {
@@ -192,6 +200,7 @@ export const InputDisplayPreview = ({
     ev.stopPropagation();
     (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
     drag.current = { mode, pointerId: ev.pointerId, startX: ev.clientX, startY: ev.clientY, from: shown };
+    setMoving(mode === "move");
   };
 
   const move = (ev: React.PointerEvent) => {
@@ -204,7 +213,9 @@ export const InputDisplayPreview = ({
     const dx = ((ev.clientX - d.startX) / rect.width) * 1000;
     const dy = ((ev.clientY - d.startY) / rect.height) * 1000;
     if (d.mode === "move") {
-      setShown(normalizeInputDisplay({ ...d.from, x: d.from.x + dx, y: d.from.y + dy }, PICTURE_ASPECT));
+      const moved = normalizeInputDisplay({ ...d.from, x: d.from.x + dx, y: d.from.y + dy }, PICTURE_ASPECT);
+      const within = { x: (SNAP_PX / rect.width) * 1000, y: (SNAP_PX / rect.height) * 1000 };
+      setShown(ev.altKey ? moved : snapInputDisplay(moved, within, PICTURE_ASPECT));
     } else {
       // The corner follows the pointer along the box's diagonal (its shape kept).
       const byX = d.from.width + dx;
@@ -225,12 +236,14 @@ export const InputDisplayPreview = ({
       return;
     }
     drag.current = null;
+    setMoving(false);
     if (shown.x !== d.from.x || shown.y !== d.from.y || shown.width !== d.from.width) {
       onChange(shown);
     }
   };
 
   const heightPerMille = shown.width * INPUT_DISPLAY_ASPECT * PICTURE_ASPECT;
+  const centre = inputDisplayCentre(shown.width, PICTURE_ASPECT);
   return (
     <div
       ref={picture}
@@ -269,6 +282,32 @@ export const InputDisplayPreview = ({
           background: rgba(255, 255, 255, 0.18);
         `}
       />
+      {moving && shown.x === centre.x && (
+        <div
+          data-testid="input-display-guide-x"
+          css={css`
+            position: absolute;
+            left: calc(50% - 0.5px);
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background: var(--accent-primary);
+          `}
+        />
+      )}
+      {moving && shown.y === centre.y && (
+        <div
+          data-testid="input-display-guide-y"
+          css={css`
+            position: absolute;
+            top: calc(50% - 0.5px);
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--accent-primary);
+          `}
+        />
+      )}
       <div
         data-testid="input-display-box"
         onPointerDown={start("move")}

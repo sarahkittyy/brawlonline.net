@@ -132,6 +132,8 @@ export type MusicApi = {
   /** Each song as it comes into the library, before its import is done. */
   onAdded(handle: (id: string) => void): () => void;
   editSong(id: string, edit: MusicSongEdit): Promise<void>;
+  /** The song's outline in parts of 5 ms, 0-255 each. */
+  outline(id: string): Promise<number[]>;
   setLastStock(id: string, path: string | null): Promise<void>;
   removeSong(id: string): Promise<void>;
   /** Answers the playlist as it then is. */

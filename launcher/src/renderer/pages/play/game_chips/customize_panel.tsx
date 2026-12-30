@@ -1,4 +1,3 @@
-import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
@@ -6,6 +5,8 @@ import HourglassEmptyRoundedIcon from "@mui/icons-material/HourglassEmptyRounded
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import RestartAltRoundedIcon from "@mui/icons-material/RestartAltRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import ButtonBase from "@mui/material/ButtonBase";
 import Popover from "@mui/material/Popover";
 import Tooltip from "@mui/material/Tooltip";
@@ -13,11 +14,13 @@ import { clsx } from "clsx";
 import React, { useRef, useState } from "react";
 
 import { ShellMessages } from "@/app/shell/shell.messages";
+import { TickBox } from "@/components/tick_box/tick_box";
 import { CodesMessages } from "@/pages/home/mods/codes.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { ModsMessages } from "@/pages/home/mods/mods.messages";
 import { LeaderboardPageMessages } from "@/pages/leaderboard/leaderboard_page.messages";
+import { RulesetsPageMessages } from "@/pages/rulesets/rulesets_page.messages";
 import { ThemeColorMessages } from "@/pages/settings/appearance_settings/theme_color/theme_color.messages";
 import { GameSettingsMessages } from "@/pages/settings/game_settings/game_settings.messages";
 
@@ -30,6 +33,8 @@ export type CustomizeGame = {
   label: string;
   /** On Home's line. */
   on: boolean;
+  /** One of the games Home's searches and rooms are about (its box). */
+  ticked: boolean;
   players: number;
   /** Its files, where they are not here and whole: its download button, or how far it is, in place of players. */
   download?: ChipDownload;
@@ -68,8 +73,10 @@ const SEARCH_FROM = 11;
 
 /**
  * Customize (docs/design/every-game.md §1.1), opened from "+N more": every game with a chip, the ones on Home's line
- * first (in its order, dragged into another), then the others by who plays them now. A box puts a game on the line or
- * takes it off; a game not here has a download button; Reset to default goes back to the catalog's line; Games opens
+ * first (in its order, dragged into another), then the others by who plays them now. A row's box ticks its game, as its
+ * chip does, so a game with no room on the line can be played too, and All ticks every one that is here; the eye at
+ * its end puts it on the line or takes it off. A game not here has a download button (which ticks it), and its row
+ * asks "Download?" first, as its chip; Reset to default goes back to the catalog's line; Games opens
  * the Games page, where every other game is.
  */
 export const CustomizePanel = ({
@@ -77,7 +84,9 @@ export const CustomizePanel = ({
   games,
   coversUrl,
   onClose,
-  onToggle,
+  onTick,
+  onTickAll,
+  onToggleLine,
   onDownload,
   onReorder,
   onReset,
@@ -88,7 +97,12 @@ export const CustomizePanel = ({
   games: readonly CustomizeGame[];
   coversUrl: string | null;
   onClose: () => void;
-  onToggle: (item: GameItem) => void;
+  /** A game's box: ticks or unticks it. */
+  onTick: (item: GameItem) => void;
+  /** All: the keys of the games here. */
+  onTickAll: (ready: string[]) => void;
+  /** A game's eye: puts it on Home's line or takes it off. */
+  onToggleLine: (item: GameItem) => void;
   /** Gets a game's files (its row's download button). */
   onDownload: (item: GameItem) => void;
   /** The line's games in a new order (their keys). */
@@ -97,6 +111,8 @@ export const CustomizePanel = ({
   onOpenGames: () => void;
 }) => {
   const [query, setQuery] = useState("");
+  /** The game not here whose row was clicked: its button reads "Download?" until it is clicked again or left. */
+  const [asked, setAsked] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const open = at !== null;
   /**
@@ -137,15 +153,17 @@ export const CustomizePanel = ({
         return (
           <Tooltip title={ModsMessages.download()} placement="top" disableInteractive={true}>
             <ButtonBase
-              className={styles.download}
+              className={clsx(styles.download, asked === g.item.key && styles.asked)}
               aria-label={ModsMessages.download()}
               data-testid={`customize-download-${g.item.key}`}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
+                setAsked(null);
                 onDownload(g.item);
               }}
             >
+              {asked === g.item.key && ModsMessages.downloadAsk()}
               <DownloadRoundedIcon />
             </ButtonBase>
           </Tooltip>
@@ -166,16 +184,36 @@ export const CustomizePanel = ({
     }
   };
 
+  /** A row's click: its box; a game not here asks first, then downloads (which ticks it). */
+  const press = (g: CustomizeGame) => {
+    if (g.download?.kind === "needed" && !g.ticked) {
+      if (asked === g.item.key) {
+        setAsked(null);
+        onDownload(g.item);
+      } else {
+        setAsked(g.item.key);
+      }
+    } else if (!g.locked) {
+      setAsked(null);
+      onTick(g.item);
+    }
+  };
+
+  /** All's games: the ones that can be played now (a game still to download is left out, never downloaded by it). */
+  const ready = games.filter((g) => !g.download);
+  const someOn = ready.some((g) => g.ticked);
+  const allOn = ready.length > 0 && ready.every((g) => g.ticked);
+
   const row = (g: CustomizeGame, draggable: boolean) => (
     <div
       key={g.item.key}
       role="menuitemcheckbox"
-      aria-checked={g.on}
+      aria-checked={g.ticked}
       aria-disabled={g.locked || undefined}
       tabIndex={0}
       className={clsx(
         styles.row,
-        !g.on && styles.off,
+        !g.ticked && styles.off,
         g.locked && styles.locked,
         drag.dragging === g.item.key && styles.dragging,
       )}
@@ -183,27 +221,45 @@ export const CustomizePanel = ({
       data-testid={`customize-${g.item.key}`}
       onPointerDown={draggable ? (e) => drag.onPointerDown(e, g.item.key) : undefined}
       onClick={() => {
-        if (drag.consumeClick() || g.locked) {
-          return;
+        if (!drag.consumeClick()) {
+          press(g);
         }
-        onToggle(g.item);
       }}
+      onMouseLeave={asked === g.item.key ? () => setAsked(null) : undefined}
       onKeyDown={(e) => {
-        // (not the keys of its download button)
-        if (e.target === e.currentTarget && (e.key === " " || e.key === "Enter") && !g.locked) {
+        // (not the keys of its buttons)
+        if (e.target === e.currentTarget && (e.key === " " || e.key === "Enter")) {
           e.preventDefault();
-          onToggle(g.item);
+          press(g);
         }
       }}
     >
       <DragIndicatorRoundedIcon className={clsx(styles.handle, !draggable && styles.handleOff)} />
-      <span className={clsx(styles.box, g.on && styles.boxOn)}>{g.on && <CheckRoundedIcon />}</span>
+      <TickBox ticked={g.ticked} className={styles.box} />
       <GameArt item={g.item} coversUrl={coversUrl} size={26} className={styles.art} />
       <span className={styles.name}>
         <span className={styles.label}>{g.label}</span>
         {g.isNew && <span className={styles.newTag}>{LeaderboardPageMessages.newEntry()}</span>}
       </span>
       {end(g)}
+      <Tooltip
+        title={g.on ? RulesetsPageMessages.hide() : RulesetsPageMessages.show()}
+        placement="top"
+        disableInteractive={true}
+      >
+        <ButtonBase
+          className={clsx(styles.eye, !g.on && styles.eyeOff)}
+          aria-label={g.on ? RulesetsPageMessages.hide() : RulesetsPageMessages.show()}
+          data-testid={`customize-line-${g.item.key}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleLine(g.item);
+          }}
+        >
+          {g.on ? <VisibilityOutlinedIcon /> : <VisibilityOffOutlinedIcon />}
+        </ButtonBase>
+      </Tooltip>
     </div>
   );
 
@@ -216,7 +272,10 @@ export const CustomizePanel = ({
       transformOrigin={{ vertical: "top", horizontal: "right" }}
       slotProps={{ paper: { className: styles.paper } }}
       TransitionProps={{
-        onExited: () => setQuery(""),
+        onExited: () => {
+          setQuery("");
+          setAsked(null);
+        },
       }}
     >
       <div data-testid="customize-panel">
@@ -231,6 +290,26 @@ export const CustomizePanel = ({
               aria-label={CodesMessages.search()}
             />
           </label>
+        )}
+        {games.length > 1 && !filtering && (
+          <div
+            role="menuitemcheckbox"
+            aria-checked={allOn ? true : someOn ? "mixed" : false}
+            tabIndex={0}
+            className={styles.row}
+            data-testid="customize-all"
+            onClick={() => onTickAll(ready.map((g) => g.item.key))}
+            onKeyDown={(e) => {
+              if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                onTickAll(ready.map((g) => g.item.key));
+              }
+            }}
+          >
+            <DragIndicatorRoundedIcon className={clsx(styles.handle, styles.handleOff)} />
+            <TickBox ticked={allOn} some={someOn} />
+            {CodesMessages.all()}
+          </div>
         )}
         <div className={styles.list}>
           <div ref={listRef} className={styles.lineList}>
