@@ -395,7 +395,8 @@ Downloaded, with how many skins there are, and Install.
       until one is older and sorts them itself (`list_since`; a year is five pages).
     - Featured: `_aFilters[Generic_WasFeatured]`.
     - Hide installed. A mod installed from the list meanwhile stays in it, with its switch.
-    - Hide mature: those GameBanana shows only behind a warning (`_sInitialVisibility`).
+    - Hide mature: those GameBanana shows only behind a warning (`_sInitialVisibility`). On at first, on the Stages
+      tab too. The button's number doesn't count it, and Clear leaves it as it is.
 
     GameBanana's tags are no filter: most mods have none (on 2026-12-23 about 1 in 10 said whether the model is
     custom).

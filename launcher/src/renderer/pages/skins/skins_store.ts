@@ -7,9 +7,11 @@ import { PPLUS } from "./builds";
 /** How long ago Install's mods were added at most. */
 export type ListingAge = "any" | "month" | "quarter" | "year";
 
-/** The filters behind Install's Filters button, none of them on. */
-export const NO_FILTERS = { age: "any" as ListingAge, featured: false, hideInstalled: false, hideMature: false };
-export type ListingFilters = typeof NO_FILTERS;
+/** The filters behind Install's Filters button that Clear turns off, none of them on. */
+export const NO_FILTERS = { age: "any" as ListingAge, featured: false, hideInstalled: false };
+/** Install's filters at first. Mature mods are hidden until the player turns that off; Clear leaves it as it is. */
+export const FIRST_FILTERS = { ...NO_FILTERS, hideMature: true };
+export type ListingFilters = typeof FIRST_FILTERS;
 
 export type SkinsTab = "characters" | "textures" | "music" | "stages";
 /** The Characters tab's: the player's skins, or the ones to install. */
@@ -32,7 +34,7 @@ export const useSkinsView = create(
       sort: "popular" as ListingSort,
       /** Only the mods our own check passed, when there is a list of them. */
       verifiedOnly: true,
-      ...NO_FILTERS,
+      ...FIRST_FILTERS,
       /** The game Downloaded's switches and the music are for, and textures are brought in for (`BrawlBuild.id`). */
       build: PPLUS.id,
       /** Downloaded's packs that are open (packs.ts `SkinPack.key`). */

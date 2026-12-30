@@ -5,7 +5,7 @@ import { create } from "zustand";
 
 import type { ListingView } from "../skins/listing_browser";
 import { errorText } from "../skins/refusal";
-import { NO_FILTERS, useSkinsView } from "../skins/skins_store";
+import { FIRST_FILTERS, useSkinsView } from "../skins/skins_store";
 import { sourceKey } from "../skins/source_key";
 import { StagesMessages as Messages } from "./stages_page.messages";
 
@@ -41,7 +41,7 @@ export const useStages = create<State>(() => ({
   stage: null,
   layout: null,
   search: "",
-  list: { ...NO_FILTERS, search: "", sort: "popular" as ListingSort, verifiedOnly: true },
+  list: { ...FIRST_FILTERS, search: "", sort: "popular" as ListingSort, verifiedOnly: true },
   detail: null,
   busy: new Set(),
   changed: false,

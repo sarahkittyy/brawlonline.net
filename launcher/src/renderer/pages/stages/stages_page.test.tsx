@@ -153,12 +153,14 @@ describe("the stages to install", () => {
     setUp([listed(0), listed(1, { mature: true }), listed(2), listed(3, { checked: undefined })]);
     const asked = vi.spyOn(stages, "listing");
     await open("install");
-    // The verified ones first of all.
-    await waitFor(() => expect(items()).toEqual(["Night Battlefield", "Snowy Battlefield"]));
+    // The verified ones first of all, without the mature ones.
+    await waitFor(() => expect(items()).toEqual(["Night Battlefield"]));
+    fireEvent.click(screen.getByTestId("skins-filters"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Hide mature" }));
+    expect(items()).toEqual(["Night Battlefield", "Snowy Battlefield"]);
     fireEvent.click(screen.getByTestId("skins-verified"));
     expect(items()).toHaveLength(4);
     expect(screen.getAllByTestId("listing-offline")).toHaveLength(1);
-    fireEvent.click(screen.getByTestId("skins-filters"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Hide installed" }));
     // (Mod 700 is NIGHT's.)
     await waitFor(() => expect(items()).not.toContain("Night Battlefield"));
