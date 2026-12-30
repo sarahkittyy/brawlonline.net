@@ -17,7 +17,7 @@ import {
   tickedChips,
   useGameChips,
 } from "./use_game_chips";
-import { chipItems, featuredByDefault, HOME_DEFAULT, PPLUS_CHIP } from "./use_library";
+import { chipItems, featuredByDefault, HOME_DEFAULT, onMainPage, PPLUS_CHIP } from "./use_library";
 
 const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
   key,
@@ -97,6 +97,30 @@ describe("game chips", () => {
     expect(onlineGameOf(PPLUS_CHIP)?.id).toBe("pplus");
     // No library yet: no chips (Home as before the chips).
     expect(chipItems([])).toEqual([]);
+  });
+});
+
+describe("the main page's games (the Games page asks before a room of one)", () => {
+  const kart = catalog("mario-kart-wii");
+  const own = item("build:my-rex", { build: { id: "my-rex", plusFamily: "rex-0.5" } as GameItem["build"] });
+  const brawl = item("build:brawl", { build: { id: "brawl", builtIn: true } as GameItem["build"] });
+  const pplus = item("game:pplus", { pplus: true });
+  const items = [pplus, catalog("rex"), catalog("vbrawl"), kart, own, brawl];
+
+  it("are its plugin games, the player's own copy of one too", () => {
+    expect(items.filter((i) => onMainPage(i, items)).map((i) => i.key)).toEqual([
+      "game:pplus",
+      "catalog:rex",
+      "catalog:vbrawl",
+      "build:my-rex",
+    ]);
+  });
+
+  it("are not a machine game with a chip, nor a plugin game without one", () => {
+    const home = { featured: ["pplus", "mario-kart-wii"], more: ["vbrawl"] };
+    expect(onMainPage(kart, items, home)).toBe(false);
+    expect(onMainPage(catalog("rex"), items, home)).toBe(false);
+    expect(onMainPage(catalog("vbrawl"), items, home)).toBe(true);
   });
 });
 

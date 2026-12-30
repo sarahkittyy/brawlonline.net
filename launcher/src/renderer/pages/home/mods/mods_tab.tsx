@@ -39,7 +39,9 @@ import {
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { usePlay, usePlayDialogs } from "@/lib/dolphin/use_play";
 import { cancelGameDownload, installGame, refreshGames, removeGame, useGames, watchGames } from "@/lib/games/use_games";
+import { onMainPage } from "@/lib/home_games/use_library";
 import { settledAccount, useAccount, useIsAdmin } from "@/lib/hooks/use_account";
+import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useSettings } from "@/lib/hooks/use_settings";
@@ -56,6 +58,7 @@ import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
 import type { GameItem } from "./game_items";
 import { buildGameItems, roomMod } from "./game_items";
+import { MAIN_PAGE_DIALOG_HIDDEN_KEY, MainPageDialog } from "./main_page_dialog";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
 import { JoinWarningDialog, ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
@@ -174,6 +177,9 @@ export const ModsTab = React.memo(function ModsTab() {
     void refreshGames(true);
   }, []);
   const [starting, setStarting] = useState<{ key: string; action: "create" | "offline" | "download" } | null>(null);
+  // Create room for a game the main page has rooms of too: asked first, until "Don't show this again".
+  const [mainPageAsk, setMainPageAsk] = useState<{ item: GameItem; isPublic: boolean } | null>(null);
+  const [mainPageHidden, setMainPageHidden] = useLocalStorage(MAIN_PAGE_DIALOG_HIDDEN_KEY, false);
   const location = useLocation();
   const initialGame = (location.state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
@@ -817,7 +823,13 @@ export const ModsTab = React.memo(function ModsTab() {
         starting={starting}
         onPlayOffline={(item) => void playOffline(item)}
         onDownload={(item) => void downloadGame(item)}
-        onCreate={(item, isPublic) => void createRoom(item, isPublic)}
+        onCreate={(item, isPublic) => {
+          if (!mainPageHidden && onMainPage(item, listItems, games?.home)) {
+            setMainPageAsk({ item, isPublic });
+          } else {
+            void createRoom(item, isPublic);
+          }
+        }}
         onCancelDownload={cancelGameDownload}
         onDeleteGame={(item) => {
           if (item.build?.catalogId) {
@@ -912,6 +924,21 @@ export const ModsTab = React.memo(function ModsTab() {
         build={sdAsk ? state?.builds.find((b) => b.id === sdAsk.buildId) : null}
         roomName={sdAsk?.roomName}
         onAnswer={onSdAnswer}
+      />
+      <MainPageDialog
+        item={mainPageAsk?.item ?? null}
+        coversUrl={games?.coversUrl ?? null}
+        onAnswer={(yes, hide) => {
+          const ask = mainPageAsk;
+          setMainPageAsk(null);
+          if (hide) {
+            setMainPageHidden(true);
+          }
+          if (yes && ask) {
+            void createRoom(ask.item, ask.isPublic);
+          }
+        }}
+        onClose={() => setMainPageAsk(null)}
       />
       <JoinWarningDialog
         open={warnAsk !== null}

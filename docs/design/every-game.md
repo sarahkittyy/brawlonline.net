@@ -57,6 +57,10 @@ Windows, Linux and macOS.
     Every room has its game's picture, the player's own too, with one game ticked as with several (board card,
     2026-12-09). No line when the ticked games have no rooms. The player's own room is first wherever it is. Each
     part keeps `room_order.ts`'s order.
+  - Create room on the Games page asks first when the game is a plugin game with a chip (`onMainPage`; the player's own
+    copy of one too), since the main page's rooms of it are faster (`main_page_dialog.tsx`, board card, 2026-12-29). Yes
+    creates the lobby; "Don't show this again" is kept on this computer (`OTHER_GAMES_MAIN_PAGE_DIALOG_HIDDEN`). Never
+    for a machine game, nor for the lobby Home's own Create room asks for.
 - **The "+" chip** is gone (2026-12-13). It sat at the row's left edge and opened the Games page (2026-12-08; before
   that, round 3, a panel of the library with stars that added or removed chips). The Games page is now Customize's
   "Games" button (§1.1), and the sidebar's.
