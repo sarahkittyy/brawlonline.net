@@ -1,11 +1,21 @@
 /* eslint-disable import/no-default-export */
-import { ipc_wiiCardAbout, ipc_wiiCardCancel, ipc_wiiCardMake, ipc_wiiCardProgressEvent } from "./ipc";
+import {
+  ipc_wiiCardAbout,
+  ipc_wiiCardCancel,
+  ipc_wiiCardFormat,
+  ipc_wiiCardMake,
+  ipc_wiiCardProgressEvent,
+} from "./ipc";
 import type { WiiCardApi } from "./types";
 
 const wiiCardApi: WiiCardApi = {
   async about() {
     const { result } = await ipc_wiiCardAbout.renderer!.trigger({});
     return result;
+  },
+  async format(folder) {
+    const { result } = await ipc_wiiCardFormat.renderer!.trigger({ folder });
+    return result.format;
   },
   async make(options) {
     const { result } = await ipc_wiiCardMake.renderer!.trigger(options);

@@ -7,6 +7,12 @@ import type { WiiCardAbout, WiiCardMade } from "./types";
 
 export const ipc_wiiCardAbout = makeEndpoint.main("wiiCard_about", <EmptyPayload>_, <WiiCardAbout>_);
 
+export const ipc_wiiCardFormat = makeEndpoint.main(
+  "wiiCard_format",
+  <{ folder: string }>_,
+  <{ format: string | null }>_,
+);
+
 export const ipc_wiiCardMake = makeEndpoint.main(
   "wiiCard_make",
   <{ online: boolean; lessLag: boolean; custom: boolean; folder: string }>_,

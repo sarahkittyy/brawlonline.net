@@ -192,6 +192,18 @@ async fn another_release_or_a_stop_makes_nothing() {
 }
 
 #[test]
+fn a_card_a_wii_cant_read_is_told() {
+    let wrong = |format: &str, drive| is_wrong(format.into(), drive);
+    assert_eq!((wrong("exFAT", true), wrong("exfat", false), wrong("NTFS", true)), (Some("exFAT".into()), Some("exFAT".into()), Some("NTFS".into())));
+    for (format, drive) in [("FAT32", true), ("FAT", true), ("NTFS", false), ("apfs", false), ("msdos", false)] {
+        assert_eq!(wrong(format, drive), None, "{format} {drive}");
+    }
+    // The real question, of this PC's disk.
+    let here = ppo_dolphin_install::disk_space::disk_format(&std::env::temp_dir());
+    assert!(cfg!(target_os = "linux") || here.is_some_and(|f| !f.is_empty()));
+}
+
+#[test]
 fn a_card_goes_in_a_folder_of_its_own_or_on_the_drive() {
     let dir = std::env::temp_dir().join(format!("wii-card-root-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("sd/Project+")).unwrap();

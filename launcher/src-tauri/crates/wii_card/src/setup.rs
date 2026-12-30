@@ -16,6 +16,8 @@ const LOG: Scope = Scope::new("wii-card");
 /// `{}` → `{ version: string | null, code: string | null }`: Brawl Online's release for the Wii (null: none yet, or no
 /// answer), and the account a card would be signed in as.
 pub const WII_CARD_ABOUT: &str = "wiiCard_about";
+/// `{ folder }` → `{ format: string | null }`: how the card picked is formatted, when a Wii can't read that.
+pub const WII_CARD_FORMAT: &str = "wiiCard_format";
 /// `{ online, lessLag, custom, folder }` → `{ folder, skins, leftOut: string[], signedIn }`
 pub const WII_CARD_MAKE: &str = "wiiCard_make";
 /// `{}` → `{ success: true }`: the one being made stops.
@@ -52,6 +54,11 @@ struct MakePayload {
     folder: String,
 }
 
+#[derive(Deserialize)]
+struct FormatPayload {
+    folder: PathBuf,
+}
+
 async fn wii_version(website: &str) -> Option<String> {
     let url = format!("{}/updates/launcher/latest-wii.yml", website.trim_end_matches('/'));
     let answer = NodeFetch.fetch(Request { url: &url, headers: &[], signal: None }).await.ok().filter(|r| r.ok())?;
@@ -71,6 +78,14 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
             let code = user.and_then(|u| u.get("connectCode")?.as_str().map(str::to_owned));
             Ok(json!({ "version": version, "code": code }))
         }
+    });
+
+    registry.handle(WII_CARD_FORMAT, |FormatPayload { folder }| async move {
+        let format = tokio::task::spawn_blocking(move || card::wrong_format(&folder)).await.map_err(|e| IpcError::new(e.to_string()))?;
+        if let Some(format) = &format {
+            LOG.warn(format!("Wii SD card: the one picked is {format}, not FAT32"));
+        }
+        Ok(json!({ "format": format }))
     });
 
     let m = making.clone();

@@ -24,5 +24,7 @@ export const WiiPageMessages = {
   make: () => "Make SD card",
   made: (skins: number) =>
     skins > 0 ? `The SD card is ready, with ${skins} ${skins === 1 ? "skin" : "skins"}.` : "The SD card is ready.",
+  wrongFormat: (format: string) => `This SD card is ${format}. A Wii needs FAT32.`,
+  makeAnyway: () => "Make anyway",
   leftOut: (names: string[]) => `Not on the card: ${names.join(", ")}`,
 };

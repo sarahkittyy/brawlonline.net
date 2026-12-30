@@ -13,6 +13,7 @@ import { useWii } from "./wii_store";
 let tell: (progress: number) => void = () => undefined;
 const about = vi.fn<() => Promise<WiiCardAbout>>();
 const make = vi.fn<(options: unknown) => Promise<WiiCardMade>>();
+const format = vi.fn<(folder: string) => Promise<string | null>>();
 const cancel = vi.fn(async () => undefined);
 const showOpenDialog = vi.fn();
 const openPath = vi.fn(async () => "");
@@ -45,6 +46,7 @@ beforeEach(() => {
   useAccount.getState().setUser({ uid: "u1", displayName: "Wend" } as any);
   about.mockResolvedValue({ version: "0.2.80", code: "WEND#1" });
   make.mockResolvedValue({ folder: "F:/", skins: 2, leftOut: [], signedIn: true });
+  format.mockResolvedValue(null);
   showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["F:/"] });
   const onProgress = (handle: (progress: number) => void) => {
     tell = handle;
@@ -55,7 +57,7 @@ beforeEach(() => {
     b: { rows: [row({ key: "c:1" }), row({ key: "c:4", on: false })] },
   };
   (window as any).launcher = {
-    wiiCard: { about, make, cancel, onProgress },
+    wiiCard: { about, format, make, cancel, onProgress },
     common: { showOpenDialog },
     shell: { openPath },
     skins: { library: async () => ({ skins: [{ enabled: true }, { enabled: false }, { enabled: true }] }) },
@@ -157,6 +159,27 @@ describe("the Wii page", () => {
     fail(new Error("This operation was aborted"));
     await waitFor(() => makeButton());
     expect(screen.queryByText(/aborted/)).toBeNull();
+  });
+
+  it("says so before it makes a card that a Wii can't read", async () => {
+    format.mockResolvedValue("exFAT");
+    const [online] = await open();
+    fireEvent.click(makeButton());
+    await screen.findByText("This SD card is exFAT. A Wii needs FAT32.");
+    expect(format).toHaveBeenCalledWith("F:/");
+    expect(make).not.toHaveBeenCalled();
+    fireEvent.click(online);
+    expect(screen.queryByText(/A Wii needs FAT32/)).toBeNull();
+    fireEvent.click(online);
+    fireEvent.click(makeButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Make anyway" }));
+    await screen.findByText("The SD card is ready, with 2 skins.");
+    expect(make).toHaveBeenCalledWith({ online: true, lessLag: true, custom: true, folder: "F:/" });
+    expect(screen.queryByText(/A Wii needs FAT32/)).toBeNull();
+    // One whose format can't be told is made as before.
+    format.mockRejectedValue(new Error("no answer"));
+    fireEvent.click(makeButton());
+    await waitFor(() => expect(make).toHaveBeenCalledTimes(2));
   });
 
   it("names the skins that are not on it", async () => {

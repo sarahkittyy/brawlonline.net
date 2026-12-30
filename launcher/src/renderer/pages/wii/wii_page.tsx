@@ -20,7 +20,7 @@ import { SdCard } from "./sd_card";
 import { useCustomization } from "./use_customization";
 import { WiiPageMessages as Messages } from "./wii_page.messages";
 import styles from "./wii_page.module.css";
-import { cancelCard, choose, makeCard, refreshAbout, useWii } from "./wii_store";
+import { cancelCard, choose, makeCard, makeCardIn, refreshAbout, useWii } from "./wii_store";
 
 type RowProps = { label: string; note: ReactNode; on: boolean; disabled: boolean; onChange: (on: boolean) => void };
 
@@ -75,7 +75,7 @@ const Customization = () => {
  * Project+'s own, with the player's skins, stages and music or without.
  */
 export const WiiPage = () => {
-  const { about, online, lessLag, custom, progress, made, error } = useWii();
+  const { about, online, lessLag, custom, progress, made, error, wrongFormat } = useWii();
   const uid = useAccount((store) => store.user?.uid);
   const playCode = useAccount((store) => store.userData?.playKey?.connectCode);
   const logIn = useLoginModal((store) => store.openModal);
@@ -149,6 +149,19 @@ export const WiiPage = () => {
           </div>
         </div>
       </div>
+      {wrongFormat && (
+        <Alert
+          severity="warning"
+          className={styles.result}
+          action={
+            <Button color="inherit" size="small" onClick={() => void makeCardIn(wrongFormat.folder)}>
+              {Messages.makeAnyway()}
+            </Button>
+          }
+        >
+          {Messages.wrongFormat(wrongFormat.format)}
+        </Alert>
+      )}
       {error && (
         <Alert severity="warning" className={styles.result}>
           {error}

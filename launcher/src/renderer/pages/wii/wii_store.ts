@@ -13,6 +13,8 @@ type State = Choice & {
   /** The last card, until something is switched. `online`: it has Brawl Online. */
   made: (WiiCardMade & { online: boolean }) | null;
   error: string | null;
+  /** The card picked is not made yet: a Wii can't read its format. */
+  wrongFormat: { format: string; folder: string } | null;
 };
 
 /** The Wii page, kept while the launcher runs: a card goes on being made with another page open. */
@@ -24,11 +26,12 @@ export const useWii = create<State>(() => ({
   progress: null,
   made: null,
   error: null,
+  wrongFormat: null,
 }));
 
 const set = useWii.setState;
 
-export const choose = (choice: Partial<Choice>) => set({ ...choice, made: null, error: null });
+export const choose = (choice: Partial<Choice>) => set({ ...choice, made: null, error: null, wrongFormat: null });
 
 export const refreshAbout = async () => {
   const about = await window.launcher.wiiCard.about().catch(() => ({ version: null, code: null }));
@@ -37,19 +40,33 @@ export const refreshAbout = async () => {
 
 let cancelled = false;
 
-/** Asks where the SD card is, and makes it there. */
+/** Asks where the SD card is, and makes it there, unless a Wii couldn't read it: then the page says so first. */
 export const makeCard = async () => {
   const picked = await window.launcher.common.showOpenDialog({ properties: ["openDirectory"] });
+  if (picked.canceled) {
+    return;
+  }
+  const folder = picked.filePaths[0];
+  const format = await window.launcher.wiiCard.format(folder).catch(() => null);
+  if (format) {
+    set({ wrongFormat: { format, folder }, made: null, error: null });
+    return;
+  }
+  await makeCardIn(folder);
+};
+
+/** Makes the card in `folder`, whatever its format. */
+export const makeCardIn = async (folder: string) => {
   const { online: wanted, lessLag, custom, about, progress } = useWii.getState();
-  if (picked.canceled || progress !== null) {
+  if (progress !== null) {
     return;
   }
   const online = wanted && Boolean(about?.version);
   cancelled = false;
-  set({ progress: 0, made: null, error: null });
+  set({ progress: 0, made: null, error: null, wrongFormat: null });
   const stop = window.launcher.wiiCard.onProgress((now) => set({ progress: now }));
   try {
-    const made = await window.launcher.wiiCard.make({ online, lessLag, custom, folder: picked.filePaths[0] });
+    const made = await window.launcher.wiiCard.make({ online, lessLag, custom, folder });
     set({ made: { ...made, online } });
   } catch (e) {
     set({ error: cancelled ? null : errorText(e as Error) });

@@ -308,5 +308,18 @@ pub fn root_in(picked: &Path) -> PathBuf {
 
 const FOLDER: &str = "Project+ Wii SD";
 
+/// The format of the card `picked` when a Wii can't read it: it takes FAT32 (and FAT, on small cards), and cards over
+/// 32 GB are sold as exFAT. A folder of the PC's own disk is fine, to copy from.
+pub fn wrong_format(picked: &Path) -> Option<String> {
+    is_wrong(ppo_dolphin_install::disk_space::disk_format(picked)?, cfg!(windows) && picked.parent().is_none())
+}
+
+fn is_wrong(format: String, drive: bool) -> Option<String> {
+    if format.eq_ignore_ascii_case("exfat") {
+        return Some("exFAT".into());
+    }
+    (drive && !format.to_ascii_uppercase().starts_with("FAT")).then_some(format)
+}
+
 #[cfg(test)]
 mod tests;

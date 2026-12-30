@@ -157,7 +157,7 @@ fn skins_overlay(
         files = overlay_files(&vol, PPLUS_ROOT, &fighters, &skins, disc_of_settings().as_ref())?;
         LOG.info(format!("Play: {} skins in extra slots ({} files)", skins.len(), files.len()));
     }
-    let replaced = replace_costumes(&library, &vol, &mut files, true)?;
+    let replaced = replace_costumes(&library, &vol, &mut files, true, |_, _| true)?;
     if files.is_empty() && placements.is_empty() {
         return without_skins(card, out, more);
     }
@@ -238,8 +238,18 @@ pub struct ConsoleSkins {
     pub files: Vec<CardFile>,
     /// How many are on it.
     pub on: usize,
-    /// The names of those that found no costume to replace.
+    /// The names of those that found no costume to replace, or are too large to load in a match there.
     pub left_out: Vec<String>,
+}
+
+/// The largest packed costume a Wii can load in an online match. Zelda and Sheik load theirs as they change into each
+/// other, and what the plugin leaves free to unpack it in is `Costume` in game-code/PPOnline/source/wii/rb_mem.cpp
+/// (0x10d000) less the heap's own headers. Every other costume loads before the match, when there is more room.
+const WII_MATCH_STORED: usize = 0x10_CE00;
+
+/// Whether a Wii has the room for this costume of fighter `kind`. (A plain file isn't unpacked, so it needs none.)
+fn loads_on_wii(kind: u32, data: &[u8], online: bool) -> bool {
+    !online || !matches!(kind, 0x0e | 0x0f) || data.starts_with(b"ARC\0") || data.len() <= WII_MATCH_STORED
 }
 
 /// The files that put the skins that are on in Project+ on a card for a real Wii. No plugin gives them extra slots
@@ -268,16 +278,22 @@ pub fn console_files(user_data: &Path, card: &Path, online: bool) -> Result<Cons
             library.set_replace(&skin.sha256, PPLUS, Some(no))?;
         }
     }
-    let done = replace_costumes(&library, &vol, &mut out.files, online)?;
+    let done = replace_costumes(&library, &vol, &mut out.files, online, |kind, data| loads_on_wii(kind, data, online))?;
     out.on = done.len();
     out.left_out = wanted.iter().filter(|s| !done.iter().any(|(d, _, _)| d.sha256 == s.sha256)).map(|s| s.name.clone()).collect();
     Ok(out)
 }
 
 /// Puts the skins that take the place of a costume of Project+'s in `files`, with their pictures. Everyone who
-/// plays that costume has the skin here, so only skins that may show online there do (`online`). Answers those
-/// skins, each with the costume's number and the CSS slots that show it.
-fn replace_costumes(library: &Library, vol: &Fat32Volume, files: &mut Vec<CardFile>, online: bool) -> Result<Vec<(LibrarySkin, u32, Vec<u32>)>, String> {
+/// plays that costume has the skin here, so only skins that may show online there do (`online`), and only files
+/// that `loads` (fighter, file) says yes to. Answers those skins, each with the costume's number and the CSS slots that show it.
+fn replace_costumes(
+    library: &Library,
+    vol: &Fat32Volume,
+    files: &mut Vec<CardFile>,
+    online: bool,
+    loads: impl Fn(u32, &[u8]) -> bool,
+) -> Result<Vec<(LibrarySkin, u32, Vec<u32>)>, String> {
     let mut done = Vec::new();
     let mut looks = Vec::new();
     let mut costumes = Costumes::default();
@@ -285,7 +301,7 @@ fn replace_costumes(library: &Library, vol: &Fat32Volume, files: &mut Vec<CardFi
         let of = costumes.of(vol, skin.kind)?;
         let pac = std::fs::read(library.pac_path(&skin.sha256)).map_err(|e| e.to_string())?;
         match of.costumes.file_for(&pac, no) {
-            Some((file, safe)) if safe || !online => {
+            Some((file, safe)) if (safe || !online) && loads(skin.kind, &file.data) => {
                 files.push(file);
                 let [csp, stc, bp] = library.pictures(&skin.sha256);
                 done.push((skin.clone(), no, of.css_slots(no)));
@@ -1329,6 +1345,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_wii_has_less_room_for_a_costume_loaded_in_a_match() {
+        let packed = |n: usize| [&[0x11][..], &vec![0; n - 1]].concat();
+        let (most, more) = (packed(WII_MATCH_STORED), packed(WII_MATCH_STORED + 1));
+        let (zelda, sheik, mario) = (14, 15, 0);
+        assert_eq!([by_kind(zelda), by_kind(sheik)].map(|f| f.unwrap().name), ["Zelda", "Sheik"]);
+        for kind in [zelda, sheik] {
+            assert!(loads_on_wii(kind, &most, true) && !loads_on_wii(kind, &more, true));
+            // Offline there is no plugin in the way, and a plain file isn't unpacked.
+            assert!(loads_on_wii(kind, &more, false));
+            assert!(loads_on_wii(kind, &[&b"ARC\0"[..], &more].concat(), true));
+        }
+        assert!(loads_on_wii(mario, &more, true));
+    }
+
+    #[test]
     fn progress_goes_from_the_download_to_the_checks_and_never_back() {
         let sent = Arc::new(ppo_ipc::RecordedEvents::default());
         let p: InstallPayload = serde_json::from_value(json!({ "id": "5", "name": "Mario" })).unwrap();
@@ -1597,7 +1628,7 @@ mod tests {
         assert_eq!([kept(0), kept(1)], [Some(0), None]);
         let replaced = |lib: &Library, vol: &Fat32Volume| {
             let mut files = Vec::new();
-            replace_costumes(lib, vol, &mut files, true).unwrap();
+            replace_costumes(lib, vol, &mut files, true, |_, _| true).unwrap();
             files
         };
         lib.set_replace(&shas[0], PPLUS, Some(6)).unwrap();
