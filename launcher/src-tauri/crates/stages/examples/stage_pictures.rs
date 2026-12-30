@@ -4,9 +4,11 @@
 //!
 //! A line `card:<card>` of the list has all of Project+'s own on it.
 
+use ppo_skins::extra_slots::Image;
 use ppo_skins::import::encode_png;
 use ppo_stages::fit::Read;
 use ppo_stages::{layouts, picture};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -24,19 +26,29 @@ fn main() -> Result<(), String> {
             files.push((line.to_owned(), None, std::fs::read(line).map_err(|e| e.to_string())?));
         }
     }
-    for (n, (name, hides, bytes)) in files.iter().enumerate() {
+    let next = AtomicUsize::new(0);
+    let one = |n: usize| -> Option<Result<String, String>> {
+        let (name, hides, bytes) = files.get(n)?;
         let at = std::time::Instant::now();
         let made = Read::new(bytes).ok_or_else(|| "no stage".to_owned()).and_then(|r| picture::drawn(&r, *hides, &[(112, 96), (312, 65)]));
-        let took = at.elapsed().as_millis();
-        match made {
-            Ok(p) => {
-                for (what, img) in ["icon", "wide"].iter().zip(&p) {
-                    std::fs::write(format!("{out}/{n}-{what}.png"), encode_png(img)?).map_err(|e| e.to_string())?;
+        let line = format!("{n}\t{} ms\t{name}", at.elapsed().as_millis());
+        let write = |p: Vec<Image>| {
+            let mut each = ["icon", "wide"].iter().zip(&p);
+            each.try_for_each(|(what, img)| std::fs::write(format!("{out}/{n}-{what}.png"), encode_png(img)?).map_err(|e| e.to_string()))
+        };
+        Some(match made {
+            Ok(p) => write(p).map(|()| line),
+            Err(e) => Ok(format!("{line}\t{e}")),
+        })
+    };
+    std::thread::scope(|on| {
+        for _ in 0..8 {
+            on.spawn(|| {
+                while let Some(line) = one(next.fetch_add(1, Ordering::Relaxed)) {
+                    println!("{}", line.unwrap_or_else(|e| e));
                 }
-                println!("{n}\t{took} ms\t{name}");
-            }
-            Err(e) => println!("{n}\t{took} ms\t{name}\t{e}"),
+            });
         }
-    }
+    });
     Ok(())
 }

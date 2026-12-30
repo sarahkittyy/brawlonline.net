@@ -211,6 +211,32 @@ def _check_pair(fa: R.Replay, fb: R.Replay) -> None:
     assert len(xs) > 3, xs
 
 
+def _as_a_wii_keeps_it(rep: R.Replay, out: Path) -> Path:
+    """The same game with a checksum of every eighth frame only, 0 for the others, and "sums_every" in its setup."""
+    data = rep.path.read_bytes()
+    new, off = bytearray(data[:32]), 32
+    while data[off:off + 4] != b"ENDG":
+        typ, flags, stored, _, _ = struct.unpack_from("<4sIIII", data, off)
+        raw = bytearray(data[off + 20:off + 20 + stored])
+        if flags & R.FLAG_DEFLATE:
+            raw = bytearray(zlib.decompress(raw))
+        off += 20 + stored
+        if typ == b"SETP":
+            raw = bytearray(json.dumps({**json.loads(raw), "sums_every": 8}).encode())
+        elif typ == b"FRMS":
+            first, count, ports = struct.unpack_from("<IHB", raw, 0)
+            for f in range(count):
+                if (first + f + 1) % 8:
+                    struct.pack_into("<I", raw, 8 + count * 64 * ports.bit_count() + 4 * f, 0)
+        elif typ in (b"FTSP", b"FTRM"):
+            continue
+        new += struct.pack("<4sIIII", typ, flags & ~R.FLAG_DEFLATE, len(raw), len(raw), zlib.crc32(raw)) + raw
+    tail = struct.pack("<4sII", b"BRPT", len(new), rep.last_frame)
+    new += data[off:-16] + tail + struct.pack("<I", zlib.crc32(tail))
+    out.write_bytes(new)
+    return out
+
+
 @pytest.mark.slow
 def test_direct_game_records_on_both_and_plays_back(backend: OnlineBackend,
                                                    dolphin: Callable[..., DolphinInstance],
@@ -245,6 +271,13 @@ def test_direct_game_records_on_both_and_plays_back(backend: OnlineBackend,
         cleared = [(int(n), int(kb)) for n, kb in re.findall(
             r"match memory cleared: (\d+) heaps, (\d+) KB free", g.inst.log_path.read_text(errors="replace"))]
         assert cleared and all(n == 9 and kb > 3000 for n, kb in cleared), (g.name, cleared)
+    # As a Wii keeps it (game-code, wii/replay.cpp).
+    path = _as_a_wii_keeps_it(fa, out / "as-a-wii.brep")
+    assert R.read(path).slots == fa.slots
+    st = _play(v, path)
+    assert st["phase"] != "error" and st["desync_frame"] == -1, st
+    assert 0 < st["frames_checked"] <= len(fa.slots) // 8 + 1, st
+    _wait(lambda: v.scene() == "scSelctCharacter", 120, "the CSS after the replay")
     # The other player's file, with the controls.
     st = _seek_around(v, fb.path)
     assert st["phase"] != "error", st

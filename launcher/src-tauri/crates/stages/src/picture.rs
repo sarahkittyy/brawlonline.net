@@ -1,7 +1,8 @@
 //! A stage's picture made of its file: where fighters stand on it, seen from the front.
 
+use crate::collision::Line;
 use crate::fit::Read;
-use costume_render::{draw_stage, Ground};
+use costume_render::{draw_stage, Floor, Ground};
 use ppo_skins::extra_slots::Image;
 
 /// Ground further apart than this is another piece.
@@ -14,12 +15,12 @@ const HIGHEST: f32 = 75.0;
 const USUAL: Ground = Ground { left: -80.0, right: 80.0, bottom: 0.0, top: 40.0 };
 
 /// The widest piece of ground, with the platforms above it.
-fn main_ground(lines: &[((f32, f32), (f32, f32))]) -> Option<Ground> {
+fn main_ground(floors: &[Floor]) -> Option<Ground> {
     // Lines that touch are one piece.
     let mut pieces: Vec<Ground> = Vec::new();
-    let mut lines: Vec<Ground> = lines
+    let mut lines: Vec<Ground> = floors
         .iter()
-        .map(|(a, b)| Ground { left: a.0.min(b.0), right: a.0.max(b.0), bottom: a.1.min(b.1), top: a.1.max(b.1) })
+        .map(|f| Ground { left: f.from.0, right: f.to.0, bottom: f.from.1.min(f.to.1), top: f.from.1.max(f.to.1) })
         .filter(|l| [l.left, l.right, l.bottom, l.top].iter().all(|v| v.abs() < 5000.0))
         .collect();
     lines.sort_by(|a, b| a.left.total_cmp(&b.left));
@@ -38,6 +39,11 @@ fn main_ground(lines: &[((f32, f32), (f32, f32))]) -> Option<Ground> {
     Some(Ground { left: middle - half, right: middle + half, bottom: main.bottom.max(top - HIGHEST), top })
 }
 
+fn floor(l: &Line) -> Floor {
+    let (from, to) = if l.from.0 <= l.to.0 { (l.from, l.to) } else { (l.to, l.from) };
+    Floor { from, to, thin: l.thin, moves: l.bound.is_some() || l.loose.is_some() }
+}
+
 /// Whether hardly anything is to be seen: one colour nearly all over.
 fn is_plain(img: &Image) -> bool {
     let pixels = || img.rgba.as_chunks::<4>().0.iter();
@@ -50,9 +56,10 @@ fn is_plain(img: &Image) -> bool {
 
 /// `read` drawn in each of `sizes`; `hidden`: the model files its place never shows.
 pub fn drawn(read: &Read, hidden: Option<(i16, i16)>, sizes: &[(u32, u32)]) -> Result<Vec<Image>, String> {
-    let ground = main_ground(&read.ground().collect::<Vec<_>>()).unwrap_or(USUAL);
+    let floors: Vec<Floor> = read.ground().map(floor).collect();
+    let ground = main_ground(&floors).unwrap_or(USUAL);
     let looks = read.looks(hidden);
-    let one = |&(w, h): &(u32, u32)| draw_stage(&looks, ground, w, h).map(|p| Image { width: p.width, height: p.height, rgba: p.rgba });
+    let one = |&(w, h): &(u32, u32)| draw_stage(&looks, ground, &floors, w, h).map(|p| Image { width: p.width, height: p.height, rgba: p.rgba });
     let all: Vec<Image> = sizes.iter().map(one).collect::<Result<_, _>>()?;
     if all.iter().any(is_plain) { Err("There is nothing to see.".into()) } else { Ok(all) }
 }

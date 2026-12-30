@@ -29,7 +29,7 @@ pub const ICON: (u32, u32) = (224, 192);
 pub const WIDE: (u32, u32) = (624, 130);
 const KINDS: [(&str, (u32, u32)); 2] = [("icon", ICON), ("wide", WIDE)];
 /// Bumped when stages are drawn another way.
-const DRAWN: u32 = 1;
+const DRAWN: u32 = 2;
 /// The largest picture of the player's that is read.
 const MAX_FILE: usize = 32 << 20;
 /// The largest picture of a mod that can be one of the stage select's.

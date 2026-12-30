@@ -28,6 +28,9 @@ pub struct Bone<'a> {
     pub bind: Matrix,
     /// Its place on its parent, which the game puts it at.
     pub place: Vec3,
+    pub scale: [f32; 3],
+    /// About each axis, in degrees.
+    pub turned: [f32; 3],
 }
 
 #[derive(Clone, Copy, Default)]
@@ -59,6 +62,7 @@ pub enum Node<'m> {
 }
 
 pub struct Model<'a> {
+    pub name: &'a [u8],
     pub bones: Vec<Bone<'a>>,
     pub materials: Vec<Material<'a>>,
     pub parts: Vec<Part>,
@@ -273,6 +277,8 @@ fn read_bones<'a>(b: Bytes<'a>, group: i64) -> Vec<Bone<'a>> {
                 visible: b.i32(bone + 20) >> 8 & 1 == 1,
                 bind: std::array::from_fn(|k| b.f32(bone + 0x70 + 4 * k as i64)),
                 place: Vec3 { x: b.f32(bone + 0x38), y: b.f32(bone + 0x3C), z: b.f32(bone + 0x40) },
+                scale: [0x20, 0x24, 0x28].map(|k| b.f32(bone + k)),
+                turned: [0x2C, 0x30, 0x34].map(|k| b.f32(bone + k)),
             }
         })
         .collect()
@@ -280,7 +286,7 @@ fn read_bones<'a>(b: Bytes<'a>, group: i64) -> Vec<Bone<'a>> {
 
 impl<'a> Model<'a> {
     pub fn empty() -> Model<'a> {
-        Model { bones: Vec::new(), materials: Vec::new(), parts: Vec::new(), triangle_count: 0, node_bone: Vec::new(), node_blend: HashMap::new() }
+        Model { name: &[], bones: Vec::new(), materials: Vec::new(), parts: Vec::new(), triangle_count: 0, node_bone: Vec::new(), node_blend: HashMap::new() }
     }
 
     pub fn read(b: Bytes<'a>, at: i64) -> Option<Model<'a>> {

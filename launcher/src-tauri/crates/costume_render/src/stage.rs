@@ -2,13 +2,15 @@
 //! drawing: these are lit by what is painted on them more than by lights, go on to the horizon, and are see-through in
 //! many layers, so each part is drawn over the last as the console does it.
 
+use crate::clear::{cleared, Left, Place, Shape};
 use crate::combiner::{is_kept, run_stages_with, sample_layers, Colour8};
 use crate::costume::Costume;
 use crate::material::{Dye, Material, Projection, NEVER_DRAWN};
-use crate::model::{Model, Node, Part, DYE_SLOT, UV_SLOTS};
+use crate::model::{Model, Part, DYE_SLOT, UV_SLOTS};
+use crate::motion::Stance;
 use crate::scene::{Fog, Lights, Scene};
 use crate::simd::{clamp01, max, min, splat, F8};
-use crate::vec3::{transform, turn, vec3, Vec3, Vec3x8};
+use crate::vec3::{vec3, Vec3, Vec3x8};
 use crate::Rgba;
 
 /// The camera looks down a little, and sees this much of the way up and down (radians).
@@ -24,6 +26,13 @@ const BEFORE: f32 = 120.0;
 /// A picture of a dark stage is made this bright where it is brightest, but no more than so many times.
 const BRIGHT: f32 = 0.62;
 const MOST_GAIN: f32 = 3.0;
+/// More empty than this, a picture is looked at again.
+const MUCH: f32 = 0.2;
+/// The stage itself (what is about so near as the fighters) is made this bright where it is darker, but its darkest no more
+/// than by this power.
+const SEEN: f32 = 0.24;
+const MOST_LIFT: f32 = 0.55;
+const ABOUT: f32 = 70.0;
 /// Pixels drawn to one of the picture, each way.
 const FINER: usize = 2;
 
@@ -36,19 +45,37 @@ pub struct Ground {
     pub top: f32,
 }
 
+/// A line of the ground, from left to right.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Floor {
+    pub from: (f32, f32),
+    pub to: (f32, f32),
+    /// A platform that fighters can drop through.
+    pub thin: bool,
+    /// It hangs on something that can move.
+    pub moves: bool,
+}
+
 /// Where a point is to the camera, and what it carries.
 #[derive(Clone, Copy)]
-struct Corner {
+pub(crate) struct Corner {
     /// Right, up and away from the camera.
-    at: Vec3,
+    pub at: Vec3,
     /// Where it is on the stage.
-    place: Vec3,
+    pub place: Vec3,
     normal: Vec3,
     uv: [f32; UV_SLOTS],
     alpha: f32,
+    /// Its own colour under the stage's lights.
+    light: [f32; 3],
 }
 
 impl Corner {
+    #[cfg(test)]
+    pub fn at(place: Vec3, camera: &Camera) -> Corner {
+        Corner { at: camera.sees(place), place, normal: Vec3::default(), uv: [0.0; UV_SLOTS], alpha: 1.0, light: [1.0; 3] }
+    }
+
     fn between(&self, b: &Corner, t: f32) -> Corner {
         Corner {
             at: self.at + (b.at - self.at) * t,
@@ -56,23 +83,26 @@ impl Corner {
             normal: self.normal + (b.normal - self.normal) * t,
             uv: std::array::from_fn(|i| self.uv[i] + (b.uv[i] - self.uv[i]) * t),
             alpha: self.alpha + (b.alpha - self.alpha) * t,
+            light: std::array::from_fn(|i| self.light[i] + (b.light[i] - self.light[i]) * t),
         }
     }
 }
 
-struct Camera {
+pub(crate) struct Camera {
     eye: Vec3,
     /// Nothing nearer than this is drawn.
-    near: f32,
+    pub near: f32,
     /// How much further back it is than with the usual field.
     back: f32,
+    /// How far the fighters are.
+    far: f32,
     up: Vec3,
     away: Vec3,
 }
 
 impl Camera {
     /// Sees all of `ground`, a picture `shape` times as wide as it is high.
-    fn on(ground: Ground, shape: f32, field: f32) -> Camera {
+    pub fn on(ground: Ground, shape: f32, field: f32) -> Camera {
         let (sin, cos) = PITCH.sin_cos();
         let (up, away) = (vec3(0.0, cos, -sin), vec3(0.0, -sin, -cos));
         let (width, height) = (max(ground.right - ground.left, 40.0), max(ground.top - ground.bottom, 10.0));
@@ -80,34 +110,36 @@ impl Camera {
         let half = max(width * 0.62 / shape, max(height * 0.62, width * 0.21));
         let middle = vec3((ground.left + ground.right) / 2.0, (ground.bottom + ground.top) / 2.0 + half * 0.05, 0.0);
         let far = half / (field / 2.0).tan();
-        Camera { eye: middle - away * far, near: max(far - BEFORE, 2.0), back: far - half / (FIELD / 2.0).tan(), up, away }
+        Camera { eye: middle - away * far, near: max(far - BEFORE, 2.0), back: far - half / (FIELD / 2.0).tan(), far, up, away }
     }
 
-    fn sees(&self, p: Vec3) -> Vec3 {
+    pub fn sees(&self, p: Vec3) -> Vec3 {
         let d = p - self.eye;
         vec3(d.x, d.dot(self.up), d.dot(self.away))
     }
 }
 
-struct Canvas {
+struct Canvas<'p> {
     width: usize,
     height: usize,
     focal: f32,
     near: f32,
     back: f32,
+    far: f32,
     pixels: Vec<[f32; 4]>,
     /// One divided by how far it is.
     depth: Vec<f32>,
     /// Whether anything was drawn there.
     drawn: Vec<bool>,
+    place: &'p Place,
 }
 
 /// A part of a model as it is drawn.
 struct Piece<'m, 'a> {
     material: &'m Material<'a>,
-    lights: Option<&'m Lights>,
     fog: Option<&'m Fog>,
     part: &'m Part,
+    left: &'m Left,
     corners: Vec<Corner>,
     late: bool,
     /// How far its middle is.
@@ -129,14 +161,21 @@ fn factor(which: i32, source: f32, source_alpha: f32, there: f32, there_alpha: f
 
 /// `c` seen through fog, `away` from the camera.
 fn fogged(f: &Fog, c: [f32; 4], away: f32) -> [f32; 4] {
-    let much = clamp01((away - f.start) / max(f.end - f.start, 1.0));
+    let far = clamp01((away - f.start) / max(f.end - f.start, 1.0));
+    let much = match f.kind & 7 {
+        4 => 1.0 - (-8.0 * far).exp2(),
+        5 => 1.0 - (-8.0 * far * far).exp2(),
+        6 => (-8.0 * (1.0 - far)).exp2(),
+        7 => (-8.0 * (1.0 - far) * (1.0 - far)).exp2(),
+        _ => far,
+    };
     [0, 1, 2, 3].map(|k| if k < 3 { c[k] + (f.colour[k] - c[k]) * much } else { c[3] })
 }
 
-impl Canvas {
-    fn new(camera: &Camera, (width, height): (usize, usize), field: f32) -> Canvas {
+impl Canvas<'_> {
+    fn new<'q>(camera: &Camera, (width, height): (usize, usize), field: f32, place: &'q Place) -> Canvas<'q> {
         let (count, focal) = (width * height, height as f32 / 2.0 / (field / 2.0).tan());
-        Canvas { width, height, focal, near: camera.near, back: camera.back, pixels: vec![[0.0, 0.0, 0.0, 1.0]; count], depth: vec![0.0; count], drawn: vec![false; count] }
+        Canvas { width, height, focal, near: camera.near, back: camera.back, far: camera.far, pixels: vec![[0.0, 0.0, 0.0, 1.0]; count], depth: vec![0.0; count], drawn: vec![false; count], place }
     }
 
     /// How much of it nothing was drawn on.
@@ -220,28 +259,14 @@ impl Canvas {
         let uv: [[f32; UV_SLOTS]; 8] = run.weights.map(|w| std::array::from_fn(|i| t[0].uv[i] * w[0] + t[1].uv[i] * w[1] + t[2].uv[i] * w[2]));
         let normal = Vec3x8 { x: mix(&|c| c.normal.x), y: mix(&|c| c.normal.y), z: mix(&|c| c.normal.z) }.unit();
         let layers = sample_layers(m, run.count, &uv, normal);
-        let own: [F8; 3] = std::array::from_fn(|j| match m.dyed {
-            Dye::No => splat(m.base_colour[j]),
-            _ if has_colours => F8(uv.map(|p| p[DYE_SLOT + j])),
-            _ => splat(1.0),
-        });
-        let mut light = own;
-        if let Some(lights) = p.lights.filter(|_| m.shaded) {
-            let around: [F8; 3] = std::array::from_fn(|j| m.ambient.map_or(own[j], |a| splat(a[j])) * lights.ambient.map_or(1.0, |a| a[j]));
-            let facing = lights.all.iter().map(|l| {
-                let from = |axis: fn(Vec3) -> f32| mix(&|c| axis(l.from) - axis(c.place));
-                let to_it = if l.is_far { Vec3x8::spread(l.from) } else { Vec3x8 { x: from(|v| v.x), y: from(|v| v.y), z: from(|v| v.z) }.unit() };
-                (l.colour, normal.dot(to_it).max(splat(0.0)))
-            });
-            let sum = facing.fold(around, |sum, (colour, facing)| std::array::from_fn(|j| sum[j] + facing * colour[j]));
-            light = std::array::from_fn(|j| own[j] * sum[j].clamp());
-        }
+        let light: [F8; 3] = std::array::from_fn(|j| mix(&|c| c.light[j]));
         let alpha = m.light_alpha.map_or_else(|| if has_colours { mix(&|c| c.alpha) } else { splat(1.0) }, splat);
         let out: Colour8 = if m.stages.is_empty() { [light[0], light[1], light[2], alpha] } else { run_stages_with(m, &layers, &light, alpha) };
         let out = out.map(F8::clamp);
         for k in 0..run.count {
             let c = [0, 1, 2, 3].map(|j| out[j].0[k]);
-            if is_kept(m, c[3]) {
+            let place = || [0, 1, 2].iter().fold(Vec3::default(), |sum, &i| sum + t[i].place * run.weights[k][i]);
+            if is_kept(m, c[3]) && !(p.left.is_cut && self.place.is_cut(place())) {
                 let c = p.fog.map_or(c, |f| fogged(f, c, 1.0 / run.depth[k] - self.back));
                 self.put(run.at[k], m, c, run.depth[k]);
             }
@@ -249,7 +274,7 @@ impl Canvas {
     }
 
     fn piece(&mut self, p: &Piece) {
-        for t in &p.part.triangles {
+        for t in &p.left.triangles {
             let t = t.map(|i| &p.corners[i as usize]);
             let near = t.map(|c| c.at.z < self.near);
             match near.iter().filter(|n| **n).count() {
@@ -283,17 +308,33 @@ impl Canvas {
         (BRIGHT / max(brightest, 0.01)).clamp(1.0, MOST_GAIN)
     }
 
+    /// The power its colours are lifted by, `gain` times brighter: less than one when the stage itself is hard to see.
+    fn lift(&self, gain: f32) -> f32 {
+        let near = self.pixels.iter().zip(&self.depth).filter(|(_, d)| **d * (self.far + ABOUT) > 1.0);
+        let (sum, count) = near.fold((0.0, 0), |(sum, count), (p, _)| (sum + min(max(p[0], max(p[1], p[2])) * gain, 1.0), count + 1));
+        // (Too little of it to say.)
+        if count * 25 < self.pixels.len() {
+            return 1.0;
+        }
+        let bright = (sum / count as f32).clamp(0.02, 1.0);
+        if bright < SEEN { max(SEEN.ln() / bright.ln(), MOST_LIFT) } else { 1.0 }
+    }
+
     /// The picture, each of its pixels the middle of those drawn.
     fn made_smaller(&self) -> Rgba {
         let (width, height) = (self.width / FINER, self.height / FINER);
         let gain = self.gain();
+        let lift = self.lift(gain);
         let mut rgba = Vec::with_capacity(width * height * 4);
         for y in 0..height {
             for x in 0..width {
                 let mut sum = [0.0; 3];
                 for i in 0..FINER * FINER {
                     let p = self.pixels[(y * FINER + i / FINER) * self.width + x * FINER + i % FINER];
-                    (0..3).for_each(|k| sum[k] += min(p[k] * gain, 1.0));
+                    // (All three as much, so that the colour stays.)
+                    let bright = min(max(p[0], max(p[1], p[2])) * gain, 1.0);
+                    let more = if lift < 1.0 && bright > 0.0 { gain * bright.powf(lift - 1.0) } else { gain };
+                    (0..3).for_each(|k| sum[k] += min(p[k] * more, 1.0));
                 }
                 rgba.extend(sum.map(|s| (s / (FINER * FINER) as f32 * 255.0 + 0.5) as u8));
                 rgba.push(255);
@@ -311,23 +352,33 @@ struct Run {
     weights: [[f32; 3]; 8],
 }
 
-fn corners(model: &Model, part: &Part, camera: &Camera) -> Vec<Corner> {
-    let place = |p: &crate::model::Point| match model.node(p.node) {
-        Node::Bone(bone) => {
-            let bind = &model.bones[bone].bind;
-            (transform(bind, p.position), turn(bind, p.normal))
-        }
-        _ => (p.position, p.normal),
-    };
+fn corners(model: &Model, stance: &Stance, part: &Part, camera: &Camera) -> Vec<Corner> {
     let corner = |p: &crate::model::Point| {
-        let (at, normal) = place(p);
-        Corner { at: camera.sees(at), place: at, normal: normal.unit(), uv: p.uv, alpha: p.alpha }
+        let (at, normal) = stance.place(model, p);
+        Corner { at: camera.sees(at), place: at, normal: normal.unit(), uv: p.uv, alpha: p.alpha, light: [1.0; 3] }
     };
     part.points.iter().map(corner).collect()
 }
 
-/// Draws the stage whose files of models are `models` (those with only textures too), `width` by `height`.
-pub fn draw_stage<B: AsRef<[u8]>>(files: &[B], ground: Ground, width: u32, height: u32) -> Result<Rgba, &'static str> {
+/// The colour of a corner under the lights of its material: the console lights those, and mixes what is between them.
+fn lit(m: &Material, lights: Option<&Lights>, has_colours: bool, c: &Corner) -> [f32; 3] {
+    let own: [f32; 3] = std::array::from_fn(|j| match m.dyed {
+        Dye::No => m.base_colour[j],
+        _ if has_colours => c.uv[DYE_SLOT + j],
+        _ => 1.0,
+    });
+    let Some(lights) = lights.filter(|_| m.shaded) else { return own };
+    let mut sum: [f32; 3] = std::array::from_fn(|j| m.ambient.map_or(own[j], |a| a[j]) * lights.ambient.map_or(1.0, |a| a[j]));
+    for l in &lights.all {
+        let bright = l.on(c.place, c.normal);
+        (0..3).for_each(|j| sum[j] += l.colour[j] * bright);
+    }
+    std::array::from_fn(|j| own[j] * clamp01(sum[j]))
+}
+
+/// Draws the stage whose files of models are `files` (those with only textures too), `width` by `height`. `floors`: the
+/// lines of its ground.
+pub fn draw_stage<B: AsRef<[u8]>>(files: &[B], ground: Ground, floors: &[Floor], width: u32, height: u32) -> Result<Rgba, &'static str> {
     let mut all = Costume::as_it_is(files);
     let scene = Scene::read(&files.iter().map(AsRef::as_ref).collect::<Vec<_>>());
     let mut own: Vec<Costume> = files.iter().map(|f| Costume::as_it_is(std::slice::from_ref(f))).collect();
@@ -344,38 +395,60 @@ pub fn draw_stage<B: AsRef<[u8]>>(files: &[B], ground: Ground, width: u32, heigh
             }
         }
     }
-    let seen = |field: f32| {
+    let stances: Vec<Vec<Stance>> = own.iter().zip(files).map(|(c, f)| c.models.iter().map(|m| Stance::of(f.as_ref(), m)).collect()).collect();
+    let place = Place::new(ground, floors);
+    let usual = Camera::on(ground, width as f32 / height as f32, FIELD);
+    let models = || own.iter().flat_map(|f| &f.models).zip(stances.iter().flatten());
+    let clear: Vec<Vec<Left>> = models()
+        .map(|(model, stance)| {
+            let shape = |part| Shape { corners: corners(model, stance, part, &usual), triangles: if stance.shows(part.bone) { &part.triangles } else { &[] }, cull: model.materials[part.material].cull };
+            cleared(&model.parts.iter().map(shape).collect::<Vec<_>>(), &place, &usual)
+        })
+        .collect();
+    let seen = |left: &[Vec<Left>], field: f32| {
         let camera = Camera::on(ground, width as f32 / height as f32, field);
-        let mut pieces = pieces(&own, &scene, &camera);
+        let mut pieces = pieces(&own, &stances, left, &scene, &camera);
         pieces.sort_by(|a, b| (a.late, a.material.draw_order * i32::from(a.late)).cmp(&(b.late, b.material.draw_order * i32::from(b.late))).then(if a.late { b.away.total_cmp(&a.away) } else { a.away.total_cmp(&b.away) }));
-        let mut canvas = Canvas::new(&camera, (width as usize * FINER, height as usize * FINER), field);
+        let mut canvas = Canvas::new(&camera, (width as usize * FINER, height as usize * FINER), field, &place);
         pieces.iter().for_each(|p| canvas.piece(p));
         (!pieces.is_empty()).then_some(canvas)
     };
-    let mut best = seen(FIELD).ok_or("nothing to draw in it")?;
+    let mut left = &clear;
+    let all: Vec<Vec<Left>>;
+    if seen(left, FIELD).is_none_or(|c| c.empty() > MUCH) {
+        // (What was before the fighters was all there is behind them too, as a sheet of paper.)
+        all = models().map(|(model, stance)| model.parts.iter().map(|p| Left { triangles: if stance.shows(p.bone) { p.triangles.clone() } else { Vec::new() }, is_cut: false }).collect()).collect();
+        let empty = |l| seen(l, FIELD).map_or(1.0, |c| c.empty());
+        if empty(&all) < empty(left) - MUCH {
+            left = &all;
+        }
+    }
+    let mut best = seen(left, FIELD).ok_or("nothing to draw in it")?;
     let usual = best.empty();
     for field in NARROWER {
         if best.empty() <= EMPTY {
             break;
         }
         // (A stage in the middle of nothing stays as it is.)
-        best = seen(field).filter(|c| c.empty() < min(best.empty(), usual / 2.0)).unwrap_or(best);
+        best = seen(left, field).filter(|c| c.empty() < min(best.empty(), usual / 2.0)).unwrap_or(best);
     }
     Ok(best.made_smaller())
 }
 
 /// What `camera` sees of the models.
-fn pieces<'m, 'a>(own: &'m [Costume<'a>], scene: &'m Scene, camera: &Camera) -> Vec<Piece<'m, 'a>> {
+fn pieces<'m, 'a>(own: &'m [Costume<'a>], stances: &[Vec<Stance>], left: &'m [Vec<Left>], scene: &'m Scene, camera: &Camera) -> Vec<Piece<'m, 'a>> {
     let mut pieces: Vec<Piece> = Vec::new();
-    for model in own.iter().flat_map(|f| &f.models) {
-        for part in model.parts.iter().filter(|p| !p.triangles.is_empty() && model.bones.get(p.bone).is_none_or(|b| b.visible)) {
+    for ((model, stance), left) in own.iter().flat_map(|f| &f.models).zip(stances.iter().flatten()).zip(left) {
+        for (part, left) in model.parts.iter().zip(left).filter(|(_, l)| !l.triangles.is_empty()) {
             let material = &model.materials[part.material];
             if material.cull == NEVER_DRAWN {
                 continue;
             }
-            let corners = corners(model, part, camera);
+            let lights = material.light_set.and_then(|n| scene.sets.get(n));
+            let mut corners = corners(model, stance, part, camera);
+            corners.iter_mut().for_each(|c| c.light = lit(material, lights, part.has_colours, c));
             let away = corners.iter().map(|c| c.at.z).sum::<f32>() / corners.len().max(1) as f32;
-            pieces.push(Piece { material, lights: material.light_set.and_then(|n| scene.sets.get(n)), fog: material.fog.and_then(|n| scene.fogs.get(n)).filter(|f| f.is_there), part, corners, late: part.late, away });
+            pieces.push(Piece { material, fog: material.fog.and_then(|n| scene.fogs.get(n)).filter(|f| f.is_there), part, left, corners, late: part.late, away });
         }
     }
     pieces

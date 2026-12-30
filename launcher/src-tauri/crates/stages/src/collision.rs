@@ -13,6 +13,8 @@ pub struct Binding {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Line {
     pub floor: bool,
+    /// Fighters can drop through it: a platform.
+    pub thin: bool,
     pub from: (f32, f32),
     pub to: (f32, f32),
     /// Its place in [`Collisions::bound`]: the points are from that bone's place.
@@ -71,8 +73,9 @@ fn read_one(b: &[u8], out: &mut Collisions) -> Option<()> {
     for i in 0..planes {
         let at = planes_at + i * PLANE;
         let kind = u16::from_be_bytes(b.get(at + 0x0C..at + 0x0E)?.try_into().ok()?);
+        let thin = b.get(at + 0x0E)? & 1 == 1;
         let ends = point(i16_at(b, at)?).zip(point(i16_at(b, at + 2)?));
-        lines.push(ends.map(|(from, to)| Line { floor: kind & 0xF == 1, from, to, bound: None, loose: None }));
+        lines.push(ends.map(|(from, to)| Line { floor: kind & 0xF == 1, thin, from, to, bound: None, loose: None }));
     }
     for i in 0..objects {
         let at = objects_at + i * OBJECT;

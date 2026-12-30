@@ -1023,6 +1023,9 @@ struct State
     std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> cd;
     std::string end_method;
     s64 final_frame = -1;
+    // The file has a checksum only for the frames f with (f + 1) divisible by this (SETP "sums_every": a Wii
+    // makes no others, a quarter of a millisecond each).
+    s64 sums_every = 1;
     bool play_anyway = false;
     // A made-up match (ArmPlayback's `preview`): nothing compared with or taken from a recording.
     bool preview = false;
@@ -6232,7 +6235,7 @@ void PerformQueuedSave(Core::System& system)
     const auto& file = *s.pb.file;
     if (!s.pb.preview && f >= file.first_frame &&
         f - file.first_frame < static_cast<s64>(file.checksums.size()) &&
-        (s.pb.final_frame < 0 || f <= s.pb.final_frame))
+        (s.pb.final_frame < 0 || f <= s.pb.final_frame) && (f + 1) % s.pb.sums_every == 0)
     {
       ++s.pb.frames_checked;
       const u32 want = file.checksums[static_cast<size_t>(f - file.first_frame)];
@@ -11200,6 +11203,7 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
     pb.sync_task_order = x->get<bool>();
   if (pb.preview)
     pb.sync_task_order = false;
+  pb.sums_every = static_cast<s64>(std::max<u64>(1, PeerData::JsonUInt(get("sums_every"), 60).value_or(1)));
   // The countdown's buttons (SIM_VERSION 2); a SIM_VERSION 1 file has none: its countdown ran
   // neutral.
   if (const auto* x = get("holds"); x && x->is<picojson::array>())
