@@ -122,7 +122,8 @@ bool announce(Lobby& l,unsigned now) {
     if(l.pendingStride) return flushPieces(l,now);
     o.n=0;
     o.str(R"(C{"t":"st","v":1,"sp":1,"slot":)"); o.num(l.match.localPort-1);
-    o.str(R"(,"host":)"); o.flag(l.match.host);
+    o.str(R"(,"host":)"); o.flag(l.match.host); o.str(R"(,"behind":)"); o.flag(l.behind);
+    o.str(R"(,"gb":1)");
     if(l.inputs.hint) o.str(R"(,"sg":1)");
     const Pointer& cursor=l.local.stagePointer;
     if(cursor.on && !l.inputsActive) {
@@ -270,7 +271,7 @@ bool Lobby::start(Transport& udp,unsigned now) {
     local.stage=65535;
     remote=local;
     state=Waiting;
-    inputsActive=false; seen=false; cursor=0;
+    inputsActive=behind=false; seen=false; cursor=0;
     for(auto& probe:probes) probe.pending=false;
     parts.mask=pongs=rtt=0;
     timing=InputDelay{};
@@ -284,7 +285,7 @@ bool Lobby::nextGame(unsigned now) {
        !barrier.started || barrier.mismatch || state!=BothLocked || index>=254)
         return false;
     ++index;
-    inputsActive=false;
+    inputsActive=behind=false;
     pendingPiece=pendingStride=0;
     haveInit=false;
     unsigned seed=agreed.seed;
@@ -417,6 +418,7 @@ RoomState Lobby::step(unsigned now) {
                     }
                     if(ok) {
                         peerSmallPieces=incoming.smallPieces;
+                        net->bundle({0,0},incoming.bundles);
                         inputs.peerAccepts=incoming.suggestions;
                         if(incoming.steps.game) peerSteps=incoming.steps;
                         peerStatus=incoming.status;

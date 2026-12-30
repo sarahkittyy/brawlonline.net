@@ -195,7 +195,7 @@ static Transport* startWorker(Endpoint server, unsigned short port) {
     session.tx.head = session.tx.tail = session.rx.head = session.rx.tail = 0;
     session.dropped = session.sendErrors = session.stop = 0;
     session.earlyReady=session.hintReady=0;
-    session.otherCount=0;
+    session.otherCount=session.bundles=session.cut=0;
     for(auto& p : session.tx.data) p.source={0,0};
     session.port = port;
 #ifdef WII_LOCAL

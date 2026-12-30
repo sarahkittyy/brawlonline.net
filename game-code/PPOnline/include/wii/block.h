@@ -20,7 +20,7 @@ struct Home { int heap; unsigned keep; };
 // The Sound heap (5): 726 KB of it are free from the boot menu on and stay free, to the byte, through every menu,
 // loading, match and result; it never moves and is not in the rollback's state (measured 2026-12-20). The fighters'
 // heaps are the rollback's, StockResource (61) has 128,704 bytes free, as constant.
-constexpr Home SoundHeap={5,0x38000};
+constexpr Home SoundHeap={5,0x38000};          // of it 96 KB for the rollback's module (rb_load.cpp), as long as it isn't there
 // PPOnline.rel as read from the card, in a heap with room to spare, until close(). open() waits for
 // the card, so only on a menu (best the main menu), never in a match or while a stage loads. One serves every block.
 // The whole file: the game's card reader takes the file's size and fails for a part of it (tried 2026-12-20).

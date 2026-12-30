@@ -34,6 +34,8 @@ A PC runs the game several times faster than the screen and saves its whole stat
 - **The depth follows the console.** Each match measures what a frame, a frame played again, a save and a restore cost,
   and allows only as many guessed frames as can be made up for within about two refreshes: at most seven with two
   players, one with four. Past that the game waits for the input.
+- **The module is loaded at the first main menu.** The file needs 0.9 MB for a moment, and once four fighters are there
+  no heap has that: a session that began with doubles had no rollback at all.
 - **It isn't free.** A rollback deeper than the time left in a refresh shows the last picture once more. Input delay
   makes them rarer, below.
 - **Memory decides the cost.** The CPU reads the second memory (MEM2) at some 140 MB/s, and saving a frame copies
@@ -54,32 +56,43 @@ A PC runs the game several times faster than the screen and saves its whole stat
 ## Input delay
 
 A player's own delay only smooths their own screen, so a Wii may use more than the PC it plays and costs that player
-nothing. Smooth (the default) on a console is the PC's Smooth, or more when the console can't play enough frames again
-within a refresh (`include/wii/delay.h`). `fits` is how many it can, measured in the session's last match:
+nothing. Smooth (the default) on a console aims at the least delay with which no picture comes late, and finds it during
+the match (`include/wii/delay_tuner.h`). A player's own number stays what they chose.
 
-| Ping | PC | Wii, first match | Wii, fits 0 / 1 / 2 |
-| --- | --- | --- | --- |
-| 20 ms | 1 | 1 | 2 / 1 / 1 |
-| 40-60 ms | 2 | 2 | 3 / 2 / 2 |
-| 80-100 ms | 3 | 3 | 4 / 3 / 3 |
-| 120 ms | 3 | 4 | 5 / 3 / 3 |
-| 150 ms | 4 | 5 | 6 / 4 / 4 |
+Two things decide it, and both are measured as the match runs:
 
-A console that can't play even one frame again in time (fits 0) gets a frame to spare. Without it, each correction made
-the next frames late, which brought more corrections, and a match could stay in that. `fits` counts for the same
-fighters only: what Fox and Marth left time for says nothing about two Ice Climbers.
+- **What the connection asks for**: how many frames an input would be late with no delay at all. The third latest of the
+  last twenty seconds counts, and one hole in the connection counts once however long it is, so a single bad moment
+  changes nothing.
+- **How many frames this console can play again within a refresh** (`fits`): the correction, the frames again, the new
+  frame and its snapshot have to fit in 16.7 ms. The cost is that of these fighters on this stage, so nothing has to be
+  known about either: two Foxes on Final Destination leave time for one, four fighters for none.
 
-**During the match the delay follows what happens** (`include/wii/delay_tuner.h`, Smooth and with rollback only).
-Pictures that come late because of an input three times within 15 seconds take one frame more, two more at most and
-never past six. Twenty seconds in which two inputs or more were always in hand give one back, down to the PC's Smooth.
-A raise after that makes the next quiet spell twice as long. The first two seconds don't count, nor the four after a
-change, and one hole in the connection counts once. In a simulation of four line-ups on six connections this mattered
-more than the fighters and the stage do: an uneven connection makes pictures late, whatever a frame costs.
+The delay is the first less the second. It goes up a frame as soon as inputs ask for it, and down a frame after fifteen
+seconds in which one less would have been enough; each time it had to come back up, that time doubles. The first two
+seconds don't count, nor the four after a change.
 
-**The other side runs one frame ahead** when this console can't play a frame again within a refresh (`fits` 0, or not
-measured yet): each side tells the other how far ahead it is, and the Wii adds a frame's worth. More of the PC's inputs
-are here in time, and the PC corrects one frame more, which costs it next to nothing. To that player it is as 33 ms more
-ping, the number they see stays as it is. Two consoles that both ask for it cancel out.
+**The other side runs one frame ahead** as soon as this console would need more than one frame. Each side tells the
+other how far ahead it is, and the Wii adds a frame's worth. The PC's inputs are then here a frame earlier, which saves
+the Wii a frame of delay, and the PC corrects one frame more, which costs it next to nothing. To that player it is as 33 ms
+more ping; the number they see stays as it is. Two consoles that both ask for it cancel out.
+
+What a match starts with, from the ping alone:
+
+| Ping | `fits` 1 (most 1v1) | `fits` 0 (doubles, heavy 1v1) |
+| --- | --- | --- |
+| 20 ms | 1 | 1 |
+| 40-60 ms | 1 | 1, other side ahead |
+| 80-100 ms | 1, other side ahead | 2, other side ahead |
+| 120 ms | 2, other side ahead | 3, other side ahead |
+| 150 ms | 3, other side ahead | 4, other side ahead |
+
+Six is the most. A match without rollback waits for every input, so its delay covers the whole way with a frame to spare
+(`include/wii/delay.h`).
+
+**A console that can't keep up says so.** The PCs slow down for a player whose game falls behind, to bring the clocks
+together. They took a Wii for one at every match, and two of them and a Wii could then hold each other at half speed.
+The state message now has `behind`, which is true only while a new frame alone takes the console longer than a refresh.
 
 From pad read to picture, in Dolphin with its video output emulated: Project+ alone 62.4 ms (48.6 to 65.3, it drifts),
 with the lag codes 32.6 ms, always the same. Online at delay 1 about 49 ms, at delay 2 about 66 ms.
@@ -178,6 +191,10 @@ there is none. What a big packet costs there has not been measured. So:
   as runs). Answers go out every 30 ms at most, a checksum every eighth frame, the lobby's state four times a second once
   the fight runs. Unpacked and every 8 ms, the inputs were 300 to 1,000 kbit/s, and more the later the answers came: a
   delay that feeds itself.
+- **One packet a frame to each player** (`Transport::merge` in `udp.h`). An answer waits for the next input and goes in
+  the same datagram with it and the checksum, the way the PCs do it among themselves (`"gb"` in the state message, `'B'`
+  packets, `PeerData.h`). In doubles there are three players to write to: with a packet for each message the thread was
+  busy nine tenths of the time and fell behind.
 - **The setup before a match is paced by its size** (`Pace` in `lobby.h`, for 1v1 and rooms). The message has every
   task's name in it, 3 to 4 KB. Twenty a second were 600 kbit/s while the match loads, and the ping measured then
   decides the input delay. What is new goes out twice at once, then the same again at 64 kbit/s or every 150 ms.
@@ -416,7 +433,7 @@ and everything after that comes over the network. `tools/wii/bench.py` does all 
 | `bench.py publish` | builds the app and the plugin in WSL (about half a minute) and puts what changed in the feed. The app on its home screen looks every 8 seconds and installs it without a button |
 | `bench.py play` | the app starts the game |
 | `bench.py home` | from the game to the Homebrew Channel; `bench.py send` starts the app from there |
-| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran. `--trial 4,30`: goes back 4 frames every 30 though nothing was wrong, and says what that costs. `--ranked`: a whole Ranked set, found by the queue, with characters, strikes and bans, three games and the rating |
+| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran. `--trial 4,30`: goes back 4 frames every 30 though nothing was wrong, and says what that costs. `--ranked`: a whole Ranked set, found by the queue, with characters, strikes and bans, three games and the rating. `--stages 0x08,0x31`: a game on each of these stages, and what a frame costs there. `--twos --games 2`: doubles, with three players on the PC. `--force 1`: without rollback. While it measures it asks the console once a second only: more slows the console's network down |
 | `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match, with who calls what in new frames and in those played again) |
 | `bench.py shot out.png` | what the TV shows |
 | `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt`, the app's folder on the card, and why an update was not installed |

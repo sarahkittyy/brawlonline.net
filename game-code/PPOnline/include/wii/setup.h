@@ -34,7 +34,7 @@ struct Signals {
     bool holdKnown,holdAfter;
 };
 struct Offer {
-    bool seeded,configured,suggestions,smallPieces,quality;       // quality: their leave says the match quality ended it
+    bool seeded,configured,suggestions,smallPieces,bundles,quality;       // quality: their leave says the match quality ended it
     bool haveInit;
     unsigned char init[32];
     unsigned seed;

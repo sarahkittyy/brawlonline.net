@@ -153,7 +153,11 @@ class Pair:
             stop.set()
             for t in th:
                 t.join()
-        g, m = G(self.pc.c), self.wii.match()
+        # The PC may be the first to play the last frame.
+        g, m, t0 = G(self.pc.c), self.wii.match(), time.time()
+        while m["frames"] < g["current_frame"] and time.time() - t0 < 2:
+            time.sleep(0.05)
+            m = self.wii.match()
         rep = {"game": game, "stage": stage, "pc": {k: g.get(k) for k in ("current_frame", "end_reason", "desync")},
                "wii": {k: m[k] for k in ("frames", "checks", "desyncs", "rollbacks", "reason")}}
         print(rep)

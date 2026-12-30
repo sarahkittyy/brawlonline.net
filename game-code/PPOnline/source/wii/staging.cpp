@@ -697,14 +697,22 @@ extern "C" void boRestorePads() {
     ++restored;
     restoreSlots();
 }
-static unsigned replayFits=InputDelay::Unmeasured; // InputDelay::affords, as this session's last match measured it
-// What Fox and Marth left time for says nothing about two Ice Climbers: a measurement counts for the same fighters.
-static void fitsFor(unsigned fighters) {
-    static unsigned measured;
-    if(fighters!=measured && replayFits && replayFits<InputDelay::Unmeasured) replayFits=InputDelay::Unmeasured;
-    measured=fighters;
-}
 static DelayTuner tuner,*tuning=&tuner;             // a 1v1's; a room game has its own (mesh_game.h). tuning: this match's
+// What the last match knew at its end, for the next one's start. The frames that fit count for the same fighters: what
+// Fox and Marth left time for says nothing about two Ice Climbers. What the connection asks for counts with the same players.
+static struct { unsigned fighters,fits,asks; bool known; } lastMatch;
+static void tunerBegin(DelayTuner& t,const InputDelay& d,bool may,unsigned fighters,unsigned fits) {
+    tuning=&t;
+    if(lastMatch.known && lastMatch.fighters==fighters) fits=lastMatch.fits;
+    unsigned asks=d.asked();
+    if(room.index && lastMatch.known && lastMatch.asks) asks=lastMatch.asks;
+    lastMatch.known=false; lastMatch.fighters=fighters;
+    t.begin(may?asks:d.frames(delaySetting,!fits),fits,may);
+}
+static void learned() {
+    if(!rb::match.cpu || rb::match.frames<1200) return;
+    lastMatch.known=true; lastMatch.fits=tuning->fits; lastMatch.asks=tuning->may?tuning->asks(rb::match.frames):0;
+}
 #ifdef WII_ROLLBACK
 #include "rb_match.inc"
 static bool rollbackHoldsResult(unsigned frame,unsigned stage,int a,int b,unsigned da,unsigned db) {
@@ -1278,10 +1286,12 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
         latestSeq=0;
 #endif
         // Stock-to-stock fixtures keep their original two-frame delay.
-        profile=desktop?room.timing.frames(delaySetting,replayFits):(classic?3:2);
-        lead=desktop?room.timing.lead(delaySetting,classic,replayFits):2;
-        tuning=&tuner;
-        tuner.begin(profile,room.timing.frames(delaySetting),desktop && !waitingMode && delaySetting==-2);
+        const auto& who=room.agreed.setup.player;
+        // One frame again has time in most 1v1s (docs/wii.md); without rollback none has, and the match waits for every input.
+        tunerBegin(tuner,room.timing,desktop && !waitingMode && delaySetting==-2,who[0].kind*256+who[1].kind,waitingMode?0:1);
+        if(!desktop) tuner.now=classic?3:2;
+        profile=tuner.now;
+        lead=desktop?profile-(classic && profile):2;
         OSReport("[BO-Wii] delay setting=%d ping=%u frames=%u lead=%u early=%u\n",
                  delaySetting,unsigned(room.timing.controlMs),profile,lead,unsigned(classic));
     }
@@ -1746,12 +1756,9 @@ static bool meshPlay(Link::Pad* four) {
 }
 extern "C" { unsigned boMeshCounts[3]; }          // frames compared, mismatched, the first such (the bench reads them)
 static unsigned meshSum() { return rb::checksum(); }
-static unsigned meshLead(const InputDelay& d,DelayTuner& t) { // 3-4 players: one frame ahead at most (mesh_game.cpp, depth)
-    fitsFor(~0u);
-    const unsigned n=d.frames(delaySetting,replayFits && replayFits<InputDelay::Unmeasured?1:replayFits);
-    tuning=&t;
-    t.begin(n,d.frames(delaySetting),delaySetting==-2);
-    return n;
+static unsigned meshLead(const InputDelay& d,DelayTuner& t,bool rollback) { // 3-4 players: none fits until the match shows that one does
+    tunerBegin(t,d,rollback && delaySetting==-2,~0u,0);
+    return t.now;
 }
 static bool meshLoad(unsigned n) {
     resetMatchStats();

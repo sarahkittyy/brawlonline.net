@@ -36,6 +36,7 @@ extern "C" __declspec(dllexport) int drive(Host* h,unsigned op,unsigned port,voi
         int count=q->size; transport.release(); return count;
     } return 0;
     case 5: transport.stop=1; break;
+    case 6: transport.bundle({0,0},n!=0); return transport.bundled({0,0}) && transport.bundled(addr);
     }
     return transport.state();
 }
@@ -101,6 +102,31 @@ extern "C" __declspec(dllexport) int drive(Host* h,unsigned op,unsigned port,voi
             data=bytes([i])*1472
             peer.sendto(data,addr)
             assert run(1) and receive()==data
+        # Several of GekkoNet's messages for a player who takes them so: one datagram, as the PCs make it.
+        def bundle(*messages): return b"B"+b"".join(len(m).to_bytes(2,"little")+m for m in messages)
+        ack,sum_,pads=b"\x03ack",b"\x06checksum",b"\x01"+bytes(range(256))*2
+        def put(*packets):
+            for p in packets: assert run(2,0,p,len(p))
+            assert run(1)
+        put(b"G"+ack,b"G"+pads)
+        assert peer.recvfrom(1472)[0]==b"G"+ack and peer.recvfrom(1472)[0]==b"G"+pads   # its state said nothing yet
+        assert run(6,rival,None,1)==1
+        put(b"G"+ack,b"G"+sum_,b"G"+pads,b"C{}")
+        assert peer.recvfrom(1472)[0]==bundle(ack,sum_,pads) and peer.recvfrom(1472)[0]==b"C{}"
+        put(b"C{}",b"G"+pads,b"G"+pads,b"G"+pads)               # no larger than the PCs take
+        assert [peer.recvfrom(1472)[0] for _ in range(3)]==[b"C{}",bundle(pads,pads),b"G"+pads]
+        put(b"G"+ack)
+        assert peer.recvfrom(1472)[0]==b"G"+ack
+        # And read: each message as the packet it would have been, whatever is around it.
+        peer.sendto(bundle(pads,ack,sum_),addr); peer.sendto(b"C{}",addr); peer.sendto(bundle(ack),addr)
+        assert run(1)
+        assert [receive() for _ in range(6)]==[b"G"+pads,b"G"+ack,b"G"+sum_,b"C{}",b"G"+ack,b""]
+        # A bundle whose lengths do not add up is nothing at all.
+        for bad in [b"B",b"B\0",b"B\0\0",bundle(ack)[:-1],bundle(ack)+b"\1",bundle(ack)+b"\0\0",b"B\xff\xffxx",bundle(*[b"x"]*65)]:
+            peer.sendto(bad,addr); peer.sendto(b"after",addr)
+            assert run(1) and receive()==b"after" and not receive(),bad
+        peer.sendto(bundle(*[b"x"]*64),addr)
+        assert run(1) and [receive() for _ in range(65)]==[b"Gx"]*64+[b""]
         run(5)
         assert not run(1) and local.fileno()==-1
-        print("PASS UDP loopback, queue bounds, handoff, sender filter, MTU, wrap, close")
+        print("PASS UDP loopback, queue bounds, handoff, bundles, sender filter, MTU, wrap, close")

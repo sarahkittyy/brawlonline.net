@@ -25,10 +25,11 @@ struct Api {
 void report(const Match&,bool on);
 #else
 // Null until load() worked, and again after unload(). Everything else may be called only in between. The module's
-// code stays loaded from the session's first match on: another thread may still be inside one of its hooks.
+// code stays loaded from the session's first main menu on: another thread may still be inside one of its hooks.
 extern const Api* api;
 extern bool banned; // no rollback in this session: the owner's switch on the card, or the self test failed
-void readSwitch(); // on the main menu: is there plugins/bo-norb.bin
+void readSwitch(); // on the main menu: is there plugins/bo-norb.bin; if not, loads the module (WII_PLAYER)
+unsigned moduleBytes(); // what it takes of the Sound heap; 0: not loaded
 void waitForFiles(bool first); // a match without rollback, at the loop top; first: of this match
 bool load(unsigned players=2);     // once, at the start of a match (2 to 4 fighters). false: no room or no module, and the match waits for inputs
 void unload();   // after stop()

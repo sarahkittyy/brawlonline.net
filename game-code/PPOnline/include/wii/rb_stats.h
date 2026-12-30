@@ -35,6 +35,9 @@ struct Match {
     // Four fighters (packed images, rb.h Stats): on, raw copies, ring pages, packed in the trap, records, the last and
     // the most bytes of one frame, ticks packing while waiting, the most raw copies at once, the last snapshot's ticks.
     unsigned packed,rawCap,ringPages,checkpoints,records,lastBytes,mostBytes,packTicks,peakRaw,beginTicks;
+    // delay_tuner.h: the input delay, whether the others run a frame ahead for it, the frames that fit, and what the
+    // last twenty seconds' inputs ask for (delay and shift). The last seven words: the bench reads them from the end.
+    unsigned delay,shift,fits,wants,ups,downs,lates;
 };
 extern Match match;
 } }

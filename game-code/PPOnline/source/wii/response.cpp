@@ -579,6 +579,10 @@ Control parseRoom(const char* data,unsigned size,const Match& m,Pick& result,Off
             unsigned version;
             if(!once(flags,32768) || !c.number(version,0xffffffffu)) return Ignore;
             extra.smallPieces=version>=1;
+        } else if(k.eq("gb")) {
+            unsigned version;
+            if(!c.number(version,0xffffffffu)) return Ignore;
+            extra.bundles=version>=1;
         } else if(k.eq("init_match")) {
             unsigned number;
             if(m.host || !once(flags,65536) || !c.number(number,expected)) return Ignore;

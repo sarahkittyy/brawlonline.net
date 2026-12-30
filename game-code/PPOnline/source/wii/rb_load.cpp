@@ -102,24 +102,26 @@ void readSwitch() {
     if(void* p=file.getBuffer()) { banned=true; free(p); }
     file.release();
 #ifdef WII_PLAYER
-    // Four active fighters may leave no block big enough for the REL.
-    // Read it at the menu, before their resources occupy these heaps.
-    if(!banned && freeIn(Heaps::Fighter4Resource)>=0x100000) loadModule();
+    // Four fighters leave no block big enough for the file, and a session may begin with them. The menu's heap has it.
+    if(!banned) loadModule();
 #endif
 }
 #ifdef WII_RB_TEST
 bool freeModule; // tests: the old way, the module freed with the match
 #endif
 static const Api* loaded;
+static unsigned taken;
+unsigned moduleBytes() { return taken; }
 // The module, once a session, into the Sound heap: 0.7 MB of it are free from the boot menu on, nothing moves it, and
-// it is not in the rolled back state. The whole file for a moment in the fourth fighter's heap.
+// it is not in the rolled back state. The whole file for a moment in a heap that has the room.
 static void loadModule() {
     if(loaded) return;
     gfFileIOHandle file;
-    // With four fighters the fourth one's heap is in use: then the one of these with room (the file is about 0.8 MB).
+    // On a menu there are no fighters' heaps, with four fighters the fourth one's is in use: then the one of these with
+    // the most room (the file is about 0.9 MB).
     Heaps::HeapType at=Heaps::Fighter4Resource;
     if(freeIn(at)<0x100000) {
-        const Heaps::HeapType some[]={Heaps::FighterTechqniq,Heaps::Fighter1Resource,Heaps::Fighter2Resource,Heaps::Fighter3Resource,Heaps::Network};
+        const Heaps::HeapType some[]={Heaps::MenuInstance,Heaps::FighterTechqniq,Heaps::Fighter1Resource,Heaps::Fighter2Resource,Heaps::Fighter3Resource,Heaps::Network};
         for(auto h:some) if(freeIn(h)>freeIn(at)) at=h;
     }
     file.read("plugins/PPOnline.rel",at,0);
@@ -146,7 +148,8 @@ static void loadModule() {
                     loaded=((const Api*(*)())code)();
                     if(loaded->version!=Api::Version) loaded=nullptr;
                 }
-                if(!loaded) { free(block); block=nullptr; } // nothing of it ever ran in a hook
+                if(loaded) taken=bytes;
+                else { free(block); block=nullptr; } // nothing of it ever ran in a hook
             }
         } else loadError=304;
     } else loadError=size?304:305;

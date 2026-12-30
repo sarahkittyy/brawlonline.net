@@ -11,7 +11,7 @@ struct MeshSetup {
     struct One { bool present; Byte team; Fighter f; } port[4];
 };
 struct MeshState {                            // a player's message; each part is checked on its own
-    bool leave,desync,unheard,host,small,haveLock,haveSetup,haveSeed,haveInit;   // unheard: it left because it never heard someone
+    bool leave,desync,unheard,host,small,bundles,haveLock,haveSetup,haveSeed,haveInit;   // unheard: it left because it never heard someone
     Byte why;                                 // a 2v2 leave's reason: 1 not ready in time, 2 its group ended (GameplaySession.cpp)
     unsigned slot,match,seed,initMatch;
     Signals status;
@@ -45,6 +45,7 @@ struct MeshRoom {
     GsMessage steps; TeamSteps team_;
     Pointer pointer;                          // ours on the stage select
     MeshSetup setup; bool configured,seeded,haveInit,haveStart,inputsActive;
+    bool behind;                              // Lobby::behind
     unsigned seed,seeds[3];
     Byte init[32];
     StartData* start;                         // lent by the owner before begin() (8.4 KB)

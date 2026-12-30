@@ -132,7 +132,7 @@ bool readMeshState(const char* text,unsigned n,MeshState& m) {
     }
     if(!o.at("t").is("st") || o.at("v").integer(1,1,0)!=1 || !o.at("game").is("RSBE01")) return false;
     if(!word(o.at("match"),m.match)) return false;
-    m.host=o.at("host").flag(); m.small=o.at("sp").integer(1,1000,0)>0;
+    m.host=o.at("host").flag(); m.small=o.at("sp").integer(1,1000,0)>0; m.bundles=o.at("gb").integer(1,1000,0)>0;
     m.status.atS=o.at("at_s").flag(); m.status.applied=o.at("applied").flag(); m.status.atStart=o.at("at_start").flag(); m.status.go=o.at("go").flag();
     Byte hash[8];
     if(hex(o.at("setup"),hash,8)) for(unsigned i=0;i<8;++i) m.status.hash[i/4]=m.status.hash[i/4]<<8|hash[i];
@@ -158,7 +158,7 @@ bool readMeshState(const char* text,unsigned n,MeshState& m) {
 
 // ---- the session
 void MeshRoom::resetGame() {
-    configured=haveInit=haveStart=inputsActive=mismatch=countdown=started=hostGone=desynced=false;
+    behind=configured=haveInit=haveStart=inputsActive=mismatch=countdown=started=hostGone=desynced=false;
     pointer=Pointer{};
     setup=MeshSetup{}; status=Signals{}; setupError=SetupOk;
     mine=Pick{}; mine.css=mine.kind=255; mine.stage=65535;
@@ -244,6 +244,7 @@ void MeshRoom::take(unsigned port,const char* text,unsigned n,unsigned now) {
     if(m.desync) { if(m.match==index && started) desynced=true; return; }
     o.cursor=m.cursor;
     o.seen=true; o.heard=now; o.small=m.small;
+    net->bundle(o.at,m.bundles);
     // A player still in the last game, or already in the next one, says nothing about this one.
     o.status=m.match==index?m.status:Signals{};
     if(m.haveLock) {
@@ -363,7 +364,7 @@ bool MeshRoom::announce(unsigned now) {
     if(!text) return false;
     text[0]='C';
     JsonOut o(text+1,Capacity-2);
-    o.open('{').key("t").text("st").key("v").num(1).key("sp").num(1).key("slot").num(local).key("host").flag(deciding()).key("name").text(name);
+    o.open('{').key("t").text("st").key("v").num(1).key("sp").num(1).key("slot").num(local).key("host").flag(deciding()).key("name").text(name).key("behind").flag(behind).key("gb").num(1);
     o.key("game").text("RSBE01").key("match").num(index);
     if(pointer.on && !inputsActive) o.key("sc").open('[').num(pointer.page).num(pointer.x).num(pointer.y).num(pointer.turns).close(']');
     if(team_.game) {

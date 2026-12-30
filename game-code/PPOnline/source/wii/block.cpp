@@ -7,10 +7,10 @@
 #include <OS/OSCache.h>
 #include <OS/OSThread.h>
 #include <memory.h>
-namespace wii { namespace block {
+namespace wii { namespace rb { unsigned moduleBytes(); } namespace block {        // rb_load.cpp
 namespace {
 using U=unsigned; using B=unsigned char;
-enum : U { MaxSections=64 };                  // elf2rel makes 33
+enum : U { MaxSections=128 };                 // the compiler gives many a constant its own: rooms has 71. reltool.py holds a build to it
 struct Entry { U tag,offset,size,crc; };
 // Found by its first two words and filled in by reltool.py pack. volatile: the compiler must not read it now.
 struct Table { U magic[2],fileSize; Entry entry[MaxBlocks]; };
@@ -127,7 +127,7 @@ bool load(Code& code,const File& file,U tag,const Home* homes,U homeN,U extra,co
         code.error=NoRoom;
         B* m=nullptr;
         for(U i=0;!m && i<homeN;++i)
-            if(freeIn(homes[i].heap)>=bytes+extra+64+homes[i].keep) m=(B*)gfHeapManager::alloc((Heaps::HeapType)homes[i].heap,bytes+extra);
+            if(freeIn(homes[i].heap)+rb::moduleBytes()>=bytes+extra+64+homes[i].keep) m=(B*)gfHeapManager::alloc((Heaps::HeapType)homes[i].heap,bytes+extra);
         if(m) {
             memcpy(m,f,image);
             memset(m+image,0,bytes+extra-image);

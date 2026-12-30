@@ -34,6 +34,7 @@ import ssl
 import struct
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -210,26 +211,53 @@ class Server(http.server.ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
+def end_matchmaker() -> None:
+    """Stops the mm that runs, if it is still ours. The server starts the next one: a run asks for that when nothing of
+    the last run may count (2V2 holds four players apart for ten minutes after one of them failed to connect)."""
+    here, note = DIR / "mm" / "mm.exe", DIR / "mm" / "pid"
+    if note.exists():
+        subprocess.run(["powershell", "-NoProfile", "-Command", f"Get-Process -Id {int(note.read_text())} -ErrorAction SilentlyContinue | "
+                        f"Where-Object Path -eq '{here}' | Stop-Process -Force -PassThru | Wait-Process"], capture_output=True)
+
+
+def fresh_matchmaker() -> None:
+    note = DIR / "mm" / "pid"
+    was = note.read_text() if note.exists() else ""
+    end_matchmaker()
+    for _ in range(100):
+        time.sleep(0.1)
+        if note.exists() and note.read_text() not in ("", was):
+            try:
+                socket.create_connection(("127.0.0.1", MM_STATUS), 1).close()
+                return
+            except OSError:
+                pass
+    raise SystemExit("The mm did not start again: bench.py down, then up")
+
+
 def matchmaker(cfg: dict[str, Any]) -> None:
     """This branch's mm beside staging's, with staging's accounts: a Wii plays Ranked only through an mm that knows its
-    account calls (docs/wii.md, "Ranked"), and staging's may be of a checkout without them."""
+    account calls (docs/wii.md, "Ranked"), and staging's may be of a checkout without them. Started again whenever it ends."""
     built = ROOT / "server" / "target" / "debug" / "mm.exe"
     here, note = DIR / "mm" / "mm.exe", DIR / "mm" / "pid"
     here.parent.mkdir(parents=True, exist_ok=True)
-    if note.exists():                           # the last one's, if it is still that
-        subprocess.run(["powershell", "-NoProfile", "-Command", f"Get-Process -Id {int(note.read_text())} -ErrorAction SilentlyContinue | "
-                        f"Where-Object Path -eq '{here}' | Stop-Process -Force -PassThru | Wait-Process"], capture_output=True)
-        note.unlink()
+    end_matchmaker()                            # the last one's
     if not built.exists():
         say("No mm of this checkout (cargo build -p mm in server/): no matches")
         return
     shutil.copy2(built, here)                   # the next build replaces the other
     env = {**staging.server_env(cfg), "MM_LISTEN": f"0.0.0.0:{MM_PORT}", "MM_STATUS_LISTEN": f"127.0.0.1:{MM_STATUS}",
            "MM_ACCOUNTS_URL": f"http://127.0.0.1:{cfg['accounts_port']}"}
-    with open(DIR / "mm" / "mm.log", "ab") as log:
-        p = subprocess.Popen([str(here)], cwd=here.parent, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
-    note.write_text(str(p.pid))
-    say(f"mm on {MM_PORT}, pid {p.pid}")
+
+    def keep() -> None:
+        while True:
+            with open(DIR / "mm" / "mm.log", "ab") as log:
+                p = subprocess.Popen([str(here)], cwd=here.parent, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
+            note.write_text(str(p.pid))
+            say(f"mm on {MM_PORT}, pid {p.pid}")
+            p.wait()
+            time.sleep(1)
+    threading.Thread(target=keep, daemon=True).start()
 
 
 def serve() -> None:
@@ -346,13 +374,44 @@ def profile(user: dict[str, Any]) -> bytes:
     return body + struct.pack(">I", zlib.crc32(body))
 
 
+ASKED: dict[str, dict[str, Any]] = {}
+
+
 def user_json(cfg: dict[str, Any], account: str) -> dict[str, Any]:
+    if account not in ASKED:
+        ASKED[account] = ask_user_json(cfg, account)
+    return ASKED[account]
+
+
+def ask_user_json(cfg: dict[str, Any], account: str) -> dict[str, Any]:
+    """What a client is given of this staging account. Its session is kept for the next run: signing in every time runs
+    into the server's limit."""
+    note = DIR / "sessions.json"
+
+    def ask(token: str) -> dict[str, Any]:
+        request = urllib.request.Request(f"http://127.0.0.1:{cfg['accounts_port']}/v1/me/user-json", headers={"Authorization": f"Bearer {token}"})
+        for left in (5, 4, 3, 2, 1, 0):         # this PC's own connections stall or drop at times
+            try:
+                with urllib.request.urlopen(request, timeout=3) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError:
+                raise
+            except OSError:
+                if not left:
+                    raise
+        raise AssertionError
+    kept = json.loads(note.read_text()) if note.exists() else {}
+    if account in kept:
+        try:
+            return ask(kept[account])
+        except urllib.error.HTTPError as e:
+            if e.code != 401:                   # that session is over
+                raise
     login = staging.account_login(cfg, account)
     if not login:
-        raise SystemExit(f"No staging account {account}")
-    with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{cfg['accounts_port']}/v1/me/user-json",
-                                                       headers={"Authorization": f"Bearer {login['token']}"}), timeout=20) as r:
-        return json.load(r)
+        raise SystemExit(f"Could not sign in to the staging account {account}")
+    note.write_text(json.dumps({**(json.loads(note.read_text()) if note.exists() else {}), account: login["token"]}))
+    return ask(login["token"])
 
 
 def card(out: Path, account: str) -> None:
@@ -475,6 +534,10 @@ def main() -> None:
     s["match"].add_argument("--profile", action="store_true", help="and where the console's time goes meanwhile")
     s["match"].add_argument("--trial", help="DEPTH[,EVERY]: go back that many frames every so many, though nothing was wrong, "
                             "and say what it cost (rb_match.inc, Trial)")
+    s["match"].add_argument("--stages", help="0x01,0x21,...: a game of --seconds on each of these, one after the other, and what it costs")
+    s["match"].add_argument("--twos", action="store_true", help="2V2: the Wii and three players on this PC, found by the queue; --games games")
+    s["match"].add_argument("--games", type=int, default=3)
+    s["match"].add_argument("--force", type=int, default=0, help="1: no rollback, N: at most N-1 frames ahead, whatever they cost (rb_stats.h)")
     s["match"].add_argument("--ranked", action="store_true", help="a whole Ranked set, found by the queue: characters, strikes and bans, "
                             "three games, the rating")
     s["match"].add_argument("--stay", action="store_true", help="the Wii is played by hand: this only plays the opponent")

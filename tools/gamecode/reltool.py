@@ -91,9 +91,13 @@ def pack_blocks(loader: bytes, plugin: bytes, blocks: list[tuple[str, bytes]]) -
     if at < 0 or plugin.find(BLOCK_TABLE, at + 1) >= 0 or len(blocks) > 4:
         raise SystemExit("no block table in the plugin, or more than one, or more than 4 blocks")
     entries = b""
+    source = Path(__file__).resolve().parents[2] / "game-code/PPOnline/source/wii/block.cpp"
+    most = int(re.search(r"MaxSections=(\d+)", source.read_text(encoding="utf-8"))[1])
     for tag, b in blocks:
         if len(tag) != 4:
             raise SystemExit("a block's tag has 4 letters")
+        if len(Rel(b).sections) > most:
+            raise SystemExit(f"block {tag}: {len(Rel(b).sections)} sections, its loader takes {most} (block.cpp, MaxSections)")
         image, bss = block_asks(b)
         loader += b"\0" * (-len(loader) % 32)
         b += b"\0" * (-len(b) % 32)

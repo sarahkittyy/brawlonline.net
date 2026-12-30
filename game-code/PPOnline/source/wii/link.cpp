@@ -158,7 +158,9 @@ void Link::pump(Transport& net,unsigned now) {
         if(net.send(small,7,to)) { sendSync=false; lastSync=now; }
     }
     if(!ready()) return;
-    if(ackPending && now-lastAck>=AckEvery) {
+    // To a player who takes bundles it goes along with the next input, in the same datagram.
+    const bool fresh=acked!=submitted && sentTo!=submitted;
+    if(ackPending && (now-lastAck>=AckEvery || (fresh && net.bundled(to)))) {
         header(small,3,peer,1);
         put32(small+5,received-1);
         small[9]=Byte(advantage);

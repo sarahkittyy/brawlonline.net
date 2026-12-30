@@ -7,7 +7,7 @@ static struct Drive {
     unsigned cur,sim;            // the next new frame; the frame the pass under way plays
     unsigned begun,rendered;     // time base: the pass's start, its render's start
     unsigned longest,passes,newAt,loadsAt,why,waitedFor,openedMs;
-    int ours,theirs; unsigned slipAt,syncAt; bool slip,slipped,shift; int inHand; unsigned before; // both advantages, averaged, in sixteenths of a frame  // the last new frame's start and the loads then; what limits the depth
+    int ours,theirs; unsigned slipAt,syncAt; bool slip,slipped; unsigned before; // both advantages, averaged, in sixteenths of a frame  // the last new frame's start and the loads then; what limits the depth
     struct Sum { unsigned frame,sum; };
     enum { PluginBytes=64 };     // OnlineMatch::rolledBack needs about 30
     // Frames kept in the tables: the seven that may be guesses, and those between them and the snapshot before (Gap).
@@ -73,13 +73,13 @@ static void logMatch() {
                netCost.passes<<16|(netCost.behind&0xffff),netCost.pass/60750,
                tuning->start<<24|(tuning->now&255)<<16|(tuning->ups&255)<<8|(tuning->downs&255),tuning->lates},speed);
 #endif
-    SAY("[BO-Wii] late pictures=%u delay %u to %u, up %u down %u, shift %u\n",tuning->lates,tuning->start,tuning->now,tuning->ups,tuning->downs,unsigned(drive.shift));
+    SAY("[BO-Wii] late pictures=%u delay %u to %u, up %u down %u, shift %u\n",tuning->lates,tuning->start,tuning->now,tuning->ups,tuning->downs,unsigned(tuning->shift));
     if(rb::api) rb::api->report(rb::match,drive.on);
     else ((void(*)(const char*,...))0x801d8600)("[BO-RB] off %u\n",rb::match.reason);
 }
 // Every way out of a match comes here. Safe at any time on the main thread.
 void rollbackClose() {
-    if(rb::match.cpu) replayFits=InputDelay::affords(fieldTicks,rb::match.cpu,rb::match.again,rb::match.snapshot,rb::match.restore);
+    learned();
     logMatch();
     if(roomsCode::meshRbOn()) roomsCode::api->meshRbClose();
     if(!drive.on) { rb::unload(); return; }
@@ -113,12 +113,6 @@ static void rollbackOpen() {
     auto& m=rb::match;
     const unsigned force=m.force;
     drive.log=true;
-    const auto& who=room.agreed.setup.player;
-    fitsFor(who[0].kind*256+who[1].kind);
-    // A PC plays a frame again in no time and this console can't in the time a refresh leaves: they run one frame ahead
-    // of us, so that more of their inputs are here in time and one more of ours isn't there. To them it is as 33 ms more
-    // of ping. Two consoles that both ask for it cancel out.
-    drive.shift=!replayFits || replayFits==InputDelay::Unmeasured;
     drive.openedMs=clockMs;
 #ifdef WII_PLAYER
     netCost=NetCost{};
@@ -336,7 +330,7 @@ static void timeSync(unsigned f) {
     d.theirs+=(int(link1v1.theirAdvantage)*16-d.theirs)>>4;
     const int ahead=(d.ours-d.theirs)/2;
     // With the shift (rollbackOpen) level is one frame behind them. They get there slowly, so ours isn't given away for it.
-    if(f>=60 && ahead>=(d.shift?28:20) && f-d.slipAt>=(ahead>=48?6u:ahead>=32?12u:24u)) { d.slip=true; d.slipAt=f; ++rb::match.slips; }
+    if(f>=60 && ahead>=(tuner.shift?28:20) && f-d.slipAt>=(ahead>=48?6u:ahead>=32?12u:24u)) { d.slip=true; d.slipAt=f; ++rb::match.slips; }
 }
 static void noteHitch(unsigned f,bool waited) {
     auto& d=drive; auto& m=rb::match;
@@ -359,7 +353,7 @@ static void replayPads(unsigned f,const Link::Pad* both) {
 // The new frame `f`, its local input already on its way. True: it runs. False: an earlier one does.
 static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
     auto& d=drive; auto& stream=link1v1; auto& m=rb::match;
-    if(d.syncAt!=f) { d.syncAt=f; d.inHand=int(stream.received)-1-int(f); timeSync(f); } // once for each new frame, also when it comes back after a correction
+    if(d.syncAt!=f) { d.syncAt=f; timeSync(f); } // once for each new frame, also when it comes back after a correction
     d.cur=f;
     if(!f) d.sums[0]={0,rb::api->checksum(nullptr)};
     bool counted=false;
@@ -385,7 +379,7 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         int ahead=int(f)-int(stream.received)+1;
         // GekkoNet counts the sender's input delay in (game_session.cpp, SendInputAck). Without it the PC
         // took us for that much later than we are, slowed down, and left nearly all corrections to us.
-        const int told=ahead+int(stream.submitted)-1-int(f)+(d.shift?DelayTuner::Shift:0);
+        const int told=ahead+int(stream.submitted)-1-int(f)+(tuner.shift?DelayTuner::Shift:0);
         stream.advantage=(signed char)(told>100?100:told<-100?-100:told);
         m.ahead+=(ahead*16-m.ahead)>>4;
 #ifdef WII_BENCH
@@ -487,7 +481,9 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         if(known) replayPads(f,d.used[f%Drive::Kept]);
         d.cur=f+1;
         // A refresh without a new picture because of their input, not one given away: the delay learns from it.
-        tuner.step(f,!d.slipped && (counted || m.rollbacks!=d.before) && ticks()-d.newAt>=fieldTicks*3/2,d.inHand);
+        tuner.cost(fieldTicks,m.cpu,m.again,m.snapshot,m.restore,Prediction::Window);
+        tuner.step(f,!d.slipped && (counted || m.rollbacks!=d.before) && ticks()-d.newAt>=fieldTicks*3/2,int(f)-int(stream.received)+1);
+        m.delay=tuner.now; m.shift=tuner.shift; m.fits=tuner.fits; m.wants=unsigned(tuner.wanted(f)); m.ups=tuner.ups; m.downs=tuner.downs; m.lates=tuner.lates; room.behind=tuner.slow;
         d.slipped=false; d.before=m.rollbacks;
         noteHitch(f,counted);
         return rollbackPlay(f,false);

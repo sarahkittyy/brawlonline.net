@@ -28,7 +28,7 @@ NAMED = {0x801E0A80: "SelectThread", 0x801DCF24: "OSEnableInterrupts"}
 
 class Names:
     def __init__(self, c: Any, base: Path) -> None:
-        self.c = c
+        self.c, self.base = c, base
         self.starts: list[int] = []
         self.entries: list[tuple[int, int, str, str]] = []     # start, end, group, name
         # Code without names: Project+'s own codes and their handler, then the game's modules.
@@ -90,6 +90,14 @@ class Names:
                 return None
             m = following
         return None
+
+    def variable(self, prefix: str) -> int:
+        """Where a variable of the plugin is, by the start of its linker name; 0: none."""
+        elfs = self.plugin_elfs(self.base)
+        if not elfs:
+            return 0
+        s = next((s for s in reltool.Elf(elfs / "PPOnlineMain.elf").symbols if s.name.startswith(prefix)), None)
+        return (self.sections[PLUGIN][s.shndx][0] & ~3) + s.value if s else 0
 
     def block_of(self, main: Any, place: list[int], elf: str) -> int:
         """`Code.base` of the block (block.h) in its loader's static."""

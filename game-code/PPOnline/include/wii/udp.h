@@ -71,6 +71,66 @@ struct Transport {
         for(unsigned i=0;i<otherCount;++i) if(others[i].same(from)) return true;
         return false;
     }
+    // Every call to IOS costs a console 0.5-3 ms, whatever is in the packet. Players whose game says so ("gb" in its state)
+    // take several of GekkoNet's messages in one datagram, as the PCs do among themselves: 'B', then per message its
+    // length (16 bits, little endian) and the message as it follows a 'G'. Bit 0 the peer, 1 and 2 the others.
+    enum { MostBundled = 64, LargestBundle = 1200 };
+    unsigned bundles;            // set by the game's side
+    unsigned cut, whole;         // the game's side: how far the bundle at the front of rx is read, and its size
+    int which(Endpoint to) const {
+        if(!to.port || peer.same(to)) return 0;
+        for(unsigned i=0;i<otherCount;++i) if(others[i].same(to)) return int(i)+1;
+        return -1;
+    }
+    bool bundled(Endpoint to) const {
+        const int i=which(to);
+        return i>=0 && (__atomic_load_n(&bundles,__ATOMIC_ACQUIRE)>>i&1);
+    }
+    void bundle(Endpoint to, bool takes) {
+        const int i=which(to);
+        if(i<0) return;
+        const unsigned now=__atomic_load_n(&bundles,__ATOMIC_RELAXED);
+        __atomic_store_n(&bundles,takes?now|1u<<i:now&~(1u<<i),__ATOMIC_RELEASE);
+    }
+    static bool well(const Packet& p);     // a bundle's lengths add up
+    // The next message of the bundle at the front, as the packet it would have been.
+    void next(Packet& p) {
+        const unsigned length=p.bytes[cut]|unsigned(p.bytes[cut+1])<<8;
+        // Down to the start, over what is read already: never over what is not (a message is at least two bytes behind).
+        for(unsigned i=0;i<length;++i) p.bytes[1+i]=p.bytes[cut+2+i];
+        p.bytes[0]='G';
+        p.size=length+1;
+        cut+=2+length;
+    }
+    // The worker: the packets behind `out` for the same player into the same datagram. How many slots it took.
+    unsigned merge(Packet& out) {
+        if(out.bytes[0]!='G' || out.size<2 || !bundled(out.source)) return 1;
+        const unsigned end=__atomic_load_n(&tx.head,__ATOMIC_ACQUIRE);
+        unsigned n=1,size=out.size+2;
+        for(;tx.tail+n!=end;++n) {
+            const Packet& more=tx.data[(tx.tail+n)%Slots];
+            if(more.bytes[0]!='G' || more.size<2 || which(more.source)!=which(out.source) || size+more.size+1>LargestBundle) break;
+            if(n==1) {
+                for(unsigned i=out.size;--i;) out.bytes[i+2]=out.bytes[i];
+                out.bytes[0]='B'; out.bytes[1]=(unsigned char)(out.size-1); out.bytes[2]=(unsigned char)((out.size-1)>>8);
+            }
+            const unsigned length=more.size-1;
+            out.bytes[size]=(unsigned char)length; out.bytes[size+1]=(unsigned char)(length>>8);
+            for(unsigned i=0;i<length;++i) out.bytes[size+2+i]=more.bytes[1+i];
+            size+=2+length;
+        }
+        if(n>1) out.size=size;
+        return n;
+    }
+    template<class Backend> void put(Backend& io,Packet* out,Endpoint remote,bool playing) {
+        const unsigned slots = playing ? merge(*out) : 1;
+        const int n = io.write(playing && out->source.port ? out->source : remote, out->bytes, out->size);
+        if (n < 0 || (unsigned)n != out->size) ++sendErrors;
+        for (unsigned i = 0; i < slots; ++i) {
+            tx.front()->source = {0, 0};   // the slot's next user may write to the only peer
+            tx.pop();
+        }
+    }
     unsigned short port;
     unsigned phase, stop;
     unsigned dropped, sendErrors; // worker-owned counters, read after join
@@ -81,7 +141,11 @@ struct Transport {
     bool handoff(Endpoint opponent);
     bool handoff(const Endpoint* opponents, unsigned count);   // 1-3
     const Packet* receive(); // valid until release or handoff
-    void release() { rx.pop(); }
+    void release() {
+        if(cut && cut<whole) { next(*rx.front()); return; }
+        cut=0;
+        rx.pop();
+    }
     // Network worker only. Backend provides bindPort, write, read and closePort.
     template<class Backend> bool step(Backend& io) {
         if (__atomic_load_n(&stop, __ATOMIC_ACQUIRE)) {
@@ -105,12 +169,7 @@ struct Transport {
             if(io.write(remote,earlyBytes,sizeof(earlyBytes))!=82) ++sendErrors;
             __atomic_store_n(&earlyReady,0u,__ATOMIC_RELEASE);
         }
-        if (Packet* out = tx.front()) {
-            int n = io.write(p == Playing && out->source.port ? out->source : remote, out->bytes, out->size);
-            out->source = {0, 0};        // the slot's next user may write to the only peer
-            if (n < 0 || (unsigned)n != out->size) ++sendErrors;
-            tx.pop();
-        }
+        if (Packet* out = tx.front()) put(io, out, remote, p == Playing);
         if(p==Playing && !tx.front() && __atomic_load_n(&hintReady,__ATOMIC_ACQUIRE)) {
             if(io.write(remote,hintBytes,sizeof(hintBytes))!=74) ++sendErrors;
             __atomic_store_n(&hintReady,0u,__ATOMIC_RELEASE);
@@ -131,10 +190,7 @@ struct Transport {
     template<class Backend> bool oneMore(Backend& io) {
         bool any = false;
         if (Packet* out = tx.front()) {
-            const int n = io.write(out->source.port ? out->source : peer, out->bytes, out->size);
-            out->source = {0, 0};
-            if (n < 0 || (unsigned)n != out->size) ++sendErrors;
-            tx.pop();
+            put(io, out, peer, true);
             any = true;
         }
         if (Packet* in = rx.reserve()) {

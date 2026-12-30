@@ -62,6 +62,7 @@ MATCH_FIELDS = ("size force on limit frames confirmed rollbacks replayed deepest
                 "longestMs checks desyncs firstDesync mine theirs cpu again snapshot restore traps pages loads reason "
                 "ahead").split()
 BURN = 8 + 4 * 37 + 2 * 0x48 + 8          # Match::burn
+DELAY_FIELDS = "delay shift fits wants ups downs lates".split()   # its last words (delay_tuner.h)
 
 
 PROFILE = "/Project+/pf/plugins/bo-player.bin"
@@ -87,7 +88,7 @@ def profile(user: OnlineUser) -> bytes:
 class WiiGame(T.Game):
     """The Wii's side: the plugin's block is found in memory, nothing of Dolphin's online code answers."""
     _block: ppom.Block | None = None
-    _match = 0
+    _match = _match_size = 0
 
     def sections(self) -> list[tuple[int, int]]:
         """The data of the plugin's module, by the game's module list."""
@@ -177,10 +178,15 @@ class WiiGame(T.Game):
         """The rollback's counters (rb_stats.h)."""
         self._match = self._match or self.find(MATCH)
         assert self._match, "no rollback counters in the plugin"
-        raw = self.c.read_mem(self._match, 8 + 4 * len(MATCH_FIELDS))
+        # In one question: each one takes a console's network from the match for a moment.
+        raw = self.c.read_mem(self._match, self._match_size) if self._match_size else b""
+        if raw[:8] != MATCH:
+            self._match_size = self.c.read_u32(self._match + 8)
+            raw = self.c.read_mem(self._match, self._match_size)
         m = dict(zip(MATCH_FIELDS, struct.unpack_from(f">{len(MATCH_FIELDS) - 1}Ii", raw, 8)))
-        m["depth"] = list(struct.unpack(">8I", self.c.read_mem(self._match + 8 + 4 * len(MATCH_FIELDS), 32)))
-        m["slips"] = self.c.read_u32(self._match + BURN + 4 + 16 * 16 + 4)
+        m["depth"] = list(struct.unpack_from(">8I", raw, 8 + 4 * len(MATCH_FIELDS)))
+        m["hitches"], m["slips"] = struct.unpack_from(">2I", raw, BURN + 4 + 16 * 16)
+        m.update(zip(DELAY_FIELDS, struct.unpack_from(f">{len(DELAY_FIELDS)}I", raw, len(raw) - 4 * len(DELAY_FIELDS))))
         return m
 
     def log(self) -> str:
@@ -280,7 +286,7 @@ def play(pc: T.Game, wii: WiiGame, seconds: float, burn_ms: float = 0) -> dict[s
     for t in th:
         t.start()
     t0 = time.monotonic()
-    pictures, samples, fps = [], [], 0.0
+    pictures, samples, delays, fps, first = [], [], [], 0.0, wii.match()["frames"]
     while time.monotonic() - t0 < seconds and G(pc.c)["phase"] == "running":
         t1, f1 = time.monotonic(), wii.match()["frames"]
         time.sleep(4)
@@ -289,6 +295,7 @@ def play(pc: T.Game, wii: WiiGame, seconds: float, burn_ms: float = 0) -> dict[s
             fps = max(fps, (w["frames"] - f1) / (time.monotonic() - t1))
             samples.append([w[k] for k in ("frames", "confirmed", "ahead", "limit", "rollbacks", "waits", "slips")] +
                            [g["current_frame"], g["rollbacks"]])
+            delays.append(w["delay"])
         try:
             wii.shot("05-moving")
         except HarnessError:                # no picture for 15 s: the console stands still
@@ -297,13 +304,14 @@ def play(pc: T.Game, wii: WiiGame, seconds: float, burn_ms: float = 0) -> dict[s
             raise
         pictures.append(zlib.crc32((wii.out / "05-moving.png").read_bytes()))
     m, g = wii.match(), G(pc.c)
+    mean = (m["frames"] - first) / (time.monotonic() - t0)
     states = [B.read_match_state(side.c.read_mem) for side in (wii, pc)]
     stop.set()
     for t in th:
         t.join()
     return {"wii": m, "pc": {k: g.get(k) for k in ("phase", "error", "current_frame", "rollbacks", "max_rollback_frames",
                                                    "desync", "end_reason", "checksums_compared")},
-            "wii_fps": round(fps, 2), "elapsed": [st.frames_elapsed for st in states],
+            "wii_fps": round(fps, 2), "mean_fps": round(mean, 2), "delays": delays, "elapsed": [st.frames_elapsed for st in states],
             "started": [st.started for st in states], "pictures": [len(set(pictures)), len(pictures)],
             "samples": samples}
 
@@ -668,3 +676,56 @@ def test_wii_boots_to_the_main_menu(backend: OnlineBackend, dolphin: Callable[..
         raise
     assert wii.scene() == "scSelctCharacter"
     assert not stopped(wii), stopped(wii)
+
+
+def test_wii_doubles(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """2V2: a Wii and three PCs find each other and play. No desync, and the PCs don't slow down for the console."""
+    G, scene, local, test = T.online_set.gstatus, T.online_set.scene, T.online_set.local, "wii-doubles"
+    users = [backend.create_user(*n) for n in (("Wendy", "WEND"), ("Cyrus", "CYRU"), ("Pip", "PIPP"), ("Paula", "PAUL"))]
+    wii = boot_wii(dolphin, "wii", users[0], gpu_backend, test)
+    pcs: list[Any] = [None] * 3
+
+    def boot(i: int) -> None:
+        pcs[i] = T._boot(dolphin, f"wii-pc{i}", backend, users[i + 1], gpu_backend, test, "gameplay")
+        pcs[i].to_main_menu()
+        pcs[i].to_online_page()
+        pcs[i].to_css("twos")
+    try:
+        T.online_set.both(*[lambda i=i: boot(i) for i in range(3)])
+        wii.to_main_menu()
+        wii.to_online_page()
+        wii.to_css("twos")
+        for g in pcs:
+            n = g.finds()
+            g.press_until("START", lambda g=g, n=n: g.finds() > n, "FIND_OPPONENT")
+        wii.steps("wait 120", "tap START 8")
+        _wait(lambda: all(scene(g.c) == "scSelctCharacter" and local(g.c)["state"] == 2 for g in pcs) and wii.local()["state"] == 2,
+              240, "all four together")
+        time.sleep(3)
+
+        def ready(g: Any) -> None:
+            for _ in range(6):
+                if (g.local() if g is wii else local(g.c))["lock"]["ready"]:
+                    return
+                g.steps("tap START 8", "wait 40")
+        T.online_set.both(*[lambda g=g: ready(g) for g in (wii, *pcs)])
+        _wait(lambda: all(G(g.c)["phase"] == "running" for g in pcs) and wii.match()["frames"] > 30, 180, "the match")
+        F._macro = T.online_set._gentle_macro()
+        stop = threading.Event()
+        th = [threading.Thread(target=lambda g=g, i=i: F.fight([F.Seat(g.c, local(g.c)["local_port"], 0, str(i))], 60 * 60 * 3,
+                                                               mode="random", seed=str(i), stop=stop.is_set)) for i, g in enumerate(pcs)]
+        for t in th:
+            t.start()
+        first, at = wii.match()["frames"], time.time()
+        time.sleep(40)
+        m, took = wii.match(), time.time() - at
+        stop.set()
+        for t in th:
+            t.join()
+        print((m["frames"] - first) / took, "frames a second", m)
+        assert m["desyncs"] == 0 and m["checks"] > 20 and m["reason"] == 0, m
+        assert not any(G(g.c)["following_peer"] for g in pcs)
+        wii.shot("doubles")
+    finally:
+        wii.shot("99-end")
+        stopped(wii)

@@ -83,6 +83,8 @@ struct Lobby {
     unsigned handAt,stateAt,heard,sent,pingAt,rtt,pongs;
     InputDelay timing;
     bool seen,inputsActive;
+    bool behind;                              // said in every state message: this console can't keep full speed (DelayTuner::slow).
+                                              // A PC that isn't told slows down with whoever seems slow, and then both wait for each other.
     bool connectInputs(unsigned magic,unsigned now);
     struct Probe { unsigned when; bool pending; unsigned char bytes[9]; } probes[8];
     unsigned cursor;

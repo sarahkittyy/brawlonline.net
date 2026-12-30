@@ -35,22 +35,9 @@ struct InputDelay {
         unsigned whole=unsigned(x);
         return whole+(x>whole);
     }
-    // A PC plays seven frames again in a fraction of a refresh. A Wii may have time for one or none, and a correction
-    // that does not fit shows as a held picture. So Smooth on a Wii takes enough delay that an ordinary correction
-    // fits: only our own screen depends on our delay, the opponent's does not. Costs in time base ticks.
-    static unsigned affords(unsigned field,unsigned cpu,unsigned again,unsigned snapshot,unsigned restore) {
-        if(!cpu) return 0;
-        const unsigned used=cpu+snapshot+restore;
-        if(used>=field) return 0;
-        // Up to three frames again take one snapshot together (rb_match.inc, Gap), the new frame's here.
-        const unsigned n=(field-used)/(again?again:cpu);
-        return n>3?3:n;
-    }
-    // `fits`: frames this console plays again inside one refresh (affords). 3: the PC's own profiles.
-    // Measured 0: each correction makes the next frames late, which brings more corrections, and a match could stay in
-    // that. Level with the opponent, their input for a frame comes up to half a frame after it: one more frame of delay.
-    static const unsigned Unmeasured=4;
-    unsigned frames(int setting,unsigned fits=3) const {
+    // `waits`: a match without rollback, where every input that isn't there is a wait: Smooth covers the whole way and
+    // a frame to spare. With rollback Smooth follows the match itself (delay_tuner.h).
+    unsigned frames(int setting,bool waits=false) const {
         if(setting==-3) return 0;
         if(setting>0 && setting<=9) return setting;
         if(!measured) return 2;
@@ -60,15 +47,16 @@ struct InputDelay {
         unsigned normal=ping<90?1:ping<140?2:ping<190?3:4;
         if(aggressive>normal) normal=aggressive;
         if(setting==-2) {
-            const unsigned whole=fits==Unmeasured?depth(ping,0):fits?depth(ping,fits):depth(ping,0)+1;
-            if(whole>9) return 9;
-            if(normal<depth(ping,0)) ++normal;
-            if(normal<whole) normal=whole;
+            const unsigned whole=depth(ping,0);
+            if(normal<whole) ++normal;
+            if(waits && normal<=whole) normal=whole<9?whole+1:9;
         }
         return normal;
     }
-    unsigned lead(int setting,bool early,unsigned fits=3) const {
-        unsigned delay=frames(setting,fits);
+    // Frames an input is late with no delay at all: what the match starts from (delay_tuner.h).
+    unsigned asked() const { return measured?depth(controlMs+1000.0*1001.0/60000.0,0):3; }
+    unsigned lead(int setting,bool early,bool waits=false) const {
+        unsigned delay=frames(setting,waits);
         return early && delay ? delay-1 : delay;
     }
 };
