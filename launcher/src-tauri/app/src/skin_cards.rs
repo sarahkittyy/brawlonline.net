@@ -114,6 +114,7 @@ impl BuildCards for SkinCards {
                         LOG.error(format!("{}: the music was left out: {e}", b.name));
                         Default::default()
                     });
+                    let mut stage_select = Vec::new();
                     if for_ != ListUse::Textures {
                         // (Online only those that play as the stock stage does.)
                         let of = if matches!(for_, ListUse::Offline | ListUse::Training) { For::Offline } else { For::Online };
@@ -121,8 +122,12 @@ impl BuildCards for SkinCards {
                             LOG.error(format!("{}: the stages were left out: {e}", b.name));
                             Vec::new()
                         }));
+                        stage_select = stages.stage_select(b, of).unwrap_or_else(|e| {
+                            LOG.error(format!("{}: the stage select's pictures were left out: {e}", b.name));
+                            Vec::new()
+                        });
                     }
-                    PlayerFiles { files, hosted }
+                    PlayerFiles { files, hosted, stage_select }
                 };
                 ppo_skins::library_setup::card_list(&user_data, &online_dir, &builds, for_, &more).map(|f| f.to_string_lossy().into_owned())
             })
@@ -195,11 +200,13 @@ pub fn wii_card(dolphin: &DolphinManager, user_data: PathBuf, music: Arc<Music>,
                 return Ok(Default::default());
             }
             let skins = ppo_skins::library_setup::console_files(&user_data, &build.card, online)?;
-            let (mut files, mut hosted) = music.card_files(&build)?;
+            let (mut files, mut hosted) = music.card_files(&build, false)?;
             let build = BuildCard { id: build.id.clone(), name: build.name.clone(), card: build.card.clone(), folder: build.folder.clone() };
             hosted.extend(stages.card_files(&build, if online { For::Online } else { For::Offline })?);
             files.extend(skins.files);
-            Ok(ppo_wii_card::setup::Player { files: PlayerFiles { files, hosted }, skins: skins.on, left_out: skins.left_out })
+            // (The stage select keeps Project+'s pictures: a PC paints its own as it makes its card.)
+            let files = PlayerFiles { files, hosted, stage_select: Vec::new() };
+            Ok(ppo_wii_card::setup::Player { files, skins: skins.on, left_out: skins.left_out })
         }),
         card: Arc::new(move || card.clone()),
         user: Arc::new(move || {

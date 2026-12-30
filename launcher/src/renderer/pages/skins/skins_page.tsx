@@ -419,7 +419,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             <CircularProgress size={28} />
           </div>
         )}
-        {stageOpen && !opening && <StageDetails />}
+        {stageOpen && !opening && <StageDetails builds={builds} />}
         {listing && (
           <ListingDetails
             key={sourceKey(listing.source, listing.id)}

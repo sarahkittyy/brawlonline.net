@@ -5,9 +5,10 @@
 //! `<build>.overlay`, `<build>.writes`, `play.json` (or another use's). EmissaryRecomp reads the same
 //! overlays from a list of its own beside it ([`recomp_list`]).
 
-use crate::build_pictures::{picture_files, BuildLook};
+use crate::build_pictures::{paint_all, picture_files, BuildLook};
 use crate::card_overlay::{write_play_overlay, CardFile, VirtualFile};
 use crate::card_writes::{put_on_card, JOURNAL_MAGIC};
+use crate::extra_slots::Image;
 use crate::fighters::{by_cosmetic, missing_from};
 use crate::library::{Library, PPLUS};
 use crate::pack::DiscRead;
@@ -40,11 +41,13 @@ pub struct PlayerFiles {
     pub files: Vec<CardFile>,
     /// Read from this machine as the game reads them.
     pub hosted: Vec<VirtualFile>,
+    /// Textures of the stage select, by name: the pictures of the player's stages (ppo-stages).
+    pub stage_select: Vec<(String, Image)>,
 }
 
 impl PlayerFiles {
     pub fn is_empty(&self) -> bool {
-        self.files.is_empty() && self.hosted.is_empty()
+        self.files.is_empty() && self.hosted.is_empty() && self.stage_select.is_empty()
     }
 
     /// The bytes they take on the card.
@@ -167,6 +170,26 @@ fn replaced_files(library: &Library, build: &BuildCard, disc: Option<&DiscRead>,
     Ok(out)
 }
 
+/// Paints `textures` into `build`'s stage select: the one in `files`, which have the skins' icons in it, or its card's.
+fn paint_stage_select(build: &BuildCard, files: &mut Vec<CardFile>, textures: &[(String, Image)]) {
+    if textures.is_empty() {
+        return;
+    }
+    let start = std::time::Instant::now();
+    let path = format!("/{}/pf/menu2/sc_selmap.pac", build.folder);
+    let at = files.iter().position(|f| f.path.eq_ignore_ascii_case(&path));
+    let own = at.map(|i| files[i].data.clone()).or_else(|| Fat32Volume::open(&build.card).ok()?.read_file(&path).ok());
+    let wanted = textures.iter().map(|(name, img)| (name.clone(), img)).collect();
+    let Some(data) = own.and_then(|own| paint_all(&own, &wanted)) else {
+        return LOG.warn(format!("{}: the stage select's pictures stay the game's", build.name));
+    };
+    match at {
+        Some(i) => files[i].data = data,
+        None => files.push(CardFile { path, data }),
+    }
+    LOG.info(format!("{}: {} pictures on the stage select, in {:?}", build.name, textures.len(), start.elapsed()));
+}
+
 /// Writes the list for `use_`; `pplus` makes Project+'s overlay (the extra slots, library_setup.rs)
 /// at the path it is given, false for none. `more`: the other files of the player's for a build, which
 /// its overlay has too. Returns the list's file.
@@ -218,6 +241,16 @@ pub fn write_list(
         if use_ != ListUse::Textures {
             let overlay = dir.join(format!("{}.{kind}", build.id));
             let make = |more: &PlayerFiles| {
+                // (Project+'s skins leave the stage select as it is.)
+                let painted;
+                let more = if build.id == PPLUS && !more.stage_select.is_empty() {
+                    let mut with = more.clone();
+                    paint_stage_select(build, &mut with.files, &std::mem::take(&mut with.stage_select));
+                    painted = with;
+                    &painted
+                } else {
+                    more
+                };
                 let mut files = match (build.id == PPLUS, use_) {
                     // (Project+ offline, from Other Games, has no skins.)
                     (true, ListUse::Offline) => Vec::new(),
@@ -225,6 +258,7 @@ pub fn write_list(
                     _ => replaced_files(library, build, disc, use_ != ListUse::Offline)?,
                 };
                 files.extend(more.files.iter().cloned());
+                paint_stage_select(build, &mut files, &more.stage_select);
                 if files.is_empty() && more.hosted.is_empty() {
                     return Ok(false);
                 }
@@ -302,11 +336,13 @@ pub fn keep_written(user_data: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brres_edit::{new_brres, NewTexture};
     use crate::import::find_skins;
     use crate::import::ArchiveFile;
     use crate::library::SkinSource;
     use crate::online::testing::temp_dir;
     use crate::stock::tests::{skin_file, stock_file};
+    use ppo_brawl_assets::formats::brres::{decode_tex0, list_brres_textures, parse_brres};
     use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
 
     #[test]
@@ -371,6 +407,7 @@ mod tests {
         let more = |_: &BuildCard| PlayerFiles {
             files: vec![CardFile { path: "/Cobalt/pf/sound/tracklist/Menu.tlst".into(), data: vec![1; 40] }],
             hosted: vec![VirtualFile { path: "/Cobalt/pf/sound/strm/bo/a.brstm".into(), host: song.clone(), size: 3000 }],
+            ..Default::default()
         };
         for (use_, has) in [(ListUse::Play { running: false }, true), (ListUse::Offline, true), (ListUse::Textures, false)] {
             let e = read_list(&write_list(&dir, &lib, &builds, None, use_, &none, &more).unwrap()).cards.remove(0);
@@ -417,6 +454,48 @@ mod tests {
         std::fs::write(&e.writes, [&JOURNAL_MAGIC[..], &[0; 20]].concat()).unwrap();
         keep_written(&dir);
         assert!(ppo_common::fs_stat::exists(dir.join("skins/cards/cobalt-x-5.writes.kept")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The pictures of the player's stages go on the stage select that already has their skins' icons, else on the
+    /// card's own; the rest of it stays.
+    #[test]
+    fn stages_pictures_go_on_the_stage_select_the_skins_made() {
+        let dir = temp_dir("card-list-stage-select");
+        let plain = |c: [u8; 4]| Image { width: 8, height: 8, rgba: c.repeat(64) };
+        let select = |c: [u8; 4]| {
+            let one = |n: &str| NewTexture { name: n.into(), source: plain(c).pixels(8, 8) };
+            new_brres(&[one("MenSelmapIcon.01"), one("MenSelmapIcon.02")]).unwrap()
+        };
+        let pixel = |brres: &[u8], name: &str| -> [u8; 4] {
+            let textures = list_brres_textures(&parse_brres(brres).unwrap()).unwrap();
+            let t = textures.iter().find(|t| t.tex.name == name).unwrap();
+            decode_tex0(&t.tex, t.palette.as_ref()).unwrap().rgba[..4].try_into().unwrap()
+        };
+        let (red, green, blue) = ([255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]);
+        let (path, card) = ("/Cobalt/pf/menu2/sc_selmap.pac", dir.join("cobalt.raw"));
+        make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        vol.write_file(path, &select(red)).unwrap();
+        vol.close().unwrap();
+        let build = BuildCard { id: "cobalt-x".into(), name: "Cobalt X".into(), card, folder: "Cobalt".into() };
+        let textures = [("MenSelmapIcon.02".to_owned(), plain(blue))];
+
+        let mut files = Vec::new();
+        paint_stage_select(&build, &mut files, &[]);
+        assert!(files.is_empty());
+        paint_stage_select(&build, &mut files, &textures);
+        assert_eq!((files.len(), files[0].path.as_str()), (1, path));
+        assert_eq!((pixel(&files[0].data, "MenSelmapIcon.01"), pixel(&files[0].data, "MenSelmapIcon.02")), (red, blue));
+
+        let mut files = vec![CardFile { path: path.into(), data: select(green) }];
+        paint_stage_select(&build, &mut files, &textures);
+        assert_eq!(files.len(), 1);
+        assert_eq!((pixel(&files[0].data, "MenSelmapIcon.01"), pixel(&files[0].data, "MenSelmapIcon.02")), (green, blue));
+        // A name the stage select doesn't have changes nothing.
+        let mut files = Vec::new();
+        paint_stage_select(&build, &mut files, &[("MenSelmapIcon.77".to_owned(), plain(blue))]);
+        assert!(files.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

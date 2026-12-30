@@ -9,7 +9,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 
 import musicStyles from "../music/music_page.module.css";
 import { BuildSelect } from "../skins/build_select";
-import { PPLUS } from "../skins/builds";
 import { InstallButton } from "../skins/install_button";
 import { ListingBrowser, ListingCard } from "../skins/listing_browser";
 import { SearchBox } from "../skins/search_box";
@@ -18,7 +17,7 @@ import pageStyles from "../skins/skins_page.module.css";
 import { useSkinsView } from "../skins/skins_store";
 import { sourceKey } from "../skins/source_key";
 import { DownloadedStages } from "./downloaded_stages";
-import { onOf, stagePlaces } from "./places";
+import { gameName, onOf, stagePlaces } from "./places";
 import { StageView } from "./stage_view";
 import { StagesGrid } from "./stages_grid";
 import { StagesMessages as Messages } from "./stages_page.messages";
@@ -58,6 +57,8 @@ export const StagesPage = ({ builds }: { builds: BrawlBuild[] }) => {
   const places = useMemo(() => (library ? stagePlaces(library.layouts, library.build) : []), [library]);
   const place = view === "stages" ? places.find((p) => p.id === stage) : undefined;
   const installed = useMemo(() => byMod(library?.skins ?? []), [library]);
+
+  const game = gameName(builds, build);
 
   // The stages are where they were left.
   const box = useRef<HTMLDivElement>(null);
@@ -141,17 +142,11 @@ export const StagesPage = ({ builds }: { builds: BrawlBuild[] }) => {
             {!library ? (
               !error && <CircularProgress className={musicStyles.wait} />
             ) : view === "downloaded" ? (
-              <DownloadedStages library={library} art={art} places={places} search={search} />
+              <DownloadedStages library={library} art={art} places={places} search={search} game={game} />
             ) : place ? (
-              <StageView
-                key={place.id}
-                library={library}
-                art={art}
-                place={place}
-                game={[PPLUS, ...builds].find((b) => b.id === build)?.name ?? ""}
-              />
+              <StageView key={place.id} library={library} art={art} place={place} game={game} />
             ) : (
-              <StagesGrid library={library} art={art} places={places} search={search} />
+              <StagesGrid library={library} art={art} places={places} search={search} game={game} />
             )}
           </div>
         </>

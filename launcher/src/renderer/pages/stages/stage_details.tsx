@@ -7,7 +7,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import type { ListingItem } from "@skins/types";
+import type { BrawlBuild, ListingItem } from "@skins/types";
 import type { LookedStages, StageSkin } from "@stages/types";
 import { layoutsFor, stageOnline } from "@stages/types";
 import { clsx } from "clsx";
@@ -28,15 +28,16 @@ import { useAboutMod } from "../skins/use_about_mod";
 import type { StagePreview } from "../skins/viewer";
 import { Viewer } from "../skins/viewer";
 import { StageMark, WhereName } from "./parts";
-import { placePicture, stagePlaces, whereIs } from "./places";
+import { gameName, placePicture, stagePlaces, whereIs } from "./places";
+import { StageIcon } from "./stage_icon";
 import { StagesMessages as Messages } from "./stages_page.messages";
 import styles from "./stages_page.module.css";
 import { installStage, removeStages, turnStage, useStages } from "./stages_store";
 
 const back = () => useStages.setState({ detail: null });
 
-/** The page of what is open in the Stages tab, over its list. */
-export const StageDetails = () => {
+/** The page of what is open in the Stages tab, over its list. `builds`: the other Brawl builds installed. */
+export const StageDetails = ({ builds }: { builds: BrawlBuild[] }) => {
   const { detail, library } = useStages();
   if (!detail) {
     return null;
@@ -45,11 +46,11 @@ export const StageDetails = () => {
     return <ModDetails key={detail.listing.id} item={detail.listing} />;
   }
   const skin = library?.skins.find((s) => s.sha256 === detail.sha256);
-  return skin ? <OwnDetails key={skin.sha256} skin={skin} /> : null;
+  return skin ? <OwnDetails key={skin.sha256} skin={skin} builds={builds} /> : null;
 };
 
 /** One of the player's stages: a switch for every layout it can be on. */
-const OwnDetails = ({ skin }: { skin: StageSkin }) => {
+const OwnDetails = ({ skin, builds }: { skin: StageSkin; builds: BrawlBuild[] }) => {
   const { library, art } = useStages();
   const build = useSkinsView((s) => s.build);
   const modId = skin.source.kind === "gamebanana" ? String(skin.source.modId) : null;
@@ -101,6 +102,7 @@ const OwnDetails = ({ skin }: { skin: StageSkin }) => {
         >
           {Messages.uninstall()}
         </Button>
+        {first && <StageIcon where={first} skin={skin} game={gameName(builds, build)} />}
       </div>
       {!stageOnline(skin) && (
         <div className={pageStyles.facts}>

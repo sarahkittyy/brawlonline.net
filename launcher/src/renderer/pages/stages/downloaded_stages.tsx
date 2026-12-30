@@ -11,14 +11,15 @@ import pageStyles from "../skins/skins_page.module.css";
 import { StageMark, StagePicture, WhereName } from "./parts";
 import type { StagePlace } from "./places";
 import { onOf, placePicture, whereIs } from "./places";
+import { StageIcon } from "./stage_icon";
 import { StagesMessages as Messages } from "./stages_page.messages";
 import styles from "./stages_page.module.css";
 import { turnStage, useStages } from "./stages_store";
 
-type Props = { library: StageLibrary; art: MusicArt | null; places: StagePlace[]; search: string };
+type Props = { library: StageLibrary; art: MusicArt | null; places: StagePlace[]; search: string; game: string };
 
 /** The player's stages, each with the first stage it is on, or would go on. */
-export const DownloadedStages = ({ library, art, places, search }: Props) => {
+export const DownloadedStages = ({ library, art, places, search, game }: Props) => {
   const words = search.trim().toLowerCase();
   const all = library.skins.map((skin) => {
     const on = onOf(library, skin.sha256);
@@ -60,6 +61,7 @@ export const DownloadedStages = ({ library, art, places, search }: Props) => {
           >
             <StagePicture skin={skin} stock={where ? placePicture(art, where.place, where.layout) : undefined} />
           </button>
+          {where && <StageIcon where={where} skin={skin} game={game} corner={true} />}
           <div className={pageStyles.cardText}>
             <span className={pageStyles.cardTitle}>
               <span className={pageStyles.cardName} title={skin.name}>

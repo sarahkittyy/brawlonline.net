@@ -2,7 +2,7 @@ import type { ListingItem, ListingPage, ListingQuery, SkinPreviewResult } from "
 import type { SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { InstalledStages, LookedStages, StageLibrary } from "./types";
+import type { InstalledStages, LookedStages, StageArtFrom, StageArts, StageLibrary } from "./types";
 
 // ppo-stages setup.rs
 
@@ -34,6 +34,20 @@ export const ipc_stagesLook = makeEndpoint.main("stages_look", <Mod>_, <LookedSt
 export const ipc_stagesInstall = makeEndpoint.main("stages_install", <Mod>_, <{ installed: InstalledStages | null }>_);
 
 export const ipc_stagesCancel = makeEndpoint.main("stages_cancel", <{ id: string }>_, <SuccessPayload>_);
+
+export const ipc_stagesArt = makeEndpoint.main("stages_art", <For & { layout?: string }>_, <StageArts>_);
+
+export const ipc_stagesChooseArt = makeEndpoint.main(
+  "stages_chooseArt",
+  <For & { of: string; from: StageArtFrom }>_,
+  <StageArts>_,
+);
+
+export const ipc_stagesUploadArt = makeEndpoint.main(
+  "stages_uploadArt",
+  <For & { of: string; path: string }>_,
+  <StageArts>_,
+);
 
 export const ipc_stagesPreview = makeEndpoint.main(
   "stages_preview",

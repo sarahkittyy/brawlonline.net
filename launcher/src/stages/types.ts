@@ -55,6 +55,18 @@ export type LookedStages = { key: string; added: StageSkin[]; refused: StageSkin
 /** What an install added, and the library after it. */
 export type InstalledStages = { added: StageSkin[]; refused: StageSkin[]; library: StageLibrary };
 
+/** Where a picture of the stage select is from: the game's own, the stage's mod, drawn of the stage, the player's. */
+export type StageArtFrom = "game" | "included" | "auto" | "own";
+
+/** What the stage select shows for a stage of the player's or a layout, and its other pictures (icon, wide). */
+export type StageArt = {
+  from: StageArtFrom;
+  all: Partial<Record<Exclude<StageArtFrom, "game">, [icon: string, wide: string]>>;
+};
+
+/** By the stage's sha256, or the layout's id for one of the game's own whose picture was asked for or changed. */
+export type StageArts = { build: string; folder: string; of: Record<string, StageArt> };
+
 /** The layouts it may be on. */
 export const layoutsFor = (skin: StageSkin): string[] =>
   skin.checks.offline ? [...skin.checks.fits, skin.checks.offline] : skin.checks.fits;
@@ -77,6 +89,11 @@ export type StagesApi = {
   /** Installs an entry; `shas`: only these of its stages. Null: it was cancelled. */
   install(build: string, item: ListingItem, shas?: string[]): Promise<InstalledStages | null>;
   cancel(item: ListingItem): Promise<void>;
+  /** The stage select's pictures; `layout`: one of the game's own whose picture is drawn too. */
+  art(build: string, layout?: string): Promise<StageArts>;
+  chooseArt(build: string, of: string, from: StageArtFrom): Promise<StageArts>;
+  /** `path`: a PNG or JPEG of the player's. */
+  uploadArt(build: string, of: string, path: string): Promise<StageArts>;
   /** Shows a stage in the skins' live preview, on `layout`; `looked`: of a mod looked at (its `key`). */
   preview(build: string, sha256: string, layout: string, looked?: string): Promise<SkinPreviewResult>;
 };

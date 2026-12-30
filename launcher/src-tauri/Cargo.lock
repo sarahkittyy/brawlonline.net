@@ -4298,6 +4298,7 @@ dependencies = [
 name = "ppo-stages"
 version = "0.1.0"
 dependencies = [
+ "costume_render",
  "futures",
  "ppo-brawl-assets",
  "ppo-common",

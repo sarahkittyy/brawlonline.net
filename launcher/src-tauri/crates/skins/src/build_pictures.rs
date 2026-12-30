@@ -180,7 +180,7 @@ fn paint(file: &mut Vec<u8>, name: &str, img: &Image, (w, h): (u32, u32)) -> boo
 }
 
 /// `data` (a BRRES, or an archive of them, packed or not) with the textures of `wanted` painted. None: it has none.
-fn paint_all(data: &[u8], wanted: &BTreeMap<String, &Image>) -> Option<Vec<u8>> {
+pub(crate) fn paint_all(data: &[u8], wanted: &BTreeMap<String, &Image>) -> Option<Vec<u8>> {
     if is_brres(data) {
         let mut file = data.to_vec();
         let done = wanted.iter().filter(|(name, img)| repaint(&mut file, Some(name), img)).count();

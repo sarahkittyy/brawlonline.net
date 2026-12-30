@@ -146,6 +146,8 @@ def test_only_the_owner_sees_it_online(backend: OnlineBackend, dolphin: Callable
     b = _boot(dolphin, "stg-b", backend, ub, gpu_backend, "stages", "gameplay", tmp_path)
     # Every file of Smashville's (one for each time of day), and Dream Land's one.
     assert len([f for f in got["files"] if "SMASHVILLE" in f.upper()]) == 5 and len(got["files"]) == 6, got["files"]
+    # The stage select has pictures of them, each an icon and a banner: on its owner's side alone.
+    assert len(got["pictures"]) == 4, got["pictures"]
     _both(a.to_main_menu, b.to_main_menu)
     _both(a.to_online_page, b.to_online_page)
     _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))

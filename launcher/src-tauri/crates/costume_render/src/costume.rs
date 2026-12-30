@@ -56,8 +56,15 @@ pub fn own_name(pac: &[u8]) -> String {
 
 impl<'a> Costume<'a> {
     pub fn read(resources: &'a [Vec<u8>]) -> Costume<'a> {
+        let mut c = Costume::as_it_is(resources);
+        c.models.iter_mut().for_each(Model::as_fighter);
+        c
+    }
+
+    /// The files of `resources`, without what the game changes of a fighter's.
+    pub fn as_it_is<B: AsRef<[u8]>>(resources: &'a [B]) -> Costume<'a> {
         let mut c = Costume { textures: Textures::default(), models: Vec::new(), tracks: Vec::new() };
-        for b in resources.iter().map(|r| Bytes(r)) {
+        for b in resources.iter().map(|r| Bytes(r.as_ref())) {
             let root = i64::from(b.u16(12)) + 8;
             for (kind, group) in b.group(root) {
                 let wanted = [&b"3DModels"[..], b"Textures", b"Palettes", b"AnmClr"];

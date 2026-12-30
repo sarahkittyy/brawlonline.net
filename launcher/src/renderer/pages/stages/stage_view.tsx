@@ -10,7 +10,8 @@ import { clsx } from "clsx";
 import musicStyles from "../music/music_page.module.css";
 import { StageMark, StagePicture } from "./parts";
 import type { StagePlace } from "./places";
-import { buttonOf, placePicture, skinsFor } from "./places";
+import { buttonOf, placePicture, skinsFor, stagePicture } from "./places";
+import { StageIcon } from "./stage_icon";
 import { StagesMessages as Messages } from "./stages_page.messages";
 import styles from "./stages_page.module.css";
 import { turnStage, useStages } from "./stages_store";
@@ -31,6 +32,7 @@ export const StageView = ({
   game: string;
 }) => {
   const picked = useStages((s) => s.layout);
+  const icons = useStages((s) => s.icons);
   const layout = place.layouts.find((l) => l.id === picked) ?? place.layouts[0];
   const skins = skinsFor(library, layout.id);
   const on = library.on[layout.id];
@@ -38,7 +40,7 @@ export const StageView = ({
   const stock = placePicture(art, place, layout);
   return (
     <div data-testid="stage-view">
-      <div className={musicStyles.hero} style={{ backgroundImage: shown?.picture ? `url("${shown.picture}")` : stock }}>
+      <div className={musicStyles.hero} style={{ backgroundImage: (shown && stagePicture(shown, icons)) ?? stock }}>
         <IconButton
           size="small"
           className={musicStyles.back}
@@ -83,6 +85,7 @@ export const StageView = ({
             <b>{layout.name || place.name}</b>
             <span>{game}</span>
           </span>
+          {!shown && <StageIcon where={{ place, layout }} game={game} />}
         </label>
         {skins.map((s) => (
           <div key={s.sha256} className={clsx(styles.row, s === shown && styles.rowOn)} data-testid="stage-skin">
@@ -100,6 +103,7 @@ export const StageView = ({
               </span>
             </button>
             <StageMark skin={s} />
+            <StageIcon where={{ place, layout }} skin={s} game={game} />
           </div>
         ))}
       </div>

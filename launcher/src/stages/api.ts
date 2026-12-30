@@ -2,7 +2,9 @@
 import type { ListingItem } from "@skins/types";
 
 import {
+  ipc_stagesArt,
   ipc_stagesCancel,
+  ipc_stagesChooseArt,
   ipc_stagesInstall,
   ipc_stagesItem,
   ipc_stagesLibrary,
@@ -11,6 +13,7 @@ import {
   ipc_stagesPreview,
   ipc_stagesRemove,
   ipc_stagesTurn,
+  ipc_stagesUploadArt,
 } from "./ipc";
 import type { StagesApi } from "./types";
 
@@ -53,6 +56,18 @@ const stagesApi: StagesApi = {
   },
   async cancel(item) {
     await ipc_stagesCancel.renderer!.trigger({ id: item.id });
+  },
+  async art(build, layout) {
+    const { result } = await ipc_stagesArt.renderer!.trigger({ build, layout });
+    return result;
+  },
+  async chooseArt(build, of, from) {
+    const { result } = await ipc_stagesChooseArt.renderer!.trigger({ build, of, from });
+    return result;
+  },
+  async uploadArt(build, of, path) {
+    const { result } = await ipc_stagesUploadArt.renderer!.trigger({ build, of, path });
+    return result;
   },
   async preview(build, sha256, layout, looked) {
     const { result } = await ipc_stagesPreview.renderer!.trigger({ build, sha256, layout, looked });

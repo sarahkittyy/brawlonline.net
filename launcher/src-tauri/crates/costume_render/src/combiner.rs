@@ -35,12 +35,12 @@ fn constant(m: &Material, which: i32, channel: usize) -> F8 {
     })
 }
 
-fn run_stage(m: &Material, s: &Stage, layers: &[Colour8; MAX_LAYERS], light: &[F8; 3], registers: &mut [Colour8; 4]) {
+fn run_stage(m: &Material, s: &Stage, layers: &[Colour8; MAX_LAYERS], light: &[F8; 3], alpha: F8, registers: &mut [Colour8; 4]) {
     let swizzle = &m.swizzle[(s.alpha >> 2 & 3) as usize * 4..][..4];
     let layer = s.layer.filter(|&l| l < m.layers.len());
     let texture: Colour8 = std::array::from_fn(|i| layer.map_or(splat(1.0), |l| layers[l][swizzle[i]]));
     let has_light = s.light_channel < 2 && !m.highlight_only[s.light_channel];
-    let light_alpha = splat(if s.light_channel < 2 { 1.0 } else { 0.0 });
+    let light_alpha = if s.light_channel < 2 { alpha } else { splat(0.0) };
 
     let colour: [F8; 3] = std::array::from_fn(|i| {
         let [a, b, c, d] = [12, 8, 4, 0].map(|shift| match (s.colour >> shift & 15) as usize {
@@ -69,11 +69,16 @@ fn run_stage(m: &Material, s: &Stage, layers: &[Colour8; MAX_LAYERS], light: &[F
 }
 
 pub fn run_stages(m: &Material, layers: &[Colour8; MAX_LAYERS], light: &[F8; 3]) -> Colour8 {
+    run_stages_with(m, layers, light, splat(1.0)).map(F8::clamp)
+}
+
+/// [`run_stages`] with the light's `alpha`, and nothing cut off.
+pub fn run_stages_with(m: &Material, layers: &[Colour8; MAX_LAYERS], light: &[F8; 3], alpha: F8) -> Colour8 {
     let mut registers: [Colour8; 4] = std::array::from_fn(|i| std::array::from_fn(|k| splat(m.registers[i * 4 + k])));
     for s in &m.stages {
-        run_stage(m, s, layers, light, &mut registers);
+        run_stage(m, s, layers, light, alpha, &mut registers);
     }
-    registers[0].map(F8::clamp)
+    registers[0]
 }
 
 /// The colour of each texture for the first `count` of eight pixels.
@@ -137,22 +142,26 @@ pub fn coverage(mesh: &Mesh, m: &Material, t: &Triangle, b: f32, c: f32) -> f32 
         let layers = sample_layers(m, 1, &[uv; 8], Vec3x8::spread(normal));
         run_stages(m, &layers, &full_light(m))[3].0[0]
     };
-    // (Compared in whole steps, as the console does.)
-    let (test, whole) = (m.alpha_test, (alpha * 255.0 + 0.5) as i32);
-    let first = passes(test >> 16 & 7, whole, test & 255);
-    let second = passes(test >> 19 & 7, whole, test >> 8 & 255);
-    let kept = match test >> 22 & 3 {
-        0 => first && second,
-        1 => first || second,
-        2 => first != second,
-        _ => first == second,
-    };
-    if !kept {
+    if !is_kept(m, alpha) {
         0.0
     } else if m.blend {
         alpha
     } else {
         1.0
+    }
+}
+
+/// Whether a pixel of this alpha is drawn at all.
+pub fn is_kept(m: &Material, alpha: f32) -> bool {
+    // (Compared in whole steps, as the console does.)
+    let (test, whole) = (m.alpha_test, (alpha * 255.0 + 0.5) as i32);
+    let first = passes(test >> 16 & 7, whole, test & 255);
+    let second = passes(test >> 19 & 7, whole, test >> 8 & 255);
+    match test >> 22 & 3 {
+        0 => first && second,
+        1 => first || second,
+        2 => first != second,
+        _ => first == second,
     }
 }
 

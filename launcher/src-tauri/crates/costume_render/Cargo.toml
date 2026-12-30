@@ -1,6 +1,6 @@
 [package]
 name = "costume_render"
-description = "Draws a costume file's portrait, battle portrait and stock icon without the game: a port of crephobia's costume-renderer (docs/design/skins-library.md §5.1). No dependencies."
+description = "Draws a costume file's portrait, battle portrait and stock icon without the game: a port of crephobia's costume-renderer (docs/design/skins-library.md §5.1). And a stage file's picture (docs/design/stages.md §6). No dependencies."
 version = "0.1.0"
 edition = "2021"
 license = "MIT"

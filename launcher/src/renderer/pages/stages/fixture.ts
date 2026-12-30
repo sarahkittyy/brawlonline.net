@@ -1,5 +1,5 @@
 import type { ListingItem } from "@skins/types";
-import type { StageLibrary, StagesApi, StageSkin } from "@stages/types";
+import type { StageArt, StageLibrary, StagesApi, StageSkin } from "@stages/types";
 import { layoutsFor } from "@stages/types";
 
 // What the stories and the tests show of the Stages tab.
@@ -64,7 +64,27 @@ export const listed = (n: number, over: Partial<ListingItem> = {}): ListingItem 
 /** The tab's API over `library`, which it changes. */
 export const fixtureApi = (library: StageLibrary, listing = Array.from({ length: 12 }, (_, i) => listed(i))) => {
   const now = (build = library.build) => ({ ...structuredClone(library), build });
+  const icons: Record<string, StageArt> = {};
+  const iconsOf = (build: string, ...also: string[]) => {
+    [...library.skins.map((s) => s.sha256), ...also].forEach((of) => {
+      const files = (from: string): [string, string] => [`${of}-${from}-icon.png`, `${of}-${from}-wide.png`];
+      icons[of] ??= {
+        from: of === NIGHT.sha256 ? "included" : also.includes(of) ? "game" : "auto",
+        all: { ...(of === NIGHT.sha256 && { included: files("included") }), auto: files("auto") },
+      };
+    });
+    return { build, folder: "stages", of: structuredClone(icons) };
+  };
   const api: StagesApi = {
+    art: async (build, layout) => iconsOf(build, ...(layout ? [layout] : [])),
+    chooseArt: async (build, of, from) => {
+      icons[of].from = from;
+      return iconsOf(build);
+    },
+    uploadArt: async (build, of) => {
+      icons[of] = { from: "own", all: { ...icons[of].all, own: [`${of}-own-icon.png`, `${of}-own-wide.png`] } };
+      return iconsOf(build);
+    },
     library: async (build) => now(build),
     turn: async (build, sha256, on, layout) => {
       const of = library.skins.find((s) => s.sha256 === sha256)!;

@@ -9,6 +9,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 const TEXTURE: &str = "MenSelmapPrevbase.";
+/// Its square icon, in a frame on Project+'s kind.
+const ICON: &str = "MenSelmapIcon.";
+const FRAMED: (usize, usize, usize) = (128, 112, 8);
 /// (its ending, x, width) of the strips, 42 pixels high from y 1; the picture itself is below them.
 const STRIPS: [(&str, usize, usize); 3] = [("L", 1, 74), ("R", 94, 134), ("Z", 236, 75)];
 const STRIP: (usize, usize) = (1, 42);
@@ -21,14 +24,16 @@ fn crop(rgba: &[u8], width: usize, x: usize, y: usize, w: usize, h: usize) -> Ve
     out
 }
 
-/// Writes `<icon>.png`, `<icon>_L.png`, ... of the build's stages to `dir`; answers the names written, without ending.
+/// Writes `<icon>.png`, `<icon>_L.png`, ... and `<icon>_icon.png` of the build's stages to `dir`; answers the names written, without ending.
 pub fn extract(vol: &Fat32Volume, root: &str, dir: &Path) -> Result<Vec<String>, String> {
     let text = |e: ppo_brawl_assets::js::Error| e.to_string();
     let pac = vol.read_file(&format!("{root}/menu2/sc_selmap.pac")).map_err(text)?;
     ppo_common::fs_stat::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let mut found: BTreeMap<u32, _> = BTreeMap::new();
+    let (mut found, mut icons): (BTreeMap<u32, _>, BTreeMap<u32, _>) = Default::default();
     for t in find_textures(&pac).map_err(text)? {
-        if let Some(icon) = t.tex.name.strip_prefix(TEXTURE).and_then(|n| n.parse().ok()).filter(|_| t.tex.width > 4) {
+        if let Some(icon) = t.tex.name.strip_prefix(ICON).and_then(|n| n.parse().ok()).filter(|_| t.tex.width > 16) {
+            icons.entry(icon).or_insert(t);
+        } else if let Some(icon) = t.tex.name.strip_prefix(TEXTURE).and_then(|n| n.parse().ok()).filter(|_| t.tex.width > 4) {
             found.entry(icon).or_insert(t);
         }
     }
@@ -50,6 +55,16 @@ pub fn extract(vol: &Fat32Volume, root: &str, dir: &Path) -> Result<Vec<String>,
         } else {
             put(icon.to_string(), 0, 0, w, h)?;
         }
+    }
+    for (icon, t) in icons {
+        let Ok(img) = decode_tex0(&t.tex, t.palette.as_ref()) else { continue };
+        let (w, h) = (img.width as usize, img.height as usize);
+        let edge = if (w, h) == (FRAMED.0, FRAMED.1) { FRAMED.2 } else { 0 };
+        let (pw, ph) = (w - 2 * edge, h - 2 * edge);
+        let png = encode_png(pw as _, ph as _, &crop(&img.rgba, w, edge, edge, pw, ph)).map_err(text)?;
+        let name = format!("{icon}_icon");
+        std::fs::write(dir.join(format!("{name}.png")), png).map_err(|e| e.to_string())?;
+        out.push(name);
     }
     Ok(out)
 }
