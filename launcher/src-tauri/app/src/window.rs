@@ -121,6 +121,23 @@ fn initialization_script(app: &AppHandle, host: &Host) -> Result<String> {
     ))
 }
 
+/// Runs in every site the page holds in a frame (the P+ Dojo), not in the launcher's own page: `history.replaceState`
+/// past the web view's limit is left out, as in Chromium. WebKit (Linux, macOS) throws from the 101st in 10 s on, and
+/// the Dojo writes the shown frame into its address at every step without catching that, so a quick drag through a
+/// move's frames ended its page: blank until opened again (bug report #1182).
+const FRAMED_SITE_SHIM: &str = r#"(function () {
+  if (window.top === window) return;
+  var replaceState = History.prototype.replaceState;
+  History.prototype.replaceState = function () {
+    try {
+      return replaceState.apply(this, arguments);
+    } catch (err) {
+      if (!err || err.name !== "SecurityError") throw err;
+    }
+  };
+})();
+"#;
+
 /// The app and its host, for what reaches the window from outside it (a key, a menu item, an event
 /// of the settings module).
 static APP: OnceLock<(AppHandle, Arc<Host>)> = OnceLock::new();
@@ -277,6 +294,10 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
                 }
             });
         });
+    // Not on Windows: WebView2 is Chromium, which never throws there.
+    if !cfg!(windows) {
+        builder = builder.initialization_script_for_all_frames(FRAMED_SITE_SHIM);
+    }
     // The menu bar of Windows and Linux belongs to the window (hidden until Alt); the macOS one is
     // the app's (main.rs).
     #[cfg(not(target_os = "macos"))]
