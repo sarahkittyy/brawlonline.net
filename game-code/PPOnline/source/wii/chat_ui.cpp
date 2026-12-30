@@ -449,7 +449,11 @@ void signAnswer(const char* text,unsigned n) {
         char why[96];
         o.at("error").text(why,sizeof why);
         if(why[0]) { signFail(why); return; }
+#ifdef WII_BENCH
+        char link[]="http://" WII_BENCH_SITE "/wii/signin/#000000";
+#else
         char link[]="https://brawlonline.net/wii/signin/#000000";
+#endif
         bool digits=o.at("code").text(signDigits,sizeof signDigits)==6;
         for(unsigned i=0;i<6;++i) { digits=digits && signDigits[i]>='0' && signDigits[i]<='9'; link[sizeof link-7+i]=signDigits[i]; }
         if(!digits || !qrEncode(link,signQr)) { signFail("Brawl Online did not return a code."); return; }
@@ -589,7 +593,11 @@ bool signinDraw() {
         for(unsigned i=0;i<7;++i) shown[i]=i==3?' ':signDigits[i>3?i-1:i];
         shown[7]=0;
         centred("Scan this with your phone, or open",qy+8,13,Grey,tx,tx1);
+#ifdef WII_BENCH
+        centred(WII_BENCH_SITE "/wii/signin",qy+32,16,White,tx,tx1);
+#else
         centred("brawlonline.net/wii/signin",qy+32,16,White,tx,tx1);
+#endif
         centred("and enter:",qy+58,13,Grey,tx,tx1);
         centred(shown,qy+82,46,White,tx,tx1);
         centred("This Wii then signs in by itself.",qy+150,12,Grey,tx,tx1);

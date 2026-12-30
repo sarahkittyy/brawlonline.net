@@ -31,7 +31,7 @@
 
 namespace PPOM {
 
-#ifdef WII_LOCAL
+#if defined(WII_LOCAL) || defined(WII_BENCH)
     const u32 MAGIC = 0x50504F57; // "PPOW": the test's "Wii" is our Dolphin, whose GameBridge must not answer it
 #else
     const u32 MAGIC = 0x50504F4D; // "PPOM"

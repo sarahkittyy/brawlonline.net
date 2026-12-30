@@ -14,12 +14,14 @@ enum : unsigned { None, Open, Shut };
 constexpr unsigned ServerPort=
 #ifdef WII_LOCAL
     43314;
+#elif defined(WII_BENCH)
+    WII_BENCH_MM;
 #else
     43113;
 #endif
 // IOS reads and writes whole cache lines: nothing else lives in these.
 alignas(32) char path[32]="/dev/net/ip/top";
-#ifndef WII_LOCAL
+#if !defined(WII_LOCAL) && !defined(WII_BENCH)
 alignas(32) char host[32]="mm.brawlonline.net";
 alignas(32) unsigned dns[0x460/4];
 #endif
@@ -93,6 +95,8 @@ bool openSocket() {
     if(device<0) { netNote("mm device",device); return false; }
 #ifdef WII_LOCAL
     server=0x7f000001;
+#elif defined(WII_BENCH)
+    server=WII_BENCH;
 #else
     const int rc=IOS_Ioctl(device,Resolve,host,sizeof(host),dns,sizeof(dns));
     netNote("mm name",rc);

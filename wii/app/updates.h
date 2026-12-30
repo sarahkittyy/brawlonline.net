@@ -5,8 +5,14 @@ namespace updates {
 static lwp_t thread=LWP_THREAD_NULL;
 static volatile bool over=false;
 static bool ok=false;                            // the feed was read; direct::newest is from it
+#ifdef BENCH
+static void (*after)()=nullptr;                  // bench.h
+#endif
 static void* work(void*) {
     ok=direct::feed();
+#ifdef BENCH
+    if(ok && after) after();
+#endif
     over=true;
     return nullptr;
 }

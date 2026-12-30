@@ -59,6 +59,7 @@ namespace wii { void gameTick(unsigned); void installUnpack(CoreApi*); void inst
 #include "random_filter.h"
 #ifdef WII_PLAYER
 #include "wii/gcadapter.h"
+#include "wii/bench.h"
 #endif
 #include "sss_cursors.h"
 #include "sss_strike_hint.h"
@@ -273,6 +274,9 @@ namespace Online {
 #else
 #ifdef WII_PLAYER
         wii::gca::tick();
+#ifdef WII_BENCH
+        wii::bench::tick();
+#endif
         if(Online::inScene("muMenuMain")) wii::roomsCode::load();
         wii::playerTick(ms);
         wii::roomsCode::tick(ms);
@@ -385,7 +389,11 @@ namespace Online {
     static u32 hkPadRead(wii::gca::PadStatus* status)
     {
         const u32 motors = s_origPadRead(status);
+#ifdef WII_BENCH
+        return wii::bench::pads(status, motors | wii::gca::fill(status));
+#else
         return motors | wii::gca::fill(status);
+#endif
     }
 #endif
     static void hkWpadControlMotor(int chan, u32 command) { routeMotor(chan + 4, command); }

@@ -25,6 +25,9 @@ alignas(32) static Byte reply[wire::Max+52];
 static bool writeExact(const char* path,const Byte* data,unsigned n);
 static constexpr const char* noReplays="sd:/Project+/pf/plugins/bo-noreplay.bin";
 #include "trace.h"
+#ifdef BENCH
+namespace bench { static volatile bool wanted=false; }   // the PC asked for the game (bench.h)
+#endif
 #include "connection.h"
 #include "ui.h"
 #include "opening.h"
@@ -158,6 +161,7 @@ static const char* menuIssue;
 #include "direct.h"
 #include "updates.h"
 #include "signin.h"
+#include "bench.h"
 #include <sys/statvfs.h>
 static const char *spaceIssue(unsigned bytes,unsigned files) {
     struct statvfs v{};
@@ -537,6 +541,9 @@ static bool checkScreen(bool sd,bool first) {
         if(online::linkAt) trace::mark("link up",online::linkAt);
         if(online::upAt) trace::mark("network up",online::upAt);
         if(online::foundAt) trace::mark("server found",online::foundAt);
+#ifdef BENCH
+        if(!bench::first()) return direct::fresh=newer();     // it asks again and again: the times are of the first one
+#endif
         trace::mark(updates::ok?"update check":"update check failed");
         trace::save();
         direct::fresh=newer();
@@ -598,6 +605,15 @@ static bool checkScreen(bool sd,bool first) {
             if(checked()) return true;
             finish();
         }
+#ifdef BENCH
+        if(home && !updates::running() && bench::due()) updates::begin();
+        if(home && !updates::running() && bench::wanted && ui::nav.enabled[ui::Play]) {
+            bench::wanted=false;
+            bench::starting();
+            ui::nav.focus=ui::Play;
+            w=WPAD_BUTTON_A;
+        }
+#endif
         // A simultaneous cancel must never confirm a write or change a setting.
         bool cancel=(w&WPAD_BUTTON_B) || (p&PAD_BUTTON_B);
         if(cancel) {w=WPAD_BUTTON_B;p=0;}

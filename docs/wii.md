@@ -383,6 +383,36 @@ The first release needs the repository secret `WII_SIGNING_KEY` (the PEM of the 
 warns and builds nothing. Losing the key means installed apps can't be updated any more: every player would have to
 download the card's files again.
 
+## The test bench
+
+A real Wii that takes its builds, its account and its matches from the staging server on the PC: the card goes in once,
+and everything after that comes over the network. `tools/wii/bench.py` does all of it (staging has to run:
+`python tools/staging/staging.py server up`).
+
+| | |
+|---|---|
+| `bench.py up` | the server the app talks to (port 18443), as a scheduled task; after a restart of the PC, again |
+| `bench.py publish` | builds the app and the plugin in WSL (about half a minute) and puts what changed in the feed. The app on its home screen looks every 8 seconds and installs it without a button |
+| `bench.py play` | the app starts the game |
+| `bench.py home` | from the game to the Homebrew Channel; `bench.py send` starts the app from there |
+| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran |
+| `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match) |
+| `bench.py shot out.png` | what the TV shows |
+| `bench.py reports` | when the app's home screen stood there, and the game's `bo-net.txt` |
+| `bench.py card OUT` | the card's files, for a card without a bench build |
+
+What differs from a released build is behind `BENCH` (`wii/app`) and `WII_BENCH` (`game-code`):
+
+- the server's address, and the key and certificate its packages and HTTPS are checked with. They are the bench's own
+  (`run/staging/wii/`), so a released app takes nothing from the bench and a bench app nothing from brawlonline.net. The
+  update is otherwise the real one: same feed, packages, checks, installation and restart;
+- numbers start at 1001;
+- `source/wii/bench.cpp`: a thread in the plugin that listens on UDP 43326 and answers the staging PC's address only. It
+  reads and writes memory, presses buttons and samples the program counter from an OS alarm. The harness speaks to it as
+  it speaks to a Dolphin (`ppharness/wii_console.py`), so its test steps play a console too.
+
+Built without the two, both files are the same bytes as before the bench existed.
+
 ## What is not ours
 
 No file of Brawl's or Project+'s is published, but the app has Project+'s own code list built in (102 KB, `usb_gct_prefix.h`),
@@ -400,4 +430,4 @@ by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, musi
 - `python tools/wii/lag_codes.py`: the codes in the app, the tool and the website are the same.
 
 Dolphin's CPU and GPU aren't timed like a Wii's: how deep a rollback a console really affords, and the lag on a CRT, can
-only be measured on one.
+only be measured on one. The test bench above does that, except for the lag on the TV.

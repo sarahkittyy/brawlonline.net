@@ -58,12 +58,19 @@ static bool started() {
     }
     return why>=0;
 }
+#ifdef BENCH
+// The staging server on this network (tools/wii/bench.py). The name stays the one its certificate has.
+constexpr unsigned short Port=BENCH_TLS_PORT;
+static uint32_t lookup(const char*) { return BENCH_ADDRESS; }
+#else
+constexpr unsigned short Port=443;
 static uint32_t lookup(const char* name) {
     auto* h=net_gethostbyname(name);
     uint32_t found=0;
     if(h && h->h_length==4 && h->h_addr_list && h->h_addr_list[0]) memcpy(&found,h->h_addr_list[0],4);
     return found;
 }
+#endif
 // A connection to the server that never blocks, or -1. `giveUp`: asked every 20 ms.
 template<class F> static int connect(uint32_t address,unsigned ms,F giveUp) {
     const int fd=net_socket(AF_INET,SOCK_STREAM,0);
@@ -71,7 +78,7 @@ template<class F> static int connect(uint32_t address,unsigned ms,F giveUp) {
     unsigned nonBlocking=1;
     if(net_ioctl(fd,FIONBIO,&nonBlocking)>=0) for(unsigned t=0;t<ms && !giveUp();t+=20) {
         sockaddr_in dst{};
-        dst.sin_len=sizeof dst; dst.sin_family=AF_INET; dst.sin_port=htons(443);
+        dst.sin_len=sizeof dst; dst.sin_family=AF_INET; dst.sin_port=htons(Port);
         dst.sin_addr.s_addr=address;
         const int rc=net_connect(fd,(sockaddr*)&dst,sizeof dst);
         if(!rc || rc==-EISCONN) return fd;

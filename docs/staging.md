@@ -175,6 +175,11 @@ python tools/staging/staging.py win run --profile a --engine emissary --controls
   `run\emissary-test\seed.py`) was the branch's staging before the merge. Nothing builds it any
   more; `--stage emissary destroy --yes` removes it once its accounts aren't wanted.
 
+## A real Wii
+
+`python tools/wii/bench.py up` adds what a Wii needs beside the servers: updates over HTTPS, matches against a player on
+the PC, a profiler. See "The test bench" in [wii.md](wii.md).
+
 ## The agent board's staging buttons
 
 The board's header (D:\code\agent-board) has Run Windows and Run Mac (a client on the next free

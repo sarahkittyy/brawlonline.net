@@ -286,7 +286,11 @@ static void* work(void*) {
         }
         wipe(answer,sizeof answer);
         char link[64];
+#ifdef BENCH
+        snprintf(link,sizeof link,"http://" BENCH_SITE "/wii/signin/#%s",digits);
+#else
         snprintf(link,sizeof link,"https://%s/wii/signin/#%s",apiHost,digits);
+#endif
         qrOk=qrEncode(link,qr);
         state=Shown;
         for(unsigned misses=0;;) {
@@ -430,7 +434,11 @@ static void drawCode() {
     }
     auto right=[](int y,const char* s,int fg,bool big=false) { ui::line(450-ui::widthOf(s,big)/2,y,s,fg,big,606); };
     right(150,"Scan this with your phone, or open",228);
+#ifdef BENCH
+    right(182,BENCH_SITE "/wii/signin",252);
+#else
     right(182,"brawlonline.net/wii/signin",252);
+#endif
     right(214,"and enter:",228);
     char shown[8];
     snprintf(shown,sizeof shown,"%.3s %.3s",code::digits,code::digits+3);

@@ -101,16 +101,25 @@ static bool resolvePlayer(Endpoint& server) {
     return true;
 }
 #else
+#ifndef WII_BENCH
 alignas(32) char officialHost[32]="mm.brawlonline.net";
 alignas(32) unsigned dns[0x460/4];
+#endif
 static bool resolvePlayer(Endpoint& server) {
     int device=IOS_Open(path,IPC_OPEN_NONE);
     if(device<0) return false;
+#ifndef WII_BENCH
     int rc=IOS_Ioctl(device,17,officialHost,sizeof(officialHost),dns,sizeof(dns));
+#endif
     unsigned local=IOS_Ioctl(device,16,nullptr,0,nullptr,0);
     IOS_Close(device);
+#ifdef WII_BENCH
+    if(!local || local>=0xe0000000u) return false;
+    server={WII_BENCH,WII_BENCH_MM};
+#else
     if(rc || !local || local>=0xe0000000u || !dns[0x340/4]) return false;
     server={dns[0x110/4],43113};
+#endif
     if(!server.valid() || server.ip>>24==127) return false;
     char* p=localAddress;
     for(int shift=24;shift>=0;shift-=8) {

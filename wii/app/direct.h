@@ -96,6 +96,9 @@ static bool feed() {
     text[n]=0;
     newest[0]=number(text,"app");
     newest[1]=number(text,"game");
+#ifdef BENCH
+    bench::wanted=number(text,"play")!=0;
+#endif
     if(newest[0] && newest[1]) return true;
     stage=6;
     return false;

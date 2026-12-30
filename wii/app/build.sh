@@ -1,6 +1,8 @@
 #!/bin/bash
 # The Wii app: out/boot.dol. Needs devkitPPC with libogc and libfat, and BearSSL 0.6 (docs/wii.md).
 #   APP=<number> BEARSSL=<BearSSL's source folder> bash wii/app/build.sh <out folder>
+# BENCH=<folder>: an app that has its updates, sign-in and account from the staging server; the folder has bench_server.h
+# and roots.c (tools/wii/bench.py). Never a release: its key and its server are not a player's.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
@@ -13,8 +15,11 @@ tls="$repo/dolphin/Externals/mbedtls"
 obj="$out/obj"
 mkdir -p "$obj"
 cd "$here"
+roots=roots.c
+bench=()
+if [ -n "${BENCH:-}" ]; then bench=(-DBENCH -I"$BENCH"); roots="$BENCH/roots.c"; fi
 wii=(-mcpu=750 -meabi -mhard-float -mrvl -DGEKKO -DHW_RVL -O2 -ffunction-sections -fdata-sections)
-flags=(-I. -I"$BEARSSL/inc" '-DMBEDTLS_CONFIG_FILE="check_config.h"' -Wall "${wii[@]}"
+flags=(-I. "${bench[@]}" -I"$BEARSSL/inc" '-DMBEDTLS_CONFIG_FILE="check_config.h"' -Wall "${wii[@]}"
     -I"$DEVKITPRO/libogc/include" -I"$tls/include" -I"$repo/game-code/PPOnline/include")
 # The same bytes from every folder: release.py compares builds.
 flags+=(-ffile-prefix-map="$repo=.")
@@ -28,7 +33,7 @@ fi
 for f in sha256 platform_util ecdsa ecp ecp_curves bignum constant_time md hmac_drbg; do
     powerpc-eabi-gcc "${flags[@]}" -c "$tls/library/$f.c" -o "$obj/$f.o"
 done
-powerpc-eabi-gcc "${flags[@]}" -c roots.c -o "$obj/roots.o"
+powerpc-eabi-gcc "${flags[@]}" -c "$roots" -o "$obj/roots.o"
 powerpc-eabi-gcc "${flags[@]}" -std=gnu11 -c gcadapter.c -o "$obj/gcadapter.o"
 powerpc-eabi-g++ -DCHECK_BUILD="$APP" "${flags[@]}" -Os -std=gnu++17 -fno-exceptions -fno-rtti main.cpp \
     "$obj/"{sha256,platform_util,ecdsa,ecp,ecp_curves,bignum,constant_time,md,hmac_drbg,roots,gcadapter}.o "$obj/libbearssl.a" \
