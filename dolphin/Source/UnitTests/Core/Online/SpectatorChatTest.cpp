@@ -230,6 +230,20 @@ TEST_F(SpectatorChatTest, IgnoreGoesToTheLauncherAndShowsAtOnce)
   EXPECT_FALSE(SC::IsHidden(BOB));
 }
 
+TEST_F(SpectatorChatTest, AnIgnoredPlayersMessageDoesntWakeTheWindow)
+{
+  File f;
+  f.hidden.emplace_back(BOB);
+  f.lines.emplace_back(LineOf(1, BOB, "bob", "psst"));
+  SC::Apply(f.Text());
+  EXPECT_EQ(View().last_message_ms, 0u);
+  // Carol's line wakes it, also with one of Bob's after it.
+  f.lines.emplace_back(LineOf(2, CAROL, "carol", "hi"));
+  f.lines.emplace_back(LineOf(3, BOB, "bob", "psst"));
+  SC::Apply(f.Text());
+  EXPECT_NE(View().last_message_ms, 0u);
+}
+
 TEST_F(SpectatorChatTest, ReportNamesTheirNewestLine)
 {
   File f;

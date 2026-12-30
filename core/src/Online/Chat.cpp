@@ -321,8 +321,12 @@ void AddLine(StoredLine line)
 {
   // under s_mutex
   line.line.id = s.next_line_id++;
-  if (line.line.kind != Line::Kind::System)
+  // (An ignored player's message is not shown: it doesn't bring the faded window back.)
+  if (line.line.kind == Line::Kind::Own ||
+      (line.line.kind == Line::Kind::Message && !s.hidden.contains(line.line.uid)))
+  {
     s.last_message_ms = Common::Timer::NowMs();
+  }
   s.lines.push_back(std::move(line));
   while (s.lines.size() > MAX_LINES)
     s.lines.pop_front();

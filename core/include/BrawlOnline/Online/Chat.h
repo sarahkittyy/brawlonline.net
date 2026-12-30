@@ -67,7 +67,7 @@ struct Member
   std::string code;  // cleaned
   bool is_me = false;
   bool has_key = false;  // can read what is sent (its group key checked out)
-  bool hidden = false;   // ignored: their lines are covered
+  bool hidden = false;   // ignored: the window leaves their lines out
   int color = 0;  // 0-3, by joining order
 };
 
@@ -98,7 +98,8 @@ struct View
   std::vector<Line> lines;  // oldest first, at most MAX_LINES
   u64 group_number = 0;     // which group this is: a new number for each group joined (0: none)
   u64 serial = 0;           // changes whenever anything above changes
-  u64 last_message_ms = 0;  // Common::Timer::NowMs() of the newest Message or Own line
+  u64 last_message_ms = 0;  // Common::Timer::NowMs() of the newest Message (not an ignored
+                            // player's) or Own line
   // Spectator chat (Online/SpectatorChat.h, a playback Dolphin watching a live game): not
   // end-to-end encrypted (no padlock); `spectators` watch, `watching` lists who (at most 100).
   bool spectate = false;
