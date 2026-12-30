@@ -687,6 +687,11 @@ pub fn setup(registry: &mut Registry, events: Events, music: &Arc<Music>) {
         })
     });
     let m = music.clone();
+    registry.handle("music_outline", move |SongPayload { id, .. }| {
+        let m = m.clone();
+        blocking(move || Ok(json!({ "outline": m.library().fine_outline(&id)? })))
+    });
+    let m = music.clone();
     registry.handle("music_lastStock", move |LastStockPayload { id, path }| {
         let m = m.clone();
         blocking(move || {

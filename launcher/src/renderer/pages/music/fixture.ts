@@ -202,6 +202,8 @@ export const fixtureApi = (
     },
     onAdded: () => () => undefined,
     editSong: async () => undefined,
+    outline: async () =>
+      Array.from({ length: 24800 }, (_, i) => Math.round(255 * Math.exp(-(i % 100) / 40) * (i % 400 < 100 ? 1 : 0.6))),
     setLastStock: async () => undefined,
     removeSong: async () => undefined,
     changePlaylist: async (c) => changePlaylist(c),

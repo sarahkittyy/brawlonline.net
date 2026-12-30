@@ -44,6 +44,8 @@ export const MusicMessages = {
   addToQueue: () => "Add to queue",
   next: () => "Next",
   previous: () => "Previous",
+  zoomIn: () => "Zoom in",
+  zoomOut: () => "Zoom out",
   // As crates/music says it of a file it can't read.
   cantPlay: () => "This song can't be played.",
   here: () => "Just here",
