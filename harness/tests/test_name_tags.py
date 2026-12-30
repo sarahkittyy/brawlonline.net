@@ -12,18 +12,24 @@ Screenshots: run/artifacts/game-code/name-tags/<test>/<player>/.
 
 from __future__ import annotations
 
+import contextlib
+import http.server
 import json
+import threading
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
 import pytest
 
 from ppharness.backend import OnlineBackend
-from ppharness.instance import DolphinInstance
+from ppharness.instance import DolphinInstance, find_free_port
 
 import mod_adapt
 from test_online import _wait
-from test_online_game import ROOT, Game, _boot, _connected_direct, online_set
+from test_online_game import ROOT, Game, _boot, _both, _connected_direct, online_set
 from test_online_game import backend  # noqa: F401  (the backend fixture)
 from test_rooms_game import CSS, create_room, lock_of, menu_state, pick, room_view
 
@@ -139,6 +145,92 @@ def test_tags_over_the_fighters(backend: OnlineBackend, dolphin: Callable[..., D
         g.shot("01-match")
     for g in (a, b):
         g.c.mm_cancel()
+
+
+class SlowTagCheck:
+    """An accounts service whose answer about a name tag (POST /v1/tag-check) comes `delay` seconds
+    late; everything else goes straight through to the backend's. Stands in for the backend in
+    `_boot`, for one game."""
+
+    def __init__(self, be: OnlineBackend, delay: float) -> None:
+        self.mm_port, self.asked = be.mm_port, 0
+        outer, target = self, be.accounts_url
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def forward(self) -> None:
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if self.path == "/v1/tag-check":
+                    outer.asked += 1
+                    time.sleep(delay)
+                headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length")}
+                req = urllib.request.Request(target + self.path, data=body or None, method=self.command,
+                                             headers=headers)
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        code, kind, out = r.status, r.headers.get("Content-Type"), r.read()
+                except urllib.error.HTTPError as e:
+                    code, kind, out = e.code, e.headers.get("Content-Type"), e.read()
+                with contextlib.suppress(OSError):   # (the game may have stopped waiting)
+                    self.send_response(code)
+                    self.send_header("Content-Type", kind or "application/json")
+                    self.send_header("Content-Length", str(len(out)))
+                    self.end_headers()
+                    self.wfile.write(out)
+
+            do_GET = do_POST = do_PUT = do_DELETE = forward
+
+            def log_message(self, *_: Any) -> None:
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", find_free_port()), Handler)
+        self.server.daemon_threads = True
+        self.accounts_url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+@pytest.mark.parametrize("delay", [3, 20])
+def test_tag_checked_while_the_other_player_is_ready(backend: OnlineBackend,
+                                                     dolphin: Callable[..., DolphinInstance],
+                                                     gpu_backend: str, delay: int) -> None:
+    """Bug report #1173 ("If you change your nametag and quickly confirm, you may sometimes end up
+    with no tag above your head, but you will still have the expected control scheme"): a tag new to
+    this run is asked about at the lock-in, and the lock-in went out without the name until the
+    answer. Unranked, A searching already, B picks a tag and presses START at once, its answer 3 s
+    late: the match waits for it, and both machines have B's tag. (Before: the match was set up in
+    between, with B's controls and no name.) 20 s late: the match starts without waiting for that."""
+    k = "S" if delay == 3 else "L"
+    ua, ub = backend.create_user(f"tagra{delay}", f"TRA{k}"), backend.create_user(f"tagrb{delay}", f"TRB{k}")
+    slow = SlowTagCheck(backend, delay)
+    test = f"slow-check-{delay}"
+    a = _boot(dolphin, "tags-slow-a", backend, ua, gpu_backend, test, "gameplay", artifacts=ART)
+    b = _boot(dolphin, "tags-slow-b", slow, ub, gpu_backend, test, "gameplay", artifacts=ART)  # type: ignore[arg-type]
+    try:
+        _both(a.to_main_menu, b.to_main_menu)
+        _both(a.to_online_page, b.to_online_page)
+        _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked", 1))
+        assert b.tag() == 0 and slow.asked == 0, (b.tag(), slow.asked)
+        for g in (a, b):
+            n = g.finds()
+            g.press_until("START", lambda g=g, n=n: g.finds() > n, "FIND_OPPONENT")
+            if g is a:
+                time.sleep(1)
+        started = time.monotonic()
+        online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 90,
+                        "the match to run on both")
+        assert slow.asked == 1, slow.asked
+        print(f"the match ran {time.monotonic() - started:.1f} s after B's START")
+        for g in (a, b):
+            pv = {pl["name"]: pl["pv"] for pl in online_set.session(g.c)["players"]}
+            assert pv[ub.display_name]["tag"], (g.name, pv)   # B's controls
+            if delay == 3:
+                assert pv[ub.display_name]["tag_name"] == NOTAP, (g.name, pv)
+                assert NOTAP in match_names(g), (g.name, match_names(g))
+        b.steps("wait 120")
+        b.shot("01-match")
+        for g in (a, b):
+            g.c.mm_cancel()
+    finally:
+        slow.server.shutdown()
 
 
 @pytest.mark.parametrize("port", ["standard", "adapter"])
