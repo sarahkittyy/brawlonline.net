@@ -2226,3 +2226,17 @@ The permissions message is most likely Dolphin's Controllers window, which they 
 **Fix (recomp `brawlonline/windows-build` 119118f):** the menu reads the controllers while a row waits, and hears nothing until the button is let go (a second at most, for a trigger that never rests). Home (guide), or Back and START, do not close the menu while a row waits.
 
 **Checked** with the real menu and prompt code and virtual controllers, an Xbox pad and a GameCube controller: 12 of 17 bindings moved or closed the menu before, none now, and L and R still change the tab otherwise. The whole program links. Not checked: a real controller, keyboard bindings, macOS and Linux. The "completely remapped" part is not explained.
+
+## 99. Freezes in a match that the log left out (bug report #1179, 2026-12-30)
+
+**Report:** BEDB#847 (launcher 0.2.78, v0.7.41, Windows 11, i5-12450H with an RTX 3050 Laptop, Vulkan): lag in matches. Their first day on EmissaryRecomp.
+
+**What the logs show:** eight Unranked matches, all at 59.3-59.9 fps. The two played to the end have no late frame. They quit the other six within 5-29 s: one was a bad line (112 ms ping, jitter 19-22 ms on both sides, 5 and 7 waits), one was clean, and the other four each have one freeze of about 90-137 ms. What the game did in them (card, disc, drawing) is not known: none of the four is in console.log.
+
+**Not found:** what the freezes are. The first suspect is shaders seen for the first time (400 built in that run at 10-17 ms on average, the longest 168 ms), but only one freeze sits next to such a line. Of 826 matches in other recent reports' logs, 84 have a freeze over 90 ms.
+
+**Why the log could not say:** console.log takes 30 `slow frame` lines a minute. Frames of 20-25 ms, most of them in the menus, used all 30 in each of 16 minutes (480 lines, 420 of them under 25 ms), so four freezes have no line.
+
+**Change (recomp `brawlonline/windows-build` 1df0d8a, `vi.cpp`):** frames over 50 ms have 30 lines a minute of their own, and each line ends with `pipelines N built, N queued`. The freezes themselves are not changed.
+
+**Checked:** compiles with the build's flags. Not linked or run.
