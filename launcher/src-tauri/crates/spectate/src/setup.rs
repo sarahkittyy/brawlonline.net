@@ -318,6 +318,7 @@ fn setup_parts(
         async move {
             destructure(&payload, "games")?;
             c.set_auto_play_games(payload.get("games"))?;
+            c.set_auto_play_modes(payload.get("modes"));
             Ok(Success::OK)
         }
     });

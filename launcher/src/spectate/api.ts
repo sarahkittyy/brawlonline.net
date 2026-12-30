@@ -34,8 +34,8 @@ const spectateApi: SpectateApi = {
   async setAutoPlay(on) {
     await ipc_spectateSetAutoPlay.renderer!.trigger({ on });
   },
-  async setAutoPlayGames(games) {
-    await ipc_spectateSetAutoPlayGames.renderer!.trigger({ games: [...games] });
+  async setAutoPlayGames(games, modes) {
+    await ipc_spectateSetAutoPlayGames.renderer!.trigger({ games: [...games], modes: [...modes] });
   },
   onStateChange(handle) {
     const { destroy } = ipc_spectateStateChangedEvent.renderer!.handle(async ({ state }) => {

@@ -9,7 +9,7 @@ import { useGameAssets } from "@/styles/game_theme";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
 import type { SpectateListState } from "./spectate_view";
-import { gameClock, pickedGamesOf, pickFeatured, setScore, SpectateView } from "./spectate_view";
+import { gameClock, pickedGamesOf, pickedModesOf, pickFeatured, setScore, SpectateView } from "./spectate_view";
 
 const fetchProfile = vi.fn(async (uid: string) => ({
   uid,
@@ -617,22 +617,22 @@ describe("SpectateView", () => {
 
   it("tells Auto play the games the filter picked, none as it opens", () => {
     const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
-    const onPickedGamesChange = vi.fn();
-    const v = view({ kind: "ready", games: [...games, rex] }, { onPickedGamesChange });
-    expect(onPickedGamesChange).toHaveBeenLastCalledWith([]);
+    const onPickedChange = vi.fn();
+    const v = view({ kind: "ready", games: [...games, rex] }, { onPickedChange });
+    expect(onPickedChange).toHaveBeenLastCalledWith([], []);
     fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
-    expect(onPickedGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+    expect(onPickedChange).toHaveBeenLastCalledWith(["rex-0.5"], []);
     fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
-    expect(onPickedGamesChange).toHaveBeenLastCalledWith([]);
+    expect(onPickedChange).toHaveBeenLastCalledWith([], []);
   });
 
   it("opens with the games the page remembered picked", () => {
     const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
-    const onPickedGamesChange = vi.fn();
-    const v = view({ kind: "ready", games: [...games, rex] }, { initialPickedGames: ["rex-0.5"], onPickedGamesChange });
+    const onPickedChange = vi.fn();
+    const v = view({ kind: "ready", games: [...games, rex] }, { initialPickedGames: ["rex-0.5"], onPickedChange });
     expect(v.getByTestId("live-game-filter-rex-0.5").getAttribute("aria-pressed")).toBe("true");
     expect(v.getAllByRole("listitem")).toHaveLength(1);
-    expect(onPickedGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+    expect(onPickedChange).toHaveBeenLastCalledWith(["rex-0.5"], []);
   });
 
   it("says so, with a Reset, when no picked game is live under another game's featured game", () => {
@@ -652,6 +652,48 @@ describe("SpectateView", () => {
       "pex-1.8",
     ]);
     expect(pickedGamesOf({ a: 1 })).toEqual([]);
+  });
+
+  it("filters the list by the modes ticked in the filter's menu, every mode with none (bug report #1169)", () => {
+    const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
+    const onPickedChange = vi.fn();
+    const v = view({ kind: "ready", games: [...games, rex] }, { onPickedChange });
+    const shown = () =>
+      Array.from(v.container.querySelectorAll("button[data-stream]")).map((r) => r.getAttribute("data-stream"));
+    fireEvent.click(v.getByTestId("mode-filter"));
+    const modes = () => screen.getAllByRole("menuitemcheckbox");
+    const reset = () => screen.getByTestId("mode-filter-reset");
+    // Each mode with its live games' number; none ticked as it opens, so nothing to reset.
+    expect(modes().map((m) => m.textContent)).toEqual(["Ranked2", "Unranked1", "Direct1", "Room0", "2v20"]);
+    expect(modes().every((m) => m.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(reset().getAttribute("aria-disabled")).toBe("true");
+    expect(shown()).toHaveLength(4);
+    // The menu stays open: several can be ticked.
+    fireEvent.click(screen.getByTestId("mode-filter-direct"));
+    expect(shown()).toEqual(["bbbbbbbbbbbb"]);
+    fireEvent.click(screen.getByTestId("mode-filter-ranked"));
+    expect([...shown()].sort()).toEqual(["aaaaaaaaaaaa", "bbbbbbbbbbbb", "dddddddddddd"]);
+    expect(onPickedChange).toHaveBeenLastCalledWith([], ["direct", "ranked"]);
+    // With a game picked too, a game of both; Reset clears the modes only.
+    fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
+    expect(shown()).toEqual(["dddddddddddd"]);
+    expect(modes()[1].textContent).toBe("Unranked0");
+    fireEvent.click(reset());
+    expect(onPickedChange).toHaveBeenLastCalledWith(["rex-0.5"], []);
+    fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
+    expect(shown()).toHaveLength(4);
+  });
+
+  it("opens with the modes the page remembered, and an empty list's Reset clears them", () => {
+    const v = view(
+      { kind: "ready", games },
+      { initialPickedModes: pickedModesOf(["room", "gone"]), showFeatured: true },
+    );
+    expect(v.queryAllByRole("listitem")).toHaveLength(0);
+    expect(v.getByText(Messages.noGames())).toBeTruthy();
+    fireEvent.click(v.getByTestId("live-games-empty-reset"));
+    expect(v.getAllByRole("listitem").length).toBe(games.length - 1);
+    expect(pickedModesOf("ranked")).toEqual([]);
   });
 
   it("has no game filter while every live game is one game's", () => {

@@ -1,0 +1,65 @@
+/* As tall as the search beside it, with its frame. */
+.button {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-soft) !important;
+  border-radius: 6px !important;
+  background-color: var(--shell) !important;
+  color: var(--text-secondary) !important;
+}
+
+.button svg {
+  font-size: 18px;
+}
+
+.button:hover {
+  color: var(--text-primary) !important;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.button.on {
+  border-color: var(--accent-primary) !important;
+  background-color: var(--accent-primary) !important;
+  color: #fff !important;
+}
+
+.list {
+  padding: 4px 0 !important;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 0 !important;
+  padding: 5px 14px 5px 10px !important;
+  font-size: 14px !important;
+}
+
+.row > svg {
+  font-size: 18px;
+}
+
+.row .count {
+  margin-left: auto;
+  padding-left: 18px;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Under a line; its arrow where the tick boxes are. */
+.reset {
+  margin-top: 4px !important;
+  border-top: 1px solid var(--line-soft) !important;
+  padding-top: 8px !important;
+}
+
+.reset svg {
+  margin: 0 -1px;
+}

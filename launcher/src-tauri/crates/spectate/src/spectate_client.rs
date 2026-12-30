@@ -138,9 +138,10 @@ fn game_started(entry: &Value) -> f64 {
 }
 
 /// The live game Auto play would watch: not `skip`, none `uid` plays in, not over, of a game in `games` when it
-/// has any (the games Spectate's games filter picked; none is every game). The newest game being played; only if none is, the newest waiting for its
-/// set's next game (which may be a while: stage striking, or a set that ended).
-pub fn pick_auto_play(list: &Value, skip: Option<&str>, uid: impl Into<Uid>, games: &[Value]) -> Result<Option<Value>, JsError> {
+/// has any (the games Spectate's games filter picked; none is every game) and of a mode in `modes` likewise (its mode
+/// filter's: "ranked", "direct"). The newest game being played; only if none is, the newest waiting for its set's next
+/// game (which may be a while: stage striking, or a set that ended).
+pub fn pick_auto_play(list: &Value, skip: Option<&str>, uid: impl Into<Uid>, games: &[Value], modes: &[Value]) -> Result<Option<Value>, JsError> {
     let uid: Uid = uid.into();
     let uid = &uid;
     let mut candidates: Vec<&Value> = Vec::new();
@@ -162,6 +163,9 @@ pub fn pick_auto_play(list: &Value, skip: Option<&str>, uid: impl Into<Uid>, gam
             if !games.iter().any(|picked| strict_equals(picked, &game)) {
                 continue;
             }
+        }
+        if !modes.is_empty() && !g.get("mode").is_some_and(|mode| modes.contains(mode)) {
+            continue;
         }
         candidates.push(g);
     }
@@ -291,6 +295,8 @@ struct Inner {
     playback_seen: bool,
     /// The games Spectate's filter picked (none: every game): Auto play waits for one of theirs.
     auto_play_games: Vec<Value>,
+    /// And the modes its mode filter picked (none: every mode).
+    auto_play_modes: Vec<Value>,
 }
 
 /// What playback's status says, each time it is read (a Multiview cell's own buttons, multiview.rs).
@@ -817,6 +823,7 @@ impl SpectateClient {
             wait_timer: None,
             playback_seen: false,
             auto_play_games: Vec::new(),
+            auto_play_modes: Vec::new(),
         };
         let (listeners, outbox) = Default::default();
         Self { shared: Arc::new(Shared { deps, http, live_list: Mutex::new(None), hooks: Mutex::default(), inner: Mutex::new(inner), listeners, outbox }) }
@@ -898,6 +905,11 @@ impl SpectateClient {
         };
         self.section().auto_play_games = games;
         Ok(())
+    }
+
+    /// Spectate's mode filter, for Auto play; anything but a list is every mode.
+    pub fn set_auto_play_modes(&self, modes: Option<&Value>) {
+        self.section().auto_play_modes = modes.and_then(Value::as_array).cloned().unwrap_or_default();
     }
 
     pub async fn list(&self, uid: impl Into<Uid>) -> Result<Value, JsError> {
@@ -1359,8 +1371,11 @@ impl SpectateClient {
             None => self.list(&w.uid).await,
         };
         let picked = list.and_then(|list| {
-            let games = self.shared.inner.lock().unwrap().auto_play_games.clone();
-            pick_auto_play(&list, Some(&w.stream), &w.uid, &games)
+            let (games, modes) = {
+                let inner = self.shared.inner.lock().unwrap();
+                (inner.auto_play_games.clone(), inner.auto_play_modes.clone())
+            };
+            pick_auto_play(&list, Some(&w.stream), &w.uid, &games, &modes)
         });
         let next = match picked {
             Ok(next) => next,

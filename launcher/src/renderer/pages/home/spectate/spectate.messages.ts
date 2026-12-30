@@ -13,6 +13,7 @@ export const SpectateMessages = {
   noMatch: (search: string) => `No live games with a player matching "${search}".`,
   search: () => "Search players",
   clearSearch: () => "Clear search",
+  filter: () => "Filters",
   resetFilter: () => "Reset",
   sort: () => "Sort",
   sortNewest: () => "Newest",

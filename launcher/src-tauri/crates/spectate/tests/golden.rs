@@ -163,7 +163,7 @@ fn picks_what_the_typescript_picks() {
     for case in picks {
         let name = case["name"].as_str().unwrap();
         let games: Vec<serde_json::Value> = case["games"].as_array().cloned().unwrap_or_default();
-        let (result, error) = said(pick_auto_play(&case["list"], case["skip"].as_str(), case["uid"].as_str().unwrap(), &games));
+        let (result, error) = said(pick_auto_play(&case["list"], case["skip"].as_str(), case["uid"].as_str().unwrap(), &games, &[]));
         assert_eq!(result.as_deref(), case["result"].as_str(), "{name}");
         assert_eq!(error.as_deref(), case["error"].as_str(), "{name}");
         errors += usize::from(error.is_some());

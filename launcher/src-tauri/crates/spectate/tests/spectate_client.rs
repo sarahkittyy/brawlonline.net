@@ -114,15 +114,15 @@ fn auto_play_takes_the_newest_live_game_leaving_out_the_one_watched_the_players_
         with_game(entry("dddddddddddd", "2026-10-14T01:08:00Z"), json!({ "state": "over" })),
     ];
     let list = json!({ "games": games });
-    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[]).unwrap()).as_deref(), Some("bbbbbbbbbbbb"));
-    assert_eq!(id_of(pick_auto_play(&list, Some("bbbbbbbbbbbb"), ME, &[]).unwrap()).as_deref(), Some("aaaaaaaaaaaa"));
-    assert_eq!(pick_auto_play(&json!({ "games": [games[2]] }), None, ME, &[]).unwrap(), None);
+    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[], &[]).unwrap()).as_deref(), Some("bbbbbbbbbbbb"));
+    assert_eq!(id_of(pick_auto_play(&list, Some("bbbbbbbbbbbb"), ME, &[], &[]).unwrap()).as_deref(), Some("aaaaaaaaaaaa"));
+    assert_eq!(pick_auto_play(&json!({ "games": [games[2]] }), None, ME, &[], &[]).unwrap(), None);
     // A game being played comes before a newer one waiting for its set's next game.
     let waiting = with_game(entry("eeeeeeeeeeee", "2026-10-14T01:20:00Z"), json!({ "state": "between" }));
     let with_waiting: Vec<Value> = games.iter().cloned().chain([waiting.clone()]).collect();
-    assert_eq!(id_of(pick_auto_play(&json!({ "games": with_waiting }), None, ME, &[]).unwrap()).as_deref(), Some("bbbbbbbbbbbb"));
+    assert_eq!(id_of(pick_auto_play(&json!({ "games": with_waiting }), None, ME, &[], &[]).unwrap()).as_deref(), Some("bbbbbbbbbbbb"));
     assert_eq!(
-        id_of(pick_auto_play(&json!({ "games": [games[0], waiting] }), Some("aaaaaaaaaaaa"), ME, &[]).unwrap()).as_deref(),
+        id_of(pick_auto_play(&json!({ "games": [games[0], waiting] }), Some("aaaaaaaaaaaa"), ME, &[], &[]).unwrap()).as_deref(),
         Some("eeeeeeeeeeee")
     );
 }
@@ -132,11 +132,18 @@ fn auto_play_picks_only_the_games_spectates_games_filter_picked_waiting_when_non
     let mut rex = entry("ffffffffffff", "2026-10-14T01:30:00Z");
     rex["build"] = json!("rex-0.5");
     let list = json!({ "games": [entry("aaaaaaaaaaaa", "2026-10-14T01:00:00Z"), rex] });
-    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[]).unwrap()).as_deref(), Some("ffffffffffff"));
-    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[json!("pplus")]).unwrap()).as_deref(), Some("aaaaaaaaaaaa"));
-    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[json!("rex-0.5")]).unwrap()).as_deref(), Some("ffffffffffff"));
-    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[json!("rex-0.5"), json!("pplus")]).unwrap()).as_deref(), Some("ffffffffffff"));
-    assert_eq!(pick_auto_play(&json!({ "games": [rex] }), None, ME, &[json!("pplus")]).unwrap(), None);
+    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[], &[]).unwrap()).as_deref(), Some("ffffffffffff"));
+    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[json!("pplus")], &[]).unwrap()).as_deref(), Some("aaaaaaaaaaaa"));
+    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[json!("rex-0.5")], &[]).unwrap()).as_deref(), Some("ffffffffffff"));
+    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[json!("rex-0.5"), json!("pplus")], &[]).unwrap()).as_deref(), Some("ffffffffffff"));
+    assert_eq!(pick_auto_play(&json!({ "games": [rex] }), None, ME, &[json!("pplus")], &[]).unwrap(), None);
+    // Of the modes Spectate's mode filter picked likewise (bug report #1169).
+    let mut ranked = entry("999999999999", "2026-10-14T00:30:00Z");
+    ranked["mode"] = json!("ranked");
+    let list = json!({ "games": [entry("aaaaaaaaaaaa", "2026-10-14T01:00:00Z"), ranked] });
+    assert_eq!(id_of(pick_auto_play(&list, None, ME, &[], &[json!("ranked")]).unwrap()).as_deref(), Some("999999999999"));
+    assert_eq!(pick_auto_play(&list, None, ME, &[], &[json!("room")]).unwrap(), None);
+    assert_eq!(pick_auto_play(&list, None, ME, &[json!("rex-0.5")], &[json!("ranked")]).unwrap(), None);
 }
 
 // ---------------------------------------------------------------- SpectateClient
@@ -480,6 +487,32 @@ async fn auto_play_picks_only_a_game_of_the_games_the_spectate_filter_picked() {
     server.set_list(list);
     let t = make(&server, None, None);
     t.client.set_auto_play_games(Some(&json!(["pplus"]))).unwrap();
+    let watching = t.watch(ME, STREAM);
+    connected(&server, 1).await;
+    server.send(welcome(&server, 0));
+    watching.await.unwrap();
+    t.client.set_auto_play(Some(json!(true)));
+    server.send(json!({ "type": "over" }));
+    wait_for("the stream over with Auto play", 1000, || t.last_comm_has(json!({ "autoPlay": true, "streamOver": true }))).await;
+    t.set_status(json!({ "commandId": t.last_comm().unwrap()["commandId"], "state": "next" }));
+    connected(&server, 2).await;
+    assert!(server.watch_urls()[1].contains(&format!("/v1/live/{OTHER}/watch")));
+    t.finish().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn auto_play_picks_only_a_game_of_the_modes_the_spectate_filter_picked() {
+    let server = Server::start().await;
+    const RANKED: &str = "bbbbbbbbbbbb";
+    const OTHER: &str = "cccccccccccc";
+    let mut list = server.list();
+    let mut ranked = entry(RANKED, "2026-10-14T01:05:00Z");
+    ranked["mode"] = json!("ranked");
+    list["games"].as_array_mut().unwrap().push(ranked);
+    list["games"].as_array_mut().unwrap().push(entry(OTHER, "2026-10-14T01:02:00Z"));
+    server.set_list(list);
+    let t = make(&server, None, None);
+    t.client.set_auto_play_modes(Some(&json!(["direct", "room"])));
     let watching = t.watch(ME, STREAM);
     connected(&server, 1).await;
     server.send(welcome(&server, 0));
