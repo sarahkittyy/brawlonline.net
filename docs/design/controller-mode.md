@@ -73,6 +73,12 @@ Dolphin as closed, for the ordinary controllers too.
 main.log has a line ("Controller mode: ...") whenever what is read changes: the adapter and how many controllers are in
 it, no adapter, another program that has it, a game that is open, or how reading it failed.
 
+What plays replays never has the adapter: replays, spectating, Multiview, videos being rendered and the live previews of
+Skins and Stages. Nothing in them reads a controller, and with the adapter there a game started meanwhile had none until
+they closed (bug report #1174: Play while a stage's preview ran). Dolphin leaves it alone when it follows a comm file
+(`UICommon::InitControllers`), and the launcher starts EmissaryRecomp's playback with `SDL_JOYSTICK_HIDAPI_GAMECUBE=0`.
+In EmissaryRecomp the adapter's controllers therefore do not open its options menu over a replay.
+
 A game started outside of the launcher gets the adapter when its window takes the focus from the launcher's. Dolphin
 tries every 500 ms. EmissaryRecomp tries every second (SDL's patch "GameCube adapter waited for"); versions before that
 tried only once, when they started.

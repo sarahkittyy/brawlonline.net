@@ -475,6 +475,9 @@ def test_launcher_comm_file_ignores_the_players_controller(backend: OnlineBacken
     log = inst.log.read()
     assert "sqBoot -> sqTraining" not in log, "the viewer booted to Training"
     assert "sqBoot -> sqPrizeCheck" in log, "the viewer's boot was not seen"
+    # Nor does it open the GameCube adapter, which one program at a time can have: a game started while a replay, a
+    # render or a stage's live preview ran had no controller (bug report #1174).
+    assert "GC adapter: left to other programs" in log, "the viewer would open the GameCube adapter"
 
 
 @pytest.mark.slow

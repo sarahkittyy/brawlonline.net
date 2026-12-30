@@ -20,6 +20,7 @@
 #include "Common/CommonPaths.h"
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
+#include "Common/Logging/Log.h"
 #include "Common/Logging/LogManager.h"
 #include "Common/MathUtil.h"
 #include "Common/MsgHandler.h"
@@ -37,6 +38,7 @@
 #include "Core/HotkeyManager.h"
 #include "Core/IOS/IOS.h"
 #include "Core/IOS/STM/STM.h"
+#include "Core/Rollback/ReplayPlayback.h"
 #include "Core/System.h"
 #include "Core/WiiRoot.h"
 
@@ -189,6 +191,15 @@ void InitControllers(const WindowSystemInfo& wsi)
                                       "mappings intended for the default device may not work.");
   }
 
+  // A Dolphin that plays replays (the launcher's: a replay, spectating, a video being rendered, the
+  // Skins tab's live preview) reads no controller (NeutralForPlayback). One program at a time can
+  // have the GameCube adapter open, so with it here a game started meanwhile had no controller
+  // until this one closed (bug report #1174).
+  if (Gprb::Replay::Playback::Following())
+  {
+    NOTICE_LOG_FMT(BRAWLBACK, "GC adapter: left to other programs, this Dolphin only plays replays");
+    GCAdapter::SetLetGo(true);
+  }
   GCAdapter::Init();
   Pad::Initialize();
   Pad::InitializeGBA();

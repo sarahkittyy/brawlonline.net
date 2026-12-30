@@ -1369,6 +1369,9 @@ static bool IsDolphinInFront()
 // it has not (docs/design/controller-mode.md).
 void MainWindow::LetGoOfAdapterWithoutGame()
 {
+  // (One that plays replays never has it, game or not: UICommon::InitControllers.)
+  if (Gprb::Replay::Playback::Following())
+    return;
   // A second of it: a game about to boot, or one booting after another, has none for a moment.
   constexpr int LOOKS = 4;
   const bool without_game = Core::IsUninitialized(m_system) && m_pending_boot == nullptr &&
