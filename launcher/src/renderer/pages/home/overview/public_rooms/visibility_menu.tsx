@@ -57,6 +57,7 @@ export const VisibilityMenu = ({
     onClose={onClose}
     anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
     transformOrigin={{ vertical: "top", horizontal: "right" }}
+    MenuListProps={{ className: styles.list }}
     data-testid="create-room-kinds"
   >
     {kinds.map((kind) => {

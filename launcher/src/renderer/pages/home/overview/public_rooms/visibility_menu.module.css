@@ -1,14 +1,20 @@
+.list {
+  padding: 4px 0 !important;
+}
+
 .row {
   display: flex;
   align-items: center;
+  min-height: 0 !important;
+  padding: 2px 12px 2px 6px !important;
 }
 
 /* The box's own part of the row: a click on it is not the row's. */
 .tick {
   flex: none;
-  width: 32px;
-  height: 32px;
-  margin: 0 6px 0 -8px !important;
+  width: 26px;
+  height: 26px;
+  margin-right: 4px !important;
   border-radius: 6px !important;
 }
 
@@ -19,11 +25,11 @@
 
 .icon {
   display: inline-flex;
-  margin-right: 10px;
+  margin-right: 8px;
 }
 
 .icon svg {
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .label {
