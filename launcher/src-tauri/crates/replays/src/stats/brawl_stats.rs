@@ -72,12 +72,16 @@ const DAMAGE: i32 = 0x43;
 const DAMAGE_FALL: i32 = 0x49;
 const DOWN_STAND_ATTACK: i32 = 0x53;
 const DOWN_DAMAGE: i32 = 0x54; // hit while down (Melee's jab reset)
+const DAMAGE_SONG_START: i32 = 0x5c; // put to sleep (asleep and waking up follow)
+const BIND: i32 = 0x5f; // paralyzed (Zero Suit Samus's Paralyzer)
 const TREAD_DAMAGE: i32 = 0x6e; // footstooled
 const TREAD_DAMAGE_AIR: i32 = 0x70;
 const CLIFF_CATCH: i32 = 0x74;
 const CLIFF_ATTACK: i32 = 0x76;
 const SLIP_STAND_ATTACK: i32 = 0x8f; // trip attack
 const DEAD: i32 = 0xbd;
+const BURY: i32 = 0xc7; // buried, stuck, jumping out; then frozen (Ice) and
+const ICE_JUMP: i32 = 0xcb; // jumping out of the ice
 const STANDBY: i32 = 0x10b; // P+'s state after a KO (before the stock goes)
 const SPECIALS: i32 = 0x112; // the specials from here on: Neutral, Side, Up, Down B, then each fighter's own statuses
 const SPECIAL_LW: i32 = 0x115;
@@ -150,6 +154,12 @@ fn is_grabbed(s: i32) -> bool {
 /// Held by an opponent's special: bitten, clung, swallowed, carried, captured (P+'s Brawl statuses).
 fn is_command_grabbed(s: i32) -> bool {
     (0xcc..=0xdb).contains(&s) || (0xe6..=0xec).contains(&s) || s == 0xee || (0x102..=0x109).contains(&s)
+}
+/// Put out of action by a hit: asleep, paralyzed, buried or frozen. A frozen fighter flies in this
+/// status, not in a damage one, up to the blast zone. (Not a hold: damage taken in it is a hit only
+/// with a hit record, as in hitstun, or the off-screen bubble's 1% would be one: `is_hit`.)
+fn is_disabled(s: i32) -> bool {
+    (DAMAGE_SONG_START..=BIND).contains(&s) || (BURY..=ICE_JUMP).contains(&s)
 }
 fn is_in_control(s: i32) -> bool {
     s <= JUMP_SQUAT || (SQUAT..=SQUAT_RV).contains(&s) || (s > ATTACK && s <= ATTACK_HI4) || s == CATCH
@@ -548,7 +558,7 @@ fn conversions(t: &Timeline, starts: &[Vec<i32>], attacks: &[Vec<i32>]) -> Vec<C
         let status = &t.status[v];
         for f in 0..t.frames {
             let s = status[f];
-            let held = is_damaged(s) || is_grabbed(s) || is_command_grabbed(s);
+            let held = is_damaged(s) || is_grabbed(s) || is_command_grabbed(s) || is_disabled(s);
             let taken = if f > 0 { damage[f] as f64 - damage[f - 1] as f64 } else { 0.0 };
             if last_hit_move.is_some_and(|m| starts[a][f] != m) {
                 last_hit_move = None;
