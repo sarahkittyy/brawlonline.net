@@ -50,6 +50,7 @@ struct NetGame : RoomsHost {
     bool owns() const { return kind!=NetNone; }
     bool goesOn() const;                      // after a game: another one in the same session
     static bool timeoutDecided();
+    static void readResult(GameEnd64& e,bool timedOut);   // how the game stands now, from its own memory
     void gameOver(bool quit,unsigned frames,bool timedOut); // Game Set, or the quit that ends the match
     const char* account(bool name) const;
     // --- RoomsHost

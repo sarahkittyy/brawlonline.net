@@ -350,7 +350,7 @@ bool NetGame::matchTick(unsigned ms) {
 
 // ---- the end of a game (GameplaySession ReadGameResult)
 // Pure read for the loop-top timeout check and the later confirmed result.
-static void readResult(GameEnd64& e,bool timedOut) {
+void NetGame::readResult(GameEnd64& e,bool timedOut) {
     const PPOM::Session& s=PPOM::g_block.session;
     const unsigned limit=timedOut?s.special.ledgeGrabLimit:0;
     const unsigned global=word(0x805a00e0),mode=pointer(global,0x20)?word(global+8):0,info=pointer(global,0x20)?word(global+0x18):0;

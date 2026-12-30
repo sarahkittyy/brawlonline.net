@@ -68,7 +68,7 @@ static Yuv sample(int x,int y) {
 static char sources[96],pc[100],game[100],startInfo[100];
 static bool restart=false,refresh=false,usbAutoMiss=false;
 static bool verified=false,homebrewWarning=false;
-static bool lessLag=true,details=false,allowDetails=false;
+static bool lessLag=true,saveReplays=true,details=false,allowDetails=false;
 static const char *boot="Launcher / loader";
 static const char *sdInfo="",*usbInfo="",*loader="",*autoInfo="";
 static Navigation nav;
@@ -268,12 +268,12 @@ static void show(const char* action,bool done=false) {
         else if(pc[0]) centre(370,pc,205);
         footer="Up / Down   Move       A   Select       HOME / START   Exit";
     } else if(nav.visible) {
-        const char *const titles[]={"Game info","Updates","SD test","USB Play",lessLag?"Less input lag: On":"Less input lag: Off","Account","Exit"};
+        const char *const titles[]={"Game info","Updates","SD test","USB Play",lessLag?"Less input lag: On":"Less input lag: Off",saveReplays?"Save replays: On":"Save replays: Off","Account","Exit"};
         static_assert(sizeof titles/sizeof *titles==PageCount-Summary,"one title per option");
         centre(98,"Options",248,true);
         int y=134,shownRows=0;
         for(int i=Summary;i<PageCount;++i) shownRows+=nav.enabled[i];
-        const int step=shownRows>6?36:39;   // eight rows still end above the footer
+        const int step=shownRows>5?36:39;   // six leave room for the hint; eight still end above the footer
         for(int i=Summary;i<PageCount;++i) if(nav.enabled[i]) {
             bool focus=nav.focus==i;
             rounded(58,y,524,step-4,focus?Mint:Panel);
@@ -284,6 +284,7 @@ static void show(const char* action,bool done=false) {
         const char *hint=nav.focus==Summary?"View drives and launcher details":
             nav.focus==Retry?"Check for updates":
             nav.focus==LessLag?"Project+ on SD only. Turn it off if the picture misbehaves.":
+            nav.focus==SaveReplays?"Online games go to Brawl Online Replays on the SD card":
             nav.focus==Account?(linked[0]?"Sign out of Brawl Online on this Wii":"Sign in to Brawl Online on this Wii"):
             nav.focus==Exit?"Return to Homebrew Channel":"Review test setup";
         if(y<=363) centre(375,report[0]?report:hint,222);

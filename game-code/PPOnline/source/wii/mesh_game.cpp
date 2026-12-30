@@ -1,6 +1,23 @@
 #include "wii/mesh_game.h"
+#ifdef WII_ROOMS_BLOCK
+#include "wii/rooms_api.h"
+#endif
 namespace wii {
 MeshGame mesh;
+#ifdef WII_ROOMS_BLOCK
+namespace roomsCode { extern const Host* host; }   // rooms_module.cpp
+#endif
+// The replay's (replay.h); the host tests have none.
+static void replayPads(unsigned f,const Link::Pad* four,unsigned gone) {
+#ifdef WII_ROOMS_BLOCK
+    roomsCode::host->replayFrame(f,four,gone);
+#endif
+}
+static void replaySum(unsigned after,unsigned sum) {
+#ifdef WII_ROOMS_BLOCK
+    roomsCode::host->replaySum(after,sum);
+#endif
+}
 unsigned MeshGame::ports() const {
     unsigned b=0;
     for(unsigned i=0;i<4;++i) b|=unsigned(s.setup.port[i].present)<<i;
@@ -129,6 +146,7 @@ bool MeshGame::compare(unsigned f) {
     --f;
     const unsigned sum=port->checksum();
     sums[f%Link::Window]={f,sum};
+    replaySum(f,sum);
     bool same=true;
     for(Mesh::Peer& o:s.inputs.peer) {
         if(!o.present || o.left) continue;
@@ -198,6 +216,7 @@ int MeshGame::frame(unsigned f) {
         port->hold(shown[p].data,p,120+f);
         if(many) { const bool g=gone>>p&1; port->gone[p]=g; anyGone=anyGone || g; }
     }
+    replayPads(f,shown,gone);
     return port->play(shown)?1:-1;
 }
 bool MeshGame::neutral() {
@@ -278,6 +297,7 @@ bool checks(MeshGame& g,MeshRb& d) {
     unsigned* c=g.port->counts; bool same=true;
     const unsigned done=d.confirmed&~(d.checked-1);
     if(g.port->rb->audit) for(;d.audited<=done && d.audited<=d.sim && d.sums[d.audited%64].frame==d.audited;++d.audited) g.port->rb->audit(d.audited,d.sums[d.audited%64].sum);
+    if(done && d.sim>=done && d.sums[done%64].frame==done) replaySum(done-1,d.sums[done%64].sum);
     for(Mesh::Peer& o:g.s.inputs.peer) {
         if(!o.present || o.left) continue;
         Link& k=*o.link;
@@ -445,6 +465,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             bool same=ng==gone[c&7];
             for(unsigned p=0;same && p<4;++p) for(unsigned i=0;i<64;++i) if(now[p].data[i]!=pads[c&7][p].data[i]) { same=false; break; }
             if(!same && wrong==~0u) wrong=c;
+            replayPads(c,now,ng);
         }
         m.confirmed=confirmed;
         for(Mesh::Peer& o:in.peer) if(o.present && !o.left) {
@@ -502,6 +523,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
         unsigned char ng;
         if(!build(g,*this,f,pads[f&7],ng)) { g.port->sleep(); continue; }
         gone[f&7]=ng;
+        if(known) replayPads(f,pads[f&7],ng);
         // No snapshot to be had (the images ran out, rb.h begin): no guess either, the frame waits for its inputs.
         // Only a correction that needed the lost one can fail now; right guesses free the images again.
         if(!known && !a.begin(f)) {

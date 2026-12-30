@@ -11,6 +11,7 @@
 #include "wii/menu.h"
 #ifdef WII_PLAYER
 #include "wii/rooms_api.h"
+#include "wii/replay.h"
 #include "wii/network.h"
 #endif
 #include "wii/rb_check.h"
@@ -349,6 +350,7 @@ void stagingResult(unsigned frame,unsigned stage,int a,int b,unsigned da,unsigne
 #ifdef WII_PLAYER
     // Only here, where the deciding frame is confirmed: a guessed end may be taken back.
     if(roomsCode::owns()) roomsCode::api->gameOver(PPOM::g_block.session.quitBy!=0,frame,stockTimeout);
+    replays.end(frame,stockTimeout);
 #endif
 #ifdef WII_PREDICT_TEST
     // Never report an outcome whose deciding input is unconfirmed.
@@ -895,6 +897,12 @@ static bool writeStart() {
 // How long a start waits for the opponent, who may still be loading or on a bad line (the PC: 60 seconds). One nothing
 // at all is heard from is given up sooner (Lobby::step, 7.2 seconds).
 enum : unsigned { StartMs=20000 };
+#ifdef WII_PLAYER
+void hash128(const void* data,unsigned n,unsigned char* out) {
+    const auto h=XXH3_128bits(data,n);
+    for(unsigned k=0;k<8;++k) { out[k]=(unsigned char)(h.high64>>(56-8*k)); out[8+k]=(unsigned char)(h.low64>>(56-8*k)); }
+}
+#endif
 void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned persistent) {
     if(!mm || !rules) return;
     const unsigned char* pads=(const unsigned char*)0x805b7480;
@@ -940,7 +948,7 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
         if(!room.barrier.local.atS) {
             OSReport("[BO-Wii] frame one persistent=%u\n",persistent);
 #ifdef WII_PLAYER
-            if(roomsCode::meshOn()) { roomsCode::api->meshBarrier(unsigned(hash>>32),unsigned(hash)); return; }   // 3 or 4 fighters: no heap for rollback
+            if(roomsCode::meshOn()) { if(roomsCode::api->meshBarrier(unsigned(hash>>32),unsigned(hash))) replays.start(buffer,head+size,unsigned(hash>>32),unsigned(hash)); return; }   // 3 or 4 fighters: no heap for rollback
 #endif
 #ifdef WII_ROLLBACK
             if(rb::match.force!=1) rb::load(); // while both sides still load: a file read here is nobody's wait
@@ -977,7 +985,12 @@ void inspectSetup(const unsigned char* mm,const unsigned char* rules,unsigned pe
                     // A late VI may otherwise run multiple game ticks and
                     // skip frame 119, the only boundary for the first pad.
                     // Pace the countdown too, before enabling network inputs.
-                    if(barrier.countdown && !barrier.mismatch) { boDriveGame=1; countdownPads(); }
+                    if(barrier.countdown && !barrier.mismatch) {
+                        boDriveGame=1; countdownPads();
+#ifdef WII_PLAYER
+                        replays.start(buffer,head+size,unsigned(hash>>32),unsigned(hash));
+#endif
+                    }
                     SAY("[BO-Wii] countdown=%u\n",barrier.countdown);
                 }
             }
@@ -1104,6 +1117,9 @@ static void checkFrame(unsigned f) {
     --f;                                      // GekkoNet saves after a frame is played: this state is frame f-1's
     const unsigned sum=rb::checksum();
     sums[f%Link::Window]={f,sum};
+#ifdef WII_PLAYER
+    replays.sum(f,sum);
+#endif
     if(!s.healthPending) { s.healthFrame=f; s.healthSum=sum; s.healthPending=true; }
     for(Link::Health& h:s.health) {
         if(!h.tag || h.frame>f) continue;
@@ -1487,6 +1503,9 @@ void stagingMatch(unsigned game,const unsigned char* mm,const unsigned char* rul
     Link::sanitize(slots[0]);
     Link::sanitize(slots[1]);
     if(desktop) for(unsigned i=0;i<2;++i) holdPad(slots[i].data,i,120+tick);
+#ifdef WII_PLAYER
+    replays.frame(tick,slots,0);
+#endif
     auto next=confirmed[tick&1];
     memcpy(next,slots,sizeof(slots));
     asm volatile("sync" ::: "memory");
@@ -1765,6 +1784,9 @@ extern const MatchPort matchPort={meshMs,meshSleep,captureStart,writeStart,sampl
     &PPOM::g_block.session.quitPorts,&PPOM::g_block.session.quitStays,&meshRbPort,matchPlayed};
 extern HintSink lobbyHints;
 void gameTick(unsigned ms) {
+#ifdef WII_PLAYER
+    replays.tick(ms);
+#endif
     lobbyHints=suggest::enabled()?hint:nullptr;
     clockMs=ms;
     asm volatile("mftb %0":"=r"(clockAt));

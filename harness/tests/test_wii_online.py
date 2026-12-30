@@ -34,6 +34,7 @@ import pytest
 from ppharness import brawl as B
 from ppharness import flows as F
 from ppharness import paths
+from ppharness import replay as R
 from ppharness.backend import BackendError, OnlineBackend, OnlineUser
 from ppharness.client import HarnessError
 from ppharness.instance import DolphinInstance, InstanceConfig, find_free_port
@@ -53,7 +54,8 @@ CARD = os.environ.get("PPHARNESS_WII_CARD")
 if not PLUGIN or not CARD:
     pytest.skip("PPHARNESS_WII_PLUGIN and PPHARNESS_WII_CARD are not set", allow_module_level=True)
 
-MM_PORT, WII_PORT = 43314, 43323          # built in (dwc_udp.cpp, mmlink.cpp)
+# Built in (dwc_udp.cpp, mmlink.cpp, ticket.cpp); a build with others of its own runs beside another test.
+MM_PORT, WII_PORT = map(int, os.environ.get("PPHARNESS_WII_PORTS", "43314 43323").split())
 FIELD_MS = 1001 / 60
 MATCH = b"BORBST01"                       # rb_stats.h Match
 MATCH_FIELDS = ("size force on limit frames confirmed rollbacks replayed deepest guessed waits waits17 waits34 waitMs "
@@ -463,6 +465,91 @@ def test_wii_quit_in_unranked(backend: OnlineBackend, dolphin: Callable[..., Dol
     finally:
         if sim:
             sim.stop()
+
+
+def test_wii_replay(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """The console keeps its games as .brep files on its card (source/wii/replay.cpp): the first game's has the id, the
+    setup and every pad of the PC's own file of it, and each checksum it has is the PC's. The second game's other player
+    vanishes: that file is whole too, up to the last frame both had."""
+    test = "wii-replay"
+    ua, ub = backend.create_user("Wilma", "WILM"), backend.create_user("Petra", "PETR")
+    wii = boot_wii(dolphin, "wii", ua, gpu_backend, test)
+    sim, ini = link()
+    pc = T._boot(dolphin, "wii-pc", backend, ub, gpu_backend, test, "gameplay", dolphin_ini=ini)
+    G = T.online_set.gstatus
+
+    def written(n: int) -> str:
+        """The console's own line on its n-th file."""
+        def lines() -> list[str]:
+            return [ln.split("[BO-Replay] ")[1] for ln in wii.log().splitlines() if "[BO-Replay] " in ln]
+        _wait(lambda: len(lines()) >= n, 30, f"the console's file {n}")
+        print(lines()[n - 1])
+        assert lines()[n - 1].startswith("error 0,"), lines()
+        return lines()[n - 1].split(" ms: ", 1)[1].strip()
+    try:
+        T._both(wii.to_main_menu, pc.to_main_menu)
+        T._both(wii.to_online_page, pc.to_online_page)
+        T._both(lambda: wii.to_css("unranked"), lambda: pc.to_css("unranked"))
+        wii.steps("tap START 8", "wait 60")
+        # What the console keeps in memory for this must not cost it chat or rooms (it did: one block's room for both).
+        assert "[Block] chat: error 0" in wii.log() and "[Block] rooms: error 0" in wii.log()
+        wii.shot("04-searching")
+        n = pc.finds()
+        pc.press_until("START", lambda: pc.finds() > n, "FIND_OPPONENT")
+        _wait(lambda: G(pc.c)["phase"] == "running" and wii.match()["frames"] > 30, 90, "the match")
+        rep = play(pc, wii, float(os.environ.get("PPHARNESS_WII_SECONDS", "30")))
+        assert rep["wii"]["desyncs"] == 0, rep
+        print("rollbacks", rep["wii"]["rollbacks"], "heap", wii.match())
+        ended = G(pc.c)["phase"] != "running"
+        if not ended:
+            pc.steps("hold L+R+A+START 20")
+        path = pc.c.call("replay_recording", flush=True)["path"]
+        T._both(lambda: _wait(lambda: wii.scene() == "scSelctCharacter", 30, "the Wii's character select"),
+                lambda: _wait(lambda: pc.scene() == "scSelctCharacter", 30, "the PC's character select"))
+        first = written(1)
+        wii.steps("wait 90")
+        T._both(lambda: wii.steps("wait 30", "tap A 8", "wait 40", "tap START 8"),
+                lambda: pc.steps("wait 30", "tap A 8", "wait 40", "tap START 8"))
+        _wait(lambda: G(pc.c)["phase"] == "running" and 200 < wii.match()["frames"] < 1200, 90, "the next match")
+        pc.inst.stop()
+        second = written(2)
+        assert not stopped(wii), stopped(wii)
+    except BaseException:
+        print("the console:", stopped(wii) or "no exception", wii.log()[-3000:])
+        wii.shot("06-failed")
+        raise
+    finally:
+        if sim:
+            sim.stop()
+    wii.inst.stop()
+    card = fat32.open_image(str(wii.inst.user_dir / "Wii" / "sd.raw"))
+    assert not card.check()
+    kept = []
+    for name in (first, second):
+        at = wii.out / name.rsplit("/", 1)[1]
+        at.write_bytes(card.read_file(name))
+        kept.append(R.read(at))
+    ours, cut = kept
+    theirs = R.read(path)
+    for r in kept:
+        print(r.path.name, r.path.stat().st_size, "bytes,", len(r.slots), "frames", json.dumps(r.endg), json.dumps(r.info))
+    print("the PC's:", Path(path).name, len(theirs.slots), "frames", json.dumps(theirs.endg), json.dumps(theirs.info))
+    assert ours.uid == theirs.uid
+    # Their own: which slot is this machine's, and what a console says about its checksums.
+    mine = {"local_slot", "sums_every"}
+    a, b = ({k: v for k, v in r.setup.items() if k not in mine | {"match_setup", "session"}} for r in (ours, theirs))
+    assert a == b, [(k, a.get(k), b.get(k)) for k in a.keys() | b.keys() if a.get(k) != b.get(k)]
+    sa, sb = (bytes.fromhex(r.setup["session"]) for r in (ours, theirs))
+    print("SESSION differs at", [hex(i) for i in range(min(len(sa), len(sb))) if sa[i] != sb[i]], len(sa), len(sb))
+    n = min(len(ours.slots), len(theirs.slots))
+    assert n > 600 and abs(len(ours.slots) - len(theirs.slots)) < 40, (len(ours.slots), len(theirs.slots))
+    for f in range(n):
+        assert ours.slots[f] == theirs.slots[f], f"frame {f}: {ours.slots[f].hex()} {theirs.slots[f].hex()}"
+    every = ours.setup["sums_every"]
+    have = [f for f in range(n) if (f + 1) % every == 0 and ours.checksums[f]]
+    assert len(have) > n // every - 4 and all(ours.checksums[f] == theirs.checksums[f] for f in have)
+    assert ours.endg["endMethod"] == theirs.endg["endMethod"] == ("game" if ended else "quit")
+    assert cut.endg["endMethod"] == "disconnect" and len(cut.slots) > 150 and cut.trailer and cut.uid != ours.uid
 
 
 def test_wii_name_tag(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:

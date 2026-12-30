@@ -5,6 +5,7 @@
 #include "wii/menu.h"
 #include "wii/rooms_api.h"
 #include "wii/chat_api.h"
+#include "wii/replay.h"
 #include "online.h"
 #include <gf/gf_file_io_handle.h>
 #include <gf/gf_heap_manager.h>
@@ -151,7 +152,7 @@ void playerTick(unsigned ms) {
     if(!begun) chat::tick(ms,false);          // the key is made in here; from the sign-in on the room block does it (net_game.cpp chatTick)
     player.chatKey=chat::chatKey();
     // hello carries the chat key, made about 140 ms after the start. Without one nobody waits longer than 2 s: no chat then, the rest plays.
-    if(roomsCode::api && !begun && (player.chatKey || ms-since>2000)) { begun=true; roomsCode::api->begin(player); }
+    if(roomsCode::api && !begun && (player.chatKey || ms-since>2000)) { begun=true; roomsCode::api->begin(player); replays.begin(player); }
     if(socket && socket->state()==Failed && !menu.inRoom) {
         menu.detach();
         if(!stopUdp()) return;

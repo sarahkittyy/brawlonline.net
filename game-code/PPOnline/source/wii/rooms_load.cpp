@@ -7,6 +7,7 @@
 #include "wii/block.h"
 #include "wii/chat_api.h"
 #include "wii/rooms_pictures.h"
+#include "wii/replay.h"
 #include <OS/OSError.h>
 namespace wii {
 extern const MatchPort matchPort;             // staging.cpp
@@ -27,9 +28,11 @@ unsigned piece(Lobby::Assembly& a,const unsigned char* b,unsigned n) { return a.
 void seeds(unsigned session,unsigned index,unsigned* out) { matchSeeds(session,index,*(unsigned (*)[3])out); }
 const EnetCalls calls={enet_host_create,enet_host_destroy,enet_host_connect,enet_host_service,enet_packet_create,enet_packet_destroy,
     enet_peer_send,enet_peer_timeout,enet_peer_disconnect};
+void replayFrame(unsigned f,const void* pads,unsigned gone) { replays.frame(f,pads,gone); }
+void replaySum(unsigned after,unsigned v) { replays.sum(after,v); }
 const Host host={Api::Version,&menu,&room,&PPOM::g_block,beginTicket,cancelTicket,gameTicket,ticketError,unreachablePorts,roomBytes,
     select,configure,leave,setEnetThread,&calls,&chat::api,
-    &matchPort,transportSend,transportReceive,validPick,piece,readStart,seeds,roomScratch,netNote,networkUp};
+    &matchPort,transportSend,transportReceive,validPick,piece,readStart,seeds,roomScratch,netNote,networkUp,replayFrame,replaySum};
 }
 void load() {
     static unsigned tries;

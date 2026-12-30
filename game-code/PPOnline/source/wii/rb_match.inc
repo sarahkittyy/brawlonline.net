@@ -14,7 +14,7 @@ static struct Drive {
     Link::Pad (*used)[2];        // what each of the last frames was played with (rb::store)
     Sum* sums;                   // the last frames' checksums
     unsigned char (*plugin)[PluginBytes]; // the plugin's own rolled-back variables before each guessed frame
-    unsigned sent,compared;
+    unsigned sent,compared,summed;   // summed: the checksums the replay has
 #ifdef WII_LOCAL
     unsigned audited;            // frame_audit.h: the next frame to record
 #endif
@@ -126,7 +126,7 @@ static void rollbackOpen() {
     auto* tables=(Drive::Tables*)rb::api->store();
     drive.used=tables->used; drive.sums=tables->sums; drive.plugin=tables->plugin;
     for(unsigned i=0;i<64;++i) drive.sums[i].frame=~0u;
-    m.on=1; drive.on=true; drive.sent=drive.compared=~0u;
+    m.on=1; drive.on=true; drive.sent=drive.compared=~0u; drive.summed=8;
 }
 extern "C" void boRbMark() { if(drive.on && !*rb::api->rerun) drive.rendered=ticks(); }
 static void rollbackPads(unsigned f) {
@@ -191,6 +191,10 @@ static void rollbackChecks() {
             d.sent=done;
         }
     }
+#ifdef WII_PLAYER
+    for(;d.summed<=done && d.summed<=d.sim;d.summed+=8)
+        if(d.sums[d.summed%64].frame==d.summed) replays.sum(d.summed-1,d.sums[d.summed%64].sum);
+#endif
 #ifdef WII_LOCAL
     for(;d.audited<=done && d.audited<=d.sim && d.sums[d.audited%64].frame==d.audited;d.audited+=8) auditSum(d.audited,d.sums[d.audited%64].sum);
 #endif
@@ -298,6 +302,12 @@ static void noteHitch(unsigned f,bool waited) {
     }
     d.newAt=t; d.loadsAt=m.loads; d.longest=d.passes=0;
 }
+// A frame's real pads, once each and in order: known now, or guessed when it was played.
+static void replayPads(unsigned f,const Link::Pad* both) {
+#ifdef WII_PLAYER
+    replays.frame(f,both,0);
+#endif
+}
 // The new frame `f`, its local input already on its way. True: it runs. False: an earlier one does.
 static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
     auto& d=drive; auto& stream=link1v1; auto& m=rb::match;
@@ -319,6 +329,9 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
             bool same=true;
             for(unsigned i=0;i<64;++i) if(other.data[i]!=d.used[c&7][1-port].data[i]) same=false;
             if(!same && wrong==~0u) wrong=c;
+            Link::Pad both[2];
+            both[port]=d.used[c&7][port]; both[1-port]=other;
+            replayPads(c,both);
         }
         m.confirmed=stream.next;
         int ahead=int(f)-int(stream.received)+1;
@@ -392,6 +405,7 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         d.used[f&7][port]=mine.pad;
         rollbackInput(d.used[f&7][0],0,f);
         rollbackInput(d.used[f&7][1],1,f);
+        if(known) replayPads(f,d.used[f&7]);
         d.cur=f+1;
         // A refresh without a new picture because of their input, not one given away: the delay learns from it.
         tuner.step(f,!d.slipped && (counted || m.rollbacks!=d.before) && ticks()-d.newAt>=fieldTicks*3/2,d.inHand);

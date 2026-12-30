@@ -5,6 +5,7 @@
 // with a clear line and everything else plays as before. The block refers to nothing of the plugin by name: Host hands it over.
 namespace wii {
 struct EnetContext;
+struct GameEnd64;
 namespace chat { struct Api; }
 namespace mmlink { struct Calls; }
 namespace roomsCode {
@@ -26,9 +27,10 @@ struct Host {
     char* (*scratch)(unsigned);
     void (*note)(const char*,int);            // netNote, network.h
     bool (*networkUp)();                      // network.h
+    void (*replayFrame)(unsigned,const void*,unsigned); void (*replaySum)(unsigned,unsigned);     // replay.h
 };
 struct Api {
-    enum : unsigned { Version=7 };
+    enum : unsigned { Version=8 };
     unsigned version;
     void (*begin)(const Identity&); void (*tick)(unsigned); void (*publish)(unsigned);
     bool (*command)(const PPOM::Request&,PPOM::Response&,unsigned);
@@ -44,6 +46,8 @@ struct Api {
     // Rollback of 3 fighters (MeshRb): while *meshRb.
     const bool* meshRb; bool (*meshTop)(unsigned); unsigned (*meshPlayed)(); unsigned (*meshSim)(); void (*meshRbClose)(); bool (*meshAgain)();
     const mmlink::Calls* link;                // for the sign-in screen, before begin
+    // For the plugin's replays (replay.cpp).
+    const MeshGame* meshGame; void (*readResult)(GameEnd64&,bool timedOut); const char* (*characterName)(unsigned);
 };
 extern const Api* api;                        // null: no block
 extern bool refused;                          // it will not come any more (no room, damaged, another version)

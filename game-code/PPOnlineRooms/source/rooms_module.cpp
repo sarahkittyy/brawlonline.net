@@ -86,7 +86,7 @@ bool meshNext(unsigned ms) { return mesh.next(ms); }
 const mmlink::Calls link={mmlink::open,mmlink::close,mmlink::state,mmlink::send,mmlink::receive,mmlink::release};
 const Api table={Api::Version,begin,tick,publish,command,owns,goesOn,matchTick,gameOver,NetGame::timeoutDecided,online,error,inRoom,readTicket,unreached,errorText,
     &mesh.on,meshBegin,meshStep,meshLeave,meshBarrier,meshGo,meshFrame,meshNeutral,meshMayEnd,meshNext,
-    &meshRb.on,meshTop,meshPlayed,meshSim,meshRbClose,meshAgain,&link};
+    &meshRb.on,meshTop,meshPlayed,meshSim,meshRbClose,meshAgain,&link,&mesh,NetGame::readResult,characterName};
 } } }
 static const wii::roomsCode::EnetCalls& net() { return *(const wii::roomsCode::EnetCalls*)wii::roomsCode::host->enet; }
 extern "C" {

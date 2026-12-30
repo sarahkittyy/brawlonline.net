@@ -23,6 +23,7 @@ static constexpr unsigned Build=CHECK_BUILD;
 static const char* root="sd:/apps/brawl-wii-check";
 alignas(32) static Byte reply[wire::Max+52];
 static bool writeExact(const char* path,const Byte* data,unsigned n);
+static constexpr const char* noReplays="sd:/Project+/pf/plugins/bo-noreplay.bin";
 #include "trace.h"
 #include "connection.h"
 #include "ui.h"
@@ -501,6 +502,7 @@ static bool checkScreen(bool sd,bool first) {
         ui::nav.enabled[ui::Account]=canReport && signin::drive && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Retry]=ui::refresh;
         ui::nav.enabled[ui::LessLag]=canReport;
+        ui::nav.enabled[ui::SaveReplays]=canReport && access("sd:/Project+/pf/plugins",F_OK)==0;
         ui::nav.visible=!attemptedWrite && !ui::restart && canReport;
         // Not signed in: the home screen opens on Sign in (owner 2026-12-20), once per screen.
         if(focusSignIn && ui::nav.visible && ui::nav.enabled[ui::SignIn] && !ui::nav.advanced) ui::nav.focus=ui::SignIn;
@@ -728,6 +730,15 @@ static bool checkScreen(bool sd,bool first) {
                     VIDEO_WaitVSync();
                     continue;
                 }
+                if(ui::nav.focus==ui::SaveReplays) {
+                    // The plugin looks for this file at the main menu (game-code, wii/replay.cpp).
+                    const bool ok=ui::saveReplays?writeExact(noReplays,(const Byte*)"OFF1",4):!remove(noReplays);
+                    if(ok) ui::saveReplays=!ui::saveReplays;
+                    snprintf(ui::report,sizeof ui::report,"%s",ok?"Saved. Used the next time you press Play.":"Could not save. Check the SD card.");
+                    finish();
+                    VIDEO_WaitVSync();
+                    continue;
+                }
                 if(ui::nav.focus==ui::Exit) return false;
                 static const unsigned keys[]={WPAD_BUTTON_1,WPAD_BUTTON_MINUS,WPAD_BUTTON_A};
                 static_assert(ui::SdTest-ui::Summary==2 && ui::UsbTest==ui::SdTest+1,"option shortcuts");
@@ -867,6 +878,7 @@ void Startup::run() {
         // On unless the card says off: each of the two downloads brings this file (tools/wii/release.py).
         Byte lag[4];
         ui::lessLag=!readExact("lag.bin",lag,4) || memcmp(lag,"OFF1",4);
+        ui::saveReplays=access(noReplays,F_OK)!=0;
         entropy::start();
         trace::mark("settings");
     }

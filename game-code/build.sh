@@ -27,6 +27,10 @@ fi
 # makes there, so REX's room is the budget; Brawl's Network heap stays free for costume
 # decompression (bug #75).
 BUDGET=600000
+# A console's plugin lives in Brawl's own Network heap (1,325,056 bytes) with no pool and no REX. What it leaves there goes
+# to costume files (unpack.cpp finds other heaps for those that do not fit) and to a match's replay (replay.cpp: 260 KB for
+# two players, 500 KB for four, less if there is less).
+if [ "${WII_NATIVE:-0}" = 1 ]; then BUDGET=640000; fi
 if [ "$1" = "all" ]; then
   $MK -s -C PPOnline clean
   $MK -s -C PPOnlineLoader clean

@@ -219,6 +219,30 @@ waits, with a normal ping before the match.
 
 `plugins/bo-norb.bin` on the card leaves the rollback module out, and with it the L2 cache's features and the DMA.
 
+## Replays
+
+Every online game is kept as a `.brep` in `Brawl Online Replays` on the SD card, named and built as the PC client's
+(docs/design/replays.md): the same game id, setup and inputs, so it plays back in the launcher once copied into its
+replay folder. Off: the app's Options, Save replays (`plugins/bo-noreplay.bin` on the card). Not with the game on USB
+(its driver drops writes), and not for offline games. `source/wii/replay_tape.cpp` is the format, `replay.cpp` the
+console's side; both are in the plugin (the heap of the two blocks has 4 KB to spare).
+
+- **In the match** only the pads of a frame that is final are looked at, once: never a guessed frame, nor one played again
+  (`replayPads` in `rb_match.inc`, `mesh_game.cpp` and `staging.cpp`). A pad is compared with the one before as sixteen
+  words and only the bytes that changed are kept, 6 bytes a frame for two players (12 real games). No file, no
+  compression and no checksum of its own; the state's checksums are the ones made for the opponent anyway.
+- **The memory** is one block of the Network heap, taken when both sides have loaded: up to 257 KB for two players and
+  about 500 KB for four, always leaving 128 KB. 8 minutes fit. When it is full the replay ends there (`complete` false).
+- **After the match**, once it has left the screen, a thread below the game's priority turns it into the file and writes it in
+  pieces of 16 KB, giving the game's own reads their turn in between. If it is still writing when the next match begins,
+  that match goes without a replay instead of waiting.
+- **What it cost** is in the file: `ENDG`, `recorder`: `ns` a frame on average, `nsMost` for the longest one, `kb` of
+  memory, and the milliseconds and KB of the file written before it.
+- **What a PC's file has and this one has not:** checksums only of every eighth frame (`sums_every` in `SETP`, playback
+  compares those; launchers before 2026-12-30 play the file too, but say it desynced at 0:00), no fighter memory (`FTRM`),
+  no opponent's account id in Direct and Unranked (a console is told their name and code only), a start time without a time
+  zone, as the console's clock has none.
+
 ## Ranked
 
 The rules are the server's and the PC client's; the console plays them with `ranked_play.cpp` (what is decided, no
