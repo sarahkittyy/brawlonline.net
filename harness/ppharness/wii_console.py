@@ -20,11 +20,11 @@ from .client import HarnessClient, HarnessCommandError, HarnessConnectionError, 
 
 PORT = 43326
 MAGIC = 0x424F4231                        # "BOB1"
-HELLO, READ, WRITE, PAD, SCRIPT, RELEASE, PROFILE, LEAVE = range(8)
+HELLO, READ, WRITE, PAD, SCRIPT, RELEASE, PROFILE, LEAVE, CALL = range(9)
 DATA = 1408                               # bytes of memory in one answer
-SAMPLES = 2048                            # bench.cpp Samples
+SAMPLES, LOOK = 1024, 96                  # bench.cpp Samples, and the bytes of each
 _HEAD = struct.Struct(">IIBBHI")
-STATE = "version polls ticks samples taken period rollback scripts refused error".split()
+STATE = "version polls ticks samples taken period rollback scripts refused error result faults".split()
 # PAD's bits
 BUTTONS = {"DLEFT": 1, "DRIGHT": 2, "DDOWN": 4, "DUP": 8, "Z": 0x10, "R": 0x20, "L": 0x40, "A": 0x100, "B": 0x200,
            "X": 0x400, "Y": 0x800, "START": 0x1000}
@@ -125,7 +125,9 @@ class WiiConsole(HarnessClient):
 
     def state(self, timeout: float | None = None) -> dict[str, int]:
         raw = self._ask([(HELLO, 0, 0, b"", 0)], timeout)[0]     # an older plugin says less
-        return dict(zip(STATE, struct.unpack(">9Ii", raw[:40].ljust(40, b"\0"))))
+        out = dict(zip(STATE, struct.unpack(">9IiII", raw[:48].ljust(48, b"\0"))))
+        self.fault = struct.unpack(">16I", raw[48:112].ljust(64, b"\0"))
+        return out
 
     # ---- HarnessClient's
     def ping(self, timeout: float | None = None, check_version: bool = True) -> int:
@@ -212,3 +214,9 @@ class WiiConsole(HarnessClient):
     def leave(self) -> None:
         """Out of the game, to the Homebrew Channel."""
         self._ask([(LEAVE, 0, 0, b"", 0)])
+
+    def run(self, function: int, *args: int, timeout: float = 5.0) -> int:
+        """A function in the console's memory, in the bench's thread: up to four numbers in, one out."""
+        a = [x & 0xFFFFFFFF for x in args] + [0] * (4 - len(args))
+        raw = self._ask([(CALL, 0, function, struct.pack(">4I", *a), 0)], timeout)[0]
+        return int(struct.unpack_from(">I", raw, 40)[0])

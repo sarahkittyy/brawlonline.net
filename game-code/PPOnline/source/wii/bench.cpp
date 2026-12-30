@@ -15,11 +15,11 @@
 namespace wii { namespace bench {
 namespace {
 using U=unsigned; using B=unsigned char;
-enum : U { Magic=0x424f4231 /* "BOB1" */,Port=43326,Ms=60750,Data=1408,Samples=2048,Steps=64,Stack=6144,Forget=10000 };
-enum Op : B { Hello,Read,Write,Pad,Script,Release,Profile,Leave };
+enum : U { Magic=0x424f4231 /* "BOB1" */,Port=43326,Ms=60750,Data=1408,Samples=1024,Look=24,Steps=64,Stack=6144,Forget=10000 };
+enum Op : B { Hello,Read,Write,Pad,Script,Release,Profile,Leave,Call };   // Call: a function written there before (tools/wii/bench_try.py)
 struct Head { U magic,id; B op,port; unsigned short size; U address; };
-// What Hello answers. The PC reads the samples from memory: `taken` counts them, the ring has the last 2048.
-struct State { U version,polls,ticks,samples,taken,period,module,running,refused; int error; };   // refused: answers IOS did not send, and its last word
+// What Hello answers. The PC reads the samples from memory: `taken` counts them, the ring has the last 1024.
+struct State { U version,polls,ticks,samples,taken,period,module,running,refused; int error; U result,faults,fault[16]; };   // refused: answers IOS did not send, and its last word
 struct Step { gca::PadStatus pad; unsigned short hold,free; };
 struct PortState { bool on; B step,steps; unsigned short left; gca::PadStatus steady; Step script[Steps]; };
 struct Alarm { U words[12]; };
@@ -33,12 +33,14 @@ struct Mem {
     Alarm alarm;
     PortState port[4];
     U done[8];                               // the last questions that pressed something, by their number
-    U sample[Samples][2];
+    U sample[Samples][Look];
 };
 alignas(32) char top[32]="/dev/net/ip/top",esPath[32]="/dev/es";
 Mem* m;
 volatile U polls,taken;
-U refused;
+U refused,result;
+U faults,fault[16];                        // crashes, and the last: which, pc, lr, dar, dsisr, r1, r3, r4, r31, up to seven callers
+int device=-1,fd=-1;
 int error;
 U period;
 volatile bool leaving;
@@ -49,12 +51,20 @@ const auto cancelAlarm=(void(*)(void*))0x801D69EC;
 inline U now() { U t; asm volatile("mftb %0":"=r"(t)); return t; }
 inline U off() { U s; asm volatile("mfmsr %0; rlwinm 0,%0,0,17,15; mtmsr 0":"=r"(s)::"0","memory"); return s; }
 inline void on(U s) { asm volatile("mtmsr %0":: "r"(s):"memory"); }
-// In the timer's interrupt: where the console was. The lowest bit: in a frame that is played again.
+inline bool inStack(U a) { return !(a&3) && ((a>=0x80004000u && a<0x81800000u) || (a>=0x90000000u && a<0x93400000u)); }
+// In the timer's interrupt: where the console was, and who called. The first one's lowest bit: in a frame played again.
 void sampled(void*,void* context) {
     const U* c=(const U*)context;
     U* to=m->sample[taken%Samples];
     to[0]=c[0x198/4]|(rb::api && *rb::api->rerun?1:0);
     to[1]=c[0x84/4];
+    U sp=c[1],n=2;
+    while(n<Look && inStack(sp)) {
+        const U up=*(const U*)sp;
+        if(up<=sp || !inStack(up)) break;
+        to[n++]=((const U*)up)[1]; sp=up;
+    }
+    while(n<Look) to[n++]=0;
     taken=taken+1;
 }
 void profile(U ticks) {
@@ -114,7 +124,7 @@ int toHomebrew() {
 U answer(const Head& h,const B* data,B* out) {
     // Asked again because the answer was late: a script must not start over (over Wi-Fi one in fifty is).
     bool again=false;
-    if(h.op>=Pad && h.op<=Release) { again=m->done[h.id%8]==h.id; m->done[h.id%8]=h.id; }
+    if(h.op>=Pad && h.op!=Profile) { again=m->done[h.id%8]==h.id; m->done[h.id%8]=h.id; }
     switch(again?B(Hello):h.op) {
     case Read:
         if(h.size>Data || !readable(h.address,h.size)) return ~0u;
@@ -132,16 +142,22 @@ U answer(const Head& h,const B* data,B* out) {
     case Release: release(); break;
     case Profile: if(h.address!=period) profile(h.address); break;
     case Leave: leaving=true; break;
+    case Call: {
+        if(h.size!=16 || (h.address&3) || !readable(h.address,4)) return ~0u;
+        const U* a=(const U*)data;
+        result=((U(*)(U,U,U,U))h.address)(a[0],a[1],a[2],a[3]);
+        break;
+    }
     default: break;
     }
     const State s={2,polls,now(),U(m->sample),taken,period,U(rb::api),
-        U(m->port[0].steps)|U(m->port[1].steps)<<8|U(m->port[2].steps)<<16|U(m->port[3].steps)<<24,refused,error};
+        U(m->port[0].steps)|U(m->port[1].steps)<<8|U(m->port[2].steps)<<16|U(m->port[3].steps)<<24,refused,error,result,faults,{}};
     memcpy(out,&s,sizeof s);
+    memcpy(out+sizeof s-sizeof fault,fault,sizeof fault);
     return sizeof s;
 }
 void* worker(void*) {
-    waitForNetwork([]{ return false; });
-    int device=-1,fd=-1;
+    if(fd<0) waitForNetwork([]{ return false; });
     U flags=0,heard=now(),quiet=0;
     for(;;) {
         if(fd<0) {
@@ -168,7 +184,7 @@ void* worker(void*) {
             OSSleepTicks(quiet<200?Ms/2:10*Ms);
             continue;
         }
-        const Head h=*(const Head*)m->in;
+        const Head h=*(const Head*)m->in;            // a copy: a question that crashes this thread is not answered again
         if(m->addr[1]!=WII_BENCH || U(n)<sizeof h || h.magic!=Magic || (h.op!=Read && U(n)<sizeof h+h.size)) continue;
         heard=now(); quiet=0;
         Head* r=(Head*)m->out;
@@ -183,6 +199,29 @@ void* worker(void*) {
         if(leaving) { leaving=false; OSSleepTicks(100*Ms); profile(0); netNote("homebrew",toHomebrew()); }
     }
 }
+}
+// Instead of the game's crash screen, which ends in a console that has to be switched off by hand: the thread that
+// crashed stays where it is, the others go on, and the PC reads what happened and calls the console home. This thread
+// itself starts over.
+void (*crash)(U,void*,U,U);
+void crashed(U which,void* context,U dsisr,U dar) {
+    const U* c=(const U*)context;
+    if(which==8 || !m || !c) { crash(which,context,dsisr,dar); return; }
+    const U s=off();
+    ++faults;
+    const U at[]={which,c[0x198/4],c[0x84/4],dar,dsisr,c[1],c[3],c[4],c[31]};
+    memset(fault,0,sizeof fault); memcpy(fault,at,sizeof at);
+    U sp=c[1];
+    for(U i=9;i<16 && !(sp&3) && readable(sp,8);++i) {
+        const U up=*(const U*)sp;
+        if((up&3) || up<=sp || !readable(up,8)) break;
+        fault[i]=((const U*)up)[1]; sp=up;
+    }
+    if(*(OSThread* volatile*)0x800000e4==&m->thread)
+        asm volatile("mr 1,%0\n\tli 0,0\n\tstw 0,0(1)\n\tmtlr %1\n\tori 3,%2,0xa002\n\tmtmsr 3\n\tisync\n\tblr"
+            ::"r"((U(m->stack+Stack)-16)&~15u),"r"(U(&worker)),"b"(s):"r3","memory");
+    asm volatile("ori 0,%0,0xa002\n\tmtmsr 0\n\tisync"::"b"(s):"0","memory");
+    for(;;) OSSleepTicks(1000*Ms);
 }
 void tick() {
     static U frames;

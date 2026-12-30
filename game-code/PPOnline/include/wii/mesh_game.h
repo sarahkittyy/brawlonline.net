@@ -73,13 +73,14 @@ struct RbPort {
     void (*audit)(unsigned frame,unsigned sum); // test builds: every confirmed frame for the bench (frame_audit.h), else null
 };
 struct MeshRb {
-    enum { Ahead=7 };
+    enum { Ahead=7 }; enum : unsigned { Kept=16,Gap=3 };  // rb_match.inc, Drive
     bool on,passing,tested; unsigned cur,sim,confirmed,limit,lead;
     Prediction* guess;
-    Link::Pad (*pads)[4]; unsigned char gone[8];        // what each of the last frames was played with
-    Link::Pad (*real)[4]; unsigned char realGone[8];     // the confirmed ones
+    Link::Pad (*pads)[4]; unsigned char gone[Kept];        // what each of the last frames was played with
+    Link::Pad (*real)[4]; unsigned char realGone[Kept];     // the confirmed ones
     struct Sum { unsigned frame,sum; } *sums;
     unsigned char (*plugin)[64];
+    unsigned early;                            // one more than the new frame whose snapshot was taken while it waited
     unsigned entered,before; int inHand;       // the frame that began last: how many of everyone's inputs were there beyond it
     unsigned checked;                                        // every how many frames a checksum: 1 with an audit, else 8
     unsigned begun,rendered,cpu,again,snap,newAt,audited;     // rendered: the new frame's render began (time base)

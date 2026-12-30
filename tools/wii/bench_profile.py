@@ -107,6 +107,12 @@ class Names:
                 table = [struct.unpack_from(">II", raw, at + off + 8 * i) for i in range(n)]
                 if table[1][1] == e.sizes[1] and table[1][1]:
                     end = max((o & ~3) + z for o, z in table if o)
+                    # A block's zeroed memory is behind its whole file, whose end has the relocations (rb_load.cpp).
+                    tag = raw.find(struct.pack(">I", at), at + end)
+                    while tag >= 0 and (tag % 16 != 4 or not end <= struct.unpack_from(">I", raw, tag + 4)[0] <= tag - at):
+                        tag = raw.find(struct.pack(">I", at), tag + 1)
+                    if tag >= 0:
+                        end = struct.unpack_from(">I", raw, tag + 4)[0]
                     return [(o & ~3) if o else (end + 31) & ~31 for o, _z in table]
         return [0] * len(e.sizes)
 
@@ -156,7 +162,7 @@ def scope(name: str) -> str:
 
 def take(c: Any, seconds: float, rate: int) -> tuple[list[tuple[int, int, bool]], int]:
     """(where, called from, in a frame that was played again) for `seconds`; and how many looks were missed here."""
-    from ppharness.wii_console import SAMPLES
+    from ppharness.wii_console import LOOK, SAMPLES
     c.profile(rate)
     s = c.state()
     ring, seen, lost, out = s["samples"], s["taken"], 0, []
@@ -171,18 +177,18 @@ def take(c: Any, seconds: float, rate: int) -> tuple[list[tuple[int, int, bool]]
                 seen, new = taken - (SAMPLES - 64), SAMPLES - 64
             i = seen % SAMPLES
             first = min(new, SAMPLES - i)
-            raw = c.read_mem(ring + 8 * i, 8 * first) + (c.read_mem(ring, 8 * (new - first)) if new > first else b"")
-            out += [(pc & ~3, lr, bool(pc & 1)) for pc, lr in struct.iter_unpack(">II", raw)]
+            raw = c.read_mem(ring + LOOK * i, LOOK * first) + (c.read_mem(ring, LOOK * (new - first)) if new > first else b"")
+            out += [(w[0] & ~3, w[1], bool(w[0] & 1), w[2:]) for w in struct.iter_unpack(f">{LOOK // 4}I", raw)]
             seen = taken
     finally:
         c.profile(0)
     return out, lost
 
 
-def table(names: Names, looks: list[tuple[int, int, bool]], lost: int, lines: int) -> str:
+def table(names: Names, looks: list[tuple[int, int, bool, tuple[int, ...]]], lost: int, lines: int) -> str:
     n = max(len(looks), 1)
     by, group, again = Counter(), Counter(), Counter()  # type: Counter[Any], Counter[str], Counter[Any]
-    for pc, lr, rerun in looks:
+    for pc, lr, rerun, _callers in looks:
         g, f = names(pc)
         # With nothing to run the game's scheduler asks again and again, with the interrupts on in between.
         if f == "SelectThread" or f == "OSEnableInterrupts" and names(lr)[1] == "SelectThread":
@@ -194,6 +200,43 @@ def table(names: Names, looks: list[tuple[int, int, bool]], lost: int, lines: in
            f"; {100 * sum(again.values()) / n:.1f} % in frames played again after a wrong guess", ""]
     out += [f"{100 * k / n:6.1f} %  {g}" for g, k in group.most_common()] + ["", "    all   again"]
     out += [f"{100 * k / n:6.1f} %{100 * again[g, f] / n:6.1f} %  {g:<12} {f}" for (g, f), k in by.most_common(lines)]
+    if n_again := sum(again.values()):
+        parts = Counter()  # type: Counter[str]
+        for (g, _f), k in again.items():
+            parts[g] += k
+        out += ["", f"of the frames played again alone ({n_again} looks):"]
+        out += [f"{100 * k / n_again:6.1f} %  {g}" for g, k in parts.most_common(10)] + [""]
+        out += [f"{100 * k / n_again:6.1f} %  {g:<12} {f}" for (g, f), k in again.most_common(lines) if k]
+        within = Counter()  # type: Counter[Any]
+        for pc, _lr, rerun, callers in looks:
+            if rerun:
+                within.update({names(a) for a in (pc, *callers) if a})
+        out += ["", "with everything they call:"]
+        out += [f"{100 * k / n_again:6.1f} %  {g:<12} {f}" for (g, f), k in within.most_common(3 * lines) if 200 * k > n_again]
+    return "\n".join(out)
+
+
+def tree(names: Names, looks: list[tuple[int, int, bool, tuple[int, ...]]], again: bool = True, least: float = 0.7, deep: int = 40) -> str:
+    """Who called whom, with the share of the time below each: of the frames played again, or of the others."""
+    of = [x for x in looks if x[2] == again]
+    root = {}  # type: dict[Any, Any]
+    for pc, _lr, _again, callers in of:
+        at = root
+        path = [names(a) for a in reversed(callers) if a] + [names(pc)]
+        for k, f in enumerate(path[:deep]):
+            if k and path[k - 1] == f:
+                continue
+            node = at.setdefault(f, [0, {}])
+            node[0] += 1
+            at = node[1]
+    out = [f"{len(of)} looks"]
+
+    def show(at: dict[Any, Any], depth: int) -> None:
+        for (g, f), (n, below) in sorted(at.items(), key=lambda kv: -kv[1][0]):
+            if 100 * n >= least * len(of):
+                out.append(f"{100 * n / len(of):5.1f}  {'. ' * depth}{f}" + ("" if g in ("game", "sora_melee") else f" ({g})"))
+                show(below, depth + 1)
+    show(root, 0)
     return "\n".join(out)
 
 

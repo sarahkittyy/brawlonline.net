@@ -10,17 +10,30 @@ static struct Drive {
     int ours,theirs; unsigned slipAt,syncAt; bool slip,slipped,shift; int inHand; unsigned before; // both advantages, averaged, in sixteenths of a frame  // the last new frame's start and the loads then; what limits the depth
     struct Sum { unsigned frame,sum; };
     enum { PluginBytes=64 };     // OnlineMatch::rolledBack needs about 30
-    struct Tables { Link::Pad used[8][2]; Sum sums[64]; unsigned char plugin[8][PluginBytes]; };
+    // Frames kept in the tables: the seven that may be guesses, and those between them and the snapshot before (Gap).
+    enum : unsigned { Kept=16,Gap=3 };
+    struct Tables { Link::Pad used[Kept][2]; Sum sums[64]; unsigned char plugin[Kept][PluginBytes]; };
     Link::Pad (*used)[2];        // what each of the last frames was played with (rb::store)
     Sum* sums;                   // the last frames' checksums
     unsigned char (*plugin)[PluginBytes]; // the plugin's own rolled-back variables before each guessed frame
     unsigned sent,compared,summed;   // summed: the checksums the replay has
+    unsigned early;              // one more than the new frame whose snapshot was taken while its input was waited for
 #ifdef WII_LOCAL
     unsigned audited;            // frame_audit.h: the next frame to record
 #endif
     struct { bool pending; unsigned sim,frame,stage,da,db; int a,b; } result;
 } drive;
 namespace rb { Match match={{'B','O','R','B','S','T','0','1'},sizeof(Match)}; }
+#ifdef WII_BENCH
+// The test bench (tools/wii/bench_match.py): goes back `depth` frames every `every` and plays them again though nothing was
+// wrong, as if all but the first of them were guesses still, and adds up what it cost. The checksums say whether it is right.
+namespace rb { struct Trial {
+    char name[8];
+    volatile unsigned depth,every,sure;  // sure: the first frame taken for a guess
+    unsigned last,from,open;
+    struct Cost { unsigned n,all,worst,restore,pages,agains,again,keeps,keep; } cost;
+} trial={{'B','O','R','T','R','I','A','L'}}; }
+#endif
 static inline unsigned ticks() { unsigned t; asm volatile("mftb %0":"=r"(t)::"memory"); return t; }
 // One slow frame (a fighter change reading its files) counts as one refresh, so that it does not cut the
 // depth for a second afterwards; a console that is always that slow gets there all the same.
@@ -130,7 +143,7 @@ static void rollbackOpen() {
 }
 extern "C" void boRbMark() { if(drive.on && !*rb::api->rerun) drive.rendered=ticks(); }
 static void rollbackPads(unsigned f) {
-    activePads=drive.used[f&7];
+    activePads=drive.used[f%Drive::Kept];
     *(volatile unsigned char*)0x805bacf4 &= ~8u;
     restoreSlots();
 }
@@ -141,14 +154,45 @@ static void rollbackInput(Link::Pad& pad,unsigned port,unsigned f) {
     Link::sanitize(pad);
     holdPad(pad.data,port,120+f);
 }
+// The first frame whose inputs aren't both final.
+static unsigned confirmedTo() {
+#ifdef WII_BENCH
+    if(rb::trial.depth && rb::trial.sure<link1v1.next) return rb::trial.sure;
+#endif
+    return link1v1.next;
+}
+static bool rollbackKeep(unsigned f) {
+    if(!rb::api->begin(f)) return rollbackFail(Fail::Snapshot,f);
+    OnlineMatch::rolledBack(drive.plugin[f%Drive::Kept],false);
+    average(rb::match.snapshot,(*rb::api->stats).beginTicks);
+    return true;
+}
+// The snapshots before the last one that a wrong guess can go back to are not needed any more.
+static void rollbackConfirm() {
+    const unsigned last=rb::api->base(confirmedTo());
+    if(last!=~0u && last) rb::api->confirm(last-1);
+}
 static bool rollbackPlay(unsigned f,bool again) {
     auto& d=drive;
-    const bool guess=f>=link1v1.next;
+    const bool guess=f>=confirmedTo();
     if(*(volatile unsigned*)0x805a0040!=0x805bacc0) return rollbackFail(Fail::Pads,f);
     *rb::api->rerun=again;
-    if(guess && !rb::api->begin(f)) return rollbackFail(Fail::Snapshot,f);
-    if(guess) OnlineMatch::rolledBack(d.plugin[f&7],false);
-    if(guess) { average(rb::match.snapshot,(*rb::api->stats).beginTicks); if(!again) ++rb::match.guessed; }
+    // Not every guess has a snapshot of its own while time is short: a wrong one goes back to the last snapshot before
+    // it, and that plays up to Gap-1 frames more. After a correction the first guess has one: the next one goes there most.
+    const unsigned last=guess && d.early!=f+1?rb::api->base(f):0;
+    bool keep=guess && d.early!=f+1 && (last==~0u || f-last>=Drive::Gap);
+    if(keep && !rollbackKeep(f)) return false;
+#ifdef WII_BENCH
+    if(rb::trial.open) {
+        auto& c=rb::trial.cost;
+        if(keep) { ++c.keeps; c.keep+=(*rb::api->stats).beginTicks; }
+        if(!again) {
+            const unsigned all=ticks()-rb::trial.from;
+            rb::trial.open=0; ++c.n; c.all+=all; if(all>c.worst) c.worst=all;
+        }
+    }
+#endif
+    if(guess && !again) ++rb::match.guessed;
     d.sim=f; d.guessing=guess; d.passing=true;
     rb::api->soundsBegin(f);
     // Of the frames played again only the last one's picture is ever shown.
@@ -164,7 +208,7 @@ static bool rollbackPlay(unsigned f,bool again) {
 // The frame f again: the opponent's real input as far as it is known, the newest guess beyond.
 static bool rollbackAgain(unsigned f,unsigned port) {
     auto& stream=link1v1;
-    auto* slots=drive.used[f&7];
+    auto* slots=drive.used[f%Drive::Kept];
     if(f<stream.next) {
         const auto& cell=stream.other[f%Link::Window];
         if(cell.tag!=f+1) return rollbackFail(Fail::LostInput,f);
@@ -221,7 +265,7 @@ static void rollbackLimit() {
     unsigned limit=0;
     drive.why=rb::NoInput;
     if(spare>0) {
-        int n=(spare+2*field-int(m.restore))/(again+snapshot+1);
+        int n=(spare+2*field-int(m.restore)-snapshot)/(again+snapshot/int(Drive::Gap)+1);
         limit=n<1?1:n>int(Prediction::Window)?unsigned(Prediction::Window):unsigned(n);
     }
     if(limit<unsigned(Prediction::Window)) drive.why=rb::Cost;
@@ -259,8 +303,12 @@ static bool rollbackTop(unsigned game,unsigned port) {
         rb::api->soundsEnd();
         rb::api->hideScene(false);
         d.passing=false;
-        if(*rb::api->rerun) average(m.again,t-d.begun);
-        else {
+        if(*rb::api->rerun) {
+            average(m.again,t-d.begun);
+#ifdef WII_BENCH
+            if(rb::trial.open) { ++rb::trial.cost.agains; rb::trial.cost.again+=t-d.begun; }
+#endif
+        } else {
             // Not the wait for the screen in the middle of the pass (fn_80023AE4 keeps its end time).
             unsigned woke=*(volatile unsigned*)0x805b5094,wait=0;
             if(int(woke-d.rendered)>0 && int(t-woke)>0) wait=woke-d.rendered;
@@ -327,10 +375,10 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
                 return rollbackFail(Fail::InputOrder,c);
             rollbackInput(other,1-port,c);
             bool same=true;
-            for(unsigned i=0;i<64;++i) if(other.data[i]!=d.used[c&7][1-port].data[i]) same=false;
+            for(unsigned i=0;i<64;++i) if(other.data[i]!=d.used[c%Drive::Kept][1-port].data[i]) same=false;
             if(!same && wrong==~0u) wrong=c;
             Link::Pad both[2];
-            both[port]=d.used[c&7][port]; both[1-port]=other;
+            both[port]=d.used[c%Drive::Kept][port]; both[1-port]=other;
             replayPads(c,both);
         }
         m.confirmed=stream.next;
@@ -340,22 +388,43 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
         const int told=ahead+int(stream.submitted)-1-int(f)+(d.shift?DelayTuner::Shift:0);
         stream.advantage=(signed char)(told>100?100:told<-100?-100:told);
         m.ahead+=(ahead*16-m.ahead)>>4;
+#ifdef WII_BENCH
+        auto& trial=rb::trial;
+        if(trial.depth) trial.sure=f>trial.depth?f-trial.depth:0;
+        const bool forced=wrong==~0u && trial.depth && f>=120 && f-trial.last>=trial.every && rb::api->base(f-trial.depth)!=~0u;
+        if(forced) {
+            trial.last=f; trial.open=1; trial.from=ticks();
+            wrong=f-trial.depth; trial.sure=wrong+1;
+        }
+#endif
         if(wrong!=~0u) {
-            if(!rb::api->restore(wrong)) return rollbackFail(Fail::Restore,wrong);
-            OnlineMatch::rolledBack(d.plugin[wrong&7],true);
+            const unsigned from=rb::api->base(wrong);
+            if(from==~0u || !rb::api->restore(from)) return rollbackFail(Fail::Restore,wrong);
+            OnlineMatch::rolledBack(d.plugin[from%Drive::Kept],true);
+            d.early=0;
             // An end seen in a frame that is played again counts only if it comes again.
-            if(d.result.pending && d.result.sim>=wrong) d.result.pending=false;
+            if(d.result.pending && d.result.sim>=from) d.result.pending=false;
             average(m.restore,(*rb::api->stats).restoreTicks);
             m.pages=(*rb::api->stats).restorePages;
-            if(stream.next) rb::api->confirm(stream.next-1);
+#ifdef WII_BENCH
+            if(forced) {
+                auto& c=trial.cost;
+                c.restore+=(*rb::api->stats).restoreTicks; c.pages+=m.pages;
+                d.sim=from;
+                rb::api->confirm(wrong);
+                rollbackAgain(from,port);
+                return false;
+            }
+#endif
+            rb::api->confirm(wrong);
             unsigned depth=f-wrong;
             ++m.rollbacks; ++m.depth[depth&7];
             if(depth>m.deepest) m.deepest=depth;
-            d.sim=wrong;
-            rollbackAgain(wrong,port);
+            d.sim=from;
+            rollbackAgain(from,port);
             return false;
         }
-        if(stream.next) rb::api->confirm(stream.next-1);
+        rollbackConfirm();
         rollbackChecks();
         rollbackLimit(); // every time: what is confirmed gives its images back
         if(d.result.pending && stream.next==f && d.result.sim<f) {
@@ -375,15 +444,25 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
             Link::Pad own,other;
             if(!stream.consume(f,own,other) || gameplayPrediction.confirm(int(f),other.data)==-2)
                 return rollbackFail(Fail::InputOrder,f);
-            d.used[f&7][1-port]=other;
+            d.used[f%Drive::Kept][1-port]=other;
+#ifdef WII_BENCH
+            if(!trial.depth)
+#endif
+            rb::api->confirm(f); // nothing to go back to: no page is kept in this frame
         } else {
             // Time left before this pass must start to make the next refresh costs nothing to wait.
             unsigned woke=*(volatile unsigned*)0x805b5094;
             unsigned into=(t-woke)%fieldTicks;
             // With the less-lag codes the picture is ready at the pass's end, not in the middle.
-            unsigned need=(rb::api->lessLag()?m.cpu:m.cpu/2)+m.snapshot+fieldTicks/8;
+            unsigned need=(rb::api->lessLag()?m.cpu:m.cpu/2)+(d.early==f+1?0:m.snapshot)+fieldTicks/8;
             // After frames played again the refresh is past already: no waiting for the end of the next one too.
             bool late=into+need>=fieldTicks || t-d.newAt>=fieldTicks;
+            // The snapshot that this frame needs if it has to be a guess: now, while there is nothing else to do.
+            if(!late && d.early!=f+1 && f-stream.next<m.limit && !m.force) {
+                if(!rollbackKeep(f)) return false;
+                d.early=f+1;
+                continue;
+            }
             if(f-stream.next>=m.limit || (!late && !m.force)) {
                 if(f-stream.next>=m.limit && late && !counted) { counted=true; d.waitedFor=d.why; ++m.waits; d.begun=t; }
                 OSSleepTicks(30375);
@@ -391,7 +470,7 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
             }
             const auto* guess=gameplayPrediction.predict(int(f));
             if(!guess) return rollbackFail(Fail::NoGuess,f);
-            memcpy(d.used[f&7][1-port].data,guess,64);
+            memcpy(d.used[f%Drive::Kept][1-port].data,guess,64);
         }
         const auto& mine=stream.own[f%Link::Window];
         if(mine.tag!=f+1) return rollbackFail(Fail::OwnInput,f);
@@ -402,10 +481,10 @@ static bool rollbackFrame(unsigned f,unsigned port,unsigned start) {
             if(ms>=17) ++m.waits17;
             if(ms>=34) ++m.waits34;
         }
-        d.used[f&7][port]=mine.pad;
-        rollbackInput(d.used[f&7][0],0,f);
-        rollbackInput(d.used[f&7][1],1,f);
-        if(known) replayPads(f,d.used[f&7]);
+        d.used[f%Drive::Kept][port]=mine.pad;
+        rollbackInput(d.used[f%Drive::Kept][0],0,f);
+        rollbackInput(d.used[f%Drive::Kept][1],1,f);
+        if(known) replayPads(f,d.used[f%Drive::Kept]);
         d.cur=f+1;
         // A refresh without a new picture because of their input, not one given away: the delay learns from it.
         tuner.step(f,!d.slipped && (counted || m.rollbacks!=d.before) && ticks()-d.newAt>=fieldTicks*3/2,d.inHand);

@@ -392,6 +392,24 @@ def send(given: str | None) -> None:
     say("Sent.")
 
 
+def crashes(c: Any) -> bool:
+    """Says where a thread of the game crashed, if one did (bench.cpp, crashed)."""
+    if not (n := c.state()["faults"]):
+        return False
+    from bench_profile import Names
+    names = Names(c, DIR)
+    which, pc, lr, dar, dsisr, *_regs = c.fault
+
+    def at(a: int) -> str:
+        return f"{a:08x} {' '.join(names(a))}"
+    say(f"CRASHED {n} times, the last: error {which}, address {dar:08x} (dsisr {dsisr:08x})\n  in {at(pc)}\n  from {at(lr)}")
+    for a in c.fault[9:]:
+        if a:
+            say(f"  from {at(a)}")
+    say("  `bench.py home` still works.")
+    return True
+
+
 def status() -> None:
     now = state()
     say(f"server    {'running' if serving() else 'stopped'}  port {TLS_PORT}   log {DIR / 'serve.log'}")
@@ -402,12 +420,13 @@ def status() -> None:
         try:
             c = link()
             say(f"          in the game, {c.scene()}")
+            crashes(c)
         except Exception:
             say("          not in the game")
 
 
 def reports() -> None:
-    for kind in ("start.txt", "bo-net.txt"):
+    for kind in ("start.txt", "bo-net.txt", "card.txt", "update.txt"):
         for f in sorted(REPORTS.glob(f"*-{kind}"))[-1:]:
             say(f"---- {f.name}\n{f.read_text(errors='replace').strip()}")
 
@@ -430,6 +449,8 @@ def main() -> None:
     s["match"].add_argument("--account", default="Cyan", help="the staging account of the player on this PC")
     s["match"].add_argument("--dolphin", help="the PC's Dolphin (default: this checkout's)")
     s["match"].add_argument("--profile", action="store_true", help="and where the console's time goes meanwhile")
+    s["match"].add_argument("--trial", help="DEPTH[,EVERY]: go back that many frames every so many, though nothing was wrong, "
+                            "and say what it cost (rb_match.inc, Trial)")
     s["match"].add_argument("--stay", action="store_true", help="the Wii is played by hand: this only plays the opponent")
     for n in ("shot", "profile", "match", "home", "send"):
         s[n].add_argument("--wii", help="its address (default: the last that asked for updates)")

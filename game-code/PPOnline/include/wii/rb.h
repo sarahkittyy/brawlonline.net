@@ -36,9 +36,10 @@ unsigned selfTest();          // after start(), before the first snapshot. 0: th
 bool active();
 bool begin(unsigned frame);   // keep the state before `frame`
 bool has(unsigned frame);     // is there a snapshot of that frame
+unsigned base(unsigned frame); // the newest snapshot's frame that is not after `frame`. ~0: none
 void confirm(unsigned frame); // the snapshots up to `frame` are not needed any more
 bool restore(unsigned frame); // back to the state before `frame`; its snapshot and newer ones are used up
-void* store();                // 12 KB for the match's own tables while active, zeroed at the start
+void* store();                // 16 KB for the match's own tables while active, zeroed at the start
 unsigned room();              // 4 KB images free now (packed: 4 KB of the ring)
 unsigned idle(unsigned ticks); // packed: pack raw copies for up to that long while the game waits; how many
 void touch(unsigned address,unsigned bytes); // a device is about to write there

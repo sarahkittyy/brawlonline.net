@@ -557,7 +557,10 @@ namespace Online {
 #if defined(WII_NATIVE) && defined(WII_PLAYER)
         wii::installUnpack(api);
         wii::installIpcGuard(api);
-#ifdef WII_LOCAL
+#ifdef WII_BENCH
+        if(*(volatile u32*)0x801d8a44==0x9421ffd0)
+            api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::bench::crashed),(void**)&wii::bench::crash);
+#elif defined(WII_LOCAL)
         if(*(volatile u32*)0x801d8a44==0x9421ffd0)
             api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::captureException),(void**)&wii::originalException);
 #endif

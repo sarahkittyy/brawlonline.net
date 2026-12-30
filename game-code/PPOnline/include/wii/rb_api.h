@@ -5,7 +5,7 @@
 // The rollback module (PPOnlineRollback) as the plugin sees it.
 namespace wii { namespace rb {
 struct Api {
-    enum : unsigned { Version=9 }; enum : unsigned { MeshStoreBytes=12288 };
+    enum : unsigned { Version=10 }; enum : unsigned { MeshStoreBytes=16384 };
     unsigned version;
     Stats* stats; volatile bool* rerun; void (**atRender)();
     bool (*start)(); void (*stop)(); bool (*begin)(unsigned); bool (*has)(unsigned); void (*confirm)(unsigned);
@@ -19,6 +19,7 @@ struct Api {
     unsigned (*idle)(unsigned);               // version 6: four fighters' packing while the game waits
     bool (*lessLag)();                        // version 8: rb_replay.h
     const Speed* speed;                       // version 9
+    unsigned (*base)(unsigned);               // version 10
 };
 #ifdef WII_ROLLBACK_MODULE
 void report(const Match&,bool on);

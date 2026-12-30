@@ -33,6 +33,9 @@ CCFLAGS		:= -target powerpc-gekko-ibm-kuribo-eabi -fuse-ld=lld \
 			   -r -flto -ffast-math -fpermissive -fno-unwind-tables -finline-functions -fdeclspec \
 			   -u _prolog -u _epilog -u _unresolved -fno-rtti -Oz
 CXXFLAGS	:= $(CCFLAGS) -DWII_ROLLBACK_MODULE=1
+ifneq ($(WII_BENCH),)
+CXXFLAGS += -DWII_BENCH=$(WII_BENCH)
+endif
 ifeq ($(WII_RB_TEST),1)
 CXXFLAGS	+= -DWII_RB_TEST=1
 endif

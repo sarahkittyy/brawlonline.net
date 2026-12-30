@@ -140,6 +140,37 @@ def to_menu(wii: Any) -> None:
     raise SystemExit(f"The Wii is in {wii.scene()}, not on a menu")
 
 
+TRIAL = b"BORTRIAL"
+COSTS = "n all worst restore pages agains again keeps keep".split()
+
+
+def trial(wii: Any, text_: str) -> int:
+    """Starts rb_match.inc's Trial: DEPTH[,EVERY]. Its place."""
+    given = [int(x) for x in text_.split(",")]
+    depth, every = (given + [30])[:2]
+    at = int(wii.find(TRIAL))
+    if not at:
+        raise SystemExit("The plugin on the Wii has no trial in it")
+    wii.c.write_mem(at + 20, b"\0" * (12 + 4 * len(COSTS)))
+    wii.c.write_mem(at + 12, struct.pack(">2I", every, 0))
+    wii.c.write_mem(at + 8, struct.pack(">I", depth))
+    return at
+
+
+def trial_text(wii: Any, at: int) -> str:
+    raw = struct.unpack(">9I", wii.c.read_mem(at + 32, 36))
+    wii.c.write_mem(at + 8, struct.pack(">I", 0))
+    c = dict(zip(COSTS, raw))
+    n = c["n"]
+    if not n:
+        return "It never went back"
+
+    def ms(x: int, of: int) -> str:
+        return f"{x / max(of, 1) / 60750:.2f}"
+    return (f"{n} times back and forward again in {ms(c['all'], n)} ms (worst {ms(c['worst'], 1)}): back {ms(c['restore'], n)} "
+            f"({c['pages'] / n:.0f} pages), a frame again {ms(c['again'], c['agains'])}, a save {ms(c['keep'], c['keeps'])}")
+
+
 def run(a: Any) -> None:
     cfg = bench.staging.load_config()
     address = bench.console_address(a.wii)
@@ -198,15 +229,19 @@ def run(a: Any) -> None:
             time.sleep(2.2)                  # the server takes one ticket per account per 2 s
         pc.open_keypad()
         pc.type_code(who["code"])
-        M._wait(lambda: T.online_set.scene(pc.c) == "scSelStage", 600 if a.stay else 90, "the PC's stage select")
-        pc.steps("wait 60", "tap START 8")
+        def running() -> bool:
+            return bool(T.online_set.gstatus(pc.c)["phase"] == "running")
+        M._wait(lambda: T.online_set.scene(pc.c) == "scSelStage" or running(), 600 if a.stay else 90, "the PC's stage select")
+        if not running():
+            pc.steps("wait 60", "tap START 8")
         M._wait(lambda: T.online_set.gstatus(pc.c)["phase"] == "running" and wii.match()["frames"] > 30, 60, "the match")
         bench.say("The match runs.")
         looks: list[Any] = []
+        at = trial(wii, a.trial) if a.trial else 0
         if a.profile:
             import bench_profile
             names = bench_profile.Names(console, bench.DIR)
-            timer = threading.Thread(target=lambda: looks.append(bench_profile.take(console, max(5, a.seconds - 8), 2000)))
+            timer = threading.Thread(target=lambda: looks.append(bench_profile.take(console, max(5, a.seconds - 8), 1200)))
             timer.start()
         if a.stay:
             M.F._macro = T.online_set._gentle_macro()
@@ -215,14 +250,19 @@ def run(a: Any) -> None:
             rep = {"wii": wii.match(), "pc": T.online_set.gstatus(pc.c)}
         else:
             rep = M.play(pc, wii, a.seconds)
+        if at:
+            rep["trial"] = trial_text(wii, at)
         if a.profile:
             timer.join()
             (out / "profile.txt").write_text(bench_profile.table(names, *looks[0], 80), encoding="utf-8")
+            for again, name in ((True, "again.txt"), (False, "new.txt")):
+                (out / name).write_text(bench_profile.tree(names, looks[0][0], again), encoding="utf-8")
         rep["link"] = router.sim.format_stats()
         wii.shot("end")
     except BaseException:
         try:
             wii.shot("stopped")
+            bench.crashes(console)
         except Exception as e:
             bench.say(f"no picture of the Wii: {e}")
         bench.say(f"packets: {router.counts}; pictures in {out}")
@@ -252,4 +292,4 @@ def text(rep: dict[str, Any]) -> str:
         f"rollbacks {m['rollbacks']} ({100 * m['rollbacks'] / n:.0f} of 100 frames), {m['replayed']} frames played again, deepest {m['deepest']}",
         f"waited for the other's inputs {m['waits']} times ({m['waits17']} over 17 ms, {m['waits34']} over 34 ms), longest {m['longestMs']} ms",
         f"a frame takes the processor {ms('cpu')} ms of 16.7, one played again {ms('again')}, saving {ms('snapshot')}, "
-        f"going back {ms('restore')}"])
+        f"going back {ms('restore')}"] + ([rep["trial"]] if rep.get("trial") else []))

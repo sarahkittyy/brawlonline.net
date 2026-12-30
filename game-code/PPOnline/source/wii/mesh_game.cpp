@@ -258,7 +258,7 @@ bool build(MeshGame& g,MeshRb& d,unsigned x,Link::Pad* out,unsigned char& gb) {
         out[p]=Link::Pad{};
         if(!(match>>p&1)) { out[p].data[0x38]=255; continue; }
         if(p==g.s.local) out[p]=own->own[x%Link::Window].pad;
-        else if(x<d.confirmed) { out[p]=d.real[x&7][p]; gb|=d.realGone[x&7]&(1u<<p); }
+        else if(x<d.confirmed) { out[p]=d.real[x%MeshRb::Kept][p]; gb|=d.realGone[x%MeshRb::Kept]&(1u<<p); }
         else {
             const unsigned char* guess=d.guess[p].predict(int(x));       // always: the guesses go frame by frame
             const Mesh::Peer& o=in.peer[p];
@@ -272,23 +272,32 @@ bool build(MeshGame& g,MeshRb& d,unsigned x,Link::Pad* out,unsigned char& gb) {
     }
     return true;
 }
-bool play(MeshGame& g,MeshRb& d,unsigned x,bool again,bool begun=false) {
+// The snapshot before frame x, unless the last one is so near that a wrong guess can go back to that (rb_match.inc
+// rollbackPlay). False: there is none to be had.
+bool keep(MeshGame& g,MeshRb& d,unsigned x,bool always=false) {
     const rb::Api& a=A(g);
-    const bool guessing=x>=d.confirmed;
-    if(guessing) { if(!begun && !a.begin(x)) return false; g.port->rb->rolledBack(d.plugin[x&7],false); average(d.snap,a.stats->beginTicks); }
+    const unsigned last=always?~0u:a.base(x);
+    if(d.early==x+1 || (last!=~0u && x-last<MeshRb::Gap)) return true;
+    if(!a.begin(x)) return false;
+    g.port->rb->rolledBack(d.plugin[x%MeshRb::Kept],false); average(d.snap,a.stats->beginTicks);
+    return true;
+}
+bool play(MeshGame& g,MeshRb& d,unsigned x,bool again) {
+    const rb::Api& a=A(g);
+    if(again && x>=d.confirmed && !keep(g,d,x)) return false;
     *a.rerun=again;
     d.sim=x; d.passing=true;
     a.soundsBegin(x);
     if(again && (x+1<d.cur || a.lessLag())) a.hideScene(true);
     const unsigned match=g.ports(),some=match&(match-1);
-    if(some&(some-1)) for(unsigned p=0;p<4;++p) if(match>>p&1) g.port->gone[p]=d.gone[x&7]>>p&1;
+    if(some&(some-1)) for(unsigned p=0;p<4;++p) if(match>>p&1) g.port->gone[p]=d.gone[x%MeshRb::Kept]>>p&1;
     d.begun=d.rendered=tb();
-    return g.port->play(d.pads[x&7]);
+    return g.port->play(d.pads[x%MeshRb::Kept]);
 }
 bool again(MeshGame& g,MeshRb& d,unsigned x) {
     unsigned char gb;
-    if(!build(g,d,x,d.pads[x&7],gb)) return false;
-    d.gone[x&7]=gb;
+    if(!build(g,d,x,d.pads[x%MeshRb::Kept],gb)) return false;
+    d.gone[x%MeshRb::Kept]=gb;
     ++g.port->rb->match->replayed;
     return play(g,d,x,true);
 }
@@ -318,7 +327,7 @@ void depth(MeshGame& g,MeshRb& d) {
     const rb::Api& a=A(g); rb::Match& m=*g.port->rb->match;
     const int field=int(Field),cost=int(d.cpu?d.cpu:Field/3),snap=int(d.snap?d.snap:cost/4),again=int(d.again?d.again:cost);
     const int spare=field-cost-snap; unsigned l=0;
-    if(spare>0) { const int n=(spare+2*field)/(again+snap+1); l=n<1?1:n>int(MeshRb::Ahead)?unsigned(MeshRb::Ahead):unsigned(n); }
+    if(spare>0) { const int n=(spare+2*field-snap)/(again+snap/int(MeshRb::Gap)+1); l=n<1?1:n>int(MeshRb::Ahead)?unsigned(MeshRb::Ahead):unsigned(n); }
     const bool packed=a.stats->packed!=0;
     unsigned need=a.stats->most+150,plain=500; bool changer=false,changing=false;
     rb::Fields now;
@@ -363,10 +372,10 @@ bool MeshRb::open(MeshGame& g,unsigned players) {
     if(!a.start()) { r->match->reason=a.stats->error; return false; }
     if(!tested) { const unsigned bad=a.selfTest(); if(bad) { r->match->reason=400+bad; a.stop(); return false; } tested=true; }
     struct History {
-        unsigned char plugin[8][64];
+        unsigned char plugin[Kept][64];
         Prediction guesses[4];
         Sum checksums[64];
-        Link::Pad pads[8][4], real[8][4];
+        Link::Pad pads[Kept][4], real[Kept][4];
     };
     static_assert(sizeof(History)<=rb::Api::MeshStoreBytes, "mesh history exceeds match storage");
     History& h=*static_cast<History*>(a.store());
@@ -374,7 +383,7 @@ bool MeshRb::open(MeshGame& g,unsigned players) {
     for(Prediction& p:h.guesses) p.reset();
     sums=h.checksums;
     for(Sum& s:h.checksums) s.frame=~0u;
-    cur=sim=confirmed=audited=entered=0; before=r->match->rollbacks+r->match->waits; passing=false; cpu=again=snap=0; newAt=tb();
+    cur=sim=confirmed=audited=entered=early=0; before=r->match->rollbacks+r->match->waits; passing=false; cpu=again=snap=0; newAt=tb();
     r->match->on=1; r->match->reason=0;
     checked=r->audit?1:8; // as rb_match.inc: a quarter of a millisecond each
     (void)players;
@@ -456,14 +465,14 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             const unsigned c=confirmed;
             for(unsigned p=0;p<4;++p) if(p!=g.s.local && g.s.setup.port[p].present) {
                 if(guess[p].confirm(int(c),raw[p].data)==-2) return -1;
-                real[c&7][p]=raw[p];
+                real[c%MeshRb::Kept][p]=raw[p];
             }
-            realGone[c&7]=(unsigned char)gb;
+            realGone[c%MeshRb::Kept]=(unsigned char)gb;
             ++confirmed;
             Link::Pad now[4]; unsigned char ng;
             if(!build(g,*this,c,now,ng)) return -1;
-            bool same=ng==gone[c&7];
-            for(unsigned p=0;same && p<4;++p) for(unsigned i=0;i<64;++i) if(now[p].data[i]!=pads[c&7][p].data[i]) { same=false; break; }
+            bool same=ng==gone[c%MeshRb::Kept];
+            for(unsigned p=0;same && p<4;++p) for(unsigned i=0;i<64;++i) if(now[p].data[i]!=pads[c%MeshRb::Kept][p].data[i]) { same=false; break; }
             if(!same && wrong==~0u) wrong=c;
             replayPads(c,now,ng);
         }
@@ -474,17 +483,18 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             o.link->advantage=(signed char)(told>100?100:told<-100?-100:told);
         }
         if(wrong!=~0u) {
-            if(!a.restore(wrong)) return -1;
-            g.port->rb->rolledBack(plugin[wrong&7],true);
-            if(g.port->rb->held->pending && g.port->rb->held->sim>=wrong) g.port->rb->held->pending=false;
+            const unsigned from=a.base(wrong);
+            if(from==~0u || !a.restore(from)) return -1;
+            g.port->rb->rolledBack(plugin[from%Kept],true); early=0;
+            if(g.port->rb->held->pending && g.port->rb->held->sim>=from) g.port->rb->held->pending=false;
             average(again,a.stats->restoreTicks);
-            if(confirmed) a.confirm(confirmed-1);
+            a.confirm(wrong);
             const unsigned depth=f-wrong;
             ++m.rollbacks; ++m.depth[depth&7]; if(depth>m.deepest) m.deepest=depth;
-            sim=wrong;
-            return ::wii::again(g,*this,wrong)?2:-1;
+            sim=from;
+            return ::wii::again(g,*this,from)?2:-1;
         }
-        if(confirmed) a.confirm(confirmed-1);
+        { const unsigned last=a.base(confirmed); if(last!=~0u && last) a.confirm(last-1); }
         if(!checks(g,*this)) { m.desyncs++; return 0; }
         depth(g,*this);
         if(g.port->rb->held->pending && confirmed==f && g.port->rb->held->sim<f) { g.port->rb->deliver(); return 1; }
@@ -493,14 +503,17 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
         if(confirmed==f && in.consume(f,raw,gb,ms)) {
             for(unsigned p=0;p<4;++p) if(p!=g.s.local && g.s.setup.port[p].present) {
                 if(guess[p].confirm(int(f),raw[p].data)==-2) return -1;
-                real[f&7][p]=raw[p];
+                real[f%MeshRb::Kept][p]=raw[p];
             }
-            realGone[f&7]=(unsigned char)gb;
+            realGone[f%MeshRb::Kept]=(unsigned char)gb;
             ++confirmed; known=true;
+            a.confirm(f);                // nothing to go back to: no page is kept in this frame
         }
         if(!known) {
-            const unsigned woke=woken(),into=(t-woke)%Field,need=(a.lessLag()?cpu:cpu/2)+snap+Field/8;
+            const unsigned woke=woken(),into=(t-woke)%Field,need=(a.lessLag()?cpu:cpu/2)+(early==f+1?0:snap)+Field/8;
             const bool late=into+need>=Field || t-newAt>=Field;
+            // The snapshot for a guess while there is nothing else to do.
+            if(!late && f>=120 && early!=f+1 && f-confirmed<limit && keep(g,*this,f,true)) { early=f+1; continue; }
             // Startup inputs are neutral on the wire (see sample above). Avoid
             // taking speculative copies while the scene is still initializing.
             // The input lead and normal prediction window stay unchanged.
@@ -521,12 +534,12 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
             }
         }
         unsigned char ng;
-        if(!build(g,*this,f,pads[f&7],ng)) { g.port->sleep(); continue; }
-        gone[f&7]=ng;
-        if(known) replayPads(f,pads[f&7],ng);
+        if(!build(g,*this,f,pads[f%MeshRb::Kept],ng)) { g.port->sleep(); continue; }
+        gone[f%MeshRb::Kept]=ng;
+        if(known) replayPads(f,pads[f%MeshRb::Kept],ng);
         // No snapshot to be had (the images ran out, rb.h begin): no guess either, the frame waits for its inputs.
         // Only a correction that needed the lost one can fail now; right guesses free the images again.
-        if(!known && !a.begin(f)) {
+        if(!known && !keep(g,*this,f)) {
             if(ms-since>MeshGame::StuckMs) return -1;
             g.port->sleep(); continue;
         }
@@ -534,7 +547,7 @@ int MeshRb::frame(MeshGame& g,unsigned f) {
         g.tuner.step(f,m.rollbacks+m.waits!=before && t-newAt>=Field*3/2,inHand);
         before=m.rollbacks+m.waits;
         cur=f+1; newAt=t;
-        return play(g,*this,f,false,!known)?1:-1;
+        return play(g,*this,f,false)?1:-1;
     }
 }
 }

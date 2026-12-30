@@ -42,7 +42,8 @@ struct InputDelay {
         if(!cpu) return 0;
         const unsigned used=cpu+snapshot+restore;
         if(used>=field) return 0;
-        const unsigned n=(field-used)/((again?again:cpu)+snapshot);
+        // Up to three frames again take one snapshot together (rb_match.inc, Gap), the new frame's here.
+        const unsigned n=(field-used)/(again?again:cpu);
         return n>3?3:n;
     }
     // `fits`: frames this console plays again inside one refresh (affords). 3: the PC's own profiles.

@@ -9,7 +9,7 @@
 namespace wii { namespace rb {
 using U=unsigned;
 namespace {
-enum { Frames=8, PerFrame=24, Sounds=48 };
+enum { Frames=16, PerFrame=24, Sounds=48 };
 struct Sound { U id,sound,handle,age; };
 struct List { U frame,count; Sound at[PerFrame]; };
 struct Age { U sound,age; };

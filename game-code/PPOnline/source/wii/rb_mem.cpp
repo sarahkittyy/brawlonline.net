@@ -136,6 +136,23 @@ void savePage(U slot,U from) {
     dmaPage(frameAt(slot),from);
     irqBack(level);
 }
+// The first n of s.open into the images of s.lock. First everything the caches have to do, then the copies: between two
+// copies the same work waits for the bus and takes four times as long.
+void savePages(U n) {
+    if(!byDma) { for(U i=0;i<n;++i) savePage(s.lock[i],addressOf(s.open[i])-Alias); return; }
+    for(U i=0;i<n;++i) {
+        const U slot=s.lock[i];
+        storeLines(addressOf(s.open[i])-Alias);
+        if(s.frames[slot]&Cached) { dropLines(frameAt(slot)); s.frames[slot]&=~U(Cached); }
+    }
+    asm volatile("sync":::"memory");
+    for(U i=0;i<n;++i) {
+        while(dmaLeft()>12) {}
+        const U level=irqOff();
+        dmaPage(frameAt(s.lock[i]),addressOf(s.open[i])-Alias);
+        irqBack(level);
+    }
+}
 // And back, whole pages. Interrupts off: a handler must not find half a page, nor bring an old line into the cache.
 void restorePage(U to,U slot) {
     if(!byDma) { copyPage(to,frameAt(slot)); storeLines(to); return; }
@@ -143,6 +160,21 @@ void restorePage(U to,U slot) {
     dropLines(to);
     asm volatile("sync":::"memory");
     dmaPage(to,frameAt(slot));
+}
+// The same for up to `Together` pages, the caches' work first; some 100 microseconds without interrupts.
+enum : U { Together=8 };
+void restorePages(const U* to,const U* slot,U n) {
+    if(!byDma) {
+        for(U i=0;i<n;++i) { const U level=irqOff(); restorePage(to[i],slot[i]); irqBack(level); }
+        return;
+    }
+    for(U i=0;i<n;++i) if(s.frames[slot[i]]&Cached) { storeLines(frameAt(slot[i])); s.frames[slot[i]]&=~U(Cached); }
+    const U level=irqOff();
+    for(U i=0;i<n;++i) dropLines(to[i]);
+    asm volatile("sync":::"memory");
+    for(U i=0;i<n;++i) dmaPage(to[i],frameAt(slot[i]));
+    dmaWait();
+    irqBack(level);
 }
 // (Plain functions: this compiler gives two lambdas of one function the same name, and the linker keeps one.)
 inline U trialWord(U k,U i,U w) { return 0x5a000000u^(k<<20)^(i<<12)^w*0x10001u; }
@@ -1110,6 +1142,10 @@ bool has(unsigned frame) {
     for(U i=s.oldest;i!=s.newest;++i) if(s.at[i&15].frame==frame) return !s.lost;
     return false;
 }
+unsigned base(unsigned frame) {
+    if(!s.lost) for(U i=s.newest;i!=s.oldest;) if(int(s.at[--i&15].frame-frame)<=0) return s.at[i&15].frame;
+    return ~0u;
+}
 bool begin(unsigned frame) {
     if(s.packed) return beginPacked(frame);
     if(!s.on || s.lost) return false;
@@ -1150,15 +1186,17 @@ bool begin(unsigned frame) {
     settle();
     irqBack(level);
     if(byDma) while(dmaLeft()) {} // the frame's own, long through
-    for(U i=0;i<kept;++i) {
-        U p=s.open[i],slot;
+    U n=0;
+    for(;n<kept;++n) {
+        U slot;
         level=irqOff();
-        bool ok=claim(p,slot);
+        const bool ok=claim(s.open[n],slot);
         irqBack(level);
         if(!ok) break;
-        savePage(slot,addressOf(p)-Alias);
-        ++stats.hot;
+        s.lock[n]=(unsigned short)slot;
     }
+    savePages(n);
+    stats.hot+=kept;
     if(byDma) while(dmaLeft()) {}
     stats.beginTicks=now()-t;
     return !s.lost;
@@ -1181,7 +1219,7 @@ bool restore(unsigned frame) {
     U level=irqOff();
     s.recording=false; // this file's own stores go by the alias and never trap
     irqBack(level);
-    U held=0,heldLevel=0;
+    U n=0,some[Together],kept[Together];
     // The oldest image of a page is its state at the snapshot; later ones are passed over.
     for(U i=first;i!=s.head;++i) {
         U slot=i%s.capacity,p=s.image[slot];
@@ -1190,13 +1228,10 @@ bool restore(unsigned frame) {
         ++pages;
         const U to=addressOf(p),from=frameAt(slot);
         if(!(s.flag[p]&Partial)) {
-            // Two at a time: some 40 microseconds without interrupts.
-            if(!held) { held=1; heldLevel=irqOff(); } else ++held;
-            restorePage(to-Alias,slot);
-            if(held==2) { if(byDma) dmaWait(); held=0; irqBack(heldLevel); }
+            some[n]=to-Alias; kept[n]=slot;
+            if(++n==Together) { restorePages(some,kept,n); n=0; }
             continue;
         }
-        if(held) { if(byDma) dmaWait(); held=0; irqBack(heldLevel); }
         // Read by the processor: not from a line that was cached before the DMA wrote the image.
         if(!(s.frames[slot]&Cached)) { dropLines(from); s.frames[slot]|=Cached; }
         U lo=0,hi=s.ranges;
@@ -1206,7 +1241,7 @@ bool restore(unsigned frame) {
             putBack(a-Alias,from+(a-to),b-a);
         }
     }
-    if(held) { if(byDma) dmaWait(); irqBack(heldLevel); }
+    restorePages(some,kept,n);
     asm volatile("sync":::"memory");
     for(U i=first;i!=s.head;++i) {
         U p=s.image[i%s.capacity];

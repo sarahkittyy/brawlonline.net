@@ -24,6 +24,11 @@ A PC runs the game several times faster than the screen and saves its whole stat
 - **Saving costs only what changed.** The game's state is mapped through a page table with every page read-only. The
   first store to a page in a frame traps, the handler copies that page (4 KB) and lets the store go on. A saved frame is
   the few pages the frame wrote, and going back copies them back (`rb_mem.cpp`).
+- **A save is taken while the console waits.** Before a frame whose input isn't here yet there is nothing else to do, so
+  its snapshot is taken then, not in the frame's own time (`rb_match.inc`, `early`; rooms: `mesh_game.cpp`).
+- **Not every guessed frame has one while time is short.** Frames played again keep a snapshot only every third frame
+  (`Gap`). A wrong guess goes back to the last snapshot before it, which plays up to two frames more and saves the others'
+  cost. After a correction the first guess always has one: the next correction goes there most.
 - **Frames played again are cheap.** Their scene is not drawn, no sound starts twice, no picture is made and nothing
   waits for the screen (`rb_replay.cpp`). What is left is the game's logic.
 - **The depth follows the console.** Each match measures what a frame, a frame played again, a save and a restore cost,
@@ -35,7 +40,9 @@ A PC runs the game several times faster than the screen and saves its whole stat
   about 220 pages. So `l2Features` switches on what the game leaves off in the L2 cache (64-byte fetches, a second
   castout buffer, a second miss under way), as libogc's `L2Enhance` does. That happens once, when the module is loaded
   at the main menu, and it makes the whole game faster. Pages are copied by the CPU or by the locked cache's DMA:
-  `measure` checks and times both at the session's first match and takes the faster one that is right.
+  `measure` checks and times both at the session's first match and takes the faster one that is right. The caches' work
+  for all pages comes first and the copies after it: between two copies the same work waits for the bus and takes four
+  times as long.
 - **It checks itself.** A self-test looks at every kind of store once a session. If one doesn't trap as it should, or
   memory is short, the match is played without rollback, waiting for both inputs. The checksum of every eighth
   confirmed frame is compared with the other side's.
@@ -404,8 +411,8 @@ and everything after that comes over the network. `tools/wii/bench.py` does all 
 | `bench.py publish` | builds the app and the plugin in WSL (about half a minute) and puts what changed in the feed. The app on its home screen looks every 8 seconds and installs it without a button |
 | `bench.py play` | the app starts the game |
 | `bench.py home` | from the game to the Homebrew Channel; `bench.py send` starts the app from there |
-| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran |
-| `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match) |
+| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran. `--trial 4,30`: goes back 4 frames every 30 though nothing was wrong, and says what that costs |
+| `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match, with who calls what in new frames and in those played again) |
 | `bench.py shot out.png` | what the TV shows |
 | `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt`, the app's folder on the card, and why an update was not installed |
 | `bench.py card OUT` | the card's files, for a card without a bench build |
@@ -419,6 +426,10 @@ What differs from a released build is behind `BENCH` (`wii/app`) and `WII_BENCH`
 - `source/wii/bench.cpp`: a thread in the plugin that listens on UDP 43326 and answers the staging PC's address only. It
   reads and writes memory, presses buttons and samples the program counter from an OS alarm. The harness speaks to it as
   it speaks to a Dolphin (`ppharness/wii_console.py`), so its test steps play a console too.
+
+A crash doesn't end a bench build: it is kept with its callers, `match` prints it, and the bench goes on listening. Only a
+crash inside the memory manager needs the game started again. `tools/wii/bench_try.py` runs a small C function on the
+console from a script, to time something without a new build.
 
 Built without the two, both files are the same bytes as before the bench existed.
 
