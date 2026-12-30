@@ -1295,8 +1295,7 @@ void Display(float scale)
       Control(Gprb::Session::PlaybackCommand::Jump, JUMP_SECONDS);
     }
     x += btn + 2.0f * scale;
-    // One frame back / forward, paused (the replay hotkeys' Frame Back / Frame Forward, which the
-    // recomp has no keys for). Nothing before the first frame; a finished replay has nothing after
+    // One frame back / forward, paused (the replay hotkeys' Frame Back / Frame Forward). Nothing before the first frame; a finished replay has nothing after
     // its last (a live game's next frame comes).
     if (IconButton("##replayframeback", ImVec2(x, by), btn, shown > info.first, "Frame Back",
                    [](ImDrawList* d, ImVec2 c, float s, ImU32 col) { IconFrameStep(d, c, s, col, false); }, scale))
