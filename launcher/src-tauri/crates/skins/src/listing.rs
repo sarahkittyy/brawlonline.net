@@ -450,9 +450,22 @@ pub fn readable_name(name: &str) -> bool {
     [".zip", ".rar", ".7z", ".pac", ".pcs"].iter().any(|e| low.ends_with(e))
 }
 
+/// The largest file that only says where the mod's own are (142 to 2,733 bytes were seen; a costume is far larger).
+const MAX_NOTE: u64 = 4096;
+
+/// Whether the mod is on another site, and its files here are only there because GameBanana wants one
+/// ("use_the_alt_download.7z", a text). Whole builds of several GB do it.
+fn is_elsewhere(json: &Value, files: &[ListingFile]) -> bool {
+    let others = json.get("_aAlternateFileSources").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+    others && files.iter().all(|f| f.size < MAX_NOTE)
+}
+
 /// GameBanana's mod: its name, submitter and files (`Mod/<id>`).
 pub async fn gamebanana_mod(id: u64) -> Result<(String, String, Vec<ListingFile>), String> {
-    let json = get_json(&mod_url(&id.to_string(), "_sName,_aSubmitter,_aFiles"), 1024 * 1024).await?;
+    let json = get_json(&mod_url(&id.to_string(), "_sName,_aSubmitter,_aFiles,_aAlternateFileSources"), 1024 * 1024).await?;
+    if is_elsewhere(&json, &parse_gamebanana_files(&json)) {
+        return Err("This link only opens in a browser.".into());
+    }
     let author = json.pointer("/_aSubmitter/_sName").and_then(Value::as_str).unwrap_or_default().to_owned();
     Ok((str_of(&json, "_sName"), author, parse_gamebanana_files(&json)))
 }
@@ -757,6 +770,19 @@ mod tests {
         let credits = gamebanana_about(555254).await.unwrap().credits;
         assert_eq!(credits[0].name, "Key Authors");
         assert!(credits[0].people[0].page.is_some() && credits.len() > 1);
+    }
+
+    #[test]
+    fn a_mod_whose_file_only_names_another_site_is_elsewhere() {
+        let elsewhere = |size: u64, others: Value| {
+            let json = json!({ "_aFiles": [{ "_idRow": 581041, "_sFile": "use_the_alt_download.7z", "_nFilesize": size }], "_aAlternateFileSources": others });
+            is_elsewhere(&json, &parse_gamebanana_files(&json))
+        };
+        let mega = json!([{ "url": "https://mega.nz/folder/a#b", "description": "Mega Download" }]);
+        assert!(elsewhere(290, mega.clone()));
+        assert!(!elsewhere(5_691_684, mega));
+        assert!(!elsewhere(290, json!([])));
+        assert!(!elsewhere(290, Value::Null));
     }
 
     #[test]
