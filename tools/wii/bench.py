@@ -366,7 +366,8 @@ def play() -> None:
         if not PLAY.exists():
             return say("The game starts.")
         time.sleep(0.2)
-    say("The app has not asked yet: is it on its home screen? It starts the game when it is.")
+    PLAY.unlink(missing_ok=True)                # not at some later time, when nobody expects it
+    raise SystemExit("The app did not ask: is it on its home screen?")
 
 
 def send(given: str | None) -> None:
@@ -374,7 +375,16 @@ def send(given: str | None) -> None:
     data = (DIR / "build" / "boot.dol").read_bytes()
     packed = zlib.compress(data, 9)
     name = b"sd:/apps/brawl-wii-check/boot.dol\0"
-    with socket.create_connection((console_address(given), WIILOAD), 5) as s:
+    to, end = (console_address(given), WIILOAD), time.time() + 60
+    while True:                                 # its network takes a while to come up
+        try:
+            s = socket.create_connection(to, 5)
+            break
+        except OSError as e:
+            if time.time() > end:
+                raise SystemExit(f"{to[0]} does not answer: is the Homebrew Channel open there? ({e})") from None
+            time.sleep(1)
+    with s:
         s.sendall(b"HAXX" + bytes((0, 5)) + struct.pack(">HII", len(name), len(packed), len(data)))
         for i in range(0, len(packed), 4096):
             s.sendall(packed[i:i + 4096])

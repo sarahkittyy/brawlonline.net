@@ -19,7 +19,7 @@ enum : U { Magic=0x424f4231 /* "BOB1" */,Port=43326,Ms=60750,Data=1408,Samples=2
 enum Op : B { Hello,Read,Write,Pad,Script,Release,Profile,Leave };
 struct Head { U magic,id; B op,port; unsigned short size; U address; };
 // What Hello answers. The PC reads the samples from memory: `taken` counts them, the ring has the last 2048.
-struct State { U version,polls,ticks,samples,taken,period,module,running; };
+struct State { U version,polls,ticks,samples,taken,period,module,running,refused; int error; };   // refused: answers IOS did not send, and its last word
 struct Step { gca::PadStatus pad; unsigned short hold,free; };
 struct PortState { bool on; B step,steps; unsigned short left; gca::PadStatus steady; Step script[Steps]; };
 struct Alarm { U words[12]; };
@@ -32,11 +32,14 @@ struct Mem {
     OSThread thread;
     Alarm alarm;
     PortState port[4];
+    U done[8];                               // the last questions that pressed something, by their number
     U sample[Samples][2];
 };
 alignas(32) char top[32]="/dev/net/ip/top",esPath[32]="/dev/es";
 Mem* m;
 volatile U polls,taken;
+U refused;
+int error;
 U period;
 volatile bool leaving;
 typedef void (*Handler)(void*,void*);
@@ -109,7 +112,10 @@ int toHomebrew() {
     return rc;
 }
 U answer(const Head& h,const B* data,B* out) {
-    switch(h.op) {
+    // Asked again because the answer was late: a script must not start over (over Wi-Fi one in fifty is).
+    bool again=false;
+    if(h.op>=Pad && h.op<=Release) { again=m->done[h.id%8]==h.id; m->done[h.id%8]=h.id; }
+    switch(again?B(Hello):h.op) {
     case Read:
         if(h.size>Data || !readable(h.address,h.size)) return ~0u;
         copyWords(out,h.address,h.size);
@@ -128,8 +134,8 @@ U answer(const Head& h,const B* data,B* out) {
     case Leave: leaving=true; break;
     default: break;
     }
-    const State s={1,polls,now(),U(m->sample),taken,period,U(rb::api),
-        U(m->port[0].steps)|U(m->port[1].steps)<<8|U(m->port[2].steps)<<16|U(m->port[3].steps)<<24};
+    const State s={2,polls,now(),U(m->sample),taken,period,U(rb::api),
+        U(m->port[0].steps)|U(m->port[1].steps)<<8|U(m->port[2].steps)<<16|U(m->port[3].steps)<<24,refused,error};
     memcpy(out,&s,sizeof s);
     return sizeof s;
 }
@@ -172,7 +178,8 @@ void* worker(void*) {
         const U port=m->addr[0]&0xffff;
         m->arg[0]=fd; m->arg[1]=0; m->arg[2]=1; m->arg[3]=0x08020000|port; m->arg[4]=WII_BENCH;
         m->vec[0]={m->out,sizeof h+r->size}; m->vec[1]={m->arg,SendArguments};
-        IOS_Ioctlv(device,13,2,0,m->vec);
+        const int sent=IOS_Ioctlv(device,13,2,0,m->vec);
+        if(sent<0) { ++refused; error=sent; }
         if(leaving) { leaving=false; OSSleepTicks(100*Ms); profile(0); netNote("homebrew",toHomebrew()); }
     }
 }

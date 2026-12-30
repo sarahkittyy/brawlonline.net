@@ -24,7 +24,7 @@ HELLO, READ, WRITE, PAD, SCRIPT, RELEASE, PROFILE, LEAVE = range(8)
 DATA = 1408                               # bytes of memory in one answer
 SAMPLES = 2048                            # bench.cpp Samples
 _HEAD = struct.Struct(">IIBBHI")
-STATE = "version polls ticks samples taken period rollback scripts".split()
+STATE = "version polls ticks samples taken period rollback scripts refused error".split()
 # PAD's bits
 BUTTONS = {"DLEFT": 1, "DRIGHT": 2, "DDOWN": 4, "DUP": 8, "Z": 0x10, "R": 0x20, "L": 0x40, "A": 0x100, "B": 0x200,
            "X": 0x400, "Y": 0x800, "START": 0x1000}
@@ -124,7 +124,8 @@ class WiiConsole(HarnessClient):
             return answers
 
     def state(self, timeout: float | None = None) -> dict[str, int]:
-        return dict(zip(STATE, struct.unpack(">8I", self._ask([(HELLO, 0, 0, b"", 0)], timeout)[0])))
+        raw = self._ask([(HELLO, 0, 0, b"", 0)], timeout)[0]     # an older plugin says less
+        return dict(zip(STATE, struct.unpack(">9Ii", raw[:40].ljust(40, b"\0"))))
 
     # ---- HarnessClient's
     def ping(self, timeout: float | None = None, check_version: bool = True) -> int:

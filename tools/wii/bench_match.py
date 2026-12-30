@@ -181,10 +181,18 @@ def run(a: Any) -> None:
             bench.say(f"The PC waits in Direct. On the Wii: Direct, and the code {me['connectCode']}")
         else:
             def there() -> None:
-                to_menu(wii)
-                wii.to_online_page()
-                wii.to_css("direct")
-                wii.open_keypad()
+                for left in (2, 1, 0):      # a console takes its time over a menu, and a press before it is ready is lost
+                    try:
+                        to_menu(wii)
+                        wii.steps("wait 90")
+                        wii.to_online_page()
+                        wii.to_css("direct")
+                        wii.open_keypad()
+                        break
+                    except (AssertionError, SystemExit):
+                        if not left:
+                            raise
+                        bench.say("The Wii went another way in the menus. Again.")
                 wii.type_code(me["connectCode"])
             T._both(there, ready)
             time.sleep(2.2)                  # the server takes one ticket per account per 2 s
