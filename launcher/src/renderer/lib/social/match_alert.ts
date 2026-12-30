@@ -39,6 +39,22 @@ export function matchAlert(
   return roomJoined(prev.room, next.room) || modsRoomJoined(prev, next) ? "room-joined" : null;
 }
 
+/** How often a found match's connect is looked at, in ms. */
+const CONNECT_POLL = 250;
+
+/**
+ * Waits until the game is connected to the opponent the server found (true: the sound is due), or the match is off
+ * (false, `matched` says so): bug report #1175, the siren with no match after it. About one found match in fifteen
+ * never starts because the two games can't reach each other; the game then searches on. A game that doesn't say it
+ * searches (none open, one still starting, a 2v2 search) isn't waited for.
+ */
+export async function matchConnected(searching: () => Promise<boolean>, matched: () => boolean): Promise<boolean> {
+  while (matched() && (await searching())) {
+    await new Promise((resolve) => setTimeout(resolve, CONNECT_POLL));
+  }
+  return matched();
+}
+
 /**
  * Whether the player is looking at something other than the game: the launcher, or whatever is in front of a game that
  * says its window isn't (`netplayFocused`; false with no game open). A game that doesn't say (null: one still

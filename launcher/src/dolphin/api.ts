@@ -176,7 +176,7 @@ const dolphinApi: DolphinService = {
   },
   async netplayFocused() {
     const { result } = await ipc_netplayFocused.renderer!.trigger({});
-    return result.focused;
+    return result;
   },
   async joinRoomInGame(code: string, ruleset?: string, visibility?: RoomVisibility) {
     const { result } = await ipc_joinRoomInGame.renderer!.trigger({ code, ruleset, visibility });

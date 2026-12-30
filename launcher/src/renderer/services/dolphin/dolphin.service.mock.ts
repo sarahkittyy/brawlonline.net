@@ -11,6 +11,7 @@ import type {
   DolphinService,
   MainFolderMoveOutcome,
   MissingDll,
+  NetplayFocus,
   NetplayLaunchResult,
   PlaybackOverlayFile,
   PlayKey,
@@ -222,8 +223,8 @@ class MockDolphinClient implements DolphinService {
     return;
   }
 
-  async netplayFocused(): Promise<boolean | null> {
-    return false;
+  async netplayFocused(): Promise<NetplayFocus> {
+    return { focused: false, searching: false };
   }
 
   @delayAndMaybeError(SHOULD_ERROR)

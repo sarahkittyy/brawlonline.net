@@ -126,6 +126,12 @@ impl GameStatus {
         self.0.get("focused").and_then(Value::as_bool)
     }
 
+    /// Whether an Unranked or Ranked search runs (`search`): from its start until the game is connected to the
+    /// opponent, so also while it connects to one the server found, and on through a connect that fails.
+    pub fn searching(&self) -> bool {
+        self.0.get("search").is_some_and(Value::is_object)
+    }
+
     pub fn updated_at(&self) -> Option<&str> {
         self.0.get("updatedAt").and_then(Value::as_str)
     }
