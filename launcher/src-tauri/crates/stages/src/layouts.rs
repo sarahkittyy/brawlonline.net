@@ -1,6 +1,6 @@
 //! The stages of a Brawl build's card with their layouts (docs/design/stages.md §1), and what a skin is compared with.
 
-use crate::fit::{Outline, Place, Read, MAX_STAGE};
+use crate::fit::{Outline, Place, Read, MAX_STAGE, STADIUMS_TRAINER, TRAINER};
 use crate::pac::{MISC, MODEL};
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_music::card::{keys_of, parse_asl, read_folder, text_at};
@@ -62,6 +62,8 @@ struct Code {
     screen: Option<i16>,
     /// The signs of Pokémon Stadium 2's changes, which are never seen now ([`Place::hides`]).
     hides: Option<(i16, i16)>,
+    /// The model file it has the Pokémon Trainer in ([`Place::trainer`]).
+    trainer: i16,
     /// What the file has to have: the game hangs without it.
     needs: &'static [(i16, i16)],
 }
@@ -74,18 +76,18 @@ const CHANGES: [&str; 5] = ["StgStadium00Denki", "StgStadium00Koori", "StgStadiu
 
 const CODES: [Code; 9] = [
     // The wind is Whispy's.
-    Code { module: "st_dreamland64", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, needs: &[(MISC, 20)] },
-    Code { module: "st_dxgreens", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, needs: &[] },
-    Code { module: "st_ridley_stage", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, needs: &[] },
-    Code { module: "st_bobomb", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, needs: &[] },
+    Code { module: "st_dreamland64", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[(MISC, 20)] },
+    Code { module: "st_dxgreens", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[] },
+    Code { module: "st_ridley_stage", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[] },
+    Code { module: "st_bobomb", waits_for: Some(2), cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[] },
     // Its platforms, and what the water mirrors.
-    Code { module: "st_dxfountain", waits_for: None, cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, needs: &[(MODEL, 81), (MODEL, 180)] },
+    Code { module: "st_dxfountain", waits_for: None, cast: None, passing: &[], by_hour: false, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[(MODEL, 81), (MODEL, 180)] },
     // Its villagers, and what goes by.
-    Code { module: "st_smashville", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, unused: &[], screen: None, hides: None, needs: &[] },
-    Code { module: "st_village", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, unused: &[], screen: None, hides: None, needs: &[] },
-    Code { module: "st_stadium_static", waits_for: None, cast: None, passing: &[], by_hour: false, unused: &CHANGES, screen: Some(3), hides: Some((20, 24)), needs: &[] },
+    Code { module: "st_smashville", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[] },
+    Code { module: "st_village", waits_for: None, cast: Some((31, 67)), passing: &PASSING, by_hour: true, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[] },
+    Code { module: "st_stadium_static", waits_for: None, cast: None, passing: &[], by_hour: false, unused: &CHANGES, screen: Some(3), hides: Some((20, 24)), trainer: STADIUMS_TRAINER, needs: &[] },
     // Who runs by, and the way they take.
-    Code { module: "st_greenhill", waits_for: None, cast: Some((10, 13)), passing: &[], by_hour: false, unused: &[], screen: None, hides: None, needs: &[] },
+    Code { module: "st_greenhill", waits_for: None, cast: Some((10, 13)), passing: &[], by_hour: false, unused: &[], screen: None, hides: None, trainer: TRAINER, needs: &[] },
 ];
 
 fn code(module: &str) -> Option<&'static Code> {
@@ -153,6 +155,7 @@ fn place(module: &str, param: &[u8]) -> Place {
         unused: own.map_or(&[], |c| c.unused),
         screen: own.and_then(|c| c.screen),
         hides: own.and_then(|c| c.hides),
+        trainer: own.map_or(TRAINER, |c| c.trainer),
     }
 }
 

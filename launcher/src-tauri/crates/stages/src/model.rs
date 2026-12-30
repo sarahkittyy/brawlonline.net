@@ -478,6 +478,11 @@ impl Models {
         self.models.keys().any(|name| name.to_lowercase().contains("position"))
     }
 
+    /// One of its models is the Pokémon Trainer's.
+    pub fn is_trainer(&self) -> bool {
+        self.models.keys().any(|name| name.starts_with("PokeTrainer"))
+    }
+
     pub fn has(&self, model: &str) -> bool {
         self.models.contains_key(model)
     }

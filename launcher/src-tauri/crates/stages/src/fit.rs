@@ -41,11 +41,13 @@ pub struct Place {
     pub screen: Option<i16>,
     /// The model files, first to last, that it hides: a skin's goes there only when no other is free ([`Match::unseen`]).
     pub hides: Option<(i16, i16)>,
+    /// The model file of the Pokémon Trainer, which it draws all of: [`TRAINER`], or Pokémon Stadium 2's own [`STADIUMS_TRAINER`].
+    pub trainer: i16,
 }
 
 impl From<usize> for Place {
     fn from(room: usize) -> Place {
-        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None, passing: &[], by_hour: false, by_number: false, unused: &[], screen: None, hides: None }
+        Place { room, shown: usize::MAX, waits_for: None, blind: true, cast: None, passing: &[], by_hour: false, by_number: false, unused: &[], screen: None, hides: None, trainer: TRAINER }
     }
 }
 
@@ -53,7 +55,9 @@ impl From<usize> for Place {
 const POSITIONS: i16 = 100;
 /// But for this one: where the Pokémon Trainer stands, and all of it is drawn. Many stages have more of their looks there.
 /// (A few have more positions.)
-const TRAINER: i16 = 101;
+pub const TRAINER: i16 = 101;
+/// Where he stands on Pokémon Stadium 2, whose changes have their positions in 101 to 104.
+pub const STADIUMS_TRAINER: i16 = 110;
 /// How far a skin's collisions may be from the stock ones (a tenth of a fighter's height).
 pub const NEAR: f32 = 2.0;
 
@@ -118,9 +122,11 @@ pub struct Read {
 }
 
 /// `real`: the entry `e` stands for, or itself.
-fn is_seen(e: &Entry, real: &Entry) -> bool {
-    let places = || real.unpacked().and_then(|b| Models::read(&b)).is_none_or(|m| m.are_positions());
-    e.kind == MODEL && (e.index < POSITIONS || (e.index == TRAINER && !places()))
+pub(crate) fn is_seen(e: &Entry, real: &Entry) -> bool {
+    let models = || real.unpacked().and_then(|b| Models::read(&b));
+    // (Other stages have positions at 110, or what is left of something.)
+    let is_his = || models().is_some_and(|m| m.is_trainer());
+    e.kind == MODEL && (e.index < POSITIONS || (e.index == TRAINER && models().is_some_and(|m| !m.are_positions())) || (e.index == STADIUMS_TRAINER && is_his()))
 }
 
 impl Outline {
@@ -356,11 +362,13 @@ pub fn compare(skin: &Outline, stock: &Outline, place: Place) -> Match {
     let is_cast = |i: i16| place.cast.is_some_and(|(first, last)| (first..=last).contains(&i));
     let passes = |i: i16| place.passing.contains(&i);
     let other = |s: &&Seen| stock.at(s.index).is_none_or(|t| (is_cast(s.index) && t.models.cast != s.models.cast) || !s.models.times_as(&t.models));
-    let out: Vec<i16> = skin.seen.iter().filter(|s| (is_cast(s.index) || passes(s.index)) && s.models.draws).filter(other).map(|s| s.index).collect();
+    let mut out: Vec<i16> = skin.seen.iter().filter(|s| (is_cast(s.index) || passes(s.index)) && s.models.draws).filter(other).map(|s| s.index).collect();
+    // (The trainer of a Pokémon Stadium 2 skin, on another stage.)
+    out.extend(skin.at(STADIUMS_TRAINER).filter(|_| place.trainer != STADIUMS_TRAINER).map(|s| s.index));
     let hides = |i: i16| place.hides.is_some_and(|(first, last)| (first..=last).contains(&i));
     let mut free: Vec<i16> = stock.seen.iter().filter(|s| !is_cast(s.index) && !passes(s.index) && place.screen != Some(s.index) && s.models.draws && !stock.moves(s.index) && skin.at(s.index).is_none_or(|own| !own.models.draws)).map(|s| s.index).collect();
     // (The trainer's place last, as most stages have nothing to see there.)
-    let trainer = |s: &Seen| s.index == TRAINER && !s.models.draws && skin.at(TRAINER).is_none_or(|own| !own.models.draws);
+    let trainer = |s: &Seen| s.index == place.trainer && !s.models.draws && skin.at(place.trainer).is_none_or(|own| !own.models.draws);
     free.extend(stock.seen.iter().filter(|s| trainer(s)).map(|s| s.index));
     free.sort_unstable_by_key(|&i| (!hides(i), std::cmp::Reverse(i)));
     let hidden: Vec<i16> = skin.seen.iter().filter(|s| s.models.draws && !out.contains(&s.index) && (stock.at(s.index).is_none() || aside.contains(&s.index)) && !moved.iter().any(|(from, _)| *from == s.index)).map(|s| s.index).collect();
@@ -1117,6 +1125,35 @@ mod tests {
         // A skin without any leaves the stock one there, not seen.
         assert_eq!(data(&made(simple(60.0, 20.0, 2, "Mine"), with("Stock", trainer())), MODEL, TRAINER), trainer().data);
         assert!(!drawn(&data(&made(simple(60.0, 20.0, 2, "Mine"), with("Stock", looks("StgStock"))), MODEL, TRAINER)));
+    }
+
+    #[test]
+    fn on_stadium_2_the_trainers_place_is_another() {
+        // (A skin's sky was put where that stage shows nothing: bug report #1168.)
+        let his = |looks: bool| entry(MODEL, STADIUMS_TRAINER, model("PokeTrainer00", "PokeTrainer00", (0.0, 0.0), looks));
+        let sign = || entry(MODEL, 20, model("StgSign", "TopN", (0.0, 0.0), true));
+        let places = |i: i16| entry(MODEL, i, model("stagePosition_Denki", "Player1", (0.0, 0.0), false));
+        let sky = || entry(MODEL, TRAINER, model("StgSky", "TopN", (0.0, 0.0), true));
+        let with = |looks: &str, more: Vec<Entry>| read([simple(60.0, 20.0, 2, looks), more].concat());
+        let stock = with("Stock", vec![places(TRAINER), his(false), sign()]);
+        let stadium = Place { hides: Some((20, 24)), trainer: STADIUMS_TRAINER, ..MAX_STAGE.into() };
+        let on = |skin: &Read, stock: &Read, place: Place| {
+            let m = compare(&skin.outline, &stock.outline, place);
+            assert_eq!(m.findings, []);
+            (StageFile::read(&fitted(skin, stock, &m).0).unwrap().stage, m.unseen)
+        };
+        let (out, unseen) = on(&with("Mine", vec![sky()]), &stock, stadium);
+        assert_eq!((data(&out, MODEL, STADIUMS_TRAINER), unseen), (sky().data, false));
+        assert_eq!(data(&out, MODEL, TRAINER), places(TRAINER).data);
+        // A trainer of the skin's own is seen there, and what else it has goes elsewhere.
+        let (out, unseen) = on(&with("Mine", vec![sky(), his(true)]), &stock, stadium);
+        assert_eq!((data(&out, MODEL, STADIUMS_TRAINER), data(&out, MODEL, 20), unseen), (his(true).data, sky().data, true));
+        // On other stages he stays out, and what they have at that number is theirs.
+        for theirs in [places(STADIUMS_TRAINER), his(false)] {
+            let other = with("Stock", vec![entry(MODEL, TRAINER, model("PokeTrainer00", "PokeTrainer00", (0.0, 0.0), false)), theirs.clone()]);
+            let (out, _) = on(&with("Mine", vec![sky(), his(true)]), &other, MAX_STAGE.into());
+            assert_eq!((data(&out, MODEL, TRAINER), data(&out, MODEL, STADIUMS_TRAINER)), (sky().data, theirs.data));
+        }
     }
 
     #[test]

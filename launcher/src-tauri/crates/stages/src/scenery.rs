@@ -1,6 +1,7 @@
 //! Which of a stage's models are only behind the fight: what Potato Mode leaves out (docs/design/stages.md §2.1).
 
 use crate::collision::{self, Line};
+use crate::fit::{is_seen, TRAINER};
 use crate::model::Models;
 use crate::pac::{StageFile, MODEL};
 use ppo_brawl_assets::formats::brres::read_resource_group;
@@ -351,7 +352,7 @@ pub fn marked(bytes: Vec<u8>) -> Vec<u8> {
     let Some(mut file) = StageFile::read(&bytes) else { return bytes };
     let entries = &file.stage.entries;
     // (Positions have nothing to see, and get no marks.)
-    let seen: Vec<usize> = (0..entries.len()).filter(|i| entries[*i].kind == MODEL && (entries[*i].index < 100 || entries[*i].index == 101) && !entries[*i].data.is_empty()).collect();
+    let seen: Vec<usize> = (0..entries.len()).filter(|i| entries[*i].kind == MODEL && (entries[*i].index == TRAINER || is_seen(&entries[*i], &entries[*i])) && !entries[*i].data.is_empty()).collect();
     let mut files: Vec<Vec<u8>> = seen.iter().map(|i| entries[*i].unpacked().map_or_else(Vec::new, |b| b.to_vec())).collect();
     let models: Vec<Models> = files.iter().filter_map(|b| Models::read(b)).collect();
     let lines = collision::read(&file.stage).at_rest(|b, p| models.iter().find_map(|m| m.place(&b.model, &b.bone, p)));

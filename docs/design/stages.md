@@ -30,6 +30,8 @@ A stage file is an ARC with two entries that count: the stage's own ARC (packed)
 Model 101 is where the Pokémon Trainer stands (`PokeTrainer00`), and everything in it is drawn. Many of Project+'s own
 stages have more of their looks there, and some skins have all of theirs there. On a few stages it holds more positions
 (its model is a `stagePosition...`), and stays the game's.
+Pokémon Stadium 2 has those of its changes in 101 to 104, and its trainer is model 110 (`Place::trainer`). On other stages
+110 is positions, or something the code never shows, so a skin's trainer there stays out.
 
 ### 1.1 Another build's stages, and proven code (`layouts.rs`, `proven.txt`)
 
@@ -160,8 +162,12 @@ the code finds the ground by them.
 
 Nor does it ever show the signs of those changes (models 20 to 24). A skin's own models went there as if they were free, and Poké
 Amie Stadium had no sky (bug report #1161). Now they are the last that are taken (`Place::hides`), and a
-layout where all of the skin is seen comes before one where some isn't: Poké Floats' R for that one. Donut Plains has no other
-stage, and lacks a part of its background there.
+layout where all of the skin is seen comes before one where some isn't. Donut Plains has no other stage, and lacks a part of
+its background there.
+
+The skins with their sky in model 101 (Floats Stadium, Poké Amie, Club DTP, Black Mesa, Dr. Wily) still had none on Stadium 2
+itself (bug report #1168): 101 is positions there, and only the signs were left. Its trainer's place, 110, is drawn like
+101 is elsewhere, and is where the sky goes now.
 
 **Ground on nothing.** Some stock ground hangs on a bone that no model of its stage has, and lies where it is written. A
 skin with such a bone would take it along, a third of a unit down on Metal Cavern, so it isn't for that layout. Ground
