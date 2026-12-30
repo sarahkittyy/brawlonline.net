@@ -136,6 +136,9 @@ def to_menu(wii: Any) -> None:
         if scene == "scTitle":
             wii.steps("wait 60", "tap A 6", "until muMenuMain 1200", "wait 90")
             return
+        if scene == "scMelee":                  # a queue's waiting room: the search ends
+            wii.steps("hold START 150", "wait 120")
+            continue
         wii.steps(*(("tap B 6", "wait 90") if scene == "muMenuMain" else ("hold B 70", "wait 60")))
     raise SystemExit(f"The Wii is in {wii.scene()}, not on a menu")
 
@@ -171,6 +174,30 @@ def trial_text(wii: Any, at: int) -> str:
             f"({c['pages'] / n:.0f} pages), a frame again {ms(c['again'], c['agains'])}, a save {ms(c['keep'], c['keeps'])}")
 
 
+def ranked(wii: Any, pc: Any, who: dict[str, str], me: dict[str, Any], server: Any) -> str:
+    """A whole set with the steps of harness/tests/test_wii_ranked.py, 2-1 for the Wii, as Ranked's rules have it."""
+    import test_wii_ranked as R
+    from ppharness.backend import OnlineBackend
+    p = R.Pair.__new__(R.Pair)
+    p.wii, p.pc, p.match_id = wii, pc, ""
+    p.uw = SimpleNamespace(uid=who["uid"], display_name=who["name"], connect_code=who["code"])
+    p.up = SimpleNamespace(uid=me["uid"], display_name=me["displayName"], connect_code=me["connectCode"])
+    p.backend = SimpleNamespace(_http=lambda *x, **k: OnlineBackend._http(server, *x, **k))
+    p.search()
+    said = [f"found: {p.match_id}"]
+    for game, wii_wins in ((1, True), (2, False), (3, True)):
+        p.to_match(game)
+        rep = p.play(game, wii_wins)
+        said.append(f"game {game}, won by the {'Wii' if wii_wins else 'PC'}: {rep}")
+    for name, user in (("Wii", p.uw), ("PC", p.up)):
+        r = p.result(user)
+        said.append(f"{name}: {r['status']}, winner {'the Wii' if r['winner'] == p.uw.uid else 'the PC'}, rating {r['rating']}")
+    p.until(lambda: R.T.online_set.scene(wii.c) == R.T.online_set.CSS, 60, "the Wii's character select")
+    time.sleep(6)
+    wii.shot("90-after-the-set")
+    return "\n".join(said)
+
+
 def run(a: Any) -> None:
     cfg = bench.staging.load_config()
     address = bench.console_address(a.wii)
@@ -188,7 +215,7 @@ def run(a: Any) -> None:
     me = bench.user_json(cfg, a.account)
     if me["uid"] == who["uid"]:
         raise SystemExit(f"--account: the Wii itself is signed in as {a.account}")
-    router = Router(cfg["lan_ip"], cfg["mm_port"], address, profile_of(a.ping))
+    router = Router(cfg["lan_ip"], bench.state().get("mm", cfg["mm_port"]), address, profile_of(a.ping))
     bench.say(f"Wii {who['name']} ({who['code']}) against {me['displayName']} ({me['connectCode']}), connection: {a.ping}")
     made: list[Any] = []
 
@@ -206,7 +233,7 @@ def run(a: Any) -> None:
         def ready() -> None:
             pc.to_main_menu()
             pc.to_online_page()
-            pc.to_css("direct")
+            pc.to_css("ranked" if a.ranked else "direct")
         if a.stay:
             ready()
             bench.say(f"The PC waits in Direct. On the Wii: Direct, and the code {me['connectCode']}")
@@ -217,16 +244,21 @@ def run(a: Any) -> None:
                         to_menu(wii)
                         wii.steps("wait 90")
                         wii.to_online_page()
-                        wii.to_css("direct")
-                        wii.open_keypad()
+                        wii.to_css("ranked" if a.ranked else "direct")
+                        if not a.ranked:
+                            wii.open_keypad()
                         break
                     except (AssertionError, SystemExit):
                         if not left:
                             raise
                         bench.say("The Wii went another way in the menus. Again.")
-                wii.type_code(me["connectCode"])
+                if not a.ranked:
+                    wii.type_code(me["connectCode"])
             T._both(there, ready)
             time.sleep(2.2)                  # the server takes one ticket per account per 2 s
+        if a.ranked:
+            bench.say(ranked(wii, pc, who, me, server))
+            return
         pc.open_keypad()
         pc.type_code(who["code"])
         def running() -> bool:

@@ -1162,6 +1162,47 @@ namespace OnlineMenu {
         if (s.mode >= 0) cssSlotColours();   // the match's colours out of the lines
     }
 
+    static void endCss(int code)
+    {
+        u32 mgr = *(u32*)0x805A0060;
+        if (!isPtr(mgr)) return;
+        *(int*)(mgr + 0x284) = code;
+        *(int*)(mgr + 0x288) = 2;
+    }
+
+#ifdef WII_NATIVE
+    // A console reads the CSS's files for about 0.6 s, and the CSS that a set's last strike comes back
+    // to is left on its first frames. A scene that ends gives its file requests back
+    // (gfFileIOHandle's release, 0x80021FAC), and one the file thread is reading for goes to the pool
+    // at once: the next request is made in it, and the read that ends then writes its size, address and
+    // "ready" there (board card 2758: the match's ft_fox.rel was sc_selcharacter.pac, and Ranked's game
+    // 1 hung while it loaded). So the CSS is left once it is up and nothing is being read.
+    static const int LEAVE_MAX_FRAMES = 600;
+    static int s_leaveCode;           // the exit code that waits, 0 = none
+    static int s_leaveFrames;
+    static bool cssReads()
+    {
+        if (!cssTask()) return true;  // made once sc_selcharacter.pac and sc_selcharacter2.pac are read
+        // gfFileIOManager+8: the queue of the requests still to be read, the one being read included;
+        // its list at +0x18, the number at the list's +2.
+        const u32 files = *(u32*)0x8059FFF4;
+        const u32 queue = isPtr(files) ? *(u32*)(files + 8) : 0;
+        const u32 list = isPtr(queue) ? *(u32*)(queue + 0x18) : 0;
+        return isPtr(list) && *(volatile u16*)(list + 2);
+    }
+
+    // True while the CSS waits to be left: nothing else happens on it.
+    static bool tickLeave()
+    {
+        if (!s_leaveCode) return false;
+        if (cssReads() && ++s_leaveFrames < LEAVE_MAX_FRAMES) return true;
+        const int code = s_leaveCode;
+        s_leaveCode = s_leaveFrames = 0;
+        endCss(code);
+        return true;
+    }
+#endif
+
     // Leave the CSS scene with an exit code (the scene manager's own mechanism, as every scene
     // does): 1 = go on, which sqNetAnyOkiraku turns into the stage select (state 3), where
     // online_match.cpp takes over.
@@ -1172,10 +1213,14 @@ namespace OnlineMenu {
         // out watches the room's game, whose match setup writes the tables too).
         const PPOM::Session& se = PPOM::g_block.session;
         if (roomCss() && allStarOn(se)) saveAllStarTables(true);
-        u32 mgr = *(u32*)0x805A0060;
-        if (!isPtr(mgr)) return;
-        *(int*)(mgr + 0x284) = code;
-        *(int*)(mgr + 0x288) = 2;
+#ifdef WII_NATIVE
+        if (cssReads()) {
+            s_leaveCode = code;   // tickLeave
+            return;
+        }
+        s_leaveCode = 0;
+#endif
+        endCss(code);
     }
 
     static int sessionGame()
@@ -3447,6 +3492,15 @@ namespace OnlineMenu {
     {
         return s.mode == PPOM::MODE_RANKED || (roomCss() && s.roomStepSss) ? &s.step : NULL;
     }
+
+#ifdef WII_NATIVE
+    bool rankedMatchReady()
+    {
+        const PPOM::Session& se = PPOM::g_block.session;
+        return s.mode == PPOM::MODE_RANKED && s.phase == PH_CONNECTED && !s.quitHold && !g_onlineMatchGame &&
+               se.state == PPOM::SS_MATCH_READY && se.game && s.lockedGame == se.game;
+    }
+#endif
 
     bool stepsDecideStage() { return s.mode == PPOM::MODE_RANKED || (roomCss() && s.roomStepSss); }
 
@@ -5990,8 +6044,14 @@ namespace OnlineMenu {
             s_handStill = s_handBusy = s_handApart = s_handTold = 0;
 #endif
             PPOM::g_block.debug.scratch[1] = 0;
+#ifdef WII_NATIVE
+            s_leaveCode = s_leaveFrames = 0;
+#endif
             return;
         }
+#ifdef WII_NATIVE
+        if (tickLeave()) return;
+#endif
         holdBGuard();
         tickRoomLeave();
 

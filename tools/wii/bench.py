@@ -50,6 +50,7 @@ DIR = MAIN / "run" / "staging" / "wii"
 FEED, REPORTS, STATE, SEEN, PLAY = DIR / "feed", DIR / "reports", DIR / "state.json", DIR / "seen.json", DIR / "play"
 KEY, CERT, CERT_KEY, INCLUDE = DIR / "key.pem", DIR / "cert.pem", DIR / "cert-key.pem", DIR / "include"
 TLS_PORT, WIILOAD = 18443, 4299
+MM_PORT, MM_STATUS = 43214, 43282               # the bench's own matchmaker (matchmaker())
 HOST = "brawlonline.net"                        # direct.h `host`: the name its certificate has to have
 FIRST = 1000                                    # the bench's numbers start above: nobody takes 1007 for a release
 TASK = "BrawlOnlineWiiBench"
@@ -209,8 +210,31 @@ class Server(http.server.ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
+def matchmaker(cfg: dict[str, Any]) -> None:
+    """This branch's mm beside staging's, with staging's accounts: a Wii plays Ranked only through an mm that knows its
+    account calls (docs/wii.md, "Ranked"), and staging's may be of a checkout without them."""
+    built = ROOT / "server" / "target" / "debug" / "mm.exe"
+    here, note = DIR / "mm" / "mm.exe", DIR / "mm" / "pid"
+    here.parent.mkdir(parents=True, exist_ok=True)
+    if note.exists():                           # the last one's, if it is still that
+        subprocess.run(["powershell", "-NoProfile", "-Command", f"Get-Process -Id {int(note.read_text())} -ErrorAction SilentlyContinue | "
+                        f"Where-Object Path -eq '{here}' | Stop-Process -Force -PassThru | Wait-Process"], capture_output=True)
+        note.unlink()
+    if not built.exists():
+        say("No mm of this checkout (cargo build -p mm in server/): no matches")
+        return
+    shutil.copy2(built, here)                   # the next build replaces the other
+    env = {**staging.server_env(cfg), "MM_LISTEN": f"0.0.0.0:{MM_PORT}", "MM_STATUS_LISTEN": f"127.0.0.1:{MM_STATUS}",
+           "MM_ACCOUNTS_URL": f"http://127.0.0.1:{cfg['accounts_port']}"}
+    with open(DIR / "mm" / "mm.log", "ab") as log:
+        p = subprocess.Popen([str(here)], cwd=here.parent, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
+    note.write_text(str(p.pid))
+    say(f"mm on {MM_PORT}, pid {p.pid}")
+
+
 def serve() -> None:
     cfg = setup()
+    matchmaker(cfg)
     Site.accounts = cfg["accounts_port"]
     server = Server(("0.0.0.0", TLS_PORT), Site)
     server.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -280,13 +304,13 @@ def sources(*paths: Path) -> str:
 def publish(force: bool = False) -> None:
     cfg = setup()
     was = state()
-    now = dict(was)
+    now = dict(was, mm=MM_PORT)                # the port that is in the plugin
     app_from = sources(ROOT / "wii", ROOT / "game-code/PPOnline/include", INCLUDE)
     newer = force or app_from != was.get("app_from") or not (FEED / f"wii-app-{was['app']}.bwc").exists()
     built = DIR / "build"
     say("building " + ("the plugin and the app..." if newer else "the plugin..."))
     with ThreadPoolExecutor(2) as both:
-        game_built = both.submit(wsl, "game", wsl_path(ROOT), wsl_path(built), VERSION, address(cfg), str(cfg["mm_port"]), site_of(cfg))
+        game_built = both.submit(wsl, "game", wsl_path(ROOT), wsl_path(built), VERSION, address(cfg), str(MM_PORT), site_of(cfg))
         if newer:
             now["app"], now["app_from"] = was["app"] + 1, app_from
             both.submit(wsl, "app", wsl_path(ROOT), wsl_path(built), str(now["app"]), wsl_path(INCLUDE)).result()
@@ -451,6 +475,8 @@ def main() -> None:
     s["match"].add_argument("--profile", action="store_true", help="and where the console's time goes meanwhile")
     s["match"].add_argument("--trial", help="DEPTH[,EVERY]: go back that many frames every so many, though nothing was wrong, "
                             "and say what it cost (rb_match.inc, Trial)")
+    s["match"].add_argument("--ranked", action="store_true", help="a whole Ranked set, found by the queue: characters, strikes and bans, "
+                            "three games, the rating")
     s["match"].add_argument("--stay", action="store_true", help="the Wii is played by hand: this only plays the opponent")
     for n in ("shot", "profile", "match", "home", "send"):
         s[n].add_argument("--wii", help="its address (default: the last that asked for updates)")

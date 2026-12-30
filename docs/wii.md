@@ -266,6 +266,11 @@ hardware) and `net_ranked.cpp` (what that does to a match), in the rooms block.
   lost counts as its own, so the set can go against it.
 - A desync: the PC can play a game again from its inputs, a console can't. The first one cancels the set for both.
 - The character select shows the rating as a number, without the rank's picture.
+- After the last strike the sequence goes back to the character select, which is left again for the match. A console reads
+  that screen's files for about 0.6 s, and a scene left while one of its files is being read hands the next request the wrong
+  file: game 1 hung while it loaded. `online_menu.cpp` (`cssReads`, `tickLeave`) leaves the screen once it is up and nothing
+  is being read, in every mode; and where Ranked's match is set up by then, the stage select goes straight into it
+  (`online_match.cpp`, `afterSelStage`), as Direct's does.
 
 ## Unplugging something from USB
 
@@ -407,11 +412,11 @@ and everything after that comes over the network. `tools/wii/bench.py` does all 
 
 | | |
 |---|---|
-| `bench.py up` | the server the app talks to (port 18443), as a scheduled task; after a restart of the PC, again |
+| `bench.py up` | the server the app talks to (port 18443) and this branch's matchmaker (`server/target/debug/mm.exe`, UDP 43214) beside staging's, as a scheduled task; after a restart of the PC or a new build of mm, `down` and `up` again |
 | `bench.py publish` | builds the app and the plugin in WSL (about half a minute) and puts what changed in the feed. The app on its home screen looks every 8 seconds and installs it without a button |
 | `bench.py play` | the app starts the game |
 | `bench.py home` | from the game to the Homebrew Channel; `bench.py send` starts the app from there |
-| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran. `--trial 4,30`: goes back 4 frames every 30 though nothing was wrong, and says what that costs |
+| `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran. `--trial 4,30`: goes back 4 frames every 30 though nothing was wrong, and says what that costs. `--ranked`: a whole Ranked set, found by the queue, with characters, strikes and bans, three games and the rating |
 | `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match, with who calls what in new frames and in those played again) |
 | `bench.py shot out.png` | what the TV shows |
 | `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt`, the app's folder on the card, and why an update was not installed |

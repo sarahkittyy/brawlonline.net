@@ -1033,13 +1033,14 @@ namespace OnlineMatch {
         }
         s_sssAsl = 0;
 #ifdef WII_NATIVE
-        // Both players locked before the simultaneous stage vote. Once
-        // the host decision has arrived, use the ordinary validated setup
-        // directly rather than loading the CSS just to leave it again.
+        // Both players locked before the simultaneous stage vote (Ranked:
+        // before the last strike, ban or pick). Once the host decision
+        // has arrived, use the ordinary validated setup directly rather than
+        // loading the CSS just to leave it again.
         const auto& ready = PPOM::g_block.session;
-        if (ready.mode == PPOM::MODE_DIRECT && ready.play.anyonePicks &&
-            ready.state == PPOM::SS_MATCH_READY && ready.game &&
-            PPOM::g_block.local.state == PPOM::LS_CONNECTED) {
+        const bool direct = ready.mode == PPOM::MODE_DIRECT && ready.play.anyonePicks &&
+                            ready.state == PPOM::SS_MATCH_READY && ready.game;
+        if ((direct || OnlineMenu::rankedMatchReady()) && PPOM::g_block.local.state == PPOM::LS_CONNECTED) {
             g_onlineMatchGame = ready.game;
             clearPickedStage();
             if (setupMatch(seq)) return 1;

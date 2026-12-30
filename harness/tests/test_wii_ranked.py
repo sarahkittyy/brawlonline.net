@@ -89,6 +89,7 @@ class Pair:
     def to_match(self, game: int) -> None:
         """Characters, strikes or bans, and the pick, each by whoever's turn it is, until the match runs on both."""
         shown: set[tuple[Any, ...]] = set()
+        missed: list[str] = []
         t0 = time.monotonic()
         before = self.wii.match()["frames"]
 
@@ -114,8 +115,16 @@ class Pair:
             elif v["type"] in (STRIKE, PICK):
                 actor = self.pc if pc_turn else self.wii
                 if T.online_set.scene(actor.c) == SSS and B.read_sss(actor.c.read_mem) and v["selectable"]:
-                    B.sss_pick_stage(actor.c, v["selectable"][0], 0, button="X" if v["type"] == STRIKE else "A")
-                    time.sleep(0.6)
+                    try:
+                        B.sss_pick_stage(actor.c, v["selectable"][0], 0, button="X" if v["type"] == STRIKE else "A")
+                    except B.RecipeError as e:  # the turn's time ran out on the way: again with what is left
+                        missed.append(str(e))
+                        assert len(missed) < 4, missed
+                    # The press counts once it has been to the other player and back: aimed again at a stage that is
+                    # struck by then, the cursor looks for it until the turn's time is up.
+                    end = time.monotonic() + 3
+                    while time.monotonic() < end and _ranked(self.pc)["setup"]["view"]["selectable"] == v["selectable"]:
+                        time.sleep(0.05)
             return False
         self.until(step, 240, f"game {game}'s match")
         print(f"game {game} runs after {time.monotonic() - t0:.0f} s")
