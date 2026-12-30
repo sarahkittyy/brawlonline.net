@@ -306,7 +306,11 @@ game's starts as it is. The choices are in `library.json`, the pictures in `stag
   installed before this kept their `.pac` alone, so theirs are there after a new install.
 - **Drawn**: `costume_render::draw_stage`, from the stage's file with its own lights and fog (SCN0), seen from where the
   fight is. Where the backdrop ends inside the picture, it is drawn from further away through a narrower field, which
-  leaves the ground as large. Drawn once, then kept (`DRAWN` goes up when it changes). A few stages can't be drawn
+  leaves the ground as large. Models are posed as at the first frame of their own animations: at rest, what flies by now
+  and then stands in the middle of the stage (`motion.rs`). What hides the fighters' place is left out, whole objects at
+  a time: walls and props before them, figures among them; of a house they stand on, the front is cut away
+  (`clear.rs`). When that leaves little to see, all of it stays. A stage that is itself dark before a bright sky is
+  lifted. Drawn once, then kept (`DRAWN` goes up when it changes). A few stages can't be drawn
   (Castle Siege's), and have no such choice.
 - **On the card**: Play paints the textures `MenSelmapIcon.NN` and `MenSelmapPrevbase.NN` in the build's
   `sc_selmap.pac`, in the overlay with the stages (`card_list.rs` `paint_stage_select`), on top of the skins' stock icons.

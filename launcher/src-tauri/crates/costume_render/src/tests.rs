@@ -1,7 +1,11 @@
 //! On a costume made here, and on damaged ones: no file may end in a panic, or take forever.
 
 use crate::bytes::{is_packed, unpack};
-use crate::{render, BP, CSP, STC};
+use crate::clear::{cleared, Place, Shape};
+use crate::scene::{Light, Scene};
+use crate::stage::{Camera, Corner};
+use crate::vec3::{vec3, Vec3};
+use crate::{render, Floor, Ground, BP, CSP, STC};
 use std::time::{Duration, Instant};
 
 /// A file being written, its offsets put in as it grows.
@@ -168,6 +172,98 @@ fn a_primitive_of_many_points_is_drawn_whole() {
 fn a_head_is_where_the_game_puts_it() {
     let [usual, moved] = [0.0, 5.0].map(|up| render(&ball_with_head(12, up), "Mario").unwrap());
     assert!(usual.csp == moved.csp && usual.stc == moved.stc);
+}
+
+/// A stage's scene: a light set of the lamps `on` and `off`, and two fogs.
+fn scene() -> Vec<u8> {
+    let mut f = File(b"bres".to_vec());
+    f.0.resize(16, 0);
+    f.0[13] = 16;
+    f.space(8);
+    let (top, folders) = f.group(&["AnmScn(NW4R)"]);
+    let (scenes, entries) = f.group(&["stage"]);
+    f.point(top, folders[0], scenes);
+    let s = f.space(0x40);
+    f.point(scenes, entries[0], s);
+    f.0[s..s + 4].copy_from_slice(b"SCN0");
+    let (kinds, kind) = f.group(&["LightSet(NW4R)", "Lights(NW4R)", "Fogs(NW4R)"]);
+    f.put(s + 0x10, (kinds - s) as i64);
+    let (sets, set) = f.group(&["set"]);
+    f.point(kinds, kind[0], sets);
+    let (lights, light) = f.group(&["on", "off"]);
+    f.point(kinds, kind[1], lights);
+    let (fogs, fog) = f.group(&["none", "some"]);
+    f.point(kinds, kind[2], fogs);
+
+    let at = f.space(0x50);
+    f.point(sets, set[0], at);
+    // (The way to each name is from the start of the list.)
+    for (i, name) in ["on", "off"].iter().enumerate() {
+        let text = f.0.len();
+        f.0.extend(name.bytes());
+        f.0.push(0);
+        f.put(at + 0x1C + 4 * i, (text - at - 0x1C) as i64);
+    }
+    for (entry, usage) in light.iter().zip([0x35, 0x31]) {
+        let at = f.space(0x5C);
+        f.point(lights, *entry, at);
+        f.put(at + 0x1C, 0xFFF8 << 16 | usage);
+        f.0[at + 0x28..at + 0x2C].copy_from_slice(&10f32.to_be_bytes());
+        f.0[at + 0x30..at + 0x33].fill(255);
+    }
+    for (entry, end) in fog.iter().zip([0f32, 500.0]) {
+        let at = f.space(0x28);
+        f.point(fogs, *entry, at);
+        f.0[at + 0x14] = 0xE0;
+        f.put(at + 0x18, 2);
+        f.0[at + 0x20..at + 0x24].copy_from_slice(&end.to_be_bytes());
+    }
+    f.0
+}
+
+#[test]
+fn a_stage_is_lit_by_the_lamps_that_are_on() {
+    let scene = Scene::read(&[&scene()]);
+    let [set] = &scene.sets[..] else { panic!("{scene:?}") };
+    assert_eq!(set.all.iter().map(|l| (l.from, l.is_far, l.colour)).collect::<Vec<_>>(), [(vec3(0.0, 1.0, 0.0), true, [1.0; 3])]);
+    assert_eq!(scene.fogs.iter().map(|f| f.is_there).collect::<Vec<_>>(), [false, true], "one that ends where it starts is none");
+}
+
+#[test]
+fn a_lamp_fades_and_a_cone_ends() {
+    let up = vec3(0.0, 1.0, 0.0);
+    let lamp = Light { from: vec3(0.0, 10.0, 0.0), is_far: false, colour: [1.0; 3], fades: [1.0, 0.1, 0.0], cone: Some((vec3(0.0, -1.0, 0.0), [-9.0, 10.0, 0.0])) };
+    assert!((lamp.on(Vec3::default(), up) - 0.5).abs() < 1e-5);
+    assert_eq!(lamp.on(vec3(20.0, 0.0, 0.0), up), 0.0, "beside the cone");
+    assert_eq!(lamp.on(Vec3::default(), vec3(0.0, -1.0, 0.0)), 0.0, "faces away");
+}
+
+/// The corners and triangles of a box from `a` to `b`, or of the sheet it is when it has no depth.
+fn boxed(camera: &Camera, a: [f32; 3], b: [f32; 3]) -> (Vec<Corner>, Vec<[u32; 3]>) {
+    let pick = |i: usize| vec3([a[0], b[0]][i & 1], [a[1], b[1]][i >> 1 & 1], [a[2], b[2]][i >> 2]);
+    let corners = (0..8).map(|i| Corner::at(pick(i), camera)).collect();
+    let sides = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]];
+    (corners, sides.iter().flat_map(|s| [[s[0], s[1], s[2]], [s[0], s[2], s[3]]]).collect())
+}
+
+#[test]
+fn what_hides_the_fighters_is_left_out() {
+    let ground = Ground { left: -60.0, right: 60.0, bottom: 0.0, top: 0.0 };
+    let place = Place::new(ground, &[Floor { from: (-60.0, 0.0), to: (60.0, 0.0), thin: false, moves: false }]);
+    let camera = Camera::on(ground, 1.2, 0.52);
+    let stays = |a, b| {
+        let (corners, triangles) = boxed(&camera, a, b);
+        let left = cleared(&[Shape { corners, triangles: &triangles, cull: 0 }], &place, &camera);
+        assert!(left[0].triangles.is_empty() || left[0].triangles.len() == triangles.len(), "never a part");
+        !left[0].triangles.is_empty()
+    };
+    assert!(stays([-60.0, -40.0, -20.0], [60.0, 0.0, 20.0]), "the ground");
+    assert!(stays([-300.0, -100.0, -300.0], [300.0, 200.0, -290.0]), "the sky");
+    assert!(stays([-60.0, 0.0, -60.0], [60.0, 40.0, -50.0]), "a wall behind them");
+    assert!(stays([50.0, 0.0, 10.0], [52.0, 4.0, 12.0]), "a flower");
+    assert!(!stays([-80.0, -30.0, 20.0], [40.0, 45.0, 30.0]), "a wall before them");
+    assert!(!stays([-15.0, 5.0, -10.0], [15.0, 40.0, 10.0]), "a figure among them");
+    assert!(!stays([-28.0, -10.0, 0.0], [28.0, 50.0, 0.0]), "one painted on a sheet");
 }
 
 #[test]

@@ -81,7 +81,10 @@ impl<'a> Costume<'a> {
 
     fn read_resource(&mut self, b: Bytes<'a>, at: i64, name: &'a [u8]) {
         if b.has_tag(at, b"MDL0") && self.models.len() < MAX_MODELS {
-            self.models.extend(Model::read(b, at).filter(|m| m.triangle_count > 0));
+            self.models.extend(Model::read(b, at).filter(|m| m.triangle_count > 0).map(|mut m| {
+                m.name = name;
+                m
+            }));
         } else if b.has_tag(at, b"TEX0") {
             self.textures.add(b, at, name);
         } else if b.has_tag(at, b"PLT0") {

@@ -261,8 +261,8 @@ impl Read {
     }
 
     /// The lines of its ground, at rest.
-    pub fn ground(&self) -> impl Iterator<Item = ((f32, f32), (f32, f32))> + '_ {
-        self.outline.lines.iter().filter(|l| l.floor).map(|l| (l.from, l.to))
+    pub fn ground(&self) -> impl Iterator<Item = &Line> {
+        self.outline.lines.iter().filter(|l| l.floor)
     }
 
     /// The bytes of the model file `index`.
