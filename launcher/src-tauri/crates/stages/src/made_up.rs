@@ -148,6 +148,19 @@ pub fn twin(file: &[u8], bone: &str) -> Vec<u8> {
     out
 }
 
+/// `file` (of [`twin`]) with a search tree over its bones that leads to the second.
+pub fn found_second(file: &[u8]) -> Vec<u8> {
+    let at = file.windows(4).position(|w| w == b"MDL0").unwrap();
+    let mut out = file.to_vec();
+    let bones = at + u32::from_be_bytes(file[at + 0x14..at + 0x18].try_into().unwrap()) as usize;
+    out[bones + 8..bones + 10].copy_from_slice(&u16::MAX.to_be_bytes());
+    // (The next to look at: from the head, and from the second itself, either way.)
+    for next in [8 + 4, 8 + 2 * 16 + 4, 8 + 2 * 16 + 6] {
+        out[bones + next..bones + next + 2].copy_from_slice(&2u16.to_be_bytes());
+    }
+    out
+}
+
 /// The same, with an animation of its bone.
 pub fn moving(name: &str, bone: &str, place: (f32, f32), frames: u16) -> Vec<u8> {
     bres(&[("3DModels(NW4R)", group(&[(name, mdl0(bone, place, true))])), ("AnmChr(NW4R)", group(&[(name, chr0(bone, frames, 5.0))]))])

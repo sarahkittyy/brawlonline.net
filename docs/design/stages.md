@@ -174,6 +174,11 @@ skin with such a bone would take it along, a third of a unit down on Metal Caver
 marked as having points of its own (the object's flag 2) still goes along when an animation moves its bone, as Subspace's
 steps do, and counts as a moving platform then.
 
+**Two bones of one name** (bug report #1176). Some tools leave a copy of a bone in a model, with its name. The game finds a bone
+by the search tree of the model's list, which leads to one of the two, not always the first (`found` in `model.rs`). P+FR
+Stadium is Project+'s Stadium 2 with a second `NewSize` before the one that its ground hangs on and its animation holds. By
+the first of the name its ground seemed to move another way, and it was offline only.
+
 **Whispy.** Dream Land, and the three other stages with the tree, draw the random number for its next wind when the
 tree's animation ends. Skins made over an older version have waiting animations that go round and never end, which again
 is a desync. They get the stock ones' marks, and a skin whose tree takes another time, or has one animation of its face
