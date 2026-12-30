@@ -295,7 +295,7 @@ impl Library {
                 sha256,
             };
             if !skin.checks.usable() {
-                LOG.info(format!("{} can't be used: {:?}", skin.file, skin.checks.findings));
+                LOG.warn(format!("{} can't be used: {:?}", skin.file, skin.checks.findings));
                 out.refused.push(skin);
                 continue;
             }

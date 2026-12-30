@@ -11,7 +11,10 @@
 //! The game finds a texture by name through the group's Patricia tree (NW4R ResDic), so the groups
 //! get real trees ([`dict_tree`], as wszst's lib-brres.c `calc_brres_entry` builds them).
 
-use ppo_brawl_assets::formats::gx::{gx_format, palette_format};
+use crate::extra_slots::Image;
+use crate::texture_encode::{encode, scaled};
+use ppo_brawl_assets::formats::brres::parse_tex0;
+use ppo_brawl_assets::formats::gx::{decode_gx, gx_format, gx_image_size, is_paletted, palette_format};
 use ppo_brawl_assets::js::{put_i32be, put_u16be, put_u32be, read_i32be, read_u16be, read_u32be};
 use std::collections::BTreeMap;
 
@@ -572,6 +575,84 @@ pub fn sizes(brres: &[u8]) -> Option<Vec<(String, usize)>> {
         (String::from_utf8_lossy(&name).into_owned(), bytes + 2 * 16 + name.len() + 8)
     };
     Some(apart(brres)?.into_iter().map(size).collect())
+}
+
+/// How often a texture may be halved, and how small a side of it may get.
+const HALVED: usize = 2;
+const SMALLEST: u32 = 32;
+
+/// The sub-file `tex` at half its width and height: its own next level where it has more of them, otherwise made from the
+/// first. None for a palette's (an average of two colours is none of it), and one that is small or no power of two.
+fn halved(tex: &[u8]) -> Option<Vec<u8>> {
+    let (from, size) = half_of(tex)?;
+    let t = parse_tex0(tex, "").ok()?;
+    let mut out = tex[..0x40].to_vec();
+    if t.mip_count > 1 {
+        out.extend_from_slice(tex.get(0x40 + from..0x40 + from + size)?);
+    } else {
+        let mut rgba = decode_gx(t.format, &t.pixels, t.width as usize, t.height as usize, None).ok()?;
+        if matches!(t.format, gx_format::I4 | gx_format::I8) {
+            // (Read as see-through where they are dark.)
+            rgba.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
+        }
+        let img = Image { width: t.width, height: t.height, rgba };
+        out.extend(encode(t.format, &scaled(&img, t.width / 2, t.height / 2))?);
+    }
+    put_u16be(&mut out, (t.width / 2) as u16, 0x1C);
+    put_u16be(&mut out, (t.height / 2) as u16, 0x1E);
+    let levels = (t.mip_count - 1).max(1);
+    put_i32be(&mut out, levels, 0x24);
+    put_u32be(&mut out, ((levels - 1) as f32).to_bits(), 0x2C);
+    let size = out.len() as i32;
+    put_i32be(&mut out, size, 4);
+    Some(out)
+}
+
+/// By a texture's head: how long its first level is, and all that is left of it at half its size ([`halved`]).
+fn half_of(tex: &[u8]) -> Option<(usize, usize)> {
+    let (w, h) = (u32::from(read_u16be(tex, 0x1C).ok()?), u32::from(read_u16be(tex, 0x1E).ok()?));
+    let (format, levels) = (read_u32be(tex, 0x20).ok()?, rd32(tex, 0x24).ok()?);
+    if !tex.starts_with(b"TEX0") || rd32(tex, 0x10).ok()? != 0x40 || is_paletted(format) || rd32(tex, 0x18).ok()? != 0 {
+        return None;
+    }
+    if !w.is_power_of_two() || !h.is_power_of_two() || w.min(h) < 2 * SMALLEST || !(0..=11).contains(&levels) {
+        return None;
+    }
+    let level = |n: i32| gx_image_size(format, (w >> n).max(1) as usize, (h >> n).max(1) as usize).ok();
+    let left = (1..levels.max(2)).map(level).sum::<Option<usize>>()?;
+    let first = level(0)?;
+    let there = tex.len() - 0x40;
+    (there >= first && (levels < 2 || there >= first + left)).then_some((first, left))
+}
+
+/// The textures of `brres` that [`with_halved`] can make smaller, each with its size as it is, halved once, twice.
+pub fn halves(brres: &[u8]) -> Vec<(String, Vec<usize>)> {
+    let sizes = |tex: &[u8]| {
+        let mut head = tex.to_vec();
+        let mut out = vec![tex.len()];
+        while let Some((_, left)) = half_of(&head).filter(|_| out.len() <= HALVED) {
+            out.push(0x40 + left);
+            let (w, h, levels) = (read_u16be(&head, 0x1C).ok()?, read_u16be(&head, 0x1E).ok()?, rd32(&head, 0x24).ok()?);
+            put_u16be(&mut head, w / 2, 0x1C);
+            put_u16be(&mut head, h / 2, 0x1E);
+            put_i32be(&mut head, (levels - 1).max(1), 0x24);
+            head.truncate(0x40 + left);
+        }
+        Some(out).filter(|o| o.len() > 1)
+    };
+    let one = |(name, tex, _): NewSub| Some((String::from_utf8(name).ok()?, sizes(&tex?)?));
+    apart(brres).unwrap_or_default().into_iter().filter_map(one).collect()
+}
+
+/// `brres` with each texture in `times` halved that often.
+pub fn with_halved(brres: &[u8], times: &BTreeMap<String, usize>) -> Option<Vec<u8>> {
+    let mut subs = apart(brres)?;
+    for (name, tex, _) in &mut subs {
+        for _ in 0..times.get(&*String::from_utf8_lossy(name)).copied().unwrap_or(0) {
+            *tex = Some(halved(tex.as_ref()?)?);
+        }
+    }
+    Some(of_subs(&subs))
 }
 
 /// What a BRRES of textures takes besides them, at most.
@@ -1184,6 +1265,44 @@ mod tests {
         // One whose pixels are another's can't be.
         let copy = NewTexture { name: "d".into(), source: TextureSource::CopyOf("a".into()) };
         assert_eq!((sizes(&add_textures(&file, &[copy]).unwrap()), sizes(b"bres")), (None, None));
+    }
+
+    #[test]
+    fn a_files_textures_are_halved() {
+        let decode = |file: &[u8], name: &str| {
+            let t = list_brres_textures(&parse_brres(file).unwrap()).unwrap().into_iter().find(|t| t.tex.name == name).unwrap();
+            let img = ppo_brawl_assets::formats::brres::decode_tex0(&t.tex, None).unwrap();
+            (img.width, img.height, t.tex.mip_count, img.rgba[..4].to_vec())
+        };
+        // Two halves of one colour each, with and without smaller levels.
+        let two: Vec<u8> = (0..128 * 64).flat_map(|i| if i % 128 < 64 { [255, 0, 0, 255] } else { [0, 0, 255, 255] }).collect();
+        let img = |w: u32, h: u32| scaled(&Image { width: 128, height: 64, rgba: two.clone() }, w, h);
+        let plain = |f: u32| build_tex0(f, 128, 64, &encode(f, &img(128, 64)).unwrap());
+        let grey = build_tex0(gx_format::I8, 128, 64, &[60; 128 * 64]);
+        let mut levels = build_tex0(gx_format::CMPR, 128, 64, &[encode(gx_format::CMPR, &img(128, 64)).unwrap(), encode(gx_format::CMPR, &img(64, 32)).unwrap()].concat());
+        put_i32be(&mut levels, 2, 0x24);
+        let indexed = build_tex0(gx_format::C8, 128, 64, &[1; 128 * 64]);
+        let small = build_tex0(gx_format::I8, 32, 64, &[1; 32 * 64]);
+        let texs = [("cmpr", plain(gx_format::CMPR)), ("grey", grey), ("indexed", indexed), ("levels", levels), ("rgba", plain(gx_format::RGBA8)), ("small", small)];
+        let file = ppo_brawl_assets::formats::brres::build_brres(&texs, &[("indexed", build_plt0(2, &[3; 4]))]);
+        let can = halves(&file);
+        assert_eq!(can, [("cmpr", 4096), ("grey", 8192), ("levels", 5120), ("rgba", 32768)].map(|(n, first)| {
+            (n.to_string(), vec![0x40 + first, 0x40 + if n == "levels" { 1024 } else { first / 4 }])
+        }));
+        let times = |of: &[&str]| of.iter().map(|n| (n.to_string(), 1)).collect::<BTreeMap<_, _>>();
+        let out = with_halved(&file, &times(&["cmpr", "grey", "levels", "rgba"])).unwrap();
+        for name in ["cmpr", "levels", "rgba"] {
+            assert_eq!(decode(&out, name), (64, 32, 1, vec![255, 0, 0, 255]), "{name}");
+        }
+        assert_eq!(decode(&out, "grey"), (64, 32, 1, vec![60; 4]));
+        assert_eq!(decode(&out, "small"), decode(&file, "small"));
+        assert_eq!(file.len() - out.len(), can.iter().map(|(_, s)| s[0] - s[1]).sum::<usize>());
+        // A palette's stays as it is, and one that is halved twice is a quarter as wide.
+        assert!(with_halved(&file, &times(&["indexed"])).is_none());
+        let large = ppo_brawl_assets::formats::brres::build_brres(&[("a", build_tex0(gx_format::I8, 256, 256, &[7; 256 * 256]))], &[]);
+        assert_eq!(halves(&large), [("a".to_string(), vec![0x40 + 65536, 0x40 + 16384, 0x40 + 4096])]);
+        let twice = with_halved(&large, &BTreeMap::from([("a".to_string(), 2)])).unwrap();
+        assert_eq!(decode(&twice, "a"), (64, 64, 1, vec![7; 4]));
     }
 
     #[test]
