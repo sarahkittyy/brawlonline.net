@@ -149,6 +149,7 @@ async fn the_players_files_go_over_the_releases_and_off_again() {
     let player = PlayerFiles {
         files: vec![CardFile { path: "/Project+/pf/Fighter/Mario/fitmario00.pac".into(), data: b"skin".to_vec() }],
         hosted: vec![VirtualFile { path: "/Project+/pf/sound/strm/Mine.brstm".into(), host: song, size: 7 }],
+        stage_select: Vec::new(),
     };
     set.make(PLAIN, player, None, None).await.unwrap();
     assert_eq!((set.read("Project+/pf/fighter/mario/FitMario00.pac"), set.read("Project+/pf/sound/strm/Mine.brstm")), (b"skin".to_vec(), b"my song".to_vec()));
