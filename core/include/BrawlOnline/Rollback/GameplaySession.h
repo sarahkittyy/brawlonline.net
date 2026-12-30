@@ -769,7 +769,8 @@ struct PlaybackView
   bool live = false;           // a spectated game (ArmPlayback's `live`), not a replay
   bool buffering = false;      // a live game out of frames: it stands still until more come
   std::array<std::string, MAX_LOBBY_PLAYERS> skins{};  // the recorded setup's LobbyPlayer::skin
-  u32 song = 0;                // the song the recording player heard (SETP "song"), 0 unknown
+  u32 song = 0;                // the song the recording player heard (SETP "song"), 0 unknown, or a
+                               // game being watched, which has the watcher's own music
 };
 PlaybackView GetPlaybackView();
 // For the harness and the launcher: phase, frame, last frame, desync, error.

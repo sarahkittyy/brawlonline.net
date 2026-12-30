@@ -2721,7 +2721,7 @@ PortSkins PlaybackSkins(const Gprb::Session::PlaybackView& pv, const std::vector
   return out;
 }
 
-// The song the next match has to play (a replay's, a watched game's: PlaybackView::song), 0 for none.
+// The song the next match has to play (a replay's: PlaybackView::song), 0 for none.
 void PutSongWanted(const Core::CPUThreadGuard& guard, const Located& loc, u32 song)
 {
   if (loc.skins != 0 && R32(guard, loc.skins + SK_SONG_WANTED) != song)

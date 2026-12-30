@@ -11649,7 +11649,9 @@ PlaybackView GetPlaybackView()
   v.live = s.pb.live;
   v.buffering = s.pb.buffering;
   v.skins = s.pb.skins;
-  v.song = s.pb.song;
+  // A game being watched has the watcher's own music, by their own odds (bug report #1185): the
+  // players' song is nearly always one of the game's, which the watcher's list has too, switched off.
+  v.song = s.pb.live || s.pb.room_watch ? 0 : s.pb.song;
   return v;
 }
 

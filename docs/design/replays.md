@@ -404,6 +404,7 @@ Dolphin side:
 - The plugin writes the song it drew into PPOM SKINS `songPicked` (`training_room.cpp` `hkPickBgm`): a song of the disc by its id, one of the card's by its file name hashed (its id only says where it stood in that player's list). The recorder puts it in `SETP` as `song`.
 - Playback writes that number to `songWanted`, and the draw takes that song if the list has it. The draw makes the same random calls either way.
 - The playback Dolphin's card has the player's own lists and songs, as Play's does (`docs/design/music.md` §5.1), and also the songs that are off, at odds 0, so a song switched off since the game still plays in its replay.
+- A watched game (spectating, or a room's from the room) takes no notice of `song` and draws from the watcher's own list (bug report #1185, 2026-12-30): the players nearly always hear one of the game's songs, and the watcher's list has that one too, at odds 0, so their own song never played.
 - A file without `song` (a game from before this), and a song this machine hasn't got (another player's own, one deleted or taken off the stage), play a song drawn from the viewer's list.
 - Test: `harness/tests/test_music.py::test_a_replay_plays_the_games_song`.
 
