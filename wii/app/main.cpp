@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <malloc.h>
+#include <sys/statvfs.h>
 #include "gc_pads.h"
 #include "media.h"
 #include "load_method.h"
@@ -81,72 +82,19 @@ static bool writeExact(const char* path,const Byte* data,unsigned n) {
 }
 static const char *spaceIssue(unsigned bytes,unsigned files);
 #include "homebrew.h"
-static const char *updateIssue=nullptr;
+#include "install.h"
+static const char *updateIssue=nullptr;          // why the app's update is not on the card; never a reason not to play
+// The package in `reply` as the card's boot.dol.
 static bool apply(unsigned n,const Byte* key,unsigned floor=Build) {
     updateIssue="App verification failed.";
     if(!wire::signedBuild(reply,n,floor) || !wire::valid(key,reply,n+20)) return false;
     const unsigned offered=wire::load(reply+4);
-    char stage[40],prior[40];
-    snprintf(stage,sizeof stage,"check-%u.tmp",offered);
-    snprintf(prior,sizeof prior,"check-%u.bak",Build);
-    auto missing=[](const char* path) {
-        struct stat st;
-        errno=0;
-        return stat(path,&st)!=0 && errno==ENOENT;
-    };
-    auto verified=[&](const char* path) {
-        return readExact(path,reply+84,n-64) && wire::valid(key,reply,n+20) &&
-            wire::signedBuild(reply,n,floor);
-    };
-    struct stat st;
-    Byte marker[4];
-    updateIssue="Check boot.dol and installed.bin.";
-    if(stat("boot.dol",&st) || !S_ISREG(st.st_mode) || st.st_size<256 ||
-       (!missing("installed.bin") && (!readExact("installed.bin",marker,4) ||
-        wire::load(marker)>Build))) return false;
-    const char *saved=missing("previous.dol")?"previous.dol":prior;
-    updateIssue="Backup exists. Check SD on PC.";
-    if(!missing(saved)) return false;
-    bool fresh=missing(stage);
-    updateIssue=spaceIssue(fresh?n-64:0,fresh?2:1);
-    if(updateIssue) return false;
-    // Keep one staged payload. A previous attempt may have flushed it already.
-    updateIssue="Check staged update on SD.";
-    if(fresh) {
-        int flags=O_WRONLY|O_CREAT|O_EXCL;
-#ifdef O_BINARY
-        flags|=O_BINARY;
-#endif
-        int fd=open(stage,flags,0600);
-        if(fd<0) return false;
-        bool ok=write(fd,reply+84,n-64)==(int)(n-64) && fsync(fd)==0;
-        if(close(fd)!=0 || !ok) {
-            remove(stage);
-            return false;
-        }
-    }
-    if(!verified(stage) || !missing(saved)) return false;
     ui::installScreen();
-    updateIssue="Cannot back up Brawl Online for Wii.";
-    if(rename("boot.dol",saved)) return false;
-    updateIssue="Check SD backup before retry.";
-    if(!missing("boot.dol") || rename(stage,"boot.dol")) {
-        if(missing("boot.dol")) rename(saved,"boot.dol");
-        return false;
-    }
-    // Never advance the version marker until the final path verifies.
-    if(!verified("boot.dol")) {
-        if(missing(stage) && !rename("boot.dol",stage) && missing("boot.dol"))
-            rename(saved,"boot.dol");
-        return false;
-    }
-    // The executable is already verified. A marker failure must not trigger
-    // a second executable swap or leave the app running the old build.
-    if(!writeExact("installed.bin",reply+4,4) || !readExact("installed.bin",marker,4) ||
-       memcmp(marker,reply+4,4)) updateIssue="Updated. Check installed.bin on PC.";
-    else updateIssue=nullptr;
-    ui::homebrewWarning=!homebrew::sync(offered);
-    if(ui::homebrewWarning && !updateIssue) updateIssue="Updated. Homebrew label pending.";
+    updateIssue=install::app(reply+84,n-64,offered,[&](const char* path) {
+        return readExact(path,reply+84,n-64) && wire::valid(key,reply,n+20) && wire::signedBuild(reply,n,floor);
+    },[](unsigned bytes) { return spaceIssue(bytes,2); });
+    if(updateIssue) return false;
+    ui::homebrewWarning=!homebrew::sync(offered);   // the next start tries it again
     return true;
 }
 static bool usbAsSd=false;
@@ -162,7 +110,6 @@ static const char* menuIssue;
 #include "updates.h"
 #include "signin.h"
 #include "bench.h"
-#include <sys/statvfs.h>
 static const char *spaceIssue(unsigned bytes,unsigned files) {
     struct statvfs v{};
     if(statvfs("sd:/",&v)!=0) return "Cannot read SD space";
@@ -189,7 +136,9 @@ struct Skippable {
 static bool pullUpdate(bool game,unsigned v,const char* action) {
     Skippable skippable;
     ui::draw(action);
-    return direct::pull(game,v);
+    if(direct::pull(game,v)) return true;
+    if(Skippable::pressed) tried::download(game,direct::newest[game],tried::Downloads);   // not again by itself in this run
+    return false;
 }
 static void linkError(bool plugin) {
     if(Skippable::pressed) { snprintf(ui::pc,sizeof ui::pc,"Update check skipped."); return; }
@@ -224,12 +173,16 @@ static bool cloudCheck() {
     ui::note(false,"Checking Brawl Online for Wii and plugin...");
     unsigned n=wire::load(reply+16);
     if(n) {
+        tried::installing(false,wire::load(reply+4));
         ui::restart=apply(n,channel,floor);
-        ui::note(false,updateIssue?updateIssue:"Brawl Online for Wii updated. Reopen it once.");
-        ui::note(true,ui::restart?"Reopen Brawl Online for Wii to finish.":"Plugin check skipped.");
-        return true;
-    }
-    snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u: no newer app.",Build);
+        trace::mark(updateIssue?updateIssue:"app updated");
+        if(ui::restart) {
+            ui::note(false,"Brawl Online for Wii updated. Reopen it once.");
+            ui::note(true,"Reopen Brawl Online for Wii to finish.");
+            return true;
+        }
+        ui::note(false,updateIssue);             // the plugin's update doesn't need the app's
+    } else snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u: no newer app.",Build);
     if(!compatible()) {ui::note(true,"Check your Project+ Wii 3.2.1 files.");return true;}
     if(menuIssue) return true;
     unsigned v=gameVersion();
@@ -239,10 +192,15 @@ static bool cloudCheck() {
     }
     n=wire::load(reply+16);
     unsigned offered=wire::load(reply+4);
-    if(!n && v && offered==v) snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u + Game %u current.",Build,v);
-    else if(!n) ui::note(false,"No matching plugin update offered.");
-    else if(installGame(n,v)) snprintf(ui::pc,sizeof ui::pc,"Game %u update received.",offered);
-    else ui::note(false,"Plugin update failed. Check SD.");
+    if(n) {
+        tried::installing(true,offered);
+        const bool ok=installGame(n,v);
+        trace::mark(ok?"plugin updated":"plugin update failed");
+        if(ok && !updateIssue) snprintf(ui::pc,sizeof ui::pc,"Game %u update received.",offered);
+        else if(!ok) ui::note(false,"Plugin update failed. Check SD.");
+    } else if(updateIssue) {}
+    else if(v && offered==v) snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u + Game %u current.",Build,v);
+    else ui::note(false,offered>v?"Plugin update failed. Check SD.":"No matching plugin update offered.");
     return true;
 }
 // Only query drive cover state. No spin-up, reset, IOS reload or title reads.
@@ -414,15 +372,18 @@ static void inspect(bool sd,bool first) {
 #endif
 #if defined(START_TEST) && !defined(BO_PREVIEW)
         // Lab build: "relaunch.test" on the card stands in for a finished self-update.
-        if(first && exists("relaunch.test") && !remove("relaunch.test")) {ui::restart=true;updateIssue=nullptr;}
+        if(first && exists("relaunch.test") && !remove("relaunch.test")) {ui::restart=true;}
 #endif
         // v30: after a verified self-update, restart into the new build at once (same
         // app_booter path as Start) instead of asking the player to exit and reopen.
-        if(ui::restart && !updateIssue) {
+        if(ui::restart) {
+            trace::save();
             ui::draw("Updated. Restarting Brawl Online for Wii...");
             start::boot("sd:/apps/brawl-wii-check/boot.dol");   // the app's own drive is "sd:" here
-            // Only returns if boot.dol could not be read: keep the old reopen message.
+            // Only returns if boot.dol could not be read. This app goes on: the game starts from it as before.
+            ui::restart=false;
         }
+        if(updateIssue) snprintf(ui::report,sizeof ui::report,"Update failed: %s",updateIssue);
     } else {
         ui::note(false,"Check apps/brawl-wii-check on USB or SD.");
         ui::note(true,"Offline only.");
@@ -435,6 +396,7 @@ static void inspect(bool sd,bool first) {
         unsigned installed=haveGame=gameVersion();
         if(installed && installed!=~0u) {
             ui::verified=true;
+            tried::done(true,installed);
             snprintf(ui::game,sizeof ui::game,"Plugin %u verified on %s.",installed,usbAsSd?"USB":"SD");
         } else if(!installed) {
             ui::note(true,"Plugin missing. Check internet and retry.");
@@ -447,6 +409,7 @@ static void inspect(bool sd,bool first) {
     if(sd && !ui::restart) findMedia();
     if(sd) {
         haveApp=appFloor();
+        if(haveApp==Build) tried::done(false,Build);
         known::save();
     }
     trace::mark("drives and account");
@@ -454,7 +417,12 @@ static void inspect(bool sd,bool first) {
 // After updates.h read the feed: whether something in it is newer. Else says so in Game info.
 static bool newer() {
     if(!updates::ok) { linkError(false); return false; }
-    if(direct::newest[0]>haveApp || (haveGame!=~0u && direct::newest[1]>haveGame)) return true;
+    const bool app=direct::newest[0]>haveApp,game=haveGame!=~0u && direct::newest[1]>haveGame;
+    if((app && tried::allowed(false,direct::newest[0])) || (game && tried::allowed(true,direct::newest[1]))) return true;
+    if(app || game) {
+        snprintf(ui::pc,sizeof ui::pc,"Update failed. Options > Updates tries again.");
+        return false;
+    }
     if(haveGame && haveGame!=~0u && direct::newest[1]==haveGame)
         snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u + Game %u current.",Build,haveGame);
     else snprintf(ui::pc,sizeof ui::pc,"Brawl Online for Wii %u: no newer app.",Build);
@@ -480,7 +448,7 @@ static bool checkScreen(bool sd,bool first) {
         ui::controls="HOME / START   Exit";
         ui::allowDetails=ui::sources[0] && !attemptedWrite;
         ui::refresh=sd && !ui::restart && !attemptedWrite;
-        bool canStart=ui::verified && !start::plan.issue && !updateIssue && !attemptedWrite &&
+        bool canStart=ui::verified && !start::plan.issue && !attemptedWrite &&
                       !(usbAsSd && play.issue);
 #ifdef START_TEST
         if(FILE* f=fopen("start-test.txt","a")) {
@@ -500,7 +468,7 @@ static bool checkScreen(bool sd,bool first) {
         ui::nav.enabled[ui::Sources]=ui::allowDetails;
         ui::nav.enabled[ui::Summary]=ui::allowDetails;
         ui::nav.enabled[ui::SdTest]=offerSd && !play.issue && ui::verified;
-        ui::nav.enabled[ui::UsbTest]=offerUsb && !play.issue && !updateIssue && ui::verified;
+        ui::nav.enabled[ui::UsbTest]=offerUsb && !play.issue && ui::verified;
         ui::nav.enabled[ui::Exit]=true;
         ui::nav.enabled[ui::SignIn]=canReport && signin::drive && !signin::linked && !ui::restart && !attemptedWrite;
         ui::nav.enabled[ui::Account]=canReport && signin::drive && !ui::restart && !attemptedWrite;
@@ -517,7 +485,6 @@ static bool checkScreen(bool sd,bool first) {
             play.issue && ui::allowDetails?"Check Project+ before Play. Open Game info.":
             ui::verified && sdHint && !offerSd?sdHint:
             launcherMissing && usingActive && !start::plan.loader[0]?"Check Project+ in Game info.":
-            updateIssue?"Review the update error before Play.":
             play.action==playcheck::RestoreOriginal && ui::allowDetails?"Open Game info to review the launcher backup.":
             ui::allowDetails && start::plan.issue?start::plan.issue:
             ui::verified?"Press A on Play to start.":
@@ -824,7 +791,8 @@ static bool checkScreen(bool sd,bool first) {
         if(ui::refresh &&
            ((w&WPAD_BUTTON_MINUS) || (p&PAD_TRIGGER_L))) {
             updates::cancel();
-            known::forget();   // asked for by hand: read every file
+            known::forget();   // asked for by hand: read every file, and try every update
+            tried::forget();
             return true;
         }
         if(!play.issue && offerSd && ui::verified && ((w&WPAD_BUTTON_A)||(p&PAD_BUTTON_A))) {
@@ -879,6 +847,7 @@ void Startup::run() {
     trace::mark("controllers");
     if(sd) {
         known::load();
+        tried::load();
         // Older releases only replaced boot.dol. Repair their Homebrew listing
         // on first launch without waiting for another download.
         Byte installed[4];

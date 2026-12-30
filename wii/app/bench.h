@@ -17,16 +17,37 @@ static void send(const char* name,const char* text) {
     snprintf(where,sizeof where,"/bench/%s",name);
     signin::call("POST",where,nullptr,text);
 }
+// The app's folder as this start found it: what lies there, the numbers in it and the space the card says it has.
+static void folder(char* text,unsigned size) {
+    struct statvfs v{};
+    const int space=statvfs("sd:/",&v);
+    Byte is[4]={};
+    const bool marked=readExact("installed.bin",is,4);
+    unsigned at=snprintf(text,size,"build %u, folder current %d, installed.bin %d %u\nspace %d: %u free of %u units of %u\n",
+        Build,folderCurrent(),marked,unsigned(wire::load(is)),space,unsigned(v.f_bavail),unsigned(v.f_blocks),unsigned(v.f_frsize));
+    if(DIR* d=opendir(".")) {
+        while(const dirent* e=readdir(d)) {
+            struct stat st{};
+            errno=0;
+            const int rc=stat(e->d_name,&st);
+            if(at+100<size) at+=snprintf(text+at,size-at,"%.40s %d %d %o %u %u\n",e->d_name,rc,rc?errno:0,unsigned(st.st_mode),unsigned(st.st_size),unsigned(st.st_mtime));
+        }
+        closedir(d);
+    }
+}
 // In the update check's thread (updates.h), which has the connection to itself.
 static void report() {
     static int rounds=0;
+    static char text[1800];
+    // Why an update is not on the card, when it is a new reason.
+    static const char* told=nullptr;
+    if(updateIssue && updateIssue!=told) { told=updateIssue; send("update.txt",updateIssue); }
     if(rounds>1) return;
-    static char text[1200];
     snprintf(text,sizeof text,"%s",trace::text);
     send("start.txt",text);                      // twice: the second time with the first check's own times
     if(rounds++) return;
-    // Each update leaves the app before it as a backup. The last one is enough.
-    for(unsigned back=2;back<12;++back) { char old[24]; snprintf(old,sizeof old,"check-%u.bak",Build-back); remove(old); }
+    folder(text,sizeof text);
+    send("card.txt",text);
     FILE* f=fopen("sd:/Project+/pf/plugins/bo-net.txt","rb");
     if(!f) return;
     text[fread(text,1,sizeof text-1,f)]=0;

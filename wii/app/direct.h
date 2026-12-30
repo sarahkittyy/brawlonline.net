@@ -104,13 +104,15 @@ static bool feed() {
     return false;
 }
 // The newest app or game plugin to `reply` when it is newer than `v`, else an empty envelope. The feed is not
-// signed: a wrong number in it can only lead to a package that wire::signedBuild refuses.
+// signed: a wrong number in it can only lead to a package that wire::signedBuild refuses. Nor is one fetched that was
+// tried often enough (install.h, tried).
 static bool pull(bool game,unsigned v) {
     if(!game && !fresh && !feed()) return false;
     fresh=false;
     const unsigned offered=newest[game];
     unsigned n=0;
-    if(offered>v) {
+    if(offered>v && tried::allowed(game,offered)) {
+        tried::download(game,offered);
         char name[40];
         snprintf(name,sizeof name,game?"wii-game-%u.bwg":"wii-app-%u.bwc",offered);
         if(!get(name,reply+12,wire::Max+8,n,game?"Game update":"Brawl Online for Wii")) return false;

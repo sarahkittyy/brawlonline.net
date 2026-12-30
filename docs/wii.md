@@ -369,6 +369,15 @@ and downloads `wii-app-<n>.bwc` or `wii-game-<n>.bwg` when its own number is low
 app holds the public key (`release_key.h`) and refuses anything else, so neither the site nor the connection can put
 code on a console.
 
+**An update that can't be installed** (`install.h`) never stands between the player and Play: the app and plugin on the
+card still are the ones that worked, home says why under Play, and the app's update failing doesn't hold up the plugin's.
+Nor is it tried for ever: once a start, in two starts (`tried.bin`, written before each try), then only with Options >
+Updates or for a newer number. A download that breaks off is tried three times a start. Whatever an earlier try left on
+the card is replaced: the app before is kept once, as `previous.dol`, and `check-<n>.tmp` and `check-<n>.bak` are deleted.
+Until 2026-12-30 a file already there refused every later update, and any failure disabled Play. A real Wii got there by
+an app sent over Wi-Fi: it replaced the older one on the card and named the backup after itself, the name its own next
+update needed. Test: `tools/wii/test_app_update.py`.
+
 **Which releases a Wii needs.** Nobody has to decide. Every launcher release runs `tools/wii/release.py build`, which
 builds the plugin and the app with the published version and number in them and compares the bytes with the published
 files. The builds are reproducible, so equal bytes mean that nothing a console runs has changed, and nothing is
@@ -398,7 +407,7 @@ and everything after that comes over the network. `tools/wii/bench.py` does all 
 | `bench.py match --ping 120` | a match against a player on the PC with that connection (milliseconds, or a preset of `ppharness/netsim.py`), both played by the script; `--stay`: the Wii is played by hand. Prints how the match ran |
 | `bench.py profile` | where the console's time goes, by function (`match --profile`: during the match) |
 | `bench.py shot out.png` | what the TV shows |
-| `bench.py reports` | when the app's home screen stood there, and the game's `bo-net.txt` |
+| `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt`, the app's folder on the card, and why an update was not installed |
 | `bench.py card OUT` | the card's files, for a card without a bench build |
 
 What differs from a released build is behind `BENCH` (`wii/app`) and `WII_BENCH` (`game-code`):
@@ -427,6 +436,7 @@ by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, musi
 - `harness/tests/test_wii_online.py`: needs a Dolphin started with `PPR_PLAIN_WII=1` for the console's side: our own
   hooks into Brawl off, and page protection on (`HLE.cpp`, `MMU.cpp`, `Jit_LoadStore.cpp`). `PPHARNESS_WII_WAITING=1` plays a console
   without rollback, `PPHARNESS_WII_BURN_MS` a slower one, `PPHARNESS_WII_LINK=bad_wifi` over a bad connection (netsim).
+- `python -m pytest tools/wii`: releases, and the app's updates on a card in every state (g++, on Windows WSL's).
 - `python tools/wii/lag_codes.py`: the codes in the app, the tool and the website are the same.
 
 Dolphin's CPU and GPU aren't timed like a Wii's: how deep a rollback a console really affords, and the lag on a CRT, can

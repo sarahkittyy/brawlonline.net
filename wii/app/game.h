@@ -204,8 +204,8 @@ static bool installGame(unsigned n,unsigned current) {
     if(current) {
         // Staging overwrote reply. Recheck ownership immediately before moving files.
         if(receipt(active,live)!=current) return false;
-        if(!gameMissing("prior.bin") &&
-           (!receipt(backup,"prior.bin") || remove("prior.bin"))) return false;
+        // The plugin before that one. The one in use was just checked, so it isn't needed, whole or not.
+        if(!gameMissing("prior.bin") && remove("prior.bin")) return false;
         if(rename(live,"prior.bin")) return false;
     } else if(!gameMissing(live)) return false;
     if(rename("game.tmp",live)) {
@@ -213,7 +213,8 @@ static bool installGame(unsigned n,unsigned current) {
         return false;
     }
     if(!receipt(pending,live)) {
-        if(!gameMissing("bad.bin") || rename(live,"bad.bin")) return false;
+        remove("bad.bin");
+        if(rename(live,"bad.bin")) return false;
         if(current) restorePrior();
         return false;
     }
