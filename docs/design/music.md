@@ -171,7 +171,8 @@ they were put meanwhile (bug reports #1088, #1090).
 
 The song can be zoomed in on (bug report #1166), down to 1 s of it: with the two buttons, which keep the marker taken last in
 its place, or with Ctrl and the wheel at the mouse (the wheel alone scrolls the page). It then scrolls sideways. The closer it
-is, the finer the times and an arrow key's step: 0.1 s, 0.01 s, 0.001 s. The waveform is then drawn from `music_outline`, 200
+is, the finer an arrow key's step: 0.1 s, 0.01 s, 0.001 s. The loop's two times are text boxes, to the millisecond: Enter or
+leaving one sets it ("1:02.5", "62.5"), Escape doesn't. The waveform is then drawn from `music_outline`, 200
 parts a second, which is read when the song is first zoomed in on; the library keeps only 240 parts a song.
 
 ### 2.6 Playlists

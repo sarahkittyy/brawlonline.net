@@ -1,5 +1,5 @@
 import type { MusicChange, MusicPlaylistChange } from "@music/types";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSkinsView } from "../skins/skins_store";
@@ -582,7 +582,6 @@ describe("the Music tab", () => {
       const page = within(screen.getByTestId("music-song-page"));
       const [first] = HIP_SHOP.loop!;
       const width = () => parseFloat(start.parentElement!.style.width);
-      expect(page.getByText("0:11.5 – 2:01.8")).toBeTruthy();
       expect(page.getByRole("button", { name: "Zoom out" }).hasAttribute("disabled")).toBe(true);
       // One second of it is the most.
       const closer = page.getByRole("button", { name: "Zoom in" });
@@ -591,7 +590,6 @@ describe("the Music tab", () => {
       }
       expect(width()).toBeCloseTo(100 * HIP_SHOP.seconds);
       expect(closer.hasAttribute("disabled")).toBe(true);
-      expect(page.getByText("0:11.500 – 2:01.800")).toBeTruthy();
       fireEvent.keyDown(start, { key: "ArrowRight" });
       expect(at(start)).toBeCloseTo(first + 0.001, 6);
       expect(editSong.mock.lastCall![1].loop![0]).toBeCloseTo(first + 0.001, 6);
@@ -600,6 +598,38 @@ describe("the Music tab", () => {
       expect(width()).toBeCloseTo(100 * HIP_SHOP.seconds);
       expect(fireEvent.wheel(start, { deltaY: 5000, ctrlKey: true })).toBe(false);
       expect(width()).toBe(100);
+    });
+
+    it("go where their time is typed", async () => {
+      const { editSong, answers, start, end, at } = await open();
+      const page = within(screen.getByTestId("music-song-page"));
+      const [first, last] = page.getAllByRole("textbox", { name: "Loop" }) as HTMLInputElement[];
+      expect([first.value, last.value]).toEqual(["0:11.500", "2:01.800"]);
+      const type = (field: HTMLInputElement, text: string, key = "Enter") => {
+        act(() => field.focus());
+        fireEvent.change(field, { target: { value: text } });
+        fireEvent.keyDown(field, { key });
+      };
+      // Left as it was, given up or no time: nothing changes.
+      type(first, "0:11.5");
+      type(first, "0:20", "Escape");
+      type(first, "abc");
+      expect(first.value).toBe("0:11.500");
+      expect(editSong).not.toHaveBeenCalled();
+      type(first, "0:47.536");
+      expect(at(start)).toBeCloseTo(47.536, 6);
+      expect(editSong.mock.lastCall![1].loop![0]).toBeCloseTo(47.536, 6);
+      type(last, "100,25");
+      expect(last.value).toBe("1:40.250");
+      expect(at(end)).toBeCloseTo(100.25, 6);
+      // Not past the song's end, nor past the other marker.
+      type(last, "9:00");
+      expect(at(end)).toBe(HIP_SHOP.seconds);
+      type(first, "9:00");
+      expect(at(start)).toBeCloseTo(HIP_SHOP.seconds - 1, 6);
+      answers[0]();
+      await waitFor(() => expect(editSong).toHaveBeenCalledTimes(2));
+      expect(editSong.mock.lastCall![1].loop).toEqual([HIP_SHOP.seconds - 1, HIP_SHOP.seconds]);
     });
 
     it("stay where they are put when an older change is answered, and only the newest is saved after it", async () => {
