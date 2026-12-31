@@ -9,6 +9,7 @@
 #include <cstring>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "BrawlOnline/Compat.h"
 #include "BrawlOnline/Host.h"
@@ -64,7 +65,12 @@ void NotifyStopping()
 
 namespace
 {
-// Dolphin's base config layer (Core/ConfigLoaders/BaseConfigLoader.cpp): the user's INI files.
+// Dolphin's base config layer (Core/ConfigLoaders/BaseConfigLoader.cpp): the user's INI files. Unlike
+// Dolphin's, a save writes only what this program changed since it last read or wrote the files.
+// Dolphin's Controllers window, a program of its own, writes Dolphin.ini while the game runs, and
+// writing every setting back undid what the player had just set there: port 1 set to the GameCube
+// adapter was a standard controller again at the next save, such as the chat box moving, and the
+// controller stopped in the match (bug report #1206).
 class IniLayerLoader final : public Config::ConfigLayerLoader
 {
 public:
@@ -82,6 +88,7 @@ public:
           layer->Set(Config::Location{system, section.GetName(), key}, value);
       }
     }
+    m_in_files = layer->GetLayerMap();
   }
 
   void Save(Config::Layer* layer) override
@@ -89,15 +96,23 @@ public:
     for (const auto& [system, file] : Files())
     {
       Common::IniFile ini;
-      ini.Load(File::GetUserPath(file));
-      for (const auto& config : layer->GetLayerMap())
+      // Gone, unreadable or empty: everything is written, so the settings are not lost with it.
+      const bool whole = !ini.Load(File::GetUserPath(file)) || ini.GetSections().empty();
+      Config::LayerMap written;
+      for (const auto& [location, value] : layer->GetLayerMap())
       {
-        const Config::Location& location = config.first;
-        if (location.system != system || !config.second)
+        if (location.system != system || !value)
           continue;
-        ini.GetOrCreateSection(location.section)->Set(location.key, *config.second);
+        const auto in_file = m_in_files.find(location);
+        if (!whole && in_file != m_in_files.end() && in_file->second == value)
+          continue;
+        ini.GetOrCreateSection(location.section)->Set(location.key, *value);
+        written.insert_or_assign(location, value);
       }
-      ini.Save(File::GetUserPath(file));
+      if (written.empty() || !ini.Save(File::GetUserPath(file)))
+        continue;
+      for (const auto& [location, value] : written)
+        m_in_files.insert_or_assign(location, value);
     }
   }
 
@@ -108,6 +123,9 @@ private:
             {Config::System::GFX, F_GFXCONFIG_IDX},
             {Config::System::Logger, F_LOGGERCONFIG_IDX}};
   }
+
+  // The settings as this program last read or wrote them. Config::Save runs one save at a time.
+  Config::LayerMap m_in_files;
 };
 }  // namespace
 

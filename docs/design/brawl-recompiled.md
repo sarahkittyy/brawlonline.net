@@ -2264,3 +2264,15 @@ On a fixed-rate 165 Hz screen, 60 frames are shown for 2 or 3 refreshes each (12
 **Fix (recomp `brawlonline/windows-build` 91d5d72, `dvd.cpp` `PreloadRank`):** the cache takes `item/` and `info/portrite/` first (977 files, 20 MB) and leaves the padding out, so all of `fighter/` and the menus fit too. A PC with little free memory, whose cache is small, has the items as well. Windows only, as the cache is.
 
 **Checked:** built with rbuild.cmd and booted with a Rev 1 ISO: `read cache: 2901 file(s), 1023 MiB`, the number worked out from the disc's file list for the new order (1216 before, as in the report's logs). Not checked: a match, a drive that stalls, the reporter's PC. A song or a mod's file on the SD card still waits for the drive, and so does the thread that talks to the server (its silences count against a player in Ranked).
+
+## 102. The GameCube adapter set in game stopped working in the match (bug report #1206, 2026-12-31)
+
+**Report:** TEQ#951 (launcher 0.2.78, Windows 11): "had gamecube controller, turned on in settings, went to match, once in match controller stopped working. next game i go to type to my opponent and my controller dc's again".
+
+**What the logs show:** the game started with port 1 a standard controller on an Xbox 360 pad (`SIDevice 6`). The player set the GameCube adapter in Dolphin's Controllers window over the game, and `[pad] controllers: P1=Nintendo GameCube Controller` followed. Then `Dolphin's controls: loaded again (on)` came twice with no Controllers window open (as a match started, and later in a match), each time with `[pad] controllers: none` next. The report's Dolphin.ini has `SIDevice0 = 6` again. The adapter and the controller were fine.
+
+**Cause:** the core in the recomp reads Dolphin.ini once at start, and its save (core/compat `IniLayerLoader`) wrote every setting back as read then. Dolphin's window is another program, so its change was only in the file, and the core's next save undid it: the chat box moved, opened or closed, its text size, Options > Screen. The recomp saw the file change and took port 1 away from the adapter.
+
+**Fix:** a save writes only the settings the game itself changed since it last read or wrote the files. If a file is gone, empty or unreadable, everything is written as before. Dolphin itself is unaffected: there the Controllers window is part of the game's own program.
+
+**Checked:** `brawl_online_core_smoke --configtest <scratch folder>` (core/standalone) goes through the report: port 1 set to the adapter by another program, then a save of the chat box's place. It fails on the code before (`SIDevice0 = 6`) and passes now. Not checked: the whole recomp in a match, a real adapter.
