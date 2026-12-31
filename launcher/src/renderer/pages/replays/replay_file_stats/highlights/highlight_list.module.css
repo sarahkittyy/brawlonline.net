@@ -46,6 +46,14 @@
   }
 }
 
+/*
+ * The room of the rows not drawn. Not for the browser to hold the scroll by: after a jump far down the space is all that
+ * shows, and it moves as the rows there are drawn, which took the scroll to the list's end.
+ */
+.space {
+  overflow-anchor: none;
+}
+
 /* The bottom bar, staying as the rows scroll over it: the keys on the left, rendering the rows selected on the right. */
 .footer {
   position: sticky;
