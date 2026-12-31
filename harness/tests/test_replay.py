@@ -467,6 +467,39 @@ def test_launcher_comm_file_plays_from_a_fresh_boot(backend: OnlineBackend,
 
 
 @pytest.mark.slow
+def test_a_replay_keeps_what_the_last_match_left_for_the_items(backend: OnlineBackend,
+                                                               dolphin: Callable[..., DolphinInstance],
+                                                               gpu_backend: str) -> None:
+    """Bug report #1211: a match after one with the Dragoon does not get it, and Brawl's note of
+    that (gmGlobalModeMelee +0x62, 0x40) was in no replay: the playback's match got one, and was
+    another match from the first item on. The host's game says so here
+    (PPR_GPRB_TEST_ITEM_MARKS): the joiner takes it, both files have it, and the playback's match
+    starts with it, on vBrawl its item manager without the Dragoon (Project+ always gives it)."""
+    env = {"PPR_GPRB_TEST_ITEM_MARKS": "0x40"}  # only the host's game takes it
+    a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "replay-item-marks", ("ines", "milo"),
+                                   test_rules=False, env=(env, env))
+    online_set.play_set([a, b], games=1, mode="direct", panels={g.name: g.panel for g in (a, b)})
+    online_set.wait(lambda: not any(g.c.call("replay_recording")["recording"] for g in (a, b)), 60,
+                    "both recordings to end")
+    fa, fb = _recording(a), _recording(b)
+    assert {fa.info["recorder"]["role"], fb.info["recorder"]["role"]} == {"host", "joiner"}
+    assert fa.setup["item_marks"] == fb.setup["item_marks"] == 0x40, (fa.setup, fb.setup)
+    out = ARTIFACTS / "item-marks"
+    out.mkdir(parents=True, exist_ok=True)
+    for g in (a, b):
+        g.c.mm_cancel()
+    v, _, file_status = _comm_viewer(backend, dolphin, gpu_backend, fa, out)
+    _wait(lambda: v.c.call("replay_status")["started"], 300, "the replay's match to start by itself")
+    mode = _mem_u32(v, _mem_u32(v, 0x805A00E0) + 8)
+    assert _mem_u32(v, mode + 0x60) >> 8 & 0xC0 == 0x40
+    if _mem_u32(v, 0x809AE498) == 0x38800000:  # the game reads the note (li r4, 0)
+        assert _mem_u32(v, _mem_u32(v, 0x80B8B7F4) + 0x1494) == 0  # itManager: no Dragoon due
+    _wait(lambda: _status(v)["at_end"], 900, "the replay's last frame")
+    assert _status(v)["desync_frame"] == -1, _status(v)
+    assert file_status().get("state") in ("playing", "ended"), file_status()
+
+
+@pytest.mark.slow
 def test_launcher_comm_file_ignores_the_players_controller(backend: OnlineBackend,
                                                           dolphin: Callable[..., DolphinInstance],
                                                           gpu_backend: str) -> None:

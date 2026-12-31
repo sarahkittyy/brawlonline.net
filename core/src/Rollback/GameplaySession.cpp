@@ -302,6 +302,8 @@ struct PeerView
   // The host's gmGlobalModeMelee init block (stage, rules, stage variant) for match init_match.
   std::vector<u8> init_block;
   s64 init_match = -1;
+  // The host's MatchMarks for that match (none: an older build).
+  std::optional<u8> init_marks;
   Clock::time_point last_heard{};
   // Its last datagram of any kind (control, ping or GekkoNet's, these about every frame in a
   // match): a long wait for the other players' inputs logs how long each was silent.
@@ -859,6 +861,7 @@ struct State
   // Host: its init block for this match, sent until the next match (see InitBlock).
   std::vector<u8> init_block;
   s64 init_match = -1;
+  std::optional<u8> init_marks;  // and its MatchMarks
   u64 sound_allocs = 0, resim_sound_allocs = 0, suppressed_sound_allocs = 0;
   // Sound bookkeeping (dedupe_resim_sounds, Slippi-style). Every sound a pass starts is recorded
   // with the game's SoundHandle it was attached to. A frame's list is the one of its newest run,
@@ -1009,6 +1012,18 @@ struct State
     u32 match_index = 0;
     u32 seed = 0;
     std::vector<u8> init;
+    std::optional<u8> item_marks;  // MatchMarks (SETP "item_marks"); none before 2026-12-31
+    // A file without them whose match may have the Dragoon here (ItemMarksDiffer): not yet known
+    // whether it had it for its players. The frames of a clip rendered to video checked up to
+    // before it is recorded (CheckItemMarks; -1 not now, or none).
+    bool marks_unknown = false;
+    s64 marks_check_to = -1, marks_checked = -1;
+    s64 clip_lead = 0;  // that clip is recorded from this many frames after its start
+    // Played again without it from the first frame: due at the next loop top, done, and the frame
+    // the first try came apart at.
+    bool marks_restart = false, marks_without = false;
+    s64 marks_frame = -1;
+    u32 dragoon_flags = 0, dragoon_time = 0;  // the item manager's, as the match started with them
     std::vector<u8> setup_key;
     u32 ports = 0;
     int local_slot = 0;
@@ -1575,6 +1590,58 @@ std::vector<u8> InitBlock(const Guest& g)
     return {};
   const u8* p = g.Ptr(*mm + INIT_BLOCK_OFFSET, INIT_BLOCK_SIZE);
   return p ? std::vector<u8>(p, p + INIT_BLOCK_SIZE) : std::vector<u8>{};
+}
+
+// What Brawl remembers from one match to the next, in gmGlobalModeMelee+0x62: bit 0x40, the last
+// match had the Dragoon (then the item manager leaves it out of this one, 809B41B8), and bit 0x80,
+// a like mark the item conditions read (809C882C). The scene's match setup puts them there from
+// GameGlobal. A replay played back starts from a fresh game, without them: the Dragoon then came in
+// a match that had none, and from the first item on the playback was another match (bug report
+// #1211). Players who come from different last matches could have different ones too. So the
+// joiners take the host's, and the replay file keeps them.
+constexpr u32 MM_MARKS = 0x62;
+constexpr u8 MARK_BITS = 0xC0;
+
+std::optional<u8> MatchMarks(const Guest& g)
+{
+  const auto mm = ModeMeleeAddr(g);
+  const u8* p = mm ? g.Ptr(*mm + MM_MARKS, 1) : nullptr;
+  if (!p)
+    return std::nullopt;
+  return static_cast<u8>(*p & MARK_BITS);
+}
+
+void WriteMatchMarks(Core::System& system, u8 marks, std::string_view whose)
+{
+  const Guest g(system.GetMemory());
+  const auto mine = MatchMarks(g);
+  marks &= MARK_BITS;
+  if (!mine || *mine == marks)
+    return;
+  const u32 at = *ModeMeleeAddr(g) + MM_MARKS;
+  const u8 now = static_cast<u8>((*g.Ptr(at, 1) & ~MARK_BITS) | marks);
+  system.GetMemory().CopyToEmu(at, &now, 1);
+  INFO_LOG_FMT(BRAWLBACK, "gprb: the last match's item marks {:02x} -> {:02x} ({})", *mine, marks, whose);
+}
+
+// The item manager (itManager): whether this match gets the Dragoon (bit 1; 2, 4 and 8 its parts
+// that came) and by when, both decided as the match loads (809B41B8).
+constexpr u32 ITEM_MANAGER_PTR = 0x80B8B7F4;
+constexpr u32 IT_DRAGOON_FLAGS = 0x1494, IT_DRAGOON_TIME = 0x1498;
+// The call's "whatever the last match had" (li r4, 0): 1 in Project+ and the builds made from it,
+// whose matches never read the mark.
+constexpr u32 DRAGOON_ALWAYS_ARG = 0x809AE498, LI_R4_0 = 0x38800000;
+constexpr u32 MM_ITEM_FREQUENCY = INIT_BLOCK_OFFSET + 0x0E;  // u8, 0 none
+
+// Whether this match gets the Dragoon because the last one is not known to have had it.
+bool DragoonDue(const Guest& g)
+{
+  const auto mm = ModeMeleeAddr(g);
+  const u8* frequency = mm ? g.Ptr(*mm + MM_ITEM_FREQUENCY, 1) : nullptr;
+  if (!frequency || *frequency == 0 || g.U32(DRAGOON_ALWAYS_ARG).value_or(0) != LI_R4_0)
+    return false;
+  const auto it = g.Ptr32(ITEM_MANAGER_PTR);
+  return it && (g.U32(*it + IT_DRAGOON_FLAGS).value_or(0) & 1);
 }
 
 // The ports the match's setup (gmGlobalModeMelee) gives a human player (gmPlayerInitData state 0;
@@ -3424,6 +3491,8 @@ void SendState(bool tick = false)
     {
       o["init"] = picojson::value(Hex(s.init_block));
       o["init_match"] = picojson::value(static_cast<double>(s.init_match));
+      if (s.init_marks)
+        o["item_marks"] = picojson::value(static_cast<double>(*s.init_marks));
     }
     // The sync block and task order (about 5.5 KB, 5 datagrams) only until every joiner has
     // applied them: the host goes on into the countdown only then (all_applied), so from the
@@ -4051,6 +4120,8 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
     {
       p.init_block = *b;
       p.init_match = static_cast<s64>(*m);
+      const auto marks = PeerData::JsonUInt(get("item_marks"), 0xFF);
+      p.init_marks = marks ? std::optional<u8>(static_cast<u8>(*marks)) : std::nullopt;
     }
   }
   if (const auto* x = get("setup"); x && x->is<std::string>())
@@ -6225,6 +6296,35 @@ bool NeedsSnapshot(s64 frame)
   return !(gekko_confirmed_frame(s.gekko) >= frame + 1 && gekko_rollback_frames(s.gekko) == 0);
 }
 
+// Playback came apart from the file at `frame`. A file from before the item marks were kept
+// (MatchMarks) does not say whether the match before it had the Dragoon, so its players may have
+// played without the one that is due here: the match is played again from its first frame without
+// it (RestartWithItemMarks), once, and if that comes apart sooner, as it was. True: it will be.
+bool ItemMarksDiffer(s64 frame)
+{
+  auto& pb = s.pb;
+  if (pb.marks_restart)
+    return true;
+  if (pb.clip_recording || !s.pb_keys->Has(pb.file->first_frame))
+    return false;
+  if (pb.marks_unknown)
+  {
+    pb.marks_unknown = false;
+    pb.marks_without = true;
+    pb.marks_frame = frame;
+  }
+  else if (pb.marks_without && frame < pb.marks_frame)
+  {
+    pb.marks_without = false;
+  }
+  else
+  {
+    return false;
+  }
+  pb.marks_restart = true;
+  return true;
+}
+
 void PerformQueuedSave(Core::System& system)
 {
   if (!s.queued_save.pending)
@@ -6246,7 +6346,7 @@ void PerformQueuedSave(Core::System& system)
     {
       ++s.pb.frames_checked;
       const u32 want = file.checksums[static_cast<size_t>(f - file.first_frame)];
-      if (want != crc && s.pb.desync_frame < 0)
+      if (want != crc && s.pb.desync_frame < 0 && !ItemMarksDiffer(f))
       {
         s.pb.desync_frame = f;
         std::string parts;
@@ -9647,6 +9747,69 @@ void PlaybackSeek(Core::System& system)
     pb.step = std::max(pb.step, 1);
 }
 
+// ItemMarksDiffer: back to the first frame, with or without the Dragoon, and unseen to where
+// playback was going. The keyframes taken so far are of the other match.
+void RestartWithItemMarks(Core::System& system)
+{
+  auto& pb = s.pb;
+  pb.marks_restart = false;
+  const s64 first = pb.file->first_frame;
+  const s64 target = std::max({first + static_cast<s64>(pb.next) - 1, pb.ff_until, pb.seek_to});
+  const bool clip_armed = pb.clip_armed, stop_armed = pb.stop_armed;
+  pb.seek_to = first;
+  PlaybackSeek(system);
+  pb.clip_armed = clip_armed;
+  pb.stop_armed = stop_armed;
+  const Guest g(system.GetMemory());
+  if (const auto it = g.Ptr32(ITEM_MANAGER_PTR))
+  {
+    if (pb.marks_without)
+    {
+      pb.dragoon_flags = g.U32(*it + IT_DRAGOON_FLAGS).value_or(0);
+      pb.dragoon_time = g.U32(*it + IT_DRAGOON_TIME).value_or(0);
+    }
+    WriteU32(system, *it + IT_DRAGOON_FLAGS, pb.marks_without ? 0 : pb.dragoon_flags);
+    WriteU32(system, *it + IT_DRAGOON_TIME, pb.marks_without ? 0 : pb.dragoon_time);
+  }
+  PreparePlaybackKeyframes(system);
+  pb.ff_until = target;
+  pb.seek_ff = true;
+  INFO_LOG_FMT(BRAWLBACK, "replay: differs from the recording from frame {}: played again {} the Dragoon "
+                          "(the file is from before it said whether the last match had it)",
+               pb.marks_frame, pb.marks_without ? "without" : "with");
+}
+
+// A clip of such a file rendered to video: its frames cannot be taken back once recorded, so they
+// run unseen first, up to its last. True when the loop top is to be looked at again.
+bool CheckItemMarks(Core::System& system, s64 f)
+{
+  auto& pb = s.pb;
+  if (pb.marks_check_to >= 0)
+  {
+    if (f < pb.marks_check_to)
+      return false;
+    pb.marks_checked = pb.clip_end;
+    pb.marks_check_to = -1;
+    pb.seek_to = pb.clip_start;
+    // (The picture is still the last one of the check until the clip's first frames are drawn.)
+    pb.clip_lead = std::clamp<s64>(pb.clip_end - pb.clip_start, 0, 2);
+    return true;
+  }
+  if (!pb.marks_unknown || !pb.clip_record || pb.clip_recording || pb.clip_end < 0 ||
+      pb.clip_end <= pb.marks_checked || f < pb.clip_start || f < pb.ff_until)
+  {
+    return false;
+  }
+  // (The file's last frame is not run: the match may end, or the game crash, in it.)
+  const s64 to = std::min(pb.clip_end, PlaybackLast());
+  if (f >= to)
+    return false;
+  pb.marks_check_to = to;
+  pb.ff_until = to;
+  pb.seek_ff = true;
+  return false;
+}
+
 enum class PlaybackStep
 {
   Run,   // s.ops holds the next frame
@@ -9674,11 +9837,15 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
     // Stopped while paused, held at the end or waiting for frames: OnLoopTop ends it.
     if (pb.stopped)
       return PlaybackStep::Wait;
+    if (pb.marks_restart)
+      RestartWithItemMarks(system);
     if (pb.seek_to >= 0)
       PlaybackSeek(system);
     // A live file grows while this waits.
     const s64 last = PlaybackLast();
     const s64 f = first + static_cast<s64>(pb.next);
+    if (CheckItemMarks(system, f))
+      continue;
     if (pb.live)
       LiveLoopTop(f);
     // Muted while the spectator's first catch-up runs (the user, 2026-10-14), and through the
@@ -9780,8 +9947,9 @@ PlaybackStep PlaybackLoopTopControls(Core::System& system)
   const s64 f = first + static_cast<s64>(pb.next);
   const bool ff = f < pb.ff_until;
   // A clip rendered to video: its segment starts with its first frame, in emulated time.
-  if (pb.clip_record && !pb.clip_recording && pb.clip_end >= 0 && !ff && f >= pb.clip_start)
+  if (pb.clip_record && !pb.clip_recording && pb.clip_end >= 0 && !ff && f >= pb.clip_start + pb.clip_lead)
   {
+    pb.clip_lead = 0;
     Gprb::Clip::BeginSegment(BrawlOnline::GetEngine().GetTicks());
     pb.clip_recording = true;
   }
@@ -10638,6 +10806,7 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   // to a joiner that reached the match first, and its stage variant failed the barrier.
   s.init_block.clear();
   s.init_match = -1;
+  s.init_marks.reset();
   s.setup = {};
   s.input_delay = DEFAULT_INPUT_DELAY;
   s.delay_rtt = -1;
@@ -11223,6 +11392,8 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
   if (!init || !key || !session || !sync || !tasks)
     return "the replay's match setup is damaged";
   pb.init = *init;
+  if (const auto marks = PeerData::JsonUInt(get("item_marks"), 0xFF))
+    pb.item_marks = static_cast<u8>(*marks);
   pb.setup_key = *key;
   pb.session = *session;
   pb.sync = *sync;
@@ -12278,6 +12449,10 @@ MatchStart ApplyMatchStart(Core::System& system, std::string_view when, bool at_
     PinSubstage(system, false, "at the match start");
     s.init_block = InitBlock(g);
     s.init_match = s.match_index;
+    // Tests (PPR_GPRB_TEST_ITEM_MARKS=0x40): the host comes from a match with the Dragoon.
+    if (const char* marks = std::getenv("PPR_GPRB_TEST_ITEM_MARKS"); marks && *marks)
+      WriteMatchMarks(system, static_cast<u8>(std::strtoul(marks, nullptr, 0)), "the test's");
+    s.init_marks = MatchMarks(g);
   }
   else
   {
@@ -12301,6 +12476,8 @@ MatchStart ApplyMatchStart(Core::System& system, std::string_view when, bool at_
       INFO_LOG_FMT(BRAWLBACK, "gprb: joiner took the host's match init block ({} -> {})", Hex(mine),
                    Hex(merged));
     }
+    if (host.init_marks)
+      WriteMatchMarks(system, *host.init_marks, "the host's");
     // A substage P+ picks at random is the agreed one, not the host's block's (the host's file may
     // not have been loaded yet when it took its block).
     PinSubstage(system, false, "at the match start");
@@ -12375,6 +12552,8 @@ void BeginReplay(Core::System& system)
   o["match_index"] = picojson::value(static_cast<double>(s.match_index));
   o["seed"] = picojson::value(static_cast<double>(s.session_seed));
   o["init"] = picojson::value(Hex(init));
+  if (const auto marks = MatchMarks(g))
+    o["item_marks"] = picojson::value(static_cast<double>(*marks));
   o["setup_key"] = picojson::value(Hex(s.setup_key));
   o["setup_hash"] = picojson::value(fmt::format("{:016x}", s.setup_hash));
   o["ports"] = picojson::value(static_cast<double>(s.match_ports));
@@ -12743,6 +12922,9 @@ void ApplyPlaybackStart(Core::System& system, std::string_view when)
   {
     RestoreLegacyTeamCostumes(system, g);
     ApplyRecordedCodeMenu(system, g);
+    // (A file from before they were kept: as a fresh game has them, not as the last replay
+    // played in this Dolphin left them.)
+    WriteMatchMarks(system, s.pb.item_marks.value_or(0), "the recording's");
   }
   PinScreenSetting(system);
   const auto seeds = MatchSeeds(s.pb.seed, s.pb.match_index);
@@ -12907,6 +13089,7 @@ bool PlaybackLoopTop(const Core::CPUThreadGuard& guard)
                           "countdown until game frame {}",
                s.match_ports, relinked, StartFrame());
   s.pb.started = true;
+  s.pb.marks_unknown = !s.pb.item_marks && !s.pb.preview && !s.pb.live && DragoonDue(g);
   // A spectator who joined a game well under way catches up to the live edge at once; one there
   // from its start watches it from the start (docs/design/spectating.md §6.2).
   if (s.pb.live && s.pb.catch_up_at_start && s.pb.file->pads.size() > LIVE_JOIN_CATCH_UP_FRAMES)
