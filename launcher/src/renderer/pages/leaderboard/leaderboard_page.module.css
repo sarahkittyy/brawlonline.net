@@ -137,17 +137,18 @@
 }
 
 /* The "#" head: a small button over the places' last digit. Clicked, it opens to the left into a text box for a
-   place. Both are taller than the head's words, which the margins make up for: the head's height stays the same. */
+   place. Both are taller than the head's words, which the margins make up for: the head's height stays the same. The
+   padding lifts the text to the middle: the menu font has more room above its characters than below. */
 .placeBox {
   box-sizing: border-box;
   width: 28px;
   height: 24px;
-  margin: -2px 0 -2px 15px;
-  padding: 0;
+  margin: -1px 0 -3px 15px;
+  padding: 0 0 2px;
   border: 1px solid transparent;
   border-radius: 5px;
   font: inherit;
-  line-height: 22px;
+  line-height: 20px;
   text-align: center;
   color: inherit;
   background-color: color-mix(in srgb, currentcolor 16%, transparent);
