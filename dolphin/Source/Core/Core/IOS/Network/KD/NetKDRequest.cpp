@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,7 +26,9 @@
 #include "Core/CommonTitles.h"
 #include "Core/Core.h"
 #include "Core/HW/Memmap.h"
+#include "Core/HW/SystemTimers.h"
 #include "Core/IOS/FS/FileSystem.h"
+#include "Core/IOS/Network/IP/Top.h"
 #include "Core/IOS/Network/KD/NetKDTime.h"
 #include "Core/IOS/Network/KD/VFF/VFFUtil.h"
 #include "Core/IOS/Network/Socket.h"
@@ -1072,11 +1075,24 @@ std::optional<IPCReply> NetKDRequestDevice::IOCtl(const IOCtlRequest& request)
     break;
 
   case IOCTL_NWC24_STARTUP_SOCKET:  // NWC24iStartupSocket
+  {
+    // The harness's stand-in for a console whose Wi-Fi is slow to join: so many first starts end after 27 seconds with
+    // -33, as on a real Wii (docs/wii.md).
+    static int s_timeouts =
+        std::getenv("PPR_PLAIN_WII_TIMEOUTS") ? std::atoi(std::getenv("PPR_PLAIN_WII_TIMEOUTS")) : 0;
+    if (s_timeouts > 0)
+    {
+      --s_timeouts;
+      WriteReturnValue(memory, -33, request.buffer_out);
+      return IPCReply(IPC_SUCCESS, u64{27} * system.GetSystemTimers().GetTicksPerSecond());
+    }
+    PlainWiiNetwork::s_link_started = PlainWiiNetwork::IsLinkUp(false);
     WriteReturnValue(memory, 0, request.buffer_out);
     memory.Write_U32(0, request.buffer_out + 4);
     return_value = 0;
     INFO_LOG_FMT(IOS_WC24, "NET_KD_REQ: IOCTL_NWC24_STARTUP_SOCKET - NI");
     break;
+  }
 
   case IOCTL_NWC24_CLEANUP_SOCKET:
     INFO_LOG_FMT(IOS_WC24, "NET_KD_REQ: IOCTL_NWC24_CLEANUP_SOCKET");

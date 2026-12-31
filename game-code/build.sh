@@ -27,20 +27,44 @@ fi
 # makes there, so REX's room is the budget; Brawl's Network heap stays free for costume
 # decompression (bug #75).
 BUDGET=600000
+# A console's plugin lives in Brawl's own Network heap (1,325,056 bytes) with no pool and no REX. What it leaves there goes
+# to costume files (unpack.cpp finds other heaps for those that do not fit) and to a match's replay (replay.cpp: 260 KB for
+# two players, 500 KB for four, less if there is less).
+if [ "${WII_NATIVE:-0}" = 1 ]; then BUDGET=640000; fi
 if [ "$1" = "all" ]; then
   $MK -s -C PPOnline clean
   $MK -s -C PPOnlineLoader clean
 fi
-$MK -C PPOnlineLoader
+$MK -C PPOnlineLoader WII_NATIVE="${WII_NATIVE:-0}"
 PY="${PYTHON:-$(command -v python || command -v python3)}"   # Debian/Ubuntu only have python3
 over=0
 # The rank badges the Ranked CSS draws (bug #884): not in git, so made here from the launcher's
 # copies, which fetch_badges.sh fetches (transparent placeholders without its token; in CI a missing
-# token fails it).
-bash ../tools/rank-badges/fetch_badges.sh
-"$PY" ../tools/gamecode/rank_badge_art.py
-$MK -C PPOnline
-"$PY" ../tools/gamecode/reltool.py pack PPOnlineLoader/PPOnlineLoader.rel PPOnline/PPOnlineMain.rel PPOnline/PPOnline.rel
+# token fails it). A Wii has no 87 KB for them: empty 4x4 ones there.
+if [ "${WII_NATIVE:-0}" = 1 ]; then
+  "$PY" ../tools/gamecode/rank_badge_art.py --size 4
+else
+  bash ../tools/rank-badges/fetch_badges.sh
+  "$PY" ../tools/gamecode/rank_badge_art.py
+fi
+$MK -C PPOnline WII_NATIVE="${WII_NATIVE:-0}"
+RB=""
+if [ "${WII_NATIVE:-0}" = 1 ]; then
+  $MK -C PPOnlineRollback
+  RB=PPOnlineRollback/PPOnlineRollback.rel
+fi
+BLOCKS=""
+if [ "${WII_PLAYER:-0}" = 1 ]; then
+  $MK -s -C PPOnlineChat clean
+  $MK -C PPOnlineChat WII_NATIVE=1 WII_PLAYER=1 WII_CHAT_DEMO="${WII_CHAT_DEMO:-0}"
+  "$PY" ../tools/gamecode/reltool.py check PPOnlineChat/PPOnlineChat.rel --elf loader=PPOnlineChat/PPOnlineChat.elf
+  BLOCKS="--block CHAT=PPOnlineChat/PPOnlineChat.rel"
+  $MK -s -C PPOnlineRooms clean
+  $MK -C PPOnlineRooms WII_NATIVE=1 WII_PLAYER=1
+  "$PY" ../tools/gamecode/reltool.py check PPOnlineRooms/PPOnlineRooms.rel --elf loader=PPOnlineRooms/PPOnlineRooms.elf
+  BLOCKS="$BLOCKS --block ROOM=PPOnlineRooms/PPOnlineRooms.rel"
+fi
+"$PY" ../tools/gamecode/reltool.py pack PPOnlineLoader/PPOnlineLoader.rel PPOnline/PPOnlineMain.rel PPOnline/PPOnline.rel $RB $BLOCKS
 # Fail on references to symbols that are neither defined nor in the symbol maps (elf2rel only
 # warns and leaves them 0: a call goes to address 0, or loops), and on relative branches out of
 # the plugin (it runs from MEM2, out of their range). The ELFs name the symbol and its user.
@@ -49,6 +73,12 @@ $MK -C PPOnline
 # pool and the Network heap are measured in (llvm-size's text+data+bss is ~10 KB less, and our
 # Windows toolchain has no llvm-size).
 size=$("$PY" ../tools/gamecode/plugin_asks.py --plugin-asks PPOnline/PPOnline.rel)
+# Native uses the game's Network heap, not the desktop plugin pool.
+# Two staging builds at 529220 and 581068 failed entering a match.
+# The exact boundary depends on the build, fighters and costumes.
+if [ "${WII_NATIVE:-0}" = 1 ] && [ "$size" -ge 519644 ]; then
+  echo "Warning: native REL at or above the 519644-byte match-entry failure observed in staging. Check costume decompression and match entry on the Network heap." >&2
+fi
 if [ "$size" -gt "$BUDGET" ]; then
   echo "PPOnline.rel: asks $size bytes, $((size - BUDGET)) OVER its budget of $BUDGET (build.sh)" >&2
   over=1

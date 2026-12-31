@@ -12,7 +12,8 @@
 #
 # What goes to the bucket: every file of 1 MiB or more under updates/launcher/, updates/pplus/ and
 # downloads/games/, by the same path (the launcher installers, Other Games packs and launcher
-# files, Project+ replay blobs). Feeds and catalogs (*.yml, *.json) and small files stay here.
+# files, Project+ replay blobs). Feeds and catalogs (*.yml, *.json) and small files stay here, and
+# so do the Wii's packages (wii-*): the console's app follows no redirect.
 # Every path in those folders is a versioned name, so the bucket's objects never change in place.
 # The website's stable names (downloads/BrawlOnline-Setup.exe and the like, hard links into
 # updates/launcher/) redirect to the versioned object they are linked to.
@@ -100,7 +101,7 @@ trap 'rm -rf -- "$work"' EXIT
 # Local files: "path size mtime inode" (path relative to $WWW). Only plain names, so a path needs
 # no escaping in the map or the URL.
 (cd "$WWW" && find updates/launcher updates/pplus downloads/games -type f -size +$((MIN_BYTES - 1))c \
-  ! -name '.*' ! -name '*.yml' ! -name '*.json' -printf '%p %s %T@ %i\n' 2>/dev/null) |
+  ! -name '.*' ! -name '*.yml' ! -name '*.json' ! -name 'wii-*' -printf '%p %s %T@ %i\n' 2>/dev/null) |
   awk '$1 ~ /^[A-Za-z0-9._\/-]+$/ { split($3, t, "."); print $1, $2, t[1], $4 }' | sort >"$work/local"
 cut -d' ' -f1 "$work/local" >"$work/upload"
 

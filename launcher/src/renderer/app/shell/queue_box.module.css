@@ -128,6 +128,18 @@
   min-width: 0;
 }
 
+/* An opponent on a real Wii: its icon in the line, before their name, in the middle of its capital letters. */
+.wii {
+  margin-right: 3px;
+  vertical-align: -2.3px;
+}
+
+/* That icon is taller than the line, which cuts what sticks out of it: room for it, taking none. */
+.opponents {
+  padding-block: 3px;
+  margin-block: -2px -3px;
+}
+
 /* Brawlback crossplay: a search that also runs on Brawlback has Brawlback's mark after its line. */
 .also {
   display: flex;

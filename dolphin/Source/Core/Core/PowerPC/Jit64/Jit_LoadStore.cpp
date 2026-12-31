@@ -6,6 +6,8 @@
 
 #include "Core/PowerPC/Jit64/Jit.h"
 
+#include <cstdlib>
+
 #include "Common/Assert.h"
 #include "Common/BitSet.h"
 #include "Common/CPUDetect.h"
@@ -656,11 +658,21 @@ void Jit64::stXx(UGeckoInstruction inst)
     MOV(32, Ra, R(RSCRATCH2));
 }
 
+// lmw and stmw register the fault handler of their last access only. A protection fault in an earlier one was lost, or ran
+// the handler of a block that is gone. The harness's stand-in for a real Wii (MMU.cpp, IsReadOnlyPage) meets those all the
+// time, so there the interpreter runs both; everywhere else nothing changes.
+static bool HasProtectedPages()
+{
+  static const bool on = std::getenv("PPR_PLAIN_WII") != nullptr;
+  return on;
+}
+
 // A few games use these heavily in video codecs.
 void Jit64::lmw(UGeckoInstruction inst)
 {
   INSTRUCTION_START
   JITDISABLE(bJITLoadStoreOff);
+  FALLBACK_IF(jo.memcheck && HasProtectedPages());
 
   int a = inst.RA, d = inst.RD;
 
@@ -686,6 +698,7 @@ void Jit64::stmw(UGeckoInstruction inst)
 {
   INSTRUCTION_START
   JITDISABLE(bJITLoadStoreOff);
+  FALLBACK_IF(jo.memcheck && HasProtectedPages());
 
   int a = inst.RA, d = inst.RD;
 

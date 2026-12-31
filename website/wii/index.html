@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<!-- Not linked from the home page and kept out of search results until the Wii version is announced. -->
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080b">
+<title>Wii · Brawl Online</title>
+<link rel="canonical" href="https://brawlonline.net/wii/">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="preload" href="/assets/fonts/barlow-condensed-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/auth/auth.css">
+<link rel="stylesheet" href="/wii/wii.css">
+<script src="/auth/auth.js" defer></script>
+<script src="/wii/account.js" defer></script>
+<script src="/wii/codes.js" defer></script>
+<script src="/wii/wii.js" defer></script>
+</head>
+<body class="app">
+<div class="backdrop" aria-hidden="true"></div>
+<main class="wii">
+  <h1 class="logo">
+    <a href="/"><span class="plate name">Brawl Online</span> <span class="plate what">for Wii</span></a>
+  </h1>
+
+  <!-- One card for a Wii, with two switches: Brawl Online on it or not, less input lag or not. Which of the four it is
+       picks the parts marked .if-* (wii.css, by :has(), so the switches work without the script too). -->
+  <section class="card picker">
+    <div class="art" aria-hidden="true">
+      <div class="sd">
+        <div class="sd-body">
+          <div class="pins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="label">
+            <img src="/assets/icon-180.png" width="180" height="180" alt="">
+            <span class="wordmark"><span>Brawl</span><span>Online</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="choose">
+      <div class="switches">
+        <label class="switch">
+          <span class="text">
+            <span class="on-card">Brawl Online</span>
+            <span class="note if-online">Online play</span>
+            <span class="note if-offline">Offline only</span>
+          </span>
+          <input type="checkbox" role="switch" id="online" autocomplete="off" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="text">
+            <span class="on-card">Less input lag</span>
+            <span class="note if-less">1-2f faster, on SD only</span>
+            <span class="note if-stock">Project+'s own input lag</span>
+          </span>
+          <input type="checkbox" role="switch" id="less" autocomplete="off" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <!-- Optional: the download comes logged in (account.js). -->
+        <div class="switch account if-online" id="account" hidden>
+          <span class="text">
+            <span class="on-card">Your account</span>
+            <span class="note" id="who">Optional - Skips signup on an actual Wii</span>
+          </span>
+          <button class="pill" id="log-in" type="button">Log in</button>
+          <button class="pill" id="log-out" type="button" hidden>Log out</button>
+        </div>
+      </div>
+
+      <div class="get">
+        <!-- Our files only: Project+'s own SD card comes from its site. The feed says if there is a release yet. The two
+             differ in how the app's "Less input lag" starts. -->
+        <!-- Font Awesome Free 7.3.1 "download" (solid), CC BY 4.0, https://fontawesome.com -->
+        <a class="btn feed if-online if-less" href="/downloads/BrawlOnline-Wii.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</a>
+        <a class="btn feed if-online if-stock" href="/downloads/BrawlOnline-Wii-Stock-Lag.zip" download><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</a>
+        <p class="note if-online" id="version" role="status"></p>
+        <p class="note if-online whole" id="private" hidden>This download is logged in as you. Don't share it.</p>
+        <p class="error if-online whole" id="get-error" role="alert" hidden></p>
+
+        <!-- The codes alone. The visitor's own file is changed here in the browser: it is Project+'s, not ours to host. -->
+        <button class="btn if-offline if-less" id="choose" type="button">Choose file</button>
+        <input id="file" type="file" accept=".gct,.GCT" hidden>
+        <div class="if-offline if-less">
+          <p class="note" id="patched" role="status"></p>
+          <p class="error" id="error" role="alert" hidden></p>
+        </div>
+
+        <!-- Both off: nothing of ours to download. -->
+        <button class="btn if-offline if-stock" type="button" disabled><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M256 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 210.7-41.4-41.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0l96-96c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 242.7 256 32zM64 320c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l320 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-46.9 0-56.6 56.6c-31.2 31.2-81.9 31.2-113.1 0L110.9 320 64 320zm304 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>Download</button>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <!-- Project+'s own zip, from its download page. The app takes this version only (docs/wii.md). -->
+      <li><span>Put <a href="https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/v3.2.1/Project+.v3.2.1.Wii.zip" rel="noopener">Vanilla P+</a> on your SD card (<a href="https://wiki.hacks.guide/wiki/Wii:Super_Smash_Bros_Brawl/Project_Plus" target="_blank" rel="noopener">guide</a>).</span></li>
+      <li class="if-online"><span>Extract the Brawl Online Wii files on top of that same SD card.</span></li>
+      <li class="if-online"><span>Open Brawl Online in the Homebrew Channel<span id="then-log-in"> and log in</span>.</span></li>
+      <li class="if-offline if-less"><span>Choose <code>RSBE01.GCT</code> from the card's <code>Project+</code> folder.</span></li>
+      <li class="if-offline if-less"><span>Replace it with the file you get back. Keep the old one to undo it.</span></li>
+    </ol>
+  </section>
+
+  <p class="note credit">Wii port by Hero88go and Seimy</p>
+</main>
+
+<!-- /login/'s form, without leaving the page. -->
+<dialog class="card" id="login" aria-labelledby="login-title">
+  <form id="login-form" novalidate>
+    <h2 class="app-title" id="login-title">Log in</h2>
+    <p class="note">With your Brawl Online account, the one you use in the launcher.</p>
+    <label class="field"><span>Email</span>
+      <input class="input" id="email" type="email" autocomplete="username" required>
+    </label>
+    <label class="field"><span>Password</span>
+      <input class="input" id="password" type="password" autocomplete="current-password" required>
+    </label>
+    <p class="error" id="login-error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn" id="submit" type="submit">Log in</button>
+      <button class="pill" id="cancel" type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

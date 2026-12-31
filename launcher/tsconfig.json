@@ -17,7 +17,8 @@
       "@spectate/*": ["spectate/*"],
       "@music/*": ["music/*"],
       "@skins/*": ["skins/*"],
-      "@stages/*": ["stages/*"]
+      "@stages/*": ["stages/*"],
+      "@wii_card/*": ["wii_card/*"]
     },
     "baseUrl": "./src",
     "outDir": "release/app/dist",

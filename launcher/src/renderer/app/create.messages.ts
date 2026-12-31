@@ -4,5 +4,6 @@ export const CreateAppMessages = {
   leaderboard: () => "Leaderboard",
   rulesets: () => "Rulesets",
   skins: () => "Skins",
+  wii: () => "Wii",
   matchHistory: () => "Match history",
 };

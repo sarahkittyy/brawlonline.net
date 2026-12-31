@@ -38,6 +38,10 @@ extern "C" {
     int sprintf(char* buf, const char* fmt, ...);
 }
 
+#ifdef WII_PLAYER
+#include "wii/chat_api.h"
+#include "wii/rooms_api.h"
+#endif
 namespace MatchHud {
 
     // ms::CharWriter (BrawlHeaders ms/ms_char_writer.h), 0x70 bytes.
@@ -93,7 +97,7 @@ namespace MatchHud {
     // pointer, so the text kept its full width and was still 4/3 too wide.
     static float s_aspectX = 1.0f;   // the text's width factor: 0.75 in 16:9
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     static float aspectX()
     {
@@ -238,7 +242,17 @@ namespace MatchHud {
         return true;
     }
     static const float NAME_MAX_W = 130.0f;   // four panels are about 147 apart: a gap between names
+#ifdef WII_PLAYER
+    // A tube TV hides about 5% of the picture on every side, and the names were in the last 5% at
+    // the bottom. Right under the damage digits (which end at line 442) they end at line 456.
+    static const float NAME_TOP = 437.0f;
+    static const float NAME_SIDE = 44.0f;   // a long name of the outer players of four: as wii/chat_ui.cpp
+    // HUD_UNIT is a 16:9 picture's, which a PC's match always is. On a Wii set to 4:3 the game draws the panels
+    // this much further from the middle (measured on the panels of 2 and of 4 players, all the same).
+    static const float HUD_4_3 = 1.364f;
+#else
     static const float NAME_TOP = 449.0f;
+#endif
     // 0.45 of the system font (0.55 until 2026-10-23: smaller and cleaner, as Slippi's, and still
     // readable in a 480p replay). The game's other resident fonts (kinds 2 and 7) are bolder or
     // miss glyphs; the system font at 0.45 still reads in a 480p render (1x internal resolution).
@@ -276,9 +290,15 @@ namespace MatchHud {
             name[len] = 0;
             if (!len) continue;
             float x;
-            const float spacing = LocalAspect::panelSpacing(), maxW = NAME_MAX_W * spacing;
+            const float spacing = LocalAspect::panelSpacing();
+            float maxW = NAME_MAX_W * spacing;
             if (!panelX(i, &x)) x = SCREEN_W * 0.5f + ((float)k - (float)(count - 1) * 0.5f) * PANEL_GAP;
             x += (x - HUD_CENTRE) * (spacing - 1.0f);
+#ifdef WII_PLAYER
+            if (s_aspectX == 1.0f) x = SCREEN_W * 0.5f + (x - SCREEN_W * 0.5f) * HUD_4_3;
+            const float room = 2.0f * ((x < SCREEN_W * 0.5f ? x : SCREEN_W - x) - NAME_SIDE);
+            if (room < maxW && room > 60.0f) maxW = room;
+#endif
             // the width at NAME_SCALE (textWidth reads the CharWriter's scale: set it first)
             setF32(0x24, NAME_SCALE * s_aspectX);
             float w = textWidth(name);
@@ -288,6 +308,50 @@ namespace MatchHud {
             printCentredXY(name, x, NAME_TOP, scale, NAME_SCALE, 0xFFFFFFFF);
         }
     }
+
+#ifdef WII_PLAYER
+    // "Ping: N" at the top right of an online match. On a PC the client draws it over the picture
+    // (GameplaySession.cpp UpdatePingDisplay); a console has only what the game draws. The same words,
+    // colour and one new number a second, and within several ms of the client's: its ping in a match has a
+    // frame of polling in it, the round trip measured here has not (as wii/delay.h and net_ranked.cpp add it).
+    // With 3 or 4 players the slowest connection's. PING_RIGHT: inside what a tube TV hides, as
+    // wii/chat_ui.cpp.
+    static const float PING_RIGHT = 596.0f, PING_TOP = 26.0f;
+    static const u32 PING_FRAMES = 60, PING_FRAME_MS = 17;
+    static u32 s_pingShown = 0, s_pingAge = PING_FRAMES;   // ms (0: nothing measured), frames drawn since
+
+    static u32 pingNow()
+    {
+        u32 rtt = 0;
+        if (wii::roomsCode::meshOn()) {
+            const wii::MeshRoom& s = wii::roomsCode::api->meshGame->s;
+            for (int i = 0; i < 4; i++) {
+                const wii::MeshRoom::One& o = s.one[i];
+                if (o.expected && !o.left && o.measured && o.rtt + PING_FRAME_MS > rtt) rtt = o.rtt + PING_FRAME_MS;
+            }
+        } else if (wii::room.pongs) {
+            rtt = wii::room.rtt + PING_FRAME_MS;
+        }
+        return rtt < 999 ? rtt : 999;
+    }
+
+    static void drawPing()
+    {
+        if (++s_pingAge >= PING_FRAMES) {
+            s_pingAge = 0;
+            s_pingShown = pingNow();
+        }
+        if (!s_pingShown) return;
+        char line[16];
+        sprintf(line, "Ping: %u", (unsigned)s_pingShown);
+        u16 text[16];
+        int n = 0;
+        for (; line[n]; n++) text[n] = (u8)line[n];
+        text[n] = 0;
+        setF32(0x24, NAME_SCALE * s_aspectX);
+        printCentred(text, PING_RIGHT - textWidth(text) * 0.5f, PING_TOP, NAME_SCALE, 0x00FFFFFF);
+    }
+#endif
 
     // The 2D state the text is drawn in: the HUD's 640x480 space, y down, no depth test, no culling.
     // On a screen of another shape (LocalAspect) that space is the 16:9 picture in the middle of
@@ -582,6 +646,9 @@ namespace MatchHud {
         bool pair = OnlineMatch::pairRoomLine(pairLine, 96);
         if (!s_on && !names && !hint && !pair) {
             forgetPanels();
+#ifdef WII_PLAYER
+            s_pingAge = PING_FRAMES;   // the next match's first number at once
+#endif
             return;
         }
         if (!Online::inScene("scMelee")) {
@@ -597,6 +664,9 @@ namespace MatchHud {
         LocalAspect::edge(-1);
         if (names) drawNames();
         LocalAspect::edge(1);
+#ifdef WII_PLAYER
+        if (names && !s_on && panelsReady()) drawPing();   // not beside DISCONNECTED: it would stand still
+#endif
         if (!s_on && pair) {
             // A 2v2 party's pair room: the waiting room's banner, with what it is and how to leave.
             drawPairBanner(pairLine);
@@ -841,12 +911,23 @@ namespace MatchHud {
         OnlineMenu::pingPopupDrawn();
     }
 
+#ifdef WII_PLAYER
+    // For wii/chat_ui.cpp: this file's text writer, 2D space and flat quads.
+    u8* chatBegin() { begin2D(); s_aspectX = aspectX(); return s_cw; }
+    float chatAspect() { return s_aspectX; }
+    void chatFlat() { quadSetup(); }
+    void chatQuad(float x0, float y0, float x1, float y1, u32 rgba) { quad(x0, y0, x1, y1, rgba); }
+#endif
+
     // Inline hook at 0x8001792C (gfApplication frame loop, `addi r3, r30, 0x118`).
     static void onFrameDrawn()
     {
         OnlineMatch::onFrameDrawn();
         draw();
         drawPingPopup();
+#ifdef WII_PLAYER
+        wii::chat::draw();
+#endif
         drawFade();
         LocalAspect::frame();
     }

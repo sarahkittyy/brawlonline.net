@@ -32,6 +32,10 @@ Brawlback-Online (MIT, see above):
   (project-plus-fork).
 - PPOnline/Makefile: from Brawlback-Online/Makefile.
 
+The Wii's build (WII_NATIVE=1) also has PPOnline/source/wii, PPOnline/include/wii, PPOnlineRollback,
+PPOnlineChat and PPOnlineRooms, from brawl-online-wii by Hero88go and Seimy
+(https://github.com/seiiimy/brawl-online-wii): GPL-3.0-or-later (../wii/LICENSE). The desktop plugin has none of it.
+
 Reverse-engineering references (no code copied): refs/brawl-decomp symbol maps, BrawlHeaders,
 the Project+ v3.2 codeset sources on its SD card, and Slippi's design (copied as UX, not code).
 PPOnline/source/boot_menu.cpp (boot to the ONLINE page) follows Orca's approach and uses its

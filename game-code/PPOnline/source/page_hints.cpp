@@ -23,7 +23,7 @@
 
 namespace PageHints {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     typedef void* (*AllocFn)(int heap, u32 size);
     typedef void (*FreeFn)(void* p);

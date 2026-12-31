@@ -100,7 +100,7 @@ class OnlineBackend:
                  rulesets_file: str | os.PathLike[str] | None = None, keep: bool = False,
                  mm_host: str = "127.0.0.1", spectate: str | None = None,
                  rematch_hold_secs: int | None = 0, ipv6: bool | None = None,
-                 sss_line: list[float] | None = None):
+                 sss_line: list[float] | None = None, mm_port: int | None = None):
         root = paths.workspace_root() / "run" / "backends"
         self.run_dir = Path(run_dir) if run_dir else root / f"be-{int(time.time())}-{secrets.token_hex(3)}"
         self.latest_version = latest_version
@@ -134,6 +134,8 @@ class OnlineBackend:
         self.db_name = ""
         self.play_key_secret = secrets.token_hex(32)
         self.accounts_port = 0
+        # None: a free port. The Wii's test build has its server's port built in (test_wii_online.py).
+        self.fixed_mm_port = mm_port
         self.mm_port = 0
         # mm's status listener (the room list accounts serves): its default port is fixed, so two
         # backends at once (parallel test sessions) would collide.
@@ -354,12 +356,13 @@ class OnlineBackend:
                 raise BackendError(f"accounts did not answer:\n{self.log_text('accounts')}")
             time.sleep(0.2)
 
-        self.mm_port = find_free_port(kind=socket.SOCK_DGRAM)
+        self.mm_port = self.fixed_mm_port or find_free_port(kind=socket.SOCK_DGRAM)
         env = self._env()
         env["MM_LISTEN"] = f"{self.mm_host}:{self.mm_port}"
         if self.ipv6:
             env["MM_LISTEN6"] = f"[::1]:{self.mm_port}"
         env["MM_STATUS_LISTEN"] = f"127.0.0.1:{self.mm_status_port}"
+        env["MM_ACCOUNTS_URL"] = self.accounts_url          # a Wii's Ranked reports go through mm
         if self.min_app_version:
             env["MM_MIN_APP_VERSION"] = self.min_app_version
         if self.ticket_ttl_secs is not None:

@@ -50,9 +50,17 @@ extern "C" {
     u8 g_onlinePickStage = 0;
 }
 
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+#include <OS/OSError.h>
+#ifdef WII_PLAYER
+#include "wii/rooms_api.h"
+#define OSReport(...) ((void)0)
+#endif
+namespace wii { void observeStocks(unsigned,int); bool trialRunning(); bool traceDesktop(); void stagingStage(unsigned char*); void stagingInit(unsigned char*); void stagingMatch(unsigned,const unsigned char*,const unsigned char*); void stagingResult(unsigned,unsigned,int,int,unsigned,unsigned); }
+#endif
 namespace OnlineMatch {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     static u8* gameGlobal()
     {
@@ -130,6 +138,14 @@ namespace OnlineMatch {
     // Unranked's quit without a pause (clientPause): marked on the operator, the match ended
     // once the session is over (tickMatch); frames since, for an end without one.
     static const u16 QUIT_MAX_FRAMES = 600;   // a quit's end without the session's (an older Dolphin)
+    // Whether the match's session still runs. On the PC, LOCAL says so. A Wii's LOCAL stays "in the match" as long as the
+    // match is on the screen, which a quit waits to leave: both waited until QUIT_MAX_FRAMES.
+#ifdef WII_PLAYER
+    } namespace wii { bool matchOver(); } namespace OnlineMatch {
+    static bool sessionRuns() { return PPOM::g_block.local.state == PPOM::LS_IN_MATCH && !wii::matchOver(); }
+#else
+    static bool sessionRuns() { return PPOM::g_block.local.state == PPOM::LS_IN_MATCH; }
+#endif
     static u8 s_clientQuit = 0;
     static u16 s_clientQuitFrames = 0;
     static u8 s_hintPorts = 0;        // Unranked: the ports whose START shows the quit hint
@@ -146,6 +162,35 @@ namespace OnlineMatch {
     static u8 s_pairStartFrames[4] = {0, 0, 0, 0};
     static u32 s_seen = 0;          // ports seen with stocks in this match (tickPlayers)
     static bool s_inMatch = false;  // a match ran since the last frame outside scMelee (offMatch)
+#ifdef WII_NATIVE
+    // What the PC's session rolls back of this file, with the rest of the plugin's .bss: the quits,
+    // the held STARTs and SESSION's record of them. On a Wii the same module holds the live
+    // connection, so these are kept by name (wii/rb_match.inc). Returns the bytes used.
+    static bool s_resultReported;   // this match's end was handed on (rolled back too: a corrected frame may undo it)
+    unsigned rolledBack(unsigned char* at, bool restore)
+    {
+        struct { void* data; unsigned bytes; } const all[] = {
+            {&s_quitOp, sizeof s_quitOp}, {&s_quitKind, sizeof s_quitKind}, {&s_quitFrames, sizeof s_quitFrames},
+            {&s_resultReported, sizeof s_resultReported}, {&s_matchQuitBy, sizeof s_matchQuitBy}, {&s_matchQuitRunback, sizeof s_matchQuitRunback},
+            {&s_matchQuitPorts, sizeof s_matchQuitPorts}, {&s_clientQuit, sizeof s_clientQuit},
+            {&s_clientQuitFrames, sizeof s_clientQuitFrames}, {&s_hintPorts, sizeof s_hintPorts},
+            {&s_startPorts, sizeof s_startPorts}, {&s_holdHintPorts, sizeof s_holdHintPorts},
+            {&s_holdArmed, sizeof s_holdArmed}, {s_startFrames, sizeof s_startFrames},
+            {s_pairStartFrames, sizeof s_pairStartFrames}, {&s_seen, sizeof s_seen},
+            {&PPOM::g_block.session.quitPorts, 1}, {&PPOM::g_block.session.quitStays, 1},
+            {&PPOM::g_block.session.quitBy, 1}, {&PPOM::g_block.session.quitRunback, 1},
+        };
+        unsigned used = 0;
+        for (const auto& v : all) {
+            unsigned char* p = (unsigned char*)v.data;
+            for (unsigned i = 0; i < v.bytes; i++, used++) {
+                if (restore) p[i] = at[used];
+                else at[used] = p[i];
+            }
+        }
+        return used;
+    }
+#endif
     static bool s_restore = false;  // this match plays a desynced game again (SESSION restore)
 
     // Each port's controls for this match (SESSION's port values, kept at the setup: SESSION is
@@ -825,6 +870,9 @@ namespace OnlineMatch {
         }
         PPOM::g_block.debug.scratch[11] = ((u32)se.stageKind << 16) |
                                           ((u32)se.players[0].charKind << 8) | se.players[1].charKind;
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+        wii::stagingInit(mm+8);
+#endif
         stopMenuSong();
         memoryChangeTo(seq, 9, 0);   // then state 9: scMelee
         s_discFrames = -1;
@@ -984,6 +1032,21 @@ namespace OnlineMatch {
             s_pickedAsl = picked ? s_sssAsl : 0;
         }
         s_sssAsl = 0;
+#ifdef WII_NATIVE
+        // Both players locked before the simultaneous stage vote (Ranked:
+        // before the last strike, ban or pick). Once the host decision
+        // has arrived, use the ordinary validated setup directly rather than
+        // loading the CSS just to leave it again.
+        const auto& ready = PPOM::g_block.session;
+        const bool direct = ready.mode == PPOM::MODE_DIRECT && ready.play.anyonePicks &&
+                            ready.state == PPOM::SS_MATCH_READY && ready.game;
+        if ((direct || OnlineMenu::rankedMatchReady()) && PPOM::g_block.local.state == PPOM::LS_CONNECTED) {
+            g_onlineMatchGame = ready.game;
+            clearPickedStage();
+            if (setupMatch(seq)) return 1;
+            g_onlineMatchGame = 0;
+        }
+#endif
         backToCss(seq);
         return 1;
     }
@@ -1023,6 +1086,17 @@ namespace OnlineMatch {
         for (int p = 0; quitter < 0 && p < PPOM::SESSION_PLAYERS; p++) {
             if ((s_matchQuitPorts >> p) & 1) quitter = p;
         }
+#ifdef WII_NATIVE
+        // Never let the returning grid consume the same MATCH_READY twice.
+        // A negotiated next game (including runback) belongs to the peer.
+        auto& current = PPOM::g_block.session;
+        if (current.state == PPOM::SS_MATCH_READY && current.game == played &&
+            (current.mode == PPOM::MODE_DIRECT || current.mode == PPOM::MODE_UNRANKED)) {
+            current.state = PPOM::SS_LOBBY;
+            current.game = 0;
+            ++current.seq;
+        }
+#endif
         if (se.mode == PPOM::MODE_PAIR) OnlineMenu::pairRoomEnded();
         else if (quitter >= 0) OnlineMenu::noteQuit(quitter);
         // (a replay's next game would only turn it back)
@@ -1143,6 +1217,25 @@ namespace OnlineMatch {
     //  - SESSION's `out`: the order in which the ports ran out of stocks (Dolphin's placings).
     // s_seen: ports seen with stocks in this match, so that what an earlier match left in the
     // fighter tables before this one builds its own is never read as "out".
+#ifdef WII_CORRECTION_TEST
+    extern "C" void boTrialSample(u32 frame) {
+        u32 entries=*(u32*)FT_ENTRIES,n=*(u32*)(FT_ENTRIES+4);
+        if(!isPtr(entries) || n>9) return;
+        for(u32 k=0;k<n;++k) {
+            u8* e=(u8*)(entries+k*0x244);
+            u32 p=*(u32*)(e+0x58);
+            if(p>1) continue;
+            u32 fighter=*(u32*)(e+0x34+8*(e[0xa]&3));
+            u32 acc=isPtr(fighter)?*(u32*)(fighter+0x60):0;
+            u32 modules=isPtr(acc)?*(u32*)(acc+0xd8):0;
+            u32 pose=isPtr(modules)?*(u32*)(modules+0xc):0;
+            u32 status=isPtr(modules)?*(u32*)(modules+0x70):0;
+            if(isPtr(pose) && isPtr(status))
+                OSReport("[BO-Wii] trial sample game=%u port=%u x=%08x y=%08x lr=%08x action=%u\n",frame,p,
+                    *(u32*)(pose+0xc),*(u32*)(pose+0x10),*(u32*)(pose+0x40),*(u32*)(status+0x34));
+        }
+    }
+#endif
     static void tickPlayers()
     {
         typedef void (*SetDeadFn)(u32 mgr, int entryId, int reason, int killer);
@@ -1176,6 +1269,73 @@ namespace OnlineMatch {
             u32 data = isPtr(owner) ? *(u32*)owner : 0;
             if (p > 3 || !isPtr(data)) continue;
             s32* stocks = (s32*)(data + 0x34);
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+#ifdef WII_CORRECTION_TEST
+            if(wii::trialRunning()) continue;
+#ifdef WII_PREDICT_TEST
+            // Require a fresh in-range pose before predicting. A fighter
+            // may disappear or respawn without a usable position.
+            if(g_onlineCss && g_onlineMatchGame && frame>=120) wii::observeStocks(p,0);
+#endif
+#endif
+            if((frame%30==0 || wii::traceDesktop()) && g_onlineCss && g_onlineMatchGame && (*stocks>0 || (wii::traceDesktop() && frame>=180 && frame<4000))) {
+                OSReport("[BO-Wii] fighter port=%u stocks=%d gameframe=%u damage=%08x\n",p,*stocks,frame,*(u32*)(data+0x24));
+                // P+ 3.2.1 repeated move history. Only log changed
+                // queue indices and populated records, never pointers.
+                if(p<2 && wii::traceDesktop() && isPtr(data+0xd40) && !(data&3)) {
+                    static u32 old[2],previousMoves[2];
+                    const volatile u32* pending=(const volatile u32*)(data+0xc44);
+                    // Compare changes, never dump the underlying owner data.
+                    u32 digest=2166136261u;
+                    for(unsigned j=2;j<33;++j) digest=(digest^pending[j])*16777619u;
+                    if(previousMoves[p]!=digest || frame==120) {
+                        previousMoves[p]=digest;
+                        OSReport("[BO-Wii] moves f=%u p=%u head=%04x hash=%08x record=%u\n",
+                            frame,p,unsigned(pending[2]>>16),digest,unsigned(*(u8*)(owner+0xa)));
+                    }
+                    volatile u32* q=(volatile u32*)(data+0xcc8);
+                    if(q[0]==0x80b23930 && (frame==120 || old[p]!=q[2])) {
+                        old[p]=q[2];
+                        unsigned head=(old[p]>>27)%9;
+                        OSReport("[BO-Wii] queue f=%u p=%u index=%04x first=%08x,%08x mode=%02x record=%u\n",
+                            frame,p,unsigned(old[p]>>16),q[3+3*head],q[4+3*head],unsigned(*(u8*)(data+0xd40)),unsigned(*(u8*)(owner+0xa)));
+                    }
+                }
+                // Same read-only chain as the desktop harness read_entry.
+                u32 fighter=*(u32*)(e+0x34+8*(e[0xa]&3));
+                if(frame==120 && p<2 && isPtr(fighter) && isPtr(fighter+0x10c)) {
+                    // Match the object lookup used by the damage event.
+                    typedef u32 (*FindObject)(u32);
+                    u32 object=*(u32*)(fighter+0x28);
+                    u32 found=((FindObject)0x8002dc40)(object);
+                    OSReport("[BO-Wii] lookup p=%u entry=%08x object=%08x same=%u type=%08x\n",
+                        p,*(u32*)(e+4),object,unsigned(found==fighter),
+                        isPtr(found)?*(u32*)(found+0x2c):0);
+                }
+                u32 acc=isPtr(fighter)?*(u32*)(fighter+0x60):0;
+                u32 modules=isPtr(acc)?*(u32*)(acc+0xd8):0;
+                u32 pose=isPtr(modules)?*(u32*)(modules+0xc):0;
+                u32 status=isPtr(modules)?*(u32*)(modules+0x70):0;
+#ifdef WII_PREDICT_TEST
+                if(frame>=120 && isPtr(pose) && isPtr(status)) {
+                    // The stage-5 trace diverged by one percent after a
+                    // correction deep below the stage. Use confirmed pads
+                    // outside the central region. No writes to fighters.
+                    const float x=*(float*)(pose+0xc), y=*(float*)(pose+0x10);
+                    // Direct rematch trace 24 diverged on the transition
+                    // from 69 to 73 after replaying 69. Wait for actual
+                    // inputs in both states until their timers round-trip.
+                    const u32 action=*(u32*)(status+0x34);
+                    if(action!=69 && action!=73 &&
+                       x>=-96.f && x<=96.f && y>=-16.f && y<=96.f)
+                        wii::observeStocks(p,*stocks);
+                }
+#endif
+                if(isPtr(pose) && isPtr(status))
+                    OSReport("[BO-Wii] pose frame=%u port=%u x=%08x y=%08x lr=%08x action=%u\n",frame,p,
+                        *(u32*)(pose+0xc),*(u32*)(pose+0x10),*(u32*)(pose+0x40),*(u32*)(status+0x34));
+            }
+#endif
             const PPOM::SessionPlayer& rp = se.players[p];
             if (clock) {
                 // Only this match's entries: an entry an earlier match freed (id -1) keeps its
@@ -1372,6 +1532,7 @@ namespace OnlineMatch {
         return g_onlineCss && g_onlineMatchGame && PPOM::g_block.session.mode == PPOM::MODE_PAIR;
     }
 
+#ifndef WII_NATIVE
     // Pokemon Stadium 2 without its transformations on Brawl Minus (bug report #1049), when the
     // rules have its hazards off (`hazardStages`: Minus's Ranked and 2v2 lists). Minus has no
     // hazard switch: it plays the disc's stage module (st_stadium.rel), which never reads the
@@ -1402,6 +1563,63 @@ namespace OnlineMatch {
         *(float*)(stage + NEXT_CHANGE + EVENT_LEFT) = 0.0f;
     }
 
+#endif
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+    // What the PC client reads at a loop top (GameplayRollback.cpp IsGameSet, SuddenDeathFollows, SceneShowsGameSet):
+    // 1 the rule's game set, 2 a tie that goes on to sudden death, 4 the scene shows its game set.
+    unsigned endFlags(bool beforeSuddenDeath, bool& timedOut)
+    {
+        timedOut = false;
+        u8* manager = sceneManager();
+        const u32 scene = manager ? *(u32*)(manager + 4) : 0;
+        if (!isPtr(scene) || !Online::inScene("scMelee")) return 0;
+        unsigned flags = *(u8*)(scene + 0xD8) & 0x80 ? 4 : 0;
+        const u32 rule = *(u32*)(scene + 0x54);
+        if (!isPtr(rule)) return flags;
+        if (*(u8*)(rule + 0x74)) flags |= 1;
+        const u32 mode = *(u32*)(rule + 0x44), info = *(u32*)(rule + 0xCC);
+        if (!isPtr(mode) || !isPtr(info)) return flags;
+        const u8 *m = (const u8*)mode, *r = (const u8*)info, kind = (m[8] >> 2) & 0x3F;
+        if ((kind == 0 || kind == 1 || kind == 0xE || kind == 0x17 || kind == 0x18 || kind == 0x1C) && !m[0x14] &&
+            (r[2] ? r[0x10] : r[0xF]) > 1) flags |= 2;
+#ifdef WII_PLAYER
+        // GameplaySession: at the very same loop top, including resimulation. A stock
+        // timeout with a unique winner must not advance to the sudden-death stage.
+        if (beforeSuddenDeath && (flags & 1)) {
+            const u8* mm = gg(8);
+            timedOut = mm && (mm[9] >> 5) == 1 && *(const s32*)(mm + 0x20) > 0 &&
+                       *(const u32*)(rule + 0xE0) == 0;
+            if (timedOut && (flags & 2) && wii::roomsCode::api && wii::roomsCode::api->timeoutDecided()) {
+                *(u8*)(info + (r[2] ? 0x10 : 0x0F)) = 1;
+                flags &= ~2u;
+            }
+        }
+#endif
+        return flags;
+    }
+    // The match is over: its result, from the state of this loop top.
+    void reportEnd()
+    {
+        u32 entries=*(u32*)FT_ENTRIES, count=*(u32*)(FT_ENTRIES+4);
+        unsigned seen=0, damage[2]={};
+        int stocks[2]={};
+        if(!clockMatch() && isPtr(entries) && count<=9) {
+            for(unsigned k=0;k<count;++k) {
+                u8* e=(u8*)(entries+k*0x244);
+                u32 port=*(u32*)(e+0x58), owner=*(u32*)(e+0x28);
+                if(port>1 || *(s32*)(e+4)==-1 || !isPtr(owner)) continue;
+                u32 data=*(u32*)owner;
+                if(!isPtr(data) || (seen & (1u<<port))) { seen=0; break; }
+                stocks[port]=*(s32*)(data+0x34);
+                damage[port]=*(u32*)(data+0x24);
+                seen|=1u<<port;
+            }
+        }
+        if(seen==3) wii::stagingResult(*(u32*)GAME_FRAME,PPOM::g_block.session.stageKind,
+                                      stocks[0],stocks[1],damage[0],damage[1]);
+        else wii::stagingResult(*(u32*)GAME_FRAME,PPOM::g_block.session.stageKind,0,0,0,0);   // on the clock: no stocks
+    }
+#endif
     // In a match (scMelee), every frame, also in resimulated frames: nothing here may depend on
     // anything that differs between the machines while the match runs under rollback. LOCAL's
     // `disconnected` only changes once Dolphin has ended the rollback session.
@@ -1411,6 +1629,25 @@ namespace OnlineMatch {
     {
         PPOM::Debug& dbg = PPOM::g_block.debug;
         s_inMatch = true;
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+        if(g_onlineCss && g_onlineMatchGame) {
+#ifdef WII_PLAYER
+            // A quit that ends the match for everyone (1v1, a room's set) ends it here, as the PC does; else this side
+            // waited for inputs that no longer come. A game set: wii::matchEnd, at the loop top.
+            if(PPOM::g_block.session.quitBy!=0) {
+                if(!s_resultReported) {
+                    s_resultReported=true;
+                    wii::stagingResult(*(u32*)GAME_FRAME,PPOM::g_block.session.stageKind,0,0,0,0);
+                }
+            } else {
+                s_resultReported=false;
+                wii::stagingMatch(*(u32*)GAME_FRAME,gg(8),gg(0x1c));
+            }
+#else
+            wii::stagingMatch(*(u32*)GAME_FRAME,gg(8),gg(0x1c));
+#endif
+        }
+#endif
         // Rumble: only this player's port (its pad in the match), on their controller
         // (online.cpp, PADControlMotor / WPADControlMotor). It differs between the machines but
         // only reaches the controllers, never the game.
@@ -1418,11 +1655,22 @@ namespace OnlineMatch {
         const u8 mePort = OnlineMenu::nobodyPlaysHere() ? 0xFF : me.localPort;
         Online::setRumblePorts(g_onlineCss && g_onlineMatchGame, mePort < 4 ? s_portPad[mePort] : 0xFF,
                                me.lockPad);
+#ifdef WII_PLAYER
+        // On console PPOnline lives in Network. In local Versus the pause
+        // and Game Set preloads of home_eng.pac need 0xd0260 bytes after
+        // the 0x1d000 scratch block, but v41 only had 0x9ada0 free.
+        // Use the same temporary HOME ban as online. offMatch clears it.
+        banHomeMenu(true);
+        if (g_onlineCss && g_onlineMatchGame) noPause();
+#else
         if (g_onlineCss && g_onlineMatchGame) {
             banHomeMenu(true);
             noPause();
+#ifndef WII_NATIVE
             freezeStadium();
+#endif
         }
+#endif
         if ((g_onlineCss && g_onlineMatchGame) || (dbg.cfg & PPOM::CFG_TEST_GONE)) tickPlayers();
         if (pairRoom()) TrainingRoom::pairSandbag(*(u32*)GAME_FRAME);
         // This player quit a 3-4 player match (pponline_pauseResult) and Dolphin has ended the
@@ -1441,7 +1689,7 @@ namespace OnlineMatch {
         // screen's quit does (no "GAME!", no contest), then the CSS or the runback (afterMatch).
         if (g_onlineCss && g_onlineMatchGame && s_clientQuit) {
             u8* oi = operatorInfo();
-            bool over = PPOM::g_block.local.state != PPOM::LS_IN_MATCH;
+            bool over = !sessionRuns();
             if (oi && !(oi[0x11B] & 0x40) && (over || ++s_clientQuitFrames >= QUIT_MAX_FRAMES)) {
                 oi[0x11B] |= 0x70;
                 dbg.scratch[10] |= 0x80000;
@@ -1653,7 +1901,7 @@ namespace OnlineMatch {
             return 0;   // stay paused
         }
         ++s_quitFrames;
-        if (PPOM::g_block.local.state == PPOM::LS_IN_MATCH) {
+        if (sessionRuns()) {
             PPOM::Session& se = PPOM::g_block.session;
             if (!se.quitRunback && s_quitFrames <= RUNBACK_LATE_FRAMES && pauserRunback(op)) {
                 se.quitRunback = s_matchQuitRunback = 1;   // L+R+Y a little after the quit
@@ -1699,6 +1947,7 @@ namespace OnlineMatch {
             "bctr\n\t");
     }
 
+#ifndef WII_NATIVE   // (Brawl Minus alone)
     // ---- Colour clash on a build without Brawl's shades ----
     // A fighter's start draws its shade (gmPlayerInitData +0x0A) as its colour blend module's sub
     // colour: 0x80834138 gets it, 0x80834144 skips it for -1, vtable +0x48 sets it from the table
@@ -1735,6 +1984,7 @@ namespace OnlineMatch {
             "mtctr 12\n\t"
             "bctr\n\t");
     }
+#endif
 
     // ---- No snapshot online ----
     // Z on the pause screen takes Brawl's snapshot (bug report #53, 2026-10-18: CISS#598
@@ -2204,8 +2454,64 @@ namespace OnlineMatch {
     // state 10 at text+0x37580 (0x806F2AD4) `lwz r0,0x284(r19)`
     PPON_STATE_HOOK(hookState10, pponline_seqState10, "lwz 0, 0x284(19)", 0x806F, 0x2AD8)
 
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+    // Immediately after the call at 0x80949c18 the volatile registers
+    // are dead. Replay the displaced load and continue into the original
+    // P+ branch at 0x80949c20. The caller saves LR in its prologue.
+    __attribute__((naked)) void stageFileHook() {
+        asm volatile(
+            "lwz 3, 0x40(30)\n\t"
+            "lis 12, pponline_pinFile@ha\n\t"
+            "addi 12, 12, pponline_pinFile@l\n\t"
+            "mtctr 12\n\t"
+            "bctrl\n\t"
+            "lwz 3, 0x40(30)\n\t"
+            "lis 12, 0x8094\n\t"
+            "ori 12, 12, 0x9c20\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+    static void* (*s_stageConstructor)(void*,const char*,unsigned);
+    static void* constructStage(void* self,const char* name,unsigned kind)
+    {
+        u8* mm=gg(0x08);
+        if(mm && g_onlineCss && g_onlineMatchGame) wii::stagingStage(mm+8);
+        return s_stageConstructor(self,name,kind);
+    }
+#endif
+#ifdef WII_NATIVE
+    // P+ 3.2.1. Returning from stage select or Game Set can ask the
+    // sora_scene query about an absent object. It reads self+0x1c.
+    // The caller tests the result against zero. Limit the empty result
+    // to this online path and preserve all arguments on ordinary calls.
+    extern "C" { void* boSceneQueryOriginal = nullptr; }
+    __attribute__((naked)) static void sceneQuery()
+    {
+        asm volatile(
+            "cmpwi 3,0\n\t"
+            "bne 1f\n\t"
+            "lis 12,g_onlineCss@ha\n\t"
+            "lbz 12,g_onlineCss@l(12)\n\t"
+            "cmpwi 12,0\n\t"
+            "bne 2f\n\t"
+            "1: lis 12,boSceneQueryOriginal@ha\n\t"
+            "lwz 12,boSceneQueryOriginal@l(12)\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t"
+            "2: blr\n\t");
+    }
+#endif
     void install(CoreApi* api)
     {
+#ifdef WII_NATIVE
+        api->syReplaceFuncRel(0x3e50, reinterpret_cast<void*>(sceneQuery),
+                              &boSceneQueryOriginal, 1 /* SORA_SCENE */);
+#endif
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+        api->sySimpleHookRel(0x0023f208,reinterpret_cast<void*>(stageFileHook),27);
+        api->syReplaceFuncRel(0x00238bdc,reinterpret_cast<void*>(constructStage),
+                             (void**)&s_stageConstructor,27);
+#endif
         api->syReplaceFuncRel(0x002466C0, reinterpret_cast<void*>(hkReadyGoProcess),
                               (void**)&s_readyGoProcess, 27 /* SORA_MELEE */);
         api->syReplaceFuncRel(0x001444C4, reinterpret_cast<void*>(hkFighterFiles),
@@ -2224,6 +2530,8 @@ namespace OnlineMatch {
         api->syReplaceFunc(0x8005033C, reinterpret_cast<void*>(hkMatchPlayers), (void**)&s_origMatchPlayers);
         api->sySimpleHook(0x800F16DC, reinterpret_cast<void*>(hookSnapshot));
         api->sySimpleHookRel(0x00256EF0, reinterpret_cast<void*>(hookPauseResult), 27 /* SORA_MELEE */);
+#ifndef WII_NATIVE
         api->sySimpleHookRel(0x00129760, reinterpret_cast<void*>(hookFighterShade), 27 /* SORA_MELEE */);
+#endif
     }
 }

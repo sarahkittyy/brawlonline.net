@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { playSound } from "./sounds";
+import { useSocial } from "./use_social";
 
 vi.mock("@/lib/hooks/use_settings", () => ({
   useSettingsStore: { getState: () => ({ settings: { notificationSounds: true, notificationVolume: 40 } }) },
@@ -49,6 +50,19 @@ describe("playSound", () => {
     inLauncher.mockRejectedValueOnce(new Error("no handler"));
     playSound("invite");
     await vi.waitFor(() => expect(inPage).toHaveBeenCalledTimes(2));
+  });
+
+  it("is silent while the player is on a real Wii, but for the settings' preview", () => {
+    setUp(false);
+    useSocial.getState().applyChanges({ wii: true });
+    playSound("invite");
+    expect(inPage).not.toHaveBeenCalled();
+    playSound("invite", { preview: true });
+    expect(inPage).toHaveBeenCalledTimes(1);
+    // The app leaves the key out once the Wii is off: the change says undefined.
+    useSocial.getState().applyChanges({ wii: undefined });
+    playSound("invite");
+    expect(inPage).toHaveBeenCalledTimes(2);
   });
 
   it("plays in the page elsewhere", () => {

@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -60,6 +63,30 @@
 
 namespace IOS::HLE
 {
+namespace PlainWiiNetwork
+{
+bool s_link_started = false;
+bool s_sockets_started = false;
+
+bool IsOff()
+{
+  static const bool plain_wii = std::getenv("PPR_PLAIN_WII") != nullptr;
+  return plain_wii && !s_sockets_started;
+}
+
+bool IsLinkUp(bool asked)
+{
+  static const bool plain_wii = std::getenv("PPR_PLAIN_WII") != nullptr;
+  static std::atomic<s64> s_up_at{0};
+  const s64 now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                      std::chrono::steady_clock::now().time_since_epoch())
+                      .count();
+  if (asked && s_up_at == 0)
+    s_up_at = now + 3000;
+  return !plain_wii || (s_up_at != 0 && now >= s_up_at);
+}
+}  // namespace PlainWiiNetwork
+
 enum SOResultCode : s32
 {
   SO_ERROR_INVALID_REQUEST = -51,
@@ -556,12 +583,16 @@ void NetIPTopDevice::Update()
 
 IPCReply NetIPTopDevice::HandleInitInterfaceRequest(const IOCtlRequest& request)
 {
+  if (PlainWiiNetwork::s_link_started)
+    PlainWiiNetwork::s_sockets_started = true;
   request.Log(GetDeviceName(), Common::Log::LogType::IOS_WC24);
   return IPCReply(IPC_SUCCESS);
 }
 
 IPCReply NetIPTopDevice::HandleSocketRequest(const IOCtlRequest& request)
 {
+  if (PlainWiiNetwork::IsOff())
+    return IPCReply(-SO_ENETRESET);
   auto& system = GetSystem();
   auto& memory = system.GetMemory();
 
@@ -789,6 +820,8 @@ IPCReply NetIPTopDevice::HandleGetPeerNameRequest(const IOCtlRequest& request)
 
 IPCReply NetIPTopDevice::HandleGetHostIDRequest(const IOCtlRequest& request)
 {
+  if (PlainWiiNetwork::IsOff())
+    return IPCReply(0);
   const DefaultInterface net_interface = GetSystemDefaultInterfaceOrFallback();
   const u32 host_ip = ntohl(net_interface.inet.s_addr);
   INFO_LOG_FMT(IOS_NET, "IOCTL_SO_GETHOSTID = {}.{}.{}.{}", host_ip >> 24, (host_ip >> 16) & 0xFF,
@@ -912,6 +945,8 @@ std::optional<IPCReply> NetIPTopDevice::HandlePollRequest(const IOCtlRequest& re
 
 IPCReply NetIPTopDevice::HandleGetHostByNameRequest(const IOCtlRequest& request)
 {
+  if (PlainWiiNetwork::IsOff())
+    return IPCReply(-1);
   if (request.buffer_out_size != 0x460)
   {
     ERROR_LOG_FMT(IOS_NET, "Bad buffer size for IOCTL_SO_GETHOSTBYNAME");

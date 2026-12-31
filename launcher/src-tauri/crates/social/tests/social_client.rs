@@ -923,6 +923,19 @@ async fn asks_again_as_a_resume_after_another_launcher_took_over_and_answers_che
 }
 
 #[tokio::test]
+async fn knows_the_player_is_on_a_real_wii_while_they_are() {
+    let fx = Fixture::new().await;
+    assert!(fx.json().get("wii").is_none());
+    fx.server.send(json!({ "type": "wii", "on": true })).await;
+    fx.until(|s| s.wii).await;
+    ppo_common::assert_json_eq!(fx.json()["wii"], json!(true));
+    fx.server.send(json!({ "type": "wii", "on": false })).await;
+    fx.until(|s| !s.wii).await;
+    assert!(fx.json().get("wii").is_none());
+    fx.finish().await;
+}
+
+#[tokio::test]
 async fn keeps_the_players_own_search_and_match_for_the_queue_box_null_once_disconnected() {
     let fx = Fixture::new().await;
     ppo_common::assert_json_eq!(fx.json()["queue"], Value::Null);

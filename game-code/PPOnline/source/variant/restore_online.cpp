@@ -31,7 +31,7 @@
 // as DATA is; then DATA's right and VAULT's down link to it, and its own links go left to DATA,
 // right to what DATA's right was (Combo: SOLO), up and down to VAULT.
 namespace RestoreOnline {
-    static bool menuPtr(u32 p) { return p >= 0x80000000 && p < 0x94000000; }
+    static bool menuPtr(u32 p) { return p >= 0x80000000 && p < MEM2_END; }
 
     const int ONLINE = 2, VAULT = 3, OPTIONS = 4, DATA = 5;
     const float OFF_SCREEN = 100.0f;   // rotN's units: the top page's buttons are within +-50

@@ -61,6 +61,9 @@ pub struct SocialPlayer {
     pub display_name: String,
     /// `ABCD#123`
     pub connect_code: String,
+    /// They play this match on a real Wii (the queue box's opponents).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub wii: bool,
     /// Their flag code, when they show it beside their name (docs/design/profiles.md).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
@@ -85,6 +88,7 @@ impl SocialPlayer {
             uid: uid.into(),
             display_name: display_name.into(),
             connect_code: connect_code.into(),
+            wii: false,
             country: None,
             main: None,
             main_icon: None,
@@ -337,6 +341,8 @@ pub struct SocialState {
     pub mods_room: Option<SocialModsRoom>,
     /// The player's own search or match; null when neither.
     pub queue: Option<QueueState>,
+    /// The player's game online is on a real Wii: the launcher plays no sounds. In the page's state only while true.
+    pub wii: bool,
     /// Ignored uids (shared with the game's chat: `<User>/Online/chat-hidden.json`).
     pub ignored: Vec<String>,
     /// By the other player's uid.
@@ -368,6 +374,7 @@ impl SocialState {
             room: None,
             mods_room: None,
             queue: None,
+            wii: false,
             ignored: Vec::new(),
             conversations: IndexMap::new(),
             invites: Vec::new(),
@@ -390,6 +397,7 @@ impl SocialState {
         self.room = empty.room;
         self.mods_room = empty.mods_room;
         self.queue = empty.queue;
+        self.wii = empty.wii;
         self.ignored = empty.ignored;
         self.conversations = empty.conversations;
         self.invites = empty.invites;
@@ -434,12 +442,15 @@ fn or_undefined<T: Serialize>(value: &Option<T>) -> Result<Value, serde_json::Er
 
 impl Serialize for SocialState {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_map(Some(10 + self.late_keys.len()))?;
+        let mut map = serializer.serialize_map(Some(10 + usize::from(self.wii) + self.late_keys.len()))?;
         map.serialize_entry("status", &self.status)?;
         map.serialize_entry("online", &self.online)?;
         map.serialize_entry("room", &self.room)?;
         map.serialize_entry("modsRoom", &self.mods_room)?;
         map.serialize_entry("queue", &self.queue)?;
+        if self.wii {
+            map.serialize_entry("wii", &true)?;
+        }
         map.serialize_entry("ignored", &self.ignored)?;
         map.serialize_entry("conversations", &self.conversations)?;
         map.serialize_entry("invites", &self.invites)?;

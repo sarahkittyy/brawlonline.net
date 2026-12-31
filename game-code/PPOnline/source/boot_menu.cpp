@@ -20,6 +20,10 @@
 // B on the ONLINE page goes to the main menu's top page as before (netmenu.cpp), and B there to
 // the title as in P+. The title later in the session is the game's own.
 //
+// A Wii (WII_PLAYER) goes the same way but keeps sqTitle's own argument, 0: the main menu's top page
+// (VERSUS, SOLO, PLAY ONLINE, ...). A PC player pressed Play in the launcher to play online, and its
+// requests wait for the menus; on a console this is the whole of Project+ (board card 2626).
+//
 // Both rewrites are made in the setNextSequence call itself (DOL 0x8002D640, replaced), never in
 // the codeset's memory, and only while P+'s default case is exactly the words of BootToCSS v5.4
 // (the guard Orca's PPLUS32.patches uses). They are looked for in the expansion codeset's memory
@@ -48,7 +52,9 @@ namespace BootMenu {
     static bool s_toOnline = false;
 
     // sqMenuMain's argument for the ONLINE page with WITH FRIENDS highlighted (menu mode 34).
+#ifndef WII_PLAYER
     static const int MENU_ONLINE_PAGE = 30;
+#endif
 
     // DEBUG scratch[14] (tests): bit 0 the boot redirected, bit 1 the opening movie skipped,
     // bit 2 the logo skipped, bit 3 the menu sent to the ONLINE page, bit 4 the boot was a held
@@ -56,7 +62,7 @@ namespace BootMenu {
     // for.
     static void note(u32 bits) { PPOM::g_block.debug.scratch[14] |= bits; }
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // gfSceneManager (0x805A0060) +0x10: the current sequence; its first word is its name.
     static const char* currentSequence()
@@ -143,9 +149,11 @@ namespace BootMenu {
         if (s_toOnline) {
             if (strcmp(name, "sqMenuMain") == 0) {
                 PPOM::g_block.debug.scratch[14] |= ((u32)arg & 0xFF) << 16;
+#ifndef WII_PLAYER
                 arg = MENU_ONLINE_PAGE;
-                s_toOnline = false;
                 note(8);
+#endif
+                s_toOnline = false;
             } else if (strcmp(name, "sqTitle") != 0) {
                 s_toOnline = false;   // not the way to the menus: leave it alone
             }

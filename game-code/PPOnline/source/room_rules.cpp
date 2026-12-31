@@ -31,7 +31,7 @@
 
 namespace RoomRules {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // (the DOL has no memcmp: a call to it would jump to the unresolved stub)
     static bool same(const void* a, const void* b, u32 n)

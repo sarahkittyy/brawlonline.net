@@ -326,6 +326,9 @@ pub struct ChatMember {
     pub kx: Option<String>,
     #[serde(default)]
     pub kx_sig: Option<String>,
+    /// Plays on a real Wii (docs/wii.md): the chat window shows a small Wii before the name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wii: bool,
 }
 
 /// `chat-group`, server → every member after every change; `group: null` (and nothing else) to a
@@ -996,12 +999,14 @@ mod tests {
                 id_key: "00".repeat(32),
                 kx: None,
                 kx_sig: None,
+                wii: false,
             }]),
         };
         let v = serde_json::to_value(&g).unwrap();
         assert_eq!(v["kind"], "room");
         assert_eq!(v["members"][0]["idKey"], "00".repeat(32));
         assert!(v["members"][0]["kx"].is_null() && v["members"][0].get("kxSig").is_some());
+        assert!(v["members"][0].get("wii").is_none());
         assert_eq!(serde_json::from_value::<ChatGroup>(v).unwrap(), g);
         let m = ChatMsg { kind: CHAT_MSG.into(), group: GROUP.into(), from: SENDER.into(), sealed: "ab".into() };
         assert_eq!(

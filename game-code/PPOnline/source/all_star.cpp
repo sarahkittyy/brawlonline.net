@@ -29,6 +29,9 @@ namespace AllStar {
     // costume goes the same way (Skins::lockCostume). P+'s alt marks (0x3D / 0x3E) stay.
     void stockEntry(PPOM::RosterEntry& e)
     {
+#ifdef WII_PLAYER
+        (void)e;  // Wii players already choose from the stock costume list.
+#else
         const PPOM::Skins& k = PPOM::g_block.skins;
         const int n = k.count < PPOM::SKIN_MAP ? k.count : PPOM::SKIN_MAP;
         for (int i = 0; i < n; i++) {
@@ -38,6 +41,7 @@ namespace AllStar {
             if (e.colour != 0x3D && e.colour != 0x3E) e.colour = OnlineMatch::costumeFile(e.charKind, s.baseSlot);
             return;
         }
+#endif
     }
 
     void writeTables(const PPOM::Session& se)

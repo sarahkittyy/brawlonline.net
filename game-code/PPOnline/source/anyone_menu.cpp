@@ -28,7 +28,7 @@ extern "C" {
 
 namespace AnyoneMenu {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // .text address of a loaded REL (OSModuleInfo list at 0x800030C8), 0 when not loaded.
     static u32 moduleText(u32 id)

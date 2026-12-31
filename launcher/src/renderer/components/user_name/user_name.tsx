@@ -9,6 +9,7 @@ import { NameBadges } from "@/components/name_badges/name_badges";
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
 import { ProfileGameContext } from "@/components/profile/ranked_games";
 import { RankBadge } from "@/components/rank_badge/rank_badge";
+import { WiiMark } from "@/components/wii_icon";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import type { Rank } from "@/services/backend/types";
@@ -30,6 +31,8 @@ export type UserNameData = {
   country?: string | null;
   /** The badges an admin gave them (docs/design/profiles.md §10). */
   badges?: NameBadge[] | null;
+  /** They play on a real Wii: its icon before the name. */
+  wii?: boolean;
 };
 
 /**
@@ -135,6 +138,7 @@ export const UserName = ({
         <Flag code={user.country} height={12} title={countryName(user.country)} className={styles.flag} />
       )}
       {badgePlace && <NameBadges badges={user.badges} place={badgePlace} />}
+      {user.wii && <WiiMark className={styles.wii} />}
       <span className={styles.text}>
         {name}
         {showCode && user.connectCode && <span className={clsx(styles.code, classes?.code)}>{user.connectCode}</span>}

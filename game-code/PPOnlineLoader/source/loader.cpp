@@ -159,11 +159,24 @@ namespace Loader {
         if (disp & 0x02000000) disp -= 0x04000000;
         u32* bl = (u32*)(target + disp) + 6;
         if (*bl != (0x48000001 | (((u32)thunk - (u32)bl) & 0x03FFFFFC))) return;
+#if defined(WII_NATIVE)
+        if (bl[1] == LWZ_R0_8 && bl[3] == LWZ_R0_94) {
+            bl[1] = LWZ_R0_94;
+            bl[3] = LWZ_R0_8;
+        }
+        // The displaced instruction and the 12 inline words may cross
+        // three cache lines. Publish the whole stub before its caller.
+        DCFlushRange(bl - 6, 13 * 4);
+        ICInvalidateRange(bl - 6, 13 * 4);
+        DCFlushRange((void*)target, 4);
+        ICInvalidateRange((void*)target, 4);
+#else
         if (bl[1] != LWZ_R0_8 || bl[3] != LWZ_R0_94) return;   // v3.2.0's order already
         bl[1] = LWZ_R0_94;
         bl[3] = LWZ_R0_8;
         DCFlushRange(bl, 16);
         ICInvalidateRange(bl, 16);
+#endif
     }
 
 
@@ -264,6 +277,16 @@ namespace Loader {
         {
             const void* t = thunk(replacement);
             s_api->syReplaceFunc(address, t, original);
+#if defined(WII_NATIVE)
+            // Syriinge writes the displaced instruction and its branch
+            // back through the data cache. OSGetTime can already be called
+            // from the next interrupt. A stale trampoline here makes even
+            // the exception handler re-enter the same broken instruction.
+            if (original && *original) {
+                DCFlushRange(*original, 8);
+                ICInvalidateRange(*original, 8);
+            }
+#endif
             pointAtThunk(address, t);
         }
         virtual void syReplaceFuncRel(const u32 offset, const void* replacement, void** original, int moduleId)
@@ -306,6 +329,12 @@ namespace Loader {
     const u32 MEM2_BAT_END = 0x93800000;      // Wii/Dolphin MEM2 BAT ends at 56 MiB (32 + 16 + 8)
     static void* pluginHeap()
     {
+#if defined(WII_NATIVE)
+        // The desktop allocator starts past the game-visible MEM2 end. IOS
+        // owns that area on a console. Only use the existing game allocator;
+        // fail closed on builds without it. Do not shrink costume buffers.
+        return gfHeapManager::getHeap(Heaps::Network);
+#else
         u32 mem2Size = *(u32*)0x80003118;
         u32 mem2End = *(u32*)0x80003120;
         u32 arenaEnd = *(u32*)0x80003128;
@@ -341,11 +370,18 @@ namespace Loader {
             }
         }
         return net;
+#endif
     }
 
     // The plugin file, as sy_core reads it ("%s/%s" with "plugins"; P+'s file patch serves it from
     // /Project+/pf/plugins/ on the SD card).
+#ifdef WII_PREVIEW
+    // The development app gives Syringe a separate plugin directory. Read
+    // the appended payload from the same file that supplied this loader.
+    static const char PATH[] = "plugfix/PPOnline.rel";
+#else
     static const char PATH[] = "plugins/PPOnline.rel";
+#endif
 
     static void loadPlugin()
     {

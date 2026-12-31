@@ -29,11 +29,11 @@ namespace Rpc {
         if (!(PPOM::g_block.debug.cfg & CFG_TEST_RPC)) return;
         for (int i = 0; i < 4; i++) {
             u32 a = r.poke[i][0];
-            if ((a >= 0x80000000 && a < 0x81800000) || (a >= 0x90000000 && a < 0x94000000)) *(u8*)a = (u8)r.poke[i][1];
+            if ((a >= 0x80000000 && a < 0x81800000) || (a >= 0x90000000 && a < MEM2_END)) *(u8*)a = (u8)r.poke[i][1];
         }
         if (r.seq == r.done) return;
         u32 fn = r.fn;
-        if ((fn >= 0x80000000 && fn < 0x81800000) || (fn >= 0x90000000 && fn < 0x94000000)) {
+        if ((fn >= 0x80000000 && fn < 0x81800000) || (fn >= 0x90000000 && fn < MEM2_END)) {
             const u32* a = r.args;
             const float* f = r.fargs;
             r.ret = ((Fn)fn)(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], f[0], f[1], f[2], f[3]);

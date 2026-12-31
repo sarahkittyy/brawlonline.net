@@ -72,6 +72,19 @@ A real Wii with no account gets one on a connection of its own (docs/wii.md, "Si
 
 Closing the connection ends its code.
 
+### Accounts calls
+
+A real Wii's game has no HTTPS. What the PC client sends the accounts service for Ranked, a Wii sends mm on its online
+connection, after `hello`; mm asks accounts over loopback (`MM_ACCOUNTS_URL`; `common::account_call`,
+`mm::account_calls`).
+
+| Message | Meaning |
+| --- | --- |
+| client → server `{"type": "account-call", "id": 7, "call": "report-game", "body": {…}}` | `id`: the client's own number. `call`: `report-game` (`POST /v1/ranked/report-game`), `report-leave` (`POST /v1/ranked/report-leave`), `result` (`GET /v1/ranked/result`; `body.matchId`), `rank` (the `rank` of `GET /user/{uid}`; no body). `body`: what that endpoint takes; mm fills in `uid`, `playKey`, `engine` and `engineVersion` from the connection's sign-in, whatever the client wrote there. |
+| server → client `{"type": "account-call-resp", "id": 7, "code": 200, "body": {…}}` | accounts' HTTP status and answer. `503`: accounts did not answer, send it again later. `429`: more than 90 calls a minute from the account. |
+
+An unreadable call gets `room-error {"op": "account-call"}`; the connection stays.
+
 ### Requests (client → server, after `hello`)
 
 | Message | Who | When | Effect |
@@ -260,6 +273,7 @@ Session auth (`Authorization: Bearer <sessionToken>`; 401 without it, since the 
 
 - `queueEta` (2026-11-14, `docs/design/launcher-redesign.md` §7): how long a search waits now, per queue, in whole seconds: the current UTC hour of the day's median wait over the last 14 days, of the searches from the player's own part of the world (since bug report #1023, 2026-12-24: North America, matched in 10 seconds, is most of the searches, and a player in Sydney who waits 5 minutes was shown its number). mm writes each search's area (`queue_searches.area`: `na`, `sa`, `eu`, `africa`, `asia`, `oceania`, from the ticket's GeoIP place); a player's area is their newest search's, and an area's hour with under 30 searches is read together with the hours around it, up to the whole day. A player with no placed search in the 14 days gets everyone's, exactly `pp-admin stats`' ETA column (`accounts::queue_stats`, which `stats` uses too: tickets joined into searches, searches given up counted as still waiting when they stopped). `null` ("10+ min") when most searches that hour gave up (`stats`' "never"), the median is 10 minutes or more, or there are under 5 searches. accounts reads the searches when it starts and every 10 minutes after, never for a request; absent until the first read is done (and from an older server).
 - `countries` and `mains` by slot (as `names`): each player's flag code and primary main (character key) when they show it beside their name, else null. Only accounts fills them in, from the profiles (P+ rooms only; Brawl Mods rooms have the host's `hostCountry`).
+- `wii` by slot (as `names`): true for each player on a real Wii (their `hello`'s platform), absent when nobody is. The launcher draws a small Wii before the name.
 
 - `queues` (2026-10-12): the Unranked and Ranked tickets waiting in mm, for the "X in queue" under Home's Play unranked / Play ranked (Unranked and Ranked not shown since 2026-11-09: an empty queue put players off searching; `twos` still under Play 2v2). Absent from an older mm (accounts then sends zeros).
 - `playing` (2026-10-12): the players in an Unranked and a Ranked match, the "X in game" beside "X in queue" (only `twos` shown since 2026-11-09). mm counts the members of the matches' chat groups (`docs/chat-protocol.md` §2) that still have two or more: a player is in from the pairing until their game leaves the online CSS (between games and runbacks too), searches again or closes, and a player whose opponent left is out. Absent from an older mm (zeros).

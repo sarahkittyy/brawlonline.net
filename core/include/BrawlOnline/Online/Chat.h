@@ -68,6 +68,7 @@ struct Member
   bool is_me = false;
   bool has_key = false;  // can read what is sent (its group key checked out)
   bool hidden = false;   // ignored: the window leaves their lines out
+  bool wii = false;      // plays on a real Wii (docs/wii.md)
   int color = 0;  // 0-3, by joining order
 };
 

@@ -29,6 +29,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstring>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
@@ -1229,6 +1230,18 @@ TranslateResult MMU::JitCache_TranslateAddress(u32 address)
   return TranslateResult{from_bat, tlb_addr.address};
 }
 
+// Page protection (PP = 3, read-only for all), which the Wii's own rollback relies on: a store to such a page is a
+// protection fault. Only in the harness's stand-in for a real Wii (HLE.cpp, PPR_PLAIN_WII): nothing else here has a
+// page table with protected pages, and players' games stay as they were tested.
+static bool IsReadOnlyPage(UPTE_Hi pte2)
+{
+  static const bool on = std::getenv("PPR_PLAIN_WII") != nullptr;
+  return on && pte2.PP == 3;
+}
+
+// Set by a translation that failed for it, for the DSI that follows. CPU thread.
+static bool s_protection_fault = false;
+
 void MMU::GenerateDSIException(u32 effective_address, bool write)
 {
   // DSI exceptions are only supported in MMU mode.
@@ -1263,7 +1276,12 @@ void MMU::GenerateDSIException(u32 effective_address, bool write)
     return;
   }
 
-  constexpr u32 dsisr_page = 1U << 30;
+  // A direct-store segment has its own bit on the console; players' Dolphins keep what they had.
+  static const bool plain_wii = std::getenv("PPR_PLAIN_WII") != nullptr;
+  const bool direct_store = plain_wii && UReg_SR{m_ppc_state.sr[effective_address >> 28]}.T != 0;
+  const u32 dsisr_page = std::exchange(s_protection_fault, false) ? 1U << 27 :
+                         direct_store                             ? 1U << 26 :
+                                                                    1U << 30;
   constexpr u32 dsisr_store = 1U << 25;
 
   if (write)
@@ -1319,7 +1337,8 @@ enum class TLBLookupResult
 {
   Found,
   NotFound,
-  UpdateC
+  UpdateC,
+  Protected
 };
 
 static TLBLookupResult LookupTLBPageAddress(PowerPC::PowerPCState& ppc_state,
@@ -1333,6 +1352,8 @@ static TLBLookupResult LookupTLBPageAddress(PowerPC::PowerPCState& ppc_state,
   if (tlbe.tag[0] == tag && tlbe.vsid[0] == vsid)
   {
     UPTE_Hi pte2(tlbe.pte[0]);
+    if (flag == XCheckTLBFlag::Write && IsReadOnlyPage(pte2))
+      return TLBLookupResult::Protected;
 
     // Check if C bit requires updating
     if (flag == XCheckTLBFlag::Write)
@@ -1356,6 +1377,8 @@ static TLBLookupResult LookupTLBPageAddress(PowerPC::PowerPCState& ppc_state,
   if (tlbe.tag[1] == tag && tlbe.vsid[1] == vsid)
   {
     UPTE_Hi pte2(tlbe.pte[1]);
+    if (flag == XCheckTLBFlag::Write && IsReadOnlyPage(pte2))
+      return TLBLookupResult::Protected;
 
     // Check if C bit requires updating
     if (flag == XCheckTLBFlag::Write)
@@ -1662,7 +1685,7 @@ void MMU::PageTableUpdated(std::span<const u8> page_table)
       if (host_mapping && pte2.R)
       {
         const u32 physical_address = pte2.RPN << 12;
-        (pte2.C ? m_added_readwrite_mappings : m_added_readonly_mappings)
+        (pte2.C && !IsReadOnlyPage(pte2) ? m_added_readwrite_mappings : m_added_readonly_mappings)
             .emplace(logical_address->Hex, physical_address);
       }
     }
@@ -1814,6 +1837,12 @@ MMU::TranslateAddressResult MMU::TranslatePageAddress(const EffectiveAddress add
                                   translated_address};
   }
 
+  if (res == TLBLookupResult::Protected)
+  {
+    s_protection_fault = true;
+    return TranslateAddressResult{TranslateAddressResultEnum::PAGE_FAULT, 0};
+  }
+
   if (sr.T != 0)
     return TranslateAddressResult{TranslateAddressResultEnum::DIRECT_STORE_SEGMENT, 0};
 
@@ -1858,6 +1887,11 @@ MMU::TranslateAddressResult MMU::TranslatePageAddress(const EffectiveAddress add
       {
         UPTE_Hi pte2(ReadFromHardware<pte_read_flag, u32, true>(pteg_addr + 4));
         const UPTE_Hi old_pte2 = pte2;
+        if (flag == XCheckTLBFlag::Write && IsReadOnlyPage(pte2))
+        {
+          s_protection_fault = true;
+          return TranslateAddressResult{TranslateAddressResultEnum::PAGE_FAULT, 0};
+        }
 
         // set the access bits
         switch (flag)
@@ -1897,7 +1931,8 @@ MMU::TranslateAddressResult MMU::TranslatePageAddress(const EffectiveAddress add
                           &swapped_pte2, sizeof(swapped_pte2));
 
               const u32 page_translated_address = pte2.RPN << 12;
-              m_memory.AddPageTableMapping(page_logical_address, page_translated_address, pte2.C);
+              m_memory.AddPageTableMapping(page_logical_address, page_translated_address,
+                                           pte2.C && !IsReadOnlyPage(pte2));
             }
           }
         }

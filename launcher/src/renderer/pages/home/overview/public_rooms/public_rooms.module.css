@@ -188,6 +188,10 @@
 
 .names {
   margin-top: 2px;
+
+  /* A Wii player's icon hangs a little below the line, which cuts what sticks out of it. */
+  padding-bottom: 3px;
+  margin-bottom: -3px;
   color: var(--text-dim);
   font-size: 12px;
   overflow: hidden;

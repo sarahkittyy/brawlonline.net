@@ -188,6 +188,9 @@ pub struct MemberInfo {
     /// P+): a room takes only members of its own.
     #[serde(default)]
     pub game: String,
+    /// Plays on a real Wii (its `hello`'s platform).
+    #[serde(default)]
+    pub wii: bool,
 }
 
 fn netcode_before_field() -> u32 {
@@ -928,6 +931,11 @@ impl Room {
             main_icons: Vec::new(),
             main_icon_labels: Vec::new(),
             badges: Vec::new(),
+            wii: if self.members().any(|(_, m)| m.info.wii) {
+                self.members().map(|(_, m)| m.info.wii).collect()
+            } else {
+                Vec::new()
+            },
             joinable: self.free_slot().is_some(),
             // Custom rules have no code to look them up by: the list carries them (a published
             // ruleset's are shown by its code, P+ default's not at all).
@@ -3075,6 +3083,7 @@ mod tests {
             netcode: common::client_engine::NETCODE,
             release: common::rules::VBRAWL_CLAUSES_RELEASE,
             game: String::new(),
+            wii: n == 7,
         }
     }
 
@@ -3291,7 +3300,13 @@ mod tests {
         t.req(2, RoomRequest::Public { public: true, friends: false, invite: false });
         t.req(2, RoomRequest::Slot { slot: 3, open: true });
         let list = t.book.public_rooms(100);
-        assert_eq!(list.iter().map(|r| r.code.clone()).collect::<Vec<_>>(), vec![b, a]);
+        assert_eq!(list.iter().map(|r| r.code.clone()).collect::<Vec<_>>(), vec![b.clone(), a]);
+        // Who plays on a real Wii, by slot; nothing in a room without one.
+        join(&mut t, 7, &b);
+        let list = t.book.public_rooms(100);
+        let wii = |code: &str| list.iter().find(|r| r.code == code).unwrap().wii.clone();
+        assert_eq!(wii(&b), vec![false, false, true]);
+        assert!(list.iter().filter(|r| r.code != b).all(|r| r.wii.is_empty()));
     }
 
     #[test]

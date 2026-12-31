@@ -311,6 +311,10 @@ pub fn update_ps3_to(latest: &str) -> String {
     format!("Update to {latest}")
 }
 
+/// [`update_to`] for a real Wii: its app downloads the update when it is opened, and the number
+/// it shows is its own, not Brawl Online's version.
+pub const UPDATE_WII: &str = "Reopen Brawl Online to update";
+
 /// A Direct ticket whose opponent did not search within its time.
 pub fn did_not_connect(code: &str) -> String {
     format!("{code} didn't connect in time.")
@@ -364,6 +368,7 @@ mod tests {
             not_available("Party"),
             update_to("10.10.10"),
             update_ps3_to("10.10.10"),
+            UPDATE_WII.to_string(),
             did_not_connect("WWWW#999"),
             cannot_connect("WWWW#999"),
             netcode_differs("WWWW#999", true),

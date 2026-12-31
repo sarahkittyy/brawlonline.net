@@ -12,6 +12,33 @@
 //                          on the controller they locked in with
 //   ResFont code map lookup 0x8015E410 replace -> a character the font lacks is drawn as a
 //                          fullwidth form or a lookalike it has (Text::fallbackChar)
+#ifdef WII_NATIVE
+#include "wii/menu.h"
+#ifdef WII_LOCAL
+namespace wii {
+void captureException(unsigned,void*,unsigned,unsigned);
+extern void (*originalException)(unsigned,void*,unsigned,unsigned);
+}
+#endif
+#include <OS/OSCache.h>
+#include <OS/OSError.h>
+#ifdef WII_STAGING
+namespace wii { void stagingTick(unsigned); }
+#else
+#include "wii/player.h"
+namespace wii { void liveTick(unsigned); }
+#ifdef WII_PLAYER
+class CoreApi;
+#include "wii/chat_api.h"
+#include "wii/rooms_api.h"
+#include "room_rules.h"
+#ifdef WII_CHAT_DEMO
+namespace wii { void heapWatch(const char* scene); }
+#endif
+namespace wii { void gameTick(unsigned); void installUnpack(CoreApi*); void installIpcGuard(CoreApi*); }
+#endif
+#endif
+#endif
 #include <gf/gf_scene.h>
 #include <memory.h>
 #include <mu/mu_msg.h>
@@ -30,6 +57,10 @@
 #include "netmenu.h"
 #include "ppom.h"
 #include "random_filter.h"
+#ifdef WII_PLAYER
+#include "wii/gcadapter.h"
+#include "wii/bench.h"
+#endif
 #include "sss_cursors.h"
 #include "sss_strike_hint.h"
 #include "skins.h"
@@ -138,8 +169,31 @@ namespace Online {
         ((AttachFn)0x800B8C90)(msg, window, scnMdl, node, size);
     }
 
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+    // The ONLINE page's line while it says what keeps this Wii offline. The game prints a line only when the cursor
+    // moves, so without noticeTick an error stayed there long after the Wii was online.
+    static struct { MuMsg* msg; u32 window, line; void* msbin; const char* text; } s_notice;
+    static const char* offlineNotice()
+    {
+        const auto& menu=wii::menu;
+        if(menu.net && menu.account && !menu.needsClose) return NULL;
+        return menu.loginNotice?menu.loginNotice:"Checking your Brawl Online account...";
+    }
+    static void noticeTick()
+    {
+        if(!s_notice.msg) return;
+        typedef void (*PrintIndexFn)(MuMsg*, u32, u32, void*);
+        if(!Online::inScene("muMenuMain")) s_notice.msg=NULL;
+        else if(offlineNotice()!=s_notice.text)
+            ((PrintIndexFn)0x800B91B8)(s_notice.msg,s_notice.window,s_notice.line,s_notice.msbin);
+    }
+#endif
+
     static bool hkPrintIndex(MuMsg* self, u32 window, u32 line, void* msbin)
     {
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+        if(self==s_notice.msg && window==s_notice.window) s_notice.msg=NULL;   // another line takes its place
+#endif
         PPOM::Debug& dbg = PPOM::g_block.debug;
         u32 lr = (u32)__builtin_return_address(0);
         logEntry(lr, (u32)self, window, (s16)line, (u32)(msbin ? msbin : self->m_msgData));
@@ -147,6 +201,19 @@ namespace Online {
             // A NULL msbin means "the MuMsg's own data" (MuMsg::setMsgData).
             const void* data = msbin ? msbin : self->m_msgData;
             const char* text = Text::overrideFor(self, window, line, data, lr);
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+            if (text && Online::inScene("muMenuMain")) {
+                bool friends=!strcmp(text,"Play a specific person.");
+                if(friends || !strcmp(text,"Compete against online opponents.") || !strcmp(text,"Play ranked matches.")) {
+                    // Signed in: the PC client's own caption. Otherwise what keeps it offline.
+                    if(const char* why=offlineNotice()) {
+                        text=why;
+                        s_notice.msg=self; s_notice.window=window; s_notice.line=line;
+                        s_notice.msbin=msbin; s_notice.text=why;
+                    }
+                }
+            }
+#endif
             if (text) {
                 dbg.overrides++;
                 Text::printStyled(self, window, data, line, text);
@@ -187,8 +254,48 @@ namespace Online {
         PPOM::g_block.debug.frames++;
         useOwnTracklists();
         Build::soloPokemonModules();
-        Build::repairBufferedDashes();
+#ifndef WII_NATIVE
+        Build::repairBufferedDashes(); // Brawl Minus only
+#endif
         Build::publish();
+#ifdef WII_NATIVE
+        // The PowerPC time base runs at 60.75 MHz. Accumulate deltas so
+        // the low word wrapping every 70 seconds does not reset timeouts.
+        static unsigned last,ms,rest;
+        unsigned tick;
+        asm volatile("mftb %0" : "=r"(tick));
+        unsigned elapsed=tick-last;
+        last=tick;
+        ms+=elapsed/60750;
+        rest+=elapsed%60750;
+        if(rest>=60750) { ++ms; rest-=60750; }
+#ifdef WII_STAGING
+        wii::stagingTick(ms);
+#else
+#ifdef WII_PLAYER
+        wii::gca::tick();
+#ifdef WII_BENCH
+        wii::bench::tick();
+#endif
+        if(Online::inScene("muMenuMain")) wii::roomsCode::load();
+        wii::playerTick(ms);
+        wii::roomsCode::tick(ms);
+        wii::gameTick(ms);
+        noticeTick();
+#ifdef WII_CHAT_DEMO
+        if(Online::inScene("muMenuMain")) wii::chat::load();
+        wii::chat::demo(ms);
+        wii::heapWatch(currentSceneName());
+#endif
+        wii::chat::pads(ms,RoomRules::isOpen() || CodeEntry::active() || !Online::inScene("scSelctCharacter"));
+#endif
+        wii::liveTick(ms);
+#endif
+        wii::menu.tick(PPOM::g_block.mailbox,ms,&PPOM::g_block.local);
+#ifdef WII_PLAYER
+        wii::roomsCode::publish(ms);
+#endif
+#endif
         RandomFilter::tick();
         OnlineMenu::tick();
         StageLegal::tick();
@@ -256,6 +363,9 @@ namespace Online {
 
     static void motor(int pad, u32 command)
     {
+#ifdef WII_PLAYER
+        if (pad >= 0 && pad < 4) wii::gca::rumble(pad, command == 1);
+#endif
         if (pad >= 0 && pad < 4) s_origPadControlMotor(pad, command);
         else if (pad >= 4 && pad < 8) s_origWpadControlMotor(pad - 4, command);
     }
@@ -270,6 +380,22 @@ namespace Online {
     }
 
     static void hkPadControlMotor(int chan, u32 command) { routeMotor(chan, command); }
+#ifdef WII_PLAYER
+    // PADRead(PADStatus[4]) 0x80215FC4, called once a pass by gfPadSystem::updateLowGC: a port without a
+    // controller takes the one in that port of a Wii U's GameCube adapter (wii/gcadapter.cpp), before the
+    // game and P+'s codes (light presses, layouts) see it. So it is a GameCube controller to everything.
+    typedef u32 (*PadReadFn)(wii::gca::PadStatus*);
+    static PadReadFn s_origPadRead = NULL;
+    static u32 hkPadRead(wii::gca::PadStatus* status)
+    {
+        const u32 motors = s_origPadRead(status);
+#ifdef WII_BENCH
+        return wii::bench::pads(status, motors | wii::gca::fill(status));
+#else
+        return motors | wii::gca::fill(status);
+#endif
+    }
+#endif
     static void hkWpadControlMotor(int chan, u32 command) { routeMotor(chan + 4, command); }
 
     void setRumblePorts(bool mapped, u8 from, u8 to)
@@ -306,8 +432,139 @@ namespace Online {
         return m;
     }
 
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+    // Match the desktop pacing hooks in HLE_Misc.cpp. Brawl can normally
+    // run several logic ticks after one controller pass when a VI is late.
+    extern "C" { unsigned boDriveGame=0; }
+    // Same main-loop boundary as the desktop client. Dispatch before
+    // updateGame reads its slots. Preserve volatile registers around C++.
+    __attribute__((naked)) static void loopHook() {
+        asm volatile(
+            "stwu 1,-96(1)\n\t"
+            "stw 0,8(1)\n\t"
+            "mflr 0\n\t"
+            "stw 0,12(1)\n\t"
+            "mfcr 0\n\t"
+            "stw 0,16(1)\n\t"
+            "mfxer 0\n\t"
+            "stw 0,20(1)\n\t"
+            "stw 3,24(1)\n\tstw 4,28(1)\n\tstw 5,32(1)\n\tstw 6,36(1)\n\t"
+            "stw 7,40(1)\n\tstw 8,44(1)\n\tstw 9,48(1)\n\tstw 10,52(1)\n\t"
+            "stw 11,56(1)\n\tstw 12,60(1)\n\t"
+            "bl boLoopTick\n\t"
+            "lwz 3,24(1)\n\tlwz 4,28(1)\n\tlwz 5,32(1)\n\tlwz 6,36(1)\n\t"
+            "lwz 7,40(1)\n\tlwz 8,44(1)\n\tlwz 9,48(1)\n\tlwz 10,52(1)\n\t"
+            "lwz 11,56(1)\n\tlwz 12,60(1)\n\t"
+            "lwz 0,20(1)\n\tmtxer 0\n\t"
+            "lwz 0,16(1)\n\tmtcr 0\n\t"
+            "lwz 0,12(1)\n\tmtlr 0\n\t"
+            "lwz 0,8(1)\n\taddi 1,1,96\n\t"
+            "lis 25,0x8001\n\tori 25,25,0x71b8\n\tmtctr 25\n\t"
+            "li 25,1\n\tbctr\n\t");
+    }
+    __attribute__((naked)) static void elapsedHook() {
+        asm volatile(
+            "mfcr 12\n\t"
+            "lis 3, boDriveGame@ha\n\t"
+            "lwz 3, boDriveGame@l(3)\n\t"
+            "cmpwi 3,0\n\t"
+            "beq 1f\n\t"
+            "li 20,1\n\t"
+            "1: mtcr 12\n\t"
+            "mr 3,26\n\t"
+            "lis 12,0x8001\n\t"
+            "ori 12,12,0x72d4\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+    __attribute__((naked)) static void stepsHook() {
+        asm volatile(
+            "mfcr 12\n\t"
+            "lis 3, boDriveGame@ha\n\t"
+            "lwz 3, boDriveGame@l(3)\n\t"
+            "cmpwi 3,0\n\t"
+            "beq 2f\n\t"
+            // 1 runs one confirmed step. 2 stops after a failed barrier.
+            "andi. 20,3,1\n\t"
+            "lhz 3,0xf8(23)\n\t"
+            "stw 3,0xfc(23)\n\t"
+            "b 1f\n\t"
+            "2: lhz 3,0xf8(23)\n\t"
+            "1: mtcr 12\n\t"
+            "lis 12,0x8001\n\t"
+            "ori 12,12,0x7310\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+#endif
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+    // P+ returns here after updateLow. The preceding call already clobbers
+    // volatile registers. Restore LR and replay the displaced lbz.
+    __attribute__((naked)) static void padPassHook() {
+        asm volatile(
+            "stwu 1,-32(1)\n\t"
+            "mflr 0\n\t"
+            "stw 0,28(1)\n\t"
+            "bl boRestorePads\n\t"
+            "lwz 0,28(1)\n\t"
+            "mtlr 0\n\t"
+            "addi 1,1,32\n\t"
+            "lbz 0,0x340(31)\n\t"
+            "lis 12,0x8002\n\t"
+            "ori 12,12,0xba88\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+#endif
+#ifdef WII_NATIVE
+    // Wii 3.2.1 CSE.asm ReadSoundInfo. During a scene change the
+    // match field can be the sentinel 1 (DAR 0x41 at 0x80573f70).
+    // Use CSE's own doNotForce path for low values. Never edit the card.
+    static void guardSoundScene()
+    {
+        static const u32 expected[] = {
+            0x3d80805a,0x818c0060,0x818c0004,0x818c004c,
+            0x2c0c0000,0x41820044,0x818c0040,0x2c0c0000,0x4082002c
+        };
+        u32* code=reinterpret_cast<u32*>(0x80573f58);
+        if (*reinterpret_cast<volatile u32*>(0x80573e00)!=0xc21c7d00) return;
+        for(unsigned i=0;i<sizeof(expected)/sizeof(*expected);i++)
+            if(code[i]!=expected[i]) return;
+        code[4]=0x280c1000; // cmplwi r12,4096
+        code[5]=0x41800044; // blt doNotForce
+        DCFlushRange(code+4,8);
+        ICInvalidateRange(code+4,8);
+        OSReport("[BO-Wii] CSE scene guard active\n");
+    }
+#endif
     void install(CoreApi* api)
     {
+#ifdef WII_NATIVE
+        guardSoundScene();
+#endif
+#if defined(WII_STAGING) || defined(WII_PLAYER)
+        if(*(volatile u32*)0x800171b4==0x3b200001)
+            api->sySimpleHook(0x800171b4,reinterpret_cast<void*>(loopHook));
+        else OSReport("[BO-Wii] loop hook mismatch\n");
+        if(*(volatile u32*)0x8002ba84==0x881f0340) {
+            api->sySimpleHook(0x8002ba84,reinterpret_cast<void*>(padPassHook));
+        } else OSReport("[BO-Wii] pad hook mismatch\n");
+        if(*(volatile u32*)0x800172d0==0x7f43d378 && *(volatile u32*)0x8001730c==0xa07700f8) {
+            api->sySimpleHook(0x800172d0,reinterpret_cast<void*>(elapsedHook));
+            api->sySimpleHook(0x8001730c,reinterpret_cast<void*>(stepsHook));
+        }
+#endif
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+        wii::installUnpack(api);
+        wii::installIpcGuard(api);
+#ifdef WII_BENCH
+        if(*(volatile u32*)0x801d8a44==0x9421ffd0)
+            api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::bench::crashed),(void**)&wii::bench::crash);
+#elif defined(WII_LOCAL)
+        if(*(volatile u32*)0x801d8a44==0x9421ffd0)
+            api->syReplaceFunc(0x801d8a44,reinterpret_cast<void*>(wii::captureException),(void**)&wii::originalException);
+#endif
+#endif
         PPOM::g_block.debug.cfg = PPOM::CFG_TEXT | PPOM::CFG_WIFI_HOOKS | PPOM::CFG_LOG;
         PPOM::g_block.local.lockTeam = PPOM::TEAM_NONE;   // no team picked (the CSS has no team control yet)
         api->syReplaceFunc(0x800B91B8, reinterpret_cast<void*>(hkPrintIndex), (void**)&s_origPrintIndex);
@@ -320,6 +577,11 @@ namespace Online {
         api->syReplaceFunc(0x8002AB00, reinterpret_cast<void*>(hkStopMotorH), (void**)&s_origStopMotorH);
         api->syReplaceFunc(0x802162A4, reinterpret_cast<void*>(hkPadControlMotor), (void**)&s_origPadControlMotor);
         api->syReplaceFunc(0x8021A558, reinterpret_cast<void*>(hkWpadControlMotor), (void**)&s_origWpadControlMotor);
+#ifdef WII_PLAYER
+        if (*(volatile u32*)0x80215FC4 == 0x9421FFB0 && *(volatile u32*)0x80029598 == 0x481ECA2D)
+            api->syReplaceFunc(0x80215FC4, reinterpret_cast<void*>(hkPadRead), (void**)&s_origPadRead);
+        // (another build of the game: no adapter)
+#endif
         NetMenu::install(api);
         OnlineMenu::install(api);
         RandomFilter::install(api);

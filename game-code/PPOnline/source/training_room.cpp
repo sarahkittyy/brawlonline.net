@@ -39,7 +39,7 @@ extern "C" {
 
 namespace TrainingRoom {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     enum State {
         ST_NONE = 0,
@@ -804,7 +804,11 @@ namespace TrainingRoom {
         const u8* const odds = room ? roomOdds(tl, n) : NULL;
         for (u32 i = 0; room && !odds && i < n && !forced; i++) forced = *(u32*)(tl + 0xC + 16 * i) == ROOM_BGM && tl[0xC + 16 * i + 7] != 0;
         // A replay has the song its game had, when this machine's list has it (at any odds, 0 too).
+#ifndef WII_PLAYER
         const u32 wanted = room ? 0 : PPOM::g_block.skins.songWanted;
+#else
+        const u32 wanted = 0;   // a console has no replays
+#endif
         u32 replayed = n;
         for (u32 i = 0; wanted && i < n && replayed == n; i++) {
             const u8* e = tl + 0xC + 16 * i;
@@ -825,7 +829,9 @@ namespace TrainingRoom {
             e[7] = s_tlstFrequency[i];
             if (!picked && *(u32*)e == (u32)id) picked = songKey(tl, e);
         }
+#ifndef WII_PLAYER
         PPOM::g_block.skins.songPicked = picked;
+#endif
         if (forced && id == (int)ROOM_BGM) PPOM::g_block.debug.scratch[5] |= 0x80000;   // tests: the room's song
         return id;
     }

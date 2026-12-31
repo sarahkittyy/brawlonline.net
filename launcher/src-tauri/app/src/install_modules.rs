@@ -459,6 +459,8 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     ppo_music::setup::setup(registry, events.clone(), &music);
     // The Stages tab (docs/design/stages.md).
     let stages = crate::stages_tab::stages(&dolphin, PathBuf::from(&user_data), PathBuf::from(game_assets.cache_dir()), brawl_builds.clone(), website.clone());
+    let wii_card = crate::skin_cards::wii_card(&dolphin, PathBuf::from(&user_data), music.clone(), stages.clone(), website.clone());
+    ppo_wii_card::setup::setup(registry, events.clone(), wii_card);
     // The Skins page (docs/design/skins.md): costume previews by the render Dolphin, the Project+ HD textures, and what is
     // brought in there, songs and stages too.
     let preview = ppo_skins::setup::setup(

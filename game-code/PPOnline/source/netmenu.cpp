@@ -16,6 +16,13 @@
 #include "online_menu.h"
 #include "ppom.h"
 #include "restore_online.h"
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+#include "wii/menu.h"
+#include "wii/chat_api.h"
+#endif
+#ifdef WII_NATIVE
+#include "wii/wifi_null.h"
+#endif
 
 extern "C" {
     // Set while our online flow owns the Wi-Fi CSS (read by removeDisconnectPanel).
@@ -32,6 +39,96 @@ extern "C" {
 }
 
 namespace NetMenu {
+
+#ifdef WII_NATIVE
+    // Brawl Online skips the original WFC session. Some menu and
+    // teardown paths still touch its optional records. Keep the original
+    // operations on live records. For absent records return "not set" or
+    // skip the store. CR0 is dead at all six sites (compare, call or return).
+    // The simple hook thunk already uses r12 and CTR.
+    __attribute__((naked)) void storeWifiResult()
+    {
+        asm volatile(
+            "cmpwi 4,0\n\t"
+            "beq 1f\n\t"
+            "stw 30,0x3498(4)\n\t"
+            "1: lis 12,0x8014\n\t"
+            "ori 12,12,0x91ec\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
+    __attribute__((naked)) void readWifiStatus()
+    {
+        asm volatile(
+            "li 0,0\n\t"
+            "cmpwi 3,0\n\t"
+            "beq 1f\n\t"
+            "lwz 0,0x20(3)\n\t"
+            "1: lis 12,0x8014\n\t"
+            "ori 12,12,0x5bbc\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
+    // "The player data changed", after a name tag was picked for an online character select.
+    __attribute__((naked)) void markWifiPlayer()
+    {
+        asm volatile(
+            "cmpwi 3,0\n\t"
+            "beqlr\n\t"
+            "lbz 0,0x3e(3)\n\t"
+            "ori 0,0,0x20\n\t"
+            "stb 0,0x3e(3)\n\t"
+            "blr\n\t");
+    }
+
+    __attribute__((naked)) void wifiFlag()
+    {
+        asm volatile(
+            "cmpwi 3,0\n\t"
+            "beqlr\n\t"
+            "lbz 3,0x33f6(3)\n\t"
+            "blr\n\t");
+    }
+
+    // Guard at entry, before either the setter or the clear path.
+    __attribute__((naked)) void updateWifiRecord()
+    {
+        asm volatile(
+            "cmpwi 3,0\n\t"
+            "beqlr\n\t"
+            "stwu 1,-0x10(1)\n\t"
+            "lis 12,0x8014\n\t"
+            "ori 12,12,0xbf6c\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
+    __attribute__((naked)) void storeWifiState()
+    {
+        asm volatile(
+            "cmpwi 22,0\n\t"
+            "beq 1f\n\t"
+            "stw 31,0x3430(22)\n\t"
+            "1: lis 12,0x800c\n\t"
+            "ori 12,12,0xf74c\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+
+    __attribute__((naked)) void storeWifiFlag()
+    {
+        asm volatile(
+            "cmpwi 5,0\n\t"
+            "beq 1f\n\t"
+            "stb 24,0x33f4(5)\n\t"
+            "1: lis 12,0x800c\n\t"
+            "ori 12,12,0xd288\n\t"
+            "mtctr 12\n\t"
+            "bctr\n\t");
+    }
+#endif
 
     // 0x8014B5F8 `li r6,0` before the DWC login call: load "logged in" (3) into r4 ...
     __attribute__((naked)) void setToLoggedIn()
@@ -134,7 +231,7 @@ namespace NetMenu {
     static const char* const ANYONE_TEXT[3] = {"UNRANKED", "RANKED", "2V2"};
     static int s_returnButton = -1;   // the button to highlight when the page opens again
 
-    static bool menuPtr(u32 p) { return p >= 0x80000000 && p < 0x94000000; }
+    static bool menuPtr(u32 p) { return p >= 0x80000000 && p < MEM2_END; }
 
     // ------------------------------------------------------------------------------------------
     // Create Room in Direct 1v1's pill (the same shape, size, icon circle and two-line label as
@@ -864,9 +961,15 @@ namespace NetMenu {
             if ((*input & 0x10) && (u32)page >= 0x80000000 && (u32)page < 0x81800000 &&
                 *(u16*)(page + 0x42) <= 1) {
                 *input &= ~0x10u;
+#if defined(WII_NATIVE) && defined(WII_PLAYER)
+                // A Wii with no account: the sign-in screen (chat_ui.cpp).
+                if (!wii::menu.signedOut || !wii::chat::signin())
+#endif
+                {
                 void* snd = *(void**)0x805A01D0;   // g_sndSystem: the buzzer (SE 3)
                 typedef void (*PlaySEFn)(void*, int, int, int, int, int);
                 if (snd) ((PlaySEFn)0x800742b0)(snd, 3, -1, 0, 0, -1);
+                }
                 PPOM::g_block.debug.scratch[7] += 0x100;   // tests: A presses refused
             }
         }
@@ -915,6 +1018,16 @@ namespace NetMenu {
     void install(CoreApi* api)
     {
         api->syReplaceFunc(0x800B2404, reinterpret_cast<void*>(hkMuCreate), (void**)&s_origMuCreate);
+#ifdef WII_NATIVE
+        wii::installWifiNull();     // the rest of that code
+        api->sySimpleHook(0x801491E8, reinterpret_cast<void*>(storeWifiResult));
+        api->sySimpleHook(0x80145B88, reinterpret_cast<void*>(markWifiPlayer));
+        api->sySimpleHook(0x80145BB8, reinterpret_cast<void*>(readWifiStatus));
+        api->sySimpleHook(0x800CCEBC, reinterpret_cast<void*>(wifiFlag));
+        api->sySimpleHook(0x8014BF68, reinterpret_cast<void*>(updateWifiRecord));
+        api->sySimpleHook(0x800CF748, reinterpret_cast<void*>(storeWifiState));
+        api->sySimpleHook(0x800CD284, reinterpret_cast<void*>(storeWifiFlag));
+#endif
         api->sySimpleHook(0x8014B5F8, reinterpret_cast<void*>(setToLoggedIn));
         api->sySimpleHook(0x8014B5FC, reinterpret_cast<void*>(setToLoggedIn2));
         api->sySimpleHook(0x80033b48, reinterpret_cast<void*>(disableMiiRender));

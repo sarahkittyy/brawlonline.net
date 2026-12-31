@@ -62,6 +62,57 @@ fn statfs_free(dir: &str) -> std::io::Result<f64> {
     }
 }
 
+/// How the disk of `dir` is formatted ("NTFS", "exFAT", "FAT32"), or `None` when unknown. Linux only knows "exfat".
+pub fn disk_format(dir: &std::path::Path) -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
+        let path: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let mut root = vec![0u16; path.len().max(260) + 1];
+        let mut name = [0u16; 64];
+        // SAFETY: `path` and, once filled, `root` are NUL-terminated; both buffers are given with their lengths.
+        let ok = unsafe {
+            GetVolumePathNameW(path.as_ptr(), root.as_mut_ptr(), root.len() as u32) != 0
+                && GetVolumeInformationW(
+                    root.as_ptr(),
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    name.as_mut_ptr(),
+                    name.len() as u32,
+                ) != 0
+        };
+        let len = name.iter().position(|&c| c == 0)?;
+        (ok && len > 0).then(|| String::from_utf16_lossy(&name[..len]))
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+        // SAFETY: `path` is NUL-terminated and `st` is a zeroed statfs the call fills.
+        let st = unsafe {
+            let mut st: libc::statfs = std::mem::zeroed();
+            if libc::statfs(path.as_ptr(), &mut st) != 0 {
+                return None;
+            }
+            st
+        };
+        #[cfg(target_os = "macos")]
+        {
+            let name: Vec<u8> = st.f_fstypename.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
+            Some(String::from_utf8_lossy(&name).into_owned())
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            const EXFAT: u64 = 0x2011_BAB0;
+            (st.f_type as u64 & 0xFFFF_FFFF == EXFAT).then(|| "exfat".to_owned())
+        }
+    }
+}
+
 /// Free bytes on the disk of `dir` (its nearest existing folder), or `None` when unknown.
 pub async fn free_disk_bytes(dir: &str) -> Option<f64> {
     let mut at = node_path::resolve(&[dir]);

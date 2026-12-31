@@ -15,6 +15,7 @@ import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
 import { MainPicture } from "@/components/main_picture/main_picture";
 import { useMainPictureUrl } from "@/components/profile/character_icon";
 import { SocialMessages } from "@/components/social/social.messages";
+import { WiiMark } from "@/components/wii_icon";
 import { brawlbackMatchLook, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
 import { QueueMessages } from "@/lib/queue/queue.messages";
 import { formatClock, formatEta } from "@/lib/queue/queue_eta";
@@ -225,12 +226,18 @@ const SearchingBox = ({
 };
 
 const PlayingBox = ({ queue, folded }: { queue: Extract<QueueState, { state: "playing" }>; folded: boolean }) => {
-  const opponents = queue.opponents.map((p) => p.displayName).join(` ${SpectateMessages.and()} `);
+  const opponents = queue.opponents.map((p, i) => (
+    <React.Fragment key={p.uid}>
+      {i > 0 && ` ${SpectateMessages.and()} `}
+      {p.wii && <WiiMark className={styles.wii} />}
+      {p.displayName}
+    </React.Fragment>
+  ));
   const score = `${queue.wins[0]}-${queue.wins[1]}`;
   const text = (
     <div className={styles.text}>
       <div className={styles.mode}>{queueModeName(queue.mode)}</div>
-      <div className={clsx(styles.sub, styles.ellipsis)}>
+      <div className={clsx(styles.sub, styles.ellipsis, styles.opponents)}>
         {SpectateMessages.vs()} {opponents}
       </div>
       <div className={styles.sub}>{SpectateMessages.gameScore(queue.game, score)}</div>

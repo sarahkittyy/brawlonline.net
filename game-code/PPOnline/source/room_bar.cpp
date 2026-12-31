@@ -19,7 +19,8 @@
 // word of the button under the hand is drawn by a second model of ours at priority 100, over the
 // hand and its tag, and the tags' soft panel by a third at priority 21, under the grid's portraits
 // (drawn in the translucent pass too), so it fades out behind them; the tags' words are drawn
-// with the bar, and end before the grid (Look::gridLeft). The quads neither test nor write depth.
+// with the bar, and end before the grid (Look::gridLeft). On a Wii the panel is drawn with the bar
+// too, over the portraits: at 4:3 the words reach them. The quads neither test nor write depth.
 #include <OS/OSCache.h>
 #include <string.h>
 
@@ -28,7 +29,9 @@
 #include "labels.h"
 #include "layout.h"
 #include "ppom.h"
+#ifndef WII_NATIVE
 #include "rank_badge_art.h"
+#endif
 #include "room_bar.h"
 #include "word_buttons.h"
 
@@ -52,6 +55,7 @@ extern "C" {
         char tag[5][112];
     };
     RoomBarDebug g_roomBar __attribute__((used));
+#ifndef WII_NATIVE
     // For tests: the Ranked rating's plate (rankPlate): the badge asked for (0 none), frames drawn,
     // models made, the badge's box and the plate's (left, bottom, right, top; hand units), the look
     // it is drawn in (room_bar.cpp LOOKS) and the number's width.
@@ -72,11 +76,15 @@ extern "C" {
     // ends' slant over its height (P+'s and Combo Mode's status bars' "/"), [8] the number's second
     // stroke right of its first.
     float g_rankPlate[9] = {4.15f, 2.50f, 1.50f, 0.50f, 0.62f, 0.99f, 0.21f, 0.38f, 0.09f};
+#endif
 }
 
+#ifdef WII_NATIVE
+#include "wii/rooms_pictures.h"
+#endif
 namespace RoomBar {
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     typedef u8* (*CreateFn)(void* modelRes, const char* name, int priority, void* texRes, int heap);
     typedef void (*NameFn)(u8* obj, const char* name);
@@ -223,7 +231,13 @@ namespace RoomBar {
     static const int DISC = 64, ICON_W = 80, ICON_H = 64, SOFT = 64;
     static u8 s_disc[DISC * DISC / 2] __attribute__((aligned(32)));
     static u8 s_soft[SOFT * SOFT] __attribute__((aligned(32)));   // (I8: a smooth fade)
+#ifdef WII_NATIVE
+    // 18 KB for the room screen alone: beside the room block in the Sound heap (rooms_load.cpp). Null without it: no icons, and no room either.
+    static u8 (*s_icons)[ICON_W * ICON_H / 2];
+    static_assert(Labels::ICON_COUNT * ICON_W * ICON_H / 2 <= wii::roomsCode::Pictures, "rooms_load.cpp gives less");
+#else
     static u8 s_icons[Labels::ICON_COUNT][ICON_W * ICON_H / 2] __attribute__((aligned(32)));
+#endif
     static bool s_texMade = false;
 
     static void i4Set(u8* data, int w, int x, int y, int v)
@@ -268,10 +282,14 @@ namespace RoomBar {
                 s_soft[((y >> 2) * (SOFT / 8) + (x >> 3)) * 32 + (y & 3) * 8 + (x & 7)] = (u8)(v * 255.0f + 0.5f);
             }
         }
+#ifdef WII_NATIVE
+        s_icons = (u8 (*)[ICON_W * ICON_H / 2])wii::roomsCode::pictures;
+        if (s_icons)
+#endif
         for (int i = 0; i < Labels::ICON_COUNT; i++) Labels::iconImage(s_icons[i], i, ICON_W, ICON_H);
         DCFlushRange(s_soft, sizeof(s_soft));
         DCFlushRange(s_disc, sizeof(s_disc));
-        DCFlushRange(s_icons, sizeof(s_icons));
+        if (s_icons) DCFlushRange(s_icons, Labels::ICON_COUNT * ICON_W * ICON_H / 2);
         s_texMade = true;
     }
 
@@ -350,6 +368,7 @@ namespace RoomBar {
     static void icon(int icon, float cx, float cy, float h, u32 rgba)
     {
         if (icon < 0 || icon >= Labels::ICON_COUNT) return;
+        if (!s_icons) return;
         loadTexture(s_icons[icon], ICON_W, ICON_H);
         // (Labels::iconImage fits it to the image's height and centres it across)
         float used = Labels::iconWidth(icon) * ((float)ICON_H / 16.0f) / ICON_W;
@@ -533,6 +552,17 @@ namespace RoomBar {
         g.book = book;
     }
 
+#ifdef WII_NATIVE
+    // How far from the screen's sides everything to read or press stays: a tube TV hides the
+    // picture's sides, about 5% on each and often more. Brawl's own LEAVE and player cards start
+    // 6% in at 4:3. 16:9 (some 82 units across, 4:3 some 66) is mostly a flat TV, which hides less.
+    static float safe()
+    {
+        const float across = s.edge[1] - s.edge[0];
+        return across * (across < 74.0f ? 0.07f : 0.05f);
+    }
+#endif
+
     // A tag is a line of words. Each side's tags share one dark panel with soft round edges
     // (softPanel), PANEL_IN around their words and fading out over PANEL_RX / PANEL_RY past that,
     // with no edge or colour of its own; it starts half the look's margin in from the screen's edge.
@@ -540,7 +570,11 @@ namespace RoomBar {
     static const float TAG_PAD = 18 * PX, BOOK_H = 40 * PY;
     static const float PANEL_IN = 10 * PX, PANEL_RX = 44 * PX, PANEL_RY = 34 * PY, PANEL_INSET_Y = 10 * PY;
     static const float TAG_MAX = 14.0f;   // a tag's widest (a long ruleset's name is narrowed)
+#ifdef WII_NATIVE
+    static const float TAG_MIN = 7.5f;    // (they start further in, see safe())
+#else
     static const float TAG_MIN = 8.0f;
+#endif
 
     static const float TAG_SQUEEZE = 0.8f, TAG_SMALL = 0.75f;   // the narrowest letters, the smallest
 
@@ -583,7 +617,14 @@ namespace RoomBar {
     }
 
     // The words' side from the screen's edge: the panel's soft edge fits in the look's margin.
-    static float tagInset(const Look& look) { return look.tagMargin * 0.5f + PANEL_RX + PANEL_IN; }
+    static float tagInset(const Look& look)
+    {
+        const float in = look.tagMargin * 0.5f + PANEL_RX + PANEL_IN;
+#ifdef WII_NATIVE
+        if (in < safe()) return safe();
+#endif
+        return in;
+    }
 
     static void layTags(const Look& look)
     {
@@ -663,7 +704,11 @@ namespace RoomBar {
         }
         // the buttons from the screen's right edge leftwards: SIT OUT, the room's, the mode, RULES
         const float BW = 92 * PX, BH = 92 * PY, GAP = 14 * PX;
+#ifdef WII_NATIVE
+        float right = s.edge[1] - safe();
+#else
         float right = s.edge[1] - 26 * PX;
+#endif
         if (right > HAND_RIGHT + BW * 0.5f - 0.3f) right = HAND_RIGHT + BW * 0.5f - 0.3f;
         float top = L.mid + BH * 0.5f, bottom = L.mid - BH * 0.5f;
         for (int b = BUTTONS - 1; b >= 0; b--) {
@@ -718,7 +763,11 @@ namespace RoomBar {
         float tw = text(w, Labels::FONT_BOLD, 0, 0, cap, 1.0f, 0, false);
         float cx = (r[0] + r[1]) * 0.5f, top = r[2] - 104 * PY;
         float x0 = cx - tw * 0.5f - padX, x1 = cx + tw * 0.5f + padX;
+#ifdef WII_NATIVE
+        const float edge = s.edge[1] - safe();
+#else
         const float edge = s.edge[1] - 6 * PX;
+#endif
         if (x1 > edge) {   // (SIT OUT's, at the screen's edge)
             x0 -= x1 - edge;
             x1 = edge;
@@ -919,6 +968,7 @@ namespace RoomBar {
     static Callback s_tipCallback = {TIP_VTABLE};
     static Callback s_tagsCallback = {TAGS_VTABLE};
 
+#ifndef WII_NATIVE   // (a Wii refuses Ranked: no plate, its memory for the match)
     // ---- The Ranked rating's plate (rankPlate) ------------------------------------------------------
     // The badge and the rating on a plate in the build's own status bar's look (bug report #884): a
     // small twin of the "Press START" bar beside it, its colours and its shape (P+'s and Combo
@@ -1048,6 +1098,7 @@ namespace RoomBar {
                                           (void*)cbDrawBadge, (void*)cbDrawBadge};
     static Callback s_badgeCallback = {BADGE_VTABLE};
 
+#endif
     // A model's draws to `cb` (once: the model keeps it).
     static void attach(u8* obj, Callback* cb)
     {
@@ -1220,8 +1271,10 @@ namespace RoomBar {
                 if (!s.obj && !s.failed) {
                     s.obj = make(task, PRIORITY);
                     if (s.obj) s.tip = make(task, TIP_PRIORITY);   // (none: the word drawn with the bar)
+#ifndef WII_NATIVE
                     // (none, or REX's tags beside its READY banner: drawn with the bar)
                     if (s.obj && LOOKS[lookOf(task)].splitTop == 0.0f) s.tags = make(task, TAGS_PRIORITY);
+#endif   // (a Wii: with the bar, over the grid)
                 }
                 s.on = s.obj != NULL;
             }
@@ -1280,6 +1333,9 @@ namespace RoomBar {
         return pos[0] >= L.x0 && pos[1] >= L.y0 && pos[1] <= L.y1 ? -1 : 0;
     }
 
+#ifdef WII_NATIVE
+    void rankPlate(int, const char*, float, float) {}
+#endif
     // The plate's model: a copy of the character select's rule line (every build has one; REX's
     // has no ITEM until a room's buttons are read from the disc), off the screen: only its draws
     // are wanted (the callback draws in the camera's units, wherever the model is).
@@ -1304,6 +1360,7 @@ namespace RoomBar {
         return obj;
     }
 
+#ifndef WII_NATIVE
     void rankPlate(int badge, const char* number, float spanLeft, float spanRight)
     {
         u8* task = cssTask();
@@ -1332,6 +1389,8 @@ namespace RoomBar {
         s_badge.frame++;
         attach(s_badge.obj, &s_badgeCallback);
     }
+
+#endif
 
     // ---- The random filters' counts on '?' (random_filter.cpp) ----------------------------------------
     // A disc in the player's colour for each player with a filter, how many characters are in it in
@@ -1420,12 +1479,14 @@ namespace RoomBar {
             s_counts.obj = NULL;
             s_counts.task = NULL;
         }
+#ifndef WII_NATIVE
         if (task && task == s_badge.task) {
             if (s_badge.obj) destroy(s_badge.obj);
             s_badge.obj = NULL;
             s_badge.task = NULL;
             s_badge.badge = 0;
         }
+#endif
         if (task && task == s.task && s.obj) {
             destroy(s.obj);
             if (s.tip) destroy(s.tip);

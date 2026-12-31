@@ -9,6 +9,9 @@ Components with their own licenses (the license files are in each directory):
               See launcher/LICENSE and launcher/NOTICE.
 - game-code/  Fork of Brawlback-Team/brawlback-asm: MIT.
               See game-code/LICENSE and game-code/NOTICE.
+- wii/        The app for a real Wii, from brawl-online-wii by Hero88go and Seimy: GPL-3.0-or-later,
+              as are game-code/PPOnline/{source,include}/wii, PPOnlineRollback, PPOnlineChat and
+              PPOnlineRooms, which only the Wii's build of the plugin has. See wii/LICENSE.
 - server/     GPL-2.0-or-later (declared in server/Cargo.toml).
 
 Super Smash Bros. Brawl is Nintendo's. Project+ is made by the Project+ Development Team.

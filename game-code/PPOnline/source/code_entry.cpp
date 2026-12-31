@@ -103,7 +103,7 @@ namespace CodeEntry {
     static Key s_savedKeys[11];
     static u32 s_savedPages[6];         // helper+0x24 .. +0x3C
 
-    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < MEM2_END); }
 
     // The '#' the keypad types and prints: the full-width '＃' as the other keys' letters, or
     // the ASCII '#' where the keypad's font has only that (REX: the full-width one drew as the

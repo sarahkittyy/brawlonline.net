@@ -162,6 +162,22 @@ void PatchFixedFunctions(Core::System& system)
   if (!Machine::IsBrawlGameId(SConfig::GetInstance().GetGameID()))
     return;
 
+  // This Dolphin plays a real Wii (harness/tests/test_wii_online.py): the game's own plugin hooks
+  // these places, as on a console. Only the harness's count of the game's pad reads stays.
+  if (std::getenv("PPR_PLAIN_WII"))
+  {
+    // Project+'s loader starts the game with T set in all segment registers (libogc's start-up),
+    // so an access near address 0 is reported in another way than here (MMU.cpp).
+    auto& sr = system.GetPPCState().sr;
+    if (std::ranges::all_of(sr, [](u32 value) { return value == 0; }))
+    {
+      std::ranges::fill(sr, 0x80000000U);
+      system.GetMMU().SRUpdated();
+    }
+    Patch(system, 0x80029468, "BrawlbackCapturePadThreadReadHook");
+    return;
+  }
+
   // Brawlback frame handling hooks
   Patch(system, 0x800171b4, "BrawlbackGekkoNetUnconditionalFrame"); // BRAWL_UNCONDITIONAL_HOOK_ADDR
   Patch(system, 0x80017504, "BrawlbackGekkoNetFrameEnd");    // BRAWL_GAME_LOOP_HOOK_ADDR - loop entry (inside conditionals)
