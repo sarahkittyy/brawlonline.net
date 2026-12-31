@@ -8,6 +8,7 @@ using Byte=unsigned char;
 const char Alphabet[]="BCDFGHJKLMNPQRSTVWXZ";
 const char TextNoServer[]="Can't reach the server.";
 const char TextLost[]="Lost the connection to the server.";
+const char TextElsewhere[]="Signed in from another game.";      // mm: SIGNED_IN_ELSEWHERE
 const char TextPlayersLost[]="Lost the connection to the other players.";
 const char* const choices[]={"loser-picks","strike","random","loser-picks-list","anyone-picks"};
 void wipe(void* p,unsigned n) { for(unsigned i=0;i<n;++i) ((volatile Byte*)p)[i]=0; }
@@ -491,7 +492,7 @@ void Rooms64::handle(const char* bytes,unsigned n,unsigned ms) {
     else if(type.is("error")) {
         text(o,"error",t,sizeof t);
         copyText(connError,sizeof connError,t);
-        if(same(t,"Signed in from another game.") || same(t,"This account is banned.")) hold=true;
+        if(same(t,TextElsewhere) || same(t,"This account is banned.")) hold=true;
         setError(t[0]?t:TextLost,ms);
         mmlink::close();
     } else below->message(o,ms);
@@ -646,6 +647,13 @@ void Rooms64::lock(bool isReady,unsigned char number,unsigned char kind,unsigned
 void Rooms64::refuse(const char* why,unsigned ms) {
     if(inRoom) { RoomRequest64 r; r.op=Op::Leave; submit(r,ms); }
     setError(why,ms);
+}
+// The account's newest game has the connection, and an older one waits until its player does something online (hold), or
+// two games would take it from each other for good. A room asked for ends that in submit(); this is for everything else.
+void Rooms64::resume(unsigned ms) {
+    if(!hold || !same(connError,TextElsewhere)) return;       // a ban holds too, and stays
+    hold=false; error[0]=0; attempts=0; nextAttempt=ms;
+    ++serial;
 }
 void Rooms64::submit(const RoomRequest64& r,unsigned ms) {
     if(r.op==Op::Poll) return;

@@ -95,6 +95,7 @@ struct Rooms64 {
     void lock(bool ready,unsigned char game,unsigned char kind,unsigned char costume,unsigned char stocks,unsigned short hp,unsigned ms);
     void refuse(const char* why,unsigned ms);    // out of the room, if in one, and the line
     void submit(const RoomRequest64& r,unsigned ms);
+    void resume(unsigned ms);                // the account plays here again: another game no longer keeps the connection
     bool send(const char* json,unsigned n);   // any other message, once online
     // --- for the game
     unsigned char phase;

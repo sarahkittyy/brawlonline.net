@@ -42,6 +42,7 @@ EXPORT void slot(int i,int* o,char* name) { const RoomPlayer64& p=rooms.view.slo
 EXPORT const char* noted() { return note; }
 EXPORT const char* unknown() { return other; }
 EXPORT void lock(int r,int g,int k,int cst,int st,int hp,unsigned ms) { rooms.lock(r,g,k,cst,st,hp,ms); }
+EXPORT void resume(unsigned ms) { rooms.resume(ms); }
 EXPORT void screen(int s,unsigned ms) { rooms.screen(s,ms); }
 EXPORT void game(const int* v,const char* t) { rep.failed=v[0]; rep.unreachable=v[1]; rep.active=v[2]; rep.inMatch=v[3]; rep.afterMatch=v[4]; rep.setupReady=v[5]; rep.quitLeft=v[6]; rep.set=v[7]; rep.setDone=v[8]; rep.unheard=v[9]; rep.pickers=v[10]; rep.wins[0]=v[11]; rep.wins[1]=v[12]; rep.text=t; }
 EXPORT void request(int op,const int* v,const char* code,unsigned ms) { RoomRequest64 r; r.op=(Op)op; r.flag=v[0]; r.slot=v[1]; r.team=v[2]; r.bestOf=v[3]; r.colors=v[4]; r.random=v[5]; r.friends=v[6]; r.invite=v[7]; r.remembered=v[8]; r.twos=v[9]; r.choice=v[10]; copyText(r.code,7,code); rooms.submit(r,ms); }
@@ -91,6 +92,10 @@ L.tick(20100); assert g("phase")==1; L.tick(20250); assert line(20260)==("Can't 
 online(); feed(dict(type="error",error="Signed in from another game."),2000); assert line(2010)==("Signed in from another game.",True); L.tick(2020); n=L.count(0)
 for t in range(2030,60000,100): L.tick(t)
 assert L.count(0)==n and g("hold"); ask(1,60000,flag=1); L.tick(60010); assert L.count(0)==n+1     # only what the player asks for
+online(); L.resume(1500); assert g("conn")==3 and L.count(0)==1                                    # nothing to take back
+feed(dict(type="error",error="Signed in from another game."),2000); L.tick(2020); L.tick(9000); assert L.count(0)==1
+L.resume(9010); L.tick(9020); assert L.count(0)==2 and not g("hold") and line(9030)==("",False)     # a search or a Ranked report
+online(); feed(dict(type="error",error="This account is banned."),2000); L.tick(2020); L.resume(3000); L.tick(9000); assert L.count(0)==1 and g("hold")
 L.init(); L.tick(100); L.setLink(2); L.tick(110); L.tick(5200); assert g("conn")==0                # no hello-resp in 5 s
 # --- create, state, text
 online(); ask(1,1100,flag=1,remembered=1); L.tick(1110); assert sent()==[dict(type="room-create",public=True,remembered=True)] and line(1115)==("Creating a room",False) and g("phase")==1

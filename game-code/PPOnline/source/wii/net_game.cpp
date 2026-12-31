@@ -103,6 +103,11 @@ void NetGame::notice(const char* line) { chat::notice(line,nowMs); }
 void NetGame::lost() { chat::lost(); }
 // Every frame: chat goes over this connection, for rooms and for Direct and Unranked alike.
 void NetGame::chatTick(unsigned ms) {
+    // Another game signed in with this account (a PC's) took the connection. A search started here takes it back, and so
+    // do a Ranked set's reports: they have no other way out.
+    const bool searches=menu.ticket!=Off;
+    if((searches && !searched) || reports.pending()) rooms.resume(ms);
+    searched=searches;
     const unsigned screen=PPOM::g_block.local.screen;
     const bool up=menu.inRoom && !menu.needsClose && (room.state==Present || room.state==BothLocked);
     if(up!=chatUp) { chatUp=up; chat::matchUp(up); if(!up) chat::leaveMatch(); }

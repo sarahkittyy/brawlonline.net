@@ -629,6 +629,34 @@ def test_wii_signs_in_inside_the_game(backend: OnlineBackend, dolphin: Callable[
     assert not card.check()
 
 
+def test_wii_and_a_pc_with_one_account(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                       gpu_backend: str) -> None:
+    """The same account in a PC's game too: the newest has the server's connection and the Wii waits, signed in and
+    without asking for it again. A search on the Wii takes it back without a restart, and the PC's game waits then."""
+    user = backend.create_user("Wilma", "WILM")
+    said = "online connection ended: Signed in from another game."
+
+    def taken() -> int:
+        return backend.log_text("mm").count(said)
+    before = taken()
+    wii = boot_wii(dolphin, "wii", user, gpu_backend, "wii-one-account")
+    wii.to_main_menu()
+    pc = T._boot(dolphin, "wii-pc", backend, user, gpu_backend, "wii-one-account", "gameplay")
+    pc.to_main_menu()
+    _wait(lambda: taken() == before + 1, 30, "the PC's game to take the connection")
+    wii.to_online_page()
+    wii.shot("03-taken")
+    time.sleep(10)
+    assert taken() == before + 1, "the two games take it from each other"
+    wii.to_css("unranked")
+    wii.steps("tap START 8", "wait 120")
+    wii.shot("04-searching")
+    _wait(lambda: taken() == before + 2, 15, "the Wii to take it back")
+    time.sleep(10)
+    assert taken() == before + 2, "the two games take it from each other"
+    assert not stopped(wii), stopped(wii)
+
+
 def test_wii_wifi_slow_to_join(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                gpu_backend: str) -> None:
     """IOS gives up on the Wi-Fi three times (-33, 27 seconds each), as a real console did. The first time nothing is

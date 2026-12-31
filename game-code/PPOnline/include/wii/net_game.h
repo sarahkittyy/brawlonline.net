@@ -102,7 +102,7 @@ private:
     const Byte* twosSplit(unsigned game) const;
     void fail(const char* why);
     void chatTick(unsigned ms);
-    bool chatUp; unsigned nowMs;
+    bool chatUp,searched; unsigned nowMs;
     void reset();
     bool decide(unsigned ms);
     bool setup(unsigned stage,unsigned asl);

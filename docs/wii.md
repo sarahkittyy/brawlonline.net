@@ -373,6 +373,12 @@ the app keeps it.
 
 mm, accounts and the website go out before a Wii release that uses them.
 
+**The same account in another place.** Logging in to a launcher or the website changes nothing on a Wii: the play key
+stays the same (only a new password, a ban or `pp-admin user rotate-play-key` ends it). A PC's *game* with that account
+takes the server's one online connection, and a Wii that is in a room leaves it. The Wii then waits, still signed in, or
+the two would take it from each other for good. It takes the connection back without a restart when its player makes or
+joins a room or starts a search, and by itself while a Ranked set's reports are waiting (`rooms.cpp`, `resume`).
+
 ## Chat
 
 The PC client's chat window is not on the Wii: a TV picture has no room for it (`chat_ui.cpp`).
