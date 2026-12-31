@@ -295,8 +295,10 @@ namespace RoomCss {
         s_recordsSaved = true;
     }
 
-    // A room's CSS about to be built again as another online CSS (the launcher's Direct invite on
-    // a room's CSS): records 1-3 back to what the Wi-Fi CSS had, so it builds its own panels.
+    // Records 1-3 back to what they were before the room: when its CSS is about to be built again as
+    // another online CSS (the launcher's Direct invite on a room's CSS), which then builds its own
+    // panels, and when online play is left (OnlineMenu's leave), or offline Versus opens with every
+    // port on, PLAYER 1-4. The next room saves them anew.
     void releaseRecords()
     {
         u8* sel = selCharData();
@@ -306,6 +308,7 @@ namespace RoomCss {
             rec[0x01] = s_savedState[i];
             sel[0x0A + 4 * i] = s_savedCss[i];
         }
+        s_recordsSaved = false;
         reset();
     }
 

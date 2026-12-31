@@ -3094,6 +3094,7 @@ namespace OnlineMenu {
         // on the menus anyway).
         if ((roomCss() || s.mode == PPOM::MODE_TWOS) && roomActive()) postRoom(PPOM::ROOM_LEAVE, 0, 0, NULL);
         undoRestore();   // the offline CSSs start as without the remembered pick (PR #79)
+        RoomCss::releaseRecords();   // ... and without the room's four players
         s.roomEntry = ROOM_ENTRY_NONE;
         s.mode = -1;
         s.codePreset = false;

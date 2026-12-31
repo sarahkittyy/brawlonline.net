@@ -286,6 +286,15 @@ def test_room_two_players_through_the_game(backend: OnlineBackend, dolphin: Call
     a.steps("hold B 120", "until muMenuMain 600", "wait 90")
     a.shot("08-back-on-with-friends")
     _wait(lambda: not room_view(a)["flags"] & ppom.RF_IN, 20, "A out of the room")
+    # Offline Versus then has every port off, as before the room (its panels are the records of four
+    # players, test_offline_css_after_room.py): each record's state 3, nobody.
+    for g in (a, b):
+        g.steps("tap B", "wait 60", "tap B", "wait 60", "tap DUP 4", "wait 60", "tap A", "wait 60", "tap A",
+                f"until {CSS} 1200", "wait 60")
+        g.shot("09-offline-versus")
+        sel = _u32(g, _u32(g, 0x805A00E0) + 0x10)
+        states = [g.c.read_mem(sel + 0xB8 + 0x5C * i + 1, 1)[0] for i in range(4)]
+        assert states == [3] * 4, (g.name, states)
 
 
 @pytest.mark.mods_only

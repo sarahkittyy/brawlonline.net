@@ -104,7 +104,7 @@ namespace RoomCss {
         char name[NAME_SIZE];
     };
     void prepareRecords();               // before the CSS is built: four full panels
-    void releaseRecords();               // a room's CSS built again as another: records as before
+    void releaseRecords();               // a room's CSS built again as another, or left: records as before
     void reset();                        // the CSS is gone
     void taskGone(u8* task);             // muSelCharTask's destructor: our HP boxes' leftovers deleted
     void forgetCopies();                 // its label copies are about to be freed (Labels::releaseCopies)
