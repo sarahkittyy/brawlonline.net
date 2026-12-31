@@ -161,6 +161,15 @@ enum Source {
     Host(PathBuf),
 }
 
+impl Source {
+    fn size(&self) -> u64 {
+        match self {
+            Source::Data(data) => data.len() as u64,
+            Source::Host(host) => ppo_common::fs_stat::metadata(host).map_or(0, |m| m.len()),
+        }
+    }
+}
+
 /// The player's own save or settings file is at `path` of the card `to`. (Not an empty one: that is a write cut short.)
 fn kept(to: &Path, path: &str) -> bool {
     KEPT.iter().any(|k| path.starts_with(k)) && ppo_common::fs_stat::metadata(on(to, path)).is_ok_and(|m| m.is_file() && m.len() > 0)
@@ -182,19 +191,19 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         false => None,
     };
     let own = players(m.player, &release);
+    let release: Vec<(String, ZipEntry)> = release.into_iter().filter(|(p, _)| !own.contains_key(&p.to_lowercase())).collect();
+    let own: Vec<(String, u64, Source)> = own.into_values().map(|(path, source)| (path, source.size(), source)).collect();
     let needed: u64 = {
         let here = |path: &str| ppo_common::fs_stat::metadata(on(m.to, path)).map_or(0, |m| m.len());
-        let size = |s: &Source| match s {
-            Source::Data(d) => d.len() as u64,
-            Source::Host(h) => ppo_common::fs_stat::metadata(h).map_or(0, |m| m.len()),
-        };
-        let files = release.iter().filter(|(p, _)| !own.contains_key(&p.to_lowercase())).map(|(p, e)| (p, e.size));
-        files.chain(own.values().map(|(p, s)| (p, size(s)))).map(|(p, n)| n.saturating_sub(here(p))).sum()
+        let files = release.iter().map(|(p, e)| (p, e.size));
+        files.chain(own.iter().map(|(p, size, _)| (p, *size))).map(|(p, n)| n.saturating_sub(here(p))).sum()
     };
     ppo_common::fs_stat::create_dir_all(m.to).map_err(io(m.to))?;
     ensure_free_space(&m.to.to_string_lossy(), needed as f64, "The Wii SD card", None).await?;
 
-    let total = release.iter().map(|(_, e)| e.size).sum::<u64>().max(1) as f64;
+    // (All that goes on the card: the release's files, the player's own and Brawl Online's.)
+    let ours_size: u64 = ours.iter().flat_map(|(_, files)| files).map(|(_, e)| e.size).sum();
+    let total = (release.iter().map(|(_, e)| e.size).sum::<u64>() + own.iter().map(|(_, size, _)| size).sum::<u64>() + ours_size).max(1) as f64;
     let mut done = 0u64;
     let mut made = Made::default();
     let mut missing: Vec<ExtractItem> = Vec::new();
@@ -205,7 +214,7 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
         throw_if_aborted(m.signal)?;
         let file = on(m.to, &path);
         done += entry.size;
-        if own.contains_key(&path.to_lowercase()) || kept(m.to, &path) {
+        if kept(m.to, &path) {
             continue;
         }
         let (size, crc) = (entry.size, entry.crc32);
@@ -241,29 +250,33 @@ pub async fn make(m: Make<'_>) -> InstallResult<Made> {
     let mut tell = |now: u64, of: u64| (m.progress)((done as f64 + left as f64 * now as f64 / of.max(1) as f64) / total);
     extract_remote_entries(&zip, &missing, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: Some(&mut tell) }).await?;
 
-    let to = m.to.to_owned();
-    made.written += blocking(move || {
-        let mut written = 0;
-        for (path, source) in own.into_values() {
+    done += left;
+
+    for (path, size, source) in own {
+        throw_if_aborted(m.signal)?;
+        let file = on(m.to, &path);
+        let written = blocking(move || {
             let data = match source {
                 Source::Data(data) => data,
                 Source::Host(host) => std::fs::read(&host).map_err(io(&host))?,
             };
-            let file = on(&to, &path);
-            if !is(&file, data.len() as u64, crc32fast::hash(&data)) {
-                write(&file, &data)?;
-                written += 1;
+            if is(&file, data.len() as u64, crc32fast::hash(&data)) {
+                return Ok(false);
             }
-        }
-        Ok(written)
-    })
-    .await?;
+            write(&file, &data).map(|()| true)
+        })
+        .await?;
+        made.written += usize::from(written);
+        done += size;
+        (m.progress)(done as f64 / total);
+    }
     throw_if_aborted(m.signal)?;
 
     match ours {
         Some((zip, files)) => {
             let items: Vec<ExtractItem> = files.into_iter().map(|(p, entry)| ExtractItem { entry, file: on(m.to, &p).to_string_lossy().into_owned() }).collect();
-            extract_remote_entries(&zip, &items, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: None }).await?;
+            let mut tell = |now: u64, of: u64| (m.progress)((done as f64 + ours_size as f64 * now as f64 / of.max(1) as f64) / total);
+            extract_remote_entries(&zip, &items, ExtractRemoteEntries { fetch: Some(m.fetch), signal: m.signal, on_progress: Some(&mut tell) }).await?;
             let game = profile::game_key(m.to).map_err(InstallError::new)?;
             if let Some(account) = m.user.as_ref().and_then(|u| profile::encode(u, &game)) {
                 write(&on(m.to, PROFILE), &account)?;

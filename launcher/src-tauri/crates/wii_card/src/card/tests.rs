@@ -160,6 +160,38 @@ async fn the_players_files_go_over_the_releases_and_off_again() {
 }
 
 #[tokio::test]
+async fn the_players_files_and_brawl_onlines_are_part_of_the_progress() {
+    let set = set_up("progress").await;
+    let mine: Vec<PathBuf> = (0..4).map(|i| set.dir.join("to").join(format!("Project+/pf/sound/strm/Mine{i}.brstm"))).collect();
+    let files = (0..4).map(|i| CardFile { path: format!("/Project+/pf/sound/strm/Mine{i}.brstm"), data: vec![i; 100] }).collect();
+    let plugin = set.dir.join("to").join(PLUGIN);
+    // What was on the card each time the bar moved.
+    let told = std::sync::Mutex::new(Vec::new());
+    let progress = |now: f64| told.lock().unwrap().push((now, mine.iter().filter(|f| f.exists()).count(), plugin.exists()));
+    make(Make {
+        release: &set.release,
+        website: &set.site,
+        fetch: &WithLocalFiles(&NodeFetch),
+        card: &set.dir.join("sd.raw"),
+        player: PlayerFiles { files, ..Default::default() },
+        kind: Kind { online: true, less_lag: true },
+        user: None,
+        to: &set.dir.join("to"),
+        signal: None,
+        progress: &progress,
+    })
+    .await
+    .unwrap();
+    let told = told.into_inner().unwrap();
+    assert!(told.windows(2).all(|w| w[0].0 <= w[1].0 + 1e-9), "{told:?}");
+    for count in 1..=4 {
+        assert!(told.iter().any(|(now, mine, online)| *mine == count && !online && *now < 1.0), "{count}: {told:?}");
+    }
+    assert!(told.iter().all(|(now, mine, online)| *now < 1.0 - 1e-9 || (*mine == 4 && *online)), "{told:?}");
+    assert_eq!(told.last().unwrap().0, 1.0);
+}
+
+#[tokio::test]
 async fn saves_settings_and_other_files_on_the_card_stay() {
     let set = set_up("kept").await;
     let theirs = [(SAVE, "played"), (SETTINGS, "mine"), ("Project+/saves/adventure/Mine.sav", "more"), ("apps/other/boot.dol", "an app")];
