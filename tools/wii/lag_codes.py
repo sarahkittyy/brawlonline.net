@@ -2,9 +2,9 @@
 """The less-input-lag codes for Project+ on a real Wii, in assembly: what each does, and why, is in low_lag_card.py.
 
     python tools/wii/lag_codes.py            assemble and compare with low_lag_card.py, wii/app/lag_codes.h,
-                                             website/wii/codes.js and the launcher's lag_codes.rs
-    python tools/wii/lag_codes.py --write    write the last three: the codes the Wii app adds for online play, and the
-                                             ones the website and the launcher put in a player's file
+                                             website/wii/PPlus-Wii-Less-Lag.zip and the launcher's lag_codes.rs
+    python tools/wii/lag_codes.py --write    write the last three: the codes the Wii app adds for online play, Project+'s
+                                             RSBE01.GCT with the others in it, and the ones the launcher puts in it
 
 Two forms of the same codes:
   - the card's (low_lag_card.py, for a card without Brawl Online);
@@ -16,15 +16,21 @@ Two forms of the same codes:
 
 Needs toolchains/ (tools/gamecode/setup_toolchain.py). The toolchain has no objcopy, so .text is read from the object.
 """
+import hashlib
+import io
 import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADER = ROOT / "wii" / "app" / "lag_codes.h"
-WEBSITE = ROOT / "website" / "wii" / "codes.js"
+# Project+ 3.2.1's RSBE01.GCT.
+STOCK_SIZE = 102112
+STOCK_SHA256 = "bd3ecff31f6e44e94d191dd8d6e4ea8c15736234f038872b60bdf7c81dbfe525"
+WEBSITE = ROOT / "website" / "wii" / "PPlus-Wii-Less-Lag.zip"
 LAUNCHER = ROOT / "launcher" / "src-tauri" / "crates" / "wii_card" / "src" / "lag_codes.rs"
 NOP = 0x60000000
 
@@ -151,13 +157,21 @@ def header() -> str:
             "#pragma once\nstatic const unsigned char lagCodes[] = {\n" + "\n".join(rows) + "\n};\n")
 
 
-def script() -> str:
+def less_lag_zip() -> bytes:
+    """Project+ 3.2.1's RSBE01.GCT with the codes, to unpack over its SD card. Project+'s part is read from the zip
+    itself: the codes are behind it."""
     import low_lag_card
-    places = ", ".join(f"0x{a & 0xFFFFFF:06x}" for a in sorted(low_lag_card.OURS))
-    return ("// Written by tools/wii/lag_codes.py --write: the codes of tools/wii/low_lag_card.py, the places they change, and\n"
-            "// the largest file that is known to load.\n"
-            f"window.LAG_CODES = {{\n  places: [{places}],\n  limit: {low_lag_card.LIMIT},\n"
-            f'  hex: "{"".join(low_lag_card.CODES.values())}",\n}};\n')
+    name = "Project+/RSBE01.GCT"
+    with zipfile.ZipFile(WEBSITE) as z:
+        stock = z.read(name)[:STOCK_SIZE - len(low_lag_card.END)] + low_lag_card.END
+    if hashlib.sha256(stock).hexdigest() != STOCK_SHA256:
+        raise SystemExit(f"{WEBSITE.name} does not have Project+ 3.2.1's RSBE01.GCT")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:      # stored: the same bytes with every zlib
+        info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+        info.create_system, info.external_attr = 3, 0o644 << 16
+        z.writestr(info, low_lag_card.build(stock))
+    return buf.getvalue()
 
 
 def rust() -> str:
@@ -220,10 +234,11 @@ def main() -> None:
     for name, code in codes(False).items():
         if code.hex() != low_lag_card.CODES[name]:
             raise SystemExit(f"{name}: low_lag_card.py has other bytes\n{code.hex()}")
-    for path, text in (HEADER, header()), (WEBSITE, script()), (LAUNCHER, rust()):
+    for path, text in (HEADER, header()), (WEBSITE, less_lag_zip()), (LAUNCHER, rust()):
+        data = text if isinstance(text, bytes) else text.encode()
         if "--write" in sys.argv:
-            path.write_text(text, newline="\n")
-        elif not path.is_file() or path.read_text() != text:
+            path.write_bytes(data)
+        elif not path.is_file() or path.read_bytes().replace(b"\r\n", b"\n") != data.replace(b"\r\n", b"\n"):
             raise SystemExit(f"{path.name} is out of date: --write")
     print("same as low_lag_card.py;", len(b"".join(codes(True).values())), "bytes for online play,",
           len(b"".join(codes(False).values())), "without")

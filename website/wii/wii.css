@@ -126,23 +126,34 @@
     0 0.2em 0.8em rgba(0, 0, 0, 0.6);
 }
 
-/* ---- The panel: a row for each step, with its number, the SD card after it, what to do and the button ---- */
+/* ---- The panel: the SD card, and beside it a row for each step: its number, what to do and the button ---- */
 .picker {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
   width: min(1060px, 100%);
-  margin: 0;
-  padding: 0;
   overflow: hidden;
   background: rgba(17, 17, 22, 0.92);
+}
+
+.art {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, rgba(116, 222, 85, 0.17), transparent 170px);
+}
+
+.steps {
+  margin: 0;
+  padding: 0 32px 0 4px;
   list-style: none;
   counter-reset: step;
 }
 
 .step {
   display: grid;
-  grid-template-columns: 58px 124px minmax(0, 1fr) 352px;
+  grid-template-columns: 38px minmax(0, 1fr) 316px;
   align-items: center;
-  gap: 0 28px;
-  padding: 26px 36px;
+  gap: 12px 20px;
+  padding: 16px 0;
   counter-increment: step;
 }
 
@@ -152,26 +163,20 @@
 
 .step::before {
   content: counter(step);
-  font: italic 900 104px/0.8 "Barlow Condensed", system-ui, sans-serif;
+  font: italic 900 60px/0.8 "Barlow Condensed", system-ui, sans-serif;
   font-synthesis: none;
   text-align: center;
   color: var(--pm-hi);
 }
 
-.step.last {
-  grid-template-columns: 58px minmax(0, 1fr);
-  padding-block: 20px;
-  background: rgba(0, 0, 0, 0.22);
-}
-
-.step.last::before {
-  font-size: 56px;
+.step > .do {
+  grid-column: 2 / -1;
 }
 
 .do {
   margin: 0;
-  font-size: 19px;
-  line-height: 1.4;
+  font-size: 17px;
+  line-height: 1.35;
   text-wrap: balance;
 }
 
@@ -180,23 +185,26 @@
   text-underline-offset: 3px;
 }
 
-.do code {
-  font-size: 0.93em;
-  color: var(--pm-edge);
+.step .note,
+.step .error {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.do + .switches {
-  margin-top: 18px;
+/* Both off: there is no step 2, only the switches. */
+.picker:has(#online:not(:checked)):has(#less:not(:checked)) .step:has(.switches) {
+  counter-increment: none;
 }
 
-/* Both off: no line above them to be parted from. */
-.picker:has(#online:not(:checked)):has(#less:not(:checked)) .switch:first-child {
-  border-top: 0;
+.picker:has(#online:not(:checked)):has(#less:not(:checked)) .step:has(.switches)::before,
+.picker:has(#online:not(:checked)):has(#less:not(:checked)) .step > .text:has(#version) {
+  display: none;
 }
 
 /* ---- The SD card. Sizes in em, so it scales with its font-size ---- */
 .sd {
-  font-size: 6.2px;
+  font-size: 8.4px;
   width: 20em;
   height: 26em;
   transform: rotate(-5deg);
@@ -283,7 +291,7 @@
   text-align: right;
 }
 
-/* Step 1's card: Project+ alone. */
+/* Without Brawl Online: Project+ alone. */
 .wordmark.pplus {
   top: 0;
   bottom: 0;
@@ -294,24 +302,27 @@
   -webkit-text-stroke-width: 0.09em;
 }
 
-/* ---- The switches ---- */
+/* ---- The switches, side by side under step 2 ---- */
+.switches {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 0 32px;
+}
+
 .switch {
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 12px 0;
+  gap: 14px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.switch {
-  border-top: 1px solid var(--line);
-}
-
 .switch .text {
+  text-wrap: balance;
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 
 .on-card {
@@ -319,14 +330,11 @@
   font-style: italic;
   font-weight: 900;
   font-synthesis: none;
-  font-size: 24px;
+  font-size: 20px;
   line-height: 1;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-}
-
-.switch .note {
-  font-size: 14px;
+  white-space: nowrap;
 }
 
 .switch input {
@@ -417,93 +425,81 @@
   margin-top: 4px;
 }
 
-/* ---- The button, and under it the version, or how the visitor's file went ---- */
-.get {
-  display: grid;
-  gap: 12px;
-  text-align: center;
-}
-
-.get .btn {
+/* ---- The button ---- */
+.step .btn {
   gap: 0.5em;
-  height: 2.7em;
-  padding: 0 0.6em;
-  font-size: 27px;
+  height: 2.4em;
+  padding: 0 0.5em;
+  font-size: 25px;
   text-decoration: none;
 }
 
-.get .btn svg {
+.step .btn svg {
+  flex: none;
   width: auto;
   height: 0.95em;
   filter: drop-shadow(0 0 1px var(--pm-rim)) drop-shadow(0 2px 0 var(--pm-rim));
 }
 
-.get .note {
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.get .btn:disabled,
 .btn[aria-disabled="true"] {
   cursor: default;
   opacity: 1;
   color: rgba(255, 255, 255, 0.62);
 }
 
-.get .btn:disabled::before,
 .btn[aria-disabled="true"]::before,
 .btn[aria-disabled="true"]:hover::before {
   filter: grayscale(0.85) brightness(0.6);
 }
 
-@media (max-width: 960px) {
-  .step {
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: 18px 20px;
-    padding: 24px;
-  }
-
-  .step.last {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .step::before,
-  .step.last::before {
-    align-self: start;
-    padding-top: 5px;
-    font-size: 64px;
-  }
-
+@media (max-width: 1000px) {
   .picker {
-    max-width: 520px;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 800px;
   }
 
   .art {
     display: none;
   }
 
-  .do + .switches {
-    margin-top: 14px;
-  }
-
-  .get {
-    grid-column: 1 / -1;
+  .steps {
+    padding: 0 24px;
   }
 }
 
-@media (max-width: 400px) {
-  .get .btn {
+@media (max-width: 720px) {
+  .picker {
+    max-width: 480px;
+  }
+
+  .step {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 14px 16px;
+  }
+
+  .step .btn {
+    grid-column: 1 / -1;
+  }
+
+  .switches {
+    grid-column: 1 / -1;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .step .btn {
     font-size: 23px;
   }
 }
 
 @media (max-width: 370px) {
-  .step {
+  .steps {
     padding-inline: 16px;
-    column-gap: 12px;
   }
 
-  .get .btn {
+  .step .btn {
     font-size: 19px;
   }
 }

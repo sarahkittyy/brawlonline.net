@@ -121,7 +121,7 @@ the stock one.
 | | Less input lag | Project+'s own lag |
 | --- | --- | --- |
 | Brawl Online | `BrawlOnline-Wii.zip` | `BrawlOnline-Wii-Stock-Lag.zip` |
-| Offline only | the visitor's `RSBE01.GCT`, patched on the page | Project+'s own download |
+| Offline only | `website/wii/PPlus-Wii-Less-Lag.zip`: Project+'s `RSBE01.GCT` with the codes | Project+'s own download |
 
 The two zips differ only in `lag.bin`, how the app's Less input lag switch starts, so both get the same updates and
 either can be unzipped over the other.
@@ -563,9 +563,9 @@ Built without the two, both files are the same bytes as before the bench existed
 
 ## What is not ours
 
-No file of Brawl's or Project+'s is published, but the app has Project+'s own code list built in (102 KB, `usb_gct_prefix.h`),
+No file of Brawl's is published. Of Project+'s, the app has the code list built in (102 KB, `usb_gct_prefix.h`),
 which a game on USB needs with the USB reader's codes added. The zips on the site are unpacked over Project+'s official Wii SD card,
-and the page patches a visitor's own `RSBE01.GCT` in their browser. The app checks the files of Project+ it depends on
+and the one for less input lag alone has Project+'s `RSBE01.GCT` with our codes added. The app checks the files of Project+ it depends on
 by hash (`RSBE01.GCT`, `gc.txt`, the loader and four menu files); costumes, music and stages may be anyone's.
 
 ## Tests

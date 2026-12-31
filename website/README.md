@@ -10,7 +10,7 @@ The landing page for Brawl Online. It is a static site with no build step, no an
 | `assets/fonts/` | The wordmark font (Barlow Condensed Black Italic, OFL) and its licence. |
 | `assets/bg.webm`, `assets/bg.mp4`, `assets/bg-poster.jpg` | Background video and its still frame. **Not present yet.** |
 | `r/index.html`, `r/ruleset.js`, `r/games.js`, `r/ruleset.css` | The ruleset page, `brawlonline.net/r/<code>` (below). |
-| `wii/` | `brawlonline.net/wii`: the steps to an SD card for a real Wii (docs/wii.md), each with its download: Project+ from its own release page, then ours. A visitor can log in (`auth/auth.js`) to get them logged in already: `account.js` puts the account's file into the zip in the browser. `codes.js` is written by `tools/wii/lag_codes.py --write`. `signin/` is where the code a Wii shows is entered. |
+| `wii/` | `brawlonline.net/wii`: the steps to an SD card for a real Wii (docs/wii.md), each with its download: Project+ from its own release page, then ours. A visitor can log in (`auth/auth.js`) to get them logged in already: `account.js` puts the account's file into the zip in the browser. `PPlus-Wii-Less-Lag.zip` (Project+'s `RSBE01.GCT` with less input lag) is written by `tools/wii/lag_codes.py --write`. `signin/` is where the code a Wii shows is entered. |
 | `blog/blog.css`, `blog/write/` | The blog's style (accounts renders `/blog` and `/blog/<slug>`) and its editor, `/blog/write/` (below). |
 | `auth/auth.js`, `auth/auth.css`, `login/` | The website's login (`/login/`, not linked from the home page) and the session every logged-in page shares (below). |
 | `profile/profile.css` | The style of the player profile pages, `brawlonline.net/profile/<code>`, which accounts renders (below). |
