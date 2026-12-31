@@ -40,6 +40,7 @@ extern "C" {
 
 #ifdef WII_PLAYER
 #include "wii/chat_api.h"
+#include "wii/rooms_api.h"
 #endif
 namespace MatchHud {
 
@@ -291,6 +292,50 @@ namespace MatchHud {
             printCentredXY(name, x, NAME_TOP, scale, NAME_SCALE, 0xFFFFFFFF);
         }
     }
+
+#ifdef WII_PLAYER
+    // "Ping: N" at the top right of an online match. On a PC the client draws it over the picture
+    // (GameplaySession.cpp UpdatePingDisplay); a console has only what the game draws. The same words,
+    // colour and one new number a second, and within several ms of the client's: its ping in a match has a
+    // frame of polling in it, the round trip measured here has not (as wii/delay.h and net_ranked.cpp add it).
+    // With 3 or 4 players the slowest connection's. PING_RIGHT: inside what a tube TV hides, as
+    // wii/chat_ui.cpp.
+    static const float PING_RIGHT = 596.0f, PING_TOP = 26.0f;
+    static const u32 PING_FRAMES = 60, PING_FRAME_MS = 17;
+    static u32 s_pingShown = 0, s_pingAge = PING_FRAMES;   // ms (0: nothing measured), frames drawn since
+
+    static u32 pingNow()
+    {
+        u32 rtt = 0;
+        if (wii::roomsCode::meshOn()) {
+            const wii::MeshRoom& s = wii::roomsCode::api->meshGame->s;
+            for (int i = 0; i < 4; i++) {
+                const wii::MeshRoom::One& o = s.one[i];
+                if (o.expected && !o.left && o.measured && o.rtt + PING_FRAME_MS > rtt) rtt = o.rtt + PING_FRAME_MS;
+            }
+        } else if (wii::room.pongs) {
+            rtt = wii::room.rtt + PING_FRAME_MS;
+        }
+        return rtt < 999 ? rtt : 999;
+    }
+
+    static void drawPing()
+    {
+        if (++s_pingAge >= PING_FRAMES) {
+            s_pingAge = 0;
+            s_pingShown = pingNow();
+        }
+        if (!s_pingShown) return;
+        char line[16];
+        sprintf(line, "Ping: %u", (unsigned)s_pingShown);
+        u16 text[16];
+        int n = 0;
+        for (; line[n]; n++) text[n] = (u8)line[n];
+        text[n] = 0;
+        setF32(0x24, NAME_SCALE * s_aspectX);
+        printCentred(text, PING_RIGHT - textWidth(text) * 0.5f, PING_TOP, NAME_SCALE, 0x00FFFFFF);
+    }
+#endif
 
     // The 2D state the text is drawn in: the HUD's 640x480 space, y down, no depth test, no culling.
     // On a screen of another shape (LocalAspect) that space is the 16:9 picture in the middle of
@@ -585,6 +630,9 @@ namespace MatchHud {
         bool pair = OnlineMatch::pairRoomLine(pairLine, 96);
         if (!s_on && !names && !hint && !pair) {
             forgetPanels();
+#ifdef WII_PLAYER
+            s_pingAge = PING_FRAMES;   // the next match's first number at once
+#endif
             return;
         }
         if (!Online::inScene("scMelee")) {
@@ -600,6 +648,9 @@ namespace MatchHud {
         LocalAspect::edge(-1);
         if (names) drawNames();
         LocalAspect::edge(1);
+#ifdef WII_PLAYER
+        if (names && !s_on && panelsReady()) drawPing();   // not beside DISCONNECTED: it would stand still
+#endif
         if (!s_on && pair) {
             // A 2v2 party's pair room: the waiting room's banner, with what it is and how to leave.
             drawPairBanner(pairLine);

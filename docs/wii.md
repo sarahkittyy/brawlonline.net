@@ -396,6 +396,13 @@ The PC client's chat window is not on the Wii: a TV picture has no room for it (
 
 Pictures without a server: a build with `WII_CHAT_DEMO=1` has a made-up player "bob" on the offline character select.
 
+## The ping in a match
+
+`Ping: N` at the top right during an online match, small and cyan (`match_hud.cpp`, `drawPing`). On a PC the client draws
+that line over the picture, which a console can't. A new number every second: the round trip the console measures
+all through the match, plus one frame, for the PC's number has a frame of polling in it. With 3 or 4 players it is the slowest connection's.
+It stays 44 of 640 units from the side, inside what a tube TV hides.
+
 ## The room's tags
 
 A room's ruleset, stage choice and host lines are on a dark panel at the left of the character select
