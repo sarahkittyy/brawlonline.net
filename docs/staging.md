@@ -24,6 +24,7 @@ python tools/staging/staging.py test                 # CI's tests on main: `linu
 | Staging database | `run/staging/pgdata` (the portable Postgres from `run/postgres-portable`, 127.0.0.1:54339) | kept; `server reset-db --yes` empties it |
 | accounts | `http://<this PC's LAN IP>:18080` | `server up` / `server down` |
 | mm | UDP `<LAN IP>:43213`, spectating on (`MM_SPECTATE`; config.json `"spectate"`: off, witness, on), no rematch hold (`MM_REMATCH_HOLD_SECS` 0: two who just played are paired again at once; config.json `"rematch_hold_secs"`, prod 60) | same |
+| Website | `http://<LAN IP>:18097`, the checkout's `website/` as it is on disk (below) | `server up` / `server down` |
 | Mail | `run/staging/mail.jsonl` (MAILER=file); `server mail` prints the links | kept |
 | Windows build | worktree `run/staging/src` (own Dolphin build), packaged to `run/staging/win/app` | rebuilt by `win build` |
 | Server binaries | `run/staging/cargo-target`, built from the same commit by `win build` | same |
@@ -41,7 +42,7 @@ it changes, then `server restart`.
 The packaged launcher runs in its test mode (`PPO_TEST_MODE=1`) with:
 - `PPO_USER_DATA_DIR`: the profile folder. Settings, logins, logs, the replay database and the
   Dolphin the launcher installs all live there. Deleting it is a fresh install.
-- `PPO_ACCOUNTS_URL` / `PPO_WEBSITE_URL`: the staging accounts server.
+- `PPO_ACCOUNTS_URL` / `PPO_WEBSITE_URL`: the staging accounts server / the staging website.
 - `PPO_UPDATES_URL`: a URL on the staging server that has no feed, so a staging build never
   updates itself to a release.
 - `PPO_DOLPHIN_EXTRA_ARGS`: `-C Dolphin.Online.MatchmakingHost/MatchmakingPort/AccountsUrl=...`,
@@ -174,6 +175,16 @@ python tools/staging/staging.py win run --profile a --engine emissary --controls
   `recomp@staging.test` / `dolphin@staging.test`, password `staging-pass`, from
   `run\emissary-test\seed.py`) was the branch's staging before the merge. Nothing builds it any
   more; `--stage emissary destroy --yes` removes it once its accounts aren't wanted.
+
+## The website
+
+`http://<LAN IP>:18097` (`tools/staging/site.py`) is brawlonline.net on staging: the files of this checkout's `website/`,
+so an edit shows on a reload without a build, and accounts' pages and API behind the same address, as nginx has it. Log in
+with a staging account. There is no launcher release on it, so the home page's download buttons lead nowhere.
+
+`/wii/` and the launcher's Wii page get their Brawl Online files from the test bench's last build
+(`tools/wii/bench.py publish`, `run/staging/wii/feed`). A card made there plays on staging, not on brawlonline.net, and
+needs `bench.py up`. Without a build, `/wii/` says "Coming soon" and the launcher can't make a card with Brawl Online.
 
 ## A real Wii
 

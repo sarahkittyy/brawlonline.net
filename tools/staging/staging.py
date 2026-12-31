@@ -156,10 +156,11 @@ DEFAULTS = {
     # games-store folder, if it has one.
     "games_store": "",
     "games_port": 18095,
+    "site_port": 18097,  # the website (site.py)
 }
 if STAGE_NAME:
     # A named stage's own ports, so both servers run at once: the first's + 100.
-    for _port in ("accounts_port", "mm_port", "mm_status_port", "pg_port", "games_port"):
+    for _port in ("accounts_port", "mm_port", "mm_status_port", "pg_port", "games_port", "site_port"):
         DEFAULTS[_port] += 100
 # The Mac's staging folder, from its home (scp and git paths) and inside double quotes there ("~"
 # would not expand).
@@ -267,6 +268,7 @@ def urls(cfg: dict) -> dict[str, str]:
     accounts = f"http://{cfg['lan_ip']}:{cfg['accounts_port']}"
     return {
         "accounts": accounts,
+        "site": f"http://{cfg['lan_ip']}:{cfg['site_port']}",
         "mm_host": cfg["lan_ip"],
         "mm_port": str(cfg["mm_port"]),
         # A feed that answers 404: the staging launcher finds no update instead of a release.
@@ -368,8 +370,8 @@ def server_env(cfg: dict) -> dict[str, str]:
         # at once, not after 60 s (5 min after two in a row). 0 turns both off; config.json
         # "rematch_hold_secs" sets prod's 60 back.
         "MM_REMATCH_HOLD_SECS": str(cfg.get("rematch_hold_secs", 0)),
-        # Nothing serves the website in staging: accounts serves the profile pages' stylesheet,
-        # flags, rank badges and font itself (docs/design/profiles.md §9).
+        # accounts serves the profile pages' stylesheet, flags, rank badges and font itself
+        # (docs/design/profiles.md §9); the whole website is site.py's.
         "WEBSITE_DIR": str(SRC / "website"),
         # The fake players' live state (rooms, live games, who is online), which accounts adds to
         # mm's while the file is there: `server seed-fake` writes it, `--remove` deletes it.
@@ -535,19 +537,52 @@ def games_up(cfg: dict) -> None:
         time.sleep(0.3)
 
 
-def games_down() -> None:
+def python_down(name: str, what: str) -> None:
+    """Stops the Python that serves `<name>_port`: the games store or the website."""
     pids = load_pids()
-    pid = pids.pop("games", None)
+    pid = pids.pop(name, None)
     if IS_WINDOWS and CONFIG.exists():
-        # Whoever serves the store's port, if it is a Python: the pid kept in pids.json can be lost, or
-        # be some other program's by now (the store does not outlive the session that started it).
-        held = port_owners().get(("TCP", int(load_config()["games_port"])))
+        # Whoever holds the port, if it is a Python: the pid kept in pids.json can be lost, or be some
+        # other program's by now (it does not outlive the session that started it).
+        held = port_owners().get(("TCP", int(load_config()[f"{name}_port"])))
         pid = held if held and (process_name(held) or "").lower().startswith("python") else None
     if pid and pid_alive(pid):
-        say(f"stopping the games store ({pid})")
+        say(f"stopping {what} ({pid})")
         kill_tree(pid)
     if STAGE.exists():
         PIDS.write_text(json.dumps(pids))
+
+
+def site_healthy(cfg: dict) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{cfg['site_port']}/robots.txt", timeout=2) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+def site_up(cfg: dict) -> None:
+    """The website (site.py): this checkout's website/, accounts' pages, the bench's builds for a Wii."""
+    if site_healthy(cfg):
+        return
+    LOGS.mkdir(parents=True, exist_ok=True)
+    out = open(LOGS / "site.log", "ab")  # noqa: SIM115 - inherited by the detached process
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if IS_WINDOWS else 0  # detached, own group, no window
+    say("starting the website")
+    proc = subprocess.Popen([sys.executable, "-I", str(ROOT / "tools" / "staging" / "site.py"),
+                             "--port", str(cfg["site_port"]), "--accounts-port", str(cfg["accounts_port"]),
+                             "--website", str(ROOT / "website"), "--wii", str(FIRST_STAGE / "wii" / "feed")],
+                            cwd=STAGE, stdout=out, stderr=subprocess.STDOUT, creationflags=flags,
+                            start_new_session=not IS_WINDOWS)
+    pids = load_pids()
+    pids["site"] = proc.pid
+    PIDS.write_text(json.dumps(pids))
+    deadline = time.monotonic() + 15
+    while not site_healthy(cfg):
+        if proc.poll() is not None or time.monotonic() > deadline:
+            say(f"warning: the website did not start; see {LOGS / 'site.log'}")
+            return
+        time.sleep(0.3)
 
 
 def server_up(args: argparse.Namespace) -> None:
@@ -580,11 +615,13 @@ def server_up(args: argparse.Namespace) -> None:
                 die(f"mm did not start; see {mm_log}")
             time.sleep(0.2)
     games_up(cfg)
+    site_up(cfg)
     server_status(args)
 
 
 def server_down(_args: argparse.Namespace | None = None) -> None:
-    games_down()
+    python_down("games", "the games store")
+    python_down("site", "the website")
     pids = load_pids()
     for name in ("mm", "accounts"):
         pid = pids.pop(name, None)
@@ -617,6 +654,7 @@ def server_status(_args: argparse.Namespace) -> None:
         print(f"  {name:<9} {state}")
     print(f"  accounts  {u['accounts']}   healthz: {'ok' if accounts_healthy(cfg) else '-'}")
     print(f"  mm        udp {u['mm_host']}:{u['mm_port']}")
+    print(f"  website   {u['site']}   {'ok' if site_healthy(cfg) else 'stopped'}")
     store = games_store(cfg)
     if store:
         print(f"  games     {u['games']}   {'ok' if games_healthy(cfg) else 'stopped'}  ({store})")
@@ -681,7 +719,7 @@ def client_env(cfg: dict, profile: Path) -> dict[str, str]:
         "PPO_TEST_MODE": "1",
         "PPO_USER_DATA_DIR": str(profile),
         "PPO_ACCOUNTS_URL": u["accounts"],
-        "PPO_WEBSITE_URL": u["accounts"],
+        "PPO_WEBSITE_URL": u["site"],
         "PPO_MM_HOST": u["mm_host"],
         "PPO_UPDATES_URL": u["updates"],
         "PPO_DOLPHIN_EXTRA_ARGS": json.dumps(dolphin_args),
