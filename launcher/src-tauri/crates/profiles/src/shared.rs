@@ -11,6 +11,7 @@ use ppo_music::changes::GameMusic;
 use ppo_music::library::{Playlist, Song};
 use ppo_music::setup::choices::is_game;
 use ppo_skins::card_list::texture_folder;
+use ppo_skins::hd_textures::{hd_pack, HdPack};
 use ppo_skins::library::choices::SkinChoice;
 use ppo_skins::library::{SkinSource, PPLUS};
 use ppo_skins::texture_packs::{PackId, SHARED};
@@ -85,7 +86,7 @@ pub struct SharedPack {
     pub from: Origin,
     /// The game it shows in.
     pub build: String,
-    /// Project+'s HD textures, which every launcher can install.
+    /// The game's HD textures, which the launcher can install.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hd: bool,
 }
@@ -247,7 +248,7 @@ impl Shared {
         for p in &mut self.textures {
             p.from.check();
         }
-        self.textures.retain(|p| p.hd || (is_game(&p.build) && p.from.there()));
+        self.textures.retain(|p| if p.hd { p.hd_pack().is_some() } else { is_game(&p.build) && p.from.there() });
 
         let st = &mut self.stages;
         for s in &mut st.list {
@@ -286,9 +287,14 @@ impl Shared {
 }
 
 impl SharedPack {
+    /// The HD textures it is. (A file from before Cobalt X had some names no game: Project+'s.)
+    pub fn hd_pack(&self) -> Option<&'static HdPack> {
+        self.hd.then(|| hd_pack(if self.build.is_empty() { PPLUS } else { &self.build })).flatten()
+    }
+
     pub fn id(&self) -> PackId {
-        if self.hd {
-            return PackId::hd();
+        if let Some(pack) = self.hd_pack() {
+            return pack.id();
         }
         PackId { folder: texture_folder(&self.build), name: self.from.name.clone() }
     }
@@ -343,7 +349,7 @@ mod tests {
                 { "sha256": "../../x", "enabled": true, "source": { "kind": "gamebanana", "modId": 5, "fileId": 6, "page": "" } },
                 { "sha256": b, "source": { "kind": "gamebanana", "modId": 5, "fileId": 6, "page": "" } },
             ],
-            "textures": [{ "name": "a", "build": "..", "source": { "kind": "url", "url": "https://mediafire.com/x" } }, { "hd": true }],
+            "textures": [{ "name": "a", "build": "..", "source": { "kind": "url", "url": "https://mediafire.com/x" } }, { "hd": true }, { "hd": true, "build": "cobalt-x" }, { "hd": true, "build": "rex" }],
             "stages": {
                 "list": [{ "sha256": a, "name": "S", "file": "x/STG.pac", "source": { "kind": "url", "url": "https://evil.example/a.zip" }, "data": "stages/0.pac", "picture": "http://10.0.0.1/" }],
                 "on": { "pplus": { "BATTLEFIELD_L_BF_MELEE": a, "../../x": a, "SMASHVILLE": b } },
@@ -354,7 +360,8 @@ mod tests {
                 "games": { "pplus": { "everywhere": { "f:a": song, "f:b": "../x" } }, "a/b": {} },
             },
         }));
-        assert_eq!((s.name.as_str(), s.skins.len(), s.textures.len()), ("My set", 1, 1));
+        assert_eq!((s.name.as_str(), s.skins.len(), s.textures.len()), ("My set", 1, 2));
+        assert_eq!(s.textures.iter().map(|p| p.id().folder).collect::<Vec<_>>(), ["RSBE01-pplus", "RSBE01-cobalt-x"]);
         assert_eq!(s.skins[0].choice.replaces.keys().collect::<Vec<_>>(), ["pplus"]);
         assert_eq!(s.skins[0].from.source, Some(SkinSource::Gamebanana { mod_id: 5, file_id: 6, page: "https://gamebanana.com/mods/5".into() }));
         let stage = &s.stages.list[0];

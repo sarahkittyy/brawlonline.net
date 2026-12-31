@@ -235,7 +235,7 @@ impl Profiles {
         let (stages, music, user) = (self.deps.stages.clone(), self.deps.music.clone(), self.deps.dolphin.netplay_user_folder());
         blocking(move || {
             let mut textures: BTreeSet<PackId> = texture_packs::list(&user, true).into_iter().map(|p| PackId { folder: p.folder, name: p.name }).collect();
-            textures.extend(ppo_skins::hd_textures::installed(&user).map(|_| PackId::hd()));
+            textures.extend(ppo_skins::hd_textures::all_installed(&user).into_iter().map(|(id, _)| id));
             let stages: BTreeSet<String> = stages.all().into_iter().map(|s| s.sha256).collect();
             let songs = music.read();
             let there = There { skins: &skins, textures: &textures, stages: &stages, songs: &songs };

@@ -5,6 +5,7 @@ use crate::choices::Choices;
 use crate::shared::{has_link, Origin, Shared, SharedArt, SharedPack, SharedSkin, SharedSong, SharedStage, FILE, FORMAT, VERSION};
 use crate::zip::Writer;
 use ppo_music::setup::Music;
+use ppo_skins::hd_textures::HD_PACKS;
 use ppo_skins::library::choices::SkinChoice;
 use ppo_skins::library::LibrarySkin;
 use ppo_skins::texture_packs::{self, PackId};
@@ -136,9 +137,9 @@ fn collect(name: &str, choices: &Choices, from: &From, parts: Parts, files: bool
     }
 
     for id in choices.textures.iter().filter(|_| parts.textures) {
-        if *id == PackId::hd() {
+        if let Some(pack) = HD_PACKS.iter().find(|p| p.id() == *id) {
             about.textures.count += 1;
-            out.textures.push(SharedPack { hd: true, ..SharedPack::default() });
+            out.textures.push(SharedPack { hd: true, build: pack.build.into(), ..SharedPack::default() });
             continue;
         }
         let Some(dir) = pack_dir(&from.user, id) else { continue };

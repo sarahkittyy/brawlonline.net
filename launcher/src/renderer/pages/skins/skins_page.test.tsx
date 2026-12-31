@@ -97,9 +97,8 @@ const { skins, showOpenDialog } = vi.hoisted(() => {
     aboutMod: vi.fn(),
     preview: vi.fn(),
     stopPreview: vi.fn(),
-    hdTextures: vi.fn(),
     onHdTexturesProgress: vi.fn(() => () => undefined),
-    hdTexturesState: vi.fn(),
+    hdTextures: vi.fn(),
     texturePacks: vi.fn(),
   };
   const showOpenDialog = vi.fn();
@@ -211,12 +210,7 @@ beforeEach(() => {
     }),
   );
   skins.onHdTexturesProgress.mockImplementation(() => () => undefined);
-  skins.hdTexturesState.mockImplementation(async () => ({
-    installed: false,
-    enabled: false,
-    size: 1,
-    progress: { state: "idle", current: 0, total: 0 },
-  }));
+  skins.hdTextures.mockImplementation(async () => []);
   skins.texturePacks.mockImplementation(async () => []);
 });
 

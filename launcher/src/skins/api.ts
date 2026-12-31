@@ -10,6 +10,7 @@ import {
   ipc_skinsHdInstall,
   ipc_skinsHdProgressEvent,
   ipc_skinsHdRemove,
+  ipc_skinsHdSet,
   ipc_skinsHdState,
   ipc_skinsImportLink,
   ipc_skinsLibrary,
@@ -56,21 +57,21 @@ const skinsApi: SkinsApi = {
   async stopPreview() {
     await ipc_skinsStopPreview.renderer!.trigger({});
   },
-  async hdTexturesState() {
+  async hdTextures() {
     const { result } = await ipc_skinsHdState.renderer!.trigger({});
-    return { ...result.state, progress: result.progress };
+    return result.packs;
   },
-  async installHdTextures() {
-    await ipc_skinsHdInstall.renderer!.trigger({});
+  async installHdTextures(build) {
+    await ipc_skinsHdInstall.renderer!.trigger({ build });
   },
-  async cancelHdTextures() {
-    await ipc_skinsHdCancel.renderer!.trigger({});
+  async cancelHdTextures(build) {
+    await ipc_skinsHdCancel.renderer!.trigger({ build });
   },
-  async removeHdTextures() {
-    await ipc_skinsHdRemove.renderer!.trigger({});
+  async removeHdTextures(build) {
+    await ipc_skinsHdRemove.renderer!.trigger({ build });
   },
-  async setHdTextures(on) {
-    await ipc_skinsTextureSet.renderer!.trigger({ folder: "", name: "", on });
+  async setHdTextures(build, on) {
+    await ipc_skinsHdSet.renderer!.trigger({ build, on });
   },
   async texturePacks() {
     const { result } = await ipc_skinsTextures.renderer!.trigger({});
@@ -83,8 +84,8 @@ const skinsApi: SkinsApi = {
     await ipc_skinsTextureRemove.renderer!.trigger({ folder, name });
   },
   onHdTexturesProgress(handle) {
-    const { destroy } = ipc_skinsHdProgressEvent.renderer!.handle(async ({ progress }) => {
-      handle(progress);
+    const { destroy } = ipc_skinsHdProgressEvent.renderer!.handle(async ({ build, progress }) => {
+      handle(build, progress);
     });
     return destroy;
   },

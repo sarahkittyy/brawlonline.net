@@ -56,7 +56,7 @@ export const fixtureApi = (first: ProfilesState): ProfilesApi => {
       state: name ? add(name, {}).state : state,
       failed: [],
       leftOff: [],
-      hd: false,
+      hd: [],
     }),
     cancelImport: async () => undefined,
     onProgress: () => () => undefined,

@@ -1,14 +1,17 @@
 import type { MusicSong } from "@music/types";
 import type { StageSkin } from "@stages/types";
 
-// The Skins tab (docs/design/skins.md): a fighter's costumes shown live by the game, and the
-// Project+ HD texture pack.
+// The Skins tab (docs/design/skins.md): a fighter's costumes shown live by the game, and the games' HD textures.
 export type HdTexturesState = {
+  /** The game they are for (`BrawlBuild.id`), and its name. */
+  build: string;
+  game: string;
   installed: boolean;
   /** The pack is on, and Dolphin's custom textures are (it shows in game). */
   enabled: boolean;
   /** The bytes it takes, or will once installed. */
   size: number;
+  progress: HdTexturesProgress;
 };
 
 /** A pack of custom textures of the player's own (ppo-skins texture_packs.rs). */
@@ -252,17 +255,17 @@ export type SkinsApi = {
   preview(req: SkinPreviewRequest): Promise<SkinPreviewResult>;
   /** The tab closed: the preview's Dolphin goes. */
   stopPreview(): Promise<void>;
-  hdTexturesState(): Promise<HdTexturesState & { progress: HdTexturesProgress }>;
-  installHdTextures(): Promise<void>;
-  cancelHdTextures(): Promise<void>;
-  removeHdTextures(): Promise<void>;
-  /** Project+'s HD textures on or off. */
-  setHdTextures(on: boolean): Promise<void>;
+  /** The HD textures of each game that has them, installed or not. */
+  hdTextures(): Promise<HdTexturesState[]>;
+  installHdTextures(build: string): Promise<void>;
+  cancelHdTextures(build: string): Promise<void>;
+  removeHdTextures(build: string): Promise<void>;
+  setHdTextures(build: string, on: boolean): Promise<void>;
   /** The player's own texture packs. */
   texturePacks(): Promise<TexturePack[]>;
   setTexturePack(pack: TexturePack, on: boolean): Promise<void>;
   removeTexturePack(pack: TexturePack): Promise<void>;
-  onHdTexturesProgress(handle: (progress: HdTexturesProgress) => void): () => void;
+  onHdTexturesProgress(handle: (build: string, progress: HdTexturesProgress) => void): () => void;
   /** The library, in the order added. */
   library(): Promise<Library>;
   /**

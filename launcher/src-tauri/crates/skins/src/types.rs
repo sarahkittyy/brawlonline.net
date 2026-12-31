@@ -14,13 +14,18 @@ pub struct SkinPreviewRequest {
     pub file: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// A game's HD textures (hd_textures.rs).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct HdTexturesState {
+    /// The game (`BuildCard::id`), and its name.
+    pub build: String,
+    pub game: String,
     pub installed: bool,
     /// The pack is on, and Dolphin's custom textures are (it shows in game).
     pub enabled: bool,
     /// The bytes it takes, or will once installed.
     pub size: u64,
+    pub progress: HdTexturesProgress,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

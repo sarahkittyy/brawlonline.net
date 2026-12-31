@@ -568,6 +568,7 @@ mod tests {
                 user_data: r.dir.join("data").to_string_lossy().into_owned(),
                 builds: Arc::new(Vec::new),
                 website: String::new(),
+                games: String::new(),
                 songs: Some(Arc::new(TestSongs)),
                 stages: Some(Arc::new(TestStages)),
             },

@@ -26,8 +26,8 @@ export type ProfileParts = Record<ProfilePart, boolean>;
 /** What a profile's file has: of each part how many, and how many of them are here already. */
 export type SharedProfile = {
   name: string;
-  /** The size of Project+'s HD textures, when it has them on and they aren't installed. */
-  hd?: number;
+  /** The games whose HD textures it has on and that aren't installed, and their size. */
+  hd?: { game: string; size: number }[];
 } & Record<ProfilePart, { count: number; here: number }>;
 
 export type ImportedProfile = {
@@ -36,8 +36,8 @@ export type ImportedProfile = {
   failed: { name: string; why: string }[];
   /** What there was no room for: names, or why. */
   leftOff: string[];
-  /** It wants Project+'s HD textures, which aren't installed. */
-  hd: boolean;
+  /** The games whose HD textures it wants and that aren't installed. */
+  hd: string[];
 };
 
 /** How far an import is: files, and how much of all of it (0 to 1). */

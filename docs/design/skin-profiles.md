@@ -58,7 +58,7 @@ Stopping it before step 3 removes everything it added. What can't be fetched is 
 again fetches only that. When a mod's file was replaced by its author, the file an install would take is used and the
 skin is found in it by its path.
 
-Project+'s HD textures are only named in the file; the page installs them when they aren't here.
+The games' HD textures are only named in the file; the page installs them when they aren't here and their game is.
 
 ## 5. The Wii card
 

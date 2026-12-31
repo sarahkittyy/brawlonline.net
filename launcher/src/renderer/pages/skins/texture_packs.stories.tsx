@@ -1,4 +1,4 @@
-import type { SkinsApi, TexturePack } from "@skins/types";
+import type { HdTexturesState, SkinsApi, TexturePack } from "@skins/types";
 
 import { TexturePacks } from "./texture_packs";
 
@@ -15,17 +15,24 @@ let packs: TexturePack[] = [
     path: "",
   },
 ];
-let hd = { installed: true, enabled: true, size: 602_603_376 };
+const progress = { state: "idle" as const, current: 0, total: 0 };
+let hd: HdTexturesState[] = [
+  { build: "pplus", game: "Project+", installed: true, enabled: true, size: 602_603_376, progress },
+  { build: "cobalt-x", game: "Cobalt X", installed: false, enabled: false, size: 1_615_839_596, progress },
+];
+const change = (build: string, to: Partial<HdTexturesState>) => {
+  hd = hd.map((h) => (h.build === build ? { ...h, ...to } : h));
+};
 
 const stub: Partial<SkinsApi> = {
-  async hdTexturesState() {
-    return { ...hd, progress: { state: "idle", current: 0, total: 0 } };
+  async hdTextures() {
+    return hd;
   },
-  async setHdTextures(on) {
-    hd = { ...hd, enabled: on };
+  async setHdTextures(build, on) {
+    change(build, { enabled: on });
   },
-  async removeHdTextures() {
-    hd = { ...hd, installed: false };
+  async removeHdTextures(build) {
+    change(build, { installed: false });
   },
   async texturePacks() {
     return packs;

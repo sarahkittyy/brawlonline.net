@@ -10,7 +10,7 @@ import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
-import type { BrawlBuild, HdTexturesProgress, HdTexturesState, TexturePack } from "@skins/types";
+import type { BrawlBuild, HdTexturesState, TexturePack } from "@skins/types";
 import { useCallback, useEffect, useState } from "react";
 
 import { BuildSelect } from "./build_select";
@@ -28,31 +28,26 @@ type Props = {
 };
 
 /**
- * Packs of custom textures (docs/design/skins.md §4), each with a switch: Project+'s HD textures, installed in one
- * click, and the player's own, brought in with the page's import for the game picked here. They show in Dolphin,
+ * Packs of custom textures (docs/design/skins.md §4), each with a switch: the games' HD textures, each
+ * installed in one click, and the player's own, brought in with the page's import for the game picked here. They show in Dolphin,
  * replays and EmissaryRecomp from the next game start.
  */
 export const TexturePacks = ({ builds, added }: Props) => {
   const { build, show } = useSkinsView();
   const [packs, setPacks] = useState<TexturePack[]>([]);
-  const [hd, setHd] = useState<HdTexturesState | null>(null);
-  const [progress, setProgress] = useState<HdTexturesProgress>({ state: "idle", current: 0, total: 0 });
+  const [hd, setHd] = useState<HdTexturesState[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    const [{ progress: p, ...state }, own] = await Promise.all([
-      window.launcher.skins.hdTexturesState(),
-      window.launcher.skins.texturePacks(),
-    ]);
-    setHd(state);
-    setProgress(p);
+    const [games, own] = await Promise.all([window.launcher.skins.hdTextures(), window.launcher.skins.texturePacks()]);
+    setHd(games);
     setPacks(own);
   }, []);
 
   useEffect(() => {
-    return window.launcher.skins.onHdTexturesProgress((p) => {
-      setProgress(p);
-      if (p.state !== "installing") {
+    return window.launcher.skins.onHdTexturesProgress((of, progress) => {
+      setHd((all) => all && all.map((h) => (h.build === of ? { ...h, progress } : h)));
+      if (progress.state !== "installing") {
         void refresh();
       }
     });
@@ -74,69 +69,84 @@ export const TexturePacks = ({ builds, added }: Props) => {
   if (!hd) {
     return null;
   }
-  const installing = progress.state === "installing";
-  /** Until they are installed, the HD textures are only a small button over the list. */
-  const hdListed = hd.installed || installing;
-  const gameName = (id: string) => [PPLUS, ...builds].find((b) => b.id === id)?.name ?? id;
+  const games = [PPLUS, ...builds];
+  const gameName = (id: string) => games.find((b) => b.id === id)?.name ?? id;
+  /** Until they are installed, a game's HD textures are only a small button over the list. */
+  const isListed = (h: HdTexturesState) => h.installed || h.progress.state === "installing";
+  const listed = hd.filter(isListed);
+  const offered = hd.filter((h) => !isListed(h) && games.some((b) => b.id === h.build));
 
   return (
     <div className={styles.textures} data-testid="texture-packs">
-      {(builds.length > 0 || !hdListed) && (
+      {(builds.length > 0 || offered.length > 0) && (
         <div className={styles.filters}>
           {builds.length > 0 && (
             <BuildSelect value={build} builds={builds} onChange={(b) => show({ build: b })} testId="texture-build" />
           )}
-          {!hdListed && (
-            <Tooltip title={progress.state === "error" ? Messages.retry() : Messages.install()} describeChild={true}>
+          {offered.map((h) => (
+            <Tooltip
+              key={h.build}
+              title={h.progress.state === "error" ? Messages.retry() : Messages.install()}
+              describeChild={true}
+            >
               <Button
                 size="small"
                 variant="outlined"
                 className={styles.headButton}
                 startIcon={<DownloadIcon />}
-                onClick={() => void window.launcher.skins.installHdTextures()}
-                data-testid="hd-textures-install"
+                onClick={() => void window.launcher.skins.installHdTextures(h.build)}
+                data-testid={`hd-textures-install-${h.build}`}
               >
-                {Messages.hdTextures()}
-                <span className={styles.buttonSize}>{formatBytes(hd.size)}</span>
+                {Messages.hdTextures(h.game)}
+                <span className={styles.buttonSize}>{formatBytes(h.size)}</span>
               </Button>
             </Tooltip>
-          )}
+          ))}
         </div>
       )}
-      {hdListed && (
+      {listed.length > 0 && (
         <div className={styles.packs}>
-          <div className={styles.pack} data-testid="hd-textures">
-            <HdIcon className={styles.packIcon} />
-            <div className={styles.packText}>
-              <span className={styles.packName}>{Messages.hdTextures()}</span>
-              {installing ? (
-                <LinearProgress
-                  className={styles.progress}
-                  variant={progress.total > 0 ? "determinate" : "indeterminate"}
-                  value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
-                />
-              ) : (
-                <span className={styles.packMeta}>{formatBytes(hd.size)}</span>
-              )}
+          {listed.map(({ build: of, game, enabled, size, progress }) => (
+            <div key={of} className={styles.pack} data-testid={`hd-textures-${of}`}>
+              <HdIcon className={styles.packIcon} />
+              <div className={styles.packText}>
+                <span className={styles.packName}>{Messages.hdTextures(game)}</span>
+                {progress.state === "installing" ? (
+                  <LinearProgress
+                    className={styles.progress}
+                    variant={progress.total > 0 ? "determinate" : "indeterminate"}
+                    value={progress.total > 0 ? (100 * progress.current) / progress.total : 0}
+                  />
+                ) : (
+                  <span className={styles.packMeta}>{formatBytes(size)}</span>
+                )}
+              </div>
+              <div className={styles.packActions}>
+                {progress.state === "installing" ? (
+                  <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures(of)}>
+                    {Messages.cancel()}
+                  </Button>
+                ) : (
+                  <PackActions
+                    name={Messages.hdTextures(game)}
+                    enabled={enabled}
+                    onToggle={(on) => void run(window.launcher.skins.setHdTextures(of, on))}
+                    onRemove={() => void run(window.launcher.skins.removeHdTextures(of))}
+                  />
+                )}
+              </div>
             </div>
-            <div className={styles.packActions}>
-              {installing ? (
-                <Button size="small" onClick={() => void window.launcher.skins.cancelHdTextures()}>
-                  {Messages.cancel()}
-                </Button>
-              ) : (
-                <PackActions
-                  name={Messages.hdTextures()}
-                  enabled={hd.enabled}
-                  onToggle={(on) => void run(window.launcher.skins.setHdTextures(on))}
-                  onRemove={() => void run(window.launcher.skins.removeHdTextures())}
-                />
-              )}
-            </div>
-          </div>
+          ))}
         </div>
       )}
-      {progress.state === "error" && <Alert severity="error">{progress.error}</Alert>}
+      {hd.map(
+        ({ build: of, progress }) =>
+          progress.state === "error" && (
+            <Alert key={of} severity="error">
+              {progress.error}
+            </Alert>
+          ),
+      )}
       {packs.length > 0 && (
         <div className={styles.packs}>
           {packs.map((pack) => (

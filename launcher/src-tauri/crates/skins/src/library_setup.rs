@@ -866,9 +866,15 @@ pub struct Shelf {
     user_data: PathBuf,
     card: Arc<dyn Fn() -> String + Send + Sync>,
     thumbs: Arc<ThumbnailService>,
+    builds: BuildsSource,
 }
 
 impl Shelf {
+    /// Whether the game is installed. (Project+ always is.)
+    pub fn has_game(&self, build: &str) -> bool {
+        build == crate::library::PPLUS || (self.builds)().iter().any(|b| b.id == build)
+    }
+
     /// Makes skins of the costumes the texture pack in `dir` repaints (texture_skins.rs).
     pub async fn take_textures(&self, dir: PathBuf, name: String, netplay_user: String) -> Result<texture_skins::Added, IpcError> {
         let card = PathBuf::from((self.card)());
@@ -1343,7 +1349,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: LibrarySetup) -> She
         }
     });
 
-    Shelf { lock, user_data, card: deps.card, thumbs }
+    Shelf { lock, user_data, card: deps.card, thumbs, builds: deps.builds }
 }
 
 #[cfg(test)]

@@ -39,7 +39,7 @@ export const ImportDialog = ({ path, profile, onClose, onImported, onError }: Pr
   const note = (part: (typeof PARTS)[number]["part"]) => {
     const { count, here } = profile[part];
     if (part === "textures" && profile.hd) {
-      return `${Messages.hdTextures()}, ${formatBytes(profile.hd)}`;
+      return profile.hd.map((h) => `${Messages.hdTextures(h.game)}, ${formatBytes(h.size)}`).join("; ");
     }
     return count > here ? Messages.toDownload(count - here) : Messages.allHere();
   };

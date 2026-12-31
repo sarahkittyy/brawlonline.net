@@ -86,6 +86,11 @@ struct HandleInner {
 }
 
 impl GamesHandle {
+    /// Where the catalog is; the store's other files are beside it.
+    pub fn catalog_url(&self) -> &str {
+        &self.inner.catalog_url
+    }
+
     pub fn games(&self) -> Games {
         let i = &self.inner;
         let now = node_path::join(&[&i.dolphin.netplay_folder(), GAMES_FOLDER]);

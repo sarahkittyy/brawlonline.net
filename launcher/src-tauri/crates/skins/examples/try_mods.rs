@@ -1,6 +1,6 @@
 //! The Skins page's downloads from the command line, for tests and to look at a mod:
 //!
-//!     cargo run -p ppo-skins --example try_mods -- hd <netplay User>            Project+'s HD textures installed
+//!     cargo run -p ppo-skins --example try_mods -- hd <netplay User> <build> [<catalog>]   a game's HD textures installed, from another games store
 //!     ... -- pack <netplay User> <build> <folder or archive>                    a texture pack of one's own
 //!     ... -- import <netplay User> <user_data> <file, folder or link>...         what the page's import does with them (bring_in.rs)
 //!     ... -- folders <netplay User> <build>=<card>...                           what EmissaryRecomp is told (stdout)
@@ -51,11 +51,13 @@ fn main() -> Result<(), String> {
     match of(0)?.as_str() {
         "hd" => {
             let user = of(1)?;
+            let pack = ppo_skins::hd_textures::hd_pack(&of(2)?).ok_or("no HD textures")?;
+            let games = of(3).unwrap_or_else(|_| "https://brawlonline.net/downloads/games/catalog.json".into());
             let at = Instant::now();
             let signal = ppo_dolphin_install::fetch::AbortController::new().signal();
             let run = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-            run.block_on(ppo_skins::hd_textures::install_hd_textures(&user, &signal, &mut |_, _| {}))?;
-            let (files, bytes) = ppo_skins::texture_packs::measure(Path::new(&ppo_skins::hd_textures::pack_folder(&user)));
+            run.block_on(ppo_skins::hd_textures::install_hd_textures(&user, pack, &games, &signal, &mut |_, _| {}))?;
+            let (files, bytes) = ppo_skins::texture_packs::measure(Path::new(&ppo_skins::hd_textures::pack_folder(&user, pack)));
             println!("{files} files, {bytes} bytes in {:.1} s", at.elapsed().as_secs_f32());
         }
         "pack" => {
@@ -72,6 +74,7 @@ fn main() -> Result<(), String> {
                 user_data: of(2)?,
                 builds: Arc::new(Vec::new),
                 website: String::new(),
+                games: String::new(),
                 songs: None,
                 stages: None,
             };

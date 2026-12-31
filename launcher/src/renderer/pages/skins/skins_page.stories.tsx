@@ -126,8 +126,9 @@ const stub: Partial<SkinsApi> = {
     }
     return { skins: [...LIBRARY], folder: "C:/skins/library" };
   },
-  async hdTexturesState() {
-    return { installed: true, enabled: true, size: 602_603_376, progress: { state: "idle", current: 0, total: 0 } };
+  async hdTextures() {
+    const progress = { state: "idle" as const, current: 0, total: 0 };
+    return [{ build: "pplus", game: "Project+", installed: true, enabled: true, size: 602_603_376, progress }];
   },
   async texturePacks() {
     return [];

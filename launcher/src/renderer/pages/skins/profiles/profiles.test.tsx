@@ -191,7 +191,7 @@ describe("the Skins page's profiles", () => {
   });
 
   it("imports a profile's file as a new one, and says what didn't come", async () => {
-    api.look.mockResolvedValue({ ...SHARED, hd: 602_603_376 });
+    api.look.mockResolvedValue({ ...SHARED, hd: [{ game: "Project+", size: 602_603_376 }] });
     let finish: (v: unknown) => void = () => undefined;
     api.importFrom.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
     render(<SkinsPage />);
@@ -210,10 +210,10 @@ describe("the Skins page's profiles", () => {
     fireEvent.click(screen.getByText("Cancel"));
     expect(api.cancelImport).toHaveBeenCalled();
     const state = { current: "n", profiles: [fixtureProfile("n", "Retro set")] };
-    finish({ state, failed: [{ name: "Gold Mario", why: "Gone." }], leftOff: ["Red"], hd: true });
+    finish({ state, failed: [{ name: "Gold Mario", why: "Gone." }], leftOff: ["Red"], hd: ["pplus"] });
     const alert = await screen.findByText(/Gold Mario: Gone\./);
     expect(alert.textContent).toBe("Not imported:\nGold Mario: Gone.\nNot turned on:\nRed");
-    expect(skins.installHdTextures).toHaveBeenCalled();
+    expect(skins.installHdTextures).toHaveBeenCalledWith("pplus");
     expect(screen.getByTestId("profile-switcher").textContent).toBe("Retro set");
   });
 

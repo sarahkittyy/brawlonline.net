@@ -1,5 +1,5 @@
 export const SkinsPageMessages = {
-  hdTextures: () => "Project+ HD textures",
+  hdTextures: (game: string) => `${game} HD textures`,
   install: () => "Install",
   cancel: () => "Cancel",
   remove: () => "Remove",

@@ -1,6 +1,6 @@
 //! The Skins tab's endpoints. What they need of the Dolphin manager is the `SkinsDolphin` trait.
 
-use crate::hd_textures::{install_hd_textures, installed, remove_hd_textures, PPLUS_HD_PACK};
+use crate::hd_textures::{hd_pack, install_hd_textures, installed, remove_hd_textures, HdPack, HD_PACKS};
 use crate::texture_packs;
 use crate::ipc::*;
 use crate::preview_service::{PreviewDeps, SkinPreviewService, SUPERSEDED};
@@ -15,6 +15,7 @@ use ppo_dolphin_install::fetch::AbortController;
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -54,6 +55,8 @@ pub struct SkinsSetup {
     pub builds: crate::library_setup::BuildsSource,
     /// The website's address.
     pub website: String,
+    /// The games store's: its catalog's (ppo-dolphin-games).
+    pub games: String,
     /// The Music tab's: songs brought in go there.
     pub songs: Option<Arc<dyn crate::bring_in::Songs>>,
     /// The Stages tab's, likewise.
@@ -83,8 +86,16 @@ struct TexturePayload {
     name: String,
 }
 
-/// What the HD textures take unpacked, before they are there to measure.
-pub const HD_PACK_BYTES: u64 = 602_603_376;
+#[derive(Deserialize)]
+struct HdPayload {
+    build: String,
+}
+
+#[derive(Deserialize)]
+struct HdSetPayload {
+    build: String,
+    on: bool,
+}
 
 /// Runs file work off the async threads.
 pub(crate) async fn files<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, IpcError> {
@@ -133,9 +144,15 @@ pub(crate) async fn show_pack(d: &Arc<dyn SkinsDolphin>, folder: String, name: S
     Ok(())
 }
 
+/// The installs of HD textures, by game: how each goes, and what stops it.
+#[derive(Default)]
 struct Hd {
-    progress: HdTexturesProgress,
-    abort: Option<AbortController>,
+    progress: BTreeMap<&'static str, HdTexturesProgress>,
+    abort: BTreeMap<&'static str, AbortController>,
+}
+
+fn pack_of(build: &str) -> Result<&'static HdPack, IpcError> {
+    hd_pack(build).ok_or_else(|| ipc_error("No such texture pack".into()))
 }
 
 pub(crate) fn ipc_error(message: String) -> IpcError {
@@ -213,12 +230,12 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> (Arc<
         }
     });
 
-    let hd = Arc::new(Mutex::new(Hd { progress: HdTexturesProgress::idle(), abort: None }));
+    let hd = Arc::new(Mutex::new(Hd::default()));
     let set_progress = {
         let (hd, events) = (hd.clone(), events.clone());
-        Arc::new(move |next: HdTexturesProgress| {
-            hd.lock().unwrap().progress = next.clone();
-            events.emit(SKINS_HD_PROGRESS, json!({ "progress": next }));
+        Arc::new(move |pack: &HdPack, next: HdTexturesProgress| {
+            hd.lock().unwrap().progress.insert(pack.build, next.clone());
+            events.emit(SKINS_HD_PROGRESS, json!({ "build": pack.build, "progress": next }));
         })
     };
 
@@ -228,32 +245,39 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> (Arc<
         async move {
             let user = d.netplay_user_folder();
             let showing = d.custom_textures_on().await;
-            let state = files(move || {
-                Ok(match installed(&user) {
-                    Some((dir, on)) => HdTexturesState { installed: true, enabled: on && showing, size: texture_packs::measure(std::path::Path::new(&dir)).1 },
-                    None => HdTexturesState { installed: false, enabled: false, size: HD_PACK_BYTES },
-                })
+            let progress = h.lock().unwrap().progress.clone();
+            let packs = files(move || {
+                Ok(HD_PACKS.map(|pack| {
+                    let there = installed(&user, pack);
+                    HdTexturesState {
+                        build: pack.build.into(),
+                        game: pack.game.into(),
+                        installed: there.is_some(),
+                        enabled: showing && there.as_ref().is_some_and(|(_, on)| *on),
+                        size: there.map_or(pack.bytes, |(dir, _)| texture_packs::measure(std::path::Path::new(&dir)).1),
+                        progress: progress.get(pack.build).cloned().unwrap_or_else(HdTexturesProgress::idle),
+                    }
+                }))
             })
             .await?;
-            let progress = h.lock().unwrap().progress.clone();
-            Ok(json!({ "state": state, "progress": progress }))
+            Ok(json!({ "packs": packs }))
         }
     });
 
-    let (h, d, sp) = (hd.clone(), dolphin.clone(), set_progress.clone());
-    registry.handle(SKINS_HD_INSTALL, move |_: Empty| {
-        let (h, d, sp) = (h.clone(), d.clone(), sp.clone());
+    let (h, d, sp, games) = (hd.clone(), dolphin.clone(), set_progress.clone(), deps.games.clone());
+    registry.handle(SKINS_HD_INSTALL, move |HdPayload { build }| {
+        let (h, d, sp, games) = (h.clone(), d.clone(), sp.clone(), games.clone());
         async move {
-            let controller = {
+            let pack = pack_of(&build)?;
+            let controller = AbortController::new();
+            {
                 let mut hd = h.lock().unwrap();
-                if hd.abort.is_some() {
+                if hd.abort.contains_key(pack.build) {
                     return Ok(Success::OK);
                 }
-                let controller = AbortController::new();
-                hd.abort = Some(controller.clone());
-                controller
-            };
-            sp(HdTexturesProgress { state: HdTexturesPhase::Installing, current: 0, total: 0, error: None });
+                hd.abort.insert(pack.build, controller.clone());
+            }
+            sp(pack, HdTexturesProgress { state: HdTexturesPhase::Installing, current: 0, total: 0, error: None });
             tokio::spawn(async move {
                 let user = d.netplay_user_folder();
                 let signal = controller.signal();
@@ -262,43 +286,43 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> (Arc<
                 let mut on_progress = move |current: u64, total: u64| {
                     if current == total || last.elapsed() > Duration::from_millis(250) {
                         last = Instant::now();
-                        sp2(HdTexturesProgress { state: HdTexturesPhase::Installing, current, total, error: None });
+                        sp2(pack, HdTexturesProgress { state: HdTexturesPhase::Installing, current, total, error: None });
                     }
                 };
-                let mut result = match ensure_free_space(&user, HD_PACK_BYTES as f64, "The Project+ HD textures", None).await {
-                    Ok(()) => install_hd_textures(&user, &signal, &mut on_progress).await,
+                let mut result = match ensure_free_space(&user, pack.bytes as f64, &format!("The {} HD textures", pack.game), None).await {
+                    Ok(()) => install_hd_textures(&user, pack, &games, &signal, &mut on_progress).await,
                     Err(e) => Err(e.message),
                 };
                 if result.is_ok() {
-                    let folder = crate::card_list::texture_folder(crate::library::PPLUS);
-                    result = set_pack(&d, folder, PPLUS_HD_PACK.folder.to_owned(), true).await.map_err(|e| e.to_string());
+                    let id = pack.id();
+                    result = set_pack(&d, id.folder, id.name, true).await.map_err(|e| e.to_string());
                 }
+                h.lock().unwrap().abort.remove(pack.build);
                 match result {
                     Ok(()) => {
-                        LOG.info("Installed the Project+ HD textures");
-                        sp(HdTexturesProgress::idle());
+                        LOG.info(format!("Installed the {} HD textures", pack.game));
+                        sp(pack, HdTexturesProgress::idle());
                     }
                     Err(err) => {
                         let cancelled = signal.aborted();
-                        LOG.warn(format!("HD textures: {}", if cancelled { "cancelled" } else { err.as_str() }));
-                        sp(if cancelled {
+                        LOG.warn(format!("{} HD textures: {}", pack.game, if cancelled { "cancelled" } else { err.as_str() }));
+                        sp(pack, if cancelled {
                             HdTexturesProgress::idle()
                         } else {
                             HdTexturesProgress { state: HdTexturesPhase::Error, current: 0, total: 0, error: Some(err) }
                         });
                     }
                 }
-                h.lock().unwrap().abort = None;
             });
             Ok(Success::OK)
         }
     });
 
     let h = hd.clone();
-    registry.handle(SKINS_HD_CANCEL, move |_: Empty| {
+    registry.handle(SKINS_HD_CANCEL, move |HdPayload { build }| {
         let h = h.clone();
         async move {
-            if let Some(abort) = &h.lock().unwrap().abort {
+            if let Some(abort) = h.lock().unwrap().abort.get(build.as_str()) {
                 abort.abort();
             }
             Ok(Success::OK)
@@ -306,13 +330,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> (Arc<
     });
 
     let (h, d) = (hd.clone(), dolphin.clone());
-    registry.handle(SKINS_HD_REMOVE, move |_: Empty| {
+    registry.handle(SKINS_HD_REMOVE, move |HdPayload { build }| {
         let (h, d) = (h.clone(), d.clone());
         async move {
-            if let Some(abort) = &h.lock().unwrap().abort {
+            let pack = pack_of(&build)?;
+            if let Some(abort) = h.lock().unwrap().abort.get(pack.build) {
                 abort.abort();
             }
-            remove_hd_textures(&d.netplay_user_folder()).await.map_err(ipc_error)?;
+            remove_hd_textures(&d.netplay_user_folder(), pack).await.map_err(ipc_error)?;
+            Ok(Success::OK)
+        }
+    });
+
+    let d = dolphin.clone();
+    registry.handle(SKINS_HD_SET, move |HdSetPayload { build, on }| {
+        let d = d.clone();
+        async move {
+            let id = pack_of(&build)?.id();
+            set_pack(&d, id.folder, id.name, on).await?;
             Ok(Success::OK)
         }
     });
@@ -321,11 +356,6 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SkinsSetup) -> (Arc<
     registry.handle(SKINS_TEXTURE_SET, move |TextureSetPayload { folder, name, on }| {
         let d = d.clone();
         async move {
-            let (folder, name) = if folder.is_empty() {
-                (crate::card_list::texture_folder(crate::library::PPLUS), PPLUS_HD_PACK.folder.to_owned())
-            } else {
-                (folder, name)
-            };
             set_pack(&d, folder, name, on).await?;
             Ok(Success::OK)
         }

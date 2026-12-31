@@ -174,9 +174,13 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   frame, 4.4 MB/s. Dolphin's VIDEO log has the rate and the cost every 10 s. The status has
   `"viewPort"` once the picture runs.
 
-## 4. Project+ HD textures
+## 4. HD textures
 
-`crates/skins/src/hd_textures.rs`. The P+ team's pack is a release asset of
+`crates/skins/src/hd_textures.rs`. Two games have HD textures of their own: Project+ and Cobalt X. On the page each is a
+small button beside the game (Cobalt X's only when the game is installed) until it is installed, then a pack in the
+list. They download, turn on and go independently.
+
+**Project+.** The P+ team's pack is a release asset of
 `Project-Plus-Development-Team/Project-Plus-Dolphin` (v3.2.1b; v3.2.0 and v3.2.1 have the same
 270,342,223-byte archive). It holds 4,756 .dds files (602 MB unpacked) under
 `Project+ v3.2 HD Textures For Dolphin/Load/Textures/RSBE01/`.
@@ -190,6 +194,19 @@ needs of the Dolphin manager is its `SkinsDolphin` trait, implemented in
   the pack too (playback_textures). Measured: 39 s on this connection.
 - Before it downloads, the free disk space is checked against what the pack takes (602,603,376 bytes).
 - On/off and Remove work as for any texture pack (§4.1); Remove deletes only the pack's folder.
+
+**Cobalt X.** Its makers' own texture folder, made into a pack by `tools/games/texture_pack.py` and kept in our games
+store as `textures/cobalt-x-hd-1.zip` (beside `catalog.json`, so staging has its own; pp-cdn-sync puts it on the CDN).
+8,166 textures, 1,267,643,356 bytes, 1,615,839,596 unpacked, into `Load/Textures/RSBE01-cobalt-x/Cobalt X HD`. It
+installs as Project+'s does.
+
+- The folder it is made of was also a workplace (fighter files, Blender scenes, archives, an installer): the tool takes
+  only what Dolphin shows, and of several textures with one name the one Dolphin finds first.
+- It drops the text in the PNGs, which had file paths of their makers' PCs, and makes a texture over 4096 pixels
+  smaller (one was 8976 x 5024).
+- Textures lie under the first two of their folders. Deeper ones went past Windows' 260 characters, and the install failed.
+- A newer pack: run the tool, put the zip in the store under the next number, and change `COBALT_HD_PACK` to what the
+  tool prints. The old file stays for older launchers. The zip has to be in the store before the launcher is out.
 
 ### 4.1 The player's own texture packs
 

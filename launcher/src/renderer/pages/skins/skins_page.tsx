@@ -336,9 +336,7 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
   const profileImported = (imported: ImportedProfile) => {
     toldProfiles(imported.state);
     setError(missingText(imported));
-    if (imported.hd) {
-      void window.launcher.skins.installHdTextures();
-    }
+    imported.hd.forEach((build) => void window.launcher.skins.installHdTextures(build));
     void profileChanged().catch(failed);
   };
 

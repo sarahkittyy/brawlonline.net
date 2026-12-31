@@ -34,19 +34,16 @@ export const ipc_skinsPreview = makeEndpoint.main(
 
 export const ipc_skinsStopPreview = makeEndpoint.main("skins_stopPreview", <EmptyPayload>_, <SuccessPayload>_);
 
-export const ipc_skinsHdState = makeEndpoint.main(
-  "skins_hdState",
-  <EmptyPayload>_,
-  <{ state: HdTexturesState; progress: HdTexturesProgress }>_,
-);
+export const ipc_skinsHdState = makeEndpoint.main("skins_hdState", <EmptyPayload>_, <{ packs: HdTexturesState[] }>_);
 
-export const ipc_skinsHdInstall = makeEndpoint.main("skins_hdInstall", <EmptyPayload>_, <SuccessPayload>_);
+export const ipc_skinsHdInstall = makeEndpoint.main("skins_hdInstall", <{ build: string }>_, <SuccessPayload>_);
 
-export const ipc_skinsHdCancel = makeEndpoint.main("skins_hdCancel", <EmptyPayload>_, <SuccessPayload>_);
+export const ipc_skinsHdCancel = makeEndpoint.main("skins_hdCancel", <{ build: string }>_, <SuccessPayload>_);
 
-export const ipc_skinsHdRemove = makeEndpoint.main("skins_hdRemove", <EmptyPayload>_, <SuccessPayload>_);
+export const ipc_skinsHdRemove = makeEndpoint.main("skins_hdRemove", <{ build: string }>_, <SuccessPayload>_);
 
-/** `folder` empty: Project+'s HD textures. */
+export const ipc_skinsHdSet = makeEndpoint.main("skins_hdSet", <{ build: string; on: boolean }>_, <SuccessPayload>_);
+
 export const ipc_skinsTextureSet = makeEndpoint.main(
   "skins_textureSet",
   <{ folder: string; name: string; on: boolean }>_,
@@ -204,4 +201,7 @@ export const ipc_skinsListingProgressEvent = makeEndpoint.renderer(
   <{ source: ListingSource; id: string; progress: number | null }>_,
 );
 
-export const ipc_skinsHdProgressEvent = makeEndpoint.renderer("skins_hdProgress", <{ progress: HdTexturesProgress }>_);
+export const ipc_skinsHdProgressEvent = makeEndpoint.renderer(
+  "skins_hdProgress",
+  <{ build: string; progress: HdTexturesProgress }>_,
+);

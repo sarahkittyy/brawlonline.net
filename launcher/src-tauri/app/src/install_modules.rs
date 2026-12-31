@@ -396,6 +396,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             },
         },
     );
+    let games_store = games.catalog_url().to_owned();
     // The training pack behind the lab button (P+ Training Mode Mod): the build the games catalog pins.
     {
         let games = games.clone();
@@ -469,6 +470,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             user_data: user_data.clone(),
             builds: brawl_builds.clone(),
             website: website.clone(),
+            games: games_store,
             songs: Some(Arc::new(ppo_music::setup::PageSongs(music.clone()))),
             stages: Some(Arc::new(ppo_stages::setup::PageStages(stages.clone()))),
         },

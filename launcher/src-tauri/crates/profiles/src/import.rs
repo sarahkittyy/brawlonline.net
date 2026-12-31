@@ -12,6 +12,7 @@ use ppo_dolphin_install::disk_space::ensure_free_space;
 use ppo_mod_pack::sources::{fetch_link, OnBytes};
 use ppo_music::setup::choices::MusicChoices;
 use ppo_music::setup::Music;
+use ppo_skins::hd_textures::{installed, HdPack};
 use ppo_skins::library::SkinSource;
 use ppo_skins::library_setup::shared::{fetch_mod, SharedFile, WantedSkin};
 use ppo_skins::library_setup::Shelf;
@@ -61,9 +62,15 @@ pub struct Look {
     pub textures: Part,
     pub stages: Part,
     pub music: Part,
-    /// Project+'s HD textures are among them, and aren't installed here: how much there is to download.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hd: Option<u64>,
+    /// The games' HD textures among them that aren't installed here, and what each takes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hd: Vec<HdWanted>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HdWanted {
+    pub game: &'static str,
+    pub size: u64,
 }
 
 /// One that wasn't added.
@@ -102,8 +109,8 @@ struct Done {
 pub struct Brought {
     pub choices: Choices,
     pub failed: Vec<Failure>,
-    /// Project+'s HD textures are on in it, and aren't installed here.
-    pub hd: bool,
+    /// The games whose HD textures are on in it, and aren't installed here.
+    pub hd: Vec<&'static str>,
 }
 
 /// What is fetched as one, and what of it is wanted.
@@ -142,8 +149,8 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
 
 /// The pack here that `pack` is: one from the same file, or an own one with the same textures.
 fn pack_here(user: &str, all: &[texture_packs::TexturePack], pack: &SharedPack, zip: Option<&Reader>) -> Option<PackId> {
-    if pack.hd {
-        return ppo_skins::hd_textures::installed(user).map(|_| PackId::hd());
+    if let Some(hd) = pack.hd_pack() {
+        return installed(user, hd).map(|_| hd.id());
     }
     let id = pack.id();
     let of_build = all.iter().filter(|p| p.folder == id.folder);
@@ -187,8 +194,14 @@ async fn here(l: &Libraries, shared: &Shared, zip: Option<&Arc<Mutex<Reader>>>) 
     .await
 }
 
-fn wants_hd(shared: &Shared, kept: &Kept) -> bool {
-    shared.textures.iter().any(|p| p.hd) && !kept.textures.contains_key(&PackId::hd())
+/// The HD textures to download: of games that are installed.
+fn wants_hd(l: &Libraries, shared: &Shared, kept: &Kept) -> Vec<&'static HdPack> {
+    let mut wanted: Vec<_> = {
+        let packs = shared.textures.iter().filter_map(SharedPack::hd_pack);
+        packs.filter(|p| !kept.textures.contains_key(&p.id()) && l.shelf.has_game(p.build)).collect()
+    };
+    wanted.dedup_by_key(|p| p.build);
+    wanted
 }
 
 pub async fn look(l: &Libraries, shared: &Shared, zip: Option<Reader>) -> Result<Look, String> {
@@ -200,7 +213,7 @@ pub async fn look(l: &Libraries, shared: &Shared, zip: Option<Reader>) -> Result
         textures: Part { count: shared.textures.len(), here: kept.textures.len() },
         stages: Part { count: on.len(), here: on.iter().filter(|s| kept.stages.contains_key(**s)).count() },
         music: Part { count: shared.music.songs.len(), here: kept.songs.len() },
-        hd: wants_hd(shared, &kept).then_some(ppo_skins::setup::HD_PACK_BYTES),
+        hd: wants_hd(l, shared, &kept).into_iter().map(|p| HdWanted { game: p.game, size: p.bytes }).collect(),
     })
 }
 
@@ -612,7 +625,7 @@ pub async fn bring(l: &Libraries, shared: Shared, zip: Option<Reader>, stop: wat
     if let Some(f) = done.failed.first().filter(|_| nothing) {
         return Err(f.why.clone());
     }
-    let hd = wants_hd(&shared, &done.kept);
+    let hd = wants_hd(l, &shared, &done.kept).into_iter().map(|p| p.build).collect();
     let (stages, music, failed) = (l.stages.clone(), l.music.clone(), std::mem::take(&mut done.failed));
     let choices = {
         let i = i.clone();

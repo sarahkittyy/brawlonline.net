@@ -8,7 +8,7 @@
 //! as one pack. It has the switch, and is never deleted here.
 
 use crate::card_list::{texture_folder, BuildCard};
-use crate::hd_textures::PPLUS_HD_PACK;
+use crate::hd_textures::{all_installed, HD_PACKS};
 use ppo_dolphin_install::remote_zip::{parse_central_directory, readable_method, ZipEntry};
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom};
@@ -86,7 +86,7 @@ pub fn measure(dir: &Path) -> (u64, u64) {
     (files, size)
 }
 
-/// Every pack, on or off, but Project+'s own (hd_textures.rs). `showing`: Dolphin's custom textures are on.
+/// Every pack, on or off, but the games' HD textures (hd_textures.rs). `showing`: Dolphin's custom textures are on.
 pub fn list(user: &str, showing: bool) -> Vec<TexturePack> {
     let mut out: Vec<TexturePack> = Vec::new();
     for (dir, on) in [(on_dir(user), true), (off_dir(user), false)] {
@@ -105,7 +105,7 @@ pub fn list(user: &str, showing: bool) -> Vec<TexturePack> {
                 for pack in std::fs::read_dir(folder.path()).into_iter().flatten().flatten() {
                     let name = pack.file_name().to_string_lossy().into_owned();
                     // (A pack being copied in, and the skins' own pictures: texture_skins.rs.)
-                    if name.starts_with('.') || !is_dir(&pack.path()) || (build == crate::library::PPLUS && name == PPLUS_HD_PACK.folder) {
+                    if name.starts_with('.') || !is_dir(&pack.path()) || HD_PACKS.iter().any(|hd| hd.build == build && hd.folder == name) {
                         continue;
                     }
                     add(build, &name, pack.path());
@@ -160,10 +160,10 @@ pub fn keep_others_off(user: &str, folder: &str, name: &str) -> Result<(), Strin
     for p in list(user, true).iter().filter(|p| p.enabled && !(p.folder == folder && p.name == name)) {
         move_pack(user, &p.folder, &p.name, false)?;
     }
-    if folder != texture_folder(crate::library::PPLUS) || name != PPLUS_HD_PACK.folder {
-        let (there, _) = places(user, &texture_folder(crate::library::PPLUS), PPLUS_HD_PACK.folder)?;
+    for hd in HD_PACKS.iter().map(|hd| hd.id()).filter(|hd| hd.folder != folder || hd.name != name) {
+        let (there, _) = places(user, &hd.folder, &hd.name)?;
         if is_dir(&there) {
-            move_pack(user, &texture_folder(crate::library::PPLUS), PPLUS_HD_PACK.folder, false)?;
+            move_pack(user, &hd.folder, &hd.name, false)?;
         }
     }
     Ok(())
@@ -187,18 +187,11 @@ pub struct PackId {
     pub name: String,
 }
 
-impl PackId {
-    /// Project+'s HD textures.
-    pub fn hd() -> PackId {
-        PackId { folder: texture_folder(crate::library::PPLUS), name: PPLUS_HD_PACK.folder.into() }
-    }
-}
-
-/// The packs that are on, Project+'s HD textures too.
+/// The packs that are on, the games' HD textures too.
 pub fn on_now(user: &str, showing: bool) -> Vec<PackId> {
-    let hd = showing && crate::hd_textures::installed(user).is_some_and(|(_, on)| on);
+    let hd = all_installed(user).into_iter().filter(|(_, on)| *on && showing).map(|(id, _)| id);
     let own = list(user, showing).into_iter().filter(|p| p.enabled).map(|p| PackId { folder: p.folder, name: p.name });
-    own.chain(hd.then(PackId::hd)).collect()
+    own.chain(hd).collect()
 }
 
 /// Turns the packs `wanted` on, and unless `too` every other one off. Answers why some could not be. (One that is no
@@ -207,7 +200,7 @@ pub fn choose(user: &str, wanted: &[PackId], showing: bool, too: bool) -> Vec<St
     // (While Dolphin's custom textures are off, what is in place is off as well.)
     let keep: Vec<PackId> = if too { on_now(user, showing) } else { Vec::new() };
     let mut all: Vec<PackId> = list(user, showing).into_iter().map(|p| PackId { folder: p.folder, name: p.name }).collect();
-    all.extend(crate::hd_textures::installed(user).map(|_| PackId::hd()));
+    all.extend(all_installed(user).into_iter().map(|(id, _)| id));
     let on = |p: &PackId| wanted.contains(p) || keep.contains(p);
     all.iter().filter_map(|p| move_pack(user, &p.folder, &p.name, on(p)).err()).collect()
 }

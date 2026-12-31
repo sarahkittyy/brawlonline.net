@@ -1,4 +1,4 @@
-import type { HdTexturesProgress, TexturePack } from "@skins/types";
+import type { HdTexturesProgress, HdTexturesState, TexturePack } from "@skins/types";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,16 +20,25 @@ const BY_HAND = pack({ folder: "RSBE01", build: "", name: "RSBE01", own: false }
 
 const BUILDS = [{ id: "cobalt-x", name: "Cobalt X" }];
 
+const hdOf = (build: string, game: string, size: number, installed: boolean): HdTexturesState => ({
+  build,
+  game,
+  installed,
+  enabled: installed,
+  size,
+  progress: { state: "idle", current: 0, total: 0 },
+});
+
 const { skins, openPath } = vi.hoisted(() => {
   const skins = {
-    hdTexturesState: vi.fn(),
+    hdTextures: vi.fn(),
     texturePacks: vi.fn(),
     onHdTexturesProgress: vi.fn(() => () => undefined),
     setTexturePack: vi.fn(),
     removeTexturePack: vi.fn(),
     setHdTextures: vi.fn(),
     removeHdTextures: vi.fn(),
-    installHdTextures: vi.fn(async () => undefined),
+    installHdTextures: vi.fn(async (_build: string) => undefined),
   };
   const openPath = vi.fn(async () => "");
   (window as any).launcher = { skins, shell: { openPath } };
@@ -39,12 +48,10 @@ const { skins, openPath } = vi.hoisted(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   skins.onHdTexturesProgress.mockImplementation(() => () => undefined);
-  skins.hdTexturesState.mockImplementation(async () => ({
-    installed: true,
-    enabled: true,
-    size: 602_000_000,
-    progress: { state: "idle", current: 0, total: 0 },
-  }));
+  skins.hdTextures.mockImplementation(async () => [
+    hdOf("pplus", "Project+", 602_000_000, true),
+    hdOf("cobalt-x", "Cobalt X", 1_615_000_000, false),
+  ]);
   skins.texturePacks.mockImplementation(async () => [BY_HAND, pack({})]);
   for (const f of ["setTexturePack", "removeTexturePack", "setHdTextures"] as const) {
     skins[f].mockImplementation(async () => undefined);
@@ -66,37 +73,46 @@ describe("TexturePacks", () => {
     expect(within(byHand).queryByRole("button", { name: "Remove" })).toBeNull();
     fireEvent.click(within(byHand).getByRole("button", { name: "Open folder" }));
     expect(openPath).toHaveBeenCalledWith(BY_HAND.path);
-    const hd = screen.getByTestId("hd-textures");
+    const hd = screen.getByTestId("hd-textures-pplus");
     expect(within(hd).getByText("602 MB")).toBeTruthy();
     fireEvent.click(within(hd).getByRole("checkbox"));
-    await waitFor(() => expect(skins.setHdTextures).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(skins.setHdTextures).toHaveBeenCalledWith("pplus", false));
   });
 
   it("offers the HD textures as a small button until they are installed, then lists them", async () => {
     let installed = false;
-    let tell: (p: HdTexturesProgress) => void = () => undefined;
+    let tell: (build: string, p: HdTexturesProgress) => void = () => undefined;
     skins.onHdTexturesProgress.mockImplementation(((handle: typeof tell) => {
       tell = handle;
       return () => undefined;
     }) as any);
-    skins.hdTexturesState.mockImplementation(async () => ({
-      installed,
-      enabled: installed,
-      size: 602_000_000,
-      progress: { state: "idle", current: 0, total: 0 },
-    }));
-    render(<TexturePacks builds={[]} added={0} />);
-    const button = await screen.findByTestId("hd-textures-install");
-    expect(within(button).getByText("602 MB")).toBeTruthy();
-    expect(screen.queryByTestId("hd-textures")).toBeNull();
+    skins.hdTextures.mockImplementation(async () => [
+      hdOf("pplus", "Project+", 602_000_000, false),
+      hdOf("cobalt-x", "Cobalt X", 1_615_000_000, installed),
+    ]);
+    render(<TexturePacks builds={BUILDS} added={0} />);
+    const button = await screen.findByTestId("hd-textures-install-cobalt-x");
+    expect(button.textContent).toBe("Cobalt X HD textures1.6 GB");
+    expect(screen.queryByTestId("hd-textures-cobalt-x")).toBeNull();
     fireEvent.click(button);
-    expect(skins.installHdTextures).toHaveBeenCalledTimes(1);
-    act(() => tell({ state: "installing", current: 1, total: 2 }));
-    expect(screen.queryByTestId("hd-textures-install")).toBeNull();
-    expect(within(screen.getByTestId("hd-textures")).getByRole("button", { name: "Cancel" })).toBeTruthy();
+    expect(skins.installHdTextures.mock.calls).toEqual([["cobalt-x"]]);
+    act(() => tell("cobalt-x", { state: "installing", current: 1, total: 2 }));
+    expect(screen.queryByTestId("hd-textures-install-cobalt-x")).toBeNull();
+    expect(screen.getByTestId("hd-textures-install-pplus")).toBeTruthy();
+    expect(within(screen.getByTestId("hd-textures-cobalt-x")).getByRole("button", { name: "Cancel" })).toBeTruthy();
     installed = true;
-    act(() => tell({ state: "idle", current: 0, total: 0 }));
-    expect(await within(await screen.findByTestId("hd-textures")).findByRole("checkbox")).toBeTruthy();
+    act(() => tell("cobalt-x", { state: "idle", current: 0, total: 0 }));
+    expect(await within(await screen.findByTestId("hd-textures-cobalt-x")).findByRole("checkbox")).toBeTruthy();
+  });
+
+  it("offers a game's HD textures only when the game is there", async () => {
+    skins.hdTextures.mockImplementation(async () => [
+      hdOf("pplus", "Project+", 602_000_000, false),
+      hdOf("cobalt-x", "Cobalt X", 1_615_000_000, false),
+    ]);
+    render(<TexturePacks builds={[]} added={0} />);
+    expect(await screen.findByTestId("hd-textures-install-pplus")).toBeTruthy();
+    expect(screen.queryByTestId("hd-textures-install-cobalt-x")).toBeNull();
   });
 
   it("has the game textures are brought in for, and reads the list again when some were", async () => {
