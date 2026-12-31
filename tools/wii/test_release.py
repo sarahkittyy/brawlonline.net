@@ -34,13 +34,13 @@ def feed(r):
 
 def test_only_what_changed_gets_a_new_number(tmp_path):
     a, b, c, d = (tmp_path / n for n in "abcd")
-    assert feed(R.release("0.2.80", str(tmp_path / "none"), a, app(), game())) == ("0.2.80", 1, 1)
+    assert feed(R.release("0.2.80", str(tmp_path / "none"), a, app(), game())) == ("0.2.80", 2, 2)
     # a release that changed nothing on a console: nothing to download, though its version is newer
     assert R.release("0.2.81", str(a), b, app(), game()) is None and not b.exists()
-    assert feed(R.release("0.2.81", str(a), b, app(), game("new game"))) == ("0.2.81", 1, 2)
-    assert (b / "wii-app-1.bwc").read_bytes() == (a / "wii-app-1.bwc").read_bytes()
+    assert feed(R.release("0.2.81", str(a), b, app(), game("new game"))) == ("0.2.81", 2, 3)
+    assert (b / "wii-app-2.bwc").read_bytes() == (a / "wii-app-2.bwc").read_bytes()
     # the app alone: the plugin and its version stay, so mm lets the same consoles in
-    assert feed(R.release("", str(b), c, app("new app"), None)) == ("0.2.81", 2, 2)
+    assert feed(R.release("", str(b), c, app("new app"), None)) == ("0.2.81", 3, 3)
     assert R.release("", str(c), d, app("new app"), None) is None
 
 
@@ -64,6 +64,6 @@ def test_a_changed_or_foreign_package_is_refused(tmp_path):
     with pytest.raises(SystemExit):
         R.verify(package, R.APP, 3)
     R.release("0.2.80", str(tmp_path / "none"), tmp_path / "a", app(), game())
-    (tmp_path / "a/wii-game-1.bwg").write_bytes(package)
+    (tmp_path / "a/wii-game-2.bwg").write_bytes(package)
     with pytest.raises(SystemExit):
         R.release("0.2.81", str(tmp_path / "a"), tmp_path / "b", app(), game())

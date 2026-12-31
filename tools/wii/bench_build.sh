@@ -2,12 +2,19 @@
 # In WSL: the Wii's app and plugin for the test bench (bench.py runs this).
 #   bench_build.sh game <repo> <out> <version> <address as a number> <mm port> <site>
 #   bench_build.sh app  <repo> <out> <number> <folder with bench_server.h and roots.c>
+#   bench_build.sh writer <repo> <out> <pack>       (wii/writer)
 # out: PPOnline.rel and the .elf files with the functions' names, or boot.dol. The work is in ~/wii-bench, not on the
 # Windows drive, where it takes ten times as long. SDK, BEARSSL, TOOLCHAINS: where those are.
 set -euo pipefail
 what=$1 repo=$2 out=$3; shift 3
 kit=~/wii2586
 work=~/wii-bench/$what
+if [ "$what" = writer ]; then
+    mkdir -p "$out" "$work"
+    sed 's/\r$//' "$repo/wii/writer/build.sh" > "$work/build.sh"
+    cp "$repo/wii/writer/main.cpp" "$work/"
+    DEVKITPRO=${SDK:-$kit/sdk} exec bash "$work/build.sh" "$1" "$out/writer.dol"
+fi
 mkdir -p "$out" "$work"/{dolphin/Externals,launcher/src/renderer/components,core,game-code/PPOnline}
 unix() { find "$@" -name '*.sh' -exec sed -i 's/\r$//' {} +; }
 if [ "$what" = game ]; then

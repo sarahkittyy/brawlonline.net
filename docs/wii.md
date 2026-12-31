@@ -438,6 +438,7 @@ mm holds a Wii to `latest-wii.yml`'s `version` and to nothing else (`server/crat
 aren't turned away after a launcher release that brought them nothing. `NETCODE_VERSION` is compiled into the plugin:
 raising it always makes a new one.
 
+The first release has the numbers 2: cards laid out by hand before it say 1, and take it.
 The first release needs the repository secret `WII_SIGNING_KEY` (the PEM of the private key). Without it the workflow
 warns and builds nothing. Losing the key means installed apps can't be updated any more: every player would have to
 download the card's files again.
@@ -459,6 +460,13 @@ and everything after that comes over the network. `tools/wii/bench.py` does all 
 | `bench.py shot out.png` | what the TV shows |
 | `bench.py reports` | when the app's home screen stood there, the game's `bo-net.txt`, the app's folder on the card, and why an update was not installed |
 | `bench.py card OUT` | the card's files, for a card without a bench build |
+| `bench.py put DIR` | those files onto the card of a Wii that shows the Homebrew Channel (`wii/writer`), without taking the card out |
+
+**From the bench to production and back.** Neither app takes the other's packages, so the card gets both files at once:
+`bench.py home`, then `bench.py put DIR` with an unpacked `BrawlOnline-Wii.zip` (`release.py pack`), or for the way back
+with what `bench.py card` made; then open the app in the Homebrew Channel. A player's build has no bench thread: from
+there on `home`, `shot` and the others don't work, and for the way back the Homebrew Channel has to be opened on the
+console. The writer removes the staging account; the player's own is kept on the card while the bench has it, and put back.
 
 What differs from a released build is behind `BENCH` (`wii/app`) and `WII_BENCH` (`game-code`):
 

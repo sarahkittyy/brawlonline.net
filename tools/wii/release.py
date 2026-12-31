@@ -226,14 +226,15 @@ def release(version: str, source: str, out: Path, app_of, game_of) -> Feed | Non
     """`app_of(number)` and `game_of(version)` build; `game_of` None keeps the published plugin. None: a Wii has
     nothing to download."""
     text = fetch(source, "latest-wii.yml")
-    old = Feed.parse(text.decode()) if text else Feed()
+    # Nothing published yet: the first is 2. A card laid out by hand before that says 1, and has to take it.
+    old = Feed.parse(text.decode()) if text else Feed("", 1, 1)
     new = Feed(old.version, old.app, old.game)
     packages: dict[bytes, bytes] = {}
 
     def published(product: bytes, number: int) -> bytes | None:
         name = NAMES[product].format(number)
-        data = fetch(source, name) if number else None
-        if number and data is None:
+        data = fetch(source, name) if text else None
+        if text and data is None:
             raise SystemExit(f"The feed names {name}, which is not published")
         return data
 

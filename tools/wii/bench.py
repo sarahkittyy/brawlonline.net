@@ -11,6 +11,7 @@
     python tools/wii/bench.py match --ping awful    # a match against a player on this PC with that connection, by itself
     python tools/wii/bench.py home                  # from the game back to the Homebrew Channel
     python tools/wii/bench.py send                  # the app to a Wii that shows the Homebrew Channel
+    python tools/wii/bench.py put DIR               # files onto the card of a Wii that shows the Homebrew Channel (card's OUT)
 
 The app and the plugin are the released ones with three differences (BENCH in wii/app, WII_BENCH in game-code): the
 server's address, a key of the bench's own, and in the plugin a small thread that lets this PC, and no other, read its
@@ -50,7 +51,7 @@ MAIN = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git
 DIR = MAIN / "run" / "staging" / "wii"
 FEED, REPORTS, STATE, SEEN, PLAY = DIR / "feed", DIR / "reports", DIR / "state.json", DIR / "seen.json", DIR / "play"
 KEY, CERT, CERT_KEY, INCLUDE = DIR / "key.pem", DIR / "cert.pem", DIR / "cert-key.pem", DIR / "include"
-TLS_PORT, WIILOAD = 18443, 4299
+TLS_PORT, WIILOAD, WRITER = 18443, 4299, 18444   # WRITER: wii/writer/main.cpp Port
 MM_PORT, MM_STATUS = 43214, 43282               # the bench's own matchmaker (matchmaker())
 HOST = "brawlonline.net"                        # direct.h `host`: the name its certificate has to have
 FIRST = 1000                                    # the bench's numbers start above: nobody takes 1007 for a release
@@ -462,9 +463,9 @@ def play() -> None:
     raise SystemExit("The app did not ask: is it on its home screen?")
 
 
-def send(given: str | None) -> None:
+def send(given: str | None, dol: Path | None = None) -> None:
     """The Homebrew Channel's own protocol (wiiload): it runs what it is sent."""
-    data = (DIR / "build" / "boot.dol").read_bytes()
+    data = (dol or DIR / "build" / "boot.dol").read_bytes()
     packed = zlib.compress(data, 9)
     name = b"sd:/apps/brawl-wii-check/boot.dol\0"
     to, end = (console_address(given), WIILOAD), time.time() + 60
@@ -482,6 +483,40 @@ def send(given: str | None) -> None:
             s.sendall(packed[i:i + 4096])
         s.sendall(name)
     say("Sent.")
+
+
+def pack(folder: Path) -> bytes:
+    """A card's files for wii/writer. The app's lag switch stays as it is on the card."""
+    files = {f.relative_to(folder).as_posix(): f.read_bytes() for f in sorted(folder.rglob("*")) if f.is_file() and f.name != "lag.bin"}
+    if f"{release.FOLDER}/installed.bin" not in files:
+        raise SystemExit(f"{folder}: no {release.FOLDER}/installed.bin")
+    out = b"BOPK" + struct.pack(">I", len(files))
+    for name, data in files.items():
+        out += struct.pack(">II", len(name), len(data)) + name.encode() + data
+    return out
+
+
+def put(given: str | None, folder: Path) -> None:
+    """The card's files over the network: a player's build to the bench's console, or the bench's back (`card`)."""
+    built = DIR / "build"
+    built.mkdir(parents=True, exist_ok=True)
+    (built / "card.pack").write_bytes(pack(folder))
+    wsl("writer", wsl_path(ROOT), wsl_path(built), wsl_path(built / "card.pack"))
+    send(given, built / "writer.dol")
+    to, end, told = (console_address(given), WRITER), time.time() + 90, b""
+    while not told:                             # it writes first, then starts its network
+        try:
+            with socket.create_connection(to, 3) as s:
+                s.settimeout(10)
+                while part := s.recv(4096):
+                    told += part
+        except OSError:
+            if time.time() > end:
+                raise SystemExit("The Wii did not say what it did: its TV does.") from None
+            time.sleep(1)
+    say(told.decode(errors="replace").strip())
+    if not told.rstrip().endswith(b"done"):
+        raise SystemExit(1)
 
 
 def crashes(c: Any) -> bool:
@@ -527,11 +562,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = {n: sub.add_parser(n) for n in ("up", "down", "serve", "publish", "card", "play", "status", "reports", "shot", "profile",
-                                        "match", "home", "send")}
+                                        "match", "home", "send", "put")}
     s["serve"].add_argument("--log", action="store_true", help="write to serve.log")
     s["publish"].add_argument("--force", action="store_true", help="new numbers even when nothing changed")
     s["card"].add_argument("out", type=Path)
     s["card"].add_argument("--account", default="Orange", help="the staging account it is signed in to ('' for none)")
+    s["put"].add_argument("folder", type=Path)
     s["shot"].add_argument("out", type=Path)
     s["profile"].add_argument("--seconds", type=float, default=20)
     s["profile"].add_argument("--rate", type=int, default=2000, help="looks a second")
@@ -550,7 +586,7 @@ def main() -> None:
     s["match"].add_argument("--ranked", action="store_true", help="a whole Ranked set, found by the queue: characters, strikes and bans, "
                             "three games, the rating")
     s["match"].add_argument("--stay", action="store_true", help="the Wii is played by hand: this only plays the opponent")
-    for n in ("shot", "profile", "match", "home", "send"):
+    for n in ("shot", "profile", "match", "home", "send", "put"):
         s[n].add_argument("--wii", help="its address (default: the last that asked for updates)")
     a = ap.parse_args()
     if a.cmd == "serve":
@@ -564,6 +600,8 @@ def main() -> None:
         card(a.out, a.account)
     elif a.cmd == "send":
         send(a.wii)
+    elif a.cmd == "put":
+        put(a.wii, a.folder)
     elif a.cmd == "shot":
         link(a.wii).screenshot(a.out.resolve())
         say(str(a.out.resolve()))
