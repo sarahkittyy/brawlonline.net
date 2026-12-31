@@ -379,6 +379,9 @@ takes the server's one online connection, and a Wii that is in a room leaves it.
 the two would take it from each other for good. It takes the connection back without a restart when its player makes or
 joins a room or starts a search, and by itself while a Ranked set's reports are waiting (`rooms.cpp`, `resume`).
 
+A launcher open on a PC with the same account plays no notification sounds while the Wii is online (`wii` in
+docs/social-protocol.md §3; needs mm, accounts and a launcher with it).
+
 ## Chat
 
 The PC client's chat window is not on the Wii: a TV picture has no room for it (`chat_ui.cpp`).

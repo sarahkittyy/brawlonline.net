@@ -1267,6 +1267,10 @@ pub struct MmStatus {
     /// searches again or their game leaves the online CSS). Internal, as [`MmStatus::searching`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub matched: Vec<QueueMatch>,
+    /// The accounts whose game online is on a real Wii (their `hello` says `platform: wii`). Internal, as
+    /// [`MmStatus::members`]: accounts tells each launcher whether its own player is one (`wii` on the social stream).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_wii: Vec<String>,
     /// Ranked's rating band as mm runs it (`MM_RANKED_BAND*`). Internal: accounts pairs the launchers' searches of
     /// several games by it (`accounts/src/search.rs`) and never serves it. Absent from an older mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]

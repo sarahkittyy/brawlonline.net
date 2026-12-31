@@ -805,6 +805,7 @@ impl SocialClient {
                             st.room = None;
                             st.mods_room = None;
                             st.queue = None;
+                            st.wii = false;
                             st.set_feeds(None);
                         });
                         s.mark_all_offline();
@@ -1917,6 +1918,11 @@ impl Section<'_> {
                     self.update(|st| st.queue = queue);
                 }
             }
+            Some("wii") => {
+                if let Some(on) = get(ev, "on").and_then(Value::as_bool) {
+                    self.update(|st| st.wii = on);
+                }
+            }
             Some("replaced") => {
                 self.emit(SocialEvent::Replaced);
                 return Err(StreamEnd::elsewhere(None));
@@ -1987,6 +1993,7 @@ impl Section<'_> {
         // Absent from an older server: none.
         let mods_room = parse_mods_room(get(ev, "modsRoom")).flatten();
         let queue = parse_queue(get(ev, "queue")).flatten();
+        let wii = get(ev, "wii").and_then(Value::as_bool) == Some(true);
         self.self_player = get(ev, "self").and_then(parse_player).filter(|p| Some(&p.uid) == self.inner.uid.as_ref());
         // The server's last lines, then the player's own still on their way.
         let mut lines = parse_global_lines(get(ev, "chat"));
@@ -2002,6 +2009,7 @@ impl Section<'_> {
             st.room = room;
             st.mods_room = mods_room;
             st.queue = queue;
+            st.wii = wii;
             st.set_global_chat(GlobalChatState { lines, more, loading_older: false });
         });
         self.sync_online();

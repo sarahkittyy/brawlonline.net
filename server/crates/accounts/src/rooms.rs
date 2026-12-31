@@ -269,6 +269,7 @@ fn public_view(
         friend_rooms: Vec::new(),
         searching: Vec::new(),
         matched: Vec::new(),
+        on_wii: Vec::new(),
         live: Vec::new(),
         ranked_band: None,
         your_room,

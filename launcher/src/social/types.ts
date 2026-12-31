@@ -198,6 +198,8 @@ export type SocialState = {
   modsRoom?: SocialModsRoom | null;
   /** The player's own search or match; null when neither (absent from an older server). */
   queue?: QueueState | null;
+  /** The player's game online is on a real Wii: no sounds here meanwhile (absent: it isn't, or an older server). */
+  wii?: boolean;
   /** Ignored uids (shared with the game's chat: `<User>/Online/chat-hidden.json`). */
   ignored: string[];
   /** By the other player's uid. */

@@ -1527,6 +1527,7 @@ impl Engine {
         MmStatus {
             searching: self.searchers(&members),
             matched: self.queue_matches(),
+            on_wii: self.on_wii().iter().map(Uuid::to_string).collect(),
             members,
             online: self.online_count(),
             rooms: self.rooms.public_rooms(200),
@@ -1647,18 +1648,22 @@ impl Engine {
             .collect()
     }
 
-    /// [`MmStatus::matched`]: the Direct, Unranked, Ranked and 2v2 matches whose chat group still
-    /// has two or more players (their games are on the match's CSS or in its games), with the
-    /// set's game and wins from its stream when there is one.
-    fn queue_matches(&self) -> Vec<QueueMatch> {
-        let wiis: HashSet<Uuid> = self
-            .conns
+    /// The accounts online on a real Wii.
+    fn on_wii(&self) -> HashSet<Uuid> {
+        self.conns
             .values()
             .filter_map(|c| match &c.state {
                 State::Online(o) if o.client.wii() => Some(o.user.uid),
                 _ => None,
             })
-            .collect();
+            .collect()
+    }
+
+    /// [`MmStatus::matched`]: the Direct, Unranked, Ranked and 2v2 matches whose chat group still
+    /// has two or more players (their games are on the match's CSS or in its games), with the
+    /// set's game and wins from its stream when there is one.
+    fn queue_matches(&self) -> Vec<QueueMatch> {
+        let wiis = self.on_wii();
         let mut v: Vec<QueueMatch> = self
             .chat
             .match_groups()
@@ -8321,13 +8326,14 @@ mod tests {
         assert!(m.players.iter().all(|p| p.wins == 0 && p.team.is_none() && p.pair == 0));
         assert!(m.players.iter().any(|p| p.player.display_name == a.display_name && p.player.connect_code == "AA#1"));
         // b plays on a real Wii: a's launcher shows it.
-        assert!(m.players.iter().all(|p| !p.player.wii));
+        assert!(m.players.iter().all(|p| !p.player.wii) && s.on_wii.is_empty());
         if let State::Online(o) = &mut h.e.conns.get_mut(&2).unwrap().state {
             o.client.platform = crate::versions::WII.into();
         }
         let on_wii = |p: &&QueueMatchPlayer| p.player.wii;
         let s = h.e.status(Utc::now());
         assert_eq!(s.matched[0].players.iter().filter(on_wii).map(|p| &p.player.uid).collect::<Vec<_>>(), [&b.uid.to_string()]);
+        assert_eq!(s.on_wii, [b.uid.to_string()]);
         // b's game leaves the CSS: the match is over for the queue box.
         h.raw(2, json!({"type": "chat-leave", "group": h.e.chat.group_of(b.uid).unwrap()}).to_string().as_bytes());
         assert!(h.e.status(Utc::now()).matched.is_empty());
