@@ -300,7 +300,32 @@
   text-overflow: ellipsis;
 }
 
-/* A chip's download mark holds the room of "99%": its icon, hourglass and percent take the same width. */
+/* The download mark on the corner of the picture of a game people play that is not here. */
+.artHold {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.getBadge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background-color: var(--raised-hover);
+  color: var(--text-primary);
+}
+
+.getBadge svg {
+  font-size: 11px;
+}
+
+/* A chip's download end holds the room of "99%" and of its count: whichever it shows takes the same width. */
 .markHold {
   display: inline-grid;
   place-items: center center;
@@ -309,6 +334,10 @@
 .markHold > *,
 .markHold::after {
   grid-area: 1 / 1;
+}
+
+.unseen {
+  visibility: hidden;
 }
 
 .markHold::after {

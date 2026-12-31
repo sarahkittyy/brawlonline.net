@@ -69,17 +69,13 @@ export const GamePickMenu = ({
           <span className={styles.label}>{g.label}</span>
           {g.sub && <span className={styles.sub}>{g.sub}</span>}
         </span>
-        {g.download ? (
-          <DownloadRoundedIcon className={styles.download} />
-        ) : (
-          g.players != null &&
-          g.players > 0 && (
-            <span className={styles.players}>
-              <PersonOutlineIcon />
-              {g.players}
-            </span>
-          )
+        {g.players != null && g.players > 0 && (
+          <span className={styles.players}>
+            <PersonOutlineIcon />
+            {g.players}
+          </span>
         )}
+        {g.download && <DownloadRoundedIcon className={styles.download} />}
       </MenuItem>
     ))}
     {footnote && <Divider />}

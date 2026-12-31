@@ -145,42 +145,46 @@ export const CustomizePanel = ({
   const topRows = top.map((k) => (byKey.get(k)?.on ? order[next++] : k)).map((k) => byKey.get(k) as CustomizeGame);
   const bottomRows = bottom.map((k) => byKey.get(k) as CustomizeGame);
 
-  /** A row's end: its download (a button, then how far it is), else who plays it. */
+  const count = (g: CustomizeGame) =>
+    g.players > 0 && (
+      <span className={styles.count}>
+        <PersonOutlineIcon />
+        {g.players}
+      </span>
+    );
+
+  /** A row's end: who plays it, then for a game not here its download's button; how far its download is instead. */
   const end = (g: CustomizeGame) => {
     switch (g.download?.kind) {
       case "needed":
         // Its press and click are not the row's (its drag, its box).
         return (
-          <Tooltip title={ModsMessages.download()} placement="top" disableInteractive={true}>
-            <ButtonBase
-              className={clsx(styles.download, asked === g.item.key && styles.asked)}
-              aria-label={ModsMessages.download()}
-              data-testid={`customize-download-${g.item.key}`}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                setAsked(null);
-                onDownload(g.item);
-              }}
-            >
-              {asked === g.item.key && ModsMessages.downloadAsk()}
-              <DownloadRoundedIcon />
-            </ButtonBase>
-          </Tooltip>
+          <>
+            {count(g)}
+            <Tooltip title={ModsMessages.download()} placement="top" disableInteractive={true}>
+              <ButtonBase
+                className={clsx(styles.download, asked === g.item.key && styles.asked)}
+                aria-label={ModsMessages.download()}
+                data-testid={`customize-download-${g.item.key}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAsked(null);
+                  onDownload(g.item);
+                }}
+              >
+                {asked === g.item.key && ModsMessages.downloadAsk()}
+                <DownloadRoundedIcon />
+              </ButtonBase>
+            </Tooltip>
+          </>
         );
       case "queued":
         return <HourglassEmptyRoundedIcon className={styles.waiting} />;
       case "running":
         return <span className={styles.count}>{`${Math.floor(g.download.fill * 100)}%`}</span>;
       default:
-        return (
-          g.players > 0 && (
-            <span className={styles.count}>
-              <PersonOutlineIcon />
-              {g.players}
-            </span>
-          )
-        );
+        return count(g);
     }
   };
 

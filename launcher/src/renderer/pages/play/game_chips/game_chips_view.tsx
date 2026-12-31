@@ -95,16 +95,17 @@ function downloadStyle(on: boolean, color: string, dl: ChipDownload | undefined)
   };
 }
 
-/**
- * The download's own mark at a chip's end: its icon, the percent, or the wait's hourglass.
- * On a chip (`held`) it keeps the room of its widest, so the chip is as wide whichever it shows.
- */
-const DownloadMark = ({ dl, held }: { dl: ChipDownload; held?: boolean }) =>
-  held ? (
-    <span className={styles.markHold}>
-      <DownloadMark dl={dl} />
-    </span>
-  ) : dl.kind === "running" ? (
+/** Who plays a chip's game now. */
+const PlayerCount = ({ playing, unseen }: { playing: number; unseen?: boolean }) => (
+  <span className={clsx(styles.count, unseen && styles.unseen)} aria-hidden={unseen}>
+    <PersonOutlineIcon />
+    {playing}
+  </span>
+);
+
+/** The download's own mark: its icon, the percent, or the wait's hourglass. */
+const DownloadMark = ({ dl }: { dl: ChipDownload }) =>
+  dl.kind === "running" ? (
     <span className={styles.count}>{`${Math.floor(dl.fill * 100)}%`}</span>
   ) : dl.kind === "queued" ? (
     <HourglassEmptyRoundedIcon className={styles.mark} />
@@ -115,13 +116,26 @@ const DownloadMark = ({ dl, held }: { dl: ChipDownload; held?: boolean }) =>
   );
 
 /**
+ * The end of a chip whose game is not here: who plays it (its download mark is then on its picture), or with nobody
+ * in it the download's icon; the percent or the wait's hourglass once asked for. It keeps the room of its widest, so
+ * the chip is as wide whichever it shows.
+ */
+const DownloadEnd = ({ dl, playing }: { dl: ChipDownload; playing: number }) => (
+  <span className={styles.markHold}>
+    {dl.kind === "needed" && playing > 0 ? <PlayerCount playing={playing} /> : <DownloadMark dl={dl} />}
+    {dl.kind !== "needed" && playing > 0 && <PlayerCount playing={playing} unseen={true} />}
+  </span>
+);
+
+/**
  * The game chips (docs/design/every-game.md §1.1): Home's line of games, each ticked or not; the ticked ones are what
  * Home's searches and rooms are about. One line that never wraps: the chips that do not fit (unticked ones first, from
  * the end, then ticked ones) and the games off the line are "+N more" at its end, which opens Customize (every game,
  * ticked or not, and the order); when there is nothing to count, it is Customize's icon alone. "+N more" is tinted
  * while a game in it is ticked, and filled as a ticked chip while every one is.
  *
- * A game not on this computer is grey with the download mark: its first click asks "Download?", the second
+ * A game not on this computer is grey with the download mark (small, on its picture's corner, when people play it, so
+ * its count shows as any other's): its first click asks "Download?", the second
  * downloads it (and ticks its chip); while it downloads its chip fills from the left. Ticked beside others, its click
  * unticks it.
  * Project+'s chip is split (`onOpenDojo`): the chip, a thin line, and its frame data's button. The two are one pill,
@@ -323,18 +337,16 @@ export const GameChipsView = ({
         data-testid={measure ? undefined : `game-chip-${item.key}`}
         {...(split ? undefined : marks)}
       >
-        <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
-        <span className={styles.label}>{label}</span>
-        {dl ? (
-          <DownloadMark dl={dl} held={true} />
-        ) : (
-          playing > 0 && (
-            <span className={styles.count}>
-              <PersonOutlineIcon />
-              {playing}
+        <span className={styles.artHold}>
+          <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
+          {dl?.kind === "needed" && playing > 0 && (
+            <span className={styles.getBadge} data-testid={measure ? undefined : `game-chip-get-${item.key}`}>
+              <DownloadRoundedIcon />
             </span>
-          )
-        )}
+          )}
+        </span>
+        <span className={styles.label}>{label}</span>
+        {dl ? <DownloadEnd dl={dl} playing={playing} /> : playing > 0 && <PlayerCount playing={playing} />}
         {/* Its "Download?" over it: grows past it, and the chips after it on its line move along (`shift`). */}
         {!measure && dl?.kind === "needed" && (
           <span

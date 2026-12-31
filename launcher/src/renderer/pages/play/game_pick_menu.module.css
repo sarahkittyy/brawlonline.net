@@ -60,6 +60,10 @@
   color: var(--text-secondary);
 }
 
+.players + .download {
+  margin-left: 0;
+}
+
 .footnote {
   max-width: 280px;
   padding: 4px 16px 6px;

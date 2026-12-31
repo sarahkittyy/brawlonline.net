@@ -34,11 +34,13 @@ Windows, Linux and macOS.
   one's, bug report #1177: it was only in the game it ran), and the players of its public
   rooms (mm's rooms of its build); whole-machine lobbies do not count (board card, 2026-12-09: it had counted the
   lobbies alone, so a game with players in its Play rows showed none on its chip). Project+'s chip has no count
-  (board card, 2026-12-10).
+  (board card, 2026-12-10). A game not on this computer shows its count too (bug report #1197: its download mark
+  stood in the count's place): the mark is then small, on the picture's corner; with nobody in the game it is at the
+  chip's end. Customize and the Launch menu show the count before the download mark.
   - One ticked game: the launcher takes its look and name ("REX Online"), its ladder, its rooms
     (what PR #87's switcher did, now chosen with a chip).
   - The Play page's top button is Launch with a game's picture and name, and an arrow part (one frame, a thin line
-    between) whose menu lists the chips' games (players, a download mark for one not here). Picking only picks, and
+    between) whose menu lists the chips' games (players, and a download mark for one not here). Picking only picks, and
     is kept on this computer (`HOME_LAUNCH_GAME`); a game not here starts downloading and Launch waits for it. The
     button's own part switches the client to that game and starts it. Project+ until another is picked; the ticks
     never change it (2026-12-08: it had followed the client's game, so it said "Launch Cobalt 1.34" with Project+

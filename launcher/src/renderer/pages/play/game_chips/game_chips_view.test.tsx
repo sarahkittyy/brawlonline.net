@@ -263,12 +263,36 @@ describe("GameChipsView", () => {
     expect(getByTestId("game-chip-catalog:cobalt-x").textContent).toBe("Cobalt X42%");
   });
 
+  // Bug report #1197: a game not here showed its download mark in place of its players.
+  it("shows who plays a game not here, its download mark on its picture; with nobody in it, the mark alone", () => {
+    const cobalt = item("catalog:cobalt-x", "Cobalt X");
+    const { getByTestId, queryByTestId } = view({
+      chips: [
+        { item: pplus, label: "Project+" },
+        { item: rex, label: "REX", players: 7 },
+        { item: cobalt, label: "Cobalt X", players: 0 },
+      ],
+      downloads: {
+        "catalog:rex": { kind: "needed", bytes: null },
+        "catalog:cobalt-x": { kind: "needed", bytes: null },
+      },
+    });
+    expect(getByTestId("game-chip-catalog:rex").textContent).toBe("REX7Download?");
+    expect(getByTestId("game-chip-get-catalog:rex")).toBeTruthy();
+    expect(getByTestId("game-chip-catalog:cobalt-x").textContent).toBe("Cobalt XDownload?");
+    expect(queryByTestId("game-chip-get-catalog:cobalt-x")).toBeNull();
+    // Customize: the count before the row's download button.
+    fireEvent.click(getByTestId("game-chips-more"));
+    expect(getByTestId("customize-catalog:rex").textContent).toBe("REX7");
+    expect(getByTestId("customize-download-catalog:rex")).toBeTruthy();
+  });
+
   it("asks on a chip of a game not here too, and its click does not tick it", () => {
     const onDownload = vi.fn();
     const { getByTestId, props } = view({ downloads: { "catalog:rex": { kind: "needed", bytes: null } }, onDownload });
     const chip = getByTestId("game-chip-catalog:rex");
     // Its "Download?" is a layer over it, so the chip keeps its own width (and its name, unseen under it).
-    expect(chip.textContent).toBe("REXDownload?");
+    expect(chip.textContent).toBe("REX6Download?");
     expect(chip.lastElementChild?.getAttribute("aria-hidden")).toBe("true");
     fireEvent.click(chip);
     expect(chip.lastElementChild?.getAttribute("aria-hidden")).toBe("false");

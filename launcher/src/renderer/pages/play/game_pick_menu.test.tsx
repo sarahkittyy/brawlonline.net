@@ -35,6 +35,24 @@ describe("GamePickMenu", () => {
     anchor.remove();
   });
 
+  it("shows who plays a game not on this computer, with its download mark", () => {
+    const anchor = document.createElement("button");
+    document.body.appendChild(anchor);
+    const { getByTestId } = render(
+      <GamePickMenu
+        anchor={anchor}
+        items={[items[0], { ...items[1], players: 7, download: true }]}
+        picked="pplus"
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    const rex = getByTestId("game-pick-rex");
+    expect(rex.textContent).toBe("REX7");
+    expect(rex.querySelector('[data-testid="DownloadRoundedIcon"]')).toBeTruthy();
+    anchor.remove();
+  });
+
   it("has no separator or footnote without one (Create room's menu)", () => {
     const anchor = document.createElement("button");
     document.body.appendChild(anchor);
