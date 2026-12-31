@@ -42,7 +42,15 @@ pub const PROGRAM_NAME: &str = "brawl-online-launcher";
 /// an RTX 3050 Ti (X11, Ubuntu 24.04, 2.52.3, Debian's bug), where the second alone left the window
 /// blank. The AppImage's copy is Ubuntu 24.04's 2.52, so before this every NVIDIA player on Ubuntu
 /// or Mint, or with the copy, had the window painted on the CPU (bug report #1117, GTX 1660 SUPER
-/// and a Xeon X5675: slower than the launcher used to be). From 2.54 NVIDIA gets
+/// and a Xeon X5675: slower than the launcher used to be). Before 2.54.4 NVIDIA gets
+/// `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` with them: the page's tiles are painted on the CPU's threads
+/// and still put together on the GPU. Painted on the GPU, each tile has a fence the compositor waits
+/// for with `eglWaitSync`, and NVIDIA's driver (580.178.04) never closes a file descriptor of a wait
+/// when another follows it before the next submission: the page's process ran out of them (1024)
+/// within a minute or two of lists and searches, stalled and crashed (bug reports #1187 and #1190,
+/// Mint, 2.52.6; "sync FD: -24" in the kernel log is EMFILE). WebKit steps around the leak from
+/// 2.54.4 (`GLFenceEGL::serverWait`). Counted in WSL on 2.52.6, the Leaderboard searched and Replays
+/// opened: 2254 server waits with GPU painting, none with this. From 2.54 NVIDIA gets
 /// `WEBKIT_DISABLE_DMABUF_ATLAS=1` too. Since 2.53.1 WebKit gathers the pictures of a repaint that
 /// has four or more of them (8 to 512 px a side) in one texture, an atlas, made from a linear GBM
 /// buffer of the display's GPU. With the shared-memory renderer the page is painted on EGL's first
@@ -90,7 +98,7 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>, hardware_acc
         Some("cpu") => set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1"),
         _ => {
             if nvidia_driver() {
-                for name in nvidia_renderer_switches(webkit_major_minor(), hardware_acceleration) {
+                for name in nvidia_renderer_switches(webkit_version(), hardware_acceleration) {
                     set_if_unset(name, "1");
                 }
             }
@@ -270,20 +278,24 @@ pub fn nvidia_driver() -> bool {
     std::path::Path::new("/proc/driver/nvidia/version").exists() || std::path::Path::new("/sys/module/nvidia_drm").exists()
 }
 
-/// The WebKitGTK the program runs with, (major, minor). Callable before GTK starts.
-fn webkit_major_minor() -> (u32, u32) {
+/// The WebKitGTK the program runs with, (major, minor, micro). Callable before GTK starts.
+fn webkit_version() -> (u32, u32, u32) {
+    use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_micro_version, webkit_get_minor_version};
     // SAFETY: webkit_get_*_version read constants of the library and may be called from any thread.
-    unsafe { (webkit2gtk::ffi::webkit_get_major_version(), webkit2gtk::ffi::webkit_get_minor_version()) }
+    unsafe { (webkit_get_major_version(), webkit_get_minor_version(), webkit_get_micro_version()) }
 }
 
 /// The renderer's switches (each set to 1) under NVIDIA's own driver, for a WebKitGTK version and
 /// Settings > Advanced > Hardware Acceleration (`prepare`'s comment).
-fn nvidia_renderer_switches(version: (u32, u32), hardware_acceleration: bool) -> &'static [&'static str] {
-    if !hardware_acceleration || version < (2, 52) {
+fn nvidia_renderer_switches(version: (u32, u32, u32), hardware_acceleration: bool) -> &'static [&'static str] {
+    if !hardware_acceleration || version < (2, 52, 0) {
         &["WEBKIT_DISABLE_DMABUF_RENDERER"]
-    } else if version < (2, 54) {
-        // Never the second without the first: GPU buffers on NVIDIA are the blank window.
-        &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER"]
+    } else if version < (2, 54, 0) {
+        // Never the second without the first: GPU buffers on NVIDIA are the blank window. The third:
+        // the driver's leak of file descriptors (#1187).
+        &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER", "WEBKIT_SKIA_ENABLE_CPU_RENDERING"]
+    } else if version < (2, 54, 4) {
+        &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_DISABLE_DMABUF_ATLAS", "WEBKIT_SKIA_ENABLE_CPU_RENDERING"]
     } else {
         &["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_DISABLE_DMABUF_ATLAS"]
     }
@@ -396,15 +408,15 @@ mod tests {
 
     #[test]
     fn nvidia_keeps_compositing_from_webkit_2_52() {
-        for version in [(2, 42), (2, 50)] {
+        for version in [(2, 42, 0), (2, 50, 6)] {
             assert_eq!(nvidia_renderer_switches(version, true), ["WEBKIT_DISABLE_DMABUF_RENDERER"]);
         }
         // The distributions' NVIDIA patch turns the renderer off in 2.52 unless told not to (#1117).
         assert_eq!(
-            nvidia_renderer_switches((2, 52), true),
-            ["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER"]
+            nvidia_renderer_switches((2, 52, 6), true),
+            ["WEBKIT_DMABUF_RENDERER_FORCE_SHM", "WEBKIT_FORCE_DMABUF_RENDERER", "WEBKIT_SKIA_ENABLE_CPU_RENDERING"]
         );
-        for version in [(2, 54), (2, 56), (3, 0)] {
+        for version in [(2, 54, 4), (2, 54, 6), (2, 56, 0), (3, 0, 0)] {
             // The second: pictures drawn as black boxes (#1089).
             assert_eq!(
                 nvidia_renderer_switches(version, true),
@@ -414,8 +426,18 @@ mod tests {
     }
 
     #[test]
+    fn nvidia_paints_tiles_on_the_cpu_until_webkit_avoids_the_fence_leak() {
+        // GPU-painted tiles ran the page's process out of file descriptors (#1187, #1190); fixed in 2.54.4.
+        for (version, on_the_cpu) in [((2, 52, 0), true), ((2, 52, 6), true), ((2, 54, 0), true), ((2, 54, 3), true), ((2, 54, 4), false)] {
+            let switches = nvidia_renderer_switches(version, true);
+            assert_eq!(switches.contains(&"WEBKIT_SKIA_ENABLE_CPU_RENDERING"), on_the_cpu, "{version:?}");
+            assert!(switches.contains(&"WEBKIT_DMABUF_RENDERER_FORCE_SHM"), "{version:?}");
+        }
+    }
+
+    #[test]
     fn nvidia_with_hardware_acceleration_off_turns_the_renderer_off() {
-        for version in [(2, 42), (2, 52), (2, 54), (3, 0)] {
+        for version in [(2, 42, 0), (2, 52, 6), (2, 54, 6), (3, 0, 0)] {
             assert_eq!(nvidia_renderer_switches(version, false), ["WEBKIT_DISABLE_DMABUF_RENDERER"]);
         }
     }

@@ -120,7 +120,10 @@ NVIDIA's own driver; with that driver loaded the program sets `WEBKIT_DMABUF_REN
 from WebKitGTK 2.52 (frames handed over in shared memory, compositing kept: what WebKit's own NVIDIA
 patch does in 2.54, and in Ubuntu's 2.52.6 since 2026-09-28), on 2.52 with
 `WEBKIT_FORCE_DMABUF_RENDERER=1` (that patch turned the renderer off there before; bug report #1117),
-and `WEBKIT_DISABLE_DMABUF_RENDERER=1` before 2.52 (`linux::prepare`). From 2.54 it also sets
+and `WEBKIT_DISABLE_DMABUF_RENDERER=1` before 2.52 (`linux::prepare`). From 2.52 to 2.54.3 it also
+sets `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`: the page's tiles are painted on the CPU and put together on
+the GPU, since NVIDIA's driver leaks file descriptors when WebKit waits for GPU-painted tiles, until
+the page's process crashes (bug reports #1187 and #1190; WebKit avoids it from 2.54.4). From 2.54 it also sets
 `WEBKIT_DISABLE_DMABUF_ATLAS=1`: WebKit's atlas of a repaint's pictures is then an ordinary GL texture
 rather than a shared GPU buffer, the likely cause of pictures drawn as black boxes (bug report #1089;
 not reproduced here). Since 2.44
