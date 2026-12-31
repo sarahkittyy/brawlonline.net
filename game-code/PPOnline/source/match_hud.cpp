@@ -40,6 +40,7 @@ extern "C" {
 
 #ifdef WII_PLAYER
 #include "wii/chat_api.h"
+#include "wii/replay.h"
 #include "wii/rooms_api.h"
 #endif
 namespace MatchHud {
@@ -310,13 +311,14 @@ namespace MatchHud {
     }
 
 #ifdef WII_PLAYER
-    // "Ping: N" at the top right of an online match. On a PC the client draws it over the picture
+    // "Ping: N" at the top left of an online match. On a PC the client draws it over the picture
     // (GameplaySession.cpp UpdatePingDisplay); a console has only what the game draws. The same words,
     // colour and one new number a second, and within several ms of the client's: its ping in a match has a
     // frame of polling in it, the round trip measured here has not (as wii/delay.h and net_ranked.cpp add it).
-    // With 3 or 4 players the slowest connection's. PING_RIGHT: inside what a tube TV hides, as
-    // wii/chat_ui.cpp.
-    static const float PING_RIGHT = 596.0f, PING_TOP = 26.0f;
+    // With 3 or 4 players the slowest connection's. On the left, so a tube TV that hides
+    // more of the picture than PING_LEFT takes from the word, not from the number (at the right, 44 units in, a
+    // real one still cut the number). Off with the app's Show ping.
+    static const float PING_LEFT = 56.0f, PING_TOP = 26.0f;
     static const u32 PING_FRAMES = 60, PING_FRAME_MS = 17;
     static u32 s_pingShown = 0, s_pingAge = PING_FRAMES;   // ms (0: nothing measured), frames drawn since
 
@@ -349,7 +351,7 @@ namespace MatchHud {
         for (; line[n]; n++) text[n] = (u8)line[n];
         text[n] = 0;
         setF32(0x24, NAME_SCALE * s_aspectX);
-        printCentred(text, PING_RIGHT - textWidth(text) * 0.5f, PING_TOP, NAME_SCALE, 0x00FFFFFF);
+        printCentred(text, PING_LEFT + textWidth(text) * 0.5f, PING_TOP, NAME_SCALE, 0x00FFFFFF);
     }
 #endif
 
@@ -665,7 +667,7 @@ namespace MatchHud {
         if (names) drawNames();
         LocalAspect::edge(1);
 #ifdef WII_PLAYER
-        if (names && !s_on && panelsReady()) drawPing();   // not beside DISCONNECTED: it would stand still
+        if (names && !s_on && !wii::pingHidden && panelsReady()) drawPing();   // not beside DISCONNECTED: it would stand still
 #endif
         if (!s_on && pair) {
             // A 2v2 party's pair room: the waiting room's banner, with what it is and how to leave.

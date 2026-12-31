@@ -12,6 +12,7 @@ namespace wii {
 extern const MatchPort matchPort;             // staging.cpp
 void hash128(const void* data,unsigned n,unsigned char* out);
 Replays replays;
+bool pingHidden=false;
 namespace {
 enum : unsigned {
     NetworkHeap=6,
@@ -177,6 +178,7 @@ void Replays::begin(const Identity& user) {
     if(r.user) return;
     r.user=&user;
     r.on=cardWrites() && !there("/Project+/pf/plugins/bo-noreplay.bin");  // the app's switch (wii/app/main.cpp)
+    pingHidden=there("/Project+/pf/plugins/bo-noping.bin");                // and its Show ping
 }
 void Replays::start(const unsigned char* key,unsigned n,unsigned hi,unsigned lo) {
     if(r.state==Recording) drop();

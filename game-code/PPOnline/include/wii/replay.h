@@ -18,4 +18,5 @@ struct Replays {
     void tick(unsigned ms);                   // every frame of the game
 };
 extern Replays replays;
+extern bool pingHidden;                       // the app's other switch, read in begin too (match_hud.cpp drawPing)
 }
