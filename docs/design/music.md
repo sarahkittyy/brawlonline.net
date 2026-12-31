@@ -88,7 +88,7 @@ Music is a tab of the **Skins** page: Characters | Textures | Stages | Music. In
 **Songs**, **Playlists**, **Install**, with the page's own search and game picker (the game picked is the one Characters > Downloaded
 and Textures have too).
 
-The page's one **Import**, **Link** and drop take songs as well as skins and textures, and nobody is asked which it is:
+The page's one **Import** and drop take songs as well as skins and textures, and nobody is asked which it is:
 a song file, a GameBanana sound, or an archive or folder that has songs and no skin. From the Music tab, songs come first
 of what has both. A song brought in while a stage or a playlist is open goes there, else it opens in Songs.
 

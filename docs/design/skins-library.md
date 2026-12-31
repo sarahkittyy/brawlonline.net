@@ -265,7 +265,7 @@ Packs put there while it is off join the others when it goes on again (`texture_
 ### 4.4 One import (`bring_in.rs`)
 
 A player has "a skin", and can't tell whether it is a costume file or a folder of textures (board card 2352). So
-there is one import, Link and Import (a file or a folder) in the page's head, the same on every tab, and it takes
+there is one import (a file, a folder or a link) in the page's head, the same on every tab, and it takes
 whatever is in them (`skins_libraryImport`, `skins_importLink`):
 
 - costume files (`.pac`, `.pcs`), in an archive or a folder, become skins with the pictures beside them;
@@ -372,7 +372,7 @@ skin and 3 s for each after it, in the fighter's standing pose, seen from its si
 
 ## 6. The page (`pages/skins/skins_page.tsx`)
 
-Four tabs in one head (Characters, Textures, Stages, Music), with Link and Import at its end (§4.4); files can also be dropped anywhere on the page.
+Four tabs in one head (Characters, Textures, Stages, Music), with Import at its end (§4.4); files can also be dropped anywhere on the page.
 `skins_store.ts` keeps what was showing (tab, view, fighter, search, source) while the launcher runs. The person icon
 beside the tabs says "Only you and players with the same skin see it."
 
@@ -458,7 +458,7 @@ Downloaded, with how many skins there are, and Install.
 - **Making room** (`clear_menu.tsx`): the library's size, and removing the skins that are off, all
   skins, or the cache (pictures and looked-at mods, both made again when needed).
 - **Widths**: the page is a container and its queries are in `skins_page.module.css`. The grids add columns
-  as it widens. Under 760 px Link and Import are icons; under 680 the filters take two rows and a skin's own
+  as it widens. Under 680 px the filters take two rows and a skin's own
   page one column.
 - The lists use `VirtualGrid`, so only the rows in view are in the DOM. Pictures are requested for
   those rows only, and the listing loads more pages on scroll. The listing's images only come from

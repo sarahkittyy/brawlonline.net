@@ -34,9 +34,6 @@ export const VerifiedMark = ({ text }: MarkProps) =>
 export const OfflineMark = ({ text, testId = "skin-offline-only" }: MarkProps) =>
   withText(Messages.offlineOnly(), <WifiOffIcon data-testid={testId} />, text, styles.warn);
 
-/** What of the page a mark is about. */
-type Of = "skins" | "stages" | "music";
-
 export const UnusableMark = ({
   text,
   testId = "skin-unusable",
@@ -49,15 +46,9 @@ export const UnusableMark = ({
     styles.bad,
   );
 
-export const clientSideText = (of: Of = "skins") =>
-  ({ skins: Messages.clientSide, stages: Messages.onlyYouSee, music: Messages.onlyYouHear }[of]());
-
-/**
- * Only this machine shows the player's skins (and those of players who have the same ones on) and stages, and plays
- * their music.
- */
-export const ClientSideMark = ({ text, of }: MarkProps & { of?: Of }) =>
-  withText(clientSideText(of), <PersonOutlineIcon data-testid="skin-client-side" />, text);
+/** Only this machine shows the player's skins, and those of players who have the same ones on. */
+export const ClientSideMark = ({ text }: MarkProps) =>
+  withText(Messages.clientSide(), <PersonOutlineIcon data-testid="skin-client-side" />, text);
 
 /** Turned on or off since the page opened: it changes at the next game start. */
 export const NextStartMark = ({ name, text }: MarkProps & { name: string }) =>

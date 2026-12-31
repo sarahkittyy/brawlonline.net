@@ -415,7 +415,6 @@ describe("SkinsPage", () => {
     }));
     library();
     await waitFor(() => expect(items()).toHaveLength(2));
-    expect(screen.getByTestId("skin-client-side")).toBeTruthy();
     const [safe, other] = items();
     expect(within(safe).queryByTestId("skin-offline-only")).toBeNull();
     // Another skeleton: it can be turned on (offline), and says so.
@@ -1138,9 +1137,10 @@ describe("SkinsPage", () => {
       stages: [],
     });
     skins.library.mockResolvedValue({ skins: [METAL, ODD, gold, red], folder: "C:/x" });
-    fireEvent.click(screen.getByTestId("skins-link"));
+    fireEvent.click(screen.getByTestId("skins-import"));
+    fireEvent.click(await screen.findByText("Import from URL"));
     fireEvent.change(await screen.findByTestId("skins-link-input"), { target: { value: "https://x.example/a.zip" } });
-    fireEvent.click(screen.getByRole("button", { name: "Install" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
     await waitFor(() => expect(items()).toHaveLength(4));
     expect(screen.getAllByTestId("skin-next-start")).toHaveLength(1);
     // Off again: the game never had it.
@@ -1170,7 +1170,8 @@ describe("SkinsPage", () => {
 
   it("installs a link", async () => {
     render(<SkinsPage />);
-    fireEvent.click(screen.getByTestId("skins-link"));
+    fireEvent.click(screen.getByTestId("skins-import"));
+    fireEvent.click(await screen.findByText("Import from URL"));
     const input = await screen.findByTestId("skins-link-input");
     fireEvent.change(input, {
       target: { value: " https://gamebanana.com/mods/1 " },

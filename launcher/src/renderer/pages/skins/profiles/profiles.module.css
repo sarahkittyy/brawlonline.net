@@ -41,7 +41,7 @@
 
 @container (max-width: 760px) {
   .switcherName {
-    max-width: 90px;
+    max-width: 75px;
   }
 }
 

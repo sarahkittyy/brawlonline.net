@@ -6,6 +6,8 @@ import TextureIcon from "@mui/icons-material/Texture";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import type { ImportedProfile, Profile, ProfilesChanged } from "@profiles/types";
 import type { BrawlBuild, Imported, ImportResult, Library, LibrarySkin, ListingItem, SkinsDisk } from "@skins/types";
 import { skinUsable } from "@skins/types";
@@ -21,13 +23,10 @@ import { isOn, PPLUS, turnOn } from "./builds";
 import type { PlaceSide } from "./costume_picker";
 import { CostumePicker } from "./costume_picker";
 import { Downloaded } from "./downloaded";
-import { HeadIcon } from "./head_icon";
 import { ImportButton } from "./import_button";
 import { InstallList } from "./install_list";
-import { LinkButton } from "./link_button";
 import { ListingDetails } from "./listing_details";
 import { useListingProgressEvents } from "./listing_progress";
-import { ClientSideMark, clientSideText } from "./marks";
 import { ExportDialog } from "./profiles/export_dialog";
 import type { Shared } from "./profiles/import_dialog";
 import { ImportDialog, missingText } from "./profiles/import_dialog";
@@ -435,6 +434,17 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             onImport={() => profileInput.current?.click()}
             onError={failed}
           />
+          <Tooltip title={Messages.export()}>
+            <IconButton
+              size="small"
+              className={styles.exportButton}
+              aria-label={Messages.export()}
+              onClick={() => setExporting(currentProfile(useProfiles.getState().state) ?? null)}
+              data-testid="skins-export"
+            >
+              <FileDownloadOutlinedIcon />
+            </IconButton>
+          </Tooltip>
         </div>
         <div className={styles.tabs} role="tablist">
           {TABS.map(({ id, label, icon }) => (
@@ -455,24 +465,14 @@ export const SkinsPage = ({ launch }: { launch?: React.ReactNode }) => {
             </button>
           ))}
         </div>
-        <span className={styles.headMark}>
-          <ClientSideMark of={from} />
-          <span className={styles.headMarkText}>{clientSideText(from)}</span>
-        </span>
         <span className={styles.spacer} />
         <div className={styles.headButtons}>
-          <div className={styles.headIcons}>
-            <LinkButton
-              onInstall={(url) => window.launcher.skins.importLink(url, buildFor, from).then(broughtIn).catch(failed)}
-            />
-            <ImportButton busy={importing} onFiles={importFiles} onFolder={() => void importFolder().catch(failed)} />
-            <HeadIcon
-              label={Messages.export()}
-              icon={<FileDownloadOutlinedIcon />}
-              onClick={() => setExporting(currentProfile(useProfiles.getState().state) ?? null)}
-              testId="skins-export"
-            />
-          </div>
+          <ImportButton
+            busy={importing}
+            onFiles={importFiles}
+            onFolder={() => void importFolder().catch(failed)}
+            onLink={(url) => window.launcher.skins.importLink(url, buildFor, from).then(broughtIn).catch(failed)}
+          />
           {launch}
         </div>
       </div>

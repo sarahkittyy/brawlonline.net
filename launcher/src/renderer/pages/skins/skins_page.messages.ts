@@ -11,8 +11,7 @@ export const SkinsPageMessages = {
   newest: () => "Newest",
   openInBrowser: () => "Open in your browser",
   nextStart: (name: string) => `${name} is downloaded and plays the next time the game starts.`,
-  // Reused: link (rulesets), offlineOnly (Project Punch).
-  link: () => "Link",
+  // Reused: offlineOnly (Project Punch).
   offlineOnly: () => "Offline play only.",
   // Reused: openFolder (settings), clear (mods), search and all (codes), back (rulesets).
   openFolder: () => "Open folder",
@@ -44,12 +43,12 @@ export const SkinsPageMessages = {
   textures: () => "Textures",
   // New (card 2310).
   music: () => "Music",
-  onlyYouHear: () => "Only you hear it.",
-  // Reused (card 2408): stages (music), and what clientSide was before card 2410.
+  // Reused (card 2408): stages (music).
   stages: () => "Stages",
-  onlyYouSee: () => "Only you see it.",
   // New (card 2352).
   import: () => "Import",
+  // New (board card).
+  importUrl: () => "Import from URL",
   // Reused: export (rulesets).
   export: () => "Export",
   // New (card 2364).

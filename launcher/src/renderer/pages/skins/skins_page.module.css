@@ -39,39 +39,27 @@
   flex: 1;
 }
 
-.headMark {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  white-space: nowrap;
-  color: var(--text-secondary);
-}
-
 .headButtons {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.headIcons {
-  display: flex;
-  gap: 2px;
-}
-
-.headIcon {
+/* (Close to the profile, which is what it exports.) */
+.exportButton {
   width: 34px;
   height: 34px;
+  margin-left: -8px !important;
   border-radius: 8px !important;
   color: var(--text-secondary) !important;
 }
 
-.headIcon:hover {
+.exportButton:hover {
   color: var(--text-primary) !important;
   background: var(--raised) !important;
 }
 
-.headIcon svg {
+.exportButton svg {
   font-size: 21px;
 }
 
@@ -1846,18 +1834,13 @@
 }
 
 /* ---- narrower ---- */
-@container (max-width: 1430px) {
-  .headMarkText {
-    display: none;
-  }
-}
 
 /* The tabs under the title, once, before the row is too full: nothing in the head wraps by itself as it narrows, so the
    buttons stay where they are, with their words. */
 @container (min-width: 650.02px) and (max-width: 1200px) {
   .head {
     display: grid;
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: auto 1fr auto;
   }
 
   .tabs {
@@ -1871,7 +1854,7 @@
   }
 
   .headButtons {
-    grid-column: 4;
+    grid-column: 3;
   }
 }
 
@@ -1920,7 +1903,6 @@
 }
 
 @container (max-width: 680px) {
-  .headMark,
   .tab > svg {
     display: none;
   }
