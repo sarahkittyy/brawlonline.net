@@ -136,18 +136,27 @@
   }
 }
 
-/* The "#" head: a box to type a place in. */
+/* The "#" head: the "#" as the other heads have their words, over the places' last digit, with a short line under it.
+   Clicked, the line grows to the left into room for a place. */
 .placeBox {
   box-sizing: border-box;
-  width: 58px;
-  margin: -4px 0 -4px -10px;
-  padding: 3px 5px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  width: 20px;
+  margin: 0 0 0 19px;
+  height: 20px;
+  padding: 0 5px;
+  border: 0;
+  border-bottom: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
+  border-radius: 0;
   font: inherit;
+  line-height: 18px;
   text-align: right;
   color: inherit;
   background-color: transparent;
+  cursor: pointer;
+  transition:
+    width 0.15s ease,
+    margin-left 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .placeBox::placeholder {
@@ -156,16 +165,15 @@
 }
 
 .placeBox:hover {
-  background-color: var(--raised-hover);
+  border-bottom-color: currentcolor;
 }
 
 .placeBox:focus {
+  width: 54px;
+  margin-left: -15px;
   outline: none;
-  border-color: var(--accent-primary);
-}
-
-.meRow {
-  background-color: color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  border-bottom-color: var(--accent-primary);
+  cursor: text;
 }
 
 /* In the list it is sticky: under the column heads when the list is below it, at the foot when it is above; a line
@@ -294,12 +302,16 @@
     text-align: center;
   }
 
-  .placeBox {
-    width: 100%;
+  .placeBox,
+  .placeBox:focus {
     margin-left: 0;
-    padding-inline: 1px;
-    font-size: 12px;
+    padding-inline: 0;
     text-align: center;
+  }
+
+  .placeBox:focus {
+    width: 100%;
+    font-size: 12px;
   }
 
   .position {
