@@ -3,7 +3,7 @@
 use crate::card::{self, Kind, Make};
 use futures::future::BoxFuture;
 use ppo_core::Scope;
-use ppo_dolphin_install::fetch::{AbortController, Fetch, NodeFetch, Request, WithLocalFiles};
+use ppo_dolphin_install::fetch::{AbortController, NodeFetch, WithLocalFiles};
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
 use ppo_skins::card_list::PlayerFiles;
 use serde::Deserialize;
@@ -13,8 +13,7 @@ use std::sync::{Arc, Mutex};
 
 const LOG: Scope = Scope::new("wii-card");
 
-/// `{}` → `{ version: string | null, code: string | null }`: Brawl Online's release for the Wii (null: none yet, or no
-/// answer), and the account a card would be signed in as.
+/// `{}` → `{ code: string | null }`: the account a card would be signed in as.
 pub const WII_CARD_ABOUT: &str = "wiiCard_about";
 /// `{ folder }` → `{ format: string | null }`: how the card picked is formatted, when a Wii can't read that.
 pub const WII_CARD_FORMAT: &str = "wiiCard_format";
@@ -59,13 +58,6 @@ struct FormatPayload {
     folder: PathBuf,
 }
 
-async fn wii_version(website: &str) -> Option<String> {
-    let url = format!("{}/updates/launcher/latest-wii.yml", website.trim_end_matches('/'));
-    let answer = NodeFetch.fetch(Request { url: &url, headers: &[], signal: None }).await.ok().filter(|r| r.ok())?;
-    let text = answer.text().await.ok()?;
-    text.lines().find_map(|l| l.strip_prefix("version: ")).map(|v| v.trim().to_owned())
-}
-
 pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
     let deps = Arc::new(deps);
     let making: Arc<Mutex<Option<AbortController>>> = Arc::default();
@@ -74,9 +66,8 @@ pub fn setup(registry: &mut Registry, events: Events, deps: WiiCardSetup) {
     registry.handle(WII_CARD_ABOUT, move |_: Empty| {
         let d = d.clone();
         async move {
-            let (version, user) = futures::join!(wii_version(&d.website), (d.user)());
-            let code = user.and_then(|u| u.get("connectCode")?.as_str().map(str::to_owned));
-            Ok(json!({ "version": version, "code": code }))
+            let code = (d.user)().await.and_then(|u| u.get("connectCode")?.as_str().map(str::to_owned));
+            Ok(json!({ "code": code }))
         }
     });
 

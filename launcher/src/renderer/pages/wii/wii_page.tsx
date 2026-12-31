@@ -20,7 +20,7 @@ import { SdCard } from "./sd_card";
 import { useCustomization } from "./use_customization";
 import { WiiPageMessages as Messages } from "./wii_page.messages";
 import styles from "./wii_page.module.css";
-import { cancelCard, choose, makeCard, makeCardIn, refreshAbout, useWii } from "./wii_store";
+import { cancelCard, choose, makeCard, makeCardIn, refreshCode, useWii } from "./wii_store";
 
 type RowProps = { label: string; note: ReactNode; on: boolean; disabled: boolean; onChange: (on: boolean) => void };
 
@@ -75,36 +75,34 @@ const Customization = () => {
  * Project+'s own, with the player's skins, stages and music or without.
  */
 export const WiiPage = () => {
-  const { about, online, lessLag, custom, progress, made, error, wrongFormat } = useWii();
+  const { code, online, lessLag, custom, progress, made, error, wrongFormat } = useWii();
   const uid = useAccount((store) => store.user?.uid);
   const playCode = useAccount((store) => store.userData?.playKey?.connectCode);
   const logIn = useLoginModal((store) => store.openModal);
   const making = progress !== null;
-  const available = !about || about.version !== null;
-  const withOnline = online && available;
 
   // (Again after a login: the card is signed in as that account.)
-  useEffect(() => void refreshAbout(), [uid, playCode]);
+  useEffect(() => void refreshCode(), [uid, playCode]);
 
-  const onlineNote = !available
-    ? Messages.comingSoon()
-    : !withOnline
-    ? Messages.offlineOnly()
-    : [Messages.onlinePlay(), uid && about?.code].filter(Boolean).join(" · ");
+  const onlineNote = online ? [Messages.onlinePlay(), uid && code].filter(Boolean).join(" · ") : Messages.offlineOnly();
   return (
     <div className={styles.page} data-testid="wii-page">
       <h1 className={styles.title}>{Messages.wii()}</h1>
+      <div className={styles.intro}>
+        <p>{Messages.intro()}</p>
+        <p>{Messages.introMore()}</p>
+      </div>
       <div className={styles.panel}>
         <SdCard />
         <div className={styles.choices}>
           <Row
             label={Messages.brawlOnline()}
             note={onlineNote}
-            on={withOnline}
-            disabled={making || !available}
+            on={online}
+            disabled={making}
             onChange={(on) => choose({ online: on })}
           />
-          {about?.version && withOnline && !uid && (
+          {online && !uid && (
             <div className={styles.row}>
               <span className={styles.name}>{Messages.yourAccount()}</span>
               <Button size="small" variant="outlined" disabled={making} onClick={logIn}>
@@ -138,8 +136,8 @@ export const WiiPage = () => {
             ) : (
               <Button
                 variant="contained"
+                size="large"
                 startIcon={<SdCardOutlinedIcon />}
-                disabled={!about}
                 onClick={() => void makeCard()}
                 data-testid="wii-make"
               >
@@ -183,7 +181,6 @@ export const WiiPage = () => {
           <div className={styles.folder}>{made.folder}</div>
         </Alert>
       )}
-      <p className={styles.credit}>{Messages.credit()}</p>
     </div>
   );
 };

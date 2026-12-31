@@ -2,18 +2,18 @@ export const WiiPageMessages = {
   // Sarah's words (board card 2616).
   wii: () => "Wii",
   customization: () => "Include customization",
+  intro: () => "Play Brawl Online right on your real Wii!",
+  introMore: () => "1-2 frames less input lag than vanilla P+, and you can include any skins from the launcher.",
   // From brawlonline.net/wii.
   brawlOnline: () => "Brawl Online",
   onlinePlay: () => "Online play",
   offlineOnly: () => "Offline only",
   lessLag: () => "Less input lag",
-  faster: () => "1-2f faster, on SD only",
+  faster: () => "1-2f less lag",
   ownLag: () => "Project+'s own input lag",
   yourAccount: () => "Your account",
-  credit: () => "Wii port by Hero88go and Seimy",
   openInChannel: (app: string) => `Open ${app} in the Homebrew Channel.`,
-  // Reused: comingSoon (the old dialog), logIn (header), cancel and openFolder (skins), the tabs' names (skins).
-  comingSoon: () => "Coming soon",
+  // Reused: logIn (header), cancel and openFolder (skins), the tabs' names (skins).
   logIn: () => "Log in",
   cancel: () => "Cancel",
   openFolder: () => "Open folder",

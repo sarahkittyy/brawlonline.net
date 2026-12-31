@@ -1,7 +1,5 @@
-/** What a card for a real Wii can have (docs/wii.md). */
+/** What a card for a real Wii would have (docs/wii.md). */
 export type WiiCardAbout = {
-  /** Brawl Online's release for the Wii; null: none yet, or no answer. */
-  version: string | null;
   /** The connect code a card with Brawl Online is signed in as. */
   code: string | null;
 };

@@ -31,7 +31,7 @@ const show = () =>
 const makeButton = () => screen.getByRole("button", { name: "Make SD card" });
 const open = async () => {
   show();
-  await waitFor(() => expect(makeButton()).toHaveProperty("disabled", false));
+  await waitFor(() => expect(useWii.getState().code).toBe("WEND#1"));
   return ["Brawl Online", "Less input lag", "Include customization"].map(
     (name) => screen.getByLabelText(name) as HTMLInputElement,
   );
@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useWii.setState(fresh, true);
   useAccount.getState().setUser({ uid: "u1", displayName: "Wend" } as any);
-  about.mockResolvedValue({ version: "0.2.80", code: "WEND#1" });
+  about.mockResolvedValue({ code: "WEND#1" });
   make.mockResolvedValue({ folder: "F:/", skins: 2, leftOut: [], signedIn: true });
   format.mockResolvedValue(null);
   showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["F:/"] });
@@ -99,14 +99,16 @@ describe("the Wii page", () => {
     expect(make).not.toHaveBeenCalled();
   });
 
-  it("has no Brawl Online before its first release", async () => {
-    about.mockResolvedValue({ version: null, code: null });
-    const [online] = await open();
-    expect([online.checked, online.disabled]).toEqual([false, true]);
-    screen.getByText("Coming soon");
+  it("has Brawl Online on it also when nothing is known about the account", async () => {
+    about.mockRejectedValue(new Error("no answer"));
+    show();
+    const online = screen.getByLabelText("Brawl Online") as HTMLInputElement;
+    await act(async () => undefined);
+    expect([online.checked, online.disabled]).toEqual([true, false]);
+    screen.getByText("Online play");
     fireEvent.click(makeButton());
     await waitFor(() =>
-      expect(make).toHaveBeenCalledWith({ online: false, lessLag: true, custom: true, folder: "F:/" }),
+      expect(make).toHaveBeenCalledWith({ online: true, lessLag: true, custom: true, folder: "F:/" }),
     );
   });
 
@@ -114,7 +116,7 @@ describe("the Wii page", () => {
     await open();
     screen.getByText("Online play · WEND#1");
     expect(screen.queryByText("Your account")).toBeNull();
-    about.mockResolvedValue({ version: "0.2.80", code: null });
+    about.mockResolvedValue({ code: null });
     act(() => useAccount.getState().setUser(undefined));
     await screen.findByText("Your account");
     fireEvent.click(screen.getByRole("button", { name: "Log in" }));

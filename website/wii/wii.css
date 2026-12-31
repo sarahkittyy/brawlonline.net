@@ -23,6 +23,26 @@
   padding: 32px 16px;
 }
 
+.intro {
+  max-width: 900px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.intro p {
+  margin: 0;
+  font-size: clamp(15px, 1.4vw, 18px);
+  line-height: 1.5;
+  color: rgba(241, 241, 244, 0.72);
+}
+
+.intro p:first-child {
+  margin-bottom: 4px;
+  font-size: clamp(19px, 2vw, 26px);
+  font-weight: 700;
+  color: var(--fg);
+}
+
 /* What only one position of a switch shows. */
 .picker:has(#online:checked) .if-offline,
 .picker:has(#online:not(:checked)) .if-online,

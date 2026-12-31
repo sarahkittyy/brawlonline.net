@@ -1,4 +1,4 @@
-import type { WiiCardAbout, WiiCardMade } from "@wii_card/types";
+import type { WiiCardMade } from "@wii_card/types";
 import { create } from "zustand";
 
 import { errorText } from "../skins/refusal";
@@ -6,8 +6,8 @@ import { errorText } from "../skins/refusal";
 type Choice = { online: boolean; lessLag: boolean; custom: boolean };
 
 type State = Choice & {
-  /** null: not asked yet. */
-  about: WiiCardAbout | null;
+  /** The connect code a card with Brawl Online is signed in as. */
+  code: string | null;
   /** 0 to 1 while a card is being made. */
   progress: number | null;
   /** The last card, until something is switched. `online`: it has Brawl Online. */
@@ -22,7 +22,7 @@ export const useWii = create<State>(() => ({
   online: true,
   lessLag: true,
   custom: true,
-  about: null,
+  code: null,
   progress: null,
   made: null,
   error: null,
@@ -33,9 +33,9 @@ const set = useWii.setState;
 
 export const choose = (choice: Partial<Choice>) => set({ ...choice, made: null, error: null, wrongFormat: null });
 
-export const refreshAbout = async () => {
-  const about = await window.launcher.wiiCard.about().catch(() => ({ version: null, code: null }));
-  set({ about });
+export const refreshCode = async () => {
+  const { code } = await window.launcher.wiiCard.about().catch(() => ({ code: null }));
+  set({ code });
 };
 
 let cancelled = false;
@@ -57,11 +57,10 @@ export const makeCard = async () => {
 
 /** Makes the card in `folder`, whatever its format. */
 export const makeCardIn = async (folder: string) => {
-  const { online: wanted, lessLag, custom, about, progress } = useWii.getState();
+  const { online, lessLag, custom, progress } = useWii.getState();
   if (progress !== null) {
     return;
   }
-  const online = wanted && Boolean(about?.version);
   cancelled = false;
   set({ progress: 0, made: null, error: null, wrongFormat: null });
   const stop = window.launcher.wiiCard.onProgress((now) => set({ progress: now }));

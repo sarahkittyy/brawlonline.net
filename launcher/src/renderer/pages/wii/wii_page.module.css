@@ -10,19 +10,41 @@
 }
 
 .title {
-  margin: 0 0 14px;
+  margin: 0 0 8px;
   font-size: 28px;
+}
+
+.intro {
+  max-width: 1160px;
+  margin-bottom: 20px;
+}
+
+.intro p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.intro p:first-child {
+  font-size: 19px;
+  color: var(--text-primary);
 }
 
 .panel {
   display: flex;
   align-items: center;
-  gap: 44px;
-  max-width: 760px;
-  padding: 28px 32px 28px 40px;
+  gap: clamp(36px, 6cqi, 72px);
+  max-width: 1160px;
+  padding: clamp(28px, 4cqi, 48px) clamp(32px, 5cqi, 60px);
   box-sizing: border-box;
   border-radius: 10px;
   background-color: var(--raised);
+}
+
+/* The SD card, its size in em. */
+.panel > :first-child {
+  font-size: clamp(9px, 1.4cqi, 15px);
 }
 
 .choices {
@@ -35,7 +57,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 64px;
+  min-height: 82px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -47,7 +69,7 @@
 }
 
 .name {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 label.name {
@@ -55,9 +77,9 @@ label.name {
 }
 
 .note {
-  min-height: 20px;
-  font-size: 13px;
-  line-height: 20px;
+  min-height: 22px;
+  font-size: 15px;
+  line-height: 22px;
   color: var(--text-secondary);
 }
 
@@ -84,7 +106,7 @@ label.name {
 }
 
 .counts svg {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 /* As tall with the button as with the progress, so nothing moves when a card is started. */
@@ -92,8 +114,8 @@ label.name {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  margin-top: 22px;
+  min-height: 52px;
+  margin-top: 26px;
 }
 
 .progress {
@@ -108,7 +130,7 @@ label.name {
 }
 
 .result {
-  max-width: 760px;
+  max-width: 1160px;
   margin-top: 14px;
   box-sizing: border-box;
 }
@@ -121,13 +143,6 @@ label.name {
   font-size: 13px;
   overflow-wrap: anywhere;
   opacity: 0.7;
-}
-
-.credit {
-  max-width: 760px;
-  margin: 14px 0 0;
-  font-size: 12px;
-  color: var(--text-dim);
 }
 
 @container (max-width: 620px) {

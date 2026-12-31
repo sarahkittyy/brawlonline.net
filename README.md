@@ -73,4 +73,6 @@ Also built on:
 - [Project+](https://projectplusgame.com) by the Project+ Development Team
 - [vBrawl](https://github.com/djpvstv/vBrawl) by djpvstv
 
+[Hero88go](https://github.com/Hero88go) and [Seimy](https://github.com/seiiimy/brawl-online-wii) for the base Wii port.
+
 The licenses and what came from where are in [NOTICE](NOTICE) and the NOTICE files it lists.

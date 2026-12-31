@@ -30,6 +30,10 @@
   line-height: 1.7;
 }
 
+.last {
+  margin-top: 14px;
+}
+
 .link {
   color: inherit;
   text-decoration: underline;

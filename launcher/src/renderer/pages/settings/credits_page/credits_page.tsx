@@ -4,7 +4,7 @@ import { ExternalLink as A } from "@/components/external_link";
 
 import { SettingSearchItem } from "../settings_kit";
 import type { Credit } from "./credits";
-import { BRAWLBACK_CONTRIBUTORS, BRAWLBACK_URL, BUILT_ON, THANKS } from "./credits";
+import { BRAWLBACK_CONTRIBUTORS, BRAWLBACK_URL, BUILT_ON, THANKS, WII_PORT } from "./credits";
 import { CreditsPageMessages as Messages } from "./credits_page.messages";
 import styles from "./credits_page.module.css";
 
@@ -42,6 +42,17 @@ export const CreditsPage = React.memo(() => {
       <CreditList credits={THANKS} />
       <h3 className={styles.subheading}>{Messages.alsoBuiltOn()}</h3>
       <CreditList credits={BUILT_ON} />
+      <div className={styles.last}>
+        {WII_PORT.map((c, i) => (
+          <React.Fragment key={c.name}>
+            {i > 0 && ` ${Messages.and()} `}
+            <A className={styles.link} href={c.url}>
+              {c.name}
+            </A>
+          </React.Fragment>
+        ))}{" "}
+        {Messages.wiiPort()}
+      </div>
     </SettingSearchItem>
   );
 });

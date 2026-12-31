@@ -27,6 +27,11 @@
     <a href="/"><span class="plate name">Brawl Online</span> <span class="plate what">for Wii</span></a>
   </h1>
 
+  <div class="intro">
+    <p>Play Brawl Online right on your real Wii!</p>
+    <p>1-2 frames less input lag than vanilla P+, and you can include any skins from the launcher.</p>
+  </div>
+
   <!-- One card for a Wii, with two switches: Brawl Online on it or not, less input lag or not. Which of the four it is
        picks the parts marked .if-* (wii.css, by :has(), so the switches work without the script too). -->
   <section class="card picker">
@@ -56,7 +61,7 @@
         <label class="switch">
           <span class="text">
             <span class="on-card">Less input lag</span>
-            <span class="note if-less">1-2f faster, on SD only</span>
+            <span class="note if-less">1-2f less lag</span>
             <span class="note if-stock">Project+'s own input lag</span>
           </span>
           <input type="checkbox" role="switch" id="less" autocomplete="off" checked>
@@ -106,7 +111,6 @@
     </ol>
   </section>
 
-  <p class="note credit">Wii port by Hero88go and Seimy</p>
 </main>
 
 <!-- /login/'s form, without leaving the page. -->
