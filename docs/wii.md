@@ -560,7 +560,8 @@ A crash doesn't end a bench build: it is kept with its callers, `match` prints i
 crash inside the memory manager needs the game started again. `tools/wii/bench_try.py` runs a small C function on the
 console from a script, to time something without a new build.
 
-Built without the two, both files are the same bytes as before the bench existed.
+Built without the two, both files are the same bytes as before the bench existed. `release.py` takes both out of the
+environment it builds in, and refuses to sign or publish an app or a plugin made for the bench.
 
 ## What is not ours
 

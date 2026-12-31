@@ -8,6 +8,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release as R  # noqa: E402
 
+check_game, check_app = R.check_game, R.check_app
+
 
 @pytest.fixture(autouse=True)
 def key(tmp_path, monkeypatch):
@@ -18,6 +20,7 @@ def key(tmp_path, monkeypatch):
     monkeypatch.setenv("WII_SIGNING_KEY_FILE", str(pem))
     monkeypatch.setattr(R, "public_key", lambda: der[-65:])
     monkeypatch.setattr(R, "check_game", lambda data: None)
+    monkeypatch.setattr(R, "check_app", lambda data: None)
 
 
 def app(text="app"):
@@ -67,3 +70,22 @@ def test_a_changed_or_foreign_package_is_refused(tmp_path):
     (tmp_path / "a/wii-game-2.bwg").write_bytes(package)
     with pytest.raises(SystemExit):
         R.release("0.2.81", str(tmp_path / "a"), tmp_path / "b", app(), game())
+
+
+def test_nothing_of_the_test_bench_gets_into_a_release(tmp_path, monkeypatch):
+    for name in "BENCH", "WII_BENCH", "WII_BENCH_MM", "WII_BENCH_SITE", "WII_LOCAL":
+        monkeypatch.setenv(name, "1")
+    env = R.player_env(WII_PLAYER="1")
+    assert env["WII_PLAYER"] == "1" and "PATH" in {k.upper() for k in env}
+    assert not [k for k in env if "BENCH" in k or k == "WII_LOCAL"]
+    players = b"brawlonline.net /updates/launcher/latest-wii.yml"
+    check_app(players)
+    plugin = bytes.fromhex("00005051") + b"plugins/bo-player.bin mm.brawlonline.net"
+    check_game(plugin)
+    monkeypatch.setattr(R, "check_app", check_app)
+    for bench in (players + b" /bench/%s", players + b" Brawl Online Wii bench"):
+        with pytest.raises(SystemExit):
+            R.release("0.2.80", str(tmp_path / "none"), tmp_path / "a", lambda n: bench.ljust(300, b"."), game())
+    with pytest.raises(SystemExit):
+        check_game(plugin.replace(b"mm.brawlonline.net", b"192.168.0.2"))
+    assert not (tmp_path / "a").exists()

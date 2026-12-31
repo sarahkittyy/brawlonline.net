@@ -153,9 +153,14 @@ def fetch(source: str, name: str) -> bytes | None:
 
 
 # ---- the builds
+def player_env(**more: str) -> dict[str, str]:
+    """The environment of a player's build: nothing that makes one for a test server or the test bench, whose PC may
+    control the console (tools/wii/bench.py), even when it is set where this runs."""
+    return {k: v for k, v in os.environ.items() if k not in ("WII_LOCAL", "BENCH") and not k.startswith("WII_BENCH")} | more
+
+
 def build_game(version: str) -> bytes:
-    env = {**os.environ, "WII_NATIVE": "1", "WII_PLAYER": "1", "WII_STAGING": "0", "WII_VERSION": version}
-    env.pop("WII_LOCAL", None)
+    env = player_env(WII_NATIVE="1", WII_PLAYER="1", WII_STAGING="0", WII_VERSION=version)
     code = ROOT / "game-code"
     for module in code.glob("PPOnline*/"):
         shutil.rmtree(module / "build", ignore_errors=True)      # the desktop plugin's objects have other flags
@@ -164,7 +169,7 @@ def build_game(version: str) -> bytes:
 
 
 def build_app(number: int, bearssl: str, work: Path) -> bytes:
-    env = {**os.environ, "APP": str(number), "BEARSSL": bearssl}
+    env = player_env(APP=str(number), BEARSSL=bearssl)
     command = ["bash", str(ROOT / "wii/app/build.sh"), str(work)]
     if image := os.environ.get("WII_APP_IMAGE"):
         user = ["--user", f"{os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
@@ -175,9 +180,19 @@ def build_app(number: int, bearssl: str, work: Path) -> bytes:
     return (work / "boot.dol").read_bytes()
 
 
+# In every build for the test bench and in no other: the app's reports to it, and the name in its certificate (bench.py).
+BENCH = (b"/bench/", b"Brawl Online Wii bench")
+
+
 def check_game(data: bytes) -> None:
+    # A bench build has the PC's address in place of mm's name (mmlink.cpp).
     if data[:4] != bytes.fromhex("00005051") or b"plugins/bo-player.bin" not in data or b"mm.brawlonline.net" not in data or b"127.0.0.1" in data:
         raise SystemExit("PPOnline.rel is not a player's build for the Wii")
+
+
+def check_app(data: bytes) -> None:
+    if b"brawlonline.net" not in data or any(mark in data for mark in BENCH):
+        raise SystemExit("boot.dol is not a player's build for the Wii")
 
 
 # ---- the card
@@ -261,6 +276,7 @@ def release(version: str, source: str, out: Path, app_of, game_of) -> Feed | Non
     else:
         new.app = old.app + 1
         data = app_of(new.app)
+        check_app(data)
         packages[APP] = sign(APP, new.app, data)
         print(f"app: changed, now {new.app} ({len(data)} bytes)")
     if text and (new.app, new.game) == (old.app, old.game):
@@ -277,8 +293,9 @@ def release(version: str, source: str, out: Path, app_of, game_of) -> Feed | Non
 
 def check(out: Path) -> None:
     feed = Feed.parse((out / "latest-wii.yml").read_text())
-    for product, number in ((APP, feed.app), (GAME, feed.game)):
+    for product, number, players in ((APP, feed.app, check_app), (GAME, feed.game, check_game)):
         data = verify((out / NAMES[product].format(number)).read_bytes(), product, number)
+        players(data)
         print(f"{NAMES[product].format(number)}: {len(data)} bytes, {hashlib.sha256(data).hexdigest()}")
     print(feed.text(), end="")
 
