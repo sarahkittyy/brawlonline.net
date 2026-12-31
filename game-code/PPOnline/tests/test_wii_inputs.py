@@ -163,6 +163,7 @@ int main() {
         int writes=0;
         bool bindPort(unsigned) {return false;}
         void closePort() {}
+        unsigned clock() {return 0;}
         int read(wii::Endpoint&,unsigned char*,unsigned) {return 0;}
         int write(wii::Endpoint,const unsigned char* d,unsigned n) {
             if(++writes==5) assert(n==74 && !memcmp(d,wire,74));

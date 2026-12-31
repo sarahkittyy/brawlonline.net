@@ -19,7 +19,7 @@ struct Net { unsigned me;
         for(Fly& f:fly) if(!f.used) { f.used=true; f.at=now_+rtt_/2+(jitter_?rnd(jitter_):0); f.to=to; f.from=me; f.size=n; for(unsigned i=0;i<n;++i) f.b[i]=b[i]; return int(n); } ++overflow; return int(n); }
     int read(Endpoint& e,unsigned char* b,unsigned cap) { Fly* o=nullptr; for(Fly& f:fly) if(f.used && f.to==me && int(now_-f.at)>=0 && (!o || int(f.at-o->at)<0)) o=&f;
         if(!o) return 0; o->used=false; e={100+o->from,(unsigned short)(5000+o->from)}; for(unsigned i=0;i<o->size && i<cap;++i) b[i]=o->b[i]; return int(o->size); }
-    bool bindPort(unsigned short) { return true; } void closePort() {} };
+    bool bindPort(unsigned short) { return true; } void closePort() {} unsigned clock() { return now_*60750u; } };
 // ---- one console
 enum End : int { Going=0,Played,QuitOut,DesyncOut,LostIt,Killed,NoStart };
 struct Console { bool finished; unsigned counts[3]; unsigned char gone[4],quitLeft,desynced,quitPorts,quitStays; unsigned state; int set; unsigned char out; unsigned alive; End end; unsigned games,frames,trace[4][900],pads[4][900],waited; int goneAt[4]; bool ok; const char* why; };

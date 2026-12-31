@@ -72,6 +72,7 @@ struct IosUdp {
         for(int i=0;i<got;++i) ((unsigned char*)bytes)[i]=payload[i];
         return got;
     }
+    unsigned clock() const { return ticks(); }
     void closePort() {
         if(fd>=0) { arg[0]=fd; IOS_Ioctl(device,Close,arg,4,nullptr,0); fd=-1; }
         if(device>=0) { IOS_Close(device); device=-1; }
@@ -196,6 +197,7 @@ static Transport* startWorker(Endpoint server, unsigned short port) {
     session.dropped = session.sendErrors = session.stop = 0;
     session.earlyReady=session.hintReady=0;
     session.otherCount=session.bundles=session.cut=0;
+    session.held=false;
     for(auto& p : session.tx.data) p.source={0,0};
     session.port = port;
 #ifdef WII_LOCAL

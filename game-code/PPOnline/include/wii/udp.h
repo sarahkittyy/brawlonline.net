@@ -122,7 +122,60 @@ struct Transport {
         if(n>1) out.size=size;
         return n;
     }
+    // The round trip picks both players' input delay. The game's thread can stand still for half a second while it loads a
+    // match: pings that waited for it made 70 ms look like 150. So the worker answers the other side's by itself, and
+    // times ours: 'P', 4 bytes of the game's, then the clock as it goes out, which comes back as it went.
+    // The game gets the pong with its round trip in milliseconds behind it (`Timed` bytes), those 4 bytes 0 again.
+    enum { Ping = 9, Timed = 13, TicksPerMs = 60750 };
+    static unsigned get4(const unsigned char* p) { return p[0]|unsigned(p[1])<<8|unsigned(p[2])<<16|unsigned(p[3])<<24; }
+    static void put4(unsigned char* p,unsigned v) { for(unsigned i=0;i<4;++i,v>>=8) p[i]=(unsigned char)v; }
+    // A pong as the game gets it: how long it took, or `waited`, the game's own count, when no worker timed it.
+    static bool pong(const Packet& p) { return p.bytes[0]=='Q' && (p.size==Ping || p.size==Timed); }
+    static unsigned took(const Packet& p,unsigned waited) { return p.size==Timed ? get4(p.bytes+Ping) : waited; }
+    // Whether the game gets `p`, just read. A ping it doesn't.
+    template<class Backend> bool timed(Backend& io,Packet& p) {
+        if(p.size==Ping && p.bytes[0]=='P') {
+            p.bytes[0]='Q';
+            if(io.write(p.source,p.bytes,Ping)!=Ping) ++sendErrors;
+            return false;
+        }
+        if(p.bytes[0]=='Q') {
+            if(p.size!=Ping) return false;
+            put4(p.bytes+Ping,(io.clock()-get4(p.bytes+5))/TicksPerMs);
+            put4(p.bytes+5,0);
+            p.size=Timed;
+        }
+        return true;
+    }
+    // One packet from the line. Whether there was one, and room to go on.
+    // The game may take none for a while. Reading goes on then, for the pings among them: what the other side says again
+    // and again by itself goes (its state: pieces, or some 400 bytes whole), anything else (inputs, that it leaves) waits
+    // in `spare`, and the line with it.
+    static bool repeated(const Packet& p) { return p.bytes[0]=='F' || p.bytes[0]=='Q' || (p.bytes[0]=='C' && p.size>=320); }
+    template<class Backend> bool take(Backend& io,bool playing) {
+        Packet* in=rx.reserve();
+        if(held) {
+            if(!in) return false;
+            in->source=spare.source; in->size=spare.size;
+            for(unsigned i=0;i<spare.size;++i) in->bytes[i]=spare.bytes[i];
+            held=false;
+            rx.publish();
+            return true;
+        }
+        if(!in && !playing) return false;
+        Packet& to=in?*in:spare;
+        const int n=io.read(to.source,to.bytes,MaxUdp+1);
+        if(!n) return false;
+        if(n<0 || n>MaxUdp || !(playing ? knows(to.source) : server.same(to.source))) { ++dropped; return n>0; }
+        to.size=unsigned(n);
+        if(playing && !timed(io,to)) return true;
+        if(in) rx.publish();
+        else if(repeated(to)) ++dropped;
+        else held=true;
+        return true;
+    }
     template<class Backend> void put(Backend& io,Packet* out,Endpoint remote,bool playing) {
+        if(playing && out->size==Ping && out->bytes[0]=='P') put4(out->bytes+5,io.clock());
         const unsigned slots = playing ? merge(*out) : 1;
         const int n = io.write(playing && out->source.port ? out->source : remote, out->bytes, out->size);
         if (n < 0 || (unsigned)n != out->size) ++sendErrors;
@@ -146,7 +199,7 @@ struct Transport {
         cut=0;
         rx.pop();
     }
-    // Network worker only. Backend provides bindPort, write, read and closePort.
+    // Network worker only. Backend provides bindPort, write, read, closePort and clock (the time base).
     template<class Backend> bool step(Backend& io) {
         if (__atomic_load_n(&stop, __ATOMIC_ACQUIRE)) {
             set(Closing);
@@ -174,13 +227,8 @@ struct Transport {
             if(io.write(remote,hintBytes,sizeof(hintBytes))!=74) ++sendErrors;
             __atomic_store_n(&hintReady,0u,__ATOMIC_RELEASE);
         }
-        Packet* in = rx.reserve();
-        if (!in || p == Switching) return true;
-        int n = io.read(in->source, in->bytes, MaxUdp + 1);
-        if (n > 0 && n <= MaxUdp && (p == Playing ? knows(in->source) : remote.same(in->source))) {
-            in->size = (unsigned)n;
-            rx.publish();
-        } else if (n != 0) ++dropped;
+        if (p == Switching) return true;
+        take(io, p == Playing);
         // One opponent already sends and gets more than three packets a frame, three of them nine: as long as there is
         // something, up to three more of each. One of each a pass was too few on a console, where every call to IOS takes
         // its time: packets queued up, the inputs came later and later, and both games waited for each other.
@@ -193,14 +241,10 @@ struct Transport {
             put(io, out, peer, true);
             any = true;
         }
-        if (Packet* in = rx.reserve()) {
-            const int n = io.read(in->source, in->bytes, MaxUdp + 1);
-            if (n > 0 && n <= MaxUdp && knows(in->source)) { in->size = (unsigned)n; rx.publish(); }
-            else if (n != 0) ++dropped;
-            any = any || n > 0;
-        }
-        return any;
+        return take(io, true) || any;
     }
+    Packet spare;                // the worker's: read with no room for it in rx
+    bool held;                   // it is one the game must get
 };
 // Start only after Brawl networking is available. Join outside the frame loop.
 Transport* startUdp(Endpoint server, unsigned short localPort);

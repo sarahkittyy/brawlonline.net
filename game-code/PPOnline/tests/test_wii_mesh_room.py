@@ -20,11 +20,18 @@ static void fakeStart(StartData& s,unsigned seed) {
     for(unsigned l=0;l<71;++l) { for(unsigned k=0;k<(l%9==0?12u:1u);++k) { s.names[at++]=14; for(unsigned i=0;i<14;++i) s.names[at++]=char('a'+(l+k+i)%26); ++s.count; } s.names[at++]=char(255); }
     s.used=at; s.flags=15;
 }
+// The network worker's part of the pings (udp.h, timed), and a console whose game's thread stands still now and then, as while it loads.
+static unsigned rtt_,loss_,stall_; EXPORT void stalls(unsigned ms) { stall_=ms; }
+static void fling(unsigned p,unsigned to,const Packet& q,unsigned now) { if(rnd(100)>=loss_) for(Fly& f:fly) if(!f.used) { f.used=true; f.at=now+rtt_/2+rnd(rtt_/5+1); f.to=to; f.p=q; f.p.source={100+p,(unsigned short)(5000+p)}; break; } }
+struct Worker { unsigned p,now; unsigned clock() { return now*60750u; }
+    int write(Endpoint e,const unsigned char* b,unsigned n) { Packet q; q.size=n; for(unsigned i=0;i<n;++i) q.bytes[i]=b[i]; fling(p,e.ip-100,q,now); return int(n); } };
 static void sendAll(unsigned p,unsigned now,unsigned rtt,unsigned loss) {
+    rtt_=rtt; loss_=loss;
     while(Packet* q=t[p].tx.front()) {
+        if(q->size==9 && q->bytes[0]=='P') Transport::put4(q->bytes+5,now*60750u);
         const unsigned to=q->source.ip-100;
         if(to>3) { why="sent nowhere"; info=-1; }
-        else if(rnd(100)>=loss) for(Fly& f:fly) if(!f.used) { f.used=true; f.at=now+rtt/2+rnd(rtt/5+1); f.to=to; f.p=*q; f.p.source={100+p,(unsigned short)(5000+p)}; break; }
+        else fling(p,to,*q,now);
         q->source={0,0}; t[p].tx.pop();
     }
 }
@@ -45,6 +52,7 @@ EXPORT int session(unsigned seed,unsigned ports,unsigned host,unsigned games,int
         for(unsigned p=0;p<4;++p) {
             if(!(ports>>p&1) || off[p]) continue;
             turn=int(p); MeshRoom& m=r[p];
+            if(stall_ && !m.status.atS && (now+p*300)%1000<stall_) { all=false; continue; }
             if(int(p)==leaver && game[p]==leaveGame && (leaveWhen==0?m.allSeen() && now%97==0:leaveWhen==1?m.configured:leaveWhen==2?m.status.atS:leaveWhen==4?m.status.atS && [&]{ for(unsigned q=0;q<4;++q) if(q!=p && (ports>>q&1) && r[q].status.atS && !r[q].started) return true; return false; }():next[p]>=70)) {
                 while(t[p].tx.front()) t[p].tx.pop();
                 if(rnd(3)) m.leave();                                  // else only silence tells the others
@@ -96,10 +104,12 @@ EXPORT int session(unsigned seed,unsigned ports,unsigned host,unsigned games,int
             }
             sendAll(p,now,rtt,loss); if(info==-1) return -7;
         }
-        for(Fly& f:fly) if(f.used && int(now-f.at)>=0) { f.used=false; if(!off[f.to]) if(Packet* q=t[f.to].rx.reserve()) { *q=f.p; t[f.to].rx.publish(); } }
+        for(Fly& f:fly) if(f.used && int(now-f.at)>=0) { f.used=false; Worker io={f.to,now}; if(!off[f.to] && t[f.to].timed(io,f.p)) if(Packet* q=t[f.to].rx.reserve()) { *q=f.p; t[f.to].rx.publish(); } }
         if(all) break;
     }
     int first=-1; info=int(ms);
+    // What the input delay is picked from is the line's round trip, however late the games get to their packets.
+    for(unsigned p=0;p<4;++p) if((ports>>p&1) && !off[p]) for(const auto& o:r[p].one) if(o.expected && !o.left && (o.rtt+1<rtt/2*2 || o.rtt>rtt/2*2+2*(rtt/5)+2)) { why="round trip"; info=int(o.rtt); return -12; }
     for(unsigned p=0;p<4;++p) if((ports>>p&1) && !off[p]) {
         if(game[p]!=games) {
             static char text[900]; Line l(text,sizeof text);          // what every machine knows of the others
@@ -133,6 +143,11 @@ for ports,host in ((7,0),(7,2),(15,0),(15,3),(0b1011,1),(0b1101,2),(0b0101,0),(0
     for rtt,loss in ((20,0),(100,1),(200,3)):
         for teams in ((0,1,2) if bin(ports).count("1")>2 else (0,)): seed+=1; go(seed,ports,host,3,rtt=rtt,loss=loss,teams=teams)
 print("PASS",n,"whole sessions of 3 games: the same setup, stage, seeds, teams and pads everywhere")
+for stall in (300,600):
+    L.stalls(stall)
+    for ports,host in ((7,0),(15,3),(0b0101,2)):
+        for rtt in (20,60,150): seed+=1; go(seed,ports,host,2,rtt=rtt)
+L.stalls(0); print("PASS the round trip is the line's with games that stand still for 0.6 s of every second until they are loaded")
 a=n
 for ports in (7,15,0b1101):
     mine=[p for p in range(4) if ports>>p&1]

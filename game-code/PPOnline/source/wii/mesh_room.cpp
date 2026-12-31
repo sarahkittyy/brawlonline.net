@@ -282,15 +282,14 @@ void MeshRoom::step(unsigned now) {
         if(port>=0 && n) {
             One& o=one[port];
             if(b[0]=='G') { if(inputsActive && inputs.accept(unsigned(port),b,n,*net,now)) o.heard=now; }
-            else if(n==9 && b[0]=='P') { Byte pong[9]; for(unsigned i=0;i<9;++i) pong[i]=b[i]; pong[0]='Q'; net->send(pong,9,o.at); }
-            else if(n==9 && b[0]=='Q') {
+            else if(Transport::pong(*q)) {
                 for(Probe& p:probes) {
                     bool equal=p.waiting>>port&1;
                     for(unsigned i=1;equal && i<9;++i) equal=p.bytes[i]==b[i];
                     if(!equal) continue;
                     p.waiting&=~(1u<<port);
-                    const unsigned sample=now-p.when;
-                    if(o.timing.pong(sample,now)) { o.rtt=o.timing.measured?unsigned(o.timing.controlMs):sample; o.measured=true; }
+                    const unsigned sample=Transport::took(*q,now-p.when);
+                    if(o.timing.pong(sample,p.when+sample)) { o.rtt=o.timing.measured?unsigned(o.timing.controlMs):sample; o.measured=true; }
                     break;
                 }
             } else if(!o.left && n>1 && (b[0]=='C' || b[0]=='F')) {
@@ -309,9 +308,9 @@ void MeshRoom::step(unsigned now) {
     // Pings first: the state message continues piece by piece when the send ring is full, a ping does not.
     if(now-pingAt>=200) {
         Probe& p=probes[cursor++%8];
-        unsigned long long us=(unsigned long long)now*1000;
         p.bytes[0]='P';
-        for(unsigned i=1;i<9;++i) { p.bytes[i]=Byte(us); us>>=8; }
+        Transport::put4(p.bytes+1,now*1000);
+        Transport::put4(p.bytes+5,0);               // the worker's (udp.h)
         p.when=now; p.waiting=0;
         for(unsigned i=0;i<4;++i) if(one[i].expected && !one[i].left && net->send(p.bytes,9,one[i].at)) p.waiting|=1u<<i;
         pingAt=now;

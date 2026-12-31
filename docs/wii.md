@@ -228,6 +228,11 @@ there is none. What a big packet costs there has not been measured. So:
   frame, and that can be nothing.
 - **One pass takes up to four packets each way.** With one, packets queue up as soon as there are fewer passes than
   packets.
+- **It answers pings by itself, and times ours** (`Transport::timed` in `udp.h`). Both players' input delay comes from the
+  ping before the match. The game's thread answered until 2026-12-31, and it stands still while it loads: in two of the
+  first three games on the server the PC took a ping of 66 to 70 ms for 150 to 160, two or three frames of delay too many for the
+  whole game. It reads on when the game takes nothing, too: what the other side repeats by
+  itself is dropped then, inputs and one-time messages wait.
 
 A delay that builds up in our own network code looks like this: a high ping in the match only, deep rollbacks and many
 waits, with a normal ping before the match.

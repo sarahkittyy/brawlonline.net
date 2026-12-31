@@ -370,19 +370,15 @@ RoomState Lobby::step(unsigned now) {
         } else if(n && b[0]=='S') {
             if(state==BothLocked && barrier.started && !barrier.mismatch)
                 inputs.receive(b,n);
-        } else if(n==9 && b[0]=='P') {
-            unsigned char pong[9]={'Q'};
-            for(unsigned j=1;j<9;++j) pong[j]=b[j];
-            net->send(pong,9);
-        } else if(n==9 && b[0]=='Q') {
+        } else if(Transport::pong(*q)) {
             for(auto& probe:probes) {
                 if(!probe.pending) continue;
                 bool same=true;
                 for(unsigned j=1;j<9;++j) if(probe.bytes[j]!=b[j]) same=false;
                 if(same) {
                     probe.pending=false;
-                    unsigned sample=now-probe.when;
-                    if(timing.pong(sample,now)) {
+                    const unsigned sample=Transport::took(*q,now-probe.when);
+                    if(timing.pong(sample,probe.when+sample)) {     // when it came, not when we got to it
                         lastRtt=sample;
                         rtt=timing.measured?unsigned(timing.controlMs):sample;
                         ++pongs;
@@ -454,8 +450,8 @@ RoomState Lobby::step(unsigned now) {
         Probe& probe=probes[cursor++%8];
         unsigned char* ping=probe.bytes;
         ping[0]='P';
-        unsigned long long us=(unsigned long long)now*1000;
-        for(unsigned i=1;i<9;++i) { ping[i]=(unsigned char)us; us>>=8; }
+        Transport::put4(ping+1,now*1000);
+        Transport::put4(ping+5,0);                  // the worker's (udp.h)
         probe.when=now;
         probe.pending=net->send(ping,9);
         pingAt=now;

@@ -22,6 +22,8 @@ struct Host {
     int write(Endpoint e,const void* b,unsigned n){return send(e.ip,e.port,b,n);}
     int read(Endpoint& e,void* b,unsigned n){return recv(&e,b,n);}
     void closePort(){close();}
+    unsigned time;
+    unsigned clock(){return time;}
 };
 extern "C" __declspec(dllexport) int drive(Host* h,unsigned op,unsigned port,void* buf,unsigned n) {
     Endpoint addr={0x7f000001,(unsigned short)port};
@@ -36,6 +38,7 @@ extern "C" __declspec(dllexport) int drive(Host* h,unsigned op,unsigned port,voi
         int count=q->size; transport.release(); return count;
     } return 0;
     case 5: transport.stop=1; break;
+    case 7: { const Packet* q=transport.receive(); if(!q) return -1; const int ms=Transport::pong(*q)?int(Transport::took(*q,n)):-2; transport.release(); return ms; }
     case 6: transport.bundle({0,0},n!=0); return transport.bundled({0,0}) && transport.bundled(addr);
     }
     return transport.state();
@@ -54,7 +57,7 @@ extern "C" __declspec(dllexport) int drive(Host* h,unsigned op,unsigned port,voi
         _fields_=[("ip",c.c_uint),("port",c.c_ushort)]
     class Backend(c.Structure):
         _fields_=[("start",c.CFUNCTYPE(I,I)),("send",c.CFUNCTYPE(I,I,I,P,I)),
-                  ("read",c.CFUNCTYPE(I,c.POINTER(Address),P,I)),("close",c.CFUNCTYPE(None))]
+                  ("read",c.CFUNCTYPE(I,c.POINTER(Address),P,I)),("close",c.CFUNCTYPE(None)),("time",c.c_uint)]
     loop="127.0.0.1"
     def udp():
         s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
@@ -127,6 +130,44 @@ extern "C" __declspec(dllexport) int drive(Host* h,unsigned op,unsigned port,voi
             assert run(1) and receive()==b"after" and not receive(),bad
         peer.sendto(bundle(*[b"x"]*64),addr)
         assert run(1) and [receive() for _ in range(65)]==[b"Gx"]*64+[b""]
+        # Pings are the worker's: answered as they came though the game takes nothing (it loads a match), also once there is
+        # no room for more. What the other side repeats by itself goes then, its inputs don't.
+        def ping(k):
+            data=b"P"+bytes([k])*8
+            peer.sendto(data,addr)
+            assert run(1)
+            return peer.recvfrom(1472)[0]==b"Q"+data[1:]
+        assert ping(1) and receive()==b""
+        for i in range(4): peer.sendto(b"C"+bytes([i]),addr)
+        assert run(1) and ping(2)
+        for i in range(6): peer.sendto(b"C"+b"x"*400,addr)
+        for i in range(4): assert run(1)
+        for i in range(3): peer.sendto(b"F"+b"x"*400,addr)
+        assert run(1) and ping(3)
+        inputs=[b"Cleave",*(b"G"+bytes([i])*20 for i in range(3))]
+        for data in inputs: peer.sendto(data,addr)
+        for _ in range(3): assert run(1)
+        got=[]
+        for _ in range(12):
+            got.append(receive()); run(1)
+        assert got[:4]==[b"C"+bytes([i]) for i in range(4)] and [g for g in got if g in inputs]==inputs,got
+        assert ping(4) and receive()==b""
+        # Ours: timed from the line and back to it, however late the game asks, over the clock's wrap too.
+        ms=60750
+        for sent in [5,2**32-20*ms]:
+            host.time=sent
+            assert run(2,0,b"P"+b"abcd"+bytes(4),9) and run(1)
+            data=peer.recvfrom(1472)[0]
+            assert data[:5]==b"Pabcd" and len(data)==9
+            host.time=(sent+70*ms+99)%2**32
+            peer.sendto(b"Q"+data[1:],addr)
+            assert run(1)
+            host.time=(sent+900*ms)%2**32
+            run(1)
+            assert receive()==b"Qabcd"+bytes(4)+(70).to_bytes(4,"little")
+        peer.sendto(b"Q"+data[1:],addr); peer.sendto(b"Q"+bytes(12),addr)   # the second is no pong of ours
+        host.time=(sent+80*ms)%2**32
+        assert run(1) and run(7,0,None,500)==80 and run(7)==-1
         run(5)
         assert not run(1) and local.fileno()==-1
-        print("PASS UDP loopback, queue bounds, handoff, bundles, sender filter, MTU, wrap, close")
+        print("PASS UDP loopback, queue bounds, handoff, bundles, sender filter, MTU, wrap, pings, close")
