@@ -121,7 +121,16 @@ const Info<bool> GFX_WAIT_FOR_SHADERS_BEFORE_STARTING{
 // and in other Brawl builds Dolphin marks it itself (HLE_Misc.cpp, BrawlTagRenderHook).
 const Info<ShaderCompilationMode> GFX_SHADER_COMPILATION_MODE{
     {System::GFX, "Settings", "ShaderCompilationMode"}, ShaderCompilationMode::AsynchronousSkipRendering};
-const Info<int> GFX_SHADER_COMPILER_THREADS{{System::GFX, "Settings", "ShaderCompilerThreads"}, 1};
+// On a Mac: automatic (the cores but 3, at most 4). Metal takes about 45 ms a pipeline on an M4 Max
+// and Dolphin keeps none of them on disk, so with one thread the first match on a new stage or with
+// new characters left most of them out for seconds (bug report #1210).
+#ifdef __APPLE__
+constexpr int DEFAULT_SHADER_COMPILER_THREADS = -1;
+#else
+constexpr int DEFAULT_SHADER_COMPILER_THREADS = 1;
+#endif
+const Info<int> GFX_SHADER_COMPILER_THREADS{{System::GFX, "Settings", "ShaderCompilerThreads"},
+                                            DEFAULT_SHADER_COMPILER_THREADS};
 const Info<int> GFX_SHADER_PRECOMPILER_THREADS{
     {System::GFX, "Settings", "ShaderPrecompilerThreads"}, -1};
 const Info<bool> GFX_SAVE_TEXTURE_CACHE_TO_STATE{
