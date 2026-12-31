@@ -710,8 +710,9 @@ mod tests {
     /// pages through their slot table; names from pf/stage/stageslot/<kind>.asl): P+ put its own
     /// stages in vanilla slots, so P+'s lists name other stages there (0x09 is Pirate Ship, 0x2E
     /// Pokémon Stadium 1, 0x14 Pokémon Stadium 2). Its lists are vanilla Brawl's competitive ones
-    /// (a Brawl player's list from a board card, 2026-12-22: no Castle Siege in Ranked; Unranked
-    /// and Direct add Castle Siege and PictoChat, never Pokémon Stadium 2).
+    /// (a Brawl player's list from a board card, 2026-12-22: no Castle Siege in Ranked). Unranked
+    /// and Direct add Castle Siege and leave out Pokémon Stadium 1, which transforms (bug report #1201,
+    /// 2026-12-31; PictoChat, whose drawings come and go, went with it). Never Pokémon Stadium 2.
     #[test]
     fn vbrawl_plays_vanilla_stages() {
         let g = Games::default();
@@ -727,16 +728,11 @@ mod tests {
         let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !vb.starters.contains(s)).collect();
         assert_eq!(counterpicks, [0x2E, 0x0C, 0x0E, 0x03]);
         assert_eq!(vb.counterpicks, counterpicks);
-        // 2v2 plays Ranked's stages; Unranked and Direct add Castle Siege 0x19 and PictoChat 0x24.
-        let mut ranked_sorted = ranked.stages.clone();
-        ranked_sorted.sort_unstable();
-        for (mode, extra) in [(Mode::Twos, &[][..]), (Mode::Unranked, &[0x19, 0x24][..]), (Mode::Direct, &[0x19, 0x24][..])] {
-            let mut want = ranked_sorted.clone();
-            want.extend_from_slice(extra);
-            want.sort_unstable();
-            let mut got = g.rules(vb, mode, &shared).stages;
-            got.sort_unstable();
-            assert_eq!(got, want, "{mode:?}");
+        // 2v2 plays Ranked's stages; Unranked and Direct have Castle Siege 0x19 for Pokémon Stadium 1.
+        assert_eq!(g.rules(vb, Mode::Twos, &shared).stages, [0x01, 0x02, 0x21, 0x0D, 0x13, 0x2E, 0x0C, 0x0E, 0x03]);
+        for mode in [Mode::Unranked, Mode::Direct] {
+            let want = [0x01, 0x02, 0x21, 0x0D, 0x13, 0x0C, 0x0E, 0x03, 0x19];
+            assert_eq!(g.rules(vb, mode, &shared).stages, want, "{mode:?}");
         }
         // No Pokémon Stadium 2 anywhere. No Fountain of Dreams: no stage keeps its hazards.
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
